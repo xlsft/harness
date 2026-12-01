@@ -40,8 +40,14 @@ export type ListedCapabilities = Partial<Pick<ModelCapabilities, (typeof LISTED_
 /** The capabilities whose value by hand wins over a default: what a list says, and the prompt cache (see toEntry). */
 const HAND_SET_CAPS = [...LISTED_CAPS, "prompt_cache"] as const;
 
-/** As stored: `set_by_hand` names the capabilities someone set (and "pricing": the price), which a model list leaves alone even when empty. */
+/** As stored: `set_by_hand` names capabilities someone set, and the token limits given explicitly, so a list leaves them alone even when empty. */
 type StoredCapabilities = Partial<ModelCapabilities> & { set_by_hand?: string[] };
+type EntryCapabilities = ModelCapabilities & { set_by_hand?: string[] };
+type LimitSetByHand = "context_window" | "max_output_tokens";
+export const limitSetByHand = (capabilities: unknown): LimitSetByHand[] => {
+  const set = (capabilities as StoredCapabilities | null)?.set_by_hand;
+  return set?.filter((key): key is LimitSetByHand => key === "context_window" || key === "max_output_tokens") ?? [];
+};
 
 /** USD per 1M tokens. */
 export interface ModelPricing {
@@ -64,6 +70,8 @@ export interface HeldPriceChange {
 }
 
 const PRICE_SET_BY_HAND = "pricing";
+const CONTEXT_SET_BY_HAND = "context_window";
+const OUTPUT_SET_BY_HAND = "max_output_tokens";
 
 /** "chat": GatewayService.StreamMessage; "image": GatewayService.GenerateImages (src/images, docs/design/images.md). */
 export type ModelKind = "chat" | "image";
@@ -76,7 +84,7 @@ export interface ModelEntry {
   upstreamModel: string;
   contextWindow: number;
   maxOutputTokens: number;
-  capabilities: ModelCapabilities;
+  capabilities: EntryCapabilities;
   /** The capabilities someone set by hand. */
   setByHand?: string[];
   pricing: ModelPricing | null;
@@ -143,6 +151,7 @@ function toEntry(r: Row, provider: { ownerUserId: string | null; type: string })
   // No model list says so, and a model added without it would send no cache breakpoints: on unless set by hand. An
   // endpoint that refuses it gets it switched off by capability negotiation.
   if (ANTHROPIC_TYPES.has(provider.type) && !set_by_hand?.includes("prompt_cache")) capabilities.prompt_cache = true;
+  const limitsSetByHand = limitSetByHand(r.capabilities);
   return {
     ownerUserId: provider.ownerUserId,
     id: r.id,
@@ -152,7 +161,7 @@ function toEntry(r: Row, provider: { ownerUserId: string | null; type: string })
     upstreamModel: r.upstreamModel,
     contextWindow: r.contextWindow,
     maxOutputTokens: r.maxOutputTokens,
-    capabilities: { ...DEFAULT_CAPS, ...capabilities },
+    capabilities: { ...DEFAULT_CAPS, ...capabilities, ...(limitsSetByHand.length && { set_by_hand: limitsSetByHand }) },
     setByHand: set_by_hand,
     pricing: (r.pricing as ModelPricing | null) ?? null,
     pricingSource: set_by_hand?.includes(PRICE_SET_BY_HAND) ? "hand" : (r.pricingSource as PriceSource | null),
@@ -167,6 +176,7 @@ function toEntry(r: Row, provider: { ownerUserId: string | null; type: string })
 
 /** Shape of GET /api/llm/models entries (docs/protocol/gateway.md). */
 export function catalogEntry(m: ModelEntry) {
+  const { set_by_hand, ...capabilities } = m.capabilities;
   const out: Record<string, unknown> = {
     id: m.id,
     display_name: m.displayName,
@@ -175,7 +185,7 @@ export function catalogEntry(m: ModelEntry) {
     display_id: m.displayId || m.id,
     context_window: m.contextWindow,
     max_output_tokens: m.maxOutputTokens,
-    capabilities: { ...m.capabilities, speed_tiers: m.speedTiers ?? [], cache_ttls: m.cacheTtls ?? [] },
+    capabilities: { ...capabilities, speed_tiers: m.speedTiers ?? [], cache_ttls: m.cacheTtls ?? [] },
   };
   if (m.pricing) out.pricing = m.pricing;
   return out;
@@ -332,6 +342,15 @@ function markSetByHand(caps: Partial<ModelCapabilities>, given: Partial<ModelCap
   return set.length ? { ...caps, set_by_hand: set } : caps;
 }
 
+function withLimitsSetByHand(caps: StoredCapabilities, input: ModelInput): StoredCapabilities {
+  const set = [
+    ...caps.set_by_hand ?? [],
+    ...(input.context_window !== undefined ? [CONTEXT_SET_BY_HAND] : []),
+    ...(input.max_output_tokens !== undefined ? [OUTPUT_SET_BY_HAND] : []),
+  ];
+  return { ...caps, ...(set.length && { set_by_hand: set }) };
+}
+
 /**
  * What a model list adds to a model already in the catalog: what it reports and the model has at its empty default,
  * unless someone set that by hand. Undefined when nothing changes.
@@ -446,6 +465,7 @@ export async function insertModel(input: ModelInput & { id: string; provider_id:
   const pricingSource: PriceSource | null = given ? input.price_source : catalog ? "catalog" : preset ? "preset" : null;
   const caps = validateCaps(input.capabilities);
   const capabilities = markSetByHand(settledDefaultEffort({ ...DEFAULT_CAPS, ...input.listed, ...caps }, caps), caps);
+  const stored = withLimitsSetByHand(capabilities, input);
   await getDb()
     .insert(schema.model)
     .values({
@@ -456,7 +476,7 @@ export async function insertModel(input: ModelInput & { id: string; provider_id:
       kind: input.kind ?? "chat",
       contextWindow: positiveInt(input.context_window ?? 128_000, "context_window"),
       maxOutputTokens: positiveInt(input.max_output_tokens ?? DEFAULT_MAX_OUTPUT_TOKENS, "max_output_tokens"),
-      capabilities: pricingSource === "hand" ? withPriceSetByHand(capabilities) : capabilities,
+      capabilities: pricingSource === "hand" ? withPriceSetByHand(stored) : stored,
       pricing,
       pricingSource,
       pricingUpdatedAt: pricing ? now : null,
@@ -505,6 +525,9 @@ export async function updateModel(id: string, input: ModelInput) {
   if (input.roles !== undefined) patch.roles = input.roles;
   if (input.enabled !== undefined) patch.enabled = input.enabled;
   if (input.sort_order !== undefined) patch.sortOrder = input.sort_order;
+  if (input.context_window !== undefined || input.max_output_tokens !== undefined) {
+    patch.capabilities = withLimitsSetByHand((patch.capabilities ?? cur.capabilities) as StoredCapabilities, input);
+  }
   await getDb().update(schema.model).set(patch).where(eq(schema.model.id, id));
   // Admin changed the model: forget negotiated feature removals so they are re-probed.
   if (input.upstream_model !== undefined || input.provider_id !== undefined) await clearNegotiation(id);

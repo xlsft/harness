@@ -6,6 +6,9 @@
  */
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
+import { getDb, schema } from "../src/db/index.ts";
+import { Effort } from "../src/gen/harness/llm/v1/content_pb.ts";
 import { ProviderScope } from "../src/gen/harness/llm/v1/providers_pb.ts";
 import { MockUpstream } from "./helpers/mock-upstream.ts";
 import { adminApi, createUserAndLogin, deviceLogin, startTestServer, type TestServer } from "./helpers/server.ts";
@@ -107,6 +110,31 @@ describe("connecting a preset", () => {
     const r = await alice.providers.createProvider({ scope: ProviderScope.PERSONAL, presetId: "kimi-code", apiKey: USER_KEY, baseUrl: "https://evil.example" });
     expect(r.provider).toMatchObject({ scope: ProviderScope.PERSONAL, presetId: "kimi-code", baseUrl: "https://api.kimi.com/coding", type: "anthropic" });
     expect(r.provider!.id).toMatch(/^u-/);
+  });
+
+  it("adds curated Kimi models with their context window and effort levels", async () => {
+    const p = (await alice.providers.createProvider({ scope: ProviderScope.PERSONAL, presetId: "kimi-code", apiKey: USER_KEY })).provider!;
+    await alice.providers.discoverModels({ providerId: p.id });
+    const added = (await alice.providers.addModel({ providerId: p.id, upstreamModel: "k3.1-pro" })).model!;
+    expect(added).toMatchObject({ contextWindow: 1_000_000n, maxOutputTokens: 128_000n, efforts: [Effort.LOW, Effort.HIGH, Effort.MAX], defaultEffort: Effort.HIGH });
+
+    const old = (await alice.providers.addModel({ providerId: p.id, upstreamModel: "k3" })).model!;
+    await getDb().update(schema.model).set({ contextWindow: 128_000, maxOutputTokens: 8192, capabilities: {} }).where(eq(schema.model.id, old.id));
+    const hand = (await alice.providers.addModel({ providerId: p.id, upstreamModel: "kimi-for-coding", contextWindow: 128_000n, maxOutputTokens: 8192n })).model!;
+    await alice.providers.setModelEfforts({ modelId: hand.id, efforts: [Effort.MAX], defaultEffort: Effort.MAX });
+
+    await alice.providers.discoverModels({ providerId: p.id });
+    const models = (await alice.providers.listProviders({})).providers.find((provider) => provider.id === p.id)!.models;
+    expect(models.find((m) => m.id === old.id)).toMatchObject({ contextWindow: 1_000_000n, maxOutputTokens: 128_000n, efforts: [Effort.LOW, Effort.HIGH, Effort.MAX], defaultEffort: Effort.HIGH });
+    expect(models.find((m) => m.id === hand.id)).toMatchObject({ contextWindow: 128_000n, maxOutputTokens: 8192n, efforts: [Effort.MAX], defaultEffort: Effort.MAX });
+    expect(up.requests).toHaveLength(0);
+  });
+
+  it("keeps the platform Kimi highspeed context and output limits", async () => {
+    const p = (await alice.providers.createProvider({ scope: ProviderScope.PERSONAL, presetId: "moonshot", apiKey: USER_KEY })).provider!;
+    await alice.providers.discoverModels({ providerId: p.id });
+    const added = (await alice.providers.addModel({ providerId: p.id, upstreamModel: "kimi-k3.1-pro-highspeed" })).model!;
+    expect(added).toMatchObject({ contextWindow: 1_000_000n, maxOutputTokens: 128_000n, efforts: [Effort.LOW, Effort.HIGH, Effort.MAX], defaultEffort: Effort.MAX });
   });
 
   it("offers the curated models of a preset without a model list, without calling the service", async () => {
