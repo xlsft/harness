@@ -13,7 +13,7 @@ import { ApiError } from "../lib/errors.ts";
 import { guardedFetch } from "../lib/ssrf.ts";
 import type { PublicUser } from "./devices.ts";
 import { applyModelPrices, type PriceChangeCount } from "./model-prices.ts";
-import { backfilledCapabilities, DEFAULT_MAX_OUTPUT_TOKENS, EFFORT_LEVELS, type Effort, type ListedCapabilities, type ModelPricing } from "./models.ts";
+import { backfilledCapabilities, DEFAULT_MAX_OUTPUT_TOKENS, EFFORT_LEVELS, limitSetByHand, type Effort, type ListedCapabilities, type ModelPricing } from "./models.ts";
 import { catalogPriceOf, loadCatalogSnapshot } from "./price-catalog.ts";
 import { presetOf, presetPriceOf } from "./presets.ts";
 import { loadProviderRuntime, providerForUser, redactSecrets, type ProviderRuntime } from "./providers.ts";
@@ -177,6 +177,7 @@ const BASIC_EFFORTS: Effort[] = ["low", "medium", "high"];
  *     `supported_parameters`, and `architecture.input_modalities`. Levels harness has no name for ("minimal",
  *     "none") are left out, and so is a default that is not one of the levels kept.
  *   - Anthropic: `capabilities`, an object of `{supported: boolean}` per capability and per effort level.
+ * A curated preset gives its capabilities in `ListedCapabilities` form, with no protocol-specific shape.
  */
 export function listedCapabilities(m: Record<string, any>): ListedCapabilities | undefined {
   const c: ListedCapabilities = {};
@@ -195,6 +196,11 @@ export function listedCapabilities(m: Record<string, any>): ListedCapabilities |
 
   const caps = m.capabilities;
   if (caps && typeof caps === "object" && !Array.isArray(caps)) {
+    if (caps.thinking === true) c.thinking = true;
+    if (Array.isArray(caps.effort)) c.effort = EFFORT_LEVELS.filter((l) => caps.effort.includes(l));
+    if (c.effort?.includes(caps.default_effort)) c.default_effort = caps.default_effort;
+    if (caps.images === true) c.images = true;
+    if (caps.pdf === true) c.pdf = true;
     if (caps.thinking?.supported === true) c.thinking = true;
     if (caps.effort?.supported === true) c.effort = EFFORT_LEVELS.filter((l) => caps.effort[l]?.supported === true);
     if (caps.image_input?.supported === true) c.images = true;
@@ -249,7 +255,13 @@ export async function discoverModels(providerId: string, globalOnly = false): Pr
   const raw: Record<string, any>[] = [];
   if (row.kind === "classifier" || (preset && !preset.discovers_models)) {
     for (const m of preset?.default_models ?? []) {
-      raw.push({ id: m.upstream_model, display_name: m.display_name, context_window: m.context_window, max_output_tokens: m.max_output_tokens });
+      raw.push({
+        id: m.upstream_model,
+        display_name: m.display_name,
+        context_window: m.context_window,
+        max_output_tokens: m.max_output_tokens,
+        capabilities: m.capabilities,
+      });
     }
   } else if (p.type === "anthropic") {
     // Paginated: ?limit=&after_id=, response {data, has_more, last_id}.
@@ -308,11 +320,17 @@ export async function discoverModels(providerId: string, globalOnly = false): Pr
   for (const e of catalog) {
     const capabilities = backfilledCapabilities(e.capabilities, caps.get(e.upstreamModel));
     if (capabilities) await getDb().update(schema.model).set({ capabilities }).where(eq(schema.model.id, e.id));
-    // A model added before its limit was taken from the list kept the default; the list's value replaces only that.
-    const out = limits.get(e.upstreamModel)?.max_output_tokens;
-    if (out && e.maxOutputTokens === DEFAULT_MAX_OUTPUT_TOKENS && out !== e.maxOutputTokens) {
-      await getDb().update(schema.model).set({ maxOutputTokens: out }).where(eq(schema.model.id, e.id));
+    // Limits added to a preset or its model list replace only the defaults, never an explicit setting.
+    const listed = limits.get(e.upstreamModel);
+    const patch: { contextWindow?: number; maxOutputTokens?: number } = {};
+    const hand = limitSetByHand(e.capabilities);
+    if (listed?.context_window && e.contextWindow === 128_000 && !hand.includes("context_window") && listed.context_window !== e.contextWindow) {
+      patch.contextWindow = listed.context_window;
     }
+    if (listed?.max_output_tokens && e.maxOutputTokens === DEFAULT_MAX_OUTPUT_TOKENS && !hand.includes("max_output_tokens") && listed.max_output_tokens !== e.maxOutputTokens) {
+      patch.maxOutputTokens = listed.max_output_tokens;
+    }
+    if (patch.contextWindow || patch.maxOutputTokens) await getDb().update(schema.model).set(patch).where(eq(schema.model.id, e.id));
   }
   const applied = await applyModelPrices({ providerId, listed });
   return { provider_id: providerId, models, prices: { updated: known.updated + applied.updated, held: known.held + applied.held } };

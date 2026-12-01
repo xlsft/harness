@@ -28,7 +28,7 @@
  * instance the server ships with (HARNESS_SEARXNG_URL), always offered, and its provider id is its preset id.
  */
 
-import type { ModelPricing } from "./models.ts";
+import type { ListedCapabilities, ModelPricing } from "./models.ts";
 import { CLOUD_PRESETS } from "./presets-cloud.ts";
 
 export type ProviderGroup = "llm" | "classifier" | "search";
@@ -58,6 +58,8 @@ export interface PresetModel {
   display_name: string;
   context_window?: number;
   max_output_tokens?: number;
+  /** Capabilities known for a curated model, in the same form as an upstream model list. */
+  capabilities?: ListedCapabilities;
   /** USD per 1M tokens, from the vendor's pricing page. */
   pricing?: ModelPricing;
 }
@@ -146,11 +148,24 @@ const SAFE_2: PresetOption = {
 const COUNTRY: PresetOption = { name: "country", label: "Country", kind: "text", placeholder: "Two-letter code, e.g. US" };
 const LANGUAGE: PresetOption = { name: "language", label: "Language", kind: "text", placeholder: "Two-letter code, e.g. en" };
 
+// https://www.kimi.com/code/docs/en/kimi-code/models.html (1M is available to higher-tier subscriptions).
+const KIMI_CODE_EFFORTS: ListedCapabilities = { thinking: true, effort: ["low", "high", "max"], default_effort: "high" };
+// Output defaults follow the subscription's documented 128k compaction cap.
+const KIMI_CODE_MODELS: PresetModel[] = [
+  { upstream_model: "kimi-for-coding", display_name: "Kimi for Coding", context_window: 1_000_000, max_output_tokens: 128_000, capabilities: { ...KIMI_CODE_EFFORTS, default_effort: "max" } },
+  { upstream_model: "kimi-for-coding-highspeed", display_name: "Kimi for Coding HighSpeed", context_window: 256_000, max_output_tokens: 128_000, capabilities: { thinking: true } },
+  { upstream_model: "k3.1-pro", display_name: "K3.1 Pro", context_window: 1_000_000, max_output_tokens: 128_000, capabilities: KIMI_CODE_EFFORTS },
+  { upstream_model: "k3.1-pro-highspeed", display_name: "K3.1 Pro HighSpeed", context_window: 1_000_000, max_output_tokens: 128_000, capabilities: KIMI_CODE_EFFORTS },
+  { upstream_model: "k3", display_name: "K3", context_window: 1_000_000, max_output_tokens: 128_000, capabilities: KIMI_CODE_EFFORTS },
+  { upstream_model: "k3-256k", display_name: "K3 256k", context_window: 256_000, max_output_tokens: 128_000, capabilities: KIMI_CODE_EFFORTS },
+];
+
+// https://platform.kimi.ai/docs/api/models-overview and the models' quickstarts.
 const KIMI_PLATFORM_MODELS: PresetModel[] = [
-  { upstream_model: "kimi-k3.1-pro", display_name: "Kimi K3.1 Pro", context_window: 1_000_000 },
-  { upstream_model: "kimi-k3.1-pro-highspeed", display_name: "Kimi K3.1 Pro HighSpeed" },
-  { upstream_model: "kimi-k3", display_name: "Kimi K3", context_window: 1_000_000 },
-  { upstream_model: "kimi-k2.7-code", display_name: "Kimi K2.7 Code", context_window: 256_000 },
+  { upstream_model: "kimi-k3.1-pro", display_name: "Kimi K3.1 Pro", context_window: 1_000_000, max_output_tokens: 128_000, capabilities: { ...KIMI_CODE_EFFORTS, default_effort: "max" } },
+  { upstream_model: "kimi-k3.1-pro-highspeed", display_name: "Kimi K3.1 Pro HighSpeed", context_window: 1_000_000, max_output_tokens: 128_000, capabilities: { ...KIMI_CODE_EFFORTS, default_effort: "max" } },
+  { upstream_model: "kimi-k3", display_name: "Kimi K3", context_window: 1_000_000, max_output_tokens: 128_000, capabilities: { ...KIMI_CODE_EFFORTS, default_effort: "max" } },
+  { upstream_model: "kimi-k2.7-code", display_name: "Kimi K2.7 Code", context_window: 256_000, capabilities: { thinking: true } },
 ];
 
 // https://platform.kimi.ai/ (the price cards; https://platform.kimi.ai/docs/guide/kimi-k3-1-pro-quickstart: no tiers by
@@ -263,14 +278,7 @@ const LOCAL_AND_API_PRESETS: readonly ProviderPreset[] = [
     fields: [KEY],
     docs_url: "https://www.kimi.com/code/docs/en/",
     key_url: "https://www.kimi.com/code/console",
-    default_models: [
-      { upstream_model: "kimi-for-coding", display_name: "Kimi for Coding" },
-      { upstream_model: "kimi-for-coding-highspeed", display_name: "Kimi for Coding HighSpeed" },
-      { upstream_model: "k3.1-pro", display_name: "K3.1 Pro" },
-      { upstream_model: "k3.1-pro-highspeed", display_name: "K3.1 Pro HighSpeed" },
-      { upstream_model: "k3", display_name: "K3" },
-      { upstream_model: "k3-256k", display_name: "K3 256k", context_window: 256_000 },
-    ],
+    default_models: KIMI_CODE_MODELS,
     icon: "kimi",
     discovers_models: false,
     billing: "plan",
@@ -285,14 +293,7 @@ const LOCAL_AND_API_PRESETS: readonly ProviderPreset[] = [
     fields: [KEY],
     docs_url: "https://www.kimi.com/code/docs/en/",
     key_url: "https://www.kimi.ai/code/console",
-    default_models: [
-      { upstream_model: "kimi-for-coding", display_name: "Kimi for Coding" },
-      { upstream_model: "kimi-for-coding-highspeed", display_name: "Kimi for Coding HighSpeed" },
-      { upstream_model: "k3.1-pro", display_name: "K3.1 Pro" },
-      { upstream_model: "k3.1-pro-highspeed", display_name: "K3.1 Pro HighSpeed" },
-      { upstream_model: "k3", display_name: "K3" },
-      { upstream_model: "k3-256k", display_name: "K3 256k", context_window: 256_000 },
-    ],
+    default_models: KIMI_CODE_MODELS,
     icon: "kimi",
     discovers_models: false,
     billing: "plan",
