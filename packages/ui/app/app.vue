@@ -102,6 +102,10 @@ if (desktop) {
 
 <template>
   <UApp :tooltip="{ delayDuration: 500 }">
+    <DevBuildBadge
+      v-if="desktop"
+      class="pointer-events-none fixed top-[12px] left-[84px] z-50"
+    />
     <DesktopSignIn
       v-if="phase === 'signin'"
       :error="signInError"

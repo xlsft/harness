@@ -97,7 +97,10 @@ async function openLogs() {
         aria-hidden="true"
         class="absolute right-5 bottom-0 max-sm:hidden"
       />
-      <HWordmark class="h-[30px] w-auto self-start text-strong" />
+      <div class="flex items-center gap-2">
+        <HWordmark class="h-[30px] w-auto text-strong" />
+        <DevBuildBadge />
+      </div>
       <div class="flex flex-col gap-2">
         <h2 class="m-0 text-[17px] font-semibold text-strong">
           {{ tt('Your workflow, unbounded.') }}
