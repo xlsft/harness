@@ -1,0 +1,16 @@
+{
+  "name": "harness",
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "husky": "9.1.7"
+  },
+  "packageManager": "pnpm@11.8.0"
+}

@@ -24,10 +24,17 @@ A monorepo **without monorepo tooling**: every package builds on its own. Packag
 - **English only** in code, comments, docs and prompt files.
 - **Clean-room.** Match Claude Code's formats, protocols and behavior, but never copy its code or prompt texts. Its identity (spinners, verbs, accent colors, logo) is off-limits; ours is in [docs/design/brand.md](docs/design/brand.md).
 - **Small, focused commits** on `main`, each pushed right away. Commit messages end with a `Co-Authored-By` trailer when an AI agent wrote the change.
+- **Conventional Commits** for commit messages, checked by commitlint through Husky's `commit-msg` hook. For example: `fix(ui): keep toasts within the viewport`.
 - **Generated code is committed.** After editing `proto/`, run `buf generate` from the root and commit the result. CI fails on stale generated code.
 - **Contracts stay backward compatible within `v1`.** `buf breaking` runs on pull requests.
 
 ## Setup
+
+Install the Git hooks and commit-message linter once from the repository root:
+
+```bash
+pnpm install
+```
 
 ```bash
 # protobuf toolchain (once)
