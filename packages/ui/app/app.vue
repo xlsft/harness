@@ -106,7 +106,7 @@ if (desktop) {
     <div
       v-if="desktop && dev"
       aria-hidden="true"
-      class="pointer-events-none fixed inset-0 z-[100] border border-warn"
+      class="pointer-events-none fixed inset-0 z-[100] rounded-panel border border-warn"
     />
     <DevBuildBadge
       v-if="desktop"
