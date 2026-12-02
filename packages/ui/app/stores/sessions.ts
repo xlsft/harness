@@ -288,7 +288,19 @@ export const useSessionStore = defineStore('sessions', {
     // The session list, and the state of sessions without an event stream (their status, title, marks). A busy
     // session that went idle while not open is left unread (a remote one only by its own machine).
     async refreshModels() {
-      if (this.transport) this.models = await this.transport.listModels()
+      if (!this.transport) return
+      this.models = await this.transport.listModels()
+      if (this.currentId) await this.reconcileModel(this.currentId)
+    },
+
+    // A Harness session cannot keep a model that disappeared or went offline. ACP model ids belong to their own
+    // agent and are reconciled by that agent, not by the server catalog.
+    async reconcileModel(id: string) {
+      const s = this.sessions[id]
+      if (!s || s.meta.engine !== 'harness') return
+      if (this.models.some(m => m.id === s.meta.model && !m.offline)) return
+      const fallback = this.models.find(m => m.id === this.defaultModel && !m.offline) ?? this.models.find(m => !m.offline)
+      if (fallback) await this.setModel(id, fallback.id)
     },
 
     async refreshList() {
@@ -388,6 +400,7 @@ export const useSessionStore = defineStore('sessions', {
       if (this.sessions[id]!.meta.unread) this.quietly(this.updateSession(id, { unread: false }))
       this.trimStreams()
       this.subscribe(id, resumed)
+      this.quietly(this.reconcileModel(id))
     },
 
     // After the client reopened a session (its folder changed): drop the old stream and state, read it again from
@@ -398,6 +411,7 @@ export const useSessionStore = defineStore('sessions', {
       Reflect.deleteProperty(this.unsubscribers, id)
       this.sessions[id] = createSessionState(id, sessionMeta(info))
       this.subscribe(id)
+      this.quietly(this.reconcileModel(id))
     },
 
     // Opens the session's event stream (no-op while one is open).
@@ -869,7 +883,8 @@ export const useSessionStore = defineStore('sessions', {
       try {
         await this.transport?.setModel(id, model, engine)
       } catch (err) {
-        if (s) {
+        // A later manual choice wins over this request's rollback.
+        if (s && s.meta.model === model) {
           s.meta.model = prev ?? s.meta.model
           s.meta.acp = prevAcp ?? null
         }

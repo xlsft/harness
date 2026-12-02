@@ -31,8 +31,14 @@ const currentAcpMode = computed(() => props.acpModes?.modes.find(m => m.id === p
 const effortLabel = computed(() => props.efforts.find(l => l.id === props.effort)?.label ?? props.effort)
 const store = useSessionStore()
 const menu = ref<'' | 'model' | 'effort' | 'mode'>('')
-watch(menu, (m) => {
-  if (m === 'model') void store.refreshModels().catch(() => {})
+const noModels = computed(() => props.scope?.kind === 'session' && props.scope.engine === 'harness' && !store.models.some(m => !m.offline))
+watch([menu, noModels], ([m, empty]) => {
+  if (m !== 'model') return
+  if (empty) {
+    menu.value = ''
+    return
+  }
+  void store.refreshModels().catch(() => {})
 })
 // "/model" and "/effort" without a value open the picker.
 const picker = usePickerRequest()
@@ -57,7 +63,8 @@ const POPOVER = { side: 'top', align: 'end', sideOffset: 6 } as const
     <button
       type="button"
       :aria-label="tt('Model')"
-      :class="[CHIP, menu === 'model' && 'bg-hover']"
+      :disabled="noModels"
+      :class="[CHIP, menu === 'model' && 'bg-hover', noModels && 'opacity-50']"
     >
       <span
         class="text-strong"
