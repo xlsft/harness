@@ -258,8 +258,8 @@ func runEffort(_ context.Context, _ *Server, ls *liveSession, args string) slash
 	if !slices.Contains(effortLevels, level) {
 		return slashError("%q isn't an effort level: %s or auto.", args, strings.Join(effortLevels, ", "))
 	}
-	if ls.sess.Catalog != nil {
-		if m, ok := ls.sess.Catalog.Find(ls.sess.Agent.Model()); ok && !slices.Contains(m.Capabilities.Effort, level) {
+	if ls.sess.CatalogSnapshot() != nil {
+		if m, ok := ls.sess.CatalogSnapshot().Find(ls.sess.Agent.Model()); ok && !slices.Contains(m.Capabilities.Effort, level) {
 			if len(m.Capabilities.Effort) == 0 {
 				return slashError("%s has no effort levels.", m.ID)
 			}
@@ -441,7 +441,7 @@ func (s *Server) ListSlashCommands(ctx context.Context, req *connect.Request[age
 		if ls.sess.Workflows != nil {
 			saved = ls.sess.Workflows.Saved()
 		}
-		if info, ok := ls.sess.Catalog.Find(ls.sess.Agent.Model()); ok {
+		if info, ok := ls.sess.CatalogSnapshot().Find(ls.sess.Agent.Model()); ok {
 			window = info.ContextWindow
 		}
 	} else {

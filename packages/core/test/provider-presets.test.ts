@@ -183,6 +183,32 @@ describe("connecting a preset", () => {
     expect(JSON.stringify(sent.body)).toContain('"type":"image"');
   });
 
+  it("applies a new catalog snapshot to existing models without discovery or reconnect", async () => {
+    await admin.providers.createProvider({ scope: ProviderScope.GLOBAL, id: "kimi-meta", presetId: "kimi-code", apiKey: KEY });
+    await admin.providers.addModel({ providerId: "kimi-meta", upstreamModel: "k3.1-pro", id: "kimi-meta-model" });
+    const catalog = {
+      anthropic: { models: { "claude-opus-5-5": { cost: { input: 1, output: 2 } } } },
+      "kimi-code-plan-cn": {
+        models: {
+          "k3.1-pro": {
+            modalities: { input: ["text", "image", "video"], output: ["text"] },
+            limit: { context: 1_048_576, output: 131_072 },
+            reasoning: true,
+            reasoning_options: [{ type: "effort", values: ["low", "high", "max"] }],
+          },
+        },
+      },
+    };
+    up.fallback = () => ({ json: catalog });
+    expect((await admin.providers.refreshModelPrices({})).ok).toBe(true);
+    expect((await findModel("kimi-meta-model"))?.capabilities).toMatchObject({ images: true });
+    expect(up.requests.map((r) => r.url)).toEqual(["/api.json"]);
+
+    await adminApi(ts.url, adminToken, "PATCH", "/api/admin/models/kimi-meta-model", { capabilities: { images: false } });
+    expect((await admin.providers.refreshModelPrices({})).ok).toBe(true);
+    expect((await findModel("kimi-meta-model"))?.capabilities).toMatchObject({ images: false });
+  });
+
   it("keeps the platform Kimi highspeed context and output limits", async () => {
     const p = (await alice.providers.createProvider({ scope: ProviderScope.PERSONAL, presetId: "moonshot", apiKey: USER_KEY })).provider!;
     await pointAtMock(p.id);

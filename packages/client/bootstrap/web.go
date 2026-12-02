@@ -19,8 +19,8 @@ func (s *Session) registerWebTools(o Options, st *settings.Settings) {
 		s.Tools.Register(&web.WebSearch{Searcher: o.Search})
 	}
 	small := ""
-	if s.Catalog != nil {
-		small = s.Catalog.Slots["small"]
+	if s.CatalogSnapshot() != nil {
+		small = s.CatalogSnapshot().Slots["small"]
 	}
 	s.Tools.Register(&web.WebFetch{
 		Cache:     web.SharedCache,

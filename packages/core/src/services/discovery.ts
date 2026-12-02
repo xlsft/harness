@@ -13,8 +13,8 @@ import { ApiError } from "../lib/errors.ts";
 import { guardedFetch } from "../lib/ssrf.ts";
 import type { PublicUser } from "./devices.ts";
 import { applyModelPrices, type PriceChangeCount } from "./model-prices.ts";
-import { backfilledCapabilities, DEFAULT_MAX_OUTPUT_TOKENS, EFFORT_LEVELS, limitSetByHand, type Effort, type ListedCapabilities, type ModelPricing } from "./models.ts";
-import { catalogMetadataOf, catalogPriceOf, loadCatalogSnapshot } from "./price-catalog.ts";
+import { backfilledCapabilities, clearNegotiation, DEFAULT_MAX_OUTPUT_TOKENS, EFFORT_LEVELS, limitSetByHand, type Effort, type ListedCapabilities, type ModelPricing } from "./models.ts";
+import { catalogMetadataOf, catalogPriceOf, loadCatalogSnapshot, type CatalogSnapshot } from "./price-catalog.ts";
 import { presetOf, presetPriceOf } from "./presets.ts";
 import { loadProviderRuntime, providerForUser, redactSecrets, type ProviderRuntime } from "./providers.ts";
 
@@ -71,6 +71,41 @@ export interface ListedLimits {
 /** The limits the provider's last model list gave for a model (a user adds models from that list). */
 export function listedLimitsOf(providerId: string, upstreamModel: string): ListedLimits | undefined {
   return listedLimits.get(providerId)?.get(upstreamModel);
+}
+
+/** Drops process-local discovery and every remembered negotiation of a provider after a connection change or removal. */
+export async function invalidateProviderDiscovery(providerId: string): Promise<void> {
+  listedPrices.delete(providerId);
+  listedCaps.delete(providerId);
+  listedLimits.delete(providerId);
+  await ensureDb();
+  const models = await getDb().query.model.findMany({ where: eq(schema.model.providerId, providerId) });
+  await Promise.all(models.map((m) => clearNegotiation(m.id)));
+}
+
+/** Applies listed and external metadata to stored models, preserving explicit values and default limits. */
+export async function applyModelMetadata(opts: { providerId?: string; snapshot?: CatalogSnapshot } = {}): Promise<void> {
+  await ensureDb();
+  const snapshot = opts.snapshot ?? (await loadCatalogSnapshot());
+  const rows = await getDb()
+    .select({ model: schema.model, provider: schema.provider })
+    .from(schema.model)
+    .innerJoin(schema.provider, eq(schema.provider.id, schema.model.providerId))
+    .where(opts.providerId ? eq(schema.provider.id, opts.providerId) : undefined);
+  for (const { model: e, provider } of rows) {
+    const external = catalogMetadataOf(snapshot, provider, e.upstreamModel);
+    const listed = fillCapabilities(listedCapabilitiesOf(e.providerId, e.upstreamModel), external?.capabilities);
+    const capabilities = backfilledCapabilities(e.capabilities, listed);
+    if (capabilities) await getDb().update(schema.model).set({ capabilities }).where(eq(schema.model.id, e.id));
+    const listedLimit = listedLimitsOf(e.providerId, e.upstreamModel);
+    const context = listedLimit?.context_window ?? external?.context_window;
+    const output = listedLimit?.max_output_tokens ?? external?.max_output_tokens;
+    const patch: { contextWindow?: number; maxOutputTokens?: number } = {};
+    const hand = limitSetByHand(e.capabilities);
+    if (context && e.contextWindow === 128_000 && !hand.includes("context_window") && context !== e.contextWindow) patch.contextWindow = context;
+    if (output && e.maxOutputTokens === DEFAULT_MAX_OUTPUT_TOKENS && !hand.includes("max_output_tokens") && output !== e.maxOutputTokens) patch.maxOutputTokens = output;
+    if (patch.contextWindow || patch.maxOutputTokens) await getDb().update(schema.model).set(patch).where(eq(schema.model.id, e.id));
+  }
 }
 
 function num(v: unknown): number | undefined {
@@ -363,21 +398,7 @@ export async function discoverModels(providerId: string, globalOnly = false): Pr
     ),
   );
   listedLimits.set(providerId, limits);
-  for (const e of catalog) {
-    const capabilities = backfilledCapabilities(e.capabilities, caps.get(e.upstreamModel));
-    if (capabilities) await getDb().update(schema.model).set({ capabilities }).where(eq(schema.model.id, e.id));
-    // Limits added to a preset or its model list replace only the defaults, never an explicit setting.
-    const listed = limits.get(e.upstreamModel);
-    const patch: { contextWindow?: number; maxOutputTokens?: number } = {};
-    const hand = limitSetByHand(e.capabilities);
-    if (listed?.context_window && e.contextWindow === 128_000 && !hand.includes("context_window") && listed.context_window !== e.contextWindow) {
-      patch.contextWindow = listed.context_window;
-    }
-    if (listed?.max_output_tokens && e.maxOutputTokens === DEFAULT_MAX_OUTPUT_TOKENS && !hand.includes("max_output_tokens") && listed.max_output_tokens !== e.maxOutputTokens) {
-      patch.maxOutputTokens = listed.max_output_tokens;
-    }
-    if (patch.contextWindow || patch.maxOutputTokens) await getDb().update(schema.model).set(patch).where(eq(schema.model.id, e.id));
-  }
+  await applyModelMetadata({ providerId, snapshot });
   const applied = await applyModelPrices({ providerId, listed });
   return { provider_id: providerId, models, prices: { updated: known.updated + applied.updated, held: known.held + applied.held } };
 }

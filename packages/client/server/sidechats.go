@@ -96,10 +96,10 @@ func sideChatError(err error) error {
 
 // sideChatModel validates a model id against the session's catalog (any id without a catalog).
 func sideChatModel(ls *liveSession, id string) (llm.Model, error) {
-	if ls.sess.Catalog == nil {
+	if ls.sess.CatalogSnapshot() == nil {
 		return llm.Model{ID: id}, nil
 	}
-	m, ok := ls.sess.Catalog.Find(id)
+	m, ok := ls.sess.CatalogSnapshot().Find(id)
 	if !ok {
 		// A local model detected after the session opened.
 		var err error
@@ -309,7 +309,7 @@ func (s *Server) AskSideChat(ctx context.Context, req *connect.Request[agentv1.A
 	}
 
 	effort := chat.Effort
-	if ls.sess.Catalog != nil && !slices.Contains(model.Capabilities.Effort, effort) {
+	if ls.sess.CatalogSnapshot() != nil && !slices.Contains(model.Capabilities.Effort, effort) {
 		effort = ""
 	}
 	bundle := ls.sess.Agent.Bundle()

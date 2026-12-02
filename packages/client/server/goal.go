@@ -316,7 +316,7 @@ func requestGoalCheck(ctx context.Context, sess *bootstrap.Session, condition st
 	conversation, _ := sidechat.RenderMain(sess.Transcript.Entries(), goalCheckBudget)
 	text := prompts.Render(tmpl, map[string]string{"condition": defuseGoal(condition), "conversation": conversation}, nil)
 	req := &llm.Request{
-		Model:     titleModel(sess.Catalog, sess.Agent.Model()),
+		Model:     titleModel(sess.CatalogSnapshot(), sess.Agent.Model()),
 		MaxTokens: goalCheckTokens,
 		Messages:  []llm.Message{{Role: llm.RoleUser, Content: []llm.ContentBlock{llm.TextBlock(text)}}},
 		Stream:    true,

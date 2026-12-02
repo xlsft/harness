@@ -212,7 +212,13 @@ async function save(patch: ProviderPatch) {
     replacingKey.value = false
     newKey.value = ''
     test.value = null
+    candidates.value = null
     emit('changed')
+    if (open.value && !classifier.value) {
+      await run('models', async () => {
+        candidates.value = await props.api.discover(p.value.id)
+      })
+    }
   }
 }
 

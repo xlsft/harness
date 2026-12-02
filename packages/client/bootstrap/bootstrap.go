@@ -208,6 +208,7 @@ type Session struct {
 	Cwd         string
 	Model       string
 	Catalog     *llm.Catalog
+	catalogMu   sync.RWMutex
 	Bundle      *prompts.Bundle
 	Agent       *agent.Agent
 	Permissions *permissions.Engine
@@ -602,7 +603,7 @@ func Open(ctx context.Context, o Options) (*Session, error) {
 	if err != nil {
 		log.Warn("model catalog unavailable", "err", err)
 	}
-	s.Catalog = catalog
+	s.SetCatalog(catalog)
 	s.Model = o.Model
 	if s.Model == "" {
 		s.Model = conv.Model

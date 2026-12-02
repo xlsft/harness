@@ -32,7 +32,7 @@ func (s *Session) registerAdvisor(gw gateway.Gateway, st *settings.Settings, dis
 		disabled["Advisor"] = true
 		return
 	}
-	model, ok := s.Catalog.Find(id)
+	model, ok := s.CatalogSnapshot().Find(id)
 	if !ok {
 		disabled["Advisor"] = true
 		s.Warnings = append(s.Warnings, fmt.Sprintf("The advisor model %s is not available; the session has no Advisor tool.", id))

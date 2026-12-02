@@ -81,8 +81,8 @@ func (s *Server) DraftPullRequest(ctx context.Context, req *connect.Request[agen
 		Dirty: f.Dirty, NeedsPush: f.NeedsPush, Provider: f.Provider, Note: f.ProviderProblem,
 	}
 	model := ""
-	if ls.sess.Catalog != nil {
-		model = ls.sess.Catalog.Slots["small"]
+	if ls.sess.CatalogSnapshot() != nil {
+		model = ls.sess.CatalogSnapshot().Slots["small"]
 	}
 	if model == "" {
 		model = ls.sess.Model

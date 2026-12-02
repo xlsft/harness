@@ -36,14 +36,14 @@ func (s *Session) registerImageGenerate(gw gateway.Gateway, st *settings.Setting
 		chosen = st.ImageModel
 	}
 	if chosen != "" && !localmodels.IsLocal(chosen) {
-		if m, found := s.Catalog.FindImage(chosen); found {
+		if m, found := s.CatalogSnapshot().FindImage(chosen); found {
 			s.Tools.Register(&tools.ImageGenerate{Generator: gen, Model: m.ID, ModelName: m.DisplayName})
 			return
 		}
 		s.Warnings = append(s.Warnings, fmt.Sprintf("The image model %s is not available; the session uses the server default.", chosen))
 	}
-	if s.Catalog != nil {
-		if m, found := s.Catalog.FindImage(s.Catalog.Slots["image"]); found {
+	if s.CatalogSnapshot() != nil {
+		if m, found := s.CatalogSnapshot().FindImage(s.CatalogSnapshot().Slots["image"]); found {
 			s.Tools.Register(&tools.ImageGenerate{Generator: gen, Model: m.ID, ModelName: m.DisplayName})
 			return
 		}

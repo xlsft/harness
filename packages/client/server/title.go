@@ -235,7 +235,7 @@ func requestTitle(ctx context.Context, sess *bootstrap.Session, conv string) (st
 		}
 	}
 	req := &llm.Request{
-		Model:     titleModel(sess.Catalog, sess.Agent.Model()),
+		Model:     titleModel(sess.CatalogSnapshot(), sess.Agent.Model()),
 		MaxTokens: titleMaxTokens,
 		System:    []llm.SystemBlock{{Type: "text", Text: instr}},
 		Messages:  []llm.Message{{Role: llm.RoleUser, Content: []llm.ContentBlock{llm.TextBlock(conv)}}},

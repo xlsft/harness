@@ -374,6 +374,20 @@ func (s *Server) Initialize(ctx context.Context, req *connect.Request[agentv1.In
 	}
 	if s.Base.Gateway != nil {
 		if cat, err := s.Base.Gateway.Models(ctx); err == nil {
+			s.mu.Lock()
+			live := make([]*liveSession, 0, len(s.live))
+			for _, ls := range s.live {
+				live = append(live, ls)
+			}
+			s.mu.Unlock()
+			for _, ls := range live {
+				ls.sess.SetCatalog(cat)
+				id := ls.sess.Agent.Model()
+				if m, ok := cat.Find(id); ok {
+					ls.sess.Agent.SetModel(id, m.DisplayName, m.ContextWindow)
+					ls.sess.Agent.SetModelThinking(m.Capabilities.Thinking)
+				}
+			}
 			for _, m := range cat.Models {
 				resp.ModelIds = append(resp.ModelIds, m.ID)
 				resp.Models = append(resp.Models, modelInfo(m))
@@ -1093,8 +1107,8 @@ func (s *Server) SetModel(ctx context.Context, req *connect.Request[agentv1.SetM
 // switchModel moves a session to a model the catalog knows and returns its display name.
 func (s *Server) switchModel(ctx context.Context, ls *liveSession, id string) (string, error) {
 	display, window, thinking := id, 0, false
-	if ls.sess.Catalog != nil {
-		m, ok := ls.sess.Catalog.Find(id)
+	if ls.sess.CatalogSnapshot() != nil {
+		m, ok := ls.sess.CatalogSnapshot().Find(id)
 		if !ok {
 			// A local model detected after the session opened.
 			var err error

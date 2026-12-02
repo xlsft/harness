@@ -1,4 +1,4 @@
-import { listedCapabilities, toCandidate } from "../src/services/discovery.ts";
+import { listedCapabilities, listedCapabilitiesOf, listedLimitsOf, listedPriceOf, toCandidate } from "../src/services/discovery.ts";
 /**
  * ProviderService (global and personal providers) and its authorization: a user never sees, changes or
  * uses another user's providers or keys; admins see a user's providers with key_set only and cannot use
@@ -10,6 +10,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { Effort, Role } from "../src/gen/harness/llm/v1/content_pb.ts";
 import { ProviderScope } from "../src/gen/harness/llm/v1/providers_pb.ts";
 import { anthropicThinkingText } from "./fixtures/upstream.ts";
+import { disableFeature, getDisabledFeatures } from "../src/services/models.ts";
 import { MockUpstream } from "./helpers/mock-upstream.ts";
 import { adminApi, createUserAndLogin, deviceLogin, startTestServer, type TestServer } from "./helpers/server.ts";
 
@@ -514,5 +515,22 @@ describe("capabilities of added models", () => {
     up.enqueue({ json: { data: [{ id: "plain", reasoning: { supported_efforts: null }, architecture: { input_modalities: ["image"] } }] } });
     await admin.providers.discoverModels({ providerId: "caps-list" });
     expect(await capsOf("router-plain")).toMatchObject({ thinking: true, effort: [], images: false });
+  });
+
+  it("drops discovery and remembered negotiation when the provider connection changes", async () => {
+    up.enqueue({ json: { data: [{ id: "think", context_length: 256_000, max_tokens: 32_000, reasoning: { supported_efforts: null }, pricing: { prompt: "0.000001", completion: "0.000002" } }] } });
+    await admin.providers.discoverModels({ providerId: "caps-list" });
+    expect(listedCapabilitiesOf("caps-list", "think")).toBeDefined();
+    expect(listedLimitsOf("caps-list", "think")).toMatchObject({ context_window: 256_000, max_output_tokens: 32_000 });
+    expect(listedPriceOf("caps-list", "think")).toMatchObject({ input: 1, output: 2 });
+    await disableFeature("router-think", "thinking", "test refusal");
+    expect((await getDisabledFeatures("router-think")).has("thinking")).toBe(true);
+
+    await admin.providers.updateProvider({ id: "caps-list", apiKey: "sk-new-key" });
+
+    expect(listedLimitsOf("caps-list", "think")).toBeUndefined();
+    expect(listedCapabilitiesOf("caps-list", "think")).toBeUndefined();
+    expect(listedPriceOf("caps-list", "think")).toBeUndefined();
+    expect((await getDisabledFeatures("router-think")).size).toBe(0);
   });
 });

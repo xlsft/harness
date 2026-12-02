@@ -236,6 +236,16 @@ func FromStreamRequest(r *llmv1.StreamMessageRequest) *llm.Request {
 	for _, t := range r.GetTools() {
 		out.Tools = append(out.Tools, llm.ToolDef{Name: t.GetName(), Description: t.GetDescription(), InputSchema: json.RawMessage(t.GetInputSchemaJson())})
 	}
+	if t := r.GetThinking(); t != nil {
+		typ := "disabled"
+		switch t.GetMode() {
+		case llmv1.Thinking_MODE_ENABLED:
+			typ = "enabled"
+		case llmv1.Thinking_MODE_ADAPTIVE:
+			typ = "adaptive"
+		}
+		out.Thinking = &llm.Thinking{Type: typ, BudgetTokens: int(t.GetBudgetTokens())}
+	}
 	if m := r.GetMetadata(); m != nil {
 		out.Metadata = &llm.Metadata{SessionID: m.GetSessionId(), AgentID: m.GetAgentId(), PromptBundleVersion: m.GetPromptBundleVersion()}
 	}

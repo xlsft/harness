@@ -105,6 +105,11 @@ export interface ProviderInput {
   options?: Record<string, string> | null;
 }
 
+/** Whether a patch changes what upstream calls and their derived caches mean. */
+export function providerConnectionChanged(input: ProviderInput): boolean {
+  return input.type !== undefined || input.base_url !== undefined || input.api_key !== undefined || input.headers !== undefined || input.options !== undefined || input.enabled !== undefined || input.allow_private_network !== undefined;
+}
+
 /** Whose providers an operation works on: the global ones (admin) or one user's personal ones. */
 export type ProviderOwner = { userId: string } | null;
 
@@ -442,6 +447,11 @@ export async function updateProvider(id: string, input: ProviderInput, owner: Pr
     patch.options = Object.keys(options).length ? options : null;
   }
   const [row] = await getDb().update(schema.provider).set(patch).where(eq(schema.provider.id, id)).returning();
+  if (providerConnectionChanged(input)) {
+    forgetRateLimits(id);
+    clearBalanceCache(id);
+    clearPlanUsageCache(id);
+  }
   return publicProvider(row!);
 }
 

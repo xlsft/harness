@@ -19,7 +19,7 @@ import {
 import { can, need } from "../auth/roles.ts";
 import { ApiError } from "../lib/errors.ts";
 import type { PublicUser } from "../services/devices.ts";
-import { discoverModelsForUser, listedCapabilitiesOf, listedLimitsOf, listedPriceOf, testLlmProvider } from "../services/discovery.ts";
+import { discoverModelsForUser, invalidateProviderDiscovery, listedCapabilitiesOf, listedLimitsOf, listedPriceOf, testLlmProvider } from "../services/discovery.ts";
 import { refreshModelPrices } from "../services/model-prices.ts";
 import { catalogStatus } from "../services/price-catalog.ts";
 import {
@@ -46,6 +46,7 @@ import {
   deleteProvider,
   listProvidersForUser,
   providerForUser,
+  providerConnectionChanged,
   updateProvider,
   type ProviderInput,
   type PublicProvider,
@@ -268,12 +269,14 @@ export function registerProviderService(router: ConnectRouter): void {
       if (req.allowPrivateNetwork !== undefined) input.allow_private_network = req.allowPrivateNetwork;
       if (req.options !== undefined) input.options = req.options.values;
       const p = await updateProvider(req.id, input, owner);
+      if (providerConnectionChanged(input)) await invalidateProviderDiscovery(req.id);
       return { provider: await providerToProto(p, user) };
     }),
 
     deleteProvider: guard(async (req, ctx: HandlerContext) => {
       const user = await principal(ctx);
       await deleteProvider(req.id, await writableOwner(req.id, user));
+      await invalidateProviderDiscovery(req.id);
       return {};
     }),
 
