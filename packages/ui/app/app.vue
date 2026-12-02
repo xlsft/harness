@@ -13,6 +13,7 @@ useSeoMeta({
 
 const store = useSessionStore()
 const desktop = isDesktop()
+const dev = import.meta.dev
 useTurnNotifications()
 useUserNotifications()
 useDeviceSettings()
@@ -102,9 +103,14 @@ if (desktop) {
 
 <template>
   <UApp :tooltip="{ delayDuration: 500 }">
+    <div
+      v-if="desktop && dev"
+      aria-hidden="true"
+      class="pointer-events-none fixed inset-0 z-[100] border border-warn"
+    />
     <DevBuildBadge
       v-if="desktop"
-      class="pointer-events-none fixed top-[12px] left-[84px] z-50"
+      class="pointer-events-none fixed top-[12px] left-[88px] z-50"
     />
     <DesktopSignIn
       v-if="phase === 'signin'"
