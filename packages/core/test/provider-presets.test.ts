@@ -8,9 +8,11 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "../src/db/index.ts";
-import { Effort } from "../src/gen/harness/llm/v1/content_pb.ts";
+import { findModel } from "../src/services/models.ts";
+import { Effort, Role } from "../src/gen/harness/llm/v1/content_pb.ts";
 import { ProviderScope } from "../src/gen/harness/llm/v1/providers_pb.ts";
 import { MockUpstream } from "./helpers/mock-upstream.ts";
+import { anthropicThinkingText } from "./fixtures/upstream.ts";
 import { adminApi, createUserAndLogin, deviceLogin, startTestServer, type TestServer } from "./helpers/server.ts";
 
 // Every hostname resolves to a public address, so presets on real hosts can be created offline. Nothing is
@@ -43,9 +45,18 @@ async function code(p: Promise<unknown>): Promise<Code | undefined> {
   }
 }
 
+async function pointAtMock(id: string) {
+  await getDb().update(schema.provider).set({ baseUrl: up.url, allowPrivateNetwork: true }).where(eq(schema.provider.id, id));
+}
+
+async function seedCatalog(provider: string, models: Record<string, unknown>) {
+  const value = { fetched_at: new Date().toISOString(), prices: {}, metadata: { [provider]: models } };
+  await getDb().insert(schema.setting).values({ key: "model_price_catalog", value, updatedAt: new Date() }).onConflictDoUpdate({ target: schema.setting.key, set: { value, updatedAt: new Date() } });
+}
+
 beforeAll(async () => {
   up = await new MockUpstream().start();
-  ts = await startTestServer();
+  ts = await startTestServer({ HARNESS_MODEL_PRICES: "on", HARNESS_MODEL_PRICES_URL: `${up.url}/api.json` });
   const a = await deviceLogin(ts);
   adminToken = a.accessToken;
   admin = ts.as(adminToken);
@@ -57,7 +68,10 @@ afterAll(async () => {
   await up.stop();
 });
 
-beforeEach(() => up.reset());
+beforeEach(async () => {
+  up.reset();
+  await getDb().delete(schema.setting).where(eq(schema.setting.key, "model_price_catalog"));
+});
 
 describe("ListPresets", () => {
   it("serves LLM and classifier presets with what the user must enter", async () => {
@@ -70,7 +84,7 @@ describe("ListPresets", () => {
     expect(groups.lastIndexOf("llm")).toBeLessThan(groups.indexOf("classifier"));
 
     const kimi = r.presets.find((p) => p.id === "kimi-code")!;
-    expect(kimi).toMatchObject({ type: "anthropic", baseUrl: "https://api.kimi.com/coding", discoversModels: false });
+    expect(kimi).toMatchObject({ type: "anthropic", baseUrl: "https://api.kimi.com/coding", discoversModels: true });
     expect(kimi.fields.map((f) => f.name)).toEqual(["api_key"]);
     expect(kimi.defaultModels.map((m) => m.upstreamModel)).toContain("kimi-for-coding");
 
@@ -114,6 +128,8 @@ describe("connecting a preset", () => {
 
   it("adds curated Kimi models with their context window and effort levels", async () => {
     const p = (await alice.providers.createProvider({ scope: ProviderScope.PERSONAL, presetId: "kimi-code", apiKey: USER_KEY })).provider!;
+    await pointAtMock(p.id);
+    up.enqueue({ json: { data: [] } });
     await alice.providers.discoverModels({ providerId: p.id });
     const added = (await alice.providers.addModel({ providerId: p.id, upstreamModel: "k3.1-pro" })).model!;
     expect(added).toMatchObject({ contextWindow: 1_000_000n, maxOutputTokens: 128_000n, efforts: [Effort.LOW, Effort.HIGH, Effort.MAX], defaultEffort: Effort.HIGH });
@@ -123,29 +139,71 @@ describe("connecting a preset", () => {
     const hand = (await alice.providers.addModel({ providerId: p.id, upstreamModel: "kimi-for-coding", contextWindow: 128_000n, maxOutputTokens: 8192n })).model!;
     await alice.providers.setModelEfforts({ modelId: hand.id, efforts: [Effort.MAX], defaultEffort: Effort.MAX });
 
+    up.enqueue({ json: { data: [] } });
     await alice.providers.discoverModels({ providerId: p.id });
     const models = (await alice.providers.listProviders({})).providers.find((provider) => provider.id === p.id)!.models;
     expect(models.find((m) => m.id === old.id)).toMatchObject({ contextWindow: 1_000_000n, maxOutputTokens: 128_000n, efforts: [Effort.LOW, Effort.HIGH, Effort.MAX], defaultEffort: Effort.HIGH });
     expect(models.find((m) => m.id === hand.id)).toMatchObject({ contextWindow: 128_000n, maxOutputTokens: 8192n, efforts: [Effort.MAX], defaultEffort: Effort.MAX });
-    expect(up.requests).toHaveLength(0);
+    expect(up.requests).toHaveLength(2);
+  });
+
+  it("takes K3.1 Pro vision from the provider's model list", async () => {
+    const p = (await alice.providers.createProvider({ scope: ProviderScope.PERSONAL, presetId: "kimi-code", apiKey: USER_KEY })).provider!;
+    await pointAtMock(p.id);
+    up.enqueue({ json: { data: [null, { id: "k3.1-pro", capabilities: { image_input: { supported: true } } }] } });
+    await alice.providers.discoverModels({ providerId: p.id });
+    const added = (await alice.providers.addModel({ providerId: p.id, upstreamModel: "k3.1-pro" })).model!;
+    expect(added).toMatchObject({ contextWindow: 1_000_000n, maxOutputTokens: 128_000n });
+    expect((await findModel(added.id))?.capabilities).toMatchObject({ images: true, pdf: false });
+  });
+
+  it("fills missing K3.1 Pro capabilities from the external catalog without inflating curated limits", async () => {
+    await seedCatalog("kimi-code-plan-cn", {
+      "k3.1-pro": { context_window: 1_048_576, max_output_tokens: 1_048_576, capabilities: { thinking: true, effort: ["low", "high", "max"], images: true } },
+    });
+    const p = (await alice.providers.createProvider({ scope: ProviderScope.PERSONAL, presetId: "kimi-code", apiKey: USER_KEY })).provider!;
+    await pointAtMock(p.id);
+    up.enqueue({ json: { data: [{ id: "k3.1-pro" }] } });
+    await alice.providers.discoverModels({ providerId: p.id });
+    const added = (await alice.providers.addModel({ providerId: p.id, upstreamModel: "k3.1-pro" })).model!;
+    expect(added).toMatchObject({ contextWindow: 1_000_000n, maxOutputTokens: 128_000n, defaultEffort: Effort.HIGH });
+    expect((await findModel(added.id))?.capabilities).toMatchObject({ images: true, pdf: false });
+
+    up.reset();
+    up.enqueue({ sse: anthropicThinkingText });
+    for await (const _ of alice.gateway.streamMessage({
+      model: added.id,
+      maxTokens: 100,
+      messages: [{ role: Role.USER, content: [{ block: { case: "image", value: { mediaType: "image/png", data: Buffer.from("iVBORw==", "base64") } } }, { block: { case: "text", value: { text: "what is shown?" } } }] }],
+    })) {
+      // Drain the real gateway stream.
+    }
+    const sent = up.requests[0]!;
+    expect(sent.url).toBe("/v1/messages");
+    expect(JSON.stringify(sent.body)).toContain('"type":"image"');
   });
 
   it("keeps the platform Kimi highspeed context and output limits", async () => {
     const p = (await alice.providers.createProvider({ scope: ProviderScope.PERSONAL, presetId: "moonshot", apiKey: USER_KEY })).provider!;
+    await pointAtMock(p.id);
+    up.enqueue({ json: { data: [] } });
     await alice.providers.discoverModels({ providerId: p.id });
     const added = (await alice.providers.addModel({ providerId: p.id, upstreamModel: "kimi-k3.1-pro-highspeed" })).model!;
     expect(added).toMatchObject({ contextWindow: 1_000_000n, maxOutputTokens: 128_000n, efforts: [Effort.LOW, Effort.HIGH, Effort.MAX], defaultEffort: Effort.MAX });
   });
 
-  it("offers the curated models of a preset without a model list, without calling the service", async () => {
+  it("offers curated models when a preset has no model list", async () => {
     const p = (await alice.providers.createProvider({ scope: ProviderScope.PERSONAL, presetId: "moonshot", apiKey: USER_KEY })).provider!;
+    await pointAtMock(p.id);
+    up.enqueue({ status: 404, json: {} });
     const d = await alice.providers.discoverModels({ providerId: p.id });
     expect(d.models.map((m) => m.upstreamModel)).toEqual(expect.arrayContaining(["kimi-k3.1-pro", "kimi-k3"]));
     expect(d.models.find((m) => m.upstreamModel === "kimi-k3.1-pro")?.contextWindow).toBe(1_000_000n);
     await alice.providers.addModel({ providerId: p.id, upstreamModel: "kimi-k3.1-pro" });
+    up.enqueue({ status: 404, json: {} });
     const again = await alice.providers.discoverModels({ providerId: p.id });
     expect(again.models.find((m) => m.upstreamModel === "kimi-k3.1-pro")?.modelIds).toEqual([`${p.id}/kimi-k3.1-pro`]);
-    expect(up.requests).toHaveLength(0);
+    expect(up.requests).toHaveLength(2);
   });
 
   it("connects a local preset globally with private network access, and tests it", async () => {

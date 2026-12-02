@@ -280,7 +280,7 @@ const LOCAL_AND_API_PRESETS: readonly ProviderPreset[] = [
     key_url: "https://www.kimi.com/code/console",
     default_models: KIMI_CODE_MODELS,
     icon: "kimi",
-    discovers_models: false,
+    discovers_models: true,
     billing: "plan",
   },
   {
@@ -295,7 +295,7 @@ const LOCAL_AND_API_PRESETS: readonly ProviderPreset[] = [
     key_url: "https://www.kimi.ai/code/console",
     default_models: KIMI_CODE_MODELS,
     icon: "kimi",
-    discovers_models: false,
+    discovers_models: true,
     billing: "plan",
   },
   {
@@ -309,7 +309,7 @@ const LOCAL_AND_API_PRESETS: readonly ProviderPreset[] = [
     docs_url: "https://platform.kimi.ai/docs/guide/start-using-kimi-api",
     default_models: KIMI_PLATFORM_MODELS.map((m) => ({ ...m, pricing: KIMI_PLATFORM_PRICES[m.upstream_model] })),
     icon: "moonshot",
-    discovers_models: false,
+    discovers_models: true,
   },
   {
     id: "moonshot-cn",
@@ -323,7 +323,7 @@ const LOCAL_AND_API_PRESETS: readonly ProviderPreset[] = [
     key_url: "https://platform.kimi.com/console/api-keys",
     default_models: KIMI_PLATFORM_MODELS,
     icon: "moonshot",
-    discovers_models: false,
+    discovers_models: true,
   },
   {
     id: "zai",
@@ -340,7 +340,7 @@ const LOCAL_AND_API_PRESETS: readonly ProviderPreset[] = [
       { upstream_model: "glm-5.3-flash", display_name: "GLM-5.3 Flash", pricing: { input: 0.15, output: 0.5, cache_read: 0.03 } },
     ],
     icon: "zai",
-    discovers_models: false,
+    discovers_models: true,
   },
   {
     id: "zai-coding",
@@ -356,7 +356,7 @@ const LOCAL_AND_API_PRESETS: readonly ProviderPreset[] = [
       { upstream_model: "glm-5.3-flash", display_name: "GLM-5.3 Flash" },
     ],
     icon: "zai",
-    discovers_models: false,
+    discovers_models: true,
     billing: "plan",
   },
   {
@@ -406,7 +406,7 @@ const LOCAL_AND_API_PRESETS: readonly ProviderPreset[] = [
       { upstream_model: "grok-build-0.1", display_name: "Grok Build 0.1", pricing: { input: 1, output: 2, cache_read: 0.2, long_context: { above_tokens: 200_000, input: 2, output: 4, cache_read: 0.4 } } },
     ],
     icon: "xai",
-    discovers_models: false,
+    discovers_models: true,
   },
   {
     id: "ollama",
@@ -588,6 +588,25 @@ export const PRICE_CATALOG_PROVIDERS: Readonly<Record<string, string>> = {
   zai: "zai",
   gemini: "google",
   xai: "xai",
+};
+
+/** Model metadata from the same external document. Separate from prices: plans, China and cloud platforms still get no catalog prices. */
+export const METADATA_CATALOG_PROVIDERS: Readonly<Record<string, string>> = {
+  openrouter: "openrouter",
+  anthropic: "anthropic",
+  openai: "openai",
+  "kimi-code": "kimi-code-plan-cn",
+  "kimi-code-global": "kimi-code-plan-global",
+  moonshot: "moonshotai",
+  "moonshot-cn": "moonshotai-cn",
+  zai: "zai",
+  "zai-coding": "zai",
+  deepseek: "deepseek",
+  gemini: "google",
+  xai: "xai",
+  bedrock: "anthropic",
+  "vertex-anthropic": "anthropic",
+  "foundry-anthropic": "anthropic",
 };
 
 /** The catalog provider that speaks for a stored provider, if any. */
