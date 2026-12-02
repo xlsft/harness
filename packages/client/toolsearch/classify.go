@@ -30,6 +30,8 @@ var builtinTiers = map[string]Tier{
 	"TodoWrite": Always, "AskUserQuestion": Always, "EnterPlanMode": Always, "ExitPlanMode": Always, "WrapUp": Always,
 	// Agents and skills; Advisor exists only when the user configured an advisor model.
 	"Agent": Always, "Skill": Always, "Advisor": Always,
+	// Handing a file to the user needs no tool search first.
+	"SendUserFile": Always,
 	// The loader itself.
 	Name: Always,
 
@@ -44,7 +46,7 @@ var builtinTiers = map[string]Tier{
 	// Plan mode helpers and reviews.
 	"ReportFindings": Deferred, "MarkChapter": Deferred,
 	// Reaching the user.
-	"PushNotification": Deferred, "SendUserFile": Deferred, "Show": Deferred, "ReadNotifications": Deferred,
+	"PushNotification": Deferred, "Show": Deferred, "ReadNotifications": Deferred,
 	"OpenInEditor": Deferred, "RevealPath": Deferred, "KeepAwake": Deferred, "Visual": Deferred,
 	// The user's library: memory, knowledge, issues, documents, artifacts.
 	"Memory": Deferred, "KnowledgeSearch": Deferred, "KnowledgeRead": Deferred, "Issues": Deferred,
@@ -68,7 +70,7 @@ var builtinTiers = map[string]Tier{
 	"BrowserNavigate": Deferred, "BrowserSnapshot": Deferred, "BrowserClick": Deferred, "BrowserType": Deferred,
 	"BrowserKey": Deferred, "BrowserScroll": Deferred, "BrowserWait": Deferred, "BrowserScreenshot": Deferred,
 	"BrowserTabs": Deferred, "BrowserEval": Deferred, "BrowserConsole": Deferred, "BrowserNetwork": Deferred,
-	"BrowserRecord": Deferred,
+	"BrowserRecord":     Deferred,
 	"EditorDiagnostics": Deferred, "ImageGenerate": Deferred,
 	"ProjectStatus": Deferred, "ProjectFinish": Deferred, "ProjectWorkerStart": Deferred, "ProjectWorkerMerge": Deferred,
 	"SimulatorList": Deferred, "SimulatorBoot": Deferred, "SimulatorButton": Deferred, "SimulatorInstall": Deferred,

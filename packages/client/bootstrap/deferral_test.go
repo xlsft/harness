@@ -161,7 +161,7 @@ func TestDeferredBuiltinToolsEndToEnd(t *testing.T) {
 	})
 	s := e.open(t, "")
 	before := s.ToolNames()
-	if slices.Contains(before, "TaskInput") || slices.Contains(before, "ListAgents") || !slices.Contains(before, toolsearch.Name) || !slices.Contains(before, "Read") {
+	if slices.Contains(before, "TaskInput") || slices.Contains(before, "ListAgents") || !slices.Contains(before, toolsearch.Name) || !slices.Contains(before, "Read") || !slices.Contains(before, "SendUserFile") {
 		t.Fatalf("tools before loading = %v", before)
 	}
 	res := s.Agent.RunTurn(context.Background(), []llm.ContentBlock{llm.TextBlock("go")})
@@ -170,8 +170,15 @@ func TestDeferredBuiltinToolsEndToEnd(t *testing.T) {
 	}
 	reqs := e.srv.Requests()
 	first, second, third := reqToolNames(reqs[0]), reqToolNames(reqs[1]), reqToolNames(reqs[2])
+	sendFile := slices.IndexFunc(reqs[0].Tools, func(d llm.ToolDef) bool { return d.Name == "SendUserFile" })
+	if sendFile < 0 || len(reqs[0].Tools[sendFile].InputSchema) == 0 || !strings.Contains(reqs[0].Tools[sendFile].Description, "Hands files to the user") {
+		t.Fatalf("SendUserFile must have its full definition in the first request: %+v", reqs[0].Tools)
+	}
 	if txt := requestText(reqs[0]); !strings.Contains(txt, "\nTaskInput: ") || !strings.Contains(txt, "ToolSearch") {
 		t.Fatalf("deferred listing missing from the first request: %q", txt)
+	}
+	if txt := requestText(reqs[0]); strings.Contains(txt, "\nSendUserFile: ") {
+		t.Fatalf("always-loaded SendUserFile is still in the deferred listing: %q", txt)
 	}
 	// Loading appends: the earlier list is a prefix of the next one.
 	if !slices.Equal(second[:len(first)], first) || second[len(second)-1] != "TaskInput" {

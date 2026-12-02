@@ -12,13 +12,13 @@ The classification is one table, `builtinTiers` in `packages/client/toolsearch/c
 
 - **Always loaded**: the core coding set and what nearly every session or turn uses, plus what the system prompt
   steers to in ordinary work: Read, Write, Edit, MultiEdit, Glob, Grep, Bash, PowerShell, TaskOutput, TaskStop, Wait,
-  Monitor, WebFetch, WebSearch, TodoWrite, AskUserQuestion, EnterPlanMode, ExitPlanMode, WrapUp, Agent, Skill, Advisor
-  (present only when the user configured an advisor model) and ToolSearch itself.
+  Monitor, WebFetch, WebSearch, TodoWrite, AskUserQuestion, EnterPlanMode, ExitPlanMode, WrapUp, SendUserFile, Agent,
+  Skill, Advisor (present only when the user configured an advisor model) and ToolSearch itself.
 - **Deferred**: tools for one kind of task: LSP, LS, notebooks; agents beyond starting one (SendMessage, ListAgents,
   TaskInput, Workflow, the task graph); moving the session (worktrees, ChangeDirectory, RequestDirectory, ProposeBranch,
-  SyncWithBase); ReportFindings, MarkChapter; reaching the user (PushNotification, SendUserFile, Show, Visual,
-  ReadNotifications, OpenInEditor, RevealPath, KeepAwake); the library (Memory, Knowledge, Issues, documents,
-  ArtifactPublish); pull requests and CI; schedules; other sessions; session settings and preferences; terminal panes;
+  SyncWithBase); ReportFindings, MarkChapter; reaching the user (PushNotification, Show, Visual, ReadNotifications,
+  OpenInEditor, RevealPath, KeepAwake); the library (Memory, Knowledge, Issues, documents, ArtifactPublish); pull
+  requests and CI; schedules; other sessions; session settings and preferences; terminal panes;
   previews; the browser; computer use; MCP resources.
 - A tool the table does not name is always loaded, so a new tool is never hidden by accident.
   `TestEveryBundleToolIsClassified` fails until a tool added to `packages/core/prompts/tools` is put in a tier on
@@ -121,11 +121,11 @@ adds):
 
 | | tools offered | system tools (tokens) |
 |---|---|---|
-| deferral off | 71 | 30,654 |
-| deferral on | 21 | 12,653 (18,333 held back; the listing is about 1,439 once) |
+| deferral off | 71 | 31,677 |
+| deferral on | 22 | 13,205 (18,812 held back; the listing is about 1,423 once) |
 
 The desktop app's extra tools (13 browser, 12 computer use, 5 terminal, 4 preview) are all deferred, so its always-loaded
-set is the same 21 tools: about 12.6K tokens per request instead of the measured 36K.
+set is the same 22 tools: about 13.2K tokens per request instead of the measured 36K.
 
 ## Not done
 
