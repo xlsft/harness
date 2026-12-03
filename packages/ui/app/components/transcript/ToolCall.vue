@@ -9,6 +9,7 @@ import type { ToolItem } from '~/lib/session/types'
 const props = withDefaults(defineProps<{ tool: ToolItem, sessionId: string, headless?: boolean }>(), { headless: false })
 const store = useSessionStore()
 const { show } = useShow()
+const openLink = useSessionLinks()
 const now = useNow()
 const t = computed(() => props.tool)
 // Bash: open while the command runs, folded once it is done, unless the user toggled it.
@@ -397,6 +398,7 @@ v-for="(line, i) in outputLines"
         target="_blank"
         rel="noopener"
         class="group flex min-w-0 items-center gap-2 px-1.5 py-[3px] text-toned hover:bg-raised"
+        @click="openLink($event, r.url)"
       >
         <img
           v-if="!noIcon[host(r.url) ?? '']"

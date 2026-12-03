@@ -15,6 +15,7 @@ const props = withDefaults(defineProps<{
 
 const hover = ref(false)
 const first = computed(() => props.links[0]!)
+const openLink = useSessionLinks()
 </script>
 
 <template>
@@ -22,6 +23,7 @@ const first = computed(() => props.links[0]!)
     v-if="variant === 'og'"
     :href="first.url"
     class="flex w-[480px] max-w-full flex-col border border-default bg-surface text-toned"
+    @click="openLink($event, first.url)"
   >
     <div
       role="img"
@@ -58,6 +60,7 @@ const first = computed(() => props.links[0]!)
       :key="l.url"
       :href="l.url"
       class="flex items-center gap-2.5 border border-default bg-surface px-2.5 py-2 text-toned hover:bg-hover"
+      @click="openLink($event, l.url)"
     >
       <span class="flex size-7 shrink-0 items-center justify-center bg-raised text-[12px] text-strong">{{ l.favicon ?? l.title[0] }}</span>
       <span class="flex min-w-0 flex-1 flex-col"><span class="truncate text-[12.5px] text-strong">{{ l.title }}</span><span class="text-[11px] text-muted">{{ l.site }}</span></span>
@@ -77,6 +80,7 @@ const first = computed(() => props.links[0]!)
       :href="first.url"
       class="text-accent underline underline-offset-[3px]"
       :class="hover ? 'bg-accent/15' : ''"
+      @click="openLink($event, first.url)"
       @mouseenter="hover = true"
       @mouseleave="hover = false"
       @focus="hover = true"

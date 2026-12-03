@@ -78,6 +78,10 @@ export class ConnectBrowserApi implements BrowserApi {
     return conn
   }
 
+  async openUrl(sessionId: string, url: string) {
+    await this.client.openBrowser({ sessionId, url })
+  }
+
   async listTabs(sessionId: string) {
     return stateView((await this.client.listBrowserTabs({ sessionId })).state)
   }
