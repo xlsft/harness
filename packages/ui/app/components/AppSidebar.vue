@@ -4,13 +4,25 @@
 // Sub-sessions (forks) are listed under their parent with an └ connector; a parent row folds them (▾/▸).
 import { isDesktop } from '~/lib/desktop'
 import type { SessionState } from '~/lib/session/types'
-import { groupSessions, limitTree, sessionTree } from '~/lib/session/tree'
+import { groupSessions, limitTree, sessionTree, type HistoryGrouping } from '~/lib/session/tree'
 
 const store = useSessionStore()
 const route = useRoute()
 const collapsed = useState('sidebar-collapsed', () => false)
 const open = useState('sidebar-open', () => false)
 const expanded = ref<Record<string, boolean>>({})
+const GROUPING_KEY = 'harness.historyGrouping.v1'
+const grouping = ref<HistoryGrouping>('directory')
+if (import.meta.client) {
+  const saved = localStorage.getItem(GROUPING_KEY)
+  if (saved === 'directory' || saved === 'project' || saved === 'none') grouping.value = saved
+}
+watch(grouping, v => localStorage.setItem(GROUPING_KEY, v))
+const GROUPING_OPTIONS = [
+  { value: 'directory', label: tt('Directory') },
+  { value: 'project', label: tt('Project') },
+  { value: 'none', label: tt('None') }
+]
 
 const VISIBLE = 5
 
@@ -23,7 +35,7 @@ function toggleFold(id: string) {
 const pinned = computed(() => store.sessionList.filter(s => s.meta.pinned))
 const pinnedRows = computed(() => sessionTree(pinned.value, folded.value))
 
-const groups = computed(() => groupSessions(store.sessionList.filter(s => !s.meta.pinned)).map(({ key, name, chats, sessions }) => {
+const groups = computed(() => groupSessions(store.sessionList.filter(s => !s.meta.pinned), grouping.value).map(({ key, name, chats, sessions }) => {
   // Folder for "+": the latest local session's, or its main checkout when it ran in a worktree (sessions of
   // other machines name folders over there; a group of only those has no "+"). Chats' "+" starts without one.
   const local = chats ? undefined : sessions.find(s => !s.meta.remote)
@@ -34,7 +46,7 @@ const groups = computed(() => groupSessions(store.sessionList.filter(s => !s.met
     key,
     name,
     chats,
-    cwd: local ? local.meta.worktree?.repositoryPath || local.meta.cwd : '',
+    cwd: local ? (grouping.value === 'directory' ? local.meta.cwd : local.meta.worktree?.repositoryPath || local.meta.cwd) : '',
     rows: shown.rows,
     more: shown.more
   }
@@ -246,12 +258,25 @@ function openMore(to: string) {
     </div>
 
     <div class="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-[5px] py-[11px]">
+      <div class="flex items-center gap-2 px-[9px] pb-1 text-muted">
+        <span class="text-[11px]">{{ tt('Group sessions by') }}</span>
+        <span class="flex-1" />
+        <HSelect
+          v-model="grouping"
+          class="w-[112px]"
+          :aria-label="tt('Group sessions by')"
+          :options="GROUPING_OPTIONS"
+        />
+      </div>
       <section
         v-for="g in sections"
         :key="g.key"
         class="flex flex-col"
       >
-        <div class="group/head flex items-center gap-1 px-[9px] pb-1 text-muted">
+        <div
+          v-if="g.name"
+          class="group/head flex items-center gap-1 px-[9px] pb-1 text-muted"
+        >
           <HIcon
             v-if="'pin' in g"
             name="pin"

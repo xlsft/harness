@@ -23,7 +23,7 @@ describe('sessions without a folder', () => {
       s('a2', { cwd: '/w/app/.harness/worktrees/x', worktree: { path: '/w/app/.harness/worktrees/x', branch: 'harness/x', baseRef: 'main', repositoryPath: '/w/app' } }),
       s('c2', { cwd: '/h/.harness/chats/c2', noFolder: true, parentId: 'c1' })
     ]
-    const groups = groupSessions(list)
+    const groups = groupSessions(list, 'project')
     expect(names(groups)).toEqual([`${CHATS_GROUP}: c1 c2`, 'app: a a2', 'Chats: b'])
     expect(groups[0]!.chats).toBe(true)
     expect(new Set(groups.map(g => g.key)).size).toBe(groups.length)
@@ -39,10 +39,31 @@ describe('sessions without a folder', () => {
     ]
     const before = groupSessions(list)
     const after = groupSessions([...list].reverse())
-    expect(before.map(g => g.key)).toEqual(['app', 'middle', 'zeta'])
+    expect(before.map(g => g.name)).toEqual(['app', 'middle', 'zeta'])
     expect(after.map(g => g.key)).toEqual(before.map(g => g.key))
     expect(after[0]!.sessions.map(x => x.meta.id)).toEqual(['a2', 'a1'])
     expect(after[2]!.sessions.map(x => x.meta.id)).toEqual(['z1'])
+  })
+
+  it('separates worktrees in Directory, joins them in Project, and keeps None flat', () => {
+    const main = s('main', { cwd: '/w/app', repo: 'github.com/x/app' })
+    const nested = s('nested', { cwd: '/w/app/.harness/worktrees/x', worktree: { path: '/w/app/.harness/worktrees/x', branch: 'harness/x', baseRef: 'main', repositoryPath: '/w/app' }, parentId: 'main' })
+    const chat = s('chat', { noFolder: true })
+    const list = [main, nested, chat]
+
+    const directory = groupSessions(list, 'directory')
+    expect(directory.find(g => g.key === '/w/app')!.sessions.map(x => x.meta.id)).toEqual(['main'])
+    expect(directory.find(g => g.key === '/w/app/.harness/worktrees/x')!.sessions.map(x => x.meta.id)).toEqual(['nested'])
+    expect(directory.find(g => g.chats)!.sessions.map(x => x.meta.id)).toEqual(['chat'])
+
+    const project = groupSessions(list, 'project')
+    expect(project).toHaveLength(2)
+    expect(project.find(g => g.name === 'app')!.sessions.map(x => x.meta.id)).toEqual(['main', 'nested'])
+
+    const flat = groupSessions(list, 'none')
+    expect(flat).toHaveLength(1)
+    expect(flat[0]!.name).toBe('')
+    expect(flat[0]!.sessions.map(x => x.meta.id)).toEqual(['main', 'nested', 'chat'])
   })
 
   it('are created by the mock transport in a private directory, and forks get their own', async () => {
