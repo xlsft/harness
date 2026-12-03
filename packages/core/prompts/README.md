@@ -148,6 +148,7 @@ exactly `[Request interrupted by user]`, and `interrupted_tool_use` must start w
 |---|---|---|
 | `Read`, `Write`, `Edit`, `Glob`, `Grep` | see `schema.json` | M0 file tools |
 | `Bash` | `command`, `timeout`, `description`, `run_in_background`, `stdin` | background: returns a task id + output file path at once; a foreground command that hits its timeout is moved to the background; completion arrives as `background_task_done` |
+| `MultiRead` | `file_paths` (1–10), shared `offset?`, `limit?`, `pages?` | several known files through Read, in order, each with its own result and error; every path passes its Read permission check before anything is read |
 | `MultiEdit` | `file_path`, `edits[]` (`old_string`, `new_string`, `replace_all`) | several replacements in one file, all or none; each sees the result of the ones before it; the rules of Edit apply |
 | `LS` | `path`, `ignore` | one directory, folders first, sizes in bytes, version control folders left out; at most 1000 entries; read-only, checked as a read of `path` |
 | `TaskStop` | `task_id` | stops a background task, or an agent by its id |

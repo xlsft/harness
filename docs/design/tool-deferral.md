@@ -11,7 +11,7 @@ built-in tools; there is one mechanism, not two.
 The classification is one table, `builtinTiers` in `packages/client/toolsearch/classify.go`.
 
 - **Always loaded**: the core coding set and what nearly every session or turn uses, plus what the system prompt
-  steers to in ordinary work: Read, Write, Edit, MultiEdit, Glob, Grep, Bash, PowerShell, TaskOutput, TaskStop, Wait,
+  steers to in ordinary work: Read, MultiRead, Write, Edit, MultiEdit, Glob, Grep, Bash, PowerShell, TaskOutput, TaskStop, Wait,
   Monitor, WebFetch, WebSearch, TodoWrite, AskUserQuestion, EnterPlanMode, ExitPlanMode, WrapUp, SendUserFile, Agent,
   Skill, Advisor (present only when the user configured an advisor model) and ToolSearch itself.
 - **Deferred**: tools for one kind of task: LSP, LS, notebooks; agents beyond starting one (SendMessage, ListAgents,
@@ -116,16 +116,16 @@ later.)
 
 `go test ./bootstrap -run TestDeferralTokenSavings -v` opens a new session against the fake gateway with the real
 prompt bundle (`packages/core/prompts`) and reads the context breakdown, once with the setting off and once on. The
-test session registers 71 built-in tools (no browser, computer use, terminal or preview hosts, which the desktop app
+test session registers 72 built-in tools (no browser, computer use, terminal or preview hosts, which the desktop app
 adds):
 
 | | tools offered | system tools (tokens) |
 |---|---|---|
-| deferral off | 71 | 31,677 |
-| deferral on | 22 | 13,205 (18,812 held back; the listing is about 1,423 once) |
+| deferral off | 72 | 32,237 |
+| deferral on | 23 | 13,765 (18,812 held back; the listing is about 1,423 once) |
 
 The desktop app's extra tools (13 browser, 12 computer use, 5 terminal, 4 preview) are all deferred, so its always-loaded
-set is the same 22 tools: about 13.2K tokens per request instead of the measured 36K.
+set is the same 23 tools: about 13.8K tokens per request instead of the measured 36K.
 
 ## Not done
 

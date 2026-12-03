@@ -20,7 +20,7 @@ const (
 // never. TestEveryBundleToolIsClassified keeps this table complete.
 var builtinTiers = map[string]Tier{
 	// Files, search and commands.
-	"Read": Always, "Write": Always, "Edit": Always, "MultiEdit": Always, "Glob": Always, "Grep": Always,
+	"Read": Always, "MultiRead": Always, "Write": Always, "Edit": Always, "MultiEdit": Always, "Glob": Always, "Grep": Always,
 	"Bash": Always, "PowerShell": Always,
 	// Background work the system prompt steers to.
 	"TaskOutput": Always, "TaskStop": Always, "Wait": Always, "Monitor": Always,

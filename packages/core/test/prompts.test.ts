@@ -45,6 +45,19 @@ describe("background task policy", () => {
   });
 });
 
+describe("multi-file tools", () => {
+  it("teaches batched reads and atomic edits in every model family", () => {
+    for (const model of ["some-model", "gpt-x"]) {
+      const b = buildBundle(resolvePromptFiles(PROMPTS, [model]), model);
+      const policy = b.system.find((s) => s.id === "tool_policy") as { text: string };
+      expect(policy.text).toContain("Use MultiRead for known files");
+      expect(policy.text).toContain("MultiEdit for an atomic set of replacements");
+      expect(b.tools.MultiRead!.description).toMatch(/up to 10 files/);
+      expect(b.tools.MultiEdit!.description).toMatch(/all of them land or the file stays as it was/);
+    }
+  });
+});
+
 describe("bundle builder", () => {
   it("builds the shipped bundle with all M0 + M1 sections and tools", () => {
     const b = buildBundle(resolvePromptFiles(PROMPTS, ["claude-sonnet"]), "claude-sonnet");
@@ -54,7 +67,7 @@ describe("bundle builder", () => {
       "BrowserScreenshot", "BrowserScroll", "BrowserSnapshot", "BrowserTabs", "BrowserType", "BrowserWait", "ChangeDirectory", "ComputerAccess", "ComputerActivate",
       "ComputerApps", "ComputerBatch", "ComputerClick", "ComputerDrag", "ComputerFind", "ComputerKey", "ComputerMenu", "ComputerScreenshot", "ComputerScroll",
       "ComputerType", "DemoRecording", "DemoSkillSave", "DocumentEdit", "DocumentRead", "Edit", "EditorDiagnostics", "EnterPlanMode", "EnterWorktree", "ExitPlanMode", "ExitWorktree", "Glob", "Grep", "ImageGenerate", "Issues", "KeepAwake",
-      "KnowledgeRead", "KnowledgeSearch", "LS", "LSP", "ListAgents", "ListMcpResources", "MarkChapter", "McpAuthenticate", "Memory", "Monitor", "MultiEdit", "NotebookEdit",
+      "KnowledgeRead", "KnowledgeSearch", "LS", "LSP", "ListAgents", "ListMcpResources", "MarkChapter", "McpAuthenticate", "Memory", "Monitor", "MultiEdit", "MultiRead", "NotebookEdit",
       "NotebookRun", "OpenInEditor", "PowerShell", "PrAutoMerge", "PrBind", "PrMonitor", "PrStatus", "PrUnbind", "PreviewList", "PreviewLogs", "PreviewStart", "PreviewStop",
       "ProjectFinish", "ProjectStatus", "ProjectWorkerMerge", "ProjectWorkerStart", "ProposeBranch", "PushNotification", "Read", "ReadMcpResource", "ReadNotifications", "ReportFindings", "RequestDirectory", "RevealPath", "ScheduleCancel", "ScheduleList", "ScheduleWakeup", "SendMessage",
       "SendUserFile", "SessionArchive", "SessionDismiss", "SessionHandoff", "SessionList", "SessionSend", "SessionSetEffort", "SessionSetMode", "SessionSetModel", "SessionSetTitle", "SessionStart", "SettingsGet",
@@ -203,6 +216,11 @@ describe("bundle builder", () => {
       expect(t.input_schema.type).toBe("object");
     }
     expect(props("Read")).toEqual(["file_path", "offset", "limit", "pages", "description"]);
+    expect(props("MultiRead")).toEqual(["file_paths", "offset", "limit", "pages", "description"]);
+    expect(b.tools.MultiRead!.input_schema.required).toEqual(["file_paths", "description"]);
+    const paths = (b.tools.MultiRead!.input_schema.properties as any).file_paths;
+    expect(paths.minItems).toBe(1);
+    expect(paths.maxItems).toBe(10);
     expect(props("Write")).toEqual(["file_path", "content", "description"]);
     expect(props("Edit")).toEqual(["file_path", "old_string", "new_string", "replace_all", "description"]);
     expect(props("Bash")).toEqual(["command", "timeout", "description", "stdin", "run_in_background", "run_outside_sandbox"]);

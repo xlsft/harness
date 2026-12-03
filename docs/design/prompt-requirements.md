@@ -33,7 +33,7 @@ What the bundle covers today, and what it deliberately leaves out.
 | Tools: Advisor, advisor | `tools/Advisor/`, `reminders/advisor.md` | written |
 | Tools: BrowserRecord | `tools/BrowserRecord/` | written |
 | Pull requests: PrStatus, PrBind, PrUnbind, PrMonitor, PrAutoMerge | `tools/Pr*/`, `reminders/pr_*.md` | written |
-| Tools: MultiEdit, LS, TaskInput, BrowserRecord | `tools/<Name>/` | written |
+| Tools: MultiEdit, MultiRead, LS, TaskInput, BrowserRecord | `tools/<Name>/` | written |
 | Skills: Skill, skills_listing, skill_invoked, command_init, command_code_review, command_deep_research, command_orchestrate, command_interview, command_recap, command_workflow | `tools/Skill/`, `reminders/` | written |
 | Tools: Read, Write, Edit, Glob, Grep, Bash, TaskStop, TaskOutput, Wait, TodoWrite, AskUserQuestion, EnterPlanMode, ExitPlanMode, WrapUp, SettingsGet, SettingsSet, OpenInEditor, RevealPath, KeepAwake, SessionSetModel, SessionSetEffort, SessionSetMode, SessionSetTitle | `tools/<Name>/` | written |
 | MCP: ToolSearch, the per-server authenticate tool (`McpAuthenticate`) | `tools/ToolSearch/`, `tools/McpAuthenticate/` | written |
@@ -119,10 +119,10 @@ Needed later, not written yet (they arrive with their tools; see `docs/PLAN.md` 
 
 ### 2.5 Tool policy (`tool_policy`)
 
-1. TOOL-1. Prefer the dedicated tools when one fits (Read, Edit, Write, Glob, Grep); Bash is for running programs, builds, tests, git and package managers. Shell reading, searching and editing are acceptable when the `auto_mode` reminder allows them or no dedicated tool can do the job. Why: dedicated tools keep read-state for safe edits and are easy to review; but strong models work well, and faster, through the shell, so the hard ban is lifted where the classifier already guards actions (as Claude Code does in auto mode).
+1. TOOL-1. Prefer the dedicated tools when one fits (Read, MultiRead, Edit, MultiEdit, Write, Glob, Grep); Bash is for running programs, builds, tests, git and package managers. Shell reading, searching and editing are acceptable when the `auto_mode` reminder allows them or no dedicated tool can do the job. Why: dedicated tools keep read-state for safe edits and are easy to review; but strong models work well, and faster, through the shell, so the hard ban is lifted where the classifier already guards actions (as Claude Code does in auto mode). MultiRead batches known paths; MultiEdit makes one atomic change in one file.
 2. TOOL-2. All file paths given to tools are absolute. Why: relative paths are rejected and ambiguous after `cd`.
 3. TOOL-3. Read a file before editing or overwriting it. Why: the client enforces it, and blind edits destroy changes.
-4. TOOL-4. Independent calls go in one response so they run together; dependent calls run in order. Why: parallel reads cut latency; dependent calls need real inputs.
+4. TOOL-4. Independent calls go in one response so they run together; dependent calls run in order. Use MultiRead for known files that need the same window and MultiEdit for an atomic set of replacements in one file instead of separate Read/Edit calls. Why: parallel reads cut latency; dependent calls need real inputs, and batches avoid extra model requests.
 5. TOOL-5. A denied call means the user said no: do not repeat it unchanged. Think about why and adjust, or ask. Why: retrying a denied call is disrespectful and can look like circumvention.
 6. TOOL-6. Each Bash call starts a new shell process. Shell job control (`&`, `jobs`, `kill %1`, `wait`, `fg`) does not survive between calls, and processes started with `&` are not tracked. Use `run_in_background` and stop tasks with TaskStop. If the user asked to stop a server or process at the end, stop it before the final answer and confirm it is gone. `[eval]` Why: weak models started servers with `&` and then could not stop them, leaving stray processes and failing tasks.
 7. TOOL-7. Do not sleep or poll for background work; completion is announced by a reminder. Use TaskOutput only when its result is needed for the current answer; after a visible answer, leave a still-running task for its completion reminder and end the turn. Why: polling burns turns and time.
@@ -148,8 +148,14 @@ Parameter names and schemas stay compatible with the client (`packages/client/to
 3. READ-3. Output lines carry a line-number prefix plus a tab that is not file content. Why: weak models copy the prefix into Edit.
 4. READ-4. Long lines are cut at 2000 characters. Images come back as images; PDFs as documents when the model supports them. Binary files are refused. Why: sets expectations.
 5. READ-5. Directories cannot be read; use Glob or `ls`. Why: common error.
-6. READ-6. Read several files in parallel. Why: latency.
+6. READ-6. Read several known files with MultiRead, or in parallel when they need different windows or tools. Why: latency without sacrificing per-file context.
 7. READ-7. If the user gives a path to a screenshot or image, read it. Why: users paste paths.
+
+### 3.1a MultiRead
+
+1. MREAD-1. Reads 1 to 10 known absolute paths in order through the existing Read implementation, with `offset`/`limit`/PDF `pages` shared across the batch. Why: one call does the work of several without duplicating semantics.
+2. MREAD-2. Every path passes its own Read permission check before any file is read. Filesystem and format errors are reported per file and do not hide successful files; only an all-failed batch is an error. Why: permissions stay atomic while diagnostics stay useful.
+3. MREAD-3. Results start with `--- <path> ---`; line prefixes and image/PDF blocks are Read's own. Why: models must not copy display metadata into edits.
 
 ### 3.2 Write
 
@@ -163,7 +169,12 @@ Parameter names and schemas stay compatible with the client (`packages/client/to
 2. EDIT-2. `old_string` must match exactly, including indentation, without the Read prefix. Why: the most common failure.
 3. EDIT-3. `old_string` must be unique; add a little context or use `replace_all`. Keep `old_string` small (a few lines). Why: big anchors waste tokens and break on whitespace.
 4. EDIT-4. `new_string` must differ. Empty `old_string` on a missing path creates the file. Why: matches client.
-5. EDIT-5. For several changes in one file, use several Edit calls in sequence. Why: each call re-checks state.
+5. EDIT-5. For an atomic set of replacements in one file, use MultiEdit; use separate Edit calls when later choices depend on a fresh read or another tool result. Why: MultiEdit applies every edit or none and preserves their order, while dependent work needs new state.
+
+### 3.3a MultiEdit
+
+1. MEDIT-1. Use it for several replacements in one file as one change: every edit lands or the file stays untouched. Each edit sees the previous edits' result; it never creates files. Why: fewer tool calls without losing atomicity.
+2. MEDIT-2. Read first and use exact text without line-number prefixes. `old_string` is unique unless `replace_all`; a later edit must not search for text an earlier one replaced. Any failure names the edit and writes nothing. Why: matches client enforcement and prevents partial refactors.
 
 ### 3.4 Glob
 

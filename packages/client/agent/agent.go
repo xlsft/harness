@@ -1514,10 +1514,29 @@ func (a *Agent) executeTools(ctx context.Context, uses []llm.ContentBlock, ratio
 				continue
 			}
 			if a.cfg.Skills != nil {
-				a.cfg.Skills.NoteFile(req.FilePath)
+				if len(hinted.FilePaths) > 0 {
+					for _, p := range hinted.FilePaths {
+						a.cfg.Skills.NoteFile(p)
+					}
+				} else {
+					a.cfg.Skills.NoteFile(req.FilePath)
+				}
 			}
-			d := a.cfg.Permissions.Check(ctx, req)
-			if d.ResolvedBy == "hook" && len(d.UpdatedInput) > 0 {
+			var d permissions.Decision
+			if len(hinted.FilePaths) > 0 {
+				for _, p := range hinted.FilePaths {
+					pathReq := req
+					pathReq.FilePath = p
+					pathReq.Input, _ = json.Marshal(map[string]string{"file_path": p})
+					d = a.cfg.Permissions.Check(ctx, pathReq)
+					if d.Behavior != permissions.Allow {
+						break
+					}
+				}
+			} else {
+				d = a.cfg.Permissions.Check(ctx, req)
+			}
+			if d.ResolvedBy == "hook" && len(d.UpdatedInput) > 0 && len(hinted.FilePaths) == 0 {
 				// A PermissionRequest hook rewrote the input: the rules judge what will really run, and a deny rule stands.
 				u.Input = d.UpdatedInput
 				uses[idx].Input = d.UpdatedInput
@@ -1551,6 +1570,10 @@ func (a *Agent) executeTools(ctx context.Context, uses []llm.ContentBlock, ratio
 			}
 			in := u.Input
 			if len(d.UpdatedInput) > 0 {
+				if len(hinted.FilePaths) > 0 {
+					setResult(idx, tools.ErrorResult("The approval changed a path, which MultiRead cannot apply. Approve the original paths, then call it again."), "")
+					continue
+				}
 				if hinted.CheckAs != "" {
 					// The approver saw (and may have edited) the input of the other tool, not of this call.
 					if !sameCheckedInput(req.Input, d.UpdatedInput) {

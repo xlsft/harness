@@ -39,6 +39,7 @@ export function toolIcon(t: ToolItem): IconName {
     case 'PreviewList':
     case 'PreviewLogs': return 'term'
     case 'Read':
+    case 'MultiRead':
     case 'DocumentRead': return 'file'
     case 'ImageGenerate': return 'image'
     case 'EnterWorktree':
@@ -126,6 +127,7 @@ export function toolTarget(t: ToolItem): string {
     case 'Bash':
     case 'PowerShell': return String(i.command ?? t.summary)
     case 'Read':
+    case 'MultiRead': return Array.isArray(i.file_paths) ? i.file_paths.join(', ') : t.summary
     case 'DocumentRead':
     case 'DocumentEdit':
     case 'ImageGenerate':

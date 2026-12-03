@@ -71,6 +71,8 @@ type ModelHider interface {
 type PermissionHints struct {
 	// URL is the page the call acts on or loads ("" when there is none).
 	URL string
+	// FilePaths asks the agent to run the permission check for every path before the call starts (MultiRead).
+	FilePaths []string
 	// Sensitive, when set, says why only the user may approve the call (typing into a password field...).
 	Sensitive string
 	// CheckAs, when set, is the tool whose check applies, because that is what the call amounts to: "Bash" for
@@ -377,7 +379,7 @@ func NewRegistry(ts ...Tool) *Registry {
 // Default returns the built-in tool set. Only tools the prompt bundle
 // defines are exposed to the model.
 func Default() *Registry {
-	return NewRegistry(&Bash{}, &PowerShell{}, &Glob{}, &Grep{}, &Read{}, &Edit{}, &Write{},
+	return NewRegistry(&Bash{}, &PowerShell{}, &Glob{}, &Grep{}, &Read{}, &MultiRead{}, &Edit{}, &Write{},
 		&AskUserQuestion{}, &EnterPlanMode{}, &ExitPlanMode{}, &TodoWrite{}, &WrapUp{}, &TaskStop{}, &TaskOutput{}, &Wait{}, &Show{}, &Visual{}, &EnterWorktree{}, &ExitWorktree{}, &ChangeDirectory{}, &RequestDirectory{}, &ProposeBranch{}, &SyncWithBase{}, &Agent{}, &SendMessage{}, &ListAgents{}, &Workflow{}, &Monitor{}, &NotebookEdit{}, &NotebookRun{}, &DocumentRead{}, &DocumentEdit{}, &PushNotification{}, &ReadNotifications{}, &SendUserFile{}, &ReportFindings{}, &Skill{}, &SettingsGet{}, &SettingsSet{}, &OpenInEditor{}, &RevealPath{}, &KeepAwake{}, &SessionSetModel{}, &SessionSetEffort{}, &SessionSetMode{}, &SessionSetTitle{}, &MultiEdit{}, &LS{}, &TaskInput{})
 }
 
