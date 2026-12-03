@@ -32,6 +32,19 @@ describe("pull request comment marker", () => {
   });
 });
 
+describe("background task policy", () => {
+  it("uses TaskOutput only for a result needed now, in every model family", () => {
+    for (const model of ["some-model", "gpt-x"]) {
+      const b = buildBundle(resolvePromptFiles(PROMPTS, [model]), model);
+      const requiredNow = "Use TaskOutput only when its result is needed for the current answer";
+      const policy = b.system.find((s) => s.id === "tool_policy") as { text: string };
+      expect(policy.text).toContain(requiredNow);
+      expect(b.tools.Bash!.description).toMatch(/use TaskOutput only when its result is needed for the current answer/i);
+      expect(b.tools.TaskOutput!.description).toMatch(/end the turn instead of polling a still-running task/);
+    }
+  });
+});
+
 describe("bundle builder", () => {
   it("builds the shipped bundle with all M0 + M1 sections and tools", () => {
     const b = buildBundle(resolvePromptFiles(PROMPTS, ["claude-sonnet"]), "claude-sonnet");

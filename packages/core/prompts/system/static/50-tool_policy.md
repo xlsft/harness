@@ -25,7 +25,7 @@ Use Bash for running programs: builds, tests, git, package managers, servers. Sh
 - Every Bash call starts a new shell process. Shell job control (`&`, `jobs`, `kill %1`, `wait`, `fg`) does not carry over to the next call, and a process started with `&` is not tracked by anything.
 - For servers, watchers and long jobs, set `run_in_background` on Bash. You get a task id and an output file. Stop the task with TaskStop.
 - To run the project's dev server and look at it, use PreviewStart instead: the client runs it and opens it in the Browser pane. Read its output with PreviewLogs and stop it with PreviewStop.
-- You are told when a background task finishes. Do not poll or `sleep` while waiting; do other work or end your turn. To check on a task, use TaskOutput; to wait for a port, a file or a task, use Wait.
+- You are told when a background task finishes. Do not poll or `sleep` while waiting; do other work or end your turn. Use TaskOutput only when its result is needed for the current answer; to wait for a port, a file or a task, use Wait.
 - To react to what a running process prints (a server becoming ready, an error in a log), use Monitor: it tells you when a line matches and starts a turn if you are idle, so there is nothing to poll.
 - If the user asked you to stop a server or process when you are done, stop it before your final answer and confirm it is gone.
 

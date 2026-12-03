@@ -1037,12 +1037,35 @@ func (a *Agent) RunTurnWithIDs(parent context.Context, input []llm.ContentBlock,
 			res.Subtype = SubtypeSuccess
 			return finish()
 		}
+		if len(tail) == 0 && endsWithPendingTaskOutput(msg, uses, outcomes) {
+			if a.stopHookContinues(ctx, &stopHookActive, msg.Text(), maxTurns, &toolTurns) {
+				continue
+			}
+			res.Subtype = SubtypeSuccess
+			res.Result = msg.Text()
+			return finish()
+		}
 		if maxTurns > 0 && toolTurns >= maxTurns {
 			res.Subtype, res.IsError = SubtypeErrorMaxTurns, true
 			res.Errors = append(res.Errors, fmt.Sprintf("Reached maximum number of turns (%d)", maxTurns))
 			return finish()
 		}
 	}
+}
+
+// endsWithPendingTaskOutput reports whether the visible answer can finish now: the last tool waited on a background
+// task that is still running, whose completion reminder will start the next turn. A finished task does not qualify:
+// its reminder is suppressed, so the current turn must continue to handle the result.
+func endsWithPendingTaskOutput(msg llm.Message, uses []llm.ContentBlock, outcomes []outcome) bool {
+	if strings.TrimSpace(msg.Text()) == "" || len(uses) == 0 || len(outcomes) != len(uses) {
+		return false
+	}
+	last := len(uses) - 1
+	if uses[last].Name != "TaskOutput" {
+		return false
+	}
+	result, ok := outcomes[last].structured.(map[string]any)
+	return ok && result["waited"] == true && result["status"] == "running"
 }
 
 func preview(blocks []llm.ContentBlock) string {

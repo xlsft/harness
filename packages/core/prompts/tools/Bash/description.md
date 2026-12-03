@@ -19,7 +19,7 @@ Timeouts and output:
 Background commands:
 - Set `run_in_background` to true for servers, watchers and long builds or test runs whose result you do not need right away. The call returns at once with a task id and an output file path; the command keeps running.
 - You get a system reminder with the exit status and the last lines of output when it finishes. Do not `cat` or `tail` the output file and do not `sleep` while waiting; do other work, or end your turn.
-- To check on a running task, use TaskOutput: it returns only the output written since your last check and can wait for the task to finish or for a line to appear. To wait until a server's port opens or a file appears, use Wait.
+- To check on a running task, use TaskOutput only when its result is needed for the current answer: it returns only the output written since your last check and can wait for the task to finish or for a line to appear. Otherwise end your turn and let the completion notification start a new one. To wait until a server's port opens or a file appears, use Wait.
 - Stop a background task with TaskStop. If the user asked you to stop a server or process when you are done, stop it before your final answer and confirm it is gone (for example, the port no longer answers).
 
 Rules:
