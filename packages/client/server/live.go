@@ -70,9 +70,7 @@ type liveSession struct {
 	branch         string
 	title          string
 	titleSource    titleSource
-	// titleTurns counts finished turns while the title is provisional;
 	// titleTried is set once the AI title request started.
-	titleTurns int
 	titleTried bool
 	diff       *agentv1.DiffStats
 	// A measurement of diff runs; another was asked for meanwhile (refreshDiffStats).
@@ -296,6 +294,7 @@ func (ls *liveSession) onEvent(e agent.Event) {
 			ls.usage.monitor.TurnContinues()
 		}
 		ls.publish(&agentv1.SessionEvent{Event: &agentv1.SessionEvent_TurnStarted{TurnStarted: &agentv1.TurnStarted{UserMessageUuid: e.UUID, Model: e.Model}}})
+		ls.startTitle()
 	case agent.EventStream:
 		ls.onStream(e.Raw)
 	case agent.EventAssistant:
@@ -430,7 +429,7 @@ func (ls *liveSession) onResult(res agent.TurnResult) {
 		ls.setStatus(agentv1.SessionStatus_SESSION_STATUS_IDLE)
 	}
 	ls.refreshDiffStats()
-	ls.afterTurn()
+	ls.startTitle() // fallback when the prompt carried no usable text
 	ls.reportToParent(res)
 	ls.drainNotes()
 	ls.goalAfterTurn(res)

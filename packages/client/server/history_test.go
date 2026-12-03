@@ -152,7 +152,7 @@ func TestResumeReplaysHistory(t *testing.T) {
 	}
 }
 
-func TestAITitleAfterFirstTurn(t *testing.T) {
+func TestAITitleAfterFirstPrompt(t *testing.T) {
 	h := startHarnessGW(t, nil, func(gw *fg.Server) {
 		gw.Models = []string{"fake-model", "fake-small"}
 		gw.SmallModel = "fake-small"
@@ -181,7 +181,7 @@ func TestAITitleAfterFirstTurn(t *testing.T) {
 	r := reqs[0]
 	conv := r.Messages[0].Content[0].Text
 	if r.Model != "fake-small" || r.Metadata.RequestClass != "auxiliary" || r.Metadata.SessionID != sid || len(r.Tools) != 0 ||
-		!strings.Contains(conv, "fix the parser bug in lexer.go") || !strings.Contains(conv, "Assistant: ok") || !strings.Contains(conv, "<conversation>") {
+		!strings.Contains(conv, "fix the parser bug in lexer.go") || !strings.Contains(conv, "<conversation>") {
 		t.Fatalf("title request: model %s meta %+v conv %q", r.Model, r.Metadata, conv)
 	}
 	if n := len(h.gw.Requests()); n != 1 {
@@ -221,6 +221,32 @@ func TestAITitleAfterFirstTurn(t *testing.T) {
 	if n := len(h.gw.TitleRequests()); n != 1 {
 		t.Fatalf("title requests after resume: %d", n)
 	}
+}
+
+func TestTitleStartsBeforeTheFirstAnswer(t *testing.T) {
+	started := make(chan *llm.Request, 1)
+	h := startHarnessGW(t, func(int, *llm.Request) fg.Reply {
+		return fg.Reply{Hold: true}
+	}, func(gw *fg.Server) {
+		gw.Title = func(req *llm.Request) fg.Reply {
+			started <- req
+			return fg.Reply{Events: fg.Message("title", fg.Text("Short title"))}
+		}
+	}, nil)
+	sid, _ := h.create(&agentv1.CreateSessionRequest{})
+	h.send(sid, "hi") // a short first prompt is enough, and the main answer is still stalled
+	select {
+	case req := <-started:
+		if got := req.Messages[0].Text(); !strings.Contains(got, "User: hi") {
+			t.Fatalf("title conversation: %q", got)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("title did not start while the first answer was pending")
+	}
+	if got := len(h.gw.TitleRequests()); got != 1 {
+		t.Fatalf("title requests: %d", got)
+	}
+	h.closeSession(sid)
 }
 
 func TestAITitleUsesTitleSlot(t *testing.T) {
@@ -294,22 +320,21 @@ func TestTitleFailureKeepsProvisional(t *testing.T) {
 	// No Title script: the fake gateway fails title requests.
 	h := startHarness(t, nil, nil)
 	sid, ch := h.create(&agentv1.CreateSessionRequest{})
-	// Too little to go on: the title waits for the second turn.
+	// Even a short first prompt gets one attempt; failure does not delay or stop the answer.
 	h.send(sid, "hi")
-	h.until(ch, isTurnFinished)
-	h.send(sid, "please explain the retry policy in gateway.go")
 	h.until(ch, isTurnFinished)
 	deadline := time.Now().Add(10 * time.Second)
 	for len(h.gw.TitleRequests()) == 0 && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
-	reqs := h.gw.TitleRequests()
-	if len(reqs) != 1 || !strings.Contains(reqs[0].Messages[0].Content[0].Text, "retry policy") {
-		t.Fatalf("title requests: %d", len(reqs))
+	if n := len(h.gw.TitleRequests()); n != 1 {
+		t.Fatalf("title requests after the short first prompt: %d", n)
 	}
+	h.send(sid, "please explain the retry policy in gateway.go")
+	h.until(ch, isTurnFinished)
 	h.closeSession(sid) // waits for the title attempt
 	if n := len(h.gw.TitleRequests()); n != 1 {
-		t.Fatalf("title requests: %d", n)
+		t.Fatalf("title requests after the second turn: %d", n)
 	}
 	if ai, _ := titleEntries(t, transcriptPath(h.proj, sid)); len(ai) != 0 {
 		t.Fatalf("ai-title entries: %v", ai)
