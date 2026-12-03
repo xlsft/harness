@@ -16,6 +16,7 @@ import { Effort } from '~/gen/harness/llm/v1/content_pb'
 import { applyLiveInfo, createSessionState, permissionModeName, reduce, sessionMeta, settleTurn } from '~/lib/session/reducer'
 import type { EffortName, PermissionModeName, QuestionAnswerVM, SessionState } from '~/lib/session/types'
 import { liveOutbox, type OutboxEntry } from '~/lib/session/delivery'
+import { EventPacer, isPacedEvent } from '~/lib/session/pacing'
 import { descendants } from '~/lib/session/tree'
 import { setObjectTicketSource } from '~/lib/session/objects'
 import { browserAgentToken, ConnectTransport, createTransport, type ModelInfo, type SessionTransport } from '~/lib/transport'
@@ -466,9 +467,22 @@ export const useSessionStore = defineStore('sessions', {
         draftTimer = setTimeout(flush, REPLAY_MAX_MS)
       }
       const live = () => draft ?? this.sessions[id]!
+      const applyEvent = (ev: SessionEvent, paced = false) => {
+        if (done) return
+        const s = live()
+        reduce(s, ev)
+        if (ev.event.case === 'deviceSettingsChanged') this.quietly(this.refreshDeviceSettings())
+        this.pruneOutbox(id, ev)
+        // A turn that finished while another session was open leaves this one unread.
+        if (ev.event.case === 'turnFinished' && this.currentId !== id && !s.meta.unread && !s.meta.remote) this.quietly(this.updateSession(id, { unread: true }))
+        // Not while the replay runs: an idle status from history would drop the stream before the live turn.
+        if (!paced && this.currentId !== id && s.meta.status === 'idle' && (caughtUp || !beats)) this.trimStreams()
+      }
+      const pacing = new EventPacer<SessionEvent>(ev => applyEvent(ev, true))
       const stop = this.transport.subscribe(id, state.lastSeq, {
         onControl: (c) => {
           if (done || stopped) return
+          pacing.flush()
           const s = live()
           beats = true
           alive()
@@ -491,22 +505,23 @@ export const useSessionStore = defineStore('sessions', {
         onEvent: (ev) => {
           if (done) return
           alive()
-          const s = live()
-          reduce(s, ev)
-          if (ev.event.case === 'deviceSettingsChanged') this.quietly(this.refreshDeviceSettings())
-          this.pruneOutbox(id, ev)
-          // A turn that finished while another session was open leaves this one unread.
-          if (ev.event.case === 'turnFinished' && this.currentId !== id && !s.meta.unread && !s.meta.remote) this.quietly(this.updateSession(id, { unread: true }))
-          // Not while the replay runs: an idle status from history would drop the stream before the live turn.
-          if (this.currentId !== id && s.meta.status === 'idle' && (caughtUp || !beats)) this.trimStreams()
+          // Replay is reduced in one pass. Live text and tool cards trickle in ordered batches; every other event is a
+          // barrier, so questions, final messages, user input and TurnFinished flush first and apply immediately.
+          if (caughtUp && !draft && isPacedEvent(ev)) pacing.push(ev)
+          else {
+            pacing.flush()
+            applyEvent(ev)
+          }
         },
         // The stream of a remote session ends after its server transcript (or when its relay stream closes); the
         // next open reads it again.
         onEnd: () => {
+          pacing.flush()
           flush()
           if (!stopped) end()
         },
         onError: (err) => {
+          pacing.flush()
           flush()
           if (stopped) return
           end()
@@ -534,6 +549,7 @@ export const useSessionStore = defineStore('sessions', {
         }
       })
       unsubscribe = () => {
+        pacing.flush()
         flush()
         stopped = true
         clearWatchdog(id)
