@@ -258,7 +258,7 @@ type Config struct {
 	// ContextWindow of the model in tokens (0 disables auto-compaction).
 	ContextWindow int
 	// AutoCompactPct is the share of the context window that triggers
-	// auto-compaction (default 0.92, env HARNESS_AUTOCOMPACT_PCT).
+	// auto-compaction (default 0.95, env HARNESS_AUTOCOMPACT_PCT).
 	AutoCompactPct float64
 	// TodoNudgeRounds is how many tool rounds without TodoWrite trigger the
 	// todo_nudge reminder (default 10).

@@ -17,7 +17,7 @@ import (
 const (
 	// DefaultAutoCompactPct is the share of the context window that triggers
 	// auto-compaction.
-	DefaultAutoCompactPct = 0.92
+	DefaultAutoCompactPct = 0.95
 	// MaxCompactFailures consecutive failed or ineffective auto-compactions
 	// disable auto-compaction for the session.
 	MaxCompactFailures = 3
@@ -37,7 +37,7 @@ const (
 var ErrNothingToCompact = errors.New("nothing to compact")
 
 // autoCompactPct resolves the trigger threshold: config, then
-// HARNESS_AUTOCOMPACT_PCT ("92" or "0.92"), then the default.
+// HARNESS_AUTOCOMPACT_PCT ("95" or "0.95"), then the default.
 func (a *Agent) autoCompactPct() float64 {
 	if p := a.cfg.AutoCompactPct; p > 0 {
 		return p

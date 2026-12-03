@@ -167,9 +167,11 @@ type Settings struct {
 	AdvisorModel string
 	// ImageModel is the image model of the ImageGenerate tool (imageModel; "": the server default). A "local:" id here is
 	// ignored: device-local models are chosen per device (docs/design/images.md).
-	ImageModel             string
-	OutputStyle            string
-	AutoCompactWindow      int
+	ImageModel        string
+	OutputStyle       string
+	AutoCompactWindow int
+	// AutoCompactPct is the context percentage that triggers automatic compaction (autoCompactPct, default 95).
+	AutoCompactPct         int
 	CleanupPeriodDays      int
 	IncludeGitInstructions bool
 	// InterruptReply lets the model answer a stopped turn with a short
@@ -293,6 +295,8 @@ type Options struct {
 // Defaults.
 const (
 	DefaultCleanupPeriodDays = 30
+	// DefaultAutoCompactPct is the default context percentage that triggers automatic compaction.
+	DefaultAutoCompactPct = 95
 	// DefaultPRMonitorWakesPerHour and MaxPRMonitorWakesPerHour bound Settings.PRMonitorWakesPerHour. The maximum is
 	// one wake per fastest poll (15 s): the cap must still be able to stop a loop.
 	DefaultPRMonitorWakesPerHour = 30
@@ -301,6 +305,14 @@ const (
 
 // ValidPRMonitorWakesPerHour reports whether n can be Settings.PRMonitorWakesPerHour.
 func ValidPRMonitorWakesPerHour(n int) bool { return n >= 1 && n <= MaxPRMonitorWakesPerHour }
+
+// KeyAutoCompactPct is the settings key of Settings.AutoCompactPct. Only 25, 50, 75 and 95 are valid.
+const KeyAutoCompactPct = "autoCompactPct"
+
+// ValidAutoCompactPct reports whether n can be Settings.AutoCompactPct.
+func ValidAutoCompactPct(n int) bool {
+	return n == 25 || n == 50 || n == 75 || n == 95
+}
 
 // KeyCompactIdleSessions is the settings key of Settings.CompactIdleSessions. The frontends' preference toggle
 // writes it into the user's synced settings document (UserSettingsKey).
@@ -427,9 +439,9 @@ type layer struct {
 	src Source
 	raw map[string]json.RawMessage
 
-	model, effort, outputStyle, claudeMdMode, defaultMode     *string
-	autoCompactWindow, cleanupPeriodDays, prWakes             *int
-	subagentDepth, subagentRunning, workflowAgents, goalTurns *int
+	model, effort, outputStyle, claudeMdMode, defaultMode         *string
+	autoCompactWindow, autoCompactPct, cleanupPeriodDays, prWakes *int
+	subagentDepth, subagentRunning, workflowAgents, goalTurns     *int
 	// project runs (project.go)
 	projectWorkers                                *int
 	projectBudget                                 *float64
@@ -475,7 +487,7 @@ func Load(ctx context.Context, o Options) (*Settings, error) {
 	}
 	s := &Settings{Trusted: o.Trusted, Env: map[string]string{}, Raw: map[string]json.RawMessage{},
 		CleanupPeriodDays: DefaultCleanupPeriodDays, IncludeGitInstructions: true, InterruptReply: true,
-		CompactIdleSessions: true, AutoMemoryEnabled: true, DeferBuiltinTools: true, LSPEnabled: true, LSPDiagnostics: true, IDEDiffs: true, PRMonitorWakesPerHour: DefaultPRMonitorWakesPerHour,
+		CompactIdleSessions: true, AutoCompactPct: DefaultAutoCompactPct, AutoMemoryEnabled: true, DeferBuiltinTools: true, LSPEnabled: true, LSPDiagnostics: true, IDEDiffs: true, PRMonitorWakesPerHour: DefaultPRMonitorWakesPerHour,
 		SubagentMaxDepth: DefaultSubagentMaxDepth, SubagentMaxRunning: DefaultSubagentMaxRunning, WorkflowMaxAgents: DefaultWorkflowMaxAgents, GoalMaxTurns: DefaultGoalMaxTurns,
 		ProjectMaxWorkers: DefaultProjectMaxWorkers, Sandbox: Sandbox{Enabled: true, AllowLocalhost: true}}
 	var layers []*layer // highest precedence first

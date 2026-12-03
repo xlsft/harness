@@ -423,6 +423,15 @@ func FileHistoryDir(sessionID string) string {
 	return filepath.Join(config.Home(), "file-history", sessionID)
 }
 
+// applyAutoCompactPreference resolves the synced threshold before the same option goes to the main agent and its
+// subagents. An explicit option or the environment still wins; the agent parses the environment override itself.
+func applyAutoCompactPreference(o *Options, st *settings.Settings) {
+	if o.AutoCompactPct > 0 || os.Getenv("HARNESS_AUTOCOMPACT_PCT") != "" || st == nil || st.AutoCompactPct <= 0 {
+		return
+	}
+	o.AutoCompactPct = float64(st.AutoCompactPct) / 100
+}
+
 // Open builds a session.
 func Open(ctx context.Context, o Options) (*Session, error) {
 	log := o.Logger
@@ -570,6 +579,7 @@ func Open(ctx context.Context, o Options) (*Session, error) {
 	st, settingsSources := loadSettings(ctx, o, cwd, s.Trusted, docs, log)
 	s.Settings = st
 	applySettingsEnv(st)
+	applyAutoCompactPreference(&o, st)
 	if st != nil {
 		if o.Model == "" {
 			o.Model = st.Model

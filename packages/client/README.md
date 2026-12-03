@@ -87,7 +87,7 @@ Environment variables:
 - `HARNESS_NO_VCS=1` stops the session from polling PR/CI state through `gh`/`glab`.
 - `BASH_DEFAULT_TIMEOUT_MS` and `BASH_MAX_TIMEOUT_MS` set the Bash timeouts.
 - `HARNESS_RG` sets the ripgrep path (`-` forces the Go fallback).
-- `HARNESS_AUTOCOMPACT_PCT` sets the auto-compaction threshold as a share of the context window (`92` or `0.92`, default 92%).
+- `HARNESS_AUTOCOMPACT_PCT` sets the auto-compaction threshold as a share of the context window (`95` or `0.95`, default 95%). It overrides the synced `autoCompactPct` preference (25, 50, 75 or 95); an explicit `bootstrap.Options.AutoCompactPct` wins over both.
 - `HARNESS_DISABLE_BACKGROUND_TASKS=1` disables `run_in_background` and auto-backgrounding.
 - `HARNESS_NO_MCP=1` disables MCP servers.
 - `HARNESS_NO_SYNC=1` runs sessions without server sync (no ArtifactPublish, KnowledgeSearch, KnowledgeRead or Issues; the session says so).

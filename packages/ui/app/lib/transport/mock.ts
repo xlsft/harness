@@ -184,7 +184,7 @@ export class MockTransport implements SessionTransport {
   private disabledSkills = new Set<string>()
   // Message tokens per session for the context breakdown (a compaction shrinks them).
   private messageTokens = new Map<string, number>()
-  private preferences: UserPreferences = { autoMemoryEnabled: true, compactIdleSessions: true, deferBuiltinTools: true, prMonitorWakesPerHour: 30, subagentMaxDepth: 2, subagentMaxRunning: 8, workflowMaxAgents: 30, lspEnabled: true, lspDiagnostics: true, lspDiagnosticsStartServer: false, ideDiffs: true, ideReviewAllEdits: false, sandbox: { enabled: true, allowedWritePaths: [], allowedHosts: [], allowLocalhost: true, autoAllowBash: false, outsideWithoutPrompt: false }, hooksEnabled: true, schedulesEnabled: true, goalMaxTurns: 20, bestOfNParallel: 0, bestOfNBudgetUsd: 0, modelTuning: { speedTier: '', cacheTtl: '', advisorModel: '' }, chatDefaults: { deviceId: '', folder: '', mode: '', agentHostId: '', repositoryKey: '' }, imageModel: '' }
+  private preferences: UserPreferences = { autoMemoryEnabled: true, compactIdleSessions: true, autoCompactPct: 95, deferBuiltinTools: true, prMonitorWakesPerHour: 30, subagentMaxDepth: 2, subagentMaxRunning: 8, workflowMaxAgents: 30, lspEnabled: true, lspDiagnostics: true, lspDiagnosticsStartServer: false, ideDiffs: true, ideReviewAllEdits: false, sandbox: { enabled: true, allowedWritePaths: [], allowedHosts: [], allowLocalhost: true, autoAllowBash: false, outsideWithoutPrompt: false }, hooksEnabled: true, schedulesEnabled: true, goalMaxTurns: 20, bestOfNParallel: 0, bestOfNBudgetUsd: 0, modelTuning: { speedTier: '', cacheTtl: '', advisorModel: '' }, chatDefaults: { deviceId: '', folder: '', mode: '', agentHostId: '', repositoryKey: '' }, imageModel: '' }
   private hookTrusted = false
   private deviceSettings: DeviceSettings = { theme: '', notifications: true, imageModel: '', allowRemoteStarts: false }
   private tick: number
@@ -1464,7 +1464,7 @@ export class MockTransport implements SessionTransport {
     this.get(sessionId)
     this.refuseAcp(sessionId, 'The context breakdown')
     const window = 200_000
-    const threshold = window * 0.92
+    const threshold = window * (this.preferences.autoCompactPct / 100)
     const parts: [ContextUsage_Category, number][] = [
       [ContextUsage_Category.MESSAGES, this.messageTokens.get(sessionId) ?? 98_400],
       [ContextUsage_Category.MCP_TOOLS, 6_300],
@@ -1503,6 +1503,7 @@ export class MockTransport implements SessionTransport {
   async updateUserPreferences(patch: Partial<UserPreferences>) {
     if (patch.schedulesEnabled !== undefined) this.schedulesApi.enabled = patch.schedulesEnabled
     const n = patch.prMonitorWakesPerHour
+    if (patch.autoCompactPct !== undefined && ![25, 50, 75, 95].includes(patch.autoCompactPct)) throw new Error('[invalid_argument] auto-compaction threshold must be 25, 50, 75 or 95')
     if (n !== undefined && (!Number.isInteger(n) || n < 1 || n > 240)) throw new Error('[invalid_argument] wakes per hour must be between 1 and 240')
     const d = patch.subagentMaxDepth
     if (d !== undefined && (!Number.isInteger(d) || d < 1 || d > 5)) throw new Error('[invalid_argument] agent nesting depth must be between 1 and 5')

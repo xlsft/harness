@@ -49,6 +49,10 @@ func (s *Settings) parse(src Source, data []byte) *layer {
 		s.problem(src, "autoCompactWindow", "must be positive")
 		l.autoCompactWindow = nil
 	}
+	if l.autoCompactPct = s.integer(src, raw, KeyAutoCompactPct); l.autoCompactPct != nil && !ValidAutoCompactPct(*l.autoCompactPct) {
+		s.problem(src, KeyAutoCompactPct, "must be 25, 50, 75 or 95")
+		l.autoCompactPct = nil
+	}
 	if l.cleanupPeriodDays = s.integer(src, raw, "cleanupPeriodDays"); l.cleanupPeriodDays != nil && *l.cleanupPeriodDays < 0 {
 		s.problem(src, "cleanupPeriodDays", "must not be negative")
 		l.cleanupPeriodDays = nil
@@ -321,6 +325,9 @@ func (s *Settings) merge(layers []*layer, cwd, home string) {
 		}
 		if l.autoCompactWindow != nil {
 			s.AutoCompactWindow = *l.autoCompactWindow
+		}
+		if l.autoCompactPct != nil {
+			s.AutoCompactPct = *l.autoCompactPct
 		}
 		if l.cleanupPeriodDays != nil {
 			s.CleanupPeriodDays = *l.cleanupPeriodDays

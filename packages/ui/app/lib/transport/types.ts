@@ -195,6 +195,8 @@ export interface UserPreferences {
   managedPolicy?: ManagedPolicyView
   // Compact sessions idle for 30 minutes whose context is above half the window, in the background.
   compactIdleSessions: boolean
+  // Automatic compaction threshold as a percentage of the model's context window (25, 50, 75 or 95; default 95).
+  autoCompactPct: number
   // Rarely used built-in tools are listed by name and loaded on demand (settings key deferBuiltinTools); new sessions
   // follow it. What the managed policy forces, when it does.
   deferBuiltinTools: boolean
