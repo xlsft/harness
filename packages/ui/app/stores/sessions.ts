@@ -769,10 +769,19 @@ export const useSessionStore = defineStore('sessions', {
 
     // Cancels a waiting message: from this browser's queue, or taken back from the client's queue (false when the
     // agent already took it).
-    async removeQueued(id: string, queuedId: string) {
-      if (!this.sessions[id]?.queue.some(q => q.id === queuedId) || !this.transport) return false
+    async removeQueued(id: string, queuedId: string, restore = false) {
+      const q = this.sessions[id]?.queue.find(q => q.id === queuedId)
+      if (!q || !this.transport) return false
+      const files = restore ? await attachmentFiles(q.attachments ?? []) : []
       const removed = await this.transport.removeQueuedMessage(id, queuedId)
-      if (removed) this.outbox[id] = (this.outbox[id] ?? []).filter(o => o.id !== queuedId)
+      if (removed) {
+        this.outbox[id] = (this.outbox[id] ?? []).filter(o => o.id !== queuedId)
+        if (restore) {
+          const existing = this.drafts[id] ?? ''
+          this.drafts[id] = existing && q.text ? `${existing}\n${q.text}` : existing || q.text
+          if (files.length) this.draftFiles[id] = [...(this.draftFiles[id] ?? []), ...files]
+        }
+      }
       return removed
     },
     async editQueued(id: string, queuedId: string) {

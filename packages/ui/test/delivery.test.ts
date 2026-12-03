@@ -175,6 +175,35 @@ describe('store: sending, queue actions, rewind and fork', () => {
     expect(store.drafts[id]).toBe('second')
   })
 
+  it('restores cancelled messages in order, appends files, and preserves drafts on failure', async () => {
+    const { store, transport } = await setup()
+    const id = 's-proto'
+    store.subscribe(id)
+    await flush()
+    await store.send(id, 'start')
+    const file = { name: 'notes.txt', kind: 'text' as const, mediaType: 'text/plain', data: new TextEncoder().encode('notes') }
+    await transport.sendUserMessage(id, 'restore-1', 'one', 1, [file])
+    await transport.sendUserMessage(id, 'restore-2', 'two', 1)
+    await transport.sendUserMessage(id, 'restore-3', 'three', 1)
+
+    store.drafts[id] = ''
+    store.draftFiles[id] = [new File(['keep'], 'keep.txt', { type: 'text/plain' })]
+    expect(await store.removeQueued(id, 'restore-1', true)).toBe(true)
+    expect(store.drafts[id]).toBe('one')
+    expect(store.draftFiles[id]!.map(f => f.name)).toEqual(['keep.txt', 'notes.txt'])
+    expect(await store.removeQueued(id, 'restore-2', true)).toBe(true)
+    expect(store.drafts[id]).toBe('one\ntwo')
+
+    transport.removeQueuedMessage = async () => {
+      throw new Error('offline')
+    }
+    await expect(store.removeQueued(id, 'restore-3', true)).rejects.toThrow('offline')
+    expect(store.drafts[id]).toBe('one\ntwo')
+    expect(store.draftFiles[id]!.map(f => f.name)).toEqual(['keep.txt', 'notes.txt'])
+    expect(await store.removeQueued(id, 'already-read', true)).toBe(false)
+    expect(store.drafts[id]).toBe('one\ntwo')
+  })
+
   it('rewinds to before a message and puts it back into the composer', async () => {
     const { store, transport } = await setup()
     const id = 's-proto'

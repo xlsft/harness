@@ -171,7 +171,7 @@ const fork = (text: string, at?: string) => act('Could not fork', async () => {
   if (route.path !== '/') await navigateTo('/')
 })
 const cancel = (id: string) => act('Could not cancel the message', async () => {
-  if (!await store.removeQueued(sid.value, id)) toast.add({ title: tt('Already sent'), description: tt('The agent has already read this message.'), color: 'neutral' })
+  if (!await store.removeQueued(sid.value, id, true)) toast.add({ title: tt('Already sent'), description: tt('The agent has already read this message.'), color: 'neutral' })
 })
 const sendNow = (id: string) => act('Could not send the message', () => store.sendNow(sid.value, id))
 // The turn footer: the turn's answer is the text of the assistant messages since the user message that started it.
