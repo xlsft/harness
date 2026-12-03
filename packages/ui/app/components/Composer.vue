@@ -115,6 +115,27 @@ const onAgent = computed(() => props.session.meta.engine !== 'harness')
 const model = computed(() => onAgent.value ? undefined : store.models.find(m => m.id === props.session.meta.model))
 const modelUnavailable = computed(() => !onAgent.value && !store.models.some(m => m.id === props.session.meta.model && !m.offline))
 const noModels = computed(() => !onAgent.value && !store.models.some(m => !m.offline))
+const nextPrompt = ref('')
+let nextPromptVersion = 0
+// One auxiliary request per idle/session change. A new turn, session, or any edit invalidates the answer; a failed
+// request simply leaves no suggestion and never becomes a chat error or another turn.
+watch([id, status, onAgent, modelUnavailable], async ([sid, st, agent, unavailable]) => {
+  const version = ++nextPromptVersion
+  nextPrompt.value = ''
+  if (props.preset || agent || unavailable || st !== 'idle' || text.value.trim()) return
+  const draft = text.value
+  try {
+    const suggestion = await store.suggestNextPrompt(sid)
+    if (version === nextPromptVersion && id.value === sid && status.value === 'idle' && text.value === draft && !text.value.trim()) nextPrompt.value = suggestion
+  } catch { /* no suggestion this time */ }
+}, { immediate: true })
+watch(text, () => {
+  nextPromptVersion++
+  nextPrompt.value = ''
+})
+onBeforeUnmount(() => {
+  nextPromptVersion++
+})
 const contextPct = computed(() => {
   const agent = props.session.meta.acp
   return Math.round(((Number(agent?.contextUsedTokens ?? 0) || props.session.contextTokens) / (Number(agent?.contextWindowTokens ?? 0) || model.value?.contextWindow || 200_000)) * 100)
@@ -231,6 +252,7 @@ function retry() {
     v-model:text="text"
     v-model:mode="mode"
     v-model:files="files"
+    v-model:suggestion="nextPrompt"
     :commands="commands"
     :suggest="suggest"
     :placeholder="placeholder"

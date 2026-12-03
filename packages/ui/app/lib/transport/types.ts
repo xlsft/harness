@@ -434,6 +434,8 @@ export interface SessionTransport {
   createPullRequest(sessionId: string, input: PullRequestInput): Promise<CreatedPullRequest>
 
   suggestFiles(sessionId: string, query: string, limit: number): Promise<string[]>
+  // A short next-prompt suggestion from the small-slot model; empty when there is no useful next step.
+  suggestNextPrompt(sessionId: string): Promise<string>
   compact(sessionId: string, instructions?: string): Promise<void>
   // What fills the session's context window, by category (local sessions only).
   getContextUsage(sessionId: string): Promise<ContextUsageVM>

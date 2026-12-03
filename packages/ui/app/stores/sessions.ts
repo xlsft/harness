@@ -1047,6 +1047,10 @@ export const useSessionStore = defineStore('sessions', {
       return (await this.transport?.suggestFiles(id, query, 8)) ?? []
     },
 
+    async suggestNextPrompt(id: string) {
+      return (await this.transport?.suggestNextPrompt(id)) ?? ''
+    },
+
     // A session's MCP prompts, as slash commands. Failing is fine: the menu then has what it has without them.
     async mcpCommands(id: string) {
       try {

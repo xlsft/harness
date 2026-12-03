@@ -88,6 +88,9 @@ const (
 	// AgentServiceSuggestFilesProcedure is the fully-qualified name of the AgentService's SuggestFiles
 	// RPC.
 	AgentServiceSuggestFilesProcedure = "/harness.agent.v1.AgentService/SuggestFiles"
+	// AgentServiceSuggestNextPromptProcedure is the fully-qualified name of the AgentService's
+	// SuggestNextPrompt RPC.
+	AgentServiceSuggestNextPromptProcedure = "/harness.agent.v1.AgentService/SuggestNextPrompt"
 	// AgentServiceRespondToPlanProcedure is the fully-qualified name of the AgentService's
 	// RespondToPlan RPC.
 	AgentServiceRespondToPlanProcedure = "/harness.agent.v1.AgentService/RespondToPlan"
@@ -572,6 +575,9 @@ type AgentServiceClient interface {
 	ListOutputStyles(context.Context, *connect.Request[v1.ListOutputStylesRequest]) (*connect.Response[v1.ListOutputStylesResponse], error)
 	// Fuzzy file paths for @-mentions.
 	SuggestFiles(context.Context, *connect.Request[v1.SuggestFilesRequest]) (*connect.Response[v1.SuggestFilesResponse], error)
+	// One short next-prompt suggestion from the small-slot model, requested after a turn ends. Read-only: it starts no
+	// turn and records nothing in the session transcript.
+	SuggestNextPrompt(context.Context, *connect.Request[v1.SuggestNextPromptRequest]) (*connect.Response[v1.SuggestNextPromptResponse], error)
 	// Approves or rejects a plan proposed with ExitPlanMode (see PlanProposed).
 	RespondToPlan(context.Context, *connect.Request[v1.RespondToPlanRequest]) (*connect.Response[v1.RespondToPlanResponse], error)
 	// Checkpoints are taken before every turn that starts from a user prompt (file tools only).
@@ -1039,6 +1045,12 @@ func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+AgentServiceSuggestFilesProcedure,
 			connect.WithSchema(agentServiceMethods.ByName("SuggestFiles")),
+			connect.WithClientOptions(opts...),
+		),
+		suggestNextPrompt: connect.NewClient[v1.SuggestNextPromptRequest, v1.SuggestNextPromptResponse](
+			httpClient,
+			baseURL+AgentServiceSuggestNextPromptProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("SuggestNextPrompt")),
 			connect.WithClientOptions(opts...),
 		),
 		respondToPlan: connect.NewClient[v1.RespondToPlanRequest, v1.RespondToPlanResponse](
@@ -1948,6 +1960,7 @@ type agentServiceClient struct {
 	setOutputStyle               *connect.Client[v1.SetOutputStyleRequest, v1.SetOutputStyleResponse]
 	listOutputStyles             *connect.Client[v1.ListOutputStylesRequest, v1.ListOutputStylesResponse]
 	suggestFiles                 *connect.Client[v1.SuggestFilesRequest, v1.SuggestFilesResponse]
+	suggestNextPrompt            *connect.Client[v1.SuggestNextPromptRequest, v1.SuggestNextPromptResponse]
 	respondToPlan                *connect.Client[v1.RespondToPlanRequest, v1.RespondToPlanResponse]
 	listCheckpoints              *connect.Client[v1.ListCheckpointsRequest, v1.ListCheckpointsResponse]
 	rewind                       *connect.Client[v1.RewindRequest, v1.RewindResponse]
@@ -2195,6 +2208,11 @@ func (c *agentServiceClient) ListOutputStyles(ctx context.Context, req *connect.
 // SuggestFiles calls harness.agent.v1.AgentService.SuggestFiles.
 func (c *agentServiceClient) SuggestFiles(ctx context.Context, req *connect.Request[v1.SuggestFilesRequest]) (*connect.Response[v1.SuggestFilesResponse], error) {
 	return c.suggestFiles.CallUnary(ctx, req)
+}
+
+// SuggestNextPrompt calls harness.agent.v1.AgentService.SuggestNextPrompt.
+func (c *agentServiceClient) SuggestNextPrompt(ctx context.Context, req *connect.Request[v1.SuggestNextPromptRequest]) (*connect.Response[v1.SuggestNextPromptResponse], error) {
+	return c.suggestNextPrompt.CallUnary(ctx, req)
 }
 
 // RespondToPlan calls harness.agent.v1.AgentService.RespondToPlan.
@@ -2984,6 +3002,9 @@ type AgentServiceHandler interface {
 	ListOutputStyles(context.Context, *connect.Request[v1.ListOutputStylesRequest]) (*connect.Response[v1.ListOutputStylesResponse], error)
 	// Fuzzy file paths for @-mentions.
 	SuggestFiles(context.Context, *connect.Request[v1.SuggestFilesRequest]) (*connect.Response[v1.SuggestFilesResponse], error)
+	// One short next-prompt suggestion from the small-slot model, requested after a turn ends. Read-only: it starts no
+	// turn and records nothing in the session transcript.
+	SuggestNextPrompt(context.Context, *connect.Request[v1.SuggestNextPromptRequest]) (*connect.Response[v1.SuggestNextPromptResponse], error)
 	// Approves or rejects a plan proposed with ExitPlanMode (see PlanProposed).
 	RespondToPlan(context.Context, *connect.Request[v1.RespondToPlanRequest]) (*connect.Response[v1.RespondToPlanResponse], error)
 	// Checkpoints are taken before every turn that starts from a user prompt (file tools only).
@@ -3447,6 +3468,12 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 		AgentServiceSuggestFilesProcedure,
 		svc.SuggestFiles,
 		connect.WithSchema(agentServiceMethods.ByName("SuggestFiles")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceSuggestNextPromptHandler := connect.NewUnaryHandler(
+		AgentServiceSuggestNextPromptProcedure,
+		svc.SuggestNextPrompt,
+		connect.WithSchema(agentServiceMethods.ByName("SuggestNextPrompt")),
 		connect.WithHandlerOptions(opts...),
 	)
 	agentServiceRespondToPlanHandler := connect.NewUnaryHandler(
@@ -4373,6 +4400,8 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 			agentServiceListOutputStylesHandler.ServeHTTP(w, r)
 		case AgentServiceSuggestFilesProcedure:
 			agentServiceSuggestFilesHandler.ServeHTTP(w, r)
+		case AgentServiceSuggestNextPromptProcedure:
+			agentServiceSuggestNextPromptHandler.ServeHTTP(w, r)
 		case AgentServiceRespondToPlanProcedure:
 			agentServiceRespondToPlanHandler.ServeHTTP(w, r)
 		case AgentServiceListCheckpointsProcedure:
@@ -4754,6 +4783,10 @@ func (UnimplementedAgentServiceHandler) ListOutputStyles(context.Context, *conne
 
 func (UnimplementedAgentServiceHandler) SuggestFiles(context.Context, *connect.Request[v1.SuggestFilesRequest]) (*connect.Response[v1.SuggestFilesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.SuggestFiles is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) SuggestNextPrompt(context.Context, *connect.Request[v1.SuggestNextPromptRequest]) (*connect.Response[v1.SuggestNextPromptResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.SuggestNextPrompt is not implemented"))
 }
 
 func (UnimplementedAgentServiceHandler) RespondToPlan(context.Context, *connect.Request[v1.RespondToPlanRequest]) (*connect.Response[v1.RespondToPlanResponse], error) {

@@ -502,6 +502,10 @@ export class ConnectTransport implements SessionTransport {
     return (await this.client.suggestFiles({ sessionId, query, limit })).paths
   }
 
+  async suggestNextPrompt(sessionId: string) {
+    return (await this.client.suggestNextPrompt({ sessionId })).suggestion
+  }
+
   async compact(sessionId: string, instructions = '') {
     await this.client.compact({ sessionId, instructions })
   }

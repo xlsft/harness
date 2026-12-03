@@ -104,6 +104,9 @@ service AgentService {
 
   // Fuzzy file paths for @-mentions.
   rpc SuggestFiles(SuggestFilesRequest) returns (SuggestFilesResponse);
+  // One short next-prompt suggestion from the small-slot model, requested after a turn ends. Read-only: it starts no
+  // turn and records nothing in the session transcript.
+  rpc SuggestNextPrompt(SuggestNextPromptRequest) returns (SuggestNextPromptResponse);
 
   // Approves or rejects a plan proposed with ExitPlanMode (see PlanProposed).
   rpc RespondToPlan(RespondToPlanRequest) returns (RespondToPlanResponse);
@@ -1618,6 +1621,15 @@ message SuggestFilesRequest {
 
 message SuggestFilesResponse {
   repeated string paths = 1;
+}
+
+message SuggestNextPromptRequest {
+  string session_id = 1;
+}
+
+message SuggestNextPromptResponse {
+  // Empty when the model has no useful next step. The UI never treats it as user input until the user accepts it.
+  string suggestion = 1;
 }
 
 message RespondToPlanRequest {

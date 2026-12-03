@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { computed, defineComponent, h, nextTick, reactive, ref, watch } from 'vue'
+import { computed, defineComponent, h, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Composer from '~/components/Composer.vue'
 import SessionControls from '~/components/composer/SessionControls.vue'
@@ -73,7 +73,7 @@ async function mountComposer() {
 beforeEach(async () => {
   states.clear()
   localStorage.clear()
-  for (const [name, fn] of Object.entries({ ref, computed, watch, nextTick })) vi.stubGlobal(name, fn)
+  for (const [name, fn] of Object.entries({ ref, computed, watch, nextTick, onBeforeUnmount })) vi.stubGlobal(name, fn)
   vi.stubGlobal('tt', tt)
   vi.stubGlobal('useState', (key: string, init: () => unknown) => {
     if (!states.has(key)) states.set(key, ref(init()))

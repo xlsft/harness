@@ -984,6 +984,8 @@
   "Input failing: {0}",
   "Input per 1M tokens",
   "Insecure: anyone between this server and the directory can read passwords. Use it only to test, then add the CA certificate instead.",
+  "Insert suggestion",
+  "Insert suggestion (Tab or ArrowRight)",
   "Insert the text",
   "Insert the text without sending",
   "Inside",

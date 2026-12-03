@@ -30,6 +30,7 @@ const emit = defineEmits<{ submit: [], stop: [], retry: [] }>()
 const text = defineModel<string>('text', { required: true })
 const mode = defineModel<ComposerMode>('mode', { default: 'normal' })
 const files = defineModel<ComposerFile[]>('files', { required: true })
+const suggestion = defineModel<string>('suggestion', { default: '' })
 const now = useNow()
 
 // The "+" menu: attach files, mention a folder, start a slash command, or a shell command.
@@ -110,7 +111,10 @@ watch([menu, token, () => props.suggest], async () => {
   if (n === asked) mentionOptions.value = found
 }, { immediate: true })
 
+const showSuggestion = computed(() => !!suggestion.value.trim() && !hasText.value && mode.value === 'normal')
+
 const fieldPlaceholder = computed(() => {
+  if (showSuggestion.value) return ''
   if (dictation.state.value === 'transcribing') return 'Transcribing…'
   if (mode.value === 'shell') return 'Run a command'
   if (mode.value === 'memory') return 'Something to remember'
@@ -160,7 +164,30 @@ function pick(o: MenuOption) {
   input.value?.focus()
 }
 
+function caretAtEnd() {
+  const el = input.value
+  return !el || (el.selectionStart === el.value.length && el.selectionEnd === el.value.length)
+}
+
+function acceptSuggestion() {
+  if (!showSuggestion.value || !caretAtEnd()) return
+  text.value = suggestion.value
+  suggestion.value = ''
+  nextTick(focusEnd)
+}
+
 function onKeydown(e: KeyboardEvent) {
+  if (showSuggestion.value && (e.key === 'Tab' || e.key === 'ArrowRight') && caretAtEnd()) {
+    e.preventDefault()
+    acceptSuggestion()
+    return
+  }
+  if (showSuggestion.value && e.key === 'Escape') {
+    suggestion.value = ''
+    e.preventDefault()
+    e.stopPropagation()
+    return
+  }
   if (menu.value && options.value.length) {
     if (e.key === 'ArrowDown') {
       menuIndex.value = (menuIndex.value + 1) % options.value.length
@@ -209,6 +236,7 @@ function syncMirror() {
 }
 
 function onInput(e: Event) {
+  suggestion.value = ''
   const v = (e.target as HTMLTextAreaElement).value
   // A leading $ (or !) switches to a shell command, # to memory.
   if (mode.value === 'normal' && ((props.hasMemory && v === '#') || (props.hasShell && (v === '$' || v === '!')))) {
@@ -514,6 +542,27 @@ const ICON_BTN = 'flex size-7 shrink-0 items-center justify-center'
               v-if="l.mark"
               class="text-transparent"
             >{{ l.mark }}</span>{{ l.text.slice(l.mark.length) + (i < quoteLines.length - 1 ? '\n' : '\u200b') }}</span>
+          </div>
+          <div
+            v-if="showSuggestion"
+            class="pointer-events-none col-start-1 row-start-1 flex min-w-0 items-center gap-1 py-[3px] leading-[1.6]"
+          >
+            <span
+              aria-hidden="true"
+              class="min-w-0 flex-1 truncate text-muted"
+            >{{ suggestion }}</span>
+            <button
+              type="button"
+              :aria-label="tt('Insert suggestion')"
+              :title="tt('Insert suggestion (Tab or ArrowRight)')"
+              class="pointer-events-auto flex size-6 shrink-0 items-center justify-center text-muted hover:text-strong"
+              @click="acceptSuggestion"
+            >
+              <HIcon
+                name="right"
+                :size="13"
+              />
+            </button>
           </div>
           <textarea
             ref="input"

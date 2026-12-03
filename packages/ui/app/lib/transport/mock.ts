@@ -1407,6 +1407,10 @@ export class MockTransport implements SessionTransport {
     return files.filter(f => f.toLowerCase().includes(q)).slice(0, limit)
   }
 
+  async suggestNextPrompt(_sessionId: string) {
+    return ''
+  }
+
   // The built-ins that don't start a turn, as the client answers them.
   private async mockSlash(sessionId: string, uuid: string, text: string): Promise<boolean> {
     const m = /^\/([a-z-]+)(?:\s+(.*))?$/s.exec(text.trim())
