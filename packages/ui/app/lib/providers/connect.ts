@@ -41,6 +41,7 @@ export function providerView(p: Provider): ProviderView {
     baseUrl: p.baseUrl,
     keySet: p.apiKeySet,
     keyHint: p.apiKeyHint,
+    credentials: p.credentials.map(c => ({ id: c.id, label: c.label, hint: c.hint, enabled: c.enabled, priority: c.priority, status: c.status as 'active' | 'standby' | 'disabled' })),
     headerNames: [...p.headerNames],
     enabled: p.enabled,
     allowPrivateNetwork: p.allowPrivateNetwork,
@@ -177,6 +178,18 @@ export class ConnectProvidersApi implements ProvidersApi {
       options: p.options ? { values: p.options } : undefined
     })
     return providerView(r.provider!)
+  }
+
+  async addCredential(id: string, apiKey: string, label?: string) {
+    return providerView((await this.client.addProviderCredential({ providerId: id, apiKey, label: label ?? '' })).provider!)
+  }
+
+  async updateCredential(id: string, credentialId: string, patch: { apiKey?: string, label?: string, enabled?: boolean, priority?: number }) {
+    return providerView((await this.client.updateProviderCredential({ providerId: id, credentialId, ...patch })).provider!)
+  }
+
+  async deleteCredential(id: string, credentialId: string) {
+    return providerView((await this.client.deleteProviderCredential({ providerId: id, credentialId })).provider!)
   }
 
   async remove(id: string) {

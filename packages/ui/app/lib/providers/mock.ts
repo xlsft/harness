@@ -379,6 +379,7 @@ export class MockProvidersApi implements ProvidersApi {
       baseUrl,
       keySet: !!d.apiKey,
       keyHint: d.apiKey ? hint(d.apiKey) : '',
+      credentials: d.apiKey ? [{ id: `cred-${id}`, label: '', hint: hint(d.apiKey), enabled: true, priority: 0, status: 'active' as const }] : [],
       headerNames: Object.keys(d.headers ?? {}),
       enabled: true,
       allowPrivateNetwork: d.scope === 'global' && (!!d.allowPrivateNetwork || !!preset?.local),
@@ -419,10 +420,51 @@ export class MockProvidersApi implements ProvidersApi {
     if (patch.apiKey !== undefined) {
       p.keySet = !!patch.apiKey
       p.keyHint = patch.apiKey ? hint(patch.apiKey) : ''
+      if (patch.apiKey) {
+        const first = p.credentials?.[0]
+        if (first) first.hint = hint(patch.apiKey)
+        else p.credentials = [{ id: `cred-${id}-${++this.seq}`, label: '', hint: hint(patch.apiKey), enabled: true, priority: 0, status: 'active' }]
+      } else p.credentials = []
     }
     if (patch.headers !== undefined) p.headerNames = Object.keys(patch.headers)
     if (patch.enabled !== undefined) p.enabled = patch.enabled
     if (patch.allowPrivateNetwork !== undefined && p.scope === 'global') p.allowPrivateNetwork = patch.allowPrivateNetwork
+    return structuredClone(p)
+  }
+
+  private syncCredentials(p: ProviderView) {
+    p.credentials = (p.credentials ?? []).sort((a, b) => a.priority - b.priority)
+    const active = p.credentials.find(c => c.enabled)
+    for (const c of p.credentials) c.status = !c.enabled ? 'disabled' : c === active ? 'active' : 'standby'
+    p.keySet = p.credentials.some(c => c.enabled)
+    p.keyHint = active?.hint ?? ''
+  }
+
+  async addCredential(id: string, apiKey: string, label = '') {
+    const p = this.writable(id)
+    if (!apiKey.trim()) throw new Error('api_key is required')
+    const credentials = p.credentials ?? (p.credentials = [])
+    credentials.push({ id: `cred-${id}-${++this.seq}`, label, hint: hint(apiKey), enabled: true, priority: credentials.length ? Math.max(...credentials.map(c => c.priority)) + 10 : 0, status: 'standby' })
+    this.syncCredentials(p)
+    return structuredClone(p)
+  }
+
+  async updateCredential(id: string, credentialId: string, patch: { apiKey?: string, label?: string, enabled?: boolean, priority?: number }) {
+    const p = this.writable(id)
+    const c = p.credentials?.find(c => c.id === credentialId)
+    if (!c) throw new Error('Credential not found')
+    if (patch.apiKey !== undefined) c.hint = hint(patch.apiKey)
+    if (patch.label !== undefined) c.label = patch.label
+    if (patch.enabled !== undefined) c.enabled = patch.enabled
+    if (patch.priority !== undefined) c.priority = patch.priority
+    this.syncCredentials(p)
+    return structuredClone(p)
+  }
+
+  async deleteCredential(id: string, credentialId: string) {
+    const p = this.writable(id)
+    p.credentials = (p.credentials ?? []).filter(c => c.id !== credentialId)
+    this.syncCredentials(p)
     return structuredClone(p)
   }
 

@@ -4,7 +4,7 @@
 // list) with a switch each: on adds the model to the catalog, off removes it. Classifier providers show
 // their decision models. Global providers are read-only for non-admins.
 import type { ProviderLimitsView } from '~/lib/limits/types'
-import type { ModelCandidateView, ModelPriceView, PresetView, PriceSourceName, ProtocolView, ProviderPatch, ProviderView, ProvidersApi, TestResult } from '~/lib/providers/types'
+import type { ModelCandidateView, ModelPriceView, PresetView, PriceSourceName, ProtocolView, ProviderCredentialView, ProviderPatch, ProviderView, ProvidersApi, TestResult } from '~/lib/providers/types'
 import { contextLabel } from '~/lib/providers/types'
 import type { EffortName } from '~/lib/session/types'
 
@@ -205,6 +205,31 @@ const decisionModels = computed(() => props.preset?.defaultModels ?? [])
 const editing = ref(false)
 const replacingKey = ref(false)
 const newKey = ref('')
+const addingKey = ref(false)
+const editingCredential = ref('')
+const keyLabel = ref('')
+
+async function addCredential() {
+  if (await run('credential', () => props.api.addCredential(p.value.id, newKey.value.trim(), keyLabel.value.trim()))) {
+    addingKey.value = false
+    newKey.value = ''
+    keyLabel.value = ''
+    emit('changed')
+  }
+}
+async function replaceCredential() {
+  if (await run('credential', () => props.api.updateCredential(p.value.id, editingCredential.value, { apiKey: newKey.value.trim() }))) {
+    editingCredential.value = ''
+    newKey.value = ''
+    emit('changed')
+  }
+}
+async function toggleCredential(c: ProviderCredentialView) {
+  if (await run(`credential:${c.id}`, () => props.api.updateCredential(p.value.id, c.id, { enabled: !c.enabled }))) emit('changed')
+}
+async function deleteCredential(c: ProviderCredentialView) {
+  if (await run(`credential:${c.id}`, () => props.api.deleteCredential(p.value.id, c.id))) emit('changed')
+}
 
 async function save(patch: ProviderPatch) {
   if (await run('save', () => props.api.update(p.value.id, patch))) {
@@ -326,6 +351,13 @@ const PRICE_FIELDS = [
             {{ estimate ? tt('Balance ~${0}', [estimate.balance!.toFixed(2)]) : tt('Balance') }}
           </HBtn>
           <HBtn
+            v-if="!preset?.cloud"
+            size="sm"
+            @click="addingKey = !addingKey"
+          >
+            {{ tt('Add key') }}
+          </HBtn>
+          <HBtn
             v-if="preset"
             size="sm"
             @click="replacingKey = !replacingKey"
@@ -358,6 +390,94 @@ const PRICE_FIELDS = [
           class="text-[11.5px] text-dimmed"
         >{{ tt('managed by admins') }}</span>
       </div>
+
+      <div
+        v-if="p.credentials?.length"
+        class="flex flex-col gap-1 pr-3 pb-2.5 pl-[52px] max-sm:pl-3"
+      >
+        <div
+          v-for="c in p.credentials"
+          :key="c.id"
+          class="flex flex-wrap items-center gap-2 text-[11.5px]"
+        >
+          <span class="text-strong">{{ c.label || tt('API key') }}</span>
+          <span class="font-mono text-muted">{{ c.hint }}</span>
+          <span :class="c.status === 'active' ? 'text-ok' : 'text-muted'">{{ tt(c.status) }}</span>
+          <template v-if="p.editable">
+            <HBtn
+              size="sm"
+              @click="editingCredential = c.id; newKey = ''"
+            >
+              {{ tt('Replace') }}
+            </HBtn>
+            <HBtn
+              size="sm"
+              @click="toggleCredential(c)"
+            >
+              {{ c.enabled ? tt('Disable') : tt('Enable') }}
+            </HBtn>
+            <HBtn
+              size="sm"
+              tone="danger"
+              @click="deleteCredential(c)"
+            >
+              {{ tt('Delete') }}
+            </HBtn>
+          </template>
+        </div>
+      </div>
+
+      <form
+        v-if="addingKey"
+        class="flex flex-wrap gap-2 pr-3 pb-2.5 pl-[52px] max-sm:pl-3"
+        @submit.prevent="addCredential"
+      >
+        <input
+          v-model="keyLabel"
+          :aria-label="tt('Key label')"
+          :placeholder="tt('Label (optional)')"
+          :class="input"
+        >
+        <input
+          v-model="newKey"
+          type="password"
+          autocomplete="off"
+          :aria-label="tt('Additional API key')"
+          :placeholder="tt('New API key')"
+          :class="input"
+        >
+        <HBtn
+          size="sm"
+          type="submit"
+          variant="primary"
+          :disabled="!newKey.trim() || busy === 'credential'"
+        >
+          {{ tt('Add key') }}
+        </HBtn>
+      </form>
+
+      <form
+        v-if="editingCredential"
+        class="flex gap-2 pr-3 pb-2.5 pl-[52px] max-sm:pl-3"
+        @submit.prevent="replaceCredential"
+      >
+        <input
+          v-model="newKey"
+          type="password"
+          autocomplete="off"
+          :aria-label="tt('Replacement API key')"
+          :placeholder="tt('New API key')"
+          :class="input"
+        >
+        <HBtn
+          size="sm"
+          type="submit"
+          variant="primary"
+          :disabled="!newKey.trim() || busy === 'credential'"
+        >
+          {{ tt('Save') }}
+        </HBtn>
+      </form>
 
       <form
         v-if="replacingKey"

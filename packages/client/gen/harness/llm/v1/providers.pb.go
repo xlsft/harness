@@ -164,7 +164,9 @@ type Provider struct {
 	Options map[string]string `protobuf:"bytes,17,rep,name=options,proto3" json:"options,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// LLM providers: "metered" (pay as you go) or "plan" (a subscription / coding plan), from its preset; a
 	// custom provider is "metered" (its models cost what their catalog price says, nothing without one).
-	Billing       string `protobuf:"bytes,18,opt,name=billing,proto3" json:"billing,omitempty"`
+	Billing string `protobuf:"bytes,18,opt,name=billing,proto3" json:"billing,omitempty"`
+	// API keys in failover order (priority, then creation). No secret or ciphertext is ever returned.
+	Credentials   []*ProviderCredential `protobuf:"bytes,19,rep,name=credentials,proto3" json:"credentials,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -325,6 +327,98 @@ func (x *Provider) GetBilling() string {
 	return ""
 }
 
+func (x *Provider) GetCredentials() []*ProviderCredential {
+	if x != nil {
+		return x.Credentials
+	}
+	return nil
+}
+
+type ProviderCredential struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Id       string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Label    string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	Hint     string                 `protobuf:"bytes,3,opt,name=hint,proto3" json:"hint,omitempty"`
+	Enabled  bool                   `protobuf:"varint,4,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	Priority int32                  `protobuf:"varint,5,opt,name=priority,proto3" json:"priority,omitempty"`
+	// active (first enabled), standby, or disabled.
+	Status        string `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProviderCredential) Reset() {
+	*x = ProviderCredential{}
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProviderCredential) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProviderCredential) ProtoMessage() {}
+
+func (x *ProviderCredential) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProviderCredential.ProtoReflect.Descriptor instead.
+func (*ProviderCredential) Descriptor() ([]byte, []int) {
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ProviderCredential) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ProviderCredential) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *ProviderCredential) GetHint() string {
+	if x != nil {
+		return x.Hint
+	}
+	return ""
+}
+
+func (x *ProviderCredential) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *ProviderCredential) GetPriority() int32 {
+	if x != nil {
+		return x.Priority
+	}
+	return 0
+}
+
+func (x *ProviderCredential) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
 type ProviderModel struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The id clients send as `model` (see the service comment for the rules).
@@ -356,7 +450,7 @@ type ProviderModel struct {
 
 func (x *ProviderModel) Reset() {
 	*x = ProviderModel{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[1]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -368,7 +462,7 @@ func (x *ProviderModel) String() string {
 func (*ProviderModel) ProtoMessage() {}
 
 func (x *ProviderModel) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[1]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -381,7 +475,7 @@ func (x *ProviderModel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProviderModel.ProtoReflect.Descriptor instead.
 func (*ProviderModel) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{1}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ProviderModel) GetId() string {
@@ -488,7 +582,7 @@ type PriceChangeHeld struct {
 
 func (x *PriceChangeHeld) Reset() {
 	*x = PriceChangeHeld{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[2]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -500,7 +594,7 @@ func (x *PriceChangeHeld) String() string {
 func (*PriceChangeHeld) ProtoMessage() {}
 
 func (x *PriceChangeHeld) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[2]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -513,7 +607,7 @@ func (x *PriceChangeHeld) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PriceChangeHeld.ProtoReflect.Descriptor instead.
 func (*PriceChangeHeld) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{2}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *PriceChangeHeld) GetProposed() *Pricing {
@@ -545,7 +639,7 @@ type ListPresetsRequest struct {
 
 func (x *ListPresetsRequest) Reset() {
 	*x = ListPresetsRequest{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[3]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -557,7 +651,7 @@ func (x *ListPresetsRequest) String() string {
 func (*ListPresetsRequest) ProtoMessage() {}
 
 func (x *ListPresetsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[3]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -570,7 +664,7 @@ func (x *ListPresetsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPresetsRequest.ProtoReflect.Descriptor instead.
 func (*ListPresetsRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{3}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{4}
 }
 
 type ListPresetsResponse struct {
@@ -585,7 +679,7 @@ type ListPresetsResponse struct {
 
 func (x *ListPresetsResponse) Reset() {
 	*x = ListPresetsResponse{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[4]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -597,7 +691,7 @@ func (x *ListPresetsResponse) String() string {
 func (*ListPresetsResponse) ProtoMessage() {}
 
 func (x *ListPresetsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[4]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -610,7 +704,7 @@ func (x *ListPresetsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPresetsResponse.ProtoReflect.Descriptor instead.
 func (*ListPresetsResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{4}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListPresetsResponse) GetPresets() []*ProviderPreset {
@@ -673,7 +767,7 @@ type ProviderPreset struct {
 
 func (x *ProviderPreset) Reset() {
 	*x = ProviderPreset{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[5]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -685,7 +779,7 @@ func (x *ProviderPreset) String() string {
 func (*ProviderPreset) ProtoMessage() {}
 
 func (x *ProviderPreset) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[5]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -698,7 +792,7 @@ func (x *ProviderPreset) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProviderPreset.ProtoReflect.Descriptor instead.
 func (*ProviderPreset) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{5}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ProviderPreset) GetId() string {
@@ -846,7 +940,7 @@ type PresetOption struct {
 
 func (x *PresetOption) Reset() {
 	*x = PresetOption{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[6]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -858,7 +952,7 @@ func (x *PresetOption) String() string {
 func (*PresetOption) ProtoMessage() {}
 
 func (x *PresetOption) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[6]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -871,7 +965,7 @@ func (x *PresetOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PresetOption.ProtoReflect.Descriptor instead.
 func (*PresetOption) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{6}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *PresetOption) GetName() string {
@@ -956,7 +1050,7 @@ type OptionChoice struct {
 
 func (x *OptionChoice) Reset() {
 	*x = OptionChoice{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[7]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -968,7 +1062,7 @@ func (x *OptionChoice) String() string {
 func (*OptionChoice) ProtoMessage() {}
 
 func (x *OptionChoice) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[7]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -981,7 +1075,7 @@ func (x *OptionChoice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OptionChoice.ProtoReflect.Descriptor instead.
 func (*OptionChoice) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{7}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *OptionChoice) GetValue() string {
@@ -1022,7 +1116,7 @@ type PresetField struct {
 
 func (x *PresetField) Reset() {
 	*x = PresetField{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[8]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1034,7 +1128,7 @@ func (x *PresetField) String() string {
 func (*PresetField) ProtoMessage() {}
 
 func (x *PresetField) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[8]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1047,7 +1141,7 @@ func (x *PresetField) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PresetField.ProtoReflect.Descriptor instead.
 func (*PresetField) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{8}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *PresetField) GetName() string {
@@ -1105,7 +1199,7 @@ type PresetModel struct {
 
 func (x *PresetModel) Reset() {
 	*x = PresetModel{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[9]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1117,7 +1211,7 @@ func (x *PresetModel) String() string {
 func (*PresetModel) ProtoMessage() {}
 
 func (x *PresetModel) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[9]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1130,7 +1224,7 @@ func (x *PresetModel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PresetModel.ProtoReflect.Descriptor instead.
 func (*PresetModel) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{9}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *PresetModel) GetUpstreamModel() string {
@@ -1176,7 +1270,7 @@ type ProviderProtocol struct {
 
 func (x *ProviderProtocol) Reset() {
 	*x = ProviderProtocol{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[10]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1188,7 +1282,7 @@ func (x *ProviderProtocol) String() string {
 func (*ProviderProtocol) ProtoMessage() {}
 
 func (x *ProviderProtocol) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[10]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1201,7 +1295,7 @@ func (x *ProviderProtocol) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProviderProtocol.ProtoReflect.Descriptor instead.
 func (*ProviderProtocol) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{10}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ProviderProtocol) GetId() string {
@@ -1240,7 +1334,7 @@ type ListProvidersRequest struct {
 
 func (x *ListProvidersRequest) Reset() {
 	*x = ListProvidersRequest{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[11]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1252,7 +1346,7 @@ func (x *ListProvidersRequest) String() string {
 func (*ListProvidersRequest) ProtoMessage() {}
 
 func (x *ListProvidersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[11]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1265,7 +1359,7 @@ func (x *ListProvidersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProvidersRequest.ProtoReflect.Descriptor instead.
 func (*ListProvidersRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{11}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{12}
 }
 
 type ListProvidersResponse struct {
@@ -1282,7 +1376,7 @@ type ListProvidersResponse struct {
 
 func (x *ListProvidersResponse) Reset() {
 	*x = ListProvidersResponse{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[12]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1294,7 +1388,7 @@ func (x *ListProvidersResponse) String() string {
 func (*ListProvidersResponse) ProtoMessage() {}
 
 func (x *ListProvidersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[12]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1307,7 +1401,7 @@ func (x *ListProvidersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProvidersResponse.ProtoReflect.Descriptor instead.
 func (*ListProvidersResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{12}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListProvidersResponse) GetProviders() []*Provider {
@@ -1351,7 +1445,7 @@ type ModelPriceCatalog struct {
 
 func (x *ModelPriceCatalog) Reset() {
 	*x = ModelPriceCatalog{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[13]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1363,7 +1457,7 @@ func (x *ModelPriceCatalog) String() string {
 func (*ModelPriceCatalog) ProtoMessage() {}
 
 func (x *ModelPriceCatalog) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[13]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1376,7 +1470,7 @@ func (x *ModelPriceCatalog) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelPriceCatalog.ProtoReflect.Descriptor instead.
 func (*ModelPriceCatalog) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{13}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ModelPriceCatalog) GetEnabled() bool {
@@ -1421,7 +1515,7 @@ type CreateProviderRequest struct {
 
 func (x *CreateProviderRequest) Reset() {
 	*x = CreateProviderRequest{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[14]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1433,7 +1527,7 @@ func (x *CreateProviderRequest) String() string {
 func (*CreateProviderRequest) ProtoMessage() {}
 
 func (x *CreateProviderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[14]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1446,7 +1540,7 @@ func (x *CreateProviderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateProviderRequest.ProtoReflect.Descriptor instead.
 func (*CreateProviderRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{14}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CreateProviderRequest) GetScope() ProviderScope {
@@ -1535,7 +1629,7 @@ type CreateProviderResponse struct {
 
 func (x *CreateProviderResponse) Reset() {
 	*x = CreateProviderResponse{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[15]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1547,7 +1641,7 @@ func (x *CreateProviderResponse) String() string {
 func (*CreateProviderResponse) ProtoMessage() {}
 
 func (x *CreateProviderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[15]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1560,7 +1654,7 @@ func (x *CreateProviderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateProviderResponse.ProtoReflect.Descriptor instead.
 func (*CreateProviderResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{15}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *CreateProviderResponse) GetProvider() *Provider {
@@ -1592,7 +1686,7 @@ type UpdateProviderRequest struct {
 
 func (x *UpdateProviderRequest) Reset() {
 	*x = UpdateProviderRequest{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[16]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1604,7 +1698,7 @@ func (x *UpdateProviderRequest) String() string {
 func (*UpdateProviderRequest) ProtoMessage() {}
 
 func (x *UpdateProviderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[16]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1617,7 +1711,7 @@ func (x *UpdateProviderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateProviderRequest.ProtoReflect.Descriptor instead.
 func (*UpdateProviderRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{16}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *UpdateProviderRequest) GetId() string {
@@ -1692,7 +1786,7 @@ type ProviderOptions struct {
 
 func (x *ProviderOptions) Reset() {
 	*x = ProviderOptions{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[17]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1704,7 +1798,7 @@ func (x *ProviderOptions) String() string {
 func (*ProviderOptions) ProtoMessage() {}
 
 func (x *ProviderOptions) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[17]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1717,7 +1811,7 @@ func (x *ProviderOptions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProviderOptions.ProtoReflect.Descriptor instead.
 func (*ProviderOptions) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{17}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ProviderOptions) GetValues() map[string]string {
@@ -1736,7 +1830,7 @@ type Headers struct {
 
 func (x *Headers) Reset() {
 	*x = Headers{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[18]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1748,7 +1842,7 @@ func (x *Headers) String() string {
 func (*Headers) ProtoMessage() {}
 
 func (x *Headers) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[18]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1761,7 +1855,7 @@ func (x *Headers) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Headers.ProtoReflect.Descriptor instead.
 func (*Headers) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{18}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *Headers) GetValues() map[string]string {
@@ -1780,7 +1874,7 @@ type UpdateProviderResponse struct {
 
 func (x *UpdateProviderResponse) Reset() {
 	*x = UpdateProviderResponse{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[19]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1792,7 +1886,7 @@ func (x *UpdateProviderResponse) String() string {
 func (*UpdateProviderResponse) ProtoMessage() {}
 
 func (x *UpdateProviderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[19]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1805,7 +1899,7 @@ func (x *UpdateProviderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateProviderResponse.ProtoReflect.Descriptor instead.
 func (*UpdateProviderResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{19}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *UpdateProviderResponse) GetProvider() *Provider {
@@ -1824,7 +1918,7 @@ type DeleteProviderRequest struct {
 
 func (x *DeleteProviderRequest) Reset() {
 	*x = DeleteProviderRequest{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[20]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1836,7 +1930,7 @@ func (x *DeleteProviderRequest) String() string {
 func (*DeleteProviderRequest) ProtoMessage() {}
 
 func (x *DeleteProviderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[20]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1849,7 +1943,7 @@ func (x *DeleteProviderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteProviderRequest.ProtoReflect.Descriptor instead.
 func (*DeleteProviderRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{20}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *DeleteProviderRequest) GetId() string {
@@ -1867,7 +1961,7 @@ type DeleteProviderResponse struct {
 
 func (x *DeleteProviderResponse) Reset() {
 	*x = DeleteProviderResponse{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[21]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1879,7 +1973,7 @@ func (x *DeleteProviderResponse) String() string {
 func (*DeleteProviderResponse) ProtoMessage() {}
 
 func (x *DeleteProviderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[21]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1892,7 +1986,247 @@ func (x *DeleteProviderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteProviderResponse.ProtoReflect.Descriptor instead.
 func (*DeleteProviderResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{21}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{22}
+}
+
+type AddProviderCredentialRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProviderId    string                 `protobuf:"bytes,1,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	ApiKey        string                 `protobuf:"bytes,2,opt,name=api_key,json=apiKey,proto3" json:"api_key,omitempty"`
+	Label         string                 `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddProviderCredentialRequest) Reset() {
+	*x = AddProviderCredentialRequest{}
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddProviderCredentialRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddProviderCredentialRequest) ProtoMessage() {}
+
+func (x *AddProviderCredentialRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddProviderCredentialRequest.ProtoReflect.Descriptor instead.
+func (*AddProviderCredentialRequest) Descriptor() ([]byte, []int) {
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *AddProviderCredentialRequest) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *AddProviderCredentialRequest) GetApiKey() string {
+	if x != nil {
+		return x.ApiKey
+	}
+	return ""
+}
+
+func (x *AddProviderCredentialRequest) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+type UpdateProviderCredentialRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProviderId    string                 `protobuf:"bytes,1,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	CredentialId  string                 `protobuf:"bytes,2,opt,name=credential_id,json=credentialId,proto3" json:"credential_id,omitempty"`
+	ApiKey        *string                `protobuf:"bytes,3,opt,name=api_key,json=apiKey,proto3,oneof" json:"api_key,omitempty"`
+	Label         *string                `protobuf:"bytes,4,opt,name=label,proto3,oneof" json:"label,omitempty"`
+	Enabled       *bool                  `protobuf:"varint,5,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
+	Priority      *int32                 `protobuf:"varint,6,opt,name=priority,proto3,oneof" json:"priority,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateProviderCredentialRequest) Reset() {
+	*x = UpdateProviderCredentialRequest{}
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateProviderCredentialRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateProviderCredentialRequest) ProtoMessage() {}
+
+func (x *UpdateProviderCredentialRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateProviderCredentialRequest.ProtoReflect.Descriptor instead.
+func (*UpdateProviderCredentialRequest) Descriptor() ([]byte, []int) {
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *UpdateProviderCredentialRequest) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *UpdateProviderCredentialRequest) GetCredentialId() string {
+	if x != nil {
+		return x.CredentialId
+	}
+	return ""
+}
+
+func (x *UpdateProviderCredentialRequest) GetApiKey() string {
+	if x != nil && x.ApiKey != nil {
+		return *x.ApiKey
+	}
+	return ""
+}
+
+func (x *UpdateProviderCredentialRequest) GetLabel() string {
+	if x != nil && x.Label != nil {
+		return *x.Label
+	}
+	return ""
+}
+
+func (x *UpdateProviderCredentialRequest) GetEnabled() bool {
+	if x != nil && x.Enabled != nil {
+		return *x.Enabled
+	}
+	return false
+}
+
+func (x *UpdateProviderCredentialRequest) GetPriority() int32 {
+	if x != nil && x.Priority != nil {
+		return *x.Priority
+	}
+	return 0
+}
+
+type DeleteProviderCredentialRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProviderId    string                 `protobuf:"bytes,1,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	CredentialId  string                 `protobuf:"bytes,2,opt,name=credential_id,json=credentialId,proto3" json:"credential_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteProviderCredentialRequest) Reset() {
+	*x = DeleteProviderCredentialRequest{}
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteProviderCredentialRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteProviderCredentialRequest) ProtoMessage() {}
+
+func (x *DeleteProviderCredentialRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteProviderCredentialRequest.ProtoReflect.Descriptor instead.
+func (*DeleteProviderCredentialRequest) Descriptor() ([]byte, []int) {
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *DeleteProviderCredentialRequest) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *DeleteProviderCredentialRequest) GetCredentialId() string {
+	if x != nil {
+		return x.CredentialId
+	}
+	return ""
+}
+
+type ProviderCredentialResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Provider      *Provider              `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProviderCredentialResponse) Reset() {
+	*x = ProviderCredentialResponse{}
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProviderCredentialResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProviderCredentialResponse) ProtoMessage() {}
+
+func (x *ProviderCredentialResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProviderCredentialResponse.ProtoReflect.Descriptor instead.
+func (*ProviderCredentialResponse) Descriptor() ([]byte, []int) {
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ProviderCredentialResponse) GetProvider() *Provider {
+	if x != nil {
+		return x.Provider
+	}
+	return nil
 }
 
 type DiscoverModelsRequest struct {
@@ -1904,7 +2238,7 @@ type DiscoverModelsRequest struct {
 
 func (x *DiscoverModelsRequest) Reset() {
 	*x = DiscoverModelsRequest{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[22]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1916,7 +2250,7 @@ func (x *DiscoverModelsRequest) String() string {
 func (*DiscoverModelsRequest) ProtoMessage() {}
 
 func (x *DiscoverModelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[22]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1929,7 +2263,7 @@ func (x *DiscoverModelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscoverModelsRequest.ProtoReflect.Descriptor instead.
 func (*DiscoverModelsRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{22}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *DiscoverModelsRequest) GetProviderId() string {
@@ -1948,7 +2282,7 @@ type DiscoverModelsResponse struct {
 
 func (x *DiscoverModelsResponse) Reset() {
 	*x = DiscoverModelsResponse{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[23]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1960,7 +2294,7 @@ func (x *DiscoverModelsResponse) String() string {
 func (*DiscoverModelsResponse) ProtoMessage() {}
 
 func (x *DiscoverModelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[23]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1973,7 +2307,7 @@ func (x *DiscoverModelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscoverModelsResponse.ProtoReflect.Descriptor instead.
 func (*DiscoverModelsResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{23}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *DiscoverModelsResponse) GetModels() []*ModelCandidate {
@@ -1998,7 +2332,7 @@ type ModelCandidate struct {
 
 func (x *ModelCandidate) Reset() {
 	*x = ModelCandidate{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[24]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2010,7 +2344,7 @@ func (x *ModelCandidate) String() string {
 func (*ModelCandidate) ProtoMessage() {}
 
 func (x *ModelCandidate) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[24]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2023,7 +2357,7 @@ func (x *ModelCandidate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelCandidate.ProtoReflect.Descriptor instead.
 func (*ModelCandidate) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{24}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ModelCandidate) GetUpstreamModel() string {
@@ -2080,7 +2414,7 @@ type AddModelRequest struct {
 
 func (x *AddModelRequest) Reset() {
 	*x = AddModelRequest{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[25]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2092,7 +2426,7 @@ func (x *AddModelRequest) String() string {
 func (*AddModelRequest) ProtoMessage() {}
 
 func (x *AddModelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[25]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2105,7 +2439,7 @@ func (x *AddModelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddModelRequest.ProtoReflect.Descriptor instead.
 func (*AddModelRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{25}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *AddModelRequest) GetProviderId() string {
@@ -2173,7 +2507,7 @@ type AddModelResponse struct {
 
 func (x *AddModelResponse) Reset() {
 	*x = AddModelResponse{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[26]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2185,7 +2519,7 @@ func (x *AddModelResponse) String() string {
 func (*AddModelResponse) ProtoMessage() {}
 
 func (x *AddModelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[26]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2198,7 +2532,7 @@ func (x *AddModelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddModelResponse.ProtoReflect.Descriptor instead.
 func (*AddModelResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{26}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *AddModelResponse) GetModel() *ProviderModel {
@@ -2222,7 +2556,7 @@ type SetModelEffortsRequest struct {
 
 func (x *SetModelEffortsRequest) Reset() {
 	*x = SetModelEffortsRequest{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[27]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2234,7 +2568,7 @@ func (x *SetModelEffortsRequest) String() string {
 func (*SetModelEffortsRequest) ProtoMessage() {}
 
 func (x *SetModelEffortsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[27]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2247,7 +2581,7 @@ func (x *SetModelEffortsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetModelEffortsRequest.ProtoReflect.Descriptor instead.
 func (*SetModelEffortsRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{27}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *SetModelEffortsRequest) GetModelId() string {
@@ -2280,7 +2614,7 @@ type SetModelEffortsResponse struct {
 
 func (x *SetModelEffortsResponse) Reset() {
 	*x = SetModelEffortsResponse{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[28]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2292,7 +2626,7 @@ func (x *SetModelEffortsResponse) String() string {
 func (*SetModelEffortsResponse) ProtoMessage() {}
 
 func (x *SetModelEffortsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[28]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2305,7 +2639,7 @@ func (x *SetModelEffortsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetModelEffortsResponse.ProtoReflect.Descriptor instead.
 func (*SetModelEffortsResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{28}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *SetModelEffortsResponse) GetModel() *ProviderModel {
@@ -2326,7 +2660,7 @@ type SetModelPricingRequest struct {
 
 func (x *SetModelPricingRequest) Reset() {
 	*x = SetModelPricingRequest{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[29]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2338,7 +2672,7 @@ func (x *SetModelPricingRequest) String() string {
 func (*SetModelPricingRequest) ProtoMessage() {}
 
 func (x *SetModelPricingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[29]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2351,7 +2685,7 @@ func (x *SetModelPricingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetModelPricingRequest.ProtoReflect.Descriptor instead.
 func (*SetModelPricingRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{29}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *SetModelPricingRequest) GetModelId() string {
@@ -2377,7 +2711,7 @@ type SetModelPricingResponse struct {
 
 func (x *SetModelPricingResponse) Reset() {
 	*x = SetModelPricingResponse{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[30]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2389,7 +2723,7 @@ func (x *SetModelPricingResponse) String() string {
 func (*SetModelPricingResponse) ProtoMessage() {}
 
 func (x *SetModelPricingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[30]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2402,7 +2736,7 @@ func (x *SetModelPricingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetModelPricingResponse.ProtoReflect.Descriptor instead.
 func (*SetModelPricingResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{30}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SetModelPricingResponse) GetModel() *ProviderModel {
@@ -2421,7 +2755,7 @@ type AcceptModelPriceChangeRequest struct {
 
 func (x *AcceptModelPriceChangeRequest) Reset() {
 	*x = AcceptModelPriceChangeRequest{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[31]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2433,7 +2767,7 @@ func (x *AcceptModelPriceChangeRequest) String() string {
 func (*AcceptModelPriceChangeRequest) ProtoMessage() {}
 
 func (x *AcceptModelPriceChangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[31]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2446,7 +2780,7 @@ func (x *AcceptModelPriceChangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptModelPriceChangeRequest.ProtoReflect.Descriptor instead.
 func (*AcceptModelPriceChangeRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{31}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *AcceptModelPriceChangeRequest) GetModelId() string {
@@ -2465,7 +2799,7 @@ type AcceptModelPriceChangeResponse struct {
 
 func (x *AcceptModelPriceChangeResponse) Reset() {
 	*x = AcceptModelPriceChangeResponse{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[32]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2477,7 +2811,7 @@ func (x *AcceptModelPriceChangeResponse) String() string {
 func (*AcceptModelPriceChangeResponse) ProtoMessage() {}
 
 func (x *AcceptModelPriceChangeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[32]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2490,7 +2824,7 @@ func (x *AcceptModelPriceChangeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptModelPriceChangeResponse.ProtoReflect.Descriptor instead.
 func (*AcceptModelPriceChangeResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{32}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *AcceptModelPriceChangeResponse) GetModel() *ProviderModel {
@@ -2508,7 +2842,7 @@ type RefreshModelPricesRequest struct {
 
 func (x *RefreshModelPricesRequest) Reset() {
 	*x = RefreshModelPricesRequest{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[33]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2520,7 +2854,7 @@ func (x *RefreshModelPricesRequest) String() string {
 func (*RefreshModelPricesRequest) ProtoMessage() {}
 
 func (x *RefreshModelPricesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[33]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2533,7 +2867,7 @@ func (x *RefreshModelPricesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshModelPricesRequest.ProtoReflect.Descriptor instead.
 func (*RefreshModelPricesRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{33}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{38}
 }
 
 type RefreshModelPricesResponse struct {
@@ -2553,7 +2887,7 @@ type RefreshModelPricesResponse struct {
 
 func (x *RefreshModelPricesResponse) Reset() {
 	*x = RefreshModelPricesResponse{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[34]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2565,7 +2899,7 @@ func (x *RefreshModelPricesResponse) String() string {
 func (*RefreshModelPricesResponse) ProtoMessage() {}
 
 func (x *RefreshModelPricesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[34]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2578,7 +2912,7 @@ func (x *RefreshModelPricesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshModelPricesResponse.ProtoReflect.Descriptor instead.
 func (*RefreshModelPricesResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{34}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *RefreshModelPricesResponse) GetOk() bool {
@@ -2625,7 +2959,7 @@ type TestProviderRequest struct {
 
 func (x *TestProviderRequest) Reset() {
 	*x = TestProviderRequest{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[35]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2637,7 +2971,7 @@ func (x *TestProviderRequest) String() string {
 func (*TestProviderRequest) ProtoMessage() {}
 
 func (x *TestProviderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[35]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2650,7 +2984,7 @@ func (x *TestProviderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestProviderRequest.ProtoReflect.Descriptor instead.
 func (*TestProviderRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{35}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *TestProviderRequest) GetProviderId() string {
@@ -2674,7 +3008,7 @@ type TestProviderResponse struct {
 
 func (x *TestProviderResponse) Reset() {
 	*x = TestProviderResponse{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[36]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2686,7 +3020,7 @@ func (x *TestProviderResponse) String() string {
 func (*TestProviderResponse) ProtoMessage() {}
 
 func (x *TestProviderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[36]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2699,7 +3033,7 @@ func (x *TestProviderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestProviderResponse.ProtoReflect.Descriptor instead.
 func (*TestProviderResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{36}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *TestProviderResponse) GetOk() bool {
@@ -2732,7 +3066,7 @@ type RemoveModelRequest struct {
 
 func (x *RemoveModelRequest) Reset() {
 	*x = RemoveModelRequest{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[37]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2744,7 +3078,7 @@ func (x *RemoveModelRequest) String() string {
 func (*RemoveModelRequest) ProtoMessage() {}
 
 func (x *RemoveModelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[37]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2757,7 +3091,7 @@ func (x *RemoveModelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveModelRequest.ProtoReflect.Descriptor instead.
 func (*RemoveModelRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{37}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *RemoveModelRequest) GetModelId() string {
@@ -2775,7 +3109,7 @@ type RemoveModelResponse struct {
 
 func (x *RemoveModelResponse) Reset() {
 	*x = RemoveModelResponse{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[38]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2787,7 +3121,7 @@ func (x *RemoveModelResponse) String() string {
 func (*RemoveModelResponse) ProtoMessage() {}
 
 func (x *RemoveModelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[38]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2800,7 +3134,7 @@ func (x *RemoveModelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveModelResponse.ProtoReflect.Descriptor instead.
 func (*RemoveModelResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{38}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{43}
 }
 
 type GetClassifierRequest struct {
@@ -2811,7 +3145,7 @@ type GetClassifierRequest struct {
 
 func (x *GetClassifierRequest) Reset() {
 	*x = GetClassifierRequest{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[39]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2823,7 +3157,7 @@ func (x *GetClassifierRequest) String() string {
 func (*GetClassifierRequest) ProtoMessage() {}
 
 func (x *GetClassifierRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[39]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2836,7 +3170,7 @@ func (x *GetClassifierRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetClassifierRequest.ProtoReflect.Descriptor instead.
 func (*GetClassifierRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{39}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{44}
 }
 
 type GetClassifierResponse struct {
@@ -2848,7 +3182,7 @@ type GetClassifierResponse struct {
 
 func (x *GetClassifierResponse) Reset() {
 	*x = GetClassifierResponse{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[40]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2860,7 +3194,7 @@ func (x *GetClassifierResponse) String() string {
 func (*GetClassifierResponse) ProtoMessage() {}
 
 func (x *GetClassifierResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[40]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2873,7 +3207,7 @@ func (x *GetClassifierResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetClassifierResponse.ProtoReflect.Descriptor instead.
 func (*GetClassifierResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{40}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *GetClassifierResponse) GetClassifier() *Classifier {
@@ -2892,7 +3226,7 @@ type SetClassifierRequest struct {
 
 func (x *SetClassifierRequest) Reset() {
 	*x = SetClassifierRequest{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[41]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2904,7 +3238,7 @@ func (x *SetClassifierRequest) String() string {
 func (*SetClassifierRequest) ProtoMessage() {}
 
 func (x *SetClassifierRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[41]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2917,7 +3251,7 @@ func (x *SetClassifierRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetClassifierRequest.ProtoReflect.Descriptor instead.
 func (*SetClassifierRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{41}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *SetClassifierRequest) GetClassifier() *Classifier {
@@ -2936,7 +3270,7 @@ type SetClassifierResponse struct {
 
 func (x *SetClassifierResponse) Reset() {
 	*x = SetClassifierResponse{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[42]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2948,7 +3282,7 @@ func (x *SetClassifierResponse) String() string {
 func (*SetClassifierResponse) ProtoMessage() {}
 
 func (x *SetClassifierResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[42]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2961,7 +3295,7 @@ func (x *SetClassifierResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetClassifierResponse.ProtoReflect.Descriptor instead.
 func (*SetClassifierResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{42}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *SetClassifierResponse) GetClassifier() *Classifier {
@@ -2999,7 +3333,7 @@ type Classifier struct {
 
 func (x *Classifier) Reset() {
 	*x = Classifier{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[43]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3011,7 +3345,7 @@ func (x *Classifier) String() string {
 func (*Classifier) ProtoMessage() {}
 
 func (x *Classifier) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[43]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3024,7 +3358,7 @@ func (x *Classifier) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Classifier.ProtoReflect.Descriptor instead.
 func (*Classifier) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{43}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *Classifier) GetEnabled() bool {
@@ -3106,7 +3440,7 @@ type ClassifierOverride struct {
 
 func (x *ClassifierOverride) Reset() {
 	*x = ClassifierOverride{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[44]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3118,7 +3452,7 @@ func (x *ClassifierOverride) String() string {
 func (*ClassifierOverride) ProtoMessage() {}
 
 func (x *ClassifierOverride) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[44]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3131,7 +3465,7 @@ func (x *ClassifierOverride) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClassifierOverride.ProtoReflect.Descriptor instead.
 func (*ClassifierOverride) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{44}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ClassifierOverride) GetChoice() ClassifierChoice {
@@ -3163,7 +3497,7 @@ type GetMyClassifierRequest struct {
 
 func (x *GetMyClassifierRequest) Reset() {
 	*x = GetMyClassifierRequest{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[45]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3175,7 +3509,7 @@ func (x *GetMyClassifierRequest) String() string {
 func (*GetMyClassifierRequest) ProtoMessage() {}
 
 func (x *GetMyClassifierRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[45]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3188,7 +3522,7 @@ func (x *GetMyClassifierRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyClassifierRequest.ProtoReflect.Descriptor instead.
 func (*GetMyClassifierRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{45}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{50}
 }
 
 type GetMyClassifierResponse struct {
@@ -3204,7 +3538,7 @@ type GetMyClassifierResponse struct {
 
 func (x *GetMyClassifierResponse) Reset() {
 	*x = GetMyClassifierResponse{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[46]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3216,7 +3550,7 @@ func (x *GetMyClassifierResponse) String() string {
 func (*GetMyClassifierResponse) ProtoMessage() {}
 
 func (x *GetMyClassifierResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[46]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3229,7 +3563,7 @@ func (x *GetMyClassifierResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyClassifierResponse.ProtoReflect.Descriptor instead.
 func (*GetMyClassifierResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{46}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *GetMyClassifierResponse) GetMine() *ClassifierOverride {
@@ -3263,7 +3597,7 @@ type SetMyClassifierRequest struct {
 
 func (x *SetMyClassifierRequest) Reset() {
 	*x = SetMyClassifierRequest{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[47]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3275,7 +3609,7 @@ func (x *SetMyClassifierRequest) String() string {
 func (*SetMyClassifierRequest) ProtoMessage() {}
 
 func (x *SetMyClassifierRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[47]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3288,7 +3622,7 @@ func (x *SetMyClassifierRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMyClassifierRequest.ProtoReflect.Descriptor instead.
 func (*SetMyClassifierRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{47}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *SetMyClassifierRequest) GetMine() *ClassifierOverride {
@@ -3309,7 +3643,7 @@ type SetMyClassifierResponse struct {
 
 func (x *SetMyClassifierResponse) Reset() {
 	*x = SetMyClassifierResponse{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[48]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3321,7 +3655,7 @@ func (x *SetMyClassifierResponse) String() string {
 func (*SetMyClassifierResponse) ProtoMessage() {}
 
 func (x *SetMyClassifierResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[48]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3334,7 +3668,7 @@ func (x *SetMyClassifierResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMyClassifierResponse.ProtoReflect.Descriptor instead.
 func (*SetMyClassifierResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{48}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *SetMyClassifierResponse) GetMine() *ClassifierOverride {
@@ -3366,7 +3700,7 @@ type GetSlotsRequest struct {
 
 func (x *GetSlotsRequest) Reset() {
 	*x = GetSlotsRequest{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[49]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3378,7 +3712,7 @@ func (x *GetSlotsRequest) String() string {
 func (*GetSlotsRequest) ProtoMessage() {}
 
 func (x *GetSlotsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[49]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3391,7 +3725,7 @@ func (x *GetSlotsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSlotsRequest.ProtoReflect.Descriptor instead.
 func (*GetSlotsRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{49}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{54}
 }
 
 type GetSlotsResponse struct {
@@ -3408,7 +3742,7 @@ type GetSlotsResponse struct {
 
 func (x *GetSlotsResponse) Reset() {
 	*x = GetSlotsResponse{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[50]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3420,7 +3754,7 @@ func (x *GetSlotsResponse) String() string {
 func (*GetSlotsResponse) ProtoMessage() {}
 
 func (x *GetSlotsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[50]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3433,7 +3767,7 @@ func (x *GetSlotsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSlotsResponse.ProtoReflect.Descriptor instead.
 func (*GetSlotsResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{50}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *GetSlotsResponse) GetSlots() *Slots {
@@ -3468,7 +3802,7 @@ type SetSlotsRequest struct {
 
 func (x *SetSlotsRequest) Reset() {
 	*x = SetSlotsRequest{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[51]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3480,7 +3814,7 @@ func (x *SetSlotsRequest) String() string {
 func (*SetSlotsRequest) ProtoMessage() {}
 
 func (x *SetSlotsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[51]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3493,7 +3827,7 @@ func (x *SetSlotsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSlotsRequest.ProtoReflect.Descriptor instead.
 func (*SetSlotsRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{51}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *SetSlotsRequest) GetSlots() *Slots {
@@ -3512,7 +3846,7 @@ type SetSlotsResponse struct {
 
 func (x *SetSlotsResponse) Reset() {
 	*x = SetSlotsResponse{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[52]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3524,7 +3858,7 @@ func (x *SetSlotsResponse) String() string {
 func (*SetSlotsResponse) ProtoMessage() {}
 
 func (x *SetSlotsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[52]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3537,7 +3871,7 @@ func (x *SetSlotsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSlotsResponse.ProtoReflect.Descriptor instead.
 func (*SetSlotsResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{52}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *SetSlotsResponse) GetSlots() *Slots {
@@ -3555,7 +3889,7 @@ type GetSearchRequest struct {
 
 func (x *GetSearchRequest) Reset() {
 	*x = GetSearchRequest{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[53]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3567,7 +3901,7 @@ func (x *GetSearchRequest) String() string {
 func (*GetSearchRequest) ProtoMessage() {}
 
 func (x *GetSearchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[53]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3580,7 +3914,7 @@ func (x *GetSearchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSearchRequest.ProtoReflect.Descriptor instead.
 func (*GetSearchRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{53}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{58}
 }
 
 // Which search provider serves the caller's web searches.
@@ -3602,7 +3936,7 @@ type SearchSettings struct {
 
 func (x *SearchSettings) Reset() {
 	*x = SearchSettings{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[54]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3614,7 +3948,7 @@ func (x *SearchSettings) String() string {
 func (*SearchSettings) ProtoMessage() {}
 
 func (x *SearchSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[54]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3627,7 +3961,7 @@ func (x *SearchSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchSettings.ProtoReflect.Descriptor instead.
 func (*SearchSettings) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{54}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *SearchSettings) GetDefaultProviderId() string {
@@ -3667,7 +4001,7 @@ type GetSearchResponse struct {
 
 func (x *GetSearchResponse) Reset() {
 	*x = GetSearchResponse{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[55]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3679,7 +4013,7 @@ func (x *GetSearchResponse) String() string {
 func (*GetSearchResponse) ProtoMessage() {}
 
 func (x *GetSearchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[55]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3692,7 +4026,7 @@ func (x *GetSearchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSearchResponse.ProtoReflect.Descriptor instead.
 func (*GetSearchResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{55}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *GetSearchResponse) GetSettings() *SearchSettings {
@@ -3712,7 +4046,7 @@ type SetSearchDefaultRequest struct {
 
 func (x *SetSearchDefaultRequest) Reset() {
 	*x = SetSearchDefaultRequest{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[56]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3724,7 +4058,7 @@ func (x *SetSearchDefaultRequest) String() string {
 func (*SetSearchDefaultRequest) ProtoMessage() {}
 
 func (x *SetSearchDefaultRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[56]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3737,7 +4071,7 @@ func (x *SetSearchDefaultRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSearchDefaultRequest.ProtoReflect.Descriptor instead.
 func (*SetSearchDefaultRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{56}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *SetSearchDefaultRequest) GetProviderId() string {
@@ -3756,7 +4090,7 @@ type SetSearchDefaultResponse struct {
 
 func (x *SetSearchDefaultResponse) Reset() {
 	*x = SetSearchDefaultResponse{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[57]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3768,7 +4102,7 @@ func (x *SetSearchDefaultResponse) String() string {
 func (*SetSearchDefaultResponse) ProtoMessage() {}
 
 func (x *SetSearchDefaultResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[57]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3781,7 +4115,7 @@ func (x *SetSearchDefaultResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSearchDefaultResponse.ProtoReflect.Descriptor instead.
 func (*SetSearchDefaultResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{57}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *SetSearchDefaultResponse) GetSettings() *SearchSettings {
@@ -3802,7 +4136,7 @@ type SetMySearchRequest struct {
 
 func (x *SetMySearchRequest) Reset() {
 	*x = SetMySearchRequest{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[58]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3814,7 +4148,7 @@ func (x *SetMySearchRequest) String() string {
 func (*SetMySearchRequest) ProtoMessage() {}
 
 func (x *SetMySearchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[58]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3827,7 +4161,7 @@ func (x *SetMySearchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMySearchRequest.ProtoReflect.Descriptor instead.
 func (*SetMySearchRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{58}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *SetMySearchRequest) GetProviderId() string {
@@ -3846,7 +4180,7 @@ type SetMySearchResponse struct {
 
 func (x *SetMySearchResponse) Reset() {
 	*x = SetMySearchResponse{}
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[59]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3858,7 +4192,7 @@ func (x *SetMySearchResponse) String() string {
 func (*SetMySearchResponse) ProtoMessage() {}
 
 func (x *SetMySearchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_providers_proto_msgTypes[59]
+	mi := &file_harness_llm_v1_providers_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3871,7 +4205,7 @@ func (x *SetMySearchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMySearchResponse.ProtoReflect.Descriptor instead.
 func (*SetMySearchResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{59}
+	return file_harness_llm_v1_providers_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *SetMySearchResponse) GetSettings() *SearchSettings {
@@ -3885,7 +4219,7 @@ var File_harness_llm_v1_providers_proto protoreflect.FileDescriptor
 
 const file_harness_llm_v1_providers_proto_rawDesc = "" +
 	"\n" +
-	"\x1eharness/llm/v1/providers.proto\x12\x0eharness.llm.v1\x1a\x1charness/llm/v1/content.proto\x1a\x1charness/llm/v1/gateway.proto\"\xaf\x05\n" +
+	"\x1eharness/llm/v1/providers.proto\x12\x0eharness.llm.v1\x1a\x1charness/llm/v1/content.proto\x1a\x1charness/llm/v1/gateway.proto\"\xf5\x05\n" +
 	"\bProvider\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
 	"\x05scope\x18\x02 \x01(\x0e2\x1d.harness.llm.v1.ProviderScopeR\x05scope\x12\x12\n" +
@@ -3908,10 +4242,18 @@ const file_harness_llm_v1_providers_proto_rawDesc = "" +
 	"\tpreset_id\x18\x0f \x01(\tR\bpresetId\x12\x14\n" +
 	"\x05group\x18\x10 \x01(\tR\x05group\x12?\n" +
 	"\aoptions\x18\x11 \x03(\v2%.harness.llm.v1.Provider.OptionsEntryR\aoptions\x12\x18\n" +
-	"\abilling\x18\x12 \x01(\tR\abilling\x1a:\n" +
+	"\abilling\x18\x12 \x01(\tR\abilling\x12D\n" +
+	"\vcredentials\x18\x13 \x03(\v2\".harness.llm.v1.ProviderCredentialR\vcredentials\x1a:\n" +
 	"\fOptionsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xf7\x04\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x9c\x01\n" +
+	"\x12ProviderCredential\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05label\x18\x02 \x01(\tR\x05label\x12\x12\n" +
+	"\x04hint\x18\x03 \x01(\tR\x04hint\x12\x18\n" +
+	"\aenabled\x18\x04 \x01(\bR\aenabled\x12\x1a\n" +
+	"\bpriority\x18\x05 \x01(\x05R\bpriority\x12\x16\n" +
+	"\x06status\x18\x06 \x01(\tR\x06status\"\xf7\x04\n" +
 	"\rProviderModel\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12%\n" +
@@ -4058,7 +4400,32 @@ const file_harness_llm_v1_providers_proto_rawDesc = "" +
 	"\bprovider\x18\x01 \x01(\v2\x18.harness.llm.v1.ProviderR\bprovider\"'\n" +
 	"\x15DeleteProviderRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x18\n" +
-	"\x16DeleteProviderResponse\"8\n" +
+	"\x16DeleteProviderResponse\"n\n" +
+	"\x1cAddProviderCredentialRequest\x12\x1f\n" +
+	"\vprovider_id\x18\x01 \x01(\tR\n" +
+	"providerId\x12\x17\n" +
+	"\aapi_key\x18\x02 \x01(\tR\x06apiKey\x12\x14\n" +
+	"\x05label\x18\x03 \x01(\tR\x05label\"\x8f\x02\n" +
+	"\x1fUpdateProviderCredentialRequest\x12\x1f\n" +
+	"\vprovider_id\x18\x01 \x01(\tR\n" +
+	"providerId\x12#\n" +
+	"\rcredential_id\x18\x02 \x01(\tR\fcredentialId\x12\x1c\n" +
+	"\aapi_key\x18\x03 \x01(\tH\x00R\x06apiKey\x88\x01\x01\x12\x19\n" +
+	"\x05label\x18\x04 \x01(\tH\x01R\x05label\x88\x01\x01\x12\x1d\n" +
+	"\aenabled\x18\x05 \x01(\bH\x02R\aenabled\x88\x01\x01\x12\x1f\n" +
+	"\bpriority\x18\x06 \x01(\x05H\x03R\bpriority\x88\x01\x01B\n" +
+	"\n" +
+	"\b_api_keyB\b\n" +
+	"\x06_labelB\n" +
+	"\n" +
+	"\b_enabledB\v\n" +
+	"\t_priority\"g\n" +
+	"\x1fDeleteProviderCredentialRequest\x12\x1f\n" +
+	"\vprovider_id\x18\x01 \x01(\tR\n" +
+	"providerId\x12#\n" +
+	"\rcredential_id\x18\x02 \x01(\tR\fcredentialId\"R\n" +
+	"\x1aProviderCredentialResponse\x124\n" +
+	"\bprovider\x18\x01 \x01(\v2\x18.harness.llm.v1.ProviderR\bprovider\"8\n" +
 	"\x15DiscoverModelsRequest\x12\x1f\n" +
 	"\vprovider_id\x18\x01 \x01(\tR\n" +
 	"providerId\"P\n" +
@@ -4195,13 +4562,16 @@ const file_harness_llm_v1_providers_proto_rawDesc = "" +
 	"\x10ClassifierChoice\x12!\n" +
 	"\x1dCLASSIFIER_CHOICE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16CLASSIFIER_CHOICE_NONE\x10\x01\x12\x1e\n" +
-	"\x1aCLASSIFIER_CHOICE_PROVIDER\x10\x022\xae\x10\n" +
+	"\x1aCLASSIFIER_CHOICE_PROVIDER\x10\x022\x93\x13\n" +
 	"\x0fProviderService\x12V\n" +
 	"\vListPresets\x12\".harness.llm.v1.ListPresetsRequest\x1a#.harness.llm.v1.ListPresetsResponse\x12\\\n" +
 	"\rListProviders\x12$.harness.llm.v1.ListProvidersRequest\x1a%.harness.llm.v1.ListProvidersResponse\x12_\n" +
 	"\x0eCreateProvider\x12%.harness.llm.v1.CreateProviderRequest\x1a&.harness.llm.v1.CreateProviderResponse\x12_\n" +
 	"\x0eUpdateProvider\x12%.harness.llm.v1.UpdateProviderRequest\x1a&.harness.llm.v1.UpdateProviderResponse\x12_\n" +
-	"\x0eDeleteProvider\x12%.harness.llm.v1.DeleteProviderRequest\x1a&.harness.llm.v1.DeleteProviderResponse\x12_\n" +
+	"\x0eDeleteProvider\x12%.harness.llm.v1.DeleteProviderRequest\x1a&.harness.llm.v1.DeleteProviderResponse\x12q\n" +
+	"\x15AddProviderCredential\x12,.harness.llm.v1.AddProviderCredentialRequest\x1a*.harness.llm.v1.ProviderCredentialResponse\x12w\n" +
+	"\x18UpdateProviderCredential\x12/.harness.llm.v1.UpdateProviderCredentialRequest\x1a*.harness.llm.v1.ProviderCredentialResponse\x12w\n" +
+	"\x18DeleteProviderCredential\x12/.harness.llm.v1.DeleteProviderCredentialRequest\x1a*.harness.llm.v1.ProviderCredentialResponse\x12_\n" +
 	"\x0eDiscoverModels\x12%.harness.llm.v1.DiscoverModelsRequest\x1a&.harness.llm.v1.DiscoverModelsResponse\x12M\n" +
 	"\bAddModel\x12\x1f.harness.llm.v1.AddModelRequest\x1a .harness.llm.v1.AddModelResponse\x12Y\n" +
 	"\fTestProvider\x12#.harness.llm.v1.TestProviderRequest\x1a$.harness.llm.v1.TestProviderResponse\x12V\n" +
@@ -4234,177 +4604,190 @@ func file_harness_llm_v1_providers_proto_rawDescGZIP() []byte {
 }
 
 var file_harness_llm_v1_providers_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_harness_llm_v1_providers_proto_msgTypes = make([]protoimpl.MessageInfo, 65)
+var file_harness_llm_v1_providers_proto_msgTypes = make([]protoimpl.MessageInfo, 70)
 var file_harness_llm_v1_providers_proto_goTypes = []any{
-	(ProviderScope)(0),                     // 0: harness.llm.v1.ProviderScope
-	(ClassifierChoice)(0),                  // 1: harness.llm.v1.ClassifierChoice
-	(*Provider)(nil),                       // 2: harness.llm.v1.Provider
-	(*ProviderModel)(nil),                  // 3: harness.llm.v1.ProviderModel
-	(*PriceChangeHeld)(nil),                // 4: harness.llm.v1.PriceChangeHeld
-	(*ListPresetsRequest)(nil),             // 5: harness.llm.v1.ListPresetsRequest
-	(*ListPresetsResponse)(nil),            // 6: harness.llm.v1.ListPresetsResponse
-	(*ProviderPreset)(nil),                 // 7: harness.llm.v1.ProviderPreset
-	(*PresetOption)(nil),                   // 8: harness.llm.v1.PresetOption
-	(*OptionChoice)(nil),                   // 9: harness.llm.v1.OptionChoice
-	(*PresetField)(nil),                    // 10: harness.llm.v1.PresetField
-	(*PresetModel)(nil),                    // 11: harness.llm.v1.PresetModel
-	(*ProviderProtocol)(nil),               // 12: harness.llm.v1.ProviderProtocol
-	(*ListProvidersRequest)(nil),           // 13: harness.llm.v1.ListProvidersRequest
-	(*ListProvidersResponse)(nil),          // 14: harness.llm.v1.ListProvidersResponse
-	(*ModelPriceCatalog)(nil),              // 15: harness.llm.v1.ModelPriceCatalog
-	(*CreateProviderRequest)(nil),          // 16: harness.llm.v1.CreateProviderRequest
-	(*CreateProviderResponse)(nil),         // 17: harness.llm.v1.CreateProviderResponse
-	(*UpdateProviderRequest)(nil),          // 18: harness.llm.v1.UpdateProviderRequest
-	(*ProviderOptions)(nil),                // 19: harness.llm.v1.ProviderOptions
-	(*Headers)(nil),                        // 20: harness.llm.v1.Headers
-	(*UpdateProviderResponse)(nil),         // 21: harness.llm.v1.UpdateProviderResponse
-	(*DeleteProviderRequest)(nil),          // 22: harness.llm.v1.DeleteProviderRequest
-	(*DeleteProviderResponse)(nil),         // 23: harness.llm.v1.DeleteProviderResponse
-	(*DiscoverModelsRequest)(nil),          // 24: harness.llm.v1.DiscoverModelsRequest
-	(*DiscoverModelsResponse)(nil),         // 25: harness.llm.v1.DiscoverModelsResponse
-	(*ModelCandidate)(nil),                 // 26: harness.llm.v1.ModelCandidate
-	(*AddModelRequest)(nil),                // 27: harness.llm.v1.AddModelRequest
-	(*AddModelResponse)(nil),               // 28: harness.llm.v1.AddModelResponse
-	(*SetModelEffortsRequest)(nil),         // 29: harness.llm.v1.SetModelEffortsRequest
-	(*SetModelEffortsResponse)(nil),        // 30: harness.llm.v1.SetModelEffortsResponse
-	(*SetModelPricingRequest)(nil),         // 31: harness.llm.v1.SetModelPricingRequest
-	(*SetModelPricingResponse)(nil),        // 32: harness.llm.v1.SetModelPricingResponse
-	(*AcceptModelPriceChangeRequest)(nil),  // 33: harness.llm.v1.AcceptModelPriceChangeRequest
-	(*AcceptModelPriceChangeResponse)(nil), // 34: harness.llm.v1.AcceptModelPriceChangeResponse
-	(*RefreshModelPricesRequest)(nil),      // 35: harness.llm.v1.RefreshModelPricesRequest
-	(*RefreshModelPricesResponse)(nil),     // 36: harness.llm.v1.RefreshModelPricesResponse
-	(*TestProviderRequest)(nil),            // 37: harness.llm.v1.TestProviderRequest
-	(*TestProviderResponse)(nil),           // 38: harness.llm.v1.TestProviderResponse
-	(*RemoveModelRequest)(nil),             // 39: harness.llm.v1.RemoveModelRequest
-	(*RemoveModelResponse)(nil),            // 40: harness.llm.v1.RemoveModelResponse
-	(*GetClassifierRequest)(nil),           // 41: harness.llm.v1.GetClassifierRequest
-	(*GetClassifierResponse)(nil),          // 42: harness.llm.v1.GetClassifierResponse
-	(*SetClassifierRequest)(nil),           // 43: harness.llm.v1.SetClassifierRequest
-	(*SetClassifierResponse)(nil),          // 44: harness.llm.v1.SetClassifierResponse
-	(*Classifier)(nil),                     // 45: harness.llm.v1.Classifier
-	(*ClassifierOverride)(nil),             // 46: harness.llm.v1.ClassifierOverride
-	(*GetMyClassifierRequest)(nil),         // 47: harness.llm.v1.GetMyClassifierRequest
-	(*GetMyClassifierResponse)(nil),        // 48: harness.llm.v1.GetMyClassifierResponse
-	(*SetMyClassifierRequest)(nil),         // 49: harness.llm.v1.SetMyClassifierRequest
-	(*SetMyClassifierResponse)(nil),        // 50: harness.llm.v1.SetMyClassifierResponse
-	(*GetSlotsRequest)(nil),                // 51: harness.llm.v1.GetSlotsRequest
-	(*GetSlotsResponse)(nil),               // 52: harness.llm.v1.GetSlotsResponse
-	(*SetSlotsRequest)(nil),                // 53: harness.llm.v1.SetSlotsRequest
-	(*SetSlotsResponse)(nil),               // 54: harness.llm.v1.SetSlotsResponse
-	(*GetSearchRequest)(nil),               // 55: harness.llm.v1.GetSearchRequest
-	(*SearchSettings)(nil),                 // 56: harness.llm.v1.SearchSettings
-	(*GetSearchResponse)(nil),              // 57: harness.llm.v1.GetSearchResponse
-	(*SetSearchDefaultRequest)(nil),        // 58: harness.llm.v1.SetSearchDefaultRequest
-	(*SetSearchDefaultResponse)(nil),       // 59: harness.llm.v1.SetSearchDefaultResponse
-	(*SetMySearchRequest)(nil),             // 60: harness.llm.v1.SetMySearchRequest
-	(*SetMySearchResponse)(nil),            // 61: harness.llm.v1.SetMySearchResponse
-	nil,                                    // 62: harness.llm.v1.Provider.OptionsEntry
-	nil,                                    // 63: harness.llm.v1.CreateProviderRequest.HeadersEntry
-	nil,                                    // 64: harness.llm.v1.CreateProviderRequest.OptionsEntry
-	nil,                                    // 65: harness.llm.v1.ProviderOptions.ValuesEntry
-	nil,                                    // 66: harness.llm.v1.Headers.ValuesEntry
-	(Effort)(0),                            // 67: harness.llm.v1.Effort
-	(*Pricing)(nil),                        // 68: harness.llm.v1.Pricing
-	(*Slots)(nil),                          // 69: harness.llm.v1.Slots
+	(ProviderScope)(0),                      // 0: harness.llm.v1.ProviderScope
+	(ClassifierChoice)(0),                   // 1: harness.llm.v1.ClassifierChoice
+	(*Provider)(nil),                        // 2: harness.llm.v1.Provider
+	(*ProviderCredential)(nil),              // 3: harness.llm.v1.ProviderCredential
+	(*ProviderModel)(nil),                   // 4: harness.llm.v1.ProviderModel
+	(*PriceChangeHeld)(nil),                 // 5: harness.llm.v1.PriceChangeHeld
+	(*ListPresetsRequest)(nil),              // 6: harness.llm.v1.ListPresetsRequest
+	(*ListPresetsResponse)(nil),             // 7: harness.llm.v1.ListPresetsResponse
+	(*ProviderPreset)(nil),                  // 8: harness.llm.v1.ProviderPreset
+	(*PresetOption)(nil),                    // 9: harness.llm.v1.PresetOption
+	(*OptionChoice)(nil),                    // 10: harness.llm.v1.OptionChoice
+	(*PresetField)(nil),                     // 11: harness.llm.v1.PresetField
+	(*PresetModel)(nil),                     // 12: harness.llm.v1.PresetModel
+	(*ProviderProtocol)(nil),                // 13: harness.llm.v1.ProviderProtocol
+	(*ListProvidersRequest)(nil),            // 14: harness.llm.v1.ListProvidersRequest
+	(*ListProvidersResponse)(nil),           // 15: harness.llm.v1.ListProvidersResponse
+	(*ModelPriceCatalog)(nil),               // 16: harness.llm.v1.ModelPriceCatalog
+	(*CreateProviderRequest)(nil),           // 17: harness.llm.v1.CreateProviderRequest
+	(*CreateProviderResponse)(nil),          // 18: harness.llm.v1.CreateProviderResponse
+	(*UpdateProviderRequest)(nil),           // 19: harness.llm.v1.UpdateProviderRequest
+	(*ProviderOptions)(nil),                 // 20: harness.llm.v1.ProviderOptions
+	(*Headers)(nil),                         // 21: harness.llm.v1.Headers
+	(*UpdateProviderResponse)(nil),          // 22: harness.llm.v1.UpdateProviderResponse
+	(*DeleteProviderRequest)(nil),           // 23: harness.llm.v1.DeleteProviderRequest
+	(*DeleteProviderResponse)(nil),          // 24: harness.llm.v1.DeleteProviderResponse
+	(*AddProviderCredentialRequest)(nil),    // 25: harness.llm.v1.AddProviderCredentialRequest
+	(*UpdateProviderCredentialRequest)(nil), // 26: harness.llm.v1.UpdateProviderCredentialRequest
+	(*DeleteProviderCredentialRequest)(nil), // 27: harness.llm.v1.DeleteProviderCredentialRequest
+	(*ProviderCredentialResponse)(nil),      // 28: harness.llm.v1.ProviderCredentialResponse
+	(*DiscoverModelsRequest)(nil),           // 29: harness.llm.v1.DiscoverModelsRequest
+	(*DiscoverModelsResponse)(nil),          // 30: harness.llm.v1.DiscoverModelsResponse
+	(*ModelCandidate)(nil),                  // 31: harness.llm.v1.ModelCandidate
+	(*AddModelRequest)(nil),                 // 32: harness.llm.v1.AddModelRequest
+	(*AddModelResponse)(nil),                // 33: harness.llm.v1.AddModelResponse
+	(*SetModelEffortsRequest)(nil),          // 34: harness.llm.v1.SetModelEffortsRequest
+	(*SetModelEffortsResponse)(nil),         // 35: harness.llm.v1.SetModelEffortsResponse
+	(*SetModelPricingRequest)(nil),          // 36: harness.llm.v1.SetModelPricingRequest
+	(*SetModelPricingResponse)(nil),         // 37: harness.llm.v1.SetModelPricingResponse
+	(*AcceptModelPriceChangeRequest)(nil),   // 38: harness.llm.v1.AcceptModelPriceChangeRequest
+	(*AcceptModelPriceChangeResponse)(nil),  // 39: harness.llm.v1.AcceptModelPriceChangeResponse
+	(*RefreshModelPricesRequest)(nil),       // 40: harness.llm.v1.RefreshModelPricesRequest
+	(*RefreshModelPricesResponse)(nil),      // 41: harness.llm.v1.RefreshModelPricesResponse
+	(*TestProviderRequest)(nil),             // 42: harness.llm.v1.TestProviderRequest
+	(*TestProviderResponse)(nil),            // 43: harness.llm.v1.TestProviderResponse
+	(*RemoveModelRequest)(nil),              // 44: harness.llm.v1.RemoveModelRequest
+	(*RemoveModelResponse)(nil),             // 45: harness.llm.v1.RemoveModelResponse
+	(*GetClassifierRequest)(nil),            // 46: harness.llm.v1.GetClassifierRequest
+	(*GetClassifierResponse)(nil),           // 47: harness.llm.v1.GetClassifierResponse
+	(*SetClassifierRequest)(nil),            // 48: harness.llm.v1.SetClassifierRequest
+	(*SetClassifierResponse)(nil),           // 49: harness.llm.v1.SetClassifierResponse
+	(*Classifier)(nil),                      // 50: harness.llm.v1.Classifier
+	(*ClassifierOverride)(nil),              // 51: harness.llm.v1.ClassifierOverride
+	(*GetMyClassifierRequest)(nil),          // 52: harness.llm.v1.GetMyClassifierRequest
+	(*GetMyClassifierResponse)(nil),         // 53: harness.llm.v1.GetMyClassifierResponse
+	(*SetMyClassifierRequest)(nil),          // 54: harness.llm.v1.SetMyClassifierRequest
+	(*SetMyClassifierResponse)(nil),         // 55: harness.llm.v1.SetMyClassifierResponse
+	(*GetSlotsRequest)(nil),                 // 56: harness.llm.v1.GetSlotsRequest
+	(*GetSlotsResponse)(nil),                // 57: harness.llm.v1.GetSlotsResponse
+	(*SetSlotsRequest)(nil),                 // 58: harness.llm.v1.SetSlotsRequest
+	(*SetSlotsResponse)(nil),                // 59: harness.llm.v1.SetSlotsResponse
+	(*GetSearchRequest)(nil),                // 60: harness.llm.v1.GetSearchRequest
+	(*SearchSettings)(nil),                  // 61: harness.llm.v1.SearchSettings
+	(*GetSearchResponse)(nil),               // 62: harness.llm.v1.GetSearchResponse
+	(*SetSearchDefaultRequest)(nil),         // 63: harness.llm.v1.SetSearchDefaultRequest
+	(*SetSearchDefaultResponse)(nil),        // 64: harness.llm.v1.SetSearchDefaultResponse
+	(*SetMySearchRequest)(nil),              // 65: harness.llm.v1.SetMySearchRequest
+	(*SetMySearchResponse)(nil),             // 66: harness.llm.v1.SetMySearchResponse
+	nil,                                     // 67: harness.llm.v1.Provider.OptionsEntry
+	nil,                                     // 68: harness.llm.v1.CreateProviderRequest.HeadersEntry
+	nil,                                     // 69: harness.llm.v1.CreateProviderRequest.OptionsEntry
+	nil,                                     // 70: harness.llm.v1.ProviderOptions.ValuesEntry
+	nil,                                     // 71: harness.llm.v1.Headers.ValuesEntry
+	(Effort)(0),                             // 72: harness.llm.v1.Effort
+	(*Pricing)(nil),                         // 73: harness.llm.v1.Pricing
+	(*Slots)(nil),                           // 74: harness.llm.v1.Slots
 }
 var file_harness_llm_v1_providers_proto_depIdxs = []int32{
 	0,  // 0: harness.llm.v1.Provider.scope:type_name -> harness.llm.v1.ProviderScope
-	3,  // 1: harness.llm.v1.Provider.models:type_name -> harness.llm.v1.ProviderModel
-	62, // 2: harness.llm.v1.Provider.options:type_name -> harness.llm.v1.Provider.OptionsEntry
-	67, // 3: harness.llm.v1.ProviderModel.efforts:type_name -> harness.llm.v1.Effort
-	67, // 4: harness.llm.v1.ProviderModel.default_effort:type_name -> harness.llm.v1.Effort
-	68, // 5: harness.llm.v1.ProviderModel.pricing:type_name -> harness.llm.v1.Pricing
-	4,  // 6: harness.llm.v1.ProviderModel.price_change_held:type_name -> harness.llm.v1.PriceChangeHeld
-	68, // 7: harness.llm.v1.PriceChangeHeld.proposed:type_name -> harness.llm.v1.Pricing
-	7,  // 8: harness.llm.v1.ListPresetsResponse.presets:type_name -> harness.llm.v1.ProviderPreset
-	12, // 9: harness.llm.v1.ListPresetsResponse.protocols:type_name -> harness.llm.v1.ProviderProtocol
-	10, // 10: harness.llm.v1.ProviderPreset.fields:type_name -> harness.llm.v1.PresetField
-	11, // 11: harness.llm.v1.ProviderPreset.default_models:type_name -> harness.llm.v1.PresetModel
-	8,  // 12: harness.llm.v1.ProviderPreset.options:type_name -> harness.llm.v1.PresetOption
-	9,  // 13: harness.llm.v1.PresetOption.choices:type_name -> harness.llm.v1.OptionChoice
-	2,  // 14: harness.llm.v1.ListProvidersResponse.providers:type_name -> harness.llm.v1.Provider
-	15, // 15: harness.llm.v1.ListProvidersResponse.price_catalog:type_name -> harness.llm.v1.ModelPriceCatalog
-	0,  // 16: harness.llm.v1.CreateProviderRequest.scope:type_name -> harness.llm.v1.ProviderScope
-	63, // 17: harness.llm.v1.CreateProviderRequest.headers:type_name -> harness.llm.v1.CreateProviderRequest.HeadersEntry
-	64, // 18: harness.llm.v1.CreateProviderRequest.options:type_name -> harness.llm.v1.CreateProviderRequest.OptionsEntry
-	2,  // 19: harness.llm.v1.CreateProviderResponse.provider:type_name -> harness.llm.v1.Provider
-	20, // 20: harness.llm.v1.UpdateProviderRequest.headers:type_name -> harness.llm.v1.Headers
-	19, // 21: harness.llm.v1.UpdateProviderRequest.options:type_name -> harness.llm.v1.ProviderOptions
-	65, // 22: harness.llm.v1.ProviderOptions.values:type_name -> harness.llm.v1.ProviderOptions.ValuesEntry
-	66, // 23: harness.llm.v1.Headers.values:type_name -> harness.llm.v1.Headers.ValuesEntry
-	2,  // 24: harness.llm.v1.UpdateProviderResponse.provider:type_name -> harness.llm.v1.Provider
-	26, // 25: harness.llm.v1.DiscoverModelsResponse.models:type_name -> harness.llm.v1.ModelCandidate
-	3,  // 26: harness.llm.v1.AddModelResponse.model:type_name -> harness.llm.v1.ProviderModel
-	67, // 27: harness.llm.v1.SetModelEffortsRequest.efforts:type_name -> harness.llm.v1.Effort
-	67, // 28: harness.llm.v1.SetModelEffortsRequest.default_effort:type_name -> harness.llm.v1.Effort
-	3,  // 29: harness.llm.v1.SetModelEffortsResponse.model:type_name -> harness.llm.v1.ProviderModel
-	68, // 30: harness.llm.v1.SetModelPricingRequest.pricing:type_name -> harness.llm.v1.Pricing
-	3,  // 31: harness.llm.v1.SetModelPricingResponse.model:type_name -> harness.llm.v1.ProviderModel
-	3,  // 32: harness.llm.v1.AcceptModelPriceChangeResponse.model:type_name -> harness.llm.v1.ProviderModel
-	15, // 33: harness.llm.v1.RefreshModelPricesResponse.price_catalog:type_name -> harness.llm.v1.ModelPriceCatalog
-	45, // 34: harness.llm.v1.GetClassifierResponse.classifier:type_name -> harness.llm.v1.Classifier
-	45, // 35: harness.llm.v1.SetClassifierRequest.classifier:type_name -> harness.llm.v1.Classifier
-	45, // 36: harness.llm.v1.SetClassifierResponse.classifier:type_name -> harness.llm.v1.Classifier
-	1,  // 37: harness.llm.v1.ClassifierOverride.choice:type_name -> harness.llm.v1.ClassifierChoice
-	46, // 38: harness.llm.v1.GetMyClassifierResponse.mine:type_name -> harness.llm.v1.ClassifierOverride
-	46, // 39: harness.llm.v1.SetMyClassifierRequest.mine:type_name -> harness.llm.v1.ClassifierOverride
-	46, // 40: harness.llm.v1.SetMyClassifierResponse.mine:type_name -> harness.llm.v1.ClassifierOverride
-	69, // 41: harness.llm.v1.GetSlotsResponse.slots:type_name -> harness.llm.v1.Slots
-	69, // 42: harness.llm.v1.GetSlotsResponse.defaults:type_name -> harness.llm.v1.Slots
-	69, // 43: harness.llm.v1.SetSlotsRequest.slots:type_name -> harness.llm.v1.Slots
-	69, // 44: harness.llm.v1.SetSlotsResponse.slots:type_name -> harness.llm.v1.Slots
-	56, // 45: harness.llm.v1.GetSearchResponse.settings:type_name -> harness.llm.v1.SearchSettings
-	56, // 46: harness.llm.v1.SetSearchDefaultResponse.settings:type_name -> harness.llm.v1.SearchSettings
-	56, // 47: harness.llm.v1.SetMySearchResponse.settings:type_name -> harness.llm.v1.SearchSettings
-	5,  // 48: harness.llm.v1.ProviderService.ListPresets:input_type -> harness.llm.v1.ListPresetsRequest
-	13, // 49: harness.llm.v1.ProviderService.ListProviders:input_type -> harness.llm.v1.ListProvidersRequest
-	16, // 50: harness.llm.v1.ProviderService.CreateProvider:input_type -> harness.llm.v1.CreateProviderRequest
-	18, // 51: harness.llm.v1.ProviderService.UpdateProvider:input_type -> harness.llm.v1.UpdateProviderRequest
-	22, // 52: harness.llm.v1.ProviderService.DeleteProvider:input_type -> harness.llm.v1.DeleteProviderRequest
-	24, // 53: harness.llm.v1.ProviderService.DiscoverModels:input_type -> harness.llm.v1.DiscoverModelsRequest
-	27, // 54: harness.llm.v1.ProviderService.AddModel:input_type -> harness.llm.v1.AddModelRequest
-	37, // 55: harness.llm.v1.ProviderService.TestProvider:input_type -> harness.llm.v1.TestProviderRequest
-	39, // 56: harness.llm.v1.ProviderService.RemoveModel:input_type -> harness.llm.v1.RemoveModelRequest
-	29, // 57: harness.llm.v1.ProviderService.SetModelEfforts:input_type -> harness.llm.v1.SetModelEffortsRequest
-	31, // 58: harness.llm.v1.ProviderService.SetModelPricing:input_type -> harness.llm.v1.SetModelPricingRequest
-	33, // 59: harness.llm.v1.ProviderService.AcceptModelPriceChange:input_type -> harness.llm.v1.AcceptModelPriceChangeRequest
-	35, // 60: harness.llm.v1.ProviderService.RefreshModelPrices:input_type -> harness.llm.v1.RefreshModelPricesRequest
-	41, // 61: harness.llm.v1.ProviderService.GetClassifier:input_type -> harness.llm.v1.GetClassifierRequest
-	43, // 62: harness.llm.v1.ProviderService.SetClassifier:input_type -> harness.llm.v1.SetClassifierRequest
-	47, // 63: harness.llm.v1.ProviderService.GetMyClassifier:input_type -> harness.llm.v1.GetMyClassifierRequest
-	49, // 64: harness.llm.v1.ProviderService.SetMyClassifier:input_type -> harness.llm.v1.SetMyClassifierRequest
-	51, // 65: harness.llm.v1.ProviderService.GetSlots:input_type -> harness.llm.v1.GetSlotsRequest
-	53, // 66: harness.llm.v1.ProviderService.SetSlots:input_type -> harness.llm.v1.SetSlotsRequest
-	55, // 67: harness.llm.v1.ProviderService.GetSearch:input_type -> harness.llm.v1.GetSearchRequest
-	58, // 68: harness.llm.v1.ProviderService.SetSearchDefault:input_type -> harness.llm.v1.SetSearchDefaultRequest
-	60, // 69: harness.llm.v1.ProviderService.SetMySearch:input_type -> harness.llm.v1.SetMySearchRequest
-	6,  // 70: harness.llm.v1.ProviderService.ListPresets:output_type -> harness.llm.v1.ListPresetsResponse
-	14, // 71: harness.llm.v1.ProviderService.ListProviders:output_type -> harness.llm.v1.ListProvidersResponse
-	17, // 72: harness.llm.v1.ProviderService.CreateProvider:output_type -> harness.llm.v1.CreateProviderResponse
-	21, // 73: harness.llm.v1.ProviderService.UpdateProvider:output_type -> harness.llm.v1.UpdateProviderResponse
-	23, // 74: harness.llm.v1.ProviderService.DeleteProvider:output_type -> harness.llm.v1.DeleteProviderResponse
-	25, // 75: harness.llm.v1.ProviderService.DiscoverModels:output_type -> harness.llm.v1.DiscoverModelsResponse
-	28, // 76: harness.llm.v1.ProviderService.AddModel:output_type -> harness.llm.v1.AddModelResponse
-	38, // 77: harness.llm.v1.ProviderService.TestProvider:output_type -> harness.llm.v1.TestProviderResponse
-	40, // 78: harness.llm.v1.ProviderService.RemoveModel:output_type -> harness.llm.v1.RemoveModelResponse
-	30, // 79: harness.llm.v1.ProviderService.SetModelEfforts:output_type -> harness.llm.v1.SetModelEffortsResponse
-	32, // 80: harness.llm.v1.ProviderService.SetModelPricing:output_type -> harness.llm.v1.SetModelPricingResponse
-	34, // 81: harness.llm.v1.ProviderService.AcceptModelPriceChange:output_type -> harness.llm.v1.AcceptModelPriceChangeResponse
-	36, // 82: harness.llm.v1.ProviderService.RefreshModelPrices:output_type -> harness.llm.v1.RefreshModelPricesResponse
-	42, // 83: harness.llm.v1.ProviderService.GetClassifier:output_type -> harness.llm.v1.GetClassifierResponse
-	44, // 84: harness.llm.v1.ProviderService.SetClassifier:output_type -> harness.llm.v1.SetClassifierResponse
-	48, // 85: harness.llm.v1.ProviderService.GetMyClassifier:output_type -> harness.llm.v1.GetMyClassifierResponse
-	50, // 86: harness.llm.v1.ProviderService.SetMyClassifier:output_type -> harness.llm.v1.SetMyClassifierResponse
-	52, // 87: harness.llm.v1.ProviderService.GetSlots:output_type -> harness.llm.v1.GetSlotsResponse
-	54, // 88: harness.llm.v1.ProviderService.SetSlots:output_type -> harness.llm.v1.SetSlotsResponse
-	57, // 89: harness.llm.v1.ProviderService.GetSearch:output_type -> harness.llm.v1.GetSearchResponse
-	59, // 90: harness.llm.v1.ProviderService.SetSearchDefault:output_type -> harness.llm.v1.SetSearchDefaultResponse
-	61, // 91: harness.llm.v1.ProviderService.SetMySearch:output_type -> harness.llm.v1.SetMySearchResponse
-	70, // [70:92] is the sub-list for method output_type
-	48, // [48:70] is the sub-list for method input_type
-	48, // [48:48] is the sub-list for extension type_name
-	48, // [48:48] is the sub-list for extension extendee
-	0,  // [0:48] is the sub-list for field type_name
+	4,  // 1: harness.llm.v1.Provider.models:type_name -> harness.llm.v1.ProviderModel
+	67, // 2: harness.llm.v1.Provider.options:type_name -> harness.llm.v1.Provider.OptionsEntry
+	3,  // 3: harness.llm.v1.Provider.credentials:type_name -> harness.llm.v1.ProviderCredential
+	72, // 4: harness.llm.v1.ProviderModel.efforts:type_name -> harness.llm.v1.Effort
+	72, // 5: harness.llm.v1.ProviderModel.default_effort:type_name -> harness.llm.v1.Effort
+	73, // 6: harness.llm.v1.ProviderModel.pricing:type_name -> harness.llm.v1.Pricing
+	5,  // 7: harness.llm.v1.ProviderModel.price_change_held:type_name -> harness.llm.v1.PriceChangeHeld
+	73, // 8: harness.llm.v1.PriceChangeHeld.proposed:type_name -> harness.llm.v1.Pricing
+	8,  // 9: harness.llm.v1.ListPresetsResponse.presets:type_name -> harness.llm.v1.ProviderPreset
+	13, // 10: harness.llm.v1.ListPresetsResponse.protocols:type_name -> harness.llm.v1.ProviderProtocol
+	11, // 11: harness.llm.v1.ProviderPreset.fields:type_name -> harness.llm.v1.PresetField
+	12, // 12: harness.llm.v1.ProviderPreset.default_models:type_name -> harness.llm.v1.PresetModel
+	9,  // 13: harness.llm.v1.ProviderPreset.options:type_name -> harness.llm.v1.PresetOption
+	10, // 14: harness.llm.v1.PresetOption.choices:type_name -> harness.llm.v1.OptionChoice
+	2,  // 15: harness.llm.v1.ListProvidersResponse.providers:type_name -> harness.llm.v1.Provider
+	16, // 16: harness.llm.v1.ListProvidersResponse.price_catalog:type_name -> harness.llm.v1.ModelPriceCatalog
+	0,  // 17: harness.llm.v1.CreateProviderRequest.scope:type_name -> harness.llm.v1.ProviderScope
+	68, // 18: harness.llm.v1.CreateProviderRequest.headers:type_name -> harness.llm.v1.CreateProviderRequest.HeadersEntry
+	69, // 19: harness.llm.v1.CreateProviderRequest.options:type_name -> harness.llm.v1.CreateProviderRequest.OptionsEntry
+	2,  // 20: harness.llm.v1.CreateProviderResponse.provider:type_name -> harness.llm.v1.Provider
+	21, // 21: harness.llm.v1.UpdateProviderRequest.headers:type_name -> harness.llm.v1.Headers
+	20, // 22: harness.llm.v1.UpdateProviderRequest.options:type_name -> harness.llm.v1.ProviderOptions
+	70, // 23: harness.llm.v1.ProviderOptions.values:type_name -> harness.llm.v1.ProviderOptions.ValuesEntry
+	71, // 24: harness.llm.v1.Headers.values:type_name -> harness.llm.v1.Headers.ValuesEntry
+	2,  // 25: harness.llm.v1.UpdateProviderResponse.provider:type_name -> harness.llm.v1.Provider
+	2,  // 26: harness.llm.v1.ProviderCredentialResponse.provider:type_name -> harness.llm.v1.Provider
+	31, // 27: harness.llm.v1.DiscoverModelsResponse.models:type_name -> harness.llm.v1.ModelCandidate
+	4,  // 28: harness.llm.v1.AddModelResponse.model:type_name -> harness.llm.v1.ProviderModel
+	72, // 29: harness.llm.v1.SetModelEffortsRequest.efforts:type_name -> harness.llm.v1.Effort
+	72, // 30: harness.llm.v1.SetModelEffortsRequest.default_effort:type_name -> harness.llm.v1.Effort
+	4,  // 31: harness.llm.v1.SetModelEffortsResponse.model:type_name -> harness.llm.v1.ProviderModel
+	73, // 32: harness.llm.v1.SetModelPricingRequest.pricing:type_name -> harness.llm.v1.Pricing
+	4,  // 33: harness.llm.v1.SetModelPricingResponse.model:type_name -> harness.llm.v1.ProviderModel
+	4,  // 34: harness.llm.v1.AcceptModelPriceChangeResponse.model:type_name -> harness.llm.v1.ProviderModel
+	16, // 35: harness.llm.v1.RefreshModelPricesResponse.price_catalog:type_name -> harness.llm.v1.ModelPriceCatalog
+	50, // 36: harness.llm.v1.GetClassifierResponse.classifier:type_name -> harness.llm.v1.Classifier
+	50, // 37: harness.llm.v1.SetClassifierRequest.classifier:type_name -> harness.llm.v1.Classifier
+	50, // 38: harness.llm.v1.SetClassifierResponse.classifier:type_name -> harness.llm.v1.Classifier
+	1,  // 39: harness.llm.v1.ClassifierOverride.choice:type_name -> harness.llm.v1.ClassifierChoice
+	51, // 40: harness.llm.v1.GetMyClassifierResponse.mine:type_name -> harness.llm.v1.ClassifierOverride
+	51, // 41: harness.llm.v1.SetMyClassifierRequest.mine:type_name -> harness.llm.v1.ClassifierOverride
+	51, // 42: harness.llm.v1.SetMyClassifierResponse.mine:type_name -> harness.llm.v1.ClassifierOverride
+	74, // 43: harness.llm.v1.GetSlotsResponse.slots:type_name -> harness.llm.v1.Slots
+	74, // 44: harness.llm.v1.GetSlotsResponse.defaults:type_name -> harness.llm.v1.Slots
+	74, // 45: harness.llm.v1.SetSlotsRequest.slots:type_name -> harness.llm.v1.Slots
+	74, // 46: harness.llm.v1.SetSlotsResponse.slots:type_name -> harness.llm.v1.Slots
+	61, // 47: harness.llm.v1.GetSearchResponse.settings:type_name -> harness.llm.v1.SearchSettings
+	61, // 48: harness.llm.v1.SetSearchDefaultResponse.settings:type_name -> harness.llm.v1.SearchSettings
+	61, // 49: harness.llm.v1.SetMySearchResponse.settings:type_name -> harness.llm.v1.SearchSettings
+	6,  // 50: harness.llm.v1.ProviderService.ListPresets:input_type -> harness.llm.v1.ListPresetsRequest
+	14, // 51: harness.llm.v1.ProviderService.ListProviders:input_type -> harness.llm.v1.ListProvidersRequest
+	17, // 52: harness.llm.v1.ProviderService.CreateProvider:input_type -> harness.llm.v1.CreateProviderRequest
+	19, // 53: harness.llm.v1.ProviderService.UpdateProvider:input_type -> harness.llm.v1.UpdateProviderRequest
+	23, // 54: harness.llm.v1.ProviderService.DeleteProvider:input_type -> harness.llm.v1.DeleteProviderRequest
+	25, // 55: harness.llm.v1.ProviderService.AddProviderCredential:input_type -> harness.llm.v1.AddProviderCredentialRequest
+	26, // 56: harness.llm.v1.ProviderService.UpdateProviderCredential:input_type -> harness.llm.v1.UpdateProviderCredentialRequest
+	27, // 57: harness.llm.v1.ProviderService.DeleteProviderCredential:input_type -> harness.llm.v1.DeleteProviderCredentialRequest
+	29, // 58: harness.llm.v1.ProviderService.DiscoverModels:input_type -> harness.llm.v1.DiscoverModelsRequest
+	32, // 59: harness.llm.v1.ProviderService.AddModel:input_type -> harness.llm.v1.AddModelRequest
+	42, // 60: harness.llm.v1.ProviderService.TestProvider:input_type -> harness.llm.v1.TestProviderRequest
+	44, // 61: harness.llm.v1.ProviderService.RemoveModel:input_type -> harness.llm.v1.RemoveModelRequest
+	34, // 62: harness.llm.v1.ProviderService.SetModelEfforts:input_type -> harness.llm.v1.SetModelEffortsRequest
+	36, // 63: harness.llm.v1.ProviderService.SetModelPricing:input_type -> harness.llm.v1.SetModelPricingRequest
+	38, // 64: harness.llm.v1.ProviderService.AcceptModelPriceChange:input_type -> harness.llm.v1.AcceptModelPriceChangeRequest
+	40, // 65: harness.llm.v1.ProviderService.RefreshModelPrices:input_type -> harness.llm.v1.RefreshModelPricesRequest
+	46, // 66: harness.llm.v1.ProviderService.GetClassifier:input_type -> harness.llm.v1.GetClassifierRequest
+	48, // 67: harness.llm.v1.ProviderService.SetClassifier:input_type -> harness.llm.v1.SetClassifierRequest
+	52, // 68: harness.llm.v1.ProviderService.GetMyClassifier:input_type -> harness.llm.v1.GetMyClassifierRequest
+	54, // 69: harness.llm.v1.ProviderService.SetMyClassifier:input_type -> harness.llm.v1.SetMyClassifierRequest
+	56, // 70: harness.llm.v1.ProviderService.GetSlots:input_type -> harness.llm.v1.GetSlotsRequest
+	58, // 71: harness.llm.v1.ProviderService.SetSlots:input_type -> harness.llm.v1.SetSlotsRequest
+	60, // 72: harness.llm.v1.ProviderService.GetSearch:input_type -> harness.llm.v1.GetSearchRequest
+	63, // 73: harness.llm.v1.ProviderService.SetSearchDefault:input_type -> harness.llm.v1.SetSearchDefaultRequest
+	65, // 74: harness.llm.v1.ProviderService.SetMySearch:input_type -> harness.llm.v1.SetMySearchRequest
+	7,  // 75: harness.llm.v1.ProviderService.ListPresets:output_type -> harness.llm.v1.ListPresetsResponse
+	15, // 76: harness.llm.v1.ProviderService.ListProviders:output_type -> harness.llm.v1.ListProvidersResponse
+	18, // 77: harness.llm.v1.ProviderService.CreateProvider:output_type -> harness.llm.v1.CreateProviderResponse
+	22, // 78: harness.llm.v1.ProviderService.UpdateProvider:output_type -> harness.llm.v1.UpdateProviderResponse
+	24, // 79: harness.llm.v1.ProviderService.DeleteProvider:output_type -> harness.llm.v1.DeleteProviderResponse
+	28, // 80: harness.llm.v1.ProviderService.AddProviderCredential:output_type -> harness.llm.v1.ProviderCredentialResponse
+	28, // 81: harness.llm.v1.ProviderService.UpdateProviderCredential:output_type -> harness.llm.v1.ProviderCredentialResponse
+	28, // 82: harness.llm.v1.ProviderService.DeleteProviderCredential:output_type -> harness.llm.v1.ProviderCredentialResponse
+	30, // 83: harness.llm.v1.ProviderService.DiscoverModels:output_type -> harness.llm.v1.DiscoverModelsResponse
+	33, // 84: harness.llm.v1.ProviderService.AddModel:output_type -> harness.llm.v1.AddModelResponse
+	43, // 85: harness.llm.v1.ProviderService.TestProvider:output_type -> harness.llm.v1.TestProviderResponse
+	45, // 86: harness.llm.v1.ProviderService.RemoveModel:output_type -> harness.llm.v1.RemoveModelResponse
+	35, // 87: harness.llm.v1.ProviderService.SetModelEfforts:output_type -> harness.llm.v1.SetModelEffortsResponse
+	37, // 88: harness.llm.v1.ProviderService.SetModelPricing:output_type -> harness.llm.v1.SetModelPricingResponse
+	39, // 89: harness.llm.v1.ProviderService.AcceptModelPriceChange:output_type -> harness.llm.v1.AcceptModelPriceChangeResponse
+	41, // 90: harness.llm.v1.ProviderService.RefreshModelPrices:output_type -> harness.llm.v1.RefreshModelPricesResponse
+	47, // 91: harness.llm.v1.ProviderService.GetClassifier:output_type -> harness.llm.v1.GetClassifierResponse
+	49, // 92: harness.llm.v1.ProviderService.SetClassifier:output_type -> harness.llm.v1.SetClassifierResponse
+	53, // 93: harness.llm.v1.ProviderService.GetMyClassifier:output_type -> harness.llm.v1.GetMyClassifierResponse
+	55, // 94: harness.llm.v1.ProviderService.SetMyClassifier:output_type -> harness.llm.v1.SetMyClassifierResponse
+	57, // 95: harness.llm.v1.ProviderService.GetSlots:output_type -> harness.llm.v1.GetSlotsResponse
+	59, // 96: harness.llm.v1.ProviderService.SetSlots:output_type -> harness.llm.v1.SetSlotsResponse
+	62, // 97: harness.llm.v1.ProviderService.GetSearch:output_type -> harness.llm.v1.GetSearchResponse
+	64, // 98: harness.llm.v1.ProviderService.SetSearchDefault:output_type -> harness.llm.v1.SetSearchDefaultResponse
+	66, // 99: harness.llm.v1.ProviderService.SetMySearch:output_type -> harness.llm.v1.SetMySearchResponse
+	75, // [75:100] is the sub-list for method output_type
+	50, // [50:75] is the sub-list for method input_type
+	50, // [50:50] is the sub-list for extension type_name
+	50, // [50:50] is the sub-list for extension extendee
+	0,  // [0:50] is the sub-list for field type_name
 }
 
 func init() { file_harness_llm_v1_providers_proto_init() }
@@ -4414,17 +4797,18 @@ func file_harness_llm_v1_providers_proto_init() {
 	}
 	file_harness_llm_v1_content_proto_init()
 	file_harness_llm_v1_gateway_proto_init()
-	file_harness_llm_v1_providers_proto_msgTypes[1].OneofWrappers = []any{}
-	file_harness_llm_v1_providers_proto_msgTypes[16].OneofWrappers = []any{}
-	file_harness_llm_v1_providers_proto_msgTypes[27].OneofWrappers = []any{}
-	file_harness_llm_v1_providers_proto_msgTypes[29].OneofWrappers = []any{}
+	file_harness_llm_v1_providers_proto_msgTypes[2].OneofWrappers = []any{}
+	file_harness_llm_v1_providers_proto_msgTypes[17].OneofWrappers = []any{}
+	file_harness_llm_v1_providers_proto_msgTypes[24].OneofWrappers = []any{}
+	file_harness_llm_v1_providers_proto_msgTypes[32].OneofWrappers = []any{}
+	file_harness_llm_v1_providers_proto_msgTypes[34].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_harness_llm_v1_providers_proto_rawDesc), len(file_harness_llm_v1_providers_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   65,
+			NumMessages:   70,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

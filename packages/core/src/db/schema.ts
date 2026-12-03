@@ -173,6 +173,24 @@ export const provider = pgTable(
   (t) => [index("provider_owner_idx").on(t.ownerUserId)],
 );
 
+export const providerCredential = pgTable(
+  "provider_credential",
+  {
+    id: text("id").primaryKey(),
+    providerId: text("provider_id").notNull().references(() => provider.id, { onDelete: "cascade" }),
+    label: text("label").notNull().default(""),
+    keyEnc: text("key_enc").notNull(),
+    keyHint: text("key_hint").notNull(),
+    // Migrated rows start with the legacy provider AAD and are re-encrypted to `credential:<id>:api_key` on first use.
+    keyAad: text("key_aad").notNull(),
+    priority: integer("priority").notNull().default(0),
+    enabled: boolean("enabled").notNull().default(true),
+    createdAt: ts("created_at").notNull(),
+    updatedAt: ts("updated_at").notNull(),
+  },
+  (t) => [index("provider_credential_provider_idx").on(t.providerId, t.priority, t.createdAt)],
+);
+
 export const model = pgTable("model", {
   /** Alias the client sends in `model`. Personal models are `<provider id>/<upstream model>` (services/models.ts). */
   id: text("id").primaryKey(),

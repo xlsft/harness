@@ -159,6 +159,43 @@ describe("personal providers", () => {
   });
 });
 
+describe("multiple provider credentials", () => {
+  it("fail over in order and never return either secret", async () => {
+    const created = await alice.providers.createProvider({ scope: ProviderScope.PERSONAL, type: "anthropic", baseUrl: PUBLIC_URL, apiKey: ALICE_KEY });
+    const id = created.provider!.id;
+    await pointAtMock(id);
+    const withSecond = await alice.providers.addProviderCredential({ providerId: id, apiKey: BOB_KEY, label: "Backup" });
+    expect(withSecond.provider!.credentials).toHaveLength(2);
+    expect(withSecond.provider!.credentials.map(c => c.status)).toEqual(["active", "standby"]);
+    expect(JSON.stringify(withSecond)).not.toContain(ALICE_KEY);
+    expect(JSON.stringify(withSecond)).not.toContain(BOB_KEY);
+    expect(await code(bob.providers.addProviderCredential({ providerId: id, apiKey: GLOBAL_KEY }))).toBe(Code.NotFound);
+
+    await alice.providers.addModel({ providerId: id, upstreamModel: "claude-failover" });
+    up.enqueue({ status: 429, json: { type: "error", error: { type: "rate_limit_error", message: "first key exhausted" } } });
+    up.enqueue({ sse: anthropicThinkingText });
+    const r = await stream(alice, `${id}/claude-failover`);
+    expect(r.error).toBeUndefined();
+    expect(up.requests).toHaveLength(2);
+    expect(up.requests[0]!.headers["x-api-key"]).toBe(ALICE_KEY);
+    expect(up.requests[1]!.headers["x-api-key"]).toBe(BOB_KEY);
+
+    const active = withSecond.provider!.credentials[0]!;
+    const afterDelete = await alice.providers.deleteProviderCredential({ providerId: id, credentialId: active.id });
+    expect(afterDelete.provider!.credentials).toHaveLength(1);
+    expect(afterDelete.provider!.credentials[0]).toMatchObject({ label: "Backup", status: "active", hint: "…1111" });
+    const replaced = await alice.providers.updateProviderCredential({ providerId: id, credentialId: afterDelete.provider!.credentials[0]!.id, apiKey: GLOBAL_KEY });
+    expect(JSON.stringify(replaced, (_, value) => typeof value === "bigint" ? value.toString() : value)).not.toContain(GLOBAL_KEY);
+    expect(replaced.provider!.credentials[0]!.hint).toBe("…2222");
+  });
+
+  it("keeps global credential management admin-only", async () => {
+    const p = await admin.providers.createProvider({ scope: ProviderScope.GLOBAL, id: "multi-global", type: "anthropic", baseUrl: PUBLIC_URL, apiKey: GLOBAL_KEY });
+    expect(await code(alice.providers.addProviderCredential({ providerId: p.provider!.id, apiKey: ALICE_KEY }))).toBe(Code.PermissionDenied);
+    expect(await code(alice.providers.deleteProviderCredential({ providerId: p.provider!.id, credentialId: p.provider!.credentials[0]!.id }))).toBe(Code.PermissionDenied);
+  });
+});
+
 describe("global providers", () => {
   it("need the admin role to create or change", async () => {
     expect(await code(alice.providers.createProvider({ scope: ProviderScope.GLOBAL, id: "shared", type: "anthropic", baseUrl: PUBLIC_URL }))).toBe(Code.PermissionDenied);

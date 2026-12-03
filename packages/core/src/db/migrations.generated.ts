@@ -423,5 +423,14 @@ export const migrations: { id: string; statements: string[] }[] = [
     "statements": [
       "CREATE TABLE \"custom_role\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"name\" text NOT NULL,\n\t\"name_key\" text NOT NULL,\n\t\"description\" text DEFAULT '' NOT NULL,\n\t\"permissions\" jsonb DEFAULT '[]'::jsonb NOT NULL,\n\t\"created_at\" timestamp with time zone NOT NULL,\n\t\"updated_at\" timestamp with time zone NOT NULL,\n\tCONSTRAINT \"custom_role_name_key_unique\" UNIQUE(\"name_key\")\n);"
     ]
+  },
+  {
+    "id": "0026_foamy_prima",
+    "statements": [
+      "CREATE TABLE \"provider_credential\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"provider_id\" text NOT NULL,\n\t\"label\" text DEFAULT '' NOT NULL,\n\t\"key_enc\" text NOT NULL,\n\t\"key_hint\" text NOT NULL,\n\t\"key_aad\" text NOT NULL,\n\t\"priority\" integer DEFAULT 0 NOT NULL,\n\t\"enabled\" boolean DEFAULT true NOT NULL,\n\t\"created_at\" timestamp with time zone NOT NULL,\n\t\"updated_at\" timestamp with time zone NOT NULL\n);",
+      "ALTER TABLE \"provider_credential\" ADD CONSTRAINT \"provider_credential_provider_id_provider_id_fk\" FOREIGN KEY (\"provider_id\") REFERENCES \"public\".\"provider\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+      "CREATE INDEX \"provider_credential_provider_idx\" ON \"provider_credential\" USING btree (\"provider_id\",\"priority\",\"created_at\");",
+      "INSERT INTO \"provider_credential\" (\"id\", \"provider_id\", \"label\", \"key_enc\", \"key_hint\", \"key_aad\", \"priority\", \"enabled\", \"created_at\", \"updated_at\")\nSELECT 'legacy:' || \"id\", \"id\", '', \"api_key_enc\", COALESCE(\"api_key_hint\", ''), \"id\" || ':api_key', 0, true, \"created_at\", \"updated_at\"\nFROM \"provider\" WHERE \"api_key_enc\" IS NOT NULL AND \"kind\" <> 'speech';"
+    ]
   }
 ];

@@ -125,6 +125,21 @@ function headersFor(p: ProviderRuntime): Record<string, string> {
 }
 
 async function fetchJson(p: ProviderRuntime, url: string): Promise<Record<string, any>> {
+  const providers = p.credentials === undefined ? [p] : p.credentials.map((c) => ({ ...p, apiKey: c.key }));
+  if (!providers.length) throw new ApiError("permission", "Provider has no enabled API keys");
+  for (let i = 0; i < providers.length; i++) {
+    try {
+      return await fetchJsonOnce(providers[i]!, url);
+    } catch (err) {
+      const status = err instanceof ApiError ? err.upstreamStatus : undefined;
+      const retry = status === 401 || status === 403 || status === 429 || (status !== undefined && status >= 500);
+      if (!retry || i + 1 >= providers.length) throw err;
+    }
+  }
+  throw new ApiError("upstream", "No provider credential could serve discovery");
+}
+
+async function fetchJsonOnce(p: ProviderRuntime, url: string): Promise<Record<string, any>> {
   let res;
   try {
     const plain = headersFor(p);

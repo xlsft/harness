@@ -42,12 +42,17 @@ import { BUILTIN_SEARCH_ID, PRESETS, PROTOCOLS } from "../services/presets.ts";
 import { getSearchSettings, setMySearch, setSearchDefault, testSearchProvider, type SearchSettings } from "../search/resolve.ts";
 import {
   PROVIDER_TYPES,
+  addProviderCredential,
   createProvider,
   deleteProvider,
+  deleteProviderCredential,
+  getProvider,
+  listProviderCredentials,
   listProvidersForUser,
   providerForUser,
   providerConnectionChanged,
   updateProvider,
+  updateProviderCredential,
   type ProviderInput,
   type PublicProvider,
 } from "../services/providers.ts";
@@ -85,14 +90,17 @@ function modelToProto(m: ModelEntry) {
 
 async function providerToProto(p: PublicProvider, user: PublicUser) {
   const editable = p.scope === "personal" || can(user, "providers.write");
+  const credentials = await listProviderCredentials(p.id);
+  const active = credentials.find((c) => c.status === "active") ?? credentials[0];
   return {
     id: p.id,
     scope: p.scope === "personal" ? ProviderScope.PERSONAL : ProviderScope.GLOBAL,
     type: p.type,
     displayName: p.display_name ?? "",
     baseUrl: p.base_url,
-    apiKeySet: p.api_key_set,
-    apiKeyHint: p.api_key_hint ?? "",
+    apiKeySet: credentials.length ? credentials.some((c) => c.enabled) : p.api_key_set,
+    apiKeyHint: active?.hint ?? p.api_key_hint ?? "",
+    credentials: credentials.map((c) => ({ id: c.id, label: c.label, hint: c.hint, enabled: c.enabled, priority: c.priority, status: c.status })),
     headerNames: p.header_names,
     enabled: p.enabled,
     allowPrivateNetwork: p.allow_private_network,
@@ -278,6 +286,30 @@ export function registerProviderService(router: ConnectRouter): void {
       await deleteProvider(req.id, await writableOwner(req.id, user));
       await invalidateProviderDiscovery(req.id);
       return {};
+    }),
+
+    addProviderCredential: guard(async (req, ctx: HandlerContext) => {
+      const user = await principal(ctx);
+      const owner = await writableOwner(req.providerId, user);
+      await addProviderCredential(req.providerId, { api_key: req.apiKey, label: req.label }, owner);
+      await invalidateProviderDiscovery(req.providerId);
+      return { provider: await providerToProto(await getProvider(req.providerId, owner), user) };
+    }),
+
+    updateProviderCredential: guard(async (req, ctx: HandlerContext) => {
+      const user = await principal(ctx);
+      const owner = await writableOwner(req.providerId, user);
+      await updateProviderCredential(req.providerId, req.credentialId, { api_key: req.apiKey, label: req.label, enabled: req.enabled, priority: req.priority }, owner);
+      await invalidateProviderDiscovery(req.providerId);
+      return { provider: await providerToProto(await getProvider(req.providerId, owner), user) };
+    }),
+
+    deleteProviderCredential: guard(async (req, ctx: HandlerContext) => {
+      const user = await principal(ctx);
+      const owner = await writableOwner(req.providerId, user);
+      await deleteProviderCredential(req.providerId, req.credentialId, owner);
+      await invalidateProviderDiscovery(req.providerId);
+      return { provider: await providerToProto(await getProvider(req.providerId, owner), user) };
     }),
 
     discoverModels: guard(async (req, ctx: HandlerContext) => {

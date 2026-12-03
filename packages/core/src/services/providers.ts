@@ -71,6 +71,8 @@ export interface ProviderRuntime {
   kind: ProviderGroup;
   baseUrl: string;
   apiKey?: string;
+  /** Enabled credentials in failover order; apiKey is the first. Never serialize. */
+  credentials?: ProviderCredentialRuntime[];
   headers: Record<string, string>;
   allowPrivateNetwork: boolean;
   enabled: boolean;
@@ -279,6 +281,92 @@ export async function providerForUser(id: string, user: PublicUser): Promise<{ r
   throw new ApiError("not_found", `Provider ${id} not found`);
 }
 
+export interface ProviderCredentialRuntime {
+  id: string;
+  key: string;
+}
+
+export interface ProviderCredentialView {
+  id: string;
+  label: string;
+  hint: string;
+  enabled: boolean;
+  priority: number;
+  status: "active" | "standby" | "disabled";
+}
+
+type CredentialRow = typeof schema.providerCredential.$inferSelect;
+const credentialAad = (id: string) => `credential:${id}:api_key`;
+const credentialId = () => `cred_${randomBytes(12).toString("base64url")}`;
+
+async function credentialRows(providerId: string): Promise<CredentialRow[]> {
+  await ensureDb();
+  return getDb().select().from(schema.providerCredential).where(eq(schema.providerCredential.providerId, providerId)).orderBy(asc(schema.providerCredential.priority), asc(schema.providerCredential.createdAt));
+}
+
+function credentialView(rows: CredentialRow[]): ProviderCredentialView[] {
+  const active = rows.find((r) => r.enabled)?.id;
+  return rows.map((r) => ({ id: r.id, label: r.label, hint: r.keyHint, enabled: r.enabled, priority: r.priority, status: !r.enabled ? "disabled" : r.id === active ? "active" : "standby" }));
+}
+
+/** Public key metadata only: neither ciphertext nor plaintext leaves the service. */
+export async function listProviderCredentials(providerId: string): Promise<ProviderCredentialView[]> {
+  return credentialView(await credentialRows(providerId));
+}
+
+async function syncLegacyCredential(providerId: string) {
+  const rows = await credentialRows(providerId);
+  const active = rows.find((r) => r.enabled);
+  await getDb().update(schema.provider).set({ apiKeyEnc: active?.keyEnc ?? null, apiKeyHint: active?.keyHint ?? null }).where(eq(schema.provider.id, providerId));
+}
+
+export async function addProviderCredential(providerId: string, input: { api_key: string; label?: string }, owner: ProviderOwner = null) {
+  const provider = await findInScope(providerId, owner);
+  if (presetOf(provider)?.cloud) throw new ApiError("invalid_request", "Cloud providers use one native credential set");
+  const key = input.api_key.trim();
+  if (!key) throw new ApiError("invalid_request", "api_key is required");
+  const rows = await credentialRows(providerId);
+  if (rows.length >= 20) throw new ApiError("invalid_request", "At most 20 API keys per provider");
+  const id = credentialId();
+  const now = new Date();
+  await getDb().insert(schema.providerCredential).values({
+    id, providerId, label: input.label?.trim().slice(0, 64) ?? "", keyEnc: encryptSecret(key, credentialAad(id), secretKey(provider.ownerUserId)), keyHint: hint(key), keyAad: credentialAad(id),
+    priority: rows.length ? Math.max(...rows.map((r) => r.priority)) + 10 : 0, enabled: true, createdAt: now, updatedAt: now,
+  });
+  await syncLegacyCredential(providerId);
+  return listProviderCredentials(providerId);
+}
+
+export async function updateProviderCredential(providerId: string, credentialIdValue: string, input: { api_key?: string; label?: string; enabled?: boolean; priority?: number }, owner: ProviderOwner = null) {
+  const provider = await findInScope(providerId, owner);
+  const row = (await credentialRows(providerId)).find((r) => r.id === credentialIdValue);
+  if (!row) throw new ApiError("not_found", "Credential not found");
+  const patch: Partial<CredentialRow> = { updatedAt: new Date() };
+  if (input.api_key !== undefined) {
+    const key = input.api_key.trim();
+    if (!key) throw new ApiError("invalid_request", "api_key must not be empty");
+    patch.keyEnc = encryptSecret(key, credentialAad(row.id), secretKey(provider.ownerUserId));
+    patch.keyHint = hint(key);
+    patch.keyAad = credentialAad(row.id);
+  }
+  if (input.label !== undefined) patch.label = input.label.trim().slice(0, 64);
+  if (input.enabled !== undefined) patch.enabled = input.enabled;
+  if (input.priority !== undefined) {
+    if (!Number.isInteger(input.priority)) throw new ApiError("invalid_request", "priority must be an integer");
+    patch.priority = input.priority;
+  }
+  await getDb().update(schema.providerCredential).set(patch).where(eq(schema.providerCredential.id, row.id));
+  await syncLegacyCredential(providerId);
+  return listProviderCredentials(providerId);
+}
+
+export async function deleteProviderCredential(providerId: string, credentialIdValue: string, owner: ProviderOwner = null) {
+  await findInScope(providerId, owner);
+  await getDb().delete(schema.providerCredential).where(and(eq(schema.providerCredential.id, credentialIdValue), eq(schema.providerCredential.providerId, providerId)));
+  await syncLegacyCredential(providerId);
+  return listProviderCredentials(providerId);
+}
+
 /** Lowercase slug for a derived global id ("My Router!" -> "my-router"). */
 function slug(text: string): string {
   return text
@@ -397,6 +485,12 @@ export async function createProvider(input: ProviderInput, owner: ProviderOwner 
       updatedAt: now,
     })
     .returning();
+  if (input.api_key && !preset?.cloud) {
+    const cid = credentialId();
+    await db.insert(schema.providerCredential).values({
+      id: cid, providerId: id, label: "", keyEnc: encryptSecret(input.api_key, credentialAad(cid), secretKey(owner?.userId)), keyHint: hint(input.api_key), keyAad: credentialAad(cid), priority: 0, enabled: true, createdAt: now, updatedAt: now,
+    });
+  }
   return publicProvider(row!);
 }
 
@@ -447,6 +541,19 @@ export async function updateProvider(id: string, input: ProviderInput, owner: Pr
     patch.options = Object.keys(options).length ? options : null;
   }
   const [row] = await getDb().update(schema.provider).set(patch).where(eq(schema.provider.id, id)).returning();
+  if (input.api_key !== undefined && !curPreset?.cloud) {
+    const rows = await credentialRows(id);
+    if (input.api_key) {
+      const existing = rows[0];
+      const cid = existing?.id ?? credentialId();
+      const values = { keyEnc: encryptSecret(input.api_key, credentialAad(cid), secretKey(cur.ownerUserId)), keyHint: hint(input.api_key), keyAad: credentialAad(cid), updatedAt: new Date() };
+      if (existing) await getDb().update(schema.providerCredential).set(values).where(eq(schema.providerCredential.id, cid));
+      else await getDb().insert(schema.providerCredential).values({ id: cid, providerId: id, label: "", ...values, priority: 0, enabled: true, createdAt: new Date() });
+    } else {
+      await getDb().delete(schema.providerCredential).where(eq(schema.providerCredential.providerId, id));
+    }
+    await syncLegacyCredential(id);
+  }
   if (providerConnectionChanged(input)) {
     forgetRateLimits(id);
     clearBalanceCache(id);
@@ -478,9 +585,9 @@ export async function deleteProvider(id: string, owner: ProviderOwner = null) {
  * Removes a provider's secrets (API key, header values) from text that may reach clients or logs, such as
  * an upstream error body that echoes the key back.
  */
-export function redactSecrets(text: string, p: Pick<ProviderRuntime, "apiKey" | "headers"> & { cloudSecret?: string }): string {
+export function redactSecrets(text: string, p: Pick<ProviderRuntime, "apiKey" | "headers"> & Partial<Pick<ProviderRuntime, "credentials">> & { cloudSecret?: string }): string {
   let out = text;
-  for (const s of [p.apiKey, p.cloudSecret, ...Object.values(p.headers)]) {
+  for (const s of [p.apiKey, ...(p.credentials ?? []).map((c) => c.key), p.cloudSecret, ...Object.values(p.headers)]) {
     if (s && s.length >= 6) out = out.split(s).join("[redacted]");
   }
   return out;
@@ -503,8 +610,23 @@ export async function loadProviderRuntime(id: string): Promise<ProviderRuntime> 
   await ensureDb();
   const r = await getDb().query.provider.findFirst({ where: eq(schema.provider.id, id) });
   if (!r) throw new ApiError("internal", `Provider ${id} is missing`);
-  const secret = r.apiKeyEnc ? decryptSecret(r.apiKeyEnc, `${r.id}:api_key`, secretKey(r.ownerUserId)) : undefined;
   const preset = presetOf(r);
+  const rows = preset?.cloud ? [] : await credentialRows(id);
+  const storedSecret = (preset?.cloud || !rows.length) && r.apiKeyEnc ? decryptSecret(r.apiKeyEnc, `${r.id}:api_key`, secretKey(r.ownerUserId)) : undefined;
+  let secret = storedSecret;
+  const credentials: ProviderCredentialRuntime[] = [];
+  if (rows.length) {
+    secret = undefined;
+    for (const row of rows.filter((row) => row.enabled)) {
+      const key = decryptSecret(row.keyEnc, row.keyAad, secretKey(r.ownerUserId));
+      if (row.keyAad !== credentialAad(row.id)) {
+        const keyEnc = encryptSecret(key, credentialAad(row.id), secretKey(r.ownerUserId));
+        await getDb().update(schema.providerCredential).set({ keyEnc, keyAad: credentialAad(row.id) }).where(eq(schema.providerCredential.id, row.id));
+      }
+      credentials.push({ id: row.id, key });
+    }
+    secret = credentials[0]?.key;
+  }
   const options = (r.options as Record<string, string> | null) ?? {};
   const cloud: CloudAuth | undefined = preset?.cloud && {
     kind: preset.cloud.kind,
@@ -520,6 +642,7 @@ export async function loadProviderRuntime(id: string): Promise<ProviderRuntime> 
     kind: r.kind as ProviderGroup,
     baseUrl: r.baseUrl,
     apiKey: cloud ? undefined : secret,
+    ...(rows.length && { credentials }),
     ...(cloud && { cloud, ...(secret !== undefined && { cloudSecret: secret }) }),
     presetId: preset?.id ?? null,
     headers: r.headersEnc ? JSON.parse(decryptSecret(r.headersEnc, `${r.id}:headers`, secretKey(r.ownerUserId))) : {},

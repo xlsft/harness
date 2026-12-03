@@ -33,6 +33,10 @@ service ProviderService {
   // A global provider that models still use is refused (INVALID_ARGUMENT); a personal one takes its
   // models with it.
   rpc DeleteProvider(DeleteProviderRequest) returns (DeleteProviderResponse);
+  // Ordered failover credentials. Secrets are write-only; responses contain id/label/hint/status only.
+  rpc AddProviderCredential(AddProviderCredentialRequest) returns (ProviderCredentialResponse);
+  rpc UpdateProviderCredential(UpdateProviderCredentialRequest) returns (ProviderCredentialResponse);
+  rpc DeleteProviderCredential(DeleteProviderCredentialRequest) returns (ProviderCredentialResponse);
   // Asks the upstream which models it offers (its /v1/models list), to pick models from. Doubles as a
   // connection test for the base URL and key.
   rpc DiscoverModels(DiscoverModelsRequest) returns (DiscoverModelsResponse);
@@ -127,6 +131,18 @@ message Provider {
   // LLM providers: "metered" (pay as you go) or "plan" (a subscription / coding plan), from its preset; a
   // custom provider is "metered" (its models cost what their catalog price says, nothing without one).
   string billing = 18;
+  // API keys in failover order (priority, then creation). No secret or ciphertext is ever returned.
+  repeated ProviderCredential credentials = 19;
+}
+
+message ProviderCredential {
+  string id = 1;
+  string label = 2;
+  string hint = 3;
+  bool enabled = 4;
+  int32 priority = 5;
+  // active (first enabled), standby, or disabled.
+  string status = 6;
 }
 
 message ProviderModel {
@@ -351,6 +367,30 @@ message DeleteProviderRequest {
 }
 
 message DeleteProviderResponse {}
+
+message AddProviderCredentialRequest {
+  string provider_id = 1;
+  string api_key = 2;
+  string label = 3;
+}
+
+message UpdateProviderCredentialRequest {
+  string provider_id = 1;
+  string credential_id = 2;
+  optional string api_key = 3;
+  optional string label = 4;
+  optional bool enabled = 5;
+  optional int32 priority = 6;
+}
+
+message DeleteProviderCredentialRequest {
+  string provider_id = 1;
+  string credential_id = 2;
+}
+
+message ProviderCredentialResponse {
+  Provider provider = 1;
+}
 
 message DiscoverModelsRequest {
   string provider_id = 1;

@@ -129,11 +129,14 @@ export async function* runMessages(
     const provider = await loadProviderRuntime(model.providerId);
     const adapter = ADAPTERS[provider.type];
     const features = computeFeatures(req, model, await getDisabledFeatures(model.id));
-    const target: AdapterTarget = { model, provider, features };
-    const sent = adapter.buildRequest(req, target);
+    const providers = provider.credentials === undefined ? [provider] : provider.credentials.map((c) => ({ ...provider, apiKey: c.key }));
+    let target: AdapterTarget = { model, provider: providers[0] ?? provider, features };
+    let sent = adapter.buildRequest(req, target);
+    if (!providers.length) {
+      return { ok: false, failure: { type: "permission", message: "Provider has no enabled API keys", retryable: false }, committed: false, sent, target };
+    }
+    let payload = "";
     usage = emptyUsage();
-    debugUpstream(sent.url, sent.body);
-    const payload = JSON.stringify(sent.body);
     // The price of the tier that was actually asked for: negotiation may have dropped it.
     billedTier =
       features.speed || features.cacheTtl
@@ -163,14 +166,26 @@ export async function* runMessages(
     try {
       let res;
       try {
-        const headers = provider.cloud ? await authorize(provider.cloud, { method: "POST", url: sent.url, headers: sent.headers, body: payload }) : sent.headers;
-        res = await guardedFetch(sent.url, {
-          method: "POST",
-          headers,
-          body: payload,
-          signal: signal ? AbortSignal.any([signal, idle.signal]) : idle.signal,
-          allowPrivateNetwork: provider.allowPrivateNetwork,
-        });
+        for (let i = 0; i < providers.length; i++) {
+          target = { model, provider: providers[i]!, features };
+          sent = adapter.buildRequest(req, target);
+          payload = JSON.stringify(sent.body);
+          debugUpstream(sent.url, sent.body);
+          const headers = provider.cloud ? await authorize(provider.cloud, { method: "POST", url: sent.url, headers: sent.headers, body: payload }) : sent.headers;
+          res = await guardedFetch(sent.url, {
+            method: "POST",
+            headers,
+            body: payload,
+            signal: signal ? AbortSignal.any([signal, idle.signal]) : idle.signal,
+            allowPrivateNetwork: provider.allowPrivateNetwork,
+          });
+          const tryNext = (res.status === 401 || res.status === 403 || res.status === 429 || res.status >= 500) && i + 1 < providers.length;
+          if (tryNext) {
+            await res.body?.cancel();
+            continue;
+          }
+          break;
+        }
       } catch (err) {
         if (signal?.aborted) throw err;
         if (idle.signal.aborted) return stalled();
@@ -181,6 +196,9 @@ export async function* runMessages(
           return { ok: false, failure: { type: "upstream", message: err.message, retryable: false }, committed: false, sent, target };
         }
         return { ok: false, failure: networkFailure(err), committed: false, sent, target };
+      }
+      if (!res) {
+        return { ok: false, failure: networkFailure(new Error("No upstream response")), committed: false, sent, target };
       }
       // Rate-limit windows ride on every response, a 429 included (limits/headers.ts).
       captureRateLimits(provider.id, res.headers);
