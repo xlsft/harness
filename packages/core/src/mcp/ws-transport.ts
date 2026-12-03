@@ -7,6 +7,7 @@ import { JSONRPCMessageSchema, type JSONRPCMessage } from "@modelcontextprotocol
 import { WebSocket } from "undici";
 import { ApiError } from "../lib/errors.ts";
 import { assertUrlAllowed, guardedDispatcher, ssrfError } from "../lib/ssrf.ts";
+import { withHarnessUserAgent } from "../lib/user-agent.ts";
 
 export class GuardedWebSocketTransport implements Transport {
   private socket?: WebSocket;
@@ -29,7 +30,7 @@ export class GuardedWebSocketTransport implements Transport {
       let opened = false;
       const ws = new WebSocket(this.url, {
         protocols: ["mcp"],
-        headers: this.headers,
+        headers: withHarnessUserAgent(this.headers),
         dispatcher: guardedDispatcher(this.allowPrivateNetwork),
       });
       this.socket = ws;

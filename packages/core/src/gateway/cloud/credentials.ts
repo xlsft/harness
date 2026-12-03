@@ -13,6 +13,7 @@
  * server's token request at its metadata service. Metadata and token endpoints are constants or come from the server's own
  * environment. Values that land in a host name are validated by services/presets.ts.
  */
+import { withHarnessUserAgent } from "../../lib/user-agent.ts";
 import { createHash, createSign } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -88,7 +89,7 @@ interface Token {
 
 async function request(env: CloudEnv, what: string, url: string, init: RequestInit): Promise<Response> {
   try {
-    return await env.fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error" });
+    return await env.fetch(url, { ...init, headers: withHarnessUserAgent(init.headers), signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error" });
   } catch (err) {
     throw new CloudAuthError(`Could not reach ${what}: ${(err as Error).message}`, true);
   }
@@ -190,7 +191,7 @@ async function awsInstance(env: CloudEnv): Promise<AwsCredentials | undefined> {
   if (env.env.AWS_EC2_METADATA_DISABLED === "true") return undefined;
   let session: Response;
   try {
-    session = await env.fetch(`${env.awsImdsUrl}/latest/api/token`, {
+    session = await request(env, "the instance metadata service", `${env.awsImdsUrl}/latest/api/token`, {
       method: "PUT",
       headers: { "x-aws-ec2-metadata-token-ttl-seconds": "21600" },
       signal: AbortSignal.timeout(TIMEOUT_MS),

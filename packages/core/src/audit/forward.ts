@@ -8,6 +8,7 @@
  * collector is down or the server restarts are delivered afterwards (at least once; a consumer dedupes by id). The first
  * run starts at the current end of the log: turning a sink on does not replay history.
  */
+import { harnessFetch } from "../lib/user-agent.ts";
 import { createHmac } from "node:crypto";
 import { createSocket } from "node:dgram";
 import { connect as netConnect } from "node:net";
@@ -47,7 +48,7 @@ function webhookSink(url: string, secret: string | undefined): Sink {
       const body = JSON.stringify(events);
       const headers: Record<string, string> = { "content-type": "application/json" };
       if (secret) headers["x-harness-signature"] = `sha256=${createHmac("sha256", secret).update(body).digest("hex")}`;
-      const res = await fetch(url, { method: "POST", headers, body, signal: AbortSignal.timeout(15_000), redirect: "error" });
+      const res = await harnessFetch(url, { method: "POST", headers, body, signal: AbortSignal.timeout(15_000), redirect: "error" });
       await res.body?.cancel();
       if (!res.ok) throw new Error(`webhook answered ${res.status}`);
     },

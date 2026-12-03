@@ -12,6 +12,7 @@ import { lookup as dnsLookup, type LookupAddress } from "node:dns";
 import { BlockList, isIP } from "node:net";
 import { Agent, fetch as undiciFetch, type RequestInit as UndiciRequestInit, type Response as UndiciResponse } from "undici";
 import { ApiError } from "./errors.ts";
+import { withHarnessUserAgent } from "./user-agent.ts";
 
 const blocked = new BlockList();
 for (const [net, prefix] of [
@@ -149,7 +150,7 @@ export async function guardedFetch(
 ): Promise<UndiciResponse> {
   const { allowPrivateNetwork, followRedirects = true, ...rest } = init;
   let current = assertUrlAllowed(url, allowPrivateNetwork);
-  let reqInit: UndiciRequestInit = rest;
+  let reqInit: UndiciRequestInit = { ...rest, headers: withHarnessUserAgent(rest.headers as HeadersInit | undefined) };
   for (let hop = 0; ; hop++) {
     let res: UndiciResponse;
     try {

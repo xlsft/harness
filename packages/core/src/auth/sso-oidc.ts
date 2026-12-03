@@ -2,6 +2,7 @@
  * OpenID Connect authorization code flow with PKCE: discovery, the authorization redirect, the code exchange, and
  * verification of the ID token against the provider's published keys (jose). Only asymmetric signatures are accepted.
  */
+import { HARNESS_USER_AGENT, harnessFetch } from "../lib/user-agent.ts";
 import { createHash, randomBytes } from "node:crypto";
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
 import type { SsoIdentity } from "./sso-sign-in.ts";
@@ -28,7 +29,7 @@ export async function discover(issuer: string): Promise<OidcDiscovery> {
   const url = `${issuer.replace(/\/+$/, "")}/.well-known/openid-configuration`;
   let res: Response;
   try {
-    res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error" });
+    res = await harnessFetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error" });
   } catch (e) {
     throw new OidcError(`Could not read ${url}: ${e instanceof Error ? e.message : String(e)}`);
   }
@@ -76,7 +77,7 @@ const jwks = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
 
 function keySet(uri: string) {
   let set = jwks.get(uri);
-  if (!set) jwks.set(uri, (set = createRemoteJWKSet(new URL(uri), { timeoutDuration: TIMEOUT_MS })));
+  if (!set) jwks.set(uri, (set = createRemoteJWKSet(new URL(uri), { timeoutDuration: TIMEOUT_MS, headers: { "user-agent": HARNESS_USER_AGENT } })));
   return set;
 }
 
@@ -121,7 +122,7 @@ export async function exchangeCode(doc: OidcDiscovery, cfg: SsoRuntime, code: st
       form.set("client_secret", cfg.client_secret);
     }
   }
-  const res = await fetch(doc.token_endpoint, { method: "POST", headers, body: form, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error" });
+  const res = await harnessFetch(doc.token_endpoint, { method: "POST", headers, body: form, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error" });
   const body = (await res.json().catch(() => ({}))) as { id_token?: string; access_token?: string; error?: string; error_description?: string };
   if (!res.ok) throw new OidcError(`The token endpoint answered ${res.status}${body.error ? `: ${body.error}` : ""}`);
   if (!body.id_token) throw new OidcError("The token endpoint returned no ID token");
@@ -136,7 +137,7 @@ export async function exchangeCode(doc: OidcDiscovery, cfg: SsoRuntime, code: st
   let claims = payload as JWTPayload & Record<string, unknown>;
   let identity = identityFromClaims(cfg, claims);
   if ((!identity.email || !identity.groups.length) && doc.userinfo_endpoint && body.access_token) {
-    const info = await fetch(doc.userinfo_endpoint, { headers: { authorization: `Bearer ${body.access_token}` }, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error" }).catch(() => undefined);
+    const info = await harnessFetch(doc.userinfo_endpoint, { headers: { authorization: `Bearer ${body.access_token}` }, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error" }).catch(() => undefined);
     const extra = info?.ok ? ((await info.json().catch(() => undefined)) as Record<string, unknown> | undefined) : undefined;
     // OIDC Core 5.3.2: userinfo of another subject must not be used.
     if (extra && extra.sub === payload.sub) {

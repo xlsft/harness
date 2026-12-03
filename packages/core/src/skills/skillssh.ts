@@ -5,6 +5,8 @@
  *
  * Requests follow the API's reference (https://skills.sh/docs/api, November 2026).
  */
+import { harnessFetch } from "../lib/user-agent.ts";
+
 export interface ExternalAudit {
   provider: string;
   status: string;
@@ -85,7 +87,7 @@ async function get(path: string, signal?: AbortSignal): Promise<unknown> {
   const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
   let res: Response;
   try {
-    res = await fetch(`${baseUrl()}/api/v1${path}`, {
+    res = await harnessFetch(`${baseUrl()}/api/v1${path}`, {
       headers: { Authorization: `Bearer ${bearer}`, Accept: "application/json" },
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });

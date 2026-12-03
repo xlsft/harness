@@ -5,6 +5,7 @@
  *
  * HARNESS_SLACK_API_URL replaces https://slack.com/api (tests point it at a fake). Tokens never appear in errors or logs.
  */
+import { harnessFetch } from "../lib/user-agent.ts";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { ChatProvider as ChatProviderId } from "../gen/harness/chat/v1/chat_pb.ts";
 import { ApiError } from "../lib/errors.ts";
@@ -69,7 +70,7 @@ class SlackClient implements ChatProviderClient {
   private async call(method: string, body: Record<string, unknown>): Promise<Record<string, any>> {
     let res: Response;
     try {
-      res = await fetch(`${apiBase()}/${method}`, {
+      res = await harnessFetch(`${apiBase()}/${method}`, {
         method: "POST",
         headers: { authorization: `Bearer ${this.token}`, "content-type": "application/json; charset=utf-8" },
         body: JSON.stringify(body),

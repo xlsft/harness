@@ -1,4 +1,5 @@
 /** Shared helpers of the VCS providers: repository keys, check summaries, review state, log tails, HTTP. */
+import { HARNESS_USER_AGENT } from "../lib/user-agent.ts";
 import type { Response as UndiciResponse } from "undici";
 import { PullRequest_State } from "../gen/harness/agent/v1/agent_pb.ts";
 import { CheckState } from "../gen/harness/vcs/v1/vcs_pb.ts";
@@ -157,7 +158,7 @@ export interface RequestOpts {
   timeoutMs?: number;
 }
 
-export const USER_AGENT = "harness-core";
+export const USER_AGENT = HARNESS_USER_AGENT;
 
 export async function httpRequest(target: HttpTarget, url: string, o: RequestOpts = {}): Promise<UndiciResponse> {
   const headers: Record<string, string> = { "user-agent": USER_AGENT, ...o.headers };
