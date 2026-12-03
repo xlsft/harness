@@ -640,7 +640,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
           :size="14"
           :class="worktree ? 'text-accent' : 'text-muted'"
         />
-        <span class="text-strong">{{ worktree ? tt('Separate copy') : tt('Work on a separate copy') }}</span>
+        <span class="text-strong">{{ worktree ? tt('Worktree') : tt('Work in a worktree') }}</span>
         <span class="min-w-0 truncate text-muted">{{ worktree ? (fromPr.trim() ? tt('on a new branch from pull request {0}', [fromPr.trim()]) : tt('on a new branch from {0}', [baseRef || current || 'HEAD'])) : tt('edits this folder directly') }}</span>
       </button>
       <input
@@ -688,7 +688,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
               v-if="worktreeFailed"
               class="flex items-center gap-2 px-2.5 py-1 text-[12px] text-muted"
             >
-              <span class="min-w-0 flex-1">{{ tt('Could not make a separate copy, so nothing started. The session can edit the folder itself instead.') }}</span>
+              <span class="min-w-0 flex-1">{{ tt('Could not create a worktree, so nothing started. The session can edit the folder itself instead.') }}</span>
               <button
                 type="button"
                 class="shrink-0 border border-accented px-2 py-0.5 text-toned hover:bg-hover"
@@ -793,7 +793,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
                   :name="worktree ? 'checkbox-checked' : 'checkbox'"
                   :size="12"
                   :class="worktree && 'text-accent'"
-                /><span :class="worktree && 'text-strong'">{{ tt('Separate copy') }}</span>
+                /><span :class="worktree && 'text-strong'">{{ tt('Worktree') }}</span>
               </button>
 
               <button

@@ -239,7 +239,7 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
                     <input
                       v-model="f.worktree"
                       type="checkbox"
-                    >{{ tt('Separate copy') }}
+                    >{{ tt('Worktree') }}
                   </label>
                   <HIconBtn
                     v-if="!f.primary"
