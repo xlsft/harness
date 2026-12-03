@@ -16,6 +16,24 @@ function tree(files: Record<string, string>): string {
   return dir;
 }
 
+describe("product identity", () => {
+  it("escapes the product name in assembled system and tool prompts, including overrides", () => {
+    for (const model of ["some-model", "gpt-x"]) {
+      const b = buildBundle(resolvePromptFiles(PROMPTS, [model]), model);
+      const identity = b.system.find((s) => s.id === "identity");
+      expect(identity && "text" in identity ? identity.text : "").toContain("You are xlsft\\`s harness");
+      for (const section of b.system) {
+        if (!("text" in section)) continue;
+        expect(section.text).not.toContain("xlsft`s harness");
+        expect(section.text).not.toMatch(/You are harness\b/);
+        expect((section.text.match(/```/g) ?? []).length % 2).toBe(0);
+      }
+      for (const tool of Object.values(b.tools)) expect(tool.description).not.toContain("xlsft`s harness");
+      expect(b.tools.McpAuthenticate!.description).toContain("xlsft\\`s harness");
+    }
+  });
+});
+
 describe("pull request comment marker", () => {
   it("is mandatory in the tool policy of every model family and comes from the client", () => {
     for (const model of ["some-model", "gpt-x"]) {
