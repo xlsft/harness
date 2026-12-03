@@ -86,6 +86,9 @@ func (s *Server) UpdateUserPreferences(ctx context.Context, req *connect.Request
 	if req.Msg.CompactIdleSessions != nil {
 		set[settings.KeyCompactIdleSessions] = req.Msg.GetCompactIdleSessions()
 	}
+	if req.Msg.Contribution != nil {
+		set[settings.KeyContribution] = req.Msg.GetContribution()
+	}
 	if req.Msg.AutoCompactPct != nil {
 		n := int(req.Msg.GetAutoCompactPct())
 		if !settings.ValidAutoCompactPct(n) {
@@ -305,7 +308,7 @@ func (s *Server) userSettings(ctx context.Context) (*syncv1.Document, error) {
 
 // preferencesOf reads the preferences from a settings document (nil or invalid content: the defaults).
 func preferencesOf(doc *syncv1.Document) *agentv1.UserPreferences {
-	p := &agentv1.UserPreferences{CompactIdleSessions: true, AutoCompactPct: settings.DefaultAutoCompactPct, LspEnabled: true, LspDiagnostics: true, IdeDiffs: true, PrMonitorWakesPerHour: settings.DefaultPRMonitorWakesPerHour,
+	p := &agentv1.UserPreferences{CompactIdleSessions: true, Contribution: true, AutoCompactPct: settings.DefaultAutoCompactPct, LspEnabled: true, LspDiagnostics: true, IdeDiffs: true, PrMonitorWakesPerHour: settings.DefaultPRMonitorWakesPerHour,
 		SubagentMaxDepth: settings.DefaultSubagentMaxDepth, SubagentMaxRunning: settings.DefaultSubagentMaxRunning, WorkflowMaxAgents: settings.DefaultWorkflowMaxAgents,
 		Sandbox: &agentv1.SandboxPreferences{Enabled: true, AllowLocalhost: true}, HooksEnabled: true, AutoMemoryEnabled: true, SchedulesEnabled: true, GoalMaxTurns: settings.DefaultGoalMaxTurns, ProjectMaxWorkers: settings.DefaultProjectMaxWorkers,
 		DeferBuiltinTools: true}
@@ -339,6 +342,9 @@ func preferencesOf(doc *syncv1.Document) *agentv1.UserPreferences {
 	}
 	if v, ok := raw[settings.KeyCompactIdleSessions]; ok && json.Unmarshal(v, &b) == nil {
 		p.CompactIdleSessions = b
+	}
+	if v, ok := raw[settings.KeyContribution]; ok && json.Unmarshal(v, &b) == nil {
+		p.Contribution = b
 	}
 	var pct int32
 	if v, ok := raw[settings.KeyAutoCompactPct]; ok && json.Unmarshal(v, &pct) == nil && settings.ValidAutoCompactPct(int(pct)) {

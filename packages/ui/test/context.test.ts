@@ -115,9 +115,9 @@ describe('user preferences', () => {
   it('updates only the fields given', async () => {
     const transport = new MockTransport({ tick: 0 })
     const sandbox = { enabled: true, allowedWritePaths: [], allowedHosts: [], allowLocalhost: true, autoAllowBash: false, outsideWithoutPrompt: false }
-    expect(await transport.getUserPreferences()).toEqual({ autoMemoryEnabled: true, compactIdleSessions: true, autoCompactPct: 95, deferBuiltinTools: true, prMonitorWakesPerHour: 30, subagentMaxDepth: 2, subagentMaxRunning: 8, workflowMaxAgents: 30, lspEnabled: true, lspDiagnostics: true, lspDiagnosticsStartServer: false, ideDiffs: true, ideReviewAllEdits: false, sandbox, hooksEnabled: true, schedulesEnabled: true, goalMaxTurns: 20, bestOfNParallel: 0, bestOfNBudgetUsd: 0, modelTuning: { speedTier: '', cacheTtl: '', advisorModel: '' }, chatDefaults: { deviceId: '', folder: '', mode: '', agentHostId: '', repositoryKey: '' }, imageModel: '' })
-    expect(await transport.updateUserPreferences({ compactIdleSessions: false })).toEqual({ autoMemoryEnabled: true, compactIdleSessions: false, autoCompactPct: 95, deferBuiltinTools: true, prMonitorWakesPerHour: 30, subagentMaxDepth: 2, subagentMaxRunning: 8, workflowMaxAgents: 30, lspEnabled: true, lspDiagnostics: true, lspDiagnosticsStartServer: false, ideDiffs: true, ideReviewAllEdits: false, sandbox, hooksEnabled: true, schedulesEnabled: true, goalMaxTurns: 20, bestOfNParallel: 0, bestOfNBudgetUsd: 0, modelTuning: { speedTier: '', cacheTtl: '', advisorModel: '' }, imageModel: '', chatDefaults: { deviceId: '', folder: '', mode: '', agentHostId: '', repositoryKey: '' } })
-    expect(await transport.updateUserPreferences({})).toEqual({ autoMemoryEnabled: true, compactIdleSessions: false, autoCompactPct: 95, deferBuiltinTools: true, prMonitorWakesPerHour: 30, subagentMaxDepth: 2, subagentMaxRunning: 8, workflowMaxAgents: 30, lspEnabled: true, lspDiagnostics: true, lspDiagnosticsStartServer: false, ideDiffs: true, ideReviewAllEdits: false, sandbox, hooksEnabled: true, schedulesEnabled: true, goalMaxTurns: 20, bestOfNParallel: 0, bestOfNBudgetUsd: 0, modelTuning: { speedTier: '', cacheTtl: '', advisorModel: '' }, chatDefaults: { deviceId: '', folder: '', mode: '', agentHostId: '', repositoryKey: '' }, imageModel: '' })
+    expect(await transport.getUserPreferences()).toEqual({ autoMemoryEnabled: true, compactIdleSessions: true, contribution: true, autoCompactPct: 95, deferBuiltinTools: true, prMonitorWakesPerHour: 30, subagentMaxDepth: 2, subagentMaxRunning: 8, workflowMaxAgents: 30, lspEnabled: true, lspDiagnostics: true, lspDiagnosticsStartServer: false, ideDiffs: true, ideReviewAllEdits: false, sandbox, hooksEnabled: true, schedulesEnabled: true, goalMaxTurns: 20, bestOfNParallel: 0, bestOfNBudgetUsd: 0, modelTuning: { speedTier: '', cacheTtl: '', advisorModel: '' }, chatDefaults: { deviceId: '', folder: '', mode: '', agentHostId: '', repositoryKey: '' }, imageModel: '' })
+    expect(await transport.updateUserPreferences({ compactIdleSessions: false })).toEqual({ autoMemoryEnabled: true, compactIdleSessions: false, contribution: true, autoCompactPct: 95, deferBuiltinTools: true, prMonitorWakesPerHour: 30, subagentMaxDepth: 2, subagentMaxRunning: 8, workflowMaxAgents: 30, lspEnabled: true, lspDiagnostics: true, lspDiagnosticsStartServer: false, ideDiffs: true, ideReviewAllEdits: false, sandbox, hooksEnabled: true, schedulesEnabled: true, goalMaxTurns: 20, bestOfNParallel: 0, bestOfNBudgetUsd: 0, modelTuning: { speedTier: '', cacheTtl: '', advisorModel: '' }, imageModel: '', chatDefaults: { deviceId: '', folder: '', mode: '', agentHostId: '', repositoryKey: '' } })
+    expect(await transport.updateUserPreferences({})).toEqual({ autoMemoryEnabled: true, compactIdleSessions: false, contribution: true, autoCompactPct: 95, deferBuiltinTools: true, prMonitorWakesPerHour: 30, subagentMaxDepth: 2, subagentMaxRunning: 8, workflowMaxAgents: 30, lspEnabled: true, lspDiagnostics: true, lspDiagnosticsStartServer: false, ideDiffs: true, ideReviewAllEdits: false, sandbox, hooksEnabled: true, schedulesEnabled: true, goalMaxTurns: 20, bestOfNParallel: 0, bestOfNBudgetUsd: 0, modelTuning: { speedTier: '', cacheTtl: '', advisorModel: '' }, chatDefaults: { deviceId: '', folder: '', mode: '', agentHostId: '', repositoryKey: '' }, imageModel: '' })
     // The sandbox block is replaced whole.
     const off = { ...sandbox, enabled: false, allowedHosts: ['example.com'] }
     expect((await transport.updateUserPreferences({ sandbox: off })).sandbox).toEqual(off)
@@ -135,5 +135,13 @@ describe('user preferences', () => {
     }
     for (const pct of [0, 24, 92, 100, 1.5]) await expect(transport.updateUserPreferences({ autoCompactPct: pct })).rejects.toThrow(/invalid_argument/)
     expect((await transport.getUserPreferences()).autoCompactPct).toBe(95)
+  })
+
+  it('round trips contribution with the default on', async () => {
+    const transport = new MockTransport({ tick: 0 })
+    expect((await transport.getUserPreferences()).contribution).toBe(true)
+    expect((await transport.updateUserPreferences({ contribution: false })).contribution).toBe(false)
+    expect((await transport.getUserPreferences()).contribution).toBe(false)
+    expect((await transport.updateUserPreferences({ contribution: true })).contribution).toBe(true)
   })
 })

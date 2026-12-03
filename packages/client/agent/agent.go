@@ -236,7 +236,11 @@ type Config struct {
 
 	Model            string
 	ModelDisplayName string
-	MaxTokens        int
+	// AttributionCommit is repository policy (attribution.commit), always kept. NoContribution disables generated
+	// model/product and GitHub co-author lines on top of it; the zero value keeps contribution on.
+	AttributionCommit string
+	NoContribution    bool
+	MaxTokens         int
 	// MaxTurns limits tool-use round trips per turn; 0 = unlimited.
 	MaxTurns int
 	// MaxBudgetUSD stops the run before the next model request once it has spent this much (headless --max-budget-usd);
@@ -1297,6 +1301,9 @@ func (a *Agent) systemBlocks(model, display string) []llm.SystemBlock {
 	}
 	if a.cfg.AppendSystemPrompt != "" {
 		blocks = append(blocks, llm.SystemBlock{Type: "text", Text: a.cfg.AppendSystemPrompt})
+	}
+	if attribution := commitAttribution(a.cfg.AttributionCommit, display, a.cfg.NoContribution); attribution != "" {
+		blocks = append(blocks, llm.SystemBlock{Type: "text", Text: "<attribution>\nWhen you create a git commit, end its message with these lines exactly:\n" + attribution + "\n</attribution>"})
 	}
 	return blocks
 }

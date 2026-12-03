@@ -1767,6 +1767,8 @@ message UserPreferences {
   // Context share that triggers automatic compaction (settings key autoCompactPct): 25, 50, 75 or 95 percent.
   // Default 95. Applies to sessions opened from then on, including their subagents.
   int32 auto_compact_pct = 61;
+  // Add model/product and GitHub co-author attribution to agent commits (settings key contribution). Default true.
+  bool contribution = 62;
   // How many times per hour a monitored pull request may wake a session (settings key prMonitorWakesPerHour),
   // 1 to 240. Default 30. It stops a loop of the agent waking itself; what is over it waits for a later poll.
   int32 pr_monitor_wakes_per_hour = 2;
@@ -1878,6 +1880,7 @@ message UpdateUserPreferencesRequest {
   optional bool compact_idle_sessions = 1;
   // INVALID_ARGUMENT unless 25, 50, 75 or 95.
   optional int32 auto_compact_pct = 61;
+  optional bool contribution = 62;
   // INVALID_ARGUMENT outside 1 to 240.
   optional int32 pr_monitor_wakes_per_hour = 2;
   // INVALID_ARGUMENT outside 1 to 5.

@@ -9332,6 +9332,8 @@ type UserPreferences struct {
 	// Context share that triggers automatic compaction (settings key autoCompactPct): 25, 50, 75 or 95 percent.
 	// Default 95. Applies to sessions opened from then on, including their subagents.
 	AutoCompactPct int32 `protobuf:"varint,61,opt,name=auto_compact_pct,json=autoCompactPct,proto3" json:"auto_compact_pct,omitempty"`
+	// Add model/product and GitHub co-author attribution to agent commits (settings key contribution). Default true.
+	Contribution bool `protobuf:"varint,62,opt,name=contribution,proto3" json:"contribution,omitempty"`
 	// How many times per hour a monitored pull request may wake a session (settings key prMonitorWakesPerHour),
 	// 1 to 240. Default 30. It stops a loop of the agent waking itself; what is over it waits for a later poll.
 	PrMonitorWakesPerHour int32 `protobuf:"varint,2,opt,name=pr_monitor_wakes_per_hour,json=prMonitorWakesPerHour,proto3" json:"pr_monitor_wakes_per_hour,omitempty"`
@@ -9444,6 +9446,13 @@ func (x *UserPreferences) GetAutoCompactPct() int32 {
 		return x.AutoCompactPct
 	}
 	return 0
+}
+
+func (x *UserPreferences) GetContribution() bool {
+	if x != nil {
+		return x.Contribution
+	}
+	return false
 }
 
 func (x *UserPreferences) GetPrMonitorWakesPerHour() int32 {
@@ -9901,6 +9910,7 @@ type UpdateUserPreferencesRequest struct {
 	CompactIdleSessions *bool                  `protobuf:"varint,1,opt,name=compact_idle_sessions,json=compactIdleSessions,proto3,oneof" json:"compact_idle_sessions,omitempty"`
 	// INVALID_ARGUMENT unless 25, 50, 75 or 95.
 	AutoCompactPct *int32 `protobuf:"varint,61,opt,name=auto_compact_pct,json=autoCompactPct,proto3,oneof" json:"auto_compact_pct,omitempty"`
+	Contribution   *bool  `protobuf:"varint,62,opt,name=contribution,proto3,oneof" json:"contribution,omitempty"`
 	// INVALID_ARGUMENT outside 1 to 240.
 	PrMonitorWakesPerHour *int32 `protobuf:"varint,2,opt,name=pr_monitor_wakes_per_hour,json=prMonitorWakesPerHour,proto3,oneof" json:"pr_monitor_wakes_per_hour,omitempty"`
 	// INVALID_ARGUMENT outside 1 to 5.
@@ -9984,6 +9994,13 @@ func (x *UpdateUserPreferencesRequest) GetAutoCompactPct() int32 {
 		return *x.AutoCompactPct
 	}
 	return 0
+}
+
+func (x *UpdateUserPreferencesRequest) GetContribution() bool {
+	if x != nil && x.Contribution != nil {
+		return *x.Contribution
+	}
+	return false
 }
 
 func (x *UpdateUserPreferencesRequest) GetPrMonitorWakesPerHour() int32 {
@@ -13121,11 +13138,12 @@ const file_harness_agent_v1_agent_proto_rawDesc = "" +
 	"\x0fCATEGORY_SKILLS\x10\x05\x12$\n" +
 	" CATEGORY_MCP_SERVER_INSTRUCTIONS\x10\x06\x12\x1f\n" +
 	"\x1bCATEGORY_AUTOCOMPACT_BUFFER\x10\a\x12\x17\n" +
-	"\x13CATEGORY_FREE_SPACE\x10\b\"\x82\n" +
+	"\x13CATEGORY_FREE_SPACE\x10\b\"\xa6\n" +
 	"\n" +
 	"\x0fUserPreferences\x122\n" +
 	"\x15compact_idle_sessions\x18\x01 \x01(\bR\x13compactIdleSessions\x12(\n" +
-	"\x10auto_compact_pct\x18= \x01(\x05R\x0eautoCompactPct\x128\n" +
+	"\x10auto_compact_pct\x18= \x01(\x05R\x0eautoCompactPct\x12\"\n" +
+	"\fcontribution\x18> \x01(\bR\fcontribution\x128\n" +
 	"\x19pr_monitor_wakes_per_hour\x18\x02 \x01(\x05R\x15prMonitorWakesPerHour\x12,\n" +
 	"\x12subagent_max_depth\x18\x03 \x01(\x05R\x10subagentMaxDepth\x120\n" +
 	"\x14subagent_max_running\x18\x04 \x01(\x05R\x12subagentMaxRunning\x12.\n" +
@@ -13169,39 +13187,41 @@ const file_harness_agent_v1_agent_proto_rawDesc = "" +
 	"\x06folder\x18\x02 \x01(\tR\x06folder\x12'\n" +
 	"\x0fpermission_mode\x18\x03 \x01(\tR\x0epermissionMode\x12\"\n" +
 	"\ragent_host_id\x18\x04 \x01(\tR\vagentHostId\x12%\n" +
-	"\x0erepository_key\x18\x05 \x01(\tR\rrepositoryKey\"\xf4\x0e\n" +
+	"\x0erepository_key\x18\x05 \x01(\tR\rrepositoryKey\"\xae\x0f\n" +
 	"\x1cUpdateUserPreferencesRequest\x127\n" +
 	"\x15compact_idle_sessions\x18\x01 \x01(\bH\x00R\x13compactIdleSessions\x88\x01\x01\x12-\n" +
-	"\x10auto_compact_pct\x18= \x01(\x05H\x01R\x0eautoCompactPct\x88\x01\x01\x12=\n" +
-	"\x19pr_monitor_wakes_per_hour\x18\x02 \x01(\x05H\x02R\x15prMonitorWakesPerHour\x88\x01\x01\x121\n" +
-	"\x12subagent_max_depth\x18\x03 \x01(\x05H\x03R\x10subagentMaxDepth\x88\x01\x01\x125\n" +
-	"\x14subagent_max_running\x18\x04 \x01(\x05H\x04R\x12subagentMaxRunning\x88\x01\x01\x123\n" +
-	"\x13workflow_max_agents\x18\x05 \x01(\x05H\x05R\x11workflowMaxAgents\x88\x01\x01\x12$\n" +
-	"\vlsp_enabled\x18\x06 \x01(\bH\x06R\n" +
+	"\x10auto_compact_pct\x18= \x01(\x05H\x01R\x0eautoCompactPct\x88\x01\x01\x12'\n" +
+	"\fcontribution\x18> \x01(\bH\x02R\fcontribution\x88\x01\x01\x12=\n" +
+	"\x19pr_monitor_wakes_per_hour\x18\x02 \x01(\x05H\x03R\x15prMonitorWakesPerHour\x88\x01\x01\x121\n" +
+	"\x12subagent_max_depth\x18\x03 \x01(\x05H\x04R\x10subagentMaxDepth\x88\x01\x01\x125\n" +
+	"\x14subagent_max_running\x18\x04 \x01(\x05H\x05R\x12subagentMaxRunning\x88\x01\x01\x123\n" +
+	"\x13workflow_max_agents\x18\x05 \x01(\x05H\x06R\x11workflowMaxAgents\x88\x01\x01\x12$\n" +
+	"\vlsp_enabled\x18\x06 \x01(\bH\aR\n" +
 	"lspEnabled\x88\x01\x01\x12,\n" +
-	"\x0flsp_diagnostics\x18\a \x01(\bH\aR\x0elspDiagnostics\x88\x01\x01\x12D\n" +
-	"\x1clsp_diagnostics_start_server\x18\b \x01(\bH\bR\x19lspDiagnosticsStartServer\x88\x01\x01\x12C\n" +
-	"\asandbox\x18\t \x01(\v2$.harness.agent.v1.SandboxPreferencesH\tR\asandbox\x88\x01\x01\x12(\n" +
+	"\x0flsp_diagnostics\x18\a \x01(\bH\bR\x0elspDiagnostics\x88\x01\x01\x12D\n" +
+	"\x1clsp_diagnostics_start_server\x18\b \x01(\bH\tR\x19lspDiagnosticsStartServer\x88\x01\x01\x12C\n" +
+	"\asandbox\x18\t \x01(\v2$.harness.agent.v1.SandboxPreferencesH\n" +
+	"R\asandbox\x88\x01\x01\x12(\n" +
 	"\rhooks_enabled\x18\n" +
-	" \x01(\bH\n" +
-	"R\fhooksEnabled\x88\x01\x01\x12E\n" +
-	"\fskill_switch\x18\f \x01(\v2\x1d.harness.agent.v1.SkillSwitchH\vR\vskillSwitch\x88\x01\x01\x12E\n" +
-	"\fmodel_tuning\x18\x1a \x01(\v2\x1d.harness.agent.v1.ModelTuningH\fR\vmodelTuning\x88\x01\x01\x12H\n" +
-	"\rchat_defaults\x18, \x01(\v2\x1e.harness.agent.v1.ChatDefaultsH\rR\fchatDefaults\x88\x01\x01\x123\n" +
-	"\x13auto_memory_enabled\x18\x18 \x01(\bH\x0eR\x11autoMemoryEnabled\x88\x01\x01\x120\n" +
-	"\x11schedules_enabled\x18\x12 \x01(\bH\x0fR\x10schedulesEnabled\x88\x01\x01\x12)\n" +
-	"\x0egoal_max_turns\x18\x13 \x01(\x05H\x10R\fgoalMaxTurns\x88\x01\x01\x123\n" +
-	"\x13defer_builtin_tools\x18< \x01(\bH\x11R\x11deferBuiltinTools\x88\x01\x01\x120\n" +
-	"\x12best_of_n_parallel\x18: \x01(\x05H\x12R\x0fbestOfNParallel\x88\x01\x01\x123\n" +
-	"\x14best_of_n_budget_usd\x18; \x01(\x01H\x13R\x10bestOfNBudgetUsd\x88\x01\x01\x12$\n" +
-	"\vimage_model\x184 \x01(\tH\x14R\n" +
+	" \x01(\bH\vR\fhooksEnabled\x88\x01\x01\x12E\n" +
+	"\fskill_switch\x18\f \x01(\v2\x1d.harness.agent.v1.SkillSwitchH\fR\vskillSwitch\x88\x01\x01\x12E\n" +
+	"\fmodel_tuning\x18\x1a \x01(\v2\x1d.harness.agent.v1.ModelTuningH\rR\vmodelTuning\x88\x01\x01\x12H\n" +
+	"\rchat_defaults\x18, \x01(\v2\x1e.harness.agent.v1.ChatDefaultsH\x0eR\fchatDefaults\x88\x01\x01\x123\n" +
+	"\x13auto_memory_enabled\x18\x18 \x01(\bH\x0fR\x11autoMemoryEnabled\x88\x01\x01\x120\n" +
+	"\x11schedules_enabled\x18\x12 \x01(\bH\x10R\x10schedulesEnabled\x88\x01\x01\x12)\n" +
+	"\x0egoal_max_turns\x18\x13 \x01(\x05H\x11R\fgoalMaxTurns\x88\x01\x01\x123\n" +
+	"\x13defer_builtin_tools\x18< \x01(\bH\x12R\x11deferBuiltinTools\x88\x01\x01\x120\n" +
+	"\x12best_of_n_parallel\x18: \x01(\x05H\x13R\x0fbestOfNParallel\x88\x01\x01\x123\n" +
+	"\x14best_of_n_budget_usd\x18; \x01(\x01H\x14R\x10bestOfNBudgetUsd\x88\x01\x01\x12$\n" +
+	"\vimage_model\x184 \x01(\tH\x15R\n" +
 	"imageModel\x88\x01\x01\x123\n" +
-	"\x13project_max_workers\x182 \x01(\x05H\x15R\x11projectMaxWorkers\x88\x01\x01\x121\n" +
-	"\x12project_budget_usd\x183 \x01(\x01H\x16R\x10projectBudgetUsd\x88\x01\x01\x12 \n" +
-	"\tide_diffs\x18$ \x01(\bH\x17R\bideDiffs\x88\x01\x01\x124\n" +
-	"\x14ide_review_all_edits\x18% \x01(\bH\x18R\x11ideReviewAllEdits\x88\x01\x01B\x18\n" +
+	"\x13project_max_workers\x182 \x01(\x05H\x16R\x11projectMaxWorkers\x88\x01\x01\x121\n" +
+	"\x12project_budget_usd\x183 \x01(\x01H\x17R\x10projectBudgetUsd\x88\x01\x01\x12 \n" +
+	"\tide_diffs\x18$ \x01(\bH\x18R\bideDiffs\x88\x01\x01\x124\n" +
+	"\x14ide_review_all_edits\x18% \x01(\bH\x19R\x11ideReviewAllEdits\x88\x01\x01B\x18\n" +
 	"\x16_compact_idle_sessionsB\x13\n" +
-	"\x11_auto_compact_pctB\x1c\n" +
+	"\x11_auto_compact_pctB\x0f\n" +
+	"\r_contributionB\x1c\n" +
 	"\x1a_pr_monitor_wakes_per_hourB\x15\n" +
 	"\x13_subagent_max_depthB\x17\n" +
 	"\x15_subagent_max_runningB\x16\n" +

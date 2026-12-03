@@ -4,6 +4,7 @@
 const store = useSessionStore()
 
 const wakes = ref(30)
+const contribution = ref(true)
 const draft = ref(30)
 const loaded = ref(false)
 const error = ref('')
@@ -15,12 +16,27 @@ function message(e: unknown) {
 onMounted(async () => {
   if (!store.transport) return
   try {
-    wakes.value = draft.value = (await store.transport.getUserPreferences()).prMonitorWakesPerHour
+    const p = await store.transport.getUserPreferences()
+    wakes.value = draft.value = p.prMonitorWakesPerHour
+    contribution.value = p.contribution
     loaded.value = true
   } catch (e) {
     error.value = message(e)
   }
 })
+
+async function saveContribution(v: boolean) {
+  if (!store.transport) return
+  const prev = contribution.value
+  contribution.value = v
+  try {
+    contribution.value = (await store.transport.updateUserPreferences({ contribution: v })).contribution
+    error.value = ''
+  } catch (e) {
+    contribution.value = prev
+    error.value = message(e)
+  }
+}
 
 async function save() {
   if (!store.transport || draft.value === wakes.value) return
@@ -35,6 +51,30 @@ async function save() {
 </script>
 
 <template>
+  <section
+    :aria-label="tt('Contribution')"
+    class="mt-6 flex flex-col"
+  >
+    <h2 class="set-h">
+      {{ tt('Contribution') }}
+    </h2>
+    <p class="set-sub">
+      {{ tt('Saved to your account on the server, so it applies on every machine.') }}
+    </p>
+    <div class="set-row">
+      <div class="set-label">
+        <span>{{ tt('Commit attribution') }}</span>
+        <span class="set-desc">{{ tt('End agent commits with the display model name, via xlsft\'s harness, and Co-Authored-By: xlsft <dev@xlsft.com>. Off keeps only the repository\'s own attribution policy.') }}</span>
+      </div>
+      <HToggle
+        :model-value="contribution"
+        :disabled="!loaded"
+        :aria-label="tt('Commit attribution')"
+        @update:model-value="saveContribution"
+      />
+    </div>
+  </section>
+
   <section
     :aria-label="tt('Pull requests')"
     class="mt-6 flex flex-col"

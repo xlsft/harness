@@ -85,10 +85,12 @@ type Config struct {
 	Vars           map[string]string
 	ProjectContext string
 	// MCPInstructions returns what MCP servers offer the model (nil: nothing).
-	MCPInstructions func() string
-	AutoCompactPct  float64
-	UsageMonitor    agent.UsageMonitor
-	Skills          agent.SkillSource
+	MCPInstructions   func() string
+	AutoCompactPct    float64
+	AttributionCommit string
+	NoContribution    bool
+	UsageMonitor      agent.UsageMonitor
+	Skills            agent.SkillSource
 	// Hooks is the session's hook engine (agent.Config.Hooks; may be nil).
 	Hooks *hooks.Engine
 	// CustomTypes are the types loaded from definitions (LoadDefinitions).
@@ -882,7 +884,7 @@ func (m *Manager) build(ctx context.Context, a *sub, t Type, entries []session.E
 		Permissions: &checker{m: m, id: id, name: a.info.Name, readOnly: a.readOnly, mode: a.mode},
 		MaxTurns:    t.MaxTurns,
 		Transcript:  writer,
-		Model:       model, ModelDisplayName: display, MaxTokens: maxTokens, ContextWindow: contextWindow, ThinkingCapable: thinking,
+		Model:       model, ModelDisplayName: display, MaxTokens: maxTokens, ContextWindow: contextWindow, ThinkingCapable: thinking, AttributionCommit: m.cfg.AttributionCommit, NoContribution: m.cfg.NoContribution,
 		AutoCompactPct: m.cfg.AutoCompactPct,
 		RefreshBundle:  func(ctx context.Context) (*prompts.Bundle, error) { return m.cfg.Bundle(ctx, model) },
 		Effort:         effort, SessionID: m.cfg.SessionID, RequestClass: "subagent", AgentID: id,

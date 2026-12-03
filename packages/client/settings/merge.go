@@ -60,6 +60,7 @@ func (s *Settings) parse(src Source, data []byte) *layer {
 	l.includeGit = s.boolean(src, raw, "includeGitInstructions")
 	l.interruptReply = s.boolean(src, raw, "interruptReply")
 	l.compactIdle = s.boolean(src, raw, KeyCompactIdleSessions)
+	l.contribution = s.boolean(src, raw, KeyContribution)
 	l.autoMemory = s.boolean(src, raw, KeyAutoMemoryEnabled)
 	l.deferTools = s.boolean(src, raw, KeyDeferBuiltinTools)
 	l.lspEnabled = s.boolean(src, raw, KeyLSPEnabled)
@@ -340,6 +341,9 @@ func (s *Settings) merge(layers []*layer, cwd, home string) {
 		}
 		if l.compactIdle != nil {
 			s.CompactIdleSessions = *l.compactIdle
+		}
+		if l.contribution != nil {
+			s.Contribution = *l.contribution
 		}
 		if l.deferTools != nil {
 			s.DeferBuiltinTools = *l.deferTools

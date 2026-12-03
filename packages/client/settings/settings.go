@@ -180,6 +180,8 @@ type Settings struct {
 	// CompactIdleSessions lets the client compact sessions in the background after they were idle for a while
 	// (compactIdleSessions, default true; a per-user preference, see UserPreferences in agent.proto).
 	CompactIdleSessions bool
+	// Contribution adds model/product and GitHub co-author attribution to agent commits (default true).
+	Contribution bool
 	// PRMonitorWakesPerHour caps how often a monitored pull request wakes a session (prMonitorWakesPerHour, default
 	// DefaultPRMonitorWakesPerHour, at most MaxPRMonitorWakesPerHour; a per-user preference, see UserPreferences).
 	PRMonitorWakesPerHour int
@@ -318,6 +320,9 @@ func ValidAutoCompactPct(n int) bool {
 // writes it into the user's synced settings document (UserSettingsKey).
 const KeyCompactIdleSessions = "compactIdleSessions"
 
+// KeyContribution is the synced setting that controls generated commit attribution.
+const KeyContribution = "contribution"
+
 // KeyDeferBuiltinTools is the settings key of Settings.DeferBuiltinTools (also the managed policy's key).
 const KeyDeferBuiltinTools = "deferBuiltinTools"
 
@@ -443,20 +448,20 @@ type layer struct {
 	autoCompactWindow, autoCompactPct, cleanupPeriodDays, prWakes *int
 	subagentDepth, subagentRunning, workflowAgents, goalTurns     *int
 	// project runs (project.go)
-	projectWorkers                                *int
-	projectBudget                                 *float64
-	projectOff                                    bool
-	includeGit, interruptReply, compactIdle       *bool
-	lspEnabled, lspDiagnostics, lspStartServer    *bool
-	ideDiffs, ideReviewAll                        *bool
-	speedTier, cacheTTL, advisorModel, imageModel *string
-	autoMemory, deferTools                        *bool
-	lspServers                                    map[string]LSPServer
-	attrCommit, attrPR                            *string
-	env                                           map[string]string
-	allow, ask, deny, addDirs                     []string
-	disableBypass, disableAuto                    bool
-	disabledModes                                 []string
+	projectWorkers                                        *int
+	projectBudget                                         *float64
+	projectOff                                            bool
+	includeGit, interruptReply, compactIdle, contribution *bool
+	lspEnabled, lspDiagnostics, lspStartServer            *bool
+	ideDiffs, ideReviewAll                                *bool
+	speedTier, cacheTTL, advisorModel, imageModel         *string
+	autoMemory, deferTools                                *bool
+	lspServers                                            map[string]LSPServer
+	attrCommit, attrPR                                    *string
+	env                                                   map[string]string
+	allow, ask, deny, addDirs                             []string
+	disableBypass, disableAuto                            bool
+	disabledModes                                         []string
 
 	availableModels  []string
 	managedRulesOnly bool
@@ -487,7 +492,7 @@ func Load(ctx context.Context, o Options) (*Settings, error) {
 	}
 	s := &Settings{Trusted: o.Trusted, Env: map[string]string{}, Raw: map[string]json.RawMessage{},
 		CleanupPeriodDays: DefaultCleanupPeriodDays, IncludeGitInstructions: true, InterruptReply: true,
-		CompactIdleSessions: true, AutoCompactPct: DefaultAutoCompactPct, AutoMemoryEnabled: true, DeferBuiltinTools: true, LSPEnabled: true, LSPDiagnostics: true, IDEDiffs: true, PRMonitorWakesPerHour: DefaultPRMonitorWakesPerHour,
+		CompactIdleSessions: true, Contribution: true, AutoCompactPct: DefaultAutoCompactPct, AutoMemoryEnabled: true, DeferBuiltinTools: true, LSPEnabled: true, LSPDiagnostics: true, IDEDiffs: true, PRMonitorWakesPerHour: DefaultPRMonitorWakesPerHour,
 		SubagentMaxDepth: DefaultSubagentMaxDepth, SubagentMaxRunning: DefaultSubagentMaxRunning, WorkflowMaxAgents: DefaultWorkflowMaxAgents, GoalMaxTurns: DefaultGoalMaxTurns,
 		ProjectMaxWorkers: DefaultProjectMaxWorkers, Sandbox: Sandbox{Enabled: true, AllowLocalhost: true}}
 	var layers []*layer // highest precedence first
