@@ -30,6 +30,21 @@ describe('sessions without a folder', () => {
     expect(groupSessions(list.filter(x => !x.meta.noFolder)).some(g => g.chats)).toBe(false)
   })
 
+  it('keeps directory headers stable when activity changes the input order', () => {
+    const list = [
+      s('z1', { cwd: '/w/zeta', repo: 'github.com/x/zeta' }),
+      s('a1', { cwd: '/w/app', repo: 'github.com/x/app' }),
+      s('m1', { cwd: '/w/middle', repo: 'github.com/x/middle' }),
+      s('a2', { cwd: '/w/app', repo: 'github.com/x/app' })
+    ]
+    const before = groupSessions(list)
+    const after = groupSessions([...list].reverse())
+    expect(before.map(g => g.key)).toEqual(['app', 'middle', 'zeta'])
+    expect(after.map(g => g.key)).toEqual(before.map(g => g.key))
+    expect(after[0]!.sessions.map(x => x.meta.id)).toEqual(['a2', 'a1'])
+    expect(after[2]!.sessions.map(x => x.meta.id)).toEqual(['z1'])
+  })
+
   it('are created by the mock transport in a private directory, and forks get their own', async () => {
     const t = new MockTransport({ tick: 0 })
     const info = await t.createSession({ cwd: '' })

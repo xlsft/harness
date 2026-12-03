@@ -33,7 +33,7 @@ export function groupSessions(list: SessionState[]): SessionGroup[] {
   }
   return [
     ...(chats.length ? [{ key: '\0chats', name: CHATS_GROUP, chats: true, sessions: chats }] : []),
-    ...[...map.entries()].map(([name, sessions]) => ({ key: name, name, chats: false, sessions }))
+    ...[...map.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([name, sessions]) => ({ key: name, name, chats: false, sessions }))
   ]
 }
 
