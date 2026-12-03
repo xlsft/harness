@@ -44,4 +44,6 @@ message ManagedPolicyView {
   // go no further than the maximum.
   string min_client_version = 270;
   string max_client_version = 271;
+  // "stable" (default) or "prerelease" for the desktop updater and harness-client selfupdate.
+  string release_channel = 272;
 }

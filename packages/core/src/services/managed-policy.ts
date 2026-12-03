@@ -76,6 +76,7 @@ export interface ManagedPolicy {
   /** X.Y.Z, or "" for no bound. */
   min_client_version: string;
   max_client_version: string;
+  release_channel: string;
 }
 
 const isObject = (v: unknown): v is Json => !!v && typeof v === "object" && !Array.isArray(v);
@@ -149,7 +150,7 @@ function skillFields(content: Json) {
 
 function versionFields(content: Json) {
   const v = (x: unknown) => (typeof x === "string" && VERSION.test(x.trim()) ? x.trim().replace(/^v/, "") : "");
-  return { min_client_version: v(content.minimumClientVersion), max_client_version: v(content.maximumClientVersion) };
+  return { min_client_version: v(content.minimumClientVersion), max_client_version: v(content.maximumClientVersion), release_channel: content.releaseChannel === "prerelease" ? "prerelease" : "stable" };
 }
 
 /** A release version, as clients read it (selfupdate.Valid): X.Y.Z with an optional -prerelease, a leading v allowed. */
@@ -288,6 +289,7 @@ export function withManaged(content: Json, p: ManagedPolicy): Json {
   setOrDelete(next, "disablePersonalChatBots", true, p.personal_chat_bots_disabled);
   setOrDelete(next, "minimumClientVersion", p.min_client_version, !!p.min_client_version);
   setOrDelete(next, "maximumClientVersion", p.max_client_version, !!p.max_client_version);
+  setOrDelete(next, "releaseChannel", "prerelease", p.release_channel === "prerelease");
   return next;
 }
 
@@ -331,6 +333,7 @@ export function cleanManaged(p: ManagedPolicy): ManagedPolicy {
   for (const id of [...out.distributed_plugins, ...out.blocked_plugins]) {
     if (!PLUGIN_ID.test(id)) throw new ApiError("invalid_request", `Not name@marketplace: ${id}`);
   }
+  out.release_channel = p.release_channel === "prerelease" ? "prerelease" : "stable";
   out.min_client_version = (p.min_client_version ?? "").trim().replace(/^v/, "");
   out.max_client_version = (p.max_client_version ?? "").trim().replace(/^v/, "");
   for (const v of [out.min_client_version, out.max_client_version]) {

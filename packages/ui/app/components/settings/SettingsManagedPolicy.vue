@@ -35,6 +35,10 @@ const deferChoice = computed({
   get: () => policy.value.deferBuiltinTools === null ? '' : policy.value.deferBuiltinTools ? 'on' : 'off',
   set: (v: string) => { policy.value.deferBuiltinTools = v === '' ? null : v === 'on' }
 })
+const RELEASE_CHANNELS = [
+  { value: 'stable', label: tt('Stable') },
+  { value: 'prerelease', label: tt('Prerelease') }
+]
 const error = ref('')
 const saved = ref(false)
 
@@ -564,6 +568,19 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
             :class="input"
           >
         </label>
+      </div>
+
+      <div class="set-row">
+        <div class="set-label">
+          <span>{{ tt('Release channel') }}</span>
+          <span class="set-desc">{{ tt('Stable offers only final releases. Prerelease offers the newest final or RC release by semver. Both respect the maximum version and never downgrade.') }}</span>
+        </div>
+        <HSelect
+          v-model="policy.releaseChannel"
+          :aria-label="tt('Release channel')"
+          :options="RELEASE_CHANNELS"
+          :disabled="!writable"
+        />
       </div>
 
       <div

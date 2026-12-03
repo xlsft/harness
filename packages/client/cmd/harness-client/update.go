@@ -49,7 +49,7 @@ func newUpdateFlags() (fs *pflag.FlagSet, check, force *bool) {
 // policyBounds are the client versions the organization's managed policy allows, read without running a session.
 var policyBounds = func(ctx context.Context) selfupdate.Bounds {
 	m, _ := bootstrap.ReadManagedPolicy(ctx, "", 5*time.Second, nil)
-	return selfupdate.Bounds{Min: m.MinClientVersion, Max: m.MaxClientVersion}
+	return selfupdate.Bounds{Min: m.MinClientVersion, Max: m.MaxClientVersion, Channel: m.ReleaseChannel}
 }
 
 func runUpdate(ctx context.Context, args []string) int {
@@ -80,7 +80,9 @@ func runUpdate(ctx context.Context, args []string) int {
 		fmt.Fprintf(os.Stderr, "Updates are turned off by your administrator (disableUpdates in %s). New versions come the way this one came.\n", machine.Origins[settings.KeyDisableUpdates])
 		return 1
 	}
+	bounds := policyBounds(ctx)
 	u := releaseUpdater(machine, runtime.GOOS, runtime.GOARCH)
+	u.Channel = bounds.Channel
 	checkCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	latest, err := u.LatestTag(checkCtx)
@@ -88,7 +90,6 @@ func runUpdate(ctx context.Context, args []string) int {
 		return fail(fmt.Errorf("check for updates: %w", err))
 	}
 	// The managed policy's maximum caps the update; its minimum only warns, since updating is how to meet it.
-	bounds := policyBounds(ctx)
 	if msg := bounds.Message("harness-client", config.Version); msg != "" {
 		fmt.Fprintln(os.Stderr, "Warning:", msg)
 	}

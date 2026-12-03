@@ -61,10 +61,12 @@ workflow stamps its version into the client (`-ldflags`), core (a build arg, rep
 `tauri.conf.json` and `Cargo.toml` in its own checkout (`scripts/release/stamp.mjs`). Nothing is committed back, so those
 files say `0.1.0` or `0.0.0-dev` in the repository and that's fine.
 
-**Every release is a normal release.** A suffix (`v0.2.0-rc.1`) only names it: it is published like any other, moves the
-image's `X.Y` and `latest` when it is the newest, and both updaters offer it. "Newest" is decided by semver
-(`scripts/release/is-newest.sh`: `0.2.0-rc.1` < `0.2.0` < `0.2.1`), not by `sort -V`, which orders a suffix after the
-plain version.
+**Every release is a normal GitHub release.** A suffix (`v0.2.0-rc.1`) only names it: it is published like any other and moves the
+image's `X.Y` and `latest` when it is the newest. Update channels are explicit signed metadata instead: every release carries
+`stable.json` (newest final release) and `prerelease.json` (newest final or RC), selected by semver across published releases,
+alongside the legacy current-release `latest.json`. Stable clients never receive an RC; prerelease clients receive a final release
+when it is newer than the RC. "Newest" is decided by semver (`scripts/release/is-newest.sh`: `0.2.0-rc.1` < `0.2.0` < `0.2.1`),
+not by `sort -V`, which orders a suffix after the plain version.
 
 **A backport** (`v0.1.5` after `v0.2.0`) moves `0.1` but not `latest`, and isn't offered to anyone on `0.2.0`.
 
@@ -288,22 +290,23 @@ then stay. The certificate lasts years, and a release already out stays valid af
 
 ## How things update
 
-**The desktop app** looks for `latest.json` of GitHub's latest release at start and every four hours (Tauri's updater). When
+**The desktop app** reads its managed channel's `stable.json` or `prerelease.json` from the newest GitHub release at start and every four hours (Tauri's updater). When
 there's a newer one, a quiet "Update available · vX" row appears in the sidebar and in Settings → About, with the notes and an
 Update button. The download is verified against `plugins.updater.pubkey`, including the version it was signed for
 (`requireSignedVersion`), so an old release can't be passed off as a new one. If something is running, the app warns before it
 downloads and again before it restarts, and the user can say not now: the row then says "Restart to update". The sidecar and
 the helper are inside the bundle and come with it.
 
-**`harness-client update [--check]`** finds the latest release, verifies `checksums.txt` against the key stamped into the binary,
+**`harness-client update [--check]`** reads the same channel metadata, verifies `checksums.txt` against the key stamped into the binary,
 verifies the archive against it, runs the new binary once, and renames it over itself. On any failure the old binary stays. The
 archive name carries the version, so an older signed `checksums.txt` lists nothing it would accept. The app's sidecar refuses
 this command and says so. A build not from a release has no key and refuses; a development build also asks for `--force`. A
 standalone client has no computer-use helper: that comes only with the app.
 
-**On managed machines** an administrator can turn both off (`disableUpdates`) or point both at an internal mirror
-(`updateMirrorUrl`, made by `scripts/release/offline-bundle.sh`): the app then reads the mirror's `latest.json` and the client
-its `<tag>/checksums.txt`, verified with the same key. [enterprise.md](enterprise.md#an-internal-mirror-and-offline-installs)
+**On managed machines** an administrator can turn both off (`disableUpdates`), choose `releaseChannel: "stable"` (the default) or
+`"prerelease"` in Settings > Managed policy, or point both at an internal mirror (`updateMirrorUrl`, made by
+`scripts/release/offline-bundle.sh`): the app and client then read the mirror's channel metadata and `<tag>/checksums.txt`, verified
+with the same key. Stable in any policy document wins over prerelease in another. [enterprise.md](enterprise.md#an-internal-mirror-and-offline-installs)
 has the details.
 
 **The server** doesn't update itself. Settings → About shows its version and whether a newer one exists (the client asks GitHub;

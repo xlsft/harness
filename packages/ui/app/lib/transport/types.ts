@@ -186,6 +186,8 @@ export interface ManagedPolicyView {
   // The client versions allowed (X.Y.Z); '' is no bound.
   minClientVersion: string
   maxClientVersion: string
+  // stable (default) or prerelease for desktop and harness-client updates.
+  releaseChannel: string
 }
 
 export interface UserPreferences {

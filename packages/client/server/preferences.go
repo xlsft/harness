@@ -53,6 +53,10 @@ func (s *Server) GetUserPreferences(ctx context.Context, _ *connect.Request[agen
 // withManagedPolicy adds what the organization imposes, which no preference can change.
 func (s *Server) withManagedPolicy(p *agentv1.UserPreferences) *agentv1.UserPreferences {
 	m := s.Base.ModePolicy.Managed()
+	channel := m.ReleaseChannel
+	if channel == "" {
+		channel = "stable"
+	}
 	p.ManagedPolicy = &agentv1.ManagedPolicyView{
 		Active: m.Active(), AllowRules: m.AllowRules, AskRules: m.AskRules, DenyRules: m.DenyRules, ManagedRulesOnly: m.ManagedRulesOnly,
 		SandboxRequired: m.SandboxRequired, SandboxOutsideRefused: m.SandboxOutsideRefused, DisabledModes: m.DisabledModes,
@@ -61,7 +65,7 @@ func (s *Server) withManagedPolicy(p *agentv1.UserPreferences) *agentv1.UserPref
 		RestrictSkills: m.RestrictSkills, AllowedSkills: m.AllowedSkills, BlockedSkills: m.BlockedSkills, ExternalSkillSearchDisabled: m.ExternalSkillSearchDisabled,
 		DeferBuiltinTools: m.DeferBuiltinTools,
 		ChatAppsDisabled:  m.ChatAppsDisabled, RemoteStartsDisabled: m.RemoteStartsDisabled,
-		MinClientVersion: m.MinClientVersion, MaxClientVersion: m.MaxClientVersion,
+		MinClientVersion: m.MinClientVersion, MaxClientVersion: m.MaxClientVersion, ReleaseChannel: channel,
 	}
 	if m.DeferBuiltinTools != nil {
 		p.DeferBuiltinTools = *m.DeferBuiltinTools

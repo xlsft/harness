@@ -90,6 +90,9 @@ message ManagedPolicy {
   // HARNESS_MIN_CLIENT_VERSION, which refuses older clients outright and which a release never sets.
   string min_client_version = 270;
   string max_client_version = 271;
+  // releaseChannel: "stable" (default, never offers a suffix/RC release) or "prerelease" (newest semver release,
+  // including RCs). Applies to the desktop updater and harness-client selfupdate.
+  string release_channel = 272;
 }
 
 message GetManagedPolicyRequest {}

@@ -50,6 +50,16 @@ latest() { node -p "require('$dist/latest.json').$1"; }
 [[ "$(latest "platforms['darwin-aarch64'].signature")" == SIGARM ]] && ok "latest.json signature" || no "latest.json signature"
 [[ "$(latest "platforms['darwin-x86_64'].url")" == https://github.com/o/r/releases/download/v1.2.3/harness_1.2.3_darwin_amd64.app.tar.gz ]] && ok "latest.json url" || no "latest.json url"
 
+# channels.mjs publishes the newest final to stable and the newest semver overall to prerelease.
+history="$work/channel-history"
+for tag in v1.2.2 v1.2.3-rc.1 v1.2.4-rc.1; do
+  mkdir -p "$history/$tag"
+  echo "{\"version\":\"${tag#v}\",\"platforms\":{}}" >"$history/$tag/latest.json"
+done
+expect "channel metadata is selected by semver" "node '$root/scripts/release/channels.mjs' '$dist' '$history'"
+[[ "$(node -p "require('$dist/stable.json').version")" == 1.2.3 ]] && ok "stable never selects an RC" || no "stable never selects an RC"
+[[ "$(node -p "require('$dist/prerelease.json').version")" == 1.2.4-rc.1 ]] && ok "prerelease selects the newest RC" || no "prerelease selects the newest RC"
+
 # ci-green.sh against a stand-in for gh: what each workflow's newest run on the commit answered.
 stub="$work/bin"
 mkdir -p "$stub"
@@ -149,6 +159,8 @@ for f in harness_1.2.3_darwin_arm64.dmg harness_1.2.3_darwin_arm64.pkg harness_1
   echo "$f" >"$rel/$f"
 done
 echo '{"version":"1.2.3","platforms":{"darwin-aarch64":{"signature":"S","url":"https://github.com/xlsft/harness/releases/download/v1.2.3/harness_1.2.3_darwin_arm64.app.tar.gz"}}}' >"$rel/latest.json"
+cp "$rel/latest.json" "$rel/stable.json"
+cp "$rel/latest.json" "$rel/prerelease.json"
 (cd "$rel" && sums="$(shasum -a 256 ./* | sed "s|  \./|  |")" && printf "%s\n" "$sums" >checksums.txt && echo SIG >checksums.txt.sig)
 off() { PATH="$stub:$PATH" "$bundle" "$@" 2>/dev/null; }
 refuse "offline-bundle needs the URL it will be served at" "off v1.2.3 '$work/mirror' --from '$rel' --no-image"
@@ -157,6 +169,8 @@ expect "offline-bundle copies a release" "off v1.2.3 '$work/mirror' --from '$rel
 expect "...every file under its tag" "cmp '$rel/checksums.txt' '$work/mirror/v1.2.3/checksums.txt' && test -f '$work/mirror/v1.2.3/harness_1.2.3_darwin_arm64.pkg'"
 [[ "$(node -p "require('$work/mirror/latest.json').platforms['darwin-aarch64'].url")" == https://m.example.com/harness/v1.2.3/harness_1.2.3_darwin_arm64.app.tar.gz ]] && ok "...latest.json points into the mirror" || no "...latest.json points into the mirror"
 [[ "$(node -p "require('$work/mirror/latest.json').platforms['darwin-aarch64'].signature")" == S ]] && ok "...with the release's signatures" || no "...with the release's signatures"
+[[ "$(node -p "require('$work/mirror/stable.json').platforms['darwin-aarch64'].url")" == https://m.example.com/harness/v1.2.3/harness_1.2.3_darwin_arm64.app.tar.gz ]] && ok "...stable.json points into the mirror" || no "...stable.json points into the mirror"
+test -f "$work/mirror/prerelease.json" && ok "...prerelease.json is mirrored" || no "...prerelease.json is mirrored"
 expect "...and SHA256SUMS covers the folder" "(cd '$work/mirror' && shasum -a 256 -c --quiet SHA256SUMS) && grep -q 'v1.2.3/latest.json' '$work/mirror/SHA256SUMS'"
 echo '{"version":"1.2.2","platforms":{}}' >"$rel/latest.json"
 (cd "$rel" && sums="$(shasum -a 256 ./* | grep -v checksums | sed "s|  \./|  |")" && printf "%s\n" "$sums" >checksums.txt)

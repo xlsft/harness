@@ -123,8 +123,8 @@ export type UpdateCheck
     | { state: 'held', current: string, version: string, max: string }
     | { state: 'available', current: string, version: string, notes: string }
 
-/** maxVersion: the managed policy's maximum client version ('' for none); the shell compares, and offers nothing above it. */
-export const updateCheck = (maxVersion = '') => invoke<UpdateCheck>('update_check', { maxVersion })
+/** maxVersion/releaseChannel: managed update policy; the shell enforces both and verifies every download. */
+export const updateCheck = (maxVersion = '', releaseChannel = 'stable') => invoke<UpdateCheck>('update_check', { maxVersion, releaseChannel })
 /** Downloads, verifies and installs the update the last check found; the app keeps running until updateRestart. */
 export const updateInstall = () => invoke<null>('update_install')
 export const updateRestart = () => invoke<null>('update_restart')

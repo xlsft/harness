@@ -61,6 +61,24 @@ func TestPolicyDeferBuiltinTools(t *testing.T) {
 	}
 }
 
+func TestPolicyReleaseChannel(t *testing.T) {
+	pre := PolicyManaged([]*syncv1.Document{orgPolicy(`{"releaseChannel":"prerelease"}`)})
+	if pre.ReleaseChannel != "prerelease" || !pre.Active() {
+		t.Fatalf("prerelease policy: %+v", pre)
+	}
+	for _, docs := range [][]*syncv1.Document{
+		{orgPolicy(`{"releaseChannel":"prerelease"}`), orgPolicy(`{"releaseChannel":"stable"}`)},
+		{orgPolicy(`{"releaseChannel":"stable"}`), orgPolicy(`{"releaseChannel":"prerelease"}`)},
+	} {
+		if got := PolicyManaged(docs); got.ReleaseChannel != "stable" {
+			t.Fatalf("stable must win: %+v", got)
+		}
+	}
+	if got := PolicyManaged([]*syncv1.Document{orgPolicy(`{"releaseChannel":"nightly"}`)}); got.ReleaseChannel != "" || got.Active() {
+		t.Fatalf("unknown channel: %+v", got)
+	}
+}
+
 func TestPolicyClientVersions(t *testing.T) {
 	m := PolicyManaged([]*syncv1.Document{
 		orgPolicy(`{"minimumClientVersion":"0.2.0","maximumClientVersion":"v0.5.0"}`),

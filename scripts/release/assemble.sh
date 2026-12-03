@@ -41,6 +41,17 @@ done
 "$root/scripts/release/notes.sh" full "$tag" "$signing" "$pkg_signing" >"$work/notes.md"
 node "$root/scripts/release/latest-json.mjs" "$tag" "$dist" "$work/changes.md"
 
+# Both channels travel on every normal GitHub release (RCs included). Each is a copy of an actual signed latest.json,
+# so Tauri verifies the selected version and archive exactly as it does for legacy clients.
+history="$work/channel-history"
+mkdir -p "$history"
+for old_tag in $(gh release list --repo "${GITHUB_REPOSITORY:-xlsft/harness}" --limit 1000 --json tagName,isDraft --jq '.[] | select(.isDraft | not) | .tagName'); do
+  [[ "$old_tag" != "$tag" ]] || continue
+  mkdir -p "$history/$old_tag"
+  gh release download "$old_tag" --repo "${GITHUB_REPOSITORY:-xlsft/harness}" --pattern latest.json --dir "$history/$old_tag" --clobber >/dev/null 2>&1 || rm -rf "$history/$old_tag"
+done
+node "$root/scripts/release/channels.mjs" "$dist" "$history"
+
 # The lockfiles of everything that went in: the app has no single binary an SBOM tool can read its dependencies from.
 if command -v syft >/dev/null; then
   syft scan "dir:$root/packages" --exclude '**/node_modules/**' --exclude '**/target/**' -o spdx-json >"$dist/harness_${version}_source.sbom.json"

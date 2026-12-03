@@ -30,6 +30,8 @@ type ManagedPolicy struct {
 	RemoteStartsDisabled bool
 	// MinClientVersion and MaxClientVersion bound the client versions allowed (X.Y.Z); "" is no bound (selfupdate.Bounds).
 	MinClientVersion, MaxClientVersion string
+	// ReleaseChannel is stable or prerelease; empty means stable.
+	ReleaseChannel string
 }
 
 // Active reports whether it imposes anything.
@@ -37,7 +39,7 @@ func (m ManagedPolicy) Active() bool {
 	return len(m.AllowRules)+len(m.AskRules)+len(m.DenyRules)+len(m.DisabledModes) > 0 || m.ManagedRulesOnly || m.SandboxRequired ||
 		m.SandboxOutsideRefused || m.RestrictProviders || m.PersonalProvidersDisabled || m.RestrictMcpServers || m.LocalModelsDisabled || m.RestrictSkills || len(m.BlockedSkills) > 0 || m.ExternalSkillSearchDisabled || m.DeferBuiltinTools != nil ||
 		m.ChatAppsDisabled || m.RemoteStartsDisabled ||
-		m.MinClientVersion != "" || m.MaxClientVersion != ""
+		m.MinClientVersion != "" || m.MaxClientVersion != "" || m.ReleaseChannel != ""
 }
 
 // SkillAllowed reports whether a skill or command of this name may run. "kit:*" in a list names all of a plugin.

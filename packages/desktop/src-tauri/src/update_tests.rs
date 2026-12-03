@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use tauri::test::{mock_builder, mock_context, noop_assets};
 use tauri_plugin_updater::UpdaterExt;
 
-use super::{mirror_endpoint, unavailable};
+use super::{channel_file, unavailable, update_endpoint};
 
 const B64: base64::engine::GeneralPurpose = base64::engine::general_purpose::STANDARD;
 
@@ -22,14 +22,25 @@ struct Key {
 fn key() -> Key {
     let pair = minisign::KeyPair::generate_unencrypted_keypair().unwrap();
     let public = B64.encode(pair.pk.to_box().unwrap().to_string());
-    Key { public, secret: pair.sk, public_key: pair.pk }
+    Key {
+        public,
+        secret: pair.sk,
+        public_key: pair.pk,
+    }
 }
 
 impl Key {
     /// A signature as `tauri build` makes it: base64 of the minisign signature file, version in the trusted comment.
     fn sign(&self, data: &[u8], version: &str) -> String {
         let comment = format!("timestamp:1\tfile:app.tar.gz\tversion:{version}");
-        let sig = minisign::sign(Some(&self.public_key), &self.secret, Cursor::new(data), Some(&comment), Some("signature")).unwrap();
+        let sig = minisign::sign(
+            Some(&self.public_key),
+            &self.secret,
+            Cursor::new(data),
+            Some(&comment),
+            Some("signature"),
+        )
+        .unwrap();
         B64.encode(sig.to_string())
     }
 }
@@ -43,7 +54,8 @@ fn app_bundle(root: &Path, content: &str) -> PathBuf {
 }
 
 fn tempdir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("harness-update-test-{}-{name}", std::process::id()));
+    let dir =
+        std::env::temp_dir().join(format!("harness-update-test-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -57,7 +69,8 @@ fn archive_of(name: &str, content: &str) -> Vec<u8> {
     {
         let gz = flate2::write::GzEncoder::new(&mut out, flate2::Compression::fast());
         let mut tar = tar::Builder::new(gz);
-        tar.append_dir_all("Fake.app", dir.join("Fake.app")).unwrap();
+        tar.append_dir_all("Fake.app", dir.join("Fake.app"))
+            .unwrap();
         tar.into_inner().unwrap().finish().unwrap();
     }
     out
@@ -90,10 +103,23 @@ fn serve(release: Release) -> String {
             let Ok(mut s) = stream else { continue };
             let mut buf = [0u8; 4096];
             let n = s.read(&mut buf).unwrap_or(0);
-            let is_latest = String::from_utf8_lossy(&buf[..n]).starts_with("GET /latest.json");
-            let body = if is_latest { latest.as_bytes() } else { &release.archive[..] };
-            let sent = if release.cut && !is_latest { body.len() / 2 } else { body.len() };
-            let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+            let is_latest = String::from_utf8_lossy(&buf[..n]).starts_with("GET /stable.json")
+                || String::from_utf8_lossy(&buf[..n]).starts_with("GET /prerelease.json");
+            let body = if is_latest {
+                latest.as_bytes()
+            } else {
+                &release.archive[..]
+            };
+            let sent = if release.cut && !is_latest {
+                body.len() / 2
+            } else {
+                body.len()
+            };
+            let _ = write!(
+                s,
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            );
             let _ = s.write_all(&body[..sent]);
         }
     });
@@ -103,16 +129,25 @@ fn serve(release: Release) -> String {
 /// Checks and installs the way update_check and update_install do, with the fake server as the update mirror. The plugin
 /// is configured from the app's real tauri.conf.json, so requireSignedVersion is what the shipped app has.
 fn update(key: &Key, base: &str, exe: &Path) -> Result<Option<String>, String> {
-    let mut shipped: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+    let mut shipped: serde_json::Value =
+        serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
     shipped["plugins"]["updater"]["dangerousInsecureTransportProtocol"] = true.into();
     let mut ctx = mock_context(noop_assets());
-    ctx.config_mut().plugins.0.insert("updater".into(), shipped["plugins"]["updater"].clone());
-    let app = mock_builder().plugin(tauri_plugin_updater::Builder::new().build()).build(ctx).unwrap();
+    ctx.config_mut()
+        .plugins
+        .0
+        .insert("updater".into(), shipped["plugins"]["updater"].clone());
+    let app = mock_builder()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .build(ctx)
+        .unwrap();
     let updater = app
         .updater_builder()
         .pubkey(key.public.clone())
         .executable_path(exe)
-        .endpoints(vec![mirror_endpoint(&format!("{base}/")).unwrap().parse().unwrap()])
+        .endpoints(vec![update_endpoint(&format!("{base}/"), "stable")
+            .parse()
+            .unwrap()])
         .unwrap()
         .build()
         .map_err(|e| e.to_string())?;
@@ -120,7 +155,10 @@ fn update(key: &Key, base: &str, exe: &Path) -> Result<Option<String>, String> {
         let Some(update) = updater.check().await.map_err(|e| e.to_string())? else {
             return Ok(None);
         };
-        update.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
+        update
+            .download_and_install(|_, _| {}, || {})
+            .await
+            .map_err(|e| e.to_string())?;
         Ok(Some(update.version))
     })
 }
@@ -139,18 +177,41 @@ fn the_policy_maximum_holds_newer_releases_back() {
 
 #[test]
 fn says_why_a_build_cannot_update() {
-    assert_eq!(unavailable("", false, false).as_deref(), Some("built without an update key"));
-    assert_eq!(unavailable("  ", false, false).as_deref(), Some("built without an update key"));
-    assert_eq!(unavailable("key", true, false).as_deref(), Some("development build"));
-    assert_eq!(unavailable("key", false, true).as_deref(), Some("updates are turned off by your administrator"));
+    assert_eq!(
+        unavailable("", false, false).as_deref(),
+        Some("built without an update key")
+    );
+    assert_eq!(
+        unavailable("  ", false, false).as_deref(),
+        Some("built without an update key")
+    );
+    assert_eq!(
+        unavailable("key", true, false).as_deref(),
+        Some("development build")
+    );
+    assert_eq!(
+        unavailable("key", false, true).as_deref(),
+        Some("updates are turned off by your administrator")
+    );
     assert_eq!(unavailable("key", false, false), None);
 }
 
 #[test]
-fn a_mirror_replaces_the_endpoint() {
-    assert_eq!(mirror_endpoint("https://mirror.example.com/harness/").as_deref(), Some("https://mirror.example.com/harness/latest.json"));
-    assert_eq!(mirror_endpoint("  "), None);
-    assert_eq!(mirror_endpoint(""), None);
+fn channels_choose_the_mirror_metadata() {
+    assert_eq!(
+        update_endpoint("https://mirror.example.com/harness/", "stable"),
+        "https://mirror.example.com/harness/stable.json"
+    );
+    assert_eq!(
+        update_endpoint("https://mirror.example.com/harness/", "prerelease"),
+        "https://mirror.example.com/harness/prerelease.json"
+    );
+    assert_eq!(
+        update_endpoint("", "stable"),
+        "https://github.com/xlsft/harness/releases/latest/download/stable.json"
+    );
+    assert_eq!(channel_file("unexpected"), "stable.json");
+    assert_eq!(channel_file("prerelease"), "prerelease.json");
 }
 
 #[test]
@@ -171,7 +232,10 @@ fn shipped_config_follows_stable_releases_only() {
     let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
     let updater = &conf["plugins"]["updater"];
     // releases/latest never resolves to a draft or a pre-release.
-    assert_eq!(updater["endpoints"][0], "https://github.com/xlsft/harness/releases/latest/download/latest.json");
+    assert_eq!(
+        updater["endpoints"][0],
+        "https://github.com/xlsft/harness/releases/latest/download/stable.json"
+    );
     assert_eq!(updater["requireSignedVersion"], true);
     assert!(updater.get("dangerousInsecureTransportProtocol").is_none());
 }
@@ -187,16 +251,27 @@ mod install {
         let exe = app_bundle(&tempdir("good"), "old");
         let archive = archive_of("good", "new");
         let signature = k.sign(&archive, "99.0.0");
-        let base = serve(Release { version: "99.0.0", signature, archive, cut: false });
+        let base = serve(Release {
+            version: "99.0.0",
+            signature,
+            archive,
+            cut: false,
+        });
         // The installed app was opened past Gatekeeper, so it carries quarantine; the update does not.
         quarantine(exe.parent().unwrap().parent().unwrap().parent().unwrap());
         assert_eq!(update(&k, &base, &exe).unwrap().as_deref(), Some("99.0.0"));
         assert_eq!(std::fs::read_to_string(&exe).unwrap(), "new");
-        assert!(!has_quarantine(exe.parent().unwrap().parent().unwrap().parent().unwrap()));
+        assert!(!has_quarantine(
+            exe.parent().unwrap().parent().unwrap().parent().unwrap()
+        ));
     }
 
     fn quarantine(path: &Path) {
-        let ok = Command::new("xattr").args(["-w", "com.apple.quarantine", "0081;00000000;Safari;"]).arg(path).status().unwrap();
+        let ok = Command::new("xattr")
+            .args(["-w", "com.apple.quarantine", "0081;00000000;Safari;"])
+            .arg(path)
+            .status()
+            .unwrap();
         assert!(ok.success());
     }
 
@@ -213,26 +288,56 @@ mod install {
         let env = |name: &str| std::env::var(format!("HARNESS_REAL_{name}")).unwrap();
         let app = PathBuf::from(env("OLD_APP"));
         let archive = std::fs::read(env("ARCHIVE")).unwrap();
-        let signature = std::fs::read_to_string(env("SIGNATURE")).unwrap().trim().to_string();
+        let signature = std::fs::read_to_string(env("SIGNATURE"))
+            .unwrap()
+            .trim()
+            .to_string();
         let version: &'static str = env("VERSION").leak();
-        let key = Key { public: env("PUBKEY"), ..self::key() };
+        let key = Key {
+            public: env("PUBKEY"),
+            ..self::key()
+        };
         let exe = app.join("Contents/MacOS/harness-desktop");
         let requirement = |path: &Path| {
-            let out = Command::new("codesign").args(["-d", "-r-"]).arg(path).output().unwrap();
-            let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
-            text.lines().find(|l| l.contains("designated")).unwrap_or("").to_string()
+            let out = Command::new("codesign")
+                .args(["-d", "-r-"])
+                .arg(path)
+                .output()
+                .unwrap();
+            let text = String::from_utf8_lossy(&out.stdout).to_string()
+                + &String::from_utf8_lossy(&out.stderr);
+            text.lines()
+                .find(|l| l.contains("designated"))
+                .unwrap_or("")
+                .to_string()
         };
         quarantine(&app);
         let before = requirement(&app);
-        let base = serve(Release { version, signature, archive, cut: false });
+        let base = serve(Release {
+            version,
+            signature,
+            archive,
+            cut: false,
+        });
         assert_eq!(update(&key, &base, &exe).unwrap().as_deref(), Some(version));
         let after = requirement(&app);
         println!("designated requirement before: {before}\ndesignated requirement after:  {after}");
         println!("same identity for TCC: {}", before == after);
         assert!(!has_quarantine(&app), "the updated bundle is quarantined");
-        assert!(Command::new("codesign").args(["--verify", "--deep", "--strict"]).arg(&app).status().unwrap().success());
-        let sidecar = Command::new(app.join("Contents/MacOS/harness-client")).arg("version").output().unwrap();
-        assert!(String::from_utf8_lossy(&sidecar.stdout).contains(version), "the sidecar came along");
+        assert!(Command::new("codesign")
+            .args(["--verify", "--deep", "--strict"])
+            .arg(&app)
+            .status()
+            .unwrap()
+            .success());
+        let sidecar = Command::new(app.join("Contents/MacOS/harness-client"))
+            .arg("version")
+            .output()
+            .unwrap();
+        assert!(
+            String::from_utf8_lossy(&sidecar.stdout).contains(version),
+            "the sidecar came along"
+        );
     }
 
     #[test]
@@ -240,7 +345,12 @@ mod install {
         let k = key();
         let exe = app_bundle(&tempdir("badsig"), "old");
         let signature = k.sign(&archive_of("other", "something else"), "99.0.0");
-        let base = serve(Release { version: "99.0.0", signature, archive: archive_of("evil", "evil"), cut: false });
+        let base = serve(Release {
+            version: "99.0.0",
+            signature,
+            archive: archive_of("evil", "evil"),
+            cut: false,
+        });
         assert!(update(&k, &base, &exe).is_err());
         assert_eq!(std::fs::read_to_string(&exe).unwrap(), "old");
     }
@@ -251,7 +361,12 @@ mod install {
         let exe = app_bundle(&tempdir("otherkey"), "old");
         let archive = archive_of("otherkey", "evil");
         let signature = other.sign(&archive, "99.0.0");
-        let base = serve(Release { version: "99.0.0", signature, archive, cut: false });
+        let base = serve(Release {
+            version: "99.0.0",
+            signature,
+            archive,
+            cut: false,
+        });
         assert!(update(&k, &base, &exe).is_err());
         assert_eq!(std::fs::read_to_string(&exe).unwrap(), "old");
     }
@@ -262,7 +377,12 @@ mod install {
         let exe = app_bundle(&tempdir("replay"), "old");
         let archive = archive_of("replay", "an older build");
         let signature = k.sign(&archive, "1.0.0");
-        let base = serve(Release { version: "99.0.0", signature, archive, cut: false });
+        let base = serve(Release {
+            version: "99.0.0",
+            signature,
+            archive,
+            cut: false,
+        });
         assert!(update(&k, &base, &exe).is_err());
         assert_eq!(std::fs::read_to_string(&exe).unwrap(), "old");
     }
@@ -273,7 +393,12 @@ mod install {
         let exe = app_bundle(&tempdir("cut"), "old");
         let archive = archive_of("cut", "new");
         let signature = k.sign(&archive, "99.0.0");
-        let base = serve(Release { version: "99.0.0", signature, archive, cut: true });
+        let base = serve(Release {
+            version: "99.0.0",
+            signature,
+            archive,
+            cut: true,
+        });
         assert!(update(&k, &base, &exe).is_err());
         assert_eq!(std::fs::read_to_string(&exe).unwrap(), "old");
     }
@@ -282,7 +407,12 @@ mod install {
     fn nothing_newer_is_no_update() {
         let k = key();
         let exe = app_bundle(&tempdir("none"), "old");
-        let base = serve(Release { version: "0.0.1", signature: String::new(), archive: Vec::new(), cut: false });
+        let base = serve(Release {
+            version: "0.0.1",
+            signature: String::new(),
+            archive: Vec::new(),
+            cut: false,
+        });
         assert_eq!(update(&k, &base, &exe).unwrap(), None);
         assert_eq!(std::fs::read_to_string(&exe).unwrap(), "old");
     }

@@ -110,6 +110,11 @@ func newRelease(t *testing.T, s signer, binary string) (*fakeRelease, Updater) {
 	// The same files on GitHub and in a mirror (<mirror>/latest.json, <mirror>/<tag>/...).
 	r.latestJSON = `{"version":"1.2.3","platforms":{}}`
 	mux.HandleFunc("/mirror/harness/latest.json", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, r.latestJSON) })
+	for _, prefix := range []string{"/xlsft/harness/releases/latest/download/", "/mirror/harness/"} {
+		for _, name := range []string{"stable.json", "prerelease.json"} {
+			mux.HandleFunc(prefix+name, func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, r.latestJSON) })
+		}
+	}
 	for _, dir := range []string{"/xlsft/harness/releases/download/" + tag + "/", "/mirror/harness/" + tag + "/"} {
 		mux.HandleFunc(dir+"checksums.txt", func(w http.ResponseWriter, _ *http.Request) { w.Write(r.sums) })
 		mux.HandleFunc(dir+"checksums.txt.sig", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, r.sig) })
@@ -154,6 +159,24 @@ func assertUntouched(t *testing.T, exe string) {
 	}
 	if len(entries) != 1 {
 		t.Fatalf("left behind: %v", entries)
+	}
+}
+
+func TestReleaseChannels(t *testing.T) {
+	s := newSigner(t)
+	r, u := newRelease(t, s, newBinary)
+	u.Channel = "prerelease"
+	r.latestJSON = `{"version":"1.3.0-rc.2","platforms":{}}`
+	if tag, err := u.LatestTag(context.Background()); err != nil || tag != "v1.3.0-rc.2" {
+		t.Fatalf("prerelease LatestTag = %q, %v", tag, err)
+	}
+	u.Channel = "stable"
+	if _, err := u.LatestTag(context.Background()); err == nil || !strings.Contains(err.Error(), "stable") {
+		t.Fatalf("stable accepted an RC: %v", err)
+	}
+	r.latestJSON = `{"version":"1.2.3","platforms":{}}`
+	if tag, err := u.LatestTag(context.Background()); err != nil || tag != "v1.2.3" {
+		t.Fatalf("stable LatestTag = %q, %v", tag, err)
 	}
 }
 
