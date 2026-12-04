@@ -1,5 +1,6 @@
 import { tt } from '~/utils/i18n'
 import type { DeepLink } from '~/lib/deeplink'
+import { type SoundName, playSound } from '~/lib/sound'
 // The desktop shell (packages/desktop, Tauri 2). Inside it the UI gets its agent endpoint and sign-in from
 // the shell, which owns the harness-client sidecar, and can use native dialogs and Finder. In a browser
 // none of this exists and isDesktop() is false. Tauri modules load lazily so the web build does not need them.
@@ -60,18 +61,21 @@ export async function pickFolder(defaultPath?: string): Promise<string | null> {
 
 /**
  * A system notification: through the shell in the desktop app, the browser's Notification API on the web.
- * Asks for permission the first time; does nothing when it is refused.
+ * Asks for permission the first time; does nothing when it is refused. `sound` plays our own motif alongside it,
+ * so the four kinds of news stay apart by ear.
  */
-export async function notify(title: string, body: string) {
+export async function notify(title: string, body: string, sound?: SoundName) {
   if (isDesktop()) {
     const n = await import('@tauri-apps/plugin-notification')
     if (!(await n.isPermissionGranted()) && (await n.requestPermission()) !== 'granted') return
     n.sendNotification({ title, body })
-    return
+  } else {
+    if (!('Notification' in window)) return
+    if (Notification.permission === 'default') await Notification.requestPermission()
+    if (Notification.permission !== 'granted') return
+    new Notification(title, { body })
   }
-  if (!('Notification' in window)) return
-  if (Notification.permission === 'default') await Notification.requestPermission()
-  if (Notification.permission === 'granted') new Notification(title, { body })
+  if (sound) playSound(sound)
 }
 
 /** Opens a URL in the default browser. */

@@ -35,7 +35,7 @@ export function useUserNotifications() {
         // Storage unavailable: a reload may show the last one again, while it is fresh.
       }
       if (focused() && store.currentId === s.meta.id) continue
-      notify(n.title, n.body).catch(() => {})
+      notify(n.title, n.body, 'question').catch(() => {})
     }
   })
 

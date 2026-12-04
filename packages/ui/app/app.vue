@@ -3,6 +3,7 @@
 // with the shell, then asks it for the sidecar's endpoint (lib/desktop.ts).
 import { agentEndpoint, authStatus, guardQuit, isDesktop } from '~/lib/desktop'
 import { ideHost } from '~/lib/ide'
+import { primeSounds } from '~/lib/sound'
 import { ConnectTransport } from '~/lib/transport'
 import { browserClientEndpoint, forgetClientEndpoint } from '~/lib/web/endpoint'
 
@@ -17,6 +18,8 @@ const dev = import.meta.dev
 useTurnNotifications()
 useUserNotifications()
 useDeviceSettings()
+// Browsers keep audio locked until the user interacts: decode the notification sounds on the first gesture.
+onMounted(primeSounds)
 useScreenReader().start()
 useHead({ htmlAttrs: { lang: currentLocale() } })
 const config = useRuntimeConfig()
