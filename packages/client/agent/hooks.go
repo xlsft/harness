@@ -70,6 +70,7 @@ func (a *Agent) waitStartHooks(ctx context.Context) {
 func (a *Agent) resetHalt() {
 	a.mu.Lock()
 	a.halted, a.haltReason, a.stopContinues = false, "", 0
+	a.endAfterTools = false
 	a.mu.Unlock()
 }
 

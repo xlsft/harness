@@ -54,11 +54,12 @@ type liveSession struct {
 	// published under it, so an older snapshot never follows a newer one.
 	infoMu sync.Mutex
 
-	mu          sync.Mutex
-	status      agentv1.SessionStatus
-	pendingPerm map[string]*pendingPermission
-	pendingQ    map[string]*pendingQuestion
-	pendingPlan map[string]chan planAnswer
+	mu               sync.Mutex
+	status           agentv1.SessionStatus
+	pendingPerm      map[string]*pendingPermission
+	pendingQ         map[string]*pendingQuestion
+	questionAutoSkip bool
+	pendingPlan      map[string]chan planAnswer
 	// pendingAccess are the open access cards of computer use (computeruse.go).
 	pendingAccess map[string]*pendingComputerAccess
 	// pendingReviews are the open review cards of skills drafted from a demo recording (demo.go).
@@ -283,6 +284,7 @@ func (ls *liveSession) onEvent(e agent.Event) {
 		ls.turnSeq.Add(1)
 		ls.mu.Lock()
 		ls.idleCompacted = false
+		ls.questionAutoSkip = false
 		if u := ls.usageLimit; u.GetWrappedUp() || u.GetInterrupted() {
 			// "Wrapped up" and "interrupted" described the previous turn.
 			u = proto.Clone(u).(*agentv1.UsageLimit)

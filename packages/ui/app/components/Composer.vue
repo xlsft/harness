@@ -171,6 +171,7 @@ const suggest = computed(() => {
 const placeholder = computed(() => {
   if (planMode.value && !busy.value) return 'Describe what to plan. Nothing will be changed.'
   if (queue.value.length) return `${queue.value.length} queued · type to add another`
+  if (props.session.pendingQuestion) return 'Type a new message to skip the question'
   if (busy.value) return 'Type to queue a message for after this turn'
   return hasShell.value ? 'Message agent · / commands · @ files · $ shell' : 'Message agent · / commands · @ files'
 })
@@ -183,6 +184,7 @@ const hint = computed<Hint>(() => {
   if (uploading.value) return [{ text: `waiting for ${uploading.value} upload${uploading.value > 1 ? 's' : ''}` }]
   if (multiline.value) return [{ keys: 'shift+enter', text: 'new line' }]
   if (planMode.value) return [{ keys: 'shift+tab', text: 'cycle mode' }]
+  if (props.session.pendingQuestion) return [{ keys: 'enter', text: 'skip question and send' }]
   if (busy.value || queue.value.length) return [{ keys: 'meta+enter', text: 'queues a message' }]
   if (contextPct.value >= 90) return [{ keys: 'enter', text: 'send' }, { keys: 'meta+enter', text: 'queue for later' }]
   return [{ keys: 'enter', text: 'send' }, { keys: 'meta+enter', text: 'queue' }]

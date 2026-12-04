@@ -182,6 +182,18 @@ func TestAskUserQuestionSkipped(t *testing.T) {
 	}
 }
 
+func TestAskUserQuestionSkippedForNewMessage(t *testing.T) {
+	env, _ := askEnv(t, QuestionResponse{Outcome: QuestionSkipped, NewTurn: true})
+	r := call(t, env, &AskUserQuestion{}, twoQuestions)
+	if r.IsError || !strings.Contains(text(r), "sent a new message") || !strings.Contains(text(r), "starts a new turn") {
+		t.Fatalf("auto-skip: %q", text(r))
+	}
+	sm := r.Structured.(map[string]any)
+	if sm["outcome"] != QuestionSkipped || sm["newTurn"] != true {
+		t.Fatalf("structured %+v", sm)
+	}
+}
+
 func TestAskUserQuestionWithMessage(t *testing.T) {
 	img := llm.ContentBlock{Type: llm.BlockImage}
 	env, _ := askEnv(t, QuestionResponse{Outcome: QuestionMessage, Message: []llm.ContentBlock{llm.TextBlock("use sqlite"), llm.TextBlock("and call it demo"), img}})

@@ -101,6 +101,34 @@ describe('question reducer', () => {
     }
   })
 
+  it('a new message skips every step and starts a clean next turn, including on replay', () => {
+    const { b, s } = setup()
+    ask(b)
+    b.queue([{ uuid: 'm1', text: 'a different task' }])
+    b.questionResolved('q1', 'local', QuestionOutcome.SKIPPED)
+    b.turnFinished('success')
+    b.user('u2', 'a different task', ['m1'])
+    b.turnStarted('u2', 'glm-4.6')
+    b.queue([])
+    b.assistant('m2', 'glm-4.6', [{ text: 'done' }])
+    b.turnFinished('success')
+    reduceAll(s, b.events)
+
+    expect(card(s).state).toBe('skipped')
+    expect(card(s).items).toHaveLength(4)
+    expect(s.pendingQuestion).toBeNull()
+    expect(s.meta.status).toBe('idle')
+    expect(s.queue).toEqual([])
+    expect(s.delivered.m1).toBe('u2')
+    expect(s.items.filter(i => i.kind === 'user' && i.text === 'a different task')).toHaveLength(1)
+
+    const replayed = createSessionState('s1')
+    reduceAll(replayed, b.events)
+    expect(card(replayed).state).toBe('skipped')
+    expect(replayed.pendingQuestion).toBeNull()
+    expect(replayed.items.filter(i => i.kind === 'user' && i.text === 'a different task')).toHaveLength(1)
+  })
+
   it('a question still open when the turn ends is cancelled', () => {
     const { b, s } = setup()
     ask(b)

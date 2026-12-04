@@ -728,9 +728,9 @@ export const useSessionStore = defineStore('sessions', {
       return st === 'working' || st === 'needs_input'
     },
 
-    // While a turn runs the message waits in the local queue; when idle it is sent right away. While a question
-    // waits for an answer it goes to the client's queue instead: it does not end the wait, follows the answer
-    // in the same turn (or becomes it with "Answer with message") and survives a reload.
+    // While a turn runs the message waits in the client queue; when idle it starts a turn. A new message while a
+    // question waits skips that question and starts the next turn after its tool result. Messages already queued
+    // before the card opened can still be explicit answers through "Answer with message".
     async send(id: string, text: string, attachments?: OutgoingAttachment[]) {
       const body = text.trim()
       if ((!body && !attachments?.length) || !this.transport) return

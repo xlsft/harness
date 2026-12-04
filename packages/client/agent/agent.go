@@ -378,10 +378,11 @@ type Agent struct {
 	skills skillState
 	// hook state (hooks.go): the gate the first turn waits at while SessionStart runs, whether SubagentStart has run, and
 	// what a handler's continue false said during the running turn.
-	startGates  []<-chan struct{}
-	agentHooked bool
-	halted      bool
-	haltReason  string
+	startGates    []<-chan struct{}
+	agentHooked   bool
+	halted        bool
+	haltReason    string
+	endAfterTools bool
 	// stopContinues counts the times Stop hooks sent the running turn back to work.
 	stopContinues int
 }
@@ -707,6 +708,22 @@ func (a *Agent) Busy() bool {
 	return a.cancel != nil
 }
 
+// EndTurnAfterTools ends the running turn successfully once the current tool
+// results are recorded, leaving queued messages for the next turn.
+func (a *Agent) EndTurnAfterTools() {
+	a.mu.Lock()
+	a.endAfterTools = true
+	a.mu.Unlock()
+}
+
+func (a *Agent) takeEndAfterTools() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	end := a.endAfterTools
+	a.endAfterTools = false
+	return end
+}
+
 // Interrupt cancels the running turn: in-flight tools are killed and the
 // conversation records the interrupt marker.
 func (a *Agent) Interrupt() {
@@ -1011,18 +1028,21 @@ func (a *Agent) RunTurnWithIDs(parent context.Context, input []llm.ContentBlock,
 			}
 		}
 		a.noteToolRound(uses)
+		endAfterTools := a.takeEndAfterTools()
 		var tail []llm.ContentBlock
 		var tailIDs []string
 		tail = append(tail, comments...)
 		if interrupted {
 			tail = append(tail, llm.TextBlock(a.interruptedText()))
-		} else if q, ids := a.DrainQueueIDs(); len(q) > 0 {
-			if a.submitHook(ctx, q, ids, false) {
-				a.acceptMessageSkills(ids)
-				tail = append(tail, q...)
-				tailIDs = ids
-			} else {
-				a.dropSkillsOfMessages(ids)
+		} else if !endAfterTools {
+			if q, ids := a.DrainQueueIDs(); len(q) > 0 {
+				if a.submitHook(ctx, q, ids, false) {
+					a.acceptMessageSkills(ids)
+					tail = append(tail, q...)
+					tailIDs = ids
+				} else {
+					a.dropSkillsOfMessages(ids)
+				}
 			}
 		}
 		if len(tail) > 0 {
@@ -1035,6 +1055,10 @@ func (a *Agent) RunTurnWithIDs(parent context.Context, input []llm.ContentBlock,
 		res.NumTurns = toolTurns
 		if interrupted {
 			res.Subtype, res.IsError, res.Interrupted = SubtypeErrorDuringExecution, true, true
+			return finish()
+		}
+		if endAfterTools {
+			res.Subtype = SubtypeSuccess
 			return finish()
 		}
 		if a.takeHalt() {

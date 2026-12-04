@@ -18,11 +18,10 @@ import (
 // The question flow (AskUserQuestion):
 //
 //   - AskQuestions publishes Question and blocks; the session is NEEDS_INPUT.
-//   - Chat messages sent meanwhile are queued as usual (even with
-//     DELIVERY_NOW) and do not end the wait. After the answer they are
-//     injected right after the tool result, in order.
-//   - AnswerQuestion resolves it with answers, a skip, or the queued chat
-//     message(s) as the free-form answer (they leave the queue).
+//   - A new ordinary chat message skips every pending question. Its content
+//     stays queued and starts the next turn after the skipped tool result.
+//   - AnswerQuestion explicitly resolves a card with answers, a skip, or
+//     messages that were already queued before the card opened.
 //   - Interrupt (Stop) cancels it; the turn then ends as interrupted.
 //   - Frontends that reconnect get the Question from the hub log and see it
 //     still waiting. After a client restart the asking turn is gone, so the
@@ -34,11 +33,28 @@ type pendingQuestion struct {
 	qs []tools.Question
 }
 
-// questionPending reports whether a question is waiting for the user.
+// questionPending reports whether a question is waiting for the user or its
+// automatic skip is still ending the current turn.
 func (ls *liveSession) questionPending() bool {
 	ls.mu.Lock()
 	defer ls.mu.Unlock()
-	return len(ls.pendingQ) > 0
+	return len(ls.pendingQ) > 0 || ls.questionAutoSkip
+}
+
+// skipQuestionsForMessageLocked claims all open cards for an ordinary chat
+// message. The caller publishes the queue update before releasing the cards.
+func (ls *liveSession) skipQuestionsForMessageLocked() map[string]*pendingQuestion {
+	if len(ls.pendingQ) == 0 {
+		return nil
+	}
+	pending := ls.pendingQ
+	ls.pendingQ = map[string]*pendingQuestion{}
+	ls.questionAutoSkip = true
+	return pending
+}
+
+func questionSkippedForMessage() tools.QuestionResponse {
+	return tools.QuestionResponse{Outcome: tools.QuestionSkipped, NewTurn: true}
 }
 
 var questionTypes = map[string]agentv1.QuestionItem_Type{
@@ -104,8 +120,19 @@ func (ls *liveSession) AskQuestions(ctx context.Context, toolUseID string, qs []
 	id := newUUID("q_")
 	p := &pendingQuestion{ch: make(chan tools.QuestionResponse, 1), qs: qs}
 	ls.mu.Lock()
-	ls.pendingQ[id] = p
+	autoSkip := ls.questionAutoSkip
+	if !autoSkip {
+		ls.pendingQ[id] = p
+	}
 	ls.mu.Unlock()
+	if autoSkip {
+		// Another read-only question in the same tool batch may start just after
+		// a chat message claimed the earlier cards. It must not leave a new wait.
+		resp := questionSkippedForMessage()
+		ls.publish(&agentv1.SessionEvent{Event: &agentv1.SessionEvent_Question{Question: questionToProto(id, toolUseID, qs)}})
+		ls.publish(questionResolved(id, "local", resp))
+		return resp, nil
+	}
 	defer func() {
 		ls.mu.Lock()
 		delete(ls.pendingQ, id)
