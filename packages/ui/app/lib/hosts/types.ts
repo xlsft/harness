@@ -184,6 +184,8 @@ export interface AttemptView {
 export interface AttemptGroupView {
   id: string
   prompt: string
+  // Optional optimized variants, one per attempt index.
+  prompts?: string[]
   title: string
   // Empty: worktrees of the client in cwd.
   hostId: string
@@ -214,6 +216,7 @@ export interface StartAttempts {
   budgetUsd: number
   cwd: string
   idempotencyKey: string
+  prompts?: string[]
 }
 
 export interface HostsApi {

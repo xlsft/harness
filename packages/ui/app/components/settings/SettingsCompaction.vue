@@ -1,11 +1,13 @@
 <script setup lang="ts">
 // Settings > Sessions > Context: per-user preferences about what fills a session's context (UserPreferences, kept in
-// the user's synced settings on the harness server, so they follow them to every machine): idle compaction, and the
-// deferral of rarely used built-in tool definitions, which the organization's policy may force. Saves at once; a
+// the user's synced settings on the harness server, so they follow them to every machine): automatic and idle compaction,
+// and the deferral of rarely used built-in tool definitions, which the organization's policy may force. Saves at once; a
 // failed save puts the toggle back.
 const store = useSessionStore()
 
 const compactIdle = ref(true)
+const autoCompact = ref('95')
+const AUTO_COMPACT_OPTIONS = [95, 75, 50, 25].map(n => ({ value: String(n), label: n === 95 ? tt('95% (default)') : `${n}%` }))
 const deferTools = ref(true)
 // The policy's choice when it forces one (null: the user chooses).
 const deferForced = ref<boolean | null>(null)
@@ -21,6 +23,7 @@ onMounted(async () => {
   try {
     const p = await store.transport.getUserPreferences()
     compactIdle.value = p.compactIdleSessions
+    autoCompact.value = String(p.autoCompactPct)
     deferTools.value = p.deferBuiltinTools
     deferForced.value = p.managedPolicy?.deferBuiltinTools ?? null
     loaded.value = true
@@ -39,6 +42,11 @@ const deferValue = computed({
   set: v => void saveDefer(v)
 })
 
+const autoCompactValue = computed({
+  get: () => autoCompact.value,
+  set: v => void saveAutoCompact(v)
+})
+
 async function save(v: boolean) {
   if (!store.transport) return
   const prev = compactIdle.value
@@ -48,6 +56,19 @@ async function save(v: boolean) {
     error.value = ''
   } catch (e) {
     compactIdle.value = prev
+    error.value = message(e)
+  }
+}
+
+async function saveAutoCompact(v: string) {
+  if (!store.transport) return
+  const prev = autoCompact.value
+  autoCompact.value = v
+  try {
+    autoCompact.value = String((await store.transport.updateUserPreferences({ autoCompactPct: Number(v) })).autoCompactPct)
+    error.value = ''
+  } catch (e) {
+    autoCompact.value = prev
     error.value = message(e)
   }
 }
@@ -84,6 +105,20 @@ async function saveDefer(v: boolean) {
     >
       {{ error }}
     </p>
+    <div class="set-row">
+      <div class="set-label">
+        <span>{{ tt('Auto-compact threshold') }}</span>
+        <span class="set-desc">{{ tt('Automatically compact at this share of the model\'s context window. Applies to sessions opened from then on, including their subagents.') }}</span>
+      </div>
+      <div class="w-[200px]">
+        <HSelect
+          v-model="autoCompactValue"
+          :options="AUTO_COMPACT_OPTIONS"
+          :aria-label="tt('Auto-compact threshold')"
+          :disabled="!loaded"
+        />
+      </div>
+    </div>
     <div class="set-row">
       <div class="set-label">
         <span>{{ tt('Compact idle sessions') }}</span>

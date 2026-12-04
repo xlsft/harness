@@ -113,7 +113,8 @@ export function policyView(p: ManagedPolicyPb | undefined): ManagedPolicy {
     remoteStartsDisabled: p?.remoteStartsDisabled ?? false,
     personalChatBotsDisabled: p?.personalChatBotsDisabled ?? false,
     minClientVersion: p?.minClientVersion ?? '',
-    maxClientVersion: p?.maxClientVersion ?? ''
+    maxClientVersion: p?.maxClientVersion ?? '',
+    releaseChannel: p?.releaseChannel || 'stable'
   }
 }
 

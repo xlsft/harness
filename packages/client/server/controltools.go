@@ -261,8 +261,8 @@ func (ls *liveSession) SwitchEffort(effort string) error {
 	if pbconv.Effort(effort) == 0 {
 		return fmt.Errorf("InputValidationError: effort is one of low, medium, high, xhigh, max; got %q", effort)
 	}
-	if ls.sess.Catalog != nil {
-		if m, ok := ls.sess.Catalog.Find(ls.sess.Agent.Model()); ok && len(m.Capabilities.Effort) > 0 && !slices.Contains(m.Capabilities.Effort, effort) {
+	if ls.sess.CatalogSnapshot() != nil {
+		if m, ok := ls.sess.CatalogSnapshot().Find(ls.sess.Agent.Model()); ok && len(m.Capabilities.Effort) > 0 && !slices.Contains(m.Capabilities.Effort, effort) {
 			return fmt.Errorf("%s offers the effort levels %s", m.DisplayName, strings.Join(m.Capabilities.Effort, ", "))
 		}
 	}

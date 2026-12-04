@@ -44,6 +44,7 @@ func PolicyManaged(docs []*syncv1.Document) permissions.ManagedPolicy {
 			NoRemoteStarts   bool            `json:"disableRemoteStarts"`
 			MinClient        string          `json:"minimumClientVersion"`
 			MaxClient        string          `json:"maximumClientVersion"`
+			ReleaseChannel   string          `json:"releaseChannel"`
 		}
 		if json.Unmarshal([]byte(d.GetContent()), &raw) != nil {
 			continue
@@ -86,6 +87,15 @@ func PolicyManaged(docs []*syncv1.Document) permissions.ManagedPolicy {
 		if v := normVersion(raw.MaxClient); v != "" {
 			if c, _ := selfupdate.Compare(v, m.MaxClientVersion); m.MaxClientVersion == "" || c < 0 {
 				m.MaxClientVersion = v
+			}
+		}
+		// Stable in any document wins: one policy must not make another policy's machines install RCs.
+		switch raw.ReleaseChannel {
+		case "stable":
+			m.ReleaseChannel = "stable"
+		case "prerelease":
+			if m.ReleaseChannel != "stable" {
+				m.ReleaseChannel = "prerelease"
 			}
 		}
 	}

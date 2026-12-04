@@ -294,6 +294,32 @@ func TestCompactIdleSessions(t *testing.T) {
 	}
 }
 
+func TestAutoCompactPct(t *testing.T) {
+	root := t.TempDir()
+	cwd, home := filepath.Join(root, "p"), filepath.Join(root, "h")
+	load := func(docs DocSource) *Settings {
+		t.Helper()
+		s, err := Load(context.Background(), Options{Cwd: cwd, Home: home, Docs: docs, Trusted: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	if s := load(&fakeDocs{synced: true}); s.AutoCompactPct != 95 {
+		t.Fatalf("default: %d", s.AutoCompactPct)
+	}
+	user := doc("doc_u", commonv1.Scope_SCOPE_USER, syncv1.DocumentKind_DOCUMENT_KIND_SETTINGS, UserSettingsKey, `{"autoCompactPct":75}`)
+	if s := load(&fakeDocs{synced: true, docs: []*syncv1.Document{user}}); s.AutoCompactPct != 75 {
+		t.Fatalf("synced value: %d", s.AutoCompactPct)
+	}
+	for _, bad := range []string{`0`, `24`, `92`, `100`, `1.5`, `"high"`} {
+		user.Content = `{"autoCompactPct":` + bad + `}`
+		if s := load(&fakeDocs{synced: true, docs: []*syncv1.Document{user}}); s.AutoCompactPct != 95 || len(s.Problems) == 0 {
+			t.Fatalf("%s: pct=%d problems=%v", bad, s.AutoCompactPct, s.Problems)
+		}
+	}
+}
+
 func TestValidationCollected(t *testing.T) {
 	root := t.TempDir()
 	cwd := filepath.Join(root, "p")

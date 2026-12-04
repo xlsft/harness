@@ -36,7 +36,7 @@ func TestContextUsageBreakdown(t *testing.T) {
 		{Role: llm.RoleAssistant, Content: []llm.ContentBlock{llm.TextBlock(strings.Repeat("a", 2000))}},
 	}
 	a := New(Config{
-		Bundle: bundle, Tools: tools.NewRegistry(&tools.Read{}), ContextWindow: 10_000, AutoCompactPct: 0.9,
+		Bundle: bundle, Tools: tools.NewRegistry(&tools.Read{}), ContextWindow: 10_000, AutoCompactPct: 0.9, NoContribution: true,
 		ExtraTools: func() []llm.ToolDef { return []llm.ToolDef{mcpTool} },
 		History:    session.Conversation{Messages: history},
 	})

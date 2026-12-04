@@ -5,6 +5,7 @@
  *   - FsStore: files under $HARNESS_DATA_DIR/objects, for development and tests where no S3 binary is at hand.
  * Clients never reach either: every read and write goes through core.
  */
+import { harnessFetch } from "../lib/user-agent.ts";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { createReadStream, existsSync, readFileSync } from "node:fs";
 import { mkdir, open, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
@@ -146,7 +147,7 @@ export class S3Store implements BlobStore {
     const { host: _host, ...headers } = signed;
     const url = `${this.base.origin}${path}${query ? `?${query}` : ""}`;
     try {
-      return await fetch(url, { method, headers: { ...headers, authorization }, body: body as BodyInit | undefined });
+      return await harnessFetch(url, { method, headers: { ...headers, authorization }, body: body as BodyInit | undefined });
     } catch (err) {
       throw storeError(`${method} ${key}`, err instanceof Error ? err.message : String(err));
     }

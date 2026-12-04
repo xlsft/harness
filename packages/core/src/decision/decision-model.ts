@@ -25,6 +25,7 @@
  * ALLOW and DENY are cached like the llm classifier's verdicts (cache.ts).
  */
 import { config } from "../env.ts";
+import { HARNESS_USER_AGENT } from "../lib/user-agent.ts";
 import { ApiError } from "../lib/errors.ts";
 import { guardedFetch } from "../lib/ssrf.ts";
 import { resolvePromptFiles } from "../services/prompts.ts";
@@ -207,7 +208,7 @@ export class DecisionModelProvider implements DecisionProvider {
     const headers: Record<string, string> = {
       "content-type": "application/json",
       accept: "application/json",
-      "user-agent": "harness-core/decision",
+      "user-agent": HARNESS_USER_AGENT,
     };
     if (apiKey) headers.authorization = `Bearer ${apiKey}`;
 

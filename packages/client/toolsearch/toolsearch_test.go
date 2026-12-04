@@ -45,7 +45,7 @@ func TestEveryBundleToolIsClassified(t *testing.T) {
 // TestSystemPromptToolsStayReachable: every tool the static system prompt names is either always loaded or deferred
 // (and then reachable by a direct call, which loads it); the core coding set is never deferred.
 func TestCoreToolsAreAlwaysLoaded(t *testing.T) {
-	for _, n := range []string{"Read", "Write", "Edit", "Glob", "Grep", "Bash", "TodoWrite", "AskUserQuestion", "Agent", "WrapUp", "ToolSearch", "Skill"} {
+	for _, n := range []string{"Read", "MultiRead", "Write", "Edit", "Glob", "Grep", "Bash", "TodoWrite", "AskUserQuestion", "Agent", "WrapUp", "SendUserFile", "ToolSearch", "Skill"} {
 		if Classify(n) != Always {
 			t.Errorf("%s must be always loaded", n)
 		}

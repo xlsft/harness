@@ -378,10 +378,10 @@ func (ls *liveSession) sameProvider(cur usagelimit.Status, r usagelimit.Reading,
 }
 
 func (ls *liveSession) catalogProvider(model string) string {
-	if ls.sess.Catalog == nil {
+	if ls.sess.CatalogSnapshot() == nil {
 		return ""
 	}
-	m, ok := ls.sess.Catalog.Find(model)
+	m, ok := ls.sess.CatalogSnapshot().Find(model)
 	if !ok {
 		return ""
 	}

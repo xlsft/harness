@@ -9,6 +9,7 @@
  *
  * The URL goes through the SSRF guard: private and loopback addresses need `allow_private_network`.
  */
+import { HARNESS_USER_AGENT } from "../lib/user-agent.ts";
 import { ApiError } from "../lib/errors.ts";
 import { guardedFetch } from "../lib/ssrf.ts";
 import { ProviderError, type DecideInput, type DecisionContext, type DecisionProvider, type ProviderDecision } from "./types.ts";
@@ -71,7 +72,7 @@ export class HttpProvider implements DecisionProvider {
       ...creds.headers,
       "content-type": "application/json",
       accept: "application/json",
-      "user-agent": "harness-core/decision",
+      "user-agent": HARNESS_USER_AGENT,
     };
     if (creds.bearerToken) headers.authorization = `Bearer ${creds.bearerToken}`;
 

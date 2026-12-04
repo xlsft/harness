@@ -119,7 +119,7 @@ export class MockHostsApi implements HostsApi {
     if (a.count < 2 || a.count > 5) throw new Error('[invalid_argument] A group has 2 to 5 attempts')
     const id = `atg_${this.groups.length + 1}`
     const g: AttemptGroupView = {
-      id, prompt: a.prompt, title: a.title, hostId: a.hostId, hostName: this.hosts.find(h => h.id === a.hostId)?.name ?? '', cwd: a.cwd, repositoryKey: a.repositoryKey,
+      id, prompt: a.prompt, prompts: a.prompts ?? [], title: a.title, hostId: a.hostId, hostName: this.hosts.find(h => h.id === a.hostId)?.name ?? '', cwd: a.cwd, repositoryKey: a.repositoryKey,
       testCommand: a.testCommand, parallel: a.parallel || a.count, budgetUsd: a.budgetUsd, keptIndex: -1, createdAt: new Date().toISOString(),
       attempts: Array.from({ length: a.count }, (_, i) => ({ index: i, state: 'pending' as const, workId: '', sessionId: '', branch: `harness/attempt-${id}-${i + 1}`, error: '', check: null, kept: false }))
     }

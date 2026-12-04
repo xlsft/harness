@@ -6,6 +6,7 @@
  * HARNESS_TELEGRAM_API_URL replaces https://api.telegram.org (tests point it at a fake). The token is part of every Bot
  * API URL, so no URL, request or Telegram error text with it is ever logged or returned: errors name the method only.
  */
+import { harnessFetch } from "../lib/user-agent.ts";
 import { timingSafeEqual } from "node:crypto";
 import { ChatProvider as ChatProviderId } from "../gen/harness/chat/v1/chat_pb.ts";
 import { ApiError } from "../lib/errors.ts";
@@ -130,7 +131,7 @@ export class TelegramClient implements ChatProviderClient {
   async call(method: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<any> {
     let res: Response;
     try {
-      res = await fetch(`${apiBase()}/bot${this.token}/${method}`, {
+      res = await harnessFetch(`${apiBase()}/bot${this.token}/${method}`, {
         method: "POST",
         headers: { "content-type": "application/json; charset=utf-8" },
         body: JSON.stringify(body),

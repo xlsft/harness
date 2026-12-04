@@ -2,8 +2,9 @@
 // AskUserQuestion (Event.dc.html "question"): one card for 1–4 questions, a step each ("2 / 3"), one submit at
 // the end; Back goes to the previous step before submitting. Single / yes_no are radio rows, multi checkboxes
 // (min..max), text a free field; "Other…" adds free text unless the model disabled it; recommended options
-// come first, highlighted. Skip hands the decision back to the model; "Answer with message" closes the question
-// with the chat messages written meanwhile. Resolved by QuestionResolved (answered, skipped, message, cancelled).
+// come first, highlighted. Skip hands the decision back to the model; "Answer with message" uses messages queued
+// before the card opened. A new composer message skips the card and starts the next turn. Resolved by
+// QuestionResolved (answered, skipped, message, cancelled).
 import type { QuestionItem } from '~/lib/session/types'
 import {
   answerSummary,
@@ -160,7 +161,7 @@ const resolved = computed(() => ({
       v-if="chatCount"
       class="border-t border-default px-3 py-1.5 text-[11.5px] text-muted"
     >
-      {{ tt('{0} chat message{1} written meanwhile will follow your answer, or send them as the answer.', [chatCount, chatCount > 1 ? 's' : '']) }}
+      {{ tt('{0} queued chat message{1} can answer the question, or will follow your answer.', [chatCount, chatCount > 1 ? 's' : '']) }}
     </div>
     <div class="flex flex-wrap items-center gap-2 border-t border-default px-3 py-2">
       <HBtn

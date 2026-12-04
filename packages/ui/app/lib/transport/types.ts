@@ -186,6 +186,8 @@ export interface ManagedPolicyView {
   // The client versions allowed (X.Y.Z); '' is no bound.
   minClientVersion: string
   maxClientVersion: string
+  // stable (default) or prerelease for desktop and harness-client updates.
+  releaseChannel: string
 }
 
 export interface UserPreferences {
@@ -195,6 +197,10 @@ export interface UserPreferences {
   managedPolicy?: ManagedPolicyView
   // Compact sessions idle for 30 minutes whose context is above half the window, in the background.
   compactIdleSessions: boolean
+  // Add generated model/product and GitHub co-author attribution to commits. Default true.
+  contribution: boolean
+  // Automatic compaction threshold as a percentage of the model's context window (25, 50, 75 or 95; default 95).
+  autoCompactPct: number
   // Rarely used built-in tools are listed by name and loaded on demand (settings key deferBuiltinTools); new sessions
   // follow it. What the managed policy forces, when it does.
   deferBuiltinTools: boolean
@@ -432,6 +438,8 @@ export interface SessionTransport {
   createPullRequest(sessionId: string, input: PullRequestInput): Promise<CreatedPullRequest>
 
   suggestFiles(sessionId: string, query: string, limit: number): Promise<string[]>
+  // A short next-prompt suggestion from the small-slot model; empty when there is no useful next step.
+  suggestNextPrompt(sessionId: string): Promise<string>
   compact(sessionId: string, instructions?: string): Promise<void>
   // What fills the session's context window, by category (local sessions only).
   getContextUsage(sessionId: string): Promise<ContextUsageVM>

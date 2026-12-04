@@ -79,6 +79,7 @@ async function groupView(g: GroupRow): Promise<Init<typeof AttemptGroupSchema>> 
   return {
     id: g.id,
     prompt: g.prompt,
+    prompts: (g.prompts as string[]).length ? (g.prompts as string[]) : [g.prompt],
     title: g.title,
     hostId: g.hostId,
     hostName: g.hostId ? await hostName(g.hostId) : "",
@@ -118,6 +119,9 @@ export function attemptLimits(
 }
 
 export async function startAttempts(p: Principal, req: StartAttemptsRequest): Promise<Init<typeof AttemptGroupSchema>> {
+  if (req.prompts.length === 0) req.prompts = Array.from({ length: req.count }, () => req.prompt);
+  if (req.prompts.length !== req.count || req.prompts.some((prompt) => !prompt.trim())) throw new ApiError("invalid_request", "prompts must contain exactly one non-empty prompt per attempt");
+  req.prompt = req.prompts[0]!;
   if (!req.prompt.trim()) throw new ApiError("invalid_request", "prompt is required");
   if (req.permissionMode === PermissionMode.BYPASS_PERMISSIONS) throw new ApiError("permission", "bypassPermissions cannot be used for attempts");
   const testCommand = req.testCommand.trim();
@@ -154,6 +158,7 @@ export async function startAttempts(p: Principal, req: StartAttemptsRequest): Pr
       deviceId: hostId ? "" : p.deviceId!,
       cwd: hostId ? "" : req.cwd.trim(),
       prompt: req.prompt,
+      prompts: req.prompts,
       title: req.title.trim().slice(0, 200),
       repositoryKey,
       baseRef: req.baseRef.trim(),
@@ -178,7 +183,7 @@ export async function startAttempts(p: Principal, req: StartAttemptsRequest): Pr
         repositoryKey,
         baseRef: req.baseRef.trim(),
         landing: HostWorkLanding.BRANCH,
-        prompt: req.prompt,
+        prompt: req.prompts[i],
         title: `${req.title.trim().slice(0, 180) || req.prompt.trim().split("\n")[0]!.slice(0, 180)} (${i + 1}/${limits.count})`,
         model: req.model,
         effort: req.effort,

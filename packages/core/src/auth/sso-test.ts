@@ -1,4 +1,5 @@
 /** What the Test button of an identity provider checks, on the form as it is, before anything is saved. */
+import { harnessFetch } from "../lib/user-agent.ts";
 import { ApiError } from "../lib/errors.ts";
 import { parseCertificate, validateSso, type SsoRuntime } from "./sso-config.ts";
 import { discover } from "./sso-oidc.ts";
@@ -15,7 +16,7 @@ const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 async function reachable(url: string): Promise<SsoCheck> {
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "manual" });
+    const res = await harnessFetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "manual" });
     await res.body?.cancel();
     // A sign-in URL without a request often answers 400 or a redirect: the point is that something answers.
     return res.status >= 500
@@ -42,7 +43,7 @@ async function oidcChecks(cfg: SsoRuntime): Promise<SsoCheck[]> {
       : { name: "Code flow", ok: false, message: `The provider only offers ${types.join(", ")}` },
   );
   try {
-    const res = await fetch(doc.jwks_uri, { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error" });
+    const res = await harnessFetch(doc.jwks_uri, { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error" });
     const keys = ((await res.json()) as { keys?: unknown[] }).keys ?? [];
     checks.push(res.ok && keys.length ? { name: "Signing keys", ok: true, message: `${keys.length} published` } : { name: "Signing keys", ok: false, message: `${doc.jwks_uri} has no keys` });
   } catch (e) {

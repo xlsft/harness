@@ -16,6 +16,7 @@ import { Effort } from '~/gen/harness/llm/v1/content_pb'
 import { applyLiveInfo, createSessionState, permissionModeName, reduce, sessionMeta, settleTurn } from '~/lib/session/reducer'
 import type { EffortName, PermissionModeName, QuestionAnswerVM, SessionState } from '~/lib/session/types'
 import { liveOutbox, type OutboxEntry } from '~/lib/session/delivery'
+import { EventPacer, isPacedEvent } from '~/lib/session/pacing'
 import { descendants } from '~/lib/session/tree'
 import { setObjectTicketSource } from '~/lib/session/objects'
 import { browserAgentToken, ConnectTransport, createTransport, type ModelInfo, type SessionTransport } from '~/lib/transport'
@@ -288,7 +289,19 @@ export const useSessionStore = defineStore('sessions', {
     // The session list, and the state of sessions without an event stream (their status, title, marks). A busy
     // session that went idle while not open is left unread (a remote one only by its own machine).
     async refreshModels() {
-      if (this.transport) this.models = await this.transport.listModels()
+      if (!this.transport) return
+      this.models = await this.transport.listModels()
+      if (this.currentId) await this.reconcileModel(this.currentId)
+    },
+
+    // A Harness session cannot keep a model that disappeared or went offline. ACP model ids belong to their own
+    // agent and are reconciled by that agent, not by the server catalog.
+    async reconcileModel(id: string) {
+      const s = this.sessions[id]
+      if (!s || s.meta.engine !== 'harness') return
+      if (this.models.some(m => m.id === s.meta.model && !m.offline)) return
+      const fallback = this.models.find(m => m.id === this.defaultModel && !m.offline) ?? this.models.find(m => !m.offline)
+      if (fallback) await this.setModel(id, fallback.id)
     },
 
     async refreshList() {
@@ -388,6 +401,7 @@ export const useSessionStore = defineStore('sessions', {
       if (this.sessions[id]!.meta.unread) this.quietly(this.updateSession(id, { unread: false }))
       this.trimStreams()
       this.subscribe(id, resumed)
+      this.quietly(this.reconcileModel(id))
     },
 
     // After the client reopened a session (its folder changed): drop the old stream and state, read it again from
@@ -398,6 +412,7 @@ export const useSessionStore = defineStore('sessions', {
       Reflect.deleteProperty(this.unsubscribers, id)
       this.sessions[id] = createSessionState(id, sessionMeta(info))
       this.subscribe(id)
+      this.quietly(this.reconcileModel(id))
     },
 
     // Opens the session's event stream (no-op while one is open).
@@ -452,9 +467,22 @@ export const useSessionStore = defineStore('sessions', {
         draftTimer = setTimeout(flush, REPLAY_MAX_MS)
       }
       const live = () => draft ?? this.sessions[id]!
+      const applyEvent = (ev: SessionEvent, paced = false) => {
+        if (done) return
+        const s = live()
+        reduce(s, ev)
+        if (ev.event.case === 'deviceSettingsChanged') this.quietly(this.refreshDeviceSettings())
+        this.pruneOutbox(id, ev)
+        // A turn that finished while another session was open leaves this one unread.
+        if (ev.event.case === 'turnFinished' && this.currentId !== id && !s.meta.unread && !s.meta.remote) this.quietly(this.updateSession(id, { unread: true }))
+        // Not while the replay runs: an idle status from history would drop the stream before the live turn.
+        if (!paced && this.currentId !== id && s.meta.status === 'idle' && (caughtUp || !beats)) this.trimStreams()
+      }
+      const pacing = new EventPacer<SessionEvent>(ev => applyEvent(ev, true))
       const stop = this.transport.subscribe(id, state.lastSeq, {
         onControl: (c) => {
           if (done || stopped) return
+          pacing.flush()
           const s = live()
           beats = true
           alive()
@@ -477,22 +505,23 @@ export const useSessionStore = defineStore('sessions', {
         onEvent: (ev) => {
           if (done) return
           alive()
-          const s = live()
-          reduce(s, ev)
-          if (ev.event.case === 'deviceSettingsChanged') this.quietly(this.refreshDeviceSettings())
-          this.pruneOutbox(id, ev)
-          // A turn that finished while another session was open leaves this one unread.
-          if (ev.event.case === 'turnFinished' && this.currentId !== id && !s.meta.unread && !s.meta.remote) this.quietly(this.updateSession(id, { unread: true }))
-          // Not while the replay runs: an idle status from history would drop the stream before the live turn.
-          if (this.currentId !== id && s.meta.status === 'idle' && (caughtUp || !beats)) this.trimStreams()
+          // Replay is reduced in one pass. Live text and tool cards trickle in ordered batches; every other event is a
+          // barrier, so questions, final messages, user input and TurnFinished flush first and apply immediately.
+          if (caughtUp && !draft && isPacedEvent(ev)) pacing.push(ev)
+          else {
+            pacing.flush()
+            applyEvent(ev)
+          }
         },
         // The stream of a remote session ends after its server transcript (or when its relay stream closes); the
         // next open reads it again.
         onEnd: () => {
+          pacing.flush()
           flush()
           if (!stopped) end()
         },
         onError: (err) => {
+          pacing.flush()
           flush()
           if (stopped) return
           end()
@@ -520,6 +549,7 @@ export const useSessionStore = defineStore('sessions', {
         }
       })
       unsubscribe = () => {
+        pacing.flush()
         flush()
         stopped = true
         clearWatchdog(id)
@@ -698,9 +728,9 @@ export const useSessionStore = defineStore('sessions', {
       return st === 'working' || st === 'needs_input'
     },
 
-    // While a turn runs the message waits in the local queue; when idle it is sent right away. While a question
-    // waits for an answer it goes to the client's queue instead: it does not end the wait, follows the answer
-    // in the same turn (or becomes it with "Answer with message") and survives a reload.
+    // While a turn runs the message waits in the client queue; when idle it starts a turn. A new message while a
+    // question waits skips that question and starts the next turn after its tool result. Messages already queued
+    // before the card opened can still be explicit answers through "Answer with message".
     async send(id: string, text: string, attachments?: OutgoingAttachment[]) {
       const body = text.trim()
       if ((!body && !attachments?.length) || !this.transport) return
@@ -739,10 +769,19 @@ export const useSessionStore = defineStore('sessions', {
 
     // Cancels a waiting message: from this browser's queue, or taken back from the client's queue (false when the
     // agent already took it).
-    async removeQueued(id: string, queuedId: string) {
-      if (!this.sessions[id]?.queue.some(q => q.id === queuedId) || !this.transport) return false
+    async removeQueued(id: string, queuedId: string, restore = false) {
+      const q = this.sessions[id]?.queue.find(q => q.id === queuedId)
+      if (!q || !this.transport) return false
+      const files = restore ? await attachmentFiles(q.attachments ?? []) : []
       const removed = await this.transport.removeQueuedMessage(id, queuedId)
-      if (removed) this.outbox[id] = (this.outbox[id] ?? []).filter(o => o.id !== queuedId)
+      if (removed) {
+        this.outbox[id] = (this.outbox[id] ?? []).filter(o => o.id !== queuedId)
+        if (restore) {
+          const existing = this.drafts[id] ?? ''
+          this.drafts[id] = existing && q.text ? `${existing}\n${q.text}` : existing || q.text
+          if (files.length) this.draftFiles[id] = [...(this.draftFiles[id] ?? []), ...files]
+        }
+      }
       return removed
     },
     async editQueued(id: string, queuedId: string) {
@@ -869,7 +908,8 @@ export const useSessionStore = defineStore('sessions', {
       try {
         await this.transport?.setModel(id, model, engine)
       } catch (err) {
-        if (s) {
+        // A later manual choice wins over this request's rollback.
+        if (s && s.meta.model === model) {
           s.meta.model = prev ?? s.meta.model
           s.meta.acp = prevAcp ?? null
         }
@@ -1030,6 +1070,10 @@ export const useSessionStore = defineStore('sessions', {
 
     async suggestFiles(id: string, query: string) {
       return (await this.transport?.suggestFiles(id, query, 8)) ?? []
+    },
+
+    async suggestNextPrompt(id: string) {
+      return (await this.transport?.suggestNextPrompt(id)) ?? ''
     },
 
     // A session's MCP prompts, as slash commands. Failing is fine: the menu then has what it has without them.

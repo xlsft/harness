@@ -184,7 +184,7 @@ export class MockTransport implements SessionTransport {
   private disabledSkills = new Set<string>()
   // Message tokens per session for the context breakdown (a compaction shrinks them).
   private messageTokens = new Map<string, number>()
-  private preferences: UserPreferences = { autoMemoryEnabled: true, compactIdleSessions: true, deferBuiltinTools: true, prMonitorWakesPerHour: 30, subagentMaxDepth: 2, subagentMaxRunning: 8, workflowMaxAgents: 30, lspEnabled: true, lspDiagnostics: true, lspDiagnosticsStartServer: false, ideDiffs: true, ideReviewAllEdits: false, sandbox: { enabled: true, allowedWritePaths: [], allowedHosts: [], allowLocalhost: true, autoAllowBash: false, outsideWithoutPrompt: false }, hooksEnabled: true, schedulesEnabled: true, goalMaxTurns: 20, bestOfNParallel: 0, bestOfNBudgetUsd: 0, modelTuning: { speedTier: '', cacheTtl: '', advisorModel: '' }, chatDefaults: { deviceId: '', folder: '', mode: '', agentHostId: '', repositoryKey: '' }, imageModel: '' }
+  private preferences: UserPreferences = { autoMemoryEnabled: true, compactIdleSessions: true, contribution: true, autoCompactPct: 95, deferBuiltinTools: true, prMonitorWakesPerHour: 30, subagentMaxDepth: 2, subagentMaxRunning: 8, workflowMaxAgents: 30, lspEnabled: true, lspDiagnostics: true, lspDiagnosticsStartServer: false, ideDiffs: true, ideReviewAllEdits: false, sandbox: { enabled: true, allowedWritePaths: [], allowedHosts: [], allowLocalhost: true, autoAllowBash: false, outsideWithoutPrompt: false }, hooksEnabled: true, schedulesEnabled: true, goalMaxTurns: 20, bestOfNParallel: 0, bestOfNBudgetUsd: 0, modelTuning: { speedTier: '', cacheTtl: '', advisorModel: '' }, chatDefaults: { deviceId: '', folder: '', mode: '', agentHostId: '', repositoryKey: '' }, imageModel: '' }
   private hookTrusted = false
   private deviceSettings: DeviceSettings = { theme: '', notifications: true, imageModel: '', allowRemoteStarts: false }
   private tick: number
@@ -1407,12 +1407,16 @@ export class MockTransport implements SessionTransport {
     return files.filter(f => f.toLowerCase().includes(q)).slice(0, limit)
   }
 
+  async suggestNextPrompt(_sessionId: string) {
+    return ''
+  }
+
   // The built-ins that don't start a turn, as the client answers them.
   private async mockSlash(sessionId: string, uuid: string, text: string): Promise<boolean> {
     const m = /^\/([a-z-]+)(?:\s+(.*))?$/s.exec(text.trim())
     const s = this.get(sessionId)
     if (!m || s.info.acp) return false
-    const result = (o: { text?: string, action?: SlashCommandResult_Action, newSessionId?: string, isError?: boolean }) =>
+    const result = (o: { text?: string, action?: SlashCommandResult_Action, newSessionId?: string, attemptGroupId?: string, isError?: boolean }) =>
       this.emit(s, b => b.slashResult(uuid, m[1]!, o))
     const arg = m[2]?.trim() ?? ''
     switch (m[1]) {
@@ -1426,6 +1430,15 @@ export class MockTransport implements SessionTransport {
       case 'clear': {
         const next = await this.createSession({ cwd: s.info.cwd, model: s.info.model })
         result({ text: 'Started a new session; this one stays in the list.', action: SlashCommandResult_Action.OPEN_SESSION, newSessionId: next.id })
+        return true
+      }
+      case 'bestof': {
+        if (!arg) {
+          result({ text: 'usage: /bestof <task>', isError: true })
+          return true
+        }
+        const group = await this.hostsApi.startAttempts({ hostId: '', count: 2, prompt: arg, title: '', repositoryKey: '', baseRef: '', model: s.info.model, testCommand: '', parallel: 0, budgetUsd: 0, cwd: s.info.cwd, idempotencyKey: uuid })
+        result({ text: 'Started 2 attempts.', action: SlashCommandResult_Action.OPEN_ATTEMPTS, attemptGroupId: group.id })
         return true
       }
       case 'model':
@@ -1464,7 +1477,7 @@ export class MockTransport implements SessionTransport {
     this.get(sessionId)
     this.refuseAcp(sessionId, 'The context breakdown')
     const window = 200_000
-    const threshold = window * 0.92
+    const threshold = window * (this.preferences.autoCompactPct / 100)
     const parts: [ContextUsage_Category, number][] = [
       [ContextUsage_Category.MESSAGES, this.messageTokens.get(sessionId) ?? 98_400],
       [ContextUsage_Category.MCP_TOOLS, 6_300],
@@ -1503,6 +1516,7 @@ export class MockTransport implements SessionTransport {
   async updateUserPreferences(patch: Partial<UserPreferences>) {
     if (patch.schedulesEnabled !== undefined) this.schedulesApi.enabled = patch.schedulesEnabled
     const n = patch.prMonitorWakesPerHour
+    if (patch.autoCompactPct !== undefined && ![25, 50, 75, 95].includes(patch.autoCompactPct)) throw new Error('[invalid_argument] auto-compaction threshold must be 25, 50, 75 or 95')
     if (n !== undefined && (!Number.isInteger(n) || n < 1 || n > 240)) throw new Error('[invalid_argument] wakes per hour must be between 1 and 240')
     const d = patch.subagentMaxDepth
     if (d !== undefined && (!Number.isInteger(d) || d < 1 || d > 5)) throw new Error('[invalid_argument] agent nesting depth must be between 1 and 5')

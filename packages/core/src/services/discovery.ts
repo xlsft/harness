@@ -1,8 +1,8 @@
 /**
  * Model discovery: lists the models an upstream offers via its `/v1/models` endpoint, through the SSRF
- * guard, and returns them as candidates for the model catalog. A preset without a model list (and every
- * classifier provider) answers the preset's curated models instead. Also the LLM half of TestProvider. A list that
- * gives prices is the provider's own word on them: services/model-prices.ts applies what it says.
+ * guard, and returns them as candidates for the model catalog. Provider entries overlay curated fallbacks;
+ * the persistent external catalog fills only limits and capabilities still missing. Also the LLM half of
+ * TestProvider. A list that gives prices is the provider's own word on them: services/model-prices.ts applies it.
  */
 import { authorize, CloudAuthError } from "../gateway/cloud/credentials.ts";
 import { eq } from "drizzle-orm";
@@ -13,8 +13,8 @@ import { ApiError } from "../lib/errors.ts";
 import { guardedFetch } from "../lib/ssrf.ts";
 import type { PublicUser } from "./devices.ts";
 import { applyModelPrices, type PriceChangeCount } from "./model-prices.ts";
-import { backfilledCapabilities, DEFAULT_MAX_OUTPUT_TOKENS, EFFORT_LEVELS, limitSetByHand, type Effort, type ListedCapabilities, type ModelPricing } from "./models.ts";
-import { catalogPriceOf, loadCatalogSnapshot } from "./price-catalog.ts";
+import { backfilledCapabilities, clearNegotiation, DEFAULT_MAX_OUTPUT_TOKENS, EFFORT_LEVELS, limitSetByHand, type Effort, type ListedCapabilities, type ModelPricing } from "./models.ts";
+import { catalogMetadataOf, catalogPriceOf, loadCatalogSnapshot, type CatalogSnapshot } from "./price-catalog.ts";
 import { presetOf, presetPriceOf } from "./presets.ts";
 import { loadProviderRuntime, providerForUser, redactSecrets, type ProviderRuntime } from "./providers.ts";
 
@@ -73,6 +73,41 @@ export function listedLimitsOf(providerId: string, upstreamModel: string): Liste
   return listedLimits.get(providerId)?.get(upstreamModel);
 }
 
+/** Drops process-local discovery and every remembered negotiation of a provider after a connection change or removal. */
+export async function invalidateProviderDiscovery(providerId: string): Promise<void> {
+  listedPrices.delete(providerId);
+  listedCaps.delete(providerId);
+  listedLimits.delete(providerId);
+  await ensureDb();
+  const models = await getDb().query.model.findMany({ where: eq(schema.model.providerId, providerId) });
+  await Promise.all(models.map((m) => clearNegotiation(m.id)));
+}
+
+/** Applies listed and external metadata to stored models, preserving explicit values and default limits. */
+export async function applyModelMetadata(opts: { providerId?: string; snapshot?: CatalogSnapshot } = {}): Promise<void> {
+  await ensureDb();
+  const snapshot = opts.snapshot ?? (await loadCatalogSnapshot());
+  const rows = await getDb()
+    .select({ model: schema.model, provider: schema.provider })
+    .from(schema.model)
+    .innerJoin(schema.provider, eq(schema.provider.id, schema.model.providerId))
+    .where(opts.providerId ? eq(schema.provider.id, opts.providerId) : undefined);
+  for (const { model: e, provider } of rows) {
+    const external = catalogMetadataOf(snapshot, provider, e.upstreamModel);
+    const listed = fillCapabilities(listedCapabilitiesOf(e.providerId, e.upstreamModel), external?.capabilities);
+    const capabilities = backfilledCapabilities(e.capabilities, listed);
+    if (capabilities) await getDb().update(schema.model).set({ capabilities }).where(eq(schema.model.id, e.id));
+    const listedLimit = listedLimitsOf(e.providerId, e.upstreamModel);
+    const context = listedLimit?.context_window ?? external?.context_window;
+    const output = listedLimit?.max_output_tokens ?? external?.max_output_tokens;
+    const patch: { contextWindow?: number; maxOutputTokens?: number } = {};
+    const hand = limitSetByHand(e.capabilities);
+    if (context && e.contextWindow === 128_000 && !hand.includes("context_window") && context !== e.contextWindow) patch.contextWindow = context;
+    if (output && e.maxOutputTokens === DEFAULT_MAX_OUTPUT_TOKENS && !hand.includes("max_output_tokens") && output !== e.maxOutputTokens) patch.maxOutputTokens = output;
+    if (patch.contextWindow || patch.maxOutputTokens) await getDb().update(schema.model).set(patch).where(eq(schema.model.id, e.id));
+  }
+}
+
 function num(v: unknown): number | undefined {
   const n = typeof v === "string" ? Number(v) : v;
   return typeof n === "number" && Number.isFinite(n) && n > 0 ? Math.floor(n) : undefined;
@@ -90,6 +125,21 @@ function headersFor(p: ProviderRuntime): Record<string, string> {
 }
 
 async function fetchJson(p: ProviderRuntime, url: string): Promise<Record<string, any>> {
+  const providers = p.credentials === undefined ? [p] : p.credentials.map((c) => ({ ...p, apiKey: c.key }));
+  if (!providers.length) throw new ApiError("permission", "Provider has no enabled API keys");
+  for (let i = 0; i < providers.length; i++) {
+    try {
+      return await fetchJsonOnce(providers[i]!, url);
+    } catch (err) {
+      const status = err instanceof ApiError ? err.upstreamStatus : undefined;
+      const retry = status === 401 || status === 403 || status === 429 || (status !== undefined && status >= 500);
+      if (!retry || i + 1 >= providers.length) throw err;
+    }
+  }
+  throw new ApiError("upstream", "No provider credential could serve discovery");
+}
+
+async function fetchJsonOnce(p: ProviderRuntime, url: string): Promise<Record<string, any>> {
   let res;
   try {
     const plain = headersFor(p);
@@ -234,6 +284,41 @@ export function toCandidate(m: Record<string, any>): Omit<ModelCandidate, "catal
   return c;
 }
 
+function curatedModels(preset: ReturnType<typeof presetOf>): Record<string, any>[] {
+  return (preset?.default_models ?? []).map((m) => ({
+    id: m.upstream_model,
+    display_name: m.display_name,
+    context_window: m.context_window,
+    max_output_tokens: m.max_output_tokens,
+    capabilities: m.capabilities,
+  }));
+}
+
+/** Provider entries replace matching curated fields; models the provider does not name keep their curated fallback. */
+function mergeRawModels(curated: Record<string, any>[], listed: Record<string, any>[]): Record<string, any>[] {
+  const models = new Map<string, Record<string, any>>(curated.map((m) => [m.id, m]));
+  for (const m of listed) {
+    if (!m || typeof m !== "object") continue;
+    const id = typeof m.id === "string" ? m.id : typeof m.name === "string" ? m.name : undefined;
+    if (!id) continue;
+    const base = models.get(id) ?? {};
+    const merged = { ...base, ...m };
+    if (base.capabilities || m.capabilities) merged.capabilities = { ...base.capabilities, ...m.capabilities };
+    models.set(id, merged);
+  }
+  return [...models.values()];
+}
+
+function fillCapabilities(primary: ListedCapabilities | undefined, fallback: ListedCapabilities | undefined): ListedCapabilities | undefined {
+  if (!primary && !fallback) return undefined;
+  return {
+    ...fallback,
+    ...primary,
+    ...(!primary?.effort?.length && fallback?.effort?.length && { effort: fallback.effort }),
+    ...(primary?.default_effort === undefined && fallback?.default_effort !== undefined && { default_effort: fallback.default_effort }),
+  };
+}
+
 /** Discovery for a provider the user may change (admins: global ones; everyone: their own). */
 export async function discoverModelsForUser(providerId: string, user: PublicUser) {
   const { writable } = await providerForUser(providerId, user);
@@ -252,34 +337,36 @@ export async function discoverModels(providerId: string, globalOnly = false): Pr
   // Before the service is asked: a list that fails or gives no prices must not keep what else is known from a model.
   const known = await applyModelPrices({ providerId });
 
-  const raw: Record<string, any>[] = [];
-  if (row.kind === "classifier" || (preset && !preset.discovers_models)) {
-    for (const m of preset?.default_models ?? []) {
-      raw.push({
-        id: m.upstream_model,
-        display_name: m.display_name,
-        context_window: m.context_window,
-        max_output_tokens: m.max_output_tokens,
-        capabilities: m.capabilities,
-      });
+  const curated = curatedModels(preset);
+  let raw = curated;
+  if (row.kind !== "classifier" && (!preset || preset.discovers_models)) {
+    try {
+      const listed: Record<string, any>[] = [];
+      if (p.type === "anthropic") {
+        // Paginated: ?limit=&after_id=, response {data, has_more, last_id}.
+        let after: string | undefined;
+        for (let page = 0; page < MAX_PAGES; page++) {
+          const url = new URL(joinUrl(p.baseUrl, "/v1/models"));
+          url.searchParams.set("limit", "1000");
+          if (after) url.searchParams.set("after_id", after);
+          const j = await fetchJson(p, url.toString());
+          if (Array.isArray(j.data)) listed.push(...j.data);
+          if (!j.has_more || typeof j.last_id !== "string") break;
+          after = j.last_id;
+        }
+      } else {
+        // OpenAI-compatible base URLs include /v1. Ollama-style {models:[...]} is accepted too.
+        const j = await fetchJson(p, joinUrl(p.baseUrl, "/models"));
+        if (Array.isArray(j.data)) listed.push(...j.data);
+        else if (Array.isArray(j.models)) listed.push(...j.models);
+      }
+      raw = mergeRawModels(curated, listed);
+    } catch (err) {
+      const status = err instanceof ApiError ? err.upstreamStatus : undefined;
+      // A missing list or an unreachable provider leaves curated models usable; auth failures never hide behind a fallback.
+      if (!raw.length || status === 401 || status === 403) throw err;
+      console.warn(`[harness] could not discover models of ${providerId}, keeping curated metadata: ${(err as Error).message}`);
     }
-  } else if (p.type === "anthropic") {
-    // Paginated: ?limit=&after_id=, response {data, has_more, last_id}.
-    let after: string | undefined;
-    for (let page = 0; page < MAX_PAGES; page++) {
-      const url = new URL(joinUrl(p.baseUrl, "/v1/models"));
-      url.searchParams.set("limit", "1000");
-      if (after) url.searchParams.set("after_id", after);
-      const j = await fetchJson(p, url.toString());
-      if (Array.isArray(j.data)) raw.push(...j.data);
-      if (!j.has_more || typeof j.last_id !== "string") break;
-      after = j.last_id;
-    }
-  } else {
-    // OpenAI-compatible base URLs include /v1. Ollama-style {models:[...]} is accepted too.
-    const j = await fetchJson(p, joinUrl(p.baseUrl, "/models"));
-    if (Array.isArray(j.data)) raw.push(...j.data);
-    else if (Array.isArray(j.models)) raw.push(...j.models);
   }
 
   // xAI's model list is curated here, but it has a list of prices. Its failing costs prices, not the discovery.
@@ -303,7 +390,16 @@ export async function discoverModels(providerId: string, globalOnly = false): Pr
     seen.add(c.upstream_model);
     if (c.pricing) listed.set(c.upstream_model, c.pricing);
     const pricing = listed.get(c.upstream_model) ?? catalogPriceOf(snapshot, row, c.upstream_model) ?? presetPriceOf(row, c.upstream_model);
-    models.push({ ...c, ...(pricing && { pricing }), catalog_ids: catalog.filter((e) => e.upstreamModel === c.upstream_model).map((e) => e.id) });
+    const metadata = catalogMetadataOf(snapshot, row, c.upstream_model);
+    const capabilities = fillCapabilities(c.capabilities, metadata?.capabilities);
+    models.push({
+      ...c,
+      context_window: c.context_window ?? metadata?.context_window,
+      max_output_tokens: c.max_output_tokens ?? metadata?.max_output_tokens,
+      capabilities,
+      ...(pricing && { pricing }),
+      catalog_ids: catalog.filter((e) => e.upstreamModel === c.upstream_model).map((e) => e.id),
+    });
   }
   models.sort((a, b) => a.upstream_model.localeCompare(b.upstream_model));
   // What the list says about prices and capabilities: for a model added from it next, and for the ones already added.
@@ -317,21 +413,7 @@ export async function discoverModels(providerId: string, globalOnly = false): Pr
     ),
   );
   listedLimits.set(providerId, limits);
-  for (const e of catalog) {
-    const capabilities = backfilledCapabilities(e.capabilities, caps.get(e.upstreamModel));
-    if (capabilities) await getDb().update(schema.model).set({ capabilities }).where(eq(schema.model.id, e.id));
-    // Limits added to a preset or its model list replace only the defaults, never an explicit setting.
-    const listed = limits.get(e.upstreamModel);
-    const patch: { contextWindow?: number; maxOutputTokens?: number } = {};
-    const hand = limitSetByHand(e.capabilities);
-    if (listed?.context_window && e.contextWindow === 128_000 && !hand.includes("context_window") && listed.context_window !== e.contextWindow) {
-      patch.contextWindow = listed.context_window;
-    }
-    if (listed?.max_output_tokens && e.maxOutputTokens === DEFAULT_MAX_OUTPUT_TOKENS && !hand.includes("max_output_tokens") && listed.max_output_tokens !== e.maxOutputTokens) {
-      patch.maxOutputTokens = listed.max_output_tokens;
-    }
-    if (patch.contextWindow || patch.maxOutputTokens) await getDb().update(schema.model).set(patch).where(eq(schema.model.id, e.id));
-  }
+  await applyModelMetadata({ providerId, snapshot });
   const applied = await applyModelPrices({ providerId, listed });
   return { provider_id: providerId, models, prices: { updated: known.updated + applied.updated, held: known.held + applied.held } };
 }

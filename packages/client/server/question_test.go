@@ -29,14 +29,6 @@ func (h *harness) answer(req *agentv1.AnswerQuestionRequest) error {
 	return err
 }
 
-func (h *harness) sendNow(sid, msg string) {
-	h.t.Helper()
-	if _, err := h.client.SendUserMessage(h.ctx, connect.NewRequest(&agentv1.SendUserMessageRequest{SessionId: sid, Content: text(msg),
-		Delivery: agentv1.SendUserMessageRequest_DELIVERY_NOW})); err != nil {
-		h.t.Fatal(err)
-	}
-}
-
 // lastUserBlocks returns the blocks of the last user message of a request.
 func lastUserBlocks(r *llm.Request) []llm.ContentBlock {
 	return r.Messages[len(r.Messages)-1].Content
@@ -85,53 +77,19 @@ func TestQuestionWireFormat(t *testing.T) {
 	}
 }
 
-// Chat messages sent while the question is open (even "send now") do not
-// cancel it; after the answer they follow the tool result, in order.
-func TestQuestionChatWhileWaiting(t *testing.T) {
-	h := startHarness(t, askOnce, nil)
-	sid, ch := h.create(&agentv1.CreateSessionRequest{})
-	h.send(sid, "go")
-	var reqID string
-	var result agentv1.TurnFinished_Result
-	h.until(ch, func(ev *agentv1.SessionEvent) bool {
-		switch {
-		case ev.GetQuestion() != nil:
-			reqID = ev.GetQuestion().RequestId
-			h.sendNow(sid, "first note")
-			h.send(sid, "second note")
-		case ev.GetQueueChanged() != nil && len(ev.GetQueueChanged().Queued) == 2:
-			if err := h.answer(&agentv1.AnswerQuestionRequest{SessionId: sid, RequestId: reqID,
-				Answers: []*agentv1.QuestionAnswer{{Selected: []string{"SQLite"}}, {Selected: []string{"Yes"}}}}); err != nil {
-				t.Fatal(err)
-			}
-		case ev.GetTurnFinished() != nil:
-			result = ev.GetTurnFinished().Result
-			return true
-		}
-		return false
-	})
-	if result != agentv1.TurnFinished_RESULT_SUCCESS {
-		t.Fatalf("turn %v", result)
-	}
-	reqs := h.gw.Requests()
-	blocks := lastUserBlocks(reqs[1])
-	if len(blocks) != 3 || blocks[0].Type != llm.BlockToolResult || blocks[1].Text != "first note" || blocks[2].Text != "second note" {
-		t.Fatalf("order: %+v", blocks)
-	}
-	if !strings.Contains(fg.ResultText(blocks[0]), `"selected":["SQLite"]`) {
-		t.Fatalf("result %q", fg.ResultText(blocks[0]))
-	}
-}
-
-// "Answer with message": the queued chat messages leave the queue and
-// become the free-form answer.
-func TestQuestionAnswerWithMessage(t *testing.T) {
+// A new chat message (including NOW) skips the whole multi-step card. The
+// asking turn ends after its skipped tool result, and the queued message
+// starts the next turn exactly once.
+func TestQuestionNewMessageSkipsAndStartsNextTurn(t *testing.T) {
 	h := startHarness(t, askOnce, nil)
 	sid, ch := h.create(&agentv1.CreateSessionRequest{})
 	h.send(sid, "go")
 	var reqID string
 	var resolved *agentv1.QuestionResolved
-	queueCleared := false
+	var nextUser *agentv1.UserMessage
+	var results []agentv1.TurnFinished_Result
+	queueBeforeResolve, deliveries := false, 0
+	messageAfterFirstFinish := false
 	h.until(ch, func(ev *agentv1.SessionEvent) bool {
 		switch {
 		case ev.GetQuestion() != nil:
@@ -140,23 +98,207 @@ func TestQuestionAnswerWithMessage(t *testing.T) {
 			if err := h.answer(msg); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 				t.Fatalf("message without queue: %v", err)
 			}
-			h.send(sid, "SQLite, and")
-			h.send(sid, "do not ship yet")
-		case ev.GetQueueChanged() != nil && len(ev.GetQueueChanged().Queued) == 2:
-			if err := h.answer(&agentv1.AnswerQuestionRequest{SessionId: sid, RequestId: reqID, Outcome: agentv1.QuestionOutcome_QUESTION_OUTCOME_MESSAGE}); err != nil {
+			h.sendID(sid, "m1", "first note", agentv1.SendUserMessageRequest_DELIVERY_NOW)
+		case ev.GetQueueChanged() != nil:
+			if len(ev.GetQueueChanged().Queued) > 0 && resolved == nil {
+				queueBeforeResolve = true
+			}
+		case ev.GetQuestionResolved() != nil:
+			resolved = ev.GetQuestionResolved()
+			// The card has already closed: a late explicit answer cannot resolve it
+			// again or consume the new message.
+			if err := h.answer(&agentv1.AnswerQuestionRequest{SessionId: sid, RequestId: reqID,
+				Outcome: agentv1.QuestionOutcome_QUESTION_OUTCOME_SKIPPED}); connect.CodeOf(err) != connect.CodeNotFound {
+				t.Fatalf("late answer after auto-skip: %v", err)
+			}
+		case ev.GetUserMessage() != nil:
+			for _, id := range ev.GetUserMessage().GetClientUuids() {
+				if id == "m1" {
+					deliveries++
+					nextUser = ev.GetUserMessage()
+					messageAfterFirstFinish = len(results) == 1
+				}
+			}
+		case ev.GetTurnFinished() != nil:
+			results = append(results, ev.GetTurnFinished().Result)
+			return len(results) == 2
+		}
+		return false
+	})
+	if resolved == nil || resolved.Outcome != agentv1.QuestionOutcome_QUESTION_OUTCOME_SKIPPED || !queueBeforeResolve {
+		t.Fatalf("resolved %+v, queue first %v", resolved, queueBeforeResolve)
+	}
+	if len(results) != 2 || results[0] != agentv1.TurnFinished_RESULT_SUCCESS || results[1] != agentv1.TurnFinished_RESULT_SUCCESS {
+		t.Fatalf("turns %v", results)
+	}
+	if deliveries != 1 || nextUser == nil || !messageAfterFirstFinish {
+		t.Fatalf("new message deliveries %d, after first finish %v", deliveries, messageAfterFirstFinish)
+	}
+	if ids := nextUser.GetClientUuids(); len(ids) != 1 || ids[0] != "m1" {
+		t.Fatalf("next turn ids %v", ids)
+	}
+	reqs := h.gw.Requests()
+	if len(reqs) != 2 {
+		t.Fatalf("requests %d: the skipped question must not get its own answer", len(reqs))
+	}
+	blocks := lastUserBlocks(reqs[1])
+	if len(blocks) == 0 || blocks[len(blocks)-1].Text != "first note" {
+		t.Fatalf("next turn input: %+v", blocks)
+	}
+	if txt := allText(reqs[1]); !strings.Contains(txt, "starts a new turn") {
+		t.Fatalf("skipped tool result missing from history: %s", txt)
+	}
+}
+
+// Parallel question calls all close, including a call that starts just after
+// the new message claims the earlier cards.
+func TestQuestionNewMessageSkipsParallelCards(t *testing.T) {
+	question := func(text string) map[string]any {
+		return map[string]any{"questions": []any{map[string]any{"question": text, "header": "Pick", "type": "text"}}}
+	}
+	h := startHarness(t, func(n int, r *llm.Request) fg.Reply {
+		if n == 0 {
+			return fg.Reply{Events: fg.Message("m", fg.ToolUse("q1", "AskUserQuestion", question("First?")), fg.ToolUse("q2", "AskUserQuestion", question("Second?")))}
+		}
+		return fg.Reply{Events: fg.Message("m_done", fg.Text("done"))}
+	}, nil)
+	sid, ch := h.create(&agentv1.CreateSessionRequest{})
+	h.send(sid, "go")
+	sent := false
+	resolved := map[string]agentv1.QuestionOutcome{}
+	var results []agentv1.TurnFinished_Result
+	h.until(ch, func(ev *agentv1.SessionEvent) bool {
+		if ev.GetQuestion() != nil && !sent {
+			sent = true
+			h.sendID(sid, "m1", "new task", agentv1.SendUserMessageRequest_DELIVERY_QUEUE)
+		}
+		if r := ev.GetQuestionResolved(); r != nil {
+			resolved[r.RequestId] = r.Outcome
+		}
+		if ev.GetTurnFinished() != nil {
+			results = append(results, ev.GetTurnFinished().Result)
+		}
+		return len(results) == 2
+	})
+	if len(resolved) != 2 {
+		t.Fatalf("pending cards left: %+v", resolved)
+	}
+	for id, outcome := range resolved {
+		if outcome != agentv1.QuestionOutcome_QUESTION_OUTCOME_SKIPPED {
+			t.Fatalf("%s outcome %v", id, outcome)
+		}
+	}
+	reqs := h.gw.Requests()
+	if len(results) != 2 || results[0] != agentv1.TurnFinished_RESULT_SUCCESS || results[1] != agentv1.TurnFinished_RESULT_SUCCESS {
+		t.Fatalf("turns %v", results)
+	}
+	if len(reqs) != 2 {
+		t.Fatalf("requests %d", len(reqs))
+	}
+	if blocks := lastUserBlocks(reqs[1]); len(blocks) == 0 || blocks[len(blocks)-1].Text != "new task" {
+		t.Fatalf("new task did not start the next turn: %+v", blocks)
+	}
+}
+
+// An explicit answer that claims the card first is never rewritten into an
+// automatic skip. A message sent while the answered turn is generating remains
+// queued and starts the following turn.
+func TestQuestionExplicitAnswerBeforeMessage(t *testing.T) {
+	secondStarted := make(chan struct{})
+	releaseSecond := make(chan struct{})
+	h := startHarness(t, func(n int, r *llm.Request) fg.Reply {
+		if n == 1 {
+			close(secondStarted)
+			<-releaseSecond
+		}
+		return askOnce(n, r)
+	}, nil)
+	sid, ch := h.create(&agentv1.CreateSessionRequest{})
+	h.send(sid, "go")
+	var resolved *agentv1.QuestionResolved
+	var results []agentv1.TurnFinished_Result
+	h.until(ch, func(ev *agentv1.SessionEvent) bool {
+		switch {
+		case ev.GetQuestion() != nil:
+			if err := h.answer(&agentv1.AnswerQuestionRequest{SessionId: sid, RequestId: ev.GetQuestion().RequestId,
+				Answers: []*agentv1.QuestionAnswer{{Selected: []string{"SQLite"}}, {Selected: []string{"Yes"}}}}); err != nil {
 				t.Fatal(err)
 			}
+			<-secondStarted
+			h.sendID(sid, "after", "after answer", agentv1.SendUserMessageRequest_DELIVERY_QUEUE)
+			close(releaseSecond)
+		case ev.GetQuestionResolved() != nil:
+			resolved = ev.GetQuestionResolved()
+		case ev.GetTurnFinished() != nil:
+			results = append(results, ev.GetTurnFinished().Result)
+			return len(results) == 2
+		}
+		return false
+	})
+	if resolved == nil || resolved.Outcome != agentv1.QuestionOutcome_QUESTION_OUTCOME_ANSWERED {
+		t.Fatalf("resolved %+v", resolved)
+	}
+	if len(results) != 2 || results[0] != agentv1.TurnFinished_RESULT_SUCCESS || results[1] != agentv1.TurnFinished_RESULT_SUCCESS {
+		t.Fatalf("turns %v", results)
+	}
+	reqs := h.gw.Requests()
+	if len(reqs) != 3 {
+		t.Fatalf("requests %d", len(reqs))
+	}
+	answered := lastUserBlocks(reqs[1])
+	if len(answered) != 1 || answered[0].Type != llm.BlockToolResult || !strings.Contains(fg.ResultText(answered[0]), `"selected":["SQLite"]`) {
+		t.Fatalf("answered result: %+v", answered)
+	}
+	if blocks := lastUserBlocks(reqs[2]); len(blocks) != 1 || blocks[0].Text != "after answer" {
+		t.Fatalf("queued message did not start the next turn: %+v", blocks)
+	}
+}
+
+// "Answer with message" remains an explicit action for messages that were
+// queued while the model was generating the question, before the card opened.
+func TestQuestionAnswerWithMessage(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	h := startHarness(t, func(n int, r *llm.Request) fg.Reply {
+		if n == 0 {
+			close(started)
+			<-release
+		}
+		return askOnce(n, r)
+	}, nil)
+	sid, ch := h.create(&agentv1.CreateSessionRequest{})
+	h.send(sid, "go")
+	<-started
+	h.send(sid, "SQLite, and")
+	h.send(sid, "do not ship yet")
+	close(release)
+	var reqID string
+	var resolved *agentv1.QuestionResolved
+	queued, answered, queueCleared := false, false, false
+	h.until(ch, func(ev *agentv1.SessionEvent) bool {
+		switch {
+		case ev.GetQuestion() != nil:
+			reqID = ev.GetQuestion().RequestId
+		case ev.GetQueueChanged() != nil && len(ev.GetQueueChanged().Queued) == 2:
+			queued = true
 		case ev.GetQueueChanged() != nil && len(ev.GetQueueChanged().Queued) == 0 && resolved == nil:
 			queueCleared = true
 		case ev.GetQuestionResolved() != nil:
 			resolved = ev.GetQuestionResolved()
+		}
+		if reqID != "" && queued && !answered {
+			answered = true
+			if err := h.answer(&agentv1.AnswerQuestionRequest{SessionId: sid, RequestId: reqID,
+				Outcome: agentv1.QuestionOutcome_QUESTION_OUTCOME_MESSAGE}); err != nil {
+				t.Fatal(err)
+			}
 		}
 		return isTurnFinished(ev)
 	})
 	if !queueCleared {
 		t.Fatal("queue not cleared before the answer")
 	}
-	if resolved.Outcome != agentv1.QuestionOutcome_QUESTION_OUTCOME_MESSAGE || resolved.Message != "SQLite, and\n\ndo not ship yet" {
+	if resolved == nil || resolved.Outcome != agentv1.QuestionOutcome_QUESTION_OUTCOME_MESSAGE || resolved.Message != "SQLite, and\n\ndo not ship yet" {
 		t.Fatalf("resolved %+v", resolved)
 	}
 	blocks := lastUserBlocks(h.gw.Requests()[1])

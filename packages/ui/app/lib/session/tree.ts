@@ -17,9 +17,13 @@ export interface SessionGroup {
   sessions: SessionState[]
 }
 
-// Sidebar groups in list order: Chats (sessions without a folder) first when there are any, then one group per
-// project (repository, a worktree's main checkout, or the folder name).
-export function groupSessions(list: SessionState[]): SessionGroup[] {
+export type HistoryGrouping = 'directory' | 'project' | 'none'
+
+// Directory uses the actual cwd and separates worktrees; Project joins a main checkout and its worktrees; None keeps
+// one flat, activity-ordered list. Sessions without a folder sit under Chats, first. Pinned sessions are filtered by
+// the caller and never enter this function.
+export function groupSessions(list: SessionState[], mode: HistoryGrouping = 'directory'): SessionGroup[] {
+  if (mode === 'none') return [{ key: 'flat', name: '', chats: false, sessions: list }]
   const chats: SessionState[] = []
   const map = new Map<string, SessionState[]>()
   for (const s of list) {
@@ -27,13 +31,14 @@ export function groupSessions(list: SessionState[]): SessionGroup[] {
       chats.push(s)
       continue
     }
-    const name = basename(s.meta.repo || s.meta.worktree?.repositoryPath || s.meta.cwd) || 'other'
-    if (!map.has(name)) map.set(name, [])
-    map.get(name)!.push(s)
+    const project = basename(s.meta.repo || s.meta.worktree?.repositoryPath || s.meta.cwd) || 'other'
+    const key = mode === 'directory' ? s.meta.cwd || project : project
+    if (!map.has(key)) map.set(key, [])
+    map.get(key)!.push(s)
   }
   return [
     ...(chats.length ? [{ key: '\0chats', name: CHATS_GROUP, chats: true, sessions: chats }] : []),
-    ...[...map.entries()].map(([name, sessions]) => ({ key: name, name, chats: false, sessions }))
+    ...[...map.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([key, sessions]) => ({ key, name: mode === 'directory' ? basename(key) || key : key, chats: false, sessions }))
   ]
 }
 

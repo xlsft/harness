@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 
 	agentv1 "github.com/xlsft/harness/packages/client/gen/harness/agent/v1"
@@ -82,5 +83,52 @@ func TestReplayQuestionOutcomes(t *testing.T) {
 	// The orphaned call still ends interrupted after its cancelled card.
 	if got := kinds(evs[len(evs)-5:]); got != "start:q5 question answered end:q5 done:INTERRUPTED" {
 		t.Fatalf("orphan tail: %s", got)
+	}
+}
+
+func TestReplayQuestionAutoSkipStartsNewTurn(t *testing.T) {
+	input := map[string]any{"questions": []map[string]any{{"question": "Which?", "header": "Pick", "type": "text"}}}
+	qs, err := tools.NormalizeQuestions([]tools.Question{{Question: "Which?", Header: "Pick", Type: tools.QuestionText}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := newTB()
+	b.prompt("ask", "p1", "default")
+	b.assistant("msg_q", llm.Usage{}, toolUse("q", "AskUserQuestion", input))
+	r := tools.QuestionResult(qs, tools.QuestionResponse{Outcome: tools.QuestionSkipped, NewTurn: true})
+	b.result("p1", "q", r.Content[0].Text, false, r.Structured)
+	b.prompt("a different task", "p2", "default")
+	b.assistant("msg_done", llm.Usage{}, llm.TextBlock("done"))
+	evs := replayHistory(b.entries, replayOptions{})
+
+	firstFinish, nextPrompt := -1, -1
+	var results []agentv1.TurnFinished_Result
+	var resolved *agentv1.QuestionResolved
+	for i, ev := range evs {
+		if q := ev.GetQuestionResolved(); q != nil {
+			resolved = q
+		}
+		if u := ev.GetUserMessage(); u != nil {
+			for _, c := range u.GetContent() {
+				if t := c.GetText(); t != nil && strings.Contains(t.GetText(), "a different task") {
+					nextPrompt = i
+				}
+			}
+		}
+		if tf := ev.GetTurnFinished(); tf != nil {
+			if firstFinish < 0 {
+				firstFinish = i
+			}
+			results = append(results, tf.Result)
+		}
+	}
+	if resolved == nil || resolved.Outcome != agentv1.QuestionOutcome_QUESTION_OUTCOME_SKIPPED {
+		t.Fatalf("resolved %+v", resolved)
+	}
+	if len(results) != 2 || results[0] != agentv1.TurnFinished_RESULT_SUCCESS || results[1] != agentv1.TurnFinished_RESULT_SUCCESS {
+		t.Fatalf("turn results %v: %s", results, kinds(evs))
+	}
+	if firstFinish < 0 || nextPrompt < firstFinish {
+		t.Fatalf("new prompt did not start after the skipped turn: %s", kinds(evs))
 	}
 }

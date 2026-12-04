@@ -374,6 +374,20 @@ func (s *Server) Initialize(ctx context.Context, req *connect.Request[agentv1.In
 	}
 	if s.Base.Gateway != nil {
 		if cat, err := s.Base.Gateway.Models(ctx); err == nil {
+			s.mu.Lock()
+			live := make([]*liveSession, 0, len(s.live))
+			for _, ls := range s.live {
+				live = append(live, ls)
+			}
+			s.mu.Unlock()
+			for _, ls := range live {
+				ls.sess.SetCatalog(cat)
+				id := ls.sess.Agent.Model()
+				if m, ok := cat.Find(id); ok {
+					ls.sess.Agent.SetModel(id, m.DisplayName, m.ContextWindow)
+					ls.sess.Agent.SetModelThinking(m.Capabilities.Thinking)
+				}
+			}
 			for _, m := range cat.Models {
 				resp.ModelIds = append(resp.ModelIds, m.ID)
 				resp.Models = append(resp.Models, modelInfo(m))
@@ -845,8 +859,8 @@ func (s *Server) Subscribe(ctx context.Context, req *connect.Request[agentv1.Sub
 
 // deliverNow gets the queued messages read as soon as possible. Running Bash commands move to the background (the
 // model gets the queued_message note) so they are read in this turn right after the tool calls; otherwise the turn
-// is interrupted and they start the next one. An open question keeps waiting: the message stays queued and follows
-// the answer, or becomes it ("answer with message").
+// is interrupted and they start the next one. During a question's automatic skip the graceful turn boundary already
+// delivers the queue next, so NOW must not interrupt and overwrite the skipped result.
 func (ls *liveSession) deliverNow() {
 	if !ls.sess.ToolEnv.Shell.BackgroundRunning(tools.BackgroundQueuedMessage) && !ls.questionPending() {
 		ls.driver.Interrupt()
@@ -927,7 +941,11 @@ func (s *Server) submitMessage(ls *liveSession, req *connect.Request[agentv1.Sen
 	}
 	// Under ls.mu: the queue's copy here is in place before the agent's queue can drain and clear it.
 	ls.mu.Lock()
+	skippedQuestions := ls.skipQuestionsForMessageLocked()
 	queued := ls.driver.Submit(id, content)
+	if len(skippedQuestions) > 0 {
+		ls.sess.Agent.EndTurnAfterTools()
+	}
 	held := false
 	var q []*agentv1.UserMessage
 	if queued {
@@ -938,6 +956,11 @@ func (s *Server) submitMessage(ls *liveSession, req *connect.Request[agentv1.Sen
 	ls.mu.Unlock()
 	if queued {
 		ls.publish(&agentv1.SessionEvent{Event: &agentv1.SessionEvent_QueueChanged{QueueChanged: &agentv1.QueueChanged{Queued: q}}})
+	}
+	for _, p := range skippedQuestions {
+		p.ch <- questionSkippedForMessage()
+	}
+	if queued {
 		if held {
 			ls.saveHeld()
 			if req.Msg.GetDelivery() == agentv1.SendUserMessageRequest_DELIVERY_NOW {
@@ -946,7 +969,9 @@ func (s *Server) submitMessage(ls *liveSession, req *connect.Request[agentv1.Sen
 				ls.pokeUsageWatch()
 			}
 		} else if req.Msg.GetDelivery() == agentv1.SendUserMessageRequest_DELIVERY_NOW {
-			ls.deliverNow()
+			if len(skippedQuestions) == 0 {
+				ls.deliverNow()
+			}
 		} else {
 			// A queued message is read right after the tool calls: a command that keeps it waiting moves to the
 			// background. Quick commands get to finish by themselves.
@@ -1093,8 +1118,8 @@ func (s *Server) SetModel(ctx context.Context, req *connect.Request[agentv1.SetM
 // switchModel moves a session to a model the catalog knows and returns its display name.
 func (s *Server) switchModel(ctx context.Context, ls *liveSession, id string) (string, error) {
 	display, window, thinking := id, 0, false
-	if ls.sess.Catalog != nil {
-		m, ok := ls.sess.Catalog.Find(id)
+	if ls.sess.CatalogSnapshot() != nil {
+		m, ok := ls.sess.CatalogSnapshot().Find(id)
 		if !ok {
 			// A local model detected after the session opened.
 			var err error

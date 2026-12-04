@@ -18,8 +18,8 @@ How to ask:
 The answer:
 - The result lists one entry per question, in order: the chosen labels in `selected`, free text in `other` (or `text` for text questions), or `skipped` when the user left it unanswered. Decide skipped questions yourself and say what you chose.
 - The user may skip the whole card: then make reasonable choices yourself, state them and continue.
-- The user may answer with a chat message instead; the result then carries that message as the free-form answer.
-- Chat messages the user writes while the question is open reach you after the result; take them into account too.
+- The user may explicitly answer with chat messages that were already queued when the card opened; the result then carries those messages as the free-form answer.
+- A new ordinary chat message while the question is open skips the whole card and starts a new turn with that message. Respond to the new message rather than deciding the skipped questions yourself.
 
 If the session has no user attached, the call fails: make a reasonable assumption, say what it is, and continue.
 

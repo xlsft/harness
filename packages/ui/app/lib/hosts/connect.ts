@@ -165,6 +165,7 @@ export function groupView(g: AttemptGroup | undefined): AttemptGroupView {
   return {
     id: g?.id ?? '',
     prompt: g?.prompt ?? '',
+    prompts: g?.prompts ?? [],
     title: g?.title ?? '',
     hostId: g?.hostId ?? '',
     hostName: g?.hostName ?? '',
@@ -219,6 +220,7 @@ export class ConnectHostsApi implements HostsApi {
         hostId: a.hostId,
         count: a.count,
         prompt: a.prompt,
+        prompts: a.prompts ?? [],
         title: a.title,
         repositoryKey: a.repositoryKey,
         baseRef: a.baseRef,

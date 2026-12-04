@@ -54,11 +54,12 @@ type liveSession struct {
 	// published under it, so an older snapshot never follows a newer one.
 	infoMu sync.Mutex
 
-	mu          sync.Mutex
-	status      agentv1.SessionStatus
-	pendingPerm map[string]*pendingPermission
-	pendingQ    map[string]*pendingQuestion
-	pendingPlan map[string]chan planAnswer
+	mu               sync.Mutex
+	status           agentv1.SessionStatus
+	pendingPerm      map[string]*pendingPermission
+	pendingQ         map[string]*pendingQuestion
+	questionAutoSkip bool
+	pendingPlan      map[string]chan planAnswer
 	// pendingAccess are the open access cards of computer use (computeruse.go).
 	pendingAccess map[string]*pendingComputerAccess
 	// pendingReviews are the open review cards of skills drafted from a demo recording (demo.go).
@@ -70,9 +71,7 @@ type liveSession struct {
 	branch         string
 	title          string
 	titleSource    titleSource
-	// titleTurns counts finished turns while the title is provisional;
 	// titleTried is set once the AI title request started.
-	titleTurns int
 	titleTried bool
 	diff       *agentv1.DiffStats
 	// A measurement of diff runs; another was asked for meanwhile (refreshDiffStats).
@@ -285,6 +284,7 @@ func (ls *liveSession) onEvent(e agent.Event) {
 		ls.turnSeq.Add(1)
 		ls.mu.Lock()
 		ls.idleCompacted = false
+		ls.questionAutoSkip = false
 		if u := ls.usageLimit; u.GetWrappedUp() || u.GetInterrupted() {
 			// "Wrapped up" and "interrupted" described the previous turn.
 			u = proto.Clone(u).(*agentv1.UsageLimit)
@@ -296,6 +296,7 @@ func (ls *liveSession) onEvent(e agent.Event) {
 			ls.usage.monitor.TurnContinues()
 		}
 		ls.publish(&agentv1.SessionEvent{Event: &agentv1.SessionEvent_TurnStarted{TurnStarted: &agentv1.TurnStarted{UserMessageUuid: e.UUID, Model: e.Model}}})
+		ls.startTitle()
 	case agent.EventStream:
 		ls.onStream(e.Raw)
 	case agent.EventAssistant:
@@ -430,7 +431,7 @@ func (ls *liveSession) onResult(res agent.TurnResult) {
 		ls.setStatus(agentv1.SessionStatus_SESSION_STATUS_IDLE)
 	}
 	ls.refreshDiffStats()
-	ls.afterTurn()
+	ls.startTitle() // fallback when the prompt carried no usable text
 	ls.reportToParent(res)
 	ls.drainNotes()
 	ls.goalAfterTurn(res)

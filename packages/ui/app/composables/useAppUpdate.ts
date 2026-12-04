@@ -20,12 +20,13 @@ export function useAppUpdate() {
   const { runningWork } = useRunningWork()
   const store = useSessionStore()
 
-  /** The managed policy's maximum client version, as the client merged it; '' when none or unknown. */
-  async function maxVersion() {
+  /** Managed maximum and release channel as the client merged them. */
+  async function updatePolicy() {
     try {
-      return (await store.transport?.getUserPreferences())?.managedPolicy?.maxClientVersion ?? ''
+      const policy = (await store.transport?.getUserPreferences())?.managedPolicy
+      return { maxVersion: policy?.maxClientVersion ?? '', releaseChannel: policy?.releaseChannel || 'stable' }
     } catch {
-      return ''
+      return { maxVersion: '', releaseChannel: 'stable' }
     }
   }
 
@@ -33,7 +34,8 @@ export function useAppUpdate() {
     // Once installed, the next start is what's left; a found update stays until it's acted on.
     if (!isDesktop() || phase.value === 'installing' || phase.value === 'installed') return
     try {
-      const r = await updateCheck(await maxVersion())
+      const policy = await updatePolicy()
+      const r = await updateCheck(policy.maxVersion, policy.releaseChannel)
       current.value = r.current
       unavailable.value = r.state === 'unavailable' ? r.reason : ''
       held.value = r.state === 'held' ? { version: r.version, max: r.max } : { version: '', max: '' }

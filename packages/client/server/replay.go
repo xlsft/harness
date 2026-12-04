@@ -271,6 +271,11 @@ func (r *replayer) user(e session.Entry, at time.Time) {
 	}
 	if len(results) > 0 && r.cur != nil {
 		r.cur.lastResult, r.cur.lastAsst = true, false
+		if sm, _ := e.ToolUseResult.(map[string]any); sm["newTurn"] == true {
+			// A chat message auto-skipped the question and deliberately ended
+			// this turn after its tool result; the message begins the next turn.
+			r.cur.lastResult = false
+		}
 	}
 	if len(other) == 0 || commandNoise(other) {
 		return

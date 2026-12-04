@@ -1,0 +1,91 @@
+// @vitest-environment happy-dom
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import ComposerBox from '~/components/composer/ComposerBox.vue'
+import { tt } from '~/utils/i18n'
+
+const PopoverStub = defineComponent({
+  setup(_, { slots }) {
+    return () => h('div', slots.default?.())
+  }
+})
+
+let wrapper: VueWrapper | undefined
+
+beforeEach(() => {
+  for (const [name, fn] of Object.entries({ ref, computed, watch, nextTick, onMounted, onBeforeUnmount, shallowRef })) vi.stubGlobal(name, fn)
+  vi.stubGlobal('tt', tt)
+  vi.stubGlobal('useNow', () => ref(new Date()))
+  vi.stubGlobal('useDictation', () => ({ state: ref('idle'), levels: ref([]), startedAt: ref(0), start: vi.fn(), stop: vi.fn() }))
+  vi.stubGlobal('useToast', () => ({ add: vi.fn() }))
+  vi.stubGlobal('defineShortcuts', vi.fn())
+  vi.stubGlobal('composerFile', (file: File) => ({ file }))
+  vi.stubGlobal('ResizeObserver', class {
+    observe() {}
+    disconnect() {}
+  })
+})
+
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = undefined
+  vi.unstubAllGlobals()
+})
+
+function mountBox() {
+  wrapper = mount(ComposerBox, {
+    props: {
+      commands: [],
+      suggest: async () => [],
+      placeholder: 'Message agent',
+      cwd: '/tmp',
+      text: '',
+      files: [],
+      suggestion: 'Run the focused tests'
+    },
+    global: {
+      components: { UPopover: PopoverStub },
+      stubs: { HIcon: true, UModal: true, ComposerMenus: true, PaneMenuItem: true, NewDirectoryBrowser: true, AttachmentThumb: true, AttachmentPreview: true },
+      mocks: { tt }
+    }
+  })
+  return wrapper
+}
+
+describe('next-prompt ghost text', () => {
+  it('accepts the suggestion on Tab', async () => {
+    const box = mountBox()
+    expect(box.text()).toContain('Run the focused tests')
+    expect(box.get('textarea').attributes('placeholder')).toBe('')
+    await box.get('textarea').trigger('keydown', { key: 'Tab' })
+    await flushPromises()
+    expect(box.emitted('update:text')?.at(-1)).toEqual(['Run the focused tests'])
+    expect(box.emitted('update:suggestion')?.at(-1)).toEqual([''])
+  })
+
+  it('accepts on ArrowRight and on the right button', async () => {
+    let box = mountBox()
+    await box.get('textarea').trigger('keydown', { key: 'ArrowRight' })
+    expect(box.emitted('update:text')?.at(-1)).toEqual(['Run the focused tests'])
+    box.unmount()
+
+    box = mountBox()
+    await box.get('button[aria-label="Insert suggestion"]').trigger('click')
+    expect(box.emitted('update:text')?.at(-1)).toEqual(['Run the focused tests'])
+    expect(box.emitted('update:suggestion')?.at(-1)).toEqual([''])
+  })
+
+  it('dismisses on Escape and on any input without inserting text', async () => {
+    let box = mountBox()
+    await box.get('textarea').trigger('keydown', { key: 'Escape' })
+    expect(box.emitted('update:suggestion')?.at(-1)).toEqual([''])
+    expect(box.emitted('update:text')).toBeUndefined()
+    box.unmount()
+
+    box = mountBox()
+    await box.get('textarea').setValue('another prompt')
+    expect(box.emitted('update:suggestion')?.at(-1)).toEqual([''])
+    expect(box.emitted('update:text')?.at(-1)).toEqual(['another prompt'])
+  })
+})

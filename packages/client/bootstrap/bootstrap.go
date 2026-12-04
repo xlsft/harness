@@ -150,6 +150,9 @@ type Options struct {
 	Unattended bool
 	// AutoCompactPct overrides the auto-compaction threshold (0 = default).
 	AutoCompactPct float64
+	// Set from synced settings; main agents and their subagents share the same attribution policy.
+	NoContribution    bool
+	AttributionCommit string
 	// NoSync disables the server sync client (settings, memory and transcripts then come from local
 	// files only). HARNESS_NO_SYNC=1 has the same effect.
 	NoSync bool
@@ -208,6 +211,7 @@ type Session struct {
 	Cwd         string
 	Model       string
 	Catalog     *llm.Catalog
+	catalogMu   sync.RWMutex
 	Bundle      *prompts.Bundle
 	Agent       *agent.Agent
 	Permissions *permissions.Engine
@@ -422,6 +426,23 @@ func FileHistoryDir(sessionID string) string {
 	return filepath.Join(config.Home(), "file-history", sessionID)
 }
 
+// applyAutoCompactPreference resolves the synced threshold before the same option goes to the main agent and its
+// subagents. An explicit option or the environment still wins; the agent parses the environment override itself.
+func applyAutoCompactPreference(o *Options, st *settings.Settings) {
+	if o.AutoCompactPct > 0 || os.Getenv("HARNESS_AUTOCOMPACT_PCT") != "" || st == nil || st.AutoCompactPct <= 0 {
+		return
+	}
+	o.AutoCompactPct = float64(st.AutoCompactPct) / 100
+}
+
+func applyAttributionPreference(o *Options, st *settings.Settings) {
+	o.NoContribution = st != nil && !st.Contribution
+	o.AttributionCommit = ""
+	if st != nil && st.Attribution.Commit != nil {
+		o.AttributionCommit = *st.Attribution.Commit
+	}
+}
+
 // Open builds a session.
 func Open(ctx context.Context, o Options) (*Session, error) {
 	log := o.Logger
@@ -569,6 +590,8 @@ func Open(ctx context.Context, o Options) (*Session, error) {
 	st, settingsSources := loadSettings(ctx, o, cwd, s.Trusted, docs, log)
 	s.Settings = st
 	applySettingsEnv(st)
+	applyAutoCompactPreference(&o, st)
+	applyAttributionPreference(&o, st)
 	if st != nil {
 		if o.Model == "" {
 			o.Model = st.Model
@@ -602,7 +625,7 @@ func Open(ctx context.Context, o Options) (*Session, error) {
 	if err != nil {
 		log.Warn("model catalog unavailable", "err", err)
 	}
-	s.Catalog = catalog
+	s.SetCatalog(catalog)
 	s.Model = o.Model
 	if s.Model == "" {
 		s.Model = conv.Model
@@ -843,7 +866,7 @@ func Open(ctx context.Context, o Options) (*Session, error) {
 	s.Agent = agent.New(agent.Config{
 		Gateway: gw, Bundle: s.Bundle, Tools: s.Tools, ToolEnv: s.ToolEnv,
 		Permissions: s.Permissions, Modes: s.Permissions, Transcript: s.Transcript, FileHistory: s.FileHistory,
-		Model: s.Model, ModelDisplayName: info.DisplayName, MaxTokens: maxTokens, ContextWindow: info.ContextWindow,
+		Model: s.Model, ModelDisplayName: info.DisplayName, MaxTokens: maxTokens, ContextWindow: info.ContextWindow, AttributionCommit: o.AttributionCommit, NoContribution: o.NoContribution,
 		ThinkingCapable: info.Capabilities.Thinking,
 		AutoCompactPct:  o.AutoCompactPct,
 		RefreshBundle:   func(ctx context.Context) (*prompts.Bundle, error) { return loader.Get(ctx, model) },
@@ -878,7 +901,7 @@ func Open(ctx context.Context, o Options) (*Session, error) {
 		},
 		LeadEnv: s.ToolEnv, Tools: s.Tools, DisabledTools: disabled, ExtraTools: s.extraTools(useBrowser), Deferral: s.Deferral,
 		Permissions: s.Permissions, Mode: func() string { return string(s.Permissions.Mode()) }, AddWorkDir: s.Permissions.AddWorkDir,
-		Vars: env.Vars(), ProjectContext: projectContext, MCPInstructions: s.mcpInstructions(), AutoCompactPct: o.AutoCompactPct, UsageMonitor: o.UsageMonitor, Skills: s.skillSource(), Hooks: s.Hooks,
+		Vars: env.Vars(), ProjectContext: projectContext, MCPInstructions: s.mcpInstructions(), AutoCompactPct: o.AutoCompactPct, AttributionCommit: o.AttributionCommit, NoContribution: o.NoContribution, UsageMonitor: o.UsageMonitor, Skills: s.skillSource(), Hooks: s.Hooks,
 		CustomTypes: append(append(append([]subagent.Type(nil), o.Agents...), subagent.LoadDefinitionsOver(s.syncedAgents(), subagent.DefinitionDirs(config.Home(), cwd, s.Trusted))...), pluginAgents(cwd, s.Trusted)...),
 		AgentHooks:  s.agentHooks, Logger: log,
 		ModeAllowed: s.Permissions.ModeAllowed, AgentMCP: s.agentMCP(o, log), SkillText: s.agentSkillText,

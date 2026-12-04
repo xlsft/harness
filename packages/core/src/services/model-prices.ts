@@ -11,7 +11,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { ensureDb, getDb, schema } from "../db/index.ts";
 import { config } from "../env.ts";
-import { discoverModels, listsItsPrices } from "./discovery.ts";
+import { applyModelMetadata, discoverModels, listsItsPrices } from "./discovery.ts";
 import { priceSetByHand, type HeldPriceChange, type ModelPricing, type PriceSource } from "./models.ts";
 import { catalogPriceOf, fetchCatalogSnapshot, loadCatalogSnapshot } from "./price-catalog.ts";
 import { billingOf, presetOf, presetPriceOf } from "./presets.ts";
@@ -182,7 +182,8 @@ async function refresh(): Promise<PriceRefresh> {
     message = "The price catalog is off on this server";
   } else {
     try {
-      await fetchCatalogSnapshot();
+      const snapshot = await fetchCatalogSnapshot();
+      await applyModelMetadata({ snapshot });
       ok = true;
       message = "Prices refreshed";
     } catch (err) {

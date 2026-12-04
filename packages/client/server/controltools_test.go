@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	agentv1 "github.com/xlsft/harness/packages/client/gen/harness/agent/v1"
+	llmv1 "github.com/xlsft/harness/packages/client/gen/harness/llm/v1"
 	syncv1 "github.com/xlsft/harness/packages/client/gen/harness/sync/v1"
 	fg "github.com/xlsft/harness/packages/client/internal/fakegateway"
 	"github.com/xlsft/harness/packages/client/llm"
@@ -288,6 +289,34 @@ func TestSessionSetModelSwitchesFromTheNextRequest(t *testing.T) {
 	}
 	if !strings.Contains(notices(evs), "session_model_changed") || h.info(sid).Model != "other-model" {
 		t.Fatalf("notices %q model %q", notices(evs), h.info(sid).Model)
+	}
+}
+
+func TestInitializeRefreshesOpenSessionCatalog(t *testing.T) {
+	h := startHarness(t, fg.Sequence(), nil)
+	sid, ch := h.create(&agentv1.CreateSessionRequest{Model: "fake-model"})
+	h.gw.Models = append(h.gw.Models, "new-model")
+	h.gw.Capabilities = map[string]*llmv1.Capabilities{"fake-model": {Thinking: true}, "new-model": {Thinking: true}}
+	init, err := h.client.Initialize(h.ctx, connect.NewRequest(&agentv1.InitializeRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range init.Msg.Models {
+		if m.Id == "fake-model" && !m.Thinking {
+			t.Fatal("Initialize did not report the new thinking capability")
+		}
+	}
+	_, _ = h.runTurn(sid, ch, allowOnce)
+	if _, err := h.client.SetModel(h.ctx, connect.NewRequest(&agentv1.SetModelRequest{SessionId: sid, Model: "new-model"})); err != nil {
+		t.Fatalf("new model after Initialize: %v", err)
+	}
+	_, _ = h.runTurn(sid, ch, allowOnce)
+	reqs := h.gw.Requests()
+	if len(reqs) != 2 || reqs[0].Thinking == nil || reqs[1].Thinking == nil {
+		t.Fatalf("thinking was not refreshed: first=%v second=%v", reqs[0].Thinking, reqs[1].Thinking)
+	}
+	if reqs[1].Model != "new-model" || h.info(sid).Model != "new-model" {
+		t.Fatalf("model was not switched without reopening: %q / %q", reqs[1].Model, h.info(sid).Model)
 	}
 }
 

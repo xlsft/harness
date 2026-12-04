@@ -241,4 +241,8 @@ func TestReminderVars(t *testing.T) {
 			t.Fatalf("fallback lacks %s", ph)
 		}
 	}
+	// WrapUp belongs to the limit only: the reminder is what licenses it.
+	if !strings.Contains(WrapUpFallback, "call WrapUp once") {
+		t.Fatalf("fallback does not ask for WrapUp: %s", WrapUpFallback)
+	}
 }

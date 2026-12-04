@@ -35,6 +35,11 @@ async function openMoved() {
 // An attempt of a best-of-N group: its number, its last test result, and the way to the comparison.
 const attempt = computed(() => props.session.meta.attempt)
 const attemptsView = useAttemptsView()
+async function openAttempts() {
+  if (!attempt.value) return
+  attemptsView.value = attempt.value.groupId
+  await navigateTo(`/attempts?group=${encodeURIComponent(attempt.value.groupId)}`)
+}
 </script>
 
 <template>
@@ -67,7 +72,7 @@ const attemptsView = useAttemptsView()
     <button
       type="button"
       class="ml-auto text-accent"
-      @click="attemptsView = attempt.groupId"
+      @click="openAttempts"
     >
       {{ tt('Compare attempts') }}
     </button>

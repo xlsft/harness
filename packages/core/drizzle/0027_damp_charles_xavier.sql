@@ -1,0 +1,1 @@
+ALTER TABLE "attempt_group" ADD COLUMN "prompts" jsonb DEFAULT '[]'::jsonb NOT NULL;

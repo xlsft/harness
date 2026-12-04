@@ -3557,8 +3557,10 @@ type AttemptGroup struct {
 	KeptIndex int32      `protobuf:"varint,16,opt,name=kept_index,json=keptIndex,proto3" json:"kept_index,omitempty"`
 	Attempts  []*Attempt `protobuf:"bytes,17,rep,name=attempts,proto3" json:"attempts,omitempty"`
 	// RFC 3339, UTC.
-	CreatedAt     string `protobuf:"bytes,18,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     string `protobuf:"bytes,19,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	CreatedAt string `protobuf:"bytes,18,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt string `protobuf:"bytes,19,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// One optimized prompt per attempt index; legacy groups use prompt for every attempt.
+	Prompts       []string `protobuf:"bytes,20,rep,name=prompts,proto3" json:"prompts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3726,6 +3728,13 @@ func (x *AttemptGroup) GetUpdatedAt() string {
 	return ""
 }
 
+func (x *AttemptGroup) GetPrompts() []string {
+	if x != nil {
+		return x.Prompts
+	}
+	return nil
+}
+
 type StartAttemptsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Empty: local worktrees of the calling client.
@@ -3748,8 +3757,10 @@ type StartAttemptsRequest struct {
 	// Local groups: the folder.
 	Cwd            string `protobuf:"bytes,13,opt,name=cwd,proto3" json:"cwd,omitempty"`
 	IdempotencyKey string `protobuf:"bytes,14,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Optional optimized variants, exactly count entries. Empty: repeat prompt.
+	Prompts       []string `protobuf:"bytes,15,rep,name=prompts,proto3" json:"prompts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *StartAttemptsRequest) Reset() {
@@ -3878,6 +3889,13 @@ func (x *StartAttemptsRequest) GetIdempotencyKey() string {
 		return x.IdempotencyKey
 	}
 	return ""
+}
+
+func (x *StartAttemptsRequest) GetPrompts() []string {
+	if x != nil {
+		return x.Prompts
+	}
+	return nil
 }
 
 type StartAttemptsResponse struct {
@@ -6054,7 +6072,7 @@ const file_harness_relay_v1_hosts_proto_rawDesc = "" +
 	"\x05check\x18\a \x01(\v2\x1e.harness.agent.v1.AttemptCheckR\x05check\x12\x12\n" +
 	"\x04kept\x18\b \x01(\bR\x04kept\x12\x1d\n" +
 	"\n" +
-	"updated_at\x18\t \x01(\tR\tupdatedAt\"\xf6\x04\n" +
+	"updated_at\x18\t \x01(\tR\tupdatedAt\"\x90\x05\n" +
 	"\fAttemptGroup\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06prompt\x18\x02 \x01(\tR\x06prompt\x12\x14\n" +
@@ -6079,7 +6097,8 @@ const file_harness_relay_v1_hosts_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x12 \x01(\tR\tcreatedAt\x12\x1d\n" +
 	"\n" +
-	"updated_at\x18\x13 \x01(\tR\tupdatedAt\"\xdf\x03\n" +
+	"updated_at\x18\x13 \x01(\tR\tupdatedAt\x12\x18\n" +
+	"\aprompts\x18\x14 \x03(\tR\aprompts\"\xf9\x03\n" +
 	"\x14StartAttemptsRequest\x12\x17\n" +
 	"\ahost_id\x18\x01 \x01(\tR\x06hostId\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x05R\x05count\x12\x16\n" +
@@ -6096,7 +6115,8 @@ const file_harness_relay_v1_hosts_proto_rawDesc = "" +
 	"\n" +
 	"budget_usd\x18\f \x01(\x01R\tbudgetUsd\x12\x10\n" +
 	"\x03cwd\x18\r \x01(\tR\x03cwd\x12'\n" +
-	"\x0fidempotency_key\x18\x0e \x01(\tR\x0eidempotencyKey\"M\n" +
+	"\x0fidempotency_key\x18\x0e \x01(\tR\x0eidempotencyKey\x12\x18\n" +
+	"\aprompts\x18\x0f \x03(\tR\aprompts\"M\n" +
 	"\x15StartAttemptsResponse\x124\n" +
 	"\x05group\x18\x01 \x01(\v2\x1e.harness.relay.v1.AttemptGroupR\x05group\"(\n" +
 	"\x16GetAttemptGroupRequest\x12\x0e\n" +

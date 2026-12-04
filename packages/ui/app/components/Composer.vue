@@ -111,14 +111,37 @@ watch(() => store.draftFiles[id.value], (back) => {
 const multiline = computed(() => text.value.includes('\n'))
 const uploading = computed(() => files.value.filter(f => f.progress !== undefined && f.progress < 100).length)
 
-const model = computed(() => props.session.meta.engine === 'harness' ? store.models.find(m => m.id === props.session.meta.model) : undefined)
+const onAgent = computed(() => props.session.meta.engine !== 'harness')
+const model = computed(() => onAgent.value ? undefined : store.models.find(m => m.id === props.session.meta.model))
+const modelUnavailable = computed(() => !onAgent.value && !store.models.some(m => m.id === props.session.meta.model && !m.offline))
+const noModels = computed(() => !onAgent.value && !store.models.some(m => !m.offline))
+const nextPrompt = ref('')
+let nextPromptVersion = 0
+// One auxiliary request per idle/session change. A new turn, session, or any edit invalidates the answer; a failed
+// request simply leaves no suggestion and never becomes a chat error or another turn.
+watch([id, status, onAgent, modelUnavailable], async ([sid, st, agent, unavailable]) => {
+  const version = ++nextPromptVersion
+  nextPrompt.value = ''
+  if (props.preset || agent || unavailable || st !== 'idle' || text.value.trim()) return
+  const draft = text.value
+  try {
+    const suggestion = await store.suggestNextPrompt(sid)
+    if (version === nextPromptVersion && id.value === sid && status.value === 'idle' && text.value === draft && !text.value.trim()) nextPrompt.value = suggestion
+  } catch { /* no suggestion this time */ }
+}, { immediate: true })
+watch(text, () => {
+  nextPromptVersion++
+  nextPrompt.value = ''
+})
+onBeforeUnmount(() => {
+  nextPromptVersion++
+})
 const contextPct = computed(() => {
   const agent = props.session.meta.acp
   return Math.round(((Number(agent?.contextUsedTokens ?? 0) || props.session.contextTokens) / (Number(agent?.contextWindowTokens ?? 0) || model.value?.contextWindow || 200_000)) * 100)
 })
 
 // A session on an ACP agent runs its own commands, and has no MCP prompts of ours.
-const onAgent = computed(() => props.session.meta.engine !== 'harness')
 // MCP prompts come from the client (ListMcpCommands) and are read again when a server says its list changed.
 const mcpCommands = ref<MenuOption[]>([])
 watch([id, () => props.session.mcpListVersion, onAgent], async () => {
@@ -148,6 +171,7 @@ const suggest = computed(() => {
 const placeholder = computed(() => {
   if (planMode.value && !busy.value) return 'Describe what to plan. Nothing will be changed.'
   if (queue.value.length) return `${queue.value.length} queued · type to add another`
+  if (props.session.pendingQuestion) return 'Type a new message to skip the question'
   if (busy.value) return 'Type to queue a message for after this turn'
   return hasShell.value ? 'Message agent · / commands · @ files · $ shell' : 'Message agent · / commands · @ files'
 })
@@ -160,6 +184,7 @@ const hint = computed<Hint>(() => {
   if (uploading.value) return [{ text: `waiting for ${uploading.value} upload${uploading.value > 1 ? 's' : ''}` }]
   if (multiline.value) return [{ keys: 'shift+enter', text: 'new line' }]
   if (planMode.value) return [{ keys: 'shift+tab', text: 'cycle mode' }]
+  if (props.session.pendingQuestion) return [{ keys: 'enter', text: 'skip question and send' }]
   if (busy.value || queue.value.length) return [{ keys: 'meta+enter', text: 'queues a message' }]
   if (contextPct.value >= 90) return [{ keys: 'enter', text: 'send' }, { keys: 'meta+enter', text: 'queue for later' }]
   return [{ keys: 'enter', text: 'send' }, { keys: 'meta+enter', text: 'queue' }]
@@ -167,7 +192,7 @@ const hint = computed<Hint>(() => {
 
 async function submit() {
   const body = text.value
-  if ((!body.trim() && (mode.value !== 'normal' || !files.value.length)) || ended.value) return
+  if ((!body.trim() && (mode.value !== 'normal' || !files.value.length)) || ended.value || modelUnavailable.value) return
   error.value = ''
   if (mode.value !== 'normal') {
     const route = composerRoute(mode.value, body, memoryTarget.value)
@@ -229,6 +254,7 @@ function retry() {
     v-model:text="text"
     v-model:mode="mode"
     v-model:files="files"
+    v-model:suggestion="nextPrompt"
     :commands="commands"
     :suggest="suggest"
     :placeholder="placeholder"
@@ -268,7 +294,7 @@ function retry() {
     </template>
 
     <template
-      v-if="offline || ended"
+      v-if="offline || ended || modelUnavailable"
       #instead
     >
       <div
@@ -288,7 +314,7 @@ function retry() {
 
       <!-- ended / read-only -->
       <div
-        v-else
+        v-else-if="ended"
         class="flex min-h-11 items-center gap-2 border border-default px-2.5 text-muted"
       >
         <HIcon name="lock" />
@@ -298,6 +324,23 @@ function retry() {
           size="sm"
         >
           {{ tt('Fork to continue') }}
+        </HBtn>
+      </div>
+
+      <div
+        v-else
+        role="alert"
+        aria-disabled="true"
+        class="flex min-h-11 items-center gap-2 border border-bad px-2.5 text-bad"
+      >
+        <HIcon name="alert" />
+        <span class="flex-1">{{ noModels ? tt('No models are available. Connect a provider or enable a model to continue.') : tt('This session\'s model is unavailable. Choose another model to continue.') }}</span>
+        <HBtn
+          v-if="noModels"
+          size="sm"
+          @click="store.quietly(store.refreshModels())"
+        >
+          {{ tt('Check again') }}
         </HBtn>
       </div>
     </template>

@@ -70,15 +70,19 @@ if [[ "$image" == true ]]; then
 fi
 
 if [[ "$keep_latest" != true ]]; then
-  node -e '
-    const fs = require("fs"), path = require("path")
-    const [file, base, tag, outFile] = process.argv.slice(1)
-    const latest = JSON.parse(fs.readFileSync(file, "utf8"))
-    for (const p of Object.values(latest.platforms || {})) {
-      p.url = `${base}/${encodeURIComponent(tag)}/${path.posix.basename(new URL(p.url).pathname)}`
-    }
-    fs.writeFileSync(outFile, JSON.stringify(latest, null, 2) + "\n")
-  ' "$rel/latest.json" "$base" "$tag" "$out/latest.json"
+  for metadata in latest.json stable.json prerelease.json; do
+    [[ -f "$rel/$metadata" ]] || continue
+    node -e '
+      const fs = require("fs"), path = require("path")
+      const [file, base, fallbackTag, outFile] = process.argv.slice(1)
+      const latest = JSON.parse(fs.readFileSync(file, "utf8"))
+      const tag = `v${String(latest.version).replace(/^v/, "")}` || fallbackTag
+      for (const p of Object.values(latest.platforms || {})) {
+        p.url = `${base}/${encodeURIComponent(tag)}/${path.posix.basename(new URL(p.url).pathname)}`
+      }
+      fs.writeFileSync(outFile, JSON.stringify(latest, null, 2) + "\n")
+    ' "$rel/$metadata" "$base" "$tag" "$out/$metadata"
+  done
 fi
 [[ -f "$out/latest.json" ]] || echo "no $out/latest.json yet: updates find nothing until a release is added without --keep-latest" >&2
 

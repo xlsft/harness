@@ -93,7 +93,7 @@ async function answer(accept: boolean) {
       v-if="suggested"
       class="border-t border-default px-3 py-[7px] text-[12px] text-muted"
     >
-      {{ tt('Sessions that work on a separate copy of this project start without its dependencies installed. Accepting writes {0} and runs these steps now and in every new copy: installed folders are copied from this folder where the disk allows it cheaply, the rest come from the package manager\'s cache. No copy is linked to another.', [item.configPath]) }}
+      {{ tt('Sessions that work in a worktree of this project start without its dependencies installed. Accepting writes {0} and runs these steps now and in every new worktree: installed folders are copied from this folder where the disk allows it cheaply, the rest come from the package manager\'s cache. No worktree is linked to another.', [item.configPath]) }}
     </p>
     <p
       v-if="item.error"

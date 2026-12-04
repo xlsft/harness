@@ -169,18 +169,18 @@ func (s *Session) warnAll(warnings []string) {
 // ResolveModel finds a model of the catalog by what a person or a frontmatter calls it: its id, its display name, or a
 // part of either that only it has. ambiguous reports several candidates.
 func (s *Session) ResolveModel(query string) (m llm.Model, ok, ambiguous bool) {
-	if s.Catalog == nil {
+	if s.CatalogSnapshot() == nil {
 		return llm.Model{}, false, false
 	}
 	q := strings.ToLower(strings.TrimSpace(query))
 	if q == "" {
 		return llm.Model{}, false, false
 	}
-	if m, ok := s.Catalog.Find(query); ok {
+	if m, ok := s.CatalogSnapshot().Find(query); ok {
 		return m, true, false
 	}
 	var partial []llm.Model
-	for _, c := range s.Catalog.Models {
+	for _, c := range s.CatalogSnapshot().Models {
 		id, name := strings.ToLower(c.ID), strings.ToLower(c.DisplayName)
 		if id == q || name == q {
 			return c, true, false
@@ -215,8 +215,8 @@ func (s *Session) skillActivation(sk skills.Skill, args, toolUseID string, env *
 	use := session.SkillUse{Name: sk.Name, Kind: string(sk.Kind), Source: sk.Source, Args: args, ToolUseID: toolUseID, AllowedTools: sk.AllowedTools}
 	act := &agent.SkillActivation{}
 	model, known := llm.Model{}, false
-	if s.Catalog != nil {
-		model, known = s.Catalog.Find(s.Agent.Model())
+	if s.CatalogSnapshot() != nil {
+		model, known = s.CatalogSnapshot().Find(s.Agent.Model())
 	}
 	if sk.Model != "" {
 		if m, ok, _ := s.ResolveModel(sk.Model); ok {

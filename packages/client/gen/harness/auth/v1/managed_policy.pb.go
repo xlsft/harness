@@ -99,8 +99,11 @@ type ManagedPolicy struct {
 	// HARNESS_MIN_CLIENT_VERSION, which refuses older clients outright and which a release never sets.
 	MinClientVersion string `protobuf:"bytes,270,opt,name=min_client_version,json=minClientVersion,proto3" json:"min_client_version,omitempty"`
 	MaxClientVersion string `protobuf:"bytes,271,opt,name=max_client_version,json=maxClientVersion,proto3" json:"max_client_version,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// releaseChannel: "stable" (default, never offers a suffix/RC release) or "prerelease" (newest semver release,
+	// including RCs). Applies to the desktop updater and harness-client selfupdate.
+	ReleaseChannel string `protobuf:"bytes,272,opt,name=release_channel,json=releaseChannel,proto3" json:"release_channel,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ManagedPolicy) Reset() {
@@ -399,6 +402,13 @@ func (x *ManagedPolicy) GetMaxClientVersion() string {
 	return ""
 }
 
+func (x *ManagedPolicy) GetReleaseChannel() string {
+	if x != nil {
+		return x.ReleaseChannel
+	}
+	return ""
+}
+
 type GetManagedPolicyRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -657,7 +667,7 @@ var File_harness_auth_v1_managed_policy_proto protoreflect.FileDescriptor
 
 const file_harness_auth_v1_managed_policy_proto_rawDesc = "" +
 	"\n" +
-	"$harness/auth/v1/managed_policy.proto\x12\x0fharness.auth.v1\"\x91\x0f\n" +
+	"$harness/auth/v1/managed_policy.proto\x12\x0fharness.auth.v1\"\xbb\x0f\n" +
 	"\rManagedPolicy\x12\x1f\n" +
 	"\vallow_rules\x18\x01 \x03(\tR\n" +
 	"allowRules\x12\x1b\n" +
@@ -699,7 +709,8 @@ const file_harness_auth_v1_managed_policy_proto_rawDesc = "" +
 	"\x1bcloud_max_sessions_per_user\x18\xc5\x03 \x01(\x05R\x17cloudMaxSessionsPerUser\x12?\n" +
 	"\x1ccloud_max_sessions_per_group\x18\xc6\x03 \x01(\x05R\x18cloudMaxSessionsPerGroup\x12-\n" +
 	"\x12min_client_version\x18\x8e\x02 \x01(\tR\x10minClientVersion\x12-\n" +
-	"\x12max_client_version\x18\x8f\x02 \x01(\tR\x10maxClientVersionB\x16\n" +
+	"\x12max_client_version\x18\x8f\x02 \x01(\tR\x10maxClientVersion\x12(\n" +
+	"\x0frelease_channel\x18\x90\x02 \x01(\tR\x0ereleaseChannelB\x16\n" +
 	"\x14_defer_builtin_tools\"\x19\n" +
 	"\x17GetManagedPolicyRequest\"\xee\x01\n" +
 	"\x18GetManagedPolicyResponse\x126\n" +

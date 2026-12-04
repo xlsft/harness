@@ -568,6 +568,8 @@ message AttemptGroup {
   // RFC 3339, UTC.
   string created_at = 18;
   string updated_at = 19;
+  // One optimized prompt per attempt index; legacy groups use prompt for every attempt.
+  repeated string prompts = 20;
 }
 
 message StartAttemptsRequest {
@@ -591,6 +593,8 @@ message StartAttemptsRequest {
   // Local groups: the folder.
   string cwd = 13;
   string idempotency_key = 14;
+  // Optional optimized variants, exactly count entries. Empty: repeat prompt.
+  repeated string prompts = 15;
 }
 
 message StartAttemptsResponse {

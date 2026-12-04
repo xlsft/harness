@@ -9,5 +9,5 @@ Returns the contents of a file on the local machine. It can read any file on the
 - A Jupyter notebook (.ipynb) comes back as its cells, each with its id, index, type, source and outputs; `offset` and `limit` then count cells, not lines. Images in outputs are named, not shown.
 - An empty file returns a notice saying it is empty.
 - It reads files only. To list a directory, use Glob or `ls` through Bash.
-- When you need several files, read them in parallel in one response.
+- When you need several known files, use MultiRead for one batch with the same window. Use parallel Read calls when files need different windows or different tools.
 - You must read a file before you change it with Edit or NotebookEdit or overwrite it with Write. DocumentEdit needs a read with DocumentRead.

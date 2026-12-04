@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSessionState, sessionMeta } from '~/lib/session/reducer'
 import { MockTransport } from '~/lib/transport/mock'
+import { MODELS } from '~/lib/transport/scenario'
 import type { SessionPatch } from '~/lib/transport/types'
 import { useSessionStore } from '~/stores/sessions'
 
@@ -103,6 +104,97 @@ describe('session user state', () => {
     store.open('s-client-loop')
     await waitFor(() => !store.sessions['s-client-loop']!.meta.unread)
     expect(calls.at(-1)).toEqual({ id: 's-client-loop', patch: { unread: false } })
+  })
+})
+
+describe('unavailable session models', () => {
+  let ctx: Awaited<ReturnType<typeof setup>>
+  beforeEach(async () => {
+    ctx = await setup()
+    ctx.store.models = MODELS.map(m => ({ ...m }))
+  })
+
+  it('leaves an available model alone and synchronizes the default when opening a missing one', async () => {
+    const { store, transport } = ctx
+    const setModel = vi.spyOn(transport, 'setModel')
+    await store.reconcileModel('s-proto')
+    expect(setModel).not.toHaveBeenCalled()
+
+    store.sessions['s-proto']!.meta.model = 'removed-model'
+    store.defaultModel = 'gpt-6.1-sol'
+    store.open('s-proto')
+    await waitFor(() => store.sessions['s-proto']!.meta.model === 'gpt-6.1-sol')
+    expect(setModel).toHaveBeenCalledWith('s-proto', 'gpt-6.1-sol', undefined)
+    expect((await transport.listSessions()).find(s => s.id === 's-proto')?.model).toBe('gpt-6.1-sol')
+  })
+
+  it('uses the first online model when the current and default models are offline', async () => {
+    const { store, transport } = ctx
+    store.sessions['s-proto']!.meta.model = 'offline-current'
+    store.defaultModel = 'offline-default'
+    store.models = [
+      { id: 'offline-current', provider: 'local', contextWindow: 0, price: '', offline: true },
+      { id: 'offline-default', provider: 'local', contextWindow: 0, price: '', offline: true },
+      { id: 'first-online', provider: 'server', contextWindow: 0, price: '' },
+      { id: 'second-online', provider: 'server', contextWindow: 0, price: '' }
+    ]
+    const setModel = vi.spyOn(transport, 'setModel')
+    await store.reconcileModel('s-proto')
+    expect(store.sessions['s-proto']!.meta.model).toBe('first-online')
+    expect(setModel).toHaveBeenCalledWith('s-proto', 'first-online', undefined)
+  })
+
+  it('rolls a rejected fallback back to the unavailable session model', async () => {
+    const { store, transport } = ctx
+    store.sessions['s-proto']!.meta.model = 'removed-model'
+    store.defaultModel = 'gpt-6.1-sol'
+    vi.spyOn(transport, 'setModel').mockRejectedValue(new Error('model switch refused'))
+    await store.reconcileModel('s-proto')
+    expect(store.sessions['s-proto']!.meta.model).toBe('removed-model')
+    expect(store.error).toBe('model switch refused')
+  })
+
+  it('keeps a later manual choice when an earlier model switch is rejected', async () => {
+    const { store, transport } = ctx
+    let refuse!: (err: Error) => void
+    const setModel = vi.spyOn(transport, 'setModel')
+      .mockImplementationOnce(() => new Promise<void>((_, reject) => { refuse = reject }))
+      .mockResolvedValueOnce()
+    const earlier = store.setModel('s-proto', 'gpt-6.1-sol')
+    await store.setModel('s-proto', 'qwen3-coder')
+    refuse(new Error('first switch refused'))
+    await earlier
+    expect(store.sessions['s-proto']!.meta.model).toBe('qwen3-coder')
+    expect(setModel).toHaveBeenCalledTimes(2)
+  })
+
+  it('does nothing with an empty catalog and recovers when refresh finds a model', async () => {
+    const { store, transport } = ctx
+    const id = 's-proto'
+    store.currentId = id
+    store.sessions[id]!.meta.model = 'removed-model'
+    store.models = []
+    store.defaultModel = 'new-default'
+    const setModel = vi.spyOn(transport, 'setModel')
+    transport.listModels = async () => []
+    await store.refreshModels()
+    expect(setModel).not.toHaveBeenCalled()
+    expect(store.sessions[id]!.meta.model).toBe('removed-model')
+
+    transport.listModels = async () => [{ id: 'new-default', provider: 'server', contextWindow: 0, price: '' }]
+    await store.refreshModels()
+    expect(setModel).toHaveBeenCalledWith(id, 'new-default', undefined)
+    expect(store.sessions[id]!.meta.model).toBe('new-default')
+  })
+
+  it('never applies the server catalog fallback to an ACP session', async () => {
+    const { store, transport } = ctx
+    const id = await store.createSession({ cwd: '/tmp/p', engine: 'acp:codex-acp' })
+    store.sessions[id]!.meta.model = 'agent-model-not-in-server-catalog'
+    const setModel = vi.spyOn(transport, 'setModel')
+    await store.reconcileModel(id)
+    expect(setModel).not.toHaveBeenCalled()
+    expect(store.sessions[id]!.meta.model).toBe('agent-model-not-in-server-catalog')
   })
 })
 

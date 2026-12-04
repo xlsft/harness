@@ -1,8 +1,8 @@
 /**
- * The model price catalog: a public document of what models cost (models.dev by default, HARNESS_MODEL_PRICES_URL to
- * change it, HARNESS_MODEL_PRICES=off for none), fetched through the SSRF guard. Of its 6 MB only the prices of the
- * catalog providers some preset maps to are kept (presets.ts PRICE_CATALOG_PROVIDERS), in the `setting` table, so a
- * restart or an offline server keeps working. services/model-prices.ts decides what they do to a model.
+ * The public model catalog (models.dev by default, HARNESS_MODEL_PRICES_URL to change it, HARNESS_MODEL_PRICES=off for none),
+ * fetched through the SSRF guard. Only mapped providers' prices and metadata are kept in the `setting` table, so a restart or
+ * an offline server keeps working. Prices follow services/model-prices.ts; limits, modalities and effort values fill missing
+ * model metadata during discovery.
  *
  * Document: { "<provider>": { "models": { "<model>": { "cost": { input, output, cache_read, cache_write, tiers: [...] } } } } },
  * USD per 1M tokens. A price has to be right as a whole or it is left out: a model is stored as null when it has no price
@@ -13,8 +13,8 @@ import { eq } from "drizzle-orm";
 import { ensureDb, getDb, schema } from "../db/index.ts";
 import { config, DEFAULT_MODEL_PRICES_URL } from "../env.ts";
 import { guardedFetch } from "../lib/ssrf.ts";
-import type { ModelPricing } from "./models.ts";
-import { catalogProviderOf, PRICE_CATALOG_PROVIDERS } from "./presets.ts";
+import type { ListedCapabilities, ModelPricing } from "./models.ts";
+import { catalogProviderOf, METADATA_CATALOG_PROVIDERS, presetOf, PRICE_CATALOG_PROVIDERS } from "./presets.ts";
 
 const SETTING_KEY = "model_price_catalog";
 /** The document is about 6 MB; anything far past that is not it. */
@@ -23,15 +23,26 @@ const MAX_DOCUMENT_BYTES = 64 * 1024 * 1024;
 /** By model; null: the catalog knows the model and gives no price harness can use. */
 type CatalogModels = Record<string, ModelPricing | null>;
 
+export interface CatalogModelMetadata {
+  context_window?: number;
+  max_output_tokens?: number;
+  capabilities?: ListedCapabilities;
+}
+
+type CatalogMetadata = Record<string, CatalogModelMetadata>;
+
 export interface CatalogSnapshot {
   /** RFC 3339. */
   fetched_at: string;
   /** By catalog provider. */
   prices: Record<string, CatalogModels>;
+  /** By catalog provider. Optional in snapshots written before metadata was kept. */
+  metadata?: Record<string, CatalogMetadata>;
 }
 
 export interface ParsedCatalog {
   prices: Record<string, CatalogModels>;
+  metadata: Record<string, CatalogMetadata>;
   /** Models with a cost that was not used, and why. */
   left_out: { provider: string; model: string; reason: string }[];
 }
@@ -73,22 +84,53 @@ export function parseCost(cost: unknown): { pricing: ModelPricing } | { reason: 
   return { pricing: { ...base, long_context: { above_tokens: t.tier.size, ...prices } } };
 }
 
-/** The prices a document holds for the mapped catalog providers. Throws on a document that holds none: it is not the catalog. */
+/** Model metadata as the external document reports it. Missing fields stay missing, never a guessed false. */
+function metadataOf(m: Record<string, unknown>): CatalogModelMetadata {
+  const out: CatalogModelMetadata = {};
+  const limit = isObject(m.limit) ? m.limit : {};
+  const context = isPositive(limit.context) ? limit.context : isPositive(limit.input) ? limit.input : undefined;
+  const output = isPositive(limit.output) ? limit.output : undefined;
+  if (context) out.context_window = Math.floor(context);
+  if (output) out.max_output_tokens = Math.floor(output);
+
+  const capabilities: ListedCapabilities = {};
+  if (m.reasoning === true) capabilities.thinking = true;
+  const input = isObject(m.modalities) && Array.isArray(m.modalities.input) ? m.modalities.input : [];
+  if (input.includes("image")) capabilities.images = true;
+  if (input.includes("pdf") || input.includes("file")) capabilities.pdf = true;
+  const options = Array.isArray(m.reasoning_options) ? m.reasoning_options : [];
+  const efforts = options.find((o) => isObject(o) && o.type === "effort" && Array.isArray(o.values))?.values;
+  if (efforts) {
+    const levels = ["low", "medium", "high", "xhigh", "max"].filter((level) => efforts.includes(level));
+    if (levels.length) capabilities.effort = levels as ListedCapabilities["effort"];
+  }
+  if (Object.keys(capabilities).length) out.capabilities = capabilities;
+  return out;
+}
+
+/** The catalog document: prices only for price-mapped providers, metadata only for metadata-mapped ones. */
 export function parseCatalog(doc: unknown): ParsedCatalog {
   if (!isObject(doc)) throw new Error("not an object");
-  const parsed: ParsedCatalog = { prices: {}, left_out: [] };
+  const parsed: ParsedCatalog = { prices: {}, metadata: {}, left_out: [] };
   let priced = 0;
-  for (const provider of new Set(Object.values(PRICE_CATALOG_PROVIDERS))) {
+  const priceProviders = new Set(Object.values(PRICE_CATALOG_PROVIDERS));
+  const metadataProviders = new Set(Object.values(METADATA_CATALOG_PROVIDERS));
+  for (const provider of new Set([...priceProviders, ...metadataProviders])) {
     const entry = doc[provider];
     if (!isObject(entry) || !isObject(entry.models)) continue;
     const models: CatalogModels = {};
+    const metadata: CatalogMetadata = {};
     for (const [model, m] of Object.entries(entry.models)) {
-      const r = parseCost(isObject(m) ? m.cost : undefined);
+      if (!isObject(m)) continue;
+      if (metadataProviders.has(provider)) metadata[model] = metadataOf(m);
+      if (!priceProviders.has(provider)) continue;
+      const r = parseCost(m.cost);
       if ("pricing" in r) priced++;
       else if (r.reason !== "no cost") parsed.left_out.push({ provider, model, reason: r.reason });
       models[model] = "pricing" in r ? r.pricing : null;
     }
-    parsed.prices[provider] = models;
+    if (priceProviders.has(provider)) parsed.prices[provider] = models;
+    if (metadataProviders.has(provider)) parsed.metadata[provider] = metadata;
   }
   if (!priced) throw new Error("no prices for any known provider");
   return parsed;
@@ -97,7 +139,9 @@ export function parseCatalog(doc: unknown): ParsedCatalog {
 const DATED = /-20\d{2}(?:(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])|-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))$/;
 
 /** A model's price: its id exactly, else the one model that is the same but for a dated suffix (-20250929, -2025-09-29). */
-export function matchCatalogModel(models: CatalogModels, upstreamModel: string): ModelPricing | undefined {
+export function matchCatalogModel(models: CatalogModels, upstreamModel: string): ModelPricing | undefined;
+export function matchCatalogModel<T>(models: Record<string, T>, upstreamModel: string): T | undefined;
+export function matchCatalogModel<T>(models: Record<string, T>, upstreamModel: string): T | undefined {
   if (Object.hasOwn(models, upstreamModel)) return models[upstreamModel] ?? undefined;
   const base = upstreamModel.replace(DATED, "");
   const same = Object.keys(models).filter((id) => id.replace(DATED, "") === base);
@@ -131,6 +175,20 @@ export function catalogPriceOf(
   return models && matchCatalogModel(models, upstreamModel);
 }
 
+/** What the snapshot says about a model's limits and capabilities, independently of its price mapping. */
+export function catalogMetadataOf(
+  snapshot: CatalogSnapshot | undefined,
+  row: { presetId: string | null; kind: string; type: string; baseUrl: string },
+  upstreamModel: string,
+): CatalogModelMetadata | undefined {
+  const presetId = presetOf(row)?.id;
+  const provider = presetId && Object.hasOwn(METADATA_CATALOG_PROVIDERS, presetId) ? METADATA_CATALOG_PROVIDERS[presetId] : undefined;
+  const models = provider ? snapshot?.metadata?.[provider] : undefined;
+  // Bedrock's curated aliases prefix the upstream Anthropic id with `anthropic.`.
+  const catalogId = presetId === "bedrock" ? upstreamModel.replace(/^anthropic\./, "") : upstreamModel;
+  return models && matchCatalogModel(models, catalogId);
+}
+
 async function readDocument(url: string): Promise<unknown> {
   const res = await guardedFetch(url, {
     method: "GET",
@@ -154,15 +212,20 @@ async function readDocument(url: string): Promise<unknown> {
 }
 
 /**
- * Fetches the catalog and stores its prices. Throws on any failure, a bad document included, with the stored snapshot
- * untouched. A provider that the new document lacks keeps its last prices.
+ * Fetches the catalog and stores its prices and metadata. Throws on any failure, a bad document included, with the stored
+ * snapshot untouched. A provider that the new document lacks keeps its last values.
  */
 export async function fetchCatalogSnapshot(): Promise<CatalogSnapshot> {
-  const { prices, left_out } = parseCatalog(await readDocument(config().modelPricesUrl));
+  const { prices, metadata, left_out } = parseCatalog(await readDocument(config().modelPricesUrl));
   // A model with a cost of 0 is nothing to report; one with a price harness cannot bill is.
   const unbillable = left_out.filter((m) => m.reason !== "no price");
   if (unbillable.length) console.log(`[harness] model price catalog: left out ${unbillable.map((m) => `${m.provider}/${m.model}: ${m.reason}`).join("; ")}`);
-  const snapshot: CatalogSnapshot = { fetched_at: new Date().toISOString(), prices: { ...(await storedSnapshot())?.prices, ...prices } };
+  const previous = await storedSnapshot();
+  const snapshot: CatalogSnapshot = {
+    fetched_at: new Date().toISOString(),
+    prices: { ...previous?.prices, ...prices },
+    metadata: { ...previous?.metadata, ...metadata },
+  };
   await getDb()
     .insert(schema.setting)
     .values({ key: SETTING_KEY, value: snapshot, updatedAt: new Date() })

@@ -85,10 +85,12 @@ type Config struct {
 	Vars           map[string]string
 	ProjectContext string
 	// MCPInstructions returns what MCP servers offer the model (nil: nothing).
-	MCPInstructions func() string
-	AutoCompactPct  float64
-	UsageMonitor    agent.UsageMonitor
-	Skills          agent.SkillSource
+	MCPInstructions   func() string
+	AutoCompactPct    float64
+	AttributionCommit string
+	NoContribution    bool
+	UsageMonitor      agent.UsageMonitor
+	Skills            agent.SkillSource
 	// Hooks is the session's hook engine (agent.Config.Hooks; may be nil).
 	Hooks *hooks.Engine
 	// CustomTypes are the types loaded from definitions (LoadDefinitions).
@@ -344,12 +346,13 @@ type Manager struct {
 	// lead is the session's main agent (Attach).
 	lead *agent.Agent
 
-	mu      sync.Mutex
-	subs    map[string]*sub
-	order   []*sub
-	queue   []*sub
-	running int
-	closed  bool
+	mu        sync.Mutex
+	catalogMu sync.RWMutex
+	subs      map[string]*sub
+	order     []*sub
+	queue     []*sub
+	running   int
+	closed    bool
 	// maxDepth and maxRunning are the limits as last read (refreshLimits).
 	maxDepth, maxRunning int
 	// reviveMu orders rebuilding agents of an earlier run of the client.
@@ -364,6 +367,19 @@ var _ tools.Agents = (*Manager)(nil)
 func New(cfg Config) *Manager {
 	ctx, stop := context.WithCancel(context.Background())
 	return &Manager{cfg: cfg, ctx: ctx, stop: stop, subs: map[string]*sub{}, maxDepth: settings.DefaultSubagentMaxDepth, maxRunning: settings.DefaultSubagentMaxRunning}
+}
+
+// SetCatalog publishes the models future subagents use. Running agents keep the metadata of their current turn.
+func (m *Manager) SetCatalog(catalog *llm.Catalog) {
+	m.catalogMu.Lock()
+	m.cfg.Catalog = catalog
+	m.catalogMu.Unlock()
+}
+
+func (m *Manager) catalogSnapshot() *llm.Catalog {
+	m.catalogMu.RLock()
+	defer m.catalogMu.RUnlock()
+	return m.cfg.Catalog
 }
 
 // refreshLimits reads the limits again and returns the depth limit.
@@ -502,17 +518,18 @@ func (m *Manager) resolveModel(want string) (string, error) {
 	if want == "" {
 		return m.lead.Model(), nil
 	}
-	if m.cfg.Catalog == nil {
+	cat := m.catalogSnapshot()
+	if cat == nil {
 		return want, nil
 	}
-	if _, ok := m.cfg.Catalog.Find(want); ok {
+	if _, ok := cat.Find(want); ok {
 		return want, nil
 	}
-	if id := m.cfg.Catalog.Slots[want]; id != "" {
+	if id := cat.Slots[want]; id != "" {
 		return id, nil
 	}
-	ids := make([]string, 0, len(m.cfg.Catalog.Models))
-	for _, c := range m.cfg.Catalog.Models {
+	ids := make([]string, 0, len(cat.Models))
+	for _, c := range cat.Models {
 		ids = append(ids, c.ID)
 	}
 	return "", fmt.Errorf("unknown model %q; available: %s", want, strings.Join(ids, ", "))
@@ -830,7 +847,7 @@ func (m *Manager) build(ctx context.Context, a *sub, t Type, entries []session.E
 	if t.Effort != "" {
 		effort = t.Effort
 	}
-	if info, ok := m.cfg.Catalog.Find(model); ok {
+	if info, ok := m.catalogSnapshot().Find(model); ok {
 		display, contextWindow, thinking = info.DisplayName, info.ContextWindow, info.Capabilities.Thinking
 		if info.MaxOutputTokens > 0 && info.MaxOutputTokens < maxTokens {
 			maxTokens = info.MaxOutputTokens
@@ -867,7 +884,7 @@ func (m *Manager) build(ctx context.Context, a *sub, t Type, entries []session.E
 		Permissions: &checker{m: m, id: id, name: a.info.Name, readOnly: a.readOnly, mode: a.mode},
 		MaxTurns:    t.MaxTurns,
 		Transcript:  writer,
-		Model:       model, ModelDisplayName: display, MaxTokens: maxTokens, ContextWindow: contextWindow, ThinkingCapable: thinking,
+		Model:       model, ModelDisplayName: display, MaxTokens: maxTokens, ContextWindow: contextWindow, ThinkingCapable: thinking, AttributionCommit: m.cfg.AttributionCommit, NoContribution: m.cfg.NoContribution,
 		AutoCompactPct: m.cfg.AutoCompactPct,
 		RefreshBundle:  func(ctx context.Context) (*prompts.Bundle, error) { return m.cfg.Bundle(ctx, model) },
 		Effort:         effort, SessionID: m.cfg.SessionID, RequestClass: "subagent", AgentID: id,

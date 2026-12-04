@@ -56,6 +56,15 @@ export interface ModelPriceView {
   cacheWrite?: number
 }
 
+export interface ProviderCredentialView {
+  id: string
+  label: string
+  hint: string
+  enabled: boolean
+  priority: number
+  status: 'active' | 'standby' | 'disabled'
+}
+
 export interface ProviderView {
   id: string
   scope: ProviderScopeName
@@ -68,6 +77,7 @@ export interface ProviderView {
   // Keys are write-only: only whether one is set, and its last characters.
   keySet: boolean
   keyHint: string
+  credentials?: ProviderCredentialView[]
   headerNames: string[]
   enabled: boolean
   allowPrivateNetwork: boolean
@@ -281,6 +291,9 @@ export interface ProvidersApi {
   list(): Promise<ProviderList>
   create(draft: ProviderDraft): Promise<ProviderView>
   update(id: string, patch: ProviderPatch): Promise<ProviderView>
+  addCredential(id: string, apiKey: string, label?: string): Promise<ProviderView>
+  updateCredential(id: string, credentialId: string, patch: { apiKey?: string, label?: string, enabled?: boolean, priority?: number }): Promise<ProviderView>
+  deleteCredential(id: string, credentialId: string): Promise<ProviderView>
   remove(id: string): Promise<void>
   discover(id: string): Promise<ModelCandidateView[]>
   test(id: string): Promise<TestResult>

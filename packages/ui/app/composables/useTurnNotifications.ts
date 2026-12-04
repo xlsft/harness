@@ -1,21 +1,25 @@
 // System notifications when a session needs you and you are not looking: a turn finished, a turn stopped
 // with an error, or the agent waits for input (a permission, a question, a plan). Nothing is sent while the
-// window has focus, and a session notifies at most once per COOLDOWN_MS.
+// window has focus, and a session notifies at most once per COOLDOWN_MS. Each notification carries its own
+// sound (lib/session/notificationSound.ts); a provider limit that turns serious gets one without a banner.
 import { notify } from '~/lib/desktop'
+import { limitSound, turnSound } from '~/lib/session/notificationSound'
+import { playSound } from '~/lib/sound'
 import type { SessionState } from '~/lib/session/types'
 
 const COOLDOWN_MS = 30_000
+const LIMIT_COOLDOWN_MS = 10 * 60_000
 
 export function useTurnNotifications() {
   const store = useSessionStore()
   const last: Record<string, number> = {}
+  const lastLimit: Record<string, number> = {}
 
   watch(() => store.sessionList.map(s => [s.meta.id, s.meta.status] as const), (now, before) => {
     const prev = new Map(before ?? [])
     for (const [id, status] of now) {
       const was = prev.get(id)
       if (!store.deviceSettings.notifications || !was || was === status || document.hasFocus()) continue
-      const s = store.sessions[id] as SessionState
       const body = status === 'needs_input'
         ? 'Needs your input'
         : was === 'working' && status === 'idle'
@@ -23,7 +27,20 @@ export function useTurnNotifications() {
           : was === 'working' && status === 'error' ? 'Stopped with an error' : ''
       if (!body || Date.now() - (last[id] ?? 0) < COOLDOWN_MS) continue
       last[id] = Date.now()
-      notify(s.meta.title || 'xlsft`s harness', body).catch(() => {})
+      const s = store.sessions[id] as SessionState
+      notify(s.meta.title || 'xlsft`s harness', body, turnSound(was, status) ?? undefined).catch(() => {})
+    }
+  })
+
+  watch(() => store.sessionList.map(s => [s.meta.id, s.usageLimit?.state ?? ''] as const), (now, before) => {
+    const prev = new Map(before ?? [])
+    for (const [id, state] of now) {
+      const was = prev.get(id)
+      if (!store.deviceSettings.notifications || !was || document.hasFocus()) continue
+      const sound = limitSound(was, state)
+      if (!sound || Date.now() - (lastLimit[id] ?? 0) < LIMIT_COOLDOWN_MS) continue
+      lastLimit[id] = Date.now()
+      playSound(sound)
     }
   })
 }

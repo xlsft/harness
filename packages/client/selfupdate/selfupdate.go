@@ -42,6 +42,9 @@ type Updater struct {
 	Repo string // owner/name
 	// Mirror, when set, replaces GitHub: <Mirror>/latest.json names the newest release, and its files are in
 	// <Mirror>/<tag>/ (scripts/release/offline-bundle.sh lays it out). What is verified, and against which key, is the same.
+	// Channel is "stable" (default) or "prerelease". Both read signed-release channel metadata; legacy latest
+	// endpoints are a compatibility fallback and are never allowed to put an RC on stable.
+	Channel   string
 	Mirror    string
 	PublicKey string
 	HTTP      *http.Client
@@ -54,12 +57,53 @@ func ArchiveName(version, goos, goarch string) string {
 	return fmt.Sprintf("%s_%s_%s_%s.tar.gz", binaryName, strings.TrimPrefix(version, "v"), goos, goarch)
 }
 
-// LatestTag returns the tag of the newest stable release: the web site's releases/latest redirect, which never points at
-// a draft or a pre-release and, unlike the API, has no hourly limit.
+// LatestTag returns the newest tag in the managed channel from channel-aware release metadata. Older mirrors and
+// releases are read through their legacy latest endpoint, but stable still refuses an RC there.
 func (u Updater) LatestTag(ctx context.Context) (string, error) {
+	name := "stable.json"
+	if u.Channel == "prerelease" {
+		name = "prerelease.json"
+	}
+	metadata := u.Web + "/" + u.Repo + "/releases/latest/download/" + name
+	if u.Mirror != "" {
+		metadata = u.mirrorBase() + "/" + name
+	}
+	if b, err := u.fetch(ctx, metadata, maxSumsSize); err == nil {
+		tag, err := metadataTag(b)
+		if err != nil {
+			return "", fmt.Errorf("release metadata %s: %w", name, err)
+		}
+		return tag, validChannel(tag, u.Channel)
+	}
 	if u.Mirror != "" {
 		return u.mirrorLatest(ctx)
 	}
+	return u.legacyLatest(ctx)
+}
+
+func metadataTag(b []byte) (string, error) {
+	var latest struct {
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal(b, &latest); err != nil {
+		return "", err
+	}
+	tag := "v" + strings.TrimPrefix(latest.Version, "v")
+	if _, ok := parseVersion(tag); !ok {
+		return "", fmt.Errorf("names %q, not a version", latest.Version)
+	}
+	return tag, nil
+}
+
+func validChannel(tag, channel string) error {
+	v, _ := parseVersion(tag)
+	if channel != "prerelease" && v.pre != "" {
+		return fmt.Errorf("stable update metadata names prerelease %s", tag)
+	}
+	return nil
+}
+
+func (u Updater) legacyLatest(ctx context.Context) (string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodHead, u.Web+"/"+u.Repo+"/releases/latest", nil)
 	if err != nil {
 		return "", err
@@ -87,7 +131,7 @@ func (u Updater) LatestTag(ctx context.Context) (string, error) {
 	if _, ok := parseVersion(tag); !ok {
 		return "", fmt.Errorf("GitHub: release tag %q is not a version", tag)
 	}
-	return tag, nil
+	return tag, validChannel(tag, u.Channel)
 }
 
 // ReleaseURL is the page of a release, for people.
@@ -114,17 +158,11 @@ func (u Updater) mirrorLatest(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("update mirror: %w", err)
 	}
-	var latest struct {
-		Version string `json:"version"`
-	}
-	if err := json.Unmarshal(b, &latest); err != nil {
+	tag, err := metadataTag(b)
+	if err != nil {
 		return "", fmt.Errorf("update mirror: latest.json: %w", err)
 	}
-	tag := "v" + strings.TrimPrefix(latest.Version, "v")
-	if _, ok := parseVersion(tag); !ok {
-		return "", fmt.Errorf("update mirror: latest.json names %q, not a version", latest.Version)
-	}
-	return tag, nil
+	return tag, validChannel(tag, u.Channel)
 }
 
 // Install downloads the release for this platform, verifies it, and replaces the binary at exe. On any error the

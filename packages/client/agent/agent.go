@@ -236,7 +236,11 @@ type Config struct {
 
 	Model            string
 	ModelDisplayName string
-	MaxTokens        int
+	// AttributionCommit is repository policy (attribution.commit), always kept. NoContribution disables generated
+	// model/product and GitHub co-author lines on top of it; the zero value keeps contribution on.
+	AttributionCommit string
+	NoContribution    bool
+	MaxTokens         int
 	// MaxTurns limits tool-use round trips per turn; 0 = unlimited.
 	MaxTurns int
 	// MaxBudgetUSD stops the run before the next model request once it has spent this much (headless --max-budget-usd);
@@ -258,7 +262,7 @@ type Config struct {
 	// ContextWindow of the model in tokens (0 disables auto-compaction).
 	ContextWindow int
 	// AutoCompactPct is the share of the context window that triggers
-	// auto-compaction (default 0.92, env HARNESS_AUTOCOMPACT_PCT).
+	// auto-compaction (default 0.95, env HARNESS_AUTOCOMPACT_PCT).
 	AutoCompactPct float64
 	// TodoNudgeRounds is how many tool rounds without TodoWrite trigger the
 	// todo_nudge reminder (default 10).
@@ -374,10 +378,11 @@ type Agent struct {
 	skills skillState
 	// hook state (hooks.go): the gate the first turn waits at while SessionStart runs, whether SubagentStart has run, and
 	// what a handler's continue false said during the running turn.
-	startGates  []<-chan struct{}
-	agentHooked bool
-	halted      bool
-	haltReason  string
+	startGates    []<-chan struct{}
+	agentHooked   bool
+	halted        bool
+	haltReason    string
+	endAfterTools bool
 	// stopContinues counts the times Stop hooks sent the running turn back to work.
 	stopContinues int
 }
@@ -703,6 +708,22 @@ func (a *Agent) Busy() bool {
 	return a.cancel != nil
 }
 
+// EndTurnAfterTools ends the running turn successfully once the current tool
+// results are recorded, leaving queued messages for the next turn.
+func (a *Agent) EndTurnAfterTools() {
+	a.mu.Lock()
+	a.endAfterTools = true
+	a.mu.Unlock()
+}
+
+func (a *Agent) takeEndAfterTools() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	end := a.endAfterTools
+	a.endAfterTools = false
+	return end
+}
+
 // Interrupt cancels the running turn: in-flight tools are killed and the
 // conversation records the interrupt marker.
 func (a *Agent) Interrupt() {
@@ -1007,18 +1028,21 @@ func (a *Agent) RunTurnWithIDs(parent context.Context, input []llm.ContentBlock,
 			}
 		}
 		a.noteToolRound(uses)
+		endAfterTools := a.takeEndAfterTools()
 		var tail []llm.ContentBlock
 		var tailIDs []string
 		tail = append(tail, comments...)
 		if interrupted {
 			tail = append(tail, llm.TextBlock(a.interruptedText()))
-		} else if q, ids := a.DrainQueueIDs(); len(q) > 0 {
-			if a.submitHook(ctx, q, ids, false) {
-				a.acceptMessageSkills(ids)
-				tail = append(tail, q...)
-				tailIDs = ids
-			} else {
-				a.dropSkillsOfMessages(ids)
+		} else if !endAfterTools {
+			if q, ids := a.DrainQueueIDs(); len(q) > 0 {
+				if a.submitHook(ctx, q, ids, false) {
+					a.acceptMessageSkills(ids)
+					tail = append(tail, q...)
+					tailIDs = ids
+				} else {
+					a.dropSkillsOfMessages(ids)
+				}
 			}
 		}
 		if len(tail) > 0 {
@@ -1033,8 +1057,20 @@ func (a *Agent) RunTurnWithIDs(parent context.Context, input []llm.ContentBlock,
 			res.Subtype, res.IsError, res.Interrupted = SubtypeErrorDuringExecution, true, true
 			return finish()
 		}
+		if endAfterTools {
+			res.Subtype = SubtypeSuccess
+			return finish()
+		}
 		if a.takeHalt() {
 			res.Subtype = SubtypeSuccess
+			return finish()
+		}
+		if len(tail) == 0 && endsWithPendingTaskOutput(msg, uses, outcomes) {
+			if a.stopHookContinues(ctx, &stopHookActive, msg.Text(), maxTurns, &toolTurns) {
+				continue
+			}
+			res.Subtype = SubtypeSuccess
+			res.Result = msg.Text()
 			return finish()
 		}
 		if maxTurns > 0 && toolTurns >= maxTurns {
@@ -1043,6 +1079,21 @@ func (a *Agent) RunTurnWithIDs(parent context.Context, input []llm.ContentBlock,
 			return finish()
 		}
 	}
+}
+
+// endsWithPendingTaskOutput reports whether the visible answer can finish now: the last tool waited on a background
+// task that is still running, whose completion reminder will start the next turn. A finished task does not qualify:
+// its reminder is suppressed, so the current turn must continue to handle the result.
+func endsWithPendingTaskOutput(msg llm.Message, uses []llm.ContentBlock, outcomes []outcome) bool {
+	if strings.TrimSpace(msg.Text()) == "" || len(uses) == 0 || len(outcomes) != len(uses) {
+		return false
+	}
+	last := len(uses) - 1
+	if uses[last].Name != "TaskOutput" {
+		return false
+	}
+	result, ok := outcomes[last].structured.(map[string]any)
+	return ok && result["waited"] == true && result["status"] == "running"
 }
 
 func preview(blocks []llm.ContentBlock) string {
@@ -1275,6 +1326,9 @@ func (a *Agent) systemBlocks(model, display string) []llm.SystemBlock {
 	if a.cfg.AppendSystemPrompt != "" {
 		blocks = append(blocks, llm.SystemBlock{Type: "text", Text: a.cfg.AppendSystemPrompt})
 	}
+	if attribution := commitAttribution(a.cfg.AttributionCommit, display, a.cfg.NoContribution); attribution != "" {
+		blocks = append(blocks, llm.SystemBlock{Type: "text", Text: "<attribution>\nWhen you create a git commit, end its message with these lines exactly:\n" + attribution + "\n</attribution>"})
+	}
 	return blocks
 }
 
@@ -1491,10 +1545,29 @@ func (a *Agent) executeTools(ctx context.Context, uses []llm.ContentBlock, ratio
 				continue
 			}
 			if a.cfg.Skills != nil {
-				a.cfg.Skills.NoteFile(req.FilePath)
+				if len(hinted.FilePaths) > 0 {
+					for _, p := range hinted.FilePaths {
+						a.cfg.Skills.NoteFile(p)
+					}
+				} else {
+					a.cfg.Skills.NoteFile(req.FilePath)
+				}
 			}
-			d := a.cfg.Permissions.Check(ctx, req)
-			if d.ResolvedBy == "hook" && len(d.UpdatedInput) > 0 {
+			var d permissions.Decision
+			if len(hinted.FilePaths) > 0 {
+				for _, p := range hinted.FilePaths {
+					pathReq := req
+					pathReq.FilePath = p
+					pathReq.Input, _ = json.Marshal(map[string]string{"file_path": p})
+					d = a.cfg.Permissions.Check(ctx, pathReq)
+					if d.Behavior != permissions.Allow {
+						break
+					}
+				}
+			} else {
+				d = a.cfg.Permissions.Check(ctx, req)
+			}
+			if d.ResolvedBy == "hook" && len(d.UpdatedInput) > 0 && len(hinted.FilePaths) == 0 {
 				// A PermissionRequest hook rewrote the input: the rules judge what will really run, and a deny rule stands.
 				u.Input = d.UpdatedInput
 				uses[idx].Input = d.UpdatedInput
@@ -1528,6 +1601,10 @@ func (a *Agent) executeTools(ctx context.Context, uses []llm.ContentBlock, ratio
 			}
 			in := u.Input
 			if len(d.UpdatedInput) > 0 {
+				if len(hinted.FilePaths) > 0 {
+					setResult(idx, tools.ErrorResult("The approval changed a path, which MultiRead cannot apply. Approve the original paths, then call it again."), "")
+					continue
+				}
 				if hinted.CheckAs != "" {
 					// The approver saw (and may have edited) the input of the other tool, not of this call.
 					if !sameCheckedInput(req.Input, d.UpdatedInput) {

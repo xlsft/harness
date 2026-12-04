@@ -1,8 +1,8 @@
 // Delivery state of the user's messages and the actions under each one (copy, rewind, fork, cancel, send now).
 //
 // A message the user typed goes through:
-// - queued: waiting in the client's queue (QueueChanged: sent while a turn runs or a question waits, or behind other
-//   messages);
+// - queued: waiting in the client's queue (QueueChanged: sent while a turn runs, or behind other messages); a
+//   message sent while a question waits also skips that question and starts the next turn after its tool result;
 // - held: waiting in the client's queue because the provider is out of usage: it goes out by itself when the limit
 //   resets or the session moves to a model of a provider that is fine; Send now tries at once;
 // - sending: the SendUserMessage call is in flight;

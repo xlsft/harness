@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -39,6 +40,19 @@ func lastJSON(t *testing.T, out string) map[string]any {
 		t.Fatalf("last line %q: %v", lines[len(lines)-1], err)
 	}
 	return m
+}
+
+// disableContribution turns off the generated commit attribution for a session, which bootstrap reads from
+// settings rather than from Options.
+func disableContribution(t *testing.T, base bootstrap.Options) {
+	t.Helper()
+	dir := filepath.Join(base.Cwd, ".harness")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(`{"contribution": false}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func requestText(r *llm.Request) string {
@@ -107,6 +121,7 @@ func TestSystemPromptFlags(t *testing.T) {
 	srv, base := headlessBase(t, nil)
 	base.SystemPrompt = "You only speak in haiku."
 	base.AppendSystemPrompt = "Never mention frogs."
+	disableContribution(t, base)
 	var out, errb bytes.Buffer
 	if code := sdk.Run(context.Background(), sdk.Options{Bootstrap: base, Prompt: "hi", OutputFormat: "text", Stdout: &out, Stderr: &errb}); code != 0 {
 		t.Fatalf("code %d %s", code, errb.String())
@@ -120,6 +135,7 @@ func TestSystemPromptFlags(t *testing.T) {
 func TestAppendSystemPromptKeepsTheBundle(t *testing.T) {
 	srv, base := headlessBase(t, nil)
 	base.AppendSystemPrompt = "Never mention frogs."
+	disableContribution(t, base)
 	var out, errb bytes.Buffer
 	if code := sdk.Run(context.Background(), sdk.Options{Bootstrap: base, Prompt: "hi", OutputFormat: "text", Stdout: &out, Stderr: &errb}); code != 0 {
 		t.Fatalf("code %d %s", code, errb.String())

@@ -3,6 +3,7 @@
 // with the shell, then asks it for the sidecar's endpoint (lib/desktop.ts).
 import { agentEndpoint, authStatus, guardQuit, isDesktop } from '~/lib/desktop'
 import { ideHost } from '~/lib/ide'
+import { primeSounds } from '~/lib/sound'
 import { ConnectTransport } from '~/lib/transport'
 import { browserClientEndpoint, forgetClientEndpoint } from '~/lib/web/endpoint'
 
@@ -13,9 +14,12 @@ useSeoMeta({
 
 const store = useSessionStore()
 const desktop = isDesktop()
+const dev = import.meta.dev
 useTurnNotifications()
 useUserNotifications()
 useDeviceSettings()
+// Browsers keep audio locked until the user interacts: decode the notification sounds on the first gesture.
+onMounted(primeSounds)
 useScreenReader().start()
 useHead({ htmlAttrs: { lang: currentLocale() } })
 const config = useRuntimeConfig()
@@ -102,6 +106,15 @@ if (desktop) {
 
 <template>
   <UApp :tooltip="{ delayDuration: 500 }">
+    <div
+      v-if="desktop && dev"
+      aria-hidden="true"
+      class="pointer-events-none fixed inset-0 z-[100] rounded-[26px] border border-warn"
+    />
+    <DevBuildBadge
+      v-if="desktop"
+      class="pointer-events-none fixed top-[12px] left-[88px] z-50"
+    />
     <DesktopSignIn
       v-if="phase === 'signin'"
       :error="signInError"
@@ -126,7 +139,6 @@ if (desktop) {
       <SettingsModal />
       <SearchModal />
       <MoveSessionDialog />
-      <AttemptsView />
     </template>
   </UApp>
 </template>

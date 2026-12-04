@@ -32,6 +32,8 @@ func Compare(a, b string) (c int, ok bool) {
 // An empty or unreadable bound is no bound.
 type Bounds struct {
 	Min, Max string
+	// Channel is the managed release channel; empty means stable.
+	Channel string
 }
 
 // Set reports whether there is any bound.

@@ -69,7 +69,7 @@ const SERVER_ONLY: Section[] = ['account', 'usage', 'models', 'images', 'hosts',
 const KEYWORDS: Record<Section, string> = {
   usage: 'tokens cost spend money statistics chart',
   appearance: 'theme light dark mode system colours',
-  sessions: 'permission modes ask auto plan bypass new sessions worktree separate copy defaults compact idle compaction context',
+  sessions: 'permission modes ask auto plan bypass new sessions worktree defaults compact idle compaction context',
   sandbox: 'sandbox seatbelt restrict commands bash write paths network hosts proxy allowlist localhost',
   codehosts: 'code hosting github gitlab vcs code host pull request merge request pr connect app oauth gh glab webhook',
   trackers: 'youtrack jira linear github gitlab yandex kaiten issues issue tracker provider connection token oauth board',
@@ -211,12 +211,12 @@ const notifications = computed({
         </p>
         <div class="set-row">
           <div class="set-label">
-            <span>{{ tt('Separate copy') }}</span>
+            <span>{{ tt('Worktree') }}</span>
             <span class="set-desc">{{ tt('Each new session works on its own copy of the repository, on a new branch, so your folder stays as it is. (It uses a git worktree.)') }}</span>
           </div>
           <HToggle
             v-model="worktree"
-            :label="tt('Separate copy by default')"
+            :label="tt('Worktree by default')"
           />
         </div>
         <div class="set-row">

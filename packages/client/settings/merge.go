@@ -49,6 +49,10 @@ func (s *Settings) parse(src Source, data []byte) *layer {
 		s.problem(src, "autoCompactWindow", "must be positive")
 		l.autoCompactWindow = nil
 	}
+	if l.autoCompactPct = s.integer(src, raw, KeyAutoCompactPct); l.autoCompactPct != nil && !ValidAutoCompactPct(*l.autoCompactPct) {
+		s.problem(src, KeyAutoCompactPct, "must be 25, 50, 75 or 95")
+		l.autoCompactPct = nil
+	}
 	if l.cleanupPeriodDays = s.integer(src, raw, "cleanupPeriodDays"); l.cleanupPeriodDays != nil && *l.cleanupPeriodDays < 0 {
 		s.problem(src, "cleanupPeriodDays", "must not be negative")
 		l.cleanupPeriodDays = nil
@@ -56,6 +60,7 @@ func (s *Settings) parse(src Source, data []byte) *layer {
 	l.includeGit = s.boolean(src, raw, "includeGitInstructions")
 	l.interruptReply = s.boolean(src, raw, "interruptReply")
 	l.compactIdle = s.boolean(src, raw, KeyCompactIdleSessions)
+	l.contribution = s.boolean(src, raw, KeyContribution)
 	l.autoMemory = s.boolean(src, raw, KeyAutoMemoryEnabled)
 	l.deferTools = s.boolean(src, raw, KeyDeferBuiltinTools)
 	l.lspEnabled = s.boolean(src, raw, KeyLSPEnabled)
@@ -322,6 +327,9 @@ func (s *Settings) merge(layers []*layer, cwd, home string) {
 		if l.autoCompactWindow != nil {
 			s.AutoCompactWindow = *l.autoCompactWindow
 		}
+		if l.autoCompactPct != nil {
+			s.AutoCompactPct = *l.autoCompactPct
+		}
 		if l.cleanupPeriodDays != nil {
 			s.CleanupPeriodDays = *l.cleanupPeriodDays
 		}
@@ -333,6 +341,9 @@ func (s *Settings) merge(layers []*layer, cwd, home string) {
 		}
 		if l.compactIdle != nil {
 			s.CompactIdleSessions = *l.compactIdle
+		}
+		if l.contribution != nil {
+			s.Contribution = *l.contribution
 		}
 		if l.deferTools != nil {
 			s.DeferBuiltinTools = *l.deferTools

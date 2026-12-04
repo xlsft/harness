@@ -110,6 +110,9 @@ type QuestionResponse struct {
 	Answers []QuestionAnswer
 	// Message is the content of the chat message(s) for QuestionMessage.
 	Message []llm.ContentBlock
+	// NewTurn marks an automatic skip caused by a new chat message. That
+	// message is delivered as the next turn, not as an answer to the card.
+	NewTurn bool
 }
 
 // MessageText returns the text of Message.
@@ -349,7 +352,12 @@ func QuestionResult(qs []Question, resp QuestionResponse) Result {
 	var r Result
 	switch resp.Outcome {
 	case QuestionSkipped:
-		r = TextResult("The user skipped your questions without answering. Decide yourself: pick sensible defaults, state the assumptions you made, and continue.", structured)
+		text := "The user skipped your questions without answering. Decide yourself: pick sensible defaults, state the assumptions you made, and continue."
+		if resp.NewTurn {
+			text = "The user skipped your questions and sent a new message instead. That message starts a new turn; respond to it rather than answering these questions."
+			structured["newTurn"] = true
+		}
+		r = TextResult(text, structured)
 		r.Summary = "Questions skipped"
 	case QuestionMessage:
 		msg := resp.MessageText()

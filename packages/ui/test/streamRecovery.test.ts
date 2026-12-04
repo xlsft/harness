@@ -273,3 +273,26 @@ describe('list reconciliation', () => {
     expect(client.streams).toHaveLength(1)
   })
 })
+
+describe('live event pacing', () => {
+  it('batches a tool burst but never delays TurnFinished', () => {
+    const { store, client } = setup()
+    store.open(ID)
+    const history = new EventBuilder(ID, T0)
+    turn(history)
+    client.serve(client.last, 'log_a', history.events, SessionStatus.WORKING)
+    const baseline = s(store).items.filter(i => i.kind === 'tool').length
+
+    const b = new EventBuilder(ID, T0 + 10_000, 100)
+    b.turnStarted('live', 'model')
+    client.last.h.onEvent(b.events[0]!)
+    for (let i = 0; i < 10; i++) b.toolStarted(`live-t${i}`, `bash ${i}`, 'Bash', {})
+    for (const event of b.events.slice(1)) client.last.h.onEvent(event)
+    expect(s(store).items.filter(i => i.kind === 'tool')).toHaveLength(baseline)
+
+    b.turnFinished(1, 0)
+    client.last.h.onEvent(b.events.at(-1)!)
+    expect(s(store).items.filter(i => i.kind === 'tool')).toHaveLength(baseline + 10)
+    expect(s(store).lastSeq).toBe(Number(b.events.at(-1)!.seq))
+  })
+})

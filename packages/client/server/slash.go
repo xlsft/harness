@@ -49,10 +49,11 @@ type builtinCommand struct {
 
 // slashOutcome is what a built-in did.
 type slashOutcome struct {
-	text    string
-	isError bool
-	action  agentv1.SlashCommandResult_Action
-	session string
+	text         string
+	isError      bool
+	action       agentv1.SlashCommandResult_Action
+	session      string
+	attemptGroup string
 }
 
 func slashError(format string, args ...any) slashOutcome {
@@ -64,6 +65,7 @@ func builtinCommands() []builtinCommand {
 	return []builtinCommand{
 		{name: "compact", description: "Summarize the conversation to free up context", hint: "[what to focus on]", needsSession: true, run: runCompact},
 		{name: "clear", description: "Start a new session here with an empty context", needsSession: true, acp: true, run: runClear},
+		{name: "bestof", description: "Parse a task with the small model, then run 2-5 optimized prompt attempts", hint: "<task>", needsSession: true, async: true, run: runBestOf},
 		{name: "model", description: "Switch the session's model", hint: "[model]", acp: true, run: runModel},
 		{name: "effort", description: "Set how hard the model thinks", hint: "[low|medium|high|xhigh|max|auto]", acp: true, run: runEffort},
 		{name: bootstrap.CommandInit, description: "Write an instructions file for this repository", hint: "[what to emphasize]", prompt: true},
@@ -190,7 +192,7 @@ func (ls *liveSession) publishSlashResult(id, name string, o slashOutcome) {
 
 func slashResultEvent(id, name string, o slashOutcome) *agentv1.SessionEvent_SlashCommandResult {
 	return &agentv1.SessionEvent_SlashCommandResult{SlashCommandResult: &agentv1.SlashCommandResult{
-		Uuid: id, Name: name, Text: o.text, IsError: o.isError, Action: o.action, NewSessionId: o.session}}
+		Uuid: id, Name: name, Text: o.text, IsError: o.isError, Action: o.action, NewSessionId: o.session, AttemptGroupId: o.attemptGroup}}
 }
 
 func runCompact(_ context.Context, _ *Server, ls *liveSession, args string) slashOutcome {
@@ -258,8 +260,8 @@ func runEffort(_ context.Context, _ *Server, ls *liveSession, args string) slash
 	if !slices.Contains(effortLevels, level) {
 		return slashError("%q isn't an effort level: %s or auto.", args, strings.Join(effortLevels, ", "))
 	}
-	if ls.sess.Catalog != nil {
-		if m, ok := ls.sess.Catalog.Find(ls.sess.Agent.Model()); ok && !slices.Contains(m.Capabilities.Effort, level) {
+	if ls.sess.CatalogSnapshot() != nil {
+		if m, ok := ls.sess.CatalogSnapshot().Find(ls.sess.Agent.Model()); ok && !slices.Contains(m.Capabilities.Effort, level) {
 			if len(m.Capabilities.Effort) == 0 {
 				return slashError("%s has no effort levels.", m.ID)
 			}
@@ -441,7 +443,7 @@ func (s *Server) ListSlashCommands(ctx context.Context, req *connect.Request[age
 		if ls.sess.Workflows != nil {
 			saved = ls.sess.Workflows.Saved()
 		}
-		if info, ok := ls.sess.Catalog.Find(ls.sess.Agent.Model()); ok {
+		if info, ok := ls.sess.CatalogSnapshot().Find(ls.sess.Agent.Model()); ok {
 			window = info.ContextWindow
 		}
 	} else {

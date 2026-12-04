@@ -96,6 +96,7 @@ const parsed = computed(() => {
         v-for="(img, i) in images"
         :key="i"
         :type="queued || pending ? undefined : 'button'"
+        :class="(queued || pending) && 'opacity-60'"
         :aria-label="queued || pending ? undefined : tt('Open {0}', [img.name])"
         @click="!queued && !pending && openImage(img.src)"
       >
@@ -112,16 +113,12 @@ const parsed = computed(() => {
       side="right"
     />
     <button
-      v-if="queued"
+      v-if="queued && parsed.blocks.length"
       type="button"
       :title="tt('Edit: back to the composer')"
       class="flex max-w-[78%] cursor-text flex-col gap-[7px] self-end border border-dashed border-accented px-3 py-[9px] text-left leading-[1.55] text-toned hover:border-accent"
       @click="emit('edit')"
     >
-      <span
-        v-if="!parsed.blocks.length"
-        class="text-muted"
-      >{{ tt('Files only') }}</span>
       <template
         v-for="(b, bi) in parsed.blocks"
         :key="bi"

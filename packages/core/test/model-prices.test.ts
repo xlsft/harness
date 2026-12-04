@@ -135,6 +135,28 @@ describe("the document", () => {
     expect(left_out).toEqual([{ provider: "anthropic", model: "b", reason: "no price" }]);
   });
 
+  it("keeps provider metadata separately from prices", () => {
+    const parsed = parseCatalog({
+      ...doc({ a: { input: 1, output: 2 } }),
+      "kimi-code-plan-cn": {
+        models: {
+          "k3.1-pro": {
+            modalities: { input: ["text", "image", "video"], output: ["text"] },
+            limit: { context: 1_048_576, output: 131_072 },
+            reasoning: true,
+            reasoning_options: [{ type: "effort", values: ["none", "low", "high", "max"] }],
+          },
+        },
+      },
+    });
+    expect(parsed.metadata["kimi-code-plan-cn"]!["k3.1-pro"]).toEqual({
+      context_window: 1_048_576,
+      max_output_tokens: 131_072,
+      capabilities: { thinking: true, effort: ["low", "high", "max"], images: true },
+    });
+    expect(parsed.prices).not.toHaveProperty("kimi-code-plan-cn");
+  });
+
   it("refuses a document of the wrong shape", () => {
     for (const bad of [null, [], "x", 3, {}, { anthropic: {} }, { anthropic: { models: [] } }, { error: "nope" }, doc({ a: {} }), doc({ a: { input: 0, output: 0 } })]) {
       expect(() => parseCatalog(bad), JSON.stringify(bad)).toThrow();

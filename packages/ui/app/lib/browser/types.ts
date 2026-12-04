@@ -175,6 +175,8 @@ export interface BrowserApi {
   install(onProgress?: (downloaded: number, total: number) => void): BrowserInstallHandle
   // Starts the session's browser if needed and connects the live view (a harness session of the client's machine).
   open(sessionId: string, opts?: OpenBrowserOptions): BrowserConnection
+  // Opens a new tab without creating a WebSocket connection; the visible BrowserPane connects separately.
+  openUrl(sessionId: string, url: string): Promise<void>
   // The state without connecting (running false when the browser is stopped).
   listTabs(sessionId: string): Promise<BrowserStateVM>
   // Stops the browser (its profile stays; the tabs come back on the next open).

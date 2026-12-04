@@ -1,0 +1,3 @@
+<template>
+  <AttemptsView />
+</template>

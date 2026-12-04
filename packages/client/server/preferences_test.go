@@ -149,6 +149,40 @@ func TestContextUsageToProto(t *testing.T) {
 	}
 }
 
+func TestAutoCompactPreference(t *testing.T) {
+	ctx := context.Background()
+	docs := &fakeDocs{}
+	s := &Server{Preferences: docs}
+	got, err := s.GetUserPreferences(ctx, connect.NewRequest(&agentv1.GetUserPreferencesRequest{}))
+	if err != nil || got.Msg.Preferences.AutoCompactPct != 95 {
+		t.Fatalf("default: %v %+v", err, got)
+	}
+	for _, bad := range []int32{0, 24, 26, 92, 100, -1} {
+		_, err := s.UpdateUserPreferences(ctx, connect.NewRequest(&agentv1.UpdateUserPreferencesRequest{AutoCompactPct: proto.Int32(bad)}))
+		if connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("%d: %v", bad, err)
+		}
+	}
+	if docs.puts != 0 {
+		t.Fatal("an invalid threshold was written")
+	}
+	for _, pct := range []int32{25, 50, 75, 95} {
+		up, err := s.UpdateUserPreferences(ctx, connect.NewRequest(&agentv1.UpdateUserPreferencesRequest{AutoCompactPct: proto.Int32(pct)}))
+		if err != nil || up.Msg.Preferences.AutoCompactPct != pct {
+			t.Fatalf("%d: %v %+v", pct, err, up)
+		}
+		got, err = s.GetUserPreferences(ctx, connect.NewRequest(&agentv1.GetUserPreferencesRequest{}))
+		if err != nil || got.Msg.Preferences.AutoCompactPct != pct {
+			t.Fatalf("read back %d: %v %+v", pct, err, got)
+		}
+	}
+	docs.write(`{"autoCompactPct":92}`)
+	got, err = s.GetUserPreferences(ctx, connect.NewRequest(&agentv1.GetUserPreferencesRequest{}))
+	if err != nil || got.Msg.Preferences.AutoCompactPct != 95 {
+		t.Fatalf("legacy invalid document: %v %+v", err, got)
+	}
+}
+
 func TestPRMonitorWakesPreference(t *testing.T) {
 	ctx := context.Background()
 	docs := &fakeDocs{}

@@ -16,6 +16,24 @@ function tree(files: Record<string, string>): string {
   return dir;
 }
 
+describe("product identity", () => {
+  it("escapes the product name in assembled system and tool prompts, including overrides", () => {
+    for (const model of ["some-model", "gpt-x"]) {
+      const b = buildBundle(resolvePromptFiles(PROMPTS, [model]), model);
+      const identity = b.system.find((s) => s.id === "identity");
+      expect(identity && "text" in identity ? identity.text : "").toContain("You are xlsft\\`s harness");
+      for (const section of b.system) {
+        if (!("text" in section)) continue;
+        expect(section.text).not.toContain("xlsft`s harness");
+        expect(section.text).not.toMatch(/You are harness\b/);
+        expect((section.text.match(/```/g) ?? []).length % 2).toBe(0);
+      }
+      for (const tool of Object.values(b.tools)) expect(tool.description).not.toContain("xlsft`s harness");
+      expect(b.tools.McpAuthenticate!.description).toContain("xlsft\\`s harness");
+    }
+  });
+});
+
 describe("pull request comment marker", () => {
   it("is mandatory in the tool policy of every model family and comes from the client", () => {
     for (const model of ["some-model", "gpt-x"]) {
@@ -32,6 +50,50 @@ describe("pull request comment marker", () => {
   });
 });
 
+describe("background task policy", () => {
+  it("uses TaskOutput only for a result needed now, in every model family", () => {
+    for (const model of ["some-model", "gpt-x"]) {
+      const b = buildBundle(resolvePromptFiles(PROMPTS, [model]), model);
+      const requiredNow = "Use TaskOutput only when its result is needed for the current answer";
+      const policy = b.system.find((s) => s.id === "tool_policy") as { text: string };
+      expect(policy.text).toContain(requiredNow);
+      expect(b.tools.Bash!.description).toMatch(/use TaskOutput only when its result is needed for the current answer/i);
+      expect(b.tools.TaskOutput!.description).toMatch(/end the turn instead of polling a still-running task/);
+    }
+  });
+});
+
+describe("multi-file tools", () => {
+  it("teaches batched reads and atomic edits in every model family", () => {
+    for (const model of ["some-model", "gpt-x"]) {
+      const b = buildBundle(resolvePromptFiles(PROMPTS, [model]), model);
+      const policy = b.system.find((s) => s.id === "tool_policy") as { text: string };
+      expect(policy.text).toContain("Use MultiRead for known files");
+      expect(policy.text).toContain("MultiEdit for an atomic set of replacements");
+      expect(b.tools.MultiRead!.description).toMatch(/up to 10 files/);
+      expect(b.tools.MultiEdit!.description).toMatch(/all of them land or the file stays as it was/);
+    }
+  });
+});
+
+describe("wrap-up on limits only", () => {
+  it("keeps WrapUp for the usage-limit reminder, not for ordinary turn ends, in every model family", () => {
+    for (const model of ["some-model", "gpt-x"]) {
+      const b = buildBundle(resolvePromptFiles(PROMPTS, [model]), model);
+      const policy = b.system.find((s) => s.id === "tool_policy") as { text: string };
+      expect(policy.text).toContain("End an ordinary turn by writing your answer");
+      expect(policy.text).toContain("Do not call WrapUp there");
+      expect(policy.text).toContain("usage_limit_wrap_up");
+      expect(policy.text).not.toMatch(/in every turn in which you changed files/);
+      const wrapUp = b.tools.WrapUp!.description;
+      expect(wrapUp).toMatch(/Call it only when the usage limit is nearly reached/);
+      expect(wrapUp).toMatch(/Do not call it to end an ordinary turn/);
+      expect(b.reminders.usage_limit_wrap_up).toContain("call WrapUp once");
+      expect(b.reminders.usage_limit_wrap_up).toContain("{{resets}}");
+    }
+  });
+});
+
 describe("bundle builder", () => {
   it("builds the shipped bundle with all M0 + M1 sections and tools", () => {
     const b = buildBundle(resolvePromptFiles(PROMPTS, ["claude-sonnet"]), "claude-sonnet");
@@ -41,7 +103,7 @@ describe("bundle builder", () => {
       "BrowserScreenshot", "BrowserScroll", "BrowserSnapshot", "BrowserTabs", "BrowserType", "BrowserWait", "ChangeDirectory", "ComputerAccess", "ComputerActivate",
       "ComputerApps", "ComputerBatch", "ComputerClick", "ComputerDrag", "ComputerFind", "ComputerKey", "ComputerMenu", "ComputerScreenshot", "ComputerScroll",
       "ComputerType", "DemoRecording", "DemoSkillSave", "DocumentEdit", "DocumentRead", "Edit", "EditorDiagnostics", "EnterPlanMode", "EnterWorktree", "ExitPlanMode", "ExitWorktree", "Glob", "Grep", "ImageGenerate", "Issues", "KeepAwake",
-      "KnowledgeRead", "KnowledgeSearch", "LS", "LSP", "ListAgents", "ListMcpResources", "MarkChapter", "McpAuthenticate", "Memory", "Monitor", "MultiEdit", "NotebookEdit",
+      "KnowledgeRead", "KnowledgeSearch", "LS", "LSP", "ListAgents", "ListMcpResources", "MarkChapter", "McpAuthenticate", "Memory", "Monitor", "MultiEdit", "MultiRead", "NotebookEdit",
       "NotebookRun", "OpenInEditor", "PowerShell", "PrAutoMerge", "PrBind", "PrMonitor", "PrStatus", "PrUnbind", "PreviewList", "PreviewLogs", "PreviewStart", "PreviewStop",
       "ProjectFinish", "ProjectStatus", "ProjectWorkerMerge", "ProjectWorkerStart", "ProposeBranch", "PushNotification", "Read", "ReadMcpResource", "ReadNotifications", "ReportFindings", "RequestDirectory", "RevealPath", "ScheduleCancel", "ScheduleList", "ScheduleWakeup", "SendMessage",
       "SendUserFile", "SessionArchive", "SessionDismiss", "SessionHandoff", "SessionList", "SessionSend", "SessionSetEffort", "SessionSetMode", "SessionSetModel", "SessionSetTitle", "SessionStart", "SettingsGet",
@@ -190,6 +252,11 @@ describe("bundle builder", () => {
       expect(t.input_schema.type).toBe("object");
     }
     expect(props("Read")).toEqual(["file_path", "offset", "limit", "pages", "description"]);
+    expect(props("MultiRead")).toEqual(["file_paths", "offset", "limit", "pages", "description"]);
+    expect(b.tools.MultiRead!.input_schema.required).toEqual(["file_paths", "description"]);
+    const paths = (b.tools.MultiRead!.input_schema.properties as any).file_paths;
+    expect(paths.minItems).toBe(1);
+    expect(paths.maxItems).toBe(10);
     expect(props("Write")).toEqual(["file_path", "content", "description"]);
     expect(props("Edit")).toEqual(["file_path", "old_string", "new_string", "replace_all", "description"]);
     expect(props("Bash")).toEqual(["command", "timeout", "description", "stdin", "run_in_background", "run_outside_sandbox"]);

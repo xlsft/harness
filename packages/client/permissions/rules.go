@@ -80,7 +80,7 @@ func ParseRule(s string) Rule {
 // rules to every file-reading tool.
 var (
 	editTools = map[string]bool{"Edit": true, "Write": true, "NotebookEdit": true, "MultiEdit": true, "DocumentEdit": true, "ImageGenerate": true}
-	readTools = map[string]bool{"Read": true, "Glob": true, "Grep": true, "LS": true, "NotebookRead": true, "DocumentRead": true}
+	readTools = map[string]bool{"Read": true, "MultiRead": true, "Glob": true, "Grep": true, "LS": true, "NotebookRead": true, "DocumentRead": true}
 	// pathObservers read a file only when their input names one (Wait on a
 	// path, LSP) or show one to the user (OpenInEditor, RevealPath): that path
 	// gets the read-tool directory check, and Read deny rules cover them.

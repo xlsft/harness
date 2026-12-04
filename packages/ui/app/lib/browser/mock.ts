@@ -430,6 +430,13 @@ export class MockBrowserApi implements BrowserApi {
     return conn
   }
 
+  async openUrl(sessionId: string, url: string) {
+    if (!this.available) throw new Error('no Chromium-based browser was found')
+    const b = this.browser(sessionId)
+    b.start()
+    b.addTab(normalize(url))
+  }
+
   async listTabs(sessionId: string) {
     return this.browser(sessionId).state()
   }
