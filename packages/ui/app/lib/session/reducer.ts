@@ -1114,7 +1114,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
       const r = e.value
       if (r.uuid) s.delivered[r.uuid] = r.uuid
       if (r.text) push(s, { kind: 'notice', id: 'n' + seq, level: r.isError ? 'warning' : 'info', noticeKind: 'slash_command', text: r.text })
-      if (r.action) s.slashAction = { id: r.uuid || `slash${seq}`, action: r.action, newSessionId: r.newSessionId, at }
+      if (r.action) s.slashAction = { id: r.uuid || `slash${seq}`, action: r.action, newSessionId: r.newSessionId, attemptGroupId: r.attemptGroupId, at }
       break
     }
 

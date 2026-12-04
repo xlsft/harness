@@ -90,6 +90,8 @@ message SlashCommandResult {
     ACTION_OPEN_SESSION = 3;
     // Open Extensions.
     ACTION_OPEN_CUSTOMIZE = 4;
+    // Open the inline comparison page for attempt_group_id.
+    ACTION_OPEN_ATTEMPTS = 5;
     // Open the Plugins tab of Extensions.
     ACTION_OPEN_PLUGINS = 160;
     ACTION_OPEN_SCHEDULED = 140;
@@ -106,6 +108,8 @@ message SlashCommandResult {
   bool is_error = 4;
   Action action = 5;
   string new_session_id = 6;
+  // ACTION_OPEN_ATTEMPTS: the newly created group.
+  string attempt_group_id = 7;
 }
 
 // A skill or command began to run in the conversation. The Skill tool's call shows the model's own uses; this also

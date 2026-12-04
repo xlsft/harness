@@ -108,6 +108,7 @@ export interface SlashActionVM {
   id: string
   action: SlashCommandResult_Action
   newSessionId: string
+  attemptGroupId?: string
   at: number
 }
 

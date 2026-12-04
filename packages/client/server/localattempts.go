@@ -90,7 +90,7 @@ func cloneStart(in *relayv1.StartAttemptsRequest) *relayv1.StartAttemptsRequest 
 	return &relayv1.StartAttemptsRequest{HostId: in.GetHostId(), Count: in.GetCount(), Prompt: in.GetPrompt(), Title: in.GetTitle(),
 		RepositoryKey: in.GetRepositoryKey(), BaseRef: in.GetBaseRef(), Model: in.GetModel(), Effort: in.GetEffort(),
 		PermissionMode: in.GetPermissionMode(), TestCommand: in.GetTestCommand(), Parallel: in.GetParallel(), BudgetUsd: in.GetBudgetUsd(),
-		Cwd: in.GetCwd(), IdempotencyKey: in.GetIdempotencyKey()}
+		Cwd: in.GetCwd(), IdempotencyKey: in.GetIdempotencyKey(), Prompts: append([]string(nil), in.GetPrompts()...)}
 }
 
 // runLocalGroup runs the attempts of a local group in the background, at most group.parallel at once.
@@ -118,6 +118,13 @@ func (s *Server) runLocalGroup(g *relayv1.AttemptGroup) {
 	}()
 }
 
+func localAttemptPrompt(g *relayv1.AttemptGroup, index int32) string {
+	if int(index) >= 0 && int(index) < len(g.GetPrompts()) && strings.TrimSpace(g.GetPrompts()[index]) != "" {
+		return g.GetPrompts()[index]
+	}
+	return g.GetPrompt()
+}
+
 // runLocalAttempt makes the attempt's worktree and session, sends the prompt, and returns when the first turn ended.
 func (s *Server) runLocalAttempt(g *relayv1.AttemptGroup, index int32) {
 	ctx := s.ctx
@@ -138,7 +145,7 @@ func (s *Server) runLocalAttempt(g *relayv1.AttemptGroup, index int32) {
 	id := info.GetId()
 	title := g.GetTitle()
 	if title == "" {
-		title = strings.SplitN(strings.TrimSpace(g.GetPrompt()), "\n", 2)[0]
+		title = strings.SplitN(strings.TrimSpace(localAttemptPrompt(g, index)), "\n", 2)[0]
 	}
 	if len(title) > 180 {
 		title = title[:180]
@@ -149,7 +156,7 @@ func (s *Server) runLocalAttempt(g *relayv1.AttemptGroup, index int32) {
 	}
 	report(&relayv1.ReportAttemptRequest{State: relayv1.AttemptState_ATTEMPT_STATE_RUNNING, SessionId: id, Branch: info.GetWorktree().GetBranch()})
 	if _, err := s.SendUserMessage(ctx, connect.NewRequest(&agentv1.SendUserMessageRequest{SessionId: id, Uuid: "attempt-" + g.GetId() + "-" + fmt.Sprint(index),
-		Content: pbconv.Blocks([]llm.ContentBlock{llm.TextBlock(g.GetPrompt())})})); err != nil {
+		Content: pbconv.Blocks([]llm.ContentBlock{llm.TextBlock(localAttemptPrompt(g, index))})})); err != nil {
 		report(&relayv1.ReportAttemptRequest{State: relayv1.AttemptState_ATTEMPT_STATE_FAILED, Error: connectMessage(err)})
 		return
 	}

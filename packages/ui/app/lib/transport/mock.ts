@@ -1416,7 +1416,7 @@ export class MockTransport implements SessionTransport {
     const m = /^\/([a-z-]+)(?:\s+(.*))?$/s.exec(text.trim())
     const s = this.get(sessionId)
     if (!m || s.info.acp) return false
-    const result = (o: { text?: string, action?: SlashCommandResult_Action, newSessionId?: string, isError?: boolean }) =>
+    const result = (o: { text?: string, action?: SlashCommandResult_Action, newSessionId?: string, attemptGroupId?: string, isError?: boolean }) =>
       this.emit(s, b => b.slashResult(uuid, m[1]!, o))
     const arg = m[2]?.trim() ?? ''
     switch (m[1]) {
@@ -1430,6 +1430,15 @@ export class MockTransport implements SessionTransport {
       case 'clear': {
         const next = await this.createSession({ cwd: s.info.cwd, model: s.info.model })
         result({ text: 'Started a new session; this one stays in the list.', action: SlashCommandResult_Action.OPEN_SESSION, newSessionId: next.id })
+        return true
+      }
+      case 'bestof': {
+        if (!arg) {
+          result({ text: 'usage: /bestof <task>', isError: true })
+          return true
+        }
+        const group = await this.hostsApi.startAttempts({ hostId: '', count: 2, prompt: arg, title: '', repositoryKey: '', baseRef: '', model: s.info.model, testCommand: '', parallel: 0, budgetUsd: 0, cwd: s.info.cwd, idempotencyKey: uuid })
+        result({ text: 'Started 2 attempts.', action: SlashCommandResult_Action.OPEN_ATTEMPTS, attemptGroupId: group.id })
         return true
       }
       case 'model':

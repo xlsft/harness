@@ -15,6 +15,7 @@ export function mockSlashCatalog(disabled: ReadonlySet<string>): SlashCatalog {
   const commands = [
     builtin('compact', 'Summarize the conversation to free up context', '[what to focus on]', true),
     builtin('clear', 'Start a new session here with an empty context', '', true),
+    builtin('bestof', 'Parse a task with the small model, then run 2-5 optimized prompt attempts', '<task>', true),
     builtin('model', 'Switch the session\'s model', '[model]'),
     builtin('effort', 'Set how hard the model thinks', '[low|medium|high|xhigh|max|auto]'),
     builtin('init', 'Write an instructions file for this repository', '[what to emphasize]'),

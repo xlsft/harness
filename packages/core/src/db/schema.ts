@@ -1159,6 +1159,8 @@ export const attemptGroup = pgTable(
     deviceId: text("device_id").notNull().default(""),
     cwd: text("cwd").notNull().default(""),
     prompt: text("prompt").notNull(),
+    // One optimized prompt per attempt index; older groups fall back to prompt for every attempt.
+    prompts: jsonb("prompts").notNull().default(sql`'[]'::jsonb`),
     title: text("title").notNull().default(""),
     repositoryKey: text("repository_key").notNull().default(""),
     baseRef: text("base_ref").notNull().default(""),

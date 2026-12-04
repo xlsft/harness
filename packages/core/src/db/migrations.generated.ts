@@ -432,5 +432,11 @@ export const migrations: { id: string; statements: string[] }[] = [
       "CREATE INDEX \"provider_credential_provider_idx\" ON \"provider_credential\" USING btree (\"provider_id\",\"priority\",\"created_at\");",
       "INSERT INTO \"provider_credential\" (\"id\", \"provider_id\", \"label\", \"key_enc\", \"key_hint\", \"key_aad\", \"priority\", \"enabled\", \"created_at\", \"updated_at\")\nSELECT 'legacy:' || \"id\", \"id\", '', \"api_key_enc\", COALESCE(\"api_key_hint\", ''), \"id\" || ':api_key', 0, true, \"created_at\", \"updated_at\"\nFROM \"provider\" WHERE \"api_key_enc\" IS NOT NULL AND \"kind\" <> 'speech';"
     ]
+  },
+  {
+    "id": "0027_damp_charles_xavier",
+    "statements": [
+      "ALTER TABLE \"attempt_group\" ADD COLUMN \"prompts\" jsonb DEFAULT '[]'::jsonb NOT NULL;"
+    ]
   }
 ];

@@ -42,6 +42,7 @@ export function useSlashActions() {
   const done = useState<string[]>('slash-actions-done', () => [])
   const picker = usePickerRequest()
   const moving = useMoveSession()
+  const attemptsView = useAttemptsView()
 
   watch(() => store.current?.slashAction?.id, async () => {
     const a = store.current?.slashAction
@@ -66,6 +67,11 @@ export function useSlashActions() {
       case SlashCommandResult_Action.OPEN_MOVE:
         // Only the confirmation: nothing moves before the user says so.
         moving.value = store.currentId
+        break
+      case SlashCommandResult_Action.OPEN_ATTEMPTS:
+        if (!a.attemptGroupId) break
+        attemptsView.value = a.attemptGroupId
+        await navigateTo(`/attempts?group=${encodeURIComponent(a.attemptGroupId)}`)
         break
       case SlashCommandResult_Action.OPEN_SESSION:
         await store.refreshList()

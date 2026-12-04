@@ -136,7 +136,6 @@ if (desktop) {
       <SettingsModal />
       <SearchModal />
       <MoveSessionDialog />
-      <AttemptsView />
     </template>
   </UApp>
 </template>

@@ -429,3 +429,14 @@ describe("repository patterns", () => {
     expect(matchesRepository([], "github.com/acme/widgets")).toBe(false);
   });
 });
+
+describe("attempt prompt variants", () => {
+  it("round trips one prompt per attempt and repeats legacy prompts", async () => {
+    const api = ts.as(alice.accessToken).hosts;
+    const started = await api.startAttempts({ hostId: "", count: 2, prompt: "first", prompts: ["first", "second"], title: "", repositoryKey: "", baseRef: "main", model: "", effort: 0, permissionMode: PermissionMode.DEFAULT, testCommand: "", parallel: 2, budgetUsd: 0, cwd: "/tmp", idempotencyKey: randomUUID() });
+    expect(started.group?.prompts).toEqual(["first", "second"]);
+    expect(started.group?.attempts.map(a => a.index)).toEqual([0, 1]);
+    const legacy = await api.startAttempts({ hostId: "", count: 2, prompt: "same", title: "", repositoryKey: "", baseRef: "main", model: "", effort: 0, permissionMode: PermissionMode.DEFAULT, testCommand: "", parallel: 2, budgetUsd: 0, cwd: "/tmp", idempotencyKey: randomUUID() });
+    expect(legacy.group?.prompts).toEqual(["same", "same"]);
+  });
+});
