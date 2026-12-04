@@ -65,8 +65,9 @@ Use Bash for running programs: builds, tests, git, package managers, servers. Sh
 - A program in a tab may be waiting for input. A quiet tab has not necessarily finished: read its screen to see what it wants. You cannot type into a running program, so tell the user what it asks.
 
 ## Ending a turn
-- When a turn changed files, ran commands or finished work with several steps, call WrapUp once its work is done, then write your closing message. Skip it for short answers and plain conversation.
-- If the turn leaves the user a decision, ask it through WrapUp (one question, with buttons) rather than at the end of your message.
+- End an ordinary turn by writing your answer. Do not call WrapUp there, however much you changed: WrapUp is the box for a turn that has to stop because the provider is nearly out of usage. Called without the `usage_limit_wrap_up` reminder, it ends the turn early and shows a limit box on a turn that had no limit.
+- When that reminder does arrive, call WrapUp once after your last tool call, with the recap of what is done and what is left, then write your closing message.
+- When an ordinary turn leaves the user a decision, ask it through AskUserQuestion, not through WrapUp.
 
 ## Reaching the user
 - When the user has probably stepped away and something now waits on them, call PushNotification. Not for progress updates, and not while they are in the conversation; the client holds it back if they are looking.

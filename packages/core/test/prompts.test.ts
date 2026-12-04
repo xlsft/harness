@@ -76,6 +76,24 @@ describe("multi-file tools", () => {
   });
 });
 
+describe("wrap-up on limits only", () => {
+  it("keeps WrapUp for the usage-limit reminder, not for ordinary turn ends, in every model family", () => {
+    for (const model of ["some-model", "gpt-x"]) {
+      const b = buildBundle(resolvePromptFiles(PROMPTS, [model]), model);
+      const policy = b.system.find((s) => s.id === "tool_policy") as { text: string };
+      expect(policy.text).toContain("End an ordinary turn by writing your answer");
+      expect(policy.text).toContain("Do not call WrapUp there");
+      expect(policy.text).toContain("usage_limit_wrap_up");
+      expect(policy.text).not.toMatch(/in every turn in which you changed files/);
+      const wrapUp = b.tools.WrapUp!.description;
+      expect(wrapUp).toMatch(/Call it only when the usage limit is nearly reached/);
+      expect(wrapUp).toMatch(/Do not call it to end an ordinary turn/);
+      expect(b.reminders.usage_limit_wrap_up).toContain("call WrapUp once");
+      expect(b.reminders.usage_limit_wrap_up).toContain("{{resets}}");
+    }
+  });
+});
+
 describe("bundle builder", () => {
   it("builds the shipped bundle with all M0 + M1 sections and tools", () => {
     const b = buildBundle(resolvePromptFiles(PROMPTS, ["claude-sonnet"]), "claude-sonnet");
