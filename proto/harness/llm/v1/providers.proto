@@ -34,9 +34,9 @@ service ProviderService {
   // models with it.
   rpc DeleteProvider(DeleteProviderRequest) returns (DeleteProviderResponse);
   // Ordered failover credentials. Secrets are write-only; responses contain id/label/hint/status only.
-  rpc AddProviderCredential(AddProviderCredentialRequest) returns (ProviderCredentialResponse);
-  rpc UpdateProviderCredential(UpdateProviderCredentialRequest) returns (ProviderCredentialResponse);
-  rpc DeleteProviderCredential(DeleteProviderCredentialRequest) returns (ProviderCredentialResponse);
+  rpc AddProviderCredential(AddProviderCredentialRequest) returns (AddProviderCredentialResponse);
+  rpc UpdateProviderCredential(UpdateProviderCredentialRequest) returns (UpdateProviderCredentialResponse);
+  rpc DeleteProviderCredential(DeleteProviderCredentialRequest) returns (DeleteProviderCredentialResponse);
   // Asks the upstream which models it offers (its /v1/models list), to pick models from. Doubles as a
   // connection test for the base URL and key.
   rpc DiscoverModels(DiscoverModelsRequest) returns (DiscoverModelsResponse);
@@ -388,7 +388,15 @@ message DeleteProviderCredentialRequest {
   string credential_id = 2;
 }
 
-message ProviderCredentialResponse {
+message AddProviderCredentialResponse {
+  Provider provider = 1;
+}
+
+message UpdateProviderCredentialResponse {
+  Provider provider = 1;
+}
+
+message DeleteProviderCredentialResponse {
   Provider provider = 1;
 }
 

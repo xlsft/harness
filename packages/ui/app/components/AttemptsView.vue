@@ -26,7 +26,7 @@ async function loadGroup() {
   }
 }
 if (typeof route.query.group === 'string') view.value = route.query.group
-watch(() => route.query.group, id => {
+watch(() => route.query.group, (id) => {
   if (typeof id === 'string') view.value = id
 })
 watch(view, (v) => {
@@ -76,10 +76,16 @@ async function openSession(id: string) {
   <main class="flex h-full min-h-0 flex-col overflow-y-auto p-4 md:p-6">
     <header class="mb-4 flex items-center gap-3">
       <div class="min-w-0 flex-1">
-        <h1 class="text-lg font-semibold text-strong">{{ tt('Compare attempts') }}</h1>
-        <p class="truncate text-[12px] text-muted">{{ group?.prompt }}</p>
+        <h1 class="text-lg font-semibold text-strong">
+          {{ tt('Compare attempts') }}
+        </h1>
+        <p class="truncate text-[12px] text-muted">
+          {{ group?.prompt }}
+        </p>
       </div>
-      <HBtn to="/">{{ tt('Back') }}</HBtn>
+      <HBtn to="/">
+        {{ tt('Back') }}
+      </HBtn>
     </header>
     <p
       v-if="error"

@@ -126,9 +126,9 @@ type ProviderServiceClient interface {
 	// models with it.
 	DeleteProvider(context.Context, *connect.Request[v1.DeleteProviderRequest]) (*connect.Response[v1.DeleteProviderResponse], error)
 	// Ordered failover credentials. Secrets are write-only; responses contain id/label/hint/status only.
-	AddProviderCredential(context.Context, *connect.Request[v1.AddProviderCredentialRequest]) (*connect.Response[v1.ProviderCredentialResponse], error)
-	UpdateProviderCredential(context.Context, *connect.Request[v1.UpdateProviderCredentialRequest]) (*connect.Response[v1.ProviderCredentialResponse], error)
-	DeleteProviderCredential(context.Context, *connect.Request[v1.DeleteProviderCredentialRequest]) (*connect.Response[v1.ProviderCredentialResponse], error)
+	AddProviderCredential(context.Context, *connect.Request[v1.AddProviderCredentialRequest]) (*connect.Response[v1.AddProviderCredentialResponse], error)
+	UpdateProviderCredential(context.Context, *connect.Request[v1.UpdateProviderCredentialRequest]) (*connect.Response[v1.UpdateProviderCredentialResponse], error)
+	DeleteProviderCredential(context.Context, *connect.Request[v1.DeleteProviderCredentialRequest]) (*connect.Response[v1.DeleteProviderCredentialResponse], error)
 	// Asks the upstream which models it offers (its /v1/models list), to pick models from. Doubles as a
 	// connection test for the base URL and key.
 	DiscoverModels(context.Context, *connect.Request[v1.DiscoverModelsRequest]) (*connect.Response[v1.DiscoverModelsResponse], error)
@@ -215,19 +215,19 @@ func NewProviderServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(providerServiceMethods.ByName("DeleteProvider")),
 			connect.WithClientOptions(opts...),
 		),
-		addProviderCredential: connect.NewClient[v1.AddProviderCredentialRequest, v1.ProviderCredentialResponse](
+		addProviderCredential: connect.NewClient[v1.AddProviderCredentialRequest, v1.AddProviderCredentialResponse](
 			httpClient,
 			baseURL+ProviderServiceAddProviderCredentialProcedure,
 			connect.WithSchema(providerServiceMethods.ByName("AddProviderCredential")),
 			connect.WithClientOptions(opts...),
 		),
-		updateProviderCredential: connect.NewClient[v1.UpdateProviderCredentialRequest, v1.ProviderCredentialResponse](
+		updateProviderCredential: connect.NewClient[v1.UpdateProviderCredentialRequest, v1.UpdateProviderCredentialResponse](
 			httpClient,
 			baseURL+ProviderServiceUpdateProviderCredentialProcedure,
 			connect.WithSchema(providerServiceMethods.ByName("UpdateProviderCredential")),
 			connect.WithClientOptions(opts...),
 		),
-		deleteProviderCredential: connect.NewClient[v1.DeleteProviderCredentialRequest, v1.ProviderCredentialResponse](
+		deleteProviderCredential: connect.NewClient[v1.DeleteProviderCredentialRequest, v1.DeleteProviderCredentialResponse](
 			httpClient,
 			baseURL+ProviderServiceDeleteProviderCredentialProcedure,
 			connect.WithSchema(providerServiceMethods.ByName("DeleteProviderCredential")),
@@ -345,9 +345,9 @@ type providerServiceClient struct {
 	createProvider           *connect.Client[v1.CreateProviderRequest, v1.CreateProviderResponse]
 	updateProvider           *connect.Client[v1.UpdateProviderRequest, v1.UpdateProviderResponse]
 	deleteProvider           *connect.Client[v1.DeleteProviderRequest, v1.DeleteProviderResponse]
-	addProviderCredential    *connect.Client[v1.AddProviderCredentialRequest, v1.ProviderCredentialResponse]
-	updateProviderCredential *connect.Client[v1.UpdateProviderCredentialRequest, v1.ProviderCredentialResponse]
-	deleteProviderCredential *connect.Client[v1.DeleteProviderCredentialRequest, v1.ProviderCredentialResponse]
+	addProviderCredential    *connect.Client[v1.AddProviderCredentialRequest, v1.AddProviderCredentialResponse]
+	updateProviderCredential *connect.Client[v1.UpdateProviderCredentialRequest, v1.UpdateProviderCredentialResponse]
+	deleteProviderCredential *connect.Client[v1.DeleteProviderCredentialRequest, v1.DeleteProviderCredentialResponse]
 	discoverModels           *connect.Client[v1.DiscoverModelsRequest, v1.DiscoverModelsResponse]
 	addModel                 *connect.Client[v1.AddModelRequest, v1.AddModelResponse]
 	testProvider             *connect.Client[v1.TestProviderRequest, v1.TestProviderResponse]
@@ -393,17 +393,17 @@ func (c *providerServiceClient) DeleteProvider(ctx context.Context, req *connect
 }
 
 // AddProviderCredential calls harness.llm.v1.ProviderService.AddProviderCredential.
-func (c *providerServiceClient) AddProviderCredential(ctx context.Context, req *connect.Request[v1.AddProviderCredentialRequest]) (*connect.Response[v1.ProviderCredentialResponse], error) {
+func (c *providerServiceClient) AddProviderCredential(ctx context.Context, req *connect.Request[v1.AddProviderCredentialRequest]) (*connect.Response[v1.AddProviderCredentialResponse], error) {
 	return c.addProviderCredential.CallUnary(ctx, req)
 }
 
 // UpdateProviderCredential calls harness.llm.v1.ProviderService.UpdateProviderCredential.
-func (c *providerServiceClient) UpdateProviderCredential(ctx context.Context, req *connect.Request[v1.UpdateProviderCredentialRequest]) (*connect.Response[v1.ProviderCredentialResponse], error) {
+func (c *providerServiceClient) UpdateProviderCredential(ctx context.Context, req *connect.Request[v1.UpdateProviderCredentialRequest]) (*connect.Response[v1.UpdateProviderCredentialResponse], error) {
 	return c.updateProviderCredential.CallUnary(ctx, req)
 }
 
 // DeleteProviderCredential calls harness.llm.v1.ProviderService.DeleteProviderCredential.
-func (c *providerServiceClient) DeleteProviderCredential(ctx context.Context, req *connect.Request[v1.DeleteProviderCredentialRequest]) (*connect.Response[v1.ProviderCredentialResponse], error) {
+func (c *providerServiceClient) DeleteProviderCredential(ctx context.Context, req *connect.Request[v1.DeleteProviderCredentialRequest]) (*connect.Response[v1.DeleteProviderCredentialResponse], error) {
 	return c.deleteProviderCredential.CallUnary(ctx, req)
 }
 
@@ -508,9 +508,9 @@ type ProviderServiceHandler interface {
 	// models with it.
 	DeleteProvider(context.Context, *connect.Request[v1.DeleteProviderRequest]) (*connect.Response[v1.DeleteProviderResponse], error)
 	// Ordered failover credentials. Secrets are write-only; responses contain id/label/hint/status only.
-	AddProviderCredential(context.Context, *connect.Request[v1.AddProviderCredentialRequest]) (*connect.Response[v1.ProviderCredentialResponse], error)
-	UpdateProviderCredential(context.Context, *connect.Request[v1.UpdateProviderCredentialRequest]) (*connect.Response[v1.ProviderCredentialResponse], error)
-	DeleteProviderCredential(context.Context, *connect.Request[v1.DeleteProviderCredentialRequest]) (*connect.Response[v1.ProviderCredentialResponse], error)
+	AddProviderCredential(context.Context, *connect.Request[v1.AddProviderCredentialRequest]) (*connect.Response[v1.AddProviderCredentialResponse], error)
+	UpdateProviderCredential(context.Context, *connect.Request[v1.UpdateProviderCredentialRequest]) (*connect.Response[v1.UpdateProviderCredentialResponse], error)
+	DeleteProviderCredential(context.Context, *connect.Request[v1.DeleteProviderCredentialRequest]) (*connect.Response[v1.DeleteProviderCredentialResponse], error)
 	// Asks the upstream which models it offers (its /v1/models list), to pick models from. Doubles as a
 	// connection test for the base URL and key.
 	DiscoverModels(context.Context, *connect.Request[v1.DiscoverModelsRequest]) (*connect.Response[v1.DiscoverModelsResponse], error)
@@ -794,15 +794,15 @@ func (UnimplementedProviderServiceHandler) DeleteProvider(context.Context, *conn
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.llm.v1.ProviderService.DeleteProvider is not implemented"))
 }
 
-func (UnimplementedProviderServiceHandler) AddProviderCredential(context.Context, *connect.Request[v1.AddProviderCredentialRequest]) (*connect.Response[v1.ProviderCredentialResponse], error) {
+func (UnimplementedProviderServiceHandler) AddProviderCredential(context.Context, *connect.Request[v1.AddProviderCredentialRequest]) (*connect.Response[v1.AddProviderCredentialResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.llm.v1.ProviderService.AddProviderCredential is not implemented"))
 }
 
-func (UnimplementedProviderServiceHandler) UpdateProviderCredential(context.Context, *connect.Request[v1.UpdateProviderCredentialRequest]) (*connect.Response[v1.ProviderCredentialResponse], error) {
+func (UnimplementedProviderServiceHandler) UpdateProviderCredential(context.Context, *connect.Request[v1.UpdateProviderCredentialRequest]) (*connect.Response[v1.UpdateProviderCredentialResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.llm.v1.ProviderService.UpdateProviderCredential is not implemented"))
 }
 
-func (UnimplementedProviderServiceHandler) DeleteProviderCredential(context.Context, *connect.Request[v1.DeleteProviderCredentialRequest]) (*connect.Response[v1.ProviderCredentialResponse], error) {
+func (UnimplementedProviderServiceHandler) DeleteProviderCredential(context.Context, *connect.Request[v1.DeleteProviderCredentialRequest]) (*connect.Response[v1.DeleteProviderCredentialResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.llm.v1.ProviderService.DeleteProviderCredential is not implemented"))
 }
 
