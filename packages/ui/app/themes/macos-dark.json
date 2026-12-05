@@ -2,6 +2,7 @@
   "id": "macos-dark",
   "name": "macOS Dark",
   "kind": "dark",
+  "math": "katex-typewriter",
   "fonts": {
     "sans": "-apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, \"Helvetica Neue\", sans-serif",
     "display": "-apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, \"Helvetica Neue\", sans-serif",

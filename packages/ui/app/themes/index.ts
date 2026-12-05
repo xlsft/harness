@@ -62,6 +62,21 @@ export const DEFAULT_FONTS = {
 }
 export type FontToken = keyof typeof DEFAULT_FONTS
 
+// The formula fonts the app ships: three KaTeX families and four OpenType math fonts rendered as MathML.
+export const MATH_FONTS = ['computer-modern', 'katex-sans', 'katex-typewriter', 'stix-two', 'libertinus', 'latin-modern', 'fira'] as const
+export type MathFont = typeof MATH_FONTS[number]
+export const DEFAULT_MATH_FONT: MathFont = 'computer-modern'
+export const isMathFont = (value: unknown): value is MathFont => typeof value === 'string' && (MATH_FONTS as readonly string[]).includes(value)
+export const MATH_FONT_LABELS: Record<MathFont, string> = {
+  'computer-modern': 'Computer Modern',
+  'katex-sans': 'KaTeX Sans',
+  'katex-typewriter': 'KaTeX Typewriter',
+  'stix-two': 'STIX Two Math',
+  'libertinus': 'Libertinus Math',
+  'latin-modern': 'Latin Modern Math',
+  'fira': 'Fira Math'
+}
+
 export interface Theme {
   id: string
   name: string
@@ -71,6 +86,8 @@ export interface Theme {
   radius?: Partial<Record<RadiusToken, string>>
   // CSS font-family lists; a font left out is the default.
   fonts?: Partial<Record<FontToken, string>>
+  // The formula font; left out is the default.
+  math?: MathFont
 }
 
 // The colour-blind themes keep status colours told apart under simulated colour vision (test/a11y.test.ts): one for red-green
@@ -86,11 +103,13 @@ export interface Appearance {
   light: string
   dark: string
   // Interface text size in px (the whole app scales from 13); code size in px (0: the default 12.5); font
-  // families for code and for the terminal put before the theme's (''; the theme's).
+  // families for code and for the terminal put before the theme's (''; the theme's). `mathFont` is a formula
+  // font from MATH_FONTS, or '' to follow the theme.
   uiSize: number
   codeSize: number
   codeFont: string
   terminalFont: string
+  mathFont: MathFont | ''
 }
 
 export const UI_SIZE_DEFAULT = 13

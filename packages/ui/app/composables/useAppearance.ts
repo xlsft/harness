@@ -3,11 +3,11 @@
 // variables are cached for the head script (nuxt.config.ts) so the next load starts in the right theme.
 import { setWindowGround } from '~/lib/desktop'
 import {
-  APPEARANCE_KEY, CUSTOM_THEMES_KEY, DEFAULT_THEME, THEME_CACHE_KEY, THEMES, UI_SIZE_DEFAULT, themeById, themeVars,
-  type Appearance, type AppearanceMode, type Theme, type ThemeKind
+  APPEARANCE_KEY, CUSTOM_THEMES_KEY, DEFAULT_MATH_FONT, DEFAULT_THEME, THEME_CACHE_KEY, THEMES, UI_SIZE_DEFAULT, isMathFont, themeById, themeVars,
+  type Appearance, type AppearanceMode, type MathFont, type Theme, type ThemeKind
 } from '~/themes'
 
-const DEFAULTS: Appearance = { mode: 'system', light: DEFAULT_THEME.light, dark: DEFAULT_THEME.dark, uiSize: UI_SIZE_DEFAULT, codeSize: 0, codeFont: '', terminalFont: '' }
+const DEFAULTS: Appearance = { mode: 'system', light: DEFAULT_THEME.light, dark: DEFAULT_THEME.dark, uiSize: UI_SIZE_DEFAULT, codeSize: 0, codeFont: '', terminalFont: '', mathFont: '' }
 const size = (v: unknown, min: number, max: number, fallback: number) => typeof v === 'number' && v >= min && v <= max ? v : fallback
 
 function read(): Appearance {
@@ -20,7 +20,8 @@ function read(): Appearance {
       uiSize: size(v.uiSize, 11, 18, UI_SIZE_DEFAULT),
       codeSize: size(v.codeSize, 10, 20, 0),
       codeFont: typeof v.codeFont === 'string' ? v.codeFont.slice(0, 120) : '',
-      terminalFont: typeof v.terminalFont === 'string' ? v.terminalFont.slice(0, 120) : ''
+      terminalFont: typeof v.terminalFont === 'string' ? v.terminalFont.slice(0, 120) : '',
+      mathFont: isMathFont(v.mathFont) ? v.mathFont : ''
     }
   } catch {
     return { ...DEFAULTS }
@@ -43,6 +44,8 @@ let started = false
 
 const kind = computed<ThemeKind>(() => appearance.value.mode === 'system' ? (systemDark.value ? 'dark' : 'light') : appearance.value.mode)
 const theme = computed<Theme>(() => themeById(appearance.value[kind.value], kind.value, custom.value))
+// '' in the preference means "whatever the theme says"; the default covers imported themes that leave it out.
+const mathFont = computed<MathFont>(() => appearance.value.mathFont || theme.value.math || DEFAULT_MATH_FONT)
 
 // A font name as typed ("JetBrains Mono") quoted for font-family, unless the user wrote a list.
 const family = (f: string) => /[,'"]/.test(f) ? f : `'${f}'`
@@ -113,8 +116,9 @@ export function useAppearance() {
     appearance: readonly(appearance),
     kind,
     theme,
+    mathFont,
     setMode: (mode: AppearanceMode) => set({ mode }),
     setTheme: (k: ThemeKind, id: string) => set({ [k]: id }),
-    setSizes: (patch: Partial<Pick<Appearance, 'uiSize' | 'codeSize' | 'codeFont' | 'terminalFont'>>) => set(patch)
+    setSizes: (patch: Partial<Pick<Appearance, 'uiSize' | 'codeSize' | 'codeFont' | 'terminalFont' | 'mathFont'>>) => set(patch)
   }
 }

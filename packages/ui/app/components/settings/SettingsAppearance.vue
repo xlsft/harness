@@ -2,7 +2,7 @@
 // Settings > General > Appearance: the mode (follow the system, always light, always dark) and the theme used
 // for each kind, picked from previews; VS Code colour themes can be imported. Kept in this browser
 // (composables/useAppearance.ts).
-import { CODE_SIZE_DEFAULT, DEFAULT_FONTS, UI_SIZE_DEFAULT, themeById, type AppearanceMode, type ThemeKind } from '~/themes'
+import { CODE_SIZE_DEFAULT, DEFAULT_FONTS, DEFAULT_MATH_FONT, MATH_FONTS, MATH_FONT_LABELS, UI_SIZE_DEFAULT, isMathFont, themeById, type AppearanceMode, type ThemeKind } from '~/themes'
 import { themeFromVsCode } from '~/themes/vscode'
 
 const { appearance, kind, themes, isCustom, importTheme, removeTheme, setMode, setTheme, setSizes } = useAppearance()
@@ -16,8 +16,17 @@ const codeFont = ref(appearance.value.codeFont)
 watch(codeFont, v => setSizes({ codeFont: v }))
 const terminalFont = ref(appearance.value.terminalFont)
 watch(terminalFont, v => setSizes({ terminalFont: v }))
-// The terminal font the current theme brings, for the placeholder.
+const mathFont = computed({
+  get: () => appearance.value.mathFont,
+  set: (v: string) => setSizes({ mathFont: isMathFont(v) ? v : '' })
+})
+// The terminal and formula fonts the current theme brings, for the placeholders.
 const themeTerminalFont = computed(() => (themeById(appearance.value[kind.value], kind.value, themes.value).fonts?.terminal ?? DEFAULT_FONTS.terminal).split(',')[0]!.replace(/['"]/g, '').trim())
+const themeMathFont = computed(() => themeById(appearance.value[kind.value], kind.value, themes.value).math ?? DEFAULT_MATH_FONT)
+const MATH_OPTIONS = computed(() => [
+  { value: '', label: tt('Theme default · {0}', [MATH_FONT_LABELS[themeMathFont.value]]) },
+  ...MATH_FONTS.map(f => ({ value: f, label: MATH_FONT_LABELS[f] }))
+])
 const previewThemes = computed(() => (['light', 'dark'] as const).map(k => themeById(appearance.value[k], k, themes.value)))
 const previewFont = (t: ReturnType<typeof themeById>) => {
   const base = t.fonts?.mono ?? DEFAULT_FONTS.mono
@@ -172,6 +181,19 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
         v-model="uiSize"
         :options="UI_SIZES"
         :aria-label="tt('Text size')"
+      />
+    </div>
+  </div>
+  <div class="set-row">
+    <div class="set-label">
+      <span>{{ tt('Math font') }}</span>
+      <span class="set-desc">{{ tt('Formulas. The theme picks one; choose another to override it for this browser.') }}</span>
+    </div>
+    <div class="w-[200px]">
+      <HSelect
+        v-model="mathFont"
+        :options="MATH_OPTIONS"
+        :aria-label="tt('Math font')"
       />
     </div>
   </div>

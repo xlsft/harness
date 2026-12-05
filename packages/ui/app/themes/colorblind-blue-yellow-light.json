@@ -2,6 +2,7 @@
   "id": "colorblind-blue-yellow-light",
   "name": "Tritanopia Light",
   "kind": "light",
+  "math": "computer-modern",
   "fonts": {
     "terminal": "'CaskaydiaCove Nerd Font', 'Cascadia Mono', 'JetBrains Mono', ui-monospace, monospace"
   },

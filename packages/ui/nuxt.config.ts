@@ -63,13 +63,21 @@ export default defineNuxtConfig({
     }
   },
 
-  css: ['~/assets/css/main.css'],
+  css: ['katex/dist/katex.min.css', 'temml/dist/Temml-Local.css', '~/assets/css/main.css'],
 
   // Code blocks are highlighted by app/utils/highlight.ts with the design's palette, not Shiki.
+  // Math: remark-math parses $...$ / $$...$$; app/utils/math.ts normalizes the other delimiters people write
+  // and renders each formula with KaTeX or Temml according to the font chosen in the theme.
   mdc: {
     highlight: false,
     headings: {
       anchorLinks: false
+    },
+    remarkPlugins: {
+      'remark-math': {
+        src: 'remark-math',
+        options: { singleDollarTextMath: true }
+      }
     }
   },
 
