@@ -29,6 +29,32 @@
   font-display: swap;
 }
 
+/* Formula fonts for the MathML options, bundled so a formula never waits on the network (public/fonts/math/LICENSE.md). */
+@font-face {
+  font-family: 'STIX Two Math';
+  src: url('/fonts/math/STIXTwoMath.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Libertinus Math';
+  src: url('/fonts/math/LibertinusMath.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Latin Modern Math';
+  src: url('/fonts/math/LatinModernMath.otf') format('opentype');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Fira Math';
+  src: url('/fonts/math/FiraMath.otf') format('opentype');
+  font-weight: 400;
+  font-display: swap;
+}
+
 /*
  * harness desktop design tokens (docs/design/ui/README.md).
  * Terminal-native: pure black, hairline #2b2b2b borders, square corners, monospace everywhere.
@@ -461,6 +487,51 @@
   & sup {
     color: var(--color-accent);
     font-size: 10px;
+  }
+
+  /* KaTeX: a formula inherits the message color, never breaks mid-expression, and a display block scrolls
+     inside the bubble instead of widening it. */
+  & .katex {
+    font-size: 1.08em;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  & .katex-display {
+    margin: 0;
+    padding: 2px 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  /* MathML options (app/utils/math.ts): the renderer tags each formula with the chosen font. */
+  & math {
+    font-size: 1.08em;
+    line-height: normal;
+  }
+
+  & math[data-math-font='stix-two'] {
+    font-family: 'STIX Two Math', math;
+  }
+
+  & math[data-math-font='libertinus'] {
+    font-family: 'Libertinus Math', math;
+  }
+
+  & math[data-math-font='latin-modern'] {
+    font-family: 'Latin Modern Math', math;
+  }
+
+  & math[data-math-font='fira'] {
+    font-family: 'Fira Math', math;
+  }
+
+  & math.tml-display {
+    margin: 0;
+    padding: 2px 0;
+    overflow-x: auto;
+    overflow-y: hidden;
   }
 }
 

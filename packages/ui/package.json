@@ -31,10 +31,14 @@
     "@xterm/addon-webgl": "0.18.0",
     "@xterm/xterm": "5.5.0",
     "diff": "8.0.2",
+    "hast-util-from-html": "^2.1.0",
+    "katex": "^0.19.1",
     "nuxt": "^4.6.3",
     "pinia": "^4.1.0",
     "reka-ui": "2.11.0",
+    "remark-math": "^6.0.0",
     "tailwindcss": "^4.3.3",
+    "temml": "^0.14.0",
     "virtua": "0.53.6"
   },
   "devDependencies": {

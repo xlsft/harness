@@ -2,6 +2,7 @@
   "id": "xlsft-dark",
   "name": "xlsft`s dark",
   "kind": "dark",
+  "math": "computer-modern",
   "fonts": {
     "terminal": "'CaskaydiaCove Nerd Font', 'Cascadia Mono', 'JetBrains Mono', ui-monospace, monospace"
   },
