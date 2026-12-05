@@ -64,7 +64,7 @@ async function save() {
     <div class="set-row">
       <div class="set-label">
         <span>{{ tt('Commit attribution') }}</span>
-        <span class="set-desc">{{ tt('End agent commits with the display model name, via xlsft\'s harness, and Co-Authored-By: xlsft <dev@xlsft.com>. Off keeps only the repository\'s own attribution policy.') }}</span>
+        <span class="set-desc">{{ tt('End agent commits with Co-Authored-By: <model display name> via xlsft\'s harness <dev@xlsft.com>. Off keeps only the repository\'s own attribution policy.') }}</span>
       </div>
       <HToggle
         :model-value="contribution"
