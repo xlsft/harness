@@ -61,8 +61,9 @@ type Driver interface {
 // Indicator is implemented by drivers that can show something on the machine itself while the agent controls it,
 // beyond the frontends: an agent working in another app hides the app's own window. Failing to show it is not fatal.
 type Indicator interface {
-	// ShowIndicator shows label until hide is called; set changes the label. onStop runs when the user asks to stop.
-	ShowIndicator(label string, onStop func()) (set func(label string), hide func(), err error)
+	// ShowIndicator shows label until hide is called; set changes the label. onCommand gets "stop", "pause", "resume"
+	// or "open" when the user asks for it on the indicator itself.
+	ShowIndicator(label string, onCommand func(command string)) (set func(label string), hide func(), err error)
 }
 
 // Surface is what a driver controls.
@@ -220,19 +221,23 @@ type Click struct {
 	Count     int
 	Modifiers []string
 	Expect    string
+	// Background posts to the app's process without moving the pointer or changing the front app.
+	Background bool
 }
 
 // Drag presses at From, moves to To and releases.
 type Drag struct {
-	From, To Point
-	Expect   string
+	From, To   Point
+	Expect     string
+	Background bool
 }
 
 // Scroll scrolls at a point by DX and DY lines (positive: down and right).
 type Scroll struct {
-	Point  Point
-	DX, DY int
-	Expect string
+	Point      Point
+	DX, DY     int
+	Expect     string
+	Background bool
 }
 
 // TypeText types text as Unicode input.
@@ -240,6 +245,7 @@ type TypeText struct {
 	Text         string
 	Expect       string
 	RefuseSecure bool
+	Background   bool
 }
 
 // KeyPress presses one combination ("cmd+s"), normalized by ParseCombo, Repeat times.
@@ -248,6 +254,7 @@ type KeyPress struct {
 	Repeat       int
 	Expect       string
 	RefuseSecure bool
+	Background   bool
 }
 
 // FindQuery searches an app's accessibility tree. Query matches the role, title, description and value; Role only
@@ -280,4 +287,15 @@ var (
 	ErrTargetChanged = errors.New("another app came to the front; nothing was sent")
 	// ErrSecureField: a secure text field has the keyboard focus.
 	ErrSecureField = errors.New("a secure text field has the keyboard focus; only the user types there")
+	// ErrBackgroundUnavailable: the app cannot take input without coming to the front (not running, or the platform
+	// cannot post to a process); the caller falls back to activating it.
+	ErrBackgroundUnavailable = errors.New("the app cannot take input in the background")
+	// ErrPaused: the user paused the control from the indicator on the machine.
+	ErrPaused = errors.New("computer use is paused from the indicator on the machine; press Resume in the pill to continue")
 )
+
+// Backgrounder is implemented by drivers that can send input to a named app without bringing it to the front, so the
+// user keeps working in another app while the agent acts.
+type Backgrounder interface {
+	Background() bool
+}

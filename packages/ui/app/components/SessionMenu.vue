@@ -7,7 +7,8 @@
 // delete. "Move to a host…" opens the confirmation of a move to an always-on host. Archiving takes the sub-sessions along; deleting detaches them first (they stay as top-level sessions).
 import type { SessionState } from '~/lib/session/types'
 import { isDesktop, revealInFolder } from '~/lib/desktop'
-import { ExportFormat, saveBytes } from '~/lib/library/types'
+import { ExportFormat } from '~/lib/library/types'
+import { saveFile } from '~/lib/download'
 
 const props = withDefaults(defineProps<{
   session: SessionState
@@ -18,6 +19,14 @@ const props = withDefaults(defineProps<{
 }>(), { sub: false, children: 0 })
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ rename: [] }>()
+
+// The sidebar mounts its rows twice (the aside and the slide-over of UDashboardSidebar) and both copies share
+// the parent's open state; only the copy whose trigger is visible may show the menu (and its letter keys).
+const trigger = ref<HTMLButtonElement | null>(null)
+const shown = computed({
+  get: () => open.value && !!trigger.value?.offsetParent,
+  set: v => (open.value = v)
+})
 
 const store = useSessionStore()
 const route = useRoute()
@@ -46,7 +55,7 @@ const copyPath = () => navigator.clipboard.writeText(props.session.meta.cwd)
 // The client renders the file; a session of another machine is read from the server.
 async function exportAs(format: ExportFormat) {
   const file = await store.transport!.library().exportSession(id.value, format)
-  saveBytes(file.name, file.mediaType, file.content)
+  await saveFile(file.name, async () => file.content, toast)
 }
 const exportMarkdown = () => exportAs(ExportFormat.MARKDOWN)
 const exportJsonl = () => exportAs(ExportFormat.JSONL)
@@ -110,7 +119,7 @@ function onKey(e: KeyboardEvent) {
   e.preventDefault()
   run(action)
 }
-watch(open, (v) => {
+watch(shown, (v) => {
   confirmDelete.value = false
   if (v) document.addEventListener('keydown', onKey)
   else document.removeEventListener('keydown', onKey)
@@ -120,10 +129,11 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 
 <template>
   <UPopover
-    v-model:open="open"
+    v-model:open="shown"
     :content="{ side: 'bottom', align: 'start', sideOffset: 4 }"
   >
     <button
+      ref="trigger"
       type="button"
       :aria-label="tt('More for {0}', [session.meta.title])"
       class="flex size-5 shrink-0 items-center justify-center text-muted hover:bg-hover hover:text-strong"

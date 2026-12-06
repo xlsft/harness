@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Release notes from the commits on main since the previous stable tag (their subjects: merges name what landed).
-#   notes.sh changes <tag>           the list alone; the desktop updater shows it
+#   notes.sh changes <tag>           the list alone; latest.json carries it, and the app prefers the GitHub description
 #   notes.sh full <tag> <signing> [<package signing>]   what the GitHub Release says; each is unsigned, signed or notarized
 set -euo pipefail
 mode="${1:?usage: notes.sh changes|full <tag> [signing] [package signing]}"

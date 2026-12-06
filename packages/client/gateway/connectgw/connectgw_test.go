@@ -61,6 +61,46 @@ func TestStreamRetriesOverloadedBeforeContent(t *testing.T) {
 	}
 }
 
+func retryEvent(attempt, max int32) *llmv1.StreamMessageResponse {
+	return &llmv1.StreamMessageResponse{Event: &llmv1.StreamMessageResponse_Retry{Retry: &llmv1.Retry{Attempt: attempt, MaxRetries: max, RetryDelayMs: 1}}}
+}
+
+// The server already waited out its own retry budget (its last announced retry ran and failed):
+// the client must not start another full round on top — the error is final.
+func TestNoClientRetryAfterServerExhaustedItsOwn(t *testing.T) {
+	srv, url := fakegateway.Start(t, func(n int, r *llm.Request) fakegateway.Reply {
+		return fakegateway.Reply{Events: []*llmv1.StreamMessageResponse{retryEvent(8, 8)}, Err: fakegateway.ErrOverloaded}
+	})
+	gw := connectgw.New(url, nil, auth.StaticToken("hat_x"))
+	retries := 0
+	p := gateway.RetryPolicy{MaxRetries: 3, BaseDelay: time.Millisecond, OnRetry: func(int, time.Duration, error) { retries++ }}
+	_, _, err := gateway.Send(context.Background(), gw, req(), nil, &p)
+	var ae *llm.APIError
+	if !errors.As(err, &ae) || ae.Type != "overloaded" {
+		t.Fatalf("want the overloaded error, got %v", err)
+	}
+	if retries != 0 || len(srv.Requests()) != 1 {
+		t.Fatalf("the server already retried: client retries=%d requests=%d", retries, len(srv.Requests()))
+	}
+}
+
+// A stream that failed before the server's retries ran out leaves the client its own retries.
+func TestClientRetriesWhenServerRetriesRemain(t *testing.T) {
+	srv, url := fakegateway.Start(t, func(n int, r *llm.Request) fakegateway.Reply {
+		if n == 0 {
+			return fakegateway.Reply{Events: []*llmv1.StreamMessageResponse{retryEvent(3, 8)}, Err: fakegateway.ErrOverloaded}
+		}
+		return fakegateway.Reply{Events: fakegateway.Message("msg_3", fakegateway.Text("ok"))}
+	})
+	gw := connectgw.New(url, nil, auth.StaticToken("hat_x"))
+	retries := 0
+	p := gateway.RetryPolicy{MaxRetries: 1, BaseDelay: time.Millisecond, OnRetry: func(int, time.Duration, error) { retries++ }}
+	resp, _, err := gateway.Send(context.Background(), gw, req(), nil, &p)
+	if err != nil || resp.Message.Text() != "ok" || retries != 1 || len(srv.Requests()) != 2 {
+		t.Fatalf("resp=%q err=%v retries=%d requests=%d", resp.Message.Text(), err, retries, len(srv.Requests()))
+	}
+}
+
 func TestStreamErrorMappingAndIdle(t *testing.T) {
 	_, url := fakegateway.Start(t, func(n int, r *llm.Request) fakegateway.Reply {
 		if r.Messages[0].Content[0].Text == "hold" {

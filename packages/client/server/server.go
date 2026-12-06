@@ -216,6 +216,9 @@ type Server struct {
 	ScheduleSync *syncclient.Syncer
 	// CoreURL is the signed-in server, for the URL of a webhook.
 	CoreURL string
+	// scopeMigrated holds the harness servers whose unbound transcripts were already assigned to them
+	// (serverscope.go): the migration runs once per server in this process.
+	scopeMigrated sync.Map
 	// ScheduleEvery and ScheduleFilePoll tune the scheduler's loop; ScheduleClock replaces its clock (tests).
 	ScheduleEvery, ScheduleFilePoll time.Duration
 	ScheduleClock                   func() time.Time
@@ -664,37 +667,51 @@ func (s *Server) CreateSession(ctx context.Context, req *connect.Request[agentv1
 
 func (s *Server) ListSessions(ctx context.Context, req *connect.Request[agentv1.ListSessionsRequest]) (*connect.Response[agentv1.ListSessionsResponse], error) {
 	cwd := req.Msg.GetCwd()
+	scope := s.serverScope()
+	bindings := s.sessionBindings(scope)
 	out := map[string]*agentv1.SessionInfo{}
 	if cwd != "" {
 		store := session.Store{Root: config.ProjectsDir()}
 		files, _ := filepath.Glob(filepath.Join(store.ProjectDir(cwd), "*.jsonl"))
 		for _, f := range files {
+			id := strings.TrimSuffix(filepath.Base(f), ".jsonl")
+			if !sessionInScope(bindings, id, scope) {
+				continue
+			}
 			st, err := os.Stat(f)
 			if err != nil {
 				continue
 			}
-			id := strings.TrimSuffix(filepath.Base(f), ".jsonl")
 			title, parent := listedTranscript(f)
 			out[id] = &agentv1.SessionInfo{Id: id, Cwd: cwd, Title: title, Status: agentv1.SessionStatus_SESSION_STATUS_IDLE,
 				UpdatedAt: st.ModTime().UTC().Format(time.RFC3339), ParentSessionId: parent, Worktree: transcriptWorktree(f)}
 		}
 	} else {
 		// No cwd: the most recent sessions of every project, so a frontend's session list survives a
-		// client restart. Each transcript records its own cwd.
-		for _, f := range recentTranscripts(maxListedSessions) {
+		// client restart. Each transcript records its own cwd. The cap applies after the server scope, or the
+		// chats of another server would take the places of this one's.
+		listed := 0
+		for _, f := range recentTranscripts(0) {
+			id := strings.TrimSuffix(filepath.Base(f.path), ".jsonl")
+			if !sessionInScope(bindings, id, scope) {
+				continue
+			}
 			tcwd, wt := transcriptHead(f.path, false)
 			if tcwd == "" {
 				continue // never used: no message, no folder
 			}
-			id := strings.TrimSuffix(filepath.Base(f.path), ".jsonl")
 			title, parent := listedTranscript(f.path)
 			out[id] = &agentv1.SessionInfo{Id: id, Cwd: tcwd, Title: title, Status: agentv1.SessionStatus_SESSION_STATUS_IDLE,
 				UpdatedAt: f.mod.UTC().Format(time.RFC3339), ParentSessionId: parent, Worktree: worktreeToProto(wt)}
+			listed++
+			if listed >= maxListedSessions {
+				break
+			}
 		}
 	}
 	s.mu.Lock()
 	for id, ls := range s.live {
-		if cwd == "" || ls.sess.Dir() == cwd {
+		if (cwd == "" || ls.sess.Dir() == cwd) && sessionInScope(bindings, id, scope) {
 			info := ls.info()
 			if old, ok := out[id]; ok && info.Title == "" {
 				info.Title = old.Title
@@ -1163,10 +1180,40 @@ func (s *Server) SetPermissionMode(ctx context.Context, req *connect.Request[age
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	if err := ls.sess.Permissions.SetMode(mode); err != nil {
+	from, changed, err := ls.userModeSwitch(mode)
+	if err != nil {
 		return nil, modeError(err, connect.CodeFailedPrecondition)
 	}
+	if changed {
+		ls.notice(agentv1.Notice_LEVEL_INFO, "mode_changed",
+			fmt.Sprintf("Permission mode switched from %s to %s; the agent acts on it from its next tool call.", modeLabel(from), modeLabel(mode)))
+	}
 	return connect.NewResponse(&agentv1.SetPermissionModeResponse{}), nil
+}
+
+// userModeSwitch switches the session's permission mode at the user's request (the mode picker, /plan)
+// and tells the model about it: the reminder rides on the next model request of a running turn, so the
+// agent acts on the new mode at once instead of learning about it with the next round. Switching into
+// plan mode queues the plan_mode reminder instead; leaving it voids a plan_mode reminder still pending.
+func (ls *liveSession) userModeSwitch(mode permissions.Mode) (from permissions.Mode, changed bool, err error) {
+	from = ls.sess.Permissions.Mode()
+	if err := ls.sess.Permissions.SetMode(mode); err != nil {
+		return from, false, err
+	}
+	if from == mode {
+		return from, false, nil
+	}
+	if mode == permissions.ModePlan {
+		ls.sess.Agent.Remind("plan_mode", map[string]string{"plan_file_path": tools.NextPlanPath(ls.sess.ToolEnv)})
+		return from, true, nil
+	}
+	ls.sess.Agent.DropReminders("plan_mode")
+	note := ""
+	if from == permissions.ModePlan {
+		note = " Plan mode is off: you may edit files and run commands again, as far as the new mode allows."
+	}
+	ls.sess.Agent.Remind(agent.ReminderModeChanged, map[string]string{"from": modeLabel(from), "to": modeLabel(mode), "note": note})
+	return from, true, nil
 }
 
 // SetOutputStyle switches the session's output style; the text reaches the

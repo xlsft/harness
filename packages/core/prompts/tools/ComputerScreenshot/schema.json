@@ -9,6 +9,10 @@
     "window_id": {
       "type": "integer",
       "description": "A window from ComputerApps or an earlier screenshot. Leave it out for the front window."
+    },
+    "file_path": {
+      "type": "string",
+      "description": "Also write the capture (JPEG) to this file, inside the session's working directories or scratchpad."
     }
   },
   "required": [

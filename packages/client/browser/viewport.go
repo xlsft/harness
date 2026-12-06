@@ -2,6 +2,7 @@ package browser
 
 import (
 	"fmt"
+	"math"
 	"strings"
 
 	agentv1 "github.com/xlsft/harness/packages/client/gen/harness/agent/v1"
@@ -19,30 +20,49 @@ type Viewport struct {
 const (
 	minViewport = 200
 	maxViewport = 4000
+	// maxRenderScale caps the page's device pixel ratio: more pixels than this cost memory and bandwidth without
+	// making the live view sharper on real displays.
+	maxRenderScale = 3
 )
 
 // DesktopViewport is the default.
 var DesktopViewport = Viewport{Preset: "desktop", Width: 1280, Height: 800, Scale: 1}
 
 // PresetViewport returns a preset ("desktop", "tablet", "mobile") or a custom size ("custom" with width and
-// height).
+// height) with the default device pixel ratio.
 func PresetViewport(preset string, width, height int) (Viewport, error) {
+	return PresetViewportScale(preset, width, height, 0)
+}
+
+// PresetViewportScale is PresetViewport with the page's device pixel ratio for desktop and custom viewports. The UI
+// sends the display's ratio, so the screencast carries as many pixels as the screen shows; tablet and mobile keep
+// their emulated device ratio. scale 0 keeps the default.
+func PresetViewportScale(preset string, width, height int, scale float64) (Viewport, error) {
 	switch strings.ToLower(strings.TrimSpace(preset)) {
 	case "", "desktop":
 		v := DesktopViewport
 		if width > 0 && height > 0 {
 			v.Width, v.Height = width, height
 		}
+		v.Scale = renderScale(scale, v.Scale)
 		return v, checkSize(v)
 	case "tablet":
 		return Viewport{Preset: "tablet", Width: 768, Height: 1024, Scale: 2, Mobile: true, Touch: true}, nil
 	case "mobile":
 		return Viewport{Preset: "mobile", Width: 375, Height: 812, Scale: 3, Mobile: true, Touch: true}, nil
 	case "custom":
-		v := Viewport{Preset: "custom", Width: width, Height: height, Scale: 1}
+		v := Viewport{Preset: "custom", Width: width, Height: height, Scale: renderScale(scale, 1)}
 		return v, checkSize(v)
 	}
 	return Viewport{}, fmt.Errorf("unknown viewport preset %q (want desktop, tablet, mobile or custom)", preset)
+}
+
+// renderScale keeps a requested device pixel ratio within what a browser surface and the screencast can carry.
+func renderScale(scale, def float64) float64 {
+	if scale <= 0 || math.IsNaN(scale) {
+		return def
+	}
+	return math.Min(maxRenderScale, math.Max(1, scale))
 }
 
 func checkSize(v Viewport) error {
@@ -83,7 +103,7 @@ func ViewportFromProto(p *agentv1.BrowserViewport) (Viewport, error) {
 	case agentv1.BrowserViewport_PRESET_CUSTOM:
 		name = "custom"
 	}
-	return PresetViewport(name, int(p.GetWidth()), int(p.GetHeight()))
+	return PresetViewportScale(name, int(p.GetWidth()), int(p.GetHeight()), p.GetDeviceScaleFactor())
 }
 
 // userAgents derives the desktop and mobile user agents from the browser's own one: "HeadlessChrome" becomes

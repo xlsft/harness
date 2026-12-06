@@ -162,10 +162,12 @@ async function openLogs() {
         >
           {{ update.error.value }}
         </p>
-        <pre
+        <div
           v-if="update.notes.value"
-          class="m-0 max-h-48 overflow-auto font-[inherit] text-[11.5px] leading-[1.6] whitespace-pre-wrap text-toned"
-        >{{ update.notes.value }}</pre>
+          class="max-h-56 overflow-auto"
+        >
+          <MarkdownBlock :text="update.notes.value" />
+        </div>
       </template>
     </div>
 

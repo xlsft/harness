@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "session_id": {
+      "type": "string",
+      "description": "The chat to read: a full id, a unique id prefix, or `latest` for the newest other local chat. Default `latest`."
+    },
+    "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The first message to show, counted from 0. Without it the recent end is shown."
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100,
+      "description": "The most messages to show. Default 20."
+    },
+    "query": {
+      "type": "string",
+      "description": "Show a window around the first message that contains all these words, instead of the recent end."
+    },
+    "include_tool_calls": {
+      "type": "boolean",
+      "description": "Show one-line summaries of tool calls. Default true."
+    },
+    "include_tool_results": {
+      "type": "boolean",
+      "description": "Show what the tools returned. Default false."
+    },
+    "budget_chars": {
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 60000,
+      "description": "Approximate cap on the transcript text. Default 12000."
+    }
+  },
+  "required": [],
+  "additionalProperties": false
+}

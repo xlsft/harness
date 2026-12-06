@@ -415,6 +415,8 @@ func TestArchiveWithoutAServerThenSyncs(t *testing.T) {
 	h2 := startHarnessSrv(t, scripted, nil, nil, func(s *server.Server) {
 		t.Setenv("HARNESS_HOME", home)
 		s.NoAITitles, s.Sync = true, api
+		// The next client runs on this machine against the same server (its own test port is not another one).
+		s.Base.ServerURL = h.serverURL
 	})
 	h2.proj = h.proj
 	if got := h2.list(true)[child]; got == nil || !got.GetArchived() {

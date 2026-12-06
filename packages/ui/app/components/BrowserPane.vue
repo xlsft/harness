@@ -174,21 +174,40 @@ const viewportBar = ref(false)
 function fitSize() {
   return { width: Math.max(320, Math.round(stageSize.value.width)), height: Math.max(240, Math.round(stageSize.value.height)) }
 }
+// The display's device pixel ratio, capped at what the browser surface carries: the screencast asks Chrome for
+// frames at this scale, so the canvas is 1:1 on the screen instead of being upscaled by the compositor.
+function pixelRatio() {
+  return Math.min(3, Math.max(1, window.devicePixelRatio || 1))
+}
 function viewportOption() {
   if (preset.value !== 'custom') return { viewport: { preset: preset.value } }
   const s = fitSize()
-  return s.width > 320 ? { viewport: { preset: 'custom' as const, ...s } } : {}
+  return s.width > 320 ? { viewport: { preset: 'custom' as const, ...s, deviceScaleFactor: pixelRatio() } } : {}
 }
 function pickViewport(p: ViewportPreset) {
   preset.value = p
   if (p === 'custom') {
     const s = fitSize()
-    conn?.setViewport('custom', s.width, s.height)
+    conn?.setViewport('custom', s.width, s.height, pixelRatio())
   } else conn?.setViewport(p)
 }
 let resizeTimer: ReturnType<typeof setTimeout> | undefined
 let observer: ResizeObserver | null = null
+let dprQuery: MediaQueryList | null = null
+// A window moved to another display has a new ratio: ask for its frames and watch the next display too.
+function onPixelRatio() {
+  watchPixelRatio()
+  if (preset.value !== 'custom') return
+  const s = fitSize()
+  conn?.setViewport('custom', s.width, s.height, pixelRatio())
+}
+function watchPixelRatio() {
+  dprQuery?.removeEventListener('change', onPixelRatio)
+  dprQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`)
+  dprQuery.addEventListener('change', onPixelRatio)
+}
 onMounted(() => {
+  watchPixelRatio()
   observer = new ResizeObserver(([e]) => {
     if (!e) return
     stageSize.value = { width: e.contentRect.width, height: e.contentRect.height }
@@ -196,12 +215,13 @@ onMounted(() => {
     if (resizeTimer) clearTimeout(resizeTimer)
     resizeTimer = setTimeout(() => {
       const s = fitSize()
-      conn?.setViewport('custom', s.width, s.height)
+      conn?.setViewport('custom', s.width, s.height, pixelRatio())
     }, 200)
   })
   if (stage.value) observer.observe(stage.value)
 })
 onBeforeUnmount(() => {
+  dprQuery?.removeEventListener('change', onPixelRatio)
   observer?.disconnect()
   if (resizeTimer) clearTimeout(resizeTimer)
 })

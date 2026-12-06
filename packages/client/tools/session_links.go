@@ -126,7 +126,8 @@ const noCoordinator = "Other sessions cannot be reached from here: this session 
 
 // RegisterSessionTools adds the session tools to r.
 func RegisterSessionTools(r *Registry) {
-	for _, t := range []Tool{&SessionStart{}, &SessionHandoff{}, &SessionDismiss{}, &SessionList{}, &SessionSend{}, &SessionArchive{}, &MarkChapter{}} {
+	for _, t := range []Tool{&SessionStart{}, &SessionHandoff{}, &SessionDismiss{}, &SessionList{}, &SessionSend{}, &SessionArchive{}, &MarkChapter{},
+		&SessionContext{}, &SessionSearch{}, &SessionRead{}} {
 		r.Register(t)
 	}
 }

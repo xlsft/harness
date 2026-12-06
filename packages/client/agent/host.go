@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -22,6 +23,13 @@ const ReminderWorkflowReport = "workflow_report"
 
 // ReminderLSPDiagnostics carries the errors language servers found after the agent's edits (package lsp).
 const ReminderLSPDiagnostics = "lsp_diagnostics"
+
+// ReminderModeChanged tells the model that the user switched the session's permission mode: the switch
+// applies from the next tool call, without waiting for the round to end.
+const ReminderModeChanged = "mode_changed"
+
+// modeChangedFallback is the mode_changed reminder for a bundle from before it existed.
+const modeChangedFallback = "<system-reminder>\nThe user switched the permission mode of this session from {{from}} to {{to}}. The switch is in effect now, in the middle of the turn: your next tool call already runs under the new mode, so act on it instead of waiting for the round to end.{{note}}\n</system-reminder>"
 
 // worktreeSetupFallback is the worktree_setup reminder used when the prompt bundle has none.
 const worktreeSetupFallback = `<system-reminder>
@@ -77,13 +85,27 @@ func (a *Agent) Remind(id string, vars map[string]string) {
 	defer a.mu.Unlock()
 	for i, r := range a.reminders {
 		if r.id == id && id != "file_changed" && id != "background_task_done" && id != ReminderUserShell && id != ReminderAgentReport && id != ReminderWorkflowReport && id != "monitor_match" && id != "monitor_stopped" && id != ReminderSessionMessage && id != ReminderSessionReport && id != ReminderScheduledWakeup && id != ReminderTeamMessage && id != ReminderScheduleTrigger && id != ReminderPRActivity && id != ReminderTerminalDone && id != ReminderDemoRecorded && id != ReminderHookContext && id != "mcp_tools_changed" && id != "mcp_instructions" && id != tools.ReminderWorktreeSetup {
-			if id == "environment_changed" || id == "session_moved" || id == ReminderSkillsListing || id == toolsearch.ReminderDeferredTools {
+			if id == "environment_changed" || id == "session_moved" || id == ReminderModeChanged || id == ReminderSkillsListing || id == toolsearch.ReminderDeferredTools {
 				a.reminders[i].vars = vars // the latest state replaces the pending one
 			}
 			return // one pending instance is enough
 		}
 	}
 	a.reminders = append(a.reminders, pendingReminder{id: id, vars: vars})
+}
+
+// DropReminders removes the pending reminders with the given ids: a mode switch can void a reminder
+// queued moments earlier (a plan_mode reminder after the user switched out of plan mode).
+func (a *Agent) DropReminders(ids ...string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	kept := a.reminders[:0]
+	for _, r := range a.reminders {
+		if !slices.Contains(ids, r.id) {
+			kept = append(kept, r)
+		}
+	}
+	a.reminders = kept
 }
 
 // Todos implements tools.Host.
@@ -399,6 +421,9 @@ func (a *Agent) injectReminders(promptID string) {
 		}
 		if r.id == ReminderLSPDiagnostics {
 			tmpl, ok = bundle.Reminder(r.id, lspDiagnosticsFallback), true
+		}
+		if r.id == ReminderModeChanged {
+			tmpl, ok = bundle.Reminder(r.id, modeChangedFallback), true
 		}
 		if r.id == ReminderHookContext {
 			tmpl, ok = bundle.Reminder(r.id, hookContextFallback), true

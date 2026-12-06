@@ -26,6 +26,8 @@ type Manager struct {
 	// OnStop runs for a session when the user stops it from the indicator on the machine (not from a frontend): the
 	// server interrupts its turn.
 	OnStop func(sessionID string)
+	// OnOpen runs for a session when the user asks the indicator to open it in the client.
+	OnOpen func(sessionID string)
 	// OnRecording receives each change of a session's demo recording (recording.go); OnRecorded a recording that ended
 	// and was kept, for the agent to turn into a skill.
 	OnRecording func(sessionID string, st RecordingState)
@@ -43,6 +45,8 @@ type Manager struct {
 	sessions      map[string]*Controller
 	// active are the sessions controlling the machine, with what they are doing, for the indicator.
 	active       map[string]string
+	lastActive   string
+	paused       bool
 	indicatorSet func(string)
 	indicatorEnd func()
 
@@ -356,8 +360,16 @@ func (m *Manager) updateIndicator(sessionID string, st State) {
 	}
 	if st.Controlling {
 		m.active[sessionID] = st.Action
+		m.lastActive = sessionID
 	} else {
 		delete(m.active, sessionID)
+		if m.lastActive == sessionID {
+			m.lastActive = ""
+			for id := range m.active {
+				m.lastActive = id
+				break
+			}
+		}
 	}
 	if len(m.active) == 0 {
 		if m.indicatorEnd != nil {
@@ -371,7 +383,7 @@ func (m *Manager) updateIndicator(sessionID string, st State) {
 		m.indicatorSet(label)
 		return
 	}
-	set, hide, err := ind.ShowIndicator(label, m.stopFromIndicator)
+	set, hide, err := ind.ShowIndicator(label, m.indicatorCommand)
 	if err != nil {
 		m.log().Warn("computer use: cannot show the indicator", "error", err)
 		return
@@ -380,12 +392,64 @@ func (m *Manager) updateIndicator(sessionID string, st State) {
 }
 
 func (m *Manager) indicatorLabelLocked() string {
+	if m.paused {
+		return "Paused: the agent is not acting"
+	}
 	for _, a := range m.active {
 		if a = strings.TrimSpace(a); a != "" {
 			return "Harness: " + a
 		}
 	}
 	return "Harness is controlling this machine"
+}
+
+// indicatorCommand is what the pill on the machine asks for: stop everything, pause or resume the control, or open
+// the session in the client.
+func (m *Manager) indicatorCommand(command string) {
+	switch command {
+	case "stop":
+		m.stopFromIndicator()
+	case "pause":
+		m.setPaused(true)
+	case "resume":
+		m.setPaused(false)
+	case "open":
+		m.openFromIndicator()
+	}
+}
+
+// Paused reports whether the user stopped the agent's input from the pill without ending the control.
+func (m *Manager) Paused() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.paused
+}
+
+func (m *Manager) setPaused(on bool) {
+	m.mu.Lock()
+	if m.paused == on {
+		m.mu.Unlock()
+		return
+	}
+	m.paused = on
+	set := m.indicatorSet
+	label := ""
+	if set != nil {
+		label = m.indicatorLabelLocked()
+	}
+	m.mu.Unlock()
+	if set != nil {
+		set(label)
+	}
+}
+
+func (m *Manager) openFromIndicator() {
+	m.mu.Lock()
+	id, open := m.lastActive, m.OnOpen
+	m.mu.Unlock()
+	if id != "" && open != nil {
+		open(id)
+	}
 }
 
 // stopFromIndicator stops every session that is controlling the machine.

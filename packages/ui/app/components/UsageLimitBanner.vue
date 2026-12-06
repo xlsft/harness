@@ -3,6 +3,7 @@
 // agent wrapped up its turn because of it, or the provider refuses requests — with when it resets. Dismissed per
 // state until the state changes.
 import type { SessionState } from '~/lib/session/types'
+import { formatPercent } from '~/lib/limits/format'
 
 const props = defineProps<{ session: SessionState }>()
 const limit = computed(() => props.session.usageLimit)
@@ -21,7 +22,7 @@ const title = computed(() => {
 const detail = computed(() => {
   const l = limit.value
   if (!l) return ''
-  const parts = [l.providerName && l.state !== 'reached' ? l.providerName : '', l.windowLabel && l.usedPercent ? `${l.windowLabel} ${Math.round(l.usedPercent)}% used` : '', l.balanceText]
+  const parts = [l.providerName && l.state !== 'reached' ? l.providerName : '', l.windowLabel && l.usedPercent ? `${l.windowLabel} ${formatPercent(l.usedPercent)} used` : '', l.balanceText]
   return parts.filter(Boolean).join(' · ')
 })
 const resets = computed(() => {

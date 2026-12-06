@@ -206,8 +206,10 @@ func (t *accessTool) Run(ctx context.Context, env *tools.Env, call tools.Call) t
 
 type screenshotTool struct{ toolBase }
 
-func (*screenshotTool) Name() string                  { return ToolScreenshot }
-func (*screenshotTool) ReadOnly(json.RawMessage) bool { return true }
+func (*screenshotTool) Name() string { return ToolScreenshot }
+
+// With file_path the call writes a file, so the permission check treats it as a write of that path.
+func (*screenshotTool) ReadOnly(in json.RawMessage) bool { return tools.FilePath(in) == "" }
 func (t *screenshotTool) HiddenFromModel() bool {
 	return t.hidden(func(c Capabilities) bool { return c.Screenshot })
 }
@@ -216,6 +218,7 @@ func (t *screenshotTool) Run(ctx context.Context, env *tools.Env, call tools.Cal
 	var in struct {
 		App      string `json:"app"`
 		WindowID int64  `json:"window_id"`
+		FilePath string `json:"file_path"`
 	}
 	if err := decode(call.Input, &in); err != nil {
 		return tools.ErrorResult("%v", err)
@@ -228,7 +231,16 @@ func (t *screenshotTool) Run(ctx context.Context, env *tools.Env, call tools.Cal
 	if err != nil {
 		return failure(err)
 	}
-	return shotResult(s)
+	r := shotResult(s)
+	if in.FilePath != "" {
+		p, err := tools.WriteImage(env, in.FilePath, s.JPEG, "image/jpeg")
+		if err != nil {
+			return tools.ErrorResult("%v", err)
+		}
+		r.Content[0].Text += fmt.Sprintf("\nSaved to %s.", p)
+		r.Structured.(map[string]any)["filePath"] = p
+	}
+	return r
 }
 
 func shotResult(s Shot) tools.Result {

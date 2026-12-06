@@ -109,6 +109,8 @@ fn machine_config() -> Machine {
 
 /// Starts the device-flow sign-in. Each JSON line of `login --json` is emitted as `login-event`
 /// ({event: code | signed_in | error, ...}); the verification page opens in the default browser.
+/// A login process that ends without a terminal event (a crash, a refusal on stderr) still gets one,
+/// so the UI never waits on a spinner forever.
 #[tauri::command]
 fn login(app: AppHandle, shell: State<'_, Shell>, server: String) -> Result<(), String> {
     if let Some(mut old) = shell.login.lock().unwrap().take() {
@@ -121,8 +123,20 @@ fn login(app: AppHandle, shell: State<'_, Shell>, server: String) -> Result<(), 
         .spawn()
         .map_err(|e| e.to_string())?;
     let stdout = child.stdout.take().ok_or("no stdout")?;
+    let mut stderr = child.stderr.take().ok_or("no stderr")?;
+    let pid = child.id();
     *shell.login.lock().unwrap() = Some(child);
+    // stderr is drained as it comes: a full pipe would otherwise block the login process.
+    let errbuf = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+    let errout = errbuf.clone();
+    let drain = std::thread::spawn(move || {
+        use std::io::Read;
+        let mut s = String::new();
+        let _ = stderr.read_to_string(&mut s);
+        *errout.lock().unwrap() = s;
+    });
     std::thread::spawn(move || {
+        let mut terminal = false;
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
             let Ok(ev) = serde_json::from_str::<Value>(&line) else { continue };
             if ev["event"] == "code" {
@@ -130,8 +144,20 @@ fn login(app: AppHandle, shell: State<'_, Shell>, server: String) -> Result<(), 
                     let _ = app.opener().open_url(uri, None::<&str>);
                 }
             }
+            if ev["event"] == "signed_in" || ev["event"] == "error" {
+                terminal = true;
+            }
             let _ = app.emit("login-event", ev);
         }
+        let _ = drain.join();
+        // Cancelled or replaced by a newer login: stay quiet.
+        let current = app.state::<Shell>().login.lock().unwrap().as_ref().map(|c| c.id());
+        if terminal || current != Some(pid) {
+            return;
+        }
+        let tail = errbuf.lock().unwrap().trim().chars().take(300).collect::<String>();
+        let message = if tail.is_empty() { "the login process ended without an answer".to_string() } else { format!("login failed: {tail}") };
+        let _ = app.emit("login-event", serde_json::json!({ "event": "error", "message": message }));
     });
     Ok(())
 }
@@ -348,6 +374,13 @@ fn set_ground(app: AppHandle, color: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Writes a download's bytes to the path the user picked in the native save dialog (the UI asks first;
+/// cancelling the dialog never reaches this).
+#[tauri::command]
+fn save_file(path: String, bytes: Vec<u8>) -> Result<(), String> {
+    std::fs::write(&path, &bytes).map_err(|e| format!("{path}: {e}"))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -401,6 +434,7 @@ pub fn run() {
             agent_endpoint,
             confirm_quit,
             set_ground,
+            save_file,
             deeplink::take_deep_links,
             update::update_check,
             update::update_install,

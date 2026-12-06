@@ -560,6 +560,13 @@ func Open(ctx context.Context, o Options) (*Session, error) {
 			return nil, fmt.Errorf("session %s already exists; use --resume", s.ID)
 		}
 	}
+	if !o.NoPersistence && url != "" {
+		// A chat belongs to the server it is created (or first resumed) on: sessions from a version without
+		// bindings are claimed by the signed-in server, so they stay visible there and not on another one.
+		if _, err := session.BindServer(config.Home(), s.ID, url); err != nil {
+			log.Warn("session server not recorded", "err", err)
+		}
+	}
 	conv := session.Rebuild(entries)
 	s.ParentSessionID = conv.ForkedFrom
 	s.Worktree = conv.Worktree

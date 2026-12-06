@@ -5,6 +5,10 @@
     "device": {
       "type": "string",
       "description": "The device's UDID or name. Optional when one device is booted."
+    },
+    "file_path": {
+      "type": "string",
+      "description": "Also write the capture (JPEG) to this file, inside the session's working directories or scratchpad."
     }
   },
   "additionalProperties": false

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isDevVersion, isNewer, latestReleaseTag, serverUpgradeCommands } from '~/lib/releases'
+import { isDevVersion, isNewer, latestReleaseTag, releaseNotes, serverUpgradeCommands } from '~/lib/releases'
 
 describe('release versions', () => {
   it('order by semver, a pre-release before its final version', () => {
@@ -33,6 +33,25 @@ describe('latest release', () => {
   it('fails on anything else', async () => {
     await expect(latestReleaseTag(answer(404, {}))).rejects.toThrow('404')
     await expect(latestReleaseTag(answer(200, { tag_name: 'nightly' }))).rejects.toThrow('without a version')
+  })
+})
+
+describe('release description', () => {
+  it('reads the body GitHub shows for that tag, with or without the v', async () => {
+    let asked = ''
+    const fetcher = (async (url: string | URL | Request) => {
+      asked = String(url)
+      return new Response(JSON.stringify({ body: '\n## What changed\n\n- Faster starts\n' }), { status: 200 })
+    }) as typeof fetch
+    await expect(releaseNotes('0.2.0', fetcher)).resolves.toBe('## What changed\n\n- Faster starts')
+    expect(asked).toBe('https://api.github.com/repos/xlsft/harness/releases/tags/v0.2.0')
+    await expect(releaseNotes('v0.2.0', fetcher)).resolves.toBe('## What changed\n\n- Faster starts')
+  })
+
+  it('an empty description is empty, a failed lookup is an error', async () => {
+    const answer = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as typeof fetch
+    await expect(releaseNotes('v0.2.0', answer(200, { body: null }))).resolves.toBe('')
+    await expect(releaseNotes('v0.2.0', answer(404, {}))).rejects.toThrow('404')
   })
 })
 

@@ -105,7 +105,7 @@ var DefaultProtectedBranches = []string{"main", "master", "release*"}
 // BuiltinRulesVersion is the server's BUILTIN_RULES_VERSION: the version of
 // the built-in rule set this port implements (bumped with every rule change on
 // both sides; the shared fixture records it).
-const BuiltinRulesVersion = 2
+const BuiltinRulesVersion = 3
 
 const (
 	maxCommandLength = 100_000
@@ -3223,6 +3223,9 @@ func isSafeCmd(c *Cmd, ctx *rulesCtx, extraAllow []*regexp.Regexp) bool {
 var (
 	readTools  = setOf("Read", "MultiRead", "DocumentRead", "Glob", "Grep", "LSP", "LS", "NotebookRead", "Advisor", "BrowserRecord", "TodoWrite", "WrapUp", "TaskStop", "TaskOutput", "BashOutput", "KillShell", "AskUserQuestion", "EnterPlanMode", "ExitPlanMode", "WebSearch", "Task", "Agent", "EnterWorktree", "ChangeDirectory", "RequestDirectory", "ProposeBranch", "SyncWithBase", "SendMessage", "ListAgents", "Monitor", "MarkChapter", "SessionList", "SessionDismiss", "PushNotification", "ReadNotifications", "SendUserFile", "ReportFindings", "Memory", "ArtifactPublish", "KnowledgeSearch", "KnowledgeRead", "Issues", "PrStatus", "PrBind", "PrUnbind", "PreviewStop", "PreviewList", "PreviewLogs", "ComputerApps", "ComputerScreenshot", "ComputerFind", "DemoRecording", "SimulatorList", "SimulatorScreenshot", "SettingsGet", "OpenInEditor", "RevealPath", "KeepAwake", "SessionSetModel", "SessionSetEffort", "SessionSetTitle", "TerminalList", "TerminalRead", "TerminalOpen", "TerminalStop", "ListMcpResources", "ReadMcpResource")
 	writeTools = setOf("Write", "Edit", "MultiEdit", "NotebookEdit", "DocumentEdit", "ImageGenerate")
+	// screenshotTools are read-only until their input names file_path: that call writes the capture, so it is judged
+	// as the write it is.
+	screenshotTools = setOf("BrowserScreenshot", "ComputerScreenshot", "SimulatorScreenshot")
 )
 
 func ask(reason, rule string) RulesResult {
@@ -3503,6 +3506,11 @@ func evaluateTool(tool string, input map[string]any, ctx *rulesCtx, facts RulesF
 			return ask("Discards uncommitted work in a worktree", "ask.discard_worktree")
 		}
 		return RulesResult{Decision: RuleAllow, Reason: "Leaves the session's worktree without discarding work", Categories: []string{}, Rule: "allow.leave_worktree"}
+	}
+	if screenshotTools[tool] {
+		if s, _ := input["file_path"].(string); strings.TrimSpace(s) != "" {
+			return evaluateTool("Write", map[string]any{"file_path": s}, ctx, facts, adminAllowed)
+		}
 	}
 	if writeTools[tool] {
 		raw := ""

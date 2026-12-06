@@ -79,6 +79,7 @@ type fakeLibrary struct {
 	boards      []*libraryv1.Board
 	cards       []*libraryv1.Card
 	lastFilter  *libraryv1.CardFilter
+	lastLimit   int32
 	lastLink    *libraryv1.LinkCardRequest
 	lastRelate  *libraryv1.RelateCardRequest
 	lastComment *libraryv1.CommentCardRequest
@@ -166,6 +167,7 @@ func (f *fakeLibrary) CreateBoard(_ context.Context, req *libraryv1.CreateBoardR
 
 func (f *fakeLibrary) ListCards(_ context.Context, req *libraryv1.ListCardsRequest) (*libraryv1.ListCardsResponse, error) {
 	f.lastFilter = req.GetFilter()
+	f.lastLimit = req.GetLimit()
 	return &libraryv1.ListCardsResponse{Cards: f.cards}, nil
 }
 
@@ -434,6 +436,97 @@ func TestIssuesToolUsesTheFolderProject(t *testing.T) {
 	}
 	if r := runIssues(t, env, `{"operation":"list","project":"NOPE"}`); !r.IsError {
 		t.Fatal("an unknown project must fail")
+	}
+}
+
+func TestParseIssueQuery(t *testing.T) {
+	q, err := parseIssueQuery(`project:ABC stage:"In progress" label:bug label:ui,ux priority:High,urgent assignee:me,ada due<2026-03-01 blocked unassigned mine sort:priority limit:900 login form https://x.dev/spec`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if q.project != "ABC" || q.stage != "In progress" || q.sort != "priority" || q.dueBefore != "2026-03-01" {
+		t.Fatalf("%+v", q)
+	}
+	if strings.Join(q.labels, " ") != "bug ui ux" || len(q.priorities) != 2 || strings.Join(q.assignees, " ") != "me ada" {
+		t.Fatalf("%+v", q)
+	}
+	if !q.blocked || !q.unassigned || !q.mine || q.limit != 500 {
+		t.Fatalf("%+v", q)
+	}
+	if strings.Join(q.text, " ") != "login form https://x.dev/spec" {
+		t.Fatalf("text: %v", q.text)
+	}
+
+	for name, in := range map[string]string{
+		"unknown key":    "lable:bug",
+		"bad priority":   "priority:banana",
+		"bad sort":       "sort:banana",
+		"bad limit":      "limit:0",
+		"empty due":      "due<",
+		"unclosed quote": `stage:"In progress`,
+	} {
+		if _, err := parseIssueQuery(in); err == nil {
+			t.Errorf("%s: %q must fail", name, in)
+		}
+	}
+
+	q, err = parseIssueQuery("")
+	if err != nil || q.limit != 100 || len(q.text) != 0 {
+		t.Fatalf("empty: %+v %v", q, err)
+	}
+}
+
+func TestIssuesToolQuery(t *testing.T) {
+	env, f := libraryEnv(t)
+	f.projects = []*libraryv1.Project{{Id: "prj_a", Metadata: &libraryv1.ProjectMetadata{Ticker: "ABC", Name: "A"}}, {Id: "prj_b", Metadata: &libraryv1.ProjectMetadata{Ticker: "BBB", Name: "B"}}}
+	f.boards = []*libraryv1.Board{testBoard("brd_a", "prj_a"), testBoard("brd_b", "prj_b")}
+	f.cards = []*libraryv1.Card{{Id: "crd_1", Key: "BBB-1", BoardId: "brd_b", StageId: "brd_b_todo", Title: "Login form"}}
+	env.ProjectOfFolder = func(string) string { return "prj_b" }
+
+	r := runIssues(t, env, `{"operation":"query","query":"label:bug priority:high,urgent assignee:me blocked due<2026-03-01 sort:priority limit:900 login"}`)
+	if r.IsError {
+		t.Fatalf("%s", resultText(r))
+	}
+	fl := f.lastFilter
+	if fl.GetProjectId() != "prj_b" || fl.GetQuery() != "login" || fl.GetSort() != "priority" || fl.GetDueBefore() != "2026-03-01" || !fl.GetBlocked() {
+		t.Fatalf("%v", fl)
+	}
+	if strings.Join(fl.GetLabels(), " ") != "bug" || len(fl.GetPriorities()) != 2 || strings.Join(fl.GetAssigneeIds(), " ") != "me" {
+		t.Fatalf("%v", fl)
+	}
+	if f.lastLimit != 500 {
+		t.Fatalf("limit = %d", f.lastLimit)
+	}
+	if out := resultText(r); !strings.Contains(out, "Issues of BBB (linked to this session's folder):") || !strings.Contains(out, "BBB-1") {
+		t.Fatalf("%s", out)
+	}
+
+	if r := runIssues(t, env, `{"operation":"query","query":"stage:done"}`); r.IsError || f.lastFilter.GetStageId() != "brd_b_done" {
+		t.Fatalf("stage by name: %+v %v", r, f.lastFilter)
+	}
+	if r := runIssues(t, env, `{"operation":"query","query":"project:abc"}`); r.IsError || f.lastFilter.GetProjectId() != "prj_a" || !strings.Contains(resultText(r), "Issues of ABC:") {
+		t.Fatalf("named project: %+v", r)
+	}
+	r = runIssues(t, env, `{"operation":"query","query":"project:*"}`)
+	if r.IsError || f.lastFilter.GetProjectId() != "" || !strings.Contains(resultText(r), "Issues of all projects:") {
+		t.Fatalf("every project: %+v", r)
+	}
+	if r := runIssues(t, env, `{"operation":"query","query":"project:* stage:done"}`); !r.IsError {
+		t.Fatal("a stage over every project must fail")
+	}
+	if r := runIssues(t, env, `{"operation":"query","query":"lable:bug"}`); !r.IsError || !strings.Contains(resultText(r), "unknown key") {
+		t.Fatalf("a mistyped key must fail: %+v", r)
+	}
+	if r := runIssues(t, env, `{"operation":"query","query":"mine","project":"nope"}`); !r.IsError {
+		t.Fatal("an unknown project must fail")
+	}
+
+	// list names the project it defaulted to, and only then.
+	if r := runIssues(t, env, `{"operation":"list"}`); !strings.Contains(resultText(r), "Project BBB — linked to this session's folder.") {
+		t.Fatalf("%s", resultText(r))
+	}
+	if r := runIssues(t, env, `{"operation":"list","project":"BBB"}`); strings.Contains(resultText(r), "linked to this session's folder") {
+		t.Fatalf("a named project is no default: %s", resultText(r))
 	}
 }
 

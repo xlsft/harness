@@ -4,6 +4,7 @@
 // the subscription limits they report; the rest of the registry below, filtered. Installs, sign-ins and limits
 // stay on this computer: nothing is synced, nobody else sees them.
 import { AcpAuthMethod_Kind, AcpAuthState, AcpModelsStatus, type AcpAgent, type AcpAgentList, type AcpApi, type AcpAuthMethod } from '~/lib/acp/types'
+import { formatPercent, formatResetIn } from '~/lib/limits/format'
 
 const store = useSessionStore()
 const toast = useToast()
@@ -122,10 +123,8 @@ function modelsText(a: AcpAgent) {
   }
 }
 function resets(at: string) {
-  const ms = Date.parse(at) - Date.now()
-  if (!at || Number.isNaN(ms) || ms <= 0) return ''
-  const h = Math.floor(ms / 3_600_000)
-  return h >= 24 ? `resets in ${Math.round(h / 24)}d` : h ? `resets in ${h}h` : `resets in ${Math.max(1, Math.round(ms / 60_000))}m`
+  const d = formatResetIn(at)
+  return d ? `resets in ${d}` : ''
 }
 </script>
 
@@ -308,7 +307,7 @@ function resets(at: string) {
               :class="w.usedPercent >= 90 ? 'bg-bad' : w.usedPercent >= 70 ? 'bg-warn' : 'bg-accent'"
               :style="{ width: `${Math.min(100, w.usedPercent)}%` }"
             /></span>
-            <span class="w-9 shrink-0 text-right text-strong tabular-nums">{{ Math.round(w.usedPercent) }}%</span>
+            <span class="w-11 shrink-0 text-right text-strong tabular-nums">{{ formatPercent(w.usedPercent) }}</span>
             <span class="w-24 shrink-0 text-muted">{{ resets(w.resetsAt) }}</span>
           </div>
         </div>

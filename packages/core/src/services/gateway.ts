@@ -368,11 +368,11 @@ export async function* runMessages(
 }
 
 function retryEvent(retry: number, max: number, delayMs: number, failure: UpstreamFailure): GatewayEvent {
-  // `attempt` is the number of the attempt about to be made (first retry = attempt 2).
+  // `attempt` is the number of the retry about to be made (1..max), so it never passes `max_retries`.
   return {
     event: "harness_retry",
     data: {
-      attempt: retry + 1,
+      attempt: retry,
       max_retries: max,
       retry_delay_ms: delayMs,
       error: { type: failure.type, message: failure.message, ...(failure.status ? { upstream_status: failure.status } : {}) },

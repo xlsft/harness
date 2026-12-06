@@ -155,6 +155,7 @@ type PromptBundle struct {
 	//	plan_mode             {{plan_file_path}}     plan mode is active: read-only, write the plan, call ExitPlanMode
 	//	plan_approved         {{plan_file_path}}     the user approved the plan
 	//	plan_rejected         {{feedback}}           the user asked to keep planning
+	//	mode_changed          {{from}} {{to}} {{note}}  the user switched the permission mode: it applies from the next tool call
 	//	background_task_done  {{task_id}} {{command}} {{status}} {{tail}} {{output_path}}
 	//	agent_report          {{agent_id}} {{name}} {{agent_type}} {{status}} {{report}} {{details}}
 	//	workflow_report       {{run_id}} {{name}} {{status}} {{result}} {{details}}  a run of the Workflow tool ended

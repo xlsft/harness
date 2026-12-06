@@ -293,6 +293,9 @@ const (
 	// AgentServiceClearBrowserDataProcedure is the fully-qualified name of the AgentService's
 	// ClearBrowserData RPC.
 	AgentServiceClearBrowserDataProcedure = "/harness.agent.v1.AgentService/ClearBrowserData"
+	// AgentServiceCaptureScreenshotProcedure is the fully-qualified name of the AgentService's
+	// CaptureScreenshot RPC.
+	AgentServiceCaptureScreenshotProcedure = "/harness.agent.v1.AgentService/CaptureScreenshot"
 	// AgentServiceSetAutoContinueProcedure is the fully-qualified name of the AgentService's
 	// SetAutoContinue RPC.
 	AgentServiceSetAutoContinueProcedure = "/harness.agent.v1.AgentService/SetAutoContinue"
@@ -757,6 +760,9 @@ type AgentServiceClient interface {
 	CloseBrowser(context.Context, *connect.Request[v1.CloseBrowserRequest]) (*connect.Response[v1.CloseBrowserResponse], error)
 	// Deletes the cookies, cache and storage of the session's browser profile.
 	ClearBrowserData(context.Context, *connect.Request[v1.ClearBrowserDataRequest]) (*connect.Response[v1.ClearBrowserDataResponse], error)
+	// Renders a URL in a browser of its own (no session, no tabs of the user's) and returns a JPEG of the top of the
+	// page: the artifacts catalog's preview, taken without running the page in the app's origin.
+	CaptureScreenshot(context.Context, *connect.Request[v1.CaptureScreenshotRequest]) (*connect.Response[v1.CaptureScreenshotResponse], error)
 	// Turns "continue when limits return" on or off for a session (off by default, recorded in its transcript):
 	// when the limit resets and the last turn was cut off by it, the client continues the work by itself. Held
 	// messages go out at the reset either way. ACP sessions refuse it (FAILED_PRECONDITION).
@@ -1473,6 +1479,12 @@ func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(agentServiceMethods.ByName("ClearBrowserData")),
 			connect.WithClientOptions(opts...),
 		),
+		captureScreenshot: connect.NewClient[v1.CaptureScreenshotRequest, v1.CaptureScreenshotResponse](
+			httpClient,
+			baseURL+AgentServiceCaptureScreenshotProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("CaptureScreenshot")),
+			connect.WithClientOptions(opts...),
+		),
 		setAutoContinue: connect.NewClient[v1.SetAutoContinueRequest, v1.SetAutoContinueResponse](
 			httpClient,
 			baseURL+AgentServiceSetAutoContinueProcedure,
@@ -2031,6 +2043,7 @@ type agentServiceClient struct {
 	listBrowserTabs              *connect.Client[v1.ListBrowserTabsRequest, v1.ListBrowserTabsResponse]
 	closeBrowser                 *connect.Client[v1.CloseBrowserRequest, v1.CloseBrowserResponse]
 	clearBrowserData             *connect.Client[v1.ClearBrowserDataRequest, v1.ClearBrowserDataResponse]
+	captureScreenshot            *connect.Client[v1.CaptureScreenshotRequest, v1.CaptureScreenshotResponse]
 	setAutoContinue              *connect.Client[v1.SetAutoContinueRequest, v1.SetAutoContinueResponse]
 	getSessionDiff               *connect.Client[v1.GetSessionDiffRequest, v1.GetSessionDiffResponse]
 	checkSessionMove             *connect.Client[v1.CheckSessionMoveRequest, v1.CheckSessionMoveResponse]
@@ -2563,6 +2576,11 @@ func (c *agentServiceClient) CloseBrowser(ctx context.Context, req *connect.Requ
 // ClearBrowserData calls harness.agent.v1.AgentService.ClearBrowserData.
 func (c *agentServiceClient) ClearBrowserData(ctx context.Context, req *connect.Request[v1.ClearBrowserDataRequest]) (*connect.Response[v1.ClearBrowserDataResponse], error) {
 	return c.clearBrowserData.CallUnary(ctx, req)
+}
+
+// CaptureScreenshot calls harness.agent.v1.AgentService.CaptureScreenshot.
+func (c *agentServiceClient) CaptureScreenshot(ctx context.Context, req *connect.Request[v1.CaptureScreenshotRequest]) (*connect.Response[v1.CaptureScreenshotResponse], error) {
+	return c.captureScreenshot.CallUnary(ctx, req)
 }
 
 // SetAutoContinue calls harness.agent.v1.AgentService.SetAutoContinue.
@@ -3184,6 +3202,9 @@ type AgentServiceHandler interface {
 	CloseBrowser(context.Context, *connect.Request[v1.CloseBrowserRequest]) (*connect.Response[v1.CloseBrowserResponse], error)
 	// Deletes the cookies, cache and storage of the session's browser profile.
 	ClearBrowserData(context.Context, *connect.Request[v1.ClearBrowserDataRequest]) (*connect.Response[v1.ClearBrowserDataResponse], error)
+	// Renders a URL in a browser of its own (no session, no tabs of the user's) and returns a JPEG of the top of the
+	// page: the artifacts catalog's preview, taken without running the page in the app's origin.
+	CaptureScreenshot(context.Context, *connect.Request[v1.CaptureScreenshotRequest]) (*connect.Response[v1.CaptureScreenshotResponse], error)
 	// Turns "continue when limits return" on or off for a session (off by default, recorded in its transcript):
 	// when the limit resets and the last turn was cut off by it, the client continues the work by itself. Held
 	// messages go out at the reset either way. ACP sessions refuse it (FAILED_PRECONDITION).
@@ -3896,6 +3917,12 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(agentServiceMethods.ByName("ClearBrowserData")),
 		connect.WithHandlerOptions(opts...),
 	)
+	agentServiceCaptureScreenshotHandler := connect.NewUnaryHandler(
+		AgentServiceCaptureScreenshotProcedure,
+		svc.CaptureScreenshot,
+		connect.WithSchema(agentServiceMethods.ByName("CaptureScreenshot")),
+		connect.WithHandlerOptions(opts...),
+	)
 	agentServiceSetAutoContinueHandler := connect.NewUnaryHandler(
 		AgentServiceSetAutoContinueProcedure,
 		svc.SetAutoContinue,
@@ -4542,6 +4569,8 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 			agentServiceCloseBrowserHandler.ServeHTTP(w, r)
 		case AgentServiceClearBrowserDataProcedure:
 			agentServiceClearBrowserDataHandler.ServeHTTP(w, r)
+		case AgentServiceCaptureScreenshotProcedure:
+			agentServiceCaptureScreenshotHandler.ServeHTTP(w, r)
 		case AgentServiceSetAutoContinueProcedure:
 			agentServiceSetAutoContinueHandler.ServeHTTP(w, r)
 		case AgentServiceGetSessionDiffProcedure:
@@ -5067,6 +5096,10 @@ func (UnimplementedAgentServiceHandler) CloseBrowser(context.Context, *connect.R
 
 func (UnimplementedAgentServiceHandler) ClearBrowserData(context.Context, *connect.Request[v1.ClearBrowserDataRequest]) (*connect.Response[v1.ClearBrowserDataResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.ClearBrowserData is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) CaptureScreenshot(context.Context, *connect.Request[v1.CaptureScreenshotRequest]) (*connect.Response[v1.CaptureScreenshotResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.agent.v1.AgentService.CaptureScreenshot is not implemented"))
 }
 
 func (UnimplementedAgentServiceHandler) SetAutoContinue(context.Context, *connect.Request[v1.SetAutoContinueRequest]) (*connect.Response[v1.SetAutoContinueResponse], error) {

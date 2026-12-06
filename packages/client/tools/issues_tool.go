@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 
 	libraryv1 "github.com/xlsft/harness/packages/client/gen/harness/library/v1"
@@ -185,6 +187,8 @@ func (t *Issues) Run(ctx context.Context, env *Env, call Call) Result {
 		return t.boards(ctx, env, in)
 	case "list":
 		return t.list(ctx, env, in, priority)
+	case "query":
+		return t.query(ctx, env, in)
 	case "get":
 		return t.get(ctx, env, in)
 	case "create":
@@ -245,7 +249,7 @@ func (t *Issues) Run(ctx context.Context, env *Env, call Call) Result {
 		}
 		return TextResult("Deleted issue "+in.ID, map[string]any{"key": in.ID})
 	}
-	return ErrorResult("InputValidationError: operation must be projects, boards, list, get, create, update, move, comment, link, relate, retry or delete")
+	return ErrorResult("InputValidationError: operation must be projects, boards, list, query, get, create, update, move, comment, link, relate, retry or delete")
 }
 
 func issueDone(verb string, c *libraryv1.Card) Result {
@@ -374,6 +378,9 @@ func (t *Issues) list(ctx context.Context, env *Env, in issuesInput, priority li
 		return TextResult("No issues match.", map[string]any{"issues": 0})
 	}
 	var b strings.Builder
+	if in.Project == "" && projectID != "" {
+		fmt.Fprintf(&b, "Project %s — linked to this session's folder.\n", t.projectTicker(ctx, env, projectID))
+	}
 	for _, c := range res.GetCards() {
 		renderIssue(&b, c, names, false)
 	}
@@ -589,4 +596,215 @@ func (*Issues) linkExternal(ctx context.Context, env *Env, in issuesInput) (*lib
 		}
 	}
 	return out, nil
+}
+
+// projectTicker names a project by ticker, best-effort: the id stands in when the list can't be read.
+func (*Issues) projectTicker(ctx context.Context, env *Env, id string) string {
+	res, err := env.Library.ListProjects(ctx, &libraryv1.ListProjectsRequest{})
+	if err != nil {
+		return id
+	}
+	for _, p := range res.GetProjects() {
+		if p.GetId() == id {
+			return p.GetMetadata().GetTicker()
+		}
+	}
+	return id
+}
+
+// ---- query ----
+
+// issueQuery is a parsed filter expression of the `query` operation: what `list` exposes as fields, plus the rest of
+// the server's CardFilter, in one string.
+type issueQuery struct {
+	project    string // a ticker or an id; "*" for every project; "" is the folder's project
+	board      string
+	stage      string
+	text       []string
+	labels     []string
+	priorities []libraryv1.CardPriority
+	assignees  []string
+	mine       bool
+	unassigned bool
+	blocked    bool
+	dueBefore  string
+	sort       string
+	limit      int32
+}
+
+// queryTokens splits on whitespace; "…" keeps spaces inside a value, as in stage:"In progress".
+func queryTokens(s string) ([]string, error) {
+	var out []string
+	var b strings.Builder
+	quoted := false
+	flush := func() {
+		if b.Len() > 0 {
+			out = append(out, b.String())
+			b.Reset()
+		}
+	}
+	for _, r := range s {
+		switch {
+		case r == '"':
+			quoted = !quoted
+		case (r == ' ' || r == '\t' || r == '\n') && !quoted:
+			flush()
+		default:
+			b.WriteRune(r)
+		}
+	}
+	if quoted {
+		return nil, errors.New("an unclosed quote")
+	}
+	flush()
+	return out, nil
+}
+
+// queryKey is a short word, so a token with a colon that is no key (a URL, a time) is text, not a mistyped filter.
+var queryKey = regexp.MustCompile(`^[a-zA-Z][a-zA-Z_-]{0,15}$`)
+
+func commaList(v string) []string {
+	var out []string
+	for _, x := range strings.Split(v, ",") {
+		if x = strings.TrimSpace(x); x != "" {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+func parseIssueQuery(s string) (*issueQuery, error) {
+	q := &issueQuery{limit: 100}
+	tokens, err := queryTokens(s)
+	if err != nil {
+		return nil, err
+	}
+	for _, tok := range tokens {
+		if v, ok := strings.CutPrefix(tok, "due<"); ok {
+			if v == "" {
+				return nil, errors.New("due< needs a date, such as due<2026-03-01")
+			}
+			q.dueBefore = v
+			continue
+		}
+		key, val, found := strings.Cut(tok, ":")
+		if !found || !queryKey.MatchString(key) || strings.HasPrefix(val, "//") {
+			switch strings.ToLower(tok) {
+			case "blocked":
+				q.blocked = true
+			case "unassigned":
+				q.unassigned = true
+			case "mine":
+				q.mine = true
+			default:
+				q.text = append(q.text, tok)
+			}
+			continue
+		}
+		switch strings.ToLower(key) {
+		case "project":
+			q.project = val
+		case "board":
+			q.board = val
+		case "stage":
+			q.stage = val
+		case "label":
+			q.labels = append(q.labels, commaList(val)...)
+		case "assignee":
+			q.assignees = append(q.assignees, commaList(val)...)
+		case "priority":
+			for _, p := range commaList(val) {
+				pr, ok := issuePriorities[strings.ToLower(p)]
+				if !ok {
+					return nil, fmt.Errorf("priority must be low, normal, high or urgent, not %q", p)
+				}
+				q.priorities = append(q.priorities, pr)
+			}
+		case "sort":
+			switch val {
+			case "updated", "created", "priority", "due":
+				q.sort = val
+			default:
+				return nil, fmt.Errorf("sort must be updated, created, priority or due, not %q", val)
+			}
+		case "limit":
+			n, err := strconv.Atoi(val)
+			if err != nil || n < 1 {
+				return nil, fmt.Errorf("limit must be a positive number, not %q", val)
+			}
+			q.limit = int32(min(n, 500))
+		default:
+			return nil, fmt.Errorf("unknown key %q; the keys are project, board, stage, label, priority, assignee, due<, sort and limit, the flags blocked, unassigned and mine, and words to search for", key)
+		}
+	}
+	return q, nil
+}
+
+// query lists issues by a filter expression: the project of the folder by default, every project with project:*.
+func (t *Issues) query(ctx context.Context, env *Env, in issuesInput) Result {
+	q, err := parseIssueQuery(in.Query)
+	if err != nil {
+		return ErrorResult("InputValidationError: %v", err)
+	}
+	var projectID string
+	project := q.project
+	if project == "" {
+		project = in.Project
+	}
+	if project != "*" {
+		if projectID, err = t.projectID(ctx, env, project); err != nil {
+			return libraryError(err, "Listing issues failed")
+		}
+	}
+	if q.stage != "" && projectID == "" {
+		return ErrorResult("stage: needs one project; name it with project:TICKER (project:* and an unlinked folder have none)")
+	}
+	f := &libraryv1.CardFilter{
+		ProjectId: projectID, BoardId: q.board, Query: strings.Join(q.text, " "),
+		Labels: q.labels, Priorities: q.priorities, AssigneeIds: q.assignees,
+		Unassigned: q.unassigned, Blocked: q.blocked, DueBefore: q.dueBefore, Sort: q.sort,
+	}
+	if q.mine {
+		f.AssigneeIds = append(f.AssigneeIds, "me")
+	}
+	boards, err := env.Library.ListBoards(ctx, &libraryv1.ListBoardsRequest{ProjectId: projectID})
+	if err != nil {
+		return libraryError(err, "Listing issues failed")
+	}
+	names := stageNames(boards.GetBoards())
+	if q.stage != "" {
+		for id, n := range names {
+			if strings.EqualFold(n, q.stage) && (q.board != "" || f.StageId == "") {
+				f.StageId = id
+			}
+		}
+		if f.StageId == "" {
+			return ErrorResult("No stage named %s here.", q.stage)
+		}
+	}
+	res, err := env.Library.ListCards(ctx, &libraryv1.ListCardsRequest{Filter: f, Limit: q.limit})
+	if err != nil {
+		return libraryError(err, "Listing issues failed")
+	}
+	var b strings.Builder
+	if projectID == "" {
+		b.WriteString("Issues of all projects:\n")
+	} else if project == "" {
+		fmt.Fprintf(&b, "Issues of %s (linked to this session's folder):\n", t.projectTicker(ctx, env, projectID))
+	} else {
+		fmt.Fprintf(&b, "Issues of %s:\n", t.projectTicker(ctx, env, projectID))
+	}
+	for _, c := range res.GetCards() {
+		renderIssue(&b, c, names, false)
+	}
+	out := b.String()
+	if len(out) > ReadMaxOutputBytes {
+		out = truncateUTF8(out, ReadMaxOutputBytes) + "\n… [list truncated; narrow the query]\n"
+	}
+	if len(res.GetCards()) == 0 {
+		out += "No issues match.\n"
+	}
+	r := TextResult(out, map[string]any{"issues": len(res.GetCards())})
+	r.Summary = fmt.Sprintf("%d issues", len(res.GetCards()))
+	return r
 }

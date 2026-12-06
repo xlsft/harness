@@ -438,5 +438,15 @@ export const migrations: { id: string; statements: string[] }[] = [
     "statements": [
       "ALTER TABLE \"attempt_group\" ADD COLUMN \"prompts\" jsonb DEFAULT '[]'::jsonb NOT NULL;"
     ]
+  },
+  {
+    "id": "0028_messy_blur",
+    "statements": [
+      "CREATE TABLE \"artifact_data\" (\n\t\"artifact_id\" text NOT NULL,\n\t\"key\" text NOT NULL,\n\t\"value\" jsonb NOT NULL,\n\t\"updated_at\" timestamp with time zone NOT NULL,\n\tCONSTRAINT \"artifact_data_artifact_id_key_pk\" PRIMARY KEY(\"artifact_id\",\"key\")\n);",
+      "ALTER TABLE \"artifact\" ADD COLUMN \"indexable\" boolean DEFAULT false NOT NULL;",
+      "ALTER TABLE \"artifact\" ADD COLUMN \"thumbnail_sha256\" text DEFAULT '' NOT NULL;",
+      "ALTER TABLE \"artifact\" ADD COLUMN \"thumbnail_version\" integer DEFAULT 0 NOT NULL;",
+      "ALTER TABLE \"artifact_data\" ADD CONSTRAINT \"artifact_data_artifact_id_artifact_id_fk\" FOREIGN KEY (\"artifact_id\") REFERENCES \"public\".\"artifact\"(\"id\") ON DELETE cascade ON UPDATE no action;"
+    ]
   }
 ];

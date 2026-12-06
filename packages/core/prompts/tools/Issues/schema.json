@@ -8,6 +8,7 @@
         "projects",
         "boards",
         "list",
+        "query",
         "get",
         "create",
         "update",
@@ -74,7 +75,7 @@
     },
     "query": {
       "type": "string",
-      "description": "With list: words of the title or description, or a key"
+      "description": "With list: words of the title or description, or a key. With query: a filter expression, such as project:ABC stage:\"In progress\" label:bug priority:high sort:priority limit:200, with flags blocked, unassigned, mine and due<2026-03-01"
     },
     "mine": {
       "type": "boolean",

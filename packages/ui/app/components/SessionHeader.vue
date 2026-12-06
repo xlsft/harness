@@ -29,14 +29,18 @@ const buttons: { pane: PaneName, icon: IconName, label: string, kbd?: string }[]
     class="relative flex h-11 shrink-0 flex-nowrap items-center gap-1.5 border-b border-default pr-4"
     :class="desktop ? (collapsed ? 'pl-[92px]' : 'pl-4 max-lg:pl-[92px]') : 'pl-4'"
   >
+    <!-- The column comes back on click. On a narrow web tab the sidebar is a slide-over, opened by Sessions, so
+         showing this one there would be a button that does nothing. -->
     <HIconBtn
       v-if="collapsed"
       icon="sidebar"
       :label="tt('Show sidebar')"
       class="-ml-2"
+      :class="desktop ? '' : 'max-lg:hidden'"
       @click="collapsed = false"
     />
     <HIconBtn
+      v-if="!desktop"
       icon="sidebar"
       :label="tt('Sessions')"
       class="-ml-2 lg:hidden"

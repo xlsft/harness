@@ -193,6 +193,12 @@ func (d *darwinDriver) Info() Info {
 	}
 }
 
+// Background reports whether input can go to an app without bringing it to the front. The helper posts to the app's
+// process (CGEventPostToPid); HARNESS_COMPUTER_FOREGROUND=1 keeps the old foreground-only behavior for debugging.
+func (d *darwinDriver) Background() bool {
+	return os.Getenv("HARNESS_COMPUTER_FOREGROUND") == ""
+}
+
 // helperPath finds the helper: HARNESS_COMPUTER_HELPER, next to the executable (the sidecar's place, with or without the
 // target triple the build leaves on it), or HARNESS_HOME/bin of a dev build.
 func (d *darwinDriver) helperPath() string {
@@ -333,6 +339,8 @@ func (d *darwinDriver) call(ctx context.Context, op string, params map[string]an
 			return ErrTargetChanged
 		case "secure_field":
 			return ErrSecureField
+		case "background_unavailable":
+			return ErrBackgroundUnavailable
 		}
 		return errors.New(r.Error)
 	}
@@ -514,23 +522,23 @@ func (d *darwinDriver) FocusWindow(ctx context.Context, appID string, windowID i
 }
 
 func (d *darwinDriver) Click(ctx context.Context, c Click) error {
-	return d.call(ctx, "click", map[string]any{"x": c.Point.X, "y": c.Point.Y, "button": string(c.Button), "count": c.Count, "modifiers": c.Modifiers, "expect": c.Expect}, nil)
+	return d.call(ctx, "click", map[string]any{"x": c.Point.X, "y": c.Point.Y, "button": string(c.Button), "count": c.Count, "modifiers": c.Modifiers, "expect": c.Expect, "background": c.Background}, nil)
 }
 
 func (d *darwinDriver) Drag(ctx context.Context, g Drag) error {
-	return d.call(ctx, "drag", map[string]any{"x": g.From.X, "y": g.From.Y, "x2": g.To.X, "y2": g.To.Y, "expect": g.Expect}, nil)
+	return d.call(ctx, "drag", map[string]any{"x": g.From.X, "y": g.From.Y, "x2": g.To.X, "y2": g.To.Y, "expect": g.Expect, "background": g.Background}, nil)
 }
 
 func (d *darwinDriver) Scroll(ctx context.Context, s Scroll) error {
-	return d.call(ctx, "scroll", map[string]any{"x": s.Point.X, "y": s.Point.Y, "dx": s.DX, "dy": s.DY, "expect": s.Expect}, nil)
+	return d.call(ctx, "scroll", map[string]any{"x": s.Point.X, "y": s.Point.Y, "dx": s.DX, "dy": s.DY, "expect": s.Expect, "background": s.Background}, nil)
 }
 
 func (d *darwinDriver) Type(ctx context.Context, t TypeText) error {
-	return d.call(ctx, "type", map[string]any{"text": t.Text, "expect": t.Expect, "refuse_secure": t.RefuseSecure}, nil)
+	return d.call(ctx, "type", map[string]any{"text": t.Text, "expect": t.Expect, "refuse_secure": t.RefuseSecure, "background": t.Background}, nil)
 }
 
 func (d *darwinDriver) Key(ctx context.Context, k KeyPress) error {
-	return d.call(ctx, "key", map[string]any{"combo": k.Combo, "repeat": k.Repeat, "expect": k.Expect, "refuse_secure": k.RefuseSecure}, nil)
+	return d.call(ctx, "key", map[string]any{"combo": k.Combo, "repeat": k.Repeat, "expect": k.Expect, "refuse_secure": k.RefuseSecure, "background": k.Background}, nil)
 }
 
 func (d *darwinDriver) Find(ctx context.Context, q FindQuery) ([]Element, error) {
@@ -561,9 +569,9 @@ func (d *darwinDriver) Menu(ctx context.Context, appID string, path []string) er
 	return d.call(ctx, "menu", map[string]any{"app": appID, "path": path}, nil)
 }
 
-// ShowIndicator runs the helper's indicator mode: a small always-on-top panel with a Stop button, in a process of its
-// own, so that killing the action helper on cancel leaves it up.
-func (d *darwinDriver) ShowIndicator(label string, onStop func()) (func(string), func(), error) {
+// ShowIndicator runs the helper's indicator mode: a small always-on-top pill, in a process of its own, so that killing
+// the action helper on cancel leaves it up.
+func (d *darwinDriver) ShowIndicator(label string, onCommand func(command string)) (func(string), func(), error) {
 	path := d.helperPath()
 	if path == "" {
 		return nil, nil, errNoHelper
@@ -583,8 +591,8 @@ func (d *darwinDriver) ShowIndicator(label string, onStop func()) (func(string),
 	go func() {
 		sc := bufio.NewScanner(stdout)
 		for sc.Scan() {
-			if sc.Text() == "stop" {
-				onStop()
+			if command := sc.Text(); command != "" {
+				onCommand(command)
 			}
 		}
 	}()

@@ -264,6 +264,9 @@ func (c *Controller) input(ctx context.Context, ref string, a Action, doing stri
 	if err := c.allowed(); err != nil {
 		return nil, Grant{}, nil, err
 	}
+	if c.m.Paused() {
+		return nil, Grant{}, nil, ErrPaused
+	}
 	g, err := c.grantFor(ref)
 	if err != nil {
 		return nil, Grant{}, nil, err
@@ -292,7 +295,7 @@ func (c *Controller) input(ctx context.Context, ref string, a Action, doing stri
 			err = errors.New(msg)
 		}
 	}
-	if err == nil {
+	if err == nil && !c.background() {
 		err = c.ensureFront(ctx, g)
 	}
 	if err != nil {
@@ -302,8 +305,34 @@ func (c *Controller) input(ctx context.Context, ref string, a Action, doing stri
 	return ctx, g, done, nil
 }
 
+// background reports whether the driver can send input to the app without bringing it forward.
+func (c *Controller) background() bool {
+	if b, ok := c.d.(Backgrounder); ok {
+		return b.Background()
+	}
+	return false
+}
+
+// runBackground sends an input in the background when the driver can, and falls back to bringing the app to the front
+// when it cannot (the app is not running, or the platform refused to post to it). The user keeps their own window.
+func (c *Controller) runBackground(ctx context.Context, g Grant, run func(background bool) error) error {
+	bg := c.background()
+	err := run(bg)
+	if !bg || !errors.Is(err, ErrBackgroundUnavailable) {
+		return err
+	}
+	if ferr := c.ensureFront(ctx, g); ferr != nil {
+		return ferr
+	}
+	return run(false)
+}
+
 // after reports where the focus went: the model should know, and the next action is checked against the app it names.
 func (c *Controller) after(ctx context.Context, g Grant) string {
+	if c.background() {
+		// The user's own app kept the focus; naming it would read as a switch.
+		return ""
+	}
 	f, err := c.d.Frontmost(ctx)
 	if err != nil || f.ID == g.App.ID || f.ID == "" {
 		return ""
@@ -340,7 +369,7 @@ func (c *Controller) pointFor(ctx context.Context, g Grant, x, y float64) (Point
 		}
 	}
 	p := Point{X: bounds.X + x*bounds.W/float64(fr.w), Y: bounds.Y + y*bounds.H/float64(fr.h)}
-	if c.d.Info().Capabilities.HitTest {
+	if c.d.Info().Capabilities.HitTest && !c.background() {
 		a, err := c.d.AppAt(ctx, p)
 		if err != nil {
 			return Point{}, err
@@ -400,7 +429,9 @@ func (c *Controller) Click(ctx context.Context, r ClickRequest) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	if err := c.d.Click(ctx, Click{Point: p, Button: r.Button, Count: r.Count, Modifiers: mods, Expect: g.App.ID}); err != nil {
+	if err := c.runBackground(ctx, g, func(bg bool) error {
+		return c.d.Click(ctx, Click{Point: p, Button: r.Button, Count: r.Count, Modifiers: mods, Expect: g.App.ID, Background: bg})
+	}); err != nil {
 		return "", err
 	}
 	return fmt.Sprintf("Clicked in %s at (%.0f, %.0f).%s", g.App.Name, r.X, r.Y, c.after(ctx, g)), nil
@@ -430,7 +461,9 @@ func (c *Controller) Drag(ctx context.Context, r DragRequest) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := c.d.Drag(ctx, Drag{From: from, To: to, Expect: g.App.ID}); err != nil {
+	if err := c.runBackground(ctx, g, func(bg bool) error {
+		return c.d.Drag(ctx, Drag{From: from, To: to, Expect: g.App.ID, Background: bg})
+	}); err != nil {
 		return "", err
 	}
 	return fmt.Sprintf("Dragged in %s from (%.0f, %.0f) to (%.0f, %.0f).%s", g.App.Name, r.FromX, r.FromY, r.X, r.Y, c.after(ctx, g)), nil
@@ -470,7 +503,9 @@ func (c *Controller) Scroll(ctx context.Context, r ScrollRequest) (string, error
 	if err != nil {
 		return "", err
 	}
-	if err := c.d.Scroll(ctx, Scroll{Point: p, DX: r.DX, DY: r.DY, Expect: g.App.ID}); err != nil {
+	if err := c.runBackground(ctx, g, func(bg bool) error {
+		return c.d.Scroll(ctx, Scroll{Point: p, DX: r.DX, DY: r.DY, Expect: g.App.ID, Background: bg})
+	}); err != nil {
 		return "", err
 	}
 	return fmt.Sprintf("Scrolled in %s.%s", g.App.Name, c.after(ctx, g)), nil
@@ -479,6 +514,10 @@ func (c *Controller) Scroll(ctx context.Context, r ScrollRequest) (string, error
 // checkFocus refuses when the keyboard focus is in a secure field, or in another app than the one named: the frontmost
 // app can differ from the one holding the focus (a system search panel takes it without coming forward).
 func (c *Controller) checkFocus(ctx context.Context, g Grant) error {
+	if c.background() {
+		// The user may hold the focus elsewhere; the helper checks the target app's own field before typing.
+		return nil
+	}
 	if !c.d.Info().Capabilities.SecureFields {
 		return nil
 	}
@@ -517,7 +556,9 @@ func (c *Controller) Type(ctx context.Context, app, text string) (string, error)
 	if err := c.checkFocus(ctx, g); err != nil {
 		return "", err
 	}
-	if err := c.d.Type(ctx, TypeText{Text: text, Expect: g.App.ID, RefuseSecure: !c.m.Profile().AllowSecureTyping}); err != nil {
+	if err := c.runBackground(ctx, g, func(bg bool) error {
+		return c.d.Type(ctx, TypeText{Text: text, Expect: g.App.ID, RefuseSecure: !c.m.Profile().AllowSecureTyping, Background: bg})
+	}); err != nil {
 		return "", err
 	}
 	return fmt.Sprintf("Typed %d characters in %s.%s", len([]rune(text)), g.App.Name, c.after(ctx, g)), nil
@@ -560,14 +601,18 @@ func (c *Controller) Key(ctx context.Context, app, keys string, repeat int) (str
 			if err := ctx.Err(); err != nil {
 				return "", err
 			}
-			if err := c.ensureFront(ctx, g); err != nil {
-				return "", err
+			if !c.background() {
+				if err := c.ensureFront(ctx, g); err != nil {
+					return "", err
+				}
 			}
 			secureOK := harmlessInSecureField[combo] || c.m.Profile().AllowSecureTyping
 			if err := c.checkFocus(ctx, g); err != nil && !(secureOK && errors.Is(err, ErrSecureField)) {
 				return "", err
 			}
-			if err := c.d.Key(ctx, KeyPress{Combo: combo, Repeat: 1, Expect: g.App.ID, RefuseSecure: !secureOK}); err != nil {
+			if err := c.runBackground(ctx, g, func(bg bool) error {
+				return c.d.Key(ctx, KeyPress{Combo: combo, Repeat: 1, Expect: g.App.ID, RefuseSecure: !secureOK, Background: bg})
+			}); err != nil {
 				return "", err
 			}
 		}

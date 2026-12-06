@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file harness/library/v1/artifacts.proto.
  */
 export const file_harness_library_v1_artifacts: GenFile = /*@__PURE__*/
-  fileDesc("CiJoYXJuZXNzL2xpYnJhcnkvdjEvYXJ0aWZhY3RzLnByb3RvEhJoYXJuZXNzLmxpYnJhcnkudjEiYAoPQXJ0aWZhY3RWZXJzaW9uEg4KBm51bWJlchgBIAEoBRIpCgNyZWYYAiABKAsyHC5oYXJuZXNzLmNvbW1vbi52MS5PYmplY3RSZWYSEgoKY3JlYXRlZF9hdBgDIAEoCSKlAgoIQXJ0aWZhY3QSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSLgoEa2luZBgDIAEoDjIgLmhhcm5lc3MubGlicmFyeS52MS5BcnRpZmFjdEtpbmQSOgoKdmlzaWJpbGl0eRgEIAEoDjImLmhhcm5lc3MubGlicmFyeS52MS5BcnRpZmFjdFZpc2liaWxpdHkSDAoEbWluZRgFIAEoCBISCgpvd25lcl9uYW1lGAYgASgJEhIKCnNlc3Npb25faWQYByABKAkSNAoHY3VycmVudBgIIAEoCzIjLmhhcm5lc3MubGlicmFyeS52MS5BcnRpZmFjdFZlcnNpb24SEgoKY3JlYXRlZF9hdBgJIAEoCRISCgp1cGRhdGVkX2F0GAogASgJIoQBChZQdWJsaXNoQXJ0aWZhY3RSZXF1ZXN0EhMKC2FydGlmYWN0X2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEg4KBnNoYTI1NhgDIAEoCRIMCgRuYW1lGAQgASgJEhQKDGNvbnRlbnRfdHlwZRgFIAEoCRISCgpzZXNzaW9uX2lkGAYgASgJIlwKF1B1Ymxpc2hBcnRpZmFjdFJlc3BvbnNlEi4KCGFydGlmYWN0GAEgASgLMhwuaGFybmVzcy5saWJyYXJ5LnYxLkFydGlmYWN0EhEKCXVuY2hhbmdlZBgCIAEoCCL3AQoUTGlzdEFydGlmYWN0c1JlcXVlc3QSPwoGZmlsdGVyGAEgASgOMi8uaGFybmVzcy5saWJyYXJ5LnYxLkxpc3RBcnRpZmFjdHNSZXF1ZXN0LkZpbHRlchINCgVxdWVyeRgCIAEoCRISCgpzZXNzaW9uX2lkGAMgASgJEhEKCXBhZ2Vfc2l6ZRgEIAEoBRISCgpwYWdlX3Rva2VuGAUgASgJIlQKBkZpbHRlchIWChJGSUxURVJfVU5TUEVDSUZJRUQQABIOCgpGSUxURVJfQUxMEAESDwoLRklMVEVSX01JTkUQAhIRCg1GSUxURVJfU0hBUkVEEAMiYQoVTGlzdEFydGlmYWN0c1Jlc3BvbnNlEi8KCWFydGlmYWN0cxgBIAMoCzIcLmhhcm5lc3MubGlicmFyeS52MS5BcnRpZmFjdBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiMQoSR2V0QXJ0aWZhY3RSZXF1ZXN0EgoKAmlkGAEgASgJEg8KB3ZlcnNpb24YAiABKAUiigEKE0dldEFydGlmYWN0UmVzcG9uc2USLgoIYXJ0aWZhY3QYASABKAsyHC5oYXJuZXNzLmxpYnJhcnkudjEuQXJ0aWZhY3QSNQoIdmVyc2lvbnMYAiADKAsyIy5oYXJuZXNzLmxpYnJhcnkudjEuQXJ0aWZhY3RWZXJzaW9uEgwKBHRleHQYAyABKAkikQEKFVVwZGF0ZUFydGlmYWN0UmVxdWVzdBIKCgJpZBgBIAEoCRISCgV0aXRsZRgCIAEoCUgAiAEBEj8KCnZpc2liaWxpdHkYAyABKA4yJi5oYXJuZXNzLmxpYnJhcnkudjEuQXJ0aWZhY3RWaXNpYmlsaXR5SAGIAQFCCAoGX3RpdGxlQg0KC192aXNpYmlsaXR5IkgKFlVwZGF0ZUFydGlmYWN0UmVzcG9uc2USLgoIYXJ0aWZhY3QYASABKAsyHC5oYXJuZXNzLmxpYnJhcnkudjEuQXJ0aWZhY3QiIwoVRGVsZXRlQXJ0aWZhY3RSZXF1ZXN0EgoKAmlkGAEgASgJIhgKFkRlbGV0ZUFydGlmYWN0UmVzcG9uc2UqegoSQXJ0aWZhY3RWaXNpYmlsaXR5EiMKH0FSVElGQUNUX1ZJU0lCSUxJVFlfVU5TUEVDSUZJRUQQABIfChtBUlRJRkFDVF9WSVNJQklMSVRZX1BSSVZBVEUQARIeChpBUlRJRkFDVF9WSVNJQklMSVRZX1NIQVJFRBACKsEBCgxBcnRpZmFjdEtpbmQSHQoZQVJUSUZBQ1RfS0lORF9VTlNQRUNJRklFRBAAEhYKEkFSVElGQUNUX0tJTkRfUEFHRRABEhoKFkFSVElGQUNUX0tJTkRfTUFSS0RPV04QAhIWChJBUlRJRkFDVF9LSU5EX1RFWFQQAxIXChNBUlRJRkFDVF9LSU5EX0lNQUdFEAQSFQoRQVJUSUZBQ1RfS0lORF9QREYQBRIWChJBUlRJRkFDVF9LSU5EX0ZJTEUQBjKVBAoPQXJ0aWZhY3RTZXJ2aWNlEmoKD1B1Ymxpc2hBcnRpZmFjdBIqLmhhcm5lc3MubGlicmFyeS52MS5QdWJsaXNoQXJ0aWZhY3RSZXF1ZXN0GisuaGFybmVzcy5saWJyYXJ5LnYxLlB1Ymxpc2hBcnRpZmFjdFJlc3BvbnNlEmQKDUxpc3RBcnRpZmFjdHMSKC5oYXJuZXNzLmxpYnJhcnkudjEuTGlzdEFydGlmYWN0c1JlcXVlc3QaKS5oYXJuZXNzLmxpYnJhcnkudjEuTGlzdEFydGlmYWN0c1Jlc3BvbnNlEl4KC0dldEFydGlmYWN0EiYuaGFybmVzcy5saWJyYXJ5LnYxLkdldEFydGlmYWN0UmVxdWVzdBonLmhhcm5lc3MubGlicmFyeS52MS5HZXRBcnRpZmFjdFJlc3BvbnNlEmcKDlVwZGF0ZUFydGlmYWN0EikuaGFybmVzcy5saWJyYXJ5LnYxLlVwZGF0ZUFydGlmYWN0UmVxdWVzdBoqLmhhcm5lc3MubGlicmFyeS52MS5VcGRhdGVBcnRpZmFjdFJlc3BvbnNlEmcKDkRlbGV0ZUFydGlmYWN0EikuaGFybmVzcy5saWJyYXJ5LnYxLkRlbGV0ZUFydGlmYWN0UmVxdWVzdBoqLmhhcm5lc3MubGlicmFyeS52MS5EZWxldGVBcnRpZmFjdFJlc3BvbnNlQt0BChZjb20uaGFybmVzcy5saWJyYXJ5LnYxQg5BcnRpZmFjdHNQcm90b1ABWklnaXRodWIuY29tL3hsc2Z0L2hhcm5lc3MvcGFja2FnZXMvY2xpZW50L2dlbi9oYXJuZXNzL2xpYnJhcnkvdjE7bGlicmFyeXYxogIDSExYqgISSGFybmVzcy5MaWJyYXJ5LlYxygISSGFybmVzc1xMaWJyYXJ5XFYx4gIeSGFybmVzc1xMaWJyYXJ5XFYxXEdQQk1ldGFkYXRh6gIUSGFybmVzczo6TGlicmFyeTo6VjFiBnByb3RvMw", [file_harness_common_v1_object]);
+  fileDesc("CiJoYXJuZXNzL2xpYnJhcnkvdjEvYXJ0aWZhY3RzLnByb3RvEhJoYXJuZXNzLmxpYnJhcnkudjEiYAoPQXJ0aWZhY3RWZXJzaW9uEg4KBm51bWJlchgBIAEoBRIpCgNyZWYYAiABKAsyHC5oYXJuZXNzLmNvbW1vbi52MS5PYmplY3RSZWYSEgoKY3JlYXRlZF9hdBgDIAEoCSKXAwoIQXJ0aWZhY3QSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSLgoEa2luZBgDIAEoDjIgLmhhcm5lc3MubGlicmFyeS52MS5BcnRpZmFjdEtpbmQSOgoKdmlzaWJpbGl0eRgEIAEoDjImLmhhcm5lc3MubGlicmFyeS52MS5BcnRpZmFjdFZpc2liaWxpdHkSDAoEbWluZRgFIAEoCBISCgpvd25lcl9uYW1lGAYgASgJEhIKCnNlc3Npb25faWQYByABKAkSNAoHY3VycmVudBgIIAEoCzIjLmhhcm5lc3MubGlicmFyeS52MS5BcnRpZmFjdFZlcnNpb24SEgoKY3JlYXRlZF9hdBgJIAEoCRISCgp1cGRhdGVkX2F0GAogASgJEhEKCWluZGV4YWJsZRgLIAEoCBIRCglzaGFyZV91cmwYDCABKAkSLwoJdGh1bWJuYWlsGA0gASgLMhwuaGFybmVzcy5jb21tb24udjEuT2JqZWN0UmVmEhkKEXRodW1ibmFpbF92ZXJzaW9uGA4gASgFIoQBChZQdWJsaXNoQXJ0aWZhY3RSZXF1ZXN0EhMKC2FydGlmYWN0X2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEg4KBnNoYTI1NhgDIAEoCRIMCgRuYW1lGAQgASgJEhQKDGNvbnRlbnRfdHlwZRgFIAEoCRISCgpzZXNzaW9uX2lkGAYgASgJIlwKF1B1Ymxpc2hBcnRpZmFjdFJlc3BvbnNlEi4KCGFydGlmYWN0GAEgASgLMhwuaGFybmVzcy5saWJyYXJ5LnYxLkFydGlmYWN0EhEKCXVuY2hhbmdlZBgCIAEoCCL3AQoUTGlzdEFydGlmYWN0c1JlcXVlc3QSPwoGZmlsdGVyGAEgASgOMi8uaGFybmVzcy5saWJyYXJ5LnYxLkxpc3RBcnRpZmFjdHNSZXF1ZXN0LkZpbHRlchINCgVxdWVyeRgCIAEoCRISCgpzZXNzaW9uX2lkGAMgASgJEhEKCXBhZ2Vfc2l6ZRgEIAEoBRISCgpwYWdlX3Rva2VuGAUgASgJIlQKBkZpbHRlchIWChJGSUxURVJfVU5TUEVDSUZJRUQQABIOCgpGSUxURVJfQUxMEAESDwoLRklMVEVSX01JTkUQAhIRCg1GSUxURVJfU0hBUkVEEAMiYQoVTGlzdEFydGlmYWN0c1Jlc3BvbnNlEi8KCWFydGlmYWN0cxgBIAMoCzIcLmhhcm5lc3MubGlicmFyeS52MS5BcnRpZmFjdBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiMQoSR2V0QXJ0aWZhY3RSZXF1ZXN0EgoKAmlkGAEgASgJEg8KB3ZlcnNpb24YAiABKAUiigEKE0dldEFydGlmYWN0UmVzcG9uc2USLgoIYXJ0aWZhY3QYASABKAsyHC5oYXJuZXNzLmxpYnJhcnkudjEuQXJ0aWZhY3QSNQoIdmVyc2lvbnMYAiADKAsyIy5oYXJuZXNzLmxpYnJhcnkudjEuQXJ0aWZhY3RWZXJzaW9uEgwKBHRleHQYAyABKAkitwEKFVVwZGF0ZUFydGlmYWN0UmVxdWVzdBIKCgJpZBgBIAEoCRISCgV0aXRsZRgCIAEoCUgAiAEBEj8KCnZpc2liaWxpdHkYAyABKA4yJi5oYXJuZXNzLmxpYnJhcnkudjEuQXJ0aWZhY3RWaXNpYmlsaXR5SAGIAQESFgoJaW5kZXhhYmxlGAQgASgISAKIAQFCCAoGX3RpdGxlQg0KC192aXNpYmlsaXR5QgwKCl9pbmRleGFibGUiSAoWVXBkYXRlQXJ0aWZhY3RSZXNwb25zZRIuCghhcnRpZmFjdBgBIAEoCzIcLmhhcm5lc3MubGlicmFyeS52MS5BcnRpZmFjdCJNChtTZXRBcnRpZmFjdFRodW1ibmFpbFJlcXVlc3QSCgoCaWQYASABKAkSDwoHdmVyc2lvbhgCIAEoBRIRCgl0aHVtYm5haWwYAyABKAwiTgocU2V0QXJ0aWZhY3RUaHVtYm5haWxSZXNwb25zZRIuCghhcnRpZmFjdBgBIAEoCzIcLmhhcm5lc3MubGlicmFyeS52MS5BcnRpZmFjdCIjChVEZWxldGVBcnRpZmFjdFJlcXVlc3QSCgoCaWQYASABKAkiGAoWRGVsZXRlQXJ0aWZhY3RSZXNwb25zZSqaAQoSQXJ0aWZhY3RWaXNpYmlsaXR5EiMKH0FSVElGQUNUX1ZJU0lCSUxJVFlfVU5TUEVDSUZJRUQQABIfChtBUlRJRkFDVF9WSVNJQklMSVRZX1BSSVZBVEUQARIeChpBUlRJRkFDVF9WSVNJQklMSVRZX1NIQVJFRBACEh4KGkFSVElGQUNUX1ZJU0lCSUxJVFlfUFVCTElDEAMqwQEKDEFydGlmYWN0S2luZBIdChlBUlRJRkFDVF9LSU5EX1VOU1BFQ0lGSUVEEAASFgoSQVJUSUZBQ1RfS0lORF9QQUdFEAESGgoWQVJUSUZBQ1RfS0lORF9NQVJLRE9XThACEhYKEkFSVElGQUNUX0tJTkRfVEVYVBADEhcKE0FSVElGQUNUX0tJTkRfSU1BR0UQBBIVChFBUlRJRkFDVF9LSU5EX1BERhAFEhYKEkFSVElGQUNUX0tJTkRfRklMRRAGMpAFCg9BcnRpZmFjdFNlcnZpY2USagoPUHVibGlzaEFydGlmYWN0EiouaGFybmVzcy5saWJyYXJ5LnYxLlB1Ymxpc2hBcnRpZmFjdFJlcXVlc3QaKy5oYXJuZXNzLmxpYnJhcnkudjEuUHVibGlzaEFydGlmYWN0UmVzcG9uc2USZAoNTGlzdEFydGlmYWN0cxIoLmhhcm5lc3MubGlicmFyeS52MS5MaXN0QXJ0aWZhY3RzUmVxdWVzdBopLmhhcm5lc3MubGlicmFyeS52MS5MaXN0QXJ0aWZhY3RzUmVzcG9uc2USXgoLR2V0QXJ0aWZhY3QSJi5oYXJuZXNzLmxpYnJhcnkudjEuR2V0QXJ0aWZhY3RSZXF1ZXN0GicuaGFybmVzcy5saWJyYXJ5LnYxLkdldEFydGlmYWN0UmVzcG9uc2USZwoOVXBkYXRlQXJ0aWZhY3QSKS5oYXJuZXNzLmxpYnJhcnkudjEuVXBkYXRlQXJ0aWZhY3RSZXF1ZXN0GiouaGFybmVzcy5saWJyYXJ5LnYxLlVwZGF0ZUFydGlmYWN0UmVzcG9uc2USeQoUU2V0QXJ0aWZhY3RUaHVtYm5haWwSLy5oYXJuZXNzLmxpYnJhcnkudjEuU2V0QXJ0aWZhY3RUaHVtYm5haWxSZXF1ZXN0GjAuaGFybmVzcy5saWJyYXJ5LnYxLlNldEFydGlmYWN0VGh1bWJuYWlsUmVzcG9uc2USZwoORGVsZXRlQXJ0aWZhY3QSKS5oYXJuZXNzLmxpYnJhcnkudjEuRGVsZXRlQXJ0aWZhY3RSZXF1ZXN0GiouaGFybmVzcy5saWJyYXJ5LnYxLkRlbGV0ZUFydGlmYWN0UmVzcG9uc2VC3QEKFmNvbS5oYXJuZXNzLmxpYnJhcnkudjFCDkFydGlmYWN0c1Byb3RvUAFaSWdpdGh1Yi5jb20veGxzZnQvaGFybmVzcy9wYWNrYWdlcy9jbGllbnQvZ2VuL2hhcm5lc3MvbGlicmFyeS92MTtsaWJyYXJ5djGiAgNITFiqAhJIYXJuZXNzLkxpYnJhcnkuVjHKAhJIYXJuZXNzXExpYnJhcnlcVjHiAh5IYXJuZXNzXExpYnJhcnlcVjFcR1BCTWV0YWRhdGHqAhRIYXJuZXNzOjpMaWJyYXJ5OjpWMWIGcHJvdG8z", [file_harness_common_v1_object]);
 
 /**
  * @generated from message harness.library.v1.ArtifactVersion
@@ -106,6 +106,34 @@ export type Artifact = Message<"harness.library.v1.Artifact"> & {
    * @generated from field: string updated_at = 10;
    */
   updatedAt: string;
+
+  /**
+   * Search engines may index the public page (X-Robots-Tag). Only meaningful with visibility PUBLIC.
+   *
+   * @generated from field: bool indexable = 11;
+   */
+  indexable: boolean;
+
+  /**
+   * The address to share: opens the content on this server, anonymously for a PUBLIC artifact. Owner only.
+   *
+   * @generated from field: string share_url = 12;
+   */
+  shareUrl: string;
+
+  /**
+   * A screenshot of the current version's page, when one was captured (SetArtifactThumbnail).
+   *
+   * @generated from field: harness.common.v1.ObjectRef thumbnail = 13;
+   */
+  thumbnail?: ObjectRef | undefined;
+
+  /**
+   * The version `thumbnail` was taken of; stale when it is not `current.number`.
+   *
+   * @generated from field: int32 thumbnail_version = 14;
+   */
+  thumbnailVersion: number;
 };
 
 /**
@@ -364,6 +392,13 @@ export type UpdateArtifactRequest = Message<"harness.library.v1.UpdateArtifactRe
    * @generated from field: optional harness.library.v1.ArtifactVisibility visibility = 3;
    */
   visibility?: ArtifactVisibility | undefined;
+
+  /**
+   * Only with visibility PUBLIC; setting it on anything else clears it.
+   *
+   * @generated from field: optional bool indexable = 4;
+   */
+  indexable?: boolean | undefined;
 };
 
 /**
@@ -391,6 +426,54 @@ export const UpdateArtifactResponseSchema: GenMessage<UpdateArtifactResponse> = 
   messageDesc(file_harness_library_v1_artifacts, 9);
 
 /**
+ * @generated from message harness.library.v1.SetArtifactThumbnailRequest
+ */
+export type SetArtifactThumbnailRequest = Message<"harness.library.v1.SetArtifactThumbnailRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * The version the screenshot shows.
+   *
+   * @generated from field: int32 version = 2;
+   */
+  version: number;
+
+  /**
+   * The JPEG itself (at most 512 KiB), kept in the caller's object store; a new capture replaces the old one.
+   *
+   * @generated from field: bytes thumbnail = 3;
+   */
+  thumbnail: Uint8Array;
+};
+
+/**
+ * Describes the message harness.library.v1.SetArtifactThumbnailRequest.
+ * Use `create(SetArtifactThumbnailRequestSchema)` to create a new message.
+ */
+export const SetArtifactThumbnailRequestSchema: GenMessage<SetArtifactThumbnailRequest> = /*@__PURE__*/
+  messageDesc(file_harness_library_v1_artifacts, 10);
+
+/**
+ * @generated from message harness.library.v1.SetArtifactThumbnailResponse
+ */
+export type SetArtifactThumbnailResponse = Message<"harness.library.v1.SetArtifactThumbnailResponse"> & {
+  /**
+   * @generated from field: harness.library.v1.Artifact artifact = 1;
+   */
+  artifact?: Artifact | undefined;
+};
+
+/**
+ * Describes the message harness.library.v1.SetArtifactThumbnailResponse.
+ * Use `create(SetArtifactThumbnailResponseSchema)` to create a new message.
+ */
+export const SetArtifactThumbnailResponseSchema: GenMessage<SetArtifactThumbnailResponse> = /*@__PURE__*/
+  messageDesc(file_harness_library_v1_artifacts, 11);
+
+/**
  * @generated from message harness.library.v1.DeleteArtifactRequest
  */
 export type DeleteArtifactRequest = Message<"harness.library.v1.DeleteArtifactRequest"> & {
@@ -405,7 +488,7 @@ export type DeleteArtifactRequest = Message<"harness.library.v1.DeleteArtifactRe
  * Use `create(DeleteArtifactRequestSchema)` to create a new message.
  */
 export const DeleteArtifactRequestSchema: GenMessage<DeleteArtifactRequest> = /*@__PURE__*/
-  messageDesc(file_harness_library_v1_artifacts, 10);
+  messageDesc(file_harness_library_v1_artifacts, 12);
 
 /**
  * @generated from message harness.library.v1.DeleteArtifactResponse
@@ -418,7 +501,7 @@ export type DeleteArtifactResponse = Message<"harness.library.v1.DeleteArtifactR
  * Use `create(DeleteArtifactResponseSchema)` to create a new message.
  */
 export const DeleteArtifactResponseSchema: GenMessage<DeleteArtifactResponse> = /*@__PURE__*/
-  messageDesc(file_harness_library_v1_artifacts, 11);
+  messageDesc(file_harness_library_v1_artifacts, 13);
 
 /**
  * @generated from enum harness.library.v1.ArtifactVisibility
@@ -437,11 +520,18 @@ export enum ArtifactVisibility {
   PRIVATE = 1,
 
   /**
-   * Every signed-in user of this server sees it under Shared and can open it.
+   * Every signed-in user of this server sees it under Shared and can open it (the "organisation" of a self-hosted server).
    *
    * @generated from enum value: ARTIFACT_VISIBILITY_SHARED = 2;
    */
   SHARED = 2,
+
+  /**
+   * Anyone the link reaches, signed in or not. The page's data (window.harness) stays in each viewer's browser.
+   *
+   * @generated from enum value: ARTIFACT_VISIBILITY_PUBLIC = 3;
+   */
+  PUBLIC = 3,
 }
 
 /**
@@ -554,6 +644,16 @@ export const ArtifactService: GenService<{
     methodKind: "unary";
     input: typeof UpdateArtifactRequestSchema;
     output: typeof UpdateArtifactResponseSchema;
+  },
+  /**
+   * Anyone who may read it: the screenshot of a version's page, for the catalog.
+   *
+   * @generated from rpc harness.library.v1.ArtifactService.SetArtifactThumbnail
+   */
+  setArtifactThumbnail: {
+    methodKind: "unary";
+    input: typeof SetArtifactThumbnailRequestSchema;
+    output: typeof SetArtifactThumbnailResponseSchema;
   },
   /**
    * Owner only: the artifact with all its versions.

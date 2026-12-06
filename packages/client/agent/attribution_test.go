@@ -15,14 +15,14 @@ import (
 func TestCommitAttributionAndModelSwitch(t *testing.T) {
 	a := New(Config{Bundle: &prompts.Bundle{}, Tools: tools.NewRegistry(), AttributionCommit: "Co-Authored-By: Project <project@example.com>"})
 	text := systemText(a.systemBlocks("m1", "Display One"))
-	for _, want := range []string{"Co-Authored-By: Project <project@example.com>", "Co-Authored-By: Display One via xlsft\\`s harness <dev@xlsft.com>"} {
+	for _, want := range []string{"Co-Authored-By: Project <project@example.com>", "Co-Authored-By: Display One via xlsft`s harness <dev@xlsft.com>"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("attribution missing %q:\n%s", want, text)
 		}
 	}
 	a.SetModel("m2", "Display Two", 0)
 	text = systemText(a.systemBlocks("m2", "Display Two"))
-	if !strings.Contains(text, "Co-Authored-By: Display Two via xlsft\\`s harness <dev@xlsft.com>") || strings.Contains(text, "Co-Authored-By: Display One") {
+	if !strings.Contains(text, "Co-Authored-By: Display Two via xlsft`s harness <dev@xlsft.com>") || strings.Contains(text, "Co-Authored-By: Display One") {
 		t.Fatalf("model switch attribution:\n%s", text)
 	}
 
@@ -61,11 +61,11 @@ func TestAttributionIsARealGitCommitTrailer(t *testing.T) {
 	message := "test attribution\n\n" + commitAttribution("", "Display Model", false)
 	run("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-q", "-m", message)
 	body := run("log", "-1", "--format=%B")
-	if !strings.Contains(body, "Co-Authored-By: Display Model via xlsft\\`s harness <dev@xlsft.com>") {
+	if !strings.Contains(body, "Co-Authored-By: Display Model via xlsft`s harness <dev@xlsft.com>") {
 		t.Fatalf("commit body:\n%s", body)
 	}
 	trailers := run("log", "-1", "--format=%(trailers)")
-	if !strings.Contains(trailers, "Co-Authored-By: Display Model via xlsft\\`s harness <dev@xlsft.com>") {
+	if !strings.Contains(trailers, "Co-Authored-By: Display Model via xlsft`s harness <dev@xlsft.com>") {
 		t.Fatalf("git did not parse the co-author trailer:\n%s", trailers)
 	}
 }

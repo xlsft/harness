@@ -3,6 +3,8 @@
 import { create } from '@bufbuild/protobuf'
 import { TranscriptHitSchema, AutoMemoryProjectSchema, AutoMemoryFileSchema } from '~/gen/harness/agent/v1/library_pb'
 import { ArtifactSchema, GetArtifactResponseSchema } from '~/gen/harness/library/v1/artifacts_pb'
+import { ObjectRefSchema } from '~/gen/harness/common/v1/object_pb'
+import { MOCK_PREVIEW_JPEG } from '~/lib/mockPreview'
 import { GetKnowledgeDocumentResponseSchema, KnowledgeDocumentSchema, KnowledgeHitSchema, KnowledgeSourceSchema } from '~/gen/harness/library/v1/knowledge_pb'
 import {
   ArtifactFilter,
@@ -77,10 +79,17 @@ export class MockLibraryApi implements LibraryApi {
     return x.a
   }
 
-  async setArtifactShared(id: string, shared: boolean) {
+  async setArtifactAccess(id: string, visibility: ArtifactVisibility, indexable = false) {
     const x = this.artifactOf(id)
     if (!x.a.mine) throw new Error('[permission_denied] only the owner can change an artifact')
-    x.a = { ...x.a, visibility: shared ? ArtifactVisibility.SHARED : ArtifactVisibility.PRIVATE }
+    x.a = { ...x.a, visibility, indexable: visibility === ArtifactVisibility.PUBLIC && indexable }
+    return x.a
+  }
+
+  async setArtifactThumbnail(id: string, version: number, jpeg: Uint8Array) {
+    const x = this.artifactOf(id)
+    if (!jpeg.length) throw new Error('[invalid_argument] the thumbnail is empty')
+    x.a = { ...x.a, thumbnail: create(ObjectRefSchema, { sha256: `thumb-${id}-${version}`, size: BigInt(jpeg.length), mediaType: 'image/jpeg', name: 'thumbnail.jpg' }), thumbnailVersion: version }
     return x.a
   }
 
@@ -89,8 +98,10 @@ export class MockLibraryApi implements LibraryApi {
     this.artifacts = this.artifacts.filter(a => a.a.id !== id)
   }
 
-  async artifactUrl(id: string) {
-    return `data:text/html;charset=utf-8,${encodeURIComponent(this.artifactOf(id).body)}`
+  async artifactUrl(id: string, opts: { thumbnail?: boolean } = {}) {
+    const x = this.artifactOf(id)
+    if (opts.thumbnail) return MOCK_PREVIEW_JPEG
+    return `data:text/html;charset=utf-8,${encodeURIComponent(x.body)}`
   }
 
   async listDocuments(q: { scope?: Scope, query?: string } = {}) {

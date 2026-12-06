@@ -20,10 +20,14 @@ export interface LibraryApi {
   listArtifacts(q: { filter: ListArtifactsRequest_Filter, query?: string, sessionId?: string }): Promise<Artifact[]>
   getArtifact(id: string, version?: number): Promise<GetArtifactResponse>
   renameArtifact(id: string, title: string): Promise<Artifact>
-  setArtifactShared(id: string, shared: boolean): Promise<Artifact>
+  // Owner only: private (only you), shared (the organisation: everyone on this server), public (anyone the link
+  // reaches). indexable lets search engines keep a public page.
+  setArtifactAccess(id: string, visibility: ArtifactVisibility, indexable?: boolean): Promise<Artifact>
+  // The catalog's screenshot of a version's page: a JPEG the server keeps for that version.
+  setArtifactThumbnail(id: string, version: number, jpeg: Uint8Array): Promise<Artifact>
   deleteArtifact(id: string): Promise<void>
   // An address for a frame, image or link. It reads this artifact and nothing else; '' when there is no server.
-  artifactUrl(id: string, opts?: { version?: number, download?: boolean }): Promise<string>
+  artifactUrl(id: string, opts?: { version?: number, download?: boolean, thumbnail?: boolean }): Promise<string>
 
   listDocuments(q?: { scope?: Scope, query?: string }): Promise<KnowledgeDocument[]>
   getDocument(id: string): Promise<GetKnowledgeDocumentResponse>
@@ -79,15 +83,6 @@ export function timeAgo(iso: string, now = Date.now()): string {
     return d === 1 ? 'yesterday' : `${d} days ago`
   }
   return new Date(t).toLocaleDateString()
-}
-
-// Saves bytes as a file through the browser's download.
-export function saveBytes(name: string, mediaType: string, bytes: Uint8Array<ArrayBuffer>) {
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([bytes], { type: mediaType || 'application/octet-stream' }))
-  a.download = name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
 
 export function errorText(e: unknown): string {

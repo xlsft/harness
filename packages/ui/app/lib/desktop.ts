@@ -59,6 +59,15 @@ export async function pickFolder(defaultPath?: string): Promise<string | null> {
   return typeof picked === 'string' ? picked : null
 }
 
+/** Native save dialog for a download; the chosen path or null when cancelled (nothing is written then). */
+export async function saveFileDialog(defaultName: string): Promise<string | null> {
+  const { save } = await import('@tauri-apps/plugin-dialog')
+  return save({ defaultPath: defaultName })
+}
+
+/** Writes a download's bytes to the path the save dialog returned (the shell's save_file command). */
+export const writeDownload = (path: string, bytes: Uint8Array) => invoke<null>('save_file', { path, bytes: Array.from(bytes) })
+
 /**
  * A system notification: through the shell in the desktop app, the browser's Notification API on the web.
  * Asks for permission the first time; does nothing when it is refused. `sound` plays our own motif alongside it,

@@ -190,3 +190,20 @@ func (s *Server) ClearBrowserData(ctx context.Context, req *connect.Request[agen
 	}
 	return connect.NewResponse(&agentv1.ClearBrowserDataResponse{}), nil
 }
+
+// CaptureScreenshot renders a URL in a browser of its own and returns a JPEG of the top of the page (the artifacts
+// catalog's preview). It needs no session: the page runs in that browser, not in the app's origin.
+func (s *Server) CaptureScreenshot(ctx context.Context, req *connect.Request[agentv1.CaptureScreenshotRequest]) (*connect.Response[agentv1.CaptureScreenshotResponse], error) {
+	if req.Msg.GetUrl() == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a URL is required"))
+	}
+	img, err := s.browsers().Capture(ctx, req.Msg.GetUrl())
+	if err != nil {
+		return nil, browserError(err)
+	}
+	return connect.NewResponse(&agentv1.CaptureScreenshotResponse{
+		Jpeg:   img.Data,
+		Width:  uint32(img.Width),
+		Height: uint32(img.Height),
+	}), nil
+}

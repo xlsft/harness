@@ -206,8 +206,9 @@ export class BrowserConnection {
     this.command({ type: 'switchTab', tab })
   }
 
-  setViewport(preset: ViewportPreset, width = 0, height = 0) {
-    this.command({ type: 'viewport', preset, width, height })
+  // scale is the page's device pixel ratio (the display's, for custom/desktop); 0 keeps the preset's.
+  setViewport(preset: ViewportPreset, width = 0, height = 0, scale = 0) {
+    this.command({ type: 'viewport', preset, width, height, scale })
   }
 
   /** Mouse input in page CSS px; dropped while not connected. */

@@ -50,7 +50,7 @@ describe("Harness User-Agent", () => {
   it("merges every HeadersInit form and forces the exact product value", () => {
     expect(withHarnessUserAgent([["authorization", "Bearer array"], ["user-agent", "wrong"]])).toEqual({ authorization: "Bearer array", "user-agent": HARNESS_USER_AGENT });
     expect(withHarnessUserAgent(new Headers({ "x-test": "yes" }))).toEqual({ "x-test": "yes", "user-agent": HARNESS_USER_AGENT });
-    expect(HARNESS_USER_AGENT).toBe("xlsft\\`s harness");
+    expect(HARNESS_USER_AGENT).toBe("xlsft`s harness");
   });
 
   it("sends the same User-Agent and Authorization in the MCP WebSocket handshake", async () => {

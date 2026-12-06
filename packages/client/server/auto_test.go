@@ -16,10 +16,24 @@ import (
 
 func TestAutoModeOverAgentService(t *testing.T) {
 	h := startHarness(t, func(n int, r *llm.Request) fg.Reply {
-		last := r.Messages[len(r.Messages)-1]
-		lb := last.Content[len(last.Content)-1]
-		if lb.Type == llm.BlockText && strings.HasPrefix(lb.Text, "run ") {
-			return fg.Reply{Events: fg.Message("m", fg.ToolUse("b"+string(rune('a'+n)), "Bash", map[string]any{"description": "test", "command": strings.TrimPrefix(lb.Text, "run ")}))}
+		// The mode_changed reminder of the switch to auto mode rides as a user message of its own next
+		// to the prompt, so the command is the last "run ..." text before any tool result, not the last block.
+		var cmd string
+	scan:
+		for i := len(r.Messages) - 1; i >= 0; i-- {
+			for j := len(r.Messages[i].Content) - 1; j >= 0; j-- {
+				b := r.Messages[i].Content[j]
+				if b.Type == llm.BlockToolResult {
+					break scan
+				}
+				if b.Type == llm.BlockText && strings.HasPrefix(b.Text, "run ") {
+					cmd = strings.TrimPrefix(b.Text, "run ")
+					break scan
+				}
+			}
+		}
+		if cmd != "" {
+			return fg.Reply{Events: fg.Message("m", fg.ToolUse("b"+string(rune('a'+n)), "Bash", map[string]any{"description": "test", "command": cmd}))}
 		}
 		return fg.Reply{Events: fg.Message("m", fg.Text("ok"))}
 	}, nil)

@@ -1334,15 +1334,35 @@ export const artifact = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
-    /** private | shared */
+    /** private | shared (the organisation) | public */
     visibility: text("visibility").notNull().default("private"),
+    /** Search engines may index the public page (X-Robots-Tag); only meaningful with visibility "public". */
+    indexable: boolean("indexable").notNull().default(false),
     /** The session that first published it; no foreign key, because an artifact outlives its session. */
     sessionId: text("session_id").notNull().default(""),
     currentVersion: integer("current_version").notNull().default(1),
+    /** A screenshot of a version's page, for the catalog; '' when none was captured. */
+    thumbnailSha256: text("thumbnail_sha256").notNull().default(""),
+    /** The version thumbnail_sha256 was taken of; stale when it is not current_version. */
+    thumbnailVersion: integer("thumbnail_version").notNull().default(0),
     createdAt: ts("created_at").notNull(),
     updatedAt: ts("updated_at").notNull(),
   },
   (t) => [index("artifact_owner_idx").on(t.ownerId, t.updatedAt), index("artifact_visibility_idx").on(t.visibility, t.updatedAt)],
+);
+
+/** The small per-artifact database a page reaches through window.harness.db (private and organisation artifacts; a public one's data stays in each viewer's browser). */
+export const artifactData = pgTable(
+  "artifact_data",
+  {
+    artifactId: text("artifact_id")
+      .notNull()
+      .references(() => artifact.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    value: jsonb("value").notNull(),
+    updatedAt: ts("updated_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.artifactId, t.key] })],
 );
 
 export const artifactVersion = pgTable(

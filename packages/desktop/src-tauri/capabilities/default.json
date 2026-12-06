@@ -11,6 +11,7 @@
     "core:window:allow-internal-toggle-maximize",
     "dialog:allow-open",
     "dialog:allow-ask",
+    "dialog:allow-save",
     {
       "identifier": "opener:allow-open-url",
       "allow": [
