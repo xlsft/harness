@@ -58,6 +58,7 @@ var builtinTiers = map[string]Tier{
 	// Other sessions.
 	"SessionStart": Deferred, "SessionSend": Deferred, "SessionList": Deferred, "SessionArchive": Deferred,
 	"SessionDismiss": Deferred, "SessionHandoff": Deferred,
+	"SessionContext": Deferred, "SessionSearch": Deferred, "SessionRead": Deferred,
 	// This session's settings and the user's preferences.
 	"SessionSetModel": Deferred, "SessionSetEffort": Deferred, "SessionSetMode": Deferred, "SessionSetTitle": Deferred,
 	"SettingsGet": Deferred, "SettingsSet": Deferred,
