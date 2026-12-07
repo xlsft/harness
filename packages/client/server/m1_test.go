@@ -33,6 +33,8 @@ type harness struct {
 	ctx    context.Context
 	proj   string
 	socket string
+	// serverURL is the harness server the client of this harness is signed in to.
+	serverURL string
 }
 
 func startHarness(t *testing.T, respond fg.Responder, mod func(*bootstrap.Options)) *harness {
@@ -106,7 +108,11 @@ func startHarnessSrv(t *testing.T, respond fg.Responder, gwmod func(*fg.Server),
 		time.Sleep(10 * time.Millisecond)
 	}
 	proj, _ := filepath.EvalSymlinks(t.TempDir())
-	return &harness{t: t, gw: gw, client: agentv1connect.NewAgentServiceClient(rpc.UnixHTTPClient(socket), "http://agent", connect.WithGRPC()), ctx: ctx, proj: proj, socket: socket}
+	serverURL := url
+	if base.ServerURL != "" {
+		serverURL = base.ServerURL
+	}
+	return &harness{t: t, gw: gw, client: agentv1connect.NewAgentServiceClient(rpc.UnixHTTPClient(socket), "http://agent", connect.WithGRPC()), ctx: ctx, proj: proj, socket: socket, serverURL: serverURL}
 }
 
 func (h *harness) create(req *agentv1.CreateSessionRequest) (string, <-chan *agentv1.SessionEvent) {
@@ -262,6 +268,63 @@ func TestPlanModeRoundTrip(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(target); string(data) != "done" {
 		t.Fatalf("implementation %q", data)
+	}
+}
+
+func TestUserModeSwitchMidTurn(t *testing.T) {
+	var h *harness
+	var sid, target string
+	h = startHarness(t, fg.Sequence(
+		func(r *llm.Request) fg.Reply {
+			if !strings.Contains(allText(r), "Plan mode is active") {
+				t.Error("plan_mode reminder missing in plan mode")
+			}
+			target = filepath.Join(fg.Cwd(r), "impl.txt")
+			// The user switches the mode while the turn runs: the Write below already runs under the
+			// new mode, and the next request of the same turn carries the mode_changed reminder.
+			if _, err := h.client.SetPermissionMode(h.ctx, connect.NewRequest(&agentv1.SetPermissionModeRequest{SessionId: sid, Mode: agentv1.PermissionMode_PERMISSION_MODE_ACCEPT_EDITS})); err != nil {
+				t.Error(err)
+			}
+			return fg.Reply{Events: fg.Message("m0", fg.ToolUse("w1", "Write", map[string]any{"file_path": target, "content": "done"}))}
+		},
+		func(r *llm.Request) fg.Reply {
+			return fg.Reply{Events: fg.Message("m1", fg.Text("ok"))}
+		},
+	), nil)
+	var ch <-chan *agentv1.SessionEvent
+	sid, ch = h.create(&agentv1.CreateSessionRequest{PermissionMode: agentv1.PermissionMode_PERMISSION_MODE_PLAN})
+	h.send(sid, "build it")
+	var modes []agentv1.PermissionMode
+	var notices []string
+	h.until(ch, func(ev *agentv1.SessionEvent) bool {
+		switch {
+		case ev.GetPermissionModeChanged() != nil:
+			modes = append(modes, ev.GetPermissionModeChanged().Mode)
+		case ev.GetNotice().GetKind() == "mode_changed":
+			notices = append(notices, ev.GetNotice().GetText())
+		case ev.GetPermissionRequest() != nil:
+			t.Fatalf("unexpected permission request for %s", ev.GetPermissionRequest().ToolName)
+		}
+		return isTurnFinished(ev)
+	})
+	if len(modes) != 1 || modes[0] != agentv1.PermissionMode_PERMISSION_MODE_ACCEPT_EDITS {
+		t.Fatalf("modes %v", modes)
+	}
+	if len(notices) != 1 || !strings.Contains(notices[0], "Plan") || !strings.Contains(notices[0], "Accept edits") {
+		t.Fatalf("notices %v", notices)
+	}
+	reqs := h.gw.Requests()
+	if len(reqs) != 2 {
+		t.Fatalf("requests %d", len(reqs))
+	}
+	if !strings.Contains(allText(reqs[1]), "switched the permission mode of this session from Plan to Accept edits") {
+		t.Fatalf("mode_changed reminder missing:\n%s", allText(reqs[1]))
+	}
+	if !strings.Contains(allText(reqs[1]), "Plan mode is off") {
+		t.Fatalf("plan exit note missing:\n%s", allText(reqs[1]))
+	}
+	if data, _ := os.ReadFile(target); string(data) != "done" {
+		t.Fatalf("the write did not run under the new mode: %q", data)
 	}
 }
 

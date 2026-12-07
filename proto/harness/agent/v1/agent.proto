@@ -300,6 +300,9 @@ service AgentService {
   rpc CloseBrowser(CloseBrowserRequest) returns (CloseBrowserResponse);
   // Deletes the cookies, cache and storage of the session's browser profile.
   rpc ClearBrowserData(ClearBrowserDataRequest) returns (ClearBrowserDataResponse);
+  // Renders a URL in a browser of its own (no session, no tabs of the user's) and returns a JPEG of the top of the
+  // page: the artifacts catalog's preview, taken without running the page in the app's origin.
+  rpc CaptureScreenshot(CaptureScreenshotRequest) returns (CaptureScreenshotResponse);
 
   // ---- Usage limits ----
 

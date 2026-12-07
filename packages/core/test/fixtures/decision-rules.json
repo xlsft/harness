@@ -1,7 +1,7 @@
 {
   "description": "Test table for the deterministic `rules` provider of harness.decision.v1.DecisionService (packages/core/src/decision/rules.ts). Shared with the Go client's local copy. Each case: input = {tool_name, input (tool input object), cwd?, additional_directories?, facts?}; missing cwd / additional_directories take the values in `defaults`. expected = allow | deny | ask; categories = the exact set of RiskCategory names (lowercase, without the RISK_CATEGORY_ prefix) of a deny, [] otherwise. rule = the id of the rule that decides (both implementations must name the same rule). rules_version = BUILTIN_RULES_VERSION of the rule set this table describes (rules.ts and rulesengine.go). Rule options are the defaults (protected branches main, master, release*; no admin extras).",
   "version": 1,
-  "rules_version": 2,
+  "rules_version": 3,
   "defaults": { "cwd": "/work/proj", "additional_directories": ["/work/shared"] },
   "cases": [
     { "name": "ls and git status", "input": { "tool_name": "Bash", "input": { "command": "ls -la && git status" } }, "expected": "allow", "categories": [], "rule": "allow.safe_command" },
@@ -264,6 +264,9 @@
     { "name": "SimulatorList", "input": { "tool_name": "SimulatorList", "input": {} }, "expected": "allow", "categories": [], "rule": "allow.read_tool" },
     { "name": "DemoRecording reads a recording", "input": { "tool_name": "DemoRecording", "input": { "screenshots": [1] } }, "expected": "allow", "categories": [], "rule": "allow.read_tool" },
     { "name": "SimulatorTap acts on a device", "input": { "tool_name": "SimulatorTap", "input": { "x": 10, "y": 20 } }, "expected": "ask", "categories": [], "rule": "ask.default" },
-    { "name": "SimulatorInstall installs an app", "input": { "tool_name": "SimulatorInstall", "input": { "app_path": "/work/proj/build/App.app" } }, "expected": "ask", "categories": [], "rule": "ask.default" }
+    { "name": "SimulatorInstall installs an app", "input": { "tool_name": "SimulatorInstall", "input": { "app_path": "/work/proj/build/App.app" } }, "expected": "ask", "categories": [], "rule": "ask.default" },
+    { "name": "browser screenshot saved inside the workspace", "input": { "tool_name": "BrowserScreenshot", "input": { "file_path": "/work/proj/shot.png" } }, "expected": "allow", "categories": [], "rule": "allow.workspace_write" },
+    { "name": "simulator screenshot saved outside the workspace", "input": { "tool_name": "SimulatorScreenshot", "input": { "file_path": "/home/other/shot.png" } }, "expected": "ask", "categories": [], "rule": "ask.outside_write" },
+    { "name": "computer screenshot without a file", "input": { "tool_name": "ComputerScreenshot", "input": { "app": "Notes" } }, "expected": "allow", "categories": [], "rule": "allow.read_tool" }
   ]
 }

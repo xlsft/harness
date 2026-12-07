@@ -1,4 +1,4 @@
-Hands files to the user as cards in the transcript. Images, HTML, PDF, SVG and Markdown open in a side pane; anything else is offered as a download. Use it for something the user should look at or keep (a report, a chart, an export, a screenshot), not for files they can see in their editor anyway; to point at a place in the code, use Show.
+Hands files to the user as cards in the transcript. Images, HTML, PDF, SVG and Markdown open in a side pane; anything else is offered as a download. Use it for something the user should look at or keep (a report, a chart, an export, a screenshot), not for files they can see in their editor anyway; to point at a place in the code, use Show. To illustrate your answer right in the text, a Markdown image (`![alt](/abs/path.png)`) renders in interfaces that support it; this tool is for the file itself.
 
 Paths must name existing regular files in the session's working directories or its scratchpad, absolute or relative to the working directory. A path that is outside them, missing, a directory, larger than 50 MB or denied by a permission rule refuses the whole call, and nothing is sent.
 

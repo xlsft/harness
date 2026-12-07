@@ -1,5 +1,5 @@
 // One product identity on every Node/undici request, including custom dispatchers and redirects.
-export const HARNESS_USER_AGENT = "xlsft\\`s harness";
+export const HARNESS_USER_AGENT = "xlsft`s harness";
 
 /** Returns plain headers with the product User-Agent enforced and credentials/content headers preserved. */
 export function withHarnessUserAgent(headers?: HeadersInit): Record<string, string> {

@@ -100,20 +100,104 @@ describe("library", () => {
       const sum = await upload(alice, "<h1>Sandboxed</h1>", "page.html");
       const { artifact } = await alice.artifacts.publishArtifact({ title: "Page", sha256: sum, name: "page.html" });
       const res = await content(artifact!.id, aliceToken);
-      expect(await res.text()).toBe("<h1>Sandboxed</h1>");
+      const body = await res.text();
+      expect(body).toContain("<h1>Sandboxed</h1>");
+      expect(body).toContain("window.harness");
       expect(res.headers.get("content-type")).toBe("text/html; charset=utf-8");
       const csp = res.headers.get("content-security-policy")!;
       expect(csp).toMatch(/^sandbox allow-scripts;/);
       expect(csp).not.toContain("allow-same-origin");
-      expect(csp).toContain("connect-src 'none'");
+      // A private page may reach its own data route and nothing else.
+      expect(csp).toContain(`connect-src ${new URL(ts.url).origin}`);
       expect(csp).toContain("default-src 'none'");
       expect(res.headers.get("x-content-type-options")).toBe("nosniff");
       expect(res.headers.get("cache-control")).toContain("no-store");
-      expect((await fetch(`${ts.url}/api/artifacts/${artifact!.id}/content`)).status).toBe(401);
+      // The runtime carries a token, so the answer is never cached and has no ETag.
+      expect(res.headers.get("etag")).toBeNull();
+      // Anonymous callers get a 404, not a 401: an artifact they may not see does not exist for them.
+      expect((await fetch(`${ts.url}/api/artifacts/${artifact!.id}/content`)).status).toBe(404);
       const attached = await content(artifact!.id, aliceToken, "?download=1");
       expect(attached.headers.get("content-disposition")).toMatch(/^attachment/);
       expect(attached.headers.get("content-security-policy")).toMatch(/^sandbox/);
       await alice.artifacts.deleteArtifact({ id: artifact!.id });
+    });
+
+    it("serves a public artifact anonymously, robots tags following the indexable flag", async () => {
+      const sum = await upload(alice, "<h1>Public</h1>", "pub.html");
+      const { artifact } = await alice.artifacts.publishArtifact({ title: "Pub", sha256: sum, name: "pub.html" });
+      const id = artifact!.id;
+      expect((await fetch(`${ts.url}/api/artifacts/${id}/content`)).status).toBe(404);
+      const pub = await alice.artifacts.updateArtifact({ id, visibility: ArtifactVisibility.PUBLIC });
+      expect(pub.artifact!.visibility).toBe(ArtifactVisibility.PUBLIC);
+      expect(pub.artifact!.shareUrl).toContain(`/api/artifacts/${id}/content`);
+      const anon = await fetch(`${ts.url}/api/artifacts/${id}/content`);
+      expect(anon.status).toBe(200);
+      expect(anon.headers.get("x-robots-tag")).toBe("noindex");
+      // Public artifacts of others show up under Shared.
+      expect((await bob.artifacts.listArtifacts({ filter: Filter.SHARED })).artifacts.map((x) => x.id)).toContain(id);
+      await alice.artifacts.updateArtifact({ id, indexable: true });
+      expect((await fetch(`${ts.url}/api/artifacts/${id}/content`)).headers.get("x-robots-tag")).toBeNull();
+      // Another visibility clears the flag and the anonymous access.
+      const priv = await alice.artifacts.updateArtifact({ id, visibility: ArtifactVisibility.PRIVATE });
+      expect(priv.artifact!.indexable).toBe(false);
+      expect((await fetch(`${ts.url}/api/artifacts/${id}/content`)).status).toBe(404);
+      await alice.artifacts.deleteArtifact({ id });
+    });
+
+    it("keeps a thumbnail of a version and serves it with the artifact's rights", async () => {
+      const sum = await upload(alice, "<h1>Shot</h1>", "shot.html");
+      const { artifact } = await alice.artifacts.publishArtifact({ title: "Shot", sha256: sum, name: "shot.html" });
+      const id = artifact!.id;
+      expect(artifact!.thumbnail).toBeUndefined();
+      const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+      // A stranger may not leave one on a private artifact.
+      await expectCode(bob.artifacts.setArtifactThumbnail({ id, version: 1, thumbnail: jpg }), Code.NotFound);
+      await expectCode(alice.artifacts.setArtifactThumbnail({ id, thumbnail: new Uint8Array([1, 2, 3]) }), Code.InvalidArgument);
+      await expectCode(alice.artifacts.setArtifactThumbnail({ id, thumbnail: new Uint8Array() }), Code.InvalidArgument);
+      const updated = await alice.artifacts.setArtifactThumbnail({ id, version: 1, thumbnail: jpg });
+      expect(updated.artifact!.thumbnailVersion).toBe(1);
+      expect(updated.artifact!.thumbnail?.mediaType).toBe("image/jpeg");
+      const res = await content(id, aliceToken, "?thumbnail=1");
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toBe("image/jpeg");
+      expect(new Uint8Array(await res.arrayBuffer())).toEqual(jpg);
+      expect((await content(id, bobToken, "?thumbnail=1")).status).toBe(404);
+      await alice.artifacts.deleteArtifact({ id });
+    });
+
+    it("gives a page its own database, and a public page keeps it in the viewer's browser", async () => {
+      const html = "<!doctype html><html><head><title>Todo</title></head><body><h1>Todo</h1></body></html>";
+      const sum = await upload(alice, html, "todo.html");
+      const { artifact } = await alice.artifacts.publishArtifact({ title: "Todo", sha256: sum, name: "todo.html" });
+      const id = artifact!.id;
+      const body = await (await content(id, aliceToken)).text();
+      expect(body).toContain("window.harness");
+      expect(body).toContain('"mode":"remote"');
+      const token = /"token":"([^"]+)"/.exec(body)![1]!;
+      const data = (q: string) => fetch(`${ts.url}/api/artifacts/${id}/data${q}`);
+      const write = (payload: unknown) => fetch(`${ts.url}/api/artifacts/${id}/data?token=${encodeURIComponent(token)}`, {
+        method: "POST",
+        headers: { "content-type": "text/plain" },
+        body: JSON.stringify(payload),
+      });
+
+      expect(await (await data(`?token=${encodeURIComponent(token)}`)).json()).toEqual({ items: [] });
+      expect((await write({ op: "set", key: "todo/a", value: { done: true, n: 1 } })).status).toBe(200);
+      expect(await (await data(`?token=${encodeURIComponent(token)}&key=todo/a`)).json()).toEqual({ item: { key: "todo/a", value: { done: true, n: 1 } } });
+      expect(await (await data(`?token=${encodeURIComponent(token)}&prefix=todo/`)).json()).toEqual({ items: [{ key: "todo/a", value: { done: true, n: 1 } }] });
+      expect((await data("?token=nope")).status).toBe(401);
+      expect((await write({ op: "set", key: "bad key", value: 1 })).status).toBe(400);
+      expect((await write({ op: "delete", key: "todo/a" })).status).toBe(200);
+      expect(await (await data(`?token=${encodeURIComponent(token)}&prefix=todo/`)).json()).toEqual({ items: [] });
+
+      // Public pages never send their data anywhere: no token, and no network in the policy.
+      await alice.artifacts.updateArtifact({ id, visibility: ArtifactVisibility.PUBLIC });
+      const pub = await content(id, aliceToken);
+      const pubBody = await pub.text();
+      expect(pubBody).toContain('"mode":"local"');
+      expect(pubBody).toContain('"token":""');
+      expect(pub.headers.get("content-security-policy")).toContain("connect-src 'none'");
+      await alice.artifacts.deleteArtifact({ id });
     });
 
     it("decides what a file is by its name, and never renders the unknown", () => {

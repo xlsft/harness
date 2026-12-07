@@ -45,6 +45,9 @@ const (
 	// ArtifactServiceUpdateArtifactProcedure is the fully-qualified name of the ArtifactService's
 	// UpdateArtifact RPC.
 	ArtifactServiceUpdateArtifactProcedure = "/harness.library.v1.ArtifactService/UpdateArtifact"
+	// ArtifactServiceSetArtifactThumbnailProcedure is the fully-qualified name of the ArtifactService's
+	// SetArtifactThumbnail RPC.
+	ArtifactServiceSetArtifactThumbnailProcedure = "/harness.library.v1.ArtifactService/SetArtifactThumbnail"
 	// ArtifactServiceDeleteArtifactProcedure is the fully-qualified name of the ArtifactService's
 	// DeleteArtifact RPC.
 	ArtifactServiceDeleteArtifactProcedure = "/harness.library.v1.ArtifactService/DeleteArtifact"
@@ -60,6 +63,8 @@ type ArtifactServiceClient interface {
 	GetArtifact(context.Context, *connect.Request[v1.GetArtifactRequest]) (*connect.Response[v1.GetArtifactResponse], error)
 	// Owner only: title and visibility.
 	UpdateArtifact(context.Context, *connect.Request[v1.UpdateArtifactRequest]) (*connect.Response[v1.UpdateArtifactResponse], error)
+	// Anyone who may read it: the screenshot of a version's page, for the catalog.
+	SetArtifactThumbnail(context.Context, *connect.Request[v1.SetArtifactThumbnailRequest]) (*connect.Response[v1.SetArtifactThumbnailResponse], error)
 	// Owner only: the artifact with all its versions.
 	DeleteArtifact(context.Context, *connect.Request[v1.DeleteArtifactRequest]) (*connect.Response[v1.DeleteArtifactResponse], error)
 }
@@ -99,6 +104,12 @@ func NewArtifactServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(artifactServiceMethods.ByName("UpdateArtifact")),
 			connect.WithClientOptions(opts...),
 		),
+		setArtifactThumbnail: connect.NewClient[v1.SetArtifactThumbnailRequest, v1.SetArtifactThumbnailResponse](
+			httpClient,
+			baseURL+ArtifactServiceSetArtifactThumbnailProcedure,
+			connect.WithSchema(artifactServiceMethods.ByName("SetArtifactThumbnail")),
+			connect.WithClientOptions(opts...),
+		),
 		deleteArtifact: connect.NewClient[v1.DeleteArtifactRequest, v1.DeleteArtifactResponse](
 			httpClient,
 			baseURL+ArtifactServiceDeleteArtifactProcedure,
@@ -110,11 +121,12 @@ func NewArtifactServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 
 // artifactServiceClient implements ArtifactServiceClient.
 type artifactServiceClient struct {
-	publishArtifact *connect.Client[v1.PublishArtifactRequest, v1.PublishArtifactResponse]
-	listArtifacts   *connect.Client[v1.ListArtifactsRequest, v1.ListArtifactsResponse]
-	getArtifact     *connect.Client[v1.GetArtifactRequest, v1.GetArtifactResponse]
-	updateArtifact  *connect.Client[v1.UpdateArtifactRequest, v1.UpdateArtifactResponse]
-	deleteArtifact  *connect.Client[v1.DeleteArtifactRequest, v1.DeleteArtifactResponse]
+	publishArtifact      *connect.Client[v1.PublishArtifactRequest, v1.PublishArtifactResponse]
+	listArtifacts        *connect.Client[v1.ListArtifactsRequest, v1.ListArtifactsResponse]
+	getArtifact          *connect.Client[v1.GetArtifactRequest, v1.GetArtifactResponse]
+	updateArtifact       *connect.Client[v1.UpdateArtifactRequest, v1.UpdateArtifactResponse]
+	setArtifactThumbnail *connect.Client[v1.SetArtifactThumbnailRequest, v1.SetArtifactThumbnailResponse]
+	deleteArtifact       *connect.Client[v1.DeleteArtifactRequest, v1.DeleteArtifactResponse]
 }
 
 // PublishArtifact calls harness.library.v1.ArtifactService.PublishArtifact.
@@ -137,6 +149,11 @@ func (c *artifactServiceClient) UpdateArtifact(ctx context.Context, req *connect
 	return c.updateArtifact.CallUnary(ctx, req)
 }
 
+// SetArtifactThumbnail calls harness.library.v1.ArtifactService.SetArtifactThumbnail.
+func (c *artifactServiceClient) SetArtifactThumbnail(ctx context.Context, req *connect.Request[v1.SetArtifactThumbnailRequest]) (*connect.Response[v1.SetArtifactThumbnailResponse], error) {
+	return c.setArtifactThumbnail.CallUnary(ctx, req)
+}
+
 // DeleteArtifact calls harness.library.v1.ArtifactService.DeleteArtifact.
 func (c *artifactServiceClient) DeleteArtifact(ctx context.Context, req *connect.Request[v1.DeleteArtifactRequest]) (*connect.Response[v1.DeleteArtifactResponse], error) {
 	return c.deleteArtifact.CallUnary(ctx, req)
@@ -152,6 +169,8 @@ type ArtifactServiceHandler interface {
 	GetArtifact(context.Context, *connect.Request[v1.GetArtifactRequest]) (*connect.Response[v1.GetArtifactResponse], error)
 	// Owner only: title and visibility.
 	UpdateArtifact(context.Context, *connect.Request[v1.UpdateArtifactRequest]) (*connect.Response[v1.UpdateArtifactResponse], error)
+	// Anyone who may read it: the screenshot of a version's page, for the catalog.
+	SetArtifactThumbnail(context.Context, *connect.Request[v1.SetArtifactThumbnailRequest]) (*connect.Response[v1.SetArtifactThumbnailResponse], error)
 	// Owner only: the artifact with all its versions.
 	DeleteArtifact(context.Context, *connect.Request[v1.DeleteArtifactRequest]) (*connect.Response[v1.DeleteArtifactResponse], error)
 }
@@ -187,6 +206,12 @@ func NewArtifactServiceHandler(svc ArtifactServiceHandler, opts ...connect.Handl
 		connect.WithSchema(artifactServiceMethods.ByName("UpdateArtifact")),
 		connect.WithHandlerOptions(opts...),
 	)
+	artifactServiceSetArtifactThumbnailHandler := connect.NewUnaryHandler(
+		ArtifactServiceSetArtifactThumbnailProcedure,
+		svc.SetArtifactThumbnail,
+		connect.WithSchema(artifactServiceMethods.ByName("SetArtifactThumbnail")),
+		connect.WithHandlerOptions(opts...),
+	)
 	artifactServiceDeleteArtifactHandler := connect.NewUnaryHandler(
 		ArtifactServiceDeleteArtifactProcedure,
 		svc.DeleteArtifact,
@@ -203,6 +228,8 @@ func NewArtifactServiceHandler(svc ArtifactServiceHandler, opts ...connect.Handl
 			artifactServiceGetArtifactHandler.ServeHTTP(w, r)
 		case ArtifactServiceUpdateArtifactProcedure:
 			artifactServiceUpdateArtifactHandler.ServeHTTP(w, r)
+		case ArtifactServiceSetArtifactThumbnailProcedure:
+			artifactServiceSetArtifactThumbnailHandler.ServeHTTP(w, r)
 		case ArtifactServiceDeleteArtifactProcedure:
 			artifactServiceDeleteArtifactHandler.ServeHTTP(w, r)
 		default:
@@ -228,6 +255,10 @@ func (UnimplementedArtifactServiceHandler) GetArtifact(context.Context, *connect
 
 func (UnimplementedArtifactServiceHandler) UpdateArtifact(context.Context, *connect.Request[v1.UpdateArtifactRequest]) (*connect.Response[v1.UpdateArtifactResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.library.v1.ArtifactService.UpdateArtifact is not implemented"))
+}
+
+func (UnimplementedArtifactServiceHandler) SetArtifactThumbnail(context.Context, *connect.Request[v1.SetArtifactThumbnailRequest]) (*connect.Response[v1.SetArtifactThumbnailResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.library.v1.ArtifactService.SetArtifactThumbnail is not implemented"))
 }
 
 func (UnimplementedArtifactServiceHandler) DeleteArtifact(context.Context, *connect.Request[v1.DeleteArtifactRequest]) (*connect.Response[v1.DeleteArtifactResponse], error) {

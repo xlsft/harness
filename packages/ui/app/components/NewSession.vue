@@ -91,6 +91,14 @@ function takeLinkDraft() {
 }
 watch(linkDraft, d => d && takeLinkDraft())
 
+/** ?draft= (the Artifacts presets): a prompt already in the box, nothing sent. */
+function takeDraft(d: unknown) {
+  if (typeof d !== 'string' || !d) return
+  text.value = text.value.trim() && text.value !== d ? `${text.value}\n\n${d}` : d
+  nextTick(() => box.value?.focusEnd())
+}
+watch(() => route.query.draft, takeDraft, { immediate: true })
+
 const name = (p: string) => p.replace(/\/+$/, '').split('/').pop() || p
 
 // An always-on host instead of this computer (docs/design/hosts.md): the session then runs in a checkout the host makes
@@ -345,7 +353,7 @@ async function startOnHost(msg: string) {
   waiting.value = ''
   if (!work.sessionId) throw new Error(work.error || `The host did not start it (${work.state}).`)
   await store.refreshList()
-  const { new: _new, cwd: _cwd, fork: _fork, ...rest } = route.query
+  const { new: _new, cwd: _cwd, fork: _fork, draft: _draft, ...rest } = route.query
   await router.replace({ query: { ...rest, session: work.sessionId } })
 }
 
@@ -369,7 +377,7 @@ function openRemote() {
 async function startedRemote(id: string) {
   remoteOpen.value = false
   await store.refreshList().catch(() => {})
-  const { new: _new, cwd: _cwd, fork: _fork, ...rest } = route.query
+  const { new: _new, cwd: _cwd, fork: _fork, draft: _draft, ...rest } = route.query
   await router.replace({ query: { ...rest, session: id } })
 }
 
@@ -406,7 +414,7 @@ async function start() {
     if (issueSession.value) void store.transport?.issues().linkSession(issueSession.value.id, id, cwd.value && worktree.value ? issueSession.value.branch : '').catch(() => {})
     text.value = ''
     files.value = []
-    const { new: _new, cwd: _cwd, fork: _fork, issue: _issue, ...rest } = route.query
+    const { new: _new, cwd: _cwd, fork: _fork, issue: _issue, draft: _draft, ...rest } = route.query
     await router.replace({ query: { ...rest, session: id } })
     // This screen is gone by now: the text goes back into the session's composer.
     await store.send(id, msg, attachments).catch((err) => {

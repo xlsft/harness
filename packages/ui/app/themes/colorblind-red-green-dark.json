@@ -2,6 +2,7 @@
   "id": "colorblind-red-green-dark",
   "name": "Protanopia and Deuteranopia Dark",
   "kind": "dark",
+  "math": "computer-modern",
   "fonts": {
     "terminal": "'CaskaydiaCove Nerd Font', 'Cascadia Mono', 'JetBrains Mono', ui-monospace, monospace"
   },

@@ -116,6 +116,26 @@ describe('MockBrowserApi', () => {
     expect(conn.state).toBe('closed')
   })
 
+  it('carries the display pixel ratio into the viewport', async () => {
+    const api = new MockBrowserApi({ latencyMs: 1 })
+    const conn = api.open('s-dpr', { viewport: { preset: 'custom', width: 900, height: 600, deviceScaleFactor: 2 } })
+    await conn.connect()
+    let s = await nextState(conn, st => st.viewport.width === 900)
+    expect(s.viewport.deviceScaleFactor).toBe(2)
+
+    conn.setViewport('custom', 1000, 700, 1.5)
+    s = await nextState(conn, st => st.viewport.width === 1000)
+    expect(s.viewport.height).toBe(700)
+    expect(s.viewport.deviceScaleFactor).toBe(1.5)
+
+    // A preset keeps its emulated device ratio, whatever the display is.
+    conn.setViewport('tablet', 0, 0, 2)
+    s = await nextState(conn, st => st.viewport.preset === 'tablet')
+    expect(s.viewport.deviceScaleFactor).toBe(2)
+
+    conn.close()
+  })
+
   it('delivers agent actions and the close of the browser', async () => {
     const api = new MockBrowserApi({ latencyMs: 1 })
     const conn = api.open('s2')

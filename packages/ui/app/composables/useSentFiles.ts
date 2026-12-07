@@ -1,6 +1,7 @@
 // SendUserFile: opening a file in the side pane and getting its bytes. On the session's machine they come from the file
 // (ReadSentFile); on another device, or when the file is gone, from the object store, or from the copy in the call's
 // result when it has one (sent while the server had no store).
+import { saveFile } from '~/lib/download'
 import { fetchObject } from '~/lib/session/objects'
 import { decodeBase64, type SentFile } from '~/lib/session/userTools'
 
@@ -44,13 +45,9 @@ export function useSentFiles() {
     throw failure
   }
 
+  const toast = useToast()
   async function download(sessionId: string, file: SentFile) {
-    const { bytes } = await load(sessionId, file)
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }))
-    a.download = file.name
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    await saveFile(file.name, async () => (await load(sessionId, file)).bytes, toast)
   }
 
   return { open, view, load, download }

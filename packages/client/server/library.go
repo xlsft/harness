@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -398,8 +399,9 @@ func (p *ObjectProxy) validArtifactTicket(id, t string) bool {
 	return err == nil && p.now().Unix() < at
 }
 
-// artifactHandler serves GET /artifacts/<id>?ticket=...[&version=N][&download=1]: core's artifact route with this
-// client's credentials. A ticket reads that artifact and nothing else, since a page in a frame can read its own URL.
+// artifactHandler serves GET /artifacts/<id>?ticket=...[&version=N][&download=1][&thumbnail=1]: core's artifact
+// route with this client's credentials. A ticket reads that artifact and nothing else, since a page in a frame can
+// read its own URL.
 func (p *ObjectProxy) artifactHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -422,6 +424,9 @@ func (p *ObjectProxy) artifactHandler() http.Handler {
 		}
 		if q.Get("download") == "1" {
 			up.Set("download", "1")
+		}
+		if q.Get("thumbnail") == "1" {
+			up.Set("thumbnail", "1")
 		}
 		target := p.url + "/api/artifacts/" + id + "/content"
 		if len(up) > 0 {
@@ -466,10 +471,31 @@ func (p *ObjectProxy) artifactHandler() http.Handler {
 		}
 		// Whoever answered, nothing from here runs with this origin. A policy from core is at least this strict.
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		if !strings.HasPrefix(w.Header().Get("Content-Security-Policy"), "sandbox") {
-			w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'")
+		csp := w.Header().Get("Content-Security-Policy")
+		if isolatedArtifactHost(r.Host) {
+			// A page at <label>.localhost has an origin of its own (the browser sends *.localhost here), so its
+			// IndexedDB belongs to that one artifact. It still cannot read the client's origin or another artifact's.
+			switch {
+			case strings.HasPrefix(csp, "sandbox allow-scripts") && !strings.Contains(csp, "allow-same-origin"):
+				csp = strings.Replace(csp, "sandbox allow-scripts", "sandbox allow-scripts allow-same-origin", 1)
+			case !strings.HasPrefix(csp, "sandbox"):
+				csp = "sandbox allow-scripts allow-same-origin; default-src 'none'"
+			}
+		} else if !strings.HasPrefix(csp, "sandbox") {
+			csp = "sandbox; default-src 'none'"
 		}
+		w.Header().Set("Content-Security-Policy", csp)
 		w.WriteHeader(res.StatusCode)
 		_, _ = io.Copy(w, res.Body)
 	})
+}
+
+// isolatedArtifactHost reports a per-artifact page host: <label>.localhost, which every browser resolves to this machine.
+func isolatedArtifactHost(hostport string) bool {
+	host := hostport
+	if h, _, err := net.SplitHostPort(hostport); err == nil {
+		host = h
+	}
+	host = strings.ToLower(strings.Trim(host, "[]"))
+	return strings.HasSuffix(host, ".localhost")
 }

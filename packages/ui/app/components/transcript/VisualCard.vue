@@ -3,6 +3,7 @@
 // a bar with the title, versions (calls with the same id), replay, opening in the side pane and a menu (source, copy,
 // download). harness.send() inside the visual posts a "[from visual <id>]" message to the session.
 import type { ToolItem } from '~/lib/session/types'
+import { saveFile } from '~/lib/download'
 import { visualDocument, type VisualMessage } from '~/lib/visual'
 import { newUuid } from '~/stores/sessions'
 
@@ -56,13 +57,9 @@ async function copy() {
   }
 }
 
-function download() {
+async function download() {
   menu.value = false
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([html.value], { type: 'text/html' }))
-  a.download = `${id.value || 'visual'}.html`
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  await saveFile(`${id.value || 'visual'}.html`, async () => new TextEncoder().encode(html.value), toast)
 }
 </script>
 

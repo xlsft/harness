@@ -11,6 +11,10 @@
       "pattern": "^ref_[0-9]+$",
       "description": "Capture only this element, from BrowserSnapshot"
     },
+    "file_path": {
+      "type": "string",
+      "description": "Also write the capture to this file (PNG; JPEG for a full page), inside the session's working directories or scratchpad"
+    },
     "description": {
       "type": "string",
       "description": "A short label of what this call works on or looks for, shown to the user as its row: a noun phrase of 2 to 6 words, no leading verb"

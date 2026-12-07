@@ -39,6 +39,8 @@ const (
 	CommandRecap        = "recap"
 	CommandInterview    = "interview"
 	CommandOrchestrate  = "orchestrate"
+	// CommandArtifact builds and publishes an artifact of a type (/artifact page …).
+	CommandArtifact = "artifact"
 	// commandWorkflow is a saved workflow typed as a command.
 	reminderCommandWorkflow = "command_workflow"
 
@@ -443,7 +445,7 @@ func (s *Session) StartSlashPrompt(ctx context.Context, text string) (refusal st
 		return ""
 	}
 	switch name {
-	case CommandInit, CommandCodeReview, CommandDeepResearch, CommandRecap, CommandInterview, CommandOrchestrate:
+	case CommandInit, CommandCodeReview, CommandDeepResearch, CommandRecap, CommandInterview, CommandOrchestrate, CommandArtifact:
 		return s.StartPromptCommand(ctx, name, args, "")
 	}
 	if s.Workflows != nil && s.Workflows.HasSaved(name) {
@@ -476,6 +478,14 @@ func (s *Session) StartPromptCommand(ctx context.Context, name, args, messageID 
 	case CommandRecap:
 		id = "command_recap"
 		vars = map[string]string{"arguments": args}
+	case CommandArtifact:
+		// The first word is the artifact type (page when none is given), the rest is what to build.
+		typ, rest, _ := strings.Cut(strings.TrimSpace(args), " ")
+		if typ == "" {
+			typ = "page"
+		}
+		id = "command_artifact"
+		vars = map[string]string{"type": typ, "arguments": rest}
 	default:
 		return "Unknown command /" + name
 	}

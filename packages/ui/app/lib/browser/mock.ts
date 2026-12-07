@@ -273,7 +273,12 @@ class MockBrowser {
         if (!(preset in PRESETS)) return reply({ type: 'error', message: `unknown viewport preset ${preset}` })
         const base = PRESETS[preset]
         const custom = preset === 'custom' && Number(msg.width) > 0 && Number(msg.height) > 0
-        this.viewport = { preset, ...base, ...(custom ? { width: Number(msg.width), height: Number(msg.height) } : {}) }
+        const scale = Number(msg.scale)
+        this.viewport = {
+          preset,
+          ...base,
+          ...(custom ? { width: Number(msg.width), height: Number(msg.height), deviceScaleFactor: scale > 0 ? scale : base.deviceScaleFactor } : {})
+        }
         this.changed()
         break
       }
@@ -294,7 +299,7 @@ class MockBrowser {
 function normalize(raw: string) {
   const s = raw.trim()
   if (!s) return ''
-  if (s === 'about:blank' || /^https?:\/\//i.test(s) || /^file:\/\//i.test(s)) return s
+  if (s === 'about:blank' || /^(https?|file|data):/i.test(s)) return s
   if (/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(s)) return ''
   return (/^(localhost|127\.|\[::1\])/i.test(s) ? 'http://' : 'https://') + s
 }
@@ -391,7 +396,16 @@ export class MockBrowserApi implements BrowserApi {
         b.start()
         if (first && opts.viewport) {
           const base = PRESETS[opts.viewport.preset]
-          b.viewport = { preset: opts.viewport.preset, ...base, ...(opts.viewport.preset === 'custom' && opts.viewport.width && opts.viewport.height ? { width: opts.viewport.width, height: opts.viewport.height } : {}) }
+          const custom = opts.viewport.preset === 'custom' && !!opts.viewport.width && !!opts.viewport.height
+          const scale = opts.viewport.deviceScaleFactor ?? 0
+          const size = custom
+            ? {
+                width: opts.viewport.width ?? base.width,
+                height: opts.viewport.height ?? base.height,
+                deviceScaleFactor: scale > 0 ? scale : base.deviceScaleFactor
+              }
+            : {}
+          b.viewport = { preset: opts.viewport.preset, ...base, ...size }
         }
         if (first && opts.url) b.addTab(normalize(opts.url))
         const ticket = Math.random().toString(36).slice(2)
@@ -453,6 +467,14 @@ export class MockBrowserApi implements BrowserApi {
   }
 
   async clearData(_sessionId: string) {}
+
+  // A 1×1 white JPEG: enough for the catalog's preview to have a picture in the mock.
+  async captureScreenshot(_url: string) {
+    if (!this.available) throw new Error('no Chromium-based browser was found')
+    await new Promise(resolve => setTimeout(resolve, this.latency))
+    const jpeg = Uint8Array.from(atob('/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/9oACAEBAAA/AKpJ/9k='), c => c.charCodeAt(0))
+    return { jpeg, width: 1280, height: 800 }
+  }
 
   // No dev servers in the mock: the bar stays hidden.
   async previewServers(_sessionId: string) {

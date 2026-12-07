@@ -9,6 +9,8 @@ import { findingsOf, sentFilesOf } from '~/lib/session/userTools'
 
 const props = defineProps<{ session: SessionState }>()
 const store = useSessionStore()
+// Markdown images of the transcript read local files through this session (ProseImg).
+provide('md-session-id', computed(() => props.session.meta.id))
 
 // Tool calls whose own card replaces them.
 const HIDDEN_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode', 'TodoWrite', 'WrapUp'])
@@ -20,6 +22,8 @@ type Block
     | { kind: 'cluster', key: string, entries: ClusterEntry[] }
     | { kind: 'files', key: string, tool: ToolItem }
     | { kind: 'findings', key: string, tool: ToolItem }
+    // Answer text between tool calls: always a full block, never a cluster note.
+    | { kind: 'text', key: string, text: string, streaming: boolean }
 
 // Visual calls by id: one card per id, at its latest call, with the earlier calls as versions.
 const isVisual = (i: TranscriptItem) => i.kind === 'tool' && i.name === 'Visual' && i.status !== 'error'
@@ -47,8 +51,32 @@ function clusterEntries(run: Block[]): ClusterEntry[] {
     return b.item.blocks.flatMap((blk, i): ClusterEntry[] => blk.text.trim() ? [{ kind: 'note', key: `${id}:${i}`, text: blk.text, thinking: blk.type === 'thinking' }] : [])
   })
 }
-// Runs of tool calls (with what the model said between them) fold into one cluster from the first call, so the
+// Runs of tool calls (with what the model thought between them) fold into one cluster from the first call, so the
 // layout does not jump when the next one comes; what the model says after the last call stays out, it is the answer.
+// Answer text never folds: an assistant item between calls splits around its text blocks, which stay full-width;
+// only the thinking joins the cluster as notes.
+function splitAssistant(b: Block & { kind: 'item' }): Block[] {
+  const item = b.item
+  if (item.kind !== 'assistant') return [b]
+  const parts: Block[] = []
+  let thoughts: typeof item.blocks = []
+  const last = item.blocks.length - 1
+  const flushThoughts = (at: number) => {
+    if (!thoughts.length) return
+    parts.push({ kind: 'item', key: `${b.key}:th${at}`, item: { ...item, id: `${item.id}:th${at}`, blocks: thoughts } })
+    thoughts = []
+  }
+  item.blocks.forEach((blk, i) => {
+    if (blk.type === 'thinking') {
+      thoughts.push(blk)
+      return
+    }
+    flushThoughts(i)
+    parts.push({ kind: 'text', key: `${b.key}:tx${i}`, text: blk.text, streaming: !!item.streaming && i === last })
+  })
+  flushThoughts(item.blocks.length)
+  return parts
+}
 function clustered(blocks: Block[]): Block[] {
   const out: Block[] = []
   let run: Block[] = []
@@ -65,8 +93,18 @@ function clustered(blocks: Block[]): Block[] {
     run = []
   }
   for (const b of blocks) {
-    if (clusterable(b)) run.push(b)
-    else {
+    if (clusterable(b)) {
+      if (b.kind === 'item' && b.item.kind === 'assistant' && b.item.blocks.some(x => x.type !== 'thinking' && x.text.trim())) {
+        for (const part of splitAssistant(b)) {
+          if (part.kind === 'text') {
+            flush()
+            out.push(part)
+          } else run.push(part)
+        }
+        continue
+      }
+      run.push(b)
+    } else {
       flush()
       out.push(b)
     }
@@ -243,20 +281,27 @@ watch(() => props.session.meta.id, () => {
 })
 const blocks = computed(() => showAll.value ? allBlocks.value : allBlocks.value.slice(-blockLimit.value))
 
-// A new message (yours, a queued one or the model's next one) brings the view down to it, even when it was
-// scrolled up. column-reverse puts the newest edge at scrollTop 0. Streaming into the same message does not.
+// A new message brings the view down only when it is yours (sent or queued), when the view already sits at
+// the newest edge, or on a session switch; the model's next message never yanks a scrolled-up view down.
+// column-reverse puts the newest edge at scrollTop 0. Streaming into the same message does not change the key.
 const scroller = ref<HTMLElement | null>(null)
+const scrolledUp = ref(false)
 const lastKey = computed(() => {
   const last = props.session.items.findLast(i => i.kind === 'user' || i.kind === 'assistant')
   return `${props.session.meta.id}:${last?.kind}:${last?.id}:${queued.value.length}`
 })
 watch(lastKey, (now, before) => {
-  const sameSession = now.split(':')[0] === before?.split(':')[0]
-  nextTick(() => scroller.value?.scrollTo({ top: 0, behavior: sameSession ? 'smooth' : 'auto' }))
+  const [id, kind, , count] = now.split(':')
+  const beforeParts = before?.split(':') ?? []
+  const sameSession = id === beforeParts[0]
+  const own = kind === 'user' || Number(count) > Number(beforeParts[3] ?? 0)
+  if (!sameSession || own || !scrolledUp.value) {
+    nextTick(() => scroller.value?.scrollTo({ top: 0, behavior: sameSession ? 'smooth' : 'auto' }))
+  }
+  if (!sameSession) scrolledUp.value = false
 })
 
 // column-reverse: the newest edge is scrollTop 0, scrolling up goes negative.
-const scrolledUp = ref(false)
 function onScroll() {
   const el = scroller.value
   scrolledUp.value = (el?.scrollTop ?? 0) < -120
@@ -321,6 +366,11 @@ function toBottom() {
             v-else-if="b.kind === 'findings'"
             :tool="b.tool"
             :session-id="session.meta.id"
+          />
+          <MarkdownBlock
+            v-else-if="b.kind === 'text'"
+            :text="b.text"
+            :streaming="b.streaming"
           />
           <template v-else>
             <div

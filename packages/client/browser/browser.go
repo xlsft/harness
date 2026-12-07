@@ -26,6 +26,11 @@ const (
 	maxConsoleEntries = 500
 	maxNetworkEntries = 500
 	launchTimeout     = 30 * time.Second
+	// maxSurfaceScale is the largest device scale factor a headless browser surface carries. The screencast cannot
+	// return more pixels than that surface has, even when Emulation asks for a higher deviceScaleFactor, so the
+	// browser is launched with this scale; 2 covers Retina and common Windows scaling. A 3x display falls back to
+	// 2x frames, still much sharper than 1x, without the memory of a 3x surface per browser.
+	maxSurfaceScale = 2
 )
 
 // Browser is the browser of one session. It starts lazily and can stop and start again; its profile persists.
@@ -134,7 +139,7 @@ type NetworkEntry struct {
 
 func newBrowser(m *Manager, sessionID string) *Browser {
 	return &Browser{m: m, sessionID: sessionID, viewport: DesktopViewport, viewers: map[*viewer]struct{}{},
-		changed: make(chan struct{}), visited: map[string]bool{}, sc: screencast{quality: 70}, sessionSites: map[string]bool{}}
+		changed: make(chan struct{}), visited: map[string]bool{}, sc: screencast{quality: 85}, sessionSites: map[string]bool{}}
 }
 
 // SetSites sets the source of the sites the agent may use without asking (the permission engine's grants).
@@ -261,6 +266,7 @@ func (b *Browser) launchArgs(profile string) []string {
 		"--use-mock-keychain",
 		"--mute-audio",
 		"--force-color-profile=srgb",
+		"--force-device-scale-factor=" + strconv.Itoa(maxSurfaceScale),
 		"--window-size=" + strconv.Itoa(b.viewport.Width) + "," + strconv.Itoa(b.viewport.Height),
 	}
 	if usePipe {
@@ -1133,9 +1139,18 @@ func (b *Browser) stateLocked() *agentv1.BrowserState {
 // ── screencast ──────────────────────────────────────────────────────────────
 
 const (
-	minQuality = 30
-	maxQuality = 80
+	minQuality = 50
+	maxQuality = 90
+	// maxScreencastEdge bounds one side of a frame: 2x of a 2000 CSS px pane fits, while a 4096 px JPEG stays
+	// manageable to encode, send and decode. Wider panes trade some sharpness rather than stalling the view.
+	maxScreencastEdge = 4096
 )
+
+// screencastLimits is the largest image Chrome may send for a viewport: its CSS size at the page's pixel ratio,
+// bounded so a huge pane cannot make an unmanageable JPEG.
+func screencastLimits(vp Viewport) (int, int) {
+	return min(int(float64(vp.Width)*vp.Scale), maxScreencastEdge), min(int(float64(vp.Height)*vp.Scale), maxScreencastEdge)
+}
 
 // syncScreencast runs the screencast on the active tab while someone watches.
 func (b *Browser) syncScreencast() {
@@ -1163,8 +1178,7 @@ func (b *Browser) syncScreencast() {
 		_ = c.Call(ctx, curSess, "Page.stopScreencast", nil, nil)
 	}
 	if want != "" {
-		maxW := min(int(float64(vp.Width)*vp.Scale), 1600)
-		maxH := min(int(float64(vp.Height)*vp.Scale), 1600)
+		maxW, maxH := screencastLimits(vp)
 		err := c.Call(ctx, wantSess, "Page.startScreencast", map[string]any{"format": "jpeg", "quality": quality, "maxWidth": maxW, "maxHeight": maxH, "everyNthFrame": 1}, nil)
 		if err != nil {
 			want, wantSess = "", ""

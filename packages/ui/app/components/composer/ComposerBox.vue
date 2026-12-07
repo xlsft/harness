@@ -136,8 +136,9 @@ function autosize() {
   if (!el) return
   el.style.height = 'auto'
   // Empty: one line (a narrow composer would otherwise grow to fit the wrapped placeholder).
-  // Otherwise grows up to 8 lines (8 × 20.8px), then scrolls.
-  el.style.height = text.value ? `${Math.min(el.scrollHeight, 167)}px` : ''
+  // Otherwise the field is as tall as its text; the surrounding box caps it at 8 lines (167px) and scrolls,
+  // so the field and the quote mirror always share one scroll position.
+  el.style.height = text.value ? `${el.scrollHeight}px` : ''
 }
 watch(text, () => nextTick(autosize))
 // Re-measure when the composer is resized (window, sidebar or pane splits).
@@ -230,10 +231,6 @@ const quoteLines = computed(() => text.value.split('\n').map((l) => {
   return { text: l, quote: !!mark, mark }
 }))
 const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.some(l => l.quote))
-const mirror = ref<HTMLElement | null>(null)
-function syncMirror() {
-  if (mirror.value && input.value) mirror.value.scrollTop = input.value.scrollTop
-}
 
 function onInput(e: Event) {
   suggestion.value = ''
@@ -526,13 +523,12 @@ const ICON_BTN = 'flex size-7 shrink-0 items-center justify-center'
           class="hidden"
           @change="onPicked"
         >
-        <div class="relative grid min-w-0 flex-1">
+        <div class="relative grid max-h-[167px] min-w-0 flex-1 overflow-y-auto">
           <!-- What the field shows when it has quotes: quote lines dimmed with a rule, under the transparent text -->
           <div
             v-if="hasQuotes"
-            ref="mirror"
             aria-hidden="true"
-            class="pointer-events-none col-start-1 row-start-1 max-h-[167px] overflow-hidden py-[3px] leading-[1.6] break-words whitespace-pre-wrap text-strong"
+            class="pointer-events-none col-start-1 row-start-1 py-[3px] leading-[1.6] break-words whitespace-pre-wrap text-strong"
           >
             <span
               v-for="(l, i) in quoteLines"
@@ -570,14 +566,13 @@ const ICON_BTN = 'flex size-7 shrink-0 items-center justify-center'
             rows="1"
             :placeholder="fieldPlaceholder"
             :aria-label="tt('Message')"
-            class="col-start-1 row-start-1 min-w-0 resize-none bg-transparent py-[3px] leading-[1.6] outline-none placeholder:truncate placeholder:text-muted"
-            :class="[hasQuotes ? 'text-transparent caret-(--color-strong)' : menu === 'slash' ? 'text-accent' : 'text-strong', !text && 'overflow-hidden']"
+            class="col-start-1 row-start-1 min-w-0 resize-none overflow-hidden bg-transparent py-[3px] leading-[1.6] outline-none placeholder:truncate placeholder:text-muted"
+            :class="[hasQuotes ? 'text-transparent caret-(--color-strong) selection:bg-accent/40 selection:text-strong' : menu === 'slash' ? 'text-accent' : 'text-strong']"
             @input="onInput"
             @keydown="onKeydown"
             @paste="onPaste"
             @focus="focused = true"
             @blur="focused = false"
-            @scroll="syncMirror"
           />
         </div>
         <template v-if="error">

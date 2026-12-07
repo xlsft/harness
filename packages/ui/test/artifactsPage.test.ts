@@ -1,0 +1,172 @@
+// @vitest-environment happy-dom
+// XH-25: the catalog's presets (Page builds, the rest wait), the search icon opening the artifacts context, artifacts
+// opening in the session's browser pane, and a page preview when the server has one.
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import ArtifactsPage from '~/components/ArtifactsPage.vue'
+import { useArtifactOpen } from '~/composables/useArtifactOpen'
+import { ArtifactKind, ArtifactVisibility } from '~/lib/library/types'
+import { tt } from '~/utils/i18n'
+
+let wrapper: VueWrapper | undefined
+const openPane = vi.fn()
+const openSearch = vi.fn()
+const navigateTo = vi.fn()
+const pushed = vi.fn()
+const openUrl = vi.fn(async () => {})
+const thumbUrl = 'data:image/png;base64,AAA'
+
+const NOW = new Date().toISOString()
+const artifact = (o: Record<string, unknown> = {}) => ({
+  id: 'art_page',
+  title: 'Report',
+  kind: ArtifactKind.PAGE,
+  visibility: ArtifactVisibility.PRIVATE,
+  mine: true,
+  updatedAt: NOW,
+  current: { number: 1, ref: { size: 120n } },
+  ...o
+})
+
+const route = reactive({ path: '/artifacts', query: {} as Record<string, unknown> })
+const router = {
+  push: pushed,
+  replace: async (to: { query?: Record<string, unknown> }) => {
+    route.query = to.query ?? {}
+  }
+}
+
+let items: ReturnType<typeof artifact>[] = []
+const api = {
+  listArtifacts: vi.fn(async () => items),
+  artifactUrl: vi.fn(async (id: string, opts?: { thumbnail?: boolean }) => opts?.thumbnail ? thumbUrl : `data:text/html,${id}`),
+  setArtifactThumbnail: vi.fn(async (id: string, version: number) => artifact({ id, thumbnail: { sha256: `thumb-${id}` }, thumbnailVersion: version }))
+}
+const captureScreenshot = vi.fn(async () => ({ jpeg: new Uint8Array([0xff, 0xd8, 0xff]), width: 1280, height: 800 }))
+const session = { meta: { id: 's1', remote: false, engine: 'harness' } }
+const store = {
+  current: session,
+  currentId: 's1',
+  transport: { library: () => api, browser: () => ({ openUrl, captureScreenshot }) }
+}
+
+const PageShell = defineComponent({
+  setup(_, { slots }) {
+    return () => h('section', slots.default?.())
+  }
+})
+const HIcon = defineComponent({
+  props: { name: String },
+  setup: p => () => h('i', { 'data-icon': p.name })
+})
+const HIconBtn = defineComponent({
+  props: { label: String },
+  emits: ['click'],
+  setup: (p, { emit }) => () => h('button', { 'aria-label': p.label, 'onClick': () => emit('click') })
+})
+const BrowserPane = defineComponent({
+  props: { session: Object, menu: String },
+  setup: () => () => h('div', { class: 'browser-pane' })
+})
+
+function mountPage() {
+  wrapper = mount(ArtifactsPage, {
+    props: { view: 'grid' },
+    global: {
+      stubs: {
+        PageShell,
+        PageTabs: true,
+        HIcon,
+        HIconBtn,
+        PresetDoodle: true,
+        ArtifactViewer: true,
+        BrowserPane
+      },
+      mocks: { tt }
+    }
+  })
+  return wrapper
+}
+
+beforeEach(() => {
+  items = []
+  for (const [name, fn] of Object.entries({ computed, h, onMounted, onBeforeUnmount, watch })) vi.stubGlobal(name, fn)
+  vi.stubGlobal('ref', ref)
+  vi.stubGlobal('reactive', reactive)
+  vi.stubGlobal('nextTick', nextTick)
+  vi.stubGlobal('tt', tt)
+  vi.stubGlobal('useSessionStore', () => store)
+  vi.stubGlobal('useRoute', () => route)
+  vi.stubGlobal('useRouter', () => router)
+  vi.stubGlobal('usePanes', () => ({ openPane, closePane: vi.fn(), isOpen: () => false }))
+  vi.stubGlobal('useSearch', () => ({ openSearch }))
+  vi.stubGlobal('useArtifactOpen', useArtifactOpen)
+  vi.stubGlobal('navigateTo', navigateTo)
+})
+
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = undefined
+  vi.clearAllMocks()
+  vi.unstubAllGlobals()
+  route.query = {}
+})
+
+describe('the artifacts catalog', () => {
+  it('offers Page and names the shapes that are still coming', () => {
+    const page = mountPage()
+    const presets = page.findAll('[data-preset]')
+    expect(presets.map(p => p.attributes('data-preset'))).toEqual(['page', 'docs', 'sheets', 'slides', 'design', 'dashboard'])
+    expect(presets[0]!.attributes('disabled')).toBeUndefined()
+    for (const p of presets.slice(1)) expect(p.attributes('disabled')).toBeDefined()
+    expect(page.find('[data-preset="docs"]').text()).toContain(tt('soon'))
+  })
+
+  it('starts a session with the artifact command ready for what to build', async () => {
+    const page = mountPage()
+    await page.find('[data-preset="page"]').trigger('click')
+    expect(navigateTo).toHaveBeenCalledWith({ path: '/', query: { new: '1', draft: '/artifact page ' } })
+    await page.find('[data-preset="docs"]').trigger('click')
+    expect(navigateTo).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens the global search on the artifacts context', async () => {
+    const page = mountPage()
+    await page.find('[aria-label="Search artifacts"]').trigger('click')
+    expect(openSearch).toHaveBeenCalledWith('artifacts')
+  })
+
+  it('opens an artifact in the session browser pane', async () => {
+    items = [artifact()]
+    const page = mountPage()
+    await flushPromises()
+    await page.find('[data-artifact="art_page"]').trigger('click')
+    await flushPromises()
+    expect(api.artifactUrl).toHaveBeenCalledWith('art_page')
+    expect(openUrl).toHaveBeenCalledWith('s1', 'data:text/html,art_page')
+    expect(openPane).toHaveBeenCalledWith('browser')
+    expect(pushed).not.toHaveBeenCalled()
+  })
+
+  it('shows a page preview when one was taken, and the icon while there is none', async () => {
+    items = [artifact({ thumbnail: { sha256: 'abc' } }), artifact({ id: 'art_bare', title: 'Plain', kind: ArtifactKind.MARKDOWN })]
+    const page = mountPage()
+    await flushPromises()
+    expect(api.artifactUrl).toHaveBeenCalledWith('art_page', { thumbnail: true })
+    const img = page.findAll('img')
+    expect(img).toHaveLength(1)
+    expect(img[0]!.attributes('src')).toBe(thumbUrl)
+    expect(page.find('[data-artifact="art_bare"]').find('i').exists()).toBe(true)
+  })
+
+  it('takes a preview of a page whose picture is missing, and shows it', async () => {
+    items = [artifact()]
+    const page = mountPage()
+    await flushPromises()
+    expect(captureScreenshot).toHaveBeenCalledWith('data:text/html,art_page')
+    expect(api.setArtifactThumbnail).toHaveBeenCalledWith('art_page', 1, new Uint8Array([0xff, 0xd8, 0xff]))
+    await flushPromises()
+    expect(page.find('[data-artifact="art_page"] img').attributes('src')).toBe(thumbUrl)
+  })
+})

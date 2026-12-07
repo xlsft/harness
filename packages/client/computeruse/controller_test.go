@@ -720,17 +720,19 @@ func TestStateForTheIndicator(t *testing.T) {
 // indicatorDriver records the indicator on the machine.
 type indicatorDriver struct {
 	*fakeDriver
-	mu     sync.Mutex
-	shown  []string
-	hidden int
-	stop   func()
+	mu      sync.Mutex
+	shown   []string
+	hidden  int
+	stop    func()
+	command func(string)
 }
 
-func (i *indicatorDriver) ShowIndicator(label string, onStop func()) (func(string), func(), error) {
+func (i *indicatorDriver) ShowIndicator(label string, onCommand func(string)) (func(string), func(), error) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	i.shown = append(i.shown, label)
-	i.stop = onStop
+	i.command = onCommand
+	i.stop = func() { onCommand("stop") }
 	return func(l string) {
 			i.mu.Lock()
 			i.shown = append(i.shown, l)
@@ -780,6 +782,96 @@ func TestIndicatorOnTheMachine(t *testing.T) {
 	}
 	if ind.hidden != 2 {
 		t.Fatalf("hidden %d", ind.hidden)
+	}
+}
+
+// Stop on the pill stops every session that is controlling the machine, not only the one whose label is shown.
+func TestIndicatorStopCoversEverySession(t *testing.T) {
+	ind := &indicatorDriver{fakeDriver: newFake()}
+	var mu sync.Mutex
+	stopped := map[string]bool{}
+	m := &Manager{Driver: ind, OnStop: func(id string) {
+		mu.Lock()
+		stopped[id] = true
+		mu.Unlock()
+	}}
+	_ = m.SetEnabled(true)
+	var cs []*Controller
+	for _, id := range []string{"s1", "s2"} {
+		c := m.Session(id)
+		if _, err := c.RequestAccess(context.Background(), &answerer{approve: approveAll}, "tu", "", []string{notes}); err != nil {
+			t.Fatal(err)
+		}
+		shoot(t, c, notes)
+		if _, err := c.Click(context.Background(), ClickRequest{App: notes, X: 1, Y: 1}); err != nil {
+			t.Fatal(err)
+		}
+		cs = append(cs, c)
+	}
+	ind.mu.Lock()
+	stop := ind.stop
+	ind.mu.Unlock()
+	if stop == nil {
+		t.Fatal("no indicator")
+	}
+	stop()
+	mu.Lock()
+	defer mu.Unlock()
+	for _, id := range []string{"s1", "s2"} {
+		if !stopped[id] {
+			t.Fatalf("session %s was not stopped: %v", id, stopped)
+		}
+	}
+	for _, c := range cs {
+		if c.State().Controlling {
+			t.Fatal("a session is still controlling the machine after Stop")
+		}
+	}
+}
+
+// The pill can pause the control (input refused, grants kept), open the session in the client and resume.
+func TestIndicatorPauseAndOpen(t *testing.T) {
+	ind := &indicatorDriver{fakeDriver: newFake()}
+	var opened []string
+	m := &Manager{Driver: ind, OnOpen: func(id string) { opened = append(opened, id) }}
+	_ = m.SetEnabled(true)
+	c := m.Session("s1")
+	if _, err := c.RequestAccess(context.Background(), &answerer{approve: approveAll}, "tu", "", []string{notes}); err != nil {
+		t.Fatal(err)
+	}
+	shoot(t, c, notes)
+	if _, err := c.Click(context.Background(), ClickRequest{App: notes, X: 1, Y: 1}); err != nil {
+		t.Fatal(err)
+	}
+	ind.mu.Lock()
+	command := ind.command
+	ind.mu.Unlock()
+	if command == nil {
+		t.Fatal("no indicator")
+	}
+	command("pause")
+	if !m.Paused() {
+		t.Fatal("not paused")
+	}
+	ind.mu.Lock()
+	last := ind.shown[len(ind.shown)-1]
+	ind.mu.Unlock()
+	if !strings.Contains(last, "Paused") {
+		t.Fatalf("label %q", last)
+	}
+	if _, err := c.Click(context.Background(), ClickRequest{App: notes, X: 1, Y: 1}); err == nil || !strings.Contains(err.Error(), "paused") {
+		t.Fatalf("a click while paused: %v", err)
+	}
+	command("open")
+	if !slices.Equal(opened, []string{"s1"}) {
+		t.Fatalf("opened %v", opened)
+	}
+	command("resume")
+	if m.Paused() {
+		t.Fatal("still paused")
+	}
+	if _, err := c.Click(context.Background(), ClickRequest{App: notes, X: 1, Y: 1}); err != nil {
+		t.Fatalf("a click after Resume: %v", err)
 	}
 }
 

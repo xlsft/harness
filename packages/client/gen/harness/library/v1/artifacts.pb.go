@@ -28,8 +28,10 @@ const (
 	ArtifactVisibility_ARTIFACT_VISIBILITY_UNSPECIFIED ArtifactVisibility = 0
 	// Only its owner sees it. The default.
 	ArtifactVisibility_ARTIFACT_VISIBILITY_PRIVATE ArtifactVisibility = 1
-	// Every signed-in user of this server sees it under Shared and can open it.
+	// Every signed-in user of this server sees it under Shared and can open it (the "organisation" of a self-hosted server).
 	ArtifactVisibility_ARTIFACT_VISIBILITY_SHARED ArtifactVisibility = 2
+	// Anyone the link reaches, signed in or not. The page's data (window.harness) stays in each viewer's browser.
+	ArtifactVisibility_ARTIFACT_VISIBILITY_PUBLIC ArtifactVisibility = 3
 )
 
 // Enum value maps for ArtifactVisibility.
@@ -38,11 +40,13 @@ var (
 		0: "ARTIFACT_VISIBILITY_UNSPECIFIED",
 		1: "ARTIFACT_VISIBILITY_PRIVATE",
 		2: "ARTIFACT_VISIBILITY_SHARED",
+		3: "ARTIFACT_VISIBILITY_PUBLIC",
 	}
 	ArtifactVisibility_value = map[string]int32{
 		"ARTIFACT_VISIBILITY_UNSPECIFIED": 0,
 		"ARTIFACT_VISIBILITY_PRIVATE":     1,
 		"ARTIFACT_VISIBILITY_SHARED":      2,
+		"ARTIFACT_VISIBILITY_PUBLIC":      3,
 	}
 )
 
@@ -267,10 +271,18 @@ type Artifact struct {
 	SessionId string           `protobuf:"bytes,7,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	Current   *ArtifactVersion `protobuf:"bytes,8,opt,name=current,proto3" json:"current,omitempty"`
 	// RFC 3339.
-	CreatedAt     string `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     string `protobuf:"bytes,10,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	CreatedAt string `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt string `protobuf:"bytes,10,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Search engines may index the public page (X-Robots-Tag). Only meaningful with visibility PUBLIC.
+	Indexable bool `protobuf:"varint,11,opt,name=indexable,proto3" json:"indexable,omitempty"`
+	// The address to share: opens the content on this server, anonymously for a PUBLIC artifact. Owner only.
+	ShareUrl string `protobuf:"bytes,12,opt,name=share_url,json=shareUrl,proto3" json:"share_url,omitempty"`
+	// A screenshot of the current version's page, when one was captured (SetArtifactThumbnail).
+	Thumbnail *v1.ObjectRef `protobuf:"bytes,13,opt,name=thumbnail,proto3" json:"thumbnail,omitempty"`
+	// The version `thumbnail` was taken of; stale when it is not `current.number`.
+	ThumbnailVersion int32 `protobuf:"varint,14,opt,name=thumbnail_version,json=thumbnailVersion,proto3" json:"thumbnail_version,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *Artifact) Reset() {
@@ -371,6 +383,34 @@ func (x *Artifact) GetUpdatedAt() string {
 		return x.UpdatedAt
 	}
 	return ""
+}
+
+func (x *Artifact) GetIndexable() bool {
+	if x != nil {
+		return x.Indexable
+	}
+	return false
+}
+
+func (x *Artifact) GetShareUrl() string {
+	if x != nil {
+		return x.ShareUrl
+	}
+	return ""
+}
+
+func (x *Artifact) GetThumbnail() *v1.ObjectRef {
+	if x != nil {
+		return x.Thumbnail
+	}
+	return nil
+}
+
+func (x *Artifact) GetThumbnailVersion() int32 {
+	if x != nil {
+		return x.ThumbnailVersion
+	}
+	return 0
 }
 
 type PublishArtifactRequest struct {
@@ -765,7 +805,9 @@ type UpdateArtifactRequest struct {
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Title *string                `protobuf:"bytes,2,opt,name=title,proto3,oneof" json:"title,omitempty"`
 	// UNSPECIFIED is refused.
-	Visibility    *ArtifactVisibility `protobuf:"varint,3,opt,name=visibility,proto3,enum=harness.library.v1.ArtifactVisibility,oneof" json:"visibility,omitempty"`
+	Visibility *ArtifactVisibility `protobuf:"varint,3,opt,name=visibility,proto3,enum=harness.library.v1.ArtifactVisibility,oneof" json:"visibility,omitempty"`
+	// Only with visibility PUBLIC; setting it on anything else clears it.
+	Indexable     *bool `protobuf:"varint,4,opt,name=indexable,proto3,oneof" json:"indexable,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -821,6 +863,13 @@ func (x *UpdateArtifactRequest) GetVisibility() ArtifactVisibility {
 	return ArtifactVisibility_ARTIFACT_VISIBILITY_UNSPECIFIED
 }
 
+func (x *UpdateArtifactRequest) GetIndexable() bool {
+	if x != nil && x.Indexable != nil {
+		return *x.Indexable
+	}
+	return false
+}
+
 type UpdateArtifactResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Artifact      *Artifact              `protobuf:"bytes,1,opt,name=artifact,proto3" json:"artifact,omitempty"`
@@ -865,6 +914,112 @@ func (x *UpdateArtifactResponse) GetArtifact() *Artifact {
 	return nil
 }
 
+type SetArtifactThumbnailRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// The version the screenshot shows.
+	Version int32 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	// The JPEG itself (at most 512 KiB), kept in the caller's object store; a new capture replaces the old one.
+	Thumbnail     []byte `protobuf:"bytes,3,opt,name=thumbnail,proto3" json:"thumbnail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetArtifactThumbnailRequest) Reset() {
+	*x = SetArtifactThumbnailRequest{}
+	mi := &file_harness_library_v1_artifacts_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetArtifactThumbnailRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetArtifactThumbnailRequest) ProtoMessage() {}
+
+func (x *SetArtifactThumbnailRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_library_v1_artifacts_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetArtifactThumbnailRequest.ProtoReflect.Descriptor instead.
+func (*SetArtifactThumbnailRequest) Descriptor() ([]byte, []int) {
+	return file_harness_library_v1_artifacts_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *SetArtifactThumbnailRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SetArtifactThumbnailRequest) GetVersion() int32 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *SetArtifactThumbnailRequest) GetThumbnail() []byte {
+	if x != nil {
+		return x.Thumbnail
+	}
+	return nil
+}
+
+type SetArtifactThumbnailResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Artifact      *Artifact              `protobuf:"bytes,1,opt,name=artifact,proto3" json:"artifact,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetArtifactThumbnailResponse) Reset() {
+	*x = SetArtifactThumbnailResponse{}
+	mi := &file_harness_library_v1_artifacts_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetArtifactThumbnailResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetArtifactThumbnailResponse) ProtoMessage() {}
+
+func (x *SetArtifactThumbnailResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_library_v1_artifacts_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetArtifactThumbnailResponse.ProtoReflect.Descriptor instead.
+func (*SetArtifactThumbnailResponse) Descriptor() ([]byte, []int) {
+	return file_harness_library_v1_artifacts_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *SetArtifactThumbnailResponse) GetArtifact() *Artifact {
+	if x != nil {
+		return x.Artifact
+	}
+	return nil
+}
+
 type DeleteArtifactRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -874,7 +1029,7 @@ type DeleteArtifactRequest struct {
 
 func (x *DeleteArtifactRequest) Reset() {
 	*x = DeleteArtifactRequest{}
-	mi := &file_harness_library_v1_artifacts_proto_msgTypes[10]
+	mi := &file_harness_library_v1_artifacts_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -886,7 +1041,7 @@ func (x *DeleteArtifactRequest) String() string {
 func (*DeleteArtifactRequest) ProtoMessage() {}
 
 func (x *DeleteArtifactRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_library_v1_artifacts_proto_msgTypes[10]
+	mi := &file_harness_library_v1_artifacts_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -899,7 +1054,7 @@ func (x *DeleteArtifactRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteArtifactRequest.ProtoReflect.Descriptor instead.
 func (*DeleteArtifactRequest) Descriptor() ([]byte, []int) {
-	return file_harness_library_v1_artifacts_proto_rawDescGZIP(), []int{10}
+	return file_harness_library_v1_artifacts_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *DeleteArtifactRequest) GetId() string {
@@ -917,7 +1072,7 @@ type DeleteArtifactResponse struct {
 
 func (x *DeleteArtifactResponse) Reset() {
 	*x = DeleteArtifactResponse{}
-	mi := &file_harness_library_v1_artifacts_proto_msgTypes[11]
+	mi := &file_harness_library_v1_artifacts_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -929,7 +1084,7 @@ func (x *DeleteArtifactResponse) String() string {
 func (*DeleteArtifactResponse) ProtoMessage() {}
 
 func (x *DeleteArtifactResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_library_v1_artifacts_proto_msgTypes[11]
+	mi := &file_harness_library_v1_artifacts_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -942,7 +1097,7 @@ func (x *DeleteArtifactResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteArtifactResponse.ProtoReflect.Descriptor instead.
 func (*DeleteArtifactResponse) Descriptor() ([]byte, []int) {
-	return file_harness_library_v1_artifacts_proto_rawDescGZIP(), []int{11}
+	return file_harness_library_v1_artifacts_proto_rawDescGZIP(), []int{13}
 }
 
 var File_harness_library_v1_artifacts_proto protoreflect.FileDescriptor
@@ -954,7 +1109,7 @@ const file_harness_library_v1_artifacts_proto_rawDesc = "" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x12.\n" +
 	"\x03ref\x18\x02 \x01(\v2\x1c.harness.common.v1.ObjectRefR\x03ref\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\x03 \x01(\tR\tcreatedAt\"\xfd\x02\n" +
+	"created_at\x18\x03 \x01(\tR\tcreatedAt\"\xa1\x04\n" +
 	"\bArtifact\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x124\n" +
@@ -972,7 +1127,11 @@ const file_harness_library_v1_artifacts_proto_rawDesc = "" +
 	"created_at\x18\t \x01(\tR\tcreatedAt\x12\x1d\n" +
 	"\n" +
 	"updated_at\x18\n" +
-	" \x01(\tR\tupdatedAt\"\xbd\x01\n" +
+	" \x01(\tR\tupdatedAt\x12\x1c\n" +
+	"\tindexable\x18\v \x01(\bR\tindexable\x12\x1b\n" +
+	"\tshare_url\x18\f \x01(\tR\bshareUrl\x12:\n" +
+	"\tthumbnail\x18\r \x01(\v2\x1c.harness.common.v1.ObjectRefR\tthumbnail\x12+\n" +
+	"\x11thumbnail_version\x18\x0e \x01(\x05R\x10thumbnailVersion\"\xbd\x01\n" +
 	"\x16PublishArtifactRequest\x12\x1f\n" +
 	"\vartifact_id\x18\x01 \x01(\tR\n" +
 	"artifactId\x12\x14\n" +
@@ -1008,24 +1167,34 @@ const file_harness_library_v1_artifacts_proto_rawDesc = "" +
 	"\x13GetArtifactResponse\x128\n" +
 	"\bartifact\x18\x01 \x01(\v2\x1c.harness.library.v1.ArtifactR\bartifact\x12?\n" +
 	"\bversions\x18\x02 \x03(\v2#.harness.library.v1.ArtifactVersionR\bversions\x12\x12\n" +
-	"\x04text\x18\x03 \x01(\tR\x04text\"\xa8\x01\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\"\xd9\x01\n" +
 	"\x15UpdateArtifactRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\x05title\x18\x02 \x01(\tH\x00R\x05title\x88\x01\x01\x12K\n" +
 	"\n" +
 	"visibility\x18\x03 \x01(\x0e2&.harness.library.v1.ArtifactVisibilityH\x01R\n" +
-	"visibility\x88\x01\x01B\b\n" +
+	"visibility\x88\x01\x01\x12!\n" +
+	"\tindexable\x18\x04 \x01(\bH\x02R\tindexable\x88\x01\x01B\b\n" +
 	"\x06_titleB\r\n" +
-	"\v_visibility\"R\n" +
+	"\v_visibilityB\f\n" +
+	"\n" +
+	"_indexable\"R\n" +
 	"\x16UpdateArtifactResponse\x128\n" +
+	"\bartifact\x18\x01 \x01(\v2\x1c.harness.library.v1.ArtifactR\bartifact\"e\n" +
+	"\x1bSetArtifactThumbnailRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\x05R\aversion\x12\x1c\n" +
+	"\tthumbnail\x18\x03 \x01(\fR\tthumbnail\"X\n" +
+	"\x1cSetArtifactThumbnailResponse\x128\n" +
 	"\bartifact\x18\x01 \x01(\v2\x1c.harness.library.v1.ArtifactR\bartifact\"'\n" +
 	"\x15DeleteArtifactRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x18\n" +
-	"\x16DeleteArtifactResponse*z\n" +
+	"\x16DeleteArtifactResponse*\x9a\x01\n" +
 	"\x12ArtifactVisibility\x12#\n" +
 	"\x1fARTIFACT_VISIBILITY_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bARTIFACT_VISIBILITY_PRIVATE\x10\x01\x12\x1e\n" +
-	"\x1aARTIFACT_VISIBILITY_SHARED\x10\x02*\xc1\x01\n" +
+	"\x1aARTIFACT_VISIBILITY_SHARED\x10\x02\x12\x1e\n" +
+	"\x1aARTIFACT_VISIBILITY_PUBLIC\x10\x03*\xc1\x01\n" +
 	"\fArtifactKind\x12\x1d\n" +
 	"\x19ARTIFACT_KIND_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12ARTIFACT_KIND_PAGE\x10\x01\x12\x1a\n" +
@@ -1033,12 +1202,13 @@ const file_harness_library_v1_artifacts_proto_rawDesc = "" +
 	"\x12ARTIFACT_KIND_TEXT\x10\x03\x12\x17\n" +
 	"\x13ARTIFACT_KIND_IMAGE\x10\x04\x12\x15\n" +
 	"\x11ARTIFACT_KIND_PDF\x10\x05\x12\x16\n" +
-	"\x12ARTIFACT_KIND_FILE\x10\x062\x95\x04\n" +
+	"\x12ARTIFACT_KIND_FILE\x10\x062\x90\x05\n" +
 	"\x0fArtifactService\x12j\n" +
 	"\x0fPublishArtifact\x12*.harness.library.v1.PublishArtifactRequest\x1a+.harness.library.v1.PublishArtifactResponse\x12d\n" +
 	"\rListArtifacts\x12(.harness.library.v1.ListArtifactsRequest\x1a).harness.library.v1.ListArtifactsResponse\x12^\n" +
 	"\vGetArtifact\x12&.harness.library.v1.GetArtifactRequest\x1a'.harness.library.v1.GetArtifactResponse\x12g\n" +
-	"\x0eUpdateArtifact\x12).harness.library.v1.UpdateArtifactRequest\x1a*.harness.library.v1.UpdateArtifactResponse\x12g\n" +
+	"\x0eUpdateArtifact\x12).harness.library.v1.UpdateArtifactRequest\x1a*.harness.library.v1.UpdateArtifactResponse\x12y\n" +
+	"\x14SetArtifactThumbnail\x12/.harness.library.v1.SetArtifactThumbnailRequest\x1a0.harness.library.v1.SetArtifactThumbnailResponse\x12g\n" +
 	"\x0eDeleteArtifact\x12).harness.library.v1.DeleteArtifactRequest\x1a*.harness.library.v1.DeleteArtifactResponseB\xdd\x01\n" +
 	"\x16com.harness.library.v1B\x0eArtifactsProtoP\x01ZIgithub.com/xlsft/harness/packages/client/gen/harness/library/v1;libraryv1\xa2\x02\x03HLX\xaa\x02\x12Harness.Library.V1\xca\x02\x12Harness\\Library\\V1\xe2\x02\x1eHarness\\Library\\V1\\GPBMetadata\xea\x02\x14Harness::Library::V1b\x06proto3"
 
@@ -1055,52 +1225,58 @@ func file_harness_library_v1_artifacts_proto_rawDescGZIP() []byte {
 }
 
 var file_harness_library_v1_artifacts_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_harness_library_v1_artifacts_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_harness_library_v1_artifacts_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_harness_library_v1_artifacts_proto_goTypes = []any{
-	(ArtifactVisibility)(0),          // 0: harness.library.v1.ArtifactVisibility
-	(ArtifactKind)(0),                // 1: harness.library.v1.ArtifactKind
-	(ListArtifactsRequest_Filter)(0), // 2: harness.library.v1.ListArtifactsRequest.Filter
-	(*ArtifactVersion)(nil),          // 3: harness.library.v1.ArtifactVersion
-	(*Artifact)(nil),                 // 4: harness.library.v1.Artifact
-	(*PublishArtifactRequest)(nil),   // 5: harness.library.v1.PublishArtifactRequest
-	(*PublishArtifactResponse)(nil),  // 6: harness.library.v1.PublishArtifactResponse
-	(*ListArtifactsRequest)(nil),     // 7: harness.library.v1.ListArtifactsRequest
-	(*ListArtifactsResponse)(nil),    // 8: harness.library.v1.ListArtifactsResponse
-	(*GetArtifactRequest)(nil),       // 9: harness.library.v1.GetArtifactRequest
-	(*GetArtifactResponse)(nil),      // 10: harness.library.v1.GetArtifactResponse
-	(*UpdateArtifactRequest)(nil),    // 11: harness.library.v1.UpdateArtifactRequest
-	(*UpdateArtifactResponse)(nil),   // 12: harness.library.v1.UpdateArtifactResponse
-	(*DeleteArtifactRequest)(nil),    // 13: harness.library.v1.DeleteArtifactRequest
-	(*DeleteArtifactResponse)(nil),   // 14: harness.library.v1.DeleteArtifactResponse
-	(*v1.ObjectRef)(nil),             // 15: harness.common.v1.ObjectRef
+	(ArtifactVisibility)(0),              // 0: harness.library.v1.ArtifactVisibility
+	(ArtifactKind)(0),                    // 1: harness.library.v1.ArtifactKind
+	(ListArtifactsRequest_Filter)(0),     // 2: harness.library.v1.ListArtifactsRequest.Filter
+	(*ArtifactVersion)(nil),              // 3: harness.library.v1.ArtifactVersion
+	(*Artifact)(nil),                     // 4: harness.library.v1.Artifact
+	(*PublishArtifactRequest)(nil),       // 5: harness.library.v1.PublishArtifactRequest
+	(*PublishArtifactResponse)(nil),      // 6: harness.library.v1.PublishArtifactResponse
+	(*ListArtifactsRequest)(nil),         // 7: harness.library.v1.ListArtifactsRequest
+	(*ListArtifactsResponse)(nil),        // 8: harness.library.v1.ListArtifactsResponse
+	(*GetArtifactRequest)(nil),           // 9: harness.library.v1.GetArtifactRequest
+	(*GetArtifactResponse)(nil),          // 10: harness.library.v1.GetArtifactResponse
+	(*UpdateArtifactRequest)(nil),        // 11: harness.library.v1.UpdateArtifactRequest
+	(*UpdateArtifactResponse)(nil),       // 12: harness.library.v1.UpdateArtifactResponse
+	(*SetArtifactThumbnailRequest)(nil),  // 13: harness.library.v1.SetArtifactThumbnailRequest
+	(*SetArtifactThumbnailResponse)(nil), // 14: harness.library.v1.SetArtifactThumbnailResponse
+	(*DeleteArtifactRequest)(nil),        // 15: harness.library.v1.DeleteArtifactRequest
+	(*DeleteArtifactResponse)(nil),       // 16: harness.library.v1.DeleteArtifactResponse
+	(*v1.ObjectRef)(nil),                 // 17: harness.common.v1.ObjectRef
 }
 var file_harness_library_v1_artifacts_proto_depIdxs = []int32{
-	15, // 0: harness.library.v1.ArtifactVersion.ref:type_name -> harness.common.v1.ObjectRef
+	17, // 0: harness.library.v1.ArtifactVersion.ref:type_name -> harness.common.v1.ObjectRef
 	1,  // 1: harness.library.v1.Artifact.kind:type_name -> harness.library.v1.ArtifactKind
 	0,  // 2: harness.library.v1.Artifact.visibility:type_name -> harness.library.v1.ArtifactVisibility
 	3,  // 3: harness.library.v1.Artifact.current:type_name -> harness.library.v1.ArtifactVersion
-	4,  // 4: harness.library.v1.PublishArtifactResponse.artifact:type_name -> harness.library.v1.Artifact
-	2,  // 5: harness.library.v1.ListArtifactsRequest.filter:type_name -> harness.library.v1.ListArtifactsRequest.Filter
-	4,  // 6: harness.library.v1.ListArtifactsResponse.artifacts:type_name -> harness.library.v1.Artifact
-	4,  // 7: harness.library.v1.GetArtifactResponse.artifact:type_name -> harness.library.v1.Artifact
-	3,  // 8: harness.library.v1.GetArtifactResponse.versions:type_name -> harness.library.v1.ArtifactVersion
-	0,  // 9: harness.library.v1.UpdateArtifactRequest.visibility:type_name -> harness.library.v1.ArtifactVisibility
-	4,  // 10: harness.library.v1.UpdateArtifactResponse.artifact:type_name -> harness.library.v1.Artifact
-	5,  // 11: harness.library.v1.ArtifactService.PublishArtifact:input_type -> harness.library.v1.PublishArtifactRequest
-	7,  // 12: harness.library.v1.ArtifactService.ListArtifacts:input_type -> harness.library.v1.ListArtifactsRequest
-	9,  // 13: harness.library.v1.ArtifactService.GetArtifact:input_type -> harness.library.v1.GetArtifactRequest
-	11, // 14: harness.library.v1.ArtifactService.UpdateArtifact:input_type -> harness.library.v1.UpdateArtifactRequest
-	13, // 15: harness.library.v1.ArtifactService.DeleteArtifact:input_type -> harness.library.v1.DeleteArtifactRequest
-	6,  // 16: harness.library.v1.ArtifactService.PublishArtifact:output_type -> harness.library.v1.PublishArtifactResponse
-	8,  // 17: harness.library.v1.ArtifactService.ListArtifacts:output_type -> harness.library.v1.ListArtifactsResponse
-	10, // 18: harness.library.v1.ArtifactService.GetArtifact:output_type -> harness.library.v1.GetArtifactResponse
-	12, // 19: harness.library.v1.ArtifactService.UpdateArtifact:output_type -> harness.library.v1.UpdateArtifactResponse
-	14, // 20: harness.library.v1.ArtifactService.DeleteArtifact:output_type -> harness.library.v1.DeleteArtifactResponse
-	16, // [16:21] is the sub-list for method output_type
-	11, // [11:16] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	17, // 4: harness.library.v1.Artifact.thumbnail:type_name -> harness.common.v1.ObjectRef
+	4,  // 5: harness.library.v1.PublishArtifactResponse.artifact:type_name -> harness.library.v1.Artifact
+	2,  // 6: harness.library.v1.ListArtifactsRequest.filter:type_name -> harness.library.v1.ListArtifactsRequest.Filter
+	4,  // 7: harness.library.v1.ListArtifactsResponse.artifacts:type_name -> harness.library.v1.Artifact
+	4,  // 8: harness.library.v1.GetArtifactResponse.artifact:type_name -> harness.library.v1.Artifact
+	3,  // 9: harness.library.v1.GetArtifactResponse.versions:type_name -> harness.library.v1.ArtifactVersion
+	0,  // 10: harness.library.v1.UpdateArtifactRequest.visibility:type_name -> harness.library.v1.ArtifactVisibility
+	4,  // 11: harness.library.v1.UpdateArtifactResponse.artifact:type_name -> harness.library.v1.Artifact
+	4,  // 12: harness.library.v1.SetArtifactThumbnailResponse.artifact:type_name -> harness.library.v1.Artifact
+	5,  // 13: harness.library.v1.ArtifactService.PublishArtifact:input_type -> harness.library.v1.PublishArtifactRequest
+	7,  // 14: harness.library.v1.ArtifactService.ListArtifacts:input_type -> harness.library.v1.ListArtifactsRequest
+	9,  // 15: harness.library.v1.ArtifactService.GetArtifact:input_type -> harness.library.v1.GetArtifactRequest
+	11, // 16: harness.library.v1.ArtifactService.UpdateArtifact:input_type -> harness.library.v1.UpdateArtifactRequest
+	13, // 17: harness.library.v1.ArtifactService.SetArtifactThumbnail:input_type -> harness.library.v1.SetArtifactThumbnailRequest
+	15, // 18: harness.library.v1.ArtifactService.DeleteArtifact:input_type -> harness.library.v1.DeleteArtifactRequest
+	6,  // 19: harness.library.v1.ArtifactService.PublishArtifact:output_type -> harness.library.v1.PublishArtifactResponse
+	8,  // 20: harness.library.v1.ArtifactService.ListArtifacts:output_type -> harness.library.v1.ListArtifactsResponse
+	10, // 21: harness.library.v1.ArtifactService.GetArtifact:output_type -> harness.library.v1.GetArtifactResponse
+	12, // 22: harness.library.v1.ArtifactService.UpdateArtifact:output_type -> harness.library.v1.UpdateArtifactResponse
+	14, // 23: harness.library.v1.ArtifactService.SetArtifactThumbnail:output_type -> harness.library.v1.SetArtifactThumbnailResponse
+	16, // 24: harness.library.v1.ArtifactService.DeleteArtifact:output_type -> harness.library.v1.DeleteArtifactResponse
+	19, // [19:25] is the sub-list for method output_type
+	13, // [13:19] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_harness_library_v1_artifacts_proto_init() }
@@ -1115,7 +1291,7 @@ func file_harness_library_v1_artifacts_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_harness_library_v1_artifacts_proto_rawDesc), len(file_harness_library_v1_artifacts_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   12,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

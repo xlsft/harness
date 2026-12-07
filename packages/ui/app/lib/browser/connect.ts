@@ -64,10 +64,18 @@ export class ConnectBrowserApi implements BrowserApi {
     const link: BrowserLink = {
       open: async (id, first) => {
         const v = first ? opts.viewport : undefined
+        const viewport = v
+          ? create(BrowserViewportSchema, {
+              preset: presetPb(v.preset),
+              width: v.width ?? 0,
+              height: v.height ?? 0,
+              deviceScaleFactor: v.deviceScaleFactor ?? 0
+            })
+          : undefined
         const res = await this.client.openBrowser({
           sessionId: id,
           url: first ? opts.url ?? '' : '',
-          viewport: v ? create(BrowserViewportSchema, { preset: presetPb(v.preset), width: v.width ?? 0, height: v.height ?? 0 }) : undefined
+          viewport
         })
         return { state: stateView(res.state), ticket: res.ticket }
       },
@@ -92,6 +100,11 @@ export class ConnectBrowserApi implements BrowserApi {
 
   async clearData(sessionId: string) {
     await this.client.clearBrowserData({ sessionId })
+  }
+
+  async captureScreenshot(url: string) {
+    const r = await this.client.captureScreenshot({ url })
+    return { jpeg: r.jpeg, width: r.width, height: r.height }
   }
 
   async previewServers(sessionId: string) {

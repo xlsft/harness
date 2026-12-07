@@ -3,11 +3,13 @@
 // it has an opaque origin and no way to the app; the address's answer says the same, so a link pasted elsewhere is as
 // safe as the frame. A PDF needs the browser's viewer, which a sandboxed answer turns away, so it comes through a blob.
 import { ArtifactKind, ArtifactVisibility, ARTIFACT_VIEW, errorText, formatSize, timeAgo, type Artifact, type ArtifactVersion } from '~/lib/library/types'
+import { saveFile } from '~/lib/download'
 
 const props = defineProps<{ id: string }>()
 const emit = defineEmits<{ close: [], changed: [], deleted: [] }>()
 
 const store = useSessionStore()
+const toast = useToast()
 const api = computed(() => store.transport?.library())
 
 const artifact = ref<Artifact | null>(null)
@@ -23,8 +25,16 @@ const draftTitle = ref('')
 
 const kind = computed(() => artifact.value?.kind ?? ArtifactKind.UNSPECIFIED)
 const view = computed(() => ARTIFACT_VIEW[kind.value])
-const shared = computed(() => artifact.value?.visibility === ArtifactVisibility.SHARED)
 const versionOptions = computed(() => versions.value.map(v => ({ value: String(v.number), label: tt('Version {0}', [v.number]), hint: timeAgo(v.createdAt) })))
+const ACCESS_OPTIONS = computed(() => [
+  { value: String(ArtifactVisibility.PRIVATE), label: tt('Private'), hint: tt('Only you') },
+  { value: String(ArtifactVisibility.SHARED), label: tt('Organisation'), hint: tt('Everyone on this server, signed in') },
+  { value: String(ArtifactVisibility.PUBLIC), label: tt('Public'), hint: tt('Anyone the link reaches') }
+])
+const access = computed({
+  get: () => String(artifact.value?.visibility ?? ArtifactVisibility.PRIVATE),
+  set: v => setAccess(Number(v) as ArtifactVisibility)
+})
 
 function clearBlob() {
   if (blobUrl.value) URL.revokeObjectURL(blobUrl.value)
@@ -80,10 +90,17 @@ async function act(fn: () => Promise<unknown>) {
   }
 }
 
-const toggleShared = () => act(async () => {
-  artifact.value = await api.value!.setArtifactShared(props.id, !shared.value)
+const setAccess = (visibility: ArtifactVisibility, indexable = artifact.value?.indexable ?? false) => act(async () => {
+  artifact.value = await api.value!.setArtifactAccess(props.id, visibility, indexable)
   emit('changed')
 })
+const toggleIndexable = (on: boolean) => setAccess(ArtifactVisibility.PUBLIC, on)
+async function copyShareLink() {
+  const url = artifact.value?.shareUrl
+  if (!url) return
+  await navigator.clipboard.writeText(url)
+  toast.add({ title: tt('Link copied'), color: 'neutral' })
+}
 
 function startRename() {
   draftTitle.value = artifact.value?.title ?? ''
@@ -96,13 +113,14 @@ const saveTitle = () => act(async () => {
 })
 
 const download = () => act(async () => {
-  const href = await api.value!.artifactUrl(props.id, { version: version.value, download: true })
-  if (!href) return
-  const a = document.createElement('a')
-  a.href = href
-  a.download = artifact.value?.current?.ref?.name || artifact.value?.title || 'artifact'
-  a.rel = 'noopener'
-  a.click()
+  const name = artifact.value?.current?.ref?.name || artifact.value?.title || 'artifact'
+  await saveFile(name, async () => {
+    const href = await api.value!.artifactUrl(props.id, { version: version.value })
+    if (!href) throw new Error('Artifacts live on the server, and this client is not connected to one.')
+    const res = await fetch(href)
+    if (!res.ok) throw new Error(`The file could not be read (${res.status})`)
+    return new Uint8Array(await res.arrayBuffer())
+  }, toast)
 })
 
 const remove = () => act(async () => {
@@ -185,14 +203,29 @@ const remove = () => act(async () => {
         >
           {{ tt('Rename') }}
         </HBtn>
-        <label class="flex items-center gap-1.5 text-[12px] text-toned">
+        <HSelect
+          v-model="access"
+          class="w-[150px]"
+          :options="ACCESS_OPTIONS"
+          :aria-label="tt('Who can open it')"
+        />
+        <label
+          v-if="artifact.visibility === ArtifactVisibility.PUBLIC"
+          class="flex items-center gap-1.5 text-[12px] text-toned"
+        >
           <HToggle
-            :model-value="shared"
-            :label="tt('Share with everyone on this server')"
-            @update:model-value="toggleShared"
+            :model-value="artifact.indexable"
+            :label="tt('Let search engines index the public page')"
+            @update:model-value="toggleIndexable"
           />
-          {{ shared ? tt('Shared on this server') : tt('Private') }}
+          {{ tt('Indexed') }}
         </label>
+        <HBtn
+          size="sm"
+          @click="copyShareLink"
+        >
+          {{ tt('Copy link') }}
+        </HBtn>
       </template>
       <HBtn
         v-if="artifact"

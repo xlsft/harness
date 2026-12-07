@@ -291,8 +291,9 @@ then stay. The certificate lasts years, and a release already out stays valid af
 ## How things update
 
 **The desktop app** reads its managed channel's `stable.json` or `prerelease.json` from the newest GitHub release at start and every four hours (Tauri's updater). When
-there's a newer one, a quiet "Update available · vX" row appears in the sidebar and in Settings → About, with the notes and an
-Update button. The download is verified against `plugins.updater.pubkey`, including the version it was signed for
+there's a newer one, a quiet "Update available · vX" row appears in the sidebar and in Settings → About, with the release
+description GitHub shows and an Update button. When GitHub can't be read (offline, or an internal mirror), the notes in the
+signed metadata stand in. The download is verified against `plugins.updater.pubkey`, including the version it was signed for
 (`requireSignedVersion`), so an old release can't be passed off as a new one. If something is running, the app warns before it
 downloads and again before it restarts, and the user can say not now: the row then says "Restart to update". The sidecar and
 the helper are inside the bundle and come with it.

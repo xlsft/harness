@@ -3,8 +3,11 @@
 // without a folder under Chats, first), account footer.
 // Sub-sessions (forks) are listed under their parent with an └ connector; a parent row folds them (▾/▸).
 import { isDesktop } from '~/lib/desktop'
+import type { FolderProject, Project } from '~/lib/issues/types'
 import type { SessionState } from '~/lib/session/types'
+import { sessionMark } from '~/lib/session/statusMark'
 import { groupSessions, limitTree, sessionTree, type HistoryGrouping } from '~/lib/session/tree'
+import type { IconName } from '~/utils/icons'
 
 const store = useSessionStore()
 const route = useRoute()
@@ -18,11 +21,69 @@ if (import.meta.client) {
   if (saved === 'directory' || saved === 'project' || saved === 'none') grouping.value = saved
 }
 watch(grouping, v => localStorage.setItem(GROUPING_KEY, v))
-const GROUPING_OPTIONS = [
-  { value: 'directory', label: tt('Directory') },
-  { value: 'project', label: tt('Project') },
-  { value: 'none', label: tt('None') }
+const GROUPING_OPTIONS: { value: HistoryGrouping, label: string, icon: IconName }[] = [
+  { value: 'directory', label: tt('Directory'), icon: 'folder' },
+  { value: 'project', label: tt('Project'), icon: 'box' },
+  { value: 'none', label: tt('None'), icon: 'list' }
 ]
+
+// Group headers fold like a parent row's ▾/▸ (keyed by group key; the flat list has no headers).
+const closedGroups = useState<Record<string, boolean>>('sidebar-closed-groups', () => ({}))
+function toggleGroup(key: string) {
+  closedGroups.value = { ...closedGroups.value, [key]: !closedGroups.value[key] }
+}
+
+// Pinned groups stay above the rest. Keys are per grouping mode (a directory pins its path, a project its name).
+const PINNED_GROUPS_KEY = 'harness.pinnedGroups.v1'
+const pinnedGroups = ref<string[]>([])
+if (import.meta.client) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PINNED_GROUPS_KEY) || '[]')
+    if (Array.isArray(saved)) pinnedGroups.value = saved.filter(k => typeof k === 'string')
+  } catch { /* a malformed entry just starts empty */ }
+}
+watch(pinnedGroups, v => localStorage.setItem(PINNED_GROUPS_KEY, JSON.stringify(v)))
+const groupPinned = (key: string) => pinnedGroups.value.includes(key)
+function togglePinGroup(key: string) {
+  pinnedGroups.value = groupPinned(key) ? pinnedGroups.value.filter(k => k !== key) : [...pinnedGroups.value, key]
+}
+
+// Folder → issues project links of this device: the ticker's badge and the link menu on a group header.
+const issueProjects = ref<Project[]>([])
+const folderLinks = ref<FolderProject[]>([])
+async function loadIssueLinks() {
+  const a = store.transport?.issues()
+  if (!a) return
+  try {
+    [issueProjects.value, folderLinks.value] = await Promise.all([a.listProjects(), a.listFolderLinks()])
+  } catch { /* no server, no links */ }
+}
+watch(() => store.transport, loadIssueLinks, { immediate: true })
+
+// The project a folder resolves to; the device walks up from the cwd, so a binding of a parent folder counts.
+function linkedProjectOf(cwd: string): Project | undefined {
+  let best: FolderProject | undefined
+  for (const l of folderLinks.value) {
+    if (cwd === l.folder || cwd.startsWith(l.folder + '/')) {
+      if (!best || l.folder.length > best.folder.length) best = l
+    }
+  }
+  return issueProjects.value.find(p => p.id === best?.projectId)
+}
+
+const groupMenuFor = ref('')
+const toast = useToast()
+async function bindFolder(cwd: string, projectId: string) {
+  const a = store.transport?.issues()
+  if (!a) return
+  try {
+    await a.setFolderLink(cwd, projectId)
+    folderLinks.value = await a.listFolderLinks()
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    toast.add({ title: tt('Could not link the folder'), description: msg.replace(/^\[\w+\]\s*/, ''), color: 'error' })
+  }
+}
 
 const VISIBLE = 5
 
@@ -42,20 +103,24 @@ const groups = computed(() => groupSessions(store.sessionList.filter(s => !s.met
   // Sub-sessions follow their parent; the limit counts top-level rows.
   const tree = sessionTree(sessions, folded.value)
   const shown = expanded.value[key] ? { rows: tree, more: false } : limitTree(tree, VISIBLE)
+  const closed = !!closedGroups.value[key]
   return {
     key,
     name,
     chats,
     cwd: local ? (grouping.value === 'directory' ? local.meta.cwd : local.meta.worktree?.repositoryPath || local.meta.cwd) : '',
-    rows: shown.rows,
-    more: shown.more
+    rows: closed ? [] : shown.rows,
+    more: !closed && shown.more,
+    closed
   }
 }))
 
-// Sections in order: Pinned (when any), then Chats (sessions without a folder) and the folder groups.
+// Sections in order: Pinned sessions (when any), then pinned groups, then Chats (sessions without a folder) and
+// the folder groups.
 const sections = computed(() => [
-  ...(pinned.value.length ? [{ key: '\0pinned', name: 'Pinned', chats: false, cwd: '', rows: pinnedRows.value, more: false, pin: true }] : []),
-  ...groups.value
+  ...(pinned.value.length ? [{ key: '\0pinned', name: 'Pinned', chats: false, cwd: '', rows: pinnedRows.value, more: false, closed: false, pin: true }] : []),
+  ...groups.value.filter(g => groupPinned(g.key)),
+  ...groups.value.filter(g => !groupPinned(g.key))
 ])
 
 // Indent of a row's title: one step per level under the top-level row.
@@ -83,13 +148,7 @@ const onExtensions = computed(() => route.path.startsWith('/extensions'))
 const onScheduled = computed(() => route.path.startsWith('/scheduled'))
 const onPage = computed(() => onArtifacts.value || onExtensions.value || onScheduled.value || route.path.startsWith('/inbox') || route.path.startsWith('/knowledge') || route.path.startsWith('/issues') || !!route.query.new)
 
-function mark(s: SessionState) {
-  if (s.meta.status === 'error') return { text: 'fail', cls: 'text-bad' }
-  if (s.meta.status === 'working' || s.meta.status === 'needs_input') return { dot: true }
-  if (s.meta.pullRequest) return { text: `PR ${s.meta.pullRequest.number}`, cls: 'text-muted' }
-  if (s.meta.additions) return { text: `+${s.meta.additions}`, cls: 'text-ok' }
-  return null
-}
+const mark = sessionMark
 
 // The session whose menu is open (the "…" or a right click) and the one being renamed in place.
 const menuFor = ref('')
@@ -258,15 +317,25 @@ function openMore(to: string) {
     </div>
 
     <div class="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-[5px] py-[11px]">
-      <div class="flex items-center gap-2 px-[9px] pb-1 text-muted">
-        <span class="text-[11px]">{{ tt('Group sessions by') }}</span>
+      <div class="flex items-center gap-1 px-[9px] pb-1 text-muted">
+        <span class="text-[12px] text-strong">{{ tt('Recent') }}</span>
         <span class="flex-1" />
-        <HSelect
-          v-model="grouping"
-          class="w-[112px]"
-          :aria-label="tt('Group sessions by')"
-          :options="GROUPING_OPTIONS"
-        />
+        <button
+          v-for="o in GROUPING_OPTIONS"
+          :key="o.value"
+          type="button"
+          :aria-label="o.label"
+          :aria-pressed="grouping === o.value"
+          :title="o.label"
+          class="flex size-5 shrink-0 items-center justify-center hover:bg-hover hover:text-strong"
+          :class="grouping === o.value ? 'text-strong' : 'text-muted'"
+          @click="grouping = o.value"
+        >
+          <HIcon
+            :name="o.icon"
+            :size="13"
+          />
+        </button>
       </div>
       <section
         v-for="g in sections"
@@ -277,20 +346,34 @@ function openMore(to: string) {
           v-if="g.name"
           class="group/head flex items-center gap-1 px-[9px] pb-1 text-muted"
         >
-          <HIcon
-            v-if="'pin' in g"
-            name="pin"
-            :size="11"
-            class="shrink-0"
-          />
-          <span class="truncate text-[12px]">{{ g.name }}</span>
-          <HIcon
-            v-if="!('pin' in g)"
-            name="down"
-            :size="11"
-            class="shrink-0"
-          />
-          <span class="flex-1" />
+          <template v-if="'pin' in g">
+            <HIcon
+              name="pin"
+              :size="11"
+              class="shrink-0"
+            />
+            <span class="truncate text-[12px]">{{ g.name }}</span>
+            <span class="flex-1" />
+          </template>
+          <button
+            v-else
+            type="button"
+            :aria-expanded="!g.closed"
+            :aria-label="g.closed ? tt('Show {0}', [g.name]) : tt('Hide {0}', [g.name])"
+            class="flex min-w-0 flex-1 items-center gap-1 text-left hover:text-strong"
+            @click="toggleGroup(g.key)"
+          >
+            <HIcon
+              :name="g.closed ? 'right' : 'down'"
+              :size="11"
+              class="shrink-0"
+            />
+            <span class="truncate text-[12px]">{{ g.name }}</span>
+            <span
+              v-if="g.cwd && linkedProjectOf(g.cwd)?.local?.ticker"
+              class="shrink-0 text-[10.5px] text-muted"
+            >{{ linkedProjectOf(g.cwd)!.local!.ticker }}</span>
+          </button>
           <button
             v-if="g.cwd || g.chats"
             type="button"
@@ -304,6 +387,18 @@ function openMore(to: string) {
               :size="13"
             />
           </button>
+          <GroupMenu
+            v-if="!('pin' in g) && (g.cwd || g.chats)"
+            :name="g.name"
+            :folder="g.cwd"
+            :pinned="groupPinned(g.key)"
+            :projects="issueProjects"
+            :links="folderLinks"
+            :open="groupMenuFor === g.key"
+            @update:open="groupMenuFor = $event ? g.key : ''"
+            @toggle-pin="togglePinGroup(g.key)"
+            @bind="bindFolder(g.cwd, $event)"
+          />
         </div>
         <template
           v-for="{ session: s, depth, children, collapsed: isFolded } in g.rows"
@@ -373,16 +468,26 @@ function openMore(to: string) {
             <template v-if="menuFor !== s.meta.id">
               <span
                 v-if="s.meta.unread"
-                class="size-1.5 shrink-0 rounded-full bg-accent group-hover/row:hidden"
+                class="mr-1 size-1.5 shrink-0 rounded-full bg-accent group-hover/row:hidden"
               />
               <template v-else-if="mark(s)">
                 <span
-                  v-if="mark(s)!.dot"
-                  class="size-1.5 shrink-0 bg-accent group-hover/row:hidden"
-                />
+                  v-if="mark(s)!.loader"
+                  role="img"
+                  :aria-label="mark(s)!.label"
+                  :title="mark(s)!.label"
+                  class="mr-1 flex shrink-0 group-hover/row:hidden"
+                  :class="mark(s)!.cls"
+                >
+                  <HIcon
+                    name="loading"
+                    spin
+                    :size="10"
+                  />
+                </span>
                 <span
                   v-else
-                  class="text-[10.5px] group-hover/row:hidden"
+                  class="mr-1 text-[10.5px] group-hover/row:hidden"
                   :class="mark(s)!.cls"
                 >{{ mark(s)!.text }}</span>
               </template>

@@ -100,7 +100,7 @@ export const DEFAULT_PROTECTED_BRANCHES = ["main", "master", "release*"];
  * packages/client/decision/rulesengine.go carries the same number, and test/fixtures/decision-rules.json
  * records it); it is part of the rules_version clients use to notice changed rules.
  */
-export const BUILTIN_RULES_VERSION = 2;
+export const BUILTIN_RULES_VERSION = 3;
 
 const MAX_COMMAND_LENGTH = 100_000;
 const MAX_DEPTH = 6;
@@ -1923,6 +1923,8 @@ function isSafeCmd(c: Cmd, ctx: Ctx, extraAllow: RegExp[]): boolean {
 
 const READ_TOOLS = new Set(["Read", "MultiRead", "DocumentRead", "Glob", "Grep", "LSP", "EditorDiagnostics", "LS", "NotebookRead", "Advisor", "BrowserRecord", "TodoWrite", "WrapUp", "TaskStop", "TaskOutput", "BashOutput", "KillShell", "AskUserQuestion", "EnterPlanMode", "ExitPlanMode", "WebSearch", "Task", "Agent", "EnterWorktree", "ChangeDirectory", "RequestDirectory", "ProposeBranch", "SyncWithBase", "SendMessage", "ListAgents", "Monitor", "MarkChapter", "SessionList", "SessionDismiss", "PushNotification", "ReadNotifications", "SendUserFile", "ReportFindings", "Memory", "ArtifactPublish", "KnowledgeSearch", "KnowledgeRead", "Issues", "PrStatus", "PrBind", "PrUnbind", "PreviewStop", "PreviewList", "PreviewLogs", "ComputerApps", "ComputerScreenshot", "ComputerFind", "DemoRecording", "SimulatorList", "SimulatorScreenshot", "SettingsGet", "OpenInEditor", "RevealPath", "KeepAwake", "SessionSetModel", "SessionSetEffort", "SessionSetTitle", "TerminalList", "TerminalRead", "TerminalOpen", "TerminalStop"]);
 const WRITE_TOOLS = new Set(["Write", "Edit", "MultiEdit", "NotebookEdit", "DocumentEdit", "ImageGenerate"]);
+// Read-only until their input names file_path: that call writes the capture, so it is judged as the write it is.
+const SCREENSHOT_TOOLS = new Set(["BrowserScreenshot", "ComputerScreenshot", "SimulatorScreenshot"]);
 
 function ask(reason: string, rule = "ask.default"): RulesResult {
   return { decision: "ask", reason, categories: [], rule };
@@ -2078,6 +2080,10 @@ function evaluateTool(tool: string, input: Record<string, unknown>, ctx: Ctx, fa
   if (tool === "ExitWorktree") {
     if (input.discard_changes === true) return ask("Discards uncommitted work in a worktree", "ask.discard_worktree");
     return { decision: "allow", reason: "Leaves the session's worktree without discarding work", categories: [], rule: "allow.leave_worktree" };
+  }
+  if (SCREENSHOT_TOOLS.has(tool)) {
+    const target = input.file_path;
+    if (typeof target === "string" && target.trim() !== "") return evaluateTool("Write", { file_path: target }, ctx, facts, adminAllowed);
   }
   if (WRITE_TOOLS.has(tool)) {
     const raw = typeof input.file_path === "string" ? input.file_path : typeof input.notebook_path === "string" ? input.notebook_path : undefined;

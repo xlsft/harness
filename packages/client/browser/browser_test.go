@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -467,6 +469,20 @@ func TestLiveBrowser(t *testing.T) {
 		r = run(ToolScreenshot, `{}`)
 		if r.IsError || len(r.Content) != 2 || r.Content[1].Type != llm.BlockImage || r.Content[1].Source.Data == "" {
 			t.Fatalf("screenshot: %+v", r)
+		}
+		shotEnv := tools.NewEnv(t.TempDir(), t.TempDir())
+		shotEnv.SessionID = "sess-live"
+		shotPath := filepath.Join(shotEnv.ScratchDir, "shot.png")
+		r = byName[ToolScreenshot].Run(ctx, shotEnv, tools.Call{ID: "tu_shot_file", Input: json.RawMessage(fmt.Sprintf(`{"file_path":%q}`, shotPath))})
+		if r.IsError || !strings.Contains(text(r), "Saved to "+shotPath) {
+			t.Fatalf("screenshot to file: %s", text(r))
+		}
+		if b, err := os.ReadFile(shotPath); err != nil || !bytes.HasPrefix(b, []byte("\x89PNG")) {
+			t.Fatalf("saved screenshot: %v", err)
+		}
+		r = byName[ToolScreenshot].Run(ctx, shotEnv, tools.Call{ID: "tu_shot_out", Input: json.RawMessage(`{"file_path":"/definitely/outside.png"}`)})
+		if !r.IsError || !strings.Contains(text(r), "outside the session's folders") {
+			t.Fatalf("screenshot outside: %s", text(r))
 		}
 		r = run(ToolTabs, `{"action":"list"}`)
 		if r.IsError || !strings.Contains(text(r), "* t") {

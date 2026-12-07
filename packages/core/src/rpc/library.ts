@@ -13,7 +13,8 @@ import {
 import { KnowledgeService, KnowledgeSourceKind } from "../gen/harness/library/v1/knowledge_pb.ts";
 import { TranscriptSearchService } from "../gen/harness/library/v1/transcripts_pb.ts";
 import { ApiError } from "../lib/errors.ts";
-import { deleteArtifact, getArtifact, listArtifacts, publishArtifact, updateArtifact, type ArtifactKindName, type ArtifactView } from "../services/artifacts.ts";
+import { config } from "../env.ts";
+import { deleteArtifact, getArtifact, listArtifacts, publishArtifact, setArtifactThumbnail, updateArtifact, type ArtifactKindName, type ArtifactView } from "../services/artifacts.ts";
 import {
   createKnowledgeDocument,
   deleteKnowledgeDocument,
@@ -49,7 +50,7 @@ function artifactToProto(a: ArtifactView) {
     id: a.row.id,
     title: a.row.title,
     kind: KIND[a.kind],
-    visibility: a.row.visibility === "shared" ? ArtifactVisibility.SHARED : ArtifactVisibility.PRIVATE,
+    visibility: a.row.visibility === "public" ? ArtifactVisibility.PUBLIC : a.row.visibility === "shared" ? ArtifactVisibility.SHARED : ArtifactVisibility.PRIVATE,
     mine: a.mine,
     ownerName: a.ownerName,
     // A session id means something to its owner alone.
@@ -57,6 +58,11 @@ function artifactToProto(a: ArtifactView) {
     current: versionToProto(a.version),
     createdAt: a.row.createdAt.toISOString(),
     updatedAt: a.row.updatedAt.toISOString(),
+    indexable: a.row.indexable,
+    // Where the content answers on this server; anonymously so for a public artifact.
+    shareUrl: a.mine ? `${config().publicUrl}/api/artifacts/${a.row.id}/content` : "",
+    thumbnail: a.row.thumbnailSha256 ? { sha256: a.row.thumbnailSha256, size: 0n, mediaType: "image/jpeg", name: "thumbnail.jpg" } : undefined,
+    thumbnailVersion: a.row.thumbnailVersion,
   };
 }
 
@@ -111,12 +117,16 @@ export function registerLibraryServices(router: ConnectRouter): void {
     }),
     updateArtifact: guard(async (req, ctx: HandlerContext) => {
       const p = await requirePrincipal(ctx);
-      let visibility: "private" | "shared" | undefined;
+      let visibility: "private" | "shared" | "public" | undefined;
       if (req.visibility !== undefined) {
-        if (req.visibility === ArtifactVisibility.UNSPECIFIED) throw new ApiError("invalid_request", "visibility must be private or shared");
-        visibility = req.visibility === ArtifactVisibility.SHARED ? "shared" : "private";
+        if (req.visibility === ArtifactVisibility.UNSPECIFIED) throw new ApiError("invalid_request", "visibility must be private, shared or public");
+        visibility = req.visibility === ArtifactVisibility.PUBLIC ? "public" : req.visibility === ArtifactVisibility.SHARED ? "shared" : "private";
       }
-      return { artifact: artifactToProto(await updateArtifact(p, req.id, { title: req.title, visibility })) };
+      return { artifact: artifactToProto(await updateArtifact(p, req.id, { title: req.title, visibility, indexable: req.indexable })) };
+    }),
+    setArtifactThumbnail: guard(async (req, ctx: HandlerContext) => {
+      const p = await requirePrincipal(ctx);
+      return { artifact: artifactToProto(await setArtifactThumbnail(p, req.id, req.version, req.thumbnail)) };
     }),
     deleteArtifact: guard(async (req, ctx: HandlerContext) => {
       await deleteArtifact(await requirePrincipal(ctx), req.id);

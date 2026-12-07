@@ -106,7 +106,9 @@ export interface BrowserAvailabilityVM {
 export interface OpenBrowserOptions {
   // Opens this URL in a new tab.
   url?: string
-  viewport?: { preset: ViewportPreset, width?: number, height?: number }
+  // deviceScaleFactor is the page's device pixel ratio for a custom viewport (the display's, so the live view is
+  // sharp); 0 or absent keeps the preset's.
+  viewport?: { preset: ViewportPreset, width?: number, height?: number, deviceScaleFactor?: number }
   connection?: BrowserConnectionOptions
 }
 
@@ -183,6 +185,9 @@ export interface BrowserApi {
   close(sessionId: string): Promise<void>
   // Deletes cookies, cache and site storage of the session's browser profile.
   clearData(sessionId: string): Promise<void>
+  // Renders a URL in a browser of its own (no session, no tabs of the user's) and answers with a JPEG of the top of
+  // the page: the artifacts catalog's preview, taken outside the app's origin.
+  captureScreenshot(url: string): Promise<{ jpeg: Uint8Array, width: number, height: number }>
   // The session's dev servers, oldest first, including ended ones.
   previewServers(sessionId: string): Promise<PreviewServerVM[]>
   stopPreview(sessionId: string, serverId: string): Promise<void>

@@ -75,6 +75,7 @@ Clients fill `{{name}}` placeholders; an unknown placeholder becomes empty (and 
 | `auto_mode` | — | auto mode is active: once per stretch of auto mode and again after a compaction; allows shell reading, searching and mechanical edits, with Read/Edit/Write as the fallback |
 | `plan_approved` | `plan_file_path` | the user approved the plan (ExitPlanMode) |
 | `plan_rejected` | `feedback` | the user asked to keep planning |
+| `mode_changed` | `from`, `to`, `note` | the user switched the session's permission mode (the mode picker or `/plan`): the switch applies from the next tool call, mid-turn; `note` says plan mode's restrictions are off when the switch left plan mode, empty otherwise. The client has a fallback text |
 | `agent_report` | `agent_id`, `name`, `agent_type`, `status`, `report`, `details` | a subagent ended: its final message, marked as model output. Rides on the next model request and starts a turn when idle, unless the agent was stopped on request |
 | `workflow_report` | `run_id`, `name`, `status`, `result`, `details` | a run of the Workflow tool ended: what its script returned, marked as model output, and how its agents ended. Rides on the next model request and starts a turn when idle, unless the run was stopped on request. |
 | `agent_message` | `from`, `message` | the wrapper of what one agent tells another (the task of a new agent, SendMessage); not wrapped in `<system-reminder>` |
@@ -113,6 +114,7 @@ Clients fill `{{name}}` placeholders; an unknown placeholder becomes empty (and 
 | `command_orchestrate` | `cwd`, `arguments` | the `/orchestrate` built-in: split a large task, run the independent pieces in agents or a workflow, integrate and verify |
 | `command_interview` | `cwd`, `arguments` | the `/interview` built-in: ask with AskUserQuestion what the code can't answer, then write down what was settled |
 | `command_recap` | `arguments` | the `/recap` built-in: where the session stands, from what it holds; no tools needed |
+| `command_artifact` | `type`, `arguments` | the `/artifact` built-in: build a self-contained page of the given type and publish it with ArtifactPublish |
 | `command_workflow` | `name`, `arguments` | a saved workflow typed as a command: run it with the Workflow tool |
 | `deferred_tools` | `tools` | tools are deferred behind ToolSearch (rarely used built-in tools, see `docs/design/tool-deferral.md`, and MCP tools): one `name: summary` line each, with the first message of every agent that can call ToolSearch and again after a compaction (only what is still unloaded) |
 | `mcp_instructions` | `servers` | what MCP servers offer the model (their `instructions`), one `<mcp-server name="...">` block each, cut to a size budget per server and in total and escaped so it cannot close its block. Sent as its own block with the first message and after a compaction, and as a reminder when a server starts later in the session. Marked as coming from the servers, with no user authority. The client has a fallback text |
@@ -184,6 +186,9 @@ exactly `[Request interrupted by user]`, and `interrupted_tool_use` must start w
 | `SessionHandoff` | `title`, `remaining_plan` | moves the task in progress to a fork |
 | `SessionDismiss` | `task_id` | withdraws an unstarted proposal |
 | `SessionList` | `linked?` | the user's sessions: id, title, state, short name |
+| `SessionContext` | `scope` (`project` \| `folder` \| `all`), `limit`, `include_current`, `budget_chars` | digests of other local chats in the same git repository including worktrees (default; the folder outside a repo), only the current folder, or everywhere: id, title, folder, branch, state, first prompt, last user message and last answer. Read-only; other-session text is data |
+| `SessionSearch` | `query`, `scope`, `session_id`, `limit`, `max_matches`, `context_chars`, `include_tool_results`, `budget_chars` | finds words in other local chats, newest first; returns role, time and excerpt per match. Read-only |
+| `SessionRead` | `session_id` (id, unique prefix or `latest`), `offset`, `limit`, `query`, `include_tool_calls`, `include_tool_results`, `budget_chars` | reads one local chat's active-branch transcript, recent end by default, a window from `offset`, or around `query`; escaped as data and paged with `next_offset` |
 | `SessionSend` | `to`, `message` | delivers a `session_message`; for a session on another machine it waits in the relay or the user's `SESSION_NOTES` document |
 | `SessionArchive` | `id` | only sessions started from this one; every call asks the user |
 | `MarkChapter` | `title`, `summary?` | transcript divider and table of contents entry, read from the call |

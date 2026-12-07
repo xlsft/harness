@@ -1,0 +1,49 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "query": {
+      "type": "string",
+      "description": "Words to find. Every word must appear in one message, ignoring case."
+    },
+    "scope": {
+      "type": "string",
+      "enum": ["folder", "project", "all"],
+      "description": "Which chats to search: `project` (default) the same git repository including its worktrees, `folder` only the current working directory, `all` every local chat."
+    },
+    "session_id": {
+      "type": "string",
+      "description": "Search only this chat: a full id, a unique id prefix, or `latest`."
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30,
+      "description": "The most matching chats to return. Default 10."
+    },
+    "max_matches": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10,
+      "description": "The most matches to show per chat. Default 3."
+    },
+    "context_chars": {
+      "type": "integer",
+      "minimum": 40,
+      "maximum": 400,
+      "description": "Characters of excerpt on each side of a match. Default 160."
+    },
+    "include_tool_results": {
+      "type": "boolean",
+      "description": "Also search the results tools returned in those chats. Default false."
+    },
+    "budget_chars": {
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 60000,
+      "description": "Approximate cap on the whole answer. Default 12000."
+    }
+  },
+  "required": ["query"],
+  "additionalProperties": false
+}

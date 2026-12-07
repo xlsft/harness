@@ -313,6 +313,59 @@ func guardInput(expect: String, refuseSecure: Bool = false) throws {
     if refuseSecure && (focused()["secure"] as? Bool ?? true) { throw Refusal("secure_field", "a secure field has the focus") }
 }
 
+/// What has the focus inside one app (not the system focus): the background path's secure-field check.
+func focusedIn(_ bundleID: String) -> [String: Any] {
+    var out: [String: Any] = ["app": bundleID, "role": "", "secure": IsSecureEventInputEnabled()]
+    guard AXIsProcessTrusted(), let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first else { return out }
+    let ax = AXUIElementCreateApplication(app.processIdentifier)
+    if let raw = attribute(ax, kAXFocusedUIElementAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() {
+        let element = raw as! AXUIElement
+        out["role"] = string(element, kAXRoleAttribute)
+        if isSecure(element) { out["secure"] = true }
+    }
+    return out
+}
+
+/// Where input goes: the app in front (foreground: the physical pointer and keyboard, checked before every step), or
+/// the app's own process (background: CGEventPostToPid, so the user's window, pointer and focus stay theirs).
+struct InputTarget {
+    let expect: String
+    let pid: pid_t?
+
+    static func resolve(expect: String, background: Bool) throws -> InputTarget {
+        guard background else { return InputTarget(expect: expect, pid: nil) }
+        guard AXIsProcessTrusted() else { throw Refusal("no_permission", "Accessibility is not allowed") }
+        guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: expect).first else {
+            throw Refusal("background_unavailable", "\(expect.isEmpty ? "the app" : expect) is not running")
+        }
+        return InputTarget(expect: expect, pid: app.processIdentifier)
+    }
+
+    /// Before every piece: the app is still there, and no secure field of it has the focus when typing.
+    func check(refuseSecure: Bool = false) throws {
+        if pid != nil {
+            guard AXIsProcessTrusted() else { throw Refusal("no_permission", "Accessibility is not allowed") }
+            if !expect.isEmpty && NSRunningApplication.runningApplications(withBundleIdentifier: expect).isEmpty {
+                throw Refusal("background_unavailable", "\(expect) is no longer running")
+            }
+            if refuseSecure && (focusedIn(expect)["secure"] as? Bool ?? true) {
+                throw Refusal("secure_field", "a secure field has the focus")
+            }
+            return
+        }
+        try guardInput(expect: expect, refuseSecure: refuseSecure)
+    }
+
+    func post(_ event: CGEvent?) throws {
+        guard let event = event else { throw Refusal("event_failed", "could not create the event") }
+        if let pid {
+            event.postToPid(pid)
+        } else {
+            event.post(tap: .cghidEventTap)
+        }
+    }
+}
+
 func flags(_ modifiers: [String]) -> CGEventFlags {
     var out: CGEventFlags = []
     for m in modifiers {
@@ -332,44 +385,87 @@ func post(_ event: CGEvent?) throws {
     event.post(tap: .cghidEventTap)
 }
 
-func click(at point: CGPoint, right: Bool, count: Int, modifiers: [String], expect: String) throws {
+/// The pointer's way between two points: smoothstep, so it starts and ends still instead of jumping and stopping hard.
+/// Pure, so the shape can be reasoned about (and checked) without posting an event: the last point is exactly `to`.
+enum PointerPath {
+    static func ease(_ t: Double) -> Double {
+        let x = min(max(t, 0), 1)
+        return x * x * (3 - 2 * x)
+    }
+
+    static func points(from: CGPoint, to: CGPoint, steps: Int) -> [CGPoint] {
+        guard steps > 0 else { return [to] }
+        return (1...steps).map { i in
+            if i == steps { return to }
+            let e = ease(Double(i) / Double(steps))
+            return CGPoint(x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e)
+        }
+    }
+}
+
+/// Glides the pointer to a point in a short, eased move, checking before every step that the app is still the one the
+/// client expects: another app coming to the front stops the rest of the way. The caller acts at the exact point after.
+func movePointer(to point: CGPoint, expect: String) throws {
+    try guardInput(expect: expect)
+    let from = CGEvent(source: nil)?.location ?? point
+    if from == point { return }
+    let distance = hypot(point.x - from.x, point.y - from.y)
+    // Short: about 20 ms per 100 points, within 80–280 ms.
+    let seconds = min(0.28, max(0.08, Double(distance) / 5000))
+    let steps = max(4, min(24, Int(seconds / 0.012)))
+    for p in PointerPath.points(from: from, to: point, steps: steps) {
+        try guardInput(expect: expect)
+        try post(CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left))
+        pump(0.012)
+    }
+}
+
+func click(at point: CGPoint, right: Bool, count: Int, modifiers: [String], target: InputTarget) throws {
     let down: CGEventType = right ? .rightMouseDown : .leftMouseDown
     let up: CGEventType = right ? .rightMouseUp : .leftMouseUp
     let button: CGMouseButton = right ? .right : .left
-    try guardInput(expect: expect)
-    try post(CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left))
-    pump(0.03)
+    try target.check()
+    if target.pid == nil {
+        try movePointer(to: point, expect: target.expect)
+        pump(0.03)
+    }
     for n in 1...max(1, count) {
-        try guardInput(expect: expect)
+        try target.check()
         for type in [down, up] {
             let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: button)
             event?.setIntegerValueField(.mouseEventClickState, value: Int64(n))
             event?.flags = flags(modifiers)
-            try post(event)
+            try target.post(event)
         }
         pump(0.03)
     }
 }
 
-func drag(from: CGPoint, to: CGPoint, expect: String) throws {
-    try guardInput(expect: expect)
-    try post(CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: from, mouseButton: .left))
-    pump(0.03)
-    try post(CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: from, mouseButton: .left))
-    pump(0.05)
-    let steps = 12
-    for i in 1...steps {
-        if frontBundleID() != expect {
-            // Let go at once, and say so.
-            try post(CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: from, mouseButton: .left))
-            throw Refusal("target_changed", "another app came to the front")
-        }
-        let t = CGFloat(i) / CGFloat(steps)
-        let point = CGPoint(x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t)
-        try post(CGEvent(mouseEventSource: nil, mouseType: .leftMouseDragged, mouseCursorPosition: point, mouseButton: .left))
-        pump(0.015)
+func drag(from: CGPoint, to: CGPoint, target: InputTarget) throws {
+    if target.pid == nil {
+        try movePointer(to: from, expect: target.expect)
+        pump(0.03)
     }
-    try post(CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: to, mouseButton: .left))
+    try target.check()
+    try target.post(CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: from, mouseButton: .left))
+    pump(0.05)
+    do {
+        let distance = hypot(to.x - from.x, to.y - from.y)
+        let seconds = min(0.35, max(0.12, Double(distance) / 4000))
+        let steps = max(6, min(28, Int(seconds / 0.012)))
+        for p in PointerPath.points(from: from, to: to, steps: steps) {
+            // The app went away (or came to the front, in foreground): let go where we are and say so.
+            try target.check()
+            try target.post(CGEvent(mouseEventSource: nil, mouseType: .leftMouseDragged, mouseCursorPosition: p, mouseButton: .left))
+            pump(0.012)
+        }
+        try target.post(CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: to, mouseButton: .left))
+    } catch {
+        // Never leave the button down, whatever stopped the drag.
+        let at = CGEvent(source: nil)?.location ?? from
+        try? target.post(CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: at, mouseButton: .left))
+        throw error
+    }
 }
 
 /// Lets go of a mouse button left down by a helper killed in the middle of a click or drag.
@@ -383,26 +479,28 @@ func releaseMouse() throws {
     }
 }
 
-func scroll(at point: CGPoint, dx: Int, dy: Int, expect: String) throws {
-    try guardInput(expect: expect)
-    try post(CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left))
-    pump(0.02)
+func scroll(at point: CGPoint, dx: Int, dy: Int, target: InputTarget) throws {
+    try target.check()
+    if target.pid == nil {
+        try movePointer(to: point, expect: target.expect)
+        pump(0.02)
+    }
     // Positive means down and right for the caller; wheel events count the other way.
     let event = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: Int32(-dy), wheel2: Int32(-dx), wheel3: 0)
     event?.location = point
-    try post(event)
+    try target.post(event)
 }
 
-func typeText(_ text: String, expect: String, refuseSecure: Bool) throws {
+func typeText(_ text: String, target: InputTarget, refuseSecure: Bool) throws {
     // In short pieces, checked one by one, so a change of focus stops the rest.
     var piece: [UInt16] = []
     func flush() throws {
         guard !piece.isEmpty else { return }
-        try guardInput(expect: expect, refuseSecure: refuseSecure)
+        try target.check(refuseSecure: refuseSecure)
         for isDown in [true, false] {
             let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: isDown)
             piece.withUnsafeBufferPointer { event?.keyboardSetUnicodeString(stringLength: $0.count, unicodeString: $0.baseAddress) }
-            try post(event)
+            try target.post(event)
         }
         piece.removeAll()
         pump(0.008)
@@ -410,8 +508,8 @@ func typeText(_ text: String, expect: String, refuseSecure: Bool) throws {
     for ch in text {
         if ch == "\n" || ch == "\r\n" || ch == "\t" {
             try flush()
-            try guardInput(expect: expect, refuseSecure: refuseSecure)
-            try pressKey(code: ch == "\t" ? CGKeyCode(kVK_Tab) : CGKeyCode(kVK_Return), flags: [])
+            try target.check(refuseSecure: refuseSecure)
+            try pressKey(code: ch == "\t" ? CGKeyCode(kVK_Tab) : CGKeyCode(kVK_Return), flags: [], target: target)
             pump(0.008)
             continue
         }
@@ -422,11 +520,11 @@ func typeText(_ text: String, expect: String, refuseSecure: Bool) throws {
     try flush()
 }
 
-func pressKey(code: CGKeyCode, flags: CGEventFlags) throws {
+func pressKey(code: CGKeyCode, flags: CGEventFlags, target: InputTarget) throws {
     for isDown in [true, false] {
         let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: isDown)
         event?.flags = flags
-        try post(event)
+        try target.post(event)
     }
 }
 
@@ -446,12 +544,12 @@ let keyCodes: [String: Int] = [
     "f9": kVK_F9, "f10": kVK_F10, "f11": kVK_F11, "f12": kVK_F12,
 ]
 
-func pressCombo(_ combo: String, repeatCount: Int, expect: String, refuseSecure: Bool) throws {
+func pressCombo(_ combo: String, repeatCount: Int, target: InputTarget, refuseSecure: Bool) throws {
     var parts = combo.split(separator: "+", omittingEmptySubsequences: true).map(String.init)
     guard let key = parts.popLast(), let code = keyCodes[key] else { throw Refusal("bad_key", "unknown key in \(combo)") }
     for _ in 0..<max(1, repeatCount) {
-        try guardInput(expect: expect, refuseSecure: refuseSecure)
-        try pressKey(code: CGKeyCode(code), flags: flags(parts))
+        try target.check(refuseSecure: refuseSecure)
+        try pressKey(code: CGKeyCode(code), flags: flags(parts), target: target)
         pump(0.02)
     }
 }
@@ -622,16 +720,25 @@ func handle(_ req: [String: Any]) throws -> Any? {
     case "activate": try activate(text("app")); return nil
     case "focus_window": try focusWindow(appID: text("app"), windowID: int("window")); return nil
     case "click":
-        try click(at: point(), right: text("button") == "right", count: int("count"), modifiers: req["modifiers"] as? [String] ?? [], expect: text("expect"))
+        try click(at: point(), right: text("button") == "right", count: int("count"), modifiers: req["modifiers"] as? [String] ?? [],
+                 target: try InputTarget.resolve(expect: text("expect"), background: flag("background")))
         return nil
-    case "drag": try drag(from: point(), to: point("x2", "y2"), expect: text("expect")); return nil
+    case "drag":
+        try drag(from: point(), to: point("x2", "y2"), target: try InputTarget.resolve(expect: text("expect"), background: flag("background")))
+        return nil
     case "release_mouse":
         guard AXIsProcessTrusted() else { throw Refusal("no_permission", "Accessibility is not allowed") }
         try releaseMouse()
         return nil
-    case "scroll": try scroll(at: point(), dx: int("dx"), dy: int("dy"), expect: text("expect")); return nil
-    case "type": try typeText(text("text"), expect: text("expect"), refuseSecure: flag("refuse_secure")); return nil
-    case "key": try pressCombo(text("combo"), repeatCount: int("repeat"), expect: text("expect"), refuseSecure: flag("refuse_secure")); return nil
+    case "scroll":
+        try scroll(at: point(), dx: int("dx"), dy: int("dy"), target: try InputTarget.resolve(expect: text("expect"), background: flag("background")))
+        return nil
+    case "type":
+        try typeText(text("text"), target: try InputTarget.resolve(expect: text("expect"), background: flag("background")), refuseSecure: flag("refuse_secure"))
+        return nil
+    case "key":
+        try pressCombo(text("combo"), repeatCount: int("repeat"), target: try InputTarget.resolve(expect: text("expect"), background: flag("background")), refuseSecure: flag("refuse_secure"))
+        return nil
     case "find":
         guard AXIsProcessTrusted() else { throw Refusal("no_permission", "Accessibility is not allowed") }
         return try find(appID: text("app"), windowID: int("window"), query: text("query"), role: text("role"), max: int("max"))
@@ -686,34 +793,158 @@ func serve() -> Never {
 
 // MARK: - Indicator
 
-final class StopTarget: NSObject {
-    @objc func stop() {
-        FileHandle.standardOutput.write(Data("stop\n".utf8))
+/// The pill's buttons: stop everything, pause or resume the control, open the session in the client. The manager owns
+/// the state; the pill only asks and shows the label it is given back.
+final class IndicatorActions: NSObject {
+    weak var pauseButton: NSButton?
+    private(set) var paused = false
+
+    private func send(_ command: String) {
+        FileHandle.standardOutput.write(Data((command + "\n").utf8))
+    }
+
+    @objc func stop() { send("stop") }
+
+    @objc func pause() {
+        paused.toggle()
+        let title = paused ? "Resume" : "Pause"
+        pauseButton?.attributedTitle = pillTitle(title)
+        send(paused ? "pause" : "resume")
+    }
+
+    @objc func open() { send("open") }
+}
+
+func pillTitle(_ text: String) -> NSAttributedString {
+    NSAttributedString(string: text, attributes: [
+        .foregroundColor: NSColor.white,
+        .font: NSFont.systemFont(ofSize: 12, weight: .semibold),
+    ])
+}
+
+/// The screen being shared, with the person it is shared with: a rectangle outline and a bust over its lower right.
+final class ScreenShareIcon: NSView {
+    override var isFlipped: Bool { true }
+
+    // The pill takes the click that expands it, not the icon.
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let s = min(bounds.width, bounds.height) / 24
+        guard s > 0 else { return }
+        NSGraphicsContext.saveGraphicsState()
+        let t = NSAffineTransform()
+        t.scale(by: s)
+        t.concat()
+        NSColor.white.setStroke()
+        NSColor.white.setFill()
+        let screen = NSBezierPath(roundedRect: NSRect(x: 3, y: 6, width: 17, height: 12), xRadius: 2, yRadius: 2)
+        screen.lineWidth = 2
+        screen.stroke()
+        let head = NSBezierPath(ovalIn: NSRect(x: 15.2, y: 8.4, width: 6.2, height: 6.2))
+        head.fill()
+        let bust = NSBezierPath(roundedRect: NSRect(x: 14.2, y: 12.8, width: 8.6, height: 7.2), xRadius: 4.3, yRadius: 4.3)
+        bust.fill()
+        NSGraphicsContext.restoreGraphicsState()
+    }
+}
+
+/// A label that lets the pill behind it take the click.
+final class PillLabel: NSTextField {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
+/// The panel's background: clicking it (not the Stop button) folds or unfolds the pill.
+final class PillView: NSView {
+    var onToggle: (() -> Void)?
+
+    override func mouseDown(with event: NSEvent) {
+        onToggle?()
     }
 }
 
 func runIndicator(label: String) -> Never {
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
-    let size = NSSize(width: 340, height: 34)
+    let accent = NSColor(calibratedRed: 0.49, green: 0.36, blue: 1, alpha: 0.98)
+    let compact = NSSize(width: 60, height: 32)
+    let expanded = NSSize(width: 460, height: 40)
+    var size = compact
     let panel = NSPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     panel.level = .statusBar
     panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
     panel.isFloatingPanel = true
     panel.hidesOnDeactivate = false
     panel.sharingType = .none
-    panel.backgroundColor = NSColor(calibratedRed: 0.72, green: 0.16, blue: 0.14, alpha: 0.96)
-    let title = NSTextField(labelWithString: label)
+    panel.isOpaque = false
+    panel.backgroundColor = .clear
+    panel.hasShadow = true
+
+    let pill = PillView(frame: NSRect(origin: .zero, size: size))
+    pill.wantsLayer = true
+    pill.layer?.backgroundColor = accent.cgColor
+    pill.layer?.cornerRadius = size.height / 2
+    panel.contentView = pill
+
+    let icon = ScreenShareIcon(frame: NSRect(x: 19, y: 5, width: 22, height: 22))
+    pill.addSubview(icon)
+    let title = PillLabel(labelWithString: label)
     title.textColor = .white
     title.font = .systemFont(ofSize: 12, weight: .medium)
     title.lineBreakMode = .byTruncatingTail
-    title.frame = NSRect(x: 12, y: 8, width: size.width - 84, height: 18)
-    let target = StopTarget()
-    let button = NSButton(title: "Stop", target: target, action: #selector(StopTarget.stop))
-    button.bezelStyle = .rounded
-    button.frame = NSRect(x: size.width - 66, y: 3, width: 60, height: 28)
-    panel.contentView?.addSubview(title)
-    panel.contentView?.addSubview(button)
+    title.isHidden = true
+    pill.addSubview(title)
+
+    let actions = IndicatorActions()
+
+    func pillButton(_ text: String, _ action: Selector) -> NSButton {
+        let button = NSButton(title: text, target: actions, action: action)
+        button.isBordered = false
+        button.setButtonType(.momentaryPushIn)
+        button.wantsLayer = true
+        button.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.16).cgColor
+        button.layer?.cornerRadius = 12
+        button.attributedTitle = pillTitle(text)
+        button.isHidden = true
+        pill.addSubview(button)
+        return button
+    }
+    let pause = pillButton("Pause", #selector(IndicatorActions.pause))
+    actions.pauseButton = pause
+    let open = pillButton("Open", #selector(IndicatorActions.open))
+    let stop = pillButton("Stop", #selector(IndicatorActions.stop))
+
+    var expandedNow = false
+    // The pill folds to the icon instead of going away: it leaves the screen only when control ends.
+    func setExpanded(_ on: Bool) {
+        expandedNow = on
+        size = on ? expanded : compact
+        title.isHidden = !on
+        pause.isHidden = !on
+        open.isHidden = !on
+        stop.isHidden = !on
+        if let screen = NSScreen.main?.visibleFrame {
+            let frame = NSRect(x: screen.midX - size.width / 2, y: screen.maxY - size.height - 8, width: size.width, height: size.height)
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.16
+                panel.animator().setFrame(frame, display: true)
+            }
+        }
+        pill.layer?.cornerRadius = size.height / 2
+        if on {
+            icon.frame = NSRect(x: 12, y: 9, width: 22, height: 22)
+        } else {
+            icon.frame = NSRect(x: (compact.width - 22) / 2, y: (compact.height - 22) / 2, width: 22, height: 22)
+        }
+        let mid: CGFloat = (size.height - 24) / 2
+        title.frame = NSRect(x: 42, y: (size.height - 18) / 2, width: 180, height: 18)
+        pause.frame = NSRect(x: 232, y: mid, width: 66, height: 24)
+        open.frame = NSRect(x: 304, y: mid, width: 54, height: 24)
+        stop.frame = NSRect(x: 364, y: mid, width: 84, height: 24)
+        pill.frame = NSRect(origin: .zero, size: size)
+    }
+    pill.onToggle = { setExpanded(!expandedNow) }
+
     if let screen = NSScreen.main?.visibleFrame {
         panel.setFrameOrigin(NSPoint(x: screen.midX - size.width / 2, y: screen.maxY - size.height - 8))
     }
@@ -725,7 +956,7 @@ func runIndicator(label: String) -> Never {
         }
         exit(0)
     }
-    withExtendedLifetime(target) { app.run() }
+    withExtendedLifetime(actions) { app.run() }
     exit(0)
 }
 

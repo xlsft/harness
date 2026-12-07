@@ -1221,12 +1221,16 @@ const (
 	maxScreenshotEdge   = 1568
 	maxFullPageHeight   = 12000
 	screenshotJPEGLevel = 80
+	// captureJPEGQuality is for the catalog's previews: small, still legible at card size.
+	captureJPEGQuality = 70
 )
 
 // ScreenshotOptions choose what to capture.
 type ScreenshotOptions struct {
 	FullPage bool
 	Ref      string
+	// JPEG writes a compressed viewport image (a preview), instead of the lossless PNG of a page or an element.
+	JPEG bool
 }
 
 // Image is a captured screenshot.
@@ -1279,6 +1283,10 @@ func (b *Browser) Screenshot(ctx context.Context, o ScreenshotOptions) (Image, e
 			h, img.Cut = maxFullPageHeight, true
 		}
 		params["format"], params["quality"], params["captureBeyondViewport"] = "jpeg", screenshotJPEGLevel, true
+		img.MediaType = "image/jpeg"
+	}
+	if o.JPEG && !o.FullPage && o.Ref == "" {
+		params["format"], params["quality"] = "jpeg", captureJPEGQuality
 		img.MediaType = "image/jpeg"
 	}
 	b.mu.Lock()

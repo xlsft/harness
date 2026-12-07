@@ -336,13 +336,25 @@ describe("reliability", () => {
     expect(up.requests).toHaveLength(3);
     const retries = ofCase(events, "retry").map((r) => r.value);
     expect(retries).toHaveLength(2);
-    expect(retries[0]).toMatchObject({ attempt: 2, maxRetries: 8, retryDelayMs: 10n });
+    expect(retries[0]).toMatchObject({ attempt: 1, maxRetries: 8, retryDelayMs: 10n });
     expect(retries[0]!.error).toMatchObject({ type: ErrorType.OVERLOADED, upstreamStatus: 529 });
-    expect(retries[1]!.attempt).toBe(3);
+    expect(retries[1]!.attempt).toBe(2);
     expect(ofCase(events, "messageStart")).toHaveLength(1);
     // Retry events come before message_start
     expect(events.findIndex((e) => e.case === "messageStart")).toBeGreaterThan(events.findIndex((e) => e.case === "retry"));
     expect(ofCase(events, "messageStop")[0]!.value.retries).toBe(2);
+  });
+
+  it("announces retries up to the limit and never beyond, then ends with the error", async () => {
+    for (let i = 0; i < 9; i++) {
+      up.enqueue({ status: 529, headers: { "retry-after-ms": "1" }, json: { type: "error", error: { type: "overloaded_error", message: "Overloaded" } } });
+    }
+    const { error, events } = await collect({ model: "claude-t", maxTokens: 100, messages: [userText("hi")] });
+    const retries = ofCase(events, "retry").map((r) => r.value);
+    expect(retries.map((r) => r.attempt)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(error).toBeInstanceOf(ConnectError);
+    expect(error!.code).toBe(Code.Unavailable);
+    expect(error!.findDetails(ErrorInfoSchema)[0]!.type).toBe(ErrorType.OVERLOADED);
   });
 
   it("does not retry after content has started; ends the stream with an error", async () => {

@@ -183,6 +183,7 @@ type command struct {
 	Preset     string  `json:"preset"`
 	Width      int     `json:"width"`
 	Height     int     `json:"height"`
+	Scale      float64 `json:"scale"`
 	Event      string  `json:"event"`
 	X          float64 `json:"x"`
 	Y          float64 `json:"y"`
@@ -336,7 +337,7 @@ func (b *Browser) userCommand(ctx context.Context, v *viewer, cmd command) error
 	case "switchTab":
 		return b.SwitchTab(ctx, cmd.Tab)
 	case "viewport":
-		vp, err := PresetViewport(cmd.Preset, cmd.Width, cmd.Height)
+		vp, err := PresetViewportScale(cmd.Preset, cmd.Width, cmd.Height, cmd.Scale)
 		if err != nil {
 			return err
 		}

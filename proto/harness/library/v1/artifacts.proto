@@ -21,6 +21,8 @@ service ArtifactService {
   rpc GetArtifact(GetArtifactRequest) returns (GetArtifactResponse);
   // Owner only: title and visibility.
   rpc UpdateArtifact(UpdateArtifactRequest) returns (UpdateArtifactResponse);
+  // Anyone who may read it: the screenshot of a version's page, for the catalog.
+  rpc SetArtifactThumbnail(SetArtifactThumbnailRequest) returns (SetArtifactThumbnailResponse);
   // Owner only: the artifact with all its versions.
   rpc DeleteArtifact(DeleteArtifactRequest) returns (DeleteArtifactResponse);
 }
@@ -29,8 +31,10 @@ enum ArtifactVisibility {
   ARTIFACT_VISIBILITY_UNSPECIFIED = 0;
   // Only its owner sees it. The default.
   ARTIFACT_VISIBILITY_PRIVATE = 1;
-  // Every signed-in user of this server sees it under Shared and can open it.
+  // Every signed-in user of this server sees it under Shared and can open it (the "organisation" of a self-hosted server).
   ARTIFACT_VISIBILITY_SHARED = 2;
+  // Anyone the link reaches, signed in or not. The page's data (window.harness) stays in each viewer's browser.
+  ARTIFACT_VISIBILITY_PUBLIC = 3;
 }
 
 // How a frontend shows it, decided by core from the file's type.
@@ -69,6 +73,14 @@ message Artifact {
   // RFC 3339.
   string created_at = 9;
   string updated_at = 10;
+  // Search engines may index the public page (X-Robots-Tag). Only meaningful with visibility PUBLIC.
+  bool indexable = 11;
+  // The address to share: opens the content on this server, anonymously for a PUBLIC artifact. Owner only.
+  string share_url = 12;
+  // A screenshot of the current version's page, when one was captured (SetArtifactThumbnail).
+  harness.common.v1.ObjectRef thumbnail = 13;
+  // The version `thumbnail` was taken of; stale when it is not `current.number`.
+  int32 thumbnail_version = 14;
 }
 
 message PublishArtifactRequest {
@@ -133,9 +145,23 @@ message UpdateArtifactRequest {
   optional string title = 2;
   // UNSPECIFIED is refused.
   optional ArtifactVisibility visibility = 3;
+  // Only with visibility PUBLIC; setting it on anything else clears it.
+  optional bool indexable = 4;
 }
 
 message UpdateArtifactResponse {
+  Artifact artifact = 1;
+}
+
+message SetArtifactThumbnailRequest {
+  string id = 1;
+  // The version the screenshot shows.
+  int32 version = 2;
+  // The JPEG itself (at most 512 KiB), kept in the caller's object store; a new capture replaces the old one.
+  bytes thumbnail = 3;
+}
+
+message SetArtifactThumbnailResponse {
   Artifact artifact = 1;
 }
 

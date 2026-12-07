@@ -40,7 +40,10 @@ const footer = computed(() => {
       />
       <span class="text-strong">{{ tt('Agent') }}</span>
       <span class="border border-default px-[5px] text-[11px] text-muted">{{ type }}</span>
-      <span class="text-muted">{{ toolTarget(tool) }}</span>
+      <span
+        class="min-w-0 truncate text-muted"
+        :title="toolTarget(tool)"
+      >{{ toolTarget(tool) }}</span>
       <span class="flex-1" />
       <span
         v-if="running && sub?.model"
@@ -63,11 +66,14 @@ const footer = computed(() => {
         :class="s.status === 'running' ? 'text-strong' : ''"
       >
         <span
-          class="w-3"
+          class="w-3 shrink-0"
           :class="s.status === 'running' ? 'text-accent' : s.status === 'failed' ? 'text-bad' : 'text-ok'"
         >{{ s.status === 'running' ? '›' : s.status === 'failed' ? '✕' : '✓' }}</span>
-        {{ s.tool }}<span :class="s.status === 'running' ? '' : 'text-toned'">{{ s.target }}</span>
-        <span class="flex-1" />{{ s.meta }}
+        <span
+          class="min-w-0 truncate"
+          :title="`${s.tool} ${s.target}`"
+        >{{ s.tool }} <span :class="s.status === 'running' ? '' : 'text-toned'">{{ s.target }}</span></span>
+        <span class="flex-1" /><span class="shrink-0">{{ s.meta }}</span>
       </div>
     </div>
 

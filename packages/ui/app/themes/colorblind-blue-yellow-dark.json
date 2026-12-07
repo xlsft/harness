@@ -2,6 +2,7 @@
   "id": "colorblind-blue-yellow-dark",
   "name": "Tritanopia Dark",
   "kind": "dark",
+  "math": "computer-modern",
   "fonts": {
     "terminal": "'CaskaydiaCove Nerd Font', 'Cascadia Mono', 'JetBrains Mono', ui-monospace, monospace"
   },

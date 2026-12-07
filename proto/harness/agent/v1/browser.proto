@@ -205,3 +205,16 @@ message ClearBrowserDataRequest {
 
 // Cookies, cache and site storage of the session's profile are gone (the browser keeps running when it ran).
 message ClearBrowserDataResponse {}
+
+message CaptureScreenshotRequest {
+  // http, https or file.
+  string url = 1;
+}
+
+message CaptureScreenshotResponse {
+  // JPEG of the top of the page, 1280×800 CSS px at most one edge of 1568 image px.
+  bytes jpeg = 1;
+  // The captured area in CSS px.
+  uint32 width = 2;
+  uint32 height = 3;
+}

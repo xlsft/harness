@@ -4,10 +4,13 @@
 // subscription limits the agent reports. The server leaves out what the user may not see; an ACP agent's limits
 // never leave this computer. Renders nothing when there is nothing to show.
 import type { LimitWindowView, ProviderLimitsView } from '~/lib/limits/types'
+import { formatPercent, formatResetIn, usageTone, type UsageTone } from '~/lib/limits/format'
 import type { SessionState } from '~/lib/session/types'
 
 const props = defineProps<{ session: SessionState }>()
 const store = useSessionStore()
+// The reset countdowns tick with the shared clock.
+const now = useNow()
 
 const view = ref<ProviderLimitsView | null>(null)
 const acp = computed(() => props.session.meta.acp?.limits)
@@ -34,10 +37,8 @@ function money(n: number, currency = 'USD') {
   return new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: n < 10 ? 2 : 0 }).format(n)
 }
 function resets(at: string) {
-  const ms = Date.parse(at) - Date.now()
-  if (!at || Number.isNaN(ms) || ms <= 0) return ''
-  const h = Math.floor(ms / 3_600_000)
-  return h >= 24 ? `resets in ${Math.round(h / 24)}d` : h ? `resets in ${h}h` : `resets in ${Math.max(1, Math.round(ms / 60_000))}m`
+  const d = formatResetIn(at, now.value)
+  return d ? `resets in ${d}` : ''
 }
 // Windows read as words, whatever short name the provider or the agent gives them.
 const WINDOW_NAMES: Record<string, string> = {
@@ -47,9 +48,14 @@ const WINDOW_NAMES: Record<string, string> = {
 const windowName = (label: string) => WINDOW_NAMES[label] ?? label
 const TRACK = 'block h-1 overflow-hidden rounded-chip bg-raised'
 const BAR = 'block h-full rounded-chip'
-const tone = (pct: number) => pct >= 90 ? 'bg-bad' : pct >= 70 ? 'bg-warn' : 'bg-accent'
+const TONE_BG: Record<UsageTone, string> = { ok: 'bg-accent', warn: 'bg-warn', bad: 'bg-bad' }
+const tone = (pct: number) => TONE_BG[usageTone(pct)]
 const balance = computed(() => view.value?.balance)
-const spend = computed(() => view.value?.spend)
+// A month with nothing priced and no budget set says nothing: the row stays out (XH-56).
+const spend = computed(() => {
+  const s = view.value?.spend
+  return s && (s.spent > 0 || s.budget) ? s : undefined
+})
 const hasBalance = computed(() => !!balance.value && !balance.value.error && balance.value.balance !== undefined)
 // An estimate shows its cents: it moves by small amounts, and they are how you see it is alive.
 const balanceText = computed(() => {
@@ -123,7 +129,7 @@ const shown = computed(() => !!windows.value.length || (balance.value && !balanc
       <div class="flex items-baseline gap-2">
         <span class="min-w-0 flex-1 truncate text-strong">{{ windowName(w.label) }}</span>
         <span class="shrink-0 text-[11.5px] text-muted">{{ resets(w.resetsAt) }}</span>
-        <span class="shrink-0 text-muted tabular-nums">{{ Math.round(w.usedPercent) }}%</span>
+        <span class="shrink-0 text-muted tabular-nums">{{ formatPercent(w.usedPercent) }}</span>
       </div>
       <span :class="TRACK"><span
         :class="[BAR, tone(w.usedPercent)]"

@@ -18,6 +18,14 @@ const managed = ref(false)
 const code = ref<{ uri: string, code: string } | null>(null)
 const busy = ref(false)
 const error = ref(props.error ?? '')
+// A failure after the code screen (the sidecar did not come up, say) arrives as a prop: show it and
+// drop any spinner it interrupted.
+watch(() => props.error, (v) => {
+  if (!v) return
+  error.value = v
+  busy.value = false
+  code.value = null
+})
 let stop: (() => void) | undefined
 
 onMounted(async () => {
@@ -52,6 +60,7 @@ async function start() {
     // Not remembered.
   }
   try {
+    stop?.()
     stop = await login(url, (e: LoginEvent) => {
       if (e.event === 'code') code.value = { uri: e.verification_uri, code: e.user_code }
       else if (e.event === 'error') {

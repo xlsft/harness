@@ -321,6 +321,18 @@ func TestArtifactProxyAndTickets(t *testing.T) {
 		t.Fatalf("%v", hdr)
 	}
 
+	// A page at <label>.localhost has an origin of its own: it may keep its data in IndexedDB. Another host does not.
+	iso := httptest.NewRecorder()
+	isoReq := httptest.NewRequest(http.MethodGet, "/artifacts/art_one?ticket="+ticket, nil)
+	isoReq.Host = "art-one-abc.localhost:7801"
+	h.ServeHTTP(iso, isoReq)
+	if got := iso.Header().Get("Content-Security-Policy"); got != "sandbox allow-scripts allow-same-origin; default-src 'none'" {
+		t.Fatalf("isolated policy %q", got)
+	}
+	if got := rec.Header().Get("Content-Security-Policy"); strings.Contains(got, "allow-same-origin") {
+		t.Fatalf("the ordinary host kept its opaque origin: %q", got)
+	}
+
 	// A ticket reads its artifact and nothing else: a page can see its own URL.
 	if rec := get("/artifacts/art_two?ticket=" + ticket); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("another artifact: %d", rec.Code)

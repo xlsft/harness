@@ -55,6 +55,8 @@ export const routes: RouteDef[] = [
   { route: "/api/objects/:sha256", handler: "./src/http/routes/object.ts" },
   // Artifact bytes, always under a sandbox policy (ArtifactService)
   { route: "/api/artifacts/:id/content", handler: "./src/http/routes/artifact.ts" },
+  // The data of a published page (window.harness.db), signed by the page's data token
+  { route: "/api/artifacts/:id/data", handler: "./src/http/routes/artifact-data.ts" },
 
   // Better Auth (web sessions, admin plugin) and the device approval page stay plain HTTP
   { route: "/api/auth/**", handler: "./src/http/routes/better-auth.ts" },

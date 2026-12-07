@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"maps"
 	"net"
+	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -35,6 +37,9 @@ func (s *Server) computerUse() *computeruse.Manager {
 		}
 		if s.ComputerUse.OnStop == nil {
 			s.ComputerUse.OnStop = s.interruptSession
+		}
+		if s.ComputerUse.OnOpen == nil {
+			s.ComputerUse.OnOpen = openSessionInClient
 		}
 		if s.ComputerUse.OnRecording == nil {
 			s.ComputerUse.OnRecording = s.onDemoRecording
@@ -139,6 +144,16 @@ func (s *Server) onComputerState(sessionID string, st computeruse.State) {
 		ev.Grants = append(ev.Grants, &agentv1.ComputerUseGrant{AppId: g.App.ID, AppName: g.App.Name, Tier: computerTiers[g.Tier]})
 	}
 	ls.publish(&agentv1.SessionEvent{Event: &agentv1.SessionEvent_ComputerUseState{ComputerUseState: ev}})
+}
+
+// openSessionInClient brings the client to a session (the pill's Open on the machine): the desktop app handles
+// harness://session/<id> and shows it. On a machine without that handler nothing happens, and the control goes on.
+func openSessionInClient(sessionID string) {
+	opener, err := exec.LookPath("open")
+	if err != nil {
+		return
+	}
+	_ = exec.Command(opener, "harness://session/"+url.PathEscape(sessionID)).Start()
 }
 
 // interruptSession stops a session's turn, as its Stop does.

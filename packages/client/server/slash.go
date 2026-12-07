@@ -72,6 +72,7 @@ func builtinCommands() []builtinCommand {
 		{name: bootstrap.CommandCodeReview, description: "Review the current diff for bugs and list the findings", hint: "[range, files or focus]", prompt: true},
 		{name: bootstrap.CommandDeepResearch, description: "Research a question across the code and the web, with sources", hint: "<question>", prompt: true},
 		{name: bootstrap.CommandOrchestrate, description: "Split a large task, run the pieces in parallel agents, check the result", hint: "<task>", prompt: true},
+		{name: bootstrap.CommandArtifact, description: "Build a page and publish it to Artifacts", hint: "[type] <what to build>", prompt: true},
 		{name: bootstrap.CommandInterview, description: "Have the agent ask what it needs to know, then write it down", hint: "<what to work out>", prompt: true},
 		{name: bootstrap.CommandRecap, description: "Say where this session stands: done, in progress, next", hint: "[what to focus on]", needsSession: true, prompt: true},
 		{name: "plan", description: "Enter plan mode: read and propose, change nothing", hint: "[off]", needsSession: true, run: runPlan},
@@ -282,7 +283,7 @@ func runPlan(_ context.Context, _ *Server, ls *liveSession, args string) slashOu
 			mode = permissions.ModeDefault
 		}
 	}
-	if err := ls.sess.Permissions.SetMode(mode); err != nil {
+	if _, _, err := ls.userModeSwitch(mode); err != nil {
 		return slashError("%v", err)
 	}
 	return slashOutcome{text: text}

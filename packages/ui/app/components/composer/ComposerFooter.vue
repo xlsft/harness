@@ -3,6 +3,7 @@
 
 <script setup lang="ts">
 import type { ProviderLimitsView } from '~/lib/limits/types'
+import { formatPercent, usageTone, type UsageTone } from '~/lib/limits/format'
 // Composer footer (Composer.dc.html): hint · model · effort · mode · usage ring, with the model and mode pickers.
 import { sessionEffort, type ModelScope } from '~/lib/acp/modelChoices'
 import type { EffortName, SessionState } from '~/lib/session/types'
@@ -52,13 +53,22 @@ async function loadLimits() {
 }
 onMounted(loadLimits)
 watch(() => [props.session.meta.id, props.session.meta.model, props.session.meta.status], loadLimits)
-const usage = computed(() => {
+const usage = computed<{ label: string, pct: number, tone?: UsageTone }>(() => {
   const windows = acp.value?.limits?.windows ?? providerLimits.value?.windows ?? []
-  if (windows.length) return { label: tt('Limit'), pct: Math.round(Math.min(100, Math.max(...windows.map(w => w.usedPercent)))) }
+  if (windows.length) {
+    const pct = Math.min(100, Math.max(...windows.map(w => w.usedPercent)))
+    return { label: tt('Limit'), pct, tone: usageTone(pct) }
+  }
   const b = providerLimits.value?.balance
-  if (b && !b.error && b.balance !== undefined && b.total) return { label: tt('Balance'), pct: Math.round(Math.min(100, Math.max(0, 100 - (b.balance / b.total) * 100))) }
+  if (b && !b.error && b.balance !== undefined && b.total) {
+    const pct = Math.min(100, Math.max(0, 100 - (b.balance / b.total) * 100))
+    return { label: tt('Balance'), pct, tone: usageTone(pct) }
+  }
   return { label: tt('Context'), pct: pct.value }
 })
+// The ring takes the tone of the limit that runs out first, so a yellow or red limit shows without opening the popup.
+const RING_STROKE: Record<UsageTone, string> = { ok: 'var(--color-accent)', warn: 'var(--color-warn)', bad: 'var(--color-bad)' }
+const ringStroke = computed(() => RING_STROKE[usage.value.tone ?? 'ok'])
 const BTN = 'flex shrink-0 items-center gap-[5px] px-2 py-1 text-[11.5px] whitespace-nowrap text-muted hover:bg-hover hover:text-toned'
 </script>
 
@@ -102,7 +112,7 @@ const BTN = 'flex shrink-0 items-center gap-[5px] px-2 py-1 text-[11.5px] whites
     >
       <button
         type="button"
-        :aria-label="`${usage.label}: ${usage.pct}% used`"
+        :aria-label="`${usage.label}: ${formatPercent(usage.pct)} used`"
         :class="[BTN, contextOpen && 'bg-hover']"
       >
         <svg
@@ -123,7 +133,7 @@ const BTN = 'flex shrink-0 items-center gap-[5px] px-2 py-1 text-[11.5px] whites
             cy="10"
             r="8"
             fill="none"
-            stroke="var(--color-accent)"
+            :stroke="ringStroke"
             stroke-width="3"
             :stroke-dasharray="`${(usage.pct / 100) * 50.27} 50.27`"
             transform="rotate(-90 10 10)"

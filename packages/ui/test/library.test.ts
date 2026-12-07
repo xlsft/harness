@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MockLibraryApi } from '~/lib/library/mock'
 import { ArtifactFilter, ArtifactKind, ArtifactVisibility, errorText, ExportFormat, formatSize, Scope, scopeLabel, timeAgo } from '~/lib/library/types'
+import { artifactHost, isolatedArtifactBase } from '~/lib/library/artifactUrl'
 import { MockTransport } from '~/lib/transport/mock'
 import type { ToolItem } from '~/lib/session/types'
 import { toolIcon, toolTarget } from '~/utils/tools'
@@ -22,10 +23,31 @@ describe('artifacts', () => {
     const api = new MockLibraryApi()
     const [a] = await api.listArtifacts({ filter: ArtifactFilter.MINE })
     expect(a!.visibility).toBe(ArtifactVisibility.PRIVATE)
-    expect((await api.setArtifactShared(a!.id, true)).visibility).toBe(ArtifactVisibility.SHARED)
-    expect((await api.setArtifactShared(a!.id, false)).visibility).toBe(ArtifactVisibility.PRIVATE)
+    expect((await api.setArtifactAccess(a!.id, ArtifactVisibility.SHARED)).visibility).toBe(ArtifactVisibility.SHARED)
+    expect((await api.setArtifactAccess(a!.id, ArtifactVisibility.PRIVATE)).visibility).toBe(ArtifactVisibility.PRIVATE)
     const [other] = await api.listArtifacts({ filter: ArtifactFilter.SHARED })
-    await expect(api.setArtifactShared(other!.id, false)).rejects.toThrow(/owner/)
+    await expect(api.setArtifactAccess(other!.id, ArtifactVisibility.PRIVATE)).rejects.toThrow(/owner/)
+  })
+
+  it('indexes only a public artifact', async () => {
+    const api = new MockLibraryApi()
+    const [a] = await api.listArtifacts({ filter: ArtifactFilter.MINE })
+    expect((await api.setArtifactAccess(a!.id, ArtifactVisibility.PRIVATE, true)).indexable).toBe(false)
+    expect((await api.setArtifactAccess(a!.id, ArtifactVisibility.PUBLIC, true)).indexable).toBe(true)
+    expect((await api.setArtifactAccess(a!.id, ArtifactVisibility.SHARED)).indexable).toBe(false)
+  })
+
+  it('gives each page an origin of its own on this machine', () => {
+    const base = isolatedArtifactBase('http://127.0.0.1:8790', 'art_page')
+    expect(base.hostname).toMatch(/^art-page-[a-z0-9]+\.localhost$/)
+    expect(base.port).toBe('8790')
+    expect(isolatedArtifactBase('http://localhost:8790', 'art_page').hostname).toBe(base.hostname)
+    // Deterministic, and different artifacts never share a host (their IndexedDB is per origin).
+    expect(isolatedArtifactBase('http://localhost:8790', 'art_page').hostname).toBe(base.hostname)
+    expect(artifactHost('art_a')).not.toBe(artifactHost('art_b'))
+    // A client elsewhere, or a public share link, stays where it is: the browser cannot resolve a subdomain there.
+    expect(isolatedArtifactBase('https://client.example', 'art_page').host).toBe('client.example')
+    expect(isolatedArtifactBase('https://harness.example', 'art_page').host).toBe('harness.example')
   })
 
   it('gives text inline and the rest an address', async () => {

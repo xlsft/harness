@@ -28,7 +28,7 @@ const failed = computed(() => !started.value && !['running', 'done', 'stopped'].
         :class="task.state === 'running' || started ? '' : failed ? 'text-bad' : task.state === 'done' ? 'text-ok' : ''"
       />
       <span
-        class="shrink-0"
+        class="min-w-0 truncate"
         :class="failed && 'text-bad'"
       >{{ label }}</span>
       <button

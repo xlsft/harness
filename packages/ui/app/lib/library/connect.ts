@@ -3,10 +3,12 @@
 
 import { createClient, type Client, type Transport } from '@connectrpc/connect'
 import { LibraryService } from '~/gen/harness/agent/v1/library_pb'
-import { ArtifactService, ArtifactVisibility } from '~/gen/harness/library/v1/artifacts_pb'
+import type { ArtifactVisibility } from '~/gen/harness/library/v1/artifacts_pb'
+import { ArtifactService } from '~/gen/harness/library/v1/artifacts_pb'
 import { KnowledgeService } from '~/gen/harness/library/v1/knowledge_pb'
 import { LocalTrackerService } from '~/gen/harness/agent/v1/trackers_pb'
 import { Scope, type ArtifactFilter, type ExportFormat, type LibraryApi } from './types'
+import { isolatedArtifactBase } from './artifactUrl'
 
 function need<T>(v: T | undefined, what: string): T {
   if (v === undefined) throw new Error(`the server returned no ${what}`)
@@ -38,21 +40,28 @@ export class ConnectLibraryApi implements LibraryApi {
     return need((await this.artifacts.updateArtifact({ id, title })).artifact, 'artifact')
   }
 
-  async setArtifactShared(id: string, shared: boolean) {
-    return need((await this.artifacts.updateArtifact({ id, visibility: shared ? ArtifactVisibility.SHARED : ArtifactVisibility.PRIVATE })).artifact, 'artifact')
+  async setArtifactAccess(id: string, visibility: ArtifactVisibility, indexable?: boolean) {
+    return need((await this.artifacts.updateArtifact({ id, visibility, indexable })).artifact, 'artifact')
+  }
+
+  async setArtifactThumbnail(id: string, version: number, jpeg: Uint8Array) {
+    return need((await this.artifacts.setArtifactThumbnail({ id, version, thumbnail: jpeg })).artifact, 'artifact')
   }
 
   async deleteArtifact(id: string) {
     await this.artifacts.deleteArtifact({ id })
   }
 
-  async artifactUrl(id: string, opts: { version?: number, download?: boolean } = {}) {
+  async artifactUrl(id: string, opts: { version?: number, download?: boolean, thumbnail?: boolean } = {}) {
     const t = await this.local.createArtifactTicket({ artifactId: id })
     if (!t.available) return ''
     const q = new URLSearchParams({ ticket: t.ticket })
     if (opts.version) q.set('version', String(opts.version))
     if (opts.download) q.set('download', '1')
-    return `${this.baseUrl.replace(/\/+$/, '')}/artifacts/${encodeURIComponent(id)}?${q}`
+    if (opts.thumbnail) q.set('thumbnail', '1')
+    const base = isolatedArtifactBase(this.baseUrl, id)
+    const path = `${base.pathname.replace(/\/+$/, '')}/artifacts/${encodeURIComponent(id)}`
+    return `${base.origin}${path}?${q}`
   }
 
   async listDocuments(q: { scope?: Scope, query?: string } = {}) {

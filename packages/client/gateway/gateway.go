@@ -8,6 +8,7 @@ package gateway
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"time"
@@ -97,9 +98,23 @@ func Send(ctx context.Context, gw Gateway, req *llm.Request, onEvent Handler, po
 			acc  *llm.Accumulator
 			err  error
 		)
+		// The server retries upstream itself and says so with harness_retry events; when its last
+		// announced retry has run, another full round from here would only multiply the wait.
+		var srvRetry *llm.RetryInfo
+		watch := func(ev llm.StreamEvent) {
+			if ev.Type == llm.EventHarnessRetry {
+				var info llm.RetryInfo
+				if json.Unmarshal(ev.Raw, &info) == nil {
+					srvRetry = &info
+				}
+			}
+			if onEvent != nil {
+				onEvent(ev)
+			}
+		}
 		stream, err := gw.Stream(ctx, req)
 		if err == nil {
-			resp, acc, err = Collect(stream, onEvent)
+			resp, acc, err = Collect(stream, watch)
 			lastAcc = acc
 			if err == nil {
 				return resp, acc, nil
@@ -111,7 +126,7 @@ func Send(ctx context.Context, gw Gateway, req *llm.Request, onEvent Handler, po
 		if acc != nil && acc.SawContent() {
 			return resp, acc, err
 		}
-		if attempt >= p.MaxRetries || !retryable(err) {
+		if attempt >= p.MaxRetries || !retryable(err) || serverExhausted(srvRetry) {
 			return resp, lastAcc, err
 		}
 		delay := p.BaseDelay << attempt
@@ -131,6 +146,12 @@ func Send(ctx context.Context, gw Gateway, req *llm.Request, onEvent Handler, po
 		case <-time.After(delay):
 		}
 	}
+}
+
+// serverExhausted reports whether the server announced its last retry before the stream failed:
+// it already waited out its own retry budget, so the error is final for this request.
+func serverExhausted(info *llm.RetryInfo) bool {
+	return info != nil && info.MaxRetries > 0 && info.Attempt >= info.MaxRetries
 }
 
 // exhaustedAfter is the reset beyond which a rate limit counts as used up.

@@ -1295,6 +1295,113 @@ func (*ClearBrowserDataResponse) Descriptor() ([]byte, []int) {
 	return file_harness_agent_v1_browser_proto_rawDescGZIP(), []int{16}
 }
 
+type CaptureScreenshotRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// http, https or file.
+	Url           string `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CaptureScreenshotRequest) Reset() {
+	*x = CaptureScreenshotRequest{}
+	mi := &file_harness_agent_v1_browser_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CaptureScreenshotRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CaptureScreenshotRequest) ProtoMessage() {}
+
+func (x *CaptureScreenshotRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_browser_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CaptureScreenshotRequest.ProtoReflect.Descriptor instead.
+func (*CaptureScreenshotRequest) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_browser_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *CaptureScreenshotRequest) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+type CaptureScreenshotResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// JPEG of the top of the page, 1280×800 CSS px at most one edge of 1568 image px.
+	Jpeg []byte `protobuf:"bytes,1,opt,name=jpeg,proto3" json:"jpeg,omitempty"`
+	// The captured area in CSS px.
+	Width         uint32 `protobuf:"varint,2,opt,name=width,proto3" json:"width,omitempty"`
+	Height        uint32 `protobuf:"varint,3,opt,name=height,proto3" json:"height,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CaptureScreenshotResponse) Reset() {
+	*x = CaptureScreenshotResponse{}
+	mi := &file_harness_agent_v1_browser_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CaptureScreenshotResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CaptureScreenshotResponse) ProtoMessage() {}
+
+func (x *CaptureScreenshotResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_agent_v1_browser_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CaptureScreenshotResponse.ProtoReflect.Descriptor instead.
+func (*CaptureScreenshotResponse) Descriptor() ([]byte, []int) {
+	return file_harness_agent_v1_browser_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *CaptureScreenshotResponse) GetJpeg() []byte {
+	if x != nil {
+		return x.Jpeg
+	}
+	return nil
+}
+
+func (x *CaptureScreenshotResponse) GetWidth() uint32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *CaptureScreenshotResponse) GetHeight() uint32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
 var File_harness_agent_v1_browser_proto protoreflect.FileDescriptor
 
 const file_harness_agent_v1_browser_proto_rawDesc = "" +
@@ -1408,7 +1515,13 @@ const file_harness_agent_v1_browser_proto_rawDesc = "" +
 	"\x17ClearBrowserDataRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\"\x1a\n" +
-	"\x18ClearBrowserDataResponseB\xcd\x01\n" +
+	"\x18ClearBrowserDataResponse\",\n" +
+	"\x18CaptureScreenshotRequest\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\"]\n" +
+	"\x19CaptureScreenshotResponse\x12\x12\n" +
+	"\x04jpeg\x18\x01 \x01(\fR\x04jpeg\x12\x14\n" +
+	"\x05width\x18\x02 \x01(\rR\x05width\x12\x16\n" +
+	"\x06height\x18\x03 \x01(\rR\x06heightB\xcd\x01\n" +
 	"\x14com.harness.agent.v1B\fBrowserProtoP\x01ZEgithub.com/xlsft/harness/packages/client/gen/harness/agent/v1;agentv1\xa2\x02\x03HAX\xaa\x02\x10Harness.Agent.V1\xca\x02\x10Harness\\Agent\\V1\xe2\x02\x1cHarness\\Agent\\V1\\GPBMetadata\xea\x02\x12Harness::Agent::V1b\x06proto3"
 
 var (
@@ -1424,7 +1537,7 @@ func file_harness_agent_v1_browser_proto_rawDescGZIP() []byte {
 }
 
 var file_harness_agent_v1_browser_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_harness_agent_v1_browser_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_harness_agent_v1_browser_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_harness_agent_v1_browser_proto_goTypes = []any{
 	(BrowserViewport_Preset)(0),            // 0: harness.agent.v1.BrowserViewport.Preset
 	(BrowserAction_Phase)(0),               // 1: harness.agent.v1.BrowserAction.Phase
@@ -1446,6 +1559,8 @@ var file_harness_agent_v1_browser_proto_goTypes = []any{
 	(*CloseBrowserResponse)(nil),           // 17: harness.agent.v1.CloseBrowserResponse
 	(*ClearBrowserDataRequest)(nil),        // 18: harness.agent.v1.ClearBrowserDataRequest
 	(*ClearBrowserDataResponse)(nil),       // 19: harness.agent.v1.ClearBrowserDataResponse
+	(*CaptureScreenshotRequest)(nil),       // 20: harness.agent.v1.CaptureScreenshotRequest
+	(*CaptureScreenshotResponse)(nil),      // 21: harness.agent.v1.CaptureScreenshotResponse
 }
 var file_harness_agent_v1_browser_proto_depIdxs = []int32{
 	0,  // 0: harness.agent.v1.BrowserViewport.preset:type_name -> harness.agent.v1.BrowserViewport.Preset
@@ -1478,7 +1593,7 @@ func file_harness_agent_v1_browser_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_harness_agent_v1_browser_proto_rawDesc), len(file_harness_agent_v1_browser_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   17,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

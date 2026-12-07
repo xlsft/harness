@@ -5,6 +5,7 @@ export const RELEASES_URL = 'https://github.com/xlsft/harness/releases'
 export const SERVER_IMAGE = 'ghcr.io/xlsft/harness'
 
 const LATEST_API = 'https://api.github.com/repos/xlsft/harness/releases/latest'
+const releaseApi = (tag: string) => `https://api.github.com/repos/xlsft/harness/releases/tags/${encodeURIComponent(`v${tag.replace(/^v/, '')}`)}`
 
 interface Version {
   core: [number, number, number]
@@ -57,6 +58,14 @@ export async function latestReleaseTag(fetcher: typeof fetch = fetch): Promise<s
   const body = await res.json() as { tag_name?: string }
   if (!body.tag_name || !parse(body.tag_name)) throw new Error('GitHub answered without a version')
   return body.tag_name
+}
+
+/** The description of release `tag` as it stands on GitHub, where people can edit it; empty when it has none. */
+export async function releaseNotes(tag: string, fetcher: typeof fetch = fetch): Promise<string> {
+  const res = await fetcher(releaseApi(tag), { headers: { Accept: 'application/vnd.github+json' } })
+  if (!res.ok) throw new Error(`GitHub answered ${res.status}`)
+  const body = await res.json() as { body?: string | null }
+  return body.body?.trim() ?? ''
 }
 
 /** What an admin runs to move a server to `tag`: pull, then replace the container on the same volume and environment. */
