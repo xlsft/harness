@@ -11,10 +11,23 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 free_port() { node -e 'const s=require("net").createServer();s.listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'; }
-CORE_PORT="$(free_port)"
-UPSTREAM_PORT="$(free_port)"
-CODEHOST_PORT="$(free_port)"
-LAPTOP_PORT="$(free_port)"
+TAKEN_PORTS=" "
+# bind(0) can hand back a port this script just probed (the probe closes its socket before the service
+# binds), so two services would collide on it; re-roll until the port is one this script hasn't taken.
+claim_port() {
+  local p
+  while :; do
+    p="$(free_port)"
+    case " $TAKEN_PORTS " in *" $p "*) continue ;; esac
+    TAKEN_PORTS="$TAKEN_PORTS$p "
+    echo "$p"
+    return
+  done
+}
+CORE_PORT="$(claim_port)"
+UPSTREAM_PORT="$(claim_port)"
+CODEHOST_PORT="$(claim_port)"
+LAPTOP_PORT="$(claim_port)"
 CORE_URL="http://localhost:${CORE_PORT}"
 ADMIN_EMAIL="admin@e2e.test"
 ADMIN_PASSWORD="e2e-password-$(date +%s)"
