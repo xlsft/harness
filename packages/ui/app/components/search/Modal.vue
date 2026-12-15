@@ -28,7 +28,7 @@ const KINDS: { key: Kind, label: string }[] = [
 ]
 const kind = ref<Kind>('all')
 const query = ref('')
-const field = ref<HTMLInputElement | null>(null)
+const field = useTemplateRef<{ focus: () => void }>('field')
 const active = ref(0)
 
 interface Item { key: string, icon: IconName, label: string, hint?: string, run: () => void }
@@ -296,20 +296,20 @@ defineShortcuts({ meta_k: () => (open.value = !open.value) })
           class="flex max-h-[70vh] w-[min(640px,100%)] flex-col overflow-hidden rounded-panel border border-line-strong bg-default"
         >
           <div class="flex items-center gap-2 px-5 pt-4">
-            <UiIcon
-              name="search"
-              class="text-muted"
-            />
-            <input
+            <UiInput
               ref="field"
               v-model="query"
+              type="search"
+              icon="search"
+              variant="plain"
+              size="md"
               :placeholder="tt('Search')"
               :aria-label="tt('Search')"
               autocapitalize="off"
               autocorrect="off"
               spellcheck="false"
-              class="min-w-0 flex-1 bg-transparent text-[15px] text-strong outline-none placeholder:text-muted"
-            >
+              class="min-w-0 flex-1"
+            />
             <UiIconButton
               icon="close"
               :label="tt('Close')"
@@ -343,12 +343,11 @@ defineShortcuts({ meta_k: () => (open.value = !open.value) })
               <div class="px-3 pt-2 pb-1 text-[11.5px] text-muted">
                 {{ g.title }}
               </div>
-              <p
+              <UiEmpty
                 v-if="!g.items.length"
-                class="m-0 px-3 py-2 text-[12.5px] text-dimmed"
-              >
-                {{ g.empty ?? tt('Nothing matches.') }}
-              </p>
+                class="px-3 py-2"
+                :title="g.empty ?? tt('Nothing matches.')"
+              />
               <button
                 v-for="it in g.items"
                 :key="it.key"
@@ -380,12 +379,11 @@ defineShortcuts({ meta_k: () => (open.value = !open.value) })
                 />
               </button>
             </template>
-            <p
+            <UiEmpty
               v-if="!groups.length"
-              class="m-0 px-3 py-6 text-center text-[12.5px] text-muted"
-            >
-              {{ tt('Nothing matches.') }}
-            </p>
+              class="px-3 py-6 text-center"
+              :title="tt('Nothing matches.')"
+            />
           </div>
           <div class="flex items-center gap-4 border-t border-line px-5 py-2.5 text-[11.5px] text-muted">
             <span class="flex items-center gap-1.5">{{ tt('Close') }} <UiKeys keys="escape" /></span>
