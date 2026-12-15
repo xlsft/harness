@@ -340,7 +340,8 @@ function interactions(c) {
     ['Panel · open fullscreen', 'Pane host requests Back navigation', 'PageHeader', 'Apply the drag region and window inset', 'UI kit', 'Render the accessible action', 'Pane host', 'Own exit and Escape handling'],
     ['Transcript · rewind', 'Live or replayed checkpoint event', 'Session reducer', 'Check mode before changing rows', 'transcript/items.ts', 'Trim from the prompt and rebuild positions', 'Reducer appends the marker', 'Code-only rewind retains the conversation'],
     ['Transcript · run progress', 'Reducer receives a hook or setup update', 'transcript/runs.ts', 'Convert wire status and output to a snapshot', 'transcriptItems.upsertRun', 'Update by kind and ID in the same position', 'Event.vue or Worktree.vue', 'Render the latest state on the original row'],
-    ['Extensions · skill commands', 'YoursSkills menu or detail sheet', 'useSkillActions', 'Use catalog or confirmed sheet flags', 'Extensions store', 'Send the inspected hash for installation', 'useExtensionDetail', 'Select the skill only in the original sheet']
+    ['Extensions · skill commands', 'YoursSkills menu or detail sheet', 'useSkillActions', 'Use catalog or confirmed sheet flags', 'Extensions store', 'Send the inspected hash for installation', 'useExtensionDetail', 'Select the skill only in the original sheet'],
+    ['Extensions · next page', 'Discover.vue sends the section and cursor', 'Extensions store', 'Publish only the latest discovery query', 'discovery.ts', 'Share one request for the current section', 'Discover.vue', 'Replace cards and release the old retry state']
   ]
   const start = 2362
   const step = 129

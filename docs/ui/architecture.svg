@@ -1,16 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="3600" height="21943" viewBox="0 0 3600 21943" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="3600" height="22072" viewBox="0 0 3600 22072" role="img" aria-labelledby="title desc">
 <title id="title">Harness UI architecture and dependency review</title>
 <desc id="desc">Host startup, routes, panel registry, settings, session delivery, component dependencies and module boundaries. A full textual tree follows in the architecture guide.</desc>
 <defs><marker id="a" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#54758d"/></marker></defs>
-<rect width="3600" height="21943" fill="#e8f0f6"/>
+<rect width="3600" height="22072" fill="#e8f0f6"/>
 <g font-family="Arial, Helvetica, sans-serif">
 <rect x="0" y="0" width="3600" height="172" rx="0" fill="#112d45"/>
 <rect x="60" y="40" width="10" height="92" rx="0" fill="#63ddc5"/>
 <text x="104" y="86" font-size="58" fill="#ffffff" text-anchor="start" font-weight="bold">Harness UI   /   Architecture review</text>
 <text x="105" y="134" font-size="27" fill="#b9deea" text-anchor="start">Nuxt 4    •    Vue 3    •    Pinia    •    Connect RPC</text>
-<text x="1660" y="84" font-size="53" fill="#63ddc5" text-anchor="middle" font-weight="bold">766</text>
+<text x="1660" y="84" font-size="53" fill="#63ddc5" text-anchor="middle" font-weight="bold">767</text>
 <text x="1660" y="126" font-size="22" fill="#ffffff" text-anchor="middle" font-weight="bold">SOURCE FILES</text>
-<text x="2068" y="84" font-size="53" fill="#63ddc5" text-anchor="middle" font-weight="bold">3910</text>
+<text x="2068" y="84" font-size="53" fill="#63ddc5" text-anchor="middle" font-weight="bold">3913</text>
 <text x="2068" y="126" font-size="22" fill="#ffffff" text-anchor="middle" font-weight="bold">DIRECT EDGES</text>
 <text x="2476" y="84" font-size="53" fill="#63ddc5" text-anchor="middle" font-weight="bold">257</text>
 <text x="2476" y="126" font-size="22" fill="#ffffff" text-anchor="middle" font-weight="bold">FEATURE FILES</text>
@@ -2528,7 +2528,26 @@
 <rect x="2652" y="16435" width="7" height="88" rx="3" fill="#112d45"/>
 <text x="2675" y="16466" font-size="29" fill="#112d45" text-anchor="start" font-weight="bold">useExtensionDetail</text>
 <text x="2675" y="16506" font-size="24" fill="#476279" text-anchor="start">Select the skill only in the original sheet</text>
-<g transform="translate(0 12771)">
+<rect x="60" y="16552" width="805" height="112" rx="13" fill="#ffffff"/>
+<rect x="60" y="16564" width="7" height="88" rx="3" fill="#205ea1"/>
+<text x="83" y="16595" font-size="29" fill="#205ea1" text-anchor="start" font-weight="bold">Extensions · next page</text>
+<text x="83" y="16635" font-size="24" fill="#476279" text-anchor="start">Discover.vue sends the section and cursor</text>
+<path stroke="#54758d" stroke-width="4" fill="none" d="M871 16608 L916 16608" marker-end="url(#a)"/>
+<rect x="924" y="16552" width="805" height="112" rx="13" fill="#ffffff"/>
+<rect x="924" y="16564" width="7" height="88" rx="3" fill="#644496"/>
+<text x="947" y="16595" font-size="29" fill="#644496" text-anchor="start" font-weight="bold">Extensions store</text>
+<text x="947" y="16635" font-size="24" fill="#476279" text-anchor="start">Publish only the latest discovery query</text>
+<path stroke="#54758d" stroke-width="4" fill="none" d="M1735 16608 L1780 16608" marker-end="url(#a)"/>
+<rect x="1788" y="16552" width="805" height="112" rx="13" fill="#ffffff"/>
+<rect x="1788" y="16564" width="7" height="88" rx="3" fill="#006e67"/>
+<text x="1811" y="16595" font-size="29" fill="#006e67" text-anchor="start" font-weight="bold">discovery.ts</text>
+<text x="1811" y="16635" font-size="24" fill="#476279" text-anchor="start">Share one request for the current section</text>
+<path stroke="#54758d" stroke-width="4" fill="none" d="M2599 16608 L2644 16608" marker-end="url(#a)"/>
+<rect x="2652" y="16552" width="888" height="112" rx="13" fill="#ffffff"/>
+<rect x="2652" y="16564" width="7" height="88" rx="3" fill="#112d45"/>
+<text x="2675" y="16595" font-size="29" fill="#112d45" text-anchor="start" font-weight="bold">Discover.vue</text>
+<text x="2675" y="16635" font-size="24" fill="#476279" text-anchor="start">Replace cards and release the old retry state</text>
+<g transform="translate(0 12900)">
 <rect x="60" y="3820" width="72" height="54" rx="9" fill="#112d45"/>
 <text x="96" y="3858" font-size="29" fill="#ffffff" text-anchor="middle" font-weight="bold">05</text>
 <text x="154" y="3860" font-size="42" fill="#112d45" text-anchor="start" font-weight="bold">One message through the session stream</text>
@@ -3443,17 +3462,17 @@
 <text x="376" y="7396" font-size="23" fill="#476279" text-anchor="end">38</text>
 <text x="751" y="7396" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">17</text>
 <rect x="826" y="7364" width="118" height="44" rx="5" fill="#205ea1"/>
-<text x="885" y="7396" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="bold">99</text>
+<text x="885" y="7396" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="bold">100</text>
 <text x="1153" y="7396" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">2</text>
 <text x="1421" y="7396" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">3</text>
 <text x="1555" y="7396" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">1</text>
 <text x="885" y="7240" font-size="22" fill="#205ea1" text-anchor="middle" font-weight="bold">Domain</text>
 <text x="90" y="7445" font-size="25" fill="#112d45" text-anchor="start" font-weight="bold">Domain</text>
-<text x="376" y="7445" font-size="23" fill="#476279" text-anchor="end">181</text>
+<text x="376" y="7445" font-size="23" fill="#476279" text-anchor="end">182</text>
 <text x="483" y="7445" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">13</text>
 <text x="751" y="7445" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">3</text>
 <rect x="826" y="7413" width="118" height="44" rx="5" fill="#112d45"/>
-<text x="885" y="7445" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="bold">241</text>
+<text x="885" y="7445" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="bold">242</text>
 <text x="1019" y="7445" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">11</text>
 <rect x="1094" y="7413" width="118" height="44" rx="5" fill="#205ea1"/>
 <text x="1153" y="7445" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="bold">156</text>
