@@ -3,7 +3,7 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import { computed } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import UserMessage from '~/components/transcript/UserMessage.vue'
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 
 const image = { kind: 'image' as const, name: 'shot.png', mediaType: 'image/png', size: 1, url: 'data:image/png;base64,AA==' }
 const document = { kind: 'document' as const, name: 'notes.pdf', mediaType: 'application/pdf', size: 10 }

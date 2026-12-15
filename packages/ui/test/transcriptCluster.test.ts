@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Transcript from '~/components/Transcript.vue'
 import { createSessionState } from '~/lib/session/reducer'
 import type { AssistantItem, SessionState, ToolItem } from '~/lib/session/types'
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 
 const ToolClusterStub = defineComponent({
   name: 'ToolCluster',

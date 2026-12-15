@@ -2,7 +2,7 @@
 // is read as moments: the agent started, it needs an answer, it finished (with what it said), something failed. Pure, so it is
 // tested without a browser; composables/useScreenReader.ts feeds it the active session and puts the result in live regions.
 import type { AssistantBlock, SessionState } from '~/lib/session/types'
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 
 export interface SessionMoment {
   id: string

@@ -4,7 +4,7 @@ import { computed, defineComponent, h, onMounted, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SettingsCompaction from '~/components/settings/SettingsCompaction.vue'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 
 const SelectStub = defineComponent({
   props: {

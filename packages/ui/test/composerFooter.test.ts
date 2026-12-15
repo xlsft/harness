@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ComposerFooter from '~/components/composer/ComposerFooter.vue'
 import { AcpAgentLimitsSchema, AcpLimitWindowSchema, AcpModelSchema, AcpSessionStateSchema } from '~/gen/harness/agent/v1/acp_pb'
 import { createSessionState } from '~/lib/session/reducer'
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 
 let wrapper: VueWrapper | undefined
 

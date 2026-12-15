@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import LimitsBlock from '~/components/LimitsBlock.vue'
 import { formatPercent, formatResetIn, usageTone } from '~/lib/limits/format'
 import { createSessionState } from '~/lib/session/reducer'
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 
 describe('formatPercent', () => {
   it('keeps one decimal without noise', () => {

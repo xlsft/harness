@@ -7,7 +7,7 @@ import { Code, ConnectError, createClient, type Client, type Transport } from '@
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import { ClaudeImportStatus } from '~/gen/harness/agent/v1/import_pb'
 import type { ImportSourceInfo as InfoPb, ImportSourceItem as ItemPb, ImportSourceReport as ReportPb, ScanImportSourceResponse } from '~/gen/harness/agent/v1/import_sources_pb'
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 import type { ImportHandle, ImportHandlers, ImportItem, ImportReport, ImportStatus } from './types'
 
 export interface ImportSourceInfo {

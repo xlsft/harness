@@ -1,6 +1,6 @@
 // How the Extensions screen narrows and words what the client sent. Nothing here decides what exists or what may run.
 
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 import type { SkillAudit } from '~/gen/harness/skills/v1/search_pb'
 import { SlashCommandKind } from '~/gen/harness/agent/v1/slash_commands_pb'
 import { ConnectorStatus, type ExtensionConnector, type ExtensionPluginGroupVM, type ExtensionPluginVM, type ExtensionSkill, type ExtensionSkillGroup, type ExtensionType, type ExtensionView } from './types'

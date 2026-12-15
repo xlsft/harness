@@ -7,7 +7,7 @@ import { createSessionState, sessionMeta } from '~/lib/session/reducer'
 import type { SessionState } from '~/lib/session/types'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import { MODELS } from '~~/modules/rpc/runtime/scenario'
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 
 const states = new Map<string, unknown>()
 const BoxStub = defineComponent({

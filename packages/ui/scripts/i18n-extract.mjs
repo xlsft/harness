@@ -5,7 +5,7 @@
 //   node scripts/i18n-extract.mjs            only (re)writes app/i18n/catalog.json from the tt(...) calls in the code
 //   node scripts/i18n-extract.mjs --check    fails when the catalog is stale or a template still has plain English text
 //
-// English text is the key (app/utils/i18n.ts). What it treats as a string for people:
+// English text is the key (modules/locales/runtime.ts). What it treats as a string for people:
 //   - template text, joined with its {{ interpolations }} into one message with {0}, {1}...;
 //   - static attributes people read (label, title, placeholder, aria-label...), and bound ones whose value is a string, a template
 //     string, or either inside a ternary or || / ??;
@@ -234,7 +234,7 @@ function applyEdits(source, edits) {
 
 function importLine(content) {
   if (/from '~\/utils\/i18n'/.test(content)) return content
-  const line = 'import { tt } from \'~/utils/i18n\'\n'
+  const line = 'import { tt } from \'~~/modules/locales/runtime\'\n'
   const firstImport = content.search(/^import /m)
   return firstImport >= 0 ? content.slice(0, firstImport) + line + content.slice(firstImport) : line + content
 }

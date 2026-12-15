@@ -4,7 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import * as vue from 'vue'
 import { defineComponent, h, reactive, ref } from 'vue'
 import { vi } from 'vitest'
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 
 // Components call it at load as well as when they render.
 ;

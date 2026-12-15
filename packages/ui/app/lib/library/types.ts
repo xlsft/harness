@@ -3,7 +3,7 @@
 // server and the client decide what exists and who may see it; this only names things for the screens. Two implementations:
 // connect.ts and mock.ts.
 
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 import type { Artifact, ArtifactVersion, GetArtifactResponse } from '~/gen/harness/library/v1/artifacts_pb'
 import type { GetKnowledgeDocumentResponse, KnowledgeDocument, KnowledgeHit, KnowledgeSource, KnowledgeWarning } from '~/gen/harness/library/v1/knowledge_pb'
 import { KnowledgeSourceKind } from '~/gen/harness/library/v1/knowledge_pb'

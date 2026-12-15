@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ArtifactsPage from '~/components/ArtifactsPage.vue'
 import { useArtifactOpen } from '~/composables/useArtifactOpen'
 import { ArtifactKind, ArtifactVisibility } from '~/lib/library/types'
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 
 let wrapper: VueWrapper | undefined
 const openPane = vi.fn()

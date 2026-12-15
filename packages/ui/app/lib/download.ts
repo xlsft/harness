@@ -2,7 +2,7 @@
 // saves nothing, and after a save the toast offers to reveal the file (Finder / Explorer). In the browser it
 // stays the usual download. The bytes load only after the user confirmed the dialog.
 import { isDesktop, revealInFolder, saveFileDialog, writeDownload } from '~~/modules/platform/desktop'
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 
 // One save per file name at a time: a second click while the dialog or the write is open does nothing.
 const inFlight = new Set<string>()

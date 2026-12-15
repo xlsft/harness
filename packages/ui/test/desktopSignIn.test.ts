@@ -5,7 +5,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import DesktopSignIn from '~/components/DesktopSignIn.vue'
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 
 let onLoginEvent: ((e: unknown) => void) | undefined
 const login = vi.fn(async (_server: string, cb: (e: unknown) => void) => {

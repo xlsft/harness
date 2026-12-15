@@ -1,7 +1,7 @@
 // Context window breakdown of a session (AgentService.GetContextUsage) as plain data for the details pane.
 // The client computes it: provider token counts where known, ~4 characters per token elsewhere.
 
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 import { ContextUsage_Category, type ContextUsage } from '~/gen/harness/agent/v1/agent_pb'
 
 export type ContextCategoryKey = 'messages' | 'mcp_tools' | 'system_tools' | 'system_prompt' | 'skills' | 'mcp_instructions' | 'buffer' | 'free'

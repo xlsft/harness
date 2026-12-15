@@ -2,7 +2,7 @@
 // what a scan found on this computer, and what the user picked from it. Scanning writes nothing; importing uploads to
 // the user's own server.
 
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 import type { ImportHandle, ImportHandlers, ImportItem, ImportStatus } from './types'
 
 export type ClaudeSection = 'memory' | 'settings' | 'skills' | 'agents' | 'commands' | 'output-styles' | 'workflows' | 'mcp' | 'sessions'

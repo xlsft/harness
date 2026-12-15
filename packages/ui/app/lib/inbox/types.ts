@@ -1,7 +1,7 @@
 // The Inbox and Projects screens' view (docs/design/coordinator.md). The client and the server decide what is in which
 // group, what is read and what a run may do; this keeps the pages the screen listed, applies the live changes the client
 // streams, and words what they say.
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 import {
   InboxGroup,
   InboxRequest_Kind,

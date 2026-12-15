@@ -1,6 +1,6 @@
 // Small builder for harness.agent.v1.SessionEvent sequences, used by the mock transport and the tests.
 
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 import type { ComputerAccessTier } from '~/gen/harness/agent/v1/computer_use_pb'
 import { create } from '@bufbuild/protobuf'
 import { messageContent, type OutgoingAttachment } from '~/lib/session/attachments'

@@ -1,7 +1,7 @@
 // The browser mock of the import sources: the client's list as it is today, a Claude Desktop with two MCP servers and
 // a folder with files of several tools. It remembers what it imported, so scanning again marks it.
 
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 import type { ImportHandle, ImportHandlers, ImportItem, ImportReport } from './types'
 import type { ImportSourceInfo, ImportSourcesApi, SourceItem, SourceRunRequest, SourceScan } from './sources'
 

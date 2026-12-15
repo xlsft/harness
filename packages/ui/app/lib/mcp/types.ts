@@ -2,7 +2,7 @@
 // approvals, the trust rule); the xlsft`s harness server keeps the registry, OAuth and the audit log. Two implementations:
 // connect.ts (AgentService, plus the McpService calls the client forwards) and mock.ts (in memory).
 
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import type {
   InspectMcpServerResponse,

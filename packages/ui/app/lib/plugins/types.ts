@@ -1,6 +1,6 @@
 // Extensions > Plugins works on the client's PluginService. The client decides what may run; this only shows it and sends intent.
 
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 
 export type PluginStatusVM = 'active' | 'needs_approval' | 'disabled' | 'untrusted_folder' | 'blocked_by_policy' | 'changed_on_disk' | 'broken' | 'not_installed'
 

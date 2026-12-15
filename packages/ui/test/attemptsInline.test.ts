@@ -4,7 +4,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AttemptsView from '~/components/AttemptsView.vue'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 
 const states = new Map<string, unknown>()
 let wrapper: VueWrapper | undefined

@@ -1,7 +1,7 @@
 // What the artifacts catalog offers to make at the top: Page builds today, through the /artifact command in a new
 // session; the other shapes are named for what is coming, disabled until they can be built. Each has its colour, so
 // the row reads as six different things rather than six buttons, and the shapes still to come are shown in grey.
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 import type { IconName } from '~/utils/icons'
 
 export interface ArtifactPreset {

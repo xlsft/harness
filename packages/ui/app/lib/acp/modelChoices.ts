@@ -3,7 +3,7 @@
 // it in rows. An agent's model ids are its own and may equal a server model's or another agent's, so a row is
 // identified by its key: "<engine>/<id>" for an agent's model, the id for a server's.
 
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 import { AcpModelsStatus, SessionFeature, type AcpAgent, type AcpSessionState } from '~/gen/harness/agent/v1/acp_pb'
 import type { EffortName } from '~/lib/session/types'
 import type { ModelInfo } from '~~/modules/rpc/runtime/types'

@@ -1,6 +1,6 @@
 // The Scheduled screen's view of schedules. The client decides what runs and when; this only words what it reports and
 // turns the form's fields into a message.
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 import { create } from '@bufbuild/protobuf'
 import {
   ScheduleOrigin,

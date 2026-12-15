@@ -9,7 +9,7 @@
 // - PermissionRequest / Question / PlanProposed cards are resolved by the matching *Resolved event.
 
 import { BrowserSiteDecision } from '~/gen/harness/agent/v1/real_browser_pb'
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 import { goalVM, taskNodeVM } from './teamwork'
 import { SessionProposal_State } from '~/gen/harness/agent/v1/session_links_pb'
 import { EditorReview_State } from '~/gen/harness/agent/v1/ide_pb'

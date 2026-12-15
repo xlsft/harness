@@ -1,7 +1,7 @@
 // Always-on hosts (docs/design/hosts.md), as the screens see them. What a host may do is the server's to say; here are
 // only the words for it.
 
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 import type { AttemptCheckVM, SessionMovedVM, CloudEnvironmentName } from '~/lib/session/types'
 
 // The new-session menu's choice of "Cloud": the server picks a runner (docs/design/cloud-sessions.md).

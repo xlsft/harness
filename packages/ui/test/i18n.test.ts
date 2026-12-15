@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
-import { availableLocales, currentLocale, tt, useTestPack } from '../app/utils/i18n'
+import { availableLocales, currentLocale, tt, useTestPack } from '../modules/locales/runtime'
 
 afterEach(() => useTestPack(null))
 

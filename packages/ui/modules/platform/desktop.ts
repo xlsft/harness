@@ -1,4 +1,4 @@
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 import type { DeepLink } from '~/lib/deeplink'
 import { type SoundName, playSound } from '~/lib/sound'
 // The desktop shell (packages/desktop, Tauri 2). Inside it the UI gets its agent endpoint and sign-in from

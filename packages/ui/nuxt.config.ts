@@ -23,6 +23,7 @@ export default defineNuxtConfig({
     '@nuxt/eslint',
     '@nuxt/ui',
     '@nuxtjs/mdc',
+    '~~/modules/locales',
     '@pinia/nuxt'
   ],
 
