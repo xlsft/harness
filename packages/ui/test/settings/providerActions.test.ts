@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
+import type { ProviderModelView } from '~/lib/providers/types'
 import SettingsProviderHeader from '~/components/settings/provider/Header.vue'
 import SearchCard from '~/components/settings/search/Card.vue'
 import { tt } from '~~/modules/locales/runtime'
@@ -86,5 +87,40 @@ it('keeps unlisted models switchable without repeating filtered or capped discov
   await wrapper.get('[aria-label="Use remote-1"]').trigger('click')
   expect(store.addModel).toHaveBeenCalledWith('one', { upstream: 'remote-1', name: 'Model 1', contextWindow: 1024 })
   expect(store.discover).toHaveBeenCalledOnce()
+  wrapper.unmount()
+})
+
+it('keeps browser effort choices separate from provider levels and recommendations', async () => {
+  const { wrapper, store, sessions, provider, defaults, click } = mountProviderCard()
+  const model: ProviderModelView = { id: 'alpha', name: 'Alpha', upstream: 'alpha', contextWindow: 1024, efforts: ['low', 'high'], defaultEffort: 'high' }
+  sessions.models.push(model)
+  defaults.effortOf.mockReturnValue('low')
+  await wrapper.setProps({ provider: { ...provider, models: [model] } })
+  await wrapper.get('[aria-label="Use Alpha by default"]').trigger('click')
+  expect(defaults.save).toHaveBeenCalledWith('model', 'alpha')
+  const local = wrapper.get('[aria-label="Default effort for Alpha"]')
+  expect(local.get('[aria-checked=true]').text()).toBe('low')
+  await local.get('[aria-checked=false]').trigger('click')
+  expect(defaults.setEffort).toHaveBeenCalledWith('alpha', 'high')
+  expect(store.setModelEfforts).not.toHaveBeenCalled()
+
+  await click('levels')
+  const supported = wrapper.get('[role=group][aria-label="Effort levels Alpha takes"]')
+  const recommended = wrapper.get('[aria-label="Effort recommended for Alpha"]')
+  expect(recommended.get('[aria-checked=true]').text()).toBe('high')
+  const pending = Promise.withResolvers<undefined>()
+  store.setModelEfforts.mockReturnValueOnce(pending.promise)
+  await supported.findAll('[role=switch]').find(item => item.text() === 'medium')!.trigger('click')
+  expect(store.setModelEfforts).toHaveBeenLastCalledWith('alpha', ['low', 'medium', 'high'], undefined)
+  expect(recommended.get('button').attributes('disabled')).toBeDefined()
+  pending.resolve(undefined)
+  await flushPromises()
+  await recommended.get('button').trigger('click')
+  await flushPromises()
+  expect(store.setModelEfforts).toHaveBeenLastCalledWith('alpha', ['low', 'high'], 'low')
+  await click('none')
+  await flushPromises()
+  expect(store.setModelEfforts).toHaveBeenLastCalledWith('alpha', ['low', 'high'], '')
+  expect(wrapper.emitted('changed')).toHaveLength(3)
   wrapper.unmount()
 })

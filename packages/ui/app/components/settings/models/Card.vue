@@ -21,13 +21,6 @@ const isDefault = (id: string) => ((!prefs.value.engine && prefs.value.model) ||
 function toggleDefault(id: string) {
   saveDefault('model', prefs.value.model === id ? '' : id)
 }
-const catalogOf = (id: string) => sessions.models.find(x => x.id === id)
-// Effort levels from the model catalog (none until the model is in it).
-const levelsOf = (id: string) => {
-  const m = catalogOf(id)
-  return m ? modelEfforts(m) : []
-}
-
 const props = defineProps<{
   provider: ProviderView
   preset?: PresetView
@@ -45,6 +38,11 @@ const needsKey = computed<boolean>(() => !!props.preset?.fields.some(field =>
 const classifier = computed(() => p.value.group === 'classifier')
 
 // --- Models ---------------------------------------------------------------------------------------
+
+const enabledModels = computed(() => p.value.models.map((model) => {
+  const catalog = sessions.models.find(entry => entry.id === model.id)
+  return { model, levels: catalog ? modelEfforts(catalog) : [], selected: catalog && effortOf(catalog) }
+}))
 
 const MODEL_RESULT_LIMIT = 80
 const open = ref(false)
@@ -108,13 +106,14 @@ async function addManual() {
 
 // The levels a model takes, set by hand: many services do not say in their model lists. Kept from then on.
 const editingLevels = ref('')
-async function toggleLevel(m: { id: string, efforts: EffortName[] }, level: EffortName) {
-  const next = ALL_EFFORTS.filter(e => e === level ? !m.efforts.includes(e) : m.efforts.includes(e))
-  if (await run(`levels:${m.id}`, () => providersStore.setModelEfforts(m.id, next))) emit('changed')
+function toggleLevel(model: ProviderModelView, level: EffortName) {
+  const next = ALL_EFFORTS.filter(e => e === level ? !model.efforts.includes(e) : model.efforts.includes(e))
+  return saveLevels(model.id, next)
 }
-// The level recommended for new sessions, or none ('').
-async function setRecommended(m: { id: string, efforts: EffortName[] }, level: EffortName | '') {
-  if (await run(`levels:${m.id}`, () => providersStore.setModelEfforts(m.id, [...m.efforts], level))) emit('changed')
+
+// Omitting the recommendation keeps it. An empty string explicitly clears it.
+async function saveLevels(id: string, levels: EffortName[], recommendation?: EffortName | '') {
+  if (await run(`levels:${id}`, () => providersStore.setModelEfforts(id, levels, recommendation))) emit('changed')
 }
 
 const { priceDraft, priceFields, priceValid, prices } = useModelPricing(run, () => emit('changed'))
@@ -281,7 +280,7 @@ const meta = computed(() => {
           class="flex flex-col overflow-hidden border border-default"
         >
           <template
-            v-for="m in p.models"
+            v-for="{ model: m, levels, selected } in enabledModels"
             :key="m.id"
           >
             <div class="flex min-h-8 items-center gap-3 border-b border-default px-2.5 text-[12px] last:border-b-0">
@@ -290,45 +289,21 @@ const meta = computed(() => {
                 :title="m.id"
               >{{ m.name }}</span>
               <!-- One model is the default for new sessions (this browser); none set means the server's. -->
-              <button
-                type="button"
-                role="switch"
-                :aria-checked="isDefault(m.id)"
-                :aria-label="tt('Use {0} by default', [m.name])"
-                class="flex shrink-0 items-center gap-1.5 text-[11px]"
-                :class="isDefault(m.id) ? 'text-strong' : 'text-muted hover:text-strong'"
-                @click="toggleDefault(m.id)"
+              <SettingsCheckSwitch
+                :checked="isDefault(m.id)"
+                :label="tt('Use {0} by default', [m.name])"
+                class="shrink-0 text-[11px]"
+                @toggle="toggleDefault(m.id)"
               >
-                <span
-                  class="flex size-3.5 items-center justify-center border"
-                  :class="isDefault(m.id) ? 'border-accent bg-accent' : 'border-accented'"
-                ><UiIcon
-                  v-if="isDefault(m.id)"
-                  name="check"
-                  :size="10"
-                  class="text-strong"
-                /></span>
                 {{ tt('default') }}
-              </button>
-              <div
-                v-if="levelsOf(m.id).length"
-                role="radiogroup"
-                :aria-label="tt('Default effort for {0}', [m.name])"
-                class="flex gap-[2px]"
-              >
-                <button
-                  v-for="e in levelsOf(m.id)"
-                  :key="e"
-                  type="button"
-                  role="radio"
-                  :aria-checked="effortOf(catalogOf(m.id)!) === e"
-                  class="border px-1.5 py-px text-[11px]"
-                  :class="effortOf(catalogOf(m.id)!) === e ? 'border-line bg-raised text-strong' : 'border-transparent text-muted hover:text-strong'"
-                  @click="setEffort(m.id, e)"
-                >
-                  {{ e }}
-                </button>
-              </div>
+              </SettingsCheckSwitch>
+              <SettingsModelsEfforts
+                v-if="levels.length"
+                :label="tt('Default effort for {0}', [m.name])"
+                :levels="levels"
+                :selected="selected"
+                @select="setEffort(m.id, $event)"
+              />
               <span
                 v-else
                 class="text-[11px] text-dimmed"
@@ -404,59 +379,27 @@ const meta = computed(() => {
                 {{ tt('Accept') }}
               </UiButton>
             </div>
-            <div
-              v-if="editingLevels === m.id"
-              role="group"
-              :aria-label="tt('Effort levels {0} takes', [m.name])"
-              class="flex flex-wrap items-center gap-[2px] border-b border-default px-2.5 py-1 text-[11px] last:border-b-0"
-            >
-              <span class="mr-1.5 text-muted">{{ tt('Takes') }}</span>
-              <button
-                v-for="e in ALL_EFFORTS"
-                :key="e"
-                type="button"
-                role="switch"
-                :aria-checked="m.efforts.includes(e)"
+            <template v-if="editingLevels === m.id">
+              <SettingsModelsEfforts
+                :label="tt('Effort levels {0} takes', [m.name])"
+                :heading="tt('Takes')"
+                :levels="ALL_EFFORTS"
+                :selected="m.efforts"
                 :disabled="busy === `levels:${m.id}`"
-                class="border px-1.5 py-px"
-                :class="m.efforts.includes(e) ? 'border-line bg-raised text-strong' : 'border-transparent text-muted hover:text-strong'"
-                @click="toggleLevel(m, e)"
-              >
-                {{ e }}
-              </button>
-            </div>
-            <div
-              v-if="editingLevels === m.id && m.efforts.length"
-              role="radiogroup"
-              :aria-label="tt('Effort recommended for {0}', [m.name])"
-              class="flex flex-wrap items-center gap-[2px] border-b border-default px-2.5 py-1 text-[11px] last:border-b-0"
-            >
-              <span class="mr-1.5 text-muted">{{ tt('Recommended') }}</span>
-              <button
-                v-for="e in m.efforts"
-                :key="e"
-                type="button"
-                role="radio"
-                :aria-checked="m.defaultEffort === e"
+                @select="toggleLevel(m, $event)"
+              />
+              <SettingsModelsEfforts
+                v-if="m.efforts.length"
+                :label="tt('Effort recommended for {0}', [m.name])"
+                :heading="tt('Recommended')"
+                :levels="m.efforts"
+                :selected="m.defaultEffort"
                 :disabled="busy === `levels:${m.id}`"
-                class="border px-1.5 py-px"
-                :class="m.defaultEffort === e ? 'border-line bg-raised text-strong' : 'border-transparent text-muted hover:text-strong'"
-                @click="setRecommended(m, e)"
-              >
-                {{ e }}
-              </button>
-              <button
-                type="button"
-                role="radio"
-                :aria-checked="!m.defaultEffort"
-                :disabled="busy === `levels:${m.id}`"
-                class="border px-1.5 py-px"
-                :class="!m.defaultEffort ? 'border-line bg-raised text-strong' : 'border-transparent text-muted hover:text-strong'"
-                @click="setRecommended(m, '')"
-              >
-                {{ tt('none') }}
-              </button>
-            </div>
+                allow-none
+                @select="saveLevels(m.id, [...m.efforts], $event)"
+                @clear="saveLevels(m.id, [...m.efforts], '')"
+              />
+            </template>
           </template>
         </div>
 

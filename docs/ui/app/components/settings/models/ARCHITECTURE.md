@@ -54,6 +54,18 @@ The [provider store](../../../../../../packages/ui/app/stores/providers.store.ts
 
 [Acp](../../../../../../packages/ui/app/components/settings/models/Acp.vue) derives installed and available agents from the session registry. [Session options](../../../../../../packages/ui/app/lib/session/options.ts) owns model probe polling and replaces each returned agent once. Sign-in and terminal verification share one result handler. The terminal command, progress and filter stay local. See the [registry tests](../../../../../../packages/ui/test/settings/acpRegistry.test.ts).
 
+## Model defaults and effort levels
+
+[Card](../../../../../../packages/ui/app/components/settings/models/Card.vue) matches each enabled model to its session catalog entry. [CheckSwitch](../../../../../../packages/ui/app/components/settings/CheckSwitch.vue) chooses the default model. [Efforts](../../../../../../packages/ui/app/components/settings/models/Efforts.vue) renders the same compact choices for three distinct operations.
+
+| Control | Where the value comes from | What a click changes |
+| --- | --- | --- |
+| Default effort | Session catalog and [browser defaults](../../../../../../packages/ui/app/composables/session/useSessionDefaults.ts) | Sets this browser’s preferred effort for the model. |
+| Takes | Provider’s supported levels | Sends the updated levels in canonical order. The request omits the recommendation. |
+| Recommended | Provider’s current recommendation | Sends the existing levels and the selected recommendation. Choosing none sends an explicit empty recommendation. |
+
+Both provider edits share the pending state for that model and request a catalog refresh on success. The [action tests](../../../../../../packages/ui/test/settings/providerActions.test.ts) check the browser and server calls separately.
+
 ## Model token prices
 
 [useModelPricing](../../../../../../packages/ui/app/composables/settings/useModelPricing.ts) owns one draft per provider card. Its field list drives initial values, inputs and the all-blank check. An empty draft explicitly sets no price. Otherwise both input and output are required. Zero is a value, and blank cache rates remain unspecified. Saving a manual price and accepting a held proposal share the card's pending and error state. Acceptance uses the provider's proposal and discards an open draft for that model. A refused save keeps the draft for retry. Run `pnpm exec vitest run test/settings/providerPricing.test.ts`.
