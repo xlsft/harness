@@ -10,7 +10,7 @@ const props = defineProps<{
   serverOnly?: boolean
 }>()
 
-const store = useSessionStore()
+const preferences = usePreferencesStore()
 const modal = useSettingsModal()
 const access = useAccess()
 
@@ -57,7 +57,7 @@ onMounted(async () => {
   await access.load()
   try {
     if (!props.serverOnly) {
-      managed.value = (await store.transport?.getUserPreferences())?.managedPolicy ?? null
+      managed.value = (await (preferences.connected ? preferences.read() : undefined))?.managedPolicy ?? null
       policyApplies.value = managed.value?.active ?? false
     }
   } catch {

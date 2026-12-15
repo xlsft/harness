@@ -3,7 +3,7 @@
 // the user's synced settings on the harness server, so they follow them to every machine): automatic and idle compaction,
 // and the deferral of rarely used built-in tool definitions, which the organization's policy may force. Saves at once; a
 // failed save puts the toggle back.
-const store = useSessionStore()
+const preferences = usePreferencesStore()
 
 const compactIdle = ref(true)
 const autoCompact = ref('95')
@@ -19,9 +19,9 @@ function message(e: unknown) {
 }
 
 onMounted(async () => {
-  if (!store.transport) return
+  if (!preferences.connected) return
   try {
-    const p = await store.transport.getUserPreferences()
+    const p = await preferences.read()
     compactIdle.value = p.compactIdleSessions
     autoCompact.value = String(p.autoCompactPct)
     deferTools.value = p.deferBuiltinTools
@@ -48,11 +48,11 @@ const autoCompactValue = computed({
 })
 
 async function save(v: boolean) {
-  if (!store.transport) return
+  if (!preferences.connected) return
   const prev = compactIdle.value
   compactIdle.value = v
   try {
-    compactIdle.value = (await store.transport.updateUserPreferences({ compactIdleSessions: v })).compactIdleSessions
+    compactIdle.value = (await preferences.update({ compactIdleSessions: v })).compactIdleSessions
     error.value = ''
   } catch (e) {
     compactIdle.value = prev
@@ -61,11 +61,11 @@ async function save(v: boolean) {
 }
 
 async function saveAutoCompact(v: string) {
-  if (!store.transport) return
+  if (!preferences.connected) return
   const prev = autoCompact.value
   autoCompact.value = v
   try {
-    autoCompact.value = String((await store.transport.updateUserPreferences({ autoCompactPct: Number(v) })).autoCompactPct)
+    autoCompact.value = String((await preferences.update({ autoCompactPct: Number(v) })).autoCompactPct)
     error.value = ''
   } catch (e) {
     autoCompact.value = prev
@@ -74,11 +74,11 @@ async function saveAutoCompact(v: string) {
 }
 
 async function saveDefer(v: boolean) {
-  if (!store.transport || deferForced.value !== null) return
+  if (!preferences.connected || deferForced.value !== null) return
   const prev = deferTools.value
   deferTools.value = v
   try {
-    deferTools.value = (await store.transport.updateUserPreferences({ deferBuiltinTools: v })).deferBuiltinTools
+    deferTools.value = (await preferences.update({ deferBuiltinTools: v })).deferBuiltinTools
     error.value = ''
   } catch (e) {
     deferTools.value = prev

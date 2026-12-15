@@ -1,3 +1,4 @@
+import { usePreferencesStore } from '~/stores/preferences.store'
 // The desktop app's own updates: looks at start and every few hours, stays quiet unless there is one, and only touches
 // anything when the user says so. The update is downloaded and verified by the shell (src-tauri/src/update.rs); restarting
 // stops whatever runs here, so it warns first and the user can keep working and restart later.
@@ -19,12 +20,12 @@ export function useAppUpdate() {
   // A newer release the organization's maximum version holds back ('' when none), and that maximum.
   const held = useState('app-update-held', () => ({ version: '', max: '' }))
   const { runningWork } = useRunningWork()
-  const store = useSessionStore()
+  const preferences = usePreferencesStore()
 
   /** Managed maximum and release channel as the client merged them. */
   async function updatePolicy() {
     try {
-      const policy = (await store.transport?.getUserPreferences())?.managedPolicy
+      const policy = (await preferences.read())?.managedPolicy
       return { maxVersion: policy?.maxClientVersion ?? '', releaseChannel: policy?.releaseChannel || 'stable' }
     } catch {
       return { maxVersion: '', releaseChannel: 'stable' }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Settings > Sessions > Pull requests: how often a watched pull request may wake a session (UserPreferences, kept in
 // the user's synced settings). The client validates; a refused value puts the field back and says why.
-const store = useSessionStore()
+const preferences = usePreferencesStore()
 
 const wakes = ref(30)
 const contribution = ref(true)
@@ -14,9 +14,9 @@ function message(e: unknown) {
 }
 
 onMounted(async () => {
-  if (!store.transport) return
+  if (!preferences.connected) return
   try {
-    const p = await store.transport.getUserPreferences()
+    const p = await preferences.read()
     wakes.value = draft.value = p.prMonitorWakesPerHour
     contribution.value = p.contribution
     loaded.value = true
@@ -26,11 +26,11 @@ onMounted(async () => {
 })
 
 async function saveContribution(v: boolean) {
-  if (!store.transport) return
+  if (!preferences.connected) return
   const prev = contribution.value
   contribution.value = v
   try {
-    contribution.value = (await store.transport.updateUserPreferences({ contribution: v })).contribution
+    contribution.value = (await preferences.update({ contribution: v })).contribution
     error.value = ''
   } catch (e) {
     contribution.value = prev
@@ -39,9 +39,9 @@ async function saveContribution(v: boolean) {
 }
 
 async function save() {
-  if (!store.transport || draft.value === wakes.value) return
+  if (!preferences.connected || draft.value === wakes.value) return
   try {
-    wakes.value = draft.value = (await store.transport.updateUserPreferences({ prMonitorWakesPerHour: Number(draft.value) })).prMonitorWakesPerHour
+    wakes.value = draft.value = (await preferences.update({ prMonitorWakesPerHour: Number(draft.value) })).prMonitorWakesPerHour
     error.value = ''
   } catch (e) {
     draft.value = wakes.value

@@ -4,7 +4,7 @@
 // toggle back.
 type Keys = 'lspEnabled' | 'lspDiagnostics' | 'lspDiagnosticsStartServer'
 
-const store = useSessionStore()
+const preferences = usePreferencesStore()
 
 const state = ref<Record<Keys, boolean>>({ lspEnabled: true, lspDiagnostics: true, lspDiagnosticsStartServer: false })
 const loaded = ref(false)
@@ -19,9 +19,9 @@ function apply(p: Record<Keys, boolean>) {
 }
 
 onMounted(async () => {
-  if (!store.transport) return
+  if (!preferences.connected) return
   try {
-    apply(await store.transport.getUserPreferences())
+    apply(await preferences.read())
     loaded.value = true
   } catch (e) {
     error.value = message(e)
@@ -29,11 +29,11 @@ onMounted(async () => {
 })
 
 async function save(key: Keys, v: boolean) {
-  if (!store.transport) return
+  if (!preferences.connected) return
   const prev = state.value[key]
   state.value[key] = v
   try {
-    apply(await store.transport.updateUserPreferences({ [key]: v }))
+    apply(await preferences.update({ [key]: v }))
     error.value = ''
   } catch (e) {
     state.value[key] = prev

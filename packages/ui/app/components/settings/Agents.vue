@@ -2,7 +2,7 @@
 // Settings > Sessions > Agents: the limits on subagents and on best-of-N attempts (UserPreferences, kept in the user's synced
 // settings). The client validates and reads them when an agent starts; a refused value puts the field back and says why. The
 // managed policy may cap the attempts lower; the server applies that.
-const store = useSessionStore()
+const preferences = usePreferencesStore()
 
 const saved = ref({ subagentMaxDepth: 2, subagentMaxRunning: 8, workflowMaxAgents: 30, bestOfNParallel: 5, bestOfNBudgetUsd: 0 })
 const depth = ref(2)
@@ -27,9 +27,9 @@ function apply(p: { subagentMaxDepth: number, subagentMaxRunning: number, workfl
 }
 
 onMounted(async () => {
-  if (!store.transport) return
+  if (!preferences.connected) return
   try {
-    apply(await store.transport.getUserPreferences())
+    apply(await preferences.read())
     loaded.value = true
   } catch (e) {
     error.value = message(e)
@@ -37,12 +37,12 @@ onMounted(async () => {
 })
 
 async function save() {
-  if (!store.transport) return
+  if (!preferences.connected) return
   const patch = { subagentMaxDepth: Number(depth.value), subagentMaxRunning: Number(running.value), workflowMaxAgents: Number(perWorkflow.value), bestOfNParallel: Number(attemptsAtOnce.value), bestOfNBudgetUsd: Number(attemptBudget.value) }
   const before = saved.value
   if (patch.subagentMaxDepth === before.subagentMaxDepth && patch.subagentMaxRunning === before.subagentMaxRunning && patch.workflowMaxAgents === before.workflowMaxAgents && patch.bestOfNParallel === before.bestOfNParallel && patch.bestOfNBudgetUsd === before.bestOfNBudgetUsd) return
   try {
-    apply(await store.transport.updateUserPreferences(patch))
+    apply(await preferences.update(patch))
     error.value = ''
   } catch (e) {
     apply({ ...saved.value })

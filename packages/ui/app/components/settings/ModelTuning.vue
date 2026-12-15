@@ -7,6 +7,7 @@ import { slotModelOptions } from '~/lib/providers/types'
 import type { ModelTuningPreferences } from '~~/modules/rpc/runtime/types'
 
 const props = defineProps<{ providers: ProviderView[] }>()
+const preferences = usePreferencesStore()
 const store = useSessionStore()
 
 const tuning = ref<ModelTuningPreferences>({ speedTier: '', cacheTtl: '', advisorModel: '' })
@@ -30,9 +31,9 @@ const speedOptions = computed(() => SPEEDS.filter(o => !o.value || o.value === t
 const ttlOptions = computed(() => TTLS.filter(o => !o.value || o.value === tuning.value.cacheTtl || store.models.some(m => m.cacheTtls?.includes(o.value))))
 
 onMounted(async () => {
-  if (!store.transport) return
+  if (!preferences.connected) return
   try {
-    tuning.value = (await store.transport.getUserPreferences()).modelTuning
+    tuning.value = (await preferences.read()).modelTuning
     loaded.value = true
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
@@ -40,12 +41,12 @@ onMounted(async () => {
 })
 
 async function save(patch: Partial<ModelTuningPreferences>) {
-  if (!store.transport) return
+  if (!preferences.connected) return
   const before = tuning.value
   tuning.value = { ...before, ...patch }
   error.value = ''
   try {
-    tuning.value = (await store.transport.updateUserPreferences({ modelTuning: tuning.value })).modelTuning
+    tuning.value = (await preferences.update({ modelTuning: tuning.value })).modelTuning
   } catch (e) {
     tuning.value = before
     error.value = e instanceof Error ? e.message : String(e)
