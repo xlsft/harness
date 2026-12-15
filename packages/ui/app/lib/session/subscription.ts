@@ -1,5 +1,5 @@
 import type { SessionEvent } from '~/gen/harness/agent/v1/agent_pb'
-import type { SessionTransport } from '~~/modules/rpc/runtime/types'
+import type { SessionTransport, SubscribeHandlers } from '~~/modules/rpc/runtime/types'
 import { getLifecycle, type SessionOwner } from './lifecycle'
 import { EventPacer, isPacedEvent } from './pacing'
 import { reduce } from './reducer'
@@ -70,16 +70,20 @@ export function subscribeSession(owner: SessionOwner & {
     return true
   }
 
+  let stopped = false
+  let stop: (() => void) | undefined
   function unsubscribe(replaced?: boolean) {
+    if (stopped) return
+    stopped = true
     if (replaced) phase = 'closed'
     drain()
     // Publishing a replay can replace the snapshot, so capture its identity after draining.
     if (!replaced) phase = { trimmed: replay.state }
     lifecycle.clearWatchdog(id)
-    stop()
+    stop?.()
   }
 
-  const stop = owner.transport.subscribe(id, state.lastSeq, {
+  const handlers: SubscribeHandlers = {
     onControl(control) {
       if (phase !== 'open') return
       pacing.flush()
@@ -102,7 +106,15 @@ export function subscribeSession(owner: SessionOwner & {
     onError(error) {
       if (finish()) actions.onError(error)
     }
-  })
-  // Snapshot transports may finish synchronously, before subscribe returns.
-  if (phase === 'open') owner.unsubscribers[id] = unsubscribe
+  }
+
+  // A synchronous control frame can replace this stream before its stop handle arrives.
+  owner.unsubscribers[id] = unsubscribe
+  try {
+    stop = owner.transport.subscribe(id, state.lastSeq, handlers)
+  } catch (error) {
+    finish()
+    throw error
+  }
+  if (stopped) stop()
 }

@@ -228,6 +228,23 @@ describe('subscription boundaries', () => {
     store.$dispose()
   })
 
+  it('keeps the replacement when a transport reports a new log before returning its stop handle', () => {
+    const { store, client } = setup()
+    s(store).logId = 'previous'
+    const stop = vi.fn()
+    vi.spyOn(client, 'subscribe').mockImplementationOnce((_id, _after, handlers) => {
+      handlers.onControl?.({ logId: 'replacement' })
+      return stop
+    })
+
+    store.open(ID)
+    expect(stop).toHaveBeenCalledTimes(1)
+    expect(client.last.closed).toBe(false)
+    store.$dispose()
+    expect(client.last.closed).toBe(true)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('drains paced events before choosing the retry cursor', () => {
     const { store, client } = setup()
     store.open(ID)
