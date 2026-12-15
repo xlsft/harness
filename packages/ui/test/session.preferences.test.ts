@@ -56,3 +56,76 @@ it('allows retry after a failed first read without signaling a loaded theme', as
   expect(store.deviceSettingsLoaded).toBe(true)
   store.$dispose()
 })
+
+it('preserves the saved settings when an older event refresh arrives last', async () => {
+  const { store, client } = setup()
+  await store.refreshDeviceSettings()
+  const before = store.deviceSettings
+  const read = Promise.withResolvers<typeof before>()
+  vi.spyOn(client, 'getDeviceSettings').mockReturnValueOnce(read.promise)
+  const pending = store.refreshDeviceSettings()
+  await store.updateDeviceSettings({ notifications: false })
+  read.resolve(before)
+  await pending
+  expect(store.deviceSettings.notifications).toBe(false)
+  store.$dispose()
+})
+
+it('does not publish an older save after the next client snapshot', async () => {
+  const { store, client } = setup()
+  const save = Promise.withResolvers<typeof store.deviceSettings>()
+  vi.spyOn(client, 'updateDeviceSettings').mockReturnValueOnce(save.promise)
+  const pending = store.updateDeviceSettings({ theme: 'system' })
+  await client.updateDeviceSettings({ theme: 'dark' })
+  await store.refreshDeviceSettings()
+  save.resolve({ ...store.deviceSettings, theme: 'system' })
+  await pending
+  expect(store.deviceSettings.theme).toBe('dark')
+  store.$dispose()
+})
+
+it.each(['replace', 'dispose'])('drops a pending first read on %s', async (action) => {
+  const { store, client } = setup()
+  await client.updateDeviceSettings({ theme: 'light' })
+  const pending = store.refreshDeviceSettings()
+  if (action === 'replace') store.transport = new MockTransport({ tick: 0 })
+  else store.$dispose()
+  await pending
+  expect(store.deviceSettingsLoaded).toBe(false)
+  expect(store.deviceSettings.theme).toBe('')
+  if (action === 'replace') store.$dispose()
+})
+
+it('restores the remote start switch when the client refuses the change', async () => {
+  const { store, client } = setup()
+  vi.spyOn(client, 'updateDeviceSettings').mockRejectedValueOnce(new Error('refused'))
+  await expect(store.updateDeviceSettings({ allowRemoteStarts: true })).rejects.toThrow('refused')
+  expect(store.deviceSettings.allowRemoteStarts).toBe(false)
+  store.$dispose()
+})
+
+it('does not undo a later successful change when a previous request fails', async () => {
+  const { store, client } = setup()
+  const save = Promise.withResolvers<typeof store.deviceSettings>()
+  vi.spyOn(client, 'updateDeviceSettings').mockReturnValueOnce(save.promise)
+  const pending = store.updateDeviceSettings({ allowRemoteStarts: true })
+  await store.updateDeviceSettings({ allowRemoteStarts: false })
+  await store.updateDeviceSettings({ allowRemoteStarts: true })
+  save.reject(new Error('refused'))
+  await expect(pending).rejects.toThrow('refused')
+  expect(store.deviceSettings.allowRemoteStarts).toBe(true)
+  store.$dispose()
+})
+
+it('finishes the initial read without reverting a newer save', async () => {
+  const { store, client } = setup()
+  const read = Promise.withResolvers<typeof store.deviceSettings>()
+  vi.spyOn(client, 'getDeviceSettings').mockReturnValueOnce(read.promise)
+  const older = store.refreshDeviceSettings()
+  await store.updateDeviceSettings({ theme: 'dark' })
+  read.resolve({ ...store.deviceSettings, theme: '' })
+  await older
+  expect(store.deviceSettings.theme).toBe('dark')
+  expect(store.deviceSettingsLoaded).toBe(true)
+  store.$dispose()
+})
