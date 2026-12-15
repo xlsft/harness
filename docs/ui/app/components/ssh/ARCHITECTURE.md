@@ -15,3 +15,7 @@
 Dismissal aborts the dialog lifetime immediately. Waiting for the closing animation to finish would allow a pending verification to start a connection. A late ready response must also leave the current window unchanged. [HostBar](../../../../../packages/ui/app/components/ssh/HostBar.vue) displays connection loss and offers a return to the local client.
 
 Run `pnpm exec vitest run test/ssh.store.test.ts test/sshConnectModal.test.ts test/ssh.test.ts test/sessionCreateMenus.test.ts` from the UI package. The fixtures exercise delayed checks, late connection completion, normal entry and replacement of the local client.
+
+## Tunnel health
+
+The SSH store watches the active host. It clears the interval on host replacement or store disposal, so showing two host bars cannot start two pollers. A result applies only to the same host object and cannot replace a newer successful check. A failed local request leaves the last known tunnel state intact. To reproduce the ordering case, resolve the second check with an empty list before resolving the first with the host present. The warning must remain visible.

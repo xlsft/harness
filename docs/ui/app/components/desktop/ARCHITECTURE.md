@@ -9,3 +9,9 @@
 The form owns the pending state, verification code and login listener. It stops the previous listener before another attempt and on unmount. After login, [app startup](../../../../../packages/ui/app/app.vue) obtains the sidecar endpoint, connects the session store and starts [endpoint monitoring](../../../modules/platform/ARCHITECTURE.md).
 
 Run `pnpm exec vitest run test/desktopSignIn.test.ts test/sidecarMonitor.test.ts` from the UI package. In the shell, check sign-in after switching accounts and recovery after a sidecar restart.
+
+## Application lifetime
+
+[useDesktopStartup](../../../../../packages/ui/app/composables/platform/useDesktopStartup.ts) returns early outside the native shell. A signed-out response displays the form. A signed-in response populates the account, obtains the endpoint and awaits the session connection before starting monitoring and deep links. Only one connection attempt may run at once.
+
+Disposing the root stops [update checks](../../../../../packages/ui/app/composables/platform/useAppUpdate.ts) and the quit guard. A late guard registration immediately releases its handle. Check delayed registration, retry and unmount in `test/desktopStartup.test.ts`.
