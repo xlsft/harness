@@ -1,5 +1,4 @@
-import { ref, watch } from 'vue'
-import { useCopyText } from '~/composables/platform/useCopyText'
+import { useCopyFeedback } from '~/composables/platform/useCopyText'
 import { isDesktop, openExternal, openWithDefaultApp } from '~~/modules/platform/desktop'
 import { useSettingsAction } from './useSettingsAction'
 
@@ -10,31 +9,19 @@ const COPY_FEEDBACK_MS = 1500
  */
 export function useAboutActions() {
   const device = useDeviceStore()
-  const copyText = useCopyText()
+  const { copied, copy: copyCommands } = useCopyFeedback(COPY_FEEDBACK_MS)
+  const { copied: diagCopied, copy: copyReport } = useCopyFeedback(COPY_FEEDBACK_MS)
   const { run, error } = useSettingsAction()
 
-  const copied = ref<boolean>(false)
-  const diagCopied = ref<boolean>(false)
-  for (const feedback of [copied, diagCopied]) {
-    watch(feedback, (shown, _, onCleanup) => {
-      if (!shown) return
-      const timer = setTimeout(() => (feedback.value = false), COPY_FEEDBACK_MS)
-      onCleanup(() => clearTimeout(timer))
-    })
-  }
-
   const methods = {
-    async copyCommands(commands: string) {
-      copied.value = false
-      copied.value = await copyText(commands)
-    },
+    copyCommands,
     diagnostics(action: 'copy' | 'logs') {
       error.value = ''
       if (action === 'copy') diagCopied.value = false
       return run(async () => {
         const report = await device.getDiagnostics()
         if (action === 'logs') return openWithDefaultApp(report.logsDir)
-        diagCopied.value = await copyText(report.text)
+        await copyReport(report.text)
       })
     }
   }
