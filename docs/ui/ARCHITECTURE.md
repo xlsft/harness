@@ -1,5 +1,9 @@
 # Harness UI architecture
 
+[Explore dependencies offline](dependencies.html) · [Find the owner](#find-the-owner) · [Full dependency tree](#full-dependency-tree) · [Refresh the graph](#refresh-the-dependency-tree)
+
+Open `docs/ui/dependencies.html` locally in a browser, or download the raw HTML file from GitHub first. Search for a path such as `app/components/app/Sidebar.vue`. The left column shows its consumers and the right column shows what it uses. Select a neighbor to recenter, filter by edge kind or follow the shortest path from Nuxt. Browser Back retraces your steps. All data is embedded.
+
 Start with the feature that owns the interaction. Its guide links the view to the composable, store and regression tests. The [development guide](../../packages/ui/README.md#development) covers running Nuxt and selecting a transport.
 
 ![UI dependencies from pages and components through composables and stores to platform adapters and RPC](architecture.svg)
@@ -31,7 +35,7 @@ A form owns its editable draft. A composable owns resources tied to a mounted fe
 
 ## Refresh the dependency tree
 
-Run these commands from `packages/ui` after adding a page, changing a component name or moving imports. Nuxt supplies the component and auto-import registries. The generator replaces only the appendix below the marker. Keep hand-written explanations above it.
+Run these commands from `packages/ui` after adding a page, changing a component name or moving imports. Nuxt supplies the component and auto-import registries. The generator updates the appendix below the marker and the embedded graph data in the HTML explorer. Keep hand-written explanations above it.
 
 ```sh
 pnpm exec nuxt prepare

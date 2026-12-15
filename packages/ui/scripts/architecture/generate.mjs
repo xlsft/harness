@@ -14,3 +14,20 @@ if (process.argv.includes('--check')) {
 } else {
   writeFileSync(guide, next)
 }
+
+const explorer = new URL('dependencies.html', guide)
+const html = readFileSync(explorer, 'utf8')
+const data = Object.fromEntries([...graph.keys()].sort().map((file) => {
+  const edges = graph.get(file)
+  const links = [...edges.keys()].sort().map(target => [target, [...edges.get(target)].sort()])
+  return [file, Object.fromEntries(links)]
+}))
+const json = JSON.stringify(data).replaceAll('<', '\\u003c')
+const slot = /(<script id="data" type="application\/json">\n)[\s\S]*?(\n<\/script>)/
+if (!slot.test(html)) throw new Error('Missing dependency explorer data block')
+const updated = html.replace(slot, (_, start, end) => start + json + end)
+if (process.argv.includes('--check')) {
+  if (html !== updated) throw new Error('Refresh the dependency explorer with node scripts/architecture/generate.mjs')
+} else {
+  writeFileSync(explorer, updated)
+}
