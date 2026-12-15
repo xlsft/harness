@@ -333,7 +333,11 @@ function interactions(c) {
     ['Global search · change servers', 'Search modal keeps the query', 'useSearchResults', 'Retire each previous result group', 'Search store', 'Read files now and debounce other hits', 'Results', 'Bind files to the selected local session'],
     ['Knowledge · import a file', 'Select text for a new document', 'useKnowledgeEditor', 'Bind the read to the current draft', 'Local file', 'Decode the last selection as UTF-8', 'Document save', 'Refresh without closing a newer draft'],
     ['Profile · replace avatar', 'Select an image for the signed-in user', 'Submission lock', 'Serialize removal and upload', 'Avatar conversion', 'Check the original connection version', 'Account store', 'Update only the original account'],
-    ['Model defaults · edit a role', 'Choose a server model', 'Slots editor', 'Preserve the hidden plan role', 'Providers store', 'Write the selection once', 'Device store', 'Refresh models before unlocking']
+    ['Model defaults · edit a role', 'Choose a server model', 'Slots editor', 'Preserve the hidden plan role', 'Providers store', 'Write the selection once', 'Device store', 'Refresh models before unlocking'],
+    ['Session · permission modes', 'Session startup and policy changes', 'Session protocol', 'Map names to generated enum values', 'Policy and options', 'Share the same conversion table', 'Event reducer', 'Decode changes for the transcript'],
+    ['Cloud · display worker state', 'Host service and session snapshots', 'Session protocol', 'Translate shared environment states', 'Hosts and session views', 'Use the same cloud labels', 'Unknown state', 'Leave local environments unlabeled'],
+    ['Settings · save group quotas', 'Keep the draft in the quota editor', 'Groups', 'Submit only the selected role or group', 'Enterprise store', 'Write limits before refreshing', 'Quota editor', 'Retain the initial draft after rejection'],
+    ['Panel · open fullscreen', 'Pane host requests Back navigation', 'PageHeader', 'Apply the drag region and window inset', 'UI kit', 'Render the accessible action', 'Pane host', 'Own exit and Escape handling']
   ]
   const start = 2362
   const step = 129
