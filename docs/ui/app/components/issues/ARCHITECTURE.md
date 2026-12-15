@@ -57,3 +57,5 @@ The command trims the submitted snapshot. On success it clears only an unchanged
 ## External commands
 
 Board keys, tracker actions and pull request buttons use the shared opener. Keys without a tracker URL remain text. See [external destinations](../app/ARCHITECTURE.md#external-destinations) for the host behavior.
+
+An immediate refresh after a card edit consumes the pending filter change and cancels its timer. The next search edit schedules a fresh delay. Closing the workspace also cancels the timer.

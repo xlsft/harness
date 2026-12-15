@@ -36,7 +36,8 @@ async function setup(mode: 'list' | 'board' = 'list') {
         UiSelect: { template: `<button @click="$emit('update:modelValue', '${project.id}')" />` },
         UiInput: { props: ['modelValue'], template: `<input :value="modelValue" @input="$emit('update:modelValue', $event.target.value)">` },
         UiButton: true, UiToggle: true, UiEmpty: true, UiNotice: { template: '<div role="alert"><slot /></div>' },
-        AppExternalLink: true, IssuesDetail: true, IssuesProjectForm: true, IssuesBoardForm: true
+        AppExternalLink: true, IssuesProjectForm: true, IssuesBoardForm: true,
+        IssuesDetail: { template: `<button aria-label="Update issue" @click="$emit('changed')" />` }
       }
     }
   })
@@ -64,6 +65,30 @@ it('loads one issue list after project selection and debounces later filter edit
   expect(list).not.toHaveBeenCalled()
   await vi.advanceTimersByTimeAsync(1)
   expect(list).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ projectId: project.id, query: 'new' }))
+})
+
+it('consumes a pending search when a card change refreshes the list immediately', async () => {
+  const { wrapper, list } = await setup()
+  await wrapper.findAll('button').find(button => button.text().includes('DEMO-7'))!.trigger('click')
+  const input = wrapper.get('input[aria-label="Search issues"]')
+  await input.setValue('signing')
+  await vi.advanceTimersByTimeAsync(100)
+  await wrapper.get('[aria-label="Update issue"]').trigger('click')
+  expect(list).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ query: 'signing' }))
+  await vi.advanceTimersByTimeAsync(200)
+  expect(list).toHaveBeenCalledOnce()
+  await input.setValue('next')
+  await vi.advanceTimersByTimeAsync(200)
+  expect(list).toHaveBeenCalledTimes(2)
+  expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ query: 'next' }))
+})
+
+it('cancels a pending search on unmount', async () => {
+  const { wrapper, list } = await setup()
+  await wrapper.get('input[aria-label="Search issues"]').setValue('pending')
+  wrapper.unmount()
+  await vi.advanceTimersByTimeAsync(200)
+  expect(list).not.toHaveBeenCalled()
 })
 
 it('applies a saved view once even when its boards arrive after the debounce interval', async () => {

@@ -26,6 +26,7 @@ export function useIssueList(context: {
   act: (action: () => Promise<unknown>) => Promise<void>
 }) {
   const issues = useIssuesStore()
+  let timer: ReturnType<typeof setTimeout> | undefined
   const mode = ref<'board' | 'list'>('board')
   const fields = ref<ReturnType<typeof resolveFields>>(resolveFields())
   const filter = computed<CardFilterInit>(() => {
@@ -40,7 +41,14 @@ export function useIssueList(context: {
     }
   })
 
+  function cancelSearch() {
+    clearTimeout(timer)
+    timer = undefined
+  }
+
   function loadList() {
+    // A card change already refreshes the current filter before its debounce can fire.
+    cancelSearch()
     return issues.loadList(mode.value === 'list' ? filter.value : undefined)
   }
 
@@ -66,8 +74,8 @@ export function useIssueList(context: {
       void context.act(loadList)
       return
     }
-    const timer = setTimeout(() => context.act(loadList), ISSUE_FILTER_DELAY_MS)
-    cleanup(() => clearTimeout(timer))
+    timer = setTimeout(() => context.act(loadList), ISSUE_FILTER_DELAY_MS)
+    cleanup(cancelSearch)
   })
 
   return { mode, fields, filter, loadList, applyView, removeView }
