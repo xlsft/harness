@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 
@@ -14,6 +15,7 @@ const recovery = ref<string[]>([])
 const code = ref('')
 const manage = ref<'' | 'disable' | 'regenerate'>('')
 const { error, run } = useSettingsAction()
+const { pending, run: submitOnce } = useSubmissionLock()
 
 const load = () => run(async () => {
   status.value = await enterpriseStore.mfaStatus()
@@ -113,13 +115,15 @@ async function submit() {
         <UiButton
           v-if="!status.enabled"
           size="sm"
-          @click="start"
+          :disabled="pending"
+          @click="submitOnce(start)"
         >
           {{ tt('Turn on') }}
         </UiButton>
         <template v-else>
           <UiButton
             size="sm"
+            :disabled="pending"
             @click="manage = manage === 'regenerate' ? '' : 'regenerate'"
           >
             {{ tt('New recovery codes') }}
@@ -128,6 +132,7 @@ async function submit() {
             v-if="!status.required"
             size="sm"
             tone="danger"
+            :disabled="pending"
             @click="manage = manage === 'disable' ? '' : 'disable'"
           >
             {{ tt('Turn off') }}
@@ -139,7 +144,7 @@ async function submit() {
       v-if="enrollment || (status && manage)"
       :class="enrollment ? 'flex flex-col gap-3 border border-default p-3' : 'mt-2'"
       :aria-label="enrollment ? tt('Set up an authenticator') : undefined"
-      @submit.prevent="submit"
+      @submit.prevent="submitOnce(submit)"
     >
       <template v-if="enrollment">
         <span class="text-[12px] text-toned">{{ tt('Scan this with your authenticator app, or type the key into it. Then enter the code it shows.') }}</span>
@@ -156,6 +161,7 @@ async function submit() {
         <UiInput
           v-model="code"
           :inputmode="enrollment ? 'numeric' : undefined"
+          :disabled="pending"
           autocomplete="one-time-code"
           :aria-label="fields.label"
           :placeholder="fields.placeholder"
@@ -165,6 +171,7 @@ async function submit() {
         />
         <UiButton
           size="sm"
+          :disabled="pending"
           type="submit"
           :variant="enrollment ? 'primary' : 'outline'"
           :tone="manage === 'disable' ? 'danger' : 'default'"
@@ -176,6 +183,7 @@ async function submit() {
           size="sm"
           variant="ghost"
           tone="muted"
+          :disabled="pending"
           @click="enrollment = null"
         >
           {{ tt('Cancel') }}

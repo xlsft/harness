@@ -37,3 +37,5 @@ Changing the report range or scope supersedes earlier report reads. Only the lat
 ## Concurrent profile readers
 
 The [account store](../../../../../packages/ui/app/stores/account.store.ts) shares outstanding profile loads across readers. Opening the profile can force a refresh. Editing or changing connection invalidates a pending read, and only the current revision may publish a result. See the [profile tests](../../../../../packages/ui/test/account.store.test.ts).
+
+Authenticator enrollment, recovery code replacement and deactivation share the same submission lock. Until the result and status refresh arrive, the editor disables changes to the code and the selected operation. A rejected code stays editable. The [MFA test](../../../../../packages/ui/test/settings/accountMfa.test.ts) submits twice before the first response.
