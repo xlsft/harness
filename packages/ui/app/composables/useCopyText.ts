@@ -1,8 +1,11 @@
+import type { ToastProps } from '@nuxt/ui'
+
 /**
  * Copy text without exposing clipboard contents in failure notifications.
+ * @param successStyle Optional color for successful notifications only.
  * @returns A copy action with an optional success message.
  */
-export function useCopyText() {
+export function useCopyText(successStyle: Pick<ToastProps, 'color'> = {}) {
   const toast = useToast()
 
   return async (text: string, success?: string): Promise<boolean> => {
@@ -16,7 +19,7 @@ export function useCopyText() {
       })
       return false
     }
-    if (success) toast.add({ title: success })
+    if (success) toast.add({ ...successStyle, title: success })
     return true
   }
 }

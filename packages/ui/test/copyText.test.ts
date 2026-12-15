@@ -38,3 +38,13 @@ it('handles contexts without clipboard access', async () => {
   expect(await useCopyText()('secret')).toBe(false)
   expect(add).toHaveBeenCalledOnce()
 })
+
+it('applies the requested color only to successful notifications', async () => {
+  const copy = useCopyText({ color: 'neutral' })
+  await copy('message', 'Copied')
+  expect(add).toHaveBeenCalledWith({ color: 'neutral', title: 'Copied' })
+  writeText.mockRejectedValueOnce(new Error('denied'))
+  expect(await copy('message', 'Copied')).toBe(false)
+  expect(add).toHaveBeenCalledTimes(2)
+  expect(add).toHaveBeenLastCalledWith(expect.objectContaining({ color: 'error' }))
+})

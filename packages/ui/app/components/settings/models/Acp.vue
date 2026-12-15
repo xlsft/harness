@@ -12,7 +12,7 @@ import { formatPercent, formatResetIn } from '~/lib/limits/format'
 const acpStore = useAcpStore()
 const store = useSessionStore()
 const toast = useToast()
-const copyText = useCopyText()
+const copyText = useCopyText({ color: 'neutral' })
 const list = ref<AcpAgentList>({ agents: [], registryFetchedAt: '', registryError: '', runtimes: [], sessionSwitchRefusal: '' })
 const loading = ref(true)
 const error = ref('')
@@ -97,10 +97,6 @@ async function verify(a: AcpAgent) {
   } catch (e) {
     error.value = errorText(e)
   }
-}
-async function copy(text: string) {
-  if (!await copyText(text)) return
-  toast.add({ title: tt('Command copied'), color: 'neutral' })
 }
 
 const icon = (a: AcpAgent) => a.iconSvg ? `url("data:image/svg+xml;utf8,${encodeURIComponent(a.iconSvg)}")` : ''
@@ -261,7 +257,7 @@ function resets(at: string) {
                   label="Copy command"
                   :size="26"
                   :icon-size="12"
-                  @click="copy(pendingLogin.line)"
+                  @click="copyText(pendingLogin.line, tt('Command copied'))"
                 />
               </code>
             </template>
