@@ -170,11 +170,12 @@ const facts = computed(() => {
             </div>
             <label class="flex flex-col gap-1 text-[12px] text-muted">
               {{ tt('First message there (optional)') }}
-              <textarea
+              <UiTextarea
                 v-model="message"
                 :aria-label="tt('First message there (optional)')"
                 rows="3"
-                class="resize-y border border-line bg-transparent px-2 py-1 text-[12.5px] text-strong outline-none focus:border-accent"
+                variant="plain"
+                size="sm"
               />
             </label>
             <div class="flex items-center gap-2 text-[12px] text-muted">

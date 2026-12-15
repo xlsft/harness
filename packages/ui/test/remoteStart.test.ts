@@ -7,6 +7,7 @@ import type { FolderView, MachineView, RemoteApi } from '~/lib/remote/types'
 import { tt } from '~~/modules/locales/runtime'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
 import UiSelect from '~~/modules/ui/components/form/select/Select.vue'
+import UiTextarea from '~~/modules/ui/components/form/textarea/Textarea.vue'
 
 enableAutoUnmount(afterEach)
 afterEach(() => vi.unstubAllGlobals())
@@ -27,7 +28,7 @@ async function mountStart() {
   const wrapper = mount(RemoteStart, {
     global: {
       mocks: { tt },
-      components: { UiButton, UiSelect },
+      components: { UiButton, UiSelect, UiTextarea },
       stubs: {
         UiIcon: true, UiIconButton: true,
         UPopover: { template: '<div><slot /><slot name="content" /></div>' }

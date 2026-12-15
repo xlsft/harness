@@ -150,12 +150,13 @@ async function start() {
           :aria-label="tt('Mode')"
         />
       </label>
-      <textarea
+      <UiTextarea
         v-model="message"
         :aria-label="tt('What should it do?')"
         :placeholder="tt('What should it do?')"
         rows="3"
-        class="resize-y border border-line bg-transparent px-2 py-1.5 text-[12.5px] text-strong outline-none focus:border-accent"
+        variant="plain"
+        size="sm"
       />
     </template>
 
