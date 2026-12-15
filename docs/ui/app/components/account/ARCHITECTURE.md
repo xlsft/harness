@@ -33,3 +33,7 @@ Changing the report range or scope supersedes earlier report reads. Only the lat
 ## Authenticator codes
 
 [Mfa](../../../../../packages/ui/app/components/settings/account/Mfa.vue) uses one code form for enrollment, replacing recovery codes and disabling two-factor sign-in. Enrollment alone displays the QR code and requests a numeric keyboard. Disabling also accepts recovery codes. The action captures the selected operation and trims the code on submit. A refusal keeps the form open for retry. A successful write clears the field and reloads status once. [The form test](../../../../../packages/ui/test/settings/accountMfa.test.ts) exercises each operation and a rejected enrollment.
+
+## Concurrent profile readers
+
+The [account store](../../../../../packages/ui/app/stores/account.store.ts) shares outstanding profile loads across readers. Opening the profile can force a refresh. Editing or changing connection invalidates a pending read, and only the current revision may publish a result. See the [profile tests](../../../../../packages/ui/test/account.store.test.ts).

@@ -12,6 +12,21 @@ describe('account profile', () => {
     useSessionStore().transport = markRaw(new MockTransport())
   })
 
+  it('shares concurrent profile loads and lets a forced refresh replace them', async () => {
+    const account = useAccountStore()
+    const api = useSessionStore().transport!.account()
+    const before = await api.me()
+    const delayed = Promise.withResolvers<AccountProfile>()
+    const me = vi.spyOn(api, 'me').mockReturnValueOnce(delayed.promise).mockResolvedValue({ ...before, name: 'New' })
+    const readers = [account.load(), account.load()]
+    await account.load({ force: true })
+    delayed.resolve(before)
+    await Promise.all(readers)
+    await account.load()
+    expect(me).toHaveBeenCalledTimes(2)
+    expect(account.profile?.name).toBe('New')
+  })
+
   it('ignores a stale profile read after an edit succeeds', async () => {
     const account = useAccountStore()
     const api = useSessionStore().transport!.account()
