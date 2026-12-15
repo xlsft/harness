@@ -12,7 +12,7 @@ const props = defineProps<{
   query: string
   loading: boolean
 }>()
-const emit = defineEmits<{ add: [DiscoverItem], open: [DiscoverItem], category: [string], section: [string], more: [cursor: string, key: string], refresh: [] }>()
+const emit = defineEmits<{ add: [DiscoverItem], open: [DiscoverItem], category: [string], section: [string], refresh: [] }>()
 
 const allCategories = ref(false)
 const CATEGORY_ROWS = 9
@@ -23,12 +23,21 @@ const categories = computed(() => {
 const showCategories = computed(() => !props.section && !props.category && !props.query && props.type !== 'connectors')
 const nothing = computed(() => !props.loading && props.data && !props.data.sections.length && !props.data.featured)
 const fetched = computed(() => shortDate(props.data?.registryFetchedAt ?? ''))
-const more = ref('')
+const store = useExtensionsStore()
+const state = ref<{ more?: string, failed?: string }>({})
 
 async function loadMore(cursor: string, key: string) {
-  more.value = key
-  emit('more', cursor, key)
-  more.value = ''
+  if (state.value.more) return
+  const data = props.data
+  state.value.more = key
+  state.value.failed = undefined
+  try {
+    await store.loadMore(cursor, key)
+  } catch {
+    if (data === props.data) state.value.failed = key
+  } finally {
+    state.value.more = undefined
+  }
 }
 </script>
 
@@ -151,10 +160,19 @@ async function loadMore(cursor: string, key: string) {
       >
         <UiButton
           size="sm"
-          :disabled="more === s.key"
+          :disabled="!!state.more"
+          :aria-busy="state.more === s.key"
           @click="loadMore(s.nextCursor, s.key)"
         >
-          {{ tt('Show more') }}
+          <template v-if="state.more === s.key">
+            {{ tt('Loading…') }}
+          </template>
+          <template v-else-if="state.failed === s.key">
+            {{ tt('Try again') }}
+          </template>
+          <template v-else>
+            {{ tt('Show more') }}
+          </template>
         </UiButton>
       </div>
     </section>

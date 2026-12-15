@@ -1,3 +1,4 @@
+import type { SlashTarget } from '~/lib/session/slashCommands'
 import { defineStore } from 'pinia'
 import { computed, shallowRef, watch } from 'vue'
 import type { DiscoverExtensionsResponse, DiscoverQuery, ExtensionPluginsVM, ExtensionsApi, ExtensionType, ListExtensionConnectorsResponse, ListExtensionSkillsResponse } from '~/lib/extensions/types'
@@ -7,7 +8,7 @@ import type { McpApi } from '~/lib/mcp/types'
 /** Owns the extension catalog, marketplace actions and connector permissions for the current client. */
 export const useExtensionsStore = defineStore('extensions', () => {
   const session = useSessionStore()
-  const state = { version: 0 }
+  const state: { version: number, query?: DiscoverQuery } = { version: 0 }
   const skills = shallowRef<ListExtensionSkillsResponse>()
   const plugins = shallowRef<ExtensionPluginsVM>()
   const connectors = shallowRef<ListExtensionConnectorsResponse>()
@@ -21,8 +22,13 @@ export const useExtensionsStore = defineStore('extensions', () => {
   }
 
   const methods = {
+    getPane: (...args: Parameters<PluginsApi['getPane']>) => client().plugins().getPane(...args),
+    callUi: (...args: Parameters<PluginsApi['callUi']>) => client().plugins().callUi(...args),
+    listUi: (id: string) => client().plugins().listUi(id),
+    listSlashCommands: (target: SlashTarget) => client().listSlashCommands(target),
     clear() {
       state.version++
+      state.query = undefined
       skills.value = undefined
       plugins.value = undefined
       connectors.value = undefined
@@ -30,10 +36,13 @@ export const useExtensionsStore = defineStore('extensions', () => {
     },
     async load(type: ExtensionType, folder: string, query?: DiscoverQuery) {
       const version = ++state.version
+      state.query = undefined
       const api = client().extensions()
       if (query) {
         const result = await api.discover({ ...query, cwd: folder })
-        if (version === state.version) discover.value = result
+        if (version !== state.version) return
+        state.query = { ...query, refresh: undefined, cwd: folder }
+        discover.value = result
         return
       }
       if (type === 'skills') {
@@ -49,12 +58,14 @@ export const useExtensionsStore = defineStore('extensions', () => {
       const result = await api.connectors(folder)
       if (version === state.version) connectors.value = result
     },
-    async loadMore(query: DiscoverQuery) {
+    async loadMore(cursor: string, key: string) {
+      if (!state.query) return
+      const query = { ...state.query, section: key, cursor }
       const version = state.version
       const section = discover.value?.sections.find(item => item.key === query.section)
       if (!section || !query.cursor || section.nextCursor !== query.cursor) return
       const result = await client().extensions().discover(query)
-      if (version !== state.version || !discover.value || section.nextCursor !== query.cursor) return
+      if (version !== state.version || !discover.value?.sections.includes(section)) return
       const next = result.sections.find(item => item.key === query.section)
       const items = [...section.items, ...(next?.items ?? [])]
       discover.value = {

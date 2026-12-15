@@ -87,8 +87,8 @@ watch([sort, () => filter.source, () => filter.connectorType, () => filter.hideI
 // Search in Discover goes to the client, which asks its sources: not on every key.
 let typing: ReturnType<typeof setTimeout> | undefined
 watch(query, () => {
-  if (view.value !== 'discover') return
   clearTimeout(typing)
+  if (view.value !== 'discover') return
   typing = setTimeout(() => load({ quiet: true }), 250)
 })
 onBeforeUnmount(() => {
@@ -243,15 +243,6 @@ function openMarketplace(m: ExtensionMarketplace) {
   detail.value = { kind: 'marketplace', market: m }
 }
 
-async function moreFromSection(cursor: string, key: string) {
-  const n = asked
-  try {
-    await store.loadMore({ kind: KINDS[type.value], query: query.value, category: filter.category, section: key, source: filter.source, connectorType: filter.connectorType, hideInstalled: filter.hideInstalled === 'yes', sort: sort.value, cursor, cwd: cwd.value })
-  } catch (e) {
-    if (n === asked) error.value = message(e)
-  }
-}
-
 function afterChange() {
   void load({ quiet: true })
 }
@@ -376,7 +367,6 @@ function added(said: string) {
         @open="detail = { kind: 'discover', item: $event }"
         @category="filter.category = $event"
         @section="filter.section = $event"
-        @more="moreFromSection"
         @refresh="load({ refresh: true })"
       />
     </div>
