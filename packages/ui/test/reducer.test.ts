@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { RespondToPermissionRequest_Decision, RespondToPlanRequest_Decision, SessionStatus } from '~/gen/harness/agent/v1/agent_pb'
+import { RespondToPermissionRequest_Decision, RespondToPlanRequest_Decision, RewindRequest_Mode, SessionStatus } from '~/gen/harness/agent/v1/agent_pb'
 import { HookRun_Status } from '~/gen/harness/agent/v1/hooks_pb'
 import { WorktreeSetup_State, WorktreeSetupStep_Status } from '~/gen/harness/agent/v1/worktree_setup_pb'
 import { applyLiveInfo, createSessionState, reduce, reduceAll, sessionMeta } from '~/lib/session/reducer'
@@ -14,6 +14,24 @@ function setup() {
   const s = createSessionState('s1')
   return { b, s }
 }
+
+describe('checkpoint replay', () => {
+  it.each([
+    [RewindRequest_Mode.CODE, ['user', 'user', 'rewound']],
+    [RewindRequest_Mode.CONVERSATION, ['user', 'rewound']],
+    [RewindRequest_Mode.CODE_AND_CONVERSATION, ['user', 'rewound']]
+  ] as const)('applies mode %i before appending the rewind marker', (mode, kinds) => {
+    const { b, s } = setup()
+    b.user('first', 'Keep')
+    b.user('second', 'Checkpoint')
+    b.rewound('second', mode)
+    reduceAll(s, b.events)
+    expect(s.items.map(item => item.kind)).toEqual(kinds)
+    b.user('second', 'Checkpoint')
+    reduceAll(s, b.events)
+    expect(s.items.map(item => item.id).filter(id => id === 'second')).toHaveLength(1)
+  })
+})
 
 describe('turn cleanup', () => {
   it.each([

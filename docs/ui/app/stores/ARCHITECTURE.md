@@ -147,3 +147,9 @@ The [inbox store](../../../../packages/ui/app/stores/inbox.store.ts) buffers liv
 ## Session protocol
 
 [Session protocol mappings](../lib/session/protocol/ARCHITECTURE.md) translate permission modes, session and cloud states, background reasons and usage reports. Adapters use these contracts directly. Session history, live delivery and replay own the order in which events reach the reducer.
+
+## Transcript positions
+
+The reducer decides when a conversation rewind applies and when an abandoned reply can be cleared outside a turn. [Transcript items](../../../../packages/ui/app/lib/session/transcript/items.ts) owns the ordered rows and lookup table together. An append returns the stored row so delta and shell handlers mutate the Vue proxy. Lookup uses both kind and ID. Removing a duplicate exposes the earlier row. Rewinding removes the user checkpoint itself and every later row before the reducer adds the marker. A missing checkpoint leaves existing rows intact.
+
+[Position tests](../../../../packages/ui/test/transcriptItems.test.ts) cover reactive identity, shared IDs, cancellation and checkpoint boundaries.

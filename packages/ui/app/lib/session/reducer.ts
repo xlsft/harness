@@ -64,6 +64,7 @@ import type {
   WorktreeSetupItem,
   WorktreeSetupStepVM
 } from './types'
+import { transcriptItems } from './transcript/items'
 import { answerVM, questionItemVM, questionState } from './question'
 import { actionView } from '~/lib/browser/state'
 import { UserShellFinished_Reason } from '~/gen/harness/agent/v1/shell_pb'
@@ -300,11 +301,6 @@ function userItem(id: string, msg: UserMessage, at: number): TranscriptItem {
 
 // ── item helpers ─────────────────────────────────────────────────────────────
 
-function push(s: SessionState, item: TranscriptItem) {
-  s.index[item.kind + ':' + item.id] = s.items.length
-  s.items.push(item)
-}
-
 function hookState(st: HookRun_Status): HookItem['state'] {
   switch (st) {
     case HookRun_Status.OK: return 'ok'
@@ -346,41 +342,12 @@ export function worktreeSetupVM(w: WorktreeSetup): WorktreeSetupItem {
   }
 }
 
-function find<K extends TranscriptItem['kind']>(s: SessionState, kind: K, id: string) {
-  const i = s.index[kind + ':' + id]
-  return i === undefined ? undefined : s.items[i] as Extract<TranscriptItem, { kind: K }>
-}
-
-function removeItem(s: SessionState, kind: TranscriptItem['kind'], id: string) {
-  const i = s.index[kind + ':' + id]
-  if (i === undefined) return
-  s.items.splice(i, 1)
-  reindex(s)
-}
-
-function reindex(s: SessionState) {
-  s.index = {}
-  s.items.forEach((it, i) => {
-    s.index[it.kind + ':' + it.id] = i
-  })
-}
-
 function setStatus(s: SessionState, status: Status) {
   if (s.meta.status !== 'ended') s.meta.status = status
 }
 
 function blockingStatus(s: SessionState): Status {
   return hasPendingInput(s) ? 'needs_input' : 'working'
-}
-
-// A reply streamed outside a turn (the model's answer to a Stop) that was cancelled leaves deltas with no final
-// message; they are dropped when the conversation moves on.
-function dropUnfinished(s: SessionState) {
-  if (s.turnStartedAt) return
-  const kept = s.items.filter(it => !(it.kind === 'assistant' && it.streaming))
-  if (kept.length === s.items.length) return
-  s.items = kept
-  reindex(s)
 }
 
 function clearTurn(s: SessionState, reason: TurnItem['result'] | 'recovery') {
@@ -435,6 +402,8 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
   }
   if (seq > 0 && seq <= s.lastSeq) return s
   if (seq > 0) s.lastSeq = seq
+  // A cancelled reply outside a turn can leave deltas without a final message.
+  if (!s.turnStartedAt && (e.case === 'userMessage' || e.case === 'turnStarted')) transcriptItems.dropStreaming(s)
 
   switch (e.case) {
     case 'sessionUpdated': {
@@ -450,9 +419,8 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
     }
 
     case 'userMessage': {
-      dropUnfinished(s)
       const id = e.value.uuid || 'u' + seq
-      if (!find(s, 'user', id)) push(s, userItem(id, e.value, at))
+      if (!transcriptItems.find(s, 'user', id)) transcriptItems.append(s, userItem(id, e.value, at))
       // The agent took these messages: they are read, and no longer wait in the client's queue.
       for (const c of e.value.clientUuids) s.delivered[c] = id
       s.queue = s.queue.filter(q => q.id !== id && !e.value.clientUuids.includes(q.id))
@@ -462,7 +430,6 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
     }
 
     case 'turnStarted':
-      dropUnfinished(s)
       s.turnStartedAt = at
       s.turnModel = e.value.model
       s.turnTokens = 0
@@ -489,7 +456,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
         else if (b.block.case === 'toolUse') toolUseIds.push(b.block.value.id)
       }
       for (const id of toolUseIds) s.toolOwners[id] = { messageId: m.messageId, count: toolUseIds.length }
-      const existing = find(s, 'assistant', m.messageId)
+      const existing = transcriptItems.find(s, 'assistant', m.messageId)
       if (existing) {
         // Keep the measured thinking time from the deltas.
         for (const b of blocks) {
@@ -501,11 +468,11 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
         existing.streaming = false
         existing.toolUseIds = toolUseIds
       } else {
-        push(s, { kind: 'assistant', id: m.messageId, model: m.model, blocks, streaming: false, toolUseIds })
+        transcriptItems.append(s, { kind: 'assistant', id: m.messageId, model: m.model, blocks, streaming: false, toolUseIds })
       }
       // A message without visible text (tool calls only) needs no item of its own.
-      const item = find(s, 'assistant', m.messageId)
-      if (item && item.blocks.length === 0) removeItem(s, 'assistant', m.messageId)
+      const item = transcriptItems.find(s, 'assistant', m.messageId)
+      if (item && item.blocks.length === 0) transcriptItems.remove(s, 'assistant', m.messageId)
       const u = usageOf(m.usage)
       s.turnTokens += u.outputTokens
       s.contextTokens = u.inputTokens + u.cacheReadTokens + u.cacheCreationTokens + u.outputTokens
@@ -515,7 +482,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
 
     case 'toolCallStarted': {
       const t = e.value
-      if (find(s, 'tool', t.toolUseId)) break
+      if (transcriptItems.find(s, 'tool', t.toolUseId)) break
       const owner = toolOwner(s, t.toolUseId)
       const item: ToolItem = {
         kind: 'tool',
@@ -538,7 +505,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
         const { [t.toolUseId]: _, ...rest } = s.toolTitles
         s.toolTitles = rest
       }
-      push(s, item)
+      transcriptItems.append(s, item)
       break
     }
 
@@ -546,7 +513,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
       // Generated in the background: it may come before or after the call's ToolCallStarted / Finished.
       const t = e.value
       if (!t.title) break
-      const item = find(s, 'tool', t.toolUseId)
+      const item = transcriptItems.find(s, 'tool', t.toolUseId)
       if (item) item.title = t.title
       else s.toolTitles[t.toolUseId] = t.title
       break
@@ -554,7 +521,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
 
     case 'mcpToolProgress': {
       const p = e.value
-      const item = find(s, 'tool', p.toolUseId)
+      const item = transcriptItems.find(s, 'tool', p.toolUseId)
       if (item && item.status === 'running') item.progress = { progress: p.progress, total: p.total, message: p.message }
       break
     }
@@ -565,7 +532,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
 
     case 'toolCallFinished': {
       const t = e.value
-      const item = find(s, 'tool', t.toolUseId)
+      const item = transcriptItems.find(s, 'tool', t.toolUseId)
       if (!item) break
       item.progress = undefined
       item.status = t.interrupted ? 'interrupted' : t.isError ? 'error' : 'ok'
@@ -580,8 +547,8 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
 
     case 'permissionRequest': {
       const p = e.value
-      if (!find(s, 'permission', p.requestId)) {
-        push(s, {
+      if (!transcriptItems.find(s, 'permission', p.requestId)) {
+        transcriptItems.append(s, {
           kind: 'permission',
           id: p.requestId,
           toolUseId: p.toolUseId,
@@ -601,7 +568,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
 
     case 'permissionResolved': {
       const p = e.value
-      const item = find(s, 'permission', p.requestId)
+      const item = transcriptItems.find(s, 'permission', p.requestId)
       if (item) {
         item.state = p.decision === RespondToPermissionRequest_Decision.ALLOW
           ? 'allowed'
@@ -615,8 +582,8 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
 
     case 'question': {
       const q = e.value
-      if (!find(s, 'question', q.requestId)) {
-        push(s, {
+      if (!transcriptItems.find(s, 'question', q.requestId)) {
+        transcriptItems.append(s, {
           kind: 'question',
           id: q.requestId,
           toolUseId: q.toolUseId,
@@ -633,7 +600,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
     }
 
     case 'questionResolved': {
-      const item = find(s, 'question', e.value.requestId)
+      const item = transcriptItems.find(s, 'question', e.value.requestId)
       if (item) {
         item.state = questionState(e.value)
         item.resolvedBy = e.value.resolvedBy
@@ -646,12 +613,12 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
     }
 
     case 'browserSiteRequested': {
-      if (!find(s, 'browserSite', e.value.requestId)) push(s, { kind: 'browserSite', id: e.value.requestId, site: e.value.site, url: e.value.url, state: 'pending', answer: '' })
+      if (!transcriptItems.find(s, 'browserSite', e.value.requestId)) transcriptItems.append(s, { kind: 'browserSite', id: e.value.requestId, site: e.value.site, url: e.value.url, state: 'pending', answer: '' })
       break
     }
 
     case 'browserSiteResolved': {
-      const item = find(s, 'browserSite', e.value.requestId)
+      const item = transcriptItems.find(s, 'browserSite', e.value.requestId)
       if (item) {
         item.state = 'resolved'
         item.answer = e.value.decision === BrowserSiteDecision.ALLOW_ALWAYS ? 'always' : e.value.decision === BrowserSiteDecision.ALLOW_SESSION ? 'session' : 'deny'
@@ -660,14 +627,14 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
     }
 
     case 'computerAccessRequested': {
-      if (!find(s, 'computerAccess', e.value.requestId)) push(s, accessItem(e.value))
+      if (!transcriptItems.find(s, 'computerAccess', e.value.requestId)) transcriptItems.append(s, accessItem(e.value))
       s.pendingComputerAccess = e.value.requestId
       setStatus(s, 'needs_input')
       break
     }
 
     case 'computerAccessResolved': {
-      const item = find(s, 'computerAccess', e.value.requestId)
+      const item = transcriptItems.find(s, 'computerAccess', e.value.requestId)
       if (item) {
         item.state = e.value.resolvedBy === 'interrupt' ? 'cancelled' : 'resolved'
         item.approved = [...e.value.approvedAppIds]
@@ -688,14 +655,14 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
     }
 
     case 'demoSkillReviewRequested': {
-      if (!find(s, 'demoSkillReview', e.value.requestId)) push(s, demoReviewItem(e.value))
+      if (!transcriptItems.find(s, 'demoSkillReview', e.value.requestId)) transcriptItems.append(s, demoReviewItem(e.value))
       s.pendingDemoReview = e.value.requestId
       setStatus(s, 'needs_input')
       break
     }
 
     case 'demoSkillReviewResolved': {
-      const item = find(s, 'demoSkillReview', e.value.requestId)
+      const item = transcriptItems.find(s, 'demoSkillReview', e.value.requestId)
       if (item) {
         item.state = e.value.resolvedBy === 'interrupt' ? 'cancelled' : e.value.saved ? 'saved' : 'discarded'
         if (e.value.scope === 'personal' || e.value.scope === 'project') item.scope = e.value.scope
@@ -712,8 +679,8 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
 
     case 'planProposed': {
       const p = e.value
-      if (!find(s, 'plan', p.requestId)) {
-        push(s, { kind: 'plan', id: p.requestId, plan: p.plan, planFilePath: p.planFilePath, state: 'pending', resolvedBy: '' })
+      if (!transcriptItems.find(s, 'plan', p.requestId)) {
+        transcriptItems.append(s, { kind: 'plan', id: p.requestId, plan: p.plan, planFilePath: p.planFilePath, state: 'pending', resolvedBy: '' })
       }
       s.pendingPlan = p.requestId
       setStatus(s, 'needs_input')
@@ -722,7 +689,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
 
     case 'planResolved': {
       const p = e.value
-      const item = find(s, 'plan', p.requestId)
+      const item = transcriptItems.find(s, 'plan', p.requestId)
       if (item) {
         item.state = p.decision === RespondToPlanRequest_Decision.APPROVE_ACCEPT_EDITS
           ? 'approved_accept_edits'
@@ -748,8 +715,8 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
       }))
       // The plan moves to where it was last updated: Transcript shows it under the latest messages while it runs,
       // and a finished plan stays at its last update rather than at its first one.
-      removeItem(s, 'todos', 'todos')
-      push(s, { kind: 'todos', id: 'todos', todos: s.todos })
+      transcriptItems.remove(s, 'todos', 'todos')
+      transcriptItems.append(s, { kind: 'todos', id: 'todos', todos: s.todos })
       break
     }
 
@@ -763,7 +730,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
         : t.result === TurnFinished_Result.ERROR_MAX_TURNS
           ? 'max_turns'
           : t.result === TurnFinished_Result.ERROR_DURING_EXECUTION ? 'error' : 'success'
-      push(s, {
+      transcriptItems.append(s, {
         kind: 'turn',
         id: 'turn' + seq,
         result,
@@ -796,11 +763,11 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
       if (n.kind === 'auto_decision') {
         const d = parseJson(n.text) as { toolUseId?: string, toolName?: string, decision?: string, reason?: string, provider?: string, text?: string } | null
         if (d) {
-          const tool = d.toolUseId ? find(s, 'tool', d.toolUseId) : undefined
+          const tool = d.toolUseId ? transcriptItems.find(s, 'tool', d.toolUseId) : undefined
           if (tool) tool.autoDecision = { decision: d.decision ?? '', reason: d.reason ?? '', provider: d.provider ?? '' }
           if (d.decision === 'allow') break
           const what = d.toolName || 'a tool call'
-          push(s, {
+          transcriptItems.append(s, {
             kind: 'notice',
             id: 'n' + seq,
             level: d.decision === 'deny' ? 'warning' : 'info',
@@ -814,10 +781,10 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
       }
       const note = sessionNoteOf(n.kind, n.text)
       if (note) {
-        push(s, { kind: 'notice', id: 'n' + seq, level: 'info', noticeKind: n.kind, text: note.text, session: note.session })
+        transcriptItems.append(s, { kind: 'notice', id: 'n' + seq, level: 'info', noticeKind: n.kind, text: note.text, session: note.session })
         break
       }
-      push(s, {
+      transcriptItems.append(s, {
         kind: 'notice',
         id: 'n' + seq,
         level: n.level === Notice_Level.ERROR ? 'error' : n.level === Notice_Level.WARNING ? 'warning' : 'info',
@@ -832,9 +799,9 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
       const r = e.value
       const vm: HookItem = { kind: 'hook', id: r.runId, event: r.event, command: r.command, source: r.source, state: hookState(r.status), output: r.output,
         decision: r.decision, durationMs: Number(r.durationMs), toolName: r.toolName, async: r.async }
-      const known = find(s, 'hook', r.runId)
+      const known = transcriptItems.find(s, 'hook', r.runId)
       if (known) Object.assign(known, vm)
-      else push(s, vm)
+      else transcriptItems.append(s, vm)
       break
     }
 
@@ -842,9 +809,9 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
       const w = e.value.setup
       if (!w) break
       const vm = worktreeSetupVM(w)
-      const known = find(s, 'worktreeSetup', vm.id)
+      const known = transcriptItems.find(s, 'worktreeSetup', vm.id)
       if (known) Object.assign(known, vm)
-      else push(s, vm)
+      else transcriptItems.append(s, vm)
       break
     }
 
@@ -862,7 +829,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
       // A folder under another version control and no hooks for it (docs/design/vcs-hooks.md); once per folder.
       const v = e.value
       const name = ({ mercurial: 'Mercurial', jujutsu: 'Jujutsu', perforce: 'Perforce' } as Record<string, string>)[v.vcs] ?? v.vcs
-      push(s, {
+      transcriptItems.append(s, {
         kind: 'notice',
         id: 'n' + seq,
         level: 'info',
@@ -911,7 +878,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
         inputTokens: s.usage.inputTokens + a.inputTokens - (prev?.inputTokens ?? 0),
         outputTokens: s.usage.outputTokens + a.outputTokens - (prev?.outputTokens ?? 0)
       }
-      const item = find(s, 'tool', a.toolUseId)
+      const item = transcriptItems.find(s, 'tool', a.toolUseId)
       if (item) {
         item.subagent = {
           steps: a.steps, tokens: a.tokens, toolCalls: a.toolCalls, model: a.model, active: a.steps.filter(st => st.status === 'running').length,
@@ -945,7 +912,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
         tail: ''
       }
       if (!s.taskOrder.includes(t.taskId)) s.taskOrder.push(t.taskId)
-      if (!find(s, 'task', t.taskId)) push(s, { kind: 'task', id: t.taskId })
+      if (!transcriptItems.find(s, 'task', t.taskId)) transcriptItems.append(s, { kind: 'task', id: t.taskId })
       break
     }
 
@@ -965,14 +932,14 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
           ? 'stopped'
           : f.exitCode === 0 ? 'done' : 'failed'
         const endId = `${f.taskId}:end`
-        if (!find(s, 'task', endId)) push(s, { kind: 'task', id: endId, taskId: f.taskId, end: true })
+        if (!transcriptItems.find(s, 'task', endId)) transcriptItems.append(s, { kind: 'task', id: endId, taskId: f.taskId, end: true })
       }
       break
     }
 
     case 'compacted': {
       const c = e.value
-      push(s, {
+      transcriptItems.append(s, {
         kind: 'compact',
         id: 'c' + seq,
         trigger: COMPACT_TRIGGER[c.trigger] ?? 'manual',
@@ -988,12 +955,10 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
       // A conversation rewind drops the message it went back to and everything after it (the client's
       // conversation now ends before that message); the marker stays.
       const m = e.value.mode
-      const at = s.index['user:' + e.value.checkpointId]
-      if ((m === RewindRequest_Mode.CODE_AND_CONVERSATION || m === RewindRequest_Mode.CONVERSATION) && at !== undefined) {
-        s.items.splice(at)
-        reindex(s)
+      if (m === RewindRequest_Mode.CODE_AND_CONVERSATION || m === RewindRequest_Mode.CONVERSATION) {
+        transcriptItems.rewind(s, e.value.checkpointId)
       }
-      push(s, { kind: 'rewound', id: 'r' + seq, filesRestored: e.value.filesRestored, filesSkipped: e.value.filesSkipped })
+      transcriptItems.append(s, { kind: 'rewound', id: 'r' + seq, filesRestored: e.value.filesRestored, filesSkipped: e.value.filesSkipped })
       break
     }
 
@@ -1016,7 +981,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
     case 'slashCommandResult': {
       const r = e.value
       if (r.uuid) s.delivered[r.uuid] = r.uuid
-      if (r.text) push(s, { kind: 'notice', id: 'n' + seq, level: r.isError ? 'warning' : 'info', noticeKind: 'slash_command', text: r.text })
+      if (r.text) transcriptItems.append(s, { kind: 'notice', id: 'n' + seq, level: r.isError ? 'warning' : 'info', noticeKind: 'slash_command', text: r.text })
       if (r.action) s.slashAction = { id: r.uuid || `slash${seq}`, action: r.action, newSessionId: r.newSessionId, attemptGroupId: r.attemptGroupId, at }
       break
     }
@@ -1026,7 +991,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
       const k = e.value
       if (k.toolUseId) break
       const parts = [k.source && k.source !== 'builtin' ? k.source : '', k.model && `on ${k.model}`, k.agentId && 'in a subagent'].filter(Boolean)
-      push(s, { kind: 'notice', id: 'n' + seq, level: 'info', noticeKind: 'skill', text: `Started /${k.name}${parts.length ? ` (${parts.join(', ')})` : ''}` })
+      transcriptItems.append(s, { kind: 'notice', id: 'n' + seq, level: 'info', noticeKind: 'skill', text: `Started /${k.name}${parts.length ? ` (${parts.join(', ')})` : ''}` })
       break
     }
 
@@ -1053,20 +1018,20 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
 
     case 'userShellStarted': {
       const c = e.value
-      if (!find(s, 'shell', c.commandId)) push(s, userShellItem(c.commandId, c.command, c.cwd, at))
+      if (!transcriptItems.find(s, 'shell', c.commandId)) transcriptItems.append(s, userShellItem(c.commandId, c.command, c.cwd, at))
       break
     }
 
     case 'userShellOutput': {
-      const item = find(s, 'shell', e.value.commandId)
+      const item = transcriptItems.find(s, 'shell', e.value.commandId)
       if (item && item.state === 'running') item.output += e.value.text
       break
     }
 
     case 'userShellFinished': {
       const f = e.value
-      if (!find(s, 'shell', f.commandId)) push(s, userShellItem(f.commandId, f.command, f.cwd, at - Number(f.durationMs)))
-      finishUserShell(find(s, 'shell', f.commandId)!, f)
+      const item = transcriptItems.find(s, 'shell', f.commandId) ?? transcriptItems.append(s, userShellItem(f.commandId, f.command, f.cwd, at - Number(f.durationMs)))
+      finishUserShell(item, f)
       break
     }
 
@@ -1108,11 +1073,9 @@ function finishUserShell(item: UserShellItem, f: UserShellFinished) {
 
 function applyDelta(s: SessionState, messageId: string, index: number, delta: AssistantDelta['delta'], at: number) {
   if (delta.case !== 'text' && delta.case !== 'thinking') return
-  let item = find(s, 'assistant', messageId)
-  if (!item) {
-    push(s, { kind: 'assistant', id: messageId, model: s.turnModel, blocks: [], streaming: true, toolUseIds: [] })
-    item = find(s, 'assistant', messageId)!
-  }
+  const item = transcriptItems.find(s, 'assistant', messageId) ?? transcriptItems.append(s, {
+    kind: 'assistant', id: messageId, model: s.turnModel, blocks: [], streaming: true, toolUseIds: []
+  })
   item.streaming = true
   const type = delta.case
   let block = item.blocks.find(b => b.idx === index && b.type === type)
@@ -1227,7 +1190,7 @@ export function isSubagent(t: ToolItem) {
 function applySubagentProgress(s: SessionState, text: string) {
   const p = parseJson(text)
   if (!p || typeof p.tool_use_id !== 'string') return
-  const item = find(s, 'tool', p.tool_use_id)
+  const item = transcriptItems.find(s, 'tool', p.tool_use_id)
   if (!item) return
   const steps = Array.isArray(p.steps) ? p.steps as Record<string, unknown>[] : []
   item.subagent = {
