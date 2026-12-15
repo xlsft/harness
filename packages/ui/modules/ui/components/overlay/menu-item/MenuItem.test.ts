@@ -19,3 +19,16 @@ it('keeps disabled commands inert and never submits the surrounding form', async
   button.element.click()
   expect(onClick).toHaveBeenCalledOnce()
 })
+
+it('keeps the label, explanation and radio selection in one keyboard target', async () => {
+  const wrapper = mount(UiMenuItem, {
+    props: { role: 'menuitemradio', checked: true, description: 'A separate machine for each session' },
+    slots: { default: 'Cloud' },
+    global: { stubs: { UiIcon: true } }
+  })
+  expect(wrapper.findAll('button')).toHaveLength(1)
+  expect(wrapper.get('button').attributes('aria-checked')).toBe('true')
+  expect(wrapper.text()).toContain('A separate machine for each session')
+  await wrapper.setProps({ description: '' })
+  expect(wrapper.text()).toBe('Cloud')
+})

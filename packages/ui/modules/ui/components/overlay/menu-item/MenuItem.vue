@@ -4,6 +4,7 @@ import type { IconName } from '~~/modules/ui/utils/icons'
 withDefaults(defineProps<{
   role?: 'menuitem' | 'menuitemcheckbox' | 'menuitemradio'
   checked?: boolean
+  description?: string
   value?: string
   // Shortcut shown as UKbd keys ("meta+k"), in place of a value.
   kbd?: string
@@ -21,6 +22,7 @@ withDefaults(defineProps<{
 }>(), {
   role: 'menuitem',
   checked: false,
+  description: '',
   value: '',
   kbd: '',
   valueClass: 'text-muted',
@@ -55,7 +57,14 @@ withDefaults(defineProps<{
       :name="icon"
       :size="14"
     />
-    <slot />
+    <span
+      v-if="description"
+      class="flex min-w-0 flex-col gap-px wrap-anywhere whitespace-normal"
+    >
+      <span><slot /></span>
+      <span class="text-xs text-muted">{{ description }}</span>
+    </span>
+    <slot v-else />
     <span class="flex-1" />
     <UiKeys
       v-if="kbd"

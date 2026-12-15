@@ -20,3 +20,8 @@ export const Shortcut: Story = { args: { kbd: 'meta+j' } }
 export const Checked: Story = { args: { role: 'menuitemcheckbox', checked: true } }
 /** An unavailable action. */
 export const Disabled: Story = { args: { disabled: true } }
+
+/** Place a long explanation below an action in narrow menus. */
+export const Description: Story = {
+  args: { icon: 'monitor', description: 'Inspect the details of the current workspace and its devices.' }
+}
