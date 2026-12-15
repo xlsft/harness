@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue'
 import type { IconName } from '~~/modules/ui/utils/icons'
 import type { PanelControls } from '~~/modules/ui/types'
 // Background tasks pane (docs/design/ui/TasksPane.dc.html), on real session data: running tasks are
 // cards (the first one open, each toggles with its chevron), finished runs are rows with ✓ / ✕.
-import PaneActivity from '~/components/pane/Activity.vue'
 import { usePanes } from '~/composables/panes/usePanes'
 import type { SessionState, TaskVM, WorkflowAgentVM, WorkflowVM } from '~/lib/session/types'
 import { taskPid } from '~/lib/fixtures/tasks'
@@ -14,6 +14,7 @@ const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
 const { openPane } = usePanes()
 const store = useTasksStore()
 const now = useNow()
+const clearedWorkflows = ref<Set<string>>(new Set())
 
 const TASK_GRAPH_COLORS: Record<string, string> = {
   failed: 'text-bad',
@@ -22,6 +23,11 @@ const TASK_GRAPH_COLORS: Record<string, string> = {
 }
 
 const methods = {
+  clearFinishedWorkflows() {
+    for (const workflow of workflows.value) {
+      if (workflow.state !== 'running') clearedWorkflows.value.add(workflow.id)
+    }
+  },
   resolveIcon(work: TaskVM | WorkflowVM): IconName {
     if (work.state === 'running') return 'loading'
     return work.state === 'done' || work.state === 'finished' ? 'check' : 'x'
@@ -69,11 +75,15 @@ const methods = {
 }
 
 const tasks = computed<TaskVM[]>(() => props.session.taskOrder.map(id => props.session.tasks[id]).filter((t): t is TaskVM => !!t))
-const workflows = computed<WorkflowVM[]>(() => props.session.workflowOrder.map(id => props.session.workflows[id]).filter((w): w is WorkflowVM => !!w))
+const workflows = computed<WorkflowVM[]>(() => props.session.workflowOrder
+  .map(id => props.session.workflows[id])
+  .filter((w): w is WorkflowVM => !!w && (w.state === 'running' || !clearedWorkflows.value.has(w.id))))
+
+watch(() => props.session.meta.id, () => clearedWorkflows.value.clear())
 </script>
 
 <template>
-  <PaneActivity
+  <UiActivityPanel
     :key="session.meta.id"
     :controls="controls"
     :title="tt('Background tasks')"
@@ -83,70 +93,72 @@ const workflows = computed<WorkflowVM[]>(() => props.session.workflowOrder.map(i
       description: tt('Dev servers, watchers, long test runs, monitors and workflows the agent starts in the background show up here.')
     }"
     :items="tasks"
-    :workflows="workflows"
+    :is-running="task => task.state === 'running'"
     :stop-label="tt('Stop')"
     multiple
+    @clear="methods.clearFinishedWorkflows"
     @stop="store.stopTask(session.meta.id, $event.id)"
   >
-    <template #workflows="{ workflows: visible }">
-      <template v-if="visible.length">
-        <div class="px-[2px] pt-[2px] pb-1 text-[12px] text-muted">
-          {{ tt('Workflows') }} <span class="text-strong">{{ visible.length }}</span>
+    <template
+      v-if="workflows.length"
+      #before
+    >
+      <div class="px-[2px] pt-[2px] pb-1 text-[12px] text-muted">
+        {{ tt('Workflows') }} <span class="text-strong">{{ workflows.length }}</span>
+      </div>
+      <div
+        v-for="w in workflows"
+        :key="w.id"
+        class="shrink-0 border border-line bg-surface"
+      >
+        <div class="flex h-[38px] items-center gap-[9px] pr-2 pl-2.5 text-[12.5px]">
+          <UiIcon
+            :name="methods.resolveIcon(w)"
+            :size="13"
+            :spin="w.state === 'running'"
+            :class="methods.resolveColor(w)"
+          />
+          <span class="min-w-0 flex-1 truncate text-strong">{{ w.name }}</span>
+          <span class="text-[11.5px] whitespace-nowrap text-muted">{{ methods.resolveWorkflowLine(w) }}</span>
+          <UiIconButton
+            v-if="w.state === 'running'"
+            variant="outline"
+            :size="24"
+            :icon-size="12"
+            icon="stop"
+            :label="tt('Stop')"
+            @click="store.stopWorkflow(session.meta.id, w.id)"
+          />
         </div>
-        <div
-          v-for="w in visible"
-          :key="w.id"
-          class="shrink-0 border border-line bg-surface"
-        >
-          <div class="flex h-[38px] items-center gap-[9px] pr-2 pl-2.5 text-[12.5px]">
-            <UiIcon
-              :name="methods.resolveIcon(w)"
-              :size="13"
-              :spin="w.state === 'running'"
-              :class="methods.resolveColor(w)"
-            />
-            <span class="min-w-0 flex-1 truncate text-strong">{{ w.name }}</span>
-            <span class="text-[11.5px] whitespace-nowrap text-muted">{{ methods.resolveWorkflowLine(w) }}</span>
-            <UiIconButton
-              v-if="w.state === 'running'"
-              variant="outline"
-              :size="24"
-              :icon-size="12"
-              icon="stop"
-              :label="tt('Stop')"
-              @click="store.stopWorkflow(session.meta.id, w.id)"
-            />
-          </div>
-          <div class="flex flex-col gap-1 border-t border-line px-2.5 pt-2 pb-2.5 text-[11.5px]">
-            <span class="text-muted">{{ w.description }}</span>
+        <div class="flex flex-col gap-1 border-t border-line px-2.5 pt-2 pb-2.5 text-[11.5px]">
+          <span class="text-muted">{{ w.description }}</span>
+          <span
+            v-if="w.error"
+            class="whitespace-pre-wrap text-bad"
+          >{{ w.error }}</span>
+          <template
+            v-for="g in methods.resolvePhaseGroups(w)"
+            :key="g.title"
+          >
             <span
-              v-if="w.error"
-              class="whitespace-pre-wrap text-bad"
-            >{{ w.error }}</span>
-            <template
-              v-for="g in methods.resolvePhaseGroups(w)"
-              :key="g.title"
+              v-if="g.title"
+              :class="g.title === w.currentPhase && w.state === 'running' ? 'text-strong' : 'text-toned'"
+            >{{ g.title }}</span>
+            <span
+              v-for="(a, i) in g.agents"
+              :key="i"
+              class="flex items-center gap-1.5 pl-2.5 text-muted"
             >
-              <span
-                v-if="g.title"
-                :class="g.title === w.currentPhase && w.state === 'running' ? 'text-strong' : 'text-toned'"
-              >{{ g.title }}</span>
-              <span
-                v-for="(a, i) in g.agents"
-                :key="i"
-                class="flex items-center gap-1.5 pl-2.5 text-muted"
-              >
-                <span class="min-w-0 flex-1 truncate">{{ a.label }}</span>
-                <span class="whitespace-nowrap">{{ methods.resolveAgentState(a) }}</span>
-              </span>
-            </template>
-            <pre
-              v-if="w.log.length"
-              class="m-0 border border-muted bg-default px-2 py-1.5 text-[11.5px] leading-[1.6] whitespace-pre-wrap text-muted"
-            >{{ w.log.slice(-8).join('\n') }}</pre>
-          </div>
+              <span class="min-w-0 flex-1 truncate">{{ a.label }}</span>
+              <span class="whitespace-nowrap">{{ methods.resolveAgentState(a) }}</span>
+            </span>
+          </template>
+          <pre
+            v-if="w.log.length"
+            class="m-0 border border-muted bg-default px-2 py-1.5 text-[11.5px] leading-[1.6] whitespace-pre-wrap text-muted"
+          >{{ w.log.slice(-8).join('\n') }}</pre>
         </div>
-      </template>
+      </div>
     </template>
     <template #summary="{ item: t, running }">
       <UiIcon
@@ -195,7 +207,7 @@ const workflows = computed<WorkflowVM[]>(() => props.session.workflowOrder.map(i
     </template>
     <template
       v-if="session.taskGraph.length"
-      #graph
+      #afterRunning
     >
       <div
         data-task-graph
@@ -220,5 +232,5 @@ const workflows = computed<WorkflowVM[]>(() => props.session.workflowOrder.map(i
         </div>
       </div>
     </template>
-  </PaneActivity>
+  </UiActivityPanel>
 </template>

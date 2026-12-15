@@ -1,47 +1,37 @@
-<script setup lang="ts" generic="T extends TaskVM | SubagentVM">
+<script setup lang="ts" generic="T extends { id: string }">
 import { computed, ref } from 'vue'
-import type { SubagentVM, TaskVM, WorkflowVM } from '~/lib/session/types'
-import type { PanelControls } from '~~/modules/ui/types'
-import type { IconName } from '~~/modules/ui/utils/icons'
+import type { PanelControls } from '../../../types'
+import type { IconName } from '../../../utils/icons'
 
 const props = defineProps<{
   title: string
   controls?: PanelControls
   empty: { title: string, description: string, icon: IconName }
   items: T[]
-  workflows?: WorkflowVM[]
+  isRunning: (item: T) => boolean
   stopLabel?: string
   expandLabel?: string
   multiple?: boolean
 }>()
-const emit = defineEmits<{ stop: [item: T] }>()
+const emit = defineEmits<{ stop: [item: T], clear: [] }>()
 
 const state = ref<{
   cleared: Set<string>
-  clearedWorkflows: Set<string>
   expanded: Map<string, boolean>
   collapsed?: boolean
 }>({
   cleared: new Set(),
-  clearedWorkflows: new Set(),
   expanded: new Map()
 })
 
 const methods = {
-  isRunning(item: T): boolean {
-    // Only SubagentVM has the queued state.
-    return item.state === 'running' || item.state === 'queued'
-  },
   clearFinished() {
     for (const item of finished.value) {
       state.value.cleared.add(item.id)
       state.value.expanded.delete(item.id)
     }
-    for (const workflow of workflows.value) {
-      if (workflow.state !== 'running') state.value.clearedWorkflows.add(workflow.id)
-    }
+    emit('clear')
   },
-  // Task cards can stay open together. The first running task is open until toggled.
   isOpen(item: T): boolean {
     return state.value.expanded.get(item.id) ?? (!!props.multiple && running.value[0]?.id === item.id)
   },
@@ -52,13 +42,12 @@ const methods = {
   }
 }
 
-const running = computed<T[]>(() => props.items.filter(methods.isRunning))
-const finished = computed<T[]>(() => props.items.filter(item => !methods.isRunning(item) && !state.value.cleared.has(item.id)))
+const running = computed<T[]>(() => props.items.filter(props.isRunning))
+const finished = computed<T[]>(() => props.items.filter(item => !props.isRunning(item) && !state.value.cleared.has(item.id)))
 const groups = computed<{ active: boolean, rows: T[] }[]>(() => [
   { active: true, rows: running.value },
   { active: false, rows: finished.value }
 ])
-const workflows = computed<WorkflowVM[]>(() => props.workflows?.filter(w => w.state === 'running' || !state.value.clearedWorkflows.has(w.id)) ?? [])
 </script>
 
 <template>
@@ -76,7 +65,7 @@ const workflows = computed<WorkflowVM[]>(() => props.workflows?.filter(w => w.st
       />
     </template>
     <UiEmpty
-      v-if="!running.length && !finished.length && !workflows.length && !$slots.graph"
+      v-if="!running.length && !finished.length && !$slots.before && !$slots.afterRunning"
       v-bind="empty"
       variant="panel"
     />
@@ -84,10 +73,7 @@ const workflows = computed<WorkflowVM[]>(() => props.workflows?.filter(w => w.st
       v-else
       class="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-3"
     >
-      <slot
-        name="workflows"
-        :workflows="workflows"
-      />
+      <slot name="before" />
       <template
         v-for="{ active, rows } in groups"
         :key="String(active)"
@@ -158,7 +144,7 @@ const workflows = computed<WorkflowVM[]>(() => props.workflows?.filter(w => w.st
         </template>
         <slot
           v-if="active"
-          name="graph"
+          name="afterRunning"
         />
       </template>
     </div>

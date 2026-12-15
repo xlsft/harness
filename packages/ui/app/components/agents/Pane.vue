@@ -2,7 +2,6 @@
 import type { PanelControls } from '~~/modules/ui/types'
 // Agents pane (docs/design/ui/AgentsPane.dc.html): the session's subagents, from the client's SubagentUpdated events.
 // A running agent shows its current tool and latest steps; any agent opens to its transcript.
-import PaneActivity from '~/components/pane/Activity.vue'
 import AgentsHistory from './History.vue'
 import type { SessionState, SubagentStep, SubagentVM } from '~/lib/session/types'
 import type { IconName } from '~~/modules/ui/utils/icons'
@@ -37,7 +36,7 @@ const canStop = computed<boolean>(() => !props.session.meta.remote || !!props.se
 </script>
 
 <template>
-  <PaneActivity
+  <UiActivityPanel
     :key="session.meta.id"
     :controls="controls"
     :title="tt('Agents')"
@@ -47,6 +46,7 @@ const canStop = computed<boolean>(() => !props.session.meta.remote || !!props.se
       description: tt('Subagents started from this session show up here with their own tasks.')
     }"
     :items="agents"
+    :is-running="agent => agent.state === 'running' || agent.state === 'queued'"
     :expand-label="tt('Transcript')"
     :stop-label="canStop ? tt('Stop agent') : undefined"
     @stop="store.stopSubagent(session.meta.id, $event.id)"
@@ -109,5 +109,5 @@ const canStop = computed<boolean>(() => !props.session.meta.remote || !!props.se
         :agent="a"
       />
     </template>
-  </PaneActivity>
+  </UiActivityPanel>
 </template>

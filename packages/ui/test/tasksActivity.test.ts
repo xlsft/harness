@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import TasksPane from '~/components/tasks/Pane.vue'
 import AgentsPane from '~/components/agents/Pane.vue'
 import { createSessionState } from '~/lib/session/reducer'
+import UiActivityPanel from '~~/modules/ui/components/data/activity-panel/ActivityPanel.vue'
 import UiEmpty from '~~/modules/ui/components/feedback/empty/Empty.vue'
 
 vi.mock('~/composables/panes/usePanes', () => ({ usePanes: () => ({ openPane: vi.fn() }) }))
@@ -12,7 +13,7 @@ vi.mock('~/composables/panes/usePanes', () => ({ usePanes: () => ({ openPane: vi
 const store = { stopSubagent: vi.fn(), stopTask: vi.fn(), stopWorkflow: vi.fn() }
 const global = {
   mocks: { tt: (label: string) => label, formatDuration: String },
-  components: { UiEmpty },
+  components: { UiEmpty, UiActivityPanel },
   stubs: {
     UiPanel: { template: '<div><slot name="actions" /><slot /></div>' },
     UiIconButton: { props: ['label'], template: '<button :aria-label="label" />' },
