@@ -47,3 +47,5 @@ CodeHosts renders one preset and form layout for both providers. Each editor kee
 [GitLab](../../../../../../packages/ui/app/components/settings/connections/GitLab.vue) owns the order and input types of the credential fields. It edits only the local draft supplied by CodeHosts. The parent owns validation, submission, clearing secrets after success and the shared footer.
 
 The tracker store shares pending requests separately for tracker and knowledge catalogs. Explicit refreshes replace a pending read. A connection change retires both readers even when the same transport reconnects. Settings ignore obsolete failures after disconnect.
+
+SignIn resolves options once for tracker and knowledge forms. Page-supplied choices take precedence even when empty. They keep an unlisted saved connection visible. Provider defaults appear only for absent keys. Rendering leaves the draft untouched, including an explicit empty string.

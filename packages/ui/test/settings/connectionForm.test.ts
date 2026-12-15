@@ -135,6 +135,39 @@ it('keeps GitLab drafts on failure and clears credentials after saving even when
   expect(wrapper.get<HTMLInputElement>('[aria-label="OAuth application secret"]').element.value).toBe('')
 })
 
+it('respects supplied choices and provider defaults without writing them to the draft', async () => {
+  const capability = create(TrackerCapabilitiesSchema, {
+    optionFields: [
+      { key: 'host', label: 'Host', allowedValues: ['fallback'], defaultValue: 'fallback' },
+      { key: 'mode', label: 'Mode', allowedValues: ['auto', 'manual'], defaultValue: 'auto' },
+      { key: 'required', label: 'Required', required: true, allowedValues: ['fixed'] },
+      { key: 'path', label: 'Path', defaultValue: '/default' },
+      { key: 'hidden', label: 'Hidden' }
+    ]
+  })
+  const draft = reactive({
+    id: 'existing', baseUrl: '', auth: TrackerAuthMethod.TOKEN, login: '', secret: '',
+    oauthClientId: '', oauthClientSecret: '', options: { host: 'retired' }
+  })
+  const wrapper = mount(SettingsConnectionsSignIn, {
+    global: setup({}),
+    props: { spec: capability, modelValue: draft, choicesFor: { host: [] }, hideOptions: ['hidden'] }
+  })
+  const host = wrapper.get<HTMLSelectElement>('[aria-label=Host]')
+  const mode = wrapper.get<HTMLSelectElement>('[aria-label=Mode]')
+  expect(host.findAll('option').map(option => option.text())).toEqual(['None', 'retired'])
+  expect(host.element.value).toBe('retired')
+  expect(mode.element.value).toBe('auto')
+  expect(wrapper.findAll('[aria-label=Required] option')).toHaveLength(1)
+  expect(wrapper.get('[aria-label=Path]').attributes('placeholder')).toBe('/default')
+  expect(wrapper.find('[aria-label=Hidden]').exists()).toBe(false)
+  expect(draft.options).toEqual({ host: 'retired' })
+  await mode.setValue('')
+  await host.setValue('')
+  expect(draft.options).toEqual({ host: '', mode: '' })
+  expect(mode.element.value).toBe('')
+})
+
 it('isolates tracker drafts, keeps stored secrets and permits a retry after one pending save', async () => {
   const request = Promise.withResolvers<never>()
   const saveConnection = vi.fn().mockReturnValueOnce(request.promise).mockResolvedValueOnce(tracker)

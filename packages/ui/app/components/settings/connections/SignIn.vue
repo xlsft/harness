@@ -1,29 +1,44 @@
 <script setup lang="ts">
-// The sign-in part of a tracker or knowledge source form, driven by what the provider's capabilities say: the address, the methods
-// it offers with their own hints, and its option fields. Nothing here knows a provider; secrets are write-only. The page
-// may give an option a list to choose from (`choicesFor`: a code host connection) or hide it where it means nothing.
-import { AUTH_HELP, AUTH_LABELS, TrackerAuthMethod, takesLogin, takesSecret, type OptionChoice, type SignInForm, type SignInSpec } from '~/lib/issues/types'
+import {
+  AUTH_HELP, AUTH_LABELS, TrackerAuthMethod, takesLogin, takesSecret,
+  type OptionChoice, type ProviderAuthHint, type ProviderOptionField, type SignInForm, type SignInSpec
+} from '~/lib/issues/types'
 
-const props = withDefaults(defineProps<{ spec: SignInSpec, address?: boolean, choicesFor?: Record<string, OptionChoice[]>, hideOptions?: string[], addressPlaceholder?: string }>(), { address: true, addressPlaceholder: '', choicesFor: () => ({}), hideOptions: () => [] })
+const props = withDefaults(defineProps<{
+  spec: SignInSpec
+  address?: boolean
+  choicesFor?: Record<string, OptionChoice[]>
+  hideOptions?: string[]
+  addressPlaceholder?: string
+}>(), { address: true, addressPlaceholder: '', choicesFor: () => ({}), hideOptions: () => [] })
 const form = defineModel<SignInForm>({ required: true })
 
-const authOptions = computed(() => props.spec.authMethods.map(m => ({ value: String(m), label: AUTH_LABELS[m] ?? '' })))
-const hint = computed(() => props.spec.authHints.find(h => h.method === form.value.auth))
-const help = computed(() => hint.value?.help || AUTH_HELP[form.value.auth] || '')
-const secretLabel = computed(() => hint.value?.secretLabel || (form.value.auth === TrackerAuthMethod.PASSWORD ? tt('Password') : tt('Token')))
-const loginLabel = computed(() => hint.value?.loginLabel || (form.value.auth === TrackerAuthMethod.EMAIL_TOKEN ? tt('Account email') : tt('Login')))
-const choices = (values: string[], required: boolean) => [...(required ? [] : [{ value: '', label: tt('Default') }]), ...values.map(v => ({ value: v, label: v }))]
-const fields = computed(() => props.spec.optionFields.filter(f => !props.hideOptions.includes(f.key)))
-// A page's list, keeping a value it does not list (an id typed before, a connection since removed).
-const pageChoices = (key: string, required: boolean) => {
-  const list = props.choicesFor[key] ?? []
-  const cur = form.value.options[key] ?? ''
-  const extra = cur && !list.some(c => c.value === cur) ? [{ value: cur, label: cur, hint: tt('not listed') }] : []
-  return [...(required ? [] : [{ value: '', label: tt('None') }]), ...list, ...extra]
+function resolveSelect({ key, required, allowedValues, defaultValue }: ProviderOptionField) {
+  const supplied = props.choicesFor[key]
+  if (!supplied && !allowedValues.length) return
+  const value = form.value.options[key] ?? (supplied ? '' : defaultValue)
+  const options: OptionChoice[] = supplied ? [...supplied] : allowedValues.map(value => ({ value, label: value }))
+  // A previously saved code host can disappear from the available connections.
+  if (supplied && value && !options.some(option => option.value === value)) {
+    options.push({ value, label: value, hint: tt('not listed') })
+  }
+  if (!required) options.unshift({ value: '', label: supplied ? tt('None') : tt('Default') })
+  return { value, options, wide: !!supplied }
 }
+
 const setOption = (key: string, value: string) => {
   form.value.options = { ...form.value.options, [key]: value }
 }
+
+const authOptions = computed<OptionChoice[]>(() => props.spec.authMethods.map(m => ({ value: String(m), label: AUTH_LABELS[m] ?? '' })))
+const hint = computed<ProviderAuthHint | undefined>(() => props.spec.authHints.find(h => h.method === form.value.auth))
+const help = computed<string>(() => hint.value?.help || AUTH_HELP[form.value.auth] || '')
+const secretLabel = computed<string>(() => hint.value?.secretLabel || (form.value.auth === TrackerAuthMethod.PASSWORD ? tt('Password') : tt('Token')))
+const loginLabel = computed<string>(() => hint.value?.loginLabel || (form.value.auth === TrackerAuthMethod.EMAIL_TOKEN ? tt('Account email') : tt('Login')))
+
+const fields = computed<{ field: ProviderOptionField, select: ReturnType<typeof resolveSelect> }[]>(() => props.spec.optionFields
+  .filter(field => !props.hideOptions.includes(field.key))
+  .map(field => ({ field, select: resolveSelect(field) })))
 </script>
 
 <template>
@@ -89,45 +104,34 @@ const setOption = (key: string, value: string) => {
       {{ help }}
     </p>
     <div
-      v-for="f in fields"
-      :key="f.key"
+      v-for="{ field, select } in fields"
+      :key="field.key"
       class="flex flex-wrap items-center gap-2 text-[12.5px] text-toned"
     >
-      <span class="w-[160px] shrink-0">{{ f.label }}<span v-if="f.required"> *</span></span>
+      <span class="w-[160px] shrink-0">{{ field.label }}<span v-if="field.required"> *</span></span>
       <div
-        v-if="choicesFor[f.key]"
-        class="min-w-[200px] flex-1"
+        v-if="select"
+        :class="select.wide ? 'min-w-[200px] flex-1' : 'w-[200px] shrink-0'"
       >
         <UiSelect
-          :model-value="form.options[f.key] ?? ''"
-          :options="pageChoices(f.key, f.required)"
-          :aria-label="f.label"
-          @update:model-value="setOption(f.key, String($event))"
-        />
-      </div>
-      <div
-        v-else-if="f.allowedValues.length"
-        class="w-[200px] shrink-0"
-      >
-        <UiSelect
-          :model-value="form.options[f.key] ?? f.defaultValue"
-          :options="choices(f.allowedValues, f.required)"
-          :aria-label="f.label"
-          @update:model-value="setOption(f.key, String($event))"
+          :model-value="select.value"
+          :options="select.options"
+          :aria-label="field.label"
+          @update:model-value="setOption(field.key, $event)"
         />
       </div>
       <UiInput
         v-else
-        :model-value="form.options[f.key] ?? ''"
-        :placeholder="f.placeholder || f.defaultValue"
-        :aria-label="f.label"
+        :model-value="form.options[field.key] ?? ''"
+        :placeholder="field.placeholder || field.defaultValue"
+        :aria-label="field.label"
         class="min-w-[200px] flex-1"
-        @update:model-value="setOption(f.key, $event ?? '')"
+        @update:model-value="setOption(field.key, $event ?? '')"
       />
       <span
-        v-if="f.help"
+        v-if="field.help"
         class="w-full text-[11.5px] text-muted"
-      >{{ f.help }}</span>
+      >{{ field.help }}</span>
     </div>
   </div>
 </template>
