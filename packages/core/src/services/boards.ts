@@ -11,6 +11,7 @@ import { ensureDb, getDb, schema } from "../db/index.ts";
 import { ApiError } from "../lib/errors.ts";
 import { newId } from "../lib/ids.ts";
 import { connectionsById } from "../tracker/connections.ts";
+import { cardOrder } from "./boards/card.order.ts";
 import type { Principal } from "./devices.ts";
 import { atLeast, findProject, levels, nextCardNumber, tickerOf, type Level, type ProjectRow } from "./projects.ts";
 
@@ -105,7 +106,6 @@ const DEFAULT_STAGES = ["To do", "In progress", "Done"];
 export const INTERVAL_DEFAULT = 300;
 export const INTERVAL_MIN = 60;
 export const INTERVAL_MAX = 86_400;
-const POSITION_GAP = 1024;
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 
@@ -283,11 +283,8 @@ async function writeStages(tx: Tx, boardId: string, specs: StageSpec[]): Promise
   }
   const gone = existing.filter((r) => !ids.includes(r.id)).map((r) => r.id);
   if (gone.length) {
-    const [{ max } = { max: 0 }] = await tx
-      .select({ max: sql<number>`coalesce(max(${c.position}), 0)` })
-      .from(c)
-      .where(eq(c.stageId, ids[0]!));
-    await tx.update(c).set({ stageId: ids[0]!, position: sql`${Number(max) + POSITION_GAP}::double precision + ${c.position}`, updatedAt: new Date(), version: sql`${c.version} + 1` }).where(inArray(c.stageId, gone));
+    const offset = await cardOrder.resolveEnd(tx, ids[0]!);
+    await tx.update(c).set({ stageId: ids[0]!, position: sql`${offset}::double precision + ${c.position}`, updatedAt: new Date(), version: sql`${c.version} + 1` }).where(inArray(c.stageId, gone));
     await tx.update(co).set({ status: "superseded", leaseUntil: null, updatedAt: new Date() }).where(and(inArray(co.stageId, gone), inArray(co.status, ["pending", "failed"])));
     await tx.delete(s).where(inArray(s.id, gone));
   }
@@ -553,15 +550,6 @@ async function stageOfBoard(boardId: string, stageId?: string): Promise<StageRow
   return row;
 }
 
-async function endPosition(db: Pick<Tx, "select">, stageId: string): Promise<number> {
-  const c = schema.boardCard;
-  const [r] = await db
-    .select({ max: sql<number | null>`max(${c.position})` })
-    .from(c)
-    .where(eq(c.stageId, stageId));
-  return Number(r?.max ?? 0) + POSITION_GAP;
-}
-
 export async function createCard(
   p: Principal,
   input: { boardId: string; stageId?: string; title: string; description?: string; sessionId?: string; priority?: PriorityName; labels?: string[]; assigneeIds?: string[]; dueAt?: string },
@@ -580,7 +568,7 @@ export async function createCard(
       projectId: board.projectId,
       number: await nextCardNumber(tx, board.projectId),
       stageId: stage.id,
-      position: await endPosition(tx, stage.id),
+      position: await cardOrder.resolveEnd(tx, stage.id),
       title: checkTitle(input.title),
       titleEdited: true,
       description: checkDescription(input.description ?? ""),
@@ -642,21 +630,6 @@ export async function updateCard(
   return cardView(p, row.id);
 }
 
-/** Between the neighbours, or at the end. Runs out only after very many moves into one gap; then the stage is renumbered. */
-async function positionBefore(tx: Tx, stageId: string, cardId: string, beforeId: string): Promise<number> {
-  const c = schema.boardCard;
-  if (!beforeId) return endPosition(tx, stageId);
-  const rows = await tx.select({ id: c.id, position: c.position }).from(c).where(eq(c.stageId, stageId)).orderBy(asc(c.position));
-  const others = rows.filter((r) => r.id !== cardId);
-  const at = others.findIndex((r) => r.id === beforeId);
-  if (at < 0) return endPosition(tx, stageId);
-  const next = others[at]!.position;
-  const prev = at > 0 ? others[at - 1]!.position : next - 2 * POSITION_GAP;
-  if (next - prev > 1e-6) return (prev + next) / 2;
-  for (const [i, r] of others.entries()) await tx.update(c).set({ position: (i + 1) * POSITION_GAP }).where(eq(c.id, r.id));
-  return (at + 0.5) * POSITION_GAP;
-}
-
 async function supersedeOpen(tx: Tx, cardId: string): Promise<void> {
   const co = schema.boardCardOutput;
   await tx.update(co).set({ status: "superseded", leaseUntil: null, updatedAt: new Date() }).where(and(eq(co.cardId, cardId), inArray(co.status, ["pending", "failed"])));
@@ -668,7 +641,7 @@ export async function moveCard(p: Principal, idOrKey: string, input: { stageId: 
   const stage = await stageOfBoard(row.boardId, input.stageId);
   const c = schema.boardCard;
   const moved = await getDb().transaction(async (tx) => {
-    const position = await positionBefore(tx, stage.id, id, input.beforeCardId ?? "");
+    const position = await cardOrder.resolveMove(tx, stage.id, id, input.beforeCardId);
     // The version in the WHERE makes it atomic: of two moves from the same version, one finds nothing to update.
     const conds = [eq(c.id, id)];
     if (input.expectedVersion) conds.push(eq(c.version, input.expectedVersion));
