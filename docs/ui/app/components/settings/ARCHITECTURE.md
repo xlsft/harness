@@ -78,3 +78,7 @@ Changing the speech provider or model retires pending voice discovery. The selec
 - [Diagnostics and release checks](about/ARCHITECTURE.md)
 - [Device permissions and profiles](computer/ARCHITECTURE.md)
 - [Speech providers and voices](speech/ARCHITECTURE.md)
+
+## Device theme
+
+An existing device theme takes precedence on first load. An unset device inherits the current browser selection. [Theme synchronization](../../../../../packages/ui/app/composables/settings/useDeviceSettings.ts) publishes later browser changes through the same write path and applies external changes without echoing them to the client. The [device theme tests](../../../../../packages/ui/test/settings/deviceTheme.test.ts) cover initialization, disposal and both directions.

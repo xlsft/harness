@@ -55,3 +55,9 @@ Use `UiInput type="number"` for a text draft with native numeric validation. The
 ## Settings with one choice
 
 [UiSettingsSelect](../../../../packages/ui/modules/ui/components/layout/settings-select/SettingsSelect.vue) pairs a setting with one string-valued selector. The row supplies its accessible name unless a more specific select label is required. Use the compact width for short options such as permission tiers. The parent owns conversion, persistence, and the disabled state. Keep [UiSettingsRow](../../../../packages/ui/modules/ui/components/layout/settings-row/SettingsRow.vue) for compound controls with previews, extra inputs or actions. See [examples](../../../../packages/ui/modules/ui/components/layout/settings-select/SettingsSelect.stories.ts).
+
+## Flexible headers and pickers
+
+[UiPanel](../../../../packages/ui/modules/ui/components/layout/panel/Panel.vue) keeps actions on one line by default. Set `wrapActions` for variable groups such as artifact versions and access controls. The title and actions can then take separate rows.
+
+[UiPicker](../../../../packages/ui/modules/ui/components/overlay/picker/Picker.vue) owns the trigger and popover. The composer and side chat supply the accessible label, selected value and choices. Use the compact trigger for narrow panels and the custom layout for controls with their own semantics, such as effort sliders.

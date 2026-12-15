@@ -293,7 +293,12 @@ function interactions(c) {
     ['Audit · edit filters', 'Clear the previous cursor immediately', 'useAuditLog', 'Debounce event filters for 250 ms', 'Enterprise store', 'Read a page with the selected filters', 'Audit rows', 'Only the current revision may append.'],
     ['Settings · choose an option', 'Use a single labeled selection row', 'UiSettingsSelect', 'Return the selected string', 'Section owner', 'Convert a size or threshold if needed', 'Local or server setting', 'Keep persistence outside the UI kit.'],
     ['About · copy diagnostics', 'Request the current report', 'useAboutActions', 'Choose the requested action', 'Device store', 'Read diagnostics on demand', 'Clipboard', 'Only the report text is copied.'],
-    ['Model · save a price', 'Edit a detached price draft', 'useModelPricing', 'Keep zero distinct from an omitted price', 'Provider action', 'Commit the saved or accepted price', 'Model editor', 'Keep any newer editor open.']
+    ['Model · save a price', 'Edit a detached price draft', 'useModelPricing', 'Keep zero distinct from an omitted price', 'Provider action', 'Commit the saved or accepted price', 'Model editor', 'Keep any newer editor open.'],
+    ['Session · connect', 'Select the active client', 'Initialize', 'Read identity, modes and model data once', 'Catalog', 'Map current models or legacy IDs', 'Session list', 'Publish readiness after the list arrives'],
+    ['Account · open settings', 'Menu and editor request a profile', 'Account store', 'Join an outstanding profile read', 'GetMe', 'Refresh a completed snapshot on reopen', 'Shared profile', 'Update both views from the same result'],
+    ['Files · select a preview', 'Open, pin or restore the active tab', 'File workspace', 'Join the pending read for this path', 'File client', 'Revalidate later selections with ETag', 'Preview', 'Accept only the current response'],
+    ['Artifacts · browse a session', 'Open a pane or catalog page', 'useArtifactList', 'Refresh rows within the current scope', 'Selection', 'Keep the choice local to each surface', 'UiPanel', 'Wrap version and access actions as needed'],
+    ['Chat · choose a model', 'Open the shared UiPicker', 'Side chat', 'Create a tab if none is active', 'Controller', 'Apply choices to the selected tab', 'Side chat footer', 'Show the active selection in the trigger']
   ]
   const start = 2362
   const step = 129
