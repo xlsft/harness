@@ -3,6 +3,7 @@ import { createPinia } from 'pinia'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import * as downloads from '~/lib/download'
 import Pane from '~/components/artifacts/Pane.vue'
 import { createSessionState } from '~/lib/session/reducer'
 import Viewer from '~/components/artifacts/Viewer.vue'
@@ -16,7 +17,7 @@ import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
 const artifact = { id: 'a', title: 'Report', mine: true, kind: ArtifactKind.PAGE, visibility: ArtifactVisibility.PRIVATE }
 const api = {
   listArtifacts: async () => [artifact],
-  getArtifact: async (id: string) => ({ artifact: { ...artifact, id, title: id === 'a' ? 'Report' : 'Other' }, versions: [], text: '' }),
+  getArtifact: async (id: string) => ({ artifact: { ...artifact, id, title: id === 'a' ? 'Report' : 'Other' }, versions: [] as { number: number, createdAt: string }[], text: '' }),
   artifactUrl: async () => 'about:blank',
   renameArtifact: vi.fn(),
   setArtifactAccess: vi.fn(),
@@ -24,7 +25,10 @@ const api = {
 }
 vi.mock('~/stores/session.store', () => ({ useSessionStore: () => ({ transport: { library: () => api } }) }))
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
 
 function click(wrapper: VueWrapper, label: string) {
   const button = wrapper.findAll('header button').find(item => item.text() === label)
@@ -140,5 +144,80 @@ it('does not dismiss the next artifact when deletion completes', async () => {
   deletion.resolve(undefined)
   await flushPromises()
   expect(wrapper.emitted('deleted')).toBeUndefined()
+  wrapper.unmount()
+})
+
+it('submits a rename once and preserves later typing while the save is pending', async () => {
+  const wrapper = mount(Viewer, { props: { id: 'a' }, global: setup() })
+  await flushPromises()
+  await click(wrapper, 'Rename')
+  const rename = Promise.withResolvers<typeof artifact>()
+  api.renameArtifact.mockClear().mockReturnValue(rename.promise)
+  await wrapper.get('input').setValue('Submitted')
+  await wrapper.get('form').trigger('submit')
+  await wrapper.get('form').trigger('submit')
+  await wrapper.get('input').setValue('Later')
+  rename.resolve({ ...artifact, title: 'Submitted' })
+  await flushPromises()
+  expect(api.renameArtifact).toHaveBeenCalledExactlyOnceWith('a', 'Submitted')
+  expect(wrapper.get('input').element.value).toBe('Later')
+  expect(wrapper.emitted('changed')).toEqual([[]])
+  wrapper.unmount()
+})
+
+it('removes the old text before switching versions and keeps a rename accepted during the read', async () => {
+  const initial = { ...artifact, kind: ArtifactKind.TEXT, current: { number: 2 } }
+  const versions = [{ number: 2, createdAt: '' }, { number: 1, createdAt: '' }]
+  const latest = { artifact: initial, versions, text: 'Current text' }
+  const prior = Promise.withResolvers<typeof latest>()
+  vi.spyOn(api, 'getArtifact').mockResolvedValueOnce(latest).mockReturnValueOnce(prior.promise)
+  const wrapper = mount(Viewer, { props: { id: 'a' }, global: setup() })
+  await flushPromises()
+  expect(wrapper.get('pre').text()).toBe('Current text')
+  wrapper.getComponent({ name: 'UiSelect' }).vm.$emit('update:modelValue', '1')
+  await flushPromises()
+  expect(wrapper.find('pre').exists()).toBe(false)
+  await click(wrapper, 'Rename')
+  await wrapper.get('input').setValue('Changed')
+  api.renameArtifact.mockResolvedValueOnce({ ...initial, title: 'Changed' })
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  prior.resolve({ ...latest, text: 'Earlier text' })
+  await flushPromises()
+  expect(wrapper.get('pre').text()).toBe('Earlier text')
+  expect(wrapper.get('header').text()).toContain('Changed')
+  wrapper.unmount()
+})
+
+it('revokes the PDF URL when navigating and skips allocation for retired reads', async () => {
+  const pdf = { artifact: { ...artifact, kind: ArtifactKind.PDF }, versions: [], text: '' }
+  vi.spyOn(api, 'getArtifact').mockResolvedValueOnce(pdf).mockResolvedValueOnce(pdf)
+  const bytes = Promise.withResolvers<Response>()
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response('first')).mockReturnValueOnce(bytes.promise))
+  const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:report')
+  const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+  const wrapper = mount(Viewer, { props: { id: 'a' }, global: setup() })
+  await flushPromises()
+  expect(wrapper.get('iframe').attributes('src')).toBe('blob:report')
+  await wrapper.setProps({ id: 'b' })
+  await flushPromises()
+  expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:report')
+  wrapper.unmount()
+  bytes.resolve(new Response('second'))
+  await flushPromises()
+  expect(create).toHaveBeenCalledOnce()
+})
+
+it('saves the requested artifact even when the native dialog outlives the selection', async () => {
+  const save = vi.spyOn(downloads, 'saveFile').mockResolvedValue(true)
+  const url = vi.spyOn(api, 'artifactUrl')
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('report')))
+  const wrapper = mount(Viewer, { props: { id: 'a' }, global: setup() })
+  await flushPromises()
+  await click(wrapper, 'Download')
+  await wrapper.setProps({ id: 'b' })
+  await flushPromises()
+  await save.mock.calls[0]![1]()
+  expect(url).toHaveBeenLastCalledWith('a', { version: 0 })
   wrapper.unmount()
 })

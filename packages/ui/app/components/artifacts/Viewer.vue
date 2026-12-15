@@ -1,35 +1,18 @@
 <script setup lang="ts">
 import type { PanelControls } from '~~/modules/ui/types'
 import { useCopyText } from '~/composables/platform/useCopyText'
-import { useConnectionStore } from '~/stores/connection.store'
-import { useLibraryStore } from '~/stores/library.store'
-// One artifact: its title, versions, sharing, and the file itself. A page runs in a frame sandboxed with scripts only, so
-// it has an opaque origin and no way to the app; the address's answer says the same, so a link pasted elsewhere is as
-// safe as the frame. A PDF needs the browser's viewer, which a sandboxed answer turns away, so it comes through a blob.
-import { ArtifactKind, ArtifactVisibility, ARTIFACT_VIEW, errorText, formatSize, timeAgo, type Artifact, type ArtifactVersion } from '~/lib/library/types'
-import { saveFile } from '~/lib/download'
+import { useArtifactViewer } from '~/composables/artifacts/useArtifactViewer'
+import { ArtifactKind, ArtifactVisibility, ARTIFACT_VIEW, formatSize, timeAgo } from '~/lib/library/types'
 
 const props = defineProps<{ id: string, controls?: PanelControls }>()
 const emit = defineEmits<{ close: [], changed: [], deleted: [] }>()
 
-const connection = useConnectionStore()
-const library = useLibraryStore()
-const toast = useToast()
+const { artifact, versions, text, url, error, draft, confirming, saving, shownVersion, access, actions } = useArtifactViewer(
+  () => props.id,
+  () => emit('changed'),
+  () => emit('deleted')
+)
 const copyText = useCopyText({ color: 'neutral' })
-let request = 0
-// Version reads change more often than the artifact that owns a rename or access change.
-let selection = 0
-
-const artifact = ref<Artifact | null>(null)
-const versions = ref<ArtifactVersion[]>([])
-const version = ref(0)
-const text = ref('')
-const url = ref('')
-const blobUrl = ref('')
-const error = ref('')
-const confirming = ref(false)
-const renaming = ref(false)
-const draftTitle = ref('')
 
 const kind = computed(() => artifact.value?.kind ?? ArtifactKind.UNSPECIFIED)
 const view = computed(() => ARTIFACT_VIEW[kind.value])
@@ -39,118 +22,10 @@ const ACCESS_OPTIONS = computed(() => [
   { value: String(ArtifactVisibility.SHARED), label: tt('Organisation'), hint: tt('Everyone on this server, signed in') },
   { value: String(ArtifactVisibility.PUBLIC), label: tt('Public'), hint: tt('Anyone the link reaches') }
 ])
-const access = computed({
-  get: () => String(artifact.value?.visibility ?? ArtifactVisibility.PRIVATE),
-  set: v => setAccess(Number(v) as ArtifactVisibility)
-})
 
-function clearBlob() {
-  if (blobUrl.value) URL.revokeObjectURL(blobUrl.value)
-  blobUrl.value = ''
-}
-onBeforeUnmount(() => {
-  selection++
-  request++
-  clearBlob()
-})
-
-async function load() {
-  const id = ++request
-  if (!connection.version) return
-  error.value = ''
-  clearBlob()
-  url.value = ''
-  try {
-    const res = await library.getArtifact(props.id, version.value)
-    if (id !== request) return
-    artifact.value = res.artifact ?? null
-    versions.value = res.versions
-    text.value = res.text
-    const k = artifact.value?.kind
-    if (k === ArtifactKind.PAGE || k === ArtifactKind.IMAGE || k === ArtifactKind.PDF) {
-      const href = await library.artifactUrl(props.id, { version: version.value })
-      if (id !== request) return
-      url.value = href
-      if (!url.value) error.value = 'Artifacts live on the server, and this client is not connected to one.'
-    }
-    if (k === ArtifactKind.PDF && url.value) {
-      const bytes = await library.readFile(url.value)
-      if (id !== request) return
-      blobUrl.value = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
-    }
-  } catch (e) {
-    if (id === request) error.value = errorText(e)
-  }
-}
-watch([() => props.id, () => connection.version], () => {
-  selection++
-  confirming.value = false
-  renaming.value = false
-  clearBlob()
-  version.value = 0
-  artifact.value = null
-  load()
-}, { immediate: true })
-
-const shownVersion = computed({
-  get: () => String(version.value || artifact.value?.current?.number || ''),
-  set: (v) => {
-    version.value = Number(v) === artifact.value?.current?.number ? 0 : Number(v)
-    load()
-  }
-})
-
-async function act<T>(operation: () => Promise<T>, accept?: (result: T) => void) {
-  const owner = selection
-  const version = connection.version
-  const current = () => owner === selection && version === connection.version
-  error.value = ''
-  try {
-    const result = await operation()
-    if (current()) accept?.(result)
-  } catch (e) {
-    if (current()) error.value = errorText(e)
-  }
-}
-
-function setAccess(visibility: ArtifactVisibility, indexable = artifact.value?.indexable ?? false) {
-  return act(() => library.setArtifactAccess(props.id, visibility, indexable), (updated) => {
-    artifact.value = updated
-    emit('changed')
-  })
-}
-const toggleIndexable = (on: boolean) => setAccess(ArtifactVisibility.PUBLIC, on)
 async function copyShareLink() {
   const url = artifact.value?.shareUrl
   if (url) await copyText(url, tt('Link copied'))
-}
-
-function startRename() {
-  draftTitle.value = artifact.value?.title ?? ''
-  renaming.value = true
-}
-const saveTitle = () => act(() => library.renameArtifact(props.id, draftTitle.value), (updated) => {
-  artifact.value = updated
-  renaming.value = false
-  emit('changed')
-})
-
-const download = () => act(async () => {
-  const name = artifact.value?.current?.ref?.name || artifact.value?.title || 'artifact'
-  await saveFile(name, async () => {
-    const href = await library.artifactUrl(props.id, { version: version.value })
-    if (!href) throw new Error('Artifacts live on the server, and this client is not connected to one.')
-    return new Uint8Array(await library.readFile(href))
-  }, toast)
-})
-
-function remove() {
-  if (!confirming.value) {
-    error.value = ''
-    confirming.value = true
-    return
-  }
-  return act(() => library.deleteArtifact(props.id), () => emit('deleted'))
 }
 </script>
 
@@ -178,18 +53,19 @@ function remove() {
         />
       </span>
       <form
-        v-if="renaming"
+        v-if="draft"
         class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5"
-        @submit.prevent="saveTitle"
+        @submit.prevent="actions.saveTitle"
       >
         <UiInput
-          v-model="draftTitle"
+          v-model="draft.title"
           :aria-label="tt('Title')"
           class="min-w-0 grow basis-24"
         />
         <UiButton
           size="sm"
           variant="primary"
+          :disabled="saving"
           type="submit"
         >
           {{ tt('Save') }}
@@ -197,7 +73,7 @@ function remove() {
         <UiButton
           size="sm"
           variant="ghost"
-          @click="renaming = false"
+          @click="draft = undefined"
         >
           {{ tt('Cancel') }}
         </UiButton>
@@ -221,15 +97,17 @@ function remove() {
         :options="versionOptions"
         :aria-label="tt('Version')"
       />
-      <template v-if="artifact?.mine && !renaming">
+      <template v-if="artifact?.mine && !draft">
         <UiButton
           size="sm"
-          @click="startRename"
+          :disabled="saving"
+          @click="actions.startRename"
         >
           {{ tt('Rename') }}
         </UiButton>
         <UiSelect
           v-model="access"
+          :disabled="saving"
           class="w-[150px]"
           :options="ACCESS_OPTIONS"
           :aria-label="tt('Who can open it')"
@@ -239,9 +117,10 @@ function remove() {
           class="flex items-center gap-1.5 text-[12px] text-toned"
         >
           <UiToggle
+            :disabled="saving"
             :model-value="artifact.indexable"
             :label="tt('Let search engines index the public page')"
-            @update:model-value="toggleIndexable"
+            @update:model-value="actions.setAccess(ArtifactVisibility.PUBLIC, $event)"
           />
           {{ tt('Indexed') }}
         </label>
@@ -255,7 +134,7 @@ function remove() {
       <UiButton
         v-if="artifact"
         size="sm"
-        @click="download"
+        @click="actions.download"
       >
         {{ tt('Download') }}
       </UiButton>
@@ -263,7 +142,8 @@ function remove() {
         v-if="artifact?.mine"
         size="sm"
         tone="danger"
-        @click="remove"
+        :disabled="saving"
+        @click="actions.remove"
       >
         {{ confirming ? tt('Delete for good') : tt('Delete') }}
       </UiButton>
@@ -303,8 +183,8 @@ function remove() {
       >
     </div>
     <iframe
-      v-else-if="kind === ArtifactKind.PDF && blobUrl"
-      :src="blobUrl"
+      v-else-if="kind === ArtifactKind.PDF && url"
+      :src="url"
       :title="artifact.title"
       class="min-h-0 w-full flex-1 border-0"
     />
