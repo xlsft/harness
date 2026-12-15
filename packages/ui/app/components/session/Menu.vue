@@ -29,6 +29,7 @@ const shown = computed({
 })
 
 const store = useSessionStore()
+const library = useLibraryStore()
 const route = useRoute()
 const desktop = isDesktop()
 const id = computed(() => props.session.meta.id)
@@ -54,7 +55,7 @@ const copyPath = () => navigator.clipboard.writeText(props.session.meta.cwd)
 
 // The client renders the file; a session of another machine is read from the server.
 async function exportAs(format: ExportFormat) {
-  const file = await store.transport!.library().exportSession(id.value, format)
+  const file = await library.exportSession(id.value, format)
   await saveFile(file.name, async () => file.content, toast)
 }
 const exportMarkdown = () => exportAs(ExportFormat.MARKDOWN)
