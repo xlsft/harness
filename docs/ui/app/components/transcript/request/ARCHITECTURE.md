@@ -2,7 +2,7 @@
 
 [UI architecture](../../../../ARCHITECTURE.md) · [Source directory](../../../../../../packages/ui/app/components/transcript/request)
 
-![Device prompts share the same controls and submit lock while each caller owns its payload.](architecture.svg)
+![Local device decisions. Replaying the same request preserves its draft. Switching requests clears it.](architecture.svg)
 
 [Device](../../../../../../packages/ui/app/components/transcript/request/Device.vue) renders decisions, messages and summaries. [useDeviceRequest](../../../../../../packages/ui/app/composables/transcript/useDeviceRequest.ts) binds locality, retries and a [submission lock](../../../../../../packages/ui/app/composables/forms/useFormSubmission.ts) to a session and request ID. Replay preserves the draft. Replacement drops the previous lock, draft and late errors. The [computer card](../../../../../../packages/ui/app/components/transcript/request/Computer.vue) uses useComputerAccess for desktop availability and app selection. The [skill card](../../../../../../packages/ui/app/components/transcript/request/Skill.vue) uses useSkillReview for content, destination and notes. Both submit through the [device store](../../../../../../packages/ui/app/stores/device.store.ts). A transcript event resolves the card.
 

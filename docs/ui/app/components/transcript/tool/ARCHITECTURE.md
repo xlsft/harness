@@ -2,7 +2,7 @@
 
 [UI architecture](../../../../ARCHITECTURE.md) · [Source directory](../../../../../../packages/ui/app/components/transcript/tool)
 
-![A command owns its actions. The shared output renders tokens and never starts or stops a command.](architecture.svg)
+![Tool output and actions. Opening a row and moving a running command to the background use separate controls.](architecture.svg)
 
 [Shell](../../../../../../packages/ui/app/components/transcript/tool/Shell.vue) represents a command submitted from the composer. [Call](../../../../../../packages/ui/app/components/transcript/tool/Call.vue) renders model tool activity, including Bash. Each owner decides when output starts folded and which actions the current session supports.
 

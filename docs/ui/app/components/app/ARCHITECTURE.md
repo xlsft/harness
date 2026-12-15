@@ -2,7 +2,7 @@
 
 [UI architecture](../../../ARCHITECTURE.md) · [Source directory](../../../../../packages/ui/app/components/app)
 
-![Sidebar.vue coordinates Session tree, usePinnedKeys, useFolderProjects. A local project badge and its menu checkmark must resolve to the same folder binding.](architecture.svg)
+![Sidebar actions and session navigation. A title edit cannot follow a session ID onto another server.](architecture.svg)
 
 [Sidebar](../../../../../packages/ui/app/components/app/Sidebar.vue) composes session navigation and project badges. [useSidebarSections](../../../../../packages/ui/app/composables/session/useSidebarSections.ts) owns grouping, pin order and disclosure. [Session tree helpers](../../../../../packages/ui/app/lib/session/tree.ts) determine grouping and parent relationships. Apply limits to top-level rows so expanded children stay with their parent.
 

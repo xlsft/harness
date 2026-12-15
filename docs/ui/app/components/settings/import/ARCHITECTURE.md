@@ -2,7 +2,7 @@
 
 [UI architecture](../../../../ARCHITECTURE.md) · [Source directory](../../../../../../packages/ui/app/components/settings/import)
 
-![Import scans own previews. Source and Claude share progress and retry presentation.](architecture.svg)
+![Import folder and preview lifetime. Returning to the same path cannot revive an earlier scan or native dialog.](architecture.svg)
 
 [Folder](../../../../../../packages/ui/app/components/settings/import/Folder.vue) delegates typed paths, recent folders and native choices to [useImportFolder](../../../../../../packages/ui/app/composables/forms/useImportFolder.ts). Project and Source share [useFolderPicker](../../../../../../packages/ui/app/composables/platform/useFolderPicker.ts). Only one native choice can be pending. Editing the path, scanning, changing connections or closing the form retires it. A picker error leaves manual entry available. The parent owns the trimmed target. A computer-wide source uses an absent path.
 
