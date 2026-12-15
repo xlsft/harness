@@ -39,3 +39,9 @@ Run `pnpm exec vitest run test/issues.store.test.ts test/issues.detail.test.ts t
 Board and filtered list requests have independent counters in the issues store. Clearing a view or switching connections retires its pending reads. Only the latest request for each view can replace cards or report a failure. This keeps an old search error from showing Retry over fresh results.
 
 The issues store resolves operations through useSessionClient and tracks the shared connection version. Switching transport clears the workspace and selected card synchronously, even if the replacement reuses the same issues service. Per-view counters retire late results independently.
+
+## Independent workspace reads
+
+The store tracks a separate revision for projects, board choices, the open board, filtered cards and saved views. Each read can publish data or report failure only while its revision is current. A new project read invalidates the old project's default creation check. A connection change retires all five revisions and clears the card selection. An empty board or list selection clears its rows synchronously.
+
+[Workspace tests](../../../../../packages/ui/test/issues.store.test.ts) cover late failures after disconnect, a superseded empty project list, default creation already in progress and failures from current reads.

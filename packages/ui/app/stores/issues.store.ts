@@ -12,7 +12,7 @@ export const useIssuesStore = defineStore('issues', () => {
   const { client } = useSessionClient()
   const connection = useConnectionStore()
   const api = () => client().issues()
-  const state = { projects: 0, boards: 0, board: 0, list: 0, views: 0 }
+  const revisions = { projects: 0, boards: 0, board: 0, list: 0, views: 0 }
   const projects = shallowRef<Project[]>([])
   const boards = shallowRef<Board[]>([])
   const board = shallowRef<Board>()
@@ -21,17 +21,22 @@ export const useIssuesStore = defineStore('issues', () => {
   const views = shallowRef<SavedView[]>([])
   const { reset: resetSelection, ...selection } = createCardSelection(api)
 
-  async function readCards<T>(view: 'board' | 'list', load: () => Promise<T> | undefined, apply: (result?: T) => void) {
-    const id = ++state[view]
-    const request = load()
+  async function readWorkspace<T>(
+    resource: keyof typeof revisions,
+    load: (current: () => boolean) => Promise<T> | undefined,
+    apply: (result?: T) => void
+  ) {
+    const revision = ++revisions[resource]
+    const current = () => revisions[resource] === revision
     let result: T | undefined
     try {
+      const request = load(current)
       result = request ? await request : undefined
     } catch (error) {
-      if (id === state[view]) throw error
+      if (current()) throw error
       return
     }
-    if (id === state[view]) apply(result)
+    if (current()) apply(result)
   }
 
   const methods = {
@@ -43,38 +48,40 @@ export const useIssuesStore = defineStore('issues', () => {
       'prepareSession', 'linkSession', 'retryOutput', 'saveView', 'deleteView'
     ]),
     listConnections: useTrackersStore().listConnections,
-    async loadProjects() {
-      const id = ++state.projects
-      const source = api()
-      const result = await source.listProjects()
-      if (id !== state.projects) return
-      const next = result.length ? result : [await source.ensureDefaultProject()]
-      if (id === state.projects) projects.value = next
+    loadProjects() {
+      return readWorkspace('projects', async (current) => {
+        const source = api()
+        const rows = await source.listProjects()
+        if (rows.length || !current()) return rows
+        return [await source.ensureDefaultProject()]
+      }, (rows) => {
+        projects.value = rows ?? []
+      })
     },
-    async loadBoards(projectId: string) {
-      const id = ++state.boards
-      const next = projectId ? await api().listBoards(projectId) : []
-      if (id === state.boards) boards.value = next
+    loadBoards(projectId: string) {
+      return readWorkspace('boards', () => projectId ? api().listBoards(projectId) : undefined, (rows) => {
+        boards.value = rows ?? []
+      })
     },
     loadBoard(boardId: string) {
       if (boardId && boardId !== board.value?.id) {
         board.value = undefined
         cards.value = []
       }
-      return readCards('board', () => boardId ? api().getBoard(boardId) : undefined, (result) => {
+      return readWorkspace('board', () => boardId ? api().getBoard(boardId) : undefined, (result) => {
         board.value = result?.board
         cards.value = result?.cards ?? []
       })
     },
     loadList(filter?: CardFilterInit) {
-      return readCards('list', () => filter ? api().listCards(filter) : undefined, (next) => {
+      return readWorkspace('list', () => filter ? api().listCards(filter) : undefined, (next) => {
         list.value = next ?? []
       })
     },
-    async loadViews() {
-      const id = ++state.views
-      const next = await api().listViews()
-      if (id === state.views) views.value = next
+    loadViews() {
+      return readWorkspace('views', () => api().listViews(), (rows) => {
+        views.value = rows ?? []
+      })
     },
     async isAdmin() {
       try {
@@ -86,7 +93,7 @@ export const useIssuesStore = defineStore('issues', () => {
   }
 
   watch(() => connection.version, () => {
-    for (const key of Object.keys(state) as (keyof typeof state)[]) state[key]++
+    for (const key of Object.keys(revisions) as (keyof typeof revisions)[]) revisions[key]++
     projects.value = []
     boards.value = []
     board.value = undefined

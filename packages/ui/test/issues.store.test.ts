@@ -15,6 +15,52 @@ describe('issue workspace', () => {
     useSessionStore().transport = markRaw(new MockTransport())
   })
 
+  it('drops project, board and view failures from a disconnected workspace', async () => {
+    const issues = useIssuesStore()
+    const api = useSessionStore().transport!.issues()
+    const delayed = Promise.withResolvers<never>()
+    vi.spyOn(api, 'listProjects').mockReturnValueOnce(delayed.promise)
+    vi.spyOn(api, 'listBoards').mockReturnValueOnce(delayed.promise)
+    vi.spyOn(api, 'listViews').mockReturnValueOnce(delayed.promise)
+    const pending = Promise.all([issues.loadProjects(), issues.loadBoards('prj_core'), issues.loadViews()])
+    useSessionStore().transport = markRaw(new MockTransport())
+    delayed.reject(new Error('previous workspace'))
+    await expect(pending).resolves.toEqual([undefined, undefined, undefined])
+  })
+
+  it('skips default creation for a superseded project list and reports current failures', async () => {
+    const issues = useIssuesStore()
+    const api = useSessionStore().transport!.issues()
+    const delayed = Promise.withResolvers<never[]>()
+    const ensure = vi.spyOn(api, 'ensureDefaultProject')
+    const projects = vi.spyOn(api, 'listProjects').mockReturnValueOnce(delayed.promise)
+    const pending = issues.loadProjects()
+    await issues.loadProjects()
+    delayed.resolve([])
+    await pending
+    expect(ensure).not.toHaveBeenCalled()
+    projects.mockRejectedValueOnce(new Error('current workspace'))
+    await expect(issues.loadProjects()).rejects.toThrow('current workspace')
+  })
+
+  it('ignores an obsolete default project failure after a new load', async () => {
+    const issues = useIssuesStore()
+    const api = useSessionStore().transport!.issues()
+    vi.spyOn(api, 'listProjects').mockResolvedValueOnce([])
+    const delayed = Promise.withResolvers<never>()
+    const started = Promise.withResolvers<undefined>()
+    vi.spyOn(api, 'ensureDefaultProject').mockImplementationOnce(() => {
+      started.resolve(undefined)
+      return delayed.promise
+    })
+    const pending = issues.loadProjects()
+    await started.promise
+    await issues.loadProjects()
+    delayed.reject(new Error('obsolete default'))
+    await expect(pending).resolves.toBeUndefined()
+    expect(issues.projects.length).toBeGreaterThan(0)
+  })
+
   it('ignores a late result for the previous filter', async () => {
     const issues = useIssuesStore()
     const api = useSessionStore().transport!.issues()
