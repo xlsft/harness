@@ -6,15 +6,12 @@ import { defineStore } from 'pinia'
 import { getLifecycle } from '~/lib/session/lifecycle'
 import { subscribeSession } from '~/lib/session/subscription'
 import { MAIN_SESSION } from '~~/modules/rpc/runtime/scenario'
-import { markRaw } from 'vue'
 import { RewindRequest_Mode } from '~/gen/harness/agent/v1/agent_pb'
 import type { SessionInfo } from '~/gen/harness/agent/v1/agent_pb'
 import { applyLiveInfo, createSessionState, sessionMeta, settleTurn } from '~/lib/session/reducer'
 import type { EffortName, PermissionModeName, SessionState } from '~/lib/session/types'
 import { descendants } from '~/lib/session/tree'
-import { setObjectTicketSource } from '~/lib/session/objects'
-import { browserAgentToken, ConnectTransport, createTransport, type SessionTransport } from '~~/modules/rpc/runtime'
-import { useSshStore } from './ssh.store'
+import { connectionActions, createConnectionState } from '~/lib/session/connection'
 import type { DeviceSettings, SessionPatch } from '~~/modules/rpc/runtime/types'
 import { requestActions } from '~/lib/session/requests'
 import { sessionOptions } from '~/lib/session/options'
@@ -22,11 +19,8 @@ import { sessionOptions } from '~/lib/session/options'
 export { RAN_PREFIX } from '~/lib/session/commands'
 export { STALL_MS } from '~/lib/session/subscription'
 
-// Event streams kept open at once (see trimStreams) and how often the list refreshes the other sessions.
+// Event streams kept open at once (see trimStreams).
 const MAX_STREAMS = 4
-const LIST_POLL_MS = 4000
-// How often the permission mode policy is read again (an admin may change it while the app runs).
-const MODES_POLL_MS = 30_000
 const RETRY_MIN_MS = 1000
 const RETRY_MAX_MS = 15_000
 /** How long a busy stream may disagree with an idle session listing. */
@@ -46,16 +40,7 @@ export function newUuid() {
 
 export const useSessionStore = defineStore('sessions', {
   state: () => ({
-    transport: null as SessionTransport | null,
-    ready: false,
-    error: '',
-    // The client stopped answering (network error, process gone); the desktop app reconnects on this.
-    connectionLost: false,
-    userEmail: '',
-    clientVersion: '',
-    serverVersion: '',
-    // The signed-in account as the desktop shell reports it (whoami); empty on the web.
-    account: { name: '', server: '', role: '' },
+    ...createConnectionState(),
     ...sessionOptions.state(),
     order: [] as string[],
     sessions: {} as Record<string, SessionState>,
@@ -86,64 +71,7 @@ export const useSessionStore = defineStore('sessions', {
 
   actions: {
     ...sessionOptions.actions,
-    connectWeb(origin: string) {
-      this.transport = markRaw(new ConnectTransport(origin))
-    },
-    async connect(url: string, token: string) {
-      await this.init(new ConnectTransport(url, token))
-    },
-    async init(transport?: SessionTransport) {
-      const lifecycle = getLifecycle(this)
-      if (this.ready || lifecycle.disposed) return
-      const config = useRuntimeConfig()
-      const local = transport ?? createTransport(
-        String(config.public.transport),
-        String(config.public.agentUrl),
-        browserAgentToken(String(config.public.agentToken ?? ''))
-      )
-      this.transport = markRaw(local)
-      const ssh = useSshStore()
-      ssh.attach(local.ssh())
-      if (import.meta.client) {
-        const live = await ssh.restore()
-        if (live) this.transport = markRaw(new ConnectTransport(live.url, live.token))
-      }
-      const tickets = this.transport
-      setObjectTicketSource(() => tickets.createObjectTicket(), shallowRef(null))
-      try {
-        const init = await this.transport.initialize()
-        this.userEmail = init.userEmail
-        this.clientVersion = init.clientVersion
-        this.serverVersion = init.serverVersion
-        this.defaultModel = init.defaultModel
-        this.applyModes(init)
-        this.models = await this.transport.listModels()
-        await this.refreshList()
-        this.ready = true
-        this.quietly(this.refreshDeviceSettings())
-        this.quietly(this.refreshAcpAgents())
-        if (import.meta.client) {
-          // The catalog changes on the server (an admin, a provider's list): coming back to the app picks it up.
-          lifecycle.poll({
-            focus: () => this.quietly(this.refreshModels()),
-            list: () => this.quietly(this.refreshList()),
-            modes: () => this.refreshModes(),
-            listMs: LIST_POLL_MS,
-            modesMs: MODES_POLL_MS
-          })
-        }
-      } catch (err) {
-        this.error = err instanceof Error ? err.message : String(err)
-      }
-    },
-
-    async reconnectSshHost() {
-      try {
-        await useSshStore().reconnect()
-      } catch (e) {
-        this.error = e instanceof Error ? e.message : String(e)
-      }
-    },
+    ...connectionActions,
 
     // Starts a session on the client and opens it; it goes to the top of the list. `forkOf` continues a copy of
     // that session's transcript (a remote session's is downloaded from the harness server: "Continue here").

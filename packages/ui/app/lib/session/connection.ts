@@ -1,0 +1,100 @@
+import { markRaw, shallowRef } from 'vue'
+import type { InitializeResponse } from '~/gen/harness/agent/v1/agent_pb'
+import { useSshStore } from '~/stores/ssh.store'
+import { browserAgentToken, ConnectTransport, createTransport, type ModelInfo, type SessionTransport } from '~~/modules/rpc/runtime'
+import { getLifecycle, type SessionOwner } from './lifecycle'
+import { setObjectTicketSource } from './objects'
+
+const LIST_POLL_MS = 4000
+const MODES_POLL_MS = 30_000
+
+/** @returns The active transport, connection status and identity for one session store. */
+export function createConnectionState() {
+  return {
+    transport: null as SessionTransport | null,
+    ready: false,
+    error: '',
+    // The client stopped answering (network error, process gone); the desktop app reconnects on this.
+    connectionLost: false,
+    userEmail: '',
+    clientVersion: '',
+    serverVersion: '',
+    // The signed-in account as the desktop shell reports it (whoami); empty on the web.
+    account: { name: '', server: '', role: '' }
+  }
+}
+
+type Owner = SessionOwner & ReturnType<typeof createConnectionState> & {
+  defaultModel: string
+  models: ModelInfo[]
+  init(transport?: SessionTransport): Promise<void>
+  applyModes(init: InitializeResponse): void
+  refreshList(): Promise<void>
+  refreshDeviceSettings(): Promise<void>
+  refreshAcpAgents(): Promise<unknown>
+  refreshModels(): Promise<void>
+  refreshModes(): Promise<void>
+  quietly(request: Promise<unknown>): void
+}
+
+/** Select the local or tunneled client and initialize the session store for the active host. */
+export const connectionActions = {
+  connectWeb(origin: string) {
+    this.transport = markRaw(new ConnectTransport(origin))
+  },
+  async connect(url: string, token: string) {
+    await this.init(new ConnectTransport(url, token))
+  },
+  async init(transport?: SessionTransport) {
+    const lifecycle = getLifecycle(this)
+    if (this.ready || lifecycle.disposed) return
+    const config = useRuntimeConfig()
+    const local = transport ?? createTransport(
+      String(config.public.transport),
+      String(config.public.agentUrl),
+      browserAgentToken(String(config.public.agentToken ?? ''))
+    )
+    this.transport = markRaw(local)
+    const ssh = useSshStore()
+    ssh.attach(local.ssh())
+    if (import.meta.client) {
+      const live = await ssh.restore()
+      if (live) this.transport = markRaw(new ConnectTransport(live.url, live.token))
+    }
+    const tickets = this.transport
+    setObjectTicketSource(() => tickets.createObjectTicket(), shallowRef(null))
+    try {
+      const init = await this.transport.initialize()
+      this.userEmail = init.userEmail
+      this.clientVersion = init.clientVersion
+      this.serverVersion = init.serverVersion
+      this.defaultModel = init.defaultModel
+      this.applyModes(init)
+      this.models = await this.transport.listModels()
+      await this.refreshList()
+      this.ready = true
+      this.quietly(this.refreshDeviceSettings())
+      this.quietly(this.refreshAcpAgents())
+      if (import.meta.client) {
+        // The catalog changes on the server (an admin, a provider's list): coming back to the app picks it up.
+        lifecycle.poll({
+          focus: () => this.quietly(this.refreshModels()),
+          list: () => this.quietly(this.refreshList()),
+          modes: () => this.refreshModes(),
+          listMs: LIST_POLL_MS,
+          modesMs: MODES_POLL_MS
+        })
+      }
+    } catch (err) {
+      this.error = err instanceof Error ? err.message : String(err)
+    }
+  },
+
+  async reconnectSshHost() {
+    try {
+      await useSshStore().reconnect()
+    } catch (e) {
+      this.error = e instanceof Error ? e.message : String(e)
+    }
+  }
+} satisfies ThisType<Owner>

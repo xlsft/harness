@@ -19,6 +19,15 @@
 
 Use a stateless method when the caller owns the result. For example, [readConnections](../../../../packages/ui/app/stores/users.store.ts) joins sessions and providers. The [expanded account](../../../../packages/ui/app/composables/users/useUserConnections.ts) knows when that result expires. For data shared across navigation, retain the snapshot and its request identity in the store. [Card selection](../../../../packages/ui/app/lib/issues/selection.ts) shows how to invalidate dependent reads together.
 
+## Connection startup
+
+[Connection actions](../../../../packages/ui/app/lib/session/connection.ts) select the client for the [application entry point](../../../../packages/ui/app/app.vue). The browser console calls `connectWeb` to enable server access without starting an agent session. Desktop, IDE and browsers with an endpoint call `connect`. Standalone startup calls `init` with the configured transport.
+
+1. Attach the original client's SSH API to the SSH store. Restoring a tunnel can replace the session transport while host management stays local.
+2. Bind [object tickets](../../../../packages/ui/app/lib/session/objects.ts) to the selected client. Read identity, versions, model defaults, permission policy and the model catalog.
+3. Await the first session list before publishing `ready`. A failed initialization records an error. Only a successful load starts device settings, ACP discovery and client-side refreshes.
+4. [The lifecycle](../../../../packages/ui/app/lib/session/lifecycle.ts) owns the focus listener for model refresh, the four-second session poll and the thirty-second policy poll. Disposing the store removes all three.
+
 ## Session events
 
 [Subscription](../../../../packages/ui/app/lib/session/subscription.ts) coordinates replay, pacing, the watchdog and unsubscribe for one session. [Lifecycle](../../../../packages/ui/app/lib/session/lifecycle.ts) owns resources shared across subscriptions. Drain queued deltas before applying a barrier such as a permission prompt. A trimmed subscription may finish work for its own snapshot. Once the log is replaced, both arriving and queued events must leave the replacement untouched.
@@ -26,7 +35,7 @@ Use a stateless method when the caller owns the result. For example, [readConnec
 Run these tests from the UI package after changing connection lifetime.
 
 ```sh
-pnpm exec vitest run test/sessionLifecycle.test.ts test/streamRecovery.test.ts test/issues.store.test.ts test/extensions.store.test.ts test/settings/userServer.test.ts
+pnpm exec vitest run test/session.connection.test.ts test/sessionLifecycle.test.ts test/streamRecovery.test.ts test/issues.store.test.ts test/extensions.store.test.ts test/settings/userServer.test.ts
 ```
 
 ## Concurrent reads
