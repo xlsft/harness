@@ -141,13 +141,10 @@ onMounted(() => roles.load())
 </script>
 
 <template>
-  <div class="flex flex-col">
-    <h2 class="set-h">
-      {{ tt('Single sign-on') }}
-    </h2>
-    <p class="set-sub">
-      {{ tt('Sign-in through your identity provider, over OIDC or SAML. Enabled providers show on the sign-in page, which the desktop app and the CLI open to connect, so no client needs setting up. Accounts are created at first sign-in, or provisioned first through Provisioning.') }}
-    </p>
+  <UiSettingsSection
+    :title="tt('Single sign-on')"
+    :description="tt('Sign-in through your identity provider, over OIDC or SAML. Enabled providers show on the sign-in page, which the desktop app and the CLI open to connect, so no client needs setting up. Accounts are created at first sign-in, or provisioned first through Provisioning.')"
+  >
     <p
       v-if="error"
       role="alert"
@@ -564,5 +561,5 @@ onMounted(() => roles.load())
         />
       </UiSettingsRow>
     </template>
-  </div>
+  </UiSettingsSection>
 </template>

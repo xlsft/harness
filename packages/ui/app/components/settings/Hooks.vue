@@ -89,16 +89,12 @@ function statusClass(h: ConfiguredHookVM) {
 </script>
 
 <template>
-  <section
-    :aria-label="tt('Hooks')"
-    class="flex flex-col"
+  <UiSettingsSection
+    :title="tt('Hooks')"
   >
-    <h2 class="set-h">
-      {{ tt('Hooks') }}
-    </h2>
-    <p class="set-sub">
+    <template #description>
       {{ tt('Programs your settings run at points of a session: they can refuse a tool call, rewrite its input, add context or keep the agent working. They are defined under') }} <code>hooks</code> {{ tt('in') }} <code>.harness/settings*.json</code> {{ tt('and your user settings, and run with your own rights, outside the sandbox. Sessions of an external ACP agent run none of these: that agent runs its own.') }}
-    </p>
+    </template>
     <p
       v-if="error"
       role="alert"
@@ -170,5 +166,5 @@ function statusClass(h: ConfiguredHookVM) {
         </div>
       </li>
     </ul>
-  </section>
+  </UiSettingsSection>
 </template>

@@ -88,16 +88,11 @@ async function saveDefer(v: boolean) {
 </script>
 
 <template>
-  <section
-    :aria-label="tt('Context')"
-    class="mt-6 flex flex-col"
+  <UiSettingsSection
+    class="mt-6"
+    :title="tt('Context')"
+    :description="tt('Saved to your account on the server, so it applies on every machine.')"
   >
-    <h2 class="set-h">
-      {{ tt('Context') }}
-    </h2>
-    <p class="set-sub">
-      {{ tt('Saved to your account on the server, so it applies on every machine.') }}
-    </p>
     <p
       v-if="error"
       role="alert"
@@ -144,5 +139,5 @@ async function saveDefer(v: boolean) {
         :disabled="!loaded || deferForced !== null"
       />
     </UiSettingsRow>
-  </section>
+  </UiSettingsSection>
 </template>

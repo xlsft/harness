@@ -60,19 +60,16 @@ async function setAllowed(k: PermissionModeName, on: boolean) {
 </script>
 
 <template>
-  <section
-    :aria-label="tt('Permission modes')"
-    class="mb-6 flex flex-col"
+  <UiSettingsSection
+    class="mb-6"
+    :title="tt('Permission modes')"
   >
-    <h2 class="set-h">
-      {{ tt('Permission modes') }}
-    </h2>
-    <p class="set-sub">
+    <template #description>
       {{ tt('How much the agent may do without asking. New sessions start in the default one.') }}
       <template v-if="admin">
         {{ tt('Allowed switches a mode on or off for everyone on this server.') }}
       </template>
-    </p>
+    </template>
     <p
       v-if="error"
       role="alert"
@@ -145,5 +142,5 @@ async function setAllowed(k: PermissionModeName, on: boolean) {
         </span>
       </div>
     </div>
-  </section>
+  </UiSettingsSection>
 </template>

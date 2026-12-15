@@ -58,16 +58,10 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
 </script>
 
 <template>
-  <section
-    :aria-label="tt('Chat apps')"
-    class="flex flex-col"
+  <UiSettingsSection
+    :title="tt('Chat apps')"
+    :description="tt('People mention the Slack app or write to the Telegram bot, and a session starts on one of their own computers or an always-on machine. The thread or chat gets progress, permission questions and the answer.')"
   >
-    <h2 class="set-h">
-      {{ tt('Chat apps') }}
-    </h2>
-    <p class="set-sub">
-      {{ tt('People mention the Slack app or write to the Telegram bot, and a session starts on one of their own computers or an always-on machine. The thread or chat gets progress, permission questions and the answer.') }}
-    </p>
     <p
       v-if="error"
       role="alert"
@@ -172,5 +166,5 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
       </form>
     </template>
     <SettingsChatTelegram />
-  </section>
+  </UiSettingsSection>
 </template>

@@ -50,16 +50,10 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
 </script>
 
 <template>
-  <section
-    :aria-label="tt('SSH hosts')"
-    class="flex flex-col"
+  <UiSettingsSection
+    :title="tt('SSH hosts')"
+    :description="tt('A window can run on another machine: its sessions, files and terminals are that machine\'s. Sign-in is your own ssh setup, with your agent and ~/.ssh/config. Nothing here is synced to your other devices.')"
   >
-    <h2 class="set-h">
-      {{ tt('SSH hosts') }}
-    </h2>
-    <p class="set-sub">
-      {{ tt('A window can run on another machine: its sessions, files and terminals are that machine\'s. Sign-in is your own ssh setup, with your agent and ~/.ssh/config. Nothing here is synced to your other devices.') }}
-    </p>
     <p
       v-if="error"
       role="alert"
@@ -191,5 +185,5 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
       :host="connecting"
       @close="connecting = null"
     />
-  </section>
+  </UiSettingsSection>
 </template>

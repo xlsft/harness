@@ -51,16 +51,11 @@ async function save() {
 </script>
 
 <template>
-  <section
-    :aria-label="tt('Contribution')"
-    class="mt-6 flex flex-col"
+  <UiSettingsSection
+    class="mt-6"
+    :title="tt('Contribution')"
+    :description="tt('Saved to your account on the server, so it applies on every machine.')"
   >
-    <h2 class="set-h">
-      {{ tt('Contribution') }}
-    </h2>
-    <p class="set-sub">
-      {{ tt('Saved to your account on the server, so it applies on every machine.') }}
-    </p>
     <UiSettingsRow
       :label="tt('Commit attribution')"
       :description="tt('End agent commits with Co-Authored-By: <model display name> via xlsft\'s harness <dev@xlsft.com>. Off keeps only the repository\'s own attribution policy.')"
@@ -72,18 +67,13 @@ async function save() {
         @update:model-value="saveContribution"
       />
     </UiSettingsRow>
-  </section>
+  </UiSettingsSection>
 
-  <section
-    :aria-label="tt('Pull requests')"
-    class="mt-6 flex flex-col"
+  <UiSettingsSection
+    class="mt-6"
+    :title="tt('Pull requests')"
+    :description="tt('Saved to your account on the server, so it applies on every machine.')"
   >
-    <h2 class="set-h">
-      {{ tt('Pull requests') }}
-    </h2>
-    <p class="set-sub">
-      {{ tt('Saved to your account on the server, so it applies on every machine.') }}
-    </p>
     <p
       v-if="error"
       role="alert"
@@ -108,5 +98,5 @@ async function save() {
         @change="save"
       >
     </UiSettingsRow>
-  </section>
+  </UiSettingsSection>
 </template>

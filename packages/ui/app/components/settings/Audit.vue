@@ -82,14 +82,10 @@ const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
 </script>
 
 <template>
-  <div class="flex flex-col">
-    <h2 class="set-h">
-      {{ tt('Audit log') }}
-    </h2>
-    <p class="set-sub">
-      {{ tt('Sign-ins, changes to users, roles and policy, provider keys being set, provisioning. What changed, by whom, from where; never a password or key. Also forwarded to a SIEM when the server is set up for it.') }}
-    </p>
-
+  <UiSettingsSection
+    :title="tt('Audit log')"
+    :description="tt('Sign-ins, changes to users, roles and policy, provider keys being set, provisioning. What changed, by whom, from where; never a password or key. Also forwarded to a SIEM when the server is set up for it.')"
+  >
     <div class="mb-3 grid grid-cols-3 gap-2 max-md:grid-cols-2">
       <label :class="label">{{ tt('What') }}
         <UiSelect
@@ -235,5 +231,5 @@ const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
       v-if="enterpriseStore.connected"
       class="mt-6"
     />
-  </div>
+  </UiSettingsSection>
 </template>

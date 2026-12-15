@@ -114,16 +114,10 @@ const has = (r: RoleView, id: string) => r.permissions.includes(id)
 </script>
 
 <template>
-  <section
-    :aria-label="tt('Roles')"
-    class="flex flex-col"
+  <UiSettingsSection
+    :title="tt('Roles')"
+    :description="tt('A role is a set of administration permissions. Everyone uses the product the same way; roles decide who administers the server. Built-in roles cannot be changed. You can grant only permissions you hold yourself.')"
   >
-    <h2 class="set-h">
-      {{ tt('Roles') }}
-    </h2>
-    <p class="set-sub">
-      {{ tt('A role is a set of administration permissions. Everyone uses the product the same way; roles decide who administers the server. Built-in roles cannot be changed. You can grant only permissions you hold yourself.') }}
-    </p>
     <p
       v-if="error"
       role="alert"
@@ -261,5 +255,5 @@ const has = (r: RoleView, id: string) => r.permissions.includes(id)
         </div>
       </div>
     </div>
-  </section>
+  </UiSettingsSection>
 </template>

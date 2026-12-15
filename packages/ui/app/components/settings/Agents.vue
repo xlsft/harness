@@ -52,13 +52,10 @@ async function save() {
 </script>
 
 <template>
-  <section
-    :aria-label="tt('Agents')"
-    class="mt-6 flex flex-col"
+  <UiSettingsSection
+    class="mt-6"
+    :title="tt('Agents')"
   >
-    <h2 class="set-h">
-      {{ tt('Agents') }}
-    </h2>
     <p
       v-if="error"
       role="alert"
@@ -151,5 +148,5 @@ async function save() {
         @change="save"
       >
     </UiSettingsRow>
-  </section>
+  </UiSettingsSection>
 </template>

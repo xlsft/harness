@@ -72,13 +72,10 @@ const when = (iso: string) => iso ? new Date(iso).toLocaleString() : 'never'
 </script>
 
 <template>
-  <div class="flex flex-col">
-    <h2 class="set-h">
-      {{ tt('User sync (SCIM)') }}
-    </h2>
-    <p class="set-sub">
-      {{ tt('SCIM 2.0: your identity provider creates and updates users and groups here, and deactivating someone there signs them out here. Provisioned accounts have no password and sign in through SSO.') }}
-    </p>
+  <UiSettingsSection
+    :title="tt('User sync (SCIM)')"
+    :description="tt('SCIM 2.0: your identity provider creates and updates users and groups here, and deactivating someone there signs them out here. Provisioned accounts have no password and sign in through SSO.')"
+  >
     <p
       v-if="error"
       role="alert"
@@ -204,5 +201,5 @@ const when = (iso: string) => iso ? new Date(iso).toLocaleString() : 'never'
     >
       {{ tt('Loading…') }}
     </p>
-  </div>
+  </UiSettingsSection>
 </template>

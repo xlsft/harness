@@ -117,13 +117,10 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
 </script>
 
 <template>
-  <div class="flex flex-col">
-    <h2 class="set-h">
-      {{ tt('Organization rules') }}
-    </h2>
-    <p class="set-sub">
-      {{ tt('Rules an administrator sets for everyone on this server. They win over anything people set for themselves or in a project, on every device. The server also refuses providers and MCP servers they don\'t allow.') }}
-    </p>
+  <UiSettingsSection
+    :title="tt('Organization rules')"
+    :description="tt('Rules an administrator sets for everyone on this server. They win over anything people set for themselves or in a project, on every device. The server also refuses providers and MCP servers they don\'t allow.')"
+  >
     <p
       v-if="error"
       role="alert"
@@ -606,5 +603,5 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
     >
       {{ tt('Loading…') }}
     </p>
-  </div>
+  </UiSettingsSection>
 </template>

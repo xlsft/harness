@@ -96,16 +96,11 @@ const memberNames = (g: GroupView) => g.memberIds.map(id => props.users.find(u =
 </script>
 
 <template>
-  <section
-    :aria-label="tt('Groups and quotas')"
-    class="mt-8 flex flex-col"
+  <UiSettingsSection
+    class="mt-8"
+    :title="tt('Groups and quotas')"
+    :description="tt('Spend limits the organization sets, in USD per UTC day and calendar month. For a user, their own limit applies, else the strictest of their groups\', else their role\'s. Spend on someone\'s personal providers counts towards none of these, and their own provider limits stay visible only to them.')"
   >
-    <h2 class="set-h">
-      {{ tt('Groups and quotas') }}
-    </h2>
-    <p class="set-sub">
-      {{ tt('Spend limits the organization sets, in USD per UTC day and calendar month. For a user, their own limit applies, else the strictest of their groups\', else their role\'s. Spend on someone\'s personal providers counts towards none of these, and their own provider limits stay visible only to them.') }}
-    </p>
     <p
       v-if="error"
       role="alert"
@@ -259,5 +254,5 @@ const memberNames = (g: GroupView) => g.memberIds.map(id => props.users.find(u =
     >
       {{ tt('No groups yet.') }}
     </p>
-  </section>
+  </UiSettingsSection>
 </template>

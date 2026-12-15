@@ -174,16 +174,10 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
 </script>
 
 <template>
-  <section
-    :aria-label="tt('Remote starts')"
-    class="flex flex-col"
+  <UiSettingsSection
+    :title="tt('Remote starts')"
+    :description="tt('Start sessions on this machine from your phone or a chat app. Only you can, and only in folders you have worked in here.')"
   >
-    <h2 class="set-h">
-      {{ tt('Remote starts') }}
-    </h2>
-    <p class="set-sub">
-      {{ tt('Start sessions on this machine from your phone or a chat app. Only you can, and only in folders you have worked in here.') }}
-    </p>
     <p
       v-if="error"
       role="alert"
@@ -479,5 +473,5 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
         </form>
       </template>
     </template>
-  </section>
+  </UiSettingsSection>
 </template>

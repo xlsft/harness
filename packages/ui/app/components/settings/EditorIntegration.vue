@@ -47,16 +47,11 @@ const rows: { key: Keys, label: string, desc: string }[] = [
 </script>
 
 <template>
-  <section
-    :aria-label="tt('Editor')"
-    class="mt-6 flex flex-col"
+  <UiSettingsSection
+    class="mt-6"
+    :title="tt('Editor')"
+    :description="tt('Applies while an editor extension is attached to the session. Saved to your account on the server, so it applies on every machine.')"
   >
-    <h2 class="set-h">
-      {{ tt('Editor') }}
-    </h2>
-    <p class="set-sub">
-      {{ tt('Applies while an editor extension is attached to the session. Saved to your account on the server, so it applies on every machine.') }}
-    </p>
     <p
       v-if="error"
       role="alert"
@@ -77,5 +72,5 @@ const rows: { key: Keys, label: string, desc: string }[] = [
         @update:model-value="(v: boolean) => save(row.key, v)"
       />
     </UiSettingsRow>
-  </section>
+  </UiSettingsSection>
 </template>

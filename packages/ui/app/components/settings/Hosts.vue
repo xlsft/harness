@@ -107,13 +107,12 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
 </script>
 
 <template>
-  <div class="flex flex-col">
-    <h2 class="set-h">
-      {{ tt('Always-on machines') }}
-    </h2>
-    <p class="set-sub">
+  <UiSettingsSection
+    :title="tt('Always-on machines')"
+  >
+    <template #description>
       {{ tt('A server or container of yours that stays online, so work goes on while your laptop sleeps: it takes new sessions, scheduled runs whose computer is away, and auto-fix jobs. To add one, run') }} <code>harness-client daemon</code> {{ tt('on a server or in a container (') }}<code>deploy/compose.host.yml</code>{{ tt('), with the token you get here.') }}
-    </p>
+    </template>
 
     <p
       v-if="error"
@@ -407,5 +406,5 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
         </div>
       </div>
     </section>
-  </div>
+  </UiSettingsSection>
 </template>

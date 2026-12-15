@@ -28,13 +28,9 @@ async function revoke(site: string) {
 </script>
 
 <template>
-  <section
-    :aria-label="tt('Your Chrome')"
-    class="flex flex-col"
+  <UiSettingsSection
+    :title="tt('Your Chrome')"
   >
-    <h2 class="set-h">
-      {{ tt('Your Chrome') }}
-    </h2>
     <p class="text-[12px] text-muted">
       {{ tt('A session\'s browser can use your own Chrome, with your sign-ins, from the Browser pane\'s menu. {0} Every site asks once; these never ask again on this device.', [available ? tt('Chrome is ready to connect.') : 'Turn on remote debugging at chrome://inspect/#remote-debugging first.']) }}
     </p>
@@ -69,5 +65,5 @@ async function revoke(site: string) {
     >
       {{ error }}
     </p>
-  </section>
+  </UiSettingsSection>
 </template>

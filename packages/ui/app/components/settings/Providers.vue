@@ -99,14 +99,10 @@ const page = computed(() => ({
 </script>
 
 <template>
-  <div class="flex flex-col">
-    <h2 class="set-h">
-      {{ page.title }}
-    </h2>
-    <p class="set-sub">
-      {{ page.sub }}
-    </p>
-
+  <UiSettingsSection
+    :title="page.title"
+    :description="page.sub"
+  >
     <p
       v-if="error"
       role="alert"
@@ -173,5 +169,5 @@ const page = computed(() => ({
         </template>
       </SettingsProviderGroup>
     </template>
-  </div>
+  </UiSettingsSection>
 </template>

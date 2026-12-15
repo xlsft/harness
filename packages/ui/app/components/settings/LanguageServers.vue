@@ -49,16 +49,11 @@ const rows: { key: Keys, label: string, desc: string }[] = [
 </script>
 
 <template>
-  <section
-    :aria-label="tt('Language servers')"
-    class="mt-6 flex flex-col"
+  <UiSettingsSection
+    class="mt-6"
+    :title="tt('Language servers')"
+    :description="tt('Saved to your account on the server, so it applies on every machine.')"
   >
-    <h2 class="set-h">
-      {{ tt('Language servers') }}
-    </h2>
-    <p class="set-sub">
-      {{ tt('Saved to your account on the server, so it applies on every machine.') }}
-    </p>
     <p
       v-if="error"
       role="alert"
@@ -79,5 +74,5 @@ const rows: { key: Keys, label: string, desc: string }[] = [
         @update:model-value="(v: boolean) => save(row.key, v)"
       />
     </UiSettingsRow>
-  </section>
+  </UiSettingsSection>
 </template>

@@ -92,16 +92,10 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
 </script>
 
 <template>
-  <section
-    aria-label="LDAP"
-    class="flex flex-col"
+  <UiSettingsSection
+    :title="tt('LDAP')"
+    :description="tt('Sign in with directory accounts (OpenLDAP, Active Directory). The sign-in page checks the directory; a successful sign-in creates or updates the account here, without a local password.')"
   >
-    <h2 class="set-h">
-      {{ tt('LDAP') }}
-    </h2>
-    <p class="set-sub">
-      {{ tt('Sign in with directory accounts (OpenLDAP, Active Directory). The sign-in page checks the directory; a successful sign-in creates or updates the account here, without a local password.') }}
-    </p>
     <p
       v-if="error"
       role="alert"
@@ -399,5 +393,5 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
         </div>
       </fieldset>
     </form>
-  </section>
+  </UiSettingsSection>
 </template>

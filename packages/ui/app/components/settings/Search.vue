@@ -93,14 +93,10 @@ async function testBuiltin() {
 </script>
 
 <template>
-  <div class="flex flex-col">
-    <h2 class="set-h">
-      {{ tt('Search') }}
-    </h2>
-    <p class="set-sub">
-      {{ tt('Where web search results come from. The built-in SearXNG works without a key; connect a search API for better results. Admins choose the default for everyone; you can pick another one for yourself. Keys are stored encrypted and never shown again.') }}
-    </p>
-
+  <UiSettingsSection
+    :title="tt('Search')"
+    :description="tt('Where web search results come from. The built-in SearXNG works without a key; connect a search API for better results. Admins choose the default for everyone; you can pick another one for yourself. Keys are stored encrypted and never shown again.')"
+  >
     <p
       v-if="error"
       role="alert"
@@ -267,5 +263,5 @@ async function testBuiltin() {
         />
       </div>
     </section>
-  </div>
+  </UiSettingsSection>
 </template>

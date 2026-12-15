@@ -65,16 +65,12 @@ const outsideWithoutPrompt = toggle('outsideWithoutPrompt')
 </script>
 
 <template>
-  <section
-    :aria-label="tt('Sandbox')"
-    class="flex flex-col"
+  <UiSettingsSection
+    :title="tt('Sandbox')"
   >
-    <h2 class="set-h">
-      {{ tt('Sandbox') }}
-    </h2>
-    <p class="set-sub">
+    <template #description>
       {{ tt('The agent\'s commands run restricted by the operating system: they write only in the working directories, temp folders and toolchain caches, cannot read credential stores, and reach the network only through allowed hosts. Bypass mode skips permission prompts and leaves the sandbox as set here. Saved to your account, so it applies on every machine;') }} <code>sandbox.enabled</code> {{ tt('in a folder\'s') }} <code>.harness/settings.local.json</code> {{ tt('overrides it there.') }}
-    </p>
+    </template>
     <p
       v-if="error"
       role="alert"
@@ -179,5 +175,5 @@ const outsideWithoutPrompt = toggle('outsideWithoutPrompt')
         :disabled="!loaded || unavailable || status?.outsideRefusedByPolicy"
       />
     </UiSettingsRow>
-  </section>
+  </UiSettingsSection>
 </template>

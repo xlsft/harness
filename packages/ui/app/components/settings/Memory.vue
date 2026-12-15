@@ -90,16 +90,10 @@ async function remove() {
 </script>
 
 <template>
-  <section
-    :aria-label="tt('Memory')"
-    class="flex flex-col"
+  <UiSettingsSection
+    :title="tt('Memory')"
+    :description="tt('The agent keeps notes per project for later sessions, and a new session starts with their index. They are stored on this machine and on your account on the server, and nobody else can see them.')"
   >
-    <h2 class="set-h">
-      {{ tt('Memory') }}
-    </h2>
-    <p class="set-sub">
-      {{ tt('The agent keeps notes per project for later sessions, and a new session starts with their index. They are stored on this machine and on your account on the server, and nobody else can see them.') }}
-    </p>
     <p
       v-if="error"
       role="alert"
@@ -222,5 +216,5 @@ async function remove() {
         <pre class="m-0 mt-2 overflow-auto border border-line p-2 font-mono text-[12px] text-toned">{{ project.index }}</pre>
       </details>
     </template>
-  </section>
+  </UiSettingsSection>
 </template>

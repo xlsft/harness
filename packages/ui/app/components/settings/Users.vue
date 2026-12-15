@@ -209,14 +209,10 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
 </script>
 
 <template>
-  <div class="flex flex-col">
-    <h2 class="set-h">
-      {{ tt('Users') }}
-    </h2>
-    <p class="set-sub">
-      {{ tt('Everyone with an account on this server. {0}', [writable ? '' : tt('Your role can read this; only admins change it.')]) }}
-    </p>
-
+  <UiSettingsSection
+    :title="tt('Users')"
+    :description="tt('Everyone with an account on this server. {0}', [writable ? '' : tt('Your role can read this; only admins change it.')])"
+  >
     <p
       v-if="error"
       role="alert"
@@ -657,5 +653,5 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
       :users="users"
       @changed="load"
     />
-  </div>
+  </UiSettingsSection>
 </template>

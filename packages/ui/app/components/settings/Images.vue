@@ -194,13 +194,10 @@ async function add() {
 </script>
 
 <template>
-  <div class="flex flex-col">
-    <h2 class="set-h">
-      {{ tt('Images') }}
-    </h2>
-    <p class="set-sub">
-      {{ tt('The model the agent uses to make images (the ImageGenerate tool). Without one, sessions have no such tool.') }}
-    </p>
+  <UiSettingsSection
+    :title="tt('Images')"
+    :description="tt('The model the agent uses to make images (the ImageGenerate tool). Without one, sessions have no such tool.')"
+  >
     <p
       v-if="error"
       role="alert"
@@ -512,5 +509,5 @@ async function add() {
         </div>
       </div>
     </template>
-  </div>
+  </UiSettingsSection>
 </template>

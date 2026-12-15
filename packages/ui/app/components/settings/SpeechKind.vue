@@ -161,17 +161,11 @@ async function clearKey(p: SpeechProviderView) {
 </script>
 
 <template>
-  <section
-    class="mb-8 flex flex-col"
-    :aria-label="stt ? tt('Speech to text') : tt('Text to speech')"
+  <UiSettingsSection
+    class="mb-8"
+    :title="stt ? tt('Speech to text') : tt('Text to speech')"
+    :description="stt ? tt('Turns what you say into a message in the composer.') : tt('Reads answers aloud from the speaker button under them.')"
   >
-    <h2 class="set-h">
-      {{ stt ? tt('Speech to text') : tt('Text to speech') }}
-    </h2>
-    <p class="set-sub">
-      {{ stt ? tt('Turns what you say into a message in the composer.') : tt('Reads answers aloud from the speaker button under them.') }}
-    </p>
-
     <UiSettingsRow
       :label="tt('All devices')"
       :description="settings.syncedAvailable ? tt('One of the server\'s providers, the same on every device.') : tt('Needs a connection to the server.')"
@@ -427,5 +421,5 @@ async function clearKey(p: SpeechProviderView) {
         {{ tt('No providers.') }}
       </p>
     </div>
-  </section>
+  </UiSettingsSection>
 </template>

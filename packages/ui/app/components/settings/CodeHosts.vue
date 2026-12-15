@@ -153,16 +153,10 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
 </script>
 
 <template>
-  <section
-    :aria-label="tt('Code hosting')"
-    class="flex flex-col"
+  <UiSettingsSection
+    :title="tt('Code hosting')"
+    :description="tt('What opens pull requests, reads CI and follows reviews. A server connection goes first; the CLIs on this machine cover the rest.')"
   >
-    <h2 class="set-h">
-      {{ tt('Code hosting') }}
-    </h2>
-    <p class="set-sub">
-      {{ tt('What opens pull requests, reads CI and follows reviews. A server connection goes first; the CLIs on this machine cover the rest.') }}
-    </p>
     <p
       v-if="error"
       role="alert"
@@ -539,5 +533,5 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
         {{ tt('Refresh') }}
       </UiButton>
     </section>
-  </section>
+  </UiSettingsSection>
 </template>
