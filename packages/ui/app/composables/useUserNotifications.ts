@@ -1,3 +1,4 @@
+import { useConnectionStore } from '~/stores/connection.store'
 // The PushNotification tool in this frontend. It tells the client whether the user is looking at a session (the client
 // decides what goes out), and shows the notifications that reach it as system notifications, once each. A viewer on
 // another device gets them too while it follows the session; there is no push to a device that is not connected.
@@ -20,6 +21,7 @@ function loadShown(): string[] {
 
 export function useUserNotifications() {
   const store = useSessionStore()
+  const connection = useConnectionStore()
   let shown = loadShown()
   const focused = () => document.hasFocus() && !document.hidden
 
@@ -42,7 +44,7 @@ export function useUserNotifications() {
   const viewerId = newUuid()
   let reported = ''
   function send(sessionId: string, on: boolean) {
-    store.transport?.updateViewerPresence(sessionId, viewerId, on).catch(() => {})
+    void connection.updatePresence(sessionId, viewerId, on)
   }
   // The session the user is looking at; renewed while it stays the same, as the client lets a report expire.
   function report() {
@@ -52,7 +54,7 @@ export function useUserNotifications() {
     reported = now
   }
 
-  watch(() => [store.currentId, store.transport], report)
+  watch(() => [store.currentId, connection.version], report)
   onMounted(() => {
     const timer = setInterval(report, RENEW_MS)
     window.addEventListener('focus', report)
