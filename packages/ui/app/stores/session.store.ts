@@ -8,10 +8,10 @@ import { isNetworkError, streamActions } from '~/lib/session/streams'
 import { MAIN_SESSION } from '~~/modules/rpc/runtime/scenario'
 import { RewindRequest_Mode } from '~/gen/harness/agent/v1/agent_pb'
 import type { SessionInfo } from '~/gen/harness/agent/v1/agent_pb'
-import { applyLiveInfo, createSessionState, sessionMeta, settleTurn } from '~/lib/session/reducer'
+import { createSessionState, sessionMeta, settleTurn } from '~/lib/session/reducer'
 import type { EffortName, PermissionModeName, SessionState } from '~/lib/session/types'
-import { descendants } from '~/lib/session/tree'
 import { connectionActions, createConnectionState } from '~/lib/session/connection'
+import { historyActions } from '~/lib/session/history'
 import type { DeviceSettings, SessionPatch } from '~~/modules/rpc/runtime/types'
 import { requestActions } from '~/lib/session/requests'
 import { sessionOptions } from '~/lib/session/options'
@@ -171,26 +171,6 @@ export const useSessionStore = defineStore('sessions', {
       if (action === 'start') await this.refreshList()
     },
 
-    // Makes a sub-session a top-level session (the client records it and syncs it).
-    async detach(id: string) {
-      const s = this.sessions[id]
-      if (!s || !this.transport || !s.meta.parentId) return
-      const before = s.meta.parentId
-      s.meta.parentId = ''
-      try {
-        const info = await this.transport.updateSession(id, { detachFromParent: true })
-        s.meta.parentId = info.parentSessionId
-      } catch (err) {
-        s.meta.parentId = before
-        throw err
-      }
-    },
-
-    // Sub-sessions of a session (any depth) that are listed.
-    childrenOf(id: string) {
-      return descendants(this.order.map(x => this.sessions[x]!).filter(Boolean), id)
-    },
-
     // Reports a failed background call (an unread mark) instead of throwing.
     quietly(p: Promise<unknown>) {
       p.catch((err) => {
@@ -230,75 +210,7 @@ export const useSessionStore = defineStore('sessions', {
       await this.updateSession(id, { title: t })
     },
 
-    // Stops following the session here (it is being archived or deleted).
-    forget(id: string) {
-      const lifecycle = getLifecycle(this)
-      lifecycle.clearRetry(id)
-      lifecycle.listedIdleSince.delete(id)
-      const { [id]: stop, ...rest } = this.unsubscribers
-      stop?.(true)
-      this.unsubscribers = rest
-      if (this.currentId === id) this.currentId = ''
-    },
-
-    // Hides the session from the sidebar; the client stops it. Its transcript stays and it can be unarchived.
-    // Its sub-sessions are archived with it (they belong to its work; unarchiving brings each back).
-    async archive(id: string) {
-      const children = this.childrenOf(id).filter(c => !this.sessions[c]?.meta.archived)
-      this.forget(id)
-      await this.updateSession(id, { archived: true, pinned: false })
-      for (const c of children) {
-        this.forget(c)
-        await this.updateSession(c, { archived: true, pinned: false })
-      }
-    },
-
-    // Deletes the session for good (client and server); it comes back when the client refuses.
-    // Its direct sub-sessions are detached first and stay as top-level sessions: deleting cannot be undone, so it
-    // never takes other conversations along.
-    async deleteSession(id: string) {
-      if (!this.sessions[id] || !this.transport) return
-      for (const c of this.order.filter(x => this.sessions[x]?.meta.parentId === id)) await this.detach(c)
-      const at = this.order.indexOf(id)
-      this.forget(id)
-      this.order = this.order.filter(x => x !== id)
-      try {
-        await this.transport.deleteSession(id)
-      } catch (err) {
-        if (at >= 0 && !this.order.includes(id)) this.order = [...this.order.slice(0, at), id, ...this.order.slice(at)]
-        throw err
-      }
-      Reflect.deleteProperty(this.sessions, id)
-      Reflect.deleteProperty(this.outbox, id)
-      Reflect.deleteProperty(this.effort, id)
-    },
-
-    // Runs a call that needs the session open on the client: a listed session that is not (the client restarted) is
-    // reopened first, once.
-    async whenOpen<T>(id: string, call: () => Promise<T>): Promise<T> {
-      try {
-        return await call()
-      } catch (e) {
-        if (!/not open/i.test(e instanceof Error ? e.message : String(e))) throw e
-        await this.resume(id)
-        return call()
-      }
-    },
-
-    // Reopens a listed session on the client (callers at the same moment share one reopen).
-    resume(id: string) {
-      return getLifecycle(this).resume(id, () => this.doResume(id))
-    },
-
-    async doResume(id: string) {
-      const s = this.sessions[id]
-      if (!s || !this.transport) return
-      const info = await this.transport.createSession({ cwd: s.meta.cwd, resumeSessionId: id })
-      if (getLifecycle(this).disposed || this.sessions[id] !== s) return
-      // Reopened, the session is idle whatever this state showed (a turn cut short by a client restart).
-      applyLiveInfo(s, info)
-      if (this.currentId === id) this.open(id, true)
-    },
+    ...historyActions,
 
     isBusy(id: string) {
       const st = this.sessions[id]?.meta.status

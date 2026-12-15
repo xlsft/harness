@@ -1,0 +1,71 @@
+import { createPinia } from 'pinia'
+import { expect, it, vi } from 'vitest'
+import { createSessionState } from '~/lib/session/reducer'
+import { useSessionStore } from '~/stores/session.store'
+import { sessionInfo } from '~~/modules/rpc/runtime/events'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
+
+function setup() {
+  const store = useSessionStore(createPinia())
+  const transport = new MockTransport({ tick: 0 })
+  store.transport = transport
+  const update = vi.spyOn(transport, 'updateSession').mockImplementation(async (id, patch) => sessionInfo({
+    id, archived: patch.archived, pinned: patch.pinned
+  }))
+  const remove = vi.spyOn(transport, 'deleteSession').mockResolvedValue(undefined)
+  store.sessions.root = createSessionState('root', { cwd: '/project' })
+  store.sessions.child = createSessionState('child', { parentId: 'root' })
+  store.sessions.leaf = createSessionState('leaf', { parentId: 'child' })
+  store.order = ['root', 'child', 'leaf']
+  return { store, transport, update, remove }
+}
+
+it('archives descendants at every depth and leaves archived sessions alone', async () => {
+  const { store, update } = setup()
+  store.sessions.child!.meta.archived = true
+  store.currentId = 'leaf'
+  const stop = vi.fn()
+  store.unsubscribers.leaf = stop
+  await store.archive('root')
+  expect(update.mock.calls).toEqual([
+    ['root', { archived: true, pinned: false }],
+    ['leaf', { archived: true, pinned: false }]
+  ])
+  expect(stop).toHaveBeenCalledWith(true)
+  expect(store.currentId).toBe('')
+  store.$dispose()
+})
+
+it('detaches only direct children before deleting a parent', async () => {
+  const { store, update, remove } = setup()
+  await store.deleteSession('root')
+  expect(update).toHaveBeenCalledExactlyOnceWith('child', { detachFromParent: true })
+  expect(update).toHaveBeenCalledBefore(remove)
+  expect(remove).toHaveBeenCalledExactlyOnceWith('root')
+  expect(store.order).toEqual(['child', 'leaf'])
+  expect(store.sessions.child!.meta.parentId).toBe('')
+  expect(store.sessions.leaf!.meta.parentId).toBe('child')
+  store.$dispose()
+})
+
+it('keeps the parent and restores the child link if detachment fails', async () => {
+  const { store, update, remove } = setup()
+  update.mockRejectedValueOnce(new Error('offline'))
+  await expect(store.deleteSession('root')).rejects.toThrow('offline')
+  expect(store.sessions.child!.meta.parentId).toBe('root')
+  expect(store.order).toEqual(['root', 'child', 'leaf'])
+  expect(remove).not.toHaveBeenCalled()
+  store.$dispose()
+})
+
+it('shares one resume between reads and retries each closed-session call once', async () => {
+  const { store, transport } = setup()
+  const resume = vi.spyOn(transport, 'createSession').mockResolvedValue(sessionInfo({ id: 'root' }))
+  const first = vi.fn().mockRejectedValueOnce(new Error('not open')).mockResolvedValue('files')
+  const second = vi.fn().mockRejectedValue(new Error('not open'))
+  const calls = [store.whenOpen('root', first), store.whenOpen('root', second)]
+  await Promise.all([expect(calls[0]).resolves.toBe('files'), expect(calls[1]).rejects.toThrow('not open')])
+  expect(resume).toHaveBeenCalledExactlyOnceWith({ cwd: '/project', resumeSessionId: 'root' })
+  expect(second).toHaveBeenCalledTimes(2)
+  store.$dispose()
+})
