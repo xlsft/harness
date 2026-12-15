@@ -1,61 +1,15 @@
 <script setup lang="ts">
 import { useCopyText } from '~/composables/platform/useCopyText'
-import { errorText } from '~/lib/error'
-import { AcpAuthMethod_Kind, AcpAuthState, AcpModelsStatus, type AcpAgent, type AcpAuthMethod } from '~/lib/acp/types'
+import { useAcpRegistry } from '~/composables/settings/useAcpRegistry'
+import { AcpAuthMethod_Kind, AcpAuthState, AcpModelsStatus, type AcpAgent } from '~/lib/acp/types'
 import { formatPercent, formatResetIn } from '~/lib/limits/format'
 
-const acpStore = useAcpStore()
-const store = useSessionStore()
-const toast = useToast()
 const copyText = useCopyText({ color: 'neutral' })
-const state = ref<{ offline?: boolean, loading?: boolean, error?: string, browsing?: boolean }>({ loading: true })
-const filter = ref<string>('')
-const pendingLogin = ref<{ agentId: string, line: string, env: string[] }>()
-const progress = reactive<Record<string, { pct: number, text: string }>>({})
-
-async function run(action: () => Promise<AcpAgent | undefined>) {
-  try {
-    const agent = await action()
-    if (agent) store.putAcpAgent(agent)
-  } catch (cause) {
-    state.value.error = errorText(cause)
-  }
-}
-
-async function load(refresh = false) {
-  await run(async () => {
-    const next = await store.refreshAcpAgents({ refresh })
-    if (next) state.value.offline = !!next.registryError
-    state.value.error = undefined
-    return undefined
-  })
-  state.value.loading = undefined
-}
-
-async function install({ id }: AcpAgent, update = false) {
-  progress[id] = { pct: 0, text: 'Starting…' }
-  const call = update ? acpStore.updateAgent : acpStore.installAgent
-  await run(() => call(id, (p) => {
-    progress[id] = { pct: p.bytesTotal ? Number(p.bytesDone) / Number(p.bytesTotal) : progress[id]?.pct ?? 0, text: p.message }
-  }))
-  Reflect.deleteProperty(progress, id)
-}
-
-function authenticate(agent: AcpAgent, method?: AcpAuthMethod) {
-  const agentId = agent.id
-  return run(async () => {
-    const result = await acpStore.authenticate(method ? { agentId, methodId: method.id } : { agentId, verify: true })
-    if (result.authenticated) {
-      pendingLogin.value = undefined
-      if (method) toast.add({ title: tt('Signed in to {0}', [agent.name]), color: 'neutral' })
-    } else if (!method) {
-      toast.add({ title: tt('Not signed in yet'), description: tt('Finish the login, then check again.'), color: 'neutral' })
-    } else if (result.terminal || result.envVars.length) {
-      pendingLogin.value = { agentId, line: result.terminal?.shellLine ?? '', env: result.envVars }
-    }
-    return result.agent
-  })
-}
+const {
+  filter, loading, offline, error, installed, others, pendingLogin, pending, progress,
+  load, install, authenticate, uninstall
+} = useAcpRegistry()
+const browsing = ref<boolean>(false)
 
 const icon = (a: AcpAgent) => a.iconSvg ? `url("data:image/svg+xml;utf8,${encodeURIComponent(a.iconSvg)}")` : ''
 function stateText(a: AcpAgent) {
@@ -78,14 +32,6 @@ function resets(at: string) {
   const d = formatResetIn(at)
   return d ? `resets in ${d}` : ''
 }
-
-const installed = computed<AcpAgent[]>(() => store.acpAgents.filter(a => a.installed))
-const others = computed<AcpAgent[]>(() => {
-  const q = filter.value.trim().toLowerCase()
-  return store.acpAgents.filter(a => !a.installed && (!q || `${a.name} ${a.id} ${a.description}`.toLowerCase().includes(q)))
-})
-
-onMounted(() => load())
 </script>
 
 <template>
@@ -109,17 +55,17 @@ onMounted(() => load())
     </p>
 
     <UiNotice
-      v-if="state.error"
+      v-if="error"
       variant="error"
       appearance="outline"
       class="mb-3"
       :dismiss-label="tt('Dismiss')"
-      @dismiss="state.error = undefined"
+      @dismiss="error = ''"
     >
-      {{ state.error }}
+      {{ error }}
     </UiNotice>
     <p
-      v-if="state.loading"
+      v-if="loading"
       class="m-0 py-2 text-[12.5px] text-muted"
     >
       {{ tt('Loading the registry…') }}
@@ -164,30 +110,31 @@ onMounted(() => load())
             >{{ modelsText(a) }}</span>
           </span>
           <UiButton
-            v-if="a.updateAvailable && !progress[a.id]"
+            v-if="a.updateAvailable && !progress.has(a.id)"
             size="sm"
-            @click="install(a, true)"
+            :disabled="pending.has(a.id)"
+            @click="install(a.id, true)"
           >
             {{ tt('Update to {0}', [a.latestVersion]) }}
           </UiButton>
           <UiButton
             size="sm"
             tone="danger"
-            :disabled="!!progress[a.id]"
-            @click="run(() => acpStore.uninstallAgent(a.id))"
+            :disabled="pending.has(a.id)"
+            @click="uninstall(a.id)"
           >
             {{ tt('Uninstall') }}
           </UiButton>
         </div>
 
         <div
-          v-if="progress[a.id]"
+          v-if="progress.has(a.id)"
           class="flex items-center gap-2 py-2 pr-3 pl-[52px] text-[11.5px] text-muted"
         >
-          <span class="min-w-0 flex-1 truncate">{{ progress[a.id]!.text }}</span>
+          <span class="min-w-0 flex-1 truncate">{{ progress.get(a.id)!.text }}</span>
           <span class="h-1 w-[110px] bg-raised"><span
             class="block h-full bg-accent"
-            :style="{ width: `${Math.round(progress[a.id]!.pct * 100)}%` }"
+            :style="{ width: `${progress.get(a.id)!.percent}%` }"
           /></span>
         </div>
 
@@ -203,6 +150,7 @@ onMounted(() => load())
               :key="m.id"
               size="sm"
               :title="m.description"
+              :disabled="pending.has(a.id)"
               @click="authenticate(a, m)"
             >
               {{ m.name }}<template v-if="m.kind === AcpAuthMethod_Kind.TERMINAL">
@@ -235,6 +183,7 @@ onMounted(() => load())
               <UiButton
                 size="sm"
                 variant="primary"
+                :disabled="pending.has(a.id)"
                 @click="authenticate(a)"
               >
                 {{ tt('Check again') }}
@@ -269,83 +218,69 @@ onMounted(() => load())
         </div>
       </div>
 
-      <!-- The registry -->
-      <div
-        class="flex flex-col"
+      <UiDisclosureRow
+        :expanded="browsing"
         :class="installed.length > 0 && 'border-t border-default'"
+        @toggle="browsing = !browsing"
       >
-        <button
-          type="button"
-          class="flex items-center gap-3 px-3 py-2.5 text-left hover:bg-hover"
-          :aria-expanded="!!state.browsing"
-          @click="state.browsing = !state.browsing"
-        >
+        <template #summary>
           <UiMonogram
             icon="plus"
             dim
           />
           <span class="flex min-w-0 flex-1 flex-col gap-0.5">
             <span class="text-[12.5px] text-strong">{{ tt('Add an agent') }}</span>
-            <span class="truncate text-[11.5px] text-muted">{{ tt('{0} in the ACP registry', [others.length]) }}<template v-if="state.offline">
+            <span class="truncate text-[11.5px] text-muted">{{ tt('{0} in the ACP registry', [others.length]) }}<template v-if="offline">
               {{ tt('· offline, from the cache') }}
             </template></span>
           </span>
-          <UiIcon
-            name="right"
-            :size="12"
-            class="shrink-0 text-muted transition-transform"
-            :class="state.browsing && 'rotate-90'"
-          />
-        </button>
-        <template v-if="state.browsing">
-          <div class="border-t border-default px-3 py-2">
-            <input
-              v-model="filter"
-              :placeholder="tt('Filter agents')"
-              :aria-label="tt('Filter agents')"
-              class="h-8 w-full border border-accented bg-default px-2.5 text-[12.5px] text-strong outline-none focus:border-accent"
-            >
-          </div>
-          <ul class="m-0 flex max-h-[320px] list-none flex-col overflow-y-auto p-0">
-            <li
-              v-for="a in others"
-              :key="a.id"
-              class="flex items-center gap-3 border-t border-default px-3 py-2 text-[12px]"
-            >
-              <span
-                v-if="a.iconSvg"
-                aria-hidden="true"
-                class="size-7 shrink-0 text-muted [mask-position:center] [mask-repeat:no-repeat] [mask-size:16px]"
-                :style="{ maskImage: icon(a), backgroundColor: 'currentColor' }"
-              />
-              <UiMonogram
-                v-else
-                :text="a.name.slice(0, 2).toUpperCase()"
-                dim
-              />
-              <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span class="flex items-center gap-2 text-strong">{{ a.name }}<span class="text-[11px] text-muted">{{ a.latestVersion }}</span></span>
-                <span class="truncate text-[11.5px] text-muted">{{ a.available ? a.description : a.unavailableReason }}</span>
-              </span>
-              <span
-                v-if="progress[a.id]"
-                class="h-1 w-[90px] shrink-0 bg-raised"
-              ><span
-                class="block h-full bg-accent"
-                :style="{ width: `${Math.round(progress[a.id]!.pct * 100)}%` }"
-              /></span>
-              <UiButton
-                v-else
-                size="sm"
-                :disabled="!a.available"
-                @click="install(a)"
-              >
-                {{ tt('Install') }}
-              </UiButton>
-            </li>
-          </ul>
         </template>
-      </div>
+        <UiInput
+          v-model="filter"
+          size="regular"
+          :placeholder="tt('Filter agents')"
+          :aria-label="tt('Filter agents')"
+          class="w-full bg-default"
+        />
+        <ul class="m-0 flex max-h-[320px] list-none flex-col overflow-y-auto p-0">
+          <li
+            v-for="a in others"
+            :key="a.id"
+            class="flex items-center gap-3 border-t border-default px-3 py-2 text-[12px]"
+          >
+            <span
+              v-if="a.iconSvg"
+              aria-hidden="true"
+              class="size-7 shrink-0 text-muted [mask-position:center] [mask-repeat:no-repeat] [mask-size:16px]"
+              :style="{ maskImage: icon(a), backgroundColor: 'currentColor' }"
+            />
+            <UiMonogram
+              v-else
+              :text="a.name.slice(0, 2).toUpperCase()"
+              dim
+            />
+            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span class="flex items-center gap-2 text-strong">{{ a.name }}<span class="text-[11px] text-muted">{{ a.latestVersion }}</span></span>
+              <span class="truncate text-[11.5px] text-muted">{{ a.available ? a.description : a.unavailableReason }}</span>
+            </span>
+            <span
+              v-if="progress.has(a.id)"
+              class="h-1 w-[90px] shrink-0 bg-raised"
+            ><span
+              class="block h-full bg-accent"
+              :style="{ width: `${progress.get(a.id)!.percent}%` }"
+            /></span>
+            <UiButton
+              v-else
+              size="sm"
+              :disabled="!a.available || pending.has(a.id)"
+              @click="install(a.id)"
+            >
+              {{ tt('Install') }}
+            </UiButton>
+          </li>
+        </ul>
+      </UiDisclosureRow>
     </div>
   </section>
 </template>

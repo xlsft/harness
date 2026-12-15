@@ -52,7 +52,7 @@ The [provider store](../../../../../../packages/ui/app/stores/providers.store.ts
 
 ## ACP agent registry
 
-[Acp](../../../../../../packages/ui/app/components/settings/models/Acp.vue) derives installed and available agents from the session registry. [Session options](../../../../../../packages/ui/app/lib/session/options.ts) owns model probe polling and replaces each returned agent once. Sign-in and terminal verification share one result handler. The terminal command, progress and filter stay local. See the [registry tests](../../../../../../packages/ui/test/settings/acpRegistry.test.ts).
+[useAcpRegistry](../../../../../../packages/ui/app/composables/settings/useAcpRegistry.ts) owns catalog loading, filtering, per-agent locks, install progress and login instructions. Reconnection clears pending UI and retires prior responses. [Acp](../../../../../../packages/ui/app/components/settings/models/Acp.vue) renders the catalog through UiDisclosureRow and UiInput. [Session options](../../../../../../packages/ui/app/lib/session/options.ts) owns model probe polling and accepts current agent updates. See the [registry tests](../../../../../../packages/ui/test/settings/acpRegistry.test.ts).
 
 ## Model defaults and effort levels
 

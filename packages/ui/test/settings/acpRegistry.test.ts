@@ -3,6 +3,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, expect, it, vi } from 'vitest'
 import { computed, markRaw, onMounted, reactive, ref } from 'vue'
+import UiDisclosureRow from '~~/modules/ui/components/layout/disclosure-row/DisclosureRow.vue'
+import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 import Acp from '~/components/settings/models/Acp.vue'
 import { useAcpStore } from '~/stores/acp.store'
 import { useSessionStore } from '~/stores/session.store'
@@ -19,6 +21,7 @@ async function mountRegistry() {
   for (const [name, value] of Object.entries({ computed, onMounted, reactive, ref, tt, useToast, useAcpStore, useSessionStore })) vi.stubGlobal(name, value)
   const wrapper = mount(Acp, {
     global: {
+      components: { UiInput, UiDisclosureRow },
       mocks: { tt },
       stubs: { UiButton: { template: '<button><slot /></button>' }, UiMonogram: true, UiIcon: true, UiIconButton: true, UiNotice: { template: '<div role="alert"><slot /></div>' } }
     }
@@ -65,5 +68,49 @@ it('releases failed updates and applies agent changes without reloading the regi
   await click('Refresh')
   expect(refresh).toHaveBeenCalledExactlyOnceWith({ refresh: true })
   expect(wrapper.find('[role=alert]').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+it('serializes actions per agent until sign-in completes', async () => {
+  const { wrapper, click, acp } = await mountRegistry()
+  const login = Promise.withResolvers<Awaited<ReturnType<typeof acp.authenticate>>>()
+  const authenticate = vi.spyOn(acp, 'authenticate').mockReturnValueOnce(login.promise)
+  const uninstall = vi.spyOn(acp, 'uninstallAgent')
+  await Promise.all([click('Log in in a terminal'), click('Log in with Claude'), click('Uninstall')])
+  expect(authenticate).toHaveBeenCalledOnce()
+  expect(uninstall).not.toHaveBeenCalled()
+  login.resolve({ authenticated: false, envVars: ['EXAMPLE_KEY'] })
+  await flushPromises()
+  expect(wrapper.text()).toContain('EXAMPLE_KEY')
+  await click('Uninstall')
+  expect(uninstall).toHaveBeenCalledExactlyOnceWith('claude-acp')
+  wrapper.unmount()
+})
+
+it('retires pending progress and ignores an old update when reconnecting to the same client', async () => {
+  const { wrapper, click, session, acp } = await mountRegistry()
+  const agent = session.acpAgents.find(item => item.id === 'claude-acp')!
+  const pending = Promise.withResolvers<typeof agent>()
+  vi.spyOn(acp, 'updateAgent').mockReturnValueOnce(pending.promise)
+  await click('Update to')
+  const transport = session.transport
+  session.transport = null
+  session.transport = transport
+  await flushPromises()
+  expect(wrapper.text()).toContain('Update to')
+  pending.resolve({ ...agent, installedVersion: 'retired' })
+  await flushPromises()
+  expect(session.acpAgents.find(item => item.id === agent.id)?.installedVersion).toBe(agent.installedVersion)
+  wrapper.unmount()
+})
+
+it('filters registry candidates without hiding installed agents', async () => {
+  const { wrapper, click } = await mountRegistry()
+  await click('Add an agent')
+  expect(wrapper.text()).toContain('Gemini CLI')
+  await wrapper.get('input').setValue(' GOOSE ')
+  expect(wrapper.text()).not.toContain('Gemini CLI')
+  expect(wrapper.text().toLowerCase()).toContain('goose')
+  expect(wrapper.text()).toContain('Claude Agent')
   wrapper.unmount()
 })
