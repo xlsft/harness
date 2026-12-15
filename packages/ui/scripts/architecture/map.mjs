@@ -142,7 +142,7 @@ function routes(c, graph) {
   c.text(88, 1486, 'Inside index.vue', 31, BLUE, true)
   const views = [
     ['app/Sidebar', 'Group history, pins and project badges'],
-    ['session/Header', 'Session actions and panel shortcuts'],
+    ['page/Header', 'SessionHeader supplies actions and shortcuts'],
     ['session/Create', 'Session options, engine and destination'],
     ['composer/Frame', 'Draft, attachments, submit and retry'],
     ['transcript/Frame', 'Messages, tools, requests and output'],
@@ -237,19 +237,30 @@ function interactions(c) {
     ['Folder import · preview', 'Folder.vue updates v-model and emits look', 'Project or Source → useImportScan', 'Capture the trimmed path and connection revision', 'imports.store → client import API', 'Read the project or source preview', 'Only the matching preview can be used', 'A target change clears the preview and stale error.'],
     ['Server switch · refresh access', 'Session transport changes', 'connection.store', 'Publish a new version or zero on disconnect', 'SettingsPage → useAccess', 'Recheck permissions and read the managed policy', 'UsersFrame remounts for the new server', 'A late policy response cannot replace the new one.'],
     ['Issue card · save', 'Detail.vue sends a patch for the selected ID', 'issues.store → IssuesApi', 'Update the card and await completion', 'Detail.vue → loadDetail', 'Check active scope, connection and selected card', 'Card selection updates related reads', 'A late save cannot reopen a previous card.'],
-    ['Extensions · inspect', 'Change the item, working folder or server', 'useExtensionDetail', 'Reset the local result and register watcher cleanup', 'extensions.store', 'Read a skill, external listing or ready connector', 'Detail.vue shows current facts and errors', 'Ignore late success, failure and pending-state updates.']
+    ['Extensions · inspect', 'Change the item, working folder or server', 'useExtensionDetail', 'Reset the local result and register watcher cleanup', 'extensions.store', 'Read a skill, external listing or ready connector', 'Detail.vue shows current facts and errors', 'Ignore late success, failure and pending-state updates.'],
+    ['Panel toolbar · refresh', 'UiPanel emits refresh to its owning pane', 'Pane.vue binds its local operation', 'Files, diff and simulator call refresh', 'Plugin loads · visual replaces its nonce', 'The same control drives reload or replay', 'The feature owns availability', 'A remote diff hides refresh. Remote files disable it.'],
+    ['Connection settings · authorize', 'Trackers, Knowledge or CodeHosts', 'useConnectionAuthorization.ts', 'Bind service, account and current client', 'Tracker or VCS store → browser', 'Start the flow and check its status by ID', 'The owner refreshes the list', 'Closing settings cancels scheduled device checks.'],
+    ['Connector detail · sign in', 'McpServer.vue supplies the server ID', 'useConnectorSignIn', 'Bind useConnectionActions to version and ID', 'extensions.store → openExternal', 'Start OAuth, then poll the flow every two seconds', 'Refresh the connected server', 'A replaced sheet cannot open a stale sign-in URL.'],
+    ['Transcript · answer a request', 'Permission, question or plan card', 'Session store → requests.ts', 'Send the session ID, request ID and decision', 'Transport → session event stream', 'A resolution event identifies the pending request', 'The reducer clears the matching ID', 'A successful RPC alone does not resolve the card.'],
+    ['Code block · run inline', 'ProsePre.vue calls runShell with inline enabled', 'Session store → commands.ts', 'Subscribe and record the command UUID locally', 'Transport → runShellCommand', 'Stream shell events under the same UUID', 'Output appears inside the code block', 'The transcript skips the duplicate shell card.'],
+    ['Session list · background refresh', 'A timer or action calls refreshList', 'lifecycle.beginRead → listSessions', 'Track request order for this resource and client', 'Session store → reconcile', 'Apply metadata or check an active stream', 'Sidebar reflects the accepted list', 'A late poll cannot overwrite a newer success.']
   ]
+  const start = 2362
+  const step = 129
   for (const [i, row] of flows.entries()) {
-    const y = 2362 + i * 129
+    const y = start + i * step
     for (const [j, x] of cols.entries()) {
       c.node(x, y, j === 3 ? 888 : 805, row[2 * j], row[2 * j + 1], palette[j])
       if (j < 3) c.arrow(x + 811, y + 56, cols[j + 1] - 8)
     }
   }
+  return start + flows.length * step + 39
 }
 
+const SEQUENCE_TOP = 3820
+
 function sequence(c) {
-  c.section(3820, '05', 'One message through the session stream', 'Normal composer mode   •   Connect transport   •   time flows downward')
+  c.section(SEQUENCE_TOP, '05', 'One message through the session stream', 'Normal composer mode   •   Connect transport   •   time flows downward')
   const lanes = ['composer/Frame.vue', 'Session store → outbox.ts', 'subscription.ts', 'ConnectTransport', 'AgentService', 'reducer.ts + transcript']
   const mid = i => 350 + 580 * i
   c.rect(60, 3900, 3480, 1065, WHITE, 16)
@@ -410,10 +421,12 @@ export function renderMap(graph) {
   routes(c, graph)
   panes(c, graph)
   settings(c, graph)
-  interactions(c)
+  const shift = interactions(c) - SEQUENCE_TOP
+  c.offset(shift)
   sequence(c)
   matrix(c, graph, paths)
   layers(c, graph, paths)
   c.endOffset()
-  return c.finish(9172)
+  c.endOffset()
+  return c.finish(9172 + shift)
 }

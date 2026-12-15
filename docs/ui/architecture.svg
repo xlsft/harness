@@ -1,20 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="3600" height="9172" viewBox="0 0 3600 9172" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="3600" height="9946" viewBox="0 0 3600 9946" role="img" aria-labelledby="title desc">
 <title id="title">Harness UI architecture and dependency review</title>
 <desc id="desc">Host startup, routes, panel registry, settings, session delivery, component dependencies and module boundaries. A full textual tree follows in the architecture guide.</desc>
 <defs><marker id="a" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#54758d"/></marker></defs>
-<rect width="3600" height="9172" fill="#e8f0f6"/>
+<rect width="3600" height="9946" fill="#e8f0f6"/>
 <g font-family="Arial, Helvetica, sans-serif">
 <rect x="0" y="0" width="3600" height="172" rx="0" fill="#112d45"/>
 <rect x="60" y="40" width="10" height="92" rx="0" fill="#63ddc5"/>
 <text x="104" y="86" font-size="58" fill="#ffffff" text-anchor="start" font-weight="bold">Harness UI   /   Architecture review</text>
 <text x="105" y="134" font-size="27" fill="#b9deea" text-anchor="start">Nuxt 4    •    Vue 3    •    Pinia    •    Connect RPC</text>
-<text x="1660" y="84" font-size="53" fill="#63ddc5" text-anchor="middle" font-weight="bold">661</text>
+<text x="1660" y="84" font-size="53" fill="#63ddc5" text-anchor="middle" font-weight="bold">670</text>
 <text x="1660" y="126" font-size="22" fill="#ffffff" text-anchor="middle" font-weight="bold">SOURCE FILES</text>
-<text x="2068" y="84" font-size="53" fill="#63ddc5" text-anchor="middle" font-weight="bold">3472</text>
+<text x="2068" y="84" font-size="53" fill="#63ddc5" text-anchor="middle" font-weight="bold">3507</text>
 <text x="2068" y="126" font-size="22" fill="#ffffff" text-anchor="middle" font-weight="bold">DIRECT EDGES</text>
 <text x="2476" y="84" font-size="53" fill="#63ddc5" text-anchor="middle" font-weight="bold">242</text>
 <text x="2476" y="126" font-size="22" fill="#ffffff" text-anchor="middle" font-weight="bold">FEATURE FILES</text>
-<text x="2884" y="84" font-size="53" fill="#63ddc5" text-anchor="middle" font-weight="bold">74</text>
+<text x="2884" y="84" font-size="53" fill="#63ddc5" text-anchor="middle" font-weight="bold">79</text>
 <text x="2884" y="126" font-size="22" fill="#ffffff" text-anchor="middle" font-weight="bold">COMPOSABLE FILES</text>
 <text x="3292" y="84" font-size="53" fill="#63ddc5" text-anchor="middle" font-weight="bold">87</text>
 <text x="3292" y="126" font-size="22" fill="#ffffff" text-anchor="middle" font-weight="bold">GENERATED FILES</text>
@@ -256,8 +256,8 @@
 <text x="88" y="1486" font-size="31" fill="#205ea1" text-anchor="start" font-weight="bold">Inside index.vue</text>
 <text x="90" y="1545" font-size="26" fill="#112d45" text-anchor="start" font-weight="bold">app/Sidebar</text>
 <text x="440" y="1545" font-size="25" fill="#476279" text-anchor="start">Group history, pins and project badges</text>
-<text x="90" y="1604" font-size="26" fill="#112d45" text-anchor="start" font-weight="bold">session/Header</text>
-<text x="440" y="1604" font-size="25" fill="#476279" text-anchor="start">Session actions and panel shortcuts</text>
+<text x="90" y="1604" font-size="26" fill="#112d45" text-anchor="start" font-weight="bold">page/Header</text>
+<text x="440" y="1604" font-size="25" fill="#476279" text-anchor="start">SessionHeader supplies actions and shortcuts</text>
 <text x="90" y="1663" font-size="26" fill="#112d45" text-anchor="start" font-weight="bold">session/Create</text>
 <text x="440" y="1663" font-size="25" fill="#476279" text-anchor="start">Session options, engine and destination</text>
 <text x="90" y="1722" font-size="26" fill="#112d45" text-anchor="start" font-weight="bold">composer/Frame</text>
@@ -649,6 +649,121 @@
 <rect x="2652" y="3664" width="7" height="88" rx="3" fill="#112d45"/>
 <text x="2675" y="3695" font-size="29" fill="#112d45" text-anchor="start" font-weight="bold">Detail.vue shows current facts and errors</text>
 <text x="2675" y="3735" font-size="24" fill="#476279" text-anchor="start">Ignore late success, failure and pending-state updates.</text>
+<rect x="60" y="3781" width="805" height="112" rx="13" fill="#ffffff"/>
+<rect x="60" y="3793" width="7" height="88" rx="3" fill="#205ea1"/>
+<text x="83" y="3824" font-size="29" fill="#205ea1" text-anchor="start" font-weight="bold">Panel toolbar · refresh</text>
+<text x="83" y="3864" font-size="24" fill="#476279" text-anchor="start">UiPanel emits refresh to its owning pane</text>
+<path stroke="#54758d" stroke-width="4" fill="none" d="M871 3837 L916 3837" marker-end="url(#a)"/>
+<rect x="924" y="3781" width="805" height="112" rx="13" fill="#ffffff"/>
+<rect x="924" y="3793" width="7" height="88" rx="3" fill="#644496"/>
+<text x="947" y="3824" font-size="29" fill="#644496" text-anchor="start" font-weight="bold">Pane.vue binds its local operation</text>
+<text x="947" y="3864" font-size="24" fill="#476279" text-anchor="start">Files, diff and simulator call refresh</text>
+<path stroke="#54758d" stroke-width="4" fill="none" d="M1735 3837 L1780 3837" marker-end="url(#a)"/>
+<rect x="1788" y="3781" width="805" height="112" rx="13" fill="#ffffff"/>
+<rect x="1788" y="3793" width="7" height="88" rx="3" fill="#006e67"/>
+<text x="1811" y="3824" font-size="29" fill="#006e67" text-anchor="start" font-weight="bold">Plugin loads · visual replaces its nonce</text>
+<text x="1811" y="3864" font-size="24" fill="#476279" text-anchor="start">The same control drives reload or replay</text>
+<path stroke="#54758d" stroke-width="4" fill="none" d="M2599 3837 L2644 3837" marker-end="url(#a)"/>
+<rect x="2652" y="3781" width="888" height="112" rx="13" fill="#ffffff"/>
+<rect x="2652" y="3793" width="7" height="88" rx="3" fill="#112d45"/>
+<text x="2675" y="3824" font-size="29" fill="#112d45" text-anchor="start" font-weight="bold">The feature owns availability</text>
+<text x="2675" y="3864" font-size="24" fill="#476279" text-anchor="start">A remote diff hides refresh. Remote files disable it.</text>
+<rect x="60" y="3910" width="805" height="112" rx="13" fill="#ffffff"/>
+<rect x="60" y="3922" width="7" height="88" rx="3" fill="#205ea1"/>
+<text x="83" y="3953" font-size="29" fill="#205ea1" text-anchor="start" font-weight="bold">Connection settings · authorize</text>
+<text x="83" y="3993" font-size="24" fill="#476279" text-anchor="start">Trackers, Knowledge or CodeHosts</text>
+<path stroke="#54758d" stroke-width="4" fill="none" d="M871 3966 L916 3966" marker-end="url(#a)"/>
+<rect x="924" y="3910" width="805" height="112" rx="13" fill="#ffffff"/>
+<rect x="924" y="3922" width="7" height="88" rx="3" fill="#644496"/>
+<text x="947" y="3953" font-size="29" fill="#644496" text-anchor="start" font-weight="bold">useConnectionAuthorization.ts</text>
+<text x="947" y="3993" font-size="24" fill="#476279" text-anchor="start">Bind service, account and current client</text>
+<path stroke="#54758d" stroke-width="4" fill="none" d="M1735 3966 L1780 3966" marker-end="url(#a)"/>
+<rect x="1788" y="3910" width="805" height="112" rx="13" fill="#ffffff"/>
+<rect x="1788" y="3922" width="7" height="88" rx="3" fill="#006e67"/>
+<text x="1811" y="3953" font-size="29" fill="#006e67" text-anchor="start" font-weight="bold">Tracker or VCS store → browser</text>
+<text x="1811" y="3993" font-size="24" fill="#476279" text-anchor="start">Start the flow and check its status by ID</text>
+<path stroke="#54758d" stroke-width="4" fill="none" d="M2599 3966 L2644 3966" marker-end="url(#a)"/>
+<rect x="2652" y="3910" width="888" height="112" rx="13" fill="#ffffff"/>
+<rect x="2652" y="3922" width="7" height="88" rx="3" fill="#112d45"/>
+<text x="2675" y="3953" font-size="29" fill="#112d45" text-anchor="start" font-weight="bold">The owner refreshes the list</text>
+<text x="2675" y="3993" font-size="24" fill="#476279" text-anchor="start">Closing settings cancels scheduled device checks.</text>
+<rect x="60" y="4039" width="805" height="112" rx="13" fill="#ffffff"/>
+<rect x="60" y="4051" width="7" height="88" rx="3" fill="#205ea1"/>
+<text x="83" y="4082" font-size="29" fill="#205ea1" text-anchor="start" font-weight="bold">Connector detail · sign in</text>
+<text x="83" y="4122" font-size="24" fill="#476279" text-anchor="start">McpServer.vue supplies the server ID</text>
+<path stroke="#54758d" stroke-width="4" fill="none" d="M871 4095 L916 4095" marker-end="url(#a)"/>
+<rect x="924" y="4039" width="805" height="112" rx="13" fill="#ffffff"/>
+<rect x="924" y="4051" width="7" height="88" rx="3" fill="#644496"/>
+<text x="947" y="4082" font-size="29" fill="#644496" text-anchor="start" font-weight="bold">useConnectorSignIn</text>
+<text x="947" y="4122" font-size="24" fill="#476279" text-anchor="start">Bind useConnectionActions to version and ID</text>
+<path stroke="#54758d" stroke-width="4" fill="none" d="M1735 4095 L1780 4095" marker-end="url(#a)"/>
+<rect x="1788" y="4039" width="805" height="112" rx="13" fill="#ffffff"/>
+<rect x="1788" y="4051" width="7" height="88" rx="3" fill="#006e67"/>
+<text x="1811" y="4082" font-size="29" fill="#006e67" text-anchor="start" font-weight="bold">extensions.store → openExternal</text>
+<text x="1811" y="4122" font-size="24" fill="#476279" text-anchor="start">Start OAuth, then poll the flow every two seconds</text>
+<path stroke="#54758d" stroke-width="4" fill="none" d="M2599 4095 L2644 4095" marker-end="url(#a)"/>
+<rect x="2652" y="4039" width="888" height="112" rx="13" fill="#ffffff"/>
+<rect x="2652" y="4051" width="7" height="88" rx="3" fill="#112d45"/>
+<text x="2675" y="4082" font-size="29" fill="#112d45" text-anchor="start" font-weight="bold">Refresh the connected server</text>
+<text x="2675" y="4122" font-size="24" fill="#476279" text-anchor="start">A replaced sheet cannot open a stale sign-in URL.</text>
+<rect x="60" y="4168" width="805" height="112" rx="13" fill="#ffffff"/>
+<rect x="60" y="4180" width="7" height="88" rx="3" fill="#205ea1"/>
+<text x="83" y="4211" font-size="29" fill="#205ea1" text-anchor="start" font-weight="bold">Transcript · answer a request</text>
+<text x="83" y="4251" font-size="24" fill="#476279" text-anchor="start">Permission, question or plan card</text>
+<path stroke="#54758d" stroke-width="4" fill="none" d="M871 4224 L916 4224" marker-end="url(#a)"/>
+<rect x="924" y="4168" width="805" height="112" rx="13" fill="#ffffff"/>
+<rect x="924" y="4180" width="7" height="88" rx="3" fill="#644496"/>
+<text x="947" y="4211" font-size="29" fill="#644496" text-anchor="start" font-weight="bold">Session store → requests.ts</text>
+<text x="947" y="4251" font-size="24" fill="#476279" text-anchor="start">Send the session ID, request ID and decision</text>
+<path stroke="#54758d" stroke-width="4" fill="none" d="M1735 4224 L1780 4224" marker-end="url(#a)"/>
+<rect x="1788" y="4168" width="805" height="112" rx="13" fill="#ffffff"/>
+<rect x="1788" y="4180" width="7" height="88" rx="3" fill="#006e67"/>
+<text x="1811" y="4211" font-size="29" fill="#006e67" text-anchor="start" font-weight="bold">Transport → session event stream</text>
+<text x="1811" y="4251" font-size="24" fill="#476279" text-anchor="start">A resolution event identifies the pending request</text>
+<path stroke="#54758d" stroke-width="4" fill="none" d="M2599 4224 L2644 4224" marker-end="url(#a)"/>
+<rect x="2652" y="4168" width="888" height="112" rx="13" fill="#ffffff"/>
+<rect x="2652" y="4180" width="7" height="88" rx="3" fill="#112d45"/>
+<text x="2675" y="4211" font-size="29" fill="#112d45" text-anchor="start" font-weight="bold">The reducer clears the matching ID</text>
+<text x="2675" y="4251" font-size="24" fill="#476279" text-anchor="start">A successful RPC alone does not resolve the card.</text>
+<rect x="60" y="4297" width="805" height="112" rx="13" fill="#ffffff"/>
+<rect x="60" y="4309" width="7" height="88" rx="3" fill="#205ea1"/>
+<text x="83" y="4340" font-size="29" fill="#205ea1" text-anchor="start" font-weight="bold">Code block · run inline</text>
+<text x="83" y="4380" font-size="24" fill="#476279" text-anchor="start">ProsePre.vue calls runShell with inline enabled</text>
+<path stroke="#54758d" stroke-width="4" fill="none" d="M871 4353 L916 4353" marker-end="url(#a)"/>
+<rect x="924" y="4297" width="805" height="112" rx="13" fill="#ffffff"/>
+<rect x="924" y="4309" width="7" height="88" rx="3" fill="#644496"/>
+<text x="947" y="4340" font-size="29" fill="#644496" text-anchor="start" font-weight="bold">Session store → commands.ts</text>
+<text x="947" y="4380" font-size="24" fill="#476279" text-anchor="start">Subscribe and record the command UUID locally</text>
+<path stroke="#54758d" stroke-width="4" fill="none" d="M1735 4353 L1780 4353" marker-end="url(#a)"/>
+<rect x="1788" y="4297" width="805" height="112" rx="13" fill="#ffffff"/>
+<rect x="1788" y="4309" width="7" height="88" rx="3" fill="#006e67"/>
+<text x="1811" y="4340" font-size="29" fill="#006e67" text-anchor="start" font-weight="bold">Transport → runShellCommand</text>
+<text x="1811" y="4380" font-size="24" fill="#476279" text-anchor="start">Stream shell events under the same UUID</text>
+<path stroke="#54758d" stroke-width="4" fill="none" d="M2599 4353 L2644 4353" marker-end="url(#a)"/>
+<rect x="2652" y="4297" width="888" height="112" rx="13" fill="#ffffff"/>
+<rect x="2652" y="4309" width="7" height="88" rx="3" fill="#112d45"/>
+<text x="2675" y="4340" font-size="29" fill="#112d45" text-anchor="start" font-weight="bold">Output appears inside the code block</text>
+<text x="2675" y="4380" font-size="24" fill="#476279" text-anchor="start">The transcript skips the duplicate shell card.</text>
+<rect x="60" y="4426" width="805" height="112" rx="13" fill="#ffffff"/>
+<rect x="60" y="4438" width="7" height="88" rx="3" fill="#205ea1"/>
+<text x="83" y="4469" font-size="29" fill="#205ea1" text-anchor="start" font-weight="bold">Session list · background refresh</text>
+<text x="83" y="4509" font-size="24" fill="#476279" text-anchor="start">A timer or action calls refreshList</text>
+<path stroke="#54758d" stroke-width="4" fill="none" d="M871 4482 L916 4482" marker-end="url(#a)"/>
+<rect x="924" y="4426" width="805" height="112" rx="13" fill="#ffffff"/>
+<rect x="924" y="4438" width="7" height="88" rx="3" fill="#644496"/>
+<text x="947" y="4469" font-size="29" fill="#644496" text-anchor="start" font-weight="bold">lifecycle.beginRead → listSessions</text>
+<text x="947" y="4509" font-size="24" fill="#476279" text-anchor="start">Track request order for this resource and client</text>
+<path stroke="#54758d" stroke-width="4" fill="none" d="M1735 4482 L1780 4482" marker-end="url(#a)"/>
+<rect x="1788" y="4426" width="805" height="112" rx="13" fill="#ffffff"/>
+<rect x="1788" y="4438" width="7" height="88" rx="3" fill="#006e67"/>
+<text x="1811" y="4469" font-size="29" fill="#006e67" text-anchor="start" font-weight="bold">Session store → reconcile</text>
+<text x="1811" y="4509" font-size="24" fill="#476279" text-anchor="start">Apply metadata or check an active stream</text>
+<path stroke="#54758d" stroke-width="4" fill="none" d="M2599 4482 L2644 4482" marker-end="url(#a)"/>
+<rect x="2652" y="4426" width="888" height="112" rx="13" fill="#ffffff"/>
+<rect x="2652" y="4438" width="7" height="88" rx="3" fill="#112d45"/>
+<text x="2675" y="4469" font-size="29" fill="#112d45" text-anchor="start" font-weight="bold">Sidebar reflects the accepted list</text>
+<text x="2675" y="4509" font-size="24" fill="#476279" text-anchor="start">A late poll cannot overwrite a newer success.</text>
+<g transform="translate(0 774)">
 <rect x="60" y="3820" width="72" height="54" rx="9" fill="#112d45"/>
 <text x="96" y="3858" font-size="29" fill="#ffffff" text-anchor="middle" font-weight="bold">05</text>
 <text x="154" y="3860" font-size="42" fill="#112d45" text-anchor="start" font-weight="bold">One message through the session stream</text>
@@ -1096,6 +1211,8 @@
 <text x="2852.578125" y="6102" font-size="22" fill="#ffffff" text-anchor="middle" font-weight="bold">4</text>
 <rect x="2924.65625" y="6075" width="42.71875" height="38" rx="5" fill="#644496"/>
 <text x="2946.015625" y="6102" font-size="22" fill="#ffffff" text-anchor="middle" font-weight="bold">4</text>
+<rect x="2971.375" y="6075" width="42.71875" height="38" rx="5" fill="#644496"/>
+<text x="2992.734375" y="6102" font-size="22" fill="#ffffff" text-anchor="middle" font-weight="bold">2</text>
 <rect x="3018.09375" y="6075" width="42.71875" height="38" rx="5" fill="#644496"/>
 <text x="3039.453125" y="6102" font-size="22" fill="#ffffff" text-anchor="middle" font-weight="bold">2</text>
 <rect x="3345.125" y="6075" width="42.71875" height="38" rx="5" fill="#e6def6"/>
@@ -1152,8 +1269,6 @@
 <text x="1824.765625" y="6312" font-size="22" fill="#006e67" text-anchor="middle" font-weight="bold">1</text>
 <rect x="2550.90625" y="6285" width="42.71875" height="38" rx="5" fill="#e6def6"/>
 <text x="2572.265625" y="6312" font-size="22" fill="#644496" text-anchor="middle" font-weight="bold">1</text>
-<rect x="2597.625" y="6285" width="42.71875" height="38" rx="5" fill="#e6def6"/>
-<text x="2618.984375" y="6312" font-size="22" fill="#644496" text-anchor="middle" font-weight="bold">1</text>
 <rect x="3111.53125" y="6285" width="42.71875" height="38" rx="5" fill="#e6def6"/>
 <text x="3132.890625" y="6312" font-size="22" fill="#644496" text-anchor="middle" font-weight="bold">1</text>
 <rect x="76" y="6325" width="3454" height="42" rx="0" fill="#f1f6fa"/>
@@ -1261,6 +1376,8 @@
 <text x="2899.296875" y="6522" font-size="22" fill="#644496" text-anchor="middle" font-weight="bold">1</text>
 <rect x="2924.65625" y="6495" width="42.71875" height="38" rx="5" fill="#644496"/>
 <text x="2946.015625" y="6522" font-size="22" fill="#ffffff" text-anchor="middle" font-weight="bold">3</text>
+<rect x="2971.375" y="6495" width="42.71875" height="38" rx="5" fill="#644496"/>
+<text x="2992.734375" y="6522" font-size="22" fill="#ffffff" text-anchor="middle" font-weight="bold">2</text>
 <rect x="3018.09375" y="6495" width="42.71875" height="38" rx="5" fill="#644496"/>
 <text x="3039.453125" y="6522" font-size="22" fill="#ffffff" text-anchor="middle" font-weight="bold">2</text>
 <rect x="3391.84375" y="6495" width="42.71875" height="38" rx="5" fill="#644496"/>
@@ -1340,7 +1457,7 @@
 <rect x="3158.25" y="6537" width="42.71875" height="38" rx="5" fill="#644496"/>
 <text x="3179.609375" y="6564" font-size="22" fill="#ffffff" text-anchor="middle" font-weight="bold">22</text>
 <rect x="3204.96875" y="6537" width="42.71875" height="38" rx="5" fill="#644496"/>
-<text x="3226.328125" y="6564" font-size="22" fill="#ffffff" text-anchor="middle" font-weight="bold">27</text>
+<text x="3226.328125" y="6564" font-size="22" fill="#ffffff" text-anchor="middle" font-weight="bold">28</text>
 <rect x="3345.125" y="6537" width="42.71875" height="38" rx="5" fill="#e6def6"/>
 <text x="3366.484375" y="6564" font-size="22" fill="#644496" text-anchor="middle" font-weight="bold">1</text>
 <rect x="3485.28125" y="6537" width="42.71875" height="38" rx="5" fill="#e6def6"/>
@@ -1459,8 +1576,6 @@
 <text x="508" y="6858" font-size="23" fill="#476279" text-anchor="end">1</text>
 <rect x="1803.40625" y="6831" width="42.71875" height="38" rx="5" fill="#c7ebe3"/>
 <text x="1824.765625" y="6858" font-size="22" fill="#006e67" text-anchor="middle" font-weight="bold">1</text>
-<rect x="2597.625" y="6831" width="42.71875" height="38" rx="5" fill="#e6def6"/>
-<text x="2618.984375" y="6858" font-size="22" fill="#644496" text-anchor="middle" font-weight="bold">1</text>
 <rect x="3111.53125" y="6831" width="42.71875" height="38" rx="5" fill="#e6def6"/>
 <text x="3132.890625" y="6858" font-size="22" fill="#644496" text-anchor="middle" font-weight="bold">1</text>
 <text x="90" y="6900" font-size="23" fill="#112d45" text-anchor="start" font-weight="bold">web</text>
@@ -1487,7 +1602,7 @@
 <rect x="424" y="7266" width="118" height="44" rx="5" fill="#112d45"/>
 <text x="483" y="7298" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="bold">266</text>
 <rect x="558" y="7266" width="118" height="44" rx="5" fill="#205ea1"/>
-<text x="617" y="7298" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="bold">181</text>
+<text x="617" y="7298" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="bold">190</text>
 <rect x="692" y="7266" width="118" height="44" rx="5" fill="#205ea1"/>
 <text x="751" y="7298" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="bold">212</text>
 <rect x="826" y="7266" width="118" height="44" rx="5" fill="#205ea1"/>
@@ -1496,46 +1611,47 @@
 <text x="1019" y="7298" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="bold">54</text>
 <text x="1153" y="7298" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">10</text>
 <rect x="1228" y="7266" width="118" height="44" rx="5" fill="#205ea1"/>
-<text x="1287" y="7298" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="bold">635</text>
+<text x="1287" y="7298" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="bold">638</text>
 <text x="1421" y="7298" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">14</text>
-<text x="1555" y="7298" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">35</text>
+<text x="1555" y="7298" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">25</text>
 <rect x="1630" y="7266" width="118" height="44" rx="5" fill="#205ea1"/>
 <text x="1689" y="7298" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="bold">201</text>
 <text x="1957" y="7298" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">4</text>
 <text x="617" y="7240" font-size="22" fill="#205ea1" text-anchor="middle" font-weight="bold">Scopes</text>
 <text x="90" y="7347" font-size="25" fill="#112d45" text-anchor="start" font-weight="bold">Scopes</text>
-<text x="376" y="7347" font-size="23" fill="#476279" text-anchor="end">74</text>
-<text x="617" y="7347" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">40</text>
+<text x="376" y="7347" font-size="23" fill="#476279" text-anchor="end">79</text>
+<text x="617" y="7347" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">42</text>
 <rect x="692" y="7315" width="118" height="44" rx="5" fill="#205ea1"/>
-<text x="751" y="7347" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="bold">67</text>
+<text x="751" y="7347" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="bold">72</text>
 <rect x="826" y="7315" width="118" height="44" rx="5" fill="#205ea1"/>
-<text x="885" y="7347" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="bold">85</text>
+<text x="885" y="7347" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="bold">90</text>
 <text x="1019" y="7347" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">10</text>
 <text x="1153" y="7347" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">4</text>
 <text x="1287" y="7347" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">1</text>
 <text x="1421" y="7347" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">2</text>
-<text x="1555" y="7347" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">16</text>
-<text x="1689" y="7347" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">10</text>
+<text x="1555" y="7347" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">21</text>
+<text x="1689" y="7347" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">12</text>
 <text x="1957" y="7347" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">2</text>
 <text x="751" y="7240" font-size="22" fill="#205ea1" text-anchor="middle" font-weight="bold">Stores</text>
 <rect x="80" y="7364" width="2012" height="47" rx="0" fill="#f1f6fa"/>
 <text x="90" y="7396" font-size="25" fill="#112d45" text-anchor="start" font-weight="bold">Stores</text>
 <text x="376" y="7396" font-size="23" fill="#476279" text-anchor="end">38</text>
 <text x="751" y="7396" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">40</text>
-<text x="885" y="7396" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">48</text>
+<rect x="826" y="7364" width="118" height="44" rx="5" fill="#205ea1"/>
+<text x="885" y="7396" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="bold">50</text>
 <text x="1153" y="7396" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">3</text>
 <text x="1421" y="7396" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">8</text>
 <text x="885" y="7240" font-size="22" fill="#205ea1" text-anchor="middle" font-weight="bold">Domain</text>
 <text x="90" y="7445" font-size="25" fill="#112d45" text-anchor="start" font-weight="bold">Domain</text>
-<text x="376" y="7445" font-size="23" fill="#476279" text-anchor="end">145</text>
+<text x="376" y="7445" font-size="23" fill="#476279" text-anchor="end">148</text>
 <text x="483" y="7445" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">13</text>
 <rect x="826" y="7413" width="118" height="44" rx="5" fill="#112d45"/>
-<text x="885" y="7445" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="bold">170</text>
+<text x="885" y="7445" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="bold">172</text>
 <text x="1019" y="7445" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">9</text>
 <rect x="1094" y="7413" width="118" height="44" rx="5" fill="#205ea1"/>
-<text x="1153" y="7445" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="bold">147</text>
+<text x="1153" y="7445" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="bold">148</text>
 <text x="1287" y="7445" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">5</text>
-<text x="1421" y="7445" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">5</text>
+<text x="1421" y="7445" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">7</text>
 <text x="1555" y="7445" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">1</text>
 <text x="1689" y="7445" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">21</text>
 <text x="1019" y="7240" font-size="22" fill="#205ea1" text-anchor="middle" font-weight="bold">Helpers</text>
@@ -1570,8 +1686,8 @@
 <text x="1555" y="7240" font-size="22" fill="#205ea1" text-anchor="middle" font-weight="bold">Platform</text>
 <rect x="80" y="7658" width="2012" height="47" rx="0" fill="#f1f6fa"/>
 <text x="90" y="7690" font-size="25" fill="#112d45" text-anchor="start" font-weight="bold">Platform</text>
-<text x="376" y="7690" font-size="23" fill="#476279" text-anchor="end">4</text>
-<text x="885" y="7690" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">2</text>
+<text x="376" y="7690" font-size="23" fill="#476279" text-anchor="end">5</text>
+<text x="885" y="7690" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">3</text>
 <text x="1421" y="7690" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">1</text>
 <text x="1555" y="7690" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">1</text>
 <text x="1689" y="7690" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">1</text>
@@ -1582,7 +1698,7 @@
 <rect x="80" y="7756" width="2012" height="47" rx="0" fill="#f1f6fa"/>
 <text x="90" y="7788" font-size="25" fill="#112d45" text-anchor="start" font-weight="bold">Pages</text>
 <text x="376" y="7788" font-size="23" fill="#476279" text-anchor="end">9</text>
-<text x="483" y="7788" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">22</text>
+<text x="483" y="7788" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">23</text>
 <text x="617" y="7788" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">5</text>
 <text x="751" y="7788" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">1</text>
 <text x="885" y="7788" font-size="24" fill="#476279" text-anchor="middle" font-weight="bold">1</text>
@@ -1610,62 +1726,63 @@
 <text x="2207" y="7248" font-size="23" fill="#112d45" text-anchor="start" font-weight="bold">modules/locales/runtime.ts</text>
 <rect x="2970" y="7228" width="419" height="20" rx="4" fill="#e5edf4"/>
 <rect x="2970" y="7228" width="419" height="20" rx="4" fill="#006e67"/>
-<text x="3505" y="7248" font-size="25" fill="#006e67" text-anchor="end" font-weight="bold">241</text>
+<text x="3505" y="7248" font-size="25" fill="#006e67" text-anchor="end" font-weight="bold">243</text>
 <text x="2207" y="7299" font-size="23" fill="#112d45" text-anchor="start" font-weight="bold">app/lib/session/types.ts</text>
 <rect x="2970" y="7279" width="419" height="20" rx="4" fill="#e5edf4"/>
-<rect x="2970" y="7279" width="212.1078838174274" height="20" rx="4" fill="#006e67"/>
-<text x="3505" y="7299" font-size="25" fill="#006e67" text-anchor="end" font-weight="bold">122</text>
+<rect x="2970" y="7279" width="212.08641975308643" height="20" rx="4" fill="#006e67"/>
+<text x="3505" y="7299" font-size="25" fill="#006e67" text-anchor="end" font-weight="bold">123</text>
 <text x="2207" y="7350" font-size="23" fill="#112d45" text-anchor="start" font-weight="bold">app/stores/session.store.ts</text>
 <rect x="2970" y="7330" width="419" height="20" rx="4" fill="#e5edf4"/>
-<rect x="2970" y="7330" width="208.63070539419087" height="20" rx="4" fill="#006e67"/>
+<rect x="2970" y="7330" width="206.91358024691357" height="20" rx="4" fill="#006e67"/>
 <text x="3505" y="7350" font-size="25" fill="#006e67" text-anchor="end" font-weight="bold">120</text>
 <text x="2207" y="7401" font-size="23" fill="#112d45" text-anchor="start" font-weight="bold">modules/ui/components/element/icon/Icon.vue</text>
 <rect x="2970" y="7381" width="419" height="20" rx="4" fill="#e5edf4"/>
-<rect x="2970" y="7381" width="208.63070539419087" height="20" rx="4" fill="#006e67"/>
+<rect x="2970" y="7381" width="206.91358024691357" height="20" rx="4" fill="#006e67"/>
 <text x="3505" y="7401" font-size="25" fill="#006e67" text-anchor="end" font-weight="bold">120</text>
 <text x="2207" y="7452" font-size="23" fill="#112d45" text-anchor="start" font-weight="bold">modules/ui/components/element/button/Button.vue</text>
 <rect x="2970" y="7432" width="419" height="20" rx="4" fill="#e5edf4"/>
-<rect x="2970" y="7432" width="191.2448132780083" height="20" rx="4" fill="#006e67"/>
+<rect x="2970" y="7432" width="189.67078189300412" height="20" rx="4" fill="#006e67"/>
 <text x="3505" y="7452" font-size="25" fill="#006e67" text-anchor="end" font-weight="bold">110</text>
 <text x="2207" y="7503" font-size="23" fill="#112d45" text-anchor="start" font-weight="bold">app/lib/error.ts</text>
 <rect x="2970" y="7483" width="419" height="20" rx="4" fill="#e5edf4"/>
-<rect x="2970" y="7483" width="126.91701244813278" height="20" rx="4" fill="#006e67"/>
-<text x="3505" y="7503" font-size="25" fill="#006e67" text-anchor="end" font-weight="bold">73</text>
+<rect x="2970" y="7483" width="127.59670781893004" height="20" rx="4" fill="#006e67"/>
+<text x="3505" y="7503" font-size="25" fill="#006e67" text-anchor="end" font-weight="bold">74</text>
 <text x="2207" y="7554" font-size="23" fill="#112d45" text-anchor="start" font-weight="bold">modules/ui/components/feedback/notice/Notice.vue</text>
 <rect x="2970" y="7534" width="419" height="20" rx="4" fill="#e5edf4"/>
-<rect x="2970" y="7534" width="99.09958506224066" height="20" rx="4" fill="#006e67"/>
+<rect x="2970" y="7534" width="98.28395061728395" height="20" rx="4" fill="#006e67"/>
 <text x="3505" y="7554" font-size="25" fill="#006e67" text-anchor="end" font-weight="bold">57</text>
-<text x="2207" y="7605" font-size="23" fill="#112d45" text-anchor="start" font-weight="bold">modules/platform/desktop.ts</text>
+<text x="2207" y="7605" font-size="23" fill="#112d45" text-anchor="start" font-weight="bold">app/gen/harness/agent/v1/agent_pb.ts</text>
 <rect x="2970" y="7585" width="419" height="20" rx="4" fill="#e5edf4"/>
-<rect x="2970" y="7585" width="79.97510373443983" height="20" rx="4" fill="#006e67"/>
-<text x="3505" y="7605" font-size="25" fill="#006e67" text-anchor="end" font-weight="bold">46</text>
-<text x="2207" y="7656" font-size="23" fill="#112d45" text-anchor="start" font-weight="bold">app/gen/harness/agent/v1/agent_pb.ts</text>
+<rect x="2970" y="7585" width="74.1440329218107" height="20" rx="4" fill="#006e67"/>
+<text x="3505" y="7605" font-size="25" fill="#006e67" text-anchor="end" font-weight="bold">43</text>
+<text x="2207" y="7656" font-size="23" fill="#112d45" text-anchor="start" font-weight="bold">modules/ui/components/form/input/Input.vue</text>
 <rect x="2970" y="7636" width="419" height="20" rx="4" fill="#e5edf4"/>
-<rect x="2970" y="7636" width="73.02074688796681" height="20" rx="4" fill="#006e67"/>
-<text x="3505" y="7656" font-size="25" fill="#006e67" text-anchor="end" font-weight="bold">42</text>
-<text x="2207" y="7707" font-size="23" fill="#112d45" text-anchor="start" font-weight="bold">modules/ui/components/element/icon-button/IconButton.vue</text>
+<rect x="2970" y="7636" width="70.6954732510288" height="20" rx="4" fill="#006e67"/>
+<text x="3505" y="7656" font-size="25" fill="#006e67" text-anchor="end" font-weight="bold">41</text>
+<text x="2207" y="7707" font-size="23" fill="#112d45" text-anchor="start" font-weight="bold">modules/ui/components/form/toggle/Toggle.vue</text>
 <rect x="2970" y="7687" width="419" height="20" rx="4" fill="#e5edf4"/>
-<rect x="2970" y="7687" width="71.28215767634855" height="20" rx="4" fill="#006e67"/>
+<rect x="2970" y="7687" width="70.6954732510288" height="20" rx="4" fill="#006e67"/>
 <text x="3505" y="7707" font-size="25" fill="#006e67" text-anchor="end" font-weight="bold">41</text>
-<text x="2207" y="7758" font-size="23" fill="#112d45" text-anchor="start" font-weight="bold">modules/ui/components/form/input/Input.vue</text>
+<text x="2207" y="7758" font-size="23" fill="#112d45" text-anchor="start" font-weight="bold">modules/platform/desktop.ts</text>
 <rect x="2970" y="7738" width="419" height="20" rx="4" fill="#e5edf4"/>
-<rect x="2970" y="7738" width="71.28215767634855" height="20" rx="4" fill="#006e67"/>
-<text x="3505" y="7758" font-size="25" fill="#006e67" text-anchor="end" font-weight="bold">41</text>
-<text x="2207" y="7809" font-size="23" fill="#112d45" text-anchor="start" font-weight="bold">modules/ui/components/form/toggle/Toggle.vue</text>
+<rect x="2970" y="7738" width="68.97119341563786" height="20" rx="4" fill="#006e67"/>
+<text x="3505" y="7758" font-size="25" fill="#006e67" text-anchor="end" font-weight="bold">40</text>
+<text x="2207" y="7809" font-size="23" fill="#112d45" text-anchor="start" font-weight="bold">modules/ui/components/form/select/Select.vue</text>
 <rect x="2970" y="7789" width="419" height="20" rx="4" fill="#e5edf4"/>
-<rect x="2970" y="7789" width="71.28215767634855" height="20" rx="4" fill="#006e67"/>
-<text x="3505" y="7809" font-size="25" fill="#006e67" text-anchor="end" font-weight="bold">41</text>
-<text x="2207" y="7860" font-size="23" fill="#112d45" text-anchor="start" font-weight="bold">modules/ui/components/form/select/Select.vue</text>
+<rect x="2970" y="7789" width="68.97119341563786" height="20" rx="4" fill="#006e67"/>
+<text x="3505" y="7809" font-size="25" fill="#006e67" text-anchor="end" font-weight="bold">40</text>
+<text x="2207" y="7860" font-size="23" fill="#112d45" text-anchor="start" font-weight="bold">modules/ui/components/element/icon-button/IconButton.vue</text>
 <rect x="2970" y="7840" width="419" height="20" rx="4" fill="#e5edf4"/>
-<rect x="2970" y="7840" width="69.54356846473028" height="20" rx="4" fill="#006e67"/>
-<text x="3505" y="7860" font-size="25" fill="#006e67" text-anchor="end" font-weight="bold">40</text>
+<rect x="2970" y="7840" width="67.24691358024691" height="20" rx="4" fill="#006e67"/>
+<text x="3505" y="7860" font-size="25" fill="#006e67" text-anchor="end" font-weight="bold">39</text>
 <text x="2207" y="7911" font-size="23" fill="#112d45" text-anchor="start" font-weight="bold">app/stores/connection.store.ts</text>
 <rect x="2970" y="7891" width="419" height="20" rx="4" fill="#e5edf4"/>
-<rect x="2970" y="7891" width="53.89626556016597" height="20" rx="4" fill="#006e67"/>
-<text x="3505" y="7911" font-size="25" fill="#006e67" text-anchor="end" font-weight="bold">31</text>
+<rect x="2970" y="7891" width="56.901234567901234" height="20" rx="4" fill="#006e67"/>
+<text x="3505" y="7911" font-size="25" fill="#006e67" text-anchor="end" font-weight="bold">33</text>
 <rect x="0" y="8020" width="3600" height="92" rx="0" fill="#112d45"/>
 <text x="60" y="8078" font-size="27" fill="#ffffff" text-anchor="start" font-weight="bold">HARNESS   /   UI</text>
 <text x="3540" y="8078" font-size="26" fill="#ffffff" text-anchor="end">Source paths relative to packages/ui     •     docs/ui/ARCHITECTURE.md     •     docs/ui/dependencies.html</text>
+</g>
 </g>
 </g>
 </svg>
