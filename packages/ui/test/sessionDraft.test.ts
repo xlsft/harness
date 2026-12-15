@@ -1,0 +1,100 @@
+// @vitest-environment happy-dom
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { markRaw, reactive, ref } from 'vue'
+import { afterEach, expect, it, vi } from 'vitest'
+import { useSessionDraft } from '~/composables/session/useSessionDraft'
+import { useIssuesStore } from '~/stores/issues.store'
+import { useSessionStore } from '~/stores/session.store'
+import { composerFile } from '~/utils/composer'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
+
+enableAutoUnmount(afterEach)
+afterEach(() => {
+  vi.unstubAllGlobals()
+  localStorage.clear()
+})
+
+function setup(query: Record<string, string> = {}) {
+  setActivePinia(createPinia())
+  const session = useSessionStore()
+  session.transport = markRaw(new MockTransport({ tick: 0 }))
+  const issues = useIssuesStore()
+  const route = reactive({ query })
+  const create = vi.spyOn(session, 'createSession').mockResolvedValue('new')
+  const send = vi.spyOn(session, 'send').mockResolvedValue(undefined)
+  const link = vi.spyOn(issues, 'linkSession')
+  vi.stubGlobal('useRoute', () => route)
+  vi.stubGlobal('useRouter', () => ({ replace: vi.fn() }))
+  vi.stubGlobal('useToast', () => ({ add: vi.fn() }))
+  vi.stubGlobal('useState', (_key: string, initial: () => unknown) => ref(initial()))
+  vi.stubGlobal('useLinkDraft', () => ref(null))
+  let draft!: ReturnType<typeof useSessionDraft>
+  function open() {
+    mount({
+      setup() {
+        draft = useSessionDraft(vi.fn())
+        return () => null
+      }
+    })
+    return draft
+  }
+  return { open, create, send, session, route, issues, link }
+}
+
+it('prepares the issue once, keeps a failed worktree draft and links the in-place retry', async () => {
+  const { open, create, send, link, issues } = setup({ issue: 'crd_1' })
+  const prepare = vi.spyOn(issues, 'prepareSession').mockResolvedValue({ folder: '/repo', branch: 'issue/1', prompt: ' Work on issue ' })
+  const draft = open()
+  await flushPromises()
+  expect(draft.folder.cwd.value).toBe('/repo')
+  expect(draft.options.worktree.value).toBe(true)
+  expect(create).not.toHaveBeenCalled()
+  create.mockRejectedValueOnce(new Error('Branch unavailable'))
+  await draft.start()
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({ cwd: '/repo', worktree: { baseRef: '', branch: 'issue/1' } }))
+  expect(draft.launch.worktreeFailed.value).toBe(true)
+  expect(draft.prompt.text.value).toBe(' Work on issue ')
+  expect(link).not.toHaveBeenCalled()
+  await draft.startInPlace()
+  expect(prepare).toHaveBeenCalledOnce()
+  expect(create).toHaveBeenLastCalledWith(expect.objectContaining({ cwd: '/repo', worktree: undefined }))
+  expect(link).toHaveBeenCalledExactlyOnceWith('crd_1', 'new', '')
+  expect(send).toHaveBeenCalledExactlyOnceWith('new', 'Work on issue', [])
+  expect(draft.prompt.text.value).toBe('')
+})
+
+it('reads attachment-only drafts before creation and gives pull requests precedence over the base ref', async () => {
+  const { open, create, send } = setup({ cwd: '/repo' })
+  const draft = open()
+  await flushPromises()
+  draft.options.worktree.value = true
+  draft.folder.baseRef.value = 'main'
+  draft.folder.fromPr.value = ' 42 '
+  draft.prompt.files.value = [composerFile(new File(['test'], 'invalid.zip', { type: 'application/zip' }))]
+  await draft.start()
+  expect(create).not.toHaveBeenCalled()
+  expect(draft.launch.error.value).toContain('invalid.zip')
+  expect(draft.prompt.files.value).toHaveLength(1)
+  draft.prompt.files.value = [composerFile(new File(['note'], 'readme.txt'))]
+  await Promise.all([draft.start(), draft.start()])
+  expect(create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ worktree: { baseRef: '', fromPr: '42' } }))
+  expect(send).toHaveBeenCalledExactlyOnceWith('new', '', [expect.objectContaining({ name: 'readme.txt' })])
+  expect(draft.prompt.files.value).toEqual([])
+})
+
+it('passes the chosen checkout and model to the host without creating a local session', async () => {
+  const { open, create, send } = setup({ draft: ' Review changes ' })
+  const draft = open()
+  await flushPromises()
+  const hosted = vi.spyOn(draft.launch, 'startHosted').mockResolvedValue(undefined)
+  draft.options.pickModel('chosen', '')
+  draft.destination.draft.value.repositoryKey = 'example.org/org/project'
+  draft.pickHost('machine')
+  await draft.start()
+  expect(hosted).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    hostId: 'machine', model: 'chosen', repositoryKey: 'example.org/org/project', prompt: 'Review changes'
+  }))
+  expect(create).not.toHaveBeenCalled()
+  expect(send).not.toHaveBeenCalled()
+})

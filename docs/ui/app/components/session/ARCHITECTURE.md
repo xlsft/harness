@@ -72,3 +72,7 @@ Inside a transcript, selection lets [usePanes](../../../../../packages/ui/app/co
 ## Folder selection
 
 [useSessionFolder](../../../../../packages/ui/app/composables/session/useSessionFolder.ts) owns recent paths, branch choices and explicit folder selection. The [shared picker](../../../../../packages/ui/app/composables/platform/useFolderPicker.ts) owns native dialog identity and browser visibility. A reconnect or explicit selection cancels the draft's outstanding choice. A retired dialog cannot close a newer one or add a path to the history. See [selection tests](../../../../../packages/ui/test/sessionFolder.test.ts).
+
+## New session draft
+
+[useSessionDraft](../../../../../packages/ui/app/composables/session/useSessionDraft.ts) combines folder, prompt, options, checkout and launch state. Local creation reads attachments, remembers accepted choices and schedules issue linking. Hosted work receives checkout, model and text directly. Create owns menus and the remote dialog. [Draft tests](../../../../../packages/ui/test/sessionDraft.test.ts) cover both destinations and retries.

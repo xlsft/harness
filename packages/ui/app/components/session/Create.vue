@@ -1,36 +1,17 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
-import { useSessionFolder } from '~/composables/session/useSessionFolder'
-import { useSessionHost } from '~/composables/session/useSessionHost'
-import { useSessionLaunch } from '~/composables/session/useSessionLaunch'
-import { useSessionOptions } from '~/composables/session/useSessionOptions'
-import { useSessionPrompt } from '~/composables/session/useSessionPrompt'
+import { useSessionDraft } from '~/composables/session/useSessionDraft'
 import { workStateText } from '~/lib/hosts/types'
-import { readAttachments } from '~/lib/session/attachments'
-import { ideHost } from '~~/modules/platform/ide'
 
-const store = useSessionStore()
-const issues = useIssuesStore()
-const route = useRoute()
-
-const folder = useSessionFolder(newSessionFolder(route.query) || (ideHost()?.folder ?? ''), browse)
-const { cwd, folders, branches, current, baseRef, fromPr, suggest, browsing } = folder
-const forkOf = computed(() => typeof route.query.fork === 'string' ? store.sessions[route.query.fork] : undefined)
-const options = useSessionOptions(() => !!forkOf.value)
-const { model, engine, mode, worktree, acpMode, serverEffort, noWorktree, controls } = options
-const { box, text, files, focusEnd, fromLink, takeLinkDraft } = useSessionPrompt(() => route.query.draft)
-const launch = useSessionLaunch(text)
-const { busy, error, worktreeFailed, waitingWork, cancelWaiting } = launch
-// One open menu at a time; the environment menu has two triggers (centre card and footer chip).
 const menu = ref<'' | 'env' | 'env-centre' | 'folder'>('')
-const toast = useToast()
+const { folder, options, prompt, launch, destination, forkOf, choose, browse, pickHost, start, startInPlace } = useSessionDraft(closeMenu)
+const { cwd, folders, branches, current, baseRef, fromPr, suggest, browsing } = folder
+const { engine, mode, worktree, acpMode, noWorktree, controls } = options
+const { box, text, files, fromLink } = prompt
+const { busy, error, worktreeFailed, waitingWork, cancelWaiting } = launch
+const { hosts, host, draft: checkout, cloud, hostName, landingOptions } = destination
 
-const { hosts, host, draft: checkout, cloud, hostName, landingOptions, load: loadHosts } = useSessionHost()
-
-function pickHost(id: string) {
-  folder.cancelPicker()
-  host.value = id
-  error.value = ''
+function closeMenu() {
+  menu.value = ''
 }
 
 const environmentMenu = computed(() => ({
@@ -39,57 +20,8 @@ const environmentMenu = computed(() => ({
   remote: !forkOf.value,
   onPick: pickHost,
   onRemote: openRemote,
-  onClose() {
-    menu.value = ''
-  }
+  onClose: closeMenu
 }))
-
-// Started from an issue: the client says which folder, branch and first message, and the issue is linked once the session exists.
-const issueSession = ref<{ id: string, branch: string } | null>(null)
-async function prepareIssueSession(id: string, connection: number) {
-  try {
-    const p = await issues.prepareSession(id)
-    if (!p || route.query.issue !== id || connection !== issues.connection) return
-    issueSession.value = { id, branch: p.branch }
-    if (p.folder) choose(p.folder)
-    worktree.value = !!p.folder
-    text.value = p.prompt
-  } catch (e) {
-    error.value = errorText(e)
-  }
-}
-watch(() => [route.query.issue, issues.connection] as const, ([id, connection]) => {
-  if (connection && typeof id === 'string' && issueSession.value?.id !== id) void prepareIssueSession(id, connection)
-}, { immediate: true })
-
-onMounted(async () => {
-  options.restore()
-  await Promise.all([folder.load(), loadHosts()])
-  focusEnd()
-  takeLinkDraft()
-})
-
-// "+" next to a sidebar group, or the top New session (no cwd: back to no folder), while this screen is open.
-watch(() => route.query.cwd, (asked) => {
-  if (route.query.new) choose(newSessionFolder({ cwd: asked }))
-})
-
-// "Open folder…": the native picker in the desktop app, the client's directory browser on the web.
-async function browse() {
-  menu.value = ''
-  try {
-    if (await folder.pick()) focusEnd()
-  } catch {
-    toast.add({ title: tt('Could not open this folder'), color: 'error' })
-  }
-}
-
-// '' is No folder.
-function choose(path: string) {
-  folder.select(path)
-  menu.value = ''
-  focusEnd()
-}
 
 // What the client finds for the chosen folder. An agent's own commands are known once its session runs.
 const commands = useSlashMenu(() => engine.value ? null : { cwd: cwd.value }, () => text.value)
@@ -99,7 +31,7 @@ const remoteOpen = ref(false)
 // Opened from the environment menu: wait until the menu has closed and given focus back, or the dialog takes that as a
 // click outside and closes at once.
 function openRemote() {
-  menu.value = ''
+  closeMenu()
   setTimeout(() => {
     remoteOpen.value = true
   }, 150)
@@ -107,47 +39,6 @@ function openRemote() {
 async function startedRemote(id: string) {
   remoteOpen.value = false
   await launch.openRemote(id)
-}
-
-function start() {
-  const msg = text.value.trim()
-  if ((!msg && !files.value.length) || busy.value) return
-  folder.cancelPicker()
-  return launch.submit(async () => {
-    if (host.value) {
-      return launch.startHosted({
-        ...checkout.value,
-        prompt: msg,
-        model: model.value,
-        effort: serverEffort.value,
-        permissionMode: mode.value
-      })
-    }
-    // Before the session exists: a file that cannot be sent leaves no empty session behind.
-    const attachments = await readAttachments(files.value)
-    const pullRequest = fromPr.value.trim()
-    const branch = pullRequest
-      ? { baseRef: '', fromPr: pullRequest }
-      : { baseRef: baseRef.value, branch: issueSession.value?.branch }
-    const id = await store.createSession({
-      cwd: cwd.value,
-      model: model.value,
-      forkOf: forkOf.value?.meta.id,
-      ...options.resolveChoice(cwd.value && worktree.value ? branch : undefined)
-    })
-    options.remember(!!cwd.value)
-    folder.remember(cwd.value)
-    if (issueSession.value && issues.connection) void issues.linkSession(issueSession.value.id, id, cwd.value && worktree.value ? issueSession.value.branch : '').catch(() => {})
-    text.value = ''
-    files.value = []
-    await launch.sendFirst(id, msg, attachments)
-  }, () => !!(cwd.value && worktree.value && !host.value))
-}
-
-// The user's answer to a failed worktree: the same session, in the folder itself.
-function startInPlace() {
-  worktree.value = false
-  void start()
 }
 
 const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitespace-nowrap hover:bg-hover hover:text-toned'
