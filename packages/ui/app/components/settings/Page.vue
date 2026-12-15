@@ -8,6 +8,7 @@ const props = defineProps<{
   serverOnly?: boolean
 }>()
 
+const connection = useConnectionStore()
 const preferences = usePreferencesStore()
 const modal = useSettingsModal()
 const access = useAccess()
@@ -31,16 +32,18 @@ const section = computed<Section['key']>(() =>
   allowed.value.find(item => item.key === modal.section.value)?.key ?? (props.serverOnly ? 'account' : 'appearance')
 )
 
-onMounted(async () => {
+watch(() => connection.version, async (version) => {
+  managed.value = undefined
+  if (!version) return
   await access.load()
+  if (version !== connection.version || props.serverOnly) return
   try {
-    if (!props.serverOnly && preferences.connected) {
-      managed.value = (await preferences.read()).managedPolicy
-    }
+    const preferencesForServer = await preferences.read()
+    if (version === connection.version) managed.value = preferencesForServer.managedPolicy
   } catch {
-    // Then it does not show here; the client enforces it all the same.
+    // The client still enforces its policy when the settings summary is unavailable.
   }
-})
+}, { immediate: true })
 </script>
 
 <template>
@@ -155,7 +158,10 @@ onMounted(async () => {
       <SettingsComputerFrame v-else-if="section === 'computer'" />
       <SettingsHostsSsh v-else-if="section === 'ssh'" />
 
-      <SettingsUsersFrame v-else-if="section === 'users'" />
+      <SettingsUsersFrame
+        v-else-if="section === 'users'"
+        :key="connection.version"
+      />
 
       <SettingsUsersRoles v-else-if="section === 'roles'" />
 
