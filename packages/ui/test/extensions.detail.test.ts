@@ -4,7 +4,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import Detail, { type DetailTarget } from '~/components/extensions/Detail.vue'
-import { DiscoverItemSchema, ExtensionConnectorSchema, GetExternalSkillResponseSchema, type GetExternalSkillResponse } from '~/gen/harness/agent/v1/extensions_pb'
+import { DiscoverItemSchema, ExtensionConnectorSchema, ExtensionSkillSchema, GetExternalSkillResponseSchema, GetSkillDetailResponseSchema, type GetExternalSkillResponse, type GetSkillDetailResponse } from '~/gen/harness/agent/v1/extensions_pb'
 import { InspectMcpServerResponseSchema, McpServerState, type InspectMcpServerResponse } from '~/gen/harness/agent/v1/mcp_pb'
 import { PluginSchema, PluginStatus } from '~/gen/harness/agent/v1/plugins_pb'
 import { pluginFromProto } from '~/lib/plugins/connect'
@@ -13,18 +13,20 @@ import { tt } from '~~/modules/locales/runtime'
 const connection = reactive({ version: 1 })
 const store = {
   get connected() { return connection.version !== 0 },
+  getSkill: vi.fn(),
   getExternal: vi.fn(),
+  resolveListingContents: vi.fn(),
   updatePlugin: vi.fn(),
   listPlugins: vi.fn(),
   inspectServer: vi.fn()
 }
+vi.mock('~/stores/extensions.store', () => ({ useExtensionsStore: () => store }))
 vi.mock('~/stores/connection.store', () => ({ useConnectionStore: () => connection }))
 
 enableAutoUnmount(afterEach)
 beforeEach(() => {
   connection.version = 1
   for (const [name, value] of Object.entries({ tt, ref, computed, watch })) vi.stubGlobal(name, value)
-  vi.stubGlobal('useExtensionsStore', () => store)
   vi.stubGlobal('usePluginPane', () => ({ refresh: vi.fn() }))
 })
 afterEach(() => {
@@ -112,4 +114,28 @@ it('keeps the update result visible after refreshing the plugin', async () => {
   await flushPromises()
   expect(store.updatePlugin).toHaveBeenCalledWith('test', '/project')
   expect(sheet.text()).toContain('Already up to date')
+})
+
+it('keeps skill files and instructions scoped to the latest selected command', async () => {
+  const first = Promise.withResolvers<GetSkillDetailResponse>()
+  store.getSkill.mockReturnValueOnce(first.promise).mockResolvedValueOnce(create(GetSkillDetailResponseSchema, {
+    files: ['current.md'], body: 'Current instructions'
+  }))
+  const skill = (name: string): DetailTarget => ({
+    kind: 'skill',
+    row: create(ExtensionSkillSchema, { command: { name, path: name + '/SKILL.md' } })
+  })
+  const sheet = mountDetail(skill('first'))
+  expect(store.getSkill).toHaveBeenCalledWith('first', 'first/SKILL.md', '/project')
+  await sheet.setProps({ target: skill('next') })
+  await flushPromises()
+  first.resolve(create(GetSkillDetailResponseSchema, { files: ['old.md'], body: 'Old instructions' }))
+  await flushPromises()
+  expect(sheet.text()).toContain('current.md')
+  expect(sheet.text()).toContain('Current instructions')
+  expect(sheet.text()).not.toContain('old.md')
+  connection.version = 0
+  await nextTick()
+  expect(sheet.text()).not.toContain('Current instructions')
+  expect(store.getSkill).toHaveBeenCalledTimes(2)
 })

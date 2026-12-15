@@ -1,7 +1,8 @@
 import type { SlashTarget } from '~/lib/session/slashCommands'
 import { defineStore } from 'pinia'
 import { computed, shallowRef, watch } from 'vue'
-import type { DiscoverExtensionsResponse, DiscoverQuery, ExtensionPluginsVM, ExtensionsApi, ExtensionType, ListExtensionConnectorsResponse, ListExtensionSkillsResponse } from '~/lib/extensions/types'
+import type { DiscoverExtensionsResponse, DiscoverItem, DiscoverQuery, ExtensionPluginsVM, ExtensionsApi, ExtensionType, ListExtensionConnectorsResponse, ListExtensionSkillsResponse } from '~/lib/extensions/types'
+import { contentsFromProto } from '~/lib/plugins/connect'
 import type { PluginsApi } from '~/lib/plugins/types'
 import type { McpApi } from '~/lib/mcp/types'
 
@@ -77,6 +78,9 @@ export const useExtensionsStore = defineStore('extensions', () => {
     },
     async listFolders() {
       return (await client().listRecentFolders()).map(folder => folder.path)
+    },
+    resolveListingContents(item: DiscoverItem) {
+      if (item.contents) return contentsFromProto(item.contents)
     },
     async findPlugin(id: string, folder: string) {
       const result = await client().extensions().plugins(folder)

@@ -1,3 +1,5 @@
+import { create } from '@bufbuild/protobuf'
+import { DiscoverItemSchema } from '~/gen/harness/agent/v1/extensions_pb'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { markRaw } from 'vue'
@@ -14,6 +16,15 @@ describe('extension catalog', () => {
   })
 
   afterEach(() => vi.unstubAllGlobals())
+
+  it('distinguishes an unavailable preview from a listing with inspectable contents', () => {
+    const store = useExtensionsStore()
+    expect(store.resolveListingContents(create(DiscoverItemSchema))).toBeUndefined()
+    const listing = create(DiscoverItemSchema, { contents: { commands: ['audit'], panes: [{ title: 'Report' }] } })
+    const preview = store.resolveListingContents(listing)
+    expect(preview?.commands).toEqual(['audit'])
+    expect(preview?.panes).toEqual([{ title: 'Report', pluginId: '', id: '', icon: '', page: '' }])
+  })
 
   it('does not append a delayed section to another folder', async () => {
     const store = useExtensionsStore()

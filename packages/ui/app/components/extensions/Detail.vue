@@ -1,48 +1,38 @@
 <script setup lang="ts">
 import ExtensionsFacts from './Facts.vue'
-import { useExtensionFacts } from '~/composables/extensions/useExtensionFacts'
+import { useExtensionDetail } from '~/composables/extensions/useExtensionDetail'
 import { errorText } from '~/lib/error'
 // The detail of an item: what it holds, what it may do, where it comes from, its version and approval, with what can be done about it.
 import { isDesktop, revealInFolder } from '~~/modules/platform/desktop'
-import type { ConnectorOption, DetailTarget, DiscoverItem, ExtensionMarketplace, ExtensionPluginVM, ExtensionSkill, GetExternalSkillResponse, GetSkillDetailResponse, InstalledExternalSkill } from '~/lib/extensions/types'
+import type { ConnectorOption, DetailTarget, DiscoverItem, ExtensionMarketplace, ExtensionPluginVM, ExtensionSkill, InstalledExternalSkill } from '~/lib/extensions/types'
 import { connectorStatus, providedBy, TONE_CLASS } from '~/lib/extensions/view'
-import { McpServerState, type InspectMcpServerResponse } from '~/lib/mcp/types'
-import { useConnectionStore } from '~/stores/connection.store'
-import { capabilityLabel, runsPrograms, statusLabel, type PluginContentsVM } from '~/lib/plugins/types'
-import { contentsFromProto } from '~/lib/plugins/connect'
+import { capabilityLabel, runsPrograms, statusLabel } from '~/lib/plugins/types'
+import { useExtensionsStore } from '~/stores/extensions.store'
 
 export type { DetailTarget } from '~/lib/extensions/types'
 
 const props = defineProps<{ target: DetailTarget, cwd: string, canManageOrg: boolean }>()
 const emit = defineEmits<{ 'close': [], 'changed': [], 'open-plugin': [string], 'add-connector': [ConnectorOption], 'target': [DetailTarget] }>()
-// Closing goes through the sheet, which slides out first and then emits close.
-const sheet = ref<{ close: () => void } | null>(null)
-const closeSheet = () => sheet.value ? sheet.value.close() : emit('close')
 const store = useExtensionsStore()
-const connection = useConnectionStore()
-// Status-bar items and panes follow what changes here.
 const { refresh: refreshPluginUi } = usePluginPane()
+const { detail, facts, discoverContents } = useExtensionDetail(() => props.target, () => props.cwd)
+const sheet = ref<{ close: () => void } | null>(null)
+const note = ref<string>('')
+const busy = ref<boolean>(false)
 
-const error = ref('')
-const note = ref('')
-const busy = ref(false)
-const skillDetail = ref<GetSkillDetailResponse | null>(null)
-const external = ref<GetExternalSkillResponse | null>(null)
-const facts = useExtensionFacts(() => props.target, () => external.value)
-const inspection = ref<InspectMcpServerResponse | undefined>()
-const inspecting = ref(false)
-const editing = ref(false)
+// Closing goes through the sheet, which slides out first and then emits close.
+const closeSheet = () => sheet.value ? sheet.value.close() : emit('close')
 
 async function run(f: () => Promise<unknown>, done = '') {
   busy.value = true
   note.value = ''
   try {
     await f()
-    error.value = ''
+    detail.value.error = undefined
     if (done) note.value = done
     emit('changed')
   } catch (e) {
-    error.value = errorText(e)
+    detail.value.error = errorText(e)
   } finally {
     busy.value = false
   }
@@ -62,43 +52,6 @@ const title = computed(() => {
 
 const stored = computed<InstalledExternalSkill | undefined>(() => (props.target.kind === 'skill' ? props.target.row.external : undefined))
 const entry = computed(() => (props.target.kind === 'connector' ? props.target.row.entry : undefined))
-
-watch([() => props.target, () => props.cwd, () => connection.version], async ([target, cwd], _, cleanup) => {
-  let active = true
-  cleanup(() => {
-    active = false
-  })
-  inspecting.value = false
-  error.value = ''
-  skillDetail.value = null
-  external.value = null
-  inspection.value = undefined
-  editing.value = false
-  if (!store.connected) return
-
-  try {
-    if (target.kind === 'skill' && target.row.command) {
-      const result = await store.getSkill(target.row.command.name, target.row.command.path, cwd)
-      if (active) skillDetail.value = result
-    } else if (target.kind === 'discover' && target.item.externalId) {
-      const result = await store.getExternal(target.item.externalId)
-      if (active) external.value = result
-    } else if (target.kind === 'connector' && target.row.entry?.server?.id && target.row.entry.state === McpServerState.READY) {
-      inspecting.value = true
-      const result = await store.inspectServer(target.row.entry.server.id, cwd)
-      if (active) inspection.value = result
-    }
-  } catch (e) {
-    if (active) error.value = errorText(e)
-  } finally {
-    if (active) inspecting.value = false
-  }
-}, { immediate: true })
-
-const discoverContents = computed<PluginContentsVM | null>(() => {
-  const target = props.target
-  return target.kind === 'discover' && target.item.contents ? contentsFromProto(target.item.contents) : null
-})
 
 // ---- plugins ----
 function installListing(it: DiscoverItem) {
@@ -158,7 +111,7 @@ function removeSkill(row: ExtensionSkill) {
 
 // ---- external skills ----
 function installExternal(it: DiscoverItem) {
-  const shown = external.value
+  const shown = detail.value.external
   if (!shown) return
   return run(async () => {
     const skill = await store.installExternal(it.externalId, shown.hash)
@@ -236,10 +189,10 @@ const hasActions = computed(() => {
 
     <div class="flex flex-col gap-4 text-[12.5px]">
       <UiNotice
-        v-if="error"
+        v-if="detail.error"
         variant="error"
       >
-        {{ error }}
+        {{ detail.error }}
       </UiNotice>
       <UiNotice
         v-if="note"
@@ -288,24 +241,24 @@ const hasActions = computed(() => {
         </UiNotice>
 
         <section
-          v-if="skillDetail?.files.length"
+          v-if="detail.skill?.files.length"
           class="flex flex-col gap-1"
         >
           <h3 class="m-0 text-[12px] font-normal text-muted">
             {{ tt('Files') }}
           </h3>
           <p class="m-0 break-all text-[12px] text-toned">
-            {{ skillDetail.files.join(', ') }}
+            {{ detail.skill.files.join(', ') }}
           </p>
         </section>
         <section
-          v-if="skillDetail?.body"
+          v-if="detail.skill?.body"
           class="flex flex-col gap-1"
         >
           <h3 class="m-0 text-[12px] font-normal text-muted">
             {{ tt('Instructions') }}
           </h3>
-          <pre class="m-0 max-h-[320px] overflow-auto border border-default p-2.5 text-[12px] break-words whitespace-pre-wrap text-toned">{{ skillDetail.body }}<template v-if="skillDetail.truncated">…</template></pre>
+          <pre class="m-0 max-h-[320px] overflow-auto border border-default p-2.5 text-[12px] break-words whitespace-pre-wrap text-toned">{{ detail.skill.body }}<template v-if="detail.skill.truncated">…</template></pre>
         </section>
       </template>
 
@@ -421,21 +374,21 @@ const hasActions = computed(() => {
         </section>
 
         <ExtensionsMcpForm
-          v-if="editing && entry"
+          v-if="detail.editing && entry"
           :entry="entry"
           :can-manage-org="canManageOrg"
-          @saved="editing = false; emit('changed'); closeSheet()"
-          @cancel="editing = false"
+          @saved="detail.editing = undefined; emit('changed'); closeSheet()"
+          @cancel="detail.editing = undefined"
         />
         <ExtensionsMcpServer
           v-else-if="entry"
           :entry="entry"
           :folder="cwd"
-          :inspection="inspection"
-          :inspecting="inspecting"
+          :inspection="detail.inspection"
+          :inspecting="!!detail.inspecting"
           @changed="emit('changed'); closeSheet()"
-          @edit="editing = true"
-          @failed="(m: string) => error = m"
+          @edit="detail.editing = true"
+          @failed="(m: string) => detail.error = m"
         />
       </template>
 
@@ -455,10 +408,10 @@ const hasActions = computed(() => {
           {{ target.item.problem }}
         </UiNotice>
         <p
-          v-if="target.item.description || external?.description"
+          v-if="target.item.description || detail.external?.description"
           class="m-0 text-toned"
         >
-          {{ target.item.description || external?.description }}
+          {{ target.item.description || detail.external?.description }}
         </p>
         <section
           v-if="target.item.externalId"
@@ -467,7 +420,7 @@ const hasActions = computed(() => {
           <h3 class="m-0 text-[12px] font-normal text-muted">
             {{ tt('Audits, as the source gives them') }}
           </h3>
-          <ExtensionsAudits :audits="external?.audits ?? target.item.audits" />
+          <ExtensionsAudits :audits="detail.external?.audits ?? target.item.audits" />
         </section>
         <section
           v-if="discoverContents"
@@ -523,14 +476,14 @@ const hasActions = computed(() => {
         </UiCard>
         <ExtensionsFacts :groups="facts" />
         <section
-          v-if="external?.files.length"
+          v-if="detail.external?.files.length"
           class="flex flex-col gap-1"
         >
           <h3 class="m-0 text-[12px] font-normal text-muted">
             {{ tt('Files') }}
           </h3>
           <div
-            v-for="f in external.files"
+            v-for="f in detail.external.files"
             :key="f.path"
             class="flex flex-col gap-0.5"
           >
@@ -693,10 +646,10 @@ const hasActions = computed(() => {
           v-if="target.item.externalId"
           variant="primary"
           size="md"
-          :disabled="busy || !external || !external.hash || external.installed"
+          :disabled="busy || !detail.external || !detail.external.hash || detail.external.installed"
           @click="installExternal(target.item)"
         >
-          {{ external?.installed ? tt('Stored') : tt('Store, pinned to this hash') }}
+          {{ detail.external?.installed ? tt('Stored') : tt('Store, pinned to this hash') }}
         </UiButton>
         <UiButton
           v-else-if="target.item.pluginId"

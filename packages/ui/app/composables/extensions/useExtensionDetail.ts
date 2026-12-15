@@ -1,0 +1,68 @@
+import { computed, ref, watch } from 'vue'
+import { errorText } from '~/lib/error'
+import type { DetailTarget, GetExternalSkillResponse, GetSkillDetailResponse } from '~/lib/extensions/types'
+import { McpServerState, type InspectMcpServerResponse } from '~/lib/mcp/types'
+import type { PluginContentsVM } from '~/lib/plugins/types'
+import { useConnectionStore } from '~/stores/connection.store'
+import { useExtensionsStore } from '~/stores/extensions.store'
+import { useExtensionFacts } from './useExtensionFacts'
+
+/**
+ * Scope the inspection and editor state to the current catalog selection.
+ * @param target Item displayed by this sheet.
+ * @param cwd Working folder for local skills and connectors.
+ * @returns Local detail state, metadata and the available preview of plugin contents.
+ */
+export function useExtensionDetail(target: () => DetailTarget, cwd: () => string) {
+  const store = useExtensionsStore()
+  const connection = useConnectionStore()
+  const detail = ref<{
+    skill?: GetSkillDetailResponse
+    external?: GetExternalSkillResponse
+    inspection?: InspectMcpServerResponse
+    inspecting?: boolean
+    editing?: boolean
+    error?: string
+  }>({})
+
+  const facts = useExtensionFacts(target, () => detail.value.external ?? null)
+  const discoverContents = computed<PluginContentsVM | undefined>(() => {
+    const selected = target()
+    if (selected.kind === 'discover') return store.resolveListingContents(selected.item)
+  })
+
+  watch([target, cwd, () => connection.version], async ([selected, folder], _, cleanup) => {
+    detail.value = {}
+    if (!store.connected) return
+    let active = true
+    cleanup(() => {
+      active = false
+    })
+
+    try {
+      if (selected.kind === 'skill' && selected.row.command) {
+        const { name, path } = selected.row.command
+        const skill = await store.getSkill(name, path, folder)
+        if (active) detail.value.skill = skill
+        return
+      }
+      if (selected.kind === 'discover' && selected.item.externalId) {
+        const external = await store.getExternal(selected.item.externalId)
+        if (active) detail.value.external = external
+        return
+      }
+      if (selected.kind !== 'connector') return
+      const entry = selected.row.entry
+      if (!entry?.server?.id || entry.state !== McpServerState.READY) return
+      detail.value.inspecting = true
+      const inspection = await store.inspectServer(entry.server.id, folder)
+      if (active) detail.value.inspection = inspection
+    } catch (cause) {
+      if (active) detail.value.error = errorText(cause)
+    } finally {
+      if (active) detail.value.inspecting = undefined
+    }
+  }, { immediate: true })
+
+  return { detail, facts, discoverContents }
+}
