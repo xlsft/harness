@@ -680,36 +680,35 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
                 <SessionCreateEnvMenu v-bind="environmentMenu" />
               </UiMenu>
 
-              <UPopover
+              <EnvironmentFolderMenu
                 v-if="!host"
+                v-slot="{ open }"
                 :open="menu === 'folder'"
-                :content="{ side: 'top', align: 'start', sideOffset: 6 }"
+                side="top"
+                :folders="folders"
+                :cwd="cwd"
+                :branches="branches"
+                :current="current"
+                :base-ref="baseRef"
+                :worktree="worktree"
                 @update:open="menu = $event ? 'folder' : ''"
+                @select="choose"
+                @browse="browse"
+                @branch="baseRef = $event"
               >
                 <button
                   type="button"
+                  aria-haspopup="menu"
+                  :aria-expanded="open"
                   :title="cwd || tt('No folder: the session gets a private folder of its own')"
-                  :class="[CHIP, menu === 'folder' && 'bg-hover']"
+                  :class="[CHIP, open && 'bg-hover']"
                 >
                   <UiIcon
                     :name="cwd ? 'folder' : 'chat'"
                     :size="12"
                   /><span class="max-w-[160px] truncate text-strong">{{ cwd ? folder.name(cwd) : tt('No folder') }}</span>
                 </button>
-                <template #content>
-                  <SessionCreateFolderMenu
-                    :folders="folders"
-                    :cwd="cwd"
-                    :branches="branches"
-                    :current="current"
-                    :base-ref="baseRef"
-                    :worktree="worktree"
-                    @select="choose"
-                    @browse="browse"
-                    @branch="baseRef = $event"
-                  />
-                </template>
-              </UPopover>
+              </EnvironmentFolderMenu>
 
               <button
                 v-if="cwd && !noWorktree"

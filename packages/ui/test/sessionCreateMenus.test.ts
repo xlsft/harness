@@ -4,7 +4,7 @@ import { mount } from '@vue/test-utils'
 import { computed, onMounted, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import EnvMenu from '~/components/session/create/EnvMenu.vue'
-import FolderMenu from '~/components/session/create/FolderMenu.vue'
+import FolderMenu from '~/components/environment/FolderMenu.vue'
 import { BranchSchema, RecentFolderSchema } from '~/gen/harness/agent/v1/agent_pb'
 import { tt } from '~~/modules/locales/runtime'
 import UiMenu from '~~/modules/ui/components/overlay/menu/Menu.vue'
@@ -12,7 +12,7 @@ import UiMenuItem from '~~/modules/ui/components/overlay/menu-item/MenuItem.vue'
 
 const global = {
   mocks: { tt },
-  components: { UiMenuItem },
+  components: { UiMenu, UiMenuItem },
   stubs: {
     UiIcon: true, UiKeys: true, UiIconButton: true, SshConnectModal: true,
     UPopover: { template: '<div><slot /><slot name="content" /></div>' }
@@ -51,6 +51,24 @@ describe('session creation menus', () => {
     expect(wrapper.find('[data-remote-start]').exists()).toBe(false)
     await wrapper.get('[role=menuitemradio]').trigger('keydown', { key: 'ArrowDown' })
     expect(document.activeElement).toBe(wrapper.get('[role=menuitem]').element)
+    wrapper.unmount()
+  })
+
+  it('resets folder search on reopen and supports sessions without worktree choices', async () => {
+    const wrapper = mount(FolderMenu, {
+      global,
+      props: { open: true, folders: [create(RecentFolderSchema, { name: 'repo', path: '/repo', exists: true })] },
+      slots: { default: '<button type="button">Choose…</button>' }
+    })
+    await wrapper.get('input').setValue('missing')
+    expect(wrapper.find('button[title="/repo"]').exists()).toBe(false)
+    await wrapper.setProps({ open: false })
+    await wrapper.setProps({ open: true })
+    expect(wrapper.get('input').element.value).toBe('')
+    expect(wrapper.find('button[title="/repo"]').exists()).toBe(true)
+    expect(wrapper.get('button[title*="Turn on Worktree"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('button[title="/repo"]').trigger('click')
+    expect(wrapper.emitted('select')).toEqual([['/repo']])
     wrapper.unmount()
   })
 

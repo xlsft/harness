@@ -1,32 +1,44 @@
 <script setup lang="ts">
-// Folder picker of the new-session screen: search, No folder (select ''), recent folders, "Open folder…"
-// (directory browser) and, for a repository, the branch a worktree starts from.
+import { computed, ref, watch } from 'vue'
 import type { Branch, RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   folders: RecentFolder[]
-  cwd: string
-  branches: Branch[]
-  current: string
-  baseRef: string
-  worktree: boolean
-}>()
+  side?: 'top' | 'bottom'
+  cwd?: string
+  branches?: Branch[]
+  current?: string
+  baseRef?: string
+  worktree?: boolean
+}>(), { branches: () => [] })
 const emit = defineEmits<{ select: [path: string], browse: [], branch: [name: string] }>()
 
-const query = ref('')
-const branchOpen = ref(false)
-const shown = computed(() => {
+const open = defineModel<boolean>('open', { default: false })
+const query = ref<string>('')
+const branchOpen = ref<boolean>(false)
+const shown = computed<RecentFolder[]>(() => {
   const q = query.value.toLowerCase()
   return props.folders.filter(f => !q || f.name.toLowerCase().includes(q) || f.path.toLowerCase().includes(q))
+})
+
+watch(open, (visible) => {
+  if (visible) return
+  query.value = ''
+  branchOpen.value = false
 })
 </script>
 
 <template>
-  <div
-    role="menu"
-    :aria-label="tt('Folder')"
-    class="w-[300px] max-w-[calc(100vw-32px)] border border-accented bg-hover text-[12.5px]"
+  <UiMenu
+    v-model:open="open"
+    :label="tt('Folder')"
+    :side="side"
+    align="start"
+    size="lg"
   >
+    <template #trigger>
+      <slot :open="open" />
+    </template>
     <label class="flex items-center gap-2 border-b border-default px-2.5 py-1.5 text-muted">
       <UiIcon
         name="search"
@@ -84,41 +96,35 @@ const shown = computed(() => {
       {{ tt('Open folder…') }}
     </UiMenuItem>
     <div class="my-1 h-px bg-line-strong" />
-    <UPopover
+    <UiMenu
       v-model:open="branchOpen"
-      :content="{ side: 'right', align: 'end', sideOffset: 4 }"
-      :disabled="!worktree || !branches.length"
+      :label="tt('Branch')"
+      side="right"
     >
-      <UiMenuItem
-        :disabled="!worktree || !branches.length"
-        :title="worktree ? tt('Branch the worktree starts from') : tt('Turn on Worktree to start from another branch')"
-        icon="branch"
-        sub
-        :value="(worktree && baseRef) || current || '—'"
-        value-class="shrink-0 text-[11px] text-muted"
-      >
-        {{ tt('Branch') }}
-      </UiMenuItem>
-      <template #content>
-        <div
-          role="menu"
-          :aria-label="tt('Branch')"
-          class="max-h-[300px] w-[240px] overflow-y-auto border border-accented bg-hover text-[12.5px]"
+      <template #trigger>
+        <UiMenuItem
+          :disabled="!worktree || !branches.length"
+          :title="worktree ? tt('Branch the worktree starts from') : tt('Turn on Worktree to start from another branch')"
+          icon="branch"
+          sub
+          :value="(worktree && baseRef) || current || '—'"
+          value-class="shrink-0 text-[11px] text-muted"
         >
-          <UiMenuItem
-            v-for="b in branches"
-            :key="b.name"
-            role="menuitemradio"
-            :checked="b.name === (baseRef || current)"
-            :highlight="b.name === (baseRef || current)"
-            :value="b.name === current ? tt('current') : ''"
-            value-class="shrink-0 text-[11px] text-muted"
-            @click="emit('branch', b.name); branchOpen = false"
-          >
-            <span class="min-w-0 truncate">{{ b.name }}</span>
-          </UiMenuItem>
-        </div>
+          {{ tt('Branch') }}
+        </UiMenuItem>
       </template>
-    </UPopover>
-  </div>
+      <UiMenuItem
+        v-for="b in branches"
+        :key="b.name"
+        role="menuitemradio"
+        :checked="b.name === (baseRef || current)"
+        :highlight="b.name === (baseRef || current)"
+        :value="b.name === current ? tt('current') : ''"
+        value-class="shrink-0 text-[11px] text-muted"
+        @click="emit('branch', b.name); branchOpen = false"
+      >
+        <span class="min-w-0 truncate">{{ b.name }}</span>
+      </UiMenuItem>
+    </UiMenu>
+  </UiMenu>
 </template>

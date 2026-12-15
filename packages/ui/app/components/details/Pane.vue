@@ -203,31 +203,23 @@ function taskMeta(command: string, tail: string) {
       >
         <UiIcon name="chat" /><span class="min-w-0 flex-1 truncate">{{ tt('No folder') }}</span>
       </div>
-      <UPopover
+      <EnvironmentFolderMenu
         v-else-if="noFolder && !session.meta.remote"
         v-model:open="assigning"
-        :content="{ side: 'bottom', align: 'start', sideOffset: 4 }"
+        :folders="recent"
+        @select="assign"
+        @browse="assigning = false; pick('change')"
       >
         <button
           type="button"
+          aria-haspopup="menu"
+          :aria-expanded="assigning"
           class="nav-row -mx-[9px] w-[calc(100%+18px)] px-[9px] text-left hover:bg-hover"
           :disabled="pending || session.meta.status === 'working' || session.meta.status === 'needs_input'"
         >
           <UiIcon name="chat" /><span class="min-w-0 flex-1 truncate">{{ tt('No folder') }}</span><span class="text-[11px] text-muted">{{ tt('Choose…') }}</span>
         </button>
-        <template #content>
-          <SessionCreateFolderMenu
-            :folders="recent"
-            cwd=""
-            :branches="[]"
-            current=""
-            base-ref=""
-            :worktree="false"
-            @select="assign"
-            @browse="assigning = false; pick('change')"
-          />
-        </template>
-      </UPopover>
+      </EnvironmentFolderMenu>
       <PageRowMenu
         v-else
         :items="folderMenu"
