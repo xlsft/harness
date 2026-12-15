@@ -87,7 +87,6 @@ async function testUser() {
   }
 }
 
-const input = 'h-8 w-[300px] border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent max-sm:w-full'
 const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 font-mono text-[12px] text-strong outline-none focus:border-accent max-sm:w-full'
 </script>
 
@@ -179,21 +178,23 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
           :description="tt('Bind DN to search users with. Empty: anonymous search.')"
         >
           <div class="flex flex-col gap-2">
-            <input
+            <UiInput
               v-model="draft.bindDn"
               :aria-label="tt('Bind DN')"
               placeholder="cn=harness,ou=services,dc=example,dc=com"
               spellcheck="false"
-              :class="input"
-            >
-            <input
+              size="regular"
+              class="w-[300px] bg-default max-sm:w-full"
+            />
+            <UiInput
               v-model="draft.bindPassword"
               type="password"
               :aria-label="tt('Bind password')"
               autocomplete="new-password"
               :placeholder="draft.bindPasswordSet ? tt('Password set; type to replace') : tt('Bind password')"
-              :class="input"
-            >
+              size="regular"
+              class="w-[300px] bg-default max-sm:w-full"
+            />
             <label
               v-if="draft.bindPasswordSet"
               class="flex items-center gap-2 text-[11.5px] text-muted"
@@ -210,21 +211,22 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
           :description="tt('Base DN and filter; {0} is the login, escaped.', ['{' + '{username}' + '}'])"
         >
           <div class="flex flex-col gap-2">
-            <input
+            <UiInput
               v-model="draft.userBaseDn"
               :aria-label="tt('User search base DN')"
               placeholder="ou=people,dc=example,dc=com"
               spellcheck="false"
-              :class="input"
-            >
-            <input
+              size="regular"
+              class="w-[300px] bg-default max-sm:w-full"
+            />
+            <UiInput
               v-model="draft.userFilter"
               :aria-label="tt('User filter')"
               :placeholder="DEFAULT_LDAP_FILTER"
               spellcheck="false"
-              :class="input"
-              class="font-mono"
-            >
+              size="regular"
+              class="w-[300px] bg-default max-sm:w-full font-mono"
+            />
           </div>
         </UiSettingsRow>
         <UiSettingsRow
@@ -232,30 +234,30 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
           :description="tt('Username, email and display name (AD: sAMAccountName, mail, displayName).')"
         >
           <div class="flex w-[300px] gap-2 max-sm:w-full">
-            <input
+            <UiInput
               v-model="draft.usernameAttribute"
               :aria-label="tt('Username attribute')"
               placeholder="uid"
               spellcheck="false"
-              :class="input"
-              class="w-0 min-w-0 flex-1"
-            >
-            <input
+              size="regular"
+              class="bg-default w-0 min-w-0 flex-1"
+            />
+            <UiInput
               v-model="draft.emailAttribute"
               :aria-label="tt('Email attribute')"
               placeholder="mail"
               spellcheck="false"
-              :class="input"
-              class="w-0 min-w-0 flex-1"
-            >
-            <input
+              size="regular"
+              class="bg-default w-0 min-w-0 flex-1"
+            />
+            <UiInput
               v-model="draft.nameAttribute"
               :aria-label="tt('Display name attribute')"
               placeholder="cn"
               spellcheck="false"
-              :class="input"
-              class="w-0 min-w-0 flex-1"
-            >
+              size="regular"
+              class="bg-default w-0 min-w-0 flex-1"
+            />
           </div>
         </UiSettingsRow>
         <UiSettingsRow
@@ -263,20 +265,22 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
           :description="tt('Allowed: only its members sign in. Admins: its members become admins, everyone else users.')"
         >
           <div class="flex flex-col gap-2">
-            <input
+            <UiInput
               v-model="draft.allowedGroupDn"
               :aria-label="tt('Allowed group DN')"
               :placeholder="tt('Allowed group DN (optional)')"
               spellcheck="false"
-              :class="input"
-            >
-            <input
+              size="regular"
+              class="w-[300px] bg-default max-sm:w-full"
+            />
+            <UiInput
               v-model="draft.adminGroupDn"
               :aria-label="tt('Admin group DN')"
               :placeholder="tt('Admin group DN (optional)')"
               spellcheck="false"
-              :class="input"
-            >
+              size="regular"
+              class="w-[300px] bg-default max-sm:w-full"
+            />
           </div>
         </UiSettingsRow>
         <UiSettingsRow
@@ -341,16 +345,15 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
               {{ test.message }}
             </p>
             <div class="flex gap-2">
-              <input
+              <UiInput
                 v-model="login"
                 :aria-label="tt('Login to look up')"
                 :placeholder="tt('Username or email')"
                 autocapitalize="none"
                 spellcheck="false"
-                :class="input"
-                class="h-7 w-0 min-w-0 flex-1"
+                class="bg-default w-0 min-w-0 flex-1"
                 @keydown.enter.prevent="testUser"
-              >
+              />
               <UiButton
                 size="sm"
                 :disabled="testing || !login.trim()"
