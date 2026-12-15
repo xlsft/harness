@@ -9,6 +9,8 @@ export interface SessionOwner {
 const lifecycles = new WeakMap<SessionOwner, ReturnType<typeof createLifecycle>>()
 
 function createLifecycle(owner: SessionOwner) {
+  const applied = { models: 0, agents: 0, modes: 0, sessions: 0 }
+  let sequence = 0
   const watchdogs = new Map<string, Timer>()
   const retries = new Map<string, { attempt: number, timer?: Timer }>()
   const resuming = new Map<string, Promise<void>>()
@@ -19,6 +21,15 @@ function createLifecycle(owner: SessionOwner) {
   let disposed = false
 
   const methods = {
+    // A later failure must not invalidate an older successful snapshot.
+    beginRead(resource: keyof typeof applied) {
+      const request = ++sequence
+      return function accept() {
+        if (disposed || request <= applied[resource]) return false
+        applied[resource] = request
+        return true
+      }
+    },
     clearWatchdog(id: string) {
       clearTimeout(watchdogs.get(id))
       watchdogs.delete(id)

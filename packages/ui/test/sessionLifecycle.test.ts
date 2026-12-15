@@ -89,3 +89,27 @@ it('does not share retry timers across stores', () => {
   first.store.$dispose()
   second.store.$dispose()
 })
+
+it('does not replace a newer session list with an older poll', async () => {
+  const { store } = createWindow()
+  const pending = Promise.withResolvers<typeof info[]>()
+  vi.spyOn(store.transport!, 'listSessions').mockReturnValueOnce(pending.promise).mockResolvedValueOnce([info])
+  const slow = store.refreshList()
+  await store.refreshList()
+  pending.resolve([])
+  await slow
+  expect(store.order).toEqual([SESSION_ID])
+  store.$dispose()
+})
+
+it('still applies a slow list when the following poll fails', async () => {
+  const { store } = createWindow()
+  const pending = Promise.withResolvers<typeof info[]>()
+  vi.spyOn(store.transport!, 'listSessions').mockReturnValueOnce(pending.promise).mockRejectedValueOnce(new Error('offline'))
+  const slow = store.refreshList()
+  await expect(store.refreshList()).rejects.toThrow('offline')
+  pending.resolve([info])
+  await slow
+  expect(store.order).toEqual([SESSION_ID])
+  store.$dispose()
+})

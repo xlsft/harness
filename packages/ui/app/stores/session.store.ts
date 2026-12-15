@@ -171,7 +171,10 @@ export const useSessionStore = defineStore('sessions', {
     // session that went idle while not open is left unread (a remote one only by its own machine).
     async refreshList() {
       if (!this.transport) return
-      const list = await this.transport.listSessions()
+      const transport = this.transport
+      const accept = getLifecycle(this).beginRead('sessions')
+      const list = await transport.listSessions()
+      if (transport !== this.transport || !accept()) return
       for (const info of list) {
         const s = this.sessions[info.id]
         if (!s) {

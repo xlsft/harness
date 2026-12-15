@@ -29,6 +29,10 @@ Run these tests from the UI package after changing connection lifetime.
 pnpm exec vitest run test/sessionLifecycle.test.ts test/streamRecovery.test.ts test/issues.store.test.ts test/extensions.store.test.ts test/settings/userServer.test.ts
 ```
 
+## Concurrent reads
+
+[The session lifecycle](../../../../packages/ui/app/lib/session/lifecycle.ts) orders successful snapshots separately for the session list, model catalog, ACP agents and permission policy. A slow poll may still update its resource after a later failure. It cannot overwrite a newer success, cross a transport replacement or publish after disposal. Check both completion orders in `test/sessionLifecycle.test.ts` and `test/session.options.test.ts`.
+
 ## Session composition
 
 The Pinia store coordinates connection changes, subscriptions and session identity. The action groups below share that instance. Consumers call the store directly.

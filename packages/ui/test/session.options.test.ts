@@ -46,3 +46,41 @@ describe('session model probes', () => {
     second.store.$dispose()
   })
 })
+
+describe('session option snapshots', () => {
+  it('keeps a newer model catalog when a slow focus refresh finishes last', async () => {
+    const { store } = await setup()
+    const transport = store.transport!
+    const models = await transport.listModels()
+    expect(models.length).toBeGreaterThan(0)
+    const pending = Promise.withResolvers<typeof models>()
+    vi.spyOn(transport, 'listModels').mockReturnValueOnce(pending.promise).mockResolvedValueOnce(models)
+    const slow = store.refreshModels()
+    await store.refreshModels()
+    pending.resolve([])
+    await slow
+    expect(store.models).toEqual(models)
+    store.$dispose()
+  })
+
+  it('discards a cached agent list from the previous transport', async () => {
+    const { store, list } = await setup()
+    const previous = store.acpAgents
+    const response = await store.transport!.acp().listAgents({})
+    list.mockResolvedValueOnce({ ...response, agents: [] })
+    const slow = store.refreshAcpAgents({ cachedOnly: true })
+    store.transport = new MockTransport({ tick: 0 })
+    expect(await slow).toBeUndefined()
+    expect(store.acpAgents).toBe(previous)
+    store.$dispose()
+  })
+
+  it('cannot apply an in-flight permission policy after disposal', async () => {
+    const { store } = await setup()
+    const apply = vi.spyOn(store, 'applyModes')
+    const pending = store.refreshModes()
+    store.$dispose()
+    await pending
+    expect(apply).not.toHaveBeenCalled()
+  })
+})

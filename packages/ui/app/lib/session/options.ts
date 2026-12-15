@@ -79,7 +79,11 @@ function selectAcpOption(session: SessionState | undefined, field: 'currentModeI
 export const sessionOptions = defineOptions({
   async refreshModels() {
     if (!this.transport) return
-    this.models = await this.transport.listModels()
+    const transport = this.transport
+    const accept = getLifecycle(this).beginRead('models')
+    const models = await transport.listModels()
+    if (transport !== this.transport || !accept()) return
+    this.models = models
     if (this.currentId) await this.reconcileModel(this.currentId)
   },
 
@@ -152,7 +156,10 @@ export const sessionOptions = defineOptions({
   // while an agent has one running it is listed again shortly, the only way the client tells how a probe went.
   async refreshAcpAgents(opts: Parameters<AcpApi['listAgents']>[0] = {}) {
     if (!this.transport) return undefined
-    const list = await this.transport.acp().listAgents(opts)
+    const transport = this.transport
+    const accept = getLifecycle(this).beginRead('agents')
+    const list = await transport.acp().listAgents(opts)
+    if (transport !== this.transport || !accept()) return undefined
     this.acpAgents = list.agents
     this.acpSwitchRefusal = list.sessionSwitchRefusal
     this.acpLoaded = true
@@ -203,7 +210,10 @@ export const sessionOptions = defineOptions({
   async refreshModes() {
     if (!this.transport) return
     try {
-      this.applyModes(await this.transport.initialize())
+      const transport = this.transport
+      const accept = getLifecycle(this).beginRead('modes')
+      const init = await transport.initialize()
+      if (transport === this.transport && accept()) this.applyModes(init)
     } catch {
       // Unreachable for now; the next poll tries again.
     }
