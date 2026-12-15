@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCopyText } from '~/composables/useCopyText'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useLibraryStore } from '~/stores/library.store'
 // One artifact: its title, versions, sharing, and the file itself. A page runs in a frame sandboxed with scripts only, so
@@ -13,6 +14,7 @@ const emit = defineEmits<{ close: [], changed: [], deleted: [] }>()
 const connection = useConnectionStore()
 const library = useLibraryStore()
 const toast = useToast()
+const copyText = useCopyText({ color: 'neutral' })
 let request = 0
 
 const artifact = ref<Artifact | null>(null)
@@ -109,9 +111,7 @@ const setAccess = (visibility: ArtifactVisibility, indexable = artifact.value?.i
 const toggleIndexable = (on: boolean) => setAccess(ArtifactVisibility.PUBLIC, on)
 async function copyShareLink() {
   const url = artifact.value?.shareUrl
-  if (!url) return
-  await navigator.clipboard.writeText(url)
-  toast.add({ title: tt('Link copied'), color: 'neutral' })
+  if (url) await copyText(url, tt('Link copied'))
 }
 
 function startRename() {
