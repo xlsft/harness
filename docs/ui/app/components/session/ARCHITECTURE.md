@@ -78,3 +78,5 @@ Inside a transcript, selection lets [usePanes](../../../../../packages/ui/app/co
 [useSessionDraft](../../../../../packages/ui/app/composables/session/useSessionDraft.ts) combines folder, prompt, options, checkout and launch state. Local creation reads attachments, remembers accepted choices and schedules issue linking. Hosted work receives checkout, model and text directly. Create owns menus and the remote dialog. [Draft tests](../../../../../packages/ui/test/sessionDraft.test.ts) cover both destinations and retries.
 
 A submission aborted during attachment reads cannot create a session. Local navigation can unmount the form. The first message and failed-send recovery remain tied to the connection that opened the session, even when another server reuses its ID.
+
+Issue preparation belongs to one route visit and connection. Returning to the same issue ignores late successes and failures from the prior visit. Local creation captures the issue before navigation so the backlink survives route cleanup. A new connection cannot reuse the previous branch or issue ID.

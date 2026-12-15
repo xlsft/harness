@@ -115,3 +115,64 @@ it('abandons local creation when the connection changes while reading a file', a
   expect(send).not.toHaveBeenCalled()
   expect(draft.prompt.files.value).toHaveLength(1)
 })
+
+it('ignores a superseded issue response even after reopening the same issue', async () => {
+  const { open, issues, route } = setup({ issue: 'first' })
+  const old = Promise.withResolvers<Awaited<ReturnType<typeof issues.prepareSession>>>()
+  const failed = Promise.withResolvers<never>()
+  vi.spyOn(issues, 'prepareSession')
+    .mockReturnValueOnce(old.promise)
+    .mockReturnValueOnce(failed.promise)
+    .mockResolvedValueOnce({ folder: '/current', branch: 'current', prompt: 'Current' })
+  const draft = open()
+  route.query.issue = 'second'
+  await flushPromises()
+  route.query.issue = 'first'
+  await flushPromises()
+  old.resolve({ folder: '/old', branch: 'old', prompt: 'Old' })
+  failed.reject(new Error('Previous issue'))
+  await flushPromises()
+  expect(draft.prompt.text.value).toBe('Current')
+  expect(draft.folder.cwd.value).toBe('/current')
+  expect(draft.launch.error.value).toBe('')
+})
+
+it('drops an old branch and link when the issue leaves the creation route', async () => {
+  const { open, issues, route, link, create } = setup({ issue: 'crd_1' })
+  vi.spyOn(issues, 'prepareSession').mockResolvedValue({ folder: '/repo', branch: 'issue/1', prompt: 'Work' })
+  const draft = open()
+  await flushPromises()
+  delete route.query.issue
+  await flushPromises()
+  draft.prompt.text.value = 'Unrelated work'
+  await draft.start()
+  expect(create.mock.calls[0]![0].worktree?.branch).toBeUndefined()
+  expect(link).not.toHaveBeenCalled()
+})
+
+it('does not attach an accepted issue to a replacement server with the same issue ID', async () => {
+  const { open, issues, session, link, create } = setup({ issue: 'crd_1' })
+  vi.spyOn(issues, 'prepareSession').mockResolvedValue({ folder: '/repo', branch: 'issue/1', prompt: 'Work' })
+  const draft = open()
+  await flushPromises()
+  draft.prompt.text.value = 'Edited draft'
+  session.transport = markRaw(new MockTransport({ tick: 0 }))
+  await flushPromises()
+  expect(draft.prompt.text.value).toBe('Edited draft')
+  await draft.start()
+  expect(create.mock.calls[0]![0].worktree?.branch).toBeUndefined()
+  expect(link).not.toHaveBeenCalled()
+})
+
+it('links the issue submitted with the session even when creation clears the route', async () => {
+  const { open, issues, route, link, create } = setup({ issue: 'crd_1' })
+  vi.spyOn(issues, 'prepareSession').mockResolvedValue({ folder: '/repo', branch: 'issue/1', prompt: 'Work' })
+  const draft = open()
+  await flushPromises()
+  create.mockImplementationOnce(async () => {
+    delete route.query.issue
+    return 'created'
+  })
+  await draft.start()
+  expect(link).toHaveBeenCalledExactlyOnceWith('crd_1', 'created', 'issue/1')
+})
