@@ -109,7 +109,8 @@ it('keeps GitLab drafts on failure and clears credentials after saving even when
   const url = 'https://gitlab.example.org'
   await form.get('[aria-label="GitLab URL"]').setValue(url)
   await form.get('[aria-label="OAuth application secret"]').setValue(' secret ')
-  await form.trigger('submit')
+  await Promise.all([form.trigger('submit'), form.trigger('submit')])
+  expect(putGitLab).toHaveBeenCalledOnce()
   await flushPromises()
   expect(wrapper.get('[role=alert]').text()).toBe('Check token')
   expect(userConnections).toHaveBeenCalledOnce()
@@ -238,4 +239,25 @@ it('preserves the saved query and borrowed sign-in when disabling a knowledge so
   expect(saveKnowledgeConnection).toHaveBeenCalledExactlyOnceWith(scope, expect.objectContaining({
     id: 'wiki', enabled: false, query: 'space = ENG', borrowConnectionId: 'device', options: { expand: 'body' }
   }))
+})
+
+it('does not remove a code host twice while the directory change is pending', async () => {
+  const global = { ...setup({}), plugins: [createPinia()] }
+  const pending = Promise.withResolvers<undefined>()
+  const deleteConnection = vi.fn(() => pending.promise)
+  const connections = vi.fn(async () => [{ id: 'one', kind: 'gitlab', name: 'Team', healthy: true }])
+  vi.stubGlobal('reactive', reactive)
+  vi.stubGlobal('useUsersStore', () => ({ isAdmin: async () => true }))
+  vi.stubGlobal('useVcsStore', () => ({
+    connected: true, clis: async () => [], userConnections: async () => [], connections, deleteConnection
+  }))
+  const wrapper = mount(CodeHosts, { global })
+  await flushPromises()
+  const remove = wrapper.get('button[aria-label="Remove Team"]')
+  await Promise.all([remove.trigger('click'), remove.trigger('click')])
+  expect(deleteConnection).toHaveBeenCalledExactlyOnceWith('one')
+  pending.resolve(undefined)
+  await flushPromises()
+  expect(connections).toHaveBeenCalledTimes(2)
+  expect(remove.attributes('disabled')).toBeUndefined()
 })

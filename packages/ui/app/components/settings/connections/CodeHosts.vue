@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { errorText } from '~/lib/error'
 import { useCodeHostAuthorization } from '~/composables/settings/useConnectionAuthorization'
 import type { CliView, ConnectionView, UserConnectionView } from '~/lib/vcs/types'
@@ -46,14 +47,18 @@ async function refresh() {
   ])
 }
 
-async function change(action: () => Promise<void>) {
-  error.value = ''
-  try {
-    await action()
-    await refresh()
-  } catch (cause) {
-    error.value = errorText(cause)
-  }
+const { run, pending } = useSubmissionLock()
+
+function change(action: () => Promise<void>) {
+  return run(async () => {
+    error.value = ''
+    try {
+      await action()
+      await refresh()
+    } catch (cause) {
+      error.value = errorText(cause)
+    }
+  })
 }
 
 const methods = {
@@ -260,6 +265,7 @@ onMounted(refresh)
           size="sm"
           tone="danger"
           :aria-label="tt('Remove {0}', [c.name || c.baseUrl])"
+          :disabled="pending"
           @click="methods.removeConnection(c.id)"
         >
           {{ tt('Remove') }}
@@ -383,7 +389,7 @@ onMounted(refresh)
               type="submit"
               variant="primary"
               size="sm"
-              :disabled="!gitlab.baseUrl.trim()"
+              :disabled="pending || !gitlab.baseUrl.trim()"
             >
               {{ tt('Connect') }}
             </UiButton>
