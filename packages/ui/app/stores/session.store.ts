@@ -2,6 +2,7 @@
 
 import { attachmentFiles, blockAttachments, messageContent, type OutgoingAttachment } from '~/lib/session/attachments'
 import { defineStore } from 'pinia'
+import { getLifecycle } from '~/lib/session/lifecycle'
 import { MAIN_SESSION } from '~~/modules/rpc/runtime/scenario'
 import { markRaw, toRaw } from 'vue'
 import {
@@ -47,7 +48,6 @@ const MAX_STREAMS = 4
 const LIST_POLL_MS = 4000
 // How often the ACP agents are listed again while a model probe runs.
 const ACP_PROBE_POLL_MS = 1500
-let acpProbePoll: ReturnType<typeof setTimeout> | undefined
 // How often the permission mode policy is read again (an admin may change it while the app runs).
 const MODES_POLL_MS = 30_000
 // Stream liveness. A stream that sent control messages beats every 15 s: one silent for STALL_MS is dead (a sleep,
@@ -71,26 +71,6 @@ function copyState(s: SessionState): SessionState {
   } catch {
     return JSON.parse(JSON.stringify(raw)) as SessionState
   }
-}
-
-// Per-stream bookkeeping kept out of the reactive state.
-const watchdogs = new Map<string, ReturnType<typeof setTimeout>>()
-const resuming = new Map<string, Promise<void>>()
-const retries = new Map<string, { attempt: number, timer?: ReturnType<typeof setTimeout> }>()
-const listedIdleSince = new Map<string, number>()
-// Marks the current stream of a session as replaced (restartStream): it may deliver no more events.
-const replacers = new Map<string, () => void>()
-
-function clearWatchdog(id: string) {
-  const t = watchdogs.get(id)
-  if (t) clearTimeout(t)
-  watchdogs.delete(id)
-}
-
-function clearRetry(id: string) {
-  const r = retries.get(id)
-  if (r?.timer) clearTimeout(r.timer)
-  retries.delete(id)
 }
 
 // Errors that mean the client is unreachable rather than that a call was refused.
@@ -166,7 +146,7 @@ export const useSessionStore = defineStore('sessions', {
     acpLoaded: false,
     // Sessions with a compaction requested from here (button or /compact) that has not returned yet.
     compacting: {} as Record<string, boolean>,
-    unsubscribers: {} as Record<string, () => void>,
+    unsubscribers: {} as Record<string, (replaced?: boolean) => void>,
     // Shell commands run from a code block (runShell inline): command id → command, and whether the agent was
     // already asked to go on (a replayed finish must not ask again).
     inlineShells: loadInlineShells()
@@ -205,7 +185,8 @@ export const useSessionStore = defineStore('sessions', {
       return this.transport?.listDemoRecordingApps?.()
     },
     async init(transport?: SessionTransport) {
-      if (this.ready) return
+      const lifecycle = getLifecycle(this)
+      if (this.ready || lifecycle.disposed) return
       const config = useRuntimeConfig()
       const local = transport ?? createTransport(
         String(config.public.transport),
@@ -241,9 +222,13 @@ export const useSessionStore = defineStore('sessions', {
         this.quietly(this.refreshAcpAgents())
         if (import.meta.client) {
           // The catalog changes on the server (an admin, a provider's list): coming back to the app picks it up.
-          window.addEventListener('focus', () => this.quietly(this.refreshModels()))
-          setInterval(() => this.quietly(this.refreshList()), LIST_POLL_MS)
-          setInterval(() => this.refreshModes(), MODES_POLL_MS)
+          lifecycle.poll({
+            focus: () => this.quietly(this.refreshModels()),
+            list: () => this.quietly(this.refreshList()),
+            modes: () => this.refreshModes(),
+            listMs: LIST_POLL_MS,
+            modesMs: MODES_POLL_MS
+          })
         }
       } catch (err) {
         this.error = err instanceof Error ? err.message : String(err)
@@ -346,6 +331,7 @@ export const useSessionStore = defineStore('sessions', {
     // A streamed session shows a running turn the client lists as not running: tolerated for a moment (the list
     // and the stream race), then the stream is opened again to catch up.
     reconcile(id: string, listed: string) {
+      const { listedIdleSince } = getLifecycle(this)
       const s = this.sessions[id]
       const listedBusy = listed === 'working' || listed === 'needs_input'
       if (!s || s.meta.remote || !this.isBusy(id) || listedBusy) {
@@ -364,11 +350,9 @@ export const useSessionStore = defineStore('sessions', {
 
     // Opens the session's stream again (after lastSeq, or from the start with `reset`, for another event log).
     restartStream(id: string, reset = false) {
-      replacers.get(id)?.()
-      replacers.delete(id)
       const stop = this.unsubscribers[id]
       if (stop) {
-        stop()
+        stop(true)
         const rest = { ...this.unsubscribers }
         Reflect.deleteProperty(rest, id)
         this.unsubscribers = rest
@@ -381,16 +365,10 @@ export const useSessionStore = defineStore('sessions', {
 
     // A broken stream of a session that still needs one is opened again, with backoff.
     retryStream(id: string) {
-      const r = retries.get(id) ?? { attempt: 0 }
-      if (r.timer) clearTimeout(r.timer)
-      const delay = Math.min(RETRY_MIN_MS * 2 ** r.attempt, RETRY_MAX_MS)
-      r.attempt += 1
-      r.timer = setTimeout(() => {
-        r.timer = undefined
+      getLifecycle(this).retry(id, RETRY_MIN_MS, RETRY_MAX_MS, () => {
         const needed = id === this.currentId || this.isBusy(id)
         if (needed && this.sessions[id] && !this.unsubscribers[id]) this.subscribe(id)
-      }, delay)
-      retries.set(id, r)
+      })
     },
 
     // Browsers allow about six HTTP/1.1 connections per host, and every event stream holds one; with a stream
@@ -427,7 +405,7 @@ export const useSessionStore = defineStore('sessions', {
     // the start with the new info.
     reopen(info: SessionInfo) {
       const id = info.id
-      this.unsubscribers[id]?.()
+      this.unsubscribers[id]?.(true)
       Reflect.deleteProperty(this.unsubscribers, id)
       this.sessions[id] = createSessionState(id, sessionMeta(info))
       this.subscribe(id)
@@ -437,6 +415,8 @@ export const useSessionStore = defineStore('sessions', {
     // Opens the session's event stream (no-op while one is open).
     subscribe(id: string, resumed = false) {
       if (this.unsubscribers[id] || !this.transport || !this.sessions[id]) return
+      const lifecycle = getLifecycle(this)
+      if (lifecycle.disposed) return
       const state = this.sessions[id]!
       // done: the stream ended or was replaced (restartStream), so whatever it still delivers is ignored. stopped:
       // it was closed here (also when trimmed); events still in flight are harmless, but no watchdog or retry.
@@ -444,24 +424,19 @@ export const useSessionStore = defineStore('sessions', {
       let stopped = false
       // Control messages say when the replay is over (caughtUp); a stream without them never says it.
       let caughtUp = false
-      let unsubscribe = () => {}
-      replacers.set(id, () => {
-        done = true
-      })
       const end = () => {
         done = true
         stopped = true
-        clearWatchdog(id)
+        lifecycle.clearWatchdog(id)
         if (this.unsubscribers[id] === unsubscribe) Reflect.deleteProperty(this.unsubscribers, id)
       }
       // Any message proves the stream alive; once it sent control messages (so it beats), silence ends it.
       let beats = false
       const alive = () => {
         if (!beats || stopped) return
-        clearWatchdog(id)
-        watchdogs.set(id, setTimeout(() => {
+        lifecycle.watch(id, STALL_MS, () => {
           if (!stopped) this.restartStream(id)
-        }, STALL_MS))
+        })
       }
       // A first open replays the whole history: it is reduced into a plain copy (no rendering per event) and shown
       // at once when the client says the replay is over (or after REPLAY_MAX_MS, or when the stream ends), so the
@@ -498,6 +473,14 @@ export const useSessionStore = defineStore('sessions', {
         if (!paced && this.currentId !== id && s.meta.status === 'idle' && (caughtUp || !beats)) this.trimStreams()
       }
       const pacing = new EventPacer<SessionEvent>(ev => applyEvent(ev, true))
+      const unsubscribe = (replaced?: boolean) => {
+        if (replaced) done = true
+        pacing.flush()
+        flush()
+        stopped = true
+        lifecycle.clearWatchdog(id)
+        stop()
+      }
       const stop = this.transport.subscribe(id, state.lastSeq, {
         onControl: (c) => {
           if (done || stopped) return
@@ -516,7 +499,7 @@ export const useSessionStore = defineStore('sessions', {
             return
           }
           caughtUp = true
-          clearRetry(id)
+          lifecycle.clearRetry(id)
           applyLiveInfo(s, c.session)
           flush()
           if (this.currentId !== id && s.meta.status === 'idle') this.trimStreams()
@@ -554,7 +537,8 @@ export const useSessionStore = defineStore('sessions', {
           // from its transcript, then subscribe again. Tried once per open.
           if (!resumed && /not open|not_found|not found/i.test(msg)) {
             this.resume(id).catch((e) => {
-              this.sessions[id]!.meta.status = 'waiting_for_connection'
+              if (lifecycle.disposed || !this.sessions[id]) return
+              this.sessions[id].meta.status = 'waiting_for_connection'
               this.error = e instanceof Error ? e.message : String(e)
               this.retryStream(id)
             })
@@ -567,13 +551,7 @@ export const useSessionStore = defineStore('sessions', {
           this.retryStream(id)
         }
       })
-      unsubscribe = () => {
-        pacing.flush()
-        flush()
-        stopped = true
-        clearWatchdog(id)
-        stop()
-      }
+      if (stopped) return
       this.unsubscribers[id] = unsubscribe
     },
 
@@ -672,10 +650,11 @@ export const useSessionStore = defineStore('sessions', {
 
     // Stops following the session here (it is being archived or deleted).
     forget(id: string) {
-      clearRetry(id)
-      listedIdleSince.delete(id)
+      const lifecycle = getLifecycle(this)
+      lifecycle.clearRetry(id)
+      lifecycle.listedIdleSince.delete(id)
       const { [id]: stop, ...rest } = this.unsubscribers
-      stop?.()
+      stop?.(true)
       this.unsubscribers = rest
       if (this.currentId === id) this.currentId = ''
     },
@@ -726,17 +705,14 @@ export const useSessionStore = defineStore('sessions', {
 
     // Reopens a listed session on the client (callers at the same moment share one reopen).
     resume(id: string) {
-      const running = resuming.get(id)
-      if (running) return running
-      const p = this.doResume(id).finally(() => resuming.delete(id))
-      resuming.set(id, p)
-      return p
+      return getLifecycle(this).resume(id, () => this.doResume(id))
     },
 
     async doResume(id: string) {
       const s = this.sessions[id]
       if (!s || !this.transport) return
       const info = await this.transport.createSession({ cwd: s.meta.cwd, resumeSessionId: id })
+      if (getLifecycle(this).disposed || this.sessions[id] !== s) return
       // Reopened, the session is idle whatever this state showed (a turn cut short by a client restart).
       applyLiveInfo(s, info)
       if (this.currentId === id) this.open(id, true)
@@ -848,9 +824,9 @@ export const useSessionStore = defineStore('sessions', {
           settleTurn(s)
           return
         }
-        setTimeout(() => {
+        getLifecycle(this).defer(INTERRUPT_SETTLE_MS, () => {
           if (this.sessions[id] === s && this.isBusy(id) && !s.pendingPermission && !s.pendingQuestion && !s.pendingPlan && !s.pendingComputerAccess && !s.pendingDemoReview) this.restartStream(id)
-        }, INTERRUPT_SETTLE_MS)
+        })
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err)
         const s = this.sessions[id]
@@ -995,11 +971,10 @@ export const useSessionStore = defineStore('sessions', {
     },
 
     watchAcpProbes() {
-      if (acpProbePoll || !this.acpAgents.some(a => a.modelsStatus === AcpModelsStatus.PROBING)) return
-      acpProbePoll = setTimeout(() => {
-        acpProbePoll = undefined
+      if (!this.acpAgents.some(a => a.modelsStatus === AcpModelsStatus.PROBING)) return
+      getLifecycle(this).probe(ACP_PROBE_POLL_MS, () => {
         this.quietly(this.refreshAcpAgents({ cachedOnly: true }))
-      }, ACP_PROBE_POLL_MS)
+      })
     },
 
     async setPrMonitor(id: string, on: boolean) {
