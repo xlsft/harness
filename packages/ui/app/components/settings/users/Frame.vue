@@ -202,8 +202,6 @@ async function copy(text: string) {
     // Select and copy by hand.
   }
 }
-
-const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent'
 </script>
 
 <template>
@@ -247,14 +245,14 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
     </div>
 
     <div class="mb-2 flex items-center gap-2">
-      <input
+      <UiInput
         v-model="query"
         type="search"
         :aria-label="tt('Search users')"
         :placeholder="tt('Search by name, username or email')"
-        :class="input"
-        class="max-w-[320px]"
-      >
+        size="regular"
+        class="w-full bg-default max-w-[320px]"
+      />
       <span class="flex-1" />
       <UiButton
         v-if="!form && writable"
@@ -276,15 +274,16 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
     >
       <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
         <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Name') }}
-          <input
+          <UiInput
             v-model="form.name"
             required
             autocomplete="off"
-            :class="input"
-          >
+            size="regular"
+            class="w-full bg-default"
+          />
         </label>
         <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Username{0}', [form.ldap ? ' (directory)' : ' (optional)']) }}
-          <input
+          <UiInput
             v-model="form.username"
             :required="form.ldap"
             autocomplete="off"
@@ -292,17 +291,19 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
             spellcheck="false"
             pattern="[a-zA-Z0-9_.]{3,30}"
             title="3-30 letters, digits, _ or ."
-            :class="input"
-          >
+            size="regular"
+            class="w-full bg-default"
+          />
         </label>
         <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Email') }}
-          <input
+          <UiInput
             v-model="form.email"
             type="email"
             required
             autocomplete="off"
-            :class="input"
-          >
+            size="regular"
+            class="w-full bg-default"
+          />
         </label>
         <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Role') }}
           <UiSelect
@@ -333,15 +334,15 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
         v-if="!form.ldap && !form.generatePassword"
         class="flex flex-col gap-1 text-[11.5px] text-muted"
       >{{ tt('Password') }}
-        <input
+        <UiInput
           v-model="form.password"
           type="password"
           minlength="8"
           required
           autocomplete="new-password"
-          :class="input"
-          class="max-w-[320px]"
-        >
+          size="regular"
+          class="w-full bg-default max-w-[320px]"
+        />
       </label>
       <div class="flex justify-end gap-2">
         <UiButton
@@ -532,16 +533,15 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
               class="flex flex-wrap items-center gap-2"
               @submit.prevent="resetPassword(u, false)"
             >
-              <input
+              <UiInput
                 v-model="newPassword"
                 type="password"
                 minlength="8"
                 autocomplete="new-password"
                 :aria-label="tt('New password for {0}', [u.name])"
                 :placeholder="tt('New password')"
-                :class="input"
-                class="h-7 max-w-[220px]"
-              >
+                class="w-full bg-default max-w-[220px]"
+              />
               <UiButton
                 size="sm"
                 type="submit"

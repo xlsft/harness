@@ -28,8 +28,6 @@ function save() {
     error.value = e instanceof Error ? e.message : String(e)
   }
 }
-
-const input = 'h-7 w-[92px] border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent disabled:opacity-60'
 </script>
 
 <template>
@@ -39,24 +37,24 @@ const input = 'h-7 w-[92px] border border-accented bg-default px-2 text-[12.5px]
     @submit.prevent="save"
   >
     <label class="flex items-center gap-1.5">{{ tt('Per day $') }}
-      <input
+      <UiInput
         v-model="daily"
         inputmode="decimal"
         placeholder="no limit"
         :disabled="readonly"
         :aria-label="tt('Daily limit of {0} in USD', [name])"
-        :class="input"
-      >
+        class="w-[92px] bg-default"
+      />
     </label>
     <label class="flex items-center gap-1.5">{{ tt('Per month $') }}
-      <input
+      <UiInput
         v-model="monthly"
         inputmode="decimal"
         placeholder="no limit"
         :disabled="readonly"
         :aria-label="tt('Monthly limit of {0} in USD', [name])"
-        :class="input"
-      >
+        class="w-[92px] bg-default"
+      />
     </label>
     <UiButton
       v-if="!readonly"

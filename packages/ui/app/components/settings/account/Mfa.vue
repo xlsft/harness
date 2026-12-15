@@ -61,8 +61,6 @@ async function copy() {
     // Select and copy by hand.
   }
 }
-
-const input = 'h-8 w-[180px] border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent'
 </script>
 
 <template>
@@ -133,15 +131,16 @@ const input = 'h-8 w-[180px] border border-accented bg-default px-2 text-[12.5px
         <code class="min-w-0 flex-1 font-mono text-[12.5px] break-all text-strong select-all">{{ enrollment.secret }}</code>
       </div>
       <div class="flex items-center gap-2">
-        <input
+        <UiInput
           v-model="code"
           inputmode="numeric"
           autocomplete="one-time-code"
           :aria-label="tt('Code from the authenticator')"
           placeholder="123456"
           required
-          :class="input"
-        >
+          size="regular"
+          class="w-[180px] bg-default"
+        />
         <UiButton
           size="sm"
           variant="primary"
@@ -196,14 +195,15 @@ const input = 'h-8 w-[180px] border border-accented bg-default px-2 text-[12.5px
         class="mt-2 flex items-center gap-2"
         @submit.prevent="act"
       >
-        <input
+        <UiInput
           v-model="code"
           autocomplete="one-time-code"
           :aria-label="manage === 'disable' ? tt('A current code or a recovery code') : tt('A current code')"
           :placeholder="manage === 'disable' ? tt('Code or recovery code') : tt('Current code')"
           required
-          :class="input"
-        >
+          size="regular"
+          class="w-[180px] bg-default"
+        />
         <UiButton
           size="sm"
           :tone="manage === 'disable' ? 'danger' : 'default'"

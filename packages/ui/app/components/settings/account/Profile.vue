@@ -154,7 +154,6 @@ async function signOut() {
 
 // The red outline of every sign-out button on the page.
 const danger = 'h-8 shrink-0 border border-bad px-3 text-[12.5px] text-bad hover:bg-bad hover:text-on-accent'
-const input = 'h-8 w-full border border-accented bg-default px-2.5 text-[12.5px] text-strong outline-none focus:border-accent'
 </script>
 
 <template>
@@ -209,18 +208,18 @@ const input = 'h-8 w-full border border-accented bg-default px-2.5 text-[12.5px]
         v-if="editing"
         class="flex items-center gap-2"
       >
-        <input
+        <UiInput
           v-model="name"
           :aria-label="tt('Display name')"
           autocapitalize="off"
           autocorrect="off"
           spellcheck="false"
-          :class="input"
-          class="max-w-[280px]"
+          size="regular"
+          class="w-full bg-default max-w-[280px]"
           maxlength="80"
           @keydown.enter="saveName"
           @keydown.esc.stop="editing = false"
-        >
+        />
         <UiButton
           variant="primary"
           size="md"
@@ -315,30 +314,34 @@ const input = 'h-8 w-full border border-accented bg-default px-2.5 text-[12.5px]
       @submit.prevent="changePassword"
     >
       <div class="grid grid-cols-3 gap-2 max-md:grid-cols-1">
-        <input
+        <UiInput
           v-model="pw.current"
           type="password"
           autocomplete="current-password"
           :placeholder="tt('Current password')"
           :aria-label="tt('Current password')"
-          :class="input"
-        >
-        <input
+          size="regular"
+          class="w-full bg-default"
+        />
+        <UiInput
           v-model="pw.next"
           type="password"
           autocomplete="new-password"
           :placeholder="tt('New password')"
           :aria-label="tt('New password')"
-          :class="input"
-        >
-        <input
+          size="regular"
+          class="w-full bg-default"
+        />
+        <UiInput
           v-model="pw.confirm"
           type="password"
           autocomplete="new-password"
           :placeholder="tt('Repeat new password')"
           :aria-label="tt('Repeat new password')"
-          :class="[input, mismatch ? '!border-bad' : '']"
-        >
+          size="regular"
+          class="w-full bg-default"
+          :class="{ 'border-bad!': mismatch }"
+        />
       </div>
       <div class="flex items-center gap-3">
         <label class="flex flex-1 items-center gap-2 text-[12px] text-muted">
