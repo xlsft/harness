@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useEnvironmentStore } from '~/stores/environment.store'
+import { useConnectionStore } from '~/stores/connection.store'
 // Session details (the right panel of Main.dc.html): environment, context, outputs, changes,
 // agents and background tasks of the current session.
 import type { SessionState, ToolItem } from '~/lib/session/types'
@@ -9,6 +11,8 @@ import type { RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
 
 const props = defineProps<{ session: SessionState }>()
 const store = useSessionStore()
+const environment = useEnvironmentStore()
+const connection = useConnectionStore()
 const now = useNow()
 // The session relay switch (remote control): on mirrors the session to the harness server. A remote session's
 // switch belongs to its machine (read-only here).
@@ -69,14 +73,14 @@ const folder = ref<FolderInfo | null>(null)
 const webUrl = ref('')
 watch(() => [props.session.meta.id, props.session.meta.cwd, props.session.meta.gitBranch], async () => {
   folder.value = null
-  if (!store.transport || props.session.meta.remote) return
+  if (!connection.version || props.session.meta.remote) return
   try {
-    folder.value = await store.transport.environment().folderInfo(props.session.meta.cwd)
+    folder.value = await environment.folderInfo(props.session.meta.cwd)
   } catch { /* no git facts: the menu leaves the repository item out */ }
 }, { immediate: true })
 onMounted(async () => {
   try {
-    webUrl.value = (await store.transport?.initialize())?.webUrl ?? ''
+    webUrl.value = await environment.webUrl() ?? ''
   } catch { /* no web link */ }
 })
 const sessionLink = computed(() => sessionWebUrl(webUrl.value, props.session.meta.id))
@@ -94,12 +98,11 @@ const repoHost = computed(() => {
 async function chosen(path: string | null, as?: 'change' | 'add') {
   const what = as ?? browsing.value
   browsing.value = ''
-  if (!path || !store.transport) return
-  const env = store.transport.environment()
+  if (!path || !connection.version) return
   try {
-    if (what === 'change') store.reopen(await env.setSessionFolder(props.session.meta.id, path))
+    if (what === 'change') await environment.changeFolder(props.session.meta.id, path)
     else {
-      await env.addSessionDirectory(props.session.meta.id, path)
+      await environment.addDirectory(props.session.meta.id, path)
       toast.add({ title: tt('Folder added'), description: `${basename(path)} is a working directory of this session now.`, color: 'neutral' })
     }
   } catch (e) {
@@ -110,7 +113,7 @@ async function chosen(path: string | null, as?: 'change' | 'add') {
 const assigning = ref(false)
 const recent = ref<RecentFolder[]>([])
 watch(assigning, async (open) => {
-  if (open && store.transport) recent.value = await store.transport.listRecentFolders().catch(() => [])
+  if (open && connection.version) recent.value = await environment.listRecentFolders().catch(() => [])
 })
 function assign(path: string) {
   assigning.value = false

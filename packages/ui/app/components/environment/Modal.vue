@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useEnvironmentStore } from '~/stores/environment.store'
+import { useConnectionStore } from '~/stores/connection.store'
 // Edit environment: the session folder's environment (lib/environment) — a name, the folders (the primary one
 // and additional working directories, each with the branch a worktree starts from and the Worktree default),
 // and environment variables in .env form on a second screen. Save applies it to the open sessions in the folder
@@ -10,7 +12,8 @@ import type { SessionState } from '~/lib/session/types'
 
 const props = defineProps<{ session: SessionState }>()
 const open = defineModel<boolean>('open', { default: false })
-const store = useSessionStore()
+const environment = useEnvironmentStore()
+const connection = useConnectionStore()
 const toast = useToast()
 
 interface FolderRow { path: string, worktree: boolean, baseRef: string, primary: boolean, exists: boolean }
@@ -32,13 +35,13 @@ function message(e: unknown) {
 const base = (p: string) => p.replace(/\/+$/, '').split('/').pop() || p
 
 async function load() {
-  if (!store.transport) return
+  if (!connection.version) return
   loading.value = true
   error.value = ''
   serverErrors.value = []
   screen.value = 'main'
   try {
-    const v = await store.whenOpen(props.session.meta.id, () => store.transport!.environment().get({ sessionId: props.session.meta.id }))
+    const v = await environment.load(props.session.meta.id)
     view.value = v
     name.value = v.name || base(v.folder)
     env.value = v.env
@@ -57,9 +60,9 @@ watch(open, v => v && load(), { immediate: true })
 
 // Branches a worktree can start from; the folder's current branch first ('' = it).
 async function loadBranches(path: string) {
-  if (!store.transport || branches.value[path]) return
+  if (!connection.version || branches.value[path]) return
   try {
-    const res = await store.transport.listBranches(path)
+    const res = await environment.listBranches(path)
     branches.value[path] = [
       { value: '', label: res.current || 'current', hint: 'default' },
       ...res.branches.filter(b => b.name !== res.current).map(b => ({ value: b.name, label: b.name }))
@@ -89,7 +92,7 @@ const varCount = computed(() => parseEnv(env.value).vars.length)
 watch(env, () => (serverErrors.value = []))
 
 async function save() {
-  if (!store.transport || !view.value || envErrors.value.length) {
+  if (!connection.version || !view.value || envErrors.value.length) {
     if (envErrors.value.length) screen.value = 'env'
     return
   }
@@ -97,7 +100,7 @@ async function save() {
   error.value = ''
   try {
     const [primary, ...rest] = folders.value
-    const res = await store.transport.environment().update({
+    const res = await environment.update({
       folder: view.value.folder,
       name: name.value.trim(),
       worktree: primary!.worktree,
