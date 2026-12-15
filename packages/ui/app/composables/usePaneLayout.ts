@@ -1,43 +1,24 @@
 import { computed, watch, type ComputedRef } from 'vue'
 import { usePaneDrag } from './usePaneDrag'
 import { usePaneRoute, usePanes } from './usePanes'
+import { loadPaneLayouts, savePaneLayout } from '~/lib/panes/storage'
 import type { PaneName } from '~/lib/panes/registry'
 import { fitToWidth, movePane, panesOf, placeNew, reconcile, type DropRegion, type LayoutNode } from '~/lib/panes/layout'
 
 export type { PaneDrag } from './usePaneDrag'
 
-const STORAGE_KEY = 'harness-pane-layouts'
-
-// Arrangements per session id.
-function loadAll(): Record<string, LayoutNode> {
-  if (!import.meta.client) return {}
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Record<string, LayoutNode>
-  } catch {
-    return {}
-  }
-}
-
-function saveAll(all: Record<string, LayoutNode>) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(all))
-  } catch {
-    // Storage unavailable (private mode): the arrangement just is not remembered.
-  }
-}
-
 function createPaneLayout(panes: ComputedRef<PaneName[]>) {
   const store = useSessionStore()
-  const all = useState<Record<string, LayoutNode>>('pane-layouts', loadAll)
+  const all = useState<Record<string, LayoutNode>>('pane-layouts', loadPaneLayouts)
   const sid = computed(() => store.currentId || '_')
   // This session's arrangement (each session keeps its own).
   const stored = computed<LayoutNode | null>({
     get: () => all.value[sid.value] ?? null,
-    set: (t) => {
+    set: (layout) => {
       const next = Object.fromEntries(Object.entries(all.value).filter(([id]) => id !== sid.value))
-      if (t) next[sid.value] = t
+      if (layout) next[sid.value] = layout
       all.value = next
-      saveAll(next)
+      savePaneLayout(sid.value, layout)
     }
   })
   // Width of the pane area (measured by the page); 0 until known.

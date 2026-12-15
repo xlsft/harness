@@ -1,41 +1,10 @@
-// Which right panes are open, per session (each session keeps its own set, remembered in this browser).
-// Several panes can be open at once; session details is always the first column. An old ?panes= / ?pane=
-// link is applied once to the session it opens.
-// `?menu=<name>` opens a pane's menu on load (used to reach the menu states of the artboards).
 import { computed, watch } from 'vue'
 import { usePaneFullscreen } from './usePaneFullscreen'
 import { isDesktop } from '~~/modules/platform/desktop'
-
-import { isPane, type PaneName } from '~/lib/panes/registry'
+import type { PaneName } from '~/lib/panes/registry'
+import { loadPaneSelections, savePaneSelection } from '~/lib/panes/storage'
 
 export type { PaneName } from '~/lib/panes/registry'
-
-// Details is the narrow summary column: it stays next to the transcript, before the other panes, whatever the
-// opening order.
-function normalize(list: PaneName[]): PaneName[] {
-  const uniq = [...new Set(list)]
-  return uniq.includes('details') ? ['details', ...uniq.filter(p => p !== 'details')] : uniq
-}
-
-const STORAGE_KEY = 'harness-panes'
-
-function loadAll(): Record<string, PaneName[]> {
-  if (!import.meta.client) return {}
-  try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Record<string, string[]>
-    return Object.fromEntries(Object.entries(raw).map(([id, list]) => [id, normalize(list.filter(isPane))]))
-  } catch {
-    return {}
-  }
-}
-
-function saveAll(all: Record<string, PaneName[]>) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(all))
-  } catch {
-    // Storage unavailable: panes reset on reload.
-  }
-}
 
 function usePaneSelection() {
   const store = useSessionStore()
@@ -45,18 +14,18 @@ function usePaneSelection() {
   const desktop = useState('layout-desktop', () => import.meta.client ? isDesktop() || window.matchMedia('(min-width: 1024px)').matches : true)
 
   // Open panes per session (each session keeps its own set), remembered in this browser.
-  const bySession = useState<Record<string, PaneName[]>>('panes-by-session', loadAll)
+  const bySession = useState<Record<string, PaneName[]>>('panes-by-session', loadPaneSelections)
   const sid = computed(() => store.currentId || '_')
 
   const panes = computed<PaneName[]>(() => bySession.value[sid.value] ?? (desktop.value ? ['details'] : []))
 
-  function save(next: PaneName[]) {
+  function save(names: string[]) {
+    const next = savePaneSelection(sid.value, names)
     // A close followed by a reopen in the same tick must still leave full screen.
     if (panes.value.some(p => !next.includes(p) && fullscreen.isFull(sid.value, p))) {
       fullscreen.leave(sid.value)
     }
-    bySession.value = { ...bySession.value, [sid.value]: normalize(next) }
-    saveAll(bySession.value)
+    bySession.value = { ...bySession.value, [sid.value]: next }
   }
 
   return { panes, save }
@@ -85,7 +54,7 @@ export function usePaneRoute() {
     if (typeof raw === 'string') {
       if (consumed !== query) {
         consumed = query
-        save(raw === 'none' ? [] : raw.split(',').filter(isPane))
+        save(raw === 'none' ? [] : raw.split(','))
       }
       const { panes: _panes, pane: _pane, ...rest } = query
       void router.replace({ query: { ...rest, session: id } })
