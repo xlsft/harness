@@ -9,7 +9,7 @@ import { useConnectionStore } from '~/stores/connection.store'
 // Review comments: hover a line, add a comment; it goes to the agent as soon as it is saved (queued while
 // a turn runs) and stays on its line marked as sent.
 import type { SessionState, ToolItem } from '~/lib/session/types'
-import type { DiffComment, ThreadEntry } from '~/components/transcript/DiffView.vue'
+import type { DiffComment, ThreadEntry } from '~/lib/review'
 import type { FileChange, PatchHunk } from '~/utils/tools'
 import { isDesktop, openWithDefaultApp, revealInFolder } from '~~/modules/platform/desktop'
 import { Virtualizer, VList } from 'virtua/vue'
