@@ -21,3 +21,5 @@ LDAP keeps server URLs and recovery logins as editable text in a detached draft.
 ## Provider checks and edits
 
 [useSsoProviderForm](../../../../../../packages/ui/app/composables/settings/useSsoProviderForm.ts) copies OIDC and SAML mappings and builds a fresh request on each check or save. Any edit expires the check and its sign-in link. A save adopts server IDs and registration URLs while retaining later edits. Switching providers clears deletion confirmation. The page refreshes the directory and protects recovery logins. [Identity tests](../../../../../../packages/ui/test/settings/identitySettings.test.ts) cover changes while requests are pending.
+
+[ProviderFields](../../../../../../packages/ui/app/components/settings/identity/ProviderFields.vue) receives a required draft while the editor is open. It renders protocol fields, attribute mappings and role rules. Sso owns the optional editor and handles submission, check results and deletion. Closing the editor removes its inputs.

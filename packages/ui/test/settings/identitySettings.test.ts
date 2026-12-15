@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import UiField from '~~/modules/ui/components/form/field/Field.vue'
 import Ldap from '~/components/settings/identity/Ldap.vue'
 import Provisioning from '~/components/settings/identity/Provisioning.vue'
+import SettingsIdentityProviderFields from '~/components/settings/identity/ProviderFields.vue'
 import Sso from '~/components/settings/identity/Sso.vue'
 import { emptySsoProvider } from '~/lib/enterprise/types'
 import { emptyLdapSettings, type LdapSettings } from '~/lib/users/types'
@@ -32,7 +33,7 @@ function setup(store: object, writable = true) {
   })) vi.stubGlobal(name, value)
   const global = {
     mocks: { tt },
-    components: { UiField, UiButton, UiInput, UiTextarea, UiToggle, UiSettingsRow, UiSettingsToggle },
+    components: { SettingsIdentityProviderFields, UiField, UiButton, UiInput, UiTextarea, UiToggle, UiSettingsRow, UiSettingsToggle },
     stubs: {
       UiSettingsSection: slot, UiNotice: slot, UiSelect: true,
       SettingsIdentityMappings: true, SettingsIdentityAttributes: true, UiIcon: true, SettingsSecret: true

@@ -19,9 +19,10 @@ function createDraft(provider: SsoProviderView) {
   }
 }
 
-type Draft = ReturnType<typeof createDraft>
+/** Editable provider fields with text inputs for list values and a write-only secret. */
+export type SsoProviderDraft = ReturnType<typeof createDraft>
 
-function createRequest(draft: Draft): SsoProviderView {
+function createRequest(draft: SsoProviderDraft): SsoProviderView {
   return {
     ...draft,
     scopes: draft.scopes.split(/\s+/).filter(Boolean),
@@ -39,7 +40,7 @@ function createRequest(draft: Draft): SsoProviderView {
  */
 export function useSsoProviderForm(useSubmission: ReturnType<typeof useIdentitySettings>['useSubmission'], refresh: () => Promise<void>) {
   const enterprise = useEnterpriseStore()
-  const form = ref<Draft>()
+  const form = ref<SsoProviderDraft>()
   const result = shallowRef<SsoTestResult>()
   const { confirming, confirmAction } = useActionConfirmation()
 
@@ -80,7 +81,7 @@ export function useSsoProviderForm(useSubmission: ReturnType<typeof useIdentityS
     }
     if (form.value === draft) {
       // Mapping rows are replaced on edit. Keep new input while adopting the assigned ID and URLs.
-      const changes = Object.entries(draft).filter(([key, value]) => value !== before[key as keyof Draft])
+      const changes = Object.entries(draft).filter(([key, value]) => value !== before[key as keyof SsoProviderDraft])
       form.value = saved && { ...createDraft(saved), ...Object.fromEntries(changes) }
     }
     await refresh()
