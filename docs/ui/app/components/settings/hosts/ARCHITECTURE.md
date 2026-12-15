@@ -25,3 +25,9 @@ Each mounted section calls [useHostSettings](../../../../../../packages/ui/app/c
 [Remote](../../../../../../packages/ui/app/components/settings/hosts/Remote.vue) uses [useSettingsAction](../../../../../../packages/ui/app/composables/settings/useSettingsAction.ts) for a single notice owned by the latest request. Unlinking an identity and saving or deleting a personal bot refresh the directory only after success. [useFormSubmission](../../../../../../packages/ui/app/composables/forms/useFormSubmission.ts) locks the bot editor through refresh. A rejected token stays in the draft for retry. Exercise these paths in [remote settings tests](../../../../../../packages/ui/test/settings/remoteSettings.test.ts).
 
 Each section owns one [submission lock](../../../../../../packages/ui/app/composables/forms/useFormSubmission.ts) for registration. It ignores duplicate clicks through token delivery, draft reset and refresh. The section keeps its existing error notice. Test with [hostSettings](../../../../../../packages/ui/test/settings/hostSettings.test.ts).
+
+## Concurrent directory reads
+
+[Schedules](../../../../../../packages/ui/app/stores/schedule.store.ts) ask the [hosts store](../../../../../../packages/ui/app/stores/hosts.store.ts) for personal machines. An overlapping personal request joins that read. The administrator directory has its own pending request, even on the same connection. No completed list is cached. A successful edit forces a fresh read for the displayed scope. Later callers join that replacement.
+
+[useConnectionRead](../../../../../../packages/ui/app/lib/session/client.ts) also serves recent folders. Changing connections detaches the pending read and rejects late results even when the same client instance reconnects. [Host store tests](../../../../../../packages/ui/test/hosts.store.test.ts) cover scope separation, reconnect and refresh after mutation.

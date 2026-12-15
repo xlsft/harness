@@ -1,4 +1,6 @@
-import { computed } from 'vue'
+import { createSharedRead } from '~/lib/sharedRead'
+import { useConnectionStore } from '~/stores/connection.store'
+import { computed, watch } from 'vue'
 import { useSessionStore } from '~/stores/session.store'
 
 /**
@@ -16,4 +18,20 @@ export function useSessionClient() {
   }
 
   return { session, client, connected }
+}
+
+/**
+ * @param load Read the current connection without retaining a completed snapshot.
+ * @returns A shared reader which rejects results from a previous connection.
+ */
+export function useConnectionRead<T>(load: () => Promise<T>) {
+  const connection = useConnectionStore()
+  const pending = createSharedRead(async () => {
+    const version = connection.version
+    const result = await load()
+    if (connection.version !== version) throw new Error('Not connected')
+    return result
+  })
+  watch(() => connection.version, pending.invalidate, { flush: 'sync' })
+  return pending.read
 }

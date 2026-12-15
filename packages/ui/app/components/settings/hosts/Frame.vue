@@ -15,14 +15,14 @@ const hosts = computed(() => all.value.filter(h => h.scope !== 'cloud'))
 const runners = computed(() => all.value.filter(h => h.scope === 'cloud'))
 const work = ref<HostWorkView[]>([])
 const groups = ref<UiSelectOption[]>([])
-const { error, run, confirming, token, canAll, canWrite, creating, create, update, setLimit, remove, setAway, cancel, loadAccess } = useHostSettings(load)
+const { error, run, confirming, token, canAll, canWrite, creating, create, update, setLimit, remove, setAway, cancel, loadAccess } = useHostSettings(() => load(true))
 const adding = ref(false)
 const draft = reactive({ name: '', team: false, groupId: '', maxSessions: '4', maxSessionsPerUser: '0', allowedRepositories: '' })
 
-async function load() {
+async function load(force = false) {
   await run(async () => {
     await loadAccess()
-    const [h, w] = await Promise.all([hostsStore.list(canAll.value), hostsStore.listWork()])
+    const [h, w] = await Promise.all([hostsStore.list(canAll.value, { force }), hostsStore.listWork()])
     all.value = h
     work.value = w
     if (canWrite.value && !groups.value.length) groups.value = (await enterpriseStore.listGroups()).map(group => ({ value: group.id, label: group.name }))
@@ -261,7 +261,7 @@ const liveStates: HostWorkView['state'][] = ['queued', 'preparing', 'running']
       v-if="runners.length || canWrite"
       :runners="runners"
       :groups="groups"
-      @changed="load"
+      @changed="load(true)"
     />
 
     <section

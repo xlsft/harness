@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { useHostsStore } from '~/stores/hosts.store'
 import { useEnvironmentStore } from '~/stores/environment.store'
 import { createSharedRead } from '~/lib/sharedRead'
 import { computed, shallowRef, watch } from 'vue'
@@ -14,6 +15,7 @@ export const SCHEDULE_REFRESH = 5000
 export const useScheduleStore = defineStore('schedule', () => {
   const session = useSessionStore()
   const environment = useEnvironmentStore()
+  const machines = useHostsStore()
   const api = computed(() => session.transport?.schedules())
   const state = { list: 0, runs: 0, choices: 0, enabled: false }
   const data = shallowRef<ScheduleList>()
@@ -55,12 +57,12 @@ export const useScheduleStore = defineStore('schedule', () => {
     async loadChoices() {
       if (!session.transport) return
       const id = ++state.choices
-      const [machines, recent] = await Promise.allSettled([
-        session.transport.hosts().list(),
+      const [available, recent] = await Promise.allSettled([
+        machines.list(),
         environment.listRecentFolders()
       ])
       if (id !== state.choices) return
-      hosts.value = machines.status === 'fulfilled' ? machines.value : []
+      hosts.value = available.status === 'fulfilled' ? available.value : []
       folders.value = recent.status === 'fulfilled' ? recent.value : []
     },
     async save(draft: ScheduleDraft) {
