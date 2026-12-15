@@ -332,7 +332,7 @@ function toBottom() {
         role="status"
         :aria-label="tt('Loading the session')"
       >
-        <HMark :width="28" />
+        <UiMark :width="28" />
       </div>
       <div
         v-else
@@ -418,7 +418,7 @@ function toBottom() {
               v-else-if="b.item.kind === 'tool' && b.item.name === 'EnterPlanMode'"
               class="flex items-center gap-2 text-[12px] text-muted"
             >
-              <HIcon
+              <UiIcon
                 name="info"
                 :size="14"
               />{{ b.item.status === 'error' ? tt('Could not enter plan mode') : b.item.status === 'running' ? tt('Entering plan mode') : tt('Entered plan mode') }}
@@ -578,7 +578,7 @@ function toBottom() {
           v-if="working"
           class="flex items-center gap-[9px] text-[12.5px] whitespace-nowrap text-muted"
         >
-          <HMark
+          <UiMark
             :width="18"
             class="shrink-0"
           />
@@ -600,11 +600,11 @@ function toBottom() {
       class="absolute bottom-9 left-1/2 flex h-9 -translate-x-1/2 items-center gap-2 rounded-box border border-line-strong bg-hover px-3 text-[12px] text-muted hover:text-strong"
       @click="toBottom"
     >
-      <HMark
+      <UiMark
         v-if="working"
         :width="20"
       />
-      <HIcon
+      <UiIcon
         v-else
         name="down"
         :size="14"

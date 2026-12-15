@@ -103,7 +103,7 @@ async function start() {
     @submit.prevent="start"
   >
     <div class="flex items-center gap-2">
-      <HIcon
+      <UiIcon
         name="phone"
         :size="14"
         class="text-muted"
@@ -111,7 +111,7 @@ async function start() {
       <h2 class="m-0 flex-1 text-[13px] font-semibold text-strong">
         {{ tt('Start on a machine') }}
       </h2>
-      <HIconBtn
+      <UiIconButton
         icon="close"
         :label="tt('Close')"
         @click="emit('close')"
@@ -139,7 +139,7 @@ async function start() {
     <template v-if="usable.length && !policyOff">
       <label class="flex flex-col gap-1">
         <span class="text-muted">{{ tt('Machine') }}</span>
-        <HSelect
+        <UiSelect
           v-model="hostId"
           :options="machineOptions"
           :aria-label="tt('Machine')"
@@ -147,7 +147,7 @@ async function start() {
       </label>
       <label class="flex flex-col gap-1">
         <span class="text-muted">{{ tt('Folder') }}</span>
-        <HSelect
+        <UiSelect
           v-model="folder"
           :options="folderOptions"
           :disabled="loadingFolders || !folders.length"
@@ -157,7 +157,7 @@ async function start() {
       </label>
       <label class="flex flex-col gap-1">
         <span class="text-muted">{{ tt('Mode') }}</span>
-        <HSelect
+        <UiSelect
           v-model="mode"
           :options="modeOptions"
           :aria-label="tt('Mode')"
@@ -190,7 +190,7 @@ async function start() {
         :key="m.hostId"
         class="flex items-center gap-2"
       >
-        <HIcon
+        <UiIcon
           name="monitor"
           :size="12"
           class="text-muted"
@@ -208,14 +208,14 @@ async function start() {
       v-if="usable.length && !policyOff"
       class="flex justify-end"
     >
-      <HBtn
+      <UiButton
         size="md"
         variant="primary"
         type="submit"
         :disabled="!canStart"
       >
         {{ busy ? tt('Starting…') : tt('Start') }}
-      </HBtn>
+      </UiButton>
     </div>
   </form>
 </template>

@@ -2,7 +2,7 @@
 // Square icon of a provider preset: its logo when one is bundled (utils/providerLogos.ts, keyed by the
 // preset's icon), an app icon (`icon`, e.g. custom providers), else the text ("TS"). Nothing is fetched.
 import { PROVIDER_LOGOS } from '~/utils/providerLogos'
-import type { IconName } from '~/utils/icons'
+import type { IconName } from '~~/modules/ui/utils/icons'
 
 const props = defineProps<{ text?: string, icon?: IconName, dim?: boolean }>()
 const logo = computed(() => (props.text ? PROVIDER_LOGOS[props.text] : undefined))
@@ -21,7 +21,7 @@ const logo = computed(() => (props.text ? PROVIDER_LOGOS[props.text] : undefined
       class="flex size-4 [&>svg]:size-4"
       v-html="logo"
     />
-    <HIcon
+    <UiIcon
       v-else-if="icon"
       :name="icon"
       :size="15"

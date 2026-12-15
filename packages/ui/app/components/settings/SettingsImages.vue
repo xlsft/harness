@@ -219,7 +219,7 @@ async function add() {
           <span class="set-desc">{{ tt('On all your devices. Server default follows what the administrator chose.') }}</span>
         </div>
         <div class="w-[300px] shrink-0 max-sm:w-full">
-          <HSelect
+          <UiSelect
             :model-value="mine"
             :options="myOptions"
             :aria-label="tt('Your image model')"
@@ -238,7 +238,7 @@ async function add() {
           <span class="set-desc">{{ tt('A local OpenAI-compatible server with an images endpoint. Kept on this device only; it wins over your image model here.') }}</span>
         </div>
         <div class="flex w-[300px] shrink-0 flex-col gap-2 max-sm:w-full">
-          <HSelect
+          <UiSelect
             v-model="deviceProvider"
             :options="deviceProviderOptions"
             :aria-label="tt('Local provider')"
@@ -252,14 +252,14 @@ async function add() {
             :aria-label="tt('Local image model')"
           >
           <div class="flex gap-2">
-            <HBtn
+            <UiButton
               size="sm"
               :disabled="busy || (!!deviceProvider && !deviceModel.trim())"
               @click="setDevice()"
             >
               {{ tt('Save') }}
-            </HBtn>
-            <HBtn
+            </UiButton>
+            <UiButton
               v-if="store.deviceSettings.imageModel"
               size="sm"
               tone="muted"
@@ -267,7 +267,7 @@ async function add() {
               @click="setDevice(true)"
             >
               {{ tt('Clear') }}
-            </HBtn>
+            </UiButton>
           </div>
           <span
             v-if="store.deviceSettings.imageModel"
@@ -285,7 +285,7 @@ async function add() {
           v-if="view.canManage"
           class="w-[300px] shrink-0 max-sm:w-full"
         >
-          <HSelect
+          <UiSelect
             :model-value="view.defaultModel"
             :options="defaultOptions"
             :aria-label="tt('Server default image model')"
@@ -337,16 +337,16 @@ async function add() {
               </span>
               <span class="truncate text-[11.5px] text-muted">{{ g.about }}</span>
             </span>
-            <HBtn
+            <UiButton
               v-if="g.provider && draft.providerId !== g.provider.id"
               size="sm"
               @click="startAdd(g.provider)"
             >
-              <HIcon
+              <UiIcon
                 name="plus"
                 :size="12"
               />{{ tt('Add model') }}
-            </HBtn>
+            </UiButton>
           </div>
           <form
             v-if="g.provider && draft.providerId === g.provider.id"
@@ -384,7 +384,7 @@ async function add() {
               class="flex flex-wrap items-center gap-1.5"
             >
               <span class="text-[11px] text-muted">{{ tt('Only for (none: everyone):') }}</span>
-              <HBtn
+              <UiButton
                 v-for="r in view.roles"
                 :key="r"
                 size="xs"
@@ -393,23 +393,23 @@ async function add() {
                 @click="draft.roles = draft.roles.includes(r) ? draft.roles.filter(x => x !== r) : [...draft.roles, r]"
               >
                 {{ r }}
-              </HBtn>
+              </UiButton>
             </div>
             <div class="flex justify-end gap-2">
-              <HBtn
+              <UiButton
                 size="md"
                 @click="draft.providerId = ''"
               >
                 {{ tt('Cancel') }}
-              </HBtn>
-              <HBtn
+              </UiButton>
+              <UiButton
                 size="md"
                 variant="primary"
                 type="submit"
                 :disabled="busy || !draft.providerId || !draft.upstreamModel.trim()"
               >
                 {{ tt('Add model') }}
-              </HBtn>
+              </UiButton>
             </div>
           </form>
           <div
@@ -419,7 +419,7 @@ async function add() {
           >
             <div class="set-label min-w-0 flex-1">
               <span class="flex items-center gap-2">
-                <HIcon
+                <UiIcon
                   name="image"
                   :size="13"
                 />
@@ -451,21 +451,21 @@ async function add() {
                   inputmode="decimal"
                 ></label>
                 <div class="col-span-3 flex gap-2">
-                  <HBtn
+                  <UiButton
                     size="sm"
                     variant="primary"
                     :disabled="busy"
                     @click="savePrice(m)"
                   >
                     {{ tt('Save price') }}
-                  </HBtn>
-                  <HBtn
+                  </UiButton>
+                  <UiButton
                     size="sm"
                     tone="muted"
                     @click="pricing = null"
                   >
                     {{ tt('Cancel') }}
-                  </HBtn>
+                  </UiButton>
                 </div>
               </div>
               <div
@@ -475,7 +475,7 @@ async function add() {
                 :aria-label="tt('Who may use it')"
               >
                 <span class="text-[11px] text-muted">{{ tt('Who may use it:') }}</span>
-                <HBtn
+                <UiButton
                   v-for="r in view.roles"
                   :key="r"
                   size="xs"
@@ -485,28 +485,28 @@ async function add() {
                   @click="toggleRole(m, r)"
                 >
                   {{ r }}
-                </HBtn>
+                </UiButton>
               </div>
             </div>
             <div
               v-if="m.editable"
               class="flex shrink-0 items-center gap-2"
             >
-              <HBtn
+              <UiButton
                 size="sm"
                 tone="muted"
                 :disabled="busy"
                 @click="editPrice(m)"
               >
                 {{ tt('Price') }}
-              </HBtn>
-              <HToggle
+              </UiButton>
+              <UiToggle
                 :model-value="m.enabled"
                 :label="tt('Enabled')"
                 :disabled="busy"
                 @update:model-value="patchModel(m, { enabled: $event })"
               />
-              <HIconBtn
+              <UiIconButton
                 icon="x"
                 :label="tt('Remove {0}', [m.name])"
                 :size="26"

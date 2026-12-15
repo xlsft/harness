@@ -4,7 +4,7 @@
 // does the same. Empty, it shows what needs attention, recent sessions and actions; typing filters every group, and
 // looks through the transcripts of every session (the client's search, on this machine and the server). ←/→ switch the
 // type, ↑/↓ move, Enter opens, Esc closes.
-import type { IconName } from '~/utils/icons'
+import type { IconName } from '~~/modules/ui/utils/icons'
 import { ARTIFACT_VIEW, ArtifactFilter, type Artifact, type TranscriptHit } from '~/lib/library/types'
 import { parseSearchQuery, type SearchKind } from '~/lib/search'
 
@@ -292,7 +292,7 @@ defineShortcuts({ meta_k: () => (open.value = !open.value) })
           class="flex max-h-[70vh] w-[min(640px,100%)] flex-col overflow-hidden rounded-panel border border-line-strong bg-default"
         >
           <div class="flex items-center gap-2 px-5 pt-4">
-            <HIcon
+            <UiIcon
               name="search"
               class="text-muted"
             />
@@ -306,7 +306,7 @@ defineShortcuts({ meta_k: () => (open.value = !open.value) })
               spellcheck="false"
               class="min-w-0 flex-1 bg-transparent text-[15px] text-strong outline-none placeholder:text-muted"
             >
-            <HIconBtn
+            <UiIconButton
               icon="close"
               :label="tt('Close')"
               kbd="esc"
@@ -355,7 +355,7 @@ defineShortcuts({ meta_k: () => (open.value = !open.value) })
                 @mousemove="active = flat.indexOf(it)"
                 @click="it.run()"
               >
-                <HIcon
+                <UiIcon
                   :name="it.icon"
                   class="shrink-0 text-muted"
                 />
@@ -368,7 +368,7 @@ defineShortcuts({ meta_k: () => (open.value = !open.value) })
                   v-else
                   class="flex-1"
                 />
-                <HIcon
+                <UiIcon
                   v-if="flat[active]?.key === it.key"
                   name="enter"
                   :size="13"
@@ -384,9 +384,9 @@ defineShortcuts({ meta_k: () => (open.value = !open.value) })
             </p>
           </div>
           <div class="flex items-center gap-4 border-t border-line px-5 py-2.5 text-[11.5px] text-muted">
-            <span class="flex items-center gap-1.5">{{ tt('Close') }} <HKeys keys="escape" /></span>
-            <span class="flex items-center gap-1.5">{{ tt('Change type') }} <HKeys keys="arrowleft" /><HKeys keys="arrowright" /></span>
-            <span class="flex items-center gap-1.5">{{ tt('Open') }} <HKeys keys="enter" /></span>
+            <span class="flex items-center gap-1.5">{{ tt('Close') }} <UiKeys keys="escape" /></span>
+            <span class="flex items-center gap-1.5">{{ tt('Change type') }} <UiKeys keys="arrowleft" /><UiKeys keys="arrowright" /></span>
+            <span class="flex items-center gap-1.5">{{ tt('Open') }} <UiKeys keys="enter" /></span>
           </div>
         </div>
       </div>

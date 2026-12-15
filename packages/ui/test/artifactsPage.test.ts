@@ -56,11 +56,11 @@ const PageShell = defineComponent({
     return () => h('section', slots.default?.())
   }
 })
-const HIcon = defineComponent({
+const UiIcon = defineComponent({
   props: { name: String },
   setup: p => () => h('i', { 'data-icon': p.name })
 })
-const HIconBtn = defineComponent({
+const UiIconButton = defineComponent({
   props: { label: String },
   emits: ['click'],
   setup: (p, { emit }) => () => h('button', { 'aria-label': p.label, 'onClick': () => emit('click') })
@@ -77,8 +77,8 @@ function mountPage() {
       stubs: {
         PageShell,
         PageTabs: true,
-        HIcon,
-        HIconBtn,
+        UiIcon,
+        UiIconButton,
         PresetDoodle: true,
         ArtifactViewer: true,
         BrowserPane

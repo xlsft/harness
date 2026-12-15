@@ -64,7 +64,7 @@ const openLink = useSessionLinks()
     >
       <span class="flex size-7 shrink-0 items-center justify-center bg-raised text-[12px] text-strong">{{ l.favicon ?? l.title[0] }}</span>
       <span class="flex min-w-0 flex-1 flex-col"><span class="truncate text-[12.5px] text-strong">{{ l.title }}</span><span class="text-[11px] text-muted">{{ l.site }}</span></span>
-      <HIcon
+      <UiIcon
         name="external"
         :size="14"
         class="text-muted"

@@ -445,14 +445,14 @@ const hasActions = computed(() => {
             >
               <span class="min-w-0 flex-1 text-toned">{{ capabilityLabel(g.capability, target.row.plugin.contents.uiNetwork) }}</span>
               <span :class="g.granted ? 'text-ok' : 'text-muted'">{{ g.granted ? tt('Allowed') : tt('Not allowed') }}</span>
-              <HBtn
+              <UiButton
                 v-if="g.granted"
                 size="xs"
                 tone="danger"
                 @click="revokeUi(target.row, g.capability)"
               >
                 {{ tt('Revoke') }}
-              </HBtn>
+              </UiButton>
             </li>
           </ul>
         </section>
@@ -556,12 +556,12 @@ const hasActions = computed(() => {
             class="flex items-center gap-2 border-b border-default py-1.5 text-[12px]"
           >
             <span class="min-w-0 flex-1 truncate text-toned">{{ p.server }}</span>
-            <HBtn
+            <UiButton
               size="xs"
               @click="emit('open-plugin', p.pluginId)"
             >
               {{ tt('Open {0}', [p.pluginName]) }}
-            </HBtn>
+            </UiButton>
           </div>
           <p
             v-if="!entry"
@@ -652,13 +652,13 @@ const hasActions = computed(() => {
             <h3 class="m-0 flex-1 text-[12.5px] text-strong">
               {{ o.label }}
             </h3>
-            <HBtn
+            <UiButton
               size="xs"
               :disabled="!!target.item.refusal || target.item.installed"
               @click="emit('add-connector', o)"
             >
               {{ tt('Set up') }}
-            </HBtn>
+            </UiButton>
           </div>
           <code class="break-all text-[12px] text-toned">{{ o.remote ? o.server?.remote?.url : [o.server?.stdio?.command, ...(o.server?.stdio?.args ?? [])].join(' ') }}</code>
           <p
@@ -805,7 +805,7 @@ const hasActions = computed(() => {
     <template #actions>
       <template v-if="target.kind === 'skill'">
         <template v-if="stored">
-          <HBtn
+          <UiButton
             v-if="!stored.approved && !stored.changedOnDisk"
             variant="primary"
             size="md"
@@ -813,40 +813,40 @@ const hasActions = computed(() => {
             @click="approveExternal(stored, true)"
           >
             {{ tt('Approve on this device') }}
-          </HBtn>
-          <HBtn
+          </UiButton>
+          <UiButton
             v-else-if="stored.approved"
             size="md"
             :disabled="busy"
             @click="approveExternal(stored, false)"
           >
             {{ tt('Take back approval') }}
-          </HBtn>
+          </UiButton>
         </template>
-        <HBtn
+        <UiButton
           v-if="target.row.command?.switchable && !target.row.blockedByPolicy"
           size="md"
           :disabled="busy || !!target.row.command.shadowedBy"
           @click="toggleSkill(target.row)"
         >
           {{ target.row.command.enabled ? tt('Turn off') : tt('Turn on') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           v-if="target.row.pluginId"
           size="md"
           @click="emit('open-plugin', target.row.pluginId)"
         >
           {{ tt('Open its plugin') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           v-if="target.row.folder && desktop"
           size="md"
           @click="reveal(target.row.folder)"
         >
           {{ tt('Show in folder') }}
-        </HBtn>
+        </UiButton>
         <span class="flex-1" />
-        <HBtn
+        <UiButton
           v-if="stored"
           size="md"
           tone="danger"
@@ -854,8 +854,8 @@ const hasActions = computed(() => {
           @click="removeExternal(stored)"
         >
           {{ tt('Remove') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           v-else-if="target.row.canRemove"
           size="md"
           tone="danger"
@@ -863,11 +863,11 @@ const hasActions = computed(() => {
           @click="removeSkill(target.row)"
         >
           {{ tt('Remove') }}
-        </HBtn>
+        </UiButton>
       </template>
 
       <template v-else-if="target.kind === 'plugin'">
-        <HBtn
+        <UiButton
           v-if="target.row.plugin.status === 'not_installed'"
           variant="primary"
           size="md"
@@ -875,9 +875,9 @@ const hasActions = computed(() => {
           @click="pluginChange(target.row, () => plugins().install(target.kind === 'plugin' ? target.row.plugin.id : '', cwd))"
         >
           {{ tt('Install') }}
-        </HBtn>
+        </UiButton>
         <template v-else>
-          <HBtn
+          <UiButton
             v-if="!target.row.plugin.approved"
             variant="primary"
             size="md"
@@ -885,38 +885,38 @@ const hasActions = computed(() => {
             @click="pluginChange(target.row, () => plugins().setApproval(target.kind === 'plugin' ? target.row.plugin.id : '', true, target.kind === 'plugin' ? target.row.plugin.contentHash : ''), 'Approved on this device.')"
           >
             {{ runsPrograms(target.row.plugin.contents) ? tt('Approve: let these run with my rights') : tt('Approve on this device') }}
-          </HBtn>
-          <HBtn
+          </UiButton>
+          <UiButton
             v-else
             size="md"
             :disabled="busy"
             @click="pluginChange(target.row, () => plugins().setApproval(target.kind === 'plugin' ? target.row.plugin.id : '', false, ''))"
           >
             {{ tt('Take back approval') }}
-          </HBtn>
-          <HBtn
+          </UiButton>
+          <UiButton
             size="md"
             :disabled="busy || target.row.plugin.managed"
             @click="pluginChange(target.row, () => plugins().setEnabled(target.kind === 'plugin' ? target.row.plugin.id : '', target.kind === 'plugin' && !target.row.plugin.enabled))"
           >
             {{ target.row.plugin.enabled ? tt('Turn off') : tt('Turn on') }}
-          </HBtn>
-          <HBtn
+          </UiButton>
+          <UiButton
             size="md"
             :disabled="busy"
             @click="updatePlugin(target.row)"
           >
             {{ tt('Update') }}
-          </HBtn>
-          <HBtn
+          </UiButton>
+          <UiButton
             size="md"
             :disabled="busy"
             @click="pluginChange(target.row, () => plugins().setPinned(target.kind === 'plugin' ? target.row.plugin.id : '', target.kind === 'plugin' && !target.row.plugin.pinned))"
           >
             {{ target.row.plugin.pinned ? tt('Unpin') : tt('Pin') }}
-          </HBtn>
+          </UiButton>
           <span class="flex-1" />
-          <HBtn
+          <UiButton
             v-if="!target.row.plugin.managed"
             size="md"
             tone="danger"
@@ -924,12 +924,12 @@ const hasActions = computed(() => {
             @click="removePlugin(target.row)"
           >
             {{ tt('Remove') }}
-          </HBtn>
+          </UiButton>
         </template>
       </template>
 
       <template v-else-if="target.kind === 'discover'">
-        <HBtn
+        <UiButton
           v-if="target.item.externalId"
           variant="primary"
           size="md"
@@ -937,8 +937,8 @@ const hasActions = computed(() => {
           @click="installExternal(target.item)"
         >
           {{ external?.installed ? tt('Stored') : tt('Store, pinned to this hash') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           v-else-if="target.item.pluginId"
           variant="primary"
           size="md"
@@ -946,20 +946,20 @@ const hasActions = computed(() => {
           @click="installListing(target.item)"
         >
           {{ target.item.installed ? tt('Installed') : target.item.kind === 1 ? tt('Install the plugin that holds it') : tt('Install') }}
-        </HBtn>
+        </UiButton>
       </template>
 
       <template v-else-if="target.kind === 'marketplace'">
-        <HBtn
+        <UiButton
           v-if="!target.market.builtin"
           size="md"
           :disabled="busy"
           @click="run(() => plugins().updateMarketplace(target.kind === 'marketplace' ? target.market.name : ''), 'Up to date.')"
         >
           {{ tt('Update') }}
-        </HBtn>
+        </UiButton>
         <span class="flex-1" />
-        <HBtn
+        <UiButton
           v-if="!target.market.managed && !target.market.builtin"
           size="md"
           tone="danger"
@@ -967,7 +967,7 @@ const hasActions = computed(() => {
           @click="removeMarket(target.market)"
         >
           {{ tt('Remove') }}
-        </HBtn>
+        </UiButton>
       </template>
     </template>
   </ExtensionsSheet>

@@ -71,7 +71,7 @@ const active = computed(() => props.filters.filter(f => props.filterValues[f.key
 
     <div class="ml-auto flex min-w-0 items-center gap-1.5 max-md:ml-0 max-md:w-full">
       <label class="flex h-7 w-[260px] min-w-0 items-center gap-1.5 border border-default px-2 focus-within:border-accent max-md:w-auto max-md:flex-1">
-        <HIcon
+        <UiIcon
           name="search"
           :size="13"
           class="shrink-0 text-muted"
@@ -96,7 +96,7 @@ const active = computed(() => props.filters.filter(f => props.filterValues[f.key
           class="relative flex size-7 cursor-pointer items-center justify-center text-muted hover:text-strong"
           :class="active > 0 && 'text-accent'"
         >
-          <HIcon
+          <UiIcon
             name="filter"
             :size="15"
           />
@@ -147,7 +147,7 @@ const active = computed(() => props.filters.filter(f => props.filterValues[f.key
           class="flex size-7 cursor-pointer items-center justify-center text-muted hover:text-strong"
           :class="sort && 'text-accent'"
         >
-          <HIcon
+          <UiIcon
             name="list"
             :size="15"
           />
@@ -177,21 +177,21 @@ const active = computed(() => props.filters.filter(f => props.filterValues[f.key
         :label="tt('Add')"
         align="end"
       >
-        <HBtn
+        <UiButton
           variant="primary"
           size="md"
           :aria-label="tt('Add')"
         >
-          <HIcon
+          <UiIcon
             name="plus"
             :size="13"
           />
           {{ tt('Add') }}
-          <HIcon
+          <UiIcon
             name="down"
             :size="11"
           />
-        </HBtn>
+        </UiButton>
       </RowMenu>
     </div>
   </div>

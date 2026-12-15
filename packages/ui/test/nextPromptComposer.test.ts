@@ -70,7 +70,7 @@ async function mountComposer() {
     props: { session },
     global: {
       components: { ComposerBox: BoxStub, ComposerFooter: { template: '<footer />' } },
-      stubs: { HIcon: true, HBtn: true, UsageLimitBanner: true, GoalBanner: true, DelegateBanner: true, ComputerUseBar: true, DemoRecordingBar: true },
+      stubs: { UiIcon: true, UiButton: true, UsageLimitBanner: true, GoalBanner: true, DelegateBanner: true, ComputerUseBar: true, DemoRecordingBar: true },
       mocks: { tt }
     }
   })

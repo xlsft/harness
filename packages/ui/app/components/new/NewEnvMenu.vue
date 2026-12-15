@@ -58,7 +58,7 @@ const ROW = 'flex cursor-pointer items-center gap-2 border-l-2 px-2.5 py-[5px]'
     class="w-[300px] max-w-[calc(100vw-32px)] border border-accented bg-hover text-[12.5px]"
   >
     <label class="flex items-center gap-2 border-b border-default px-2.5 py-1.5 text-muted">
-      <HIcon
+      <UiIcon
         name="search"
         :size="13"
       />
@@ -77,12 +77,12 @@ const ROW = 'flex cursor-pointer items-center gap-2 border-l-2 px-2.5 py-[5px]'
       :class="[ROW, local ? 'border-accent bg-raised text-strong' : 'border-transparent hover:bg-raised']"
       @click="pickLocal"
     >
-      <HIcon
+      <UiIcon
         name="monitor"
         :size="13"
       />
       <span class="flex-1">{{ tt('This computer') }}</span>
-      <HIcon
+      <UiIcon
         v-if="local"
         name="check"
         :size="13"
@@ -98,7 +98,7 @@ const ROW = 'flex cursor-pointer items-center gap-2 border-l-2 px-2.5 py-[5px]'
       @click="startRemote"
       @keydown.enter="startRemote"
     >
-      <HIcon
+      <UiIcon
         name="phone"
         :size="13"
       />
@@ -117,13 +117,13 @@ const ROW = 'flex cursor-pointer items-center gap-2 border-l-2 px-2.5 py-[5px]'
         @click="!cloudReason && pickAgentHost(CLOUD_HOST)"
         @keydown.enter="!cloudReason && pickAgentHost(CLOUD_HOST)"
       >
-        <HIcon
+        <UiIcon
           name="globe"
           :size="13"
         />
         <span class="min-w-0 flex-1 truncate">{{ tt('Cloud') }}</span>
         <span class="shrink-0 text-[11px] text-muted">{{ cloudReason ? tt('unavailable') : tt('a fresh machine for each session') }}</span>
-        <HIcon
+        <UiIcon
           v-if="current === CLOUD_HOST"
           name="check"
           :size="13"
@@ -148,13 +148,13 @@ const ROW = 'flex cursor-pointer items-center gap-2 border-l-2 px-2.5 py-[5px]'
         @click="!h.unavailableReason && pickAgentHost(h.id)"
         @keydown.enter="!h.unavailableReason && pickAgentHost(h.id)"
       >
-        <HIcon
+        <UiIcon
           name="box"
           :size="13"
         />
         <span class="min-w-0 flex-1 truncate">{{ h.name }}<template v-if="h.groupName"> · {{ h.groupName }}</template></span>
         <span class="shrink-0 text-[11px] text-muted">{{ h.unavailableReason ? tt('unavailable') : hostLoadText(h) }}</span>
-        <HIcon
+        <UiIcon
           v-if="current === h.id"
           name="check"
           :size="13"
@@ -176,7 +176,7 @@ const ROW = 'flex cursor-pointer items-center gap-2 border-l-2 px-2.5 py-[5px]'
       @click="store.sshHost?.hostId === h.id ? emit('close') : connecting = h"
       @keydown.enter="store.sshHost?.hostId === h.id ? emit('close') : connecting = h"
     >
-      <HIcon
+      <UiIcon
         name="terminal"
         :size="13"
       />
@@ -189,7 +189,7 @@ const ROW = 'flex cursor-pointer items-center gap-2 border-l-2 px-2.5 py-[5px]'
       @click="openSettings"
       @keydown.enter="openSettings"
     >
-      <HIcon
+      <UiIcon
         name="plus"
         :size="13"
       />

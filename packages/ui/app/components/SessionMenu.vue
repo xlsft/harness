@@ -140,7 +140,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
       :class="open ? 'flex bg-hover text-strong' : 'hidden group-hover/row:flex'"
       @click.stop.prevent
     >
-      <HIcon
+      <UiIcon
         name="more"
         :size="13"
       />

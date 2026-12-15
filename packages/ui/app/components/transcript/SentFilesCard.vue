@@ -43,7 +43,7 @@ async function save(f: SentFile) {
       :key="f.path"
       class="flex items-center gap-2 px-3 py-[7px] text-[12.5px]"
     >
-      <HIcon
+      <UiIcon
         name="file"
         :size="14"
         class="shrink-0 text-muted"
@@ -55,19 +55,19 @@ async function save(f: SentFile) {
       <span class="shrink-0 text-[11.5px] text-muted">
         {{ unavailable(f) ? `on ${meta?.deviceName || 'another machine'} only · ` : '' }}{{ formatFileSize(f.size) }}
       </span>
-      <HBtn
+      <UiButton
         v-if="f.display === 'inline'"
         :disabled="unavailable(f)"
         @click="view(sessionId, f)"
       >
         {{ tt('Open') }}
-      </HBtn>
-      <HBtn
+      </UiButton>
+      <UiButton
         :disabled="unavailable(f)"
         @click="save(f)"
       >
         {{ tt('Download') }}
-      </HBtn>
+      </UiButton>
     </div>
   </div>
 </template>

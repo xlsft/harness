@@ -3,7 +3,7 @@
 // providers, synced) and for this device (an engine on this computer or the browser's own; it wins here), the
 // model and language or voice and speed of the provider in effect, then the providers: engines on this computer
 // with their models to download, the server's with their key (admins).
-import type { HSelectOption } from '~/components/HSelect.vue'
+import type { UiSelectOption } from '~~/modules/ui/components/form/Select.vue'
 import { BROWSER_SPEECH_PROVIDER, type LocalSpeechModelView, type SpeechApi, type SpeechKindName, type SpeechProviderView, type SpeechSettings, type SpeechSettingsPatch, type SttChoice, type TtsChoice } from '~/lib/speech/types'
 
 const props = defineProps<{
@@ -44,30 +44,30 @@ function patch(part: 'device' | 'synced', choice: Partial<SttChoice & TtsChoice>
 // A new provider starts from its defaults.
 const pick = (part: 'device' | 'synced', providerId: string) => patch(part, { providerId, model: '', voice: '' })
 
-const deviceOptions = computed<HSelectOption[]>(() => [
+const deviceOptions = computed<UiSelectOption[]>(() => [
   { value: '', label: tt('Same as all devices') },
   ...(browserOk.value ? [{ value: BROWSER_SPEECH_PROVIDER, label: stt.value ? tt('Browser dictation') : tt('Browser voice'), hint: 'built in' }] : []),
   ...local.value.filter(p => p.available || p.id === device.value.providerId).map(p => ({ value: p.id, label: p.name, hint: 'on this computer' }))
 ])
-const syncedOptions = computed<HSelectOption[]>(() => [
+const syncedOptions = computed<UiSelectOption[]>(() => [
   { value: '', label: tt('None') },
   ...global.value.filter(p => p.available || p.id === synced.value.providerId).map(p => ({ value: p.id, label: p.name }))
 ])
-const modelOptions = computed<HSelectOption[]>(() => [
+const modelOptions = computed<UiSelectOption[]>(() => [
   { value: '', label: tt('Default'), hint: provider.value?.defaultModel },
   // Only what is usable: a local model once downloaded.
   ...(provider.value?.models ?? []).filter(m => provider.value?.location !== 'local' || m.installed || m.id === effective.value.model).map(m => ({ value: m.id, label: m.name }))
 ])
 
-const LANGUAGES: HSelectOption[] = [
+const LANGUAGES: UiSelectOption[] = [
   { value: '', label: tt('Detect') },
   ...[['en', 'English'], ['ru', 'Russian'], ['uk', 'Ukrainian'], ['de', 'German'], ['fr', 'French'], ['es', 'Spanish'], ['it', 'Italian'], ['pt', 'Portuguese'], ['pl', 'Polish'], ['tr', 'Turkish'], ['zh', 'Chinese'], ['ja', 'Japanese'], ['ko', 'Korean']]
     .map(([value, label]) => ({ value: value!, label: label! }))
 ]
-const SPEEDS: HSelectOption[] = ['0.75', '1', '1.25', '1.5', '2'].map(v => ({ value: v, label: `${v}×` }))
+const SPEEDS: UiSelectOption[] = ['0.75', '1', '1.25', '1.5', '2'].map(v => ({ value: v, label: `${v}×` }))
 
 // Voices: the provider's own list when it has one (fetched), else the ones it came with.
-const voices = ref<HSelectOption[]>([])
+const voices = ref<UiSelectOption[]>([])
 watch(() => [provider.value?.id, effective.value.model], async () => {
   const p = provider.value
   if (stt.value || !p) return (voices.value = [])
@@ -178,7 +178,7 @@ async function clearKey(p: SpeechProviderView) {
         <span class="set-desc">{{ settings.syncedAvailable ? tt('One of the server\'s providers, the same on every device.') : tt('Needs a connection to the server.') }}</span>
       </div>
       <div class="w-[240px] shrink-0 max-sm:w-full">
-        <HSelect
+        <UiSelect
           :model-value="synced.providerId"
           :options="syncedOptions"
           :disabled="!settings.syncedAvailable"
@@ -193,7 +193,7 @@ async function clearKey(p: SpeechProviderView) {
         <span class="set-desc">{{ tt('Runs on this computer and wins over the choice for all devices here. Never synced.') }}</span>
       </div>
       <div class="w-[240px] shrink-0 max-sm:w-full">
-        <HSelect
+        <UiSelect
           :model-value="device.providerId"
           :options="deviceOptions"
           :aria-label="tt('Provider on this device')"
@@ -212,7 +212,7 @@ async function clearKey(p: SpeechProviderView) {
           <span class="set-desc">{{ tt('Of {0}.', [provider.name]) }}</span>
         </div>
         <div class="w-[240px] shrink-0 max-sm:w-full">
-          <HSelect
+          <UiSelect
             :model-value="effective.model"
             :options="modelOptions"
             :aria-label="tt('Model')"
@@ -229,7 +229,7 @@ async function clearKey(p: SpeechProviderView) {
           <span class="set-desc">{{ tt('A hint for recognition; Detect works it out from the audio.') }}</span>
         </div>
         <div class="w-[240px] shrink-0 max-sm:w-full">
-          <HSelect
+          <UiSelect
             :model-value="effective.language"
             :options="LANGUAGES"
             :aria-label="tt('Language')"
@@ -246,7 +246,7 @@ async function clearKey(p: SpeechProviderView) {
             <span>{{ tt('Voice') }}</span>
           </div>
           <div class="w-[240px] shrink-0 max-sm:w-full">
-            <HSelect
+            <UiSelect
               :model-value="effective.voice"
               :options="voices"
               :aria-label="tt('Voice')"
@@ -260,7 +260,7 @@ async function clearKey(p: SpeechProviderView) {
           </div>
           <div class="flex w-[240px] shrink-0 items-center gap-2 max-sm:w-full">
             <div class="min-w-0 flex-1">
-              <HSelect
+              <UiSelect
                 :model-value="String(effective.speed || 1)"
                 :options="SPEEDS"
                 :disabled="!provider.supportsSpeed"
@@ -268,16 +268,16 @@ async function clearKey(p: SpeechProviderView) {
                 @update:model-value="patch(owner, { speed: Number($event) })"
               />
             </div>
-            <HBtn
+            <UiButton
               size="md"
               :disabled="!provider.available"
               @click="preview"
             >
-              <HIcon
+              <UiIcon
                 :name="previewing ? 'stop' : 'speaker'"
                 :size="13"
               />{{ previewing ? tt('Stop') : tt('Preview') }}
-            </HBtn>
+            </UiButton>
           </div>
         </div>
       </template>
@@ -291,7 +291,7 @@ async function clearKey(p: SpeechProviderView) {
         <span>{{ tt('Read answers automatically') }}</span>
         <span class="set-desc">{{ tt('Each new answer is read aloud when it finishes. This device only.') }}</span>
       </div>
-      <HToggle
+      <UiToggle
         v-model="autoRead"
         :label="tt('Read answers automatically')"
       />
@@ -332,21 +332,21 @@ async function clearKey(p: SpeechProviderView) {
             {{ tt('Docs') }}
           </SettingsLink>
           <template v-if="p.location === 'global' && canManageGlobal">
-            <HBtn
+            <UiButton
               v-if="p.keySet"
               size="sm"
               tone="danger"
               @click="clearKey(p)"
             >
               {{ tt('Remove key') }}
-            </HBtn>
-            <HBtn
+            </UiButton>
+            <UiButton
               v-else-if="keying !== p.id"
               size="sm"
               @click="keying = p.id; keyValue = ''"
             >
               {{ tt('Set key') }}
-            </HBtn>
+            </UiButton>
           </template>
         </div>
 
@@ -363,20 +363,20 @@ async function clearKey(p: SpeechProviderView) {
             :aria-label="`${p.name} API key`"
             class="h-8 min-w-0 flex-1 border border-accented bg-default px-2.5 text-[12.5px] text-strong outline-none focus:border-accent"
           >
-          <HBtn
+          <UiButton
             size="md"
             @click="keying = ''"
           >
             {{ tt('Cancel') }}
-          </HBtn>
-          <HBtn
+          </UiButton>
+          <UiButton
             size="md"
             variant="primary"
             type="submit"
             :disabled="saving || !keyValue.trim()"
           >
             {{ tt('Save') }}
-          </HBtn>
+          </UiButton>
         </form>
         <p
           v-if="p.location === 'global' && p.keySet && p.keyHint"
@@ -415,15 +415,15 @@ async function clearKey(p: SpeechProviderView) {
                 />
               </span>{{ Math.round((progress[m.id] ?? 0) * 100) }}%
             </span>
-            <HBtn
+            <UiButton
               v-else-if="m.installed"
               size="sm"
               tone="danger"
               @click="remove(m)"
             >
               {{ tt('Delete') }}
-            </HBtn>
-            <HBtn
+            </UiButton>
+            <UiButton
               v-else
               size="sm"
               :disabled="m.unsupported"
@@ -431,7 +431,7 @@ async function clearKey(p: SpeechProviderView) {
               @click="download(m)"
             >
               {{ tt('Download') }}
-            </HBtn>
+            </UiButton>
           </li>
         </ul>
       </div>

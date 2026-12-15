@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Row of a pane menu (6px 9px, 12.5px): label, optional muted value, then a check (14px accent)
 // or a submenu chevron. The highlighted row gets #1c1c1c, white text and the 2px accent rule.
-import type { IconName } from '~/utils/icons'
+import type { IconName } from '~~/modules/ui/utils/icons'
 
 withDefaults(defineProps<{
   role?: 'menuitem' | 'menuitemcheckbox' | 'menuitemradio'
@@ -50,14 +50,14 @@ withDefaults(defineProps<{
       !highlight && (disabled ? 'text-muted' : danger ? 'text-bad hover:bg-raised' : [active ? 'text-strong' : 'text-toned', 'hover:border-accent hover:bg-raised hover:text-strong'])
     ]"
   >
-    <HIcon
+    <UiIcon
       v-if="icon"
       :name="icon"
       :size="14"
     />
     <slot />
     <span class="flex-1" />
-    <HKeys
+    <UiKeys
       v-if="kbd"
       :keys="kbd"
     />
@@ -65,13 +65,13 @@ withDefaults(defineProps<{
       v-else-if="value"
       :class="valueClass"
     >{{ value }}</span>
-    <HIcon
+    <UiIcon
       v-if="sub"
       name="right"
       :size="subSize"
       class="text-muted"
     />
-    <HIcon
+    <UiIcon
       v-else-if="checked"
       name="check"
       :size="14"

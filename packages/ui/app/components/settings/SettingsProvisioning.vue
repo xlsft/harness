@@ -95,12 +95,12 @@ const when = (iso: string) => iso ? new Date(iso).toLocaleString() : 'never'
       <div class="mb-4 flex items-center gap-2 text-[12px] text-muted">
         <span>{{ tt('SCIM base URL') }}</span>
         <code class="min-w-0 flex-1 truncate border border-default bg-raised px-2 py-1 text-[12px] text-strong select-all">{{ state.baseUrl }}</code>
-        <HBtn
+        <UiButton
           size="xs"
           @click="copy(state.baseUrl)"
         >
           {{ tt('Copy') }}
-        </HBtn>
+        </UiButton>
       </div>
 
       <div
@@ -112,20 +112,20 @@ const when = (iso: string) => iso ? new Date(iso).toLocaleString() : 'never'
         <span class="text-muted">{{ tt('Shown only now. Paste it into your identity provider; it cannot be shown again.') }}</span>
         <div class="flex items-center gap-2">
           <code class="flex-1 truncate border border-default bg-raised px-2 py-1 font-mono text-[12.5px] text-strong select-all">{{ revealed.value }}</code>
-          <HBtn
+          <UiButton
             size="sm"
             @click="copy(revealed.value)"
           >
             {{ tt('Copy') }}
-          </HBtn>
-          <HBtn
+          </UiButton>
+          <UiButton
             size="sm"
             variant="ghost"
             tone="muted"
             @click="revealed = null"
           >
             {{ tt('Done') }}
-          </HBtn>
+          </UiButton>
         </div>
       </div>
 
@@ -143,14 +143,14 @@ const when = (iso: string) => iso ? new Date(iso).toLocaleString() : 'never'
         >
           <span class="min-w-0 flex-1 truncate text-strong">{{ t.name }}</span>
           <span class="text-[11.5px] text-dimmed">{{ tt('last used {0}', [when(t.lastUsedAt)]) }}</span>
-          <HBtn
+          <UiButton
             v-if="writable"
             size="xs"
             tone="danger"
             @click="revoke(t.id)"
           >
             {{ confirming === t.id ? tt('Confirm revoke') : tt('Revoke') }}
-          </HBtn>
+          </UiButton>
         </div>
       </div>
       <p
@@ -170,13 +170,13 @@ const when = (iso: string) => iso ? new Date(iso).toLocaleString() : 'never'
           :aria-label="tt('Token name')"
           class="h-8 max-w-[260px] flex-1 border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent"
         >
-        <HBtn
+        <UiButton
           size="sm"
           type="submit"
           :disabled="!name.trim()"
         >
           {{ tt('Create token') }}
-        </HBtn>
+        </UiButton>
       </form>
 
       <h3 class="m-0 mb-1 text-[12.5px] font-semibold text-strong">
@@ -194,12 +194,12 @@ const when = (iso: string) => iso ? new Date(iso).toLocaleString() : 'never'
         v-if="writable"
         class="mt-2 flex justify-end"
       >
-        <HBtn
+        <UiButton
           size="sm"
           @click="saveMappings"
         >
           {{ tt('Save rules') }}
-        </HBtn>
+        </UiButton>
       </div>
     </template>
     <p

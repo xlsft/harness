@@ -150,13 +150,13 @@ const memberNames = (g: GroupView) => g.memberIds.map(id => props.users.find(u =
             class="h-7 w-[92px] border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent disabled:opacity-60"
           >
         </label>
-        <HBtn
+        <UiButton
           v-if="canQuotas"
           size="sm"
           type="submit"
         >
           {{ tt('Save') }}
-        </HBtn>
+        </UiButton>
       </form>
     </div>
 
@@ -174,13 +174,13 @@ const memberNames = (g: GroupView) => g.memberIds.map(id => props.users.find(u =
         :aria-label="tt('New group name')"
         class="h-8 max-w-[260px] flex-1 border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent"
       >
-      <HBtn
+      <UiButton
         size="sm"
         type="submit"
         :disabled="!newName.trim()"
       >
         {{ tt('Add group') }}
-      </HBtn>
+      </UiButton>
     </form>
 
     <div
@@ -204,7 +204,7 @@ const memberNames = (g: GroupView) => g.memberIds.map(id => props.users.find(u =
             class="border border-default px-1 text-[10.5px] text-muted"
           >{{ SOURCE[g.source] }}</span>
           <span class="text-[11.5px] text-dimmed">{{ g.memberIds.length }} {{ g.memberIds.length === 1 ? 'member' : 'members' }}</span>
-          <HIcon
+          <UiIcon
             :name="open === g.id ? 'up' : 'down'"
             :size="12"
             class="text-muted"
@@ -246,13 +246,13 @@ const memberNames = (g: GroupView) => g.memberIds.map(id => props.users.find(u =
             </template>
           </p>
           <div v-if="g.source === 'local' && canGroups">
-            <HBtn
+            <UiButton
               size="xs"
               tone="danger"
               @click="remove(g)"
             >
               {{ confirming === g.id ? tt('Confirm delete {0}', [g.name]) : tt('Delete group') }}
-            </HBtn>
+            </UiButton>
           </div>
         </div>
       </div>

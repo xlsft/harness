@@ -117,7 +117,7 @@ const page = computed(() => ({
       class="m-0 mb-3 flex items-start gap-2 border border-bad px-3 py-2 text-[12px] text-bad"
     >
       <span class="flex-1">{{ error }}</span>
-      <HIconBtn
+      <UiIconButton
         icon="x"
         :label="tt('Dismiss')"
         :size="26"
@@ -147,13 +147,13 @@ const page = computed(() => ({
         class="mb-3 flex flex-wrap items-center gap-2 text-[11.5px] text-muted"
       >
         <span class="flex-1">{{ pricesResult || pricesLine }}</span>
-        <HBtn
+        <UiButton
           size="sm"
           :disabled="pricesBusy"
           @click="refreshPrices"
         >
           {{ tt('Refresh prices') }}
-        </HBtn>
+        </UiButton>
       </div>
       <SettingsProviderGroup
         :group="group"

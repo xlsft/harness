@@ -116,7 +116,7 @@ async function signOut() {
       class="-ml-1.5 flex h-7 min-w-0 cursor-pointer items-center gap-2 px-1.5 text-left hover:bg-hover"
       :class="open ? 'bg-hover' : ''"
     >
-      <HAvatar
+      <UiAvatar
         :src="avatarUrl(profile)"
         :name="displayName"
         :seed="profile?.username || store.userEmail"
@@ -129,7 +129,7 @@ async function signOut() {
           class="min-w-0 shrink-[9999] truncate text-[10.5px] text-muted"
         >{{ host }}</span>
       </span>
-      <HIcon
+      <UiIcon
         name="down"
         :size="11"
         class="shrink-0 text-muted"
@@ -155,7 +155,7 @@ async function signOut() {
             v-if="profile?.groups?.length"
             class="mt-1 flex flex-wrap gap-1"
           >
-            <HGroupChip
+            <UiGroupChip
               v-for="g in profile.groups"
               :key="g"
               :name="g"
@@ -220,7 +220,7 @@ async function signOut() {
               class="flex w-full items-center gap-2 px-[9px] py-1.5 text-left enabled:hover:bg-raised disabled:cursor-default"
               @click="switchTo(a.server)"
             >
-              <HAvatar
+              <UiAvatar
                 :name="a.name || a.email"
                 :seed="a.email"
               />
@@ -228,7 +228,7 @@ async function signOut() {
                 <span class="truncate text-strong">{{ a.name || a.email }}</span>
                 <span class="truncate text-[11px] text-muted">{{ a.name ? `${a.email} · ${hostOf(a.server)}` : hostOf(a.server) }}</span>
               </span>
-              <HIcon
+              <UiIcon
                 v-if="isCurrent(a)"
                 name="check"
                 :size="14"

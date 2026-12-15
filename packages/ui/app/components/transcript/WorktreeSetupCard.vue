@@ -68,7 +68,7 @@ async function answer(accept: boolean) {
     data-worktree-setup
   >
     <div class="flex items-center gap-[9px] px-3 py-[7px] text-[12.5px] text-muted">
-      <HIcon
+      <UiIcon
         :name="item.state === 'running' ? 'loading' : 'box'"
         :spin="item.state === 'running'"
         :class="tone"
@@ -118,7 +118,7 @@ async function answer(accept: boolean) {
           :aria-expanded="isOpen(i, st)"
           @click="opened[i] = !isOpen(i, st)"
         >
-          <HIcon
+          <UiIcon
             :name="st.status === 'ok' ? 'check' : st.status === 'running' ? 'loading' : st.status === 'pending' ? 'dot' : 'warn'"
             :spin="st.status === 'running'"
             :size="13"
@@ -149,22 +149,22 @@ async function answer(accept: boolean) {
       v-if="suggested"
       class="flex flex-wrap items-center gap-2 border-t border-default px-3 py-[7px]"
     >
-      <HBtn
+      <UiButton
         variant="primary"
         size="sm"
         :disabled="busy"
         @click="answer(true)"
       >
         {{ tt('Set up') }}
-      </HBtn>
-      <HBtn
+      </UiButton>
+      <UiButton
         size="sm"
         tone="muted"
         :disabled="busy"
         @click="answer(false)"
       >
         {{ tt('Not for this project') }}
-      </HBtn>
+      </UiButton>
       <span
         v-if="failure"
         class="text-[12px] text-bad"

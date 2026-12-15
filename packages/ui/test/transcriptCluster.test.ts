@@ -77,7 +77,7 @@ function mountTranscript(session: SessionState) {
     global: {
       components: { ToolCluster: ToolClusterStub, MarkdownBlock: MarkdownBlockStub, ThinkingBlock: ThinkingBlockStub },
       stubs: {
-        HIcon: true, HMark: true, SelectionMenu: true, ImageViewer: true, ToolGroup: true, VisualCard: true,
+        UiIcon: true, UiMark: true, SelectionMenu: true, ImageViewer: true, ToolGroup: true, VisualCard: true,
         SentFilesCard: true, FindingsCard: true, UserMessage: true, MessageActions: true,
         SessionCard: true, ToolCall: true, PermissionCard: true, QuestionCard: true, BrowserSiteCard: true,
         ComputerAccessCard: true, DemoSkillReviewCard: true, PlanCard: true, TodoCard: true, TaskCard: true,

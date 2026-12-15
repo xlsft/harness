@@ -192,12 +192,12 @@ const tone = (g: InboxGroup) => g === InboxGroup.NEEDS_INPUT ? 'border-l-accent'
         </button>
       </div>
       <span class="flex-1" />
-      <HBtn
+      <UiButton
         size="md"
         @click="loadAll"
       >
         {{ tt('Refresh') }}
-      </HBtn>
+      </UiButton>
     </div>
     <p class="m-0 text-[12.5px] text-muted">
       {{ tt('Everything that needs you, from all your computers and always-on machines: questions, permission requests and plans to approve. Answer here, or open the session.') }}
@@ -275,15 +275,15 @@ const tone = (g: InboxGroup) => g === InboxGroup.NEEDS_INPUT ? 'border-l-accent'
             :key="r.requestId"
           >
             <template v-if="r.kind === InboxRequest_Kind.PERMISSION && row.item.open">
-              <HBtn
+              <UiButton
                 variant="primary"
                 size="sm"
                 :disabled="busy === `${row.item.sessionId}:${r.requestId}`"
                 @click="allow(row.item, r)"
               >
                 {{ tt('Allow') }}
-              </HBtn>
-              <HBtn
+              </UiButton>
+              <UiButton
                 v-if="r.suggestedRules.length && !r.oneTimeOnly"
                 size="sm"
                 :disabled="busy === `${row.item.sessionId}:${r.requestId}`"
@@ -291,18 +291,18 @@ const tone = (g: InboxGroup) => g === InboxGroup.NEEDS_INPUT ? 'border-l-accent'
                 @click="allow(row.item, r, true)"
               >
                 {{ tt('Always allow') }}
-              </HBtn>
-              <HBtn
+              </UiButton>
+              <UiButton
                 size="sm"
                 tone="danger"
                 :disabled="busy === `${row.item.sessionId}:${r.requestId}`"
                 @click="deny(row.item, r)"
               >
                 {{ tt('Deny') }}
-              </HBtn>
+              </UiButton>
             </template>
             <template v-else-if="quickQuestion(r) && row.item.open">
-              <HBtn
+              <UiButton
                 v-for="o in r.questions[0]!.options"
                 :key="o"
                 size="sm"
@@ -310,34 +310,34 @@ const tone = (g: InboxGroup) => g === InboxGroup.NEEDS_INPUT ? 'border-l-accent'
                 @click="answer(row.item, r, o)"
               >
                 {{ o }}
-              </HBtn>
+              </UiButton>
             </template>
-            <HBtn
+            <UiButton
               v-else-if="r.kind === InboxRequest_Kind.PLAN && row.item.open"
               variant="primary"
               size="sm"
               @click="approvePlan(row.item, r)"
             >
               {{ tt('Approve plan') }}
-            </HBtn>
-            <HBtn
+            </UiButton>
+            <UiButton
               v-else-if="r.kind === InboxRequest_Kind.PROJECT_RUN"
               variant="primary"
               size="sm"
               @click="resumeRun(row.item)"
             >
               {{ tt('Resume the helpers') }}
-            </HBtn>
+            </UiButton>
           </template>
           <span class="flex-1" />
-          <HBtn
+          <UiButton
             size="sm"
             variant="ghost"
             @click="openSession(row.item)"
           >
             {{ tt('Open') }}
-          </HBtn>
-          <HBtn
+          </UiButton>
+          <UiButton
             v-if="row.item.open && (row.item.working || row.item.requests.length)"
             size="sm"
             variant="ghost"
@@ -345,15 +345,15 @@ const tone = (g: InboxGroup) => g === InboxGroup.NEEDS_INPUT ? 'border-l-accent'
             @click="stop(row.item)"
           >
             {{ tt('Stop') }}
-          </HBtn>
-          <HBtn
+          </UiButton>
+          <UiButton
             size="sm"
             variant="ghost"
             tone="muted"
             @click="markRead(row.item, !row.item.unread)"
           >
             {{ row.item.unread ? tt('Mark read') : tt('Mark unread') }}
-          </HBtn>
+          </UiButton>
         </div>
       </article>
     </VList>

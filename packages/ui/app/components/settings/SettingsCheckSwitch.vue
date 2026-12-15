@@ -18,7 +18,7 @@ defineEmits<{ toggle: [] }>()
     <span
       class="flex size-3.5 items-center justify-center border"
       :class="checked ? 'border-accent bg-accent' : 'border-accented'"
-    ><HIcon
+    ><UiIcon
       v-if="checked"
       name="check"
       :size="10"

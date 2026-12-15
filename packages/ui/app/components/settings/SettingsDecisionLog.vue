@@ -46,7 +46,7 @@ watch(open, (now) => {
       :aria-expanded="open"
       @click="open = !open"
     >
-      <HIcon
+      <UiIcon
         :name="open ? 'down' : 'right'"
         :size="12"
         class="text-muted"
@@ -58,7 +58,7 @@ watch(open, (now) => {
         {{ tt('What auto mode let run or stopped, what decided it and why. Shows the latest 100.') }}
       </p>
       <div class="mb-3 flex gap-2 max-md:flex-col">
-        <HSelect
+        <UiSelect
           v-model="shown"
           :aria-label="tt('Decision')"
           :options="OUTCOMES"
@@ -71,12 +71,12 @@ watch(open, (now) => {
           class="h-8 w-full border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent"
           @keydown.enter="load"
         >
-        <HBtn
+        <UiButton
           :disabled="loading"
           @click="load"
         >
           {{ tt('Refresh') }}
-        </HBtn>
+        </UiButton>
       </div>
       <p
         v-if="error"

@@ -174,7 +174,7 @@ const parsed = computed(() => {
       v-else-if="ran"
       class="inline-flex max-w-[78%] items-center gap-1.5 text-[12px] text-muted"
     >
-      <HIcon
+      <UiIcon
         name="play"
         :size="12"
       />{{ tt('Ran') }} <code class="truncate font-mono text-toned">{{ ran.split('\n')[0] }}</code>
@@ -183,7 +183,7 @@ const parsed = computed(() => {
       v-else-if="interrupted"
       class="inline-flex items-center gap-1.5 text-[12px] text-muted"
     >
-      <HIcon
+      <UiIcon
         name="interrupt"
         :size="13"
       />{{ tt('Stopped') }}

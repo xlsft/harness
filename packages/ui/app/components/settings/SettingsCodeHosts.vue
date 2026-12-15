@@ -219,7 +219,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
               <template v-else>{{ tt('Not connected to {0}', [a.host]) }}</template>
             </span>
           </span>
-          <HBtn
+          <UiButton
             v-if="a.state === 'connected'"
             size="sm"
             tone="muted"
@@ -227,15 +227,15 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             @click="disconnect(a)"
           >
             {{ tt('Disconnect') }}
-          </HBtn>
-          <HBtn
+          </UiButton>
+          <UiButton
             v-else
             size="sm"
             :disabled="busy === a.id"
             @click="connect(a)"
           >
             {{ busy === a.id ? tt('Waiting for the browser') : tt('Connect') }}
-          </HBtn>
+          </UiButton>
         </div>
       </div>
     </section>
@@ -346,21 +346,21 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
               {{ tt('{0}; webhooks {1}', [c.healthy ? c.baseUrl : (c.lastError || c.baseUrl), c.webhooksOk ? tt('arriving') : tt('not seen lately')]) }}
             </span>
           </span>
-          <HBtn
+          <UiButton
             v-if="c.installUrl"
             size="sm"
             @click="openExternal(c.installUrl)"
           >
             {{ tt('Install') }}
-          </HBtn>
-          <HBtn
+          </UiButton>
+          <UiButton
             size="sm"
             tone="danger"
             :aria-label="tt('Remove {0}', [c.name || c.baseUrl])"
             @click="removeConnection(c)"
           >
             {{ tt('Remove') }}
-          </HBtn>
+          </UiButton>
         </div>
 
         <div class="flex flex-col">
@@ -379,13 +379,13 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             >
               {{ tt('Docs') }}
             </SettingsLink>
-            <HBtn
+            <UiButton
               v-if="!github.open"
               size="sm"
               @click="github.open = true"
             >
               {{ tt('Connect') }}
-            </HBtn>
+            </UiButton>
           </div>
           <form
             v-if="github.open"
@@ -415,20 +415,20 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
               {{ tt('GitHub opens in a new tab to create the app; then install it, and Refresh here.') }}
             </p>
             <div class="flex gap-2">
-              <HBtn
+              <UiButton
                 type="submit"
                 variant="primary"
                 size="sm"
               >
                 {{ tt('Register on GitHub') }}
-              </HBtn>
-              <HBtn
+              </UiButton>
+              <UiButton
                 size="sm"
                 tone="muted"
                 @click="github.open = false"
               >
                 {{ tt('Cancel') }}
-              </HBtn>
+              </UiButton>
             </div>
           </form>
         </div>
@@ -449,13 +449,13 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             >
               {{ tt('Docs') }}
             </SettingsLink>
-            <HBtn
+            <UiButton
               v-if="!gitlab.open"
               size="sm"
               @click="gitlab.open = true"
             >
               {{ tt('Connect') }}
-            </HBtn>
+            </UiButton>
           </div>
           <form
             v-if="gitlab.open"
@@ -507,39 +507,39 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
               :class="inputClass"
             >
             <div class="flex items-center gap-2 text-[12px] text-muted">
-              <HToggle
+              <UiToggle
                 v-model="gitlab.allowPrivateNetwork"
                 :label="tt('On a private network')"
               /> {{ tt('On a private network') }}
             </div>
             <div class="flex gap-2">
-              <HBtn
+              <UiButton
                 type="submit"
                 variant="primary"
                 size="sm"
                 :disabled="!gitlab.baseUrl.trim()"
               >
                 {{ tt('Connect') }}
-              </HBtn>
-              <HBtn
+              </UiButton>
+              <UiButton
                 size="sm"
                 tone="muted"
                 @click="gitlab.open = false"
               >
                 {{ tt('Cancel') }}
-              </HBtn>
+              </UiButton>
             </div>
           </form>
         </div>
       </div>
-      <HBtn
+      <UiButton
         size="sm"
         tone="muted"
         class="mt-2 self-start"
         @click="refresh"
       >
         {{ tt('Refresh') }}
-      </HBtn>
+      </UiButton>
     </section>
   </section>
 </template>

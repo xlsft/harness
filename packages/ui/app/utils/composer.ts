@@ -2,7 +2,7 @@
 import type { EffortName, PermissionModeName } from '~/lib/session/types'
 import { attachmentError, attachmentKind } from '~/lib/session/attachments'
 import { basename } from './format'
-import type { IconName } from './icons'
+import type { IconName } from '~~/modules/ui/utils/icons'
 
 export interface MenuOption {
   key: string

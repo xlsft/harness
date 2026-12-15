@@ -46,7 +46,7 @@ function mountFooter(session: ReturnType<typeof createSessionState>) {
     props: { session },
     global: {
       stubs: {
-        HKeys: true,
+        UiKeys: true,
         PluginStatusItems: true,
         SessionControls: true,
         ContextBreakdown: true,

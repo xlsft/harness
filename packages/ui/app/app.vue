@@ -126,7 +126,7 @@ if (desktop) {
       data-tauri-drag-region
       class="fixed inset-0 flex items-center justify-center"
     >
-      <HLoader class="pointer-events-none" />
+      <UiLoader class="pointer-events-none" />
     </div>
     <WebConsole
       v-else-if="phase === 'web'"

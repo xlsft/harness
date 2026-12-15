@@ -59,28 +59,28 @@ const label = computed(() => ({
         @keydown.enter="changing && answer('keep_planning')"
       >
       <div class="flex flex-wrap gap-2">
-        <HBtn
+        <UiButton
           :variant="changing ? 'outline' : 'primary'"
           size="md"
           :disabled="changing"
           @click="answer('accept_edits')"
         >
           {{ tt('Approve, {0}', [MODE_LABEL[back].toLowerCase()]) }} <span class="opacity-70">1</span>
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="md"
           :disabled="changing"
           @click="answer('manual')"
         >
           {{ tt('Approve, ask for edits') }} <span class="text-muted">2</span>
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           :variant="changing ? 'primary' : 'outline'"
           size="md"
           @click="answer('keep_planning')"
         >
           {{ changing ? tt('Send changes') : tt('Keep planning') }}
-        </HBtn>
+        </UiButton>
       </div>
     </div>
   </div>

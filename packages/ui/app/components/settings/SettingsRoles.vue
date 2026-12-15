@@ -138,13 +138,13 @@ const has = (r: RoleView, id: string) => r.permissions.includes(id)
       v-if="canWrite"
       class="mb-2"
     >
-      <HBtn
+      <UiButton
         size="sm"
         :disabled="busy"
         @click="edit()"
       >
         {{ tt('New role') }}
-      </HBtn>
+      </UiButton>
     </div>
 
     <p
@@ -177,7 +177,7 @@ const has = (r: RoleView, id: string) => r.permissions.includes(id)
             v-if="r.id !== 'new'"
             class="text-[11.5px] text-dimmed"
           >{{ tt('{0} permissions', [r.permissions.length]) }} · {{ r.memberCount }} {{ r.memberCount === 1 ? tt('member') : tt('members') }}</span>
-          <HIcon
+          <UiIcon
             :name="open === r.id ? 'up' : 'down'"
             :size="12"
             class="text-muted"
@@ -241,16 +241,16 @@ const has = (r: RoleView, id: string) => r.permissions.includes(id)
             v-if="r.editable && canWrite"
             class="flex flex-wrap items-center gap-2"
           >
-            <HBtn
+            <UiButton
               size="sm"
               variant="primary"
               :disabled="busy || !draft.name.trim()"
               @click="save"
             >
               {{ draft.id ? tt('Save') : tt('Create role') }}
-            </HBtn>
+            </UiButton>
             <span class="flex-1" />
-            <HBtn
+            <UiButton
               v-if="draft.id"
               size="sm"
               tone="danger"
@@ -258,7 +258,7 @@ const has = (r: RoleView, id: string) => r.permissions.includes(id)
               @click="remove(r)"
             >
               {{ confirming === r.id ? (r.memberCount ? tt('Confirm: {0} members become users', [r.memberCount]) : tt('Confirm delete {0}', [r.name])) : tt('Delete role') }}
-            </HBtn>
+            </UiButton>
           </div>
         </div>
       </div>

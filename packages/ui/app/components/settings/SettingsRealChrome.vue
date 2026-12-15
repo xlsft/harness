@@ -48,12 +48,12 @@ async function revoke(site: string) {
         class="flex items-center gap-2 border-b border-line py-1.5 text-[12.5px] text-strong"
       >
         <span class="min-w-0 flex-1 truncate">{{ s }}</span>
-        <HBtn
+        <UiButton
           tone="danger"
           @click="revoke(s)"
         >
           {{ tt('Revoke') }}
-        </HBtn>
+        </UiButton>
       </li>
     </ul>
     <p

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Square select in the app's look (instead of the native <select>, which the OS draws rounded): a field-like
 // button and a menu of options, optionally grouped, with a filter when the list is long.
-export interface HSelectOption {
+export interface UiSelectOption {
   value: string
   label: string
   hint?: string
@@ -9,7 +9,7 @@ export interface HSelectOption {
 }
 
 const props = withDefaults(defineProps<{
-  options: HSelectOption[]
+  options: UiSelectOption[]
   placeholder?: string
   ariaLabel?: string
   disabled?: boolean
@@ -24,7 +24,7 @@ const current = computed(() => props.options.find(o => o.value === model.value))
 const groups = computed(() => {
   const q = query.value.trim().toLowerCase()
   const shown = q ? props.options.filter(o => `${o.label} ${o.hint ?? ''} ${o.group ?? ''}`.toLowerCase().includes(q)) : props.options
-  const out: { title: string, options: HSelectOption[] }[] = []
+  const out: { title: string, options: UiSelectOption[] }[] = []
   for (const o of shown) {
     const title = o.group ?? ''
     const g = out.find(x => x.title === title) ?? out[out.push({ title, options: [] }) - 1]!
@@ -71,7 +71,7 @@ function pick(v: string) {
         v-if="current?.hint"
         class="max-w-[45%] shrink-0 truncate text-[11.5px] text-muted"
       >{{ current.hint }}</span>
-      <HIcon
+      <UiIcon
         name="down"
         :size="12"
         class="shrink-0 text-muted"
@@ -87,7 +87,7 @@ function pick(v: string) {
           v-if="options.length >= FILTER_FROM"
           class="flex h-8 items-center gap-2 border-b border-default px-2.5 text-muted"
         >
-          <HIcon
+          <UiIcon
             name="search"
             :size="13"
           />

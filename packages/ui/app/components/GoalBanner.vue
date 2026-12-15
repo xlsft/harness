@@ -111,24 +111,24 @@ async function openAttempts() {
         class="text-[11.5px] text-muted"
       >{{ goal.reason }}</span>
     </div>
-    <HBtn
+    <UiButton
       v-if="resumable"
       @click="send('/goal resume')"
     >
       {{ tt('Resume') }}
-    </HBtn>
-    <HBtn
+    </UiButton>
+    <UiButton
       v-if="running || resumable"
       @click="send('/goal stop')"
     >
       {{ tt('Stop') }}
-    </HBtn>
-    <HBtn
+    </UiButton>
+    <UiButton
       v-if="!running && !resumable"
       variant="ghost"
       @click="dismissed = key"
     >
       {{ tt('Dismiss') }}
-    </HBtn>
+    </UiButton>
   </div>
 </template>

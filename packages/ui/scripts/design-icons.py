@@ -1,5 +1,5 @@
-# Extracts the design's inline SVG icons into app/utils/icons.ts.
-# Usage (from packages/ui): python3 scripts/design-reduce.py ../../docs/design/ui /tmp/red && python3 scripts/design-icons.py /tmp/red ../../docs/design/ui app/utils/icons.ts
+# Extracts the design's inline SVG icons into modules/ui/utils/icons.ts.
+# Usage (from packages/ui): python3 scripts/design-reduce.py ../../docs/design/ui /tmp/red && python3 scripts/design-icons.py /tmp/red ../../docs/design/ui modules/ui/utils/icons.ts
 import re, sys, os, json
 red, src, out = sys.argv[1], sys.argv[2], sys.argv[3]
 icons = json.load(open(os.path.join(red, '_icons.json')))

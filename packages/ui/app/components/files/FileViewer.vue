@@ -109,7 +109,7 @@ const gutter = computed(() => `${Math.max(2, String(lineCount.value).length) + 2
       v-if="view === 'loading'"
       class="flex flex-1 items-center justify-center text-muted"
     >
-      <HIcon
+      <UiIcon
         name="loading"
         spin
         :size="18"
@@ -120,7 +120,7 @@ const gutter = computed(() => `${Math.max(2, String(lineCount.value).length) + 2
       v-else-if="view === 'error'"
       class="flex flex-1 flex-col items-center justify-center gap-2 p-5 text-center"
     >
-      <HIcon
+      <UiIcon
         name="warn"
         :size="22"
         class="text-warn"
@@ -149,7 +149,7 @@ const gutter = computed(() => `${Math.max(2, String(lineCount.value).length) + 2
       v-else-if="view === 'binary' && content"
       class="flex flex-1 flex-col items-center justify-center gap-2.5 p-5 text-center"
     >
-      <HIcon
+      <UiIcon
         name="file"
         :size="26"
         class="text-muted"
@@ -233,7 +233,7 @@ const gutter = computed(() => `${Math.max(2, String(lineCount.value).length) + 2
       v-else
       class="flex flex-1 flex-col items-center justify-center gap-2.5 p-5 text-center"
     >
-      <HIcon
+      <UiIcon
         name="folder"
         :size="26"
         class="text-muted"

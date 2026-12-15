@@ -47,7 +47,7 @@ const input = 'h-8 min-w-0 flex-1 border border-accented bg-default px-2 text-[1
         @input="set(i, { group: ($event.target as HTMLInputElement).value })"
       >
       <span class="text-[11.5px] text-muted">{{ tt('gets') }}</span>
-      <HSelect
+      <UiSelect
         v-if="!readonly"
         :model-value="m.role"
         :aria-label="tt('Role of rule {0}', [i + 1])"
@@ -60,7 +60,7 @@ const input = 'h-8 min-w-0 flex-1 border border-accented bg-default px-2 text-[1
         class="text-[12px] text-toned"
       >{{ roles.label(m.role) }}</span>
       <template v-if="!readonly">
-        <HIconBtn
+        <UiIconButton
           icon="up"
           :size="26"
           :icon-size="12"
@@ -68,7 +68,7 @@ const input = 'h-8 min-w-0 flex-1 border border-accented bg-default px-2 text-[1
           :disabled="i === 0"
           @click="move(i, -1)"
         />
-        <HIconBtn
+        <UiIconButton
           icon="down"
           :size="26"
           :icon-size="12"
@@ -76,7 +76,7 @@ const input = 'h-8 min-w-0 flex-1 border border-accented bg-default px-2 text-[1
           :disabled="i === modelValue.length - 1"
           @click="move(i, 1)"
         />
-        <HIconBtn
+        <UiIconButton
           icon="x"
           :size="26"
           :icon-size="12"
@@ -92,15 +92,15 @@ const input = 'h-8 min-w-0 flex-1 border border-accented bg-default px-2 text-[1
       {{ tt('No rules: roles are managed in Users.') }}
     </p>
     <div v-if="!readonly">
-      <HBtn
+      <UiButton
         size="sm"
         @click="add"
       >
-        <HIcon
+        <UiIcon
           name="plus"
           :size="12"
         />{{ tt('Add rule') }}
-      </HBtn>
+      </UiButton>
     </div>
   </div>
 </template>

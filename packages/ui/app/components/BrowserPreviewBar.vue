@@ -103,19 +103,19 @@ const statusText = (s: PreviewServerVM) => (s.status === 'exited' ? `exited ${s.
         class="shrink-0"
       >{{ statusText(s) }}</span>
       <span class="flex-1" />
-      <HBtn
+      <UiButton
         :aria-pressed="logsOf === s.id"
         @click="toggleLogs(s.id)"
       >
         {{ tt('Logs') }}
-      </HBtn>
-      <HBtn
+      </UiButton>
+      <UiButton
         v-if="s.status === 'running' || s.status === 'starting'"
         tone="danger"
         @click="stop(s)"
       >
         {{ tt('Stop') }}
-      </HBtn>
+      </UiButton>
     </div>
     <div
       v-if="logsOf"

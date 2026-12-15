@@ -63,7 +63,7 @@ function menu(c: ExtensionConnector): (RowMenuItem | null)[] {
             @click.stop="emit('open', c)"
           >
             <span class="flex size-7 shrink-0 items-center justify-center border border-default bg-raised text-muted">
-              <HIcon
+              <UiIcon
                 :name="c.remote ? 'globe' : 'term'"
                 :size="14"
               />
@@ -94,7 +94,7 @@ function menu(c: ExtensionConnector): (RowMenuItem | null)[] {
           :title="c.statusDetail"
         >
           <span class="inline-flex items-center gap-1">
-            <HIcon
+            <UiIcon
               v-if="connectorStatus(c.status).tone === 'ok'"
               name="check"
               :size="13"
@@ -116,7 +116,7 @@ function menu(c: ExtensionConnector): (RowMenuItem | null)[] {
               :aria-label="tt('Actions for {0}', [c.name])"
               class="flex size-7 cursor-pointer items-center justify-center text-muted hover:text-strong"
             >
-              <HIcon
+              <UiIcon
                 name="more"
                 :size="15"
               />

@@ -21,7 +21,7 @@ function answer(label: string) {
       <p class="m-0 min-w-0 flex-1 leading-[1.55] text-muted">
         {{ recap }}
       </p>
-      <HIconBtn
+      <UiIconButton
         icon="close"
         :label="tt('Hide')"
         :size="26"
@@ -35,7 +35,7 @@ function answer(label: string) {
         {{ ask }}
       </p>
       <div class="flex flex-wrap gap-2">
-        <HBtn
+        <UiButton
           v-for="(a, i) in actions"
           :key="a"
           size="md"
@@ -43,7 +43,7 @@ function answer(label: string) {
           @click="answer(a)"
         >
           {{ a }}
-        </HBtn>
+        </UiButton>
       </div>
     </template>
   </div>

@@ -4,7 +4,7 @@
 import type { DiscoverItem } from '~/lib/extensions/types'
 import { ExtensionKind } from '~/lib/extensions/types'
 import { auditSummary, installsLabel, TONE_CLASS } from '~/lib/extensions/view'
-import type { IconName } from '~/utils/icons'
+import type { IconName } from '~~/modules/ui/utils/icons'
 
 const props = defineProps<{ item: DiscoverItem }>()
 const emit = defineEmits<{ open: [], add: [] }>()
@@ -22,7 +22,7 @@ const blocked = computed(() => !!props.item.refusal)
     @click="emit('open')"
   >
     <span class="flex size-9 shrink-0 items-center justify-center border border-default bg-raised text-muted">
-      <HIcon
+      <UiIcon
         :name="icon"
         :size="16"
       />
@@ -45,7 +45,7 @@ const blocked = computed(() => !!props.item.refusal)
       :aria-label="`${item.name} is added`"
       role="img"
     >
-      <HIcon
+      <UiIcon
         name="check"
         :size="14"
       />
@@ -59,7 +59,7 @@ const blocked = computed(() => !!props.item.refusal)
       :disabled="blocked"
       @click.stop="emit('add')"
     >
-      <HIcon
+      <UiIcon
         name="plus"
         :size="14"
       />

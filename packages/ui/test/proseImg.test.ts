@@ -34,7 +34,7 @@ function show(props: { src: string, alt?: string }, sessionId: string | null = '
     props,
     global: {
       provide: { 'md-session-id': ref(sessionId) },
-      stubs: { HIcon: true }
+      stubs: { UiIcon: true }
     }
   })
   return wrapper

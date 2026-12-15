@@ -222,19 +222,19 @@ async function allowNetwork() {
         {{ tt('On this device only, for this version of the plugin. Revoke it in Extensions.') }}
       </p>
       <div class="flex gap-1.5">
-        <HBtn
+        <UiButton
           variant="primary"
           size="sm"
           @click="decide(true)"
         >
           {{ tt('Allow') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="sm"
           @click="decide(false)"
         >
           {{ tt('Don\'t allow') }}
-        </HBtn>
+        </UiButton>
       </div>
     </div>
 
@@ -244,20 +244,20 @@ async function allowNetwork() {
       data-plugin-network
     >
       <span class="min-w-0 flex-1 text-toned">{{ tt('{0} wants to reach {1}. It runs offline until you allow it.', [doc.pluginName, doc.networkPending.join(', ')]) }}</span>
-      <HBtn
+      <UiButton
         size="xs"
         @click="allowNetwork"
       >
         {{ tt('Allow') }}
-      </HBtn>
-      <HBtn
+      </UiButton>
+      <UiButton
         size="xs"
         variant="ghost"
         tone="muted"
         @click="networkLater = true"
       >
         {{ tt('Not now') }}
-      </HBtn>
+      </UiButton>
     </div>
 
     <iframe
@@ -279,12 +279,12 @@ async function allowNetwork() {
         <p class="m-0">
           {{ tt('This pane tried to leave its page and was stopped.') }}
         </p>
-        <HBtn
+        <UiButton
           size="sm"
           @click="load"
         >
           {{ tt('Reload') }}
-        </HBtn>
+        </UiButton>
       </template>
       <p
         v-else-if="problem"

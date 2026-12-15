@@ -192,20 +192,20 @@ const canSubmit = computed(() => {
       </template>
 
       <div class="flex items-center gap-2 pt-1">
-        <HBtn
+        <UiButton
           type="submit"
           variant="primary"
           size="md"
           :disabled="!canSubmit || busy"
         >
           {{ mode === 'skill' ? tt('Create') : mode === 'install' ? tt('Install') : mode === 'marketplace' ? tt('Add') : tt('Open') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="md"
           @click="closeSheet()"
         >
           {{ tt('Cancel') }}
-        </HBtn>
+        </UiButton>
       </div>
     </form>
   </ExtensionsSheet>

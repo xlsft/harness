@@ -38,7 +38,7 @@ const resolved = computed(() => ({
     class="border border-accent bg-surface"
   >
     <div class="flex items-center gap-[9px] border-b border-default px-3 py-2 text-[12.5px]">
-      <HIcon
+      <UiIcon
         name="shield"
         class="text-accent"
       />
@@ -57,25 +57,25 @@ const resolved = computed(() => ({
         class="text-muted"
       >{{ item.reason }}</span>
       <div class="flex flex-wrap gap-2">
-        <HBtn
+        <UiButton
           variant="primary"
           size="lg"
           @click="answer('allow')"
         >
           {{ tt('Allow') }} <span class="opacity-70">1</span>
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="lg"
           @click="answer('always')"
         >
           {{ tt('Always for {0}', [ruleLabel]) }} <span class="text-muted">2</span>
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="lg"
           @click="answer('deny')"
         >
           {{ tt('Deny') }} <span class="text-muted">{{ tt('esc') }}</span>
-        </HBtn>
+        </UiButton>
       </div>
     </div>
   </div>
@@ -83,7 +83,7 @@ const resolved = computed(() => ({
     v-else
     class="flex items-center gap-[9px] text-[12px] text-muted"
   >
-    <HIcon
+    <UiIcon
       name="shield"
       :size="14"
       :class="resolved.cls"

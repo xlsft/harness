@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Attachments (Media.dc.html): file chips, a single image, a gallery, a video player and a voice message.
 import type { Attachment } from '~/lib/session/types'
-import type { IconName } from '~/utils/icons'
+import type { IconName } from '~~/modules/ui/utils/icons'
 
 const props = withDefaults(defineProps<{
   variant?: 'file' | 'image' | 'gallery' | 'video' | 'audio'
@@ -42,7 +42,7 @@ const align = computed(() => props.side === 'right' ? 'justify-end' : 'justify-s
       href="#"
       class="flex min-w-[200px] items-center gap-2.5 border border-default bg-surface px-2.5 py-[7px] text-toned"
     >
-      <span class="flex size-[30px] items-center justify-center bg-raised"><HIcon
+      <span class="flex size-[30px] items-center justify-center bg-raised"><UiIcon
         :name="fileLook(f).icon"
         :size="16"
         :class="fileLook(f).cls"
@@ -60,7 +60,7 @@ const align = computed(() => props.side === 'right' ? 'justify-end' : 'justify-s
       :aria-label="caption"
       class="flex aspect-video flex-col items-center justify-center gap-2 border border-default bg-surface bg-[repeating-linear-gradient(135deg,var(--color-hover)_0_1px,transparent_1px_14px)] text-[11px] text-muted"
     >
-      <HIcon
+      <UiIcon
         name="image"
         :size="26"
         class="text-line-strong"
@@ -104,14 +104,14 @@ const align = computed(() => props.side === 'right' ? 'justify-end' : 'justify-s
         class="flex size-[46px] items-center justify-center bg-accent text-on-accent"
         @click="playing = !playing"
       >
-        <HIcon
+        <UiIcon
           name="play"
           :size="20"
         />
       </button>
       <div class="absolute inset-x-0 bottom-0 flex items-center gap-2.5 px-2.5 py-[7px] text-[11px] text-toned">
         0:12<span class="flex h-[3px] flex-1 bg-line"><span class="w-[11%] bg-accent" /></span>1:48
-        <HIcon
+        <UiIcon
           name="expand"
           :size="14"
         />
@@ -132,7 +132,7 @@ const align = computed(() => props.side === 'right' ? 'justify-end' : 'justify-s
         :aria-label="tt('Play voice message')"
         class="flex size-8 shrink-0 items-center justify-center bg-accent text-on-accent"
       >
-        <HIcon name="play" />
+        <UiIcon name="play" />
       </button>
       <div class="flex h-7 min-w-0 flex-1 items-center gap-0.5 overflow-hidden">
         <span

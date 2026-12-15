@@ -22,7 +22,7 @@ const noun = computed(() => ({ skills: 'skills', plugins: 'plugins', connectors:
       @click="emit('open')"
     >
       <span class="flex size-8 shrink-0 items-center justify-center border border-default bg-default text-muted">
-        <HIcon
+        <UiIcon
           name="folder"
           :size="15"
         />
@@ -36,7 +36,7 @@ const noun = computed(() => ({ skills: 'skills', plugins: 'plugins', connectors:
       v-else
       class="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-default pb-2 text-[12px]"
     >
-      <HIcon
+      <UiIcon
         name="folder"
         :size="14"
         class="shrink-0 text-muted"
@@ -49,27 +49,27 @@ const noun = computed(() => ({ skills: 'skills', plugins: 'plugins', connectors:
         v-if="!trusted"
         class="text-warn"
       >{{ waiting ? tt('Not trusted: its {0} wait for that', [noun]) : tt('Not trusted') }}</span>
-      <HBtn
+      <UiButton
         v-if="!trusted"
         size="xs"
         @click="emit('trust')"
       >
         {{ tt('Trust this folder') }}
-      </HBtn>
-      <HBtn
+      </UiButton>
+      <UiButton
         size="xs"
         tone="muted"
         @click="emit('open')"
       >
         {{ tt('Change') }}
-      </HBtn>
-      <HBtn
+      </UiButton>
+      <UiButton
         size="xs"
         tone="muted"
         @click="emit('close')"
       >
         {{ tt('Close') }}
-      </HBtn>
+      </UiButton>
     </div>
   </div>
 </template>

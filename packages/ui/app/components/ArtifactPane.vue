@@ -80,7 +80,7 @@ watch(() => props.session.meta.id, () => {
           class="flex size-7 shrink-0 items-center justify-center"
           :style="{ background: ARTIFACT_VIEW[a.kind].tint, color: ARTIFACT_VIEW[a.kind].color }"
         >
-          <HIcon :name="ARTIFACT_VIEW[a.kind].icon" />
+          <UiIcon :name="ARTIFACT_VIEW[a.kind].icon" />
         </span>
         <span class="flex min-w-0 flex-1 flex-col">
           <span class="truncate text-[13px] text-strong">{{ a.title }}</span>

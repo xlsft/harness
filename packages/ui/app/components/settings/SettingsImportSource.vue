@@ -135,7 +135,7 @@ const summary = computed(() => {
       :disabled="run.phase === 'running'"
       @click="$emit('back')"
     >
-      <HIcon
+      <UiIcon
         name="arrow-left"
         :size="13"
       />
@@ -153,7 +153,7 @@ const summary = computed(() => {
     role="tablist"
     class="mb-3 flex gap-1.5"
   >
-    <HBtn
+    <UiButton
       size="sm"
       role="tab"
       :aria-selected="level === 'user'"
@@ -161,8 +161,8 @@ const summary = computed(() => {
       @click="setLevel('user')"
     >
       {{ tt('This computer') }}
-    </HBtn>
-    <HBtn
+    </UiButton>
+    <UiButton
       size="sm"
       role="tab"
       :aria-selected="level === 'folder'"
@@ -170,7 +170,7 @@ const summary = computed(() => {
       @click="setLevel('folder')"
     >
       {{ tt('A folder') }}
-    </HBtn>
+    </UiButton>
   </div>
 
   <SettingsImportFolder
@@ -213,12 +213,12 @@ const summary = computed(() => {
           :style="{ width: `${percent}%` }"
         />
       </div>
-      <HBtn
+      <UiButton
         size="sm"
         @click="handle?.cancel()"
       >
         {{ tt('Cancel') }}
-      </HBtn>
+      </UiButton>
     </template>
     <template v-else>
       <p class="set-sub">
@@ -254,12 +254,12 @@ const summary = computed(() => {
       >
         {{ tt('{0} could not be imported.', [errors.length]) }}
       </p>
-      <HBtn
+      <UiButton
         size="sm"
         @click="again"
       >
         {{ tt('Back to the list') }}
-      </HBtn>
+      </UiButton>
     </template>
   </template>
 
@@ -294,13 +294,13 @@ const summary = computed(() => {
           <h3 class="m-0 flex-1 text-[13px] font-semibold text-strong">
             {{ s.label }}
           </h3>
-          <HBtn
+          <UiButton
             size="xs"
             :disabled="!s.items.some(i => choosable(i, force))"
             @click="toggleAll(s)"
           >
             {{ allPicked(s) ? tt('Clear') : tt('Select all') }}
-          </HBtn>
+          </UiButton>
         </div>
         <div
           v-for="i in s.items"
@@ -339,7 +339,7 @@ const summary = computed(() => {
           <span>{{ tt('Overwrite existing') }}</span>
           <span class="set-desc">{{ tt('Replace what is already there with the same name. Off, it stays as it is.') }}</span>
         </div>
-        <HToggle
+        <UiToggle
           v-model="force"
           :label="tt('Overwrite existing')"
         />
@@ -355,7 +355,7 @@ const summary = computed(() => {
             :class="secrets ? 'text-error' : ''"
           >{{ tt('Brings values that look like API keys or tokens. Off leaves them empty, to fill in later.') }}</span>
         </div>
-        <HToggle
+        <UiToggle
           v-model="secrets"
           :label="tt('Include secrets')"
           :disabled="!secretsChosen"
@@ -363,14 +363,14 @@ const summary = computed(() => {
       </div>
       <div class="set-row items-center">
         <span class="text-[12.5px] text-muted">{{ ids.length ? tt('{0} chosen', [ids.length]) : tt('Nothing chosen yet') }}</span>
-        <HBtn
+        <UiButton
           size="sm"
           variant="primary"
           :disabled="!ids.length"
           @click="start"
         >
           {{ tt('Import') }}
-        </HBtn>
+        </UiButton>
       </div>
     </template>
   </template>

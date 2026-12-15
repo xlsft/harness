@@ -42,7 +42,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
     >
       <span>{{ tt('Sign in with') }}</span>
       <div class="w-[190px] shrink-0">
-        <HSelect
+        <UiSelect
           :model-value="String(form.auth)"
           :options="authOptions"
           :aria-label="tt('Sign in with')"
@@ -99,7 +99,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
         v-if="choicesFor[f.key]"
         class="min-w-[200px] flex-1"
       >
-        <HSelect
+        <UiSelect
           :model-value="form.options[f.key] ?? ''"
           :options="pageChoices(f.key, f.required)"
           :aria-label="f.label"
@@ -110,7 +110,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
         v-else-if="f.allowedValues.length"
         class="w-[200px] shrink-0"
       >
-        <HSelect
+        <UiSelect
           :model-value="form.options[f.key] ?? f.defaultValue"
           :options="choices(f.allowedValues, f.required)"
           :aria-label="f.label"

@@ -327,63 +327,63 @@ const PRICE_FIELDS = [
           v-if="p.editable"
           class="flex flex-wrap gap-1.5"
         >
-          <HBtn
+          <UiButton
             size="sm"
             :disabled="busy === 'test'"
             @click="runTest"
           >
             {{ busy === 'test' ? tt('Testing…') : tt('Test') }}
-          </HBtn>
-          <HBtn
+          </UiButton>
+          <UiButton
             v-if="!classifier"
             size="sm"
             :aria-expanded="open"
             @click="openModels"
           >
             {{ tt('Models{0}', [p.models.length ? ` · ${p.models.length}` : '']) }}
-          </HBtn>
-          <HBtn
+          </UiButton>
+          <UiButton
             v-if="limits?.balanceEntry"
             size="sm"
             :aria-expanded="editingBalance"
             @click="toggleBalance"
           >
             {{ estimate ? tt('Balance ~${0}', [estimate.balance!.toFixed(2)]) : tt('Balance') }}
-          </HBtn>
-          <HBtn
+          </UiButton>
+          <UiButton
             v-if="!preset?.cloud"
             size="sm"
             @click="addingKey = !addingKey"
           >
             {{ tt('Add key') }}
-          </HBtn>
-          <HBtn
+          </UiButton>
+          <UiButton
             v-if="preset"
             size="sm"
             @click="replacingKey = !replacingKey"
           >
             {{ p.keySet ? tt('Replace key') : tt('Set key') }}
-          </HBtn>
-          <HBtn
+          </UiButton>
+          <UiButton
             v-else
             size="sm"
             @click="editing = true"
           >
             {{ tt('Edit') }}
-          </HBtn>
-          <HBtn
+          </UiButton>
+          <UiButton
             size="sm"
             @click="toggleEnabled"
           >
             {{ p.enabled ? tt('Disable') : tt('Enable') }}
-          </HBtn>
-          <HBtn
+          </UiButton>
+          <UiButton
             size="sm"
             tone="danger"
             @click="disconnect"
           >
             {{ confirming ? tt('Confirm') : tt('Disconnect') }}
-          </HBtn>
+          </UiButton>
         </div>
         <span
           v-else
@@ -404,25 +404,25 @@ const PRICE_FIELDS = [
           <span class="font-mono text-muted">{{ c.hint }}</span>
           <span :class="c.status === 'active' ? 'text-ok' : 'text-muted'">{{ tt(c.status) }}</span>
           <template v-if="p.editable">
-            <HBtn
+            <UiButton
               size="sm"
               @click="editingCredential = c.id; newKey = ''"
             >
               {{ tt('Replace') }}
-            </HBtn>
-            <HBtn
+            </UiButton>
+            <UiButton
               size="sm"
               @click="toggleCredential(c)"
             >
               {{ c.enabled ? tt('Disable') : tt('Enable') }}
-            </HBtn>
-            <HBtn
+            </UiButton>
+            <UiButton
               size="sm"
               tone="danger"
               @click="deleteCredential(c)"
             >
               {{ tt('Delete') }}
-            </HBtn>
+            </UiButton>
           </template>
         </div>
       </div>
@@ -446,14 +446,14 @@ const PRICE_FIELDS = [
           :placeholder="tt('New API key')"
           :class="input"
         >
-        <HBtn
+        <UiButton
           size="sm"
           type="submit"
           variant="primary"
           :disabled="!newKey.trim() || busy === 'credential'"
         >
           {{ tt('Add key') }}
-        </HBtn>
+        </UiButton>
       </form>
 
       <form
@@ -469,14 +469,14 @@ const PRICE_FIELDS = [
           :placeholder="tt('New API key')"
           :class="input"
         >
-        <HBtn
+        <UiButton
           size="sm"
           type="submit"
           variant="primary"
           :disabled="!newKey.trim() || busy === 'credential'"
         >
           {{ tt('Save') }}
-        </HBtn>
+        </UiButton>
       </form>
 
       <form
@@ -492,14 +492,14 @@ const PRICE_FIELDS = [
           :placeholder="tt('New API key')"
           :class="input"
         >
-        <HBtn
+        <UiButton
           size="sm"
           type="submit"
           variant="primary"
           :disabled="!newKey.trim() || busy === 'save'"
         >
           {{ tt('Save') }}
-        </HBtn>
+        </UiButton>
       </form>
 
       <form
@@ -524,22 +524,22 @@ const PRICE_FIELDS = [
           :class="input"
           class="max-w-[140px]"
         >
-        <HBtn
+        <UiButton
           size="sm"
           type="submit"
           variant="primary"
           :disabled="!balanceAmount.trim() || busy === 'balance'"
         >
           {{ tt('Save') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           v-if="estimate"
           size="sm"
           :disabled="busy === 'balance'"
           @click="saveBalance(undefined)"
         >
           {{ tt('Clear') }}
-        </HBtn>
+        </UiButton>
         <span class="min-w-[200px] flex-1">{{ tt('An estimate: this amount minus what requests through harness cost from then on. Spending elsewhere isn\'t seen; after a top-up, enter it again.') }}</span>
       </form>
 
@@ -562,7 +562,7 @@ const PRICE_FIELDS = [
           <span
             class="flex size-3.5 items-center justify-center border"
             :class="defaultForAll ? 'border-accent bg-accent' : 'border-accented'"
-          ><HIcon
+          ><UiIcon
             v-if="defaultForAll"
             name="check"
             :size="10"
@@ -587,7 +587,7 @@ const PRICE_FIELDS = [
           <span
             class="flex size-3.5 items-center justify-center border"
             :class="mine ? 'border-accent bg-accent' : 'border-accented'"
-          ><HIcon
+          ><UiIcon
             v-if="mine"
             name="check"
             :size="10"
@@ -646,7 +646,7 @@ const PRICE_FIELDS = [
                 <span
                   class="flex size-3.5 items-center justify-center border"
                   :class="isDefault(m.id) ? 'border-accent bg-accent' : 'border-accented'"
-                ><HIcon
+                ><UiIcon
                   v-if="isDefault(m.id)"
                   name="check"
                   :size="10"
@@ -722,14 +722,14 @@ const PRICE_FIELDS = [
                   class="max-w-[76px]"
                 >
               </label>
-              <HBtn
+              <UiButton
                 size="sm"
                 type="submit"
                 variant="primary"
                 :disabled="!priceValid || busy === `price:${m.id}`"
               >
                 {{ tt('Save') }}
-              </HBtn>
+              </UiButton>
               <span v-if="priceOrigin(m)">{{ priceOrigin(m) }}</span>
             </form>
             <div
@@ -741,13 +741,13 @@ const PRICE_FIELDS = [
               <span class="flex-1">
                 {{ tt('Price change held, too large to apply by itself: {0} {1}, {2}. Still billed at {3}.', [PRICE_SOURCE[m.priceChangeHeld.source], priceLabel({ pricing: m.priceChangeHeld.proposed }), day(m.priceChangeHeld.heldAt), priceLabel(m)]) }}
               </span>
-              <HBtn
+              <UiButton
                 size="sm"
                 :disabled="busy === `price:${m.id}`"
                 @click="acceptPrice(m)"
               >
                 {{ tt('Accept') }}
-              </HBtn>
+              </UiButton>
             </div>
             <div
               v-if="editingLevels === m.id"
@@ -828,7 +828,7 @@ const PRICE_FIELDS = [
               :key="c.upstream"
               class="flex cursor-pointer items-center gap-2 py-[3px] text-[11.5px] hover:bg-hover"
             >
-              <HToggle
+              <UiToggle
                 :model-value="!!enabledId(c.upstream)"
                 :label="tt('Use {0}', [c.upstream])"
                 @update:model-value="setModel(c, $event)"
@@ -847,7 +847,7 @@ const PRICE_FIELDS = [
               :key="m.id"
               class="flex items-center gap-2 py-[3px] text-[11.5px]"
             >
-              <HToggle
+              <UiToggle
                 :model-value="true"
                 :label="tt('Use {0}', [m.upstream])"
                 @update:model-value="setModel(m, $event)"
@@ -866,13 +866,13 @@ const PRICE_FIELDS = [
               :placeholder="tt('Another model by its id')"
               :class="input"
             >
-            <HBtn
+            <UiButton
               size="sm"
               type="submit"
               :disabled="!manual.trim()"
             >
               {{ tt('Add') }}
-            </HBtn>
+            </UiButton>
           </form>
         </div>
       </div>

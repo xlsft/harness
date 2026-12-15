@@ -196,7 +196,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
           {{ policyOff ? tt('Your organization\'s policy turned remote starts off.') : tt('This machine only: the setting stays here and is never synced. Sessions start in one of its recent folders.') }}
         </span>
       </span>
-      <HToggle
+      <UiToggle
         :model-value="allow && !policyOff"
         :disabled="policyOff"
         :label="tt('Allow remote starts')"
@@ -235,20 +235,20 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             </span>
             <span class="truncate text-[11.5px] text-muted">{{ about(p) }}</span>
           </span>
-          <HBtn
+          <UiButton
             v-if="providers.includes(p)"
             size="sm"
             @click="newLink(p, p === 'telegram' && !telegramBot)"
           >
             {{ links[p] ? tt('New code') : tt('Link account') }}
-          </HBtn>
-          <HBtn
+          </UiButton>
+          <UiButton
             v-if="canSetUp"
             size="sm"
             @click="modal.setSection('chat')"
           >
             {{ providers.includes(p) ? tt('Settings') : tt('Set up') }}
-          </HBtn>
+          </UiButton>
         </div>
 
         <div
@@ -279,13 +279,13 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             <span class="text-[12.5px] text-strong">{{ i.displayName || i.externalUserId }}</span>
             <span class="truncate text-[11.5px] text-muted">{{ i.linkedVia === 'directory' ? tt('Linked by your directory email') : tt('Linked with a code') }}</span>
           </span>
-          <HBtn
+          <UiButton
             size="sm"
             tone="danger"
             @click="unlink(i)"
           >
             {{ tt('Unlink') }}
-          </HBtn>
+          </UiButton>
         </div>
 
         <template v-if="p === 'telegram' && botAllowed">
@@ -307,28 +307,28 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
                 <template v-else>{{ tt('Optional: a bot only you use, next to your organization\'s. Create it with @BotFather.') }}</template>
               </span>
             </span>
-            <HBtn
+            <UiButton
               v-if="bot"
               size="sm"
               @click="newLink('telegram', true)"
             >
               {{ tt('Create link') }}
-            </HBtn>
-            <HBtn
+            </UiButton>
+            <UiButton
               v-if="!botOpen"
               size="sm"
               @click="botOpen = true"
             >
               {{ bot ? tt('Change') : tt('Connect') }}
-            </HBtn>
-            <HBtn
+            </UiButton>
+            <UiButton
               v-if="bot"
               size="sm"
               tone="danger"
               @click="removeBot"
             >
               {{ tt('Remove') }}
-            </HBtn>
+            </UiButton>
           </div>
           <div
             v-if="bot && links.telegram?.deepLink?.includes(bot.botUsername)"
@@ -361,7 +361,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             >
             <label class="flex flex-col gap-1 text-[12px]">
               <span class="text-muted">{{ tt('Updates') }}</span>
-              <HSelect
+              <UiSelect
                 v-model="botForm.delivery"
                 :options="deliveryOptions"
                 :aria-label="tt('Updates')"
@@ -371,7 +371,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
               <span class="set-label">
                 <span>{{ tt('On') }}</span>
               </span>
-              <HToggle
+              <UiToggle
                 v-model="botForm.enabled"
                 :label="tt('On')"
               />
@@ -382,20 +382,20 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
                 role="status"
                 class="text-[12px] text-ok"
               >{{ tt('Saved') }}</span>
-              <HBtn
+              <UiButton
                 size="md"
                 @click="botOpen = false"
               >
                 {{ tt('Cancel') }}
-              </HBtn>
-              <HBtn
+              </UiButton>
+              <UiButton
                 size="md"
                 variant="primary"
                 type="submit"
                 :disabled="botBusy"
               >
                 {{ botBusy ? tt('Checking the token…') : tt('Save') }}
-              </HBtn>
+              </UiButton>
             </div>
           </form>
         </template>
@@ -416,7 +416,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             class="flex flex-col gap-1 text-[12px]"
           >
             <span class="text-muted">{{ tt('Always-on machine') }}</span>
-            <HSelect
+            <UiSelect
               v-model="defaults.agentHostId"
               :options="hostOptions"
               :aria-label="tt('Always-on machine')"
@@ -438,7 +438,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
           <template v-else>
             <label class="flex flex-col gap-1 text-[12px]">
               <span class="text-muted">{{ tt('Machine') }}</span>
-              <HSelect
+              <UiSelect
                 v-model="defaults.deviceId"
                 :options="machineOptions"
                 :aria-label="tt('Machine')"
@@ -446,7 +446,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             </label>
             <label class="flex flex-col gap-1 text-[12px]">
               <span class="text-muted">{{ tt('Folder') }}</span>
-              <HSelect
+              <UiSelect
                 v-model="defaults.folder"
                 :options="folderOptions"
                 :disabled="!defaults.deviceId"
@@ -456,7 +456,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
           </template>
           <label class="flex flex-col gap-1 text-[12px]">
             <span class="text-muted">{{ tt('Mode') }}</span>
-            <HSelect
+            <UiSelect
               v-model="defaults.mode"
               :options="modeOptions"
               :aria-label="tt('Mode')"
@@ -468,13 +468,13 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
               role="status"
               class="text-[12px] text-ok"
             >{{ tt('Saved') }}</span>
-            <HBtn
+            <UiButton
               size="md"
               variant="primary"
               type="submit"
             >
               {{ tt('Save') }}
-            </HBtn>
+            </UiButton>
           </div>
         </form>
       </template>

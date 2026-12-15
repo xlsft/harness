@@ -11,7 +11,7 @@ import type { AutoMemoryProject, TranscriptHit } from '~/gen/harness/agent/v1/li
 import { ArtifactKind, ArtifactVisibility, ListArtifactsRequest_Filter } from '~/gen/harness/library/v1/artifacts_pb'
 import { ExportFormat } from '~/gen/harness/agent/v1/library_pb'
 import { Scope } from '~/gen/harness/common/v1/scope_pb'
-import type { IconName } from '~/utils/icons'
+import type { IconName } from '~~/modules/ui/utils/icons'
 
 export type { Artifact, ArtifactVersion, GetArtifactResponse, KnowledgeDocument, KnowledgeHit, KnowledgeSource, KnowledgeWarning, GetKnowledgeDocumentResponse, AutoMemoryProject, TranscriptHit }
 export { ArtifactKind, ArtifactVisibility, ExportFormat, KnowledgeSourceKind, ListArtifactsRequest_Filter as ArtifactFilter, Scope }

@@ -31,7 +31,7 @@ watch(() => props.session.meta.id, () => (usage.value = null))
       @click="open = !open"
     >
       <span class="text-[12px] text-muted">{{ tt('Context') }}</span>
-      <HIcon
+      <UiIcon
         v-if="breakdown"
         name="right"
         :size="12"

@@ -51,14 +51,18 @@ const PopoverStub = defineComponent({
   }
 })
 
-const components = import.meta.glob('../../app/components/**/{Extensions*,RowMenu,PaneMenuItem,HBtn,HIcon,HToggle,HSelect,HKeys,HLoader,SettingsLink}.vue')
+const components = import.meta.glob([
+  '../../app/components/**/{Extensions*,RowMenu,PaneMenuItem,SettingsLink}.vue',
+  '../../modules/ui/components/**/*.vue'
+])
 let registered: Record<string, unknown> | undefined
 
 export async function loadComponents() {
   if (registered) return registered
   const out: Record<string, unknown> = {}
   for (const [path, load] of Object.entries(components)) {
-    out[path.split('/').pop()!.replace('.vue', '')] = ((await load()) as { default: unknown }).default
+    const prefix = path.includes('/modules/ui/') ? 'Ui' : ''
+    out[prefix + path.split('/').pop()!.replace('.vue', '')] = ((await load()) as { default: unknown }).default
   }
   registered = out
   return out

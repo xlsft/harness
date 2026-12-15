@@ -128,7 +128,7 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
             <span>{{ tt('LDAP sign-in') }}</span>
             <span class="set-desc">{{ tt('Off: only local accounts sign in.') }}</span>
           </div>
-          <HToggle
+          <UiToggle
             v-model="s.enabled"
             :label="tt('Enable LDAP sign-in')"
           />
@@ -152,7 +152,7 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
             <span>{{ tt('StartTLS') }}</span>
             <span class="set-desc">{{ tt('Upgrade ldap:// connections to TLS.') }}</span>
           </div>
-          <HToggle
+          <UiToggle
             v-model="s.startTls"
             :label="tt('Use StartTLS')"
           />
@@ -175,7 +175,7 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
             <span>{{ tt('Skip certificate check') }}</span>
             <span class="set-desc">{{ tt('Accepts any server certificate.') }}</span>
           </div>
-          <HToggle
+          <UiToggle
             v-model="s.skipVerify"
             :label="tt('Skip certificate verification')"
           />
@@ -313,7 +313,7 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
             <span>{{ tt('Create accounts') }}</span>
             <span class="set-desc">{{ tt('On first sign-in. Off: add directory users under Users first.') }}</span>
           </div>
-          <HToggle
+          <UiToggle
             v-model="s.autoCreateUsers"
             :label="tt('Create accounts on first sign-in')"
           />
@@ -324,7 +324,7 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
             <span class="set-desc">{{ tt('Who may still sign in with a local password.') }}</span>
           </div>
           <div class="flex flex-col gap-2">
-            <HSelect
+            <UiSelect
               v-model="s.localLogin"
               :aria-label="tt('Local accounts')"
               :options="[{ value: 'fallback', label: 'Everyone, when the directory refuses' }, { value: 'break_glass', label: 'Only the break-glass admins below' }]"
@@ -346,14 +346,14 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
             <span class="set-desc">{{ tt('Uses the form as it is, before saving.') }}</span>
           </div>
           <div class="flex w-[300px] flex-col gap-2 max-sm:w-full">
-            <HBtn
+            <UiButton
               size="sm"
               :disabled="testing"
               class="self-start"
               @click="testConnection"
             >
               {{ tt('Test connection') }}
-            </HBtn>
+            </UiButton>
             <p
               v-if="test"
               role="status"
@@ -373,13 +373,13 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
                 class="h-7 w-0 min-w-0 flex-1"
                 @keydown.enter.prevent="testUser"
               >
-              <HBtn
+              <UiButton
                 size="sm"
                 :disabled="testing || !login.trim()"
                 @click="testUser"
               >
                 {{ tt('Test user lookup') }}
-              </HBtn>
+              </UiButton>
             </div>
             <div
               v-if="lookup"
@@ -406,14 +406,14 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
             role="status"
             class="text-[12px] text-muted"
           >{{ tt('Saved') }}</span>
-          <HBtn
+          <UiButton
             size="md"
             variant="primary"
             type="submit"
             :disabled="saving"
           >
             {{ tt('Save') }}
-          </HBtn>
+          </UiButton>
         </div>
       </fieldset>
     </form>

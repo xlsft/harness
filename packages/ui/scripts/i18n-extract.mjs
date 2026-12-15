@@ -29,7 +29,7 @@ const mode = process.argv.includes('--apply') ? 'apply' : process.argv.includes(
 const ATTRS = new Set(['label', 'title', 'placeholder', 'aria-label', 'aria-description', 'aria-placeholder', 'alt', 'description', 'hint', 'tooltip', 'message', 'empty', 'heading', 'text-label', 'desc', 'confirm-label', 'cancel-label'])
 const FIELDS = new Set(['label', 'title', 'description', 'desc', 'hint', 'placeholder', 'tooltip', 'heading', 'summary', 'emptyText', 'confirmLabel', 'cancelLabel'])
 // Text inside these is code or a key name, not copy.
-const SKIP_TAGS = new Set(['code', 'pre', 'kbd', 'samp', 'var', 'style', 'script', 'svg', 'HKeys', 'CodePreview', 'XTerm', 'TerminalView'])
+const SKIP_TAGS = new Set(['code', 'pre', 'kbd', 'samp', 'var', 'style', 'script', 'svg', 'UiKeys', 'CodePreview', 'XTerm', 'TerminalView'])
 
 const NODE = { ROOT: 0, ELEMENT: 1, TEXT: 2, COMMENT: 3, INTERPOLATION: 5, ATTRIBUTE: 6, DIRECTIVE: 7, COMPOUND: 8 }
 

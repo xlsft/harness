@@ -119,7 +119,7 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
       />
     </label>
     <span class="flex items-center gap-1.5 text-muted">
-      <HToggle
+      <UiToggle
         v-model="form.storageOptSize"
         :label="tt('The engine enforces the disk size (overlay2 on xfs with pquota, btrfs, zfs)')"
       />

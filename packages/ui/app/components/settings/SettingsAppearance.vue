@@ -83,15 +83,15 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
     <h2 class="set-h flex-1">
       {{ tt('Appearance') }}
     </h2>
-    <HBtn
+    <UiButton
       size="md"
       @click="picker?.click()"
     >
-      <HIcon
+      <UiIcon
         name="upload"
         :size="12"
       />{{ tt('Import VS Code theme…') }}
-    </HBtn>
+    </UiButton>
     <input
       ref="picker"
       type="file"
@@ -109,7 +109,7 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
       <span class="set-desc">{{ tt('Light, dark, or the same as the system.') }}</span>
     </div>
     <div class="w-[200px]">
-      <HSelect
+      <UiSelect
         v-model="mode"
         :options="MODES"
         :aria-label="tt('Appearance mode')"
@@ -157,11 +157,11 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
             :title="tt('Remove')"
             class="text-muted hover:text-bad"
             @click.stop="removeTheme(t)"
-          ><HIcon
+          ><UiIcon
             name="trash"
             :size="12"
           /></span>
-          <HIcon
+          <UiIcon
             v-if="appearance[k.kind] === t.id"
             name="check"
             :size="13"
@@ -177,7 +177,7 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
       <span class="set-desc">{{ tt('The interface\'s text; everything else scales with it.') }}</span>
     </div>
     <div class="w-[200px]">
-      <HSelect
+      <UiSelect
         v-model="uiSize"
         :options="UI_SIZES"
         :aria-label="tt('Text size')"
@@ -190,7 +190,7 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
       <span class="set-desc">{{ tt('Formulas. The theme picks one; choose another to override it for this browser.') }}</span>
     </div>
     <div class="w-[200px]">
-      <HSelect
+      <UiSelect
         v-model="mathFont"
         :options="MATH_OPTIONS"
         :aria-label="tt('Math font')"
@@ -209,7 +209,7 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
       <span>{{ tt('Screen reader mode') }}</span>
       <span class="set-desc">{{ tt('Says when the agent starts, finishes or needs you, and reads its answers; takes away motion and decoration. For this browser.') }}</span>
     </div>
-    <HToggle
+    <UiToggle
       :model-value="screenReader.enabled.value"
       :label="tt('Screen reader mode')"
       @update:model-value="screenReader.set($event)"
@@ -222,7 +222,7 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
     <div class="set-label">
       <span>{{ tt('Language') }}</span>
     </div>
-    <HSelect
+    <UiSelect
       :model-value="currentLocale()"
       :options="locales"
       :aria-label="tt('Language')"
@@ -288,7 +288,7 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
       <span class="set-desc">{{ tt('Code and the terminal; independent of the text size.') }}</span>
     </div>
     <div class="w-[200px]">
-      <HSelect
+      <UiSelect
         v-model="codeSize"
         :options="CODE_SIZES"
         :aria-label="tt('Code font size')"

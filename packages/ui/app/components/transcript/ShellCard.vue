@@ -48,7 +48,7 @@ async function stop() {
       class="flex items-center gap-[9px] px-3 py-[7px] text-[12.5px] text-muted"
       :class="hasBody && open ? 'border-b border-default' : ''"
     >
-      <HIcon
+      <UiIcon
         name="terminal"
         :class="running ? 'text-accent' : failed ? 'text-bad' : 'text-orange'"
       />
@@ -62,14 +62,14 @@ async function stop() {
         class="shrink-0 text-[11px]"
         :class="status.cls"
       >{{ status.text }}</span>
-      <HBtn
+      <UiButton
         v-if="running"
         tone="danger"
         :disabled="stopping"
         @click="stop"
       >
         {{ tt('Stop') }}
-      </HBtn>
+      </UiButton>
       <button
         v-else-if="hasBody"
         type="button"
@@ -77,7 +77,7 @@ async function stop() {
         class="text-muted hover:text-highlighted"
         @click="open = !open"
       >
-        <HIcon
+        <UiIcon
           name="down"
           :size="14"
           :class="open ? '' : '-rotate-90'"

@@ -2,7 +2,7 @@
 // session; the other shapes are named for what is coming, disabled until they can be built. Each has its colour, so
 // the row reads as six different things rather than six buttons, and the shapes still to come are shown in grey.
 import { tt } from '~~/modules/locales/runtime'
-import type { IconName } from '~/utils/icons'
+import type { IconName } from '~~/modules/ui/utils/icons'
 
 export interface ArtifactPreset {
   key: string

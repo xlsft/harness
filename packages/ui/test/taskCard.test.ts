@@ -42,7 +42,7 @@ describe('the background command row', () => {
   it('truncates the label and the command so Stop stays inside', async () => {
     wrapper = mount(TaskCard, {
       props: { task, sessionId: 's1' },
-      global: { stubs: { HIcon: true }, mocks: { tt, formatClock: () => '1m 00s', formatDuration: () => '1m 00s' } }
+      global: { stubs: { UiIcon: true }, mocks: { tt, formatClock: () => '1m 00s', formatDuration: () => '1m 00s' } }
     })
     await flushPromises()
     const row = wrapper.get('button').element.parentElement!

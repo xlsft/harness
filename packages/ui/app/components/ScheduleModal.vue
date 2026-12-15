@@ -84,7 +84,7 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
             <h2 class="m-0 flex-1 text-[14px] font-semibold text-strong">
               {{ title }}
             </h2>
-            <HIconBtn
+            <UiIconButton
               icon="close"
               :label="tt('Close')"
               @click="shown = false"
@@ -115,7 +115,7 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
               <span class="text-strong">{{ tt('Trigger') }}</span>
               <div class="flex items-center gap-2">
                 <div class="min-w-0 flex-1">
-                  <HSelect
+                  <UiSelect
                     v-model="d.trigger"
                     :options="TRIGGER_OPTIONS"
                     :aria-label="tt('Trigger')"
@@ -123,7 +123,7 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
                 </div>
                 <template v-if="d.trigger === 'cron'">
                   <div class="min-w-0 flex-1">
-                    <HSelect
+                    <UiSelect
                       v-model="frequency"
                       :options="FREQUENCY_OPTIONS"
                       :aria-label="tt('How often')"
@@ -133,7 +133,7 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
                     v-if="frequency === 'weekly'"
                     class="min-w-0 flex-1"
                   >
-                    <HSelect
+                    <UiSelect
                       v-model="weekday"
                       :options="WEEKDAY_OPTIONS"
                       :aria-label="tt('Day')"
@@ -215,7 +215,7 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
                 <span class="text-[11.5px] text-muted">{{ tt('Where each run works. Without one it only talks.') }}</span>
               </span>
               <div class="w-[240px] shrink-0">
-                <HSelect
+                <UiSelect
                   v-model="d.cwd"
                   :options="folders"
                   :aria-label="tt('Folder')"
@@ -231,7 +231,7 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
                 @click="advanced = !advanced"
               >
                 <span class="flex-1">{{ tt('Advanced settings') }}</span>
-                <HIcon
+                <UiIcon
                   name="down"
                   :size="12"
                   class="text-muted transition-transform duration-150"
@@ -242,7 +242,7 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
                 <div class="flex items-center justify-between gap-3">
                   <span class="text-toned">{{ tt('Permissions') }}</span>
                   <div class="w-[240px] shrink-0">
-                    <HSelect
+                    <UiSelect
                       v-model="d.permissionMode"
                       :options="modes"
                       :aria-label="tt('Permissions')"
@@ -251,14 +251,14 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
                 </div>
                 <label class="flex items-center justify-between gap-3 text-toned">
                   {{ tt('Run once when back if a time was missed') }}
-                  <HToggle
+                  <UiToggle
                     v-model="d.catchUp"
                     :label="tt('Run once when back if a time was missed')"
                   />
                 </label>
                 <label class="flex items-center justify-between gap-3 text-toned">
                   {{ tt('Each run on its own copy of the repository') }}
-                  <HToggle
+                  <UiToggle
                     v-model="d.worktree"
                     :label="tt('Each run on its own copy of the repository')"
                   />
@@ -270,7 +270,7 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
                   <div class="flex items-center justify-between gap-3">
                     <span class="text-toned">{{ tt('While its machine is away') }}</span>
                     <div class="w-[240px] shrink-0">
-                      <HSelect
+                      <UiSelect
                         v-model="d.awayHostId"
                         :options="hosts"
                         :aria-label="tt('While its machine is away')"
@@ -296,20 +296,20 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
             {{ error }}
           </p>
           <div class="flex shrink-0 justify-end gap-2 border-t border-line px-5 py-3">
-            <HBtn
+            <UiButton
               size="md"
               @click="shown = false"
             >
               {{ tt('Cancel') }}
-            </HBtn>
-            <HBtn
+            </UiButton>
+            <UiButton
               variant="primary"
               size="md"
               type="submit"
               :disabled="!canSave"
             >
               {{ d.id ? tt('Save') : tt('Create') }}
-            </HBtn>
+            </UiButton>
           </div>
         </form>
       </div>

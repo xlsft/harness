@@ -15,7 +15,7 @@ const ROW = {
 <template>
   <div class="flex w-full max-w-[78%] flex-col self-end border border-default bg-hover text-[12px]">
     <div class="flex items-center gap-1.5 border-b border-default px-3 py-1.5 text-muted">
-      <HIcon
+      <UiIcon
         name="comment"
         :size="12"
         class="text-accent"

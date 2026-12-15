@@ -127,9 +127,9 @@ async function save() {
       class="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-[12.5px] text-muted"
     >
       {{ tt('This type of file cannot be shown here.') }}
-      <HBtn @click="save">
+      <UiButton @click="save">
         {{ tt('Download') }}
-      </HBtn>
+      </UiButton>
     </div>
   </section>
 </template>

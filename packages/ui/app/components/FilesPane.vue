@@ -540,7 +540,7 @@ const remoteText = computed(() => {
       v-if="remote"
       class="flex flex-1 flex-col items-center justify-center gap-2.5 p-5 text-center"
     >
-      <HIcon
+      <UiIcon
         name="monitor"
         :size="26"
         class="text-muted"
@@ -580,7 +580,7 @@ const remoteText = computed(() => {
             :class="source ? 'bg-raised' : 'hover:bg-hover'"
             @click="source = !source"
           >
-            <HIcon
+            <UiIcon
               name="code"
               :size="14"
             />
@@ -594,7 +594,7 @@ const remoteText = computed(() => {
             class="flex size-[26px] items-center justify-center text-muted hover:text-strong"
             @click="onTabMenu(vs.selected, $event)"
           >
-            <HIcon
+            <UiIcon
               name="more"
               :size="14"
             />
@@ -623,7 +623,7 @@ const remoteText = computed(() => {
       >
         <div class="border-b border-line p-2">
           <label class="flex h-[30px] items-center gap-2 border border-line bg-surface px-[9px] text-[12px] focus-within:border-accent">
-            <HIcon
+            <UiIcon
               :name="searching ? 'loading' : 'search'"
               :spin="searching"
               :size="13"
@@ -648,7 +648,7 @@ const remoteText = computed(() => {
               :class="settings.showIgnored ? 'text-accent' : 'text-muted hover:text-strong'"
               @click.prevent="settings.showIgnored = !settings.showIgnored"
             >
-              <HIcon
+              <UiIcon
                 name="filter"
                 :size="13"
               />
@@ -662,12 +662,12 @@ const remoteText = computed(() => {
         >
           <span class="text-strong">{{ tt('This folder doesn\'t seem to exist anymore') }}</span>
           <span class="break-all text-muted">{{ session.meta.cwd }}</span>
-          <HBtn
+          <UiButton
             size="md"
             @click="chooseFolder"
           >
             {{ tt('Switch to another folder') }}
-          </HBtn>
+          </UiButton>
           <UModal
             :open="browsing"
             :ui="{ content: 'w-auto max-w-none bg-transparent ring-0' }"
@@ -711,7 +711,7 @@ const remoteText = computed(() => {
               class="flex h-[26px] cursor-pointer items-center gap-[7px] overflow-hidden px-1.5 whitespace-nowrap text-toned hover:bg-hover"
               @click="openHit(h)"
             >
-              <HIcon
+              <UiIcon
                 :name="h.dir ? 'folder' : 'file'"
                 :size="13"
                 class="text-muted"

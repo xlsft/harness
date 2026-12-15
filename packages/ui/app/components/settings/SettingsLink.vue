@@ -18,7 +18,7 @@ function open(e: MouseEvent) {
     rel="noopener noreferrer"
     class="link inline-flex items-center gap-0.5 text-[11.5px]"
     @click="open"
-  ><slot /><HIcon
+  ><slot /><UiIcon
     name="arrow-up-right"
     :size="11"
   /></a>

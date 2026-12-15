@@ -67,22 +67,22 @@ const STATE_TEXT = { dismissed: 'Dismissed', expired: 'Expired' } as const
       v-else-if="card.proposal?.state === 'pending' && !readOnly"
       class="flex gap-2"
     >
-      <HBtn
+      <UiButton
         size="md"
         variant="primary"
         :disabled="busy"
         @click="resolve('start')"
       >
         {{ tt('Start session') }}
-      </HBtn>
-      <HBtn
+      </UiButton>
+      <UiButton
         size="md"
         variant="outline"
         :disabled="busy"
         @click="resolve('dismiss')"
       >
         {{ tt('Dismiss') }}
-      </HBtn>
+      </UiButton>
     </div>
     <span
       v-else
@@ -94,7 +94,7 @@ const STATE_TEXT = { dismissed: 'Dismissed', expired: 'Expired' } as const
     class="flex items-center gap-2 text-[12px]"
     :class="card.error ? 'text-warn' : 'text-muted'"
   >
-    <HIcon
+    <UiIcon
       :name="card.error ? 'alert' : 'info'"
       :size="14"
     />{{ card.text }}

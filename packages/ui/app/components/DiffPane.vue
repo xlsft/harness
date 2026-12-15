@@ -345,7 +345,7 @@ async function copy(text: string) {
           :class="baseMenu && 'bg-hover'"
         >
           <span class="truncate">{{ baseTitle }}</span>
-          <HIcon
+          <UiIcon
             name="down"
             :size="12"
             class="shrink-0 text-muted"
@@ -457,7 +457,7 @@ async function copy(text: string) {
         :title="tt('A large diff: files stay collapsed until you open them')"
       >{{ tt('Large diff') }}</span>
       <span class="flex-1" />
-      <HIconBtn
+      <UiIconButton
         v-if="!remote"
         icon="refresh"
         :label="tt('Refresh')"
@@ -469,7 +469,7 @@ async function copy(text: string) {
         v-model:open="viewMenu"
         :content="{ side: 'bottom', align: 'end', sideOffset: 4 }"
       >
-        <HIconBtn
+        <UiIconButton
           icon="list"
           :label="tt('Diff view')"
           :size="30"
@@ -495,7 +495,7 @@ async function copy(text: string) {
         </template>
       </UPopover>
       <PaneFullBtn />
-      <HIconBtn
+      <UiIconButton
         icon="close"
         :label="tt('Close')"
         :size="30"
@@ -506,7 +506,7 @@ async function copy(text: string) {
       v-if="!groups.length"
       class="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center"
     >
-      <HIcon
+      <UiIcon
         name="diff"
         :size="24"
         class="text-muted"
@@ -543,7 +543,7 @@ async function copy(text: string) {
           class="sticky top-0 z-10 flex cursor-pointer items-center gap-2 border-b border-default bg-surface py-[3px] pr-1.5 pl-2 text-[12px] text-toned"
           @click="collapsed[row.group.path] = !isCollapsed(row.group.path)"
         >
-          <HIcon
+          <UiIcon
             name="down"
             :size="12"
             class="shrink-0 text-muted transition-transform"
@@ -562,7 +562,7 @@ async function copy(text: string) {
             class="flex items-center"
             @click.stop
           >
-            <HIconBtn
+            <UiIconButton
               icon="check"
               :label="viewed[row.group.path] ? tt('Mark as not viewed') : tt('Mark as viewed')"
               :size="26"
@@ -571,7 +571,7 @@ async function copy(text: string) {
               :class="viewed[row.group.path] && 'text-accent'"
               @click="toggleViewed(row.group.path)"
             />
-            <HIconBtn
+            <UiIconButton
               icon="arrow-up-right"
               :label="tt('Open file')"
               :size="26"
@@ -583,7 +583,7 @@ async function copy(text: string) {
               :content="{ side: 'bottom', align: 'end', sideOffset: 4 }"
               @update:open="fileMenu = $event ? row.group.path : ''"
             >
-              <HIconBtn
+              <UiIconButton
                 icon="more"
                 :label="tt('File actions')"
                 :size="26"

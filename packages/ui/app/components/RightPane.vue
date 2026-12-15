@@ -83,7 +83,7 @@ const highlight = computed(() => ({
       class="flex h-11 shrink-0 items-center gap-1.5 border-b border-default pr-4"
       :class="desktop ? 'pl-[92px]' : 'pl-2'"
     >
-      <HIconBtn
+      <UiIconButton
         icon="arrow-left"
         :label="tt('Back')"
         kbd="esc"

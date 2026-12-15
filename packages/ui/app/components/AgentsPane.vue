@@ -4,7 +4,7 @@
 import { usePanes } from '~/composables/usePanes'
 import type { GetSubagentTranscriptResponse } from '~/gen/harness/agent/v1/subagents_pb'
 import type { SessionState, SubagentStep, SubagentVM } from '~/lib/session/types'
-import type { IconName } from '~/utils/icons'
+import type { IconName } from '~~/modules/ui/utils/icons'
 
 const props = defineProps<{ session: SessionState, menu: string }>()
 
@@ -94,7 +94,7 @@ function elapsed(a: SubagentVM) {
       v-if="!running.length && !finished.length"
       class="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center"
     >
-      <HIcon
+      <UiIcon
         name="ai"
         :size="24"
         class="text-muted"
@@ -123,12 +123,12 @@ function elapsed(a: SubagentVM) {
             class="flex min-w-0 flex-1 items-center gap-2 text-left"
             @click="toggleTranscript(a)"
           >
-            <HIcon
+            <UiIcon
               :name="openId === a.id ? 'down' : 'right'"
               :size="12"
               class="text-muted"
             />
-            <HIcon
+            <UiIcon
               name="ai"
               :size="13"
               class="text-accent"
@@ -165,7 +165,7 @@ function elapsed(a: SubagentVM) {
             :key="s.id"
             class="flex h-[26px] items-center gap-2 border-l border-line pl-2.5 text-[12px]"
           >
-            <HIcon
+            <UiIcon
               :name="STEP[s.status].icon"
               :size="12"
               :spin="s.status === 'running'"
@@ -191,7 +191,7 @@ function elapsed(a: SubagentVM) {
           class="flex items-center gap-1.5 px-[2px] pt-3.5 pb-1 text-left text-[12px] text-muted"
           @click="finishedOpen = !finishedOpen"
         >
-          <HIcon
+          <UiIcon
             :name="finishedOpen ? 'down' : 'right'"
             :size="11"
           />{{ tt('Finished') }} <span class="text-strong">{{ finished.length }}</span>
@@ -208,12 +208,12 @@ function elapsed(a: SubagentVM) {
               class="flex h-[34px] w-full items-center gap-2 px-2.5 text-left text-[12.5px]"
               @click="toggleTranscript(a)"
             >
-              <HIcon
+              <UiIcon
                 :name="openId === a.id ? 'down' : 'right'"
                 :size="12"
                 class="text-muted"
               />
-              <HIcon
+              <UiIcon
                 :name="a.state === 'finished' ? 'check' : 'x'"
                 :size="13"
                 :class="a.state === 'finished' ? 'text-ok' : 'text-bad'"

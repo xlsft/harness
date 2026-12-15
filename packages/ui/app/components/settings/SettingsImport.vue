@@ -89,7 +89,7 @@ function where(s: ImportSourceInfo) {
               v-if="s.folderLevel && !s.userLevel && s.logo"
               class="absolute -right-1 -bottom-1 flex size-3.5 items-center justify-center rounded-chip border border-line bg-default text-muted"
             >
-              <HIcon
+              <UiIcon
                 name="folder"
                 :size="9"
               />
@@ -106,15 +106,15 @@ function where(s: ImportSourceInfo) {
             <span class="truncate text-[11.5px] text-muted">{{ s.description }}</span>
             <span class="text-[11px] text-dimmed">{{ where(s) }}</span>
           </span>
-          <HBtn
+          <UiButton
             size="sm"
             @click="open = s"
           >
-            <HIcon
+            <UiIcon
               name="download"
               :size="12"
             />{{ tt('Import') }}
-          </HBtn>
+          </UiButton>
         </div>
       </div>
     </section>

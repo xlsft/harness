@@ -2,7 +2,7 @@
 // One row of Yours: icon, name with tag badges, source and description on one line, a date and a "..." menu. Opening it opens the detail.
 import type { RowMenuItem } from '~/components/RowMenu.vue'
 import { compactTags, TONE_CLASS, type StatusView } from '~/lib/extensions/view'
-import type { IconName } from '~/utils/icons'
+import type { IconName } from '~~/modules/ui/utils/icons'
 
 const props = defineProps<{
   icon: IconName
@@ -31,7 +31,7 @@ const shortTags = computed(() => compactTags(props.tags ?? []))
       @click="emit('open')"
     >
       <span class="flex size-8 shrink-0 items-center justify-center border border-default bg-raised text-muted">
-        <HIcon
+        <UiIcon
           :name="icon"
           :size="15"
         />
@@ -68,7 +68,7 @@ const shortTags = computed(() => compactTags(props.tags ?? []))
         :aria-label="tt('Actions for {0}', [name])"
         class="flex size-7 shrink-0 cursor-pointer items-center justify-center text-muted hover:text-strong"
       >
-        <HIcon
+        <UiIcon
           name="more"
           :size="15"
         />

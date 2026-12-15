@@ -458,7 +458,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
         v-if="forkOf"
         class="flex w-full max-w-[440px] items-center gap-2.5 border border-accented bg-surface px-3 py-2 text-[12.5px]"
       >
-        <HIcon
+        <UiIcon
           name="branch"
           :size="14"
           class="shrink-0 text-muted"
@@ -488,7 +488,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
         </label>
         <label class="flex flex-col gap-1 text-muted">
           {{ tt('The work lands as') }}
-          <HSelect
+          <UiSelect
             v-model="landing"
             :options="landingOptions"
             :aria-label="tt('The work lands as')"
@@ -498,7 +498,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
           v-if="!cloud"
           class="flex items-center gap-2 text-muted"
         >
-          <HToggle
+          <UiToggle
             v-model="freshClone"
             :label="tt('A full copy of the repository (slower, fully separate)')"
           />
@@ -509,12 +509,12 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
           class="flex items-center gap-2 text-toned"
         >
           <span class="flex-1">{{ cloud && waitingWork ? workStateText(waitingWork) : tt('Waiting for {0} to start it…', [hostName]) }}</span>
-          <HBtn
+          <UiButton
             size="sm"
             @click="cancelWaiting"
           >
             {{ tt('Cancel') }}
-          </HBtn>
+          </UiButton>
         </div>
         <button
           type="button"
@@ -543,7 +543,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
             :class="!cwd ? 'border-accent bg-raised text-strong' : 'border-transparent text-toned hover:bg-raised hover:text-strong'"
             @click="choose('')"
           >
-            <HIcon
+            <UiIcon
               name="chat"
               :size="14"
               class="shrink-0 text-muted"
@@ -561,7 +561,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
             :class="f.path === cwd ? 'border-accent bg-raised text-strong' : 'border-transparent text-toned hover:bg-raised hover:text-strong'"
             @click="choose(f.path)"
           >
-            <HIcon
+            <UiIcon
               name="folder"
               :size="14"
               class="shrink-0 text-muted"
@@ -579,7 +579,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
             :title="cwd"
             class="flex items-center gap-2.5 border-l-2 border-accent bg-raised px-3 py-2 text-strong"
           >
-            <HIcon
+            <UiIcon
               name="folder"
               :size="14"
               class="shrink-0 text-muted"
@@ -591,7 +591,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
             class="flex w-full items-center gap-2.5 rounded-none border-l-2 border-transparent px-3 py-2 text-left text-toned hover:bg-raised hover:text-strong"
             @click="browse"
           >
-            <HIcon
+            <UiIcon
               name="plus"
               :size="14"
               class="shrink-0 text-muted"
@@ -607,7 +607,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
               type="button"
               class="flex w-full items-center gap-1.5 border-t border-default px-3 py-2 text-left text-toned hover:text-strong"
             >
-              {{ tt('Choose environment') }}<HIcon
+              {{ tt('Choose environment') }}<UiIcon
                 name="down"
                 :size="11"
               />
@@ -635,7 +635,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
         :class="worktree ? 'border-accent bg-raised' : 'border-accented bg-surface hover:bg-raised'"
         @click="worktree = !worktree"
       >
-        <HIcon
+        <UiIcon
           :name="worktree ? 'checkbox-checked' : 'checkbox'"
           :size="14"
           :class="worktree ? 'text-accent' : 'text-muted'"
@@ -714,7 +714,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
                 :aria-label="tt('Dismiss')"
                 @click="fromLink = null"
               >
-                <HIcon
+                <UiIcon
                   name="close"
                   :size="12"
                 />
@@ -732,7 +732,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
                   type="button"
                   :class="[CHIP, menu === 'env' && 'bg-hover']"
                 >
-                  <HIcon
+                  <UiIcon
                     :name="cloud ? 'globe' : host ? 'box' : 'monitor'"
                     :size="12"
                   />{{ host ? hostName : tt('This computer') }}
@@ -760,7 +760,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
                   :title="cwd || tt('No folder: the session gets a private folder of its own')"
                   :class="[CHIP, menu === 'folder' && 'bg-hover']"
                 >
-                  <HIcon
+                  <UiIcon
                     :name="cwd ? 'folder' : 'chat'"
                     :size="12"
                   /><span class="max-w-[160px] truncate text-strong">{{ cwd ? name(cwd) : tt('No folder') }}</span>
@@ -789,7 +789,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
                 :class="[CHIP, 'border-transparent']"
                 @click="worktree = !worktree"
               >
-                <HIcon
+                <UiIcon
                   :name="worktree ? 'checkbox-checked' : 'checkbox'"
                   :size="12"
                   :class="worktree && 'text-accent'"

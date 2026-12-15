@@ -151,41 +151,41 @@ const input = 'h-7 w-full border border-accented bg-default px-2 text-[12px] tex
         v-if="p.editable"
         class="flex flex-wrap gap-1.5"
       >
-        <HBtn
+        <UiButton
           size="sm"
           :disabled="busy === 'test'"
           @click="runTest"
         >
           {{ busy === 'test' ? tt('Testing…') : tt('Test') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           v-if="specs.length"
           size="sm"
           :aria-expanded="showOptions"
           @click="showOptions = !showOptions"
         >
           {{ tt('Options') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="sm"
           :aria-expanded="editing"
           @click="startEdit"
         >
           {{ hasKey && !hasUrl ? (p.keySet ? tt('Replace key') : tt('Set key')) : tt('Edit') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="sm"
           @click="toggleEnabled"
         >
           {{ p.enabled ? tt('Disable') : tt('Enable') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="sm"
           tone="danger"
           @click="disconnect"
         >
           {{ confirming ? tt('Confirm') : tt('Disconnect') }}
-        </HBtn>
+        </UiButton>
       </div>
       <span
         v-else
@@ -223,14 +223,14 @@ const input = 'h-7 w-full border border-accented bg-default px-2 text-[12px] tex
         :placeholder="tt('New API key')"
         :class="[input, 'min-w-[220px] flex-1']"
       >
-      <HBtn
+      <UiButton
         size="sm"
         type="submit"
         variant="primary"
         :disabled="busy === 'save'"
       >
         {{ tt('Save') }}
-      </HBtn>
+      </UiButton>
     </form>
 
     <SettingsSearchChoice

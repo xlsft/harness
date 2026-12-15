@@ -123,19 +123,19 @@ onBeforeUnmount(() => abort?.abort())
               class="break-all bg-surface px-2 py-1 font-mono text-[12px] text-strong"
             >{{ f }}</code>
             <div class="flex gap-2">
-              <HBtn
+              <UiButton
                 variant="primary"
                 :disabled="busy"
                 @click="trust"
               >
                 {{ tt('The key is right, connect') }}
-              </HBtn>
-              <HBtn
+              </UiButton>
+              <UiButton
                 :disabled="busy"
                 @click="cancel"
               >
                 {{ tt('Cancel') }}
-              </HBtn>
+              </UiButton>
             </div>
           </div>
 
@@ -151,24 +151,24 @@ onBeforeUnmount(() => abort?.abort())
               {{ tt('Either the machine was reinstalled, or someone is intercepting the connection. Nothing was sent to it. Only go on if you know the reason. A key kept in your own ~/.ssh/known_hosts has to be removed there.') }}
             </p>
             <div class="flex gap-2">
-              <HBtn
+              <UiButton
                 v-if="!confirmForget"
                 :disabled="busy"
                 @click="confirmForget = true"
               >
                 {{ tt('Forget the old key…') }}
-              </HBtn>
-              <HBtn
+              </UiButton>
+              <UiButton
                 v-else
                 tone="danger"
                 :disabled="busy"
                 @click="forgetAndCheck"
               >
                 {{ tt('Yes, forget it and check again') }}
-              </HBtn>
-              <HBtn @click="cancel">
+              </UiButton>
+              <UiButton @click="cancel">
                 {{ tt('Cancel') }}
-              </HBtn>
+              </UiButton>
             </div>
           </div>
 
@@ -214,9 +214,9 @@ onBeforeUnmount(() => abort?.abort())
           </p>
 
           <div class="flex justify-end">
-            <HBtn @click="cancel">
+            <UiButton @click="cancel">
               {{ stages.length ? tt('Stop') : tt('Close') }}
-            </HBtn>
+            </UiButton>
           </div>
         </div>
       </div>

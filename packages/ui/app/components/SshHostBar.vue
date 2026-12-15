@@ -18,19 +18,19 @@ onBeforeUnmount(() => clearInterval(poll))
     :class="store.sshLost ? 'text-bad' : 'text-muted'"
     :role="store.sshLost ? 'alert' : 'status'"
   >
-    <HIcon
+    <UiIcon
       name="terminal"
       :size="13"
     />
     <span class="min-w-0 flex-1 truncate">{{ store.sshLost ? tt('The connection to {0} was lost.', [host.name]) : tt('Running on {0} over SSH', [host.name]) }}</span>
-    <HBtn
+    <UiButton
       v-if="store.sshLost"
       @click="store.reconnectSshHost()"
     >
       {{ tt('Connect again') }}
-    </HBtn>
-    <HBtn @click="store.leaveSshHost()">
+    </UiButton>
+    <UiButton @click="store.leaveSshHost()">
       {{ tt('Back to this computer') }}
-    </HBtn>
+    </UiButton>
   </div>
 </template>

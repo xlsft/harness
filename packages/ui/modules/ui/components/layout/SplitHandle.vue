@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// Divider between split panes (Reka UI SplitterResizeHandle): a bright hairline so every split is visible,
-// accent-coloured while hovered or dragged. The hit area is wider than the line.
 import { SplitterResizeHandle } from 'reka-ui'
 
 defineProps<{ dir: 'row' | 'col' }>()

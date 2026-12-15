@@ -70,7 +70,7 @@ watch([path, remote, sessionId], load, { immediate: true })
     class="md-img-broken"
     :title="src"
   >
-    <HIcon
+    <UiIcon
       name="image"
       :size="13"
     />

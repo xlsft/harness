@@ -3,7 +3,7 @@ import { structuredPatch } from 'diff'
 import type { PermissionModeName, ToolItem } from '~/lib/session/types'
 import { MODE_LABEL } from './composer'
 import { formatDuration, formatSeconds } from './format'
-import type { IconName } from './icons'
+import type { IconName } from '~~/modules/ui/utils/icons'
 import { showLabel, showPaneTitle, showTargetOf } from './show'
 
 export interface ToolMeta {

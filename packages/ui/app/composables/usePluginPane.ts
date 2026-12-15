@@ -1,7 +1,7 @@
 // Plugin UI (docs/design/plugin-ui.md): which plugin pane is open in each session's right pane, and the panes and status-bar
 // items the client says may show there. The list is asked again when the session or its folder changes, and when Extensions
 // changes a plugin (refresh()).
-import { ICONS, type IconName } from '~/utils/icons'
+import { ICONS, type IconName } from '~~/modules/ui/utils/icons'
 import type { PluginUiListVM } from '~/lib/plugins/types'
 
 export interface OpenPluginPane {

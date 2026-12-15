@@ -31,7 +31,7 @@ function show(props: { text?: string, attachments?: (typeof image | typeof docum
       stubs: {
         MediaAttachment: { props: ['files'], template: '<div data-media>{{ files.length }}</div>' },
         ReviewMessage: true,
-        HIcon: true
+        UiIcon: true
       },
       mocks: { tt }
     }

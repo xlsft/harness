@@ -49,20 +49,20 @@ const when = (at: string) => new Date(at).toLocaleString()
       <h3 class="m-0 flex-1 text-[13px] font-semibold text-strong">
         {{ tt('Audit log') }}
       </h3>
-      <HBtn
+      <UiButton
         size="sm"
         :aria-expanded="open"
         @click="open = !open"
       >
         {{ open ? tt('Hide') : tt('Show') }}
-      </HBtn>
+      </UiButton>
     </div>
     <p class="m-0 mb-2 text-[12px] text-muted">
       {{ tt('Calls through the server, local server starts and sign-ins, for everyone. No secrets, no tool arguments. Servers added on a device are not in it: they never reach the server.') }}
     </p>
     <template v-if="open">
       <div class="mb-2 flex items-center gap-2">
-        <HSelect
+        <UiSelect
           v-model="action"
           :options="actions"
           :aria-label="tt('Filter by action')"
@@ -139,7 +139,7 @@ const when = (at: string) => new Date(at).toLocaleString()
           </tr>
         </tbody>
       </table>
-      <HBtn
+      <UiButton
         v-if="cursor"
         size="sm"
         class="mt-2 self-start"
@@ -147,7 +147,7 @@ const when = (at: string) => new Date(at).toLocaleString()
         @click="load(true)"
       >
         {{ tt('More') }}
-      </HBtn>
+      </UiButton>
     </template>
   </section>
 </template>

@@ -108,13 +108,13 @@ const input = 'h-8 min-w-0 border border-accented bg-default px-2.5 text-[12.5px
       <h3 class="m-0 flex-1 text-[13px] font-semibold text-strong">
         {{ tt('On this computer') }}
       </h3>
-      <HBtn
+      <UiButton
         size="sm"
         :disabled="refreshing || state.disabledByPolicy"
         @click="load(true)"
       >
         {{ refreshing ? tt('Looking…') : tt('Look again') }}
-      </HBtn>
+      </UiButton>
     </div>
     <p class="m-0 mb-3 text-[12px] text-muted">
       {{ tt('Model servers running on this machine, called directly by this computer. Free, offline, and never synced to your other devices.') }}
@@ -126,7 +126,7 @@ const input = 'h-8 min-w-0 border border-accented bg-default px-2.5 text-[12.5px
       class="m-0 mb-3 flex items-start gap-2 border border-bad px-3 py-2 text-[12px] text-bad"
     >
       <span class="flex-1">{{ error }}</span>
-      <HIconBtn
+      <UiIconButton
         icon="x"
         :label="tt('Dismiss')"
         :size="26"
@@ -178,15 +178,15 @@ const input = 'h-8 min-w-0 border border-accented bg-default px-2.5 text-[12.5px
               · {{ p.error }}
             </template></span>
           </span>
-          <HBtn
+          <UiButton
             v-if="!p.builtin"
             size="sm"
             tone="danger"
             @click="remove(p)"
           >
             {{ tt('Remove') }}
-          </HBtn>
-          <HToggle
+          </UiButton>
+          <UiToggle
             :model-value="p.enabled"
             :label="tt('Use {0}', [p.name])"
             @update:model-value="toggle(p)"
@@ -206,14 +206,14 @@ const input = 'h-8 min-w-0 border border-accented bg-default px-2.5 text-[12.5px
               <span class="truncate text-strong">{{ m.displayName || m.name }}</span>
               <span class="truncate text-[11.5px] text-muted">{{ details(m) }}</span>
             </span>
-            <HBtn
+            <UiButton
               v-if="p.kind === 'ollama'"
               size="sm"
               tone="danger"
               @click="deleteModel(p, m)"
             >
               {{ tt('Delete') }}
-            </HBtn>
+            </UiButton>
           </li>
         </ul>
 
@@ -243,13 +243,13 @@ const input = 'h-8 min-w-0 border border-accented bg-default px-2.5 text-[12.5px
               spellcheck="false"
               :class="[input, 'flex-1']"
             >
-            <HBtn
+            <UiButton
               size="md"
               type="submit"
               :disabled="!pullName.trim()"
             >
               {{ tt('Pull') }}
-            </HBtn>
+            </UiButton>
           </template>
         </form>
       </div>
@@ -268,16 +268,16 @@ const input = 'h-8 min-w-0 border border-accented bg-default px-2.5 text-[12.5px
             <span class="text-[12.5px] text-strong">{{ tt('Custom endpoint') }}</span>
             <span class="truncate text-[11.5px] text-muted">{{ tt('Any OpenAI-compatible server, on this machine or your network.') }}</span>
           </span>
-          <HBtn
+          <UiButton
             v-if="!adding"
             size="sm"
             @click="adding = true"
           >
-            <HIcon
+            <UiIcon
               name="plus"
               :size="12"
             />{{ tt('Add') }}
-          </HBtn>
+          </UiButton>
         </div>
         <form
           v-if="adding"
@@ -309,20 +309,20 @@ const input = 'h-8 min-w-0 border border-accented bg-default px-2.5 text-[12.5px
             :class="input"
           >
           <div class="flex justify-end gap-2">
-            <HBtn
+            <UiButton
               size="md"
               @click="adding = false"
             >
               {{ tt('Cancel') }}
-            </HBtn>
-            <HBtn
+            </UiButton>
+            <UiButton
               size="md"
               variant="primary"
               type="submit"
               :disabled="!/^https?:\/\/.+/.test(draft.baseUrl.trim())"
             >
               {{ tt('Add') }}
-            </HBtn>
+            </UiButton>
           </div>
         </form>
       </div>

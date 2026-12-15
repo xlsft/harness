@@ -174,16 +174,16 @@ async function remove() {
   <PageShell :title="tt('Knowledge')">
     <div class="flex flex-wrap items-center gap-2">
       <span class="flex-1" />
-      <HBtn
+      <UiButton
         size="md"
         variant="primary"
         @click="newDocument"
       >
-        <HIcon
+        <UiIcon
           name="plus"
           :size="12"
         />{{ tt('Add a document') }}
-      </HBtn>
+      </UiButton>
     </div>
     <p class="m-0 text-[12.5px] text-muted">
       {{ tt('Agents search all of these with KnowledgeSearch, as reference material rather than instructions. Documents from a tracker are read live and never copied here. What is yours stays visible to you alone.') }}
@@ -230,7 +230,7 @@ async function remove() {
         <template v-if="writableScopes.length > 1">
           <span>{{ tt('Visible to') }}</span>
           <div class="w-[150px] shrink-0">
-            <HSelect
+            <UiSelect
               :model-value="String(editing.scope)"
               :options="[{ value: String(Scope.USER), label: tt('Only you') }, { value: String(Scope.ORG), label: tt('Everyone') }]"
               :aria-label="tt('Visible to')"
@@ -261,7 +261,7 @@ async function remove() {
         class="resize-y border border-line bg-transparent p-2.5 font-mono text-[12px] text-strong outline-none focus:border-accent"
       />
       <div class="flex items-center gap-2">
-        <HBtn
+        <UiButton
           v-if="editing.editable"
           size="md"
           variant="primary"
@@ -269,28 +269,28 @@ async function remove() {
           :disabled="saving"
         >
           {{ tt('Save') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="md"
           variant="ghost"
           @click="editing = null"
         >
           {{ editing.editable ? tt('Cancel') : tt('Close') }}
-        </HBtn>
+        </UiButton>
         <span class="flex-1" />
-        <HBtn
+        <UiButton
           v-if="editing.id && editing.editable"
           size="md"
           tone="danger"
           @click="remove"
         >
           {{ confirming ? tt('Delete for good') : tt('Delete') }}
-        </HBtn>
+        </UiButton>
       </div>
     </form>
 
     <label class="flex h-8 items-center gap-2 border border-line px-2.5 text-muted focus-within:border-accent">
-      <HIcon
+      <UiIcon
         name="search"
         :size="13"
       />
@@ -395,7 +395,7 @@ async function remove() {
             class="flex min-w-0 flex-1 items-center gap-3 py-2.5 text-left"
             @click="openDocument(d.id)"
           >
-            <HIcon
+            <UiIcon
               name="page"
               class="shrink-0 text-muted"
             />
@@ -406,7 +406,7 @@ async function remove() {
             >{{ formatSize(d.size) }}</span>
             <span class="w-[90px] shrink-0 text-[11.5px] text-muted">{{ timeAgo(d.updatedAt) }}</span>
           </button>
-          <HBtn
+          <UiButton
             v-if="d.hasChildren"
             size="sm"
             variant="ghost"
@@ -414,7 +414,7 @@ async function remove() {
             @click="openChildren(d)"
           >
             {{ tt('Inside') }}
-          </HBtn>
+          </UiButton>
         </div>
         <p
           v-if="hasMore"

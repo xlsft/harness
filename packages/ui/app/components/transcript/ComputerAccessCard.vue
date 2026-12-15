@@ -51,7 +51,7 @@ const desktop = isDesktop()
     class="border border-accent bg-surface"
   >
     <div class="flex items-center gap-[9px] border-b border-default px-3 py-2 text-[12.5px]">
-      <HIcon
+      <UiIcon
         name="monitor"
         class="text-accent"
       />
@@ -114,21 +114,21 @@ const desktop = isDesktop()
         v-else
         class="flex flex-wrap gap-2"
       >
-        <HBtn
+        <UiButton
           variant="primary"
           size="lg"
           :disabled="sending || chosen.size === 0"
           @click="answer([...chosen])"
         >
           {{ tt('Allow {0}', [chosen.size === item.apps.length ? '' : 'selected']) }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="lg"
           :disabled="sending"
           @click="answer([])"
         >
           {{ tt('Deny') }}
-        </HBtn>
+        </UiButton>
       </div>
     </div>
   </div>
@@ -136,7 +136,7 @@ const desktop = isDesktop()
     v-else
     class="flex items-center gap-[9px] text-[12px] text-muted"
   >
-    <HIcon
+    <UiIcon
       name="monitor"
       :size="14"
       :class="item.approved.length ? 'text-ok' : 'text-bad'"

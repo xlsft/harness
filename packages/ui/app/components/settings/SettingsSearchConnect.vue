@@ -66,7 +66,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
         v-if="canManageGlobal"
         class="flex items-center gap-2 text-[11.5px] text-muted"
       >
-        <HToggle
+        <UiToggle
           v-model="shared"
           :label="tt('Share with everyone on this server')"
         />{{ tt('Share with everyone on this server') }}
@@ -75,7 +75,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
         v-if="canManageGlobal && shared && custom"
         class="flex items-center gap-2 text-[11.5px] text-muted"
       >
-        <HToggle
+        <UiToggle
           v-model="privateNetwork"
           :label="tt('Allow private network addresses')"
         />{{ tt('Private network') }}
@@ -85,22 +85,22 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
         class="text-[11.5px] text-muted"
       >{{ tt('Only you will see and use it{0}.', [reachesNetwork ? '; it must be reachable from the internet' : '']) }}</span>
       <span class="flex-1" />
-      <HBtn
+      <UiButton
         size="md"
         variant="ghost"
         tone="muted"
         @click="emit('cancel')"
       >
         {{ tt('Cancel') }}
-      </HBtn>
-      <HBtn
+      </UiButton>
+      <UiButton
         size="md"
         variant="primary"
         type="submit"
         :disabled="busy || !ready"
       >
         {{ busy ? tt('Connecting…') : tt('Connect') }}
-      </HBtn>
+      </UiButton>
     </div>
   </form>
 </template>

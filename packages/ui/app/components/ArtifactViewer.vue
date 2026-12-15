@@ -149,7 +149,7 @@ const remove = () => act(async () => {
         class="flex size-6 shrink-0 items-center justify-center"
         :style="{ background: view.tint, color: view.color }"
       >
-        <HIcon
+        <UiIcon
           :name="view.icon"
           :size="14"
         />
@@ -164,20 +164,20 @@ const remove = () => act(async () => {
           :aria-label="tt('Title')"
           class="min-w-0 flex-1 border border-line bg-transparent px-2 py-0.5 text-[13px] text-strong outline-none focus:border-accent"
         >
-        <HBtn
+        <UiButton
           size="sm"
           variant="primary"
           type="submit"
         >
           {{ tt('Save') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="sm"
           variant="ghost"
           @click="renaming = false"
         >
           {{ tt('Cancel') }}
-        </HBtn>
+        </UiButton>
       </form>
       <span
         v-else
@@ -189,7 +189,7 @@ const remove = () => act(async () => {
           class="ml-1 text-[11.5px] text-muted"
         >{{ tt('by {0}', [artifact.ownerName || 'someone else']) }}</span>
       </span>
-      <HSelect
+      <UiSelect
         v-if="versions.length > 1"
         v-model="shownVersion"
         class="w-[150px]"
@@ -197,13 +197,13 @@ const remove = () => act(async () => {
         :aria-label="tt('Version')"
       />
       <template v-if="artifact?.mine && !renaming">
-        <HBtn
+        <UiButton
           size="sm"
           @click="startRename"
         >
           {{ tt('Rename') }}
-        </HBtn>
-        <HSelect
+        </UiButton>
+        <UiSelect
           v-model="access"
           class="w-[150px]"
           :options="ACCESS_OPTIONS"
@@ -213,35 +213,35 @@ const remove = () => act(async () => {
           v-if="artifact.visibility === ArtifactVisibility.PUBLIC"
           class="flex items-center gap-1.5 text-[12px] text-toned"
         >
-          <HToggle
+          <UiToggle
             :model-value="artifact.indexable"
             :label="tt('Let search engines index the public page')"
             @update:model-value="toggleIndexable"
           />
           {{ tt('Indexed') }}
         </label>
-        <HBtn
+        <UiButton
           size="sm"
           @click="copyShareLink"
         >
           {{ tt('Copy link') }}
-        </HBtn>
+        </UiButton>
       </template>
-      <HBtn
+      <UiButton
         v-if="artifact"
         size="sm"
         @click="download"
       >
         {{ tt('Download') }}
-      </HBtn>
-      <HBtn
+      </UiButton>
+      <UiButton
         v-if="artifact?.mine"
         size="sm"
         tone="danger"
         @click="remove"
       >
         {{ confirming ? tt('Delete for good') : tt('Delete') }}
-      </HBtn>
+      </UiButton>
     </div>
 
     <p

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { avatarColor } from '~~/modules/ui/utils/avatarColor'
 // Settings > Account: who you are (avatar, name, handle, role, how you sign in), your password (local accounts),
 // the devices signed in to your account, and signing out of this computer (desktop).
 import { AVATAR_MAX_BYTES, AVATAR_MAX_SIDE, AVATAR_TYPES, avatarUrl, type AccountDevice } from '~/lib/account/types'
@@ -189,7 +190,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2.5 text-[12.5px]
         :style="{ background: avatarColor(profile?.username || profile?.name || store.userEmail || '') }"
       >{{ initial }}</span>
       <span class="absolute inset-0 hidden items-center justify-center bg-ground/60 text-strong group-hover:flex">
-        <HIcon
+        <UiIcon
           :name="busy ? 'loading' : 'upload'"
           :spin="busy"
         />
@@ -219,20 +220,20 @@ const input = 'h-8 w-full border border-accented bg-default px-2.5 text-[12.5px]
           @keydown.enter="saveName"
           @keydown.esc.stop="editing = false"
         >
-        <HBtn
+        <UiButton
           variant="primary"
           size="md"
           @click="saveName"
         >
           {{ tt('Save') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="md"
           tone="muted"
           @click="editing = false"
         >
           {{ tt('Cancel') }}
-        </HBtn>
+        </UiButton>
       </div>
       <div
         v-else
@@ -246,7 +247,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2.5 text-[12.5px]
           class="text-muted hover:text-strong"
           @click="editName"
         >
-          <HIcon
+          <UiIcon
             name="edit"
             :size="13"
           />
@@ -265,14 +266,14 @@ const input = 'h-8 w-full border border-accented bg-default px-2.5 text-[12.5px]
           v-if="ldap"
           class="border border-line px-1.5 text-muted"
         >{{ tt('Directory account') }}</span>
-        <HGroupChip
+        <UiGroupChip
           v-for="g in profile?.groups ?? []"
           :key="g"
           :name="g"
         />
       </span>
     </div>
-    <HBtn
+    <UiButton
       v-if="profile?.image"
       size="md"
       tone="muted"
@@ -280,7 +281,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2.5 text-[12.5px]
       @click="removeAvatar"
     >
       {{ tt('Remove picture') }}
-    </HBtn>
+    </UiButton>
   </div>
   <div class="set-row">
     <div class="set-label">
@@ -353,14 +354,14 @@ const input = 'h-8 w-full border border-accented bg-default px-2.5 text-[12.5px]
           v-if="pwError || mismatch"
           class="text-[12px] text-bad"
         >{{ mismatch ? tt('The passwords differ.') : pwError }}</span>
-        <HBtn
+        <UiButton
           type="submit"
           variant="primary"
           size="md"
           :disabled="!pwReady || pwBusy"
         >
           {{ tt('Change password') }}
-        </HBtn>
+        </UiButton>
       </div>
     </form>
   </template>
@@ -382,7 +383,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2.5 text-[12.5px]
     :key="d.id"
     class="set-row !items-center"
   >
-    <HIcon
+    <UiIcon
       name="monitor"
       class="mt-px shrink-0 text-muted"
     />

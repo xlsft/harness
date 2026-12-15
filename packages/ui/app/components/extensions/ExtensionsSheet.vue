@@ -58,7 +58,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
             class="flex size-7 shrink-0 cursor-pointer items-center justify-center text-muted hover:text-strong"
             @click="close"
           >
-            <HIcon
+            <UiIcon
               name="close"
               :size="14"
             />

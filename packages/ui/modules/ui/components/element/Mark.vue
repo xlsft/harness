@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The harness mark, assembling once and then flashing along its rails (docs/assets/logo-animated.svg), in the
-// theme's accent colour.
 withDefaults(defineProps<{ width?: number }>(), { width: 72 })
 </script>
 

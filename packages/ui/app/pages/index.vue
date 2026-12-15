@@ -121,7 +121,7 @@ useSlashActions()
       </SplitterPanel>
 
       <template v-if="session && tree && wide">
-        <HSplitHandle dir="row" />
+        <UiSplitHandle dir="row" />
         <SplitterPanel
           id="panes"
           :order="1"

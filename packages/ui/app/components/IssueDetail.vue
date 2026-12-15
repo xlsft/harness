@@ -123,13 +123,13 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
         {{ tt('Open in the tracker') }}
       </button>
       <span class="flex-1" />
-      <HBtn
+      <UiButton
         size="sm"
         variant="ghost"
         @click="emit('close')"
       >
         {{ tt('Close') }}
-      </HBtn>
+      </UiButton>
     </div>
     <p
       v-if="error"
@@ -159,17 +159,17 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
         :class="outputNote(card).bad ? 'text-bad' : 'text-muted'"
       >
         {{ outputNote(card).text }}
-        <HBtn
+        <UiButton
           v-if="card.output?.status === CardOutputStatus.FAILED"
           size="sm"
           @click="act(() => api()!.retryOutput(card!.id))"
         >
           {{ tt('Retry') }}
-        </HBtn>
+        </UiButton>
       </p>
       <div class="flex flex-wrap items-center gap-2 text-[12px] text-toned">
         <div class="w-[150px] shrink-0">
-          <HSelect
+          <UiSelect
             :model-value="card.stageId"
             :options="stageOptions"
             :aria-label="tt('Stage')"
@@ -178,7 +178,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
           />
         </div>
         <div class="w-[110px] shrink-0">
-          <HSelect
+          <UiSelect
             :model-value="String(card.priority)"
             :options="priorityOptions"
             :aria-label="tt('Priority')"
@@ -267,13 +267,13 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
       </p>
 
       <div class="flex flex-wrap items-center gap-2 text-[12px] text-muted">
-        <HBtn
+        <UiButton
           size="sm"
           variant="primary"
           @click="startSession"
         >
           {{ tt('Start a session') }}
-        </HBtn>
+        </UiButton>
         <span v-if="card.branch">{{ tt('Branch {0}', [card.branch]) }}</span>
         <button
           v-for="(s, i) in card.sessionIds"
@@ -322,7 +322,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
           @submit.prevent="addRelation"
         >
           <div class="w-[120px] shrink-0">
-            <HSelect
+            <UiSelect
               v-model="relKind"
               :options="relationOptions"
               :aria-label="tt('Relation')"
@@ -334,12 +334,12 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             :aria-label="tt('Other issue')"
             :class="[inputClass, 'min-w-0 flex-1']"
           >
-          <HBtn
+          <UiButton
             size="sm"
             type="submit"
           >
             {{ tt('Add') }}
-          </HBtn>
+          </UiButton>
         </form>
       </div>
 
@@ -377,14 +377,14 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             rows="2"
             class="resize-y border border-line bg-transparent p-2 text-[12.5px] text-strong outline-none focus:border-accent"
           />
-          <HBtn
+          <UiButton
             size="sm"
             type="submit"
             class="self-start"
             :disabled="!comment.trim()"
           >
             {{ tt('Comment') }}
-          </HBtn>
+          </UiButton>
         </form>
       </div>
 
@@ -401,7 +401,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
         </p>
       </details>
 
-      <HBtn
+      <UiButton
         v-if="canEdit"
         size="sm"
         tone="danger"
@@ -409,7 +409,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
         @click="remove"
       >
         {{ confirming ? tt('Delete for good') : tt('Delete') }}
-      </HBtn>
+      </UiButton>
     </template>
   </aside>
 </template>

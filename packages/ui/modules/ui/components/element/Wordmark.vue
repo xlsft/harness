@@ -1,5 +1,4 @@
 <template>
-  <!-- The harness wordmark (docs/assets/logo-full-dark.svg); the letters follow the text colour. -->
   <svg
     viewBox="0 0 1615 155"
     role="img"

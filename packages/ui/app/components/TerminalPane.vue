@@ -166,7 +166,7 @@ async function copy(text: string) {
           @select="selected = t.info.id"
           @close="closeTab(t.info.id)"
         >
-          <HIcon
+          <UiIcon
             name="term"
             :size="13"
           />{{ title(t) }}<span
@@ -186,7 +186,7 @@ async function copy(text: string) {
           class="flex w-9 items-center justify-center rounded-none border-x border-line text-muted hover:text-strong"
           @click="create()"
         >
-          <HIcon name="plus" />
+          <UiIcon name="plus" />
         </button>
       </div>
       <span class="flex-1" />
@@ -219,12 +219,12 @@ async function copy(text: string) {
       class="m-0 flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center text-[12.5px] text-muted"
     >
       <span class="text-bad">{{ error }}</span>
-      <HBtn
+      <UiButton
         size="md"
         @click="create()"
       >
         {{ tt('Try again') }}
-      </HBtn>
+      </UiButton>
     </p>
     <div
       v-else

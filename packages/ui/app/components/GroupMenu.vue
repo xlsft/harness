@@ -59,7 +59,7 @@ const pick = (projectId: string) => run(() => emit('bind', projectId))
       :class="open ? 'flex bg-hover text-strong' : 'hidden group-hover/head:flex'"
       @click.stop.prevent
     >
-      <HIcon
+      <UiIcon
         name="more"
         :size="13"
       />

@@ -39,12 +39,12 @@ async function loadMore(cursor: string, key: string) {
       class="m-0 flex items-center gap-2 border border-l-2 border-default border-l-warn px-2.5 py-1.5 text-[12.5px] text-toned"
     >
       <span class="flex-1">{{ tt('{0} What you see is what was saved.', [data.registryProblem]) }}</span>
-      <HBtn
+      <UiButton
         size="xs"
         @click="emit('refresh')"
       >
         {{ tt('Try again') }}
-      </HBtn>
+      </UiButton>
     </p>
     <p
       v-if="data?.externalProblem"
@@ -63,16 +63,16 @@ async function loadMore(cursor: string, key: string) {
       v-if="category || section"
       class="flex items-center gap-2 text-[12.5px]"
     >
-      <HBtn
+      <UiButton
         size="xs"
         @click="emit('category', ''); emit('section', '')"
       >
-        <HIcon
+        <UiIcon
           name="arrow-left"
           :size="11"
         />
         {{ tt('All') }}
-      </HBtn>
+      </UiButton>
       <span
         v-if="category"
         class="text-toned"
@@ -95,13 +95,13 @@ async function loadMore(cursor: string, key: string) {
           {{ data.featured.description }}
         </p>
       </div>
-      <HBtn
+      <UiButton
         variant="primary"
         size="md"
         @click="emit('add', data.featured)"
       >
         {{ tt('Add') }}
-      </HBtn>
+      </UiButton>
     </section>
 
     <section
@@ -130,7 +130,7 @@ async function loadMore(cursor: string, key: string) {
           @click="emit('section', s.key)"
         >
           {{ tt('Show all') }}
-          <HIcon
+          <UiIcon
             name="arrow-right"
             :size="12"
           />
@@ -149,13 +149,13 @@ async function loadMore(cursor: string, key: string) {
         v-if="section && s.nextCursor"
         class="flex justify-center"
       >
-        <HBtn
+        <UiButton
           size="sm"
           :disabled="more === s.key"
           @click="loadMore(s.nextCursor, s.key)"
         >
           {{ tt('Show more') }}
-        </HBtn>
+        </UiButton>
       </div>
     </section>
 
@@ -176,7 +176,7 @@ async function loadMore(cursor: string, key: string) {
           @click="allCategories = !allCategories"
         >
           {{ allCategories ? tt('Show fewer') : tt('Show all {0}', [data.categories.length]) }}
-          <HIcon
+          <UiIcon
             :name="allCategories ? 'up' : 'down'"
             :size="12"
           />
@@ -202,7 +202,7 @@ async function loadMore(cursor: string, key: string) {
     >
       {{ query || category ? tt('Nothing matches.') : tt('Nothing to show here yet. Add a marketplace to see what it offers.') }}
     </p>
-    <HLoader
+    <UiLoader
       v-if="loading"
       class="text-muted"
     />

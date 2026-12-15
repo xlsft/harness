@@ -201,7 +201,7 @@ function ago(iso: string) {
 
   <div class="mb-4 flex flex-wrap items-center gap-2">
     <div class="w-[170px]">
-      <HSelect
+      <UiSelect
         v-model="range"
         :options="RANGES"
         :aria-label="tt('Range')"
@@ -211,22 +211,22 @@ function ago(iso: string) {
       v-if="isAdmin"
       class="w-[200px]"
     >
-      <HSelect
+      <UiSelect
         v-model="scope"
         :options="scopes"
         :aria-label="tt('Whose usage')"
       />
     </div>
-    <HBtn
+    <UiButton
       size="sm"
       :disabled="exporting"
       @click="exportCsv"
     >
-      <HIcon
+      <UiIcon
         name="download"
         :size="12"
       />{{ tt('Export CSV') }}
-    </HBtn>
+    </UiButton>
     <div
       v-if="anyCost"
       role="radiogroup"
@@ -246,7 +246,7 @@ function ago(iso: string) {
         {{ m === 'tokens' ? tt('Tokens') : tt('Cost') }}
       </button>
     </div>
-    <HIcon
+    <UiIcon
       v-if="loading"
       name="loading"
       spin

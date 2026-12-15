@@ -39,7 +39,7 @@ const emit = defineEmits<{ select: [], close: [] }>()
       :class="selected ? 'text-muted' : 'text-transparent group-hover:text-muted'"
       @click.stop="emit('close')"
     >
-      <HIcon
+      <UiIcon
         name="close"
         :size="11"
       />

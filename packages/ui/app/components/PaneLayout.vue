@@ -38,7 +38,7 @@ function share(n: LayoutNode): number {
       v-for="(child, i) in node.children"
       :key="nodeKey(child)"
     >
-      <HSplitHandle
+      <UiSplitHandle
         v-if="i > 0"
         :dir="node.dir"
       />

@@ -66,7 +66,7 @@ async function download() {
 <template>
   <div class="border border-default bg-surface">
     <div class="flex h-9 items-center gap-1 border-b border-default pr-1.5 pl-3 text-[12px] text-muted">
-      <HIcon
+      <UiIcon
         name="design"
         :size="13"
         class="mr-1"
@@ -83,7 +83,7 @@ async function download() {
           :disabled="index === 0"
           @click="index--"
         >
-          <HIcon
+          <UiIcon
             name="arrow-left"
             :size="12"
           />
@@ -96,20 +96,20 @@ async function download() {
           :disabled="index === versions.length - 1"
           @click="index++"
         >
-          <HIcon
+          <UiIcon
             name="arrow-right"
             :size="12"
           />
         </button>
       </span>
-      <HIconBtn
+      <UiIconButton
         icon="reload"
         :label="tt('Replay')"
         :size="26"
         :icon-size="13"
         @click="replay"
       />
-      <HIconBtn
+      <UiIconButton
         icon="full"
         :label="tt('Open in side pane')"
         :size="26"
@@ -120,7 +120,7 @@ async function download() {
         v-model:open="menu"
         :content="{ side: 'bottom', align: 'end', sideOffset: 4 }"
       >
-        <HIconBtn
+        <UiIconButton
           icon="more"
           :label="tt('More')"
           :size="26"
@@ -159,7 +159,7 @@ async function download() {
       v-if="drawing"
       class="flex h-[120px] items-center justify-center gap-2 text-[12px] text-muted"
     >
-      <HIcon
+      <UiIcon
         name="loading"
         :size="13"
         spin

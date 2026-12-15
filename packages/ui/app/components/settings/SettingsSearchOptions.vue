@@ -45,7 +45,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
       class="flex flex-col gap-1 text-[11.5px] text-muted"
     >
       {{ o.label }}
-      <HSelect
+      <UiSelect
         v-if="o.kind === 'select'"
         :model-value="values[o.name] || DEFAULT"
         :aria-label="`${name}: ${o.label}`"

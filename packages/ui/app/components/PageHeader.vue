@@ -17,7 +17,7 @@ const desktop = isDesktop()
   >
     <!-- The column comes back on click. On a narrow web tab the sidebar is a slide-over, opened by Sessions, so
          showing this one there would be a button that does nothing. -->
-    <HIconBtn
+    <UiIconButton
       v-if="collapsed"
       icon="sidebar"
       :label="tt('Show sidebar')"
@@ -25,7 +25,7 @@ const desktop = isDesktop()
       :class="desktop ? '' : 'max-lg:hidden'"
       @click="collapsed = false"
     />
-    <HIconBtn
+    <UiIconButton
       v-if="!desktop"
       icon="sidebar"
       :label="tt('Sessions')"

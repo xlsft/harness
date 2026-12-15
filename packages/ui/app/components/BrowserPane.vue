@@ -333,7 +333,7 @@ async function copyUrl() {
           @select="conn?.switchTab(t.id)"
           @close="conn?.closeTab(t.id)"
         >
-          <HIcon
+          <UiIcon
             v-if="t.loading"
             name="loading"
             spin
@@ -359,7 +359,7 @@ async function copyUrl() {
           class="flex w-9 shrink-0 items-center justify-center rounded-none border-r border-line text-muted hover:text-strong"
           @click="conn?.newTab()"
         >
-          <HIcon name="plus" />
+          <UiIcon name="plus" />
         </button>
       </div>
       <span class="flex-1" />
@@ -401,7 +401,7 @@ async function copyUrl() {
         @click="tab?.loading ? conn?.stop() : conn?.reload()"
       />
       <label class="flex h-[30px] min-w-0 flex-1 items-center gap-2 border border-line bg-surface px-2.5 focus-within:border-accent">
-        <HIcon
+        <UiIcon
           name="globe"
           :size="13"
           class="text-muted"
@@ -448,24 +448,24 @@ async function copyUrl() {
       class="flex shrink-0 items-center gap-[9px] border-b border-line bg-surface px-3 py-1.5 text-[12px] text-muted"
       role="status"
     >
-      <HIcon
+      <UiIcon
         name="globe"
         :size="14"
         class="shrink-0 text-warn"
       />
       <span class="min-w-0 flex-1 truncate">{{ tt('In your own Chrome, with your sign-ins. The agent reaches only sites you allow.') }}</span>
-      <HBtn @click="switchChrome(false)">
+      <UiButton @click="switchChrome(false)">
         {{ tt('Back to its own browser') }}
-      </HBtn>
+      </UiButton>
     </div>
     <div
       v-else-if="chromeAvailable && !remote"
       class="flex shrink-0 items-center gap-[9px] border-b border-line px-3 py-1 text-[12px] text-muted"
     >
       <span class="min-w-0 flex-1 truncate">{{ tt('Chrome is running with remote debugging on.') }}</span>
-      <HBtn @click="switchChrome(true)">
+      <UiButton @click="switchChrome(true)">
         {{ tt('Use my Chrome') }}
-      </HBtn>
+      </UiButton>
     </div>
     <p
       v-if="state?.lastRecording && !recording"
@@ -480,7 +480,7 @@ async function copyUrl() {
       v-if="acting || takenOver"
       class="flex shrink-0 items-center gap-[9px] border-b border-line bg-surface px-3 py-1.5 text-[12px] text-muted"
     >
-      <HIcon
+      <UiIcon
         name="ai"
         :size="14"
         class="shrink-0 text-accent"
@@ -491,16 +491,16 @@ async function copyUrl() {
         class="min-w-0 truncate"
       >{{ tt('· step {0} · {1}', [action.step, action.label]) }}</span>
       <span class="flex-1" />
-      <HBtn @click="conn?.takeover(!takenOver)">
+      <UiButton @click="conn?.takeover(!takenOver)">
         {{ takenOver ? tt('Hand back') : tt('Take over') }}
-      </HBtn>
-      <HBtn
+      </UiButton>
+      <UiButton
         v-if="!takenOver"
         tone="danger"
         @click="store.interrupt(session.meta.id)"
       >
         {{ tt('Stop') }}
-      </HBtn>
+      </UiButton>
     </div>
 
     <div
@@ -529,9 +529,9 @@ async function copyUrl() {
       class="m-0 flex shrink-0 items-center gap-2 border-b border-line px-3 py-1.5 text-[12px] text-bad"
     >
       <span class="min-w-0 flex-1 truncate">{{ error }}</span>
-      <HBtn @click="start">
+      <UiButton @click="start">
         {{ tt('Try again') }}
-      </HBtn>
+      </UiButton>
     </p>
     <p
       v-else-if="link === 'reconnecting'"
@@ -583,7 +583,7 @@ async function copyUrl() {
         v-else-if="availability && !availability.available"
         class="absolute inset-0 flex flex-col items-center justify-center gap-2.5 p-6 text-center"
       >
-        <HIcon
+        <UiIcon
           name="globe"
           :size="30"
           class="text-muted"
@@ -599,20 +599,20 @@ async function copyUrl() {
             :style="{ width: `${Math.round(installing * 100)}%` }"
           /></span>{{ Math.round(installing * 100) }}%
         </span>
-        <HBtn
+        <UiButton
           v-else-if="availability.downloadable"
           size="md"
           variant="primary"
           @click="install"
         >
           {{ tt('Download Chrome for Testing {0}', [availability.downloadVersion]) }}
-        </HBtn>
+        </UiButton>
       </div>
       <div
         v-else-if="state && blank"
         class="absolute inset-0 flex flex-col items-center justify-center gap-2.5 p-6 text-center"
       >
-        <HIcon
+        <UiIcon
           name="globe"
           :size="30"
           class="text-muted"
@@ -626,7 +626,7 @@ async function copyUrl() {
         role="status"
         :aria-label="tt('Starting the browser')"
       >
-        <HMark :width="28" />
+        <UiMark :width="28" />
       </div>
     </div>
 

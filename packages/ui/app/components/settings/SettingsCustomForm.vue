@@ -73,7 +73,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
     <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
       <label class="flex flex-col gap-1 text-[11.5px] text-muted">
         {{ tt('Protocol') }}
-        <HSelect
+        <UiSelect
           v-model="form.type"
           :aria-label="tt('Protocol')"
           :options="protocols.map(t => ({ value: t.id, label: t.label }))"
@@ -129,7 +129,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
         v-if="provider?.keySet"
         class="flex items-center gap-2 text-[11.5px] text-muted"
       >
-        <HToggle
+        <UiToggle
           v-model="form.clearKey"
           :label="tt('Remove the key')"
         />{{ tt('Remove the key') }}
@@ -138,7 +138,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
         v-if="!provider && canManageGlobal && group === 'llm'"
         class="flex items-center gap-2 text-[11.5px] text-muted"
       >
-        <HToggle
+        <UiToggle
           v-model="form.shared"
           :label="tt('Share with everyone on this server')"
         />{{ tt('Share with everyone on this server') }}
@@ -147,28 +147,28 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
         v-if="canManageGlobal && (provider ? provider.scope === 'global' : global)"
         class="flex items-center gap-2 text-[11.5px] text-muted"
       >
-        <HToggle
+        <UiToggle
           v-model="form.allowPrivateNetwork"
           :label="tt('Allow private network')"
         />{{ tt('Allow private network') }}
       </label>
       <span class="flex-1" />
-      <HBtn
+      <UiButton
         size="md"
         variant="ghost"
         tone="muted"
         @click="emit('cancel')"
       >
         {{ tt('Cancel') }}
-      </HBtn>
-      <HBtn
+      </UiButton>
+      <UiButton
         size="md"
         variant="primary"
         type="submit"
         :disabled="busy || !form.baseUrl || !form.type"
       >
         {{ provider ? tt('Save') : tt('Add') }}
-      </HBtn>
+      </UiButton>
     </div>
   </form>
 </template>

@@ -28,7 +28,7 @@ defineEmits<{ pick: [option: MenuOption], hover: [index: number] }>()
         <span class="text-[11px] text-muted">{{ o.tag }}</span>
       </template>
       <template v-else>
-        <HIcon
+        <UiIcon
           :name="o.icon ?? 'file'"
           :size="14"
           :class="o.iconCls"
@@ -41,9 +41,9 @@ defineEmits<{ pick: [option: MenuOption], hover: [index: number] }>()
       v-if="kind === 'slash'"
       class="flex gap-3.5 border-t border-default px-2.5 py-[5px] text-[11px] text-muted"
     >
-      <span class="inline-flex items-center gap-1"><HKeys keys="arrowup arrowdown" />{{ tt('navigate') }}</span>
-      <span class="inline-flex items-center gap-1"><HKeys keys="enter" />{{ tt('select') }}</span>
-      <span class="inline-flex items-center gap-1"><HKeys keys="escape" />{{ tt('close') }}</span>
+      <span class="inline-flex items-center gap-1"><UiKeys keys="arrowup arrowdown" />{{ tt('navigate') }}</span>
+      <span class="inline-flex items-center gap-1"><UiKeys keys="enter" />{{ tt('select') }}</span>
+      <span class="inline-flex items-center gap-1"><UiKeys keys="escape" />{{ tt('close') }}</span>
     </div>
     <div
       v-if="!options.length"

@@ -109,7 +109,7 @@ function statusClass(h: ConfiguredHookVM) {
         <span>{{ tt('Run hooks') }}</span>
         <span class="set-desc">{{ tt('Saved to your account, so it applies on every machine, and to running sessions from their next hook. Hooks in an organization policy keep running.') }}</span>
       </div>
-      <HToggle
+      <UiToggle
         v-model="value"
         :label="tt('Run hooks')"
         :disabled="!loaded"
@@ -158,14 +158,14 @@ function statusClass(h: ConfiguredHookVM) {
         </div>
         <div class="flex shrink-0 items-center gap-2 text-[12px]">
           <span :class="statusClass(h)">{{ STATUS_LABEL[h.status] }}</span>
-          <HBtn
+          <UiButton
             v-if="h.status === 'needs_device_trust'"
             size="sm"
             :disabled="trusting === h.trustHash"
             @click="trust(h)"
           >
             {{ tt('Trust on this machine') }}
-          </HBtn>
+          </UiButton>
         </div>
       </li>
     </ul>

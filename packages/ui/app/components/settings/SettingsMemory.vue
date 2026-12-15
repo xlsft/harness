@@ -107,7 +107,7 @@ async function remove() {
       {{ error }}
     </p>
     <label class="mb-4 flex items-center gap-3 text-[13px] text-strong">
-      <HToggle
+      <UiToggle
         :model-value="enabled"
         :label="tt('Auto memory')"
         @update:model-value="setEnabled"
@@ -127,20 +127,20 @@ async function remove() {
     <template v-if="projects.length">
       <div class="mb-3 flex items-center gap-3 text-[12.5px] text-muted">
         <span>{{ tt('Project') }}</span>
-        <HSelect
+        <UiSelect
           v-model="projectKey"
           class="min-w-[260px] flex-1"
           :options="projectOptions"
           :aria-label="tt('Project')"
           @update:model-value="editing = null"
         />
-        <HBtn
+        <UiButton
           size="sm"
           :disabled="!project"
           @click="editing = { name: '', isNew: true, content: NEW_NOTE }; confirming = false"
         >
           {{ tt('New note') }}
-        </HBtn>
+        </UiButton>
       </div>
 
       <p
@@ -185,29 +185,29 @@ async function remove() {
           class="resize-y border border-line bg-transparent p-2 font-mono text-[12px] text-strong outline-none focus:border-accent"
         />
         <div class="flex items-center gap-2">
-          <HBtn
+          <UiButton
             size="md"
             variant="primary"
             type="submit"
           >
             {{ tt('Save') }}
-          </HBtn>
-          <HBtn
+          </UiButton>
+          <UiButton
             size="md"
             variant="ghost"
             @click="editing = null"
           >
             {{ tt('Cancel') }}
-          </HBtn>
+          </UiButton>
           <span class="flex-1" />
-          <HBtn
+          <UiButton
             v-if="!editing.isNew"
             size="md"
             tone="danger"
             @click="remove"
           >
             {{ confirming ? tt('Delete for good') : tt('Delete') }}
-          </HBtn>
+          </UiButton>
         </div>
       </form>
 

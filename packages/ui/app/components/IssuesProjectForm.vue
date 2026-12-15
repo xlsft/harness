@@ -150,7 +150,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
     >
       <span>{{ tt('Issues from') }}</span>
       <div class="w-[200px] shrink-0">
-        <HSelect
+        <UiSelect
           v-model="form.connection"
           :options="connectionOptions"
           :aria-label="tt('Issues from')"
@@ -160,7 +160,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
         v-if="form.connection"
         class="w-[220px] shrink-0"
       >
-        <HSelect
+        <UiSelect
           v-model="form.key"
           :options="keyOptions"
           :aria-label="tt('The provider\'s project')"
@@ -170,7 +170,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
         v-if="isAdmin"
         class="flex items-center gap-1.5"
       >
-        <HToggle
+        <UiToggle
           v-model="form.global"
           :label="tt('Global project')"
         />
@@ -253,7 +253,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
           <span class="w-[80px] text-muted">{{ subjectLabel(s) }}</span>
           <span class="min-w-0 flex-1 truncate">{{ shareName(s) }}</span>
           <div class="w-[120px] shrink-0">
-            <HSelect
+            <UiSelect
               :model-value="String(s.level)"
               :options="levelOptions"
               :aria-label="tt('Level')"
@@ -271,7 +271,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <div class="w-[110px] shrink-0">
-            <HSelect
+            <UiSelect
               v-model="newShare.subject"
               :options="SUBJECTS"
               :aria-label="tt('Share with')"
@@ -285,18 +285,18 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             :class="[inputClass, 'w-[180px]']"
           >
           <div class="w-[120px] shrink-0">
-            <HSelect
+            <UiSelect
               v-model="newShare.level"
               :options="levelOptions"
               :aria-label="tt('Level')"
             />
           </div>
-          <HBtn
+          <UiButton
             size="sm"
             @click="addShare"
           >
             {{ tt('Add') }}
-          </HBtn>
+          </UiButton>
         </div>
         <p class="m-0 text-[11.5px] text-muted">
           {{ tt('Sharing covers the project\'s shared boards. Issues on a personal board stay yours.') }}
@@ -305,30 +305,30 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
     </template>
 
     <div class="flex items-center gap-2">
-      <HBtn
+      <UiButton
         size="md"
         variant="primary"
         type="submit"
       >
         {{ project ? tt('Save') : tt('Create') }}
-      </HBtn>
-      <HBtn
+      </UiButton>
+      <UiButton
         size="md"
         variant="ghost"
         @click="emit('close')"
       >
         {{ tt('Close') }}
-      </HBtn>
+      </UiButton>
       <span class="text-[12px] text-muted">{{ saved }}</span>
       <span class="flex-1" />
-      <HBtn
+      <UiButton
         v-if="project && canManage"
         size="md"
         tone="danger"
         @click="remove"
       >
         {{ confirming ? tt('Delete with all its issues') : tt('Delete') }}
-      </HBtn>
+      </UiButton>
     </div>
   </form>
 </template>

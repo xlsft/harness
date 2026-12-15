@@ -81,14 +81,14 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             <template v-else>{{ tt('Not connected. Create a bot with @BotFather and paste its token. People link their chat with a code from Settings > Remote, and only private chats are served.') }}</template>
           </span>
         </span>
-        <HBtn
+        <UiButton
           v-if="app.configured"
           size="sm"
           tone="danger"
           @click="remove"
         >
           {{ tt('Remove') }}
-        </HBtn>
+        </UiButton>
       </div>
       <p
         v-if="app.lastError"
@@ -120,7 +120,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
         >
         <label class="flex flex-col gap-1 text-[12px]">
           <span class="text-muted">{{ tt('Updates') }}</span>
-          <HSelect
+          <UiSelect
             v-model="form.delivery"
             :options="deliveryOptions"
             :aria-label="tt('Updates')"
@@ -131,7 +131,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             <span>{{ tt('On') }}</span>
             <span class="set-desc">{{ tt('Off keeps the bot connected and answers people with a short notice.') }}</span>
           </span>
-          <HToggle
+          <UiToggle
             v-model="form.enabled"
             :label="tt('On')"
           />
@@ -142,14 +142,14 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             role="status"
             class="text-[12px] text-ok"
           >{{ tt('Saved') }}</span>
-          <HBtn
+          <UiButton
             size="md"
             variant="primary"
             type="submit"
             :disabled="busy"
           >
             {{ busy ? tt('Checking the token…') : tt('Save') }}
-          </HBtn>
+          </UiButton>
         </div>
       </form>
     </template>

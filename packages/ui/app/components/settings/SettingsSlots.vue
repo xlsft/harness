@@ -101,7 +101,7 @@ async function set(key: keyof ModelSlots, id: string) {
           v-if="editable"
           class="w-[300px] shrink-0 max-sm:w-full"
         >
-          <HSelect
+          <UiSelect
             :model-value="slots[row.key]"
             :options="optionsFor(row.key)"
             :aria-label="row.label"

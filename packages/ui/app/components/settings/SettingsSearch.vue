@@ -113,7 +113,7 @@ async function testBuiltin() {
       class="m-0 mb-3 flex items-start gap-2 border border-bad px-3 py-2 text-[12px] text-bad"
     >
       <span class="flex-1">{{ error }}</span>
-      <HIconBtn
+      <UiIconButton
         icon="x"
         :label="tt('Dismiss')"
         :size="26"
@@ -160,13 +160,13 @@ async function testBuiltin() {
           >
             {{ tt('Docs') }}
           </SettingsLink>
-          <HBtn
+          <UiButton
             size="sm"
             :disabled="testingBuiltin"
             @click="testBuiltin"
           >
             {{ testingBuiltin ? tt('Testing…') : tt('Test') }}
-          </HBtn>
+          </UiButton>
         </div>
         <SettingsSearchChoice
           :provider-id="builtin.id"
@@ -205,13 +205,13 @@ async function testBuiltin() {
           >
             {{ tt('Docs') }}
           </SettingsLink>
-          <HBtn
+          <UiButton
             v-if="canConnect(preset) && connecting !== preset.id"
             size="sm"
             @click="connecting = preset.id"
           >
             {{ tt('Connect') }}
-          </HBtn>
+          </UiButton>
         </div>
         <SettingsSearchConnect
           v-if="connecting === preset.id"
@@ -245,16 +245,16 @@ async function testBuiltin() {
             <span class="text-[12.5px] text-strong">{{ tt('Custom') }}</span>
             <span class="truncate text-[11.5px] text-muted">{{ tt('Any SearXNG-compatible instance: you set the name and URL.') }}</span>
           </span>
-          <HBtn
+          <UiButton
             v-if="!addingCustom"
             size="sm"
             @click="addingCustom = true"
           >
-            <HIcon
+            <UiIcon
               name="plus"
               :size="12"
             />{{ tt('Add custom') }}
-          </HBtn>
+          </UiButton>
         </div>
         <SettingsSearchConnect
           v-if="addingCustom"

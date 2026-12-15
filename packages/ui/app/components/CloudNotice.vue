@@ -22,7 +22,7 @@ const notice = computed(() => {
     role="status"
     class="flex items-center gap-2 border border-line bg-raised px-3 py-1.5 text-[12px] text-toned"
   >
-    <HIcon
+    <UiIcon
       :name="notice.busy ? 'loading' : 'globe'"
       :size="13"
       :spin="notice.busy"

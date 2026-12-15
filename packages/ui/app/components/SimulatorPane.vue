@@ -189,19 +189,19 @@ onBeforeUnmount(() => clearTimeout(flushTimer))
       v-if="!unavailable && devices.length"
       class="flex h-[44px] shrink-0 items-center gap-2 border-b border-line px-2"
     >
-      <HSelect
+      <UiSelect
         v-model="udid"
         :options="options"
         :aria-label="tt('Device')"
         class="min-w-0 flex-1"
       />
-      <HBtn
+      <UiButton
         v-if="!booted"
         :disabled="busy || !udid"
         @click="boot"
       >
         {{ busy ? tt('Booting…') : tt('Boot') }}
-      </HBtn>
+      </UiButton>
       <template v-else>
         <PaneBtn
           icon="dot"
@@ -213,12 +213,12 @@ onBeforeUnmount(() => clearTimeout(flushTimer))
           :label="tt('Lock')"
           @click="send({ kind: 'button', button: 'lock' })"
         />
-        <HBtn
+        <UiButton
           :disabled="busy"
           @click="shutdown"
         >
           {{ tt('Shut down') }}
-        </HBtn>
+        </UiButton>
       </template>
     </div>
     <p
@@ -233,7 +233,7 @@ onBeforeUnmount(() => clearTimeout(flushTimer))
         v-if="unavailable"
         class="max-w-[360px] text-center text-[12.5px] text-muted"
       >{{ unavailable }}</span>
-      <HLoader v-else-if="loading && !devices.length" />
+      <UiLoader v-else-if="loading && !devices.length" />
       <span
         v-else-if="!devices.length"
         class="text-center text-[12.5px] text-muted"
@@ -242,7 +242,7 @@ onBeforeUnmount(() => clearTimeout(flushTimer))
         v-else-if="!booted"
         class="text-center text-[12.5px] text-muted"
       >{{ tt('Boot the device to see its screen.') }}</span>
-      <HLoader v-else-if="!frame" />
+      <UiLoader v-else-if="!frame" />
       <div
         v-else
         tabindex="0"

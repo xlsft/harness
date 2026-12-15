@@ -51,7 +51,7 @@ const note = computed(() => {
     class="flex items-start gap-2.5 border bg-surface px-3 py-2.5 text-[12.5px]"
     :class="bad ? 'border-bad' : 'border-default'"
   >
-    <HIcon
+    <UiIcon
       :name="bad ? 'alert' : limit!.wrappedUp ? 'check' : 'clock'"
       :size="15"
       class="mt-px shrink-0"
@@ -86,7 +86,7 @@ const note = computed(() => {
         {{ tt('Continue the interrupted work when the limit returns') }}
       </label>
     </span>
-    <HIconBtn
+    <UiIconButton
       icon="close"
       :label="tt('Dismiss')"
       :size="26"

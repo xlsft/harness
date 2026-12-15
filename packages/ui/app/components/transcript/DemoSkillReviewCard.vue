@@ -49,7 +49,7 @@ const summary = computed(() => {
     class="border border-accent bg-surface"
   >
     <div class="flex items-center gap-[9px] border-b border-default px-3 py-2 text-[12.5px]">
-      <HIcon
+      <UiIcon
         name="page"
         class="text-accent"
       />
@@ -73,7 +73,7 @@ const summary = computed(() => {
         class="flex flex-wrap items-center gap-2"
       >
         <span class="text-muted">{{ tt('Save to') }}</span>
-        <HSelect
+        <UiSelect
           v-model="scope"
           :options="scopes"
           :aria-label="tt('Save to')"
@@ -105,21 +105,21 @@ const summary = computed(() => {
         v-else
         class="flex flex-wrap gap-2"
       >
-        <HBtn
+        <UiButton
           variant="primary"
           size="lg"
           :disabled="sending || !content.trim() || !scopes.length"
           @click="answer(true)"
         >
           {{ tt('Save skill') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="lg"
           :disabled="sending"
           @click="answer(false)"
         >
           {{ tt('Discard') }}
-        </HBtn>
+        </UiButton>
       </div>
     </div>
   </div>
@@ -127,7 +127,7 @@ const summary = computed(() => {
     v-else
     class="flex items-center gap-[9px] text-[12px] text-muted"
   >
-    <HIcon
+    <UiIcon
       name="page"
       :size="14"
       :class="item.state === 'saved' ? 'text-ok' : 'text-muted'"

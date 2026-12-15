@@ -60,20 +60,20 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
 <template>
   <div class="flex h-svh min-h-0 flex-col bg-default">
     <header class="flex h-12 shrink-0 items-center gap-3 border-b border-line px-5">
-      <HWordmark class="h-[18px] w-auto text-strong" />
+      <UiWordmark class="h-[18px] w-auto text-strong" />
       <span class="flex-1" />
       <template v-if="user">
         <span class="truncate text-[12px] text-muted">{{ user.email }}</span>
-        <HBtn
+        <UiButton
           size="sm"
           @click="signOut"
         >
           {{ tt('Sign out') }}
-        </HBtn>
+        </UiButton>
       </template>
     </header>
 
-    <HLoader v-if="checking" />
+    <UiLoader v-if="checking" />
 
     <div
       v-else
@@ -120,13 +120,13 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
                 :class="input"
               >
             </label>
-            <HBtn
+            <UiButton
               size="md"
               variant="primary"
               type="submit"
             >
               {{ tt('Connect') }}
-            </HBtn>
+            </UiButton>
           </form>
         </section>
 

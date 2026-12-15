@@ -16,7 +16,7 @@ async function jump(id: string) {
 
 <template>
   <div class="absolute top-3 right-3 z-10 flex flex-col items-end gap-1">
-    <HIconBtn
+    <UiIconButton
       icon="list"
       :label="tt('Chapters')"
       :size="28"

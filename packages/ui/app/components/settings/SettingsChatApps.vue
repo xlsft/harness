@@ -94,14 +94,14 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             <template v-else>{{ tt('Not connected') }}</template>
           </span>
         </span>
-        <HBtn
+        <UiButton
           v-if="app.configured"
           size="sm"
           tone="danger"
           @click="remove"
         >
           {{ tt('Remove') }}
-        </HBtn>
+        </UiButton>
       </div>
       <p
         v-if="app.lastError"
@@ -142,7 +142,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             <span>{{ tt('On') }}</span>
             <span class="set-desc">{{ tt('Off keeps the app connected and answers people with a short notice.') }}</span>
           </span>
-          <HToggle
+          <UiToggle
             v-model="form.enabled"
             :label="tt('On')"
           />
@@ -152,7 +152,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             <span>{{ tt('Link by email') }}</span>
             <span class="set-desc">{{ tt('A Slack user whose profile email matches an account from the directory, or with a verified email, is linked to it. Otherwise people link with a code from Settings > Remote.') }}</span>
           </span>
-          <HToggle
+          <UiToggle
             v-model="form.matchByEmail"
             :label="tt('Link by email')"
           />
@@ -163,14 +163,14 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             role="status"
             class="text-[12px] text-ok"
           >{{ tt('Saved') }}</span>
-          <HBtn
+          <UiButton
             size="md"
             variant="primary"
             type="submit"
             :disabled="busy"
           >
             {{ busy ? tt('Checking the token…') : tt('Save') }}
-          </HBtn>
+          </UiButton>
         </div>
       </form>
     </template>

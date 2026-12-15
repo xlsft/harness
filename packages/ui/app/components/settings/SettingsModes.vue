@@ -3,7 +3,7 @@
 // sessions start with ("default", kept in this browser with the other new-session defaults); admins also switch
 // modes on or off for everyone on the server (AdminService permission mode policy, enforced by every client).
 // A disabled mode is dimmed and cannot be the default; Ask can never be disabled. Everything saves at once.
-import type { IconName } from '~/utils/icons'
+import type { IconName } from '~~/modules/ui/utils/icons'
 import type { PermissionModeName } from '~/lib/session/types'
 
 const store = useSessionStore()
@@ -92,7 +92,7 @@ async function setAllowed(k: PermissionModeName, on: boolean) {
           aria-hidden="true"
           class="flex size-7 shrink-0 items-center justify-center border border-line text-[11px] bg-raised"
           :class="isOff(m.key) ? 'text-dimmed' : 'text-strong'"
-        ><HIcon
+        ><UiIcon
           :name="ICONS[m.key]"
           :size="14"
         /></span>
@@ -123,7 +123,7 @@ async function setAllowed(k: PermissionModeName, on: boolean) {
           <span
             class="flex size-3.5 items-center justify-center border"
             :class="defaultMode === m.key ? 'border-accent bg-accent' : 'border-accented'"
-          ><HIcon
+          ><UiIcon
             v-if="defaultMode === m.key"
             name="check"
             :size="10"
@@ -137,7 +137,7 @@ async function setAllowed(k: PermissionModeName, on: boolean) {
           :title="m.key === 'default' ? tt('Ask is always allowed') : undefined"
         >
           {{ tt('allowed') }}
-          <HToggle
+          <UiToggle
             :model-value="!isOff(m.key)"
             :disabled="m.key === 'default' || saving"
             :label="tt('Allow {0} mode for everyone', [m.label])"

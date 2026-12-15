@@ -97,31 +97,31 @@ const watched = computed(() => state.value?.apps.map(a => a.name).join(', ') ?? 
       <span class="text-strong">{{ tt('Recording a demo · {0} steps', [String(state!.steps)]) }}</span>
       <span class="truncate text-[11.5px] text-muted">{{ state!.lastStep || watched }}</span>
     </span>
-    <HKeys
+    <UiKeys
       v-if="state!.hotkey"
       :keys="hotkeyKeys(state!.hotkey)"
       :title="tt('Stops the recording from any app')"
     />
-    <HBtn
+    <UiButton
       :disabled="busy"
       @click="stop(true)"
     >
       {{ tt('Discard') }}
-    </HBtn>
-    <HBtn
+    </UiButton>
+    <UiButton
       variant="primary"
       :disabled="busy"
       @click="stop(false)"
     >
       {{ tt('Stop') }}
-    </HBtn>
+    </UiButton>
   </div>
   <div
     v-else-if="picking"
     class="border border-accent bg-surface text-[12.5px]"
   >
     <div class="flex items-center gap-[9px] border-b border-default px-3 py-2">
-      <HIcon
+      <UiIcon
         name="monitor"
         class="text-accent"
       />
@@ -135,7 +135,7 @@ const watched = computed(() => state.value?.apps.map(a => a.name).join(', ') ?? 
     </div>
     <div class="flex flex-col gap-2.5 px-3 py-2.5">
       <span class="text-toned">{{ tt('Show the agent a workflow once; it drafts a skill from it for you to review. Pick the apps to record: nothing else is seen.') }}</span>
-      <HLoader v-if="loading" />
+      <UiLoader v-if="loading" />
       <p
         v-else-if="unavailable"
         role="alert"
@@ -174,20 +174,20 @@ const watched = computed(() => state.value?.apps.map(a => a.name).join(', ') ?? 
       </div>
       <span class="text-[11.5px] text-muted">{{ tt('Password fields are blanked and their keys are not recorded. Screenshots stay on this machine.') }}</span>
       <div class="flex flex-wrap gap-2">
-        <HBtn
+        <UiButton
           variant="primary"
           size="lg"
           :disabled="busy || loading || !!unavailable || chosen.size === 0"
           @click="start"
         >
           {{ tt('Start recording') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="lg"
           @click="picker.close(id)"
         >
           {{ tt('Cancel') }}
-        </HBtn>
+        </UiButton>
       </div>
     </div>
   </div>

@@ -190,24 +190,24 @@ onMounted(() => roles.load())
         v-if="writable && !form"
         class="mb-4 flex gap-2"
       >
-        <HBtn
+        <UiButton
           size="sm"
           @click="add('oidc')"
         >
-          <HIcon
+          <UiIcon
             name="plus"
             :size="12"
           />{{ tt('Add OIDC provider') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="sm"
           @click="add('saml')"
         >
-          <HIcon
+          <UiIcon
             name="plus"
             :size="12"
           />{{ tt('Add SAML provider') }}
-        </HBtn>
+        </UiButton>
       </div>
 
       <form
@@ -227,7 +227,7 @@ onMounted(() => roles.load())
             >
           </label>
           <label class="flex items-center gap-2 self-end text-[12px] text-toned">
-            <HToggle
+            <UiToggle
               v-model="form.enabled"
               :disabled="!writable"
               :label="tt('Enabled')"
@@ -281,12 +281,12 @@ onMounted(() => roles.load())
           >
             <span>{{ tt('Redirect URI to register') }}</span>
             <code class="min-w-0 flex-1 truncate border border-default bg-raised px-2 py-1 text-[11.5px] text-strong select-all">{{ form.redirectUri }}</code>
-            <HBtn
+            <UiButton
               size="xs"
               @click="copy(form.redirectUri)"
             >
               {{ tt('Copy') }}
-            </HBtn>
+            </UiButton>
           </div>
         </template>
 
@@ -403,7 +403,7 @@ onMounted(() => roles.load())
               </label>
             </div>
             <label class="flex items-center gap-2 text-[12px] text-toned">
-              <HToggle
+              <UiToggle
                 v-model="form.autoCreateUsers"
                 :disabled="!writable"
                 :label="tt('Create accounts at first sign-in')"
@@ -446,39 +446,39 @@ onMounted(() => roles.load())
         </div>
 
         <div class="flex flex-wrap items-center justify-end gap-2">
-          <HBtn
+          <UiButton
             v-if="writable && form.id"
             size="md"
             tone="danger"
             @click="remove(form)"
           >
             {{ confirming === form.id ? tt('Confirm delete') : tt('Delete') }}
-          </HBtn>
+          </UiButton>
           <span class="flex-1" />
-          <HBtn
+          <UiButton
             size="md"
             variant="ghost"
             tone="muted"
             @click="form = null"
           >
             {{ tt('Close') }}
-          </HBtn>
+          </UiButton>
           <template v-if="writable">
-            <HBtn
+            <UiButton
               size="md"
               :disabled="testing"
               @click="test"
             >
               {{ testing ? tt('Testing…') : tt('Test') }}
-            </HBtn>
-            <HBtn
+            </UiButton>
+            <UiButton
               size="md"
               variant="primary"
               type="submit"
               :disabled="saving"
             >
               {{ tt('Save') }}
-            </HBtn>
+            </UiButton>
           </template>
         </div>
       </form>
@@ -491,7 +491,7 @@ onMounted(() => roles.load())
           <span>{{ tt('Only through an identity provider') }}</span>
           <span class="set-desc">{{ tt('Local passwords and LDAP are refused, except for the logins below, which keep working when the provider is down.') }}</span>
         </div>
-        <HToggle
+        <UiToggle
           v-model="settings.requireSso"
           :disabled="!writable"
           :label="tt('Require SSO')"
@@ -515,12 +515,12 @@ onMounted(() => roles.load())
         v-if="writable"
         class="mb-4 flex justify-end"
       >
-        <HBtn
+        <UiButton
           size="sm"
           @click="saveSettings"
         >
           {{ tt('Save') }}
-        </HBtn>
+        </UiButton>
       </div>
 
       <h3 class="mt-4 mb-1 text-[12.5px] font-semibold text-strong">
@@ -533,7 +533,7 @@ onMounted(() => roles.load())
         <div class="set-label">
           <span>{{ tt('Require a second factor') }}</span>
         </div>
-        <HToggle
+        <UiToggle
           :model-value="mfaPolicy.required"
           :disabled="!writable"
           :label="tt('Require a second factor')"
@@ -565,7 +565,7 @@ onMounted(() => roles.load())
           <span>{{ tt('Trust the identity provider') }}</span>
           <span class="set-desc">{{ tt('People signing in through SSO are not asked again.') }}</span>
         </div>
-        <HToggle
+        <UiToggle
           :model-value="mfaPolicy.exemptSso"
           :disabled="!writable"
           :label="tt('Do not ask people signing in through SSO')"

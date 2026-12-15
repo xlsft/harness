@@ -124,18 +124,18 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
       <span class="text-strong">{{ tt('The machine\'s token. It is not shown again: put it in a secret file for HARNESS_DEVICE_TOKEN_FILE.') }}</span>
       <code class="break-all text-[11.5px] text-toned">{{ token }}</code>
       <div class="flex gap-2">
-        <HBtn
+        <UiButton
           size="sm"
           @click="copyToken"
         >
           {{ tt('Copy') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="sm"
           @click="token = ''"
         >
           {{ tt('Done') }}
-        </HBtn>
+        </UiButton>
       </div>
     </div>
 
@@ -201,7 +201,7 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
             </select>
           </label>
           <span class="flex items-center gap-1.5 text-muted">
-            <HToggle
+            <UiToggle
               :model-value="r.draining"
               :label="tt('Takes no new sessions')"
               @update:model-value="update(r, { draining: $event })"
@@ -211,20 +211,20 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
         </div>
         <SettingsRunnerConfig v-model="forms[r.id]!" />
         <div class="flex gap-2">
-          <HBtn
+          <UiButton
             size="sm"
             variant="primary"
             @click="save(r)"
           >
             {{ tt('Save') }}
-          </HBtn>
+          </UiButton>
           <span class="flex-1" />
-          <HBtn
+          <UiButton
             size="sm"
             @click="remove(r)"
           >
             {{ confirming === r.id ? tt('Remove: sure?') : tt('Remove') }}
-          </HBtn>
+          </UiButton>
         </div>
       </template>
       <div
@@ -248,13 +248,13 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
             class="truncate text-warn"
             :title="c.error"
           >{{ c.error }}</span>
-          <HBtn
+          <UiButton
             v-if="live(c) && canWrite"
             size="sm"
             @click="stop(c, false)"
           >
             {{ tt('Remove container') }}
-          </HBtn>
+          </UiButton>
         </div>
       </div>
     </div>
@@ -305,29 +305,29 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
       </label>
       <SettingsRunnerConfig v-model="newConfig" />
       <div class="flex gap-2">
-        <HBtn
+        <UiButton
           variant="primary"
           size="sm"
           :disabled="!draft.name.trim()"
           @click="create"
         >
           {{ tt('Add machine') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="sm"
           @click="adding = false"
         >
           {{ tt('Close') }}
-        </HBtn>
+        </UiButton>
       </div>
     </div>
     <div v-else-if="canWrite">
-      <HBtn
+      <UiButton
         size="sm"
         @click="adding = true"
       >
         {{ tt('Add a machine for cloud sessions') }}
-      </HBtn>
+      </UiButton>
     </div>
 
     <div
@@ -345,20 +345,20 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
         <span class="min-w-0 flex-1 truncate text-toned">{{ c.repositoryKey }}</span>
         <span class="text-muted">{{ c.hostName }}</span>
         <span class="text-muted">{{ cloudStateText(c.state) }}</span>
-        <HBtn
+        <UiButton
           v-if="live(c)"
           size="sm"
           @click="stop(c, false)"
         >
           {{ tt('Remove container') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           v-if="c.state !== 'ended'"
           size="sm"
           @click="stop(c, true)"
         >
           {{ tt('End') }}
-        </HBtn>
+        </UiButton>
       </div>
     </div>
   </div>

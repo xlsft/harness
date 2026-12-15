@@ -3,7 +3,7 @@
 // the client of this machine and never synced, so each device of the user decides for itself. Off and Strict by default;
 // the client enforces all of it, and the agent has no tool to change it. The status is only read, which never makes the
 // system prompt; the user grants permissions in the system's settings.
-import type { HSelectOption } from '~/components/HSelect.vue'
+import type { UiSelectOption } from '~~/modules/ui/components/form/Select.vue'
 import { TIER_LABELS } from '~/lib/session/computer'
 import { isDesktop, openExternal, revealInFolder } from '~~/modules/platform/desktop'
 import type { ComputerProfileVM, ComputerTierName } from '~/lib/session/types'
@@ -75,7 +75,7 @@ const PROFILE_NOTES: Record<string, string> = {
 }
 
 const active = computed(() => status.value?.activeProfileId ?? 'strict')
-const profileOptions = computed<HSelectOption[]>(() => (status.value?.profiles ?? []).map(p => ({ value: p.id, label: p.name })))
+const profileOptions = computed<UiSelectOption[]>(() => (status.value?.profiles ?? []).map(p => ({ value: p.id, label: p.name })))
 const profileChoice = computed({
   get: () => active.value,
   set: v => void run(() => store.transport?.setComputerUseProfile(v))
@@ -84,7 +84,7 @@ const custom = computed(() => status.value?.profiles.find(p => p.id === 'custom'
 const editing = computed(() => active.value === 'custom' && custom.value)
 
 const TIERS: ComputerTierName[] = ['blocked', 'read', 'click', 'full']
-const tierOptions: HSelectOption[] = TIERS.map(t => ({ value: t, label: TIER_LABELS[t] }))
+const tierOptions: UiSelectOption[] = TIERS.map(t => ({ value: t, label: TIER_LABELS[t] }))
 const KINDS = [
   { key: 'browsers', label: tt('Browsers') },
   { key: 'terminals', label: tt('Terminals and IDEs') },
@@ -127,7 +127,7 @@ watch(editing, async (on) => {
   }
 }, { immediate: true })
 
-const appOptions = computed<HSelectOption[]>(() => {
+const appOptions = computed<UiSelectOption[]>(() => {
   const taken = new Set(custom.value?.apps.map(a => a.id))
   return apps.value.filter(a => !taken.has(a.id)).map(a => ({ value: a.id, label: a.name, hint: TIER_LABELS[a.tier] }))
 })
@@ -163,7 +163,7 @@ const desktop = isDesktop()
       <div class="set-label">
         <span>{{ tt('Allow computer use on this device') }}</span>
       </div>
-      <HToggle
+      <UiToggle
         v-model="enabled"
         :label="tt('Allow computer use on this device')"
         :disabled="!status || !status.supported || saving"
@@ -175,7 +175,7 @@ const desktop = isDesktop()
         <span class="set-desc">{{ PROFILE_NOTES[active] }}</span>
       </div>
       <div class="w-40 shrink-0">
-        <HSelect
+        <UiSelect
           v-model="profileChoice"
           :aria-label="tt('Security profile')"
           :options="profileOptions"
@@ -197,7 +197,7 @@ const desktop = isDesktop()
           <span>{{ k.label }}</span>
         </div>
         <div class="w-40 shrink-0">
-          <HSelect
+          <UiSelect
             :model-value="custom![k.key]"
             :aria-label="k.label"
             :options="tierOptions"
@@ -221,7 +221,7 @@ const desktop = isDesktop()
         </div>
         <div class="flex shrink-0 items-center gap-2">
           <div class="w-40">
-            <HSelect
+            <UiSelect
               :model-value="a.tier"
               :aria-label="tt('Tier of {0}', [appName(a.id)])"
               :options="tierOptions"
@@ -229,16 +229,16 @@ const desktop = isDesktop()
               @update:model-value="setAppTier(a.id, $event as ComputerTierName)"
             />
           </div>
-          <HBtn
+          <UiButton
             :disabled="saving"
             @click="setAppTier(a.id, null)"
           >
             {{ tt('Remove') }}
-          </HBtn>
+          </UiButton>
         </div>
       </div>
       <div class="mt-2 w-64">
-        <HSelect
+        <UiSelect
           v-model="addApp"
           :aria-label="tt('Add an app')"
           :placeholder="tt('Add an app…')"
@@ -262,7 +262,7 @@ const desktop = isDesktop()
           <span>{{ e.label }}</span>
           <span class="set-desc text-warn">{{ e.warning }}</span>
         </div>
-        <HToggle
+        <UiToggle
           :model-value="custom!.lifted.includes(e.id)"
           :label="tt('Lift the block on {0}', [e.label])"
           :disabled="saving"
@@ -285,7 +285,7 @@ const desktop = isDesktop()
           <span>{{ s.label }}</span>
           <span class="set-desc text-warn">{{ s.warning }}</span>
         </div>
-        <HToggle
+        <UiToggle
           :model-value="custom![s.key]"
           :label="s.label"
           :disabled="saving"
@@ -312,16 +312,16 @@ const desktop = isDesktop()
           </h3>
           <span class="text-[12px] text-muted">{{ tt('What the system has to allow before the agent can see and use your apps.') }}</span>
         </span>
-        <HBtn
+        <UiButton
           size="sm"
           tone="muted"
           @click="load"
         >
-          <HIcon
+          <UiIcon
             name="refresh"
             :size="12"
           />{{ tt('Check again') }}
-        </HBtn>
+        </UiButton>
       </div>
       <div class="overflow-hidden border border-default">
         <div
@@ -345,16 +345,16 @@ const desktop = isDesktop()
               </span>
               <span class="text-[11.5px] text-muted">{{ p.description }}</span>
             </span>
-            <HBtn
+            <UiButton
               v-if="desktop && p.settingsUrl && !p.granted"
               size="sm"
               @click="allow(p)"
             >
-              <HIcon
+              <UiIcon
                 name="arrow-up-right"
                 :size="12"
               />{{ tt('Open Settings') }}
-            </HBtn>
+            </UiButton>
           </div>
           <div
             v-if="!p.granted && p.howToGrant"
@@ -363,17 +363,17 @@ const desktop = isDesktop()
             <p class="m-0">
               {{ p.howToGrant }}
             </p>
-            <HBtn
+            <UiButton
               v-if="desktop && status.appPath"
               size="sm"
               tone="muted"
               @click="revealInFolder(status.appPath)"
             >
-              <HIcon
+              <UiIcon
                 name="folder"
                 :size="12"
               />{{ tt('Show the app in Finder to drag it in') }}
-            </HBtn>
+            </UiButton>
           </div>
         </div>
       </div>

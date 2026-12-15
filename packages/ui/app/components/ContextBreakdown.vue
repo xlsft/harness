@@ -156,7 +156,7 @@ function share(n: number) {
           @click="toolsOpen = !toolsOpen"
         >
           <span class="text-muted">{{ tt('MCP tools') }}</span>
-          <HIcon
+          <UiIcon
             name="right"
             :size="12"
             class="shrink-0 text-muted transition-transform"
@@ -186,14 +186,14 @@ function share(n: number) {
 
       <div class="mt-2 flex items-center gap-2">
         <span class="min-w-0 flex-1 truncate text-[11.5px] text-muted tabular-nums">{{ usage.autocompactThreshold ? `${tok(usage.untilAutocompact)} until auto-compact` : tt('Auto-compact off') }}</span>
-        <HBtn
+        <UiButton
           v-if="hasCompaction"
           :disabled="!canCompact"
           :aria-busy="compacting"
           @click="compact"
         >
           {{ compacting ? tt('Compacting…') : tt('Compact session') }}
-        </HBtn>
+        </UiButton>
       </div>
     </template>
   </div>

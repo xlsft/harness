@@ -39,7 +39,7 @@ afterEach(() => {
 describe('inline attempts comparison', () => {
   it('renders as a page with Keep/Discard and no creation modal', async () => {
     wrapper = mount(AttemptsView, {
-      global: { stubs: { HBtn: { template: '<button><slot /></button>' }, HLoader: true, DiffPane: true }, mocks: { tt } }
+      global: { stubs: { UiButton: { template: '<button><slot /></button>' }, UiLoader: true, DiffPane: true }, mocks: { tt } }
     })
     await flushPromises()
     expect(wrapper.find('u-modal').exists()).toBe(false)

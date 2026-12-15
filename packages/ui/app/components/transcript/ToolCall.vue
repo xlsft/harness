@@ -172,7 +172,7 @@ const { open: openImage } = useImageViewer()
       :aria-expanded="open"
       @click="open = !open"
     >
-      <HIcon
+      <UiIcon
         :name="tool.status === 'running' ? 'loading' : 'term'"
         :spin="tool.status === 'running'"
         :class="tool.status === 'running' ? 'text-accent' : tool.status === 'error' ? 'text-bad' : ''"
@@ -184,7 +184,7 @@ const { open: openImage } = useImageViewer()
           :class="tool.status === 'error' ? 'mr-1 text-bad' : 'mr-1'"
         >{{ label.verb }}</span><span class="text-strong">{{ label.text }}</span>
       </span>
-      <HIcon
+      <UiIcon
         name="right"
         :size="11"
         class="shrink-0 transition-transform"
@@ -201,16 +201,16 @@ const { open: openImage } = useImageViewer()
         :class="meta.cls === 'diff' ? '' : meta.cls"
       >{{ meta.text }}</span>
       <template v-if="tool.status === 'running'">
-        <HBtn
+        <UiButton
           v-if="!remote"
           :title="tt('Keep it running as a background task and let the agent go on')"
           @click.stop="toBackground"
         >
           {{ tt('Run in background') }}
-        </HBtn>
-        <HBtn @click.stop="store.interrupt(sessionId)">
+        </UiButton>
+        <UiButton @click.stop="store.interrupt(sessionId)">
           {{ tt('Stop') }}
-        </HBtn>
+        </UiButton>
       </template>
     </button>
     <div
@@ -218,7 +218,7 @@ const { open: openImage } = useImageViewer()
       class="flex items-center gap-[9px] px-3 py-[7px] text-[12.5px] text-muted"
       :class="hasBody ? 'border-b border-default' : ''"
     >
-      <HIcon
+      <UiIcon
         :name="toolIcon(tool)"
         :spin="tool.status === 'running'"
         :class="tool.status === 'running' ? 'text-accent' : tool.status === 'error' ? 'text-bad' : ''"
@@ -237,19 +237,19 @@ const { open: openImage } = useImageViewer()
         class="shrink-0 text-[11px]"
         :class="meta.cls === 'diff' ? '' : meta.cls"
       >{{ meta.text }}</span>
-      <HBtn
+      <UiButton
         v-if="tool.status === 'running'"
         @click="store.interrupt(sessionId)"
       >
         {{ tt('Stop') }}
-      </HBtn>
-      <HBtn
+      </UiButton>
+      <UiButton
         v-else-if="showTarget"
         :title="isIde() ? tt('Open in the editor') : tt('Open in the {0} pane', [showIn])"
         @click="show(showTarget)"
       >
         {{ tt('Open') }}
-      </HBtn>
+      </UiButton>
       <button
         v-else-if="kind === 'bash' && output"
         type="button"
@@ -257,7 +257,7 @@ const { open: openImage } = useImageViewer()
         class="text-muted hover:text-highlighted"
         @click="open = !open"
       >
-        <HIcon
+        <UiIcon
           name="down"
           :size="14"
           :class="open ? '' : '-rotate-90'"
@@ -280,9 +280,9 @@ const { open: openImage } = useImageViewer()
       class="flex items-center gap-2 px-3 py-[7px] text-[12px] text-muted"
     >
       <span class="min-w-0 flex-1 truncate">{{ tt('{0} pane', [showIn]) }}</span>
-      <HBtn @click="show(showTarget)">
+      <UiButton @click="show(showTarget)">
         {{ tt('Open') }}
-      </HBtn>
+      </UiButton>
     </div>
 
     <!-- error of a tool other than Bash (Bash shows its errors in its own output): the message, readable -->
@@ -290,7 +290,7 @@ const { open: openImage } = useImageViewer()
       v-else-if="tool.status === 'error' && !isBash && open && errorText"
       class="m-0 flex max-h-80 items-start gap-2 overflow-auto bg-surface px-3 py-2 text-[12.5px] leading-[1.6] text-bad"
     >
-      <HIcon
+      <UiIcon
         name="alert"
         :size="14"
         class="mt-[3px] shrink-0"

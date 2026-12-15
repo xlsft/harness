@@ -75,14 +75,14 @@ async function accept() {
             @click="open = !open"
           >{{ offerSummary(scan.items) }}</button>
         </span>
-        <HBtn
+        <UiButton
           size="xs"
           :disabled="busy"
           @click="accept"
         >
           {{ tt('Import') }}
-        </HBtn>
-        <HIconBtn
+        </UiButton>
+        <UiIconButton
           icon="close"
           :label="tt('Dismiss')"
           :disabled="busy"

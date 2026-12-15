@@ -133,18 +133,18 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
       <span class="text-strong">{{ tt('The machine\'s token. It is not shown again: put it in HARNESS_DEVICE_TOKEN, or a secret file for HARNESS_DEVICE_TOKEN_FILE.') }}</span>
       <code class="break-all text-[11.5px] text-toned">{{ token }}</code>
       <div class="flex gap-2">
-        <HBtn
+        <UiButton
           size="sm"
           @click="copyToken"
         >
           {{ tt('Copy') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="sm"
           @click="token = ''"
         >
           {{ tt('Done') }}
-        </HBtn>
+        </UiButton>
       </div>
     </div>
 
@@ -184,14 +184,14 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
               v-if="h.ownerName && canAll"
               class="text-[11px] text-muted max-sm:hidden"
             >{{ h.ownerName }}</span>
-            <HBtn
+            <UiButton
               size="sm"
               tone="danger"
               :aria-label="tt('Remove {0}', [h.name])"
               @click="remove(h)"
             >
               {{ confirming === h.id ? tt('Remove: sure?') : tt('Remove') }}
-            </HBtn>
+            </UiButton>
           </div>
           <div class="flex flex-col gap-2 pr-3 pb-3 pl-[52px] text-[12px]">
             <p
@@ -236,7 +236,7 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
                 >
               </label>
               <span class="flex items-center gap-1.5 text-muted">
-                <HToggle
+                <UiToggle
                   :model-value="h.awayHost"
                   :label="tt('Takes my work while my machines are away')"
                   @update:model-value="setAway(h, $event)"
@@ -244,7 +244,7 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
                 {{ tt('Takes my work while my machines are away') }}
               </span>
               <span class="flex items-center gap-1.5 text-muted">
-                <HToggle
+                <UiToggle
                   :model-value="h.draining"
                   :label="tt('Takes no new work')"
                   @update:model-value="setDraining(h, $event)"
@@ -277,16 +277,16 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
               <span class="text-[12.5px] text-strong">{{ tt('Add a machine') }}</span>
               <span class="truncate text-[11.5px] text-muted">{{ tt('A server or container that runs harness-client daemon with the token you get here.') }}</span>
             </span>
-            <HBtn
+            <UiButton
               v-if="!adding"
               size="sm"
               @click="adding = true"
             >
-              <HIcon
+              <UiIcon
                 name="plus"
                 :size="12"
               />{{ tt('Add') }}
-            </HBtn>
+            </UiButton>
           </div>
           <div
             v-if="adding"
@@ -302,7 +302,7 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
             </label>
             <template v-if="canWrite">
               <span class="flex items-center gap-1.5 text-muted">
-                <HToggle
+                <UiToggle
                   v-model="draft.team"
                   :label="tt('For a team')"
                 />
@@ -348,20 +348,20 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
               >
             </label>
             <div class="flex gap-2">
-              <HBtn
+              <UiButton
                 variant="primary"
                 size="sm"
                 :disabled="!draft.name.trim() || (draft.team && !draft.groupId)"
                 @click="create"
               >
                 {{ tt('Add machine') }}
-              </HBtn>
-              <HBtn
+              </UiButton>
+              <UiButton
                 size="sm"
                 @click="adding = false"
               >
                 {{ tt('Close') }}
-              </HBtn>
+              </UiButton>
             </div>
           </div>
         </div>
@@ -400,13 +400,13 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
             rel="noopener"
             class="text-accent"
           >{{ tt('Pull request') }}</a>
-          <HBtn
+          <UiButton
             v-if="liveStates.includes(w.state)"
             size="sm"
             @click="cancel(w)"
           >
             {{ tt('Cancel') }}
-          </HBtn>
+          </UiButton>
         </div>
       </div>
     </section>

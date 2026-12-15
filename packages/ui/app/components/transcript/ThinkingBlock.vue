@@ -13,9 +13,9 @@ const label = computed(() => props.streaming ? 'Thinking' : props.durationMs ? `
       :aria-expanded="open"
       @click="open = !open"
     >
-      <HIcon name="thinking" />
+      <UiIcon name="thinking" />
       {{ label }}
-      <HIcon
+      <UiIcon
         name="down"
         :size="13"
         :class="open ? '' : '-rotate-90'"

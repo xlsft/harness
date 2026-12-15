@@ -55,10 +55,10 @@ async function mountComposer() {
   wrapper = mount(Composer, {
     props: { session },
     global: {
-      components: { ComposerBox: ComposerBoxStub, ComposerFooter: { template: '<footer />' }, HBtn: ButtonStub },
+      components: { ComposerBox: ComposerBoxStub, ComposerFooter: { template: '<footer />' }, UiButton: ButtonStub },
       mocks: { tt },
       stubs: {
-        HIcon: true,
+        UiIcon: true,
         UsageLimitBanner: true,
         GoalBanner: true,
         DelegateBanner: true,

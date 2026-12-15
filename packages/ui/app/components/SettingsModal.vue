@@ -45,7 +45,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
             >
               {{ tt('Settings') }}
             </h1>
-            <HIconBtn
+            <UiIconButton
               icon="close"
               :label="tt('Close')"
               kbd="esc"

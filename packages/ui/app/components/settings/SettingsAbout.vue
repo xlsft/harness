@@ -98,7 +98,7 @@ async function openLogs() {
         class="absolute right-5 bottom-0 max-sm:hidden"
       />
       <div class="flex items-center gap-2">
-        <HWordmark class="h-[30px] w-auto text-strong" />
+        <UiWordmark class="h-[30px] w-auto text-strong" />
         <DevBuildBadge />
       </div>
       <div class="flex flex-col gap-2">
@@ -142,19 +142,19 @@ async function openLogs() {
           <span class="min-w-0 flex-1 truncate text-[12.5px] text-strong">
             {{ tt('{0} · v{1}', [update.phase.value === 'installed' ? tt('Restart to finish updating') : tt('Update available'), update.version.value]) }}
           </span>
-          <HBtn
+          <UiButton
             v-if="update.phase.value === 'installed'"
             @click="update.restart()"
           >
             {{ tt('Restart') }}
-          </HBtn>
-          <HBtn
+          </UiButton>
+          <UiButton
             v-else
             :disabled="update.phase.value === 'installing'"
             @click="update.install()"
           >
             {{ update.phase.value === 'installing' ? tt('Downloading…') : tt('Update') }}
-          </HBtn>
+          </UiButton>
         </div>
         <p
           v-if="update.error.value"
@@ -200,9 +200,9 @@ async function openLogs() {
         </p>
         <pre class="m-0 overflow-x-auto bg-surface p-3 text-[11.5px] leading-[1.6] text-strong">{{ upgradeCommands }}</pre>
         <div>
-          <HBtn @click="copyCommands">
+          <UiButton @click="copyCommands">
             {{ copied ? tt('Copied') : tt('Copy commands') }}
-          </HBtn>
+          </UiButton>
         </div>
       </template>
       <p
@@ -225,15 +225,15 @@ async function openLogs() {
           {{ tt('The client keeps a log on this machine. The diagnostics report has versions, sync and the tools each open session offers its model, without tokens or messages.') }}
         </p>
         <div class="flex flex-wrap gap-2">
-          <HBtn @click="copyDiagnostics">
+          <UiButton @click="copyDiagnostics">
             {{ diagCopied ? tt('Copied') : tt('Copy diagnostics') }}
-          </HBtn>
-          <HBtn
+          </UiButton>
+          <UiButton
             v-if="desktop"
             @click="openLogs"
           >
             {{ tt('Open logs folder') }}
-          </HBtn>
+          </UiButton>
         </div>
         <p
           v-if="diagError"
@@ -258,13 +258,13 @@ async function openLogs() {
           class="group flex min-h-11 items-center gap-3 border-b border-default px-4 text-left last:border-b-0 hover:bg-hover"
           @click="open(l.url)"
         >
-          <HIcon
+          <UiIcon
             :name="l.icon"
             class="text-muted group-hover:text-strong"
           />
           <span class="text-[12.5px] text-strong">{{ l.label }}</span>
           <span class="min-w-0 flex-1 truncate text-[11.5px] text-muted">{{ l.detail }}</span>
-          <HIcon
+          <UiIcon
             name="arrow-up-right"
             :size="13"
             class="text-muted group-hover:text-strong"

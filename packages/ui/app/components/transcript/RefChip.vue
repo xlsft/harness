@@ -36,14 +36,14 @@ const fileName = computed(() => props.label)
     @click.prevent="openPane('artifact')"
   >
     <span class="flex size-10 shrink-0 items-center justify-center border border-default bg-hover">
-      <HIcon
+      <UiIcon
         :name="tone === 'ok' ? 'file' : 'sidebar'"
         :size="18"
         :class="tone === 'ok' ? 'text-ok' : 'text-accent'"
       />
     </span>
     <span class="flex min-w-0 flex-1 flex-col"><span class="text-strong">{{ label }}</span><span class="text-[11px] text-muted">{{ detail }}</span></span>
-    <span class="flex items-center gap-1.5 border border-default px-[9px] py-[3px] text-[11.5px] text-strong">{{ tt('Open') }}<HIcon
+    <span class="flex items-center gap-1.5 border border-default px-[9px] py-[3px] text-[11.5px] text-strong">{{ tt('Open') }}<UiIcon
       v-if="tone !== 'ok'"
       name="arrow-up-right"
       :size="12"
@@ -55,7 +55,7 @@ const fileName = computed(() => props.label)
     href="#"
     class="flex w-[480px] max-w-full items-center gap-3 border border-default bg-surface px-3 py-2.5 text-toned hover:bg-hover"
   >
-    <HIcon
+    <UiIcon
       name="session"
       :size="16"
       class="text-accent"
@@ -74,7 +74,7 @@ const fileName = computed(() => props.label)
     v-else-if="kind === 'commit'"
     class="flex w-[480px] max-w-full items-center gap-2.5 border border-default bg-surface px-3 py-2 text-[12.5px]"
   >
-    <HIcon
+    <UiIcon
       name="commit"
       :size="16"
       class="text-muted"
@@ -92,7 +92,7 @@ const fileName = computed(() => props.label)
     href="#"
     class="flex w-[480px] max-w-full flex-col gap-2 border border-l-2 border-default border-l-ok bg-surface px-3 py-2.5 text-toned"
   >
-    <span class="flex items-center gap-[9px]"><HIcon
+    <span class="flex items-center gap-[9px]"><UiIcon
       name="pull-request"
       :size="16"
       class="text-ok"

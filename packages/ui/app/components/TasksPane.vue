@@ -99,7 +99,7 @@ function clearFinished() {
       v-if="!running.length && !finished.length && !workflows.length && !session.taskGraph.length"
       class="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center"
     >
-      <HIcon
+      <UiIcon
         name="term"
         :size="24"
         class="text-muted"
@@ -122,7 +122,7 @@ function clearFinished() {
           class="shrink-0 border border-line bg-surface"
         >
           <div class="flex h-[38px] items-center gap-[9px] pr-2 pl-2.5 text-[12.5px]">
-            <HIcon
+            <UiIcon
               :name="w.state === 'running' ? 'loading' : w.state === 'finished' ? 'check' : 'x'"
               :size="13"
               :spin="w.state === 'running'"
@@ -183,12 +183,12 @@ function clearFinished() {
           class="flex h-[38px] cursor-pointer items-center gap-[9px] pr-2 pl-2.5 text-[12.5px]"
           @click="toggle(t)"
         >
-          <HIcon
+          <UiIcon
             :name="isOpen(t) ? 'down' : 'right'"
             :size="12"
             class="text-muted"
           />
-          <HIcon
+          <UiIcon
             name="loading"
             :size="13"
             spin
@@ -263,7 +263,7 @@ function clearFinished() {
           class="flex items-center gap-1.5 px-[2px] pt-3.5 pb-1 text-left text-[12px] text-muted"
           @click="finishedOpen = !finishedOpen"
         >
-          <HIcon
+          <UiIcon
             :name="finishedOpen ? 'down' : 'right'"
             :size="11"
           />{{ tt('Finished') }} <span class="text-strong">{{ finished.length }}</span>
@@ -278,12 +278,12 @@ function clearFinished() {
               class="flex h-[34px] cursor-pointer items-center gap-[9px] px-2.5 text-[12.5px]"
               @click="toggle(t)"
             >
-              <HIcon
+              <UiIcon
                 :name="isOpen(t) ? 'down' : 'right'"
                 :size="12"
                 class="text-muted"
               />
-              <HIcon
+              <UiIcon
                 :name="t.state === 'done' ? 'check' : 'x'"
                 :size="13"
                 :class="t.state === 'done' ? 'text-ok' : t.state === 'failed' ? 'text-bad' : 'text-muted'"

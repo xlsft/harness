@@ -66,7 +66,7 @@ async function save() {
         <span>{{ tt('Commit attribution') }}</span>
         <span class="set-desc">{{ tt('End agent commits with Co-Authored-By: <model display name> via xlsft\'s harness <dev@xlsft.com>. Off keeps only the repository\'s own attribution policy.') }}</span>
       </div>
-      <HToggle
+      <UiToggle
         :model-value="contribution"
         :disabled="!loaded"
         :aria-label="tt('Commit attribution')"

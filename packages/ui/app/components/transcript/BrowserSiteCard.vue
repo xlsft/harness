@@ -37,7 +37,7 @@ const summary = computed(() => {
     :aria-label="tt('Allow {0} in your Chrome?', [item.site])"
   >
     <div class="flex items-center gap-[9px] border-b border-default px-3 py-2 text-[12.5px]">
-      <HIcon
+      <UiIcon
         name="globe"
         class="text-accent"
       />
@@ -49,26 +49,26 @@ const summary = computed(() => {
       <span class="break-all text-muted">{{ item.url }}</span>
       <span class="text-toned">{{ tt('It would act there with your sign-ins, as you. Other sites still ask.') }}</span>
       <div class="flex flex-wrap gap-2">
-        <HBtn
+        <UiButton
           variant="primary"
           :disabled="sending"
           @click="answer('session')"
         >
           {{ tt('Allow for this session') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           :disabled="sending"
           @click="answer('always')"
         >
           {{ tt('Always on this device') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           tone="danger"
           :disabled="sending"
           @click="answer('deny')"
         >
           {{ tt('Refuse') }}
-        </HBtn>
+        </UiButton>
       </div>
       <span
         v-if="error"

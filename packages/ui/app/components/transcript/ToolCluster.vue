@@ -84,7 +84,7 @@ const time = computed(() => {
           class="shrink-0 text-bad"
         >{{ tt('{0} failed', [failed]) }}</span>
         <span class="shrink-0 text-[11px] tabular-nums">{{ time }}</span>
-        <HIcon
+        <UiIcon
           name="right"
           :size="11"
           class="shrink-0 transition-transform"
@@ -131,7 +131,7 @@ const time = computed(() => {
               class="min-w-0 flex-1 truncate"
               :class="e.thinking && 'italic'"
             >{{ e.text.replace(/\s+/g, ' ') }}</span>
-            <HIcon
+            <UiIcon
               name="right"
               :size="11"
               class="shrink-0 transition-transform"

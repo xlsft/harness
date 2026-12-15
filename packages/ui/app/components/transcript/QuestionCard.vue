@@ -89,7 +89,7 @@ const resolved = computed(() => ({
     class="border border-default bg-surface"
   >
     <div class="flex items-center gap-[9px] border-b border-default px-3 py-2 text-[12.5px]">
-      <HIcon
+      <UiIcon
         name="question"
         class="shrink-0 text-accent"
       />
@@ -164,38 +164,38 @@ const resolved = computed(() => ({
       {{ tt('{0} queued chat message{1} can answer the question, or will follow your answer.', [chatCount, chatCount > 1 ? 's' : '']) }}
     </div>
     <div class="flex flex-wrap items-center gap-2 border-t border-default px-3 py-2">
-      <HBtn
+      <UiButton
         v-if="step > 0"
         size="md"
         :disabled="sending"
         @click="step -= 1"
       >
         {{ tt('Back') }}
-      </HBtn>
-      <HBtn
+      </UiButton>
+      <UiButton
         variant="primary"
         size="md"
         :disabled="sending || !valid || (empty && item.items.length === 1)"
         @click="next"
       >
         {{ last ? (item.items.length > 1 ? tt('Submit') : tt('Answer')) : (empty ? tt('Skip question') : tt('Next')) }}
-      </HBtn>
-      <HBtn
+      </UiButton>
+      <UiButton
         size="md"
         :disabled="sending"
         @click="skip"
       >
         {{ tt('Skip') }}
-      </HBtn>
+      </UiButton>
       <span class="flex-1" />
-      <HBtn
+      <UiButton
         v-if="canChat"
         size="md"
         :disabled="sending"
         @click="withMessage"
       >
         {{ tt('Answer with message') }}
-      </HBtn>
+      </UiButton>
     </div>
     <div
       v-if="error"
@@ -209,7 +209,7 @@ const resolved = computed(() => ({
     class="flex flex-col gap-0.5 text-[12px] text-muted"
   >
     <div class="flex items-center gap-[9px]">
-      <HIcon
+      <UiIcon
         name="question"
         :size="14"
         :class="resolved.cls"

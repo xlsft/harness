@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// Text button in the design's three looks: hairline outline (default), accent fill, and bare text.
-// Sizes follow the artboards: xs = 11px · 1px 8px, sm = 11.5px · 3px 10px, md = 12px · 5px 12px, lg = 12px · 6px 12px.
 const props = withDefaults(defineProps<{
   variant?: 'outline' | 'primary' | 'ghost'
   size?: 'xs' | 'sm' | 'md' | 'lg'
@@ -13,7 +11,7 @@ const props = withDefaults(defineProps<{
   type: 'button'
 })
 
-const cls = computed(() => [
+const cls = computed<(string | false)[]>(() => [
   'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap leading-[1.6] select-none disabled:opacity-50',
   {
     xs: 'px-2 py-px text-[11px]',

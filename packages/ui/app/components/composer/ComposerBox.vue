@@ -363,7 +363,7 @@ const ICON_BTN = 'flex size-7 shrink-0 items-center justify-center'
       @dragleave.prevent="dragging = 0"
       @drop.prevent="onDrop"
     >
-      <HIcon
+      <UiIcon
         name="upload"
         :size="20"
         class="text-accent"
@@ -392,7 +392,7 @@ const ICON_BTN = 'flex size-7 shrink-0 items-center justify-center'
         class="border border-default text-muted"
         @click="stopRecording(false)"
       >
-        <HIcon
+        <UiIcon
           name="close"
           :size="13"
         />
@@ -405,7 +405,7 @@ const ICON_BTN = 'flex size-7 shrink-0 items-center justify-center'
         class="border border-default text-strong"
         @click="stopRecording(true)"
       >
-        <HIcon
+        <UiIcon
           name="check"
           :size="14"
         />
@@ -418,7 +418,7 @@ const ICON_BTN = 'flex size-7 shrink-0 items-center justify-center'
         class="bg-accent text-on-accent"
         @click="stopRecording(true, true)"
       >
-        <HIcon name="up" />
+        <UiIcon name="up" />
       </button>
     </div>
 
@@ -453,14 +453,14 @@ const ICON_BTN = 'flex size-7 shrink-0 items-center justify-center'
           :title="tt('Shell command')"
           :aria-label="tt('Shell command')"
           class="flex items-center border border-orange px-[3px] py-px text-[11px] text-orange"
-        ><HIcon
+        ><UiIcon
           name="term"
           :size="12"
         /></span>
         <span
           v-else-if="mode === 'memory'"
           class="flex items-center gap-1 border border-pink px-[5px] text-[11px] text-pink"
-        ><HIcon
+        ><UiIcon
           name="hash"
           :size="12"
         />{{ tt('memory') }}</span>
@@ -479,7 +479,7 @@ const ICON_BTN = 'flex size-7 shrink-0 items-center justify-center'
             :class="ICON_BTN"
             class="text-muted hover:text-highlighted"
           >
-            <HIcon name="plus" />
+            <UiIcon name="plus" />
           </button>
           <template #content>
             <div
@@ -554,7 +554,7 @@ const ICON_BTN = 'flex size-7 shrink-0 items-center justify-center'
               class="pointer-events-auto flex size-6 shrink-0 items-center justify-center text-muted hover:text-strong"
               @click="acceptSuggestion"
             >
-              <HIcon
+              <UiIcon
                 name="right"
                 :size="13"
               />
@@ -581,7 +581,7 @@ const ICON_BTN = 'flex size-7 shrink-0 items-center justify-center'
             class="flex items-center gap-1.5 border border-bad px-2.5 py-1 text-[12px] text-strong"
             @click="emit('retry')"
           >
-            <HIcon
+            <UiIcon
               name="retry"
               :size="13"
             />{{ tt('Retry') }}
@@ -596,7 +596,7 @@ const ICON_BTN = 'flex size-7 shrink-0 items-center justify-center'
             class="text-muted hover:text-highlighted"
             @click="startRecording"
           >
-            <HIcon name="mic" />
+            <UiIcon name="mic" />
           </button>
           <button
             v-if="busy && hasContent"
@@ -606,7 +606,7 @@ const ICON_BTN = 'flex size-7 shrink-0 items-center justify-center'
             class="bg-accent text-on-accent"
             @click="send"
           >
-            <HIcon name="up" />
+            <UiIcon name="up" />
           </button>
           <button
             v-if="busy"
@@ -617,7 +617,7 @@ const ICON_BTN = 'flex size-7 shrink-0 items-center justify-center'
             class="bg-transparent text-text hover:bg-hover"
             @click="emit('stop')"
           >
-            <HIcon
+            <UiIcon
               name="stop"
               :size="13"
             />
@@ -630,7 +630,7 @@ const ICON_BTN = 'flex size-7 shrink-0 items-center justify-center'
             :class="[ICON_BTN, !hasContent || uploading || rejected ? 'bg-raised text-disabled' : mode === 'shell' ? 'bg-orange text-black' : mode === 'memory' ? 'bg-pink text-on-accent' : 'bg-accent text-on-accent']"
             @click="send"
           >
-            <HIcon
+            <UiIcon
               :name="sending ? 'loading' : 'up'"
               :spin="sending"
             />

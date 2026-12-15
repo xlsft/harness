@@ -80,7 +80,7 @@ const BTN = 'flex shrink-0 items-center gap-[5px] px-2 py-1 text-[11.5px] whites
         :key="i"
         class="inline-flex shrink-0 items-center gap-1"
       >
-        <HKeys
+        <UiKeys
           v-if="h.keys"
           :keys="h.keys"
         />{{ h.text }}

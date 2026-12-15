@@ -40,7 +40,7 @@ afterEach(() => {
 function mountSignIn(props: { error?: string } = {}) {
   wrapper = mount(DesktopSignIn, {
     props,
-    global: { stubs: { HWordmark: true, HIcon: true }, mocks: { tt } }
+    global: { stubs: { UiWordmark: true, UiIcon: true }, mocks: { tt } }
   })
   return wrapper
 }

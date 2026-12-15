@@ -60,7 +60,7 @@ function click(it: PluginStatusItemVM) {
         class="flex shrink-0 items-center gap-[5px] px-2 py-1 text-[11.5px] whitespace-nowrap text-muted hover:bg-hover hover:text-toned"
         @click="click(it)"
       >
-        <HIcon
+        <UiIcon
           :name="pluginIcon(it.icon, 'box')"
           :size="13"
         />{{ it.text }}
@@ -84,19 +84,19 @@ function click(it: PluginStatusItemVM) {
             {{ problem }}
           </p>
           <div class="flex gap-1.5">
-            <HBtn
+            <UiButton
               variant="primary"
               size="sm"
               @click="send(it, true)"
             >
               {{ tt('Allow and send') }}
-            </HBtn>
-            <HBtn
+            </UiButton>
+            <UiButton
               size="sm"
               @click="asking = null"
             >
               {{ tt('Cancel') }}
-            </HBtn>
+            </UiButton>
           </div>
         </div>
       </template>

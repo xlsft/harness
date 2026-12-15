@@ -65,7 +65,7 @@ async function save(patch: Partial<ModelTuningPreferences>) {
     <div class="grid gap-3 sm:grid-cols-3">
       <label class="flex flex-col gap-1 text-[11.5px] text-muted">
         {{ tt('Speed') }}
-        <HSelect
+        <UiSelect
           :model-value="tuning.speedTier"
           :options="speedOptions"
           :aria-label="tt('Speed tier')"
@@ -74,7 +74,7 @@ async function save(patch: Partial<ModelTuningPreferences>) {
       </label>
       <label class="flex flex-col gap-1 text-[11.5px] text-muted">
         {{ tt('Prompt cache lifetime') }}
-        <HSelect
+        <UiSelect
           :model-value="tuning.cacheTtl"
           :options="ttlOptions"
           :aria-label="tt('Prompt cache lifetime')"
@@ -83,7 +83,7 @@ async function save(patch: Partial<ModelTuningPreferences>) {
       </label>
       <label class="flex flex-col gap-1 text-[11.5px] text-muted">
         {{ tt('Advisor') }}
-        <HSelect
+        <UiSelect
           :model-value="tuning.advisorModel"
           :options="advisors"
           :aria-label="tt('Advisor model')"

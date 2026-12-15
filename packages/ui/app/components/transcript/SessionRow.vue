@@ -19,7 +19,7 @@ async function open() {
     :data-session-row="id"
     @click="open"
   >
-    <HIcon
+    <UiIcon
       name="session"
       :size="14"
       class="shrink-0 text-muted"
@@ -33,7 +33,7 @@ async function open() {
       v-if="state"
       class="shrink-0 text-muted"
     >{{ state }}</span>
-    <HIcon
+    <UiIcon
       name="arrow-right"
       :size="12"
       class="shrink-0 text-muted"

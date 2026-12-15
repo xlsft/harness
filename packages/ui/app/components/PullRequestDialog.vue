@@ -88,7 +88,7 @@ async function create() {
           v-if="loading"
           class="m-0 flex items-center gap-2 text-[12px] text-muted"
         >
-          <HLoader /> {{ tt('The agent is drafting the title and description') }}
+          <UiLoader /> {{ tt('The agent is drafting the title and description') }}
         </p>
         <template v-if="draft">
           <p
@@ -123,13 +123,13 @@ async function create() {
             >
           </label>
           <div class="flex items-center gap-2 text-[12px] text-muted">
-            <HToggle
+            <UiToggle
               v-model="asDraft"
               :label="tt('Open as a draft')"
             /> {{ tt('Open as a draft') }}
           </div>
           <div class="flex items-center gap-2 text-[12px] text-muted">
-            <HToggle
+            <UiToggle
               v-model="watch_"
               :label="tt('Watch it for auto-fix')"
             /> {{ tt('Watch it for auto-fix') }}
@@ -142,21 +142,21 @@ async function create() {
     </template>
     <template #footer>
       <div class="flex w-full justify-end gap-2">
-        <HBtn
+        <UiButton
           size="md"
           tone="muted"
           @click="open = false"
         >
           {{ tt('Cancel') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           variant="primary"
           size="md"
           :disabled="!canCreate"
           @click="create"
         >
           {{ creating ? tt('Creating') : tt('Create') }}
-        </HBtn>
+        </UiButton>
       </div>
     </template>
   </UModal>

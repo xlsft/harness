@@ -83,9 +83,9 @@ async function openSession(id: string) {
           {{ group?.prompt }}
         </p>
       </div>
-      <HBtn to="/">
+      <UiButton to="/">
         {{ tt('Back') }}
-      </HBtn>
+      </UiButton>
     </header>
     <p
       v-if="error"
@@ -135,18 +135,18 @@ async function openSession(id: string) {
             <pre class="m-0 max-h-40 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-toned">{{ a.check.output }}</pre>
           </details>
           <div class="flex gap-2">
-            <HBtn
+            <UiButton
               v-if="a.sessionId"
               @click="openSession(a.sessionId)"
             >
               {{ tt('Open') }}
-            </HBtn>
-            <HBtn
+            </UiButton>
+            <UiButton
               v-if="!a.kept && a.state !== 'discarding'"
               @click="keep(a)"
             >
               {{ tt('Keep this one') }}
-            </HBtn>
+            </UiButton>
           </div>
         </header>
         <div class="min-h-0 flex-1 overflow-auto">
@@ -167,7 +167,7 @@ async function openSession(id: string) {
       v-else-if="view"
       class="m-0 flex items-center gap-2 text-[12px] text-muted"
     >
-      <HLoader /> {{ tt('Loading the attempts') }}
+      <UiLoader /> {{ tt('Loading the attempts') }}
     </p>
     <footer
       v-if="group"
@@ -179,21 +179,21 @@ async function openSession(id: string) {
       >
         {{ tt('Removes {0} attempts, their checkouts and the branches {1}', [going.length, going.map(a => a.branch).filter(Boolean).join(', ')]) }}
       </span>
-      <HBtn
+      <UiButton
         v-if="group.keptIndex >= 0 && going.length"
         size="md"
         :tone="confirmDiscard ? 'danger' : 'muted'"
         @click="discard"
       >
         {{ confirmDiscard ? tt('Discard them for good') : tt('Discard the others…') }}
-      </HBtn>
-      <HBtn
+      </UiButton>
+      <UiButton
         size="md"
         tone="muted"
         to="/"
       >
         {{ tt('Close') }}
-      </HBtn>
+      </UiButton>
     </footer>
   </main>
 </template>

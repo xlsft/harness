@@ -91,7 +91,7 @@ async function cancel() {
     <div class="flex flex-1 items-center justify-center">
       <div class="flex w-full max-w-[420px] flex-col gap-6">
         <div class="flex flex-col gap-4">
-          <HWordmark class="h-[22px] w-auto self-start text-strong" />
+          <UiWordmark class="h-[22px] w-auto self-start text-strong" />
           <div class="flex flex-col gap-1.5">
             <h1 class="m-0 text-[17px] font-semibold text-strong">
               {{ tt('Your workflow, unbounded.') }}
@@ -140,7 +140,7 @@ async function cancel() {
           <span class="text-[12px] text-muted">{{ tt('Confirm this code in your browser') }}</span>
           <span class="text-center text-[24px] tracking-[0.2em] text-strong">{{ code.code }}</span>
           <span class="inline-flex items-center gap-2 text-[12px] text-muted">
-            <HIcon
+            <UiIcon
               name="loading"
               :size="13"
               spin
@@ -182,7 +182,7 @@ async function cancel() {
         class="inline-flex items-center gap-1 hover:text-strong"
         @click="openExternal(l.url)"
       >
-        {{ l.label }}<HIcon
+        {{ l.label }}<UiIcon
           name="arrow-up-right"
           :size="11"
         />

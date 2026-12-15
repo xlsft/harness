@@ -174,7 +174,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           <span>{{ tt('Only these rules') }}</span>
           <span class="set-desc">{{ tt('Rules in user, project and local settings are ignored.') }}</span>
         </div>
-        <HToggle
+        <UiToggle
           v-model="policy.managedRulesOnly"
           :disabled="!writable"
           :label="tt('Only the organization\'s permission rules')"
@@ -189,7 +189,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           <span>{{ tt('Require the sandbox') }}</span>
           <span class="set-desc">{{ tt('Nobody can turn it off. On a platform without a sandbox yet, commands are refused.') }}</span>
         </div>
-        <HToggle
+        <UiToggle
           v-model="policy.sandboxRequired"
           :disabled="!writable"
           :label="tt('Require the sandbox')"
@@ -200,7 +200,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           <span>{{ tt('Never outside it') }}</span>
           <span class="set-desc">{{ tt('The way to run one command outside the sandbox is taken away.') }}</span>
         </div>
-        <HToggle
+        <UiToggle
           v-model="policy.sandboxOutsideRefused"
           :disabled="!writable"
           :label="tt('Refuse running outside the sandbox')"
@@ -215,7 +215,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           <span>{{ tt('Only allowed providers') }}</span>
           <span class="set-desc">{{ tt('Provider or preset ids, one per line. On clients,') }} <code>local</code> {{ tt('allows local models and') }} <code>acp</code> {{ tt('or') }} <code>acp:&lt;id&gt;</code> {{ tt('external agents. An empty list allows none.') }}</span>
         </div>
-        <HToggle
+        <UiToggle
           v-model="policy.restrictProviders"
           :disabled="!writable"
           :label="tt('Only allowed providers')"
@@ -233,14 +233,14 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           v-if="writable && state.providers.length"
           class="flex flex-wrap gap-1"
         >
-          <HBtn
+          <UiButton
             v-for="c in state.providers"
             :key="c.id"
             size="xs"
             @click="addProvider(c.id)"
           >
             + {{ c.label }}
-          </HBtn>
+          </UiButton>
         </div>
       </template>
       <div class="set-row">
@@ -248,7 +248,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           <span>{{ tt('No personal providers') }}</span>
           <span class="set-desc">{{ tt('People cannot add or use their own.') }}</span>
         </div>
-        <HToggle
+        <UiToggle
           v-model="policy.personalProvidersDisabled"
           :disabled="!writable"
           :label="tt('No personal providers')"
@@ -263,7 +263,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           <span>{{ tt('Only machines an admin added') }}</span>
           <span class="set-desc">{{ tt('Nobody adds an always-on machine of their own. When the sandbox is required, these machines need one too.') }}</span>
         </div>
-        <HToggle
+        <UiToggle
           v-model="policy.personalHostsDisabled"
           :disabled="!writable"
           :label="tt('Only machines an admin added')"
@@ -278,7 +278,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           <span>{{ tt('No cloud sessions') }}</span>
           <span class="set-desc">{{ tt('Nobody these rules apply to can start a session in the cloud.') }}</span>
         </div>
-        <HToggle
+        <UiToggle
           v-model="policy.cloudDisabled"
           :disabled="!writable"
           :label="tt('No cloud sessions')"
@@ -289,7 +289,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           <span>{{ tt('Allow skipping permission checks in the cloud') }}</span>
           <span class="set-desc">{{ tt('Off: a cloud session never runs without asking, whatever is chosen when it starts.') }}</span>
         </div>
-        <HToggle
+        <UiToggle
           v-model="policy.cloudBypassPermissionsAllowed"
           :disabled="!writable"
           :label="tt('Allow skipping permission checks in the cloud')"
@@ -336,7 +336,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           <span>{{ tt('Only allowed servers') }}</span>
           <span class="set-desc">{{ tt('Names, one per line, at any scope, a repository\'s') }} <code>.mcp.json</code> {{ tt('included. An empty list allows none.') }}</span>
         </div>
-        <HToggle
+        <UiToggle
           v-model="policy.restrictMcpServers"
           :disabled="!writable"
           :label="tt('Only allowed MCP servers')"
@@ -354,14 +354,14 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           v-if="writable && state.mcpServers.length"
           class="flex flex-wrap gap-1"
         >
-          <HBtn
+          <UiButton
             v-for="c in state.mcpServers"
             :key="c.id"
             size="xs"
             @click="addServer(c.id)"
           >
             + {{ c.label }}
-          </HBtn>
+          </UiButton>
         </div>
       </template>
       <div class="set-row">
@@ -369,7 +369,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           <span>{{ tt('Plugins only from allowed sources') }}</span>
           <span class="set-desc">{{ tt('One per line:') }} <code>owner/repo</code>, <code>owner/*</code>{{ tt(', a git or') }} <code>marketplace.json</code> {{ tt('URL, an absolute path,') }} <code>host:regexp</code> {{ tt('or') }} <code>path:regexp</code>{{ tt('. An empty list allows none. Clients check before a download and again when a plugin would load.') }}</span>
         </div>
-        <HToggle
+        <UiToggle
           v-model="policy.restrictPluginSources"
           :disabled="!writable"
           :label="tt('Plugins only from allowed sources')"
@@ -433,7 +433,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           <span>{{ tt('Only these skills') }}</span>
           <span class="set-desc">{{ tt('One name per line;') }} <code>kit:*</code> {{ tt('names all of a plugin. An empty list allows none. Built-in commands aren\'t skills. Clients enforce it and show it as set by you.') }}</span>
         </div>
-        <HToggle
+        <UiToggle
           v-model="policy.restrictSkills"
           :disabled="!writable"
           :label="tt('Only these skills')"
@@ -463,7 +463,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           <span>{{ tt('Turn off external skill search') }}</span>
           <span class="set-desc">{{ tt('No search of public skill directories, on the server or on clients. Skills already installed from it stay until you block them.') }}</span>
         </div>
-        <HToggle
+        <UiToggle
           v-model="policy.externalSkillSearchDisabled"
           :disabled="!writable"
           :label="tt('Turn off external skill search')"
@@ -474,7 +474,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           <span>{{ tt('Turn off plugin panes') }}</span>
           <span class="set-desc">{{ tt('Plugins show no panes or status-bar items on any device. The rest of a plugin still runs as approved.') }}</span>
         </div>
-        <HToggle
+        <UiToggle
           v-model="policy.pluginUiDisabled"
           :disabled="!writable"
           :label="tt('Turn off plugin panes')"
@@ -485,7 +485,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           <span>{{ tt('Turn off remote starts') }}</span>
           <span class="set-desc">{{ tt('No session starts on a machine from the phone, a chat app or another device, even where its owner allows it. Sessions already running stay.') }}</span>
         </div>
-        <HToggle
+        <UiToggle
           v-model="policy.remoteStartsDisabled"
           :disabled="!writable"
           :label="tt('Turn off remote starts')"
@@ -496,7 +496,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           <span>{{ tt('Turn off chat apps') }}</span>
           <span class="set-desc">{{ tt('Mentions and messages to the Slack app or the Telegram bots start and steer nothing; people get a short notice.') }}</span>
         </div>
-        <HToggle
+        <UiToggle
           v-model="policy.chatAppsDisabled"
           :disabled="!writable"
           :label="tt('Turn off chat apps')"
@@ -507,7 +507,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           <span>{{ tt('Turn off personal chat bots') }}</span>
           <span class="set-desc">{{ tt('Nobody connects a Telegram bot of their own; the organization\'s bot still works.') }}</span>
         </div>
-        <HToggle
+        <UiToggle
           v-model="policy.personalChatBotsDisabled"
           :disabled="!writable"
           :label="tt('Turn off personal chat bots')"
@@ -518,7 +518,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           <span>{{ tt('Keep plugin panes offline') }}</span>
           <span class="set-desc">{{ tt('Plugin panes reach no network, whatever their manifest declares and devices allowed.') }}</span>
         </div>
-        <HToggle
+        <UiToggle
           v-model="policy.pluginUiNetworkDisabled"
           :disabled="!writable"
           :label="tt('Keep plugin panes offline')"
@@ -533,7 +533,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           <span>{{ tt('Rarely used tools') }}</span>
           <span class="set-desc">{{ tt('Loaded on demand: smaller, cheaper requests, and one more step the first time an agent needs such a tool. Always loaded: every tool definition in every request. Applies to sessions opened afterwards.') }}</span>
         </div>
-        <HSelect
+        <UiSelect
           v-model="deferChoice"
           :aria-label="tt('Rarely used tools')"
           :options="DEFER_CHOICES"
@@ -575,7 +575,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           <span>{{ tt('Release channel') }}</span>
           <span class="set-desc">{{ tt('Stable offers only final releases. Prerelease offers the newest final or RC release by semver. Both respect the maximum version and never downgrade.') }}</span>
         </div>
-        <HSelect
+        <UiSelect
           v-model="policy.releaseChannel"
           :aria-label="tt('Release channel')"
           :options="RELEASE_CHANNELS"
@@ -592,13 +592,13 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           role="status"
           class="text-[12px] text-ok"
         >{{ tt('Saved. Clients pick it up from their sync feed; sessions already open apply rules from their next start.') }}</span>
-        <HBtn
+        <UiButton
           size="md"
           variant="primary"
           type="submit"
         >
           {{ tt('Save') }}
-        </HBtn>
+        </UiButton>
       </div>
     </form>
 

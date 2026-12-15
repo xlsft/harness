@@ -238,20 +238,20 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
       <span class="text-muted">{{ tt('Shown only now. Hand it over securely; it cannot be shown again.') }}</span>
       <div class="flex items-center gap-2">
         <code class="flex-1 truncate border border-default bg-raised px-2 py-1 font-mono text-[12.5px] text-strong select-all">{{ revealed.password }}</code>
-        <HBtn
+        <UiButton
           size="sm"
           @click="copy(revealed.password)"
         >
           {{ tt('Copy') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="sm"
           variant="ghost"
           tone="muted"
           @click="revealed = null"
         >
           {{ tt('Done') }}
-        </HBtn>
+        </UiButton>
       </div>
     </div>
 
@@ -265,16 +265,16 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
         class="max-w-[320px]"
       >
       <span class="flex-1" />
-      <HBtn
+      <UiButton
         v-if="!form && writable"
         size="sm"
         @click="form = emptyForm()"
       >
-        <HIcon
+        <UiIcon
           name="plus"
           :size="12"
         />{{ tt('Add user') }}
-      </HBtn>
+      </UiButton>
     </div>
 
     <form
@@ -314,7 +314,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
           >
         </label>
         <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Role') }}
-          <HSelect
+          <UiSelect
             v-model="form.role"
             :aria-label="tt('Role')"
             :options="roleOptions"
@@ -323,7 +323,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
       </div>
       <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] text-toned">
         <label class="flex items-center gap-2">
-          <HToggle
+          <UiToggle
             v-model="form.ldap"
             :label="tt('Directory user')"
           />{{ tt('Signs in through LDAP (no local password)') }}
@@ -332,7 +332,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
           v-if="!form.ldap"
           class="flex items-center gap-2"
         >
-          <HToggle
+          <UiToggle
             v-model="form.generatePassword"
             :label="tt('Generate a password')"
           />{{ tt('Generate a password and show it once') }}
@@ -353,22 +353,22 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
         >
       </label>
       <div class="flex justify-end gap-2">
-        <HBtn
+        <UiButton
           size="md"
           variant="ghost"
           tone="muted"
           @click="form = null"
         >
           {{ tt('Cancel') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="md"
           variant="primary"
           type="submit"
           :disabled="saving"
         >
           {{ tt('Add') }}
-        </HBtn>
+        </UiButton>
       </div>
     </form>
 
@@ -393,7 +393,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
           :aria-expanded="open === u.id"
           @click="toggle(u)"
         >
-          <HAvatar
+          <UiAvatar
             :src="u.image"
             :name="u.name"
             :seed="u.username || u.email || u.id"
@@ -428,7 +428,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
             </span>
           </span>
           <span class="text-[11.5px] text-dimmed">{{ tt('signed in {0}', [ago(u.lastSignInAt)]) }}</span>
-          <HIcon
+          <UiIcon
             :name="open === u.id ? 'up' : 'down'"
             :size="12"
             class="text-muted"
@@ -480,7 +480,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
             v-if="writable"
             class="flex flex-wrap items-center gap-1.5"
           >
-            <HSelect
+            <UiSelect
               :model-value="u.role"
               :aria-label="tt('Role of {0}', [u.name])"
               :title="roles.hint(u.role)"
@@ -488,29 +488,29 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
               class="mr-2 w-[140px]"
               @update:model-value="$event !== u.role && setRole(u, $event as UserRole)"
             />
-            <HBtn
+            <UiButton
               v-if="!u.isSelf"
               size="sm"
               :tone="u.disabled ? 'default' : 'danger'"
               @click="setDisabled(u)"
             >
               {{ u.disabled ? tt('Enable') : confirming === `disable:${u.id}` ? tt('Confirm disable') : tt('Disable') }}
-            </HBtn>
-            <HBtn
+            </UiButton>
+            <UiButton
               v-if="!u.isSelf"
               size="sm"
               tone="danger"
               @click="remove(u)"
             >
               {{ confirming === `delete:${u.id}` ? tt('Confirm delete {0}', [u.email]) : tt('Delete') }}
-            </HBtn>
-            <HBtn
+            </UiButton>
+            <UiButton
               v-if="u.mfaEnabled"
               size="sm"
               @click="resetMfa(u)"
             >
               {{ confirming === `mfa:${u.id}` ? tt('Confirm: remove their authenticator') : tt('Reset 2FA') }}
-            </HBtn>
+            </UiButton>
           </div>
 
           <SettingsUserQuota
@@ -521,15 +521,15 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
             @error="error = $event"
           />
           <div v-if="access.can('usage.read')">
-            <HBtn
+            <UiButton
               size="xs"
               @click="exportUsage(u)"
             >
-              <HIcon
+              <UiIcon
                 name="download"
                 :size="11"
               />{{ tt('Usage as CSV') }}
-            </HBtn>
+            </UiButton>
           </div>
 
           <div
@@ -551,19 +551,19 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
                 :class="input"
                 class="h-7 max-w-[220px]"
               >
-              <HBtn
+              <UiButton
                 size="sm"
                 type="submit"
                 :disabled="newPassword.length < 8"
               >
                 {{ tt('Set') }}
-              </HBtn>
-              <HBtn
+              </UiButton>
+              <UiButton
                 size="sm"
                 @click="resetPassword(u, true)"
               >
                 {{ tt('Generate new') }}
-              </HBtn>
+              </UiButton>
             </form>
           </div>
           <p
@@ -580,14 +580,14 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
             <div class="flex items-center gap-2 text-[11.5px] text-muted">
               <span>{{ tt('Devices and sessions') }}</span>
               <span class="flex-1" />
-              <HBtn
+              <UiButton
                 v-if="writable && sessions && (sessions.devices.length || sessions.webSessions)"
                 size="xs"
                 tone="danger"
                 @click="revoke(u)"
               >
                 {{ confirming === `revoke:${u.id}` ? tt('Confirm sign out everywhere') : tt('Sign out everywhere') }}
-              </HBtn>
+              </UiButton>
             </div>
             <span
               v-if="!sessions"
@@ -602,7 +602,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
                 <span class="truncate text-toned">{{ d.name }}</span>
                 <span class="truncate text-dimmed">{{ tt('{0} · seen {1}', [[d.os, d.arch].filter(Boolean).join('/'), ago(d.lastSeenAt)]) }}</span>
                 <span class="flex-1" />
-                <HIconBtn
+                <UiIconButton
                   v-if="writable"
                   icon="x"
                   :size="26"
@@ -632,14 +632,14 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
                 {{ [PROTOCOL_LABEL[p.type] ?? p.type, p.keySet ? 'key set' : 'no key', `${p.modelCount} ${p.modelCount === 1 ? 'model' : 'models'}`, p.enabled ? '' : 'off'].filter(Boolean).join(' · ') }}
               </span>
               <span class="flex-1" />
-              <HBtn
+              <UiButton
                 v-if="writable"
                 size="xs"
                 tone="danger"
                 @click="removeProvider(u, p)"
               >
                 {{ confirming === `provider:${p.id}` ? tt('Confirm remove') : tt('Remove') }}
-              </HBtn>
+              </UiButton>
             </div>
             <span
               v-if="sessions && !providers.length"

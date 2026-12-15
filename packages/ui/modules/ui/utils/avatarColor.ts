@@ -18,8 +18,13 @@ function hash(s: string): number {
   return h >>> 0
 }
 
-const HUES = 12
+const AVATAR_HUES = 12
 
+/**
+ * Derive a stable background for a letter avatar.
+ * @param seed User or group identifier.
+ * @returns A CSS HSL color.
+ */
 export function avatarColor(seed: string): string {
-  return `hsl(${(hash(seed.trim().toLowerCase()) % HUES) * (360 / HUES)} 52% 42%)`
+  return `hsl(${(hash(seed.trim().toLowerCase()) % AVATAR_HUES) * (360 / AVATAR_HUES)} 52% 42%)`
 }

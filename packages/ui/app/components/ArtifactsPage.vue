@@ -172,7 +172,7 @@ function onDeleted() {
               :style="{ background: p.tint }"
             >
               <PresetDoodle :kind="p.key" />
-              <HIcon
+              <UiIcon
                 :name="p.icon"
                 :size="'clamp(34px, 8vw, 54px)'"
                 class="relative text-white/90"
@@ -197,7 +197,7 @@ function onDeleted() {
           :label="tt('Filter')"
         />
         <span class="flex-1" />
-        <HIconBtn
+        <UiIconButton
           icon="search"
           :label="tt('Search artifacts')"
           @click="openSearch('artifacts')"
@@ -209,7 +209,7 @@ function onDeleted() {
           class="flex size-8 items-center justify-center text-toned hover:text-strong"
           @click="emit('update:view', props.view === 'grid' ? 'list' : 'grid')"
         >
-          <HIcon
+          <UiIcon
             :name="props.view === 'grid' ? 'list' : 'grid'"
             :size="16"
           />
@@ -252,7 +252,7 @@ function onDeleted() {
               alt=""
               class="size-full object-cover object-top"
             >
-            <HIcon
+            <UiIcon
               v-else
               :name="look(a).icon"
               :size="34"
@@ -263,7 +263,7 @@ function onDeleted() {
               <span class="truncate text-[13px] text-strong">{{ a.title }}</span>
               <span class="truncate text-[11.5px] text-muted">{{ look(a).label }} · {{ subtitle(a) }}</span>
             </span>
-            <HIcon
+            <UiIcon
               v-if="isShared(a)"
               name="globe-share"
               class="text-toned"
@@ -295,7 +295,7 @@ function onDeleted() {
               alt=""
               class="size-full object-cover object-top"
             >
-            <HIcon
+            <UiIcon
               v-else
               :name="look(a).icon"
             />
@@ -303,7 +303,7 @@ function onDeleted() {
           <span class="min-w-0 flex-1 truncate text-[13px] text-strong">{{ a.title }}</span>
           <span class="w-[70px] shrink-0 text-[11.5px] text-muted max-sm:hidden">{{ formatSize(a.current?.ref?.size ?? 0n) }}</span>
           <span class="w-[150px] shrink-0 truncate text-[11.5px] text-muted">{{ subtitle(a) }}</span>
-          <HIcon
+          <UiIcon
             v-if="isShared(a)"
             name="globe-share"
             class="shrink-0 text-toned"

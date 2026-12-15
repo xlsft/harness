@@ -365,7 +365,7 @@ function added(said: string) {
           @open="openConnector"
           @add="addConnector(null)"
         />
-        <HLoader
+        <UiLoader
           v-if="loading"
           class="text-muted"
         />

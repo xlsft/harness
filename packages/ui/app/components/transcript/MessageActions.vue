@@ -63,12 +63,12 @@ function run(key: string) {
       :title="title"
       :data-delivery="delivery"
     >
-      <HIcon
+      <UiIcon
         v-if="delivery === 'queued' || delivery === 'held' || delivery === 'sending'"
         name="clock"
         :size="12"
       />
-      <HIcon
+      <UiIcon
         v-else-if="delivery === 'sent'"
         name="check"
         :size="12"
@@ -78,11 +78,11 @@ function run(key: string) {
         class="relative inline-flex w-[17px] text-accent"
         aria-hidden="true"
       >
-        <HIcon
+        <UiIcon
           name="check"
           :size="12"
         />
-        <HIcon
+        <UiIcon
           name="check"
           :size="12"
           class="absolute left-[5px]"
@@ -110,7 +110,7 @@ function run(key: string) {
         class="flex size-6 items-center justify-center text-muted hover:bg-hover hover:text-strong disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted"
         @click="run(b.key)"
       >
-        <HIcon
+        <UiIcon
           :name="b.icon"
           :size="13"
         />

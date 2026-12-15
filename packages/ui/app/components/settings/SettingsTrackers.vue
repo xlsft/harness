@@ -242,13 +242,13 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
               >
                 {{ tt('Docs') }}
               </SettingsLink>
-              <HBtn
+              <UiButton
                 v-if="k.capabilities && (group.scope === TrackerConnectionScope.DEVICE || isAdmin) && !(form.open && form.scope === group.scope && form.provider === k.provider && !form.signIn.id)"
                 size="sm"
                 @click="add(group.scope, k.provider)"
               >
                 {{ tt('Connect') }}
-              </HBtn>
+              </UiButton>
               <span
                 v-else-if="group.scope !== TrackerConnectionScope.DEVICE && !isAdmin"
                 class="text-[11px] text-dimmed"
@@ -278,39 +278,39 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
                 >{{ notes[c.id] || status(c) }}</span>
               </span>
               <template v-if="group.scope === TrackerConnectionScope.DEVICE || isAdmin">
-                <HBtn
+                <UiButton
                   v-if="c.auth === TrackerAuthMethod.OAUTH"
                   size="sm"
                   @click="authorize(c)"
                 >
                   {{ c.hasSecret ? tt('Authorize again') : tt('Authorize') }}
-                </HBtn>
-                <HBtn
+                </UiButton>
+                <UiButton
                   size="sm"
                   @click="test(c)"
                 >
                   {{ tt('Test') }}
-                </HBtn>
-                <HBtn
+                </UiButton>
+                <UiButton
                   size="sm"
                   @click="edit(c)"
                 >
                   {{ tt('Change') }}
-                </HBtn>
-                <HBtn
+                </UiButton>
+                <UiButton
                   size="sm"
                   @click="setEnabled(c, !c.enabled)"
                 >
                   {{ c.enabled ? tt('Disable') : tt('Enable') }}
-                </HBtn>
-                <HBtn
+                </UiButton>
+                <UiButton
                   size="sm"
                   tone="danger"
                   :aria-label="tt('Remove {0}', [c.name])"
                   @click="remove(c)"
                 >
                   {{ confirming === c.id ? tt('Remove for good') : tt('Remove') }}
-                </HBtn>
+                </UiButton>
               </template>
             </div>
             <form
@@ -335,34 +335,34 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
                 v-if="form.scope === TrackerConnectionScope.ADMIN"
                 class="flex items-center gap-1.5 text-[12.5px] text-toned"
               >
-                <HToggle
+                <UiToggle
                   v-model="form.allowPrivateNetwork"
                   :label="tt('Allow a private network address')"
                 />
                 {{ tt('Allow a private network address') }}
               </label>
               <div class="flex items-center gap-2">
-                <HBtn
+                <UiButton
                   size="sm"
                   variant="primary"
                   type="submit"
                 >
                   {{ tt('Save') }}
-                </HBtn>
-                <HBtn
+                </UiButton>
+                <UiButton
                   size="sm"
                   :disabled="form.signIn.auth === TrackerAuthMethod.OAUTH"
                   @click="testDraft"
                 >
                   {{ tt('Test') }}
-                </HBtn>
-                <HBtn
+                </UiButton>
+                <UiButton
                   size="sm"
                   variant="ghost"
                   @click="form.open = false"
                 >
                   {{ tt('Cancel') }}
-                </HBtn>
+                </UiButton>
                 <span class="text-[12px] text-muted">{{ draftNote }}</span>
               </div>
             </form>

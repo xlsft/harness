@@ -281,15 +281,15 @@ function retry() {
         v-if="contextPct >= 90 && !busy && hasCompaction"
         class="flex items-center gap-[9px] border border-l-2 border-default border-l-warn px-2.5 py-1.5 text-[12px]"
       >
-        <HIcon
+        <UiIcon
           name="warn"
           :size="14"
           class="text-warn"
         />
         <span class="text-strong">{{ tt('Context {0}% full', [contextPct]) }}</span><span class="text-muted">{{ tt('auto-compact at 95%') }}</span>
-        <span class="flex-1" /><HBtn @click="store.compact(id)">
+        <span class="flex-1" /><UiButton @click="store.compact(id)">
           {{ tt('Compact now') }}
-        </HBtn>
+        </UiButton>
       </div>
     </template>
 
@@ -302,14 +302,14 @@ function retry() {
         aria-disabled="true"
         class="flex min-h-11 items-center gap-2 border border-default bg-default px-2.5 text-muted"
       >
-        <HIcon name="wifi" />
+        <UiIcon name="wifi" />
         <span class="flex-1">{{ tt('Reconnecting to {0} client…', [session.meta.deviceName || 'the']) }}</span>
-        <HBtn
+        <UiButton
           size="sm"
           @click="store.open(id)"
         >
           {{ tt('Reconnect now') }}
-        </HBtn>
+        </UiButton>
       </div>
 
       <!-- ended / read-only -->
@@ -317,14 +317,14 @@ function retry() {
         v-else-if="ended"
         class="flex min-h-11 items-center gap-2 border border-default px-2.5 text-muted"
       >
-        <HIcon name="lock" />
+        <UiIcon name="lock" />
         <span class="flex-1">{{ tt('Session ended · {0}', [session.endedReason || 'closed']) }}</span>
-        <HBtn
+        <UiButton
           variant="primary"
           size="sm"
         >
           {{ tt('Fork to continue') }}
-        </HBtn>
+        </UiButton>
       </div>
 
       <div
@@ -333,15 +333,15 @@ function retry() {
         aria-disabled="true"
         class="flex min-h-11 items-center gap-2 border border-bad px-2.5 text-bad"
       >
-        <HIcon name="alert" />
+        <UiIcon name="alert" />
         <span class="flex-1">{{ noModels ? tt('No models are available. Connect a provider or enable a model to continue.') : tt('This session\'s model is unavailable. Choose another model to continue.') }}</span>
-        <HBtn
+        <UiButton
           v-if="noModels"
           size="sm"
           @click="store.quietly(store.refreshModels())"
         >
           {{ tt('Check again') }}
-        </HBtn>
+        </UiButton>
       </div>
     </template>
 

@@ -150,7 +150,7 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
           class="flex max-h-full w-[min(540px,100%)] flex-col overflow-hidden rounded-panel border border-line-strong bg-default"
         >
           <div class="flex h-12 shrink-0 items-center gap-2 pr-2 pl-5">
-            <HIconBtn
+            <UiIconButton
               v-if="screen === 'env'"
               icon="arrow-left"
               :label="tt('Back')"
@@ -160,7 +160,7 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
             <h2 class="m-0 flex-1 text-[14px] font-semibold text-strong">
               {{ screen === 'env' ? tt('Environment variables') : tt('Edit environment') }}
             </h2>
-            <HIconBtn
+            <UiIconButton
               icon="close"
               :label="tt('Close')"
               kbd="esc"
@@ -197,15 +197,15 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
 
               <div class="mt-4 mb-1.5 flex items-center text-[12.5px] text-strong">
                 <span class="flex-1">{{ tt('Folders') }}</span>
-                <HBtn
+                <UiButton
                   size="md"
                   @click="browse"
                 >
-                  <HIcon
+                  <UiIcon
                     name="plus"
                     :size="12"
                   />{{ tt('Add') }}
-                </HBtn>
+                </UiButton>
               </div>
               <div class="overflow-hidden border border-line">
                 <div
@@ -213,7 +213,7 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
                   :key="f.path"
                   class="flex items-center gap-2.5 border-b border-line px-3 py-2 text-[12.5px] last:border-b-0"
                 >
-                  <HIcon
+                  <UiIcon
                     name="folder"
                     class="shrink-0 text-muted"
                   />
@@ -229,7 +229,7 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
                     v-if="branches[f.path]?.length"
                     class="w-[150px] shrink-0"
                   >
-                    <HSelect
+                    <UiSelect
                       v-model="f.baseRef"
                       :options="branches[f.path]!"
                       :aria-label="tt('Branch the copy of {0} starts from', [base(f.path)])"
@@ -241,7 +241,7 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
                       type="checkbox"
                     >{{ tt('Worktree') }}
                   </label>
-                  <HIconBtn
+                  <UiIconButton
                     v-if="!f.primary"
                     icon="close"
                     :label="tt('Remove {0}', [base(f.path)])"
@@ -264,7 +264,7 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
                     :class="envErrors.length ? 'text-bad' : 'text-muted'"
                   >{{ envErrors.length ? `${envErrors.length} ${envErrors.length === 1 ? 'problem' : 'problems'} to fix` : varCount ? `${varCount} set for this environment` : tt('None for this environment') }}</span>
                 </span>
-                <HIcon
+                <UiIcon
                   name="right"
                   class="text-muted"
                 />
@@ -314,29 +314,29 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
             class="flex shrink-0 justify-end gap-2 border-t border-line px-5 py-3"
           >
             <template v-if="screen === 'main'">
-              <HBtn
+              <UiButton
                 size="lg"
                 @click="open = false"
               >
                 {{ tt('Cancel') }}
-              </HBtn>
-              <HBtn
+              </UiButton>
+              <UiButton
                 size="lg"
                 variant="primary"
                 :disabled="saving"
                 @click="save"
               >
                 {{ saving ? tt('Saving…') : tt('Save') }}
-              </HBtn>
+              </UiButton>
             </template>
-            <HBtn
+            <UiButton
               v-else
               size="lg"
               variant="primary"
               @click="screen = 'main'"
             >
               {{ tt('Done') }}
-            </HBtn>
+            </UiButton>
           </div>
         </div>
       </div>

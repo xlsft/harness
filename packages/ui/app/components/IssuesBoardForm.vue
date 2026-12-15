@@ -144,7 +144,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
           :aria-label="tt('Name of the stage')"
           :class="[inputClass, 'min-w-0 flex-1']"
         >
-        <HBtn
+        <UiButton
           size="sm"
           variant="ghost"
           :disabled="i === 0"
@@ -152,8 +152,8 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
           @click="moveStage(i, -1)"
         >
           ←
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="sm"
           variant="ghost"
           :disabled="i === stages.length - 1"
@@ -161,8 +161,8 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
           @click="moveStage(i, 1)"
         >
           →
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="sm"
           variant="ghost"
           :disabled="stages.length === 1"
@@ -170,7 +170,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
           @click="stages.splice(i, 1)"
         >
           {{ tt('Remove') }}
-        </HBtn>
+        </UiButton>
       </div>
 
       <div
@@ -184,7 +184,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             v-if="known(inp.connection)"
             class="w-[170px] shrink-0"
           >
-            <HSelect
+            <UiSelect
               :model-value="keyOf(inp.connection)"
               :options="options"
               :aria-label="tt('Connection')"
@@ -214,20 +214,20 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             >
             {{ tt('s') }}
           </label>
-          <HBtn
+          <UiButton
             size="sm"
             :disabled="!inp.query.trim() || !known(inp.connection)"
             @click="testQuery(`i${i}:${n}`, inp.connection, inp.query)"
           >
             {{ tt('Test') }}
-          </HBtn>
-          <HBtn
+          </UiButton>
+          <UiButton
             size="sm"
             variant="ghost"
             @click="s.inputs!.splice(n, 1)"
           >
             {{ tt('Remove') }}
-          </HBtn>
+          </UiButton>
         </div>
         <p
           v-if="results[`i${i}:${n}`]?.error"
@@ -254,7 +254,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             v-if="known(out.connection)"
             class="w-[170px] shrink-0"
           >
-            <HSelect
+            <UiSelect
               :model-value="keyOf(out.connection)"
               :options="options"
               :aria-label="tt('Connection')"
@@ -265,13 +265,13 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             v-else
             class="text-muted"
           >{{ connectionName(out.connection) }}</span>
-          <HBtn
+          <UiButton
             size="sm"
             variant="ghost"
             @click="s.outputs!.splice(n, 1)"
           >
             {{ tt('Remove') }}
-          </HBtn>
+          </UiButton>
         </div>
         <div
           v-for="(f, k) in out.fields"
@@ -305,14 +305,14 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             :aria-label="tt('Project to read fields from')"
             :class="[inputClass, 'w-[170px]']"
           >
-          <HBtn
+          <UiButton
             size="sm"
             variant="ghost"
             :disabled="!fieldProject.trim() || !known(out.connection)"
             @click="loadFields(`o${i}:${n}`, out.connection)"
           >
             {{ tt('Load fields') }}
-          </HBtn>
+          </UiButton>
         </div>
         <input
           v-model="out.comment"
@@ -326,20 +326,20 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
         v-if="connections.length"
         class="flex gap-2"
       >
-        <HBtn
+        <UiButton
           size="sm"
           variant="ghost"
           @click="addInput(s)"
         >
           {{ tt('Add an input') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="sm"
           variant="ghost"
           @click="addOutput(s)"
         >
           {{ tt('Add an output') }}
-        </HBtn>
+        </UiButton>
       </div>
     </div>
     <p
@@ -349,34 +349,34 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
       {{ tt('No connection to use yet: add one in Settings, Trackers. Stages work without one.') }}
     </p>
     <div class="flex items-center gap-2">
-      <HBtn
+      <UiButton
         size="sm"
         @click="addStage"
       >
         {{ tt('Add a stage') }}
-      </HBtn>
+      </UiButton>
       <span class="flex-1" />
-      <HBtn
+      <UiButton
         size="md"
         variant="primary"
         type="submit"
       >
         {{ tt('Save') }}
-      </HBtn>
-      <HBtn
+      </UiButton>
+      <UiButton
         size="md"
         variant="ghost"
         @click="emit('close')"
       >
         {{ tt('Close') }}
-      </HBtn>
-      <HBtn
+      </UiButton>
+      <UiButton
         size="md"
         tone="danger"
         @click="remove"
       >
         {{ confirming ? tt('Delete with all its issues') : tt('Delete') }}
-      </HBtn>
+      </UiButton>
     </div>
   </form>
 </template>

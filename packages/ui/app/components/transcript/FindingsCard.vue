@@ -31,7 +31,7 @@ function openFile(f: Finding) {
 <template>
   <div class="border border-default bg-surface">
     <div class="flex items-center gap-2 px-3 py-2 text-[12.5px]">
-      <HIcon
+      <UiIcon
         :name="findings.length ? 'search' : 'check'"
         :size="14"
         class="shrink-0"

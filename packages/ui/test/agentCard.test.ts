@@ -49,7 +49,7 @@ function mountCard() {
   wrapper = mount(AgentCard, {
     props: { tool, sessionId: 's1' },
     global: {
-      stubs: { HIcon: true, HBtn: true, MarkdownBlock: true },
+      stubs: { UiIcon: true, UiButton: true, MarkdownBlock: true },
       mocks: { tt, toolTarget: () => 'find where usage is collected across the whole gateway', formatDuration: () => '1m 00s', formatTokens: (n: number) => String(n) }
     }
   })

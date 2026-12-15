@@ -39,7 +39,7 @@ const join = (dir: string, name: string) => dir === '/' ? `/${name}` : `${dir}/$
       class="flex items-center gap-2 border-b border-default px-2.5 py-1.5"
       @submit.prevent="go(typed)"
     >
-      <HIcon
+      <UiIcon
         name="folder"
         :size="13"
         class="text-muted"
@@ -50,7 +50,7 @@ const join = (dir: string, name: string) => dir === '/' ? `/${name}` : `${dir}/$
         :aria-label="tt('Path')"
         class="min-w-0 flex-1 bg-transparent text-strong outline-none"
       >
-      <HKeys keys="enter" />
+      <UiKeys keys="enter" />
     </form>
     <div class="h-[320px] overflow-y-auto py-1">
       <div
@@ -58,7 +58,7 @@ const join = (dir: string, name: string) => dir === '/' ? `/${name}` : `${dir}/$
         class="flex cursor-pointer items-center gap-2 px-2.5 py-[5px] text-muted hover:bg-raised hover:text-strong"
         @click="go(listing.parent)"
       >
-        <HIcon
+        <UiIcon
           name="arrow-left"
           :size="13"
         />..
@@ -69,7 +69,7 @@ const join = (dir: string, name: string) => dir === '/' ? `/${name}` : `${dir}/$
         class="flex cursor-pointer items-center gap-2 px-2.5 py-[5px] text-toned hover:bg-raised hover:text-strong"
         @click="go(join(listing!.path, e.name))"
       >
-        <HIcon
+        <UiIcon
           :name="e.gitRepository ? 'branch' : 'folder'"
           :size="13"
           :class="e.gitRepository ? 'text-accent' : 'text-muted'"

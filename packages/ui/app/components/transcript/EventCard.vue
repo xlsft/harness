@@ -63,7 +63,7 @@ const usageLine = computed(() => {
     v-if="hook"
     class="flex flex-wrap items-center gap-[9px] border border-dashed border-default px-3 py-1.5 text-[12px] text-muted"
   >
-    <HIcon
+    <UiIcon
       name="hook"
       :size="14"
       class="text-warn"
@@ -87,7 +87,7 @@ const usageLine = computed(() => {
     v-else-if="error"
     class="flex flex-col gap-2 border border-l-2 border-default border-l-bad px-3 py-[9px] text-[12.5px]"
   >
-    <span class="flex items-center gap-[9px]"><HIcon
+    <span class="flex items-center gap-[9px]"><UiIcon
       name="warn"
       class="text-bad"
     /><span class="text-strong">{{ error.title }}</span></span>
@@ -96,18 +96,18 @@ const usageLine = computed(() => {
       class="text-[12px] text-muted"
     >{{ error.detail }}</span>
     <div class="flex gap-2">
-      <HBtn
+      <UiButton
         size="sm"
         @click="emit('retry')"
       >
         {{ tt('Retry now') }}
-      </HBtn>
-      <HBtn
+      </UiButton>
+      <UiButton
         size="sm"
         @click="emit('switchModel')"
       >
         {{ tt('Switch model') }}
-      </HBtn>
+      </UiButton>
     </div>
   </div>
 
@@ -131,7 +131,7 @@ const usageLine = computed(() => {
     class="flex items-center gap-2 text-[12px]"
     :class="notice.level === 'warning' ? 'text-warn' : 'text-muted'"
   >
-    <HIcon
+    <UiIcon
       :name="notice.level === 'warning' ? 'alert' : 'info'"
       :size="14"
     />{{ notice.text }}
@@ -179,7 +179,7 @@ const usageLine = computed(() => {
       class="flex size-[26px] items-center justify-center hover:text-highlighted"
       @click="emit('copy')"
     >
-      <HIcon
+      <UiIcon
         name="clipboard"
         :size="14"
       />
@@ -190,7 +190,7 @@ const usageLine = computed(() => {
       class="flex size-[26px] items-center justify-center hover:text-highlighted"
       @click="emit('retry')"
     >
-      <HIcon
+      <UiIcon
         name="retry"
         :size="14"
       />
@@ -202,7 +202,7 @@ const usageLine = computed(() => {
       class="flex size-[26px] items-center justify-center hover:text-highlighted"
       @click="emit('fork')"
     >
-      <HIcon
+      <UiIcon
         name="branch"
         :size="14"
       />
@@ -215,7 +215,7 @@ const usageLine = computed(() => {
       :class="speaking && 'text-accent'"
       @click="emit('readAloud')"
     >
-      <HIcon
+      <UiIcon
         :name="speechLoading ? 'loading' : speaking ? 'stop' : 'speaker'"
         :spin="speechLoading"
         :size="14"

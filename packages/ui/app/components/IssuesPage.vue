@@ -250,26 +250,26 @@ const MODES = [{ value: 'board', label: tt('Board') }, { value: 'list', label: t
           v-if="projectOptions.length"
           class="w-[220px] shrink-0"
         >
-          <HSelect
+          <UiSelect
             v-model="projectId"
             :options="projectOptions"
             :aria-label="tt('Project')"
           />
         </div>
-        <HBtn
+        <UiButton
           size="sm"
           variant="ghost"
           @click="editing = editing === 'project' ? '' : 'project'"
         >
           {{ tt('Project settings') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="sm"
           variant="ghost"
           @click="editing = editing === 'newProject' ? '' : 'newProject'"
         >
           {{ tt('New project') }}
-        </HBtn>
+        </UiButton>
       </div>
 
       <p
@@ -301,28 +301,28 @@ const MODES = [{ value: 'board', label: tt('Board') }, { value: 'list', label: t
           v-if="boardOptions.length"
           class="w-[220px] shrink-0"
         >
-          <HSelect
+          <UiSelect
             v-model="boardId"
             :options="boardOptions"
             :aria-label="tt('Board')"
           />
         </div>
-        <HBtn
+        <UiButton
           v-if="board?.canConfigure"
           size="sm"
           variant="ghost"
           @click="editing = editing === 'board' ? '' : 'board'"
         >
           {{ tt('Board settings') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           v-if="board"
           size="sm"
           variant="ghost"
           @click="act(async () => { await api()?.syncBoard(board!.id); await loadBoard() })"
         >
           {{ tt('Sync now') }}
-        </HBtn>
+        </UiButton>
         <span class="flex-1" />
         <form
           class="flex items-center gap-2"
@@ -338,19 +338,19 @@ const MODES = [{ value: 'board', label: tt('Board') }, { value: 'list', label: t
             v-if="canManage"
             class="flex items-center gap-1.5 text-[12px] text-toned"
           >
-            <HToggle
+            <UiToggle
               v-model="newBoardShared"
               :label="tt('Shared with the project')"
             />
             {{ tt('Shared') }}
           </label>
-          <HBtn
+          <UiButton
             size="sm"
             type="submit"
             :disabled="!newBoardName.trim()"
           >
             {{ tt('Add') }}
-          </HBtn>
+          </UiButton>
         </form>
       </div>
 
@@ -359,7 +359,7 @@ const MODES = [{ value: 'board', label: tt('Board') }, { value: 'list', label: t
         class="flex flex-wrap items-center gap-2"
       >
         <label class="flex h-8 items-center gap-2 border border-line px-2.5 text-muted focus-within:border-accent">
-          <HIcon
+          <UiIcon
             name="search"
             :size="13"
           />
@@ -371,7 +371,7 @@ const MODES = [{ value: 'board', label: tt('Board') }, { value: 'list', label: t
           >
         </label>
         <div class="w-[130px] shrink-0">
-          <HSelect
+          <UiSelect
             v-model="priority"
             :options="priorityOptions"
             :aria-label="tt('Priority')"
@@ -384,14 +384,14 @@ const MODES = [{ value: 'board', label: tt('Board') }, { value: 'list', label: t
           class="w-[110px] border border-line bg-transparent px-2 py-1 text-[12.5px] text-strong outline-none focus:border-accent"
         >
         <label class="flex items-center gap-1.5 text-[12px] text-toned">
-          <HToggle
+          <UiToggle
             v-model="mine"
             :label="tt('Assigned to me')"
           />
           {{ tt('Mine') }}
         </label>
         <div class="w-[150px] shrink-0">
-          <HSelect
+          <UiSelect
             v-model="sort"
             :options="sortOptions"
             :aria-label="tt('Sort')"
@@ -408,13 +408,13 @@ const MODES = [{ value: 'board', label: tt('Board') }, { value: 'list', label: t
             :aria-label="tt('Name of the view')"
             class="w-[130px] border border-line bg-transparent px-2 py-1 text-[12.5px] text-strong outline-none focus:border-accent"
           >
-          <HBtn
+          <UiButton
             size="sm"
             type="submit"
             :disabled="!viewName.trim()"
           >
             {{ tt('Save') }}
-          </HBtn>
+          </UiButton>
         </form>
       </div>
       <div

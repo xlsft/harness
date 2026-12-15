@@ -34,7 +34,7 @@ const footer = computed(() => {
 <template>
   <div class="border border-default">
     <div class="flex flex-wrap items-center gap-[9px] border-b border-default px-3 py-2 text-[12.5px]">
-      <HIcon
+      <UiIcon
         :name="running ? 'agent' : failed ? 'x' : 'check'"
         :class="running ? 'text-accent' : failed ? 'text-bad' : 'text-ok'"
       />
@@ -96,12 +96,12 @@ const footer = computed(() => {
         class="link"
         @click.prevent="openPane('agents')"
       >{{ tt('Open transcript') }}</a>
-      <HBtn
+      <UiButton
         v-if="running && agent && canStop"
         @click="store.stopSubagent(sessionId, agent.id)"
       >
         {{ tt('Stop') }}
-      </HBtn>
+      </UiButton>
     </div>
   </div>
 </template>

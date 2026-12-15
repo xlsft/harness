@@ -33,18 +33,18 @@ function openWork(work: TodoWork) {
         class="flex items-center gap-[9px] text-[12.5px]"
         :class="t.status === 'completed' ? 'text-muted' : t.status === 'in_progress' ? 'text-strong' : 'text-toned'"
       >
-        <HIcon
+        <UiIcon
           v-if="t.status === 'completed'"
           name="checkbox-checked"
           class="text-ok"
         />
-        <HIcon
+        <UiIcon
           v-else-if="t.status === 'in_progress'"
           name="loading"
           spin
           class="text-accent"
         />
-        <HIcon
+        <UiIcon
           v-else
           name="checkbox"
           class="text-muted"

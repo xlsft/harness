@@ -186,7 +186,7 @@ watch(() => chat.value?.messages.map(m => m.text.length).join(), () => {
           class="flex w-9 shrink-0 items-center justify-center border-r border-line text-muted hover:text-strong"
           @click="ctl?.newChat()"
         >
-          <HIcon name="plus" />
+          <UiIcon name="plus" />
         </button>
       </div>
       <span class="flex-1" />
@@ -295,7 +295,7 @@ watch(() => chat.value?.messages.map(m => m.text.length).join(), () => {
           v-if="chat?.quote"
           class="mx-2 mt-2 flex items-start gap-2 border-l-2 border-accent bg-hover px-2 py-1.5 text-[12px] text-muted"
         >
-          <HIcon
+          <UiIcon
             name="quote"
             :size="13"
             class="mt-[2px] text-accent"
@@ -307,7 +307,7 @@ watch(() => chat.value?.messages.map(m => m.text.length).join(), () => {
             class="mt-[3px] text-muted hover:text-strong"
             @click="chat.quote = ''"
           >
-            <HIcon
+            <UiIcon
               name="close"
               :size="11"
             />
@@ -343,7 +343,7 @@ watch(() => chat.value?.messages.map(m => m.text.length).join(), () => {
             :class="inputText.trim() ? 'bg-accent text-on-accent' : 'bg-raised text-disabled'"
             @click="send"
           >
-            <HIcon
+            <UiIcon
               name="enter"
               :size="14"
             />
@@ -366,7 +366,7 @@ watch(() => chat.value?.messages.map(m => m.text.length).join(), () => {
               v-if="model?.provider"
               class="max-sm:hidden"
             >· {{ model.provider.toLowerCase().replace(' · local', '') }}</span>
-            <HIcon
+            <UiIcon
               name="down"
               :size="11"
             />
@@ -396,7 +396,7 @@ watch(() => chat.value?.messages.map(m => m.text.length).join(), () => {
             :aria-label="tt('Side chat effort')"
             :class="[BTN, effortOpen ? 'border-accent' : 'border-transparent', 'max-sm:hidden']"
           >
-            {{ EFFORT_LABEL[effort] }}<HIcon
+            {{ EFFORT_LABEL[effort] }}<UiIcon
               name="down"
               :size="11"
             />

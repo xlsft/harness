@@ -2,7 +2,7 @@
 // Session header (Main.dc.html): title, pane toggles and the tools menu (HeaderMenu.dc.html).
 import { isDesktop } from '~~/modules/platform/desktop'
 import type { SessionState } from '~/lib/session/types'
-import type { IconName } from '~/utils/icons'
+import type { IconName } from '~~/modules/ui/utils/icons'
 import type { PaneName } from '~/composables/usePanes'
 
 defineProps<{ session: SessionState }>()
@@ -31,7 +31,7 @@ const buttons: { pane: PaneName, icon: IconName, label: string, kbd?: string }[]
   >
     <!-- The column comes back on click. On a narrow web tab the sidebar is a slide-over, opened by Sessions, so
          showing this one there would be a button that does nothing. -->
-    <HIconBtn
+    <UiIconButton
       v-if="collapsed"
       icon="sidebar"
       :label="tt('Show sidebar')"
@@ -39,7 +39,7 @@ const buttons: { pane: PaneName, icon: IconName, label: string, kbd?: string }[]
       :class="desktop ? '' : 'max-lg:hidden'"
       @click="collapsed = false"
     />
-    <HIconBtn
+    <UiIconButton
       v-if="!desktop"
       icon="sidebar"
       :label="tt('Sessions')"
@@ -52,7 +52,7 @@ const buttons: { pane: PaneName, icon: IconName, label: string, kbd?: string }[]
     >
       {{ session.meta.title }}
     </h1>
-    <HIcon
+    <UiIcon
       name="down"
       class="shrink-0 text-muted"
     />
@@ -60,7 +60,7 @@ const buttons: { pane: PaneName, icon: IconName, label: string, kbd?: string }[]
       data-tauri-drag-region
       class="flex-1 self-stretch"
     />
-    <HIconBtn
+    <UiIconButton
       v-for="b in buttons"
       :key="b.pane"
       :icon="b.icon"
@@ -82,7 +82,7 @@ const buttons: { pane: PaneName, icon: IconName, label: string, kbd?: string }[]
         class="flex size-7 items-center justify-center border"
         :class="toolsOpen ? 'border-default bg-raised text-strong' : 'border-transparent text-muted hover:text-highlighted'"
       >
-        <HIcon name="more" />
+        <UiIcon name="more" />
       </button>
       <template #content>
         <ToolsMenu @select="toolsOpen = false" />

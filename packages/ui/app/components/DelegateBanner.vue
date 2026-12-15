@@ -94,7 +94,7 @@ async function openHelper(sessionId: string) {
     class="flex flex-col border border-default bg-surface text-[12px]"
   >
     <div class="flex items-center gap-2 px-3 py-1.5">
-      <HIcon
+      <UiIcon
         name="branch"
         :size="13"
         class="shrink-0 text-muted"

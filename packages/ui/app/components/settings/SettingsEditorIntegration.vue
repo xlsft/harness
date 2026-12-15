@@ -73,7 +73,7 @@ const rows: { key: Keys, label: string, desc: string }[] = [
         <span>{{ row.label }}</span>
         <span class="set-desc">{{ row.desc }}</span>
       </div>
-      <HToggle
+      <UiToggle
         :model-value="state[row.key]"
         :label="row.label"
         :disabled="!loaded"

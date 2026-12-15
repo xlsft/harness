@@ -137,7 +137,7 @@ function itemsLine(r: { fresh: number, exists: number, items: unknown[] }) {
       :disabled="run.phase === 'running'"
       @click="$emit('back')"
     >
-      <HIcon
+      <UiIcon
         name="arrow-left"
         :size="13"
       />
@@ -184,12 +184,12 @@ function itemsLine(r: { fresh: number, exists: number, items: unknown[] }) {
           :style="{ width: `${percent}%` }"
         />
       </div>
-      <HBtn
+      <UiButton
         size="sm"
         @click="handle?.cancel()"
       >
         {{ tt('Cancel') }}
-      </HBtn>
+      </UiButton>
     </template>
     <template v-else>
       <p class="set-sub">
@@ -217,12 +217,12 @@ function itemsLine(r: { fresh: number, exists: number, items: unknown[] }) {
           <span class="ml-2 text-muted">{{ e.note }}</span>
         </li>
       </ul>
-      <HBtn
+      <UiButton
         size="sm"
         @click="again"
       >
         {{ tt('Back to the list') }}
-      </HBtn>
+      </UiButton>
     </template>
   </template>
 
@@ -274,13 +274,13 @@ function itemsLine(r: { fresh: number, exists: number, items: unknown[] }) {
       <h3 class="m-0 flex-1 text-[13px] font-semibold text-strong">
         {{ tt('Sessions') }}
       </h3>
-      <HBtn
+      <UiButton
         size="xs"
         :disabled="!visible.length"
         @click="selectAll"
       >
         {{ allState === 'all' ? tt('Clear') : tt('Select all') }}
-      </HBtn>
+      </UiButton>
     </div>
     <template v-if="scan.projects.length">
       <input
@@ -334,7 +334,7 @@ function itemsLine(r: { fresh: number, exists: number, items: unknown[] }) {
         <span>{{ tt('Overwrite existing') }}</span>
         <span class="set-desc">{{ tt('Replace config already on your server. Sessions are never duplicated either way.') }}</span>
       </div>
-      <HToggle
+      <UiToggle
         v-model="force"
         :label="tt('Overwrite existing')"
       />
@@ -347,7 +347,7 @@ function itemsLine(r: { fresh: number, exists: number, items: unknown[] }) {
           :class="secrets ? 'text-error' : ''"
         >{{ tt('Uploads env values in settings that look like API keys or tokens to your server, and stores MCP server secrets on this device. Off keeps them out.') }}</span>
       </div>
-      <HToggle
+      <UiToggle
         v-model="secrets"
         :label="tt('Include secrets')"
         :disabled="!secretsMatter"
@@ -355,14 +355,14 @@ function itemsLine(r: { fresh: number, exists: number, items: unknown[] }) {
     </div>
     <div class="set-row items-center">
       <span class="text-[12.5px] text-muted">{{ totalLine }}</span>
-      <HBtn
+      <UiButton
         size="sm"
         variant="primary"
         :disabled="!ready"
         @click="start"
       >
         {{ tt('Import') }}
-      </HBtn>
+      </UiButton>
     </div>
   </template>
 </template>

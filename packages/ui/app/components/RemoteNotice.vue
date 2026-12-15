@@ -35,7 +35,7 @@ function continueHere() {
     role="status"
     class="flex flex-wrap items-center gap-x-3 gap-y-2 border border-line bg-raised px-3 py-2.5 text-[12.5px]"
   >
-    <HIcon
+    <UiIcon
       name="monitor"
       :size="14"
       class="shrink-0 text-muted"
@@ -47,27 +47,27 @@ function continueHere() {
       :class="presence.cls"
     >{{ presence.text }}</span>
     <span class="flex-1" />
-    <HBtn
+    <UiButton
       size="sm"
       @click="continueHere"
     >
-      <HIcon
+      <UiIcon
         name="branch"
         :size="12"
       />{{ tt('Continue here') }}
-    </HBtn>
+    </UiButton>
     <span :title="blocked || undefined">
-      <HBtn
+      <UiButton
         size="sm"
         variant="primary"
         :disabled="!session.meta.remoteControllable"
         @click="store.continueRemotely(session.meta.id)"
       >
-        <HIcon
+        <UiIcon
           name="relay"
           :size="12"
         />{{ tt('Continue via remote control') }}
-      </HBtn>
+      </UiButton>
     </span>
   </div>
 </template>

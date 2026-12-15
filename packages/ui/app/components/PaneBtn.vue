@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 30px square button of the pane headers: bare #8f8f8f icon, #1c1c1c fill while its menu is open.
 // `white` keeps the icon white at rest (the artboards draw the settings button that way).
-import type { IconName } from '~/utils/icons'
+import type { IconName } from '~~/modules/ui/utils/icons'
 
 withDefaults(defineProps<{
   icon: IconName
@@ -29,7 +29,7 @@ withDefaults(defineProps<{
       disabled ? 'text-disabled' : pressed || white ? 'text-strong' : 'text-muted hover:text-strong'
     ]"
   >
-    <HIcon
+    <UiIcon
       :name="icon"
       :size="iconSize"
     />

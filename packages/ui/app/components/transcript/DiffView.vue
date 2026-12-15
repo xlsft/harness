@@ -195,7 +195,7 @@ const split = computed(() => {
       v-if="!bare"
       class="flex items-center gap-[9px] border-b border-default py-[7px] pr-2 pl-3 text-[12.5px] whitespace-nowrap text-muted"
     >
-      <HIcon
+      <UiIcon
         v-if="icon"
         name="edit"
         class="shrink-0"
@@ -293,7 +293,7 @@ const split = computed(() => {
                 class="absolute top-1/2 left-0.5 hidden size-4 -translate-y-1/2 items-center justify-center bg-accent text-on-accent group-hover/line:flex"
                 @click="startComment(r)"
               >
-                <HIcon
+                <UiIcon
                   name="plus"
                   :size="11"
                 />
@@ -331,7 +331,7 @@ const split = computed(() => {
                       <span
                         v-else
                         class="inline-flex items-center gap-1.5 text-muted"
-                      ><HIcon
+                      ><UiIcon
                         name="loading"
                         :size="12"
                         spin
@@ -355,7 +355,7 @@ const split = computed(() => {
                   <span
                     v-if="c.sent"
                     class="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted"
-                  ><HIcon
+                  ><UiIcon
                     name="check"
                     :size="11"
                   />{{ tt('sent') }}</span>
@@ -391,7 +391,7 @@ const split = computed(() => {
                   @keydown="onDraftKey"
                 />
                 <div class="flex items-center gap-2 text-[11.5px]">
-                  <span class="inline-flex items-center gap-1 text-muted"><HKeys keys="meta+enter" />{{ tt('save') }}<HKeys keys="escape" />{{ tt('cancel') }}</span>
+                  <span class="inline-flex items-center gap-1 text-muted"><UiKeys keys="meta+enter" />{{ tt('save') }}<UiKeys keys="escape" />{{ tt('cancel') }}</span>
                   <span class="flex-1" />
                   <button
                     type="button"

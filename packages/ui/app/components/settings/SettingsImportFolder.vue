@@ -48,30 +48,30 @@ function pick(p: string) {
       :aria-label="tt('Folder path')"
       class="h-8 min-w-0 flex-1 border border-accented bg-default px-2.5 text-[12.5px] text-strong outline-none focus:border-accent"
     >
-    <HBtn
+    <UiButton
       v-if="isDesktop()"
       @click="browse"
     >
       {{ tt('Choose…') }}
-    </HBtn>
-    <HBtn
+    </UiButton>
+    <UiButton
       type="submit"
       :disabled="props.busy || !path.trim()"
     >
       {{ tt('Look') }}
-    </HBtn>
+    </UiButton>
   </form>
   <div
     v-if="props.showRecent && folders.length"
     class="mb-3 flex flex-wrap gap-1.5"
   >
-    <HBtn
+    <UiButton
       v-for="f in folders.slice(0, 6)"
       :key="f.path"
       :title="f.path"
       @click="pick(f.path)"
     >
       {{ f.name }}
-    </HBtn>
+    </UiButton>
   </div>
 </template>

@@ -26,7 +26,7 @@ async function toBackground() {
     :aria-expanded="open"
     @click="open = !open"
   >
-    <HIcon
+    <UiIcon
       :name="tool.name === 'Task' || tool.name === 'Agent' ? 'agent' : toolIcon(tool)"
       :spin="tool.status === 'running' && tool.name !== 'Task' && tool.name !== 'Agent'"
     />
@@ -41,13 +41,13 @@ async function toBackground() {
       class="min-w-0 truncate text-strong"
     >{{ toolLabel(tool) }}</span>
     <span class="flex-1" />
-    <HBtn
+    <UiButton
       v-if="canBackground"
       :title="tt('Keep it running as a background task and let the agent go on')"
       @click.stop="toBackground"
     >
       {{ tt('Run in background') }}
-    </HBtn>
+    </UiButton>
     <span
       v-if="toolMeta(tool, now, true).cls === 'diff'"
       class="shrink-0 text-[10px]"

@@ -2,7 +2,7 @@
 // The instructions are ours and plain: they use what the agent can reach (the folder, git, the code host's CLI, the
 // connected issue trackers) and say what to leave alone.
 import { tt } from '~~/modules/locales/runtime'
-import type { IconName } from '~/utils/icons'
+import type { IconName } from '~~/modules/ui/utils/icons'
 import { emptyScheduleDraft, type ScheduleDraft } from './types'
 
 export interface ScheduleTemplate {

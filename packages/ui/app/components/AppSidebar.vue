@@ -7,7 +7,7 @@ import type { FolderProject, Project } from '~/lib/issues/types'
 import type { SessionState } from '~/lib/session/types'
 import { sessionMark } from '~/lib/session/statusMark'
 import { groupSessions, limitTree, sessionTree, type HistoryGrouping } from '~/lib/session/tree'
-import type { IconName } from '~/utils/icons'
+import type { IconName } from '~~/modules/ui/utils/icons'
 
 const store = useSessionStore()
 const route = useRoute()
@@ -241,7 +241,7 @@ function openMore(to: string) {
         data-tauri-drag-region
         class="flex-1 self-stretch"
       />
-      <HIconBtn
+      <UiIconButton
         icon="sidebar"
         :label="tt('Toggle sidebar')"
         kbd="meta+b"
@@ -255,14 +255,14 @@ function openMore(to: string) {
         class="nav-row px-[9px] hover:bg-hover text-strong"
         @click.prevent="newSession()"
       >
-        <HIcon name="plus" />{{ tt('New session') }}<span class="flex-1" /><HKeys keys="meta+n" />
+        <UiIcon name="plus" />{{ tt('New session') }}<span class="flex-1" /><UiKeys keys="meta+n" />
       </a>
       <a
         href="#"
         class="nav-row px-[9px] hover:bg-hover text-strong"
         @click.prevent="searchOpen = true; open = false"
       >
-        <HIcon name="search" />{{ tt('Search') }}<span class="flex-1" /><HKeys keys="meta+k" />
+        <UiIcon name="search" />{{ tt('Search') }}<span class="flex-1" /><UiKeys keys="meta+k" />
       </a>
       <component
         :is="NuxtLink"
@@ -273,7 +273,7 @@ function openMore(to: string) {
         :class="isCurrent(item.to) ? 'nav-row-current' : ''"
         :aria-current="isCurrent(item.to) ? 'page' : undefined"
       >
-        <HIcon :name="item.icon" />{{ item.label }}<span class="flex-1" /><span
+        <UiIcon :name="item.icon" />{{ item.label }}<span class="flex-1" /><span
           v-if="item.beta"
           class="rounded-chip border border-accent px-1 text-[10px] leading-[14px] text-accent"
         >{{ tt('Beta') }}</span>
@@ -288,7 +288,7 @@ function openMore(to: string) {
           :class="[moreCurrent ? 'nav-row-current' : '', moreOpen ? 'bg-hover' : '']"
           data-sidebar-more
         >
-          <HIcon name="more" />{{ tt('More') }}<span class="flex-1" /><HIcon
+          <UiIcon name="more" />{{ tt('More') }}<span class="flex-1" /><UiIcon
             name="right"
             :size="11"
             class="text-muted"
@@ -331,7 +331,7 @@ function openMore(to: string) {
           :class="grouping === o.value ? 'text-strong' : 'text-muted'"
           @click="grouping = o.value"
         >
-          <HIcon
+          <UiIcon
             :name="o.icon"
             :size="13"
           />
@@ -347,7 +347,7 @@ function openMore(to: string) {
           class="group/head flex items-center gap-1 px-[9px] pb-1 text-muted"
         >
           <template v-if="'pin' in g">
-            <HIcon
+            <UiIcon
               name="pin"
               :size="11"
               class="shrink-0"
@@ -363,7 +363,7 @@ function openMore(to: string) {
             class="flex min-w-0 flex-1 items-center gap-1 text-left hover:text-strong"
             @click="toggleGroup(g.key)"
           >
-            <HIcon
+            <UiIcon
               :name="g.closed ? 'right' : 'down'"
               :size="11"
               class="shrink-0"
@@ -382,7 +382,7 @@ function openMore(to: string) {
             class="flex size-5 shrink-0 items-center justify-center text-muted hover:bg-hover hover:text-strong"
             @click="newSession(g.cwd || undefined)"
           >
-            <HIcon
+            <UiIcon
               name="plus"
               :size="13"
             />
@@ -441,7 +441,7 @@ function openMore(to: string) {
               class="-ml-[3px] flex size-4 shrink-0 items-center justify-center text-muted hover:text-strong"
               @click.stop.prevent="toggleFold(s.meta.id)"
             >
-              <HIcon
+              <UiIcon
                 :name="isFolded ? 'right' : 'down'"
                 :size="11"
               />
@@ -479,7 +479,7 @@ function openMore(to: string) {
                   class="mr-1 flex shrink-0 group-hover/row:hidden"
                   :class="mark(s)!.cls"
                 >
-                  <HIcon
+                  <UiIcon
                     name="loading"
                     spin
                     :size="10"
@@ -515,7 +515,7 @@ function openMore(to: string) {
     <template #footer>
       <AccountMenu @navigate="open = false" />
       <span class="flex-1" />
-      <HIconBtn
+      <UiIconButton
         icon="settings"
         :label="tt('Settings')"
         kbd="meta+,"

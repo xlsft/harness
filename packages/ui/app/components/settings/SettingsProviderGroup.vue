@@ -97,13 +97,13 @@ async function create(draft: ProviderDraft) {
           >
             {{ tt('Docs') }}
           </SettingsLink>
-          <HBtn
+          <UiButton
             v-if="canConnect(preset) && connecting !== preset.id"
             size="sm"
             @click="connecting = preset.id"
           >
             {{ tt('Connect') }}
-          </HBtn>
+          </UiButton>
           <span
             v-else-if="!canAdd || (preset.local && !canManageGlobal)"
             class="text-[11px] text-dimmed"
@@ -150,16 +150,16 @@ async function create(draft: ProviderDraft) {
             <span class="text-[12.5px] text-strong">{{ tt('Custom') }}</span>
             <span class="truncate text-[11.5px] text-muted">{{ group === 'llm' ? tt('Any compatible API: you set the protocol, URL, key and headers.') : tt('A decision model or policy webhook of your own.') }}</span>
           </span>
-          <HBtn
+          <UiButton
             v-if="canAdd && !addingCustom"
             size="sm"
             @click="addingCustom = true"
           >
-            <HIcon
+            <UiIcon
               name="plus"
               :size="12"
             />{{ tt('Add custom') }}
-          </HBtn>
+          </UiButton>
         </div>
         <SettingsCustomForm
           v-if="addingCustom"

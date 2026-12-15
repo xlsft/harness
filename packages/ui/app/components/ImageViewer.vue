@@ -60,7 +60,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="flex shrink-0 items-center gap-3 px-4 pb-3 text-[12.5px] text-toned">
           <span class="min-w-0 flex-1 truncate">{{ current.caption }}</span>
-          <HIconBtn
+          <UiIconButton
             icon="arrow-left"
             :label="tt('Previous image')"
             :size="30"
@@ -68,7 +68,7 @@ onBeforeUnmount(() => {
             @click="go(-1)"
           />
           <span class="tabular-nums">{{ tt('{0} of {1}', [at + 1, images.length]) }}</span>
-          <HIconBtn
+          <UiIconButton
             icon="arrow-right"
             :label="tt('Next image')"
             :size="30"
@@ -76,7 +76,7 @@ onBeforeUnmount(() => {
             @click="go(1)"
           />
         </div>
-        <HIconBtn
+        <UiIconButton
           icon="close"
           :label="tt('Close')"
           :size="30"

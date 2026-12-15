@@ -29,7 +29,7 @@ async function stop() {
     :class="state!.controlling ? 'border-accent border-l-accent' : 'border-default'"
     role="status"
   >
-    <HIcon
+    <UiIcon
       name="monitor"
       :size="14"
       :class="state!.controlling ? 'text-accent' : 'text-muted'"
@@ -43,11 +43,11 @@ async function stop() {
         class="truncate text-[11.5px] text-muted"
       >{{ apps }}</span>
     </span>
-    <HBtn
+    <UiButton
       :variant="state!.controlling ? 'primary' : undefined"
       @click="stop"
     >
       {{ state!.controlling ? tt('Stop') : tt('Revoke') }}
-    </HBtn>
+    </UiButton>
   </div>
 </template>

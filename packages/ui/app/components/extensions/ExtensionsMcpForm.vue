@@ -92,7 +92,7 @@ const area = 'min-h-16 min-w-0 border border-accented bg-default px-2.5 py-1.5 f
     </label>
     <div class="flex flex-col gap-1">
       <span class="text-muted">{{ tt('How to reach it') }}</span>
-      <HSelect
+      <UiSelect
         v-model="draft.transport"
         :options="transports"
         :disabled="editing"
@@ -104,7 +104,7 @@ const area = 'min-h-16 min-w-0 border border-accented bg-default px-2.5 py-1.5 f
       class="flex flex-col gap-1"
     >
       <span class="text-muted">{{ tt('Where it goes') }}</span>
-      <HSelect
+      <UiSelect
         v-model="sourceValue"
         :options="sourceOptions"
         :aria-label="tt('Where the server goes')"
@@ -190,13 +190,13 @@ const area = 'min-h-16 min-w-0 border border-accented bg-default px-2.5 py-1.5 f
       >
         <span :class="draft.removeSecrets.includes(s.name) && 'line-through'">{{ s.name }}</span>
         <span>{{ s.hasValue ? 'set' : 'not set' }}</span>
-        <HBtn
+        <UiButton
           v-if="s.hasValue"
           size="xs"
           @click="toggleRemoval(s.name)"
         >
           {{ draft.removeSecrets.includes(s.name) ? tt('Keep') : tt('Remove') }}
-        </HBtn>
+        </UiButton>
       </span>
     </div>
 
@@ -211,7 +211,7 @@ const area = 'min-h-16 min-w-0 border border-accented bg-default px-2.5 py-1.5 f
     <template v-if="more">
       <div class="flex items-center justify-between gap-3">
         <span class="text-muted">{{ tt('Always load its tools instead of deferring them behind tool search') }}</span>
-        <HToggle
+        <UiToggle
           v-model="draft.alwaysLoad"
           :label="tt('Always load its tools')"
         />
@@ -221,7 +221,7 @@ const area = 'min-h-16 min-w-0 border border-accented bg-default px-2.5 py-1.5 f
         class="flex items-center justify-between gap-3"
       >
         <span class="text-muted">{{ tt('Ask the user before every call, whatever the permission mode') }}</span>
-        <HToggle
+        <UiToggle
           v-model="draft.requiresInteraction"
           :label="tt('Ask before every call')"
         />
@@ -279,21 +279,21 @@ const area = 'min-h-16 min-w-0 border border-accented bg-default px-2.5 py-1.5 f
     </template>
 
     <div class="flex items-center gap-2">
-      <HBtn
+      <UiButton
         type="submit"
         size="sm"
         variant="primary"
         :disabled="saving"
       >
         {{ editing ? tt('Save') : tt('Add server') }}
-      </HBtn>
-      <HBtn
+      </UiButton>
+      <UiButton
         size="sm"
         :disabled="saving"
         @click="emit('cancel')"
       >
         {{ tt('Cancel') }}
-      </HBtn>
+      </UiButton>
     </div>
   </form>
 </template>

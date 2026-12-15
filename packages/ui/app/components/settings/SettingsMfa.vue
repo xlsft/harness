@@ -106,20 +106,20 @@ const input = 'h-8 w-[180px] border border-accented bg-default px-2 text-[12.5px
         </li>
       </ul>
       <div class="flex gap-2">
-        <HBtn
+        <UiButton
           size="sm"
           @click="copy"
         >
           {{ tt('Copy') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="sm"
           variant="ghost"
           tone="muted"
           @click="recovery = []"
         >
           {{ tt('Done') }}
-        </HBtn>
+        </UiButton>
       </div>
     </div>
 
@@ -148,21 +148,21 @@ const input = 'h-8 w-[180px] border border-accented bg-default px-2 text-[12.5px
           required
           :class="input"
         >
-        <HBtn
+        <UiButton
           size="sm"
           variant="primary"
           type="submit"
         >
           {{ tt('Turn on') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="sm"
           variant="ghost"
           tone="muted"
           @click="enrollment = null"
         >
           {{ tt('Cancel') }}
-        </HBtn>
+        </UiButton>
       </div>
     </form>
 
@@ -175,28 +175,28 @@ const input = 'h-8 w-[180px] border border-accented bg-default px-2 text-[12.5px
           </span>
         </div>
         <div class="flex gap-2">
-          <HBtn
+          <UiButton
             v-if="!status.enabled"
             size="sm"
             @click="start"
           >
             {{ tt('Turn on') }}
-          </HBtn>
+          </UiButton>
           <template v-else>
-            <HBtn
+            <UiButton
               size="sm"
               @click="manage = manage === 'regenerate' ? '' : 'regenerate'"
             >
               {{ tt('New recovery codes') }}
-            </HBtn>
-            <HBtn
+            </UiButton>
+            <UiButton
               v-if="!status.required"
               size="sm"
               tone="danger"
               @click="manage = manage === 'disable' ? '' : 'disable'"
             >
               {{ tt('Turn off') }}
-            </HBtn>
+            </UiButton>
           </template>
         </div>
       </div>
@@ -213,13 +213,13 @@ const input = 'h-8 w-[180px] border border-accented bg-default px-2 text-[12.5px
           required
           :class="input"
         >
-        <HBtn
+        <UiButton
           size="sm"
           :tone="manage === 'disable' ? 'danger' : 'default'"
           type="submit"
         >
           {{ manage === 'disable' ? tt('Turn off') : tt('Replace codes') }}
-        </HBtn>
+        </UiButton>
       </form>
     </template>
   </section>

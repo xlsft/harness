@@ -270,7 +270,7 @@ const toolLook = (on: boolean) => on ? 'bg-raised text-strong' : 'text-muted'
           class="flex shrink-0 justify-center px-4 pb-3"
         >
           <div class="flex items-center gap-1 border border-accented bg-surface p-1">
-            <HIconBtn
+            <UiIconButton
               icon="edit"
               :label="tt('Pencil')"
               :size="30"
@@ -405,31 +405,31 @@ const toolLook = (on: boolean) => on ? 'bg-raised text-strong' : 'text-muted'
             </UPopover>
 
             <span class="mx-1 h-4 w-px bg-line" />
-            <HBtn
+            <UiButton
               variant="primary"
               size="md"
               :disabled="!dirty || saving"
               @click="save"
             >
               {{ tt('Save') }}
-            </HBtn>
-            <HBtn
+            </UiButton>
+            <UiButton
               size="md"
               @click="requestClose"
             >
               {{ tt('Close') }}
-            </HBtn>
+            </UiButton>
           </div>
         </div>
 
-        <HIconBtn
+        <UiIconButton
           icon="close"
           :label="tt('Close')"
           :size="30"
           class="absolute top-3 right-3"
           @click="requestClose"
         />
-        <HIconBtn
+        <UiIconButton
           v-if="!editing"
           icon="edit"
           :label="tt('Edit')"
@@ -451,19 +451,19 @@ const toolLook = (on: boolean) => on ? 'bg-raised text-strong' : 'text-muted'
               {{ tt('Discard your changes to this image?') }}
             </p>
             <div class="flex justify-end gap-2">
-              <HBtn
+              <UiButton
                 size="md"
                 @click="asking = false"
               >
                 {{ tt('Keep editing') }}
-              </HBtn>
-              <HBtn
+              </UiButton>
+              <UiButton
                 size="md"
                 tone="danger"
                 @click="shown = false"
               >
                 {{ tt('Discard') }}
-              </HBtn>
+              </UiButton>
             </div>
           </div>
         </div>

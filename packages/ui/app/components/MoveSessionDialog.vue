@@ -111,7 +111,7 @@ const facts = computed(() => {
         </p>
         <label class="flex flex-col gap-1 text-[12px] text-muted">
           {{ tt('Machine') }}
-          <HSelect
+          <UiSelect
             v-model="host"
             :aria-label="tt('Machine')"
             :options="options"
@@ -128,7 +128,7 @@ const facts = computed(() => {
           v-if="checking"
           class="m-0 flex items-center gap-2 text-[12px] text-muted"
         >
-          <HLoader /> {{ tt('Looking at what would go') }}
+          <UiLoader /> {{ tt('Looking at what would go') }}
         </p>
         <template v-else-if="check">
           <p
@@ -165,7 +165,7 @@ const facts = computed(() => {
               v-if="check.working"
               class="flex items-center gap-2 text-[12px] text-muted"
             >
-              <HToggle
+              <UiToggle
                 v-model="stopTurn"
                 :label="tt('Stop the current turn first')"
               /> {{ tt('Stop the current turn first') }}
@@ -180,7 +180,7 @@ const facts = computed(() => {
               />
             </label>
             <div class="flex items-center gap-2 text-[12px] text-muted">
-              <HToggle
+              <UiToggle
                 v-model="openPullRequest"
                 :label="tt('Open a draft pull request when it lands')"
               /> {{ tt('Open a draft pull request when it lands') }}
@@ -191,21 +191,21 @@ const facts = computed(() => {
     </template>
     <template #footer>
       <div class="flex w-full justify-end gap-2">
-        <HBtn
+        <UiButton
           size="md"
           tone="muted"
           @click="open = false"
         >
           {{ tt('Cancel') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           variant="primary"
           size="md"
           :disabled="!canMove"
           @click="move"
         >
           {{ moving ? tt('Moving') : tt('Move') }}
-        </HBtn>
+        </UiButton>
       </div>
     </template>
   </UModal>

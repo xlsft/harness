@@ -57,7 +57,7 @@ function pickFirst() {
 <template>
   <div>
     <label class="flex h-9 items-center gap-2.5 border-b border-default px-3 text-muted">
-      <HIcon
+      <UiIcon
         name="search"
         :size="13"
       />
@@ -130,7 +130,7 @@ function pickFirst() {
             :class="favorites.includes(m.key) ? 'w-6 text-warn' : '-ml-3 w-0 text-muted group-hover/model:ml-0 group-hover/model:w-6 hover:text-strong focus-visible:ml-0 focus-visible:w-6'"
             @click.stop="toggleFavorite(m.key)"
           >
-            <HIcon
+            <UiIcon
               :name="favorites.includes(m.key) ? 'star-filled' : 'star'"
               :size="14"
             />

@@ -63,7 +63,7 @@ async function copy() {
         class="flex items-center gap-1.5 px-1 py-0.5 text-muted hover:text-highlighted"
         @click="run"
       >
-        <HIcon
+        <UiIcon
           :name="running ? 'loading' : 'play'"
           :spin="running"
           :size="14"
@@ -75,7 +75,7 @@ async function copy() {
         class="flex items-center gap-1.5 px-1 py-0.5 text-muted hover:text-highlighted"
         @click="copy"
       >
-        <HIcon
+        <UiIcon
           name="clipboard"
           :size="14"
         />{{ copied ? tt('Copied') : tt('Copy') }}

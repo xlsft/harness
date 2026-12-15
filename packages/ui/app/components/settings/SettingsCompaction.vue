@@ -111,7 +111,7 @@ async function saveDefer(v: boolean) {
         <span class="set-desc">{{ tt('Automatically compact at this share of the model\'s context window. Applies to sessions opened from then on, including their subagents.') }}</span>
       </div>
       <div class="w-[200px]">
-        <HSelect
+        <UiSelect
           v-model="autoCompactValue"
           :options="AUTO_COMPACT_OPTIONS"
           :aria-label="tt('Auto-compact threshold')"
@@ -124,7 +124,7 @@ async function saveDefer(v: boolean) {
         <span>{{ tt('Compact idle sessions') }}</span>
         <span class="set-desc">{{ tt('After 30 minutes without activity, sessions above half their context window are compacted in the background.') }}</span>
       </div>
-      <HToggle
+      <UiToggle
         v-model="value"
         :label="tt('Compact idle sessions')"
         :disabled="!loaded"
@@ -139,7 +139,7 @@ async function saveDefer(v: boolean) {
           class="set-desc"
         >{{ tt('Set by your administrator') }}</span>
       </div>
-      <HToggle
+      <UiToggle
         v-model="deferValue"
         :label="tt('Load rarely used tools on demand')"
         :disabled="!loaded || deferForced !== null"

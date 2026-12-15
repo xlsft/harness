@@ -88,21 +88,21 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
           </span>
           <span class="truncate text-[11.5px] text-muted">{{ h.destination }}{{ h.port ? `:${h.port}` : '' }}</span>
         </span>
-        <HBtn
+        <UiButton
           size="sm"
           :disabled="store.sshHost?.hostId === h.id"
           @click="connecting = h"
         >
           {{ tt('Connect') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           size="sm"
           tone="danger"
           :aria-label="tt('Remove {0}', [h.name || h.destination])"
           @click="remove(h.id)"
         >
           {{ tt('Remove') }}
-        </HBtn>
+        </UiButton>
       </div>
 
       <div class="flex flex-col">
@@ -115,16 +115,16 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
             <span class="text-[12.5px] text-strong">{{ tt('Add a machine') }}</span>
             <span class="truncate text-[11.5px] text-muted">{{ tt('An alias from ~/.ssh/config or user@host, signed in with your own ssh setup.') }}</span>
           </span>
-          <HBtn
+          <UiButton
             v-if="!adding"
             size="sm"
             @click="adding = true"
           >
-            <HIcon
+            <UiIcon
               name="plus"
               :size="12"
             />{{ tt('Add') }}
-          </HBtn>
+          </UiButton>
         </div>
         <form
           v-if="adding"
@@ -168,20 +168,20 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
             >
           </label>
           <div class="flex gap-2 sm:col-span-2">
-            <HBtn
+            <UiButton
               variant="primary"
               size="sm"
               type="submit"
               :disabled="!destination.trim()"
             >
               {{ tt('Save') }}
-            </HBtn>
-            <HBtn
+            </UiButton>
+            <UiButton
               size="sm"
               @click="adding = false"
             >
               {{ tt('Cancel') }}
-            </HBtn>
+            </UiButton>
           </div>
         </form>
       </div>

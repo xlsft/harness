@@ -137,12 +137,12 @@ function resets(at: string) {
       <h3 class="m-0 flex-1 text-[13px] font-semibold text-strong">
         {{ tt('Agents') }}
       </h3>
-      <HBtn
+      <UiButton
         size="sm"
         @click="load(true)"
       >
         {{ tt('Refresh') }}
-      </HBtn>
+      </UiButton>
     </div>
     <p class="m-0 mb-3 text-[12px] text-muted">
       {{ tt('Agent CLIs that run a whole session on your own subscription, through the Agent Client Protocol. Installed and signed in on this computer only; their limits are visible to you alone.') }}
@@ -154,7 +154,7 @@ function resets(at: string) {
       class="m-0 mb-3 flex items-start gap-2 border border-bad px-3 py-2 text-[12px] text-bad"
     >
       <span class="flex-1">{{ error }}</span>
-      <HIconBtn
+      <UiIconButton
         icon="x"
         :label="tt('Dismiss')"
         :size="26"
@@ -207,21 +207,21 @@ function resets(at: string) {
               :title="modelsText(a)"
             >{{ modelsText(a) }}</span>
           </span>
-          <HBtn
+          <UiButton
             v-if="a.updateAvailable && !progress[a.id]"
             size="sm"
             @click="install(a, true)"
           >
             {{ tt('Update to {0}', [a.latestVersion]) }}
-          </HBtn>
-          <HBtn
+          </UiButton>
+          <UiButton
             size="sm"
             tone="danger"
             :disabled="!!progress[a.id]"
             @click="uninstall(a)"
           >
             {{ tt('Uninstall') }}
-          </HBtn>
+          </UiButton>
         </div>
 
         <div
@@ -242,7 +242,7 @@ function resets(at: string) {
         >
           <div class="flex flex-wrap items-center gap-2">
             <span class="text-muted">{{ tt('Sign in with') }}</span>
-            <HBtn
+            <UiButton
               v-for="m in a.authMethods"
               :key="m.id"
               size="sm"
@@ -252,7 +252,7 @@ function resets(at: string) {
               {{ m.name }}<template v-if="m.kind === AcpAuthMethod_Kind.TERMINAL">
                 {{ tt('(terminal)') }}
               </template>
-            </HBtn>
+            </UiButton>
           </div>
           <div
             v-if="pendingLogin?.agentId === a.id"
@@ -262,7 +262,7 @@ function resets(at: string) {
               <span class="text-muted">{{ tt('Run this in a terminal and finish the login there:') }}</span>
               <code class="flex items-center gap-2 border border-default bg-surface px-2.5 py-1.5 font-mono text-[11.5px] text-strong">
                 <span class="min-w-0 flex-1 truncate">{{ pendingLogin.line }}</span>
-                <HIconBtn
+                <UiIconButton
                   icon="copy"
                   label="Copy command"
                   :size="26"
@@ -276,13 +276,13 @@ function resets(at: string) {
               class="text-muted"
             >{{ tt('Set {0} in the folder\'s environment (Edit environment).', [pendingLogin.env.join(', ')]) }}</span>
             <div>
-              <HBtn
+              <UiButton
                 size="sm"
                 variant="primary"
                 @click="verify(a)"
               >
                 {{ tt('Check again') }}
-              </HBtn>
+              </UiButton>
             </div>
           </div>
         </div>
@@ -334,7 +334,7 @@ function resets(at: string) {
               {{ tt('· offline, from the cache') }}
             </template></span>
           </span>
-          <HIcon
+          <UiIcon
             name="right"
             :size="12"
             class="shrink-0 text-muted transition-transform"
@@ -378,14 +378,14 @@ function resets(at: string) {
                 class="block h-full bg-accent"
                 :style="{ width: `${Math.round(progress[a.id]!.pct * 100)}%` }"
               /></span>
-              <HBtn
+              <UiButton
                 v-else
                 size="sm"
                 :disabled="!a.available"
                 @click="install(a)"
               >
                 {{ tt('Install') }}
-              </HBtn>
+              </UiButton>
             </li>
           </ul>
         </template>

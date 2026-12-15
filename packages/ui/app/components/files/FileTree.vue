@@ -5,7 +5,7 @@
 import { Virtualizer } from 'virtua/vue'
 import type { TreeRow } from '~/lib/files/tree'
 import { fileKind } from '~/lib/files/tree'
-import type { IconName } from '~/utils/icons'
+import type { IconName } from '~~/modules/ui/utils/icons'
 
 const props = defineProps<{ rows: TreeRow[], selected: string, menuFor: string }>()
 const emit = defineEmits<{
@@ -106,7 +106,7 @@ watch(() => props.selected, p => p && reveal(p))
         @contextmenu.prevent="contextMenu(r, $event)"
         @keydown="onKey($event, r)"
       >
-        <HIcon
+        <UiIcon
           v-if="r.kind === 'dir'"
           :name="r.loading ? 'loading' : r.expanded ? 'down' : 'right'"
           :spin="r.loading"
@@ -117,7 +117,7 @@ watch(() => props.selected, p => p && reveal(p))
           v-else
           class="size-3 shrink-0"
         />
-        <HIcon
+        <UiIcon
           :name="icon(r).name"
           :size="14"
           :class="icon(r).color"
@@ -136,7 +136,7 @@ watch(() => props.selected, p => p && reveal(p))
           @click.stop="moreMenu(r, $event)"
           @dblclick.stop
         >
-          <HIcon
+          <UiIcon
             name="more"
             :size="13"
           />

@@ -134,7 +134,7 @@ const notifications = computed({
       class="flex w-[200px] shrink-0 flex-col gap-[2px] overflow-y-auto border-r border-line p-3 max-md:w-full max-md:flex-row max-md:flex-wrap max-md:border-r-0 max-md:border-b"
     >
       <label class="mb-2 flex h-9 shrink-0 items-center gap-2 border border-line px-2.5 text-muted focus-within:border-accent max-md:w-full">
-        <HIcon
+        <UiIcon
           name="search"
           :size="13"
         />
@@ -160,7 +160,7 @@ const notifications = computed({
           :aria-current="section === s.key ? 'page' : undefined"
           @click="section = s.key"
         >
-          <HIcon :name="s.icon" />{{ s.label }}
+          <UiIcon :name="s.icon" />{{ s.label }}
         </button>
       </template>
       <p
@@ -214,7 +214,7 @@ const notifications = computed({
             <span>{{ tt('Worktree') }}</span>
             <span class="set-desc">{{ tt('Each new session works on its own copy of the repository, on a new branch, so your folder stays as it is. (It uses a git worktree.)') }}</span>
           </div>
-          <HToggle
+          <UiToggle
             v-model="worktree"
             :label="tt('Worktree by default')"
           />
@@ -224,7 +224,7 @@ const notifications = computed({
             <span>{{ tt('Notifications') }}</span>
             <span class="set-desc">{{ tt('Tell this device when a session finishes or needs you. Not synced.') }}</span>
           </div>
-          <HToggle
+          <UiToggle
             v-model="notifications"
             :label="tt('Notifications')"
           />

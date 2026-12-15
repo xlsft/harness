@@ -97,14 +97,14 @@ const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
 
     <div class="mb-3 grid grid-cols-3 gap-2 max-md:grid-cols-2">
       <label :class="label">{{ tt('What') }}
-        <HSelect
+        <UiSelect
           v-model="filter.action"
           :aria-label="tt('Category')"
           :options="CATEGORIES"
         />
       </label>
       <label :class="label">{{ tt('Result') }}
-        <HSelect
+        <UiSelect
           v-model="filter.outcome"
           :aria-label="tt('Result')"
           :options="OUTCOMES"
@@ -148,16 +148,16 @@ const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
         role="status"
       >{{ note }}</span>
       <span class="flex-1" />
-      <HBtn
+      <UiButton
         size="sm"
         :disabled="exporting"
         @click="exportCsv"
       >
-        <HIcon
+        <UiIcon
           name="download"
           :size="12"
         />{{ exporting ? tt('Exporting…') : tt('Export CSV') }}
-      </HBtn>
+      </UiButton>
     </div>
 
     <p
@@ -227,13 +227,13 @@ const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
       v-if="next"
       class="mt-2 flex justify-center"
     >
-      <HBtn
+      <UiButton
         size="sm"
         :disabled="loading"
         @click="load(true)"
       >
         {{ tt('Older') }}
-      </HBtn>
+      </UiButton>
     </div>
     <SettingsDecisionLog />
     <SettingsMcpAudit

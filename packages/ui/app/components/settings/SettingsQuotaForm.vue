@@ -58,14 +58,14 @@ const input = 'h-7 w-[92px] border border-accented bg-default px-2 text-[12.5px]
         :class="input"
       >
     </label>
-    <HBtn
+    <UiButton
       v-if="!readonly"
       size="sm"
       type="submit"
       :disabled="!dirty"
     >
       {{ tt('Save') }}
-    </HBtn>
+    </UiButton>
     <span
       v-if="hint"
       class="text-dimmed"

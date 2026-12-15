@@ -54,7 +54,7 @@ async function update(patch: SpeechSettingsPatch) {
       class="m-0 mb-3 flex items-start gap-2 border border-bad px-3 py-2 text-[12px] text-bad"
     >
       <span class="flex-1">{{ error }}</span>
-      <HIconBtn
+      <UiIconButton
         icon="x"
         :label="tt('Dismiss')"
         :size="26"

@@ -106,7 +106,7 @@ const outsideWithoutPrompt = toggle('outsideWithoutPrompt')
           <template v-else>{{ tt('Applies from the next command. Commands the model asks to run outside it go to you, every time.') }}</template>
         </span>
       </div>
-      <HToggle
+      <UiToggle
         v-model="enabled"
         :label="tt('Run commands in the sandbox')"
         :disabled="!loaded || unavailable || required"
@@ -153,7 +153,7 @@ const outsideWithoutPrompt = toggle('outsideWithoutPrompt')
         <span>{{ tt('Allow localhost') }}</span>
         <span class="set-desc">{{ tt('Commands may listen on local ports and reach what listens on this machine, which tests with a local server need. It also reaches every other local service. Preview servers always can.') }}</span>
       </div>
-      <HToggle
+      <UiToggle
         v-model="allowLocalhost"
         :label="tt('Allow localhost')"
         :disabled="!loaded || unavailable"
@@ -164,7 +164,7 @@ const outsideWithoutPrompt = toggle('outsideWithoutPrompt')
         <span>{{ tt('Skip prompts for sandboxed commands') }}</span>
         <span class="set-desc">{{ tt('A command that would ask for permission runs in the sandbox without asking. Deny and ask rules still apply.') }}</span>
       </div>
-      <HToggle
+      <UiToggle
         v-model="autoAllowBash"
         :label="tt('Skip prompts for sandboxed commands')"
         :disabled="!loaded || unavailable"
@@ -178,7 +178,7 @@ const outsideWithoutPrompt = toggle('outsideWithoutPrompt')
           <template v-else>{{ tt('A command the model asks to run outside it gets the normal permission check, which bypass mode passes, instead of always asking you.') }}</template>
         </span>
       </div>
-      <HToggle
+      <UiToggle
         v-model="outsideWithoutPrompt"
         :label="tt('Run outside the sandbox without a special prompt')"
         :disabled="!loaded || unavailable || status?.outsideRefusedByPolicy"

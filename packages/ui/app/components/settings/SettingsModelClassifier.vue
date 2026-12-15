@@ -46,7 +46,7 @@ const label = 'w-[110px] shrink-0 text-[11.5px] text-muted max-sm:w-full'
       <span
         aria-hidden="true"
         class="flex size-7 shrink-0 items-center justify-center border border-line text-[11px] bg-raised text-strong"
-      ><HIcon
+      ><UiIcon
         name="ai"
         :size="15"
       /></span>
@@ -54,14 +54,14 @@ const label = 'w-[110px] shrink-0 text-[11.5px] text-muted max-sm:w-full'
         <span class="text-[12.5px] text-strong">{{ tt('Model as classifier') }}</span>
         <span class="truncate text-[11.5px] text-muted">{{ tt('Decides when the auto mode check is unsure.') }}</span>
       </span>
-      <HBtn
+      <UiButton
         size="sm"
         :aria-expanded="open"
         :disabled="!my"
         @click="open = !open"
       >
         {{ tt('Configure') }}
-      </HBtn>
+      </UiButton>
     </div>
 
     <div
@@ -79,7 +79,7 @@ const label = 'w-[110px] shrink-0 text-[11.5px] text-muted max-sm:w-full'
             v-if="canManageGlobal && state.settings.value"
             class="w-[260px] max-sm:w-full"
           >
-            <HSelect
+            <UiSelect
               :model-value="state.settings.value.llmModel"
               :aria-label="tt('Server default classifier model')"
               :options="[{ value: '', label: SLOT_LABEL }, ...models]"
@@ -95,7 +95,7 @@ const label = 'w-[110px] shrink-0 text-[11.5px] text-muted max-sm:w-full'
         <div class="flex items-center gap-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-1">
           <span :class="label">{{ tt('For me') }}</span>
           <div class="w-[260px] max-sm:w-full">
-            <HSelect
+            <UiSelect
               :model-value="my.mine.llmModel"
               :aria-label="tt('My classifier model')"
               :options="[{ value: '', label: `Follow server default (${modelLabel(defaultModel)})` }, ...models]"
@@ -111,7 +111,7 @@ const label = 'w-[110px] shrink-0 text-[11.5px] text-muted max-sm:w-full'
         <div class="flex items-center gap-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-1">
           <span :class="label">{{ tt('For me') }}</span>
           <div class="w-[260px] max-sm:w-full">
-            <HSelect
+            <UiSelect
               :model-value="myClassifier"
               :aria-label="tt('My classifier')"
               :options="classifierOptions"

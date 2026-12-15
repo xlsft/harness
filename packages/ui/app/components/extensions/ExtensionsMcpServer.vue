@@ -124,24 +124,24 @@ async function setRule(tool: string, value: string) {
       </div>
 
       <template v-if="needsDecision(entry)">
-        <HBtn
+        <UiButton
           size="sm"
           variant="primary"
           :disabled="busy"
           @click="approve(true)"
         >
           {{ tt('Allow') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           v-if="entry.state !== McpServerState.DENIED"
           size="sm"
           :disabled="busy"
           @click="approve(false)"
         >
           {{ tt('Deny') }}
-        </HBtn>
+        </UiButton>
       </template>
-      <HBtn
+      <UiButton
         v-if="signInAvailable && !connected && entry.state === McpServerState.NEEDS_AUTH"
         size="sm"
         variant="primary"
@@ -149,8 +149,8 @@ async function setRule(tool: string, value: string) {
         @click="signIn"
       >
         {{ signingIn ? tt('Waiting for sign-in…') : tt('Sign in') }}
-      </HBtn>
-      <HToggle
+      </UiButton>
+      <UiToggle
         v-if="entry.canEdit"
         :model-value="server.enabled"
         :label="tt('Use {0}', [server.name])"
@@ -199,7 +199,7 @@ async function setRule(tool: string, value: string) {
           <span class="flex-1">{{ tt('Tools') }}</span>
           <span class="text-[11px] text-muted">{{ tt('Whole server') }}</span>
           <div class="w-[110px] shrink-0">
-            <HSelect
+            <UiSelect
               :model-value="'none'"
               :options="RULES"
               :aria-label="tt('Rule for every tool of {0}', [server.name])"
@@ -217,7 +217,7 @@ async function setRule(tool: string, value: string) {
             <span class="truncate text-[11.5px] text-muted">{{ t.description }}</span>
           </span>
           <div class="w-[110px] shrink-0">
-            <HSelect
+            <UiSelect
               :model-value="t.rule || 'none'"
               :options="RULES"
               :aria-label="tt('Rule for {0}', [t.name])"
@@ -262,38 +262,38 @@ async function setRule(tool: string, value: string) {
       </p>
 
       <div class="flex flex-wrap items-center gap-2">
-        <HBtn
+        <UiButton
           v-if="entry.canEdit"
           size="sm"
           @click="emit('edit')"
         >
           {{ tt('Edit') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           v-if="signInAvailable && connected"
           size="sm"
           :disabled="signingIn"
           @click="signIn"
         >
           {{ signingIn ? tt('Waiting for sign-in…') : tt('Reconnect') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           v-if="signInAvailable && connected"
           size="sm"
           :disabled="busy"
           @click="signOut"
         >
           {{ tt('Sign out') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           v-if="entry.approval === ApprovalState.APPROVED && entry.source === McpServerSource.PROJECT"
           size="sm"
           :disabled="busy"
           @click="approve(false)"
         >
           {{ tt('Stop allowing') }}
-        </HBtn>
-        <HBtn
+        </UiButton>
+        <UiButton
           v-if="entry.canRemove"
           size="sm"
           tone="danger"
@@ -301,7 +301,7 @@ async function setRule(tool: string, value: string) {
           @click="remove"
         >
           {{ tt('Remove') }}
-        </HBtn>
+        </UiButton>
       </div>
     </div>
   </div>

@@ -10,7 +10,7 @@ export default withNuxt(
   },
   {
     // The design names these single-word components (Composer, Transcript).
-    files: ['app/components/Composer.vue', 'app/components/Transcript.vue'],
+    files: ['app/components/Composer.vue', 'app/components/Transcript.vue', 'modules/ui/components/**/*.vue'],
     rules: { 'vue/multi-word-component-names': 'off' }
   },
   {

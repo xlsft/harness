@@ -187,7 +187,7 @@ function taskMeta(command: string, tail: string) {
     <section class="flex flex-col border-b border-default px-[13px] py-3">
       <div class="flex items-center pb-1">
         <span class="flex-1 text-[12px] text-muted">{{ tt('Environment') }}</span>
-        <HIconBtn
+        <UiIconButton
           v-if="!session.meta.remote && !noFolder"
           icon="settings"
           :label="tt('Edit environment')"
@@ -201,7 +201,7 @@ function taskMeta(command: string, tail: string) {
         v-if="session.meta.remote"
         class="nav-row"
       >
-        <HIcon name="monitor" /><span class="min-w-0 truncate">{{ tt('remote · {0}', [session.meta.deviceName || 'another machine']) }}</span><span
+        <UiIcon name="monitor" /><span class="min-w-0 truncate">{{ tt('remote · {0}', [session.meta.deviceName || 'another machine']) }}</span><span
           v-if="session.meta.deviceOnline !== null"
           class="shrink-0 text-[11px]"
           :class="session.meta.deviceOnline ? 'text-ok' : 'text-muted'"
@@ -211,14 +211,14 @@ function taskMeta(command: string, tail: string) {
         v-else
         class="nav-row"
       >
-        <HIcon name="monitor" /><span class="min-w-0 truncate">{{ tt('local · {0}', [session.meta.deviceName || 'this machine']) }}</span>
+        <UiIcon name="monitor" /><span class="min-w-0 truncate">{{ tt('local · {0}', [session.meta.deviceName || 'this machine']) }}</span>
       </div>
       <!-- No folder yet: pick one, as on the new-session screen (the session moves there) -->
       <div
         v-if="noFolder && session.meta.unsupported.includes('move_folder')"
         class="nav-row"
       >
-        <HIcon name="chat" /><span class="min-w-0 flex-1 truncate">{{ tt('No folder') }}</span>
+        <UiIcon name="chat" /><span class="min-w-0 flex-1 truncate">{{ tt('No folder') }}</span>
       </div>
       <UPopover
         v-else-if="noFolder && !session.meta.remote"
@@ -230,7 +230,7 @@ function taskMeta(command: string, tail: string) {
           class="nav-row -mx-[9px] w-[calc(100%+18px)] px-[9px] text-left hover:bg-hover"
           :disabled="session.meta.status === 'working' || session.meta.status === 'needs_input'"
         >
-          <HIcon name="chat" /><span class="min-w-0 flex-1 truncate">{{ tt('No folder') }}</span><span class="text-[11px] text-muted">{{ tt('Choose…') }}</span>
+          <UiIcon name="chat" /><span class="min-w-0 flex-1 truncate">{{ tt('No folder') }}</span><span class="text-[11px] text-muted">{{ tt('Choose…') }}</span>
         </button>
         <template #content>
           <NewFolderMenu
@@ -255,10 +255,10 @@ function taskMeta(command: string, tail: string) {
           class="nav-row -mx-[9px] w-[calc(100%+18px)] px-[9px] text-left hover:bg-hover"
         >
           <template v-if="noFolder">
-            <HIcon name="chat" /><span class="min-w-0 truncate">{{ tt('No folder') }}</span>
+            <UiIcon name="chat" /><span class="min-w-0 truncate">{{ tt('No folder') }}</span>
           </template>
           <template v-else>
-            <HIcon name="folder" /><span class="shrink-0">{{ repoName }}</span><span class="min-w-0 truncate text-[11px] text-muted">· {{ cwdParent }}</span>
+            <UiIcon name="folder" /><span class="shrink-0">{{ repoName }}</span><span class="min-w-0 truncate text-[11px] text-muted">· {{ cwdParent }}</span>
           </template>
         </button>
       </RowMenu>
@@ -271,7 +271,7 @@ function taskMeta(command: string, tail: string) {
           type="button"
           class="nav-row -mx-[9px] w-[calc(100%+18px)] px-[9px] text-left hover:bg-hover"
         >
-          <HIcon name="branch" /><span class="min-w-0 truncate">{{ session.meta.gitBranch || 'main' }}</span>
+          <UiIcon name="branch" /><span class="min-w-0 truncate">{{ session.meta.gitBranch || 'main' }}</span>
         </button>
       </RowMenu>
       <div
@@ -279,19 +279,19 @@ function taskMeta(command: string, tail: string) {
         class="nav-row"
         :title="session.meta.worktree.path"
       >
-        <HIcon name="diff" /><span class="min-w-0 truncate">{{ tt('Worktree') }}</span><span class="min-w-0 truncate text-[11px] text-muted">{{ tt('from {0}', [session.meta.worktree.baseRef]) }}</span>
+        <UiIcon name="diff" /><span class="min-w-0 truncate">{{ tt('Worktree') }}</span><span class="min-w-0 truncate text-[11px] text-muted">{{ tt('from {0}', [session.meta.worktree.baseRef]) }}</span>
       </div>
       <div
         class="nav-row"
         :title="tt('Follow and answer this session from your phone or the web')"
       >
-        <HIcon name="relay" /><span class="min-w-0 truncate">{{ tt('Remote control') }}</span><span class="flex-1" /><RowMenu
+        <UiIcon name="relay" /><span class="min-w-0 truncate">{{ tt('Remote control') }}</span><span class="flex-1" /><RowMenu
           v-if="sessionLink && relayMenu.length"
           :items="relayMenu"
           :label="tt('Remote control')"
           align="end"
         >
-          <HIconBtn
+          <UiIconButton
             icon="more"
             :label="tt('Remote control actions')"
             :size="26"
@@ -303,7 +303,7 @@ function taskMeta(command: string, tail: string) {
           :delay-duration="300"
           :content="{ side: 'bottom', sideOffset: 4 }"
         >
-          <span class="flex"><HToggle
+          <span class="flex"><UiToggle
             v-model="relay"
             :label="tt('Remote control')"
             :disabled="!!relayLocked"
@@ -315,7 +315,7 @@ function taskMeta(command: string, tail: string) {
         class="nav-row"
         :title="tt('Watch this session\'s pull request: a CI failure, a conflict or a new comment wakes the session')"
       >
-        <HIcon name="pull-request" /><span class="min-w-0 truncate">{{ tt('Auto-fix') }}</span><span class="flex-1" /><span class="flex"><HToggle
+        <UiIcon name="pull-request" /><span class="min-w-0 truncate">{{ tt('Auto-fix') }}</span><span class="flex-1" /><span class="flex"><UiToggle
           v-model="autoFix"
           :label="tt('Auto-fix')"
         /></span>
@@ -334,7 +334,7 @@ function taskMeta(command: string, tail: string) {
         :key="f"
         href="#"
         class="nav-row hover:bg-hover"
-      ><HIcon name="file" />{{ f }}</a>
+      ><UiIcon name="file" />{{ f }}</a>
     </section>
 
     <section class="flex flex-col gap-[7px] border-b border-default px-[13px] py-3">
@@ -346,7 +346,7 @@ function taskMeta(command: string, tail: string) {
           class="-mx-[9px] flex items-center gap-[9px] px-[9px] py-1 hover:bg-hover"
           @click="openPane('diff')"
         >
-          <HIcon name="pull-request" />
+          <UiIcon name="pull-request" />
           <span class="text-ok">+{{ formatCount(session.meta.additions) }}</span><span class="text-bad">−{{ formatCount(session.meta.deletions) }}</span>
         </button>
         <span class="flex-1" />
@@ -382,14 +382,14 @@ function taskMeta(command: string, tail: string) {
         :key="a.id"
         class="nav-row"
       >
-        <HIcon
+        <UiIcon
           name="agent"
           class="text-accent"
         /><span class="truncate">{{ a.name }}</span>
         <span class="flex-1" /><span class="text-[10.5px] text-muted">{{ age(now - a.startedAt) }}</span>
       </div>
       <div class="nav-row text-muted">
-        <HIcon name="check" />{{ tt('{0} finished', [agents.length - runningAgents.length]) }}
+        <UiIcon name="check" />{{ tt('{0} finished', [agents.length - runningAgents.length]) }}
       </div>
     </section>
 
@@ -405,7 +405,7 @@ function taskMeta(command: string, tail: string) {
         :key="t.id"
         class="nav-row"
       >
-        <HIcon name="term" /><span class="truncate">{{ t.command }}</span>
+        <UiIcon name="term" /><span class="truncate">{{ t.command }}</span>
         <span class="flex-1" />
         <span
           v-if="taskMeta(t.command, t.tail)"
@@ -418,7 +418,7 @@ function taskMeta(command: string, tail: string) {
         >{{ formatDuration(now - t.startedAt) }}</span>
       </div>
       <div class="nav-row text-muted">
-        <HIcon name="check" />{{ tt('{0} finished', [tasks.length - runningTasks.length]) }}
+        <UiIcon name="check" />{{ tt('{0} finished', [tasks.length - runningTasks.length]) }}
       </div>
     </section>
     <EnvironmentModal

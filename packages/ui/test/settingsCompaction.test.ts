@@ -37,7 +37,7 @@ afterEach(() => {
 describe('auto-compact settings', () => {
   it('loads the 95% default and saves another allowed threshold', async () => {
     wrapper = mount(SettingsCompaction, {
-      global: { components: { HSelect: SelectStub }, stubs: { HToggle: true }, mocks: { tt } }
+      global: { components: { UiSelect: SelectStub }, stubs: { UiToggle: true }, mocks: { tt } }
     })
     await flushPromises()
     const select = wrapper.getComponent(SelectStub)

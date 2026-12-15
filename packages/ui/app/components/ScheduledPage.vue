@@ -169,16 +169,16 @@ const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHO
         :tabs="TABS"
       />
       <span class="flex-1" />
-      <HBtn
+      <UiButton
         variant="primary"
         size="md"
         @click="startNew"
       >
-        <HIcon
+        <UiIcon
           name="plus"
           :size="12"
         />{{ tt('New task') }}
-      </HBtn>
+      </UiButton>
     </div>
 
     <p class="m-0 text-[12.5px] text-muted">
@@ -210,7 +210,7 @@ const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHO
         class="flex flex-col items-center gap-3 py-10 text-center"
       >
         <span class="flex size-14 items-center justify-center rounded-full border border-line text-muted">
-          <HIcon
+          <UiIcon
             name="clock"
             :size="26"
           />
@@ -221,12 +221,12 @@ const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHO
         <p class="m-0 max-w-[420px] text-[12px] text-dimmed">
           {{ tt('Start from a template below, set one up by hand, or type /loop 10m <prompt> in a session.') }}
         </p>
-        <HBtn
+        <UiButton
           size="md"
           @click="startNew"
         >
           {{ tt('Set up manually') }}
-        </HBtn>
+        </UiButton>
       </div>
 
       <div
@@ -255,7 +255,7 @@ const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHO
                 <span class="text-[11px] text-muted">· {{ stateText(s) }}</span>
               </span>
               <span class="flex items-center gap-1.5 truncate text-[11.5px] text-muted">
-                <HIcon
+                <UiIcon
                   name="clock"
                   :size="11"
                 />{{ triggerText(s) }}<template v-if="s.cwd"> · {{ s.cwd }}</template>
@@ -269,21 +269,21 @@ const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHO
               >{{ s.problem }}</span>
             </span>
             <div class="flex shrink-0 items-center gap-0.5">
-              <HBtn
+              <UiButton
                 v-if="s.needsTrust"
                 variant="primary"
                 @click="act(() => api!.trust(s.id))"
               >
                 {{ tt('Allow on this machine') }}
-              </HBtn>
-              <HIconBtn
+              </UiButton>
+              <UiIconButton
                 icon="play"
                 :size="26"
                 :label="tt('Run now')"
                 :tooltip="tt('Run now')"
                 @click="runNow(s)"
               />
-              <HIconBtn
+              <UiIconButton
                 v-if="!s.done"
                 :icon="s.paused ? 'reload' : 'stop'"
                 :size="26"
@@ -291,7 +291,7 @@ const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHO
                 :tooltip="s.paused ? tt('Resume') : tt('Pause')"
                 @click="act(() => api!.setPaused(s.id, !s.paused))"
               />
-              <HIconBtn
+              <UiIconButton
                 v-if="!s.sessionId"
                 icon="edit"
                 :size="26"
@@ -299,7 +299,7 @@ const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHO
                 :tooltip="tt('Edit')"
                 @click="edit(s)"
               />
-              <HIconBtn
+              <UiIconButton
                 icon="history"
                 :size="26"
                 :label="tt('History')"
@@ -307,7 +307,7 @@ const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHO
                 :pressed="openRuns === s.id"
                 @click="toggleRuns(s)"
               />
-              <HIconBtn
+              <UiIconButton
                 icon="trash"
                 :size="26"
                 :label="tt('Delete')"
@@ -321,17 +321,17 @@ const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHO
             class="flex items-center gap-2 pr-3 pb-2.5 pl-[52px] text-[11.5px] text-muted"
           >
             <code class="min-w-0 flex-1 truncate">{{ s.trigger.webhookUrl }}</code>
-            <HBtn @click="act(() => api!.rotateWebhook(s.id))">
+            <UiButton @click="act(() => api!.rotateWebhook(s.id))">
               {{ tt('New address') }}
-            </HBtn>
+            </UiButton>
           </div>
           <div
             v-if="!s.thisDevice && data?.deviceId && !s.deviceLocal"
             class="pr-3 pb-2.5 pl-[52px]"
           >
-            <HBtn @click="act(() => api!.update({ ...s, deviceId: data!.deviceId }))">
+            <UiButton @click="act(() => api!.update({ ...s, deviceId: data!.deviceId }))">
               {{ tt('Run here instead') }}
-            </HBtn>
+            </UiButton>
           </div>
           <div
             v-if="openRuns === s.id"
@@ -349,13 +349,13 @@ const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHO
               <div class="flex flex-wrap items-baseline gap-2">
                 <span :class="runStatusTone(r)">{{ runStatusText(r) }}</span>
                 <span class="text-muted">{{ formatWhen(r.startedAt) }} · {{ runSourceText(r) }}<template v-if="r.deviceName"> · {{ r.deviceName }}</template></span>
-                <HBtn
+                <UiButton
                   v-if="r.sessionId"
                   variant="ghost"
                   @click="openSession(r.sessionId)"
                 >
                   {{ tt('Open session') }}
-                </HBtn>
+                </UiButton>
               </div>
               <span
                 v-if="r.summary"
@@ -381,7 +381,7 @@ const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHO
           @click="fromTemplate(t)"
         >
           <span class="flex size-9 shrink-0 items-center justify-center rounded-control border border-line bg-raised text-toned">
-            <HIcon
+            <UiIcon
               :name="t.icon"
               :size="16"
             />
@@ -390,7 +390,7 @@ const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHO
             <span class="text-[13px] text-strong">{{ t.name }}</span>
             <span class="text-[12px] leading-[1.45] text-muted">{{ t.about }}</span>
             <span class="flex items-center gap-1.5 text-[11.5px] text-dimmed">
-              <HIcon
+              <UiIcon
                 name="clock"
                 :size="11"
               />{{ cronText(t.cron) }}

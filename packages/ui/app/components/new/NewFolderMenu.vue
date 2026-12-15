@@ -29,7 +29,7 @@ const ROW = 'flex cursor-pointer items-center gap-2 border-l-2 px-2.5 py-[5px]'
     class="w-[300px] max-w-[calc(100vw-32px)] border border-accented bg-hover text-[12.5px]"
   >
     <label class="flex items-center gap-2 border-b border-default px-2.5 py-1.5 text-muted">
-      <HIcon
+      <UiIcon
         name="search"
         :size="13"
       />
@@ -49,7 +49,7 @@ const ROW = 'flex cursor-pointer items-center gap-2 border-l-2 px-2.5 py-[5px]'
       @click="emit('select', '')"
     >
       <span class="min-w-0 flex-1 truncate">{{ tt('No folder') }}</span>
-      <HIcon
+      <UiIcon
         v-if="!cwd"
         name="check"
         :size="13"
@@ -74,7 +74,7 @@ const ROW = 'flex cursor-pointer items-center gap-2 border-l-2 px-2.5 py-[5px]'
           v-if="f.gitBranch"
           class="shrink-0 text-[11px] text-muted"
         >{{ f.gitBranch }}</span>
-        <HIcon
+        <UiIcon
           v-if="f.path === cwd"
           name="check"
           :size="13"
@@ -94,7 +94,7 @@ const ROW = 'flex cursor-pointer items-center gap-2 border-l-2 px-2.5 py-[5px]'
       :class="[ROW, 'border-transparent text-toned hover:bg-raised hover:text-strong']"
       @click="emit('browse')"
     >
-      <HIcon
+      <UiIcon
         name="folder"
         :size="13"
       />{{ tt('Open folder…') }}
@@ -111,13 +111,13 @@ const ROW = 'flex cursor-pointer items-center gap-2 border-l-2 px-2.5 py-[5px]'
         :title="worktree ? tt('Branch the worktree starts from') : tt('Turn on Worktree to start from another branch')"
         :class="[ROW, 'border-transparent', worktree && branches.length ? 'text-toned hover:bg-raised hover:text-strong' : 'text-muted']"
       >
-        <HIcon
+        <UiIcon
           name="branch"
           :size="13"
         />
         <span class="flex-1">{{ tt('Branch') }}</span>
         <span class="text-[11px] text-muted">{{ (worktree && baseRef) || current || '—' }}</span>
-        <HIcon
+        <UiIcon
           name="right"
           :size="12"
           class="text-muted"

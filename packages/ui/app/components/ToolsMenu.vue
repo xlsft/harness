@@ -2,7 +2,7 @@
 // Tools menu (HeaderMenu.dc.html): opens or closes a right pane; the check marks the panes open now. Keep
 // computer awake holds off sleep while this session works: the client does it, the switch shows what it reports, and
 // keepAwakeAvailable says who gets the switch.
-import type { IconName } from '~/utils/icons'
+import type { IconName } from '~~/modules/ui/utils/icons'
 import type { PaneName } from '~/composables/usePanes'
 import { isDesktop } from '~~/modules/platform/desktop'
 
@@ -63,13 +63,13 @@ function choose(p: PaneName) {
       class="flex cursor-pointer items-center gap-2.5 rounded-none px-3 py-[7px] hover:bg-raised"
       @click="choose(m.pane)"
     >
-      <HIcon :name="m.icon" />
+      <UiIcon :name="m.icon" />
       <span class="flex-1">{{ m.label }}</span>
-      <HKeys
+      <UiKeys
         v-if="m.kbd"
         :keys="m.kbd"
       />
-      <HIcon
+      <UiIcon
         v-if="isOpen(m.pane)"
         name="check"
         :size="14"
@@ -83,7 +83,7 @@ function choose(p: PaneName) {
         class="flex cursor-pointer items-center gap-2.5 rounded-none px-3 py-2 hover:bg-raised"
         @click="recordDemo"
       >
-        <HIcon
+        <UiIcon
           name="monitor"
           class="text-muted"
         />
@@ -98,12 +98,12 @@ function choose(p: PaneName) {
         class="flex cursor-pointer items-center gap-2.5 rounded-none px-3 py-2 hover:bg-raised"
         @click="awake = !awake"
       >
-        <HIcon
+        <UiIcon
           name="sun"
           class="text-muted"
         />
         <span class="flex flex-1 flex-col gap-px"><span class="text-strong">{{ tt('Keep computer awake') }}</span><span class="text-[11px] text-muted">{{ tt('While this session works') }}</span></span>
-        <HToggle
+        <UiToggle
           v-model="awake"
           :label="tt('Keep computer awake')"
           @click.stop

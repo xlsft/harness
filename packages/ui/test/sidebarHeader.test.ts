@@ -12,7 +12,7 @@ let collapsedValue = false
 
 vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: () => desktop }))
 
-const HIconBtn = defineComponent({
+const UiIconButton = defineComponent({
   props: { label: String, icon: String },
   setup: p => () => h('button', { 'aria-label': p.label })
 })
@@ -35,7 +35,7 @@ afterEach(() => {
 function mountHeader() {
   wrapper = mount(PageHeader, {
     props: { title: 'Artifacts' },
-    global: { stubs: { HIconBtn }, mocks: { tt } }
+    global: { stubs: { UiIconButton }, mocks: { tt } }
   })
   return wrapper
 }
