@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { usePluginActions } from '~/composables/extensions/usePluginActions'
 import ExtensionsFacts from './Facts.vue'
 import { useExtensionDetail } from '~/composables/extensions/useExtensionDetail'
 import { errorText } from '~/lib/error'
 // The detail of an item: what it holds, what it may do, where it comes from, its version and approval, with what can be done about it.
 import { isDesktop, revealInFolder } from '~~/modules/platform/desktop'
-import type { ConnectorOption, DetailTarget, DiscoverItem, ExtensionMarketplace, ExtensionPluginVM, ExtensionSkill, InstalledExternalSkill } from '~/lib/extensions/types'
+import type { ConnectorOption, DetailTarget, DiscoverItem, ExtensionMarketplace, ExtensionSkill, InstalledExternalSkill } from '~/lib/extensions/types'
 import { connectorStatus, providedBy, TONE_CLASS } from '~/lib/extensions/view'
 import { capabilityLabel, runsPrograms, statusLabel } from '~/lib/plugins/types'
 import { useExtensionsStore } from '~/stores/extensions.store'
@@ -14,7 +15,6 @@ export type { DetailTarget } from '~/lib/extensions/types'
 const props = defineProps<{ target: DetailTarget, cwd: string, canManageOrg: boolean }>()
 const emit = defineEmits<{ 'close': [], 'changed': [], 'open-plugin': [string], 'add-connector': [ConnectorOption], 'target': [DetailTarget] }>()
 const store = useExtensionsStore()
-const { refresh: refreshPluginUi } = usePluginPane()
 const { detail, facts, discoverContents } = useExtensionDetail(() => props.target, () => props.cwd)
 const sheet = ref<{ close: () => void } | null>(null)
 const note = ref<string>('')
@@ -38,6 +38,12 @@ async function run(f: () => Promise<unknown>, done = '') {
   }
 }
 
+const pluginActions = usePluginActions(() => props.cwd, run, {
+  select: row => emit('target', { kind: 'plugin', row }),
+  notify: (message) => { note.value = message },
+  close: closeSheet
+})
+
 const title = computed(() => {
   const t = props.target
   switch (t.kind) {
@@ -60,37 +66,6 @@ function installListing(it: DiscoverItem) {
     emit('target', { kind: 'plugin', row: { plugin: p, category: it.category, tags: it.tags, publisher: it.publisher, homepage: it.homepage, license: it.license, folder: '' } })
   })
 }
-async function refreshPlugin(row: ExtensionPluginVM) {
-  const st = await store.listPlugins(props.cwd)
-  const p = st.plugins.find(x => x.id === row.plugin.id)
-  if (p) emit('target', { kind: 'plugin', row: { ...row, plugin: p } })
-}
-function pluginChange(row: ExtensionPluginVM, f: () => Promise<unknown>, done = '') {
-  return run(async () => {
-    await f()
-    refreshPluginUi()
-    await refreshPlugin(row)
-  }, done)
-}
-function updatePlugin(row: ExtensionPluginVM) {
-  return pluginChange(row, async () => {
-    const res = await store.updatePlugin(row.plugin.id, props.cwd)
-    note.value = res.note
-  })
-}
-function revokeUi(row: ExtensionPluginVM, capability: string) {
-  return pluginChange(row, async () => {
-    await store.setUiGrant(row.plugin.id, capability, false, '')
-  })
-}
-function removePlugin(row: ExtensionPluginVM) {
-  if (!window.confirm(tt('Remove {0} and its data folder?', [row.plugin.id]))) return
-  return run(async () => {
-    await store.removePlugin(row.plugin.id, false)
-    closeSheet()
-  })
-}
-
 // ---- skills ----
 function toggleSkill(row: ExtensionSkill) {
   const c = row.command
@@ -317,7 +292,7 @@ const hasActions = computed(() => {
                 v-if="g.granted"
                 size="xs"
                 tone="danger"
-                @click="revokeUi(target.row, g.capability)"
+                @click="pluginActions.revokeUi(target.row, g.capability)"
               >
                 {{ tt('Revoke') }}
               </UiButton>
@@ -585,7 +560,7 @@ const hasActions = computed(() => {
           variant="primary"
           size="md"
           :disabled="busy"
-          @click="pluginChange(target.row, () => store.installPlugin(target.kind === 'plugin' ? target.row.plugin.id : '', cwd))"
+          @click="pluginActions.install(target.row)"
         >
           {{ tt('Install') }}
         </UiButton>
@@ -595,7 +570,7 @@ const hasActions = computed(() => {
             variant="primary"
             size="md"
             :disabled="busy"
-            @click="pluginChange(target.row, () => store.setPluginApproval(target.kind === 'plugin' ? target.row.plugin.id : '', true, target.kind === 'plugin' ? target.row.plugin.contentHash : ''), 'Approved on this device.')"
+            @click="pluginActions.setApproval(target.row, true)"
           >
             {{ runsPrograms(target.row.plugin.contents) ? tt('Approve: let these run with my rights') : tt('Approve on this device') }}
           </UiButton>
@@ -603,28 +578,28 @@ const hasActions = computed(() => {
             v-else
             size="md"
             :disabled="busy"
-            @click="pluginChange(target.row, () => store.setPluginApproval(target.kind === 'plugin' ? target.row.plugin.id : '', false, ''))"
+            @click="pluginActions.setApproval(target.row, false)"
           >
             {{ tt('Take back approval') }}
           </UiButton>
           <UiButton
             size="md"
             :disabled="busy || target.row.plugin.managed"
-            @click="pluginChange(target.row, () => store.setPluginEnabled(target.kind === 'plugin' ? target.row.plugin.id : '', target.kind === 'plugin' && !target.row.plugin.enabled))"
+            @click="pluginActions.toggleEnabled(target.row)"
           >
             {{ target.row.plugin.enabled ? tt('Turn off') : tt('Turn on') }}
           </UiButton>
           <UiButton
             size="md"
             :disabled="busy"
-            @click="updatePlugin(target.row)"
+            @click="pluginActions.update(target.row)"
           >
             {{ tt('Update') }}
           </UiButton>
           <UiButton
             size="md"
             :disabled="busy"
-            @click="pluginChange(target.row, () => store.setPluginPinned(target.kind === 'plugin' ? target.row.plugin.id : '', target.kind === 'plugin' && !target.row.plugin.pinned))"
+            @click="pluginActions.togglePinned(target.row)"
           >
             {{ target.row.plugin.pinned ? tt('Unpin') : tt('Pin') }}
           </UiButton>
@@ -634,7 +609,7 @@ const hasActions = computed(() => {
             size="md"
             tone="danger"
             :disabled="busy"
-            @click="removePlugin(target.row)"
+            @click="pluginActions.remove(target.row)"
           >
             {{ tt('Remove') }}
           </UiButton>

@@ -3,6 +3,8 @@ import { create } from '@bufbuild/protobuf'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import YoursPlugins from '~/components/extensions/YoursPlugins.vue'
+import type { ExtensionPluginVM } from '~/lib/extensions/types'
 import Detail, { type DetailTarget } from '~/components/extensions/Detail.vue'
 import { DiscoverItemSchema, ExtensionConnectorSchema, ExtensionSkillSchema, GetExternalSkillResponseSchema, GetSkillDetailResponseSchema, type GetExternalSkillResponse, type GetSkillDetailResponse } from '~/gen/harness/agent/v1/extensions_pb'
 import { InspectMcpServerResponseSchema, McpServerState, type InspectMcpServerResponse } from '~/gen/harness/agent/v1/mcp_pb'
@@ -16,6 +18,7 @@ const store = {
   getSkill: vi.fn(),
   getExternal: vi.fn(),
   resolveListingContents: vi.fn(),
+  setPluginApproval: vi.fn(),
   updatePlugin: vi.fn(),
   listPlugins: vi.fn(),
   inspectServer: vi.fn()
@@ -27,6 +30,7 @@ enableAutoUnmount(afterEach)
 beforeEach(() => {
   connection.version = 1
   for (const [name, value] of Object.entries({ tt, ref, computed, watch })) vi.stubGlobal(name, value)
+  vi.stubGlobal('useExtensionsStore', () => store)
   vi.stubGlobal('usePluginPane', () => ({ refresh: vi.fn() }))
 })
 afterEach(() => {
@@ -102,14 +106,58 @@ it('does not clear the current connector inspector or show an earlier folder’s
   expect(sheet.text()).toContain('idle')
 })
 
-it('keeps the update result visible after refreshing the plugin', async () => {
-  const plugin = pluginFromProto(create(PluginSchema, { id: 'test', approved: true, status: PluginStatus.ACTIVE }))
-  store.updatePlugin.mockResolvedValue({ note: 'Already up to date' })
+function pluginRow(approved: boolean): ExtensionPluginVM {
+  const plugin = pluginFromProto(create(PluginSchema, { id: 'test', approved, status: PluginStatus.ACTIVE, contentHash: 'viewed' }))
+  return { plugin, tags: ['local'], category: '', publisher: 'author', homepage: '', license: '', folder: '' }
+}
+
+it.each([
+  { label: 'Approve on this device', approved: true, hash: 'viewed' },
+  { label: 'Take back approval', approved: false, hash: '' }
+])('applies "$label" to the inspected plugin and retains catalog metadata', async ({ label, approved, hash }) => {
+  const row = pluginRow(!approved)
+  const plugin = { ...row.plugin, approved }
   store.listPlugins.mockResolvedValue({ plugins: [plugin] })
-  const sheet = mountDetail({
-    kind: 'plugin',
-    row: { plugin, tags: [], category: '', publisher: '', homepage: '', license: '', folder: '' }
+  const sheet = mountDetail({ kind: 'plugin', row })
+  await sheet.findAll('button').find(button => button.text() === label)!.trigger('click')
+  await flushPromises()
+  expect(store.setPluginApproval).toHaveBeenCalledWith('test', approved, hash)
+  expect(store.listPlugins).toHaveBeenCalledWith('/project')
+  expect(sheet.emitted('target')).toEqual([[{ kind: 'plugin', row: { ...row, plugin } }]])
+  expect(sheet.emitted('changed')).toHaveLength(1)
+})
+
+it('returns the reapproval reminder to the catalog without reloading a detail sheet', async () => {
+  const act = vi.fn(async (action: () => Promise<unknown>) => action())
+  const row = pluginRow(true)
+  store.updatePlugin.mockResolvedValue({ changed: true, plugin: { ...row.plugin, version: '2' }, note: 'Updated' })
+  const list = mount(YoursPlugins, {
+    props: {
+      cwd: '/project', act, marketplaces: [], suggested: {},
+      groups: [{ key: 'local', title: 'Local', plugins: [row] }]
+    },
+    global: {
+      mocks: { tt },
+      stubs: {
+        ExtensionsGroup: { template: '<div><slot /></div>' },
+        ExtensionsRow: {
+          props: ['items'],
+          template: '<div><template v-for="item in items"><button v-if="item" @click="item.run">{{ item.label }}</button></template></div>'
+        }
+      }
+    }
   })
+  await list.findAll('button').find(button => button.text() === 'Update')!.trigger('click')
+  await expect(act.mock.results[0]!.value).resolves.toBe('test is now 2. Read what it holds and approve it again.')
+  expect(store.updatePlugin).toHaveBeenCalledWith('test', '/project')
+  expect(store.listPlugins).not.toHaveBeenCalled()
+})
+
+it('keeps the update result visible after refreshing the plugin', async () => {
+  const row = pluginRow(true)
+  store.updatePlugin.mockResolvedValue({ note: 'Already up to date' })
+  store.listPlugins.mockResolvedValue({ plugins: [row.plugin] })
+  const sheet = mountDetail({ kind: 'plugin', row })
   await sheet.findAll('button').find(button => button.text() === 'Update')!.trigger('click')
   await flushPromises()
   expect(store.updatePlugin).toHaveBeenCalledWith('test', '/project')

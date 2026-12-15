@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePluginActions } from '~/composables/extensions/usePluginActions'
 // Yours > Plugins: installed plugins under their sources, then the marketplaces they come from. Plugins are this device's, and the client
 // says what may run; a plugin waiting for approval says so on its row and is approved in its detail, where what it holds is shown.
 import type { RowMenuItem } from '~/lib/menu'
@@ -16,6 +17,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ 'open': [ExtensionPluginVM], 'open-marketplace': [ExtensionMarketplace] }>()
 const store = useExtensionsStore()
+const pluginActions = usePluginActions(() => props.cwd, props.act)
 
 function statusOf(p: PluginVM): StatusView | null {
   switch (p.status) {
@@ -31,23 +33,19 @@ function statusOf(p: PluginVM): StatusView | null {
 function menu(row: ExtensionPluginVM): (RowMenuItem | null)[] {
   const p = row.plugin
   if (p.status === 'not_installed') {
-    return [{ label: tt('Open'), run: () => emit('open', row) }, { label: tt('Install'), run: () => props.act(() => store.installPlugin(p.id, props.cwd), tt('Installed {0}. Nothing of it runs until you approve it.', [p.id])) }]
+    return [
+      { label: tt('Open'), run: () => emit('open', row) },
+      { label: tt('Install'), run: () => pluginActions.install(row) }
+    ]
   }
   const items: (RowMenuItem | null)[] = [
     { label: p.approved ? tt('Open') : tt('Open and approve'), run: () => emit('open', row) },
-    { label: p.enabled ? tt('Turn off') : tt('Turn on'), disabled: p.managed, run: () => props.act(() => store.setPluginEnabled(p.id, !p.enabled)) },
-    { label: tt('Update'), run: () => props.act(async () => {
-      const res = await store.updatePlugin(p.id, props.cwd)
-      return res.changed ? `${p.id} is now ${res.plugin?.version}. Read what it holds and approve it again.` : res.note
-    }) },
-    { label: p.pinned ? tt('Unpin') : tt('Pin this version'), run: () => props.act(() => store.setPluginPinned(p.id, !p.pinned)) }
+    { label: p.enabled ? tt('Turn off') : tt('Turn on'), disabled: p.managed, run: () => pluginActions.toggleEnabled(row) },
+    { label: tt('Update'), run: () => pluginActions.update(row) },
+    { label: p.pinned ? tt('Unpin') : tt('Pin this version'), run: () => pluginActions.togglePinned(row) }
   ]
   if (row.folder && isDesktop()) items.push({ label: tt('Show in folder'), run: () => revealInFolder(row.folder) })
-  if (!p.managed) {
-    items.push(null, { label: tt('Remove'), run: () => {
-      if (window.confirm(tt('Remove {0} and its data folder?', [p.id]))) return props.act(() => store.removePlugin(p.id, false))
-    } })
-  }
+  if (!p.managed) items.push(null, { label: tt('Remove'), run: () => pluginActions.remove(row) })
   return items
 }
 
