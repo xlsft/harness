@@ -4,7 +4,9 @@ import { useHostsStore } from '~/stores/hosts.store'
 import { useEnvironmentStore } from '~/stores/environment.store'
 import { createSharedRead } from '~/lib/sharedRead'
 import { computed, shallowRef, watch } from 'vue'
-import { useSessionStore } from '~/stores/session.store'
+import { useConnectionStore } from '~/stores/connection.store'
+import { useSessionClient } from '~/lib/session/client'
+import { bindOperations } from '~/lib/operations'
 import type { RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
 import type { HostView } from '~/lib/hosts/types'
 import { scheduleOfDraft, type ScheduleDraft, type ScheduleList, type ScheduleRun } from '~/lib/schedule/types'
@@ -14,27 +16,22 @@ export const SCHEDULE_REFRESH = 5000
 
 /** Owns the schedules, run history and machine choices for the active connection. */
 export const useScheduleStore = defineStore('schedule', () => {
-  const session = useSessionStore()
+  const { client, connected } = useSessionClient()
+  const connection = useConnectionStore()
   const preferences = usePreferencesStore()
   const environment = useEnvironmentStore()
   const machines = useHostsStore()
-  const api = computed(() => session.transport?.schedules())
+  const api = () => client().schedules()
   const state = { list: 0, runs: 0, choices: 0, enabled: false }
   const data = shallowRef<ScheduleList>()
   const folders = shallowRef<RecentFolder[]>([])
   const hosts = shallowRef<HostView[]>([])
   const runs = shallowRef<ScheduleRun[]>([])
   const openRuns = shallowRef<string>()
-  const connection = shallowRef<number>(0)
-
-  function client() {
-    if (!api.value) throw new Error('Not connected')
-    return api.value
-  }
 
   const schedules = createSharedRead(async () => {
     const id = ++state.list
-    const next = await client().list()
+    const next = await api().list()
     if (id !== state.list) return
     data.value = next
     if (!next.enabled && !state.enabled) {
@@ -46,18 +43,18 @@ export const useScheduleStore = defineStore('schedule', () => {
 
   const methods = {
     async load(options: { force?: boolean } = {}) {
-      if (api.value) await schedules.read(options)
+      if (connected.value) await schedules.read(options)
     },
     async loadRuns(schedule?: string) {
       const id = ++state.runs
       if (openRuns.value !== schedule) runs.value = []
       openRuns.value = schedule
       if (!schedule) return
-      const next = await client().runs(schedule)
+      const next = await api().runs(schedule)
       if (id === state.runs) runs.value = next
     },
     async loadChoices() {
-      if (!session.transport) return
+      if (!connected.value) return
       const id = ++state.choices
       const [available, recent] = await Promise.allSettled([
         machines.list(),
@@ -69,21 +66,17 @@ export const useScheduleStore = defineStore('schedule', () => {
     },
     async save(draft: ScheduleDraft) {
       const schedule = scheduleOfDraft(draft)
-      return draft.id ? client().update(schedule) : client().create(schedule)
+      return draft.id ? api().update(schedule) : api().create(schedule)
     },
-    runNow: (id: string) => client().runNow(id),
-    trust: (id: string) => client().trust(id),
-    setPaused: (id: string, paused: boolean) => client().setPaused(id, paused),
-    remove: (id: string) => client().remove(id),
-    rotateWebhook: (id: string) => client().rotateWebhook(id),
+    ...bindOperations(api, ['runNow', 'trust', 'setPaused', 'remove', 'rotateWebhook']),
     moveHere(id: string) {
       const schedule = data.value?.schedules.find(s => s.id === id)
       if (!schedule || !data.value?.deviceId) throw new Error('Schedule unavailable')
-      return client().update({ ...schedule, deviceId: data.value.deviceId })
+      return api().update({ ...schedule, deviceId: data.value.deviceId })
     }
   }
 
-  watch(api, () => {
+  watch(() => connection.version, () => {
     state.list++
     schedules.invalidate()
     state.runs++
@@ -94,11 +87,10 @@ export const useScheduleStore = defineStore('schedule', () => {
     hosts.value = []
     runs.value = []
     openRuns.value = undefined
-    connection.value++
   }, { flush: 'sync' })
 
   return {
-    connection: connection as Readonly<typeof connection>,
+    connection: computed(() => connection.version),
     data: data as Readonly<typeof data>,
     folders: folders as Readonly<typeof folders>,
     hosts: hosts as Readonly<typeof hosts>,
