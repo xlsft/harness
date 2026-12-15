@@ -1,3 +1,4 @@
+import { bindOperations } from '~/lib/operations'
 import { defineStore } from 'pinia'
 import { shallowRef, watch } from 'vue'
 import { readActiveHost, writeActiveHost, type ActiveSshHost, type SshApi } from '~/lib/ssh'
@@ -18,6 +19,7 @@ export const useSshStore = defineStore('ssh', () => {
   }
 
   const methods = {
+    ...bindOperations(client, ['checkKey', 'trustKey', 'forgetKey']),
     attach(api: SshApi) {
       local = api
       host.value = null
@@ -42,9 +44,6 @@ export const useSshStore = defineStore('ssh', () => {
     },
     save: (...args: Parameters<SshApi['save']>) => local?.save(...args),
     remove: (...args: Parameters<SshApi['remove']>) => local?.remove(...args),
-    checkKey: (...args: Parameters<SshApi['checkKey']>) => client().checkKey(...args),
-    trustKey: (...args: Parameters<SshApi['trustKey']>) => client().trustKey(...args),
-    forgetKey: (...args: Parameters<SshApi['forgetKey']>) => client().forgetKey(...args),
     async connect(id: string, onStage: Parameters<SshApi['connect']>[2], signal: AbortSignal) {
       const result = await client().connect(id, window.location.origin, onStage, signal)
       return result.hostId
