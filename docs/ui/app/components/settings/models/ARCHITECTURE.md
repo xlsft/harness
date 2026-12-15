@@ -48,7 +48,7 @@ The [provider store](../../../../../../packages/ui/app/stores/providers.store.ts
 
 ## Model discovery and manual entries
 
-[Card](../../../../../../packages/ui/app/components/settings/models/Card.vue) runs the same discovery operation when opening the list and after a primary credential change. It indexes enabled catalog IDs by upstream model and compares saved entries with the full discovery response before filtering. The first 80 matching offers appear above the saved entries absent from discovery. Both use the same switch, which adds a model by upstream name or removes the first matching catalog ID. An offer outside the filter or display limit never reappears as a manual entry. Check this ordering and both switch directions in `test/settings/providerActions.test.ts`.
+[useProviderModels](../../../../../../packages/ui/app/composables/settings/useProviderModels.ts) runs the same discovery operation when opening the list and after a primary credential change. It indexes enabled catalog IDs by upstream model and compares saved entries with the full discovery response before filtering. The first 80 matching offers appear above the saved entries absent from discovery. Both use the same switch, which adds a model by upstream name or removes the first matching catalog ID. An offer outside the filter or display limit never reappears as a manual entry. Check this ordering and both switch directions in `test/settings/providerActions.test.ts`.
 
 ## ACP agent registry
 
@@ -56,7 +56,7 @@ The [provider store](../../../../../../packages/ui/app/stores/providers.store.ts
 
 ## Model defaults and effort levels
 
-[Card](../../../../../../packages/ui/app/components/settings/models/Card.vue) matches each enabled model to its session catalog entry. [CheckSwitch](../../../../../../packages/ui/app/components/settings/CheckSwitch.vue) chooses the default model. [Efforts](../../../../../../packages/ui/app/components/settings/models/Efforts.vue) renders the same compact choices for three distinct operations.
+[Card](../../../../../../packages/ui/app/components/settings/models/Card.vue) uses the controller to match each enabled model to its session catalog entry. [CheckSwitch](../../../../../../packages/ui/app/components/settings/CheckSwitch.vue) chooses the default model. [Efforts](../../../../../../packages/ui/app/components/settings/models/Efforts.vue) renders the same compact choices for three distinct operations.
 
 | Control | Where the value comes from | What a click changes |
 | --- | --- | --- |
@@ -95,3 +95,5 @@ Classifier and search settings retire pending reads when a newer read or optimis
 Local and Custom use UiField for endpoint inputs and SettingsProviderForm for cancellation, readiness and pending submissions. Local keeps credentials on the device and refreshes after a successful add. Custom validates extra headers and emits provider drafts or patches.
 
 [useImageModelEditors](../../../../../../packages/ui/app/composables/settings/useImageModelEditors.ts) owns the catalog snapshot, add and pricing drafts and the section submission lock. Creation reloads the catalog. Edits replace the acknowledged row. A skipped or failed price write leaves the draft open. The matching successful write closes it. Both editors use UiField. [Competing action test](../../../../../../packages/ui/test/settings/imageModels.test.ts) submits a price during a role update.
+
+Reopening a provider joins its active discovery. Saving the primary key retires the previous list and refreshes an open card. Manual IDs and offered switches share a lock per upstream. Model and search cards track pending work by action so a header test cannot unlock level or pricing writes. Session defaults remain local. Supported levels and recommendations go through the provider store. See [provider model tests](../../../../../../packages/ui/test/settings/providerModels.test.ts).

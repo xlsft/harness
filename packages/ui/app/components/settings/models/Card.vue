@@ -3,24 +3,10 @@ import { useTemplateRef } from 'vue'
 import type Balance from './Balance.vue'
 import type Credentials from './Credentials.vue'
 import { useModelPricing } from '~/composables/settings/useModelPricing'
-import { useProviderCard } from '~/composables/settings/useProviderCard'
-
-// One connected provider (Settings > Providers): status (key, last test), its models and the actions the
-// caller may take. LLM providers list the models they offer (asked from the service, or the preset's curated
-// list) with a switch each: on adds the model to the catalog, off removes it. Classifier providers show
-// their decision models. Global providers are read-only for non-admins.
-import type { ModelCandidateView, ModelPriceView, NewModel, PresetView, PriceSourceName, ProtocolView, ProviderModelView, ProviderView } from '~/lib/providers/types'
+import { useProviderModels } from '~/composables/settings/useProviderModels'
+import type { ModelPriceView, PresetView, PriceSourceName, ProtocolView, ProviderModelView, ProviderView } from '~/lib/providers/types'
 import { contextLabel } from '~/lib/providers/types'
-import type { EffortName } from '~/lib/session/types'
 
-const sessions = useSessionStore()
-const connection = useConnectionStore()
-const { prefs, save: saveDefault, effortOf, setEffort } = useSessionDefaults()
-// The model new sessions start with: the one chosen here, else the server's default.
-const isDefault = (id: string) => ((!prefs.value.engine && prefs.value.model) || sessions.defaultModel || sessions.models[0]?.id) === id
-function toggleDefault(id: string) {
-  saveDefault('model', prefs.value.model === id ? '' : id)
-}
 const props = defineProps<{
   provider: ProviderView
   preset?: PresetView
@@ -31,90 +17,17 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ changed: [], error: [message: string] }>()
 
-const { provider: p, providersStore, actions, busy, run, mutate, editing, save, commit } = useProviderCard(props, emit, refreshDiscovery)
+const connection = useConnectionStore()
+const {
+  card, classifier, enabledModels, defaultModel, toggleDefault, setEffort,
+  open, openModels, discovering, candidates, filter, manual, shown, enabledIds, setModel, addManual,
+  toggleLevel, saveLevels
+} = useProviderModels(props, emit)
+const { provider: p, actions, busy, mutate, editing, save, commit } = card
 const needsKey = computed<boolean>(() => !!props.preset?.fields.some(field =>
   field.name === 'api_key' && field.required && (!field.modes?.length || field.modes.includes(p.value.options?.credential_mode ?? ''))
 ))
-const classifier = computed(() => p.value.group === 'classifier')
-
-// --- Models ---------------------------------------------------------------------------------------
-
-const enabledModels = computed(() => p.value.models.map((model) => {
-  const catalog = sessions.models.find(entry => entry.id === model.id)
-  return { model, levels: catalog ? modelEfforts(catalog) : [], selected: catalog && effortOf(catalog) }
-}))
-
-const MODEL_RESULT_LIMIT = 80
-const open = ref(false)
-const candidates = ref<ModelCandidateView[] | null>(null)
-const filter = ref('')
-const manual = ref('')
-
-function discover() {
-  return run('models', async () => {
-    candidates.value = await providersStore.discover(p.value.id)
-  })
-}
-
-async function openModels() {
-  open.value = !open.value
-  if (open.value && !candidates.value) {
-    const ok = await discover()
-    // The service's list may have told more about the models already on (efforts, images).
-    if (ok && p.value.models.length) emit('changed')
-  }
-}
-onMounted(() => {
-  if (props.autoOpen && p.value.editable && !classifier.value) void openModels()
-})
-
-// Preserve the first enabled catalog alias for each upstream model.
-const enabledIds = computed<Map<string, string>>(() => {
-  const ids = new Map<string, string>()
-  for (const { upstream, id } of p.value.models) {
-    if (!ids.has(upstream)) ids.set(upstream, id)
-  }
-  return ids
-})
-
-// Manual entries stay visible even if the filter or result limit hides offered models.
-const unlisted = computed<ProviderModelView[]>(() => {
-  const offered = new Set(candidates.value?.map(model => model.upstream))
-  return p.value.models.filter(model => !offered.has(model.upstream))
-})
-const shown = computed<(ProviderModelView | ModelCandidateView)[]>(() => {
-  const q = filter.value.toLowerCase()
-  const matches = (candidates.value ?? []).filter(c => !q || c.upstream.toLowerCase().includes(q) || c.name.toLowerCase().includes(q))
-  return [...matches.slice(0, MODEL_RESULT_LIMIT), ...unlisted.value]
-})
-
-async function setModel(c: NewModel, on: boolean) {
-  const id = enabledIds.value.get(c.upstream)
-  await mutate(`m:${c.upstream}`, async () => {
-    if (on && !id) await providersStore.addModel(p.value.id, { upstream: c.upstream, name: c.name && c.name !== c.upstream ? c.name : undefined, contextWindow: c.contextWindow || undefined })
-    else if (!on && id) await providersStore.removeModel(id)
-  })
-}
-
-async function addManual() {
-  const id = manual.value.trim()
-  if (!id) return
-  await setModel({ upstream: id }, true)
-  manual.value = ''
-}
-
-// The levels a model takes, set by hand: many services do not say in their model lists. Kept from then on.
-const editingLevels = ref('')
-function toggleLevel(model: ProviderModelView, level: EffortName) {
-  const next = ALL_EFFORTS.filter(e => e === level ? !model.efforts.includes(e) : model.efforts.includes(e))
-  return saveLevels(model.id, next)
-}
-
-// Omitting the recommendation keeps it. An empty string explicitly clears it.
-async function saveLevels(id: string, levels: EffortName[], recommendation?: EffortName | '') {
-  await mutate(`levels:${id}`, () => providersStore.setModelEfforts(id, levels, recommendation))
-}
-
+const editingLevels = ref<string>('')
 const { priceDraft, priceFields, priceValid, prices } = useModelPricing(mutate)
 const priceLabel = (price?: ModelPriceView) => price ? `$${price.input} / $${price.output}` : 'price'
 const PRICE_SOURCE: Record<PriceSourceName, string> = { hand: 'set by hand', list: 'from the provider\'s list', catalog: 'from the catalog', preset: 'from the preset' }
@@ -131,11 +44,6 @@ const decisionModels = computed(() => props.preset?.defaultModels ?? [])
 
 const balance = useTemplateRef<InstanceType<typeof Balance>>('balance')
 const credentials = useTemplateRef<InstanceType<typeof Credentials>>('credentials')
-
-function refreshDiscovery() {
-  candidates.value = null
-  if (open.value && !classifier.value) void discover()
-}
 
 const meta = computed(() => {
   const parts: string[] = []
@@ -158,7 +66,7 @@ const meta = computed(() => {
       :group="p.group"
       :protocols="protocols.filter(x => x.group === p.group)"
       :can-manage-global="canManageGlobal"
-      :busy="busy === 'save'"
+      :busy="busy.has('save')"
       :provider="p"
       @update="save"
       @cancel="editing = false"
@@ -273,7 +181,7 @@ const meta = computed(() => {
               >{{ m.name }}</span>
               <!-- One model is the default for new sessions (this browser); none set means the server's. -->
               <SettingsCheckSwitch
-                :checked="isDefault(m.id)"
+                :checked="defaultModel === m.id"
                 :label="tt('Use {0} by default', [m.name])"
                 class="shrink-0 text-[11px]"
                 @toggle="toggleDefault(m.id)"
@@ -339,7 +247,7 @@ const meta = computed(() => {
                 size="sm"
                 type="submit"
                 variant="primary"
-                :disabled="!priceValid || busy === `price:${m.id}`"
+                :disabled="!priceValid || busy.has(`price:${m.id}`)"
               >
                 {{ tt('Save') }}
               </UiButton>
@@ -356,7 +264,7 @@ const meta = computed(() => {
               </span>
               <UiButton
                 size="sm"
-                :disabled="busy === `price:${m.id}`"
+                :disabled="busy.has(`price:${m.id}`)"
                 @click="prices.commit(m.id, 'accept')"
               >
                 {{ tt('Accept') }}
@@ -368,7 +276,7 @@ const meta = computed(() => {
                 :heading="tt('Takes')"
                 :levels="ALL_EFFORTS"
                 :selected="m.efforts"
-                :disabled="busy === `levels:${m.id}`"
+                :disabled="busy.has(`levels:${m.id}`)"
                 @select="toggleLevel(m, $event)"
               />
               <SettingsModelsEfforts
@@ -377,7 +285,7 @@ const meta = computed(() => {
                 :heading="tt('Recommended')"
                 :levels="m.efforts"
                 :selected="m.defaultEffort"
-                :disabled="busy === `levels:${m.id}`"
+                :disabled="busy.has(`levels:${m.id}`)"
                 allow-none
                 @select="saveLevels(m.id, [...m.efforts], $event)"
                 @clear="saveLevels(m.id, [...m.efforts], '')"
@@ -391,7 +299,7 @@ const meta = computed(() => {
           class="flex flex-col gap-1.5 border border-default p-2"
         >
           <div class="flex items-center gap-2 text-[11.5px] text-muted">
-            <span v-if="busy === 'models'">{{ tt('Asking the service for its models…') }}</span>
+            <span v-if="discovering">{{ tt('Asking the service for its models…') }}</span>
             <span v-else-if="candidates">{{ tt('{0} {1} · {2} on', [candidates.length, preset && !preset.discoversModels ? 'models in the preset' : 'models offered', p.models.length]) }}</span>
             <span class="flex-1" />
             <UiInput
@@ -410,6 +318,7 @@ const meta = computed(() => {
             >
               <UiToggle
                 :model-value="enabledIds.has(model.upstream)"
+                :disabled="busy.has(`m:${model.upstream}`)"
                 :label="tt('Use {0}', [model.upstream])"
                 @update:model-value="setModel(model, $event)"
               />
@@ -437,7 +346,7 @@ const meta = computed(() => {
             <UiButton
               size="sm"
               type="submit"
-              :disabled="!manual.trim()"
+              :disabled="!manual.trim() || busy.has(`m:${manual.trim()}`)"
             >
               {{ tt('Add') }}
             </UiButton>

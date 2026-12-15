@@ -18,35 +18,41 @@ export function useProviderCard(props: { provider: ProviderView }, emit: {
 }, saved?: () => void) {
   const providersStore = useProvidersStore()
   const provider = computed<ProviderView>(() => props.provider)
-  const busy = ref<string>()
+  const busy = reactive(new Set<string>())
   const editing = ref<boolean>(false)
   const test = ref<TestResult>()
   const { confirming, confirmAction } = useActionConfirmation()
   let timer: ReturnType<typeof setTimeout> | undefined
-  onScopeDispose(() => clearTimeout(timer))
+  let disposed = false
+  onScopeDispose(() => {
+    disposed = true
+    clearTimeout(timer)
+  })
 
-  async function run(key: string, operation: () => Promise<unknown>) {
-    busy.value = key
+  async function run(key: string | undefined, operation: () => Promise<unknown>) {
+    if (disposed || (key && busy.has(key))) return false
+    if (key) busy.add(key)
     try {
       await operation()
       return true
     } catch (cause) {
-      emit('error', errorText(cause))
+      if (!disposed) emit('error', errorText(cause))
       return false
     } finally {
-      busy.value = undefined
+      if (key) busy.delete(key)
     }
   }
 
-  async function mutate(key: string, operation: () => Promise<unknown>, applied?: () => void) {
-    if (!await run(key, operation)) return false
+  async function mutate(key: string | undefined, operation: () => Promise<unknown>, applied?: () => void) {
+    if (!await run(key, operation) || disposed) return false
     applied?.()
     emit('changed')
     return true
   }
 
   async function commit(request: () => Promise<ProviderView>, target: 'primary' | 'credential') {
-    if (target === 'credential') return mutate('credential', request)
+    // The credential editor owns its submission lock. Separate keys can change independently.
+    if (target === 'credential') return mutate(undefined, request)
     const ok = await mutate('save', request, () => {
       editing.value = false
       test.value = undefined
@@ -60,7 +66,7 @@ export function useProviderCard(props: { provider: ProviderView }, emit: {
   }
 
   const actions = reactive({
-    testing: computed(() => busy.value === 'test'),
+    testing: computed(() => busy.has('test')),
     confirming: computed(() => confirming.value === provider.value.id),
     test,
     async check() {

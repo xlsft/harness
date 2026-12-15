@@ -120,7 +120,7 @@ const meta = computed(() => {
         size="sm"
         type="submit"
         variant="primary"
-        :disabled="busy === 'save'"
+        :disabled="busy.has('save')"
       >
         {{ tt('Save') }}
       </UiButton>
@@ -134,7 +134,7 @@ const meta = computed(() => {
       :specs="specs"
       :values="p.options ?? {}"
       :name="p.name"
-      :disabled="busy === 'options'"
+      :disabled="busy.has('options')"
       @save="saveOptions"
     />
   </div>
