@@ -7,7 +7,9 @@ export function useBrowserSurface(connection: () => BrowserConnection | null) {
   const canvas = ref<HTMLCanvasElement | null>(null)
   const stage = ref<HTMLElement | null>(null)
   const frame = ref<Pick<BrowserFrame, 'width' | 'height'> | null>(null)
-  let drawing = false
+  let drawing: symbol | undefined
+  let moveRequest: number | undefined
+  let resizeTimer: ReturnType<typeof setTimeout> | undefined
   let latest: BrowserFrame | null = null
 
   function render(incoming: BrowserFrame) {
@@ -18,16 +20,24 @@ export function useBrowserSurface(connection: () => BrowserConnection | null) {
   function clear() {
     frame.value = null
     latest = null
+    drawing = undefined
+    if (moveRequest !== undefined) cancelAnimationFrame(moveRequest)
+    moveRequest = undefined
+    clearTimeout(resizeTimer)
   }
 
   async function draw() {
     if (drawing) return
-    drawing = true
-    while (latest) {
+    // A decoder cannot be cancelled. Each connection can start its own loop immediately.
+    const current = Symbol()
+    drawing = current
+    while (drawing === current && latest) {
       const f = latest
       latest = null
+      let bitmap: ImageBitmap | undefined
       try {
-        const bitmap = await createImageBitmap(new Blob([f.data], { type: f.mime || 'image/jpeg' }))
+        bitmap = await createImageBitmap(new Blob([f.data], { type: f.mime || 'image/jpeg' }))
+        if (drawing !== current) return
         const c = canvas.value
         if (c) {
           if (c.width !== bitmap.width || c.height !== bitmap.height) {
@@ -36,11 +46,14 @@ export function useBrowserSurface(connection: () => BrowserConnection | null) {
           }
           c.getContext('2d')?.drawImage(bitmap, 0, 0)
         }
-        bitmap.close()
         frame.value = { width: f.width, height: f.height }
-      } catch { /* a broken frame: the next one replaces it */ }
+      } catch {
+        // A broken frame is replaced by the next one.
+      } finally {
+        bitmap?.close()
+      }
     }
-    drawing = false
+    if (drawing === current) drawing = undefined
   }
 
   // The page drawn inside the stage, keeping its proportions.
@@ -68,13 +81,13 @@ export function useBrowserSurface(connection: () => BrowserConnection | null) {
     return s.width > 320 ? { viewport: { preset: 'custom' as const, ...s, deviceScaleFactor: pixelRatio() } } : {}
   }
   function pickViewport(p: ViewportPreset) {
+    clearTimeout(resizeTimer)
     preset.value = p
     if (p === 'custom') {
       const s = fitSize()
       connection()?.setViewport('custom', s.width, s.height, pixelRatio())
     } else connection()?.setViewport(p)
   }
-  let resizeTimer: ReturnType<typeof setTimeout> | undefined
   let observer: ResizeObserver | null = null
   let dprQuery: MediaQueryList | null = null
   // A window moved to another display has a new ratio: ask for its frames and watch the next display too.
@@ -106,13 +119,13 @@ export function useBrowserSurface(connection: () => BrowserConnection | null) {
   onBeforeUnmount(() => {
     dprQuery?.removeEventListener('change', onPixelRatio)
     observer?.disconnect()
-    if (resizeTimer) clearTimeout(resizeTimer)
+    clear()
   })
 
   function point(e: MouseEvent) {
     const f = frame.value
     const r = canvas.value?.getBoundingClientRect()
-    if (!f || !r?.width) return null
+    if (!f || !r?.width || !r.height) return null
     return { x: ((e.clientX - r.left) / r.width) * f.width, y: ((e.clientY - r.top) / r.height) * f.height }
   }
   const BUTTONS = ['left', 'middle', 'right'] as const
@@ -122,12 +135,10 @@ export function useBrowserSurface(connection: () => BrowserConnection | null) {
     if (event === 'down') canvas.value?.focus()
     connection()?.mouse({ event, ...p, button: BUTTONS[e.button] ?? 'left', clickCount: e.detail || 1, modifiers: modifierMask(e) })
   }
-  let moving = false
   function onMove(e: MouseEvent) {
-    if (moving) return
-    moving = true
-    requestAnimationFrame(() => {
-      moving = false
+    if (moveRequest !== undefined) return
+    moveRequest = requestAnimationFrame(() => {
+      moveRequest = undefined
       const p = point(e)
       if (p) connection()?.mouse({ event: 'move', ...p, button: e.buttons & 1 ? 'left' : 'none', modifiers: modifierMask(e) })
     })
