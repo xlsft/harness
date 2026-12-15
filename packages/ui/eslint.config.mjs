@@ -4,6 +4,22 @@ import betterTailwindcss from 'eslint-plugin-better-tailwindcss'
 import { getDefaultAttributes } from 'eslint-plugin-better-tailwindcss/api/defaults'
 
 export default withNuxt(
+  {
+    files: ['app/**/*.vue', 'app/composables/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': ['error',
+        { selector: 'MemberExpression[object.name=/^(store|sessions|session)$/][property.name="transport"]', message: 'Use a named domain store action.' },
+        { selector: 'ImportDeclaration[importKind!="type"][source.value=/modules\\/rpc\\//]', message: 'Only domain stores and adapters can import RPC implementations.' }
+      ]
+    }
+  },
+  {
+    files: ['modules/ui/**/*.{vue,ts}'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: ['~/*', '~~/app/**', '~~/modules/rpc/**', '~~/modules/platform/**', 'pinia'] }],
+      'no-restricted-syntax': ['error', { selector: 'CallExpression[callee.name=/^use.+Store$/]', message: 'Pass data and actions into shared primitives.' }]
+    }
+  },
   betterTailwindcss.configs['correctness-error'],
   {
     ignores: ['app/gen/**', 'testdata/**']
