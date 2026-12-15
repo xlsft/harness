@@ -41,6 +41,28 @@ describe('directory access', () => {
     expect(access.loaded).toBe(false)
   })
 
+  it('cannot restore old grants or start an admin fallback when the same client reconnects', async () => {
+    const session = useSessionStore()
+    const access = useAccessStore()
+    const client = session.transport!
+    const read = vi.spyOn(client.enterprise(), 'access')
+    const fallback = vi.spyOn(client.users(), 'isAdmin')
+    for (const failed of [false, true]) {
+      const delayed = Promise.withResolvers<Access>()
+      read.mockReturnValueOnce(delayed.promise)
+      const pending = access.load({ force: true })
+      session.transport = null
+      session.transport = client
+      read.mockResolvedValueOnce({ role: 'user', capabilities: [] })
+      await access.load()
+      if (failed) delayed.reject(new Error('Old server'))
+      else delayed.resolve({ role: 'admin', capabilities: ['users.write'] })
+      await pending
+      expect(access.can('users.write')).toBe(false)
+      expect(fallback).not.toHaveBeenCalled()
+    }
+  })
+
   it('distinguishes the actual editor result from built-in selector fallbacks', async () => {
     const access = useAccessStore()
     const read = vi.spyOn(useSessionStore().transport!.enterprise(), 'listRoles')

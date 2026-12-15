@@ -54,3 +54,7 @@ Run `pnpm exec vitest run test/settings/deviceSnapshot.test.ts test/settings/rem
 ## Display a one-time value
 
 [Secret](../../../../../packages/ui/app/components/settings/Secret.vue) renders a generated password, provisioning token or machine token. Its caller owns the value and clears it on Done. [useCopyText](../../../../../packages/ui/app/composables/platform/useCopyText.ts) copies the current prop and reports a generic failure. Machine tokens use the full row and confirm a successful copy. Users and provisioning retain their own instructions. Keep secrets out of notifications and persistent form state. Run `pnpm exec vitest run test/settings/clipboard.test.ts`.
+
+## Permission lifetime
+
+The [access store](../../../../../packages/ui/app/stores/access.store.ts) shares one permission read and its cleanup among concurrent consumers. Disconnecting retires pending permission and role reads together, even if the next connection reuses the client. A late reply cannot restore old grants or start the legacy admin lookup. See the [reconnect test](../../../../../packages/ui/test/access.store.test.ts).

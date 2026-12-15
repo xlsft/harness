@@ -17,7 +17,7 @@ const ROLE_BUILTINS: RoleView[] = (['user', 'admin', 'auditor', 'billing'] as co
 /** Caches directory permissions and roles only for the current server connection. */
 export const useAccessStore = defineStore('access', () => {
   const session = useSessionStore()
-  const state: { access?: Promise<void>, roles?: Promise<RoleView[]> } = {}
+  let reads: { access?: Promise<void>, roles?: Promise<RoleView[]> } = {}
   const capabilities = shallowRef<string[]>([])
   const loaded = shallowRef<boolean>(false)
   const roles = shallowRef<RoleView[]>(ROLE_BUILTINS)
@@ -26,13 +26,14 @@ export const useAccessStore = defineStore('access', () => {
   const methods = {
     can: (capability: string) => capabilities.value.includes(capability),
     async readAccess() {
+      const current = reads
       const source = session.transport
       if (!source) return
       let next: string[]
       try {
         next = (await source.enterprise().access()).capabilities
       } catch {
-        if (session.transport !== source) return
+        if (current !== reads) return
         let admin: boolean
         try {
           admin = await source.users().isAdmin()
@@ -41,7 +42,7 @@ export const useAccessStore = defineStore('access', () => {
         }
         next = admin ? ['users.read', 'users.write', 'sign_in.read', 'sign_in.write'] : []
       }
-      if (session.transport !== source) return
+      if (current !== reads) return
       capabilities.value = next
       loaded.value = true
     },
@@ -49,36 +50,34 @@ export const useAccessStore = defineStore('access', () => {
     async refreshRoles() {
       const source = session.transport
       if (!source) return
-      const pending = state.roles = source.enterprise().listRoles()
+      const pending = reads.roles = source.enterprise().listRoles()
       try {
         const next = await pending
-        if (pending !== state.roles) return
+        if (pending !== reads.roles) return
         roles.value = next.length ? next : ROLE_BUILTINS
         return next
       } catch (cause) {
-        if (pending !== state.roles) return
+        if (pending !== reads.roles) return
         roles.value = ROLE_BUILTINS
         throw cause
       } finally {
-        if (pending === state.roles) {
-          state.roles = undefined
+        if (pending === reads.roles) {
+          reads.roles = undefined
           rolesLoaded.value = true
         }
       }
     },
     async load({ force = false } = {}) {
       if (loaded.value && !force) return
-      const pending = state.access ??= methods.readAccess()
-      try {
-        await pending
-      } finally {
-        if (state.access === pending) state.access = undefined
-      }
+      const current = reads
+      return current.access ??= methods.readAccess().finally(() => {
+        current.access = undefined
+      })
     },
     async loadRoles({ force = false } = {}) {
       if (rolesLoaded.value && !force) return
       try {
-        await (state.roles ?? methods.refreshRoles())
+        await (reads.roles ?? methods.refreshRoles())
       } catch {
         // Pickers can still offer the built-ins installed by refreshRoles on older servers.
         return
@@ -87,8 +86,8 @@ export const useAccessStore = defineStore('access', () => {
   }
 
   watch(() => session.transport, () => {
-    state.access = undefined
-    state.roles = undefined
+    // A reconnect can reuse the same transport. Retire the requests as a group.
+    reads = {}
     capabilities.value = []
     loaded.value = false
     roles.value = ROLE_BUILTINS
