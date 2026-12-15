@@ -3,6 +3,7 @@
 // clipboard, and the issues project the folder is linked to — sessions opened there know their project, and the
 // agent's Issues tool defaults to it. "+" stays a button of its own on the header. The check marks the project
 // the folder resolves to; a binding of a parent folder counts (the device walks up).
+import { useCopyText } from '~/composables/useCopyText'
 import { isDesktop, revealInFolder } from '~~/modules/platform/desktop'
 import type { FolderProject, Project } from '~/lib/issues/types'
 
@@ -19,6 +20,7 @@ const emit = defineEmits<{ togglePin: [], bind: [projectId: string] }>()
 
 const desktop = isDesktop()
 const toast = useToast()
+const copyText = useCopyText()
 
 const linked = computed(() => {
   let best: FolderProject | undefined
@@ -43,7 +45,6 @@ async function run(action: () => unknown) {
   }
 }
 
-const copyPath = () => navigator.clipboard.writeText(props.folder)
 const pick = (projectId: string) => run(() => emit('bind', projectId))
 </script>
 
@@ -83,7 +84,7 @@ const pick = (projectId: string) => run(() => emit('bind', projectId))
       </UiMenuItem>
       <UiMenuItem
         icon="copy"
-        @click="run(copyPath)"
+        @click="run(() => copyText(folder))"
       >
         {{ tt('Copy path') }}
       </UiMenuItem>

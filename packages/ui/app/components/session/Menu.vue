@@ -5,6 +5,7 @@
 // machine has no local folder (no Finder / path), and "Continue here" forks it into a folder of this machine.
 // A sub-session row (`sub`) has its own menu: Open in ▸, pin, unread, rename, fork, Detach to top level, archive,
 // delete. "Move to a host…" opens the confirmation of a move to an always-on host. Archiving takes the sub-sessions along; deleting detaches them first (they stay as top-level sessions).
+import { useCopyText } from '~/composables/useCopyText'
 import type { SessionState } from '~/lib/session/types'
 import { isDesktop, openExternal, revealInFolder } from '~~/modules/platform/desktop'
 import { ExportFormat } from '~/lib/library/types'
@@ -39,6 +40,7 @@ const remote = computed(() => props.session.meta.remote)
 const confirmDelete = ref(false)
 
 const toast = useToast()
+const copyText = useCopyText()
 
 // Runs a menu action; a failure (the server unreachable, say) is shown, not swallowed.
 async function run(action: () => unknown) {
@@ -50,8 +52,6 @@ async function run(action: () => unknown) {
     toast.add({ title: tt('Could not update the session'), description: msg.replace(/^\[\w+\]\s*/, ''), color: 'error' })
   }
 }
-
-const copyPath = () => navigator.clipboard.writeText(props.session.meta.cwd)
 
 // The client renders the file; a session of another machine is read from the server.
 async function exportAs(format: ExportFormat) {
@@ -187,7 +187,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
     <template v-if="!remote && !sub">
       <UiMenuItem
         icon="copy"
-        @click="run(copyPath)"
+        @click="run(() => copyText(session.meta.cwd))"
       >
         {{ tt('Copy path') }}
       </UiMenuItem>
