@@ -1,25 +1,32 @@
+import { basename, dirname } from 'node:path'
 import { expect, it } from 'vitest'
+import { capitalize, type Component } from 'vue'
 
 // Nuxt registers Ui components by filename, without their directory prefix.
-const components = Object.keys(import.meta.glob('../modules/ui/components/**/*.vue'))
-const stories = new Set(Object.keys(import.meta.glob('../modules/ui/components/**/*.stories.ts')))
+const components = import.meta.glob<Component>('../modules/ui/components/**/*.vue', { eager: true, import: 'default' })
+const stories = import.meta.glob<{ title: string, component: Component }>('../modules/ui/components/**/*.stories.ts', { eager: true, import: 'default' })
 
 it('provides one unambiguous Nuxt name per primitive', () => {
   const names = new Map<string, string>()
-  for (const path of components) {
-    const name = path.split('/').pop()!.toLowerCase()
+  for (const path of Object.keys(components)) {
+    const name = basename(path, '.vue').toLowerCase()
     expect(names.get(name), path).toBeUndefined()
     names.set(name, path)
   }
 })
 
 it('groups each primitive and its Storybook examples by role and component', () => {
-  expect(components.length).toBeGreaterThan(0)
-  for (const path of components) {
-    const name = path.split('/').pop()!.replace('.vue', '')
+  expect(Object.keys(components).length).toBeGreaterThan(0)
+  expect(Object.keys(stories)).toHaveLength(Object.keys(components).length)
+  for (const [path, component] of Object.entries(components)) {
+    const name = basename(path, '.vue')
     const directory = name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()
+    const role = basename(dirname(dirname(path)))
     expect(path, name).toMatch(/^\.\.\/modules\/ui\/components\/[a-z-]+\/[^/]+\/[A-Z]\w+\.vue$/)
-    expect(path.split('/').at(-2), name).toBe(directory)
-    expect(stories, name).toContain(path.replace('.vue', '.stories.ts'))
+    expect(basename(dirname(path)), name).toBe(directory)
+
+    const story = stories[path.replace('.vue', '.stories.ts')]
+    expect(story?.title, path).toBe(`${capitalize(role)}/${name}`)
+    expect(story?.component, path).toBe(component)
   }
 })
