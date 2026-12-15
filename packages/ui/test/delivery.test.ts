@@ -111,6 +111,50 @@ async function setup() {
 }
 
 describe('store: sending, queue actions, rewind and fork', () => {
+  it('keeps concurrent deliveries independent when a read receipt arrives before the response', async () => {
+    const { store, transport } = await setup()
+    const id = 's-proto'
+    store.subscribe(id)
+    await flush()
+    const response = Promise.withResolvers<undefined>()
+    const refused = Promise.withResolvers<never>()
+    const send = transport.sendUserMessage.bind(transport)
+    vi.spyOn(transport, 'sendUserMessage')
+      .mockImplementationOnce(async (...args) => {
+        await send(...args)
+        await response.promise
+      })
+      .mockReturnValueOnce(refused.promise)
+      .mockResolvedValueOnce(undefined)
+
+    const read = store.send(id, 'read first')
+    const failed = store.send(id, 'refused')
+    await store.send(id, 'accepted')
+    await flush()
+    expect(store.outbox[id]).toMatchObject([
+      { text: 'refused', state: 'sending' },
+      { text: 'accepted', state: 'sent' }
+    ])
+    refused.reject(new Error('offline'))
+    await expect(failed).rejects.toThrow('offline')
+    response.resolve(undefined)
+    await read
+    expect(store.outbox[id]).toMatchObject([{ text: 'accepted', state: 'sent' }])
+  })
+
+  it('keeps the draft when the client already took a queued message before edit', async () => {
+    const { store, transport } = await setup()
+    const id = 's-proto'
+    store.sessions[id]!.queue = [{ id: 'taken', text: 'already read' }]
+    store.drafts[id] = 'work in progress'
+    const remove = vi.spyOn(transport, 'removeQueuedMessage').mockResolvedValueOnce(false)
+
+    await store.editQueued(id, 'taken')
+
+    expect(remove).toHaveBeenCalledWith(id, 'taken')
+    expect(store.drafts[id]).toBe('work in progress')
+  })
+
   it('tracks a message from sending to read, queues while busy, and sends a queued one now', async () => {
     const { store, transport } = await setup()
     const id = 's-proto'

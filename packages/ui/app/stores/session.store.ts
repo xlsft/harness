@@ -1,6 +1,6 @@
 // Session store: one SessionState per session, fed by the transport's Subscribe stream through the reducer.
 
-import { attachmentFiles, blockAttachments, messageContent, type OutgoingAttachment } from '~/lib/session/attachments'
+import { createOutboxState, defineOutboxActions } from '~/lib/session/outbox'
 import { defineStore } from 'pinia'
 import { getLifecycle } from '~/lib/session/lifecycle'
 import { subscribeSession } from '~/lib/session/subscription'
@@ -10,15 +10,13 @@ import {
   PermissionMode,
   RespondToPermissionRequest_Decision,
   RespondToPlanRequest_Decision,
-  RewindRequest_Mode,
-  SendUserMessageRequest_Delivery
+  RewindRequest_Mode
 } from '~/gen/harness/agent/v1/agent_pb'
-import type { SessionEvent, SessionInfo } from '~/gen/harness/agent/v1/agent_pb'
+import type { SessionInfo } from '~/gen/harness/agent/v1/agent_pb'
 import { AcpModelsStatus, type AcpAgent } from '~/gen/harness/agent/v1/acp_pb'
 import { Effort } from '~/gen/harness/llm/v1/content_pb'
 import { applyLiveInfo, createSessionState, permissionModeName, sessionMeta, settleTurn } from '~/lib/session/reducer'
 import type { EffortName, PermissionModeName, QuestionAnswerVM, SessionState } from '~/lib/session/types'
-import { liveOutbox, type OutboxEntry } from '~/lib/session/delivery'
 import { descendants } from '~/lib/session/tree'
 import { setObjectTicketSource } from '~/lib/session/objects'
 import { browserAgentToken, ConnectTransport, createTransport, type ModelInfo, type SessionTransport } from '~~/modules/rpc/runtime'
@@ -119,13 +117,7 @@ export const useSessionStore = defineStore('sessions', {
     order: [] as string[],
     sessions: {} as Record<string, SessionState>,
     currentId: '',
-    // Messages handed to the client (SendUserMessage) until the stream shows them queued or read (delivery.ts).
-    outbox: {} as Record<string, OutboxEntry[]>,
-    // Files going back into a session's composer with its draft (a queued message taken back to edit).
-    draftFiles: {} as Record<string, File[]>,
-    // Text to put into a session's composer (a rewound or forked message, a queued message taken back to edit);
-    // the composer takes it and clears the entry.
-    drafts: {} as Record<string, string>,
+    ...createOutboxState(),
     effort: {} as Record<string, EffortName>,
     // This device's preferences as the client has them (deviceSettingsLoaded: it answered once).
     deviceSettings: { theme: '', notifications: true, imageModel: '', allowRemoteStarts: false } as DeviceSettings,
@@ -575,77 +567,7 @@ export const useSessionStore = defineStore('sessions', {
       return st === 'working' || st === 'needs_input'
     },
 
-    // While a turn runs the message waits in the client queue; when idle it starts a turn. A new message while a
-    // question waits skips that question and starts the next turn after its tool result. Messages already queued
-    // before the card opened can still be explicit answers through "Answer with message".
-    async send(id: string, text: string, attachments?: OutgoingAttachment[]) {
-      const body = text.trim()
-      if ((!body && !attachments?.length) || !this.transport) return
-      // The session gets a stream for the turn this starts, even when it is not the open one.
-      this.subscribe(id)
-      // Always to the client: it decides when the agent reads it (queues it, moves a command to the background, ...).
-      await this.deliver(id, newUuid(), body, SendUserMessageRequest_Delivery.QUEUE, attachments)
-    },
-
-    // Hands a message to the client, tracked in the outbox (sending, then sent) until the stream shows it queued
-    // or read. A refused message leaves the outbox and the error is thrown.
-    async deliver(id: string, uuid: string, text: string, delivery: SendUserMessageRequest_Delivery, attachments?: OutgoingAttachment[]) {
-      if (!this.transport) return
-      const box = this.outbox[id] ?? (this.outbox[id] = [])
-      box.push({ id: uuid, text, ...(attachments?.length && { attachments: blockAttachments(messageContent('', attachments)) }), at: Date.now(), state: 'sending' })
-      try {
-        await (attachments?.length ? this.transport.sendUserMessage(id, uuid, text, delivery, attachments) : this.transport.sendUserMessage(id, uuid, text, delivery))
-        const e = this.outbox[id]?.find(o => o.id === uuid)
-        if (e) e.state = 'sent'
-      } catch (err) {
-        this.outbox[id] = (this.outbox[id] ?? []).filter(o => o.id !== uuid)
-        throw err
-      }
-    },
-
-    // Drops outbox entries the agent has read. A question answered with the queued messages takes them without a
-    // UserMessage, so handed-over messages that wait in no queue leave then too.
-    pruneOutbox(id: string, ev: SessionEvent) {
-      const box = this.outbox[id]
-      const s = this.sessions[id]
-      if (!box?.length || !s) return
-      let kept = liveOutbox(s, box)
-      if (ev.event.case === 'questionResolved') kept = kept.filter(o => o.state === 'sending' || s.queue.some(q => q.id === o.id))
-      if (kept.length !== box.length) this.outbox[id] = kept
-    },
-
-    // Cancels a waiting message: from this browser's queue, or taken back from the client's queue (false when the
-    // agent already took it).
-    async removeQueued(id: string, queuedId: string, restore = false) {
-      const q = this.sessions[id]?.queue.find(q => q.id === queuedId)
-      if (!q || !this.transport) return false
-      const files = restore ? await attachmentFiles(q.attachments ?? []) : []
-      const removed = await this.transport.removeQueuedMessage(id, queuedId)
-      if (removed) {
-        this.outbox[id] = (this.outbox[id] ?? []).filter(o => o.id !== queuedId)
-        if (restore) {
-          const existing = this.drafts[id] ?? ''
-          this.drafts[id] = existing && q.text ? `${existing}\n${q.text}` : existing || q.text
-          if (files.length) this.draftFiles[id] = [...(this.draftFiles[id] ?? []), ...files]
-        }
-      }
-      return removed
-    },
-    async editQueued(id: string, queuedId: string) {
-      const q = this.sessions[id]?.queue.find(q => q.id === queuedId)
-      if (!q) return
-      const files = await attachmentFiles(q.attachments ?? [])
-      if (!await this.removeQueued(id, queuedId)) return
-      this.drafts[id] = q.text
-      if (files.length) this.draftFiles[id] = files
-    },
-    // Asks the client to deliver a queued message now (it moves a running command to the background, or stops the turn).
-    async sendNow(id: string, queuedId: string) {
-      const q = this.sessions[id]?.queue.find(x => x.id === queuedId)
-      if (!q || !this.transport) return
-      this.subscribe(id)
-      await this.transport.sendUserMessage(id, q.id, q.text, SendUserMessageRequest_Delivery.NOW)
-    },
+    ...defineOutboxActions(newUuid),
 
     // Rewinds code and conversation to just before a user message (the checkpoint of its turn); the message comes
     // back into the composer. A message without file checkpoints (injected into a running turn, or a session
