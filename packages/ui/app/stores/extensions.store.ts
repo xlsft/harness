@@ -78,8 +78,14 @@ export const useExtensionsStore = defineStore('extensions', () => {
       if (item.contents) return contentsFromProto(item.contents)
     },
     async findPlugin(id: string, folder: string) {
-      const result = await client().extensions().plugins(folder)
-      return result.groups.flatMap(group => group.plugins).find(row => row.plugin.id === id)
+      function find(catalog: ExtensionPluginsVM) {
+        for (const group of catalog.groups) {
+          const row = group.plugins.find(item => item.plugin.id === id)
+          if (row) return row
+        }
+      }
+      const cached = plugins.value?.cwd === folder ? find(plugins.value) : undefined
+      return cached ?? find(await client().extensions().plugins(folder))
     },
     setSkillEnabled: (name: string, enabled: boolean) => client().setSkillEnabled(name, enabled),
     getSkill: (...args: Parameters<ExtensionsApi['skillDetail']>) => client().extensions().skillDetail(...args),

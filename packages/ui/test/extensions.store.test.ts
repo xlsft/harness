@@ -23,6 +23,20 @@ describe('extension catalog', () => {
     expect(preview?.panes).toEqual([{ title: 'Report', pluginId: '', id: '', icon: '', page: '' }])
   })
 
+  it('reuses plugin rows only for matching IDs and folders without replacing the visible list', async () => {
+    const store = useExtensionsStore()
+    const read = vi.spyOn(useSessionStore().transport!.extensions(), 'plugins')
+    await store.load('plugins', '/first')
+    const visible = store.plugins!
+    const row = visible.groups[0]!.plugins[0]!
+    expect(await store.findPlugin(row.plugin.id, '/first')).toBe(row)
+    expect(read).toHaveBeenCalledOnce()
+    expect(await store.findPlugin('missing', '/first')).toBeUndefined()
+    await store.findPlugin(row.plugin.id, '/second')
+    expect(read.mock.calls).toEqual([['/first'], ['/first'], ['/second']])
+    expect(store.plugins).toBe(visible)
+  })
+
   it('does not append a delayed section to another folder', async () => {
     const store = useExtensionsStore()
     const api = useSessionStore().transport!.extensions()

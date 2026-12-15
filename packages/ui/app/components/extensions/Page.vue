@@ -204,15 +204,10 @@ async function addFromDiscover(it: DiscoverItem) {
 }
 
 async function openPlugin(id: string) {
-  const row = plugins.value?.groups.flatMap(g => g.plugins).find(p => p.plugin.id === id)
-  if (row) {
-    detail.value = { kind: 'plugin', row }
-    return
-  }
   const n = asked
   try {
     const found = await store.findPlugin(id, cwd.value)
-    if (found && n === asked) detail.value = { kind: 'plugin', row: found }
+    if (found && n === asked) openPluginRow(found)
   } catch (e) {
     if (n === asked) error.value = errorText(e)
   }

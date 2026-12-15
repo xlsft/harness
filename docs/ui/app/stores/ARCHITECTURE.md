@@ -101,3 +101,7 @@ From `packages/ui`, run `pnpm exec vitest run test/session.{creation,list,metada
 ## Provider preferences
 
 [Search](../../../../packages/ui/app/stores/searchSettings.store.ts) and [classification](../../../../packages/ui/app/stores/classifier.store.ts) calculate effective choices independently. [useProviderSettings](../../../../packages/ui/app/lib/providers/settings.ts) applies each result or rollback only within its original connection lifetime. Disconnecting and reconnecting to the same client also retires earlier requests. Reproduce delayed reads and rejected edits in `test/providerSettings.test.ts`.
+
+## Plugin detail lookup
+
+[Extensions](../../../../packages/ui/app/stores/extensions.store.ts) resolves plugin links by ID in the current folder's catalog. A missing row or different folder triggers a read without replacing the visible list. [Page](../../../../packages/ui/app/components/extensions/Page.vue) opens matching results only while the request is current. See the [store tests](../../../../packages/ui/test/extensions.store.test.ts).
