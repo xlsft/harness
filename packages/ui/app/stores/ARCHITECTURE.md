@@ -1,5 +1,7 @@
 # Domain stores
 
+![Session store coordinates Connection store, Domain stores, Session subscription, Session lifecycle. After a log is replaced, queued events belonging to the old snapshot must be discarded.](architecture.svg)
+
 [Nuxt registration](../../modules/stores/index.ts) discovers Pinia stores by the `.store.ts` suffix. Call a named operation from a feature. The store owns client selection. Generated messages and request types live in [gen](../gen).
 
 | Lifetime | Owner | Invalidation |
