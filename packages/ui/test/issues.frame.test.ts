@@ -34,7 +34,7 @@ async function setup(mode: 'list' | 'board' = 'list') {
         UiSelect: { template: `<button @click="$emit('update:modelValue', '${project.id}')" />` },
         UiInput: { props: ['modelValue'], template: `<input :value="modelValue" @input="$emit('update:modelValue', $event.target.value)">` },
         UiButton: true, UiToggle: true, UiEmpty: true, UiNotice: { template: '<div role="alert"><slot /></div>' },
-        IssuesDetail: true, IssuesProjectForm: true, IssuesBoardForm: true
+        AppExternalLink: true, IssuesDetail: true, IssuesProjectForm: true, IssuesBoardForm: true
       }
     }
   })

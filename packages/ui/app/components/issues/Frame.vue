@@ -3,7 +3,6 @@ import { useIssueCreation } from '~/composables/issues/useIssueCreation'
 import { useIssueWorkspace } from '~/composables/issues/useIssueWorkspace'
 import { useIssuesStore } from '~/stores/issues.store'
 import { storeToRefs } from 'pinia'
-import { openExternal } from '~~/modules/platform/desktop'
 import { errorText } from '~/lib/library/types'
 import {
   BoardScope,
@@ -447,12 +446,12 @@ await loadProjects()
             @drop.prevent.stop="onDrop(s.id, c.id)"
           >
             <span class="flex items-center gap-1.5 text-[11px] text-muted">
-              <button
+              <AppExternalLink
                 v-if="c.external?.url"
-                type="button"
+                as="button"
                 class="relative z-10 hover:underline"
-                @click="openExternal(c.external.url)"
-              >{{ c.key }}</button>
+                :href="c.external.url"
+              >{{ c.key }}</AppExternalLink>
               <span v-else>{{ c.key }}</span>
               <span
                 v-if="c.priority === CardPriority.URGENT || c.priority === CardPriority.HIGH"

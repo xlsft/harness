@@ -5,7 +5,6 @@ import { useSessionMenus } from '~/composables/session/useSessionMenus'
 // Session details (the right panel of Main.dc.html): environment, context, outputs, changes,
 // agents and background tasks of the current session.
 import type { SessionState, ToolItem } from '~/lib/session/types'
-import { openExternal } from '~~/modules/platform/desktop'
 
 const props = defineProps<{ session: SessionState }>()
 const store = useSessionStore()
@@ -240,15 +239,15 @@ function age(ms: number) {
           <span class="text-ok">+{{ formatCount(session.meta.additions) }}</span><span class="text-bad">−{{ formatCount(session.meta.deletions) }}</span>
         </button>
         <span class="flex-1" />
-        <button
+        <AppExternalLink
           v-if="pr"
-          type="button"
+          as="button"
           class="min-w-0 shrink-0 truncate border border-default px-2.5 py-1 text-[11.5px] text-strong hover:bg-hover"
           :title="prDetails(pr)"
-          @click="openExternal(pr.url)"
+          :href="pr.url"
         >
           {{ tt('PR {0}', [pr.number]) }} <span :class="prChip(pr).cls">{{ prChip(pr).text }}</span>
-        </button>
+        </AppExternalLink>
         <button
           v-else-if="!noFolder && showAutoFix"
           type="button"

@@ -76,3 +76,13 @@ test('transport adapters do not import session event reduction', () => {
     assert.ok(!dependencies.has('app/lib/session/reducer.ts'), file + ' must consume the session contract directly')
   }
 })
+
+test('external destinations share the registered platform component', () => {
+  const link = 'modules/platform/components/AppExternalLink.vue'
+  assert.ok(graph.get(link).has('modules/platform/desktop.ts'))
+  for (const view of ['issues/Detail', 'issues/Frame', 'knowledge/Page', 'details/Pane']) {
+    const dependencies = graph.get('app/components/' + view + '.vue')
+    assert.ok(dependencies.get(link)?.has('view'), view)
+    assert.ok(!dependencies.has('modules/platform/desktop.ts'), view)
+  }
+})

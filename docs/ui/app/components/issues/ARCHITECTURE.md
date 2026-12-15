@@ -53,3 +53,7 @@ The store tracks a separate revision for projects, board choices, the open board
 [useIssueCreation](../../../../../packages/ui/app/composables/issues/useIssueCreation.ts) binds the board name, saved view name and each card title to independent [submission locks](../../../../../packages/ui/app/composables/forms/useFormSubmission.ts). Card drafts belong to the board and stage together. The frame pairs a stage with its rows and draft before rendering. Other columns remain usable while one write is pending.
 
 The command trims the submitted snapshot. On success it clears only an unchanged input, then refreshes the relevant collection. A failed write leaves the draft available for retry. A connection change discards the old stage map and a late success cannot refresh a replacement workspace. [Frame tests](../../../../../packages/ui/test/issues.frame.test.ts) exercise double submits, parallel stages, edits during creation and retry.
+
+## External commands
+
+Board keys, tracker actions and pull request buttons use the shared opener. Keys without a tracker URL remain text. See [external destinations](../app/ARCHITECTURE.md#external-destinations) for the host behavior.

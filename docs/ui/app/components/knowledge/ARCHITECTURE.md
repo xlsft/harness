@@ -11,3 +11,7 @@ The [page](../../../../../packages/ui/app/components/knowledge/Page.vue) delegat
 Creation sends visibility and the source filename. Updates send title and content. Removing an existing document requires a second activation. A successful write refreshes source counts on the same connection. It closes only the original draft. Closing the page or switching connections retires pending editor actions.
 
 [Editor tests](../../../../../packages/ui/test/knowledgeEditor.test.ts) cover file order, invalid text, replacement drafts, connection changes, read-only sources and deletion confirmation.
+
+## External commands
+
+The editor supplies the selected tracker URL only when the source document has one. See [external destinations](../app/ARCHITECTURE.md#external-destinations) for the host behavior.

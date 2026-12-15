@@ -4,7 +4,6 @@ import { useKnowledgeBrowser } from '~/composables/knowledge/useKnowledgeBrowser
 // Knowledge: every source this user can read. Internal documents live on the server; documents of connected trackers are read live.
 // Agents search them all with KnowledgeSearch. The server and the client enforce who sees what: `writable` and `editable` are their
 // answers, and writing only appears where they would accept it.
-import { openExternal } from '~~/modules/platform/desktop'
 import { formatSize, KnowledgeSourceKind, Scope, timeAgo } from '~/lib/library/types'
 
 const error = ref<string>('')
@@ -75,14 +74,14 @@ function pickFile(event: Event) {
         class="flex flex-wrap items-center gap-2 text-[12px] text-muted"
       >
         <span>{{ tt('From {0}', [editing.sourceLabel]) }}</span>
-        <button
+        <AppExternalLink
           v-if="editing.url"
-          type="button"
+          as="button"
           class="text-accent hover:underline"
-          @click="openExternal(editing.url)"
+          :href="editing.url"
         >
           {{ tt('Open in the tracker') }}
-        </button>
+        </AppExternalLink>
       </div>
       <div
         v-if="!editing.id"

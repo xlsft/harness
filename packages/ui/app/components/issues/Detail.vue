@@ -3,7 +3,6 @@ import { useSessionNavigation } from '~/composables/session/useSessionNavigation
 import { useIssuesStore } from '~/stores/issues.store'
 import { storeToRefs } from 'pinia'
 import { getCurrentScope } from 'vue'
-import { openExternal } from '~~/modules/platform/desktop'
 import { errorText, timeAgo } from '~/lib/library/types'
 import { CardOutputStatus, CardRelationKind, externalNote, outputNote, PRIORITIES, relationLabel, RELATIONS, type CardPatch, type ProjectScope } from '~/lib/issues/types'
 
@@ -101,14 +100,14 @@ await load()
   >
     <div class="flex items-center gap-2">
       <span class="text-[12px] text-muted">{{ card?.key }}</span>
-      <button
+      <AppExternalLink
         v-if="card?.external?.url"
-        type="button"
+        as="button"
         class="text-[12px] text-accent hover:underline"
-        @click="openExternal(card.external.url)"
+        :href="card.external.url"
       >
         {{ tt('Open in the tracker') }}
-      </button>
+      </AppExternalLink>
       <span class="flex-1" />
       <UiButton
         size="sm"
@@ -269,15 +268,15 @@ await load()
         >
           {{ store.sessions[s]?.meta.title || `session ${i + 1}` }}
         </button>
-        <button
+        <AppExternalLink
           v-for="u in card.prUrls"
           :key="u"
-          type="button"
+          as="button"
           class="text-accent hover:underline"
-          @click="openExternal(u)"
+          :href="u"
         >
           {{ u.split('/').slice(-2).join('/') }}
-        </button>
+        </AppExternalLink>
       </div>
 
       <div class="flex flex-col gap-1.5">

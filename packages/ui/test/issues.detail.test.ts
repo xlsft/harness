@@ -35,7 +35,7 @@ function mountDetail() {
       plugins: [pinia],
       components: { UiTextarea },
       mocks: { tt },
-      stubs: { UiButton: true, UiNotice: true, UiSelect: true, UiInput: true }
+      stubs: { AppExternalLink: true, UiButton: true, UiNotice: true, UiSelect: true, UiInput: true }
     }
   })
   return { api, issues, selected, changed, wrapper }

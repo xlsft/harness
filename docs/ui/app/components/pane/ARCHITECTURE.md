@@ -56,3 +56,7 @@ Manual refresh and power commands share one device-list lifecycle in [useSession
 A final side chat answer releases its stream immediately. Delayed stop responses, errors and cleanup from that question cannot cancel or overwrite the next answer in the same tab.
 
 [PageHeader](../../../../../packages/ui/app/components/page/Header.vue) owns the native drag region and window inset. Sidebar controls are the default. Fullscreen panes request Back and session creation requests no controls. PaneHost owns the exit action and Escape precedence.
+
+## External commands
+
+The Details panel supplies the pull request URL and keeps the status, number and tooltip in its own slot. See [external destinations](../app/ARCHITECTURE.md#external-destinations) for the host behavior.
