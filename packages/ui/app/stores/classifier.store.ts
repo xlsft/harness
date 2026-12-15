@@ -1,16 +1,16 @@
 import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
-import { useSessionClient } from '~/lib/session/client'
+import { computed, ref } from 'vue'
+import { useProviderSettings } from '~/lib/providers/settings'
 import type { ClassifierOverride, ClassifierSettings, MyClassifier } from '~/lib/providers/types'
 
 /** Shares classifier defaults and per-user overrides across provider rows. */
 export const useClassifierStore = defineStore('classifier', () => {
-  const { session, client: transport } = useSessionClient()
-  const error = ref<string>()
-  const api = () => transport().providers()
   const settings = ref<ClassifierSettings | null>(null)
   const my = ref<MyClassifier | null>(null)
-  const message = (e: unknown) => (e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e))
+  const { error, request, save } = useProviderSettings(() => {
+    settings.value = null
+    my.value = null
+  })
 
   // The caller's view of the default follows the admin's edits.
   function syncDefault() {
@@ -20,42 +20,25 @@ export const useClassifierStore = defineStore('classifier', () => {
 
   async function saveDefault(patch: Partial<ClassifierSettings>) {
     if (!settings.value) return
-    const before = settings.value
-    settings.value = { ...before, ...patch }
-    error.value = undefined
-    try {
-      settings.value = await api().setClassifier({ ...settings.value, enabled: !!settings.value.providerId })
-    } catch (e) {
-      settings.value = before
-      error.value = message(e)
-    }
-    syncDefault()
+    const next = { ...settings.value, ...patch }
+    await save(settings, next, api => api.setClassifier({ ...next, enabled: !!next.providerId }), syncDefault)
   }
 
   async function setMine(patch: Partial<ClassifierOverride>) {
     if (!my.value) return
-    const before = my.value
-    const mine = { ...before.mine, ...patch }
+    const mine = { ...my.value.mine, ...patch }
     if (mine.choice !== 'provider') mine.providerId = ''
-    my.value = { ...before, mine }
-    error.value = undefined
-    try {
-      my.value = await api().setMyClassifier(mine)
-    } catch (e) {
-      my.value = before
-      error.value = message(e)
-    }
+    await save(my, { ...my.value, mine }, api => api.setMyClassifier(mine))
   }
 
-  async function load(admin: boolean) {
-    error.value = undefined
-    try {
-      const [m, s] = await Promise.all([api().getMyClassifier(), admin ? api().getClassifier() : Promise.resolve(null)])
-      my.value = m
-      settings.value = s
-    } catch (e) {
-      error.value = message(e)
-    }
+  function load(admin: boolean) {
+    return request(
+      api => Promise.all([api.getMyClassifier(), admin ? api.getClassifier() : null]),
+      ([personal, defaults]) => {
+        my.value = personal
+        settings.value = defaults
+      }
+    )
   }
 
   const effectiveProviderId = computed<string>(() => {
@@ -65,14 +48,8 @@ export const useClassifierStore = defineStore('classifier', () => {
     return m.mine.choice === 'none' ? '' : m.defaultProviderId
   })
 
-  watch(() => session.transport, () => {
-    error.value = undefined
-    settings.value = null
-    my.value = null
-  }, { flush: 'sync' })
-
   return {
-    error: error as Readonly<typeof error>,
+    error,
     settings: settings as Readonly<typeof settings>,
     my: my as Readonly<typeof my>,
     effectiveProviderId,

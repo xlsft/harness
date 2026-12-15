@@ -97,3 +97,7 @@ From `packages/ui`, run `pnpm exec vitest run test/session.{creation,list,metada
 ## Resolve a domain client
 
 [useSessionClient](../../../../packages/ui/app/lib/session/client.ts) binds a domain store to its Pinia window during setup. Each call to `client()` resolves the currently selected transport and fails when disconnected. `connected` is reactive. Optional operations retain their own fallback policy. For a multi-step operation capture the source before awaiting and verify its identity before publishing results. SSH keeps a local client during tunnel switches. Run `pnpm exec vitest run test/session.client.test.ts` to exercise two windows and a replacement client.
+
+## Provider preferences
+
+[Search](../../../../packages/ui/app/stores/searchSettings.store.ts) and [classification](../../../../packages/ui/app/stores/classifier.store.ts) calculate effective choices independently. [useProviderSettings](../../../../packages/ui/app/lib/providers/settings.ts) applies each result or rollback only within its original connection lifetime. Disconnecting and reconnecting to the same client also retires earlier requests. Reproduce delayed reads and rejected edits in `test/providerSettings.test.ts`.
