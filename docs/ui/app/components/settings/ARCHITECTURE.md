@@ -66,3 +66,5 @@ The [access store](../../../../../packages/ui/app/stores/access.store.ts) shares
 ## Computer access
 
 [Computer use](../../../../../packages/ui/app/components/settings/computer/Frame.vue) sends device-local changes through the [device store](../../../../../packages/ui/app/stores/device.store.ts). [UiSettingsToggle](../../../../../packages/ui/modules/ui/components/layout/settings-toggle/SettingsToggle.vue) displays each warning and names the action separately from the app. The frame owns the save lock and refreshes OS permissions on focus.
+
+Changing the speech provider or model retires pending voice discovery. The selected provider's bundled voices remain available if discovery fails. A response from a previous selection cannot overwrite the current choices.

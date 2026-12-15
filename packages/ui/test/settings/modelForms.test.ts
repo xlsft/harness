@@ -124,8 +124,7 @@ it('submits a speech provider key once and reloads after success', async () => {
   expect(wrapper.emitted('reload')).toEqual([[]])
 })
 
-it('targets the active speech scope while provider selection resets only the selected scope', async () => {
-  const speech = new MockSpeechApi()
+async function mountVoiceSettings(speech: MockSpeechApi) {
   vi.stubGlobal('useSpeechStore', () => speech)
   const { providers } = await speech.listProviders('tts')
   const settings = await speech.getSettings()
@@ -136,10 +135,32 @@ it('targets the active speech scope while provider selection resets only the sel
       stubs: {
         ...global.stubs,
         UiSettingsRow: { template: '<div><slot /></div>' },
-        UiSelect: { name: 'UiSelect', template: '<button />' }
+        UiSelect: { name: 'UiSelect', props: ['options'], template: '<button />' }
       }
     }
   })
+  return { wrapper, settings, providers }
+}
+
+it('ignores a voice list returned after switching back to another provider', async () => {
+  const speech = new MockSpeechApi()
+  const delayed = Promise.withResolvers<Awaited<ReturnType<typeof speech.listVoices>>>()
+  const list = vi.spyOn(speech, 'listVoices').mockReturnValueOnce(delayed.promise)
+  const { wrapper, settings, providers } = await mountVoiceSettings(speech)
+  const remote = providers.find(item => item.listsVoices)!
+  const tts = { ...settings.tts, providerId: remote.id }
+  await wrapper.setProps({ settings: { ...settings, tts } })
+  expect(list).toHaveBeenCalledOnce()
+  await wrapper.setProps({ settings })
+  const options = () => wrapper.getComponent<ComponentPublicInstance>('[aria-label="Voice"]').props('options')
+  const current = options()
+  delayed.resolve(remote.voices)
+  await flushPromises()
+  expect(options()).toEqual(current)
+})
+
+it('targets the active speech scope while provider selection resets only the selected scope', async () => {
+  const { wrapper, settings } = await mountVoiceSettings(new MockSpeechApi())
   const choose = (label: string, value: string) => wrapper.getComponent<ComponentPublicInstance>(`[aria-label="${label}"]`).vm.$emit('update:modelValue', value)
   choose('Voice', 'ash')
   choose('Provider on this device', 'macos-say')

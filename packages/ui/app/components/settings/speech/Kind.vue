@@ -69,18 +69,29 @@ const SPEEDS: UiSelectOption[] = ['0.75', '1', '1.25', '1.5', '2'].map(v => ({ v
 
 // Voices: the provider's own list when it has one (fetched), else the ones it came with.
 const voices = ref<UiSelectOption[]>([])
-watch(() => [provider.value?.id, effective.value.model], async () => {
+watch(() => [provider.value?.id, effective.value.model], async (_, __, onCleanup) => {
   const p = provider.value
   if (stt.value || !p) return (voices.value = [])
   const toOption = (v: { id: string, name: string, language: string, installed: boolean }) =>
     ({ value: v.id, label: v.name, hint: v.language })
   // Local voices once downloaded.
   const usable = (v: { id: string, installed: boolean }) => p.location !== 'local' || v.installed || v.id === effective.value.voice
-  voices.value = [{ value: '', label: tt('Default'), hint: p.defaultVoice }, ...p.voices.filter(usable).map(toOption)]
+  const options = (items: SpeechProviderView['voices']) => [
+    { value: '', label: tt('Default'), hint: p.defaultVoice }, ...items.filter(usable).map(toOption)
+  ]
+  voices.value = options(p.voices)
   if (!p.listsVoices) return
+  let active = true
+  onCleanup(() => {
+    active = false
+  })
   try {
-    voices.value = [{ value: '', label: tt('Default'), hint: p.defaultVoice }, ...(await speechStore.listVoices(p.id, effective.value.model || undefined)).filter(usable).map(toOption)]
-  } catch { /* the built-in list stays */ }
+    const result = await speechStore.listVoices(p.id, effective.value.model || undefined)
+    if (active) voices.value = options(result)
+  } catch {
+    // The provider's bundled voices remain available when discovery fails.
+    return
+  }
 }, { immediate: true })
 
 type ChoiceField = {
