@@ -25,15 +25,21 @@ const TASK_GRAPH_COLORS: Record<string, string> = {
 
 const methods = {
   clearFinishedWorkflows() {
-    for (const workflow of workflows.value) {
+    for (const { workflow } of workflows.value) {
       if (workflow.state !== 'running') clearedWorkflows.value.add(workflow.id)
     }
   },
-  // A run's agents by phase: its phases in order, then agents named no phase.
-  resolvePhaseGroups(w: WorkflowVM) {
-    const groups = w.phases.map(title => ({ title, agents: w.agents.filter(a => a.phase === title) }))
-    const rest = w.agents.filter(a => !w.phases.includes(a.phase))
-    return rest.length ? [{ title: '', agents: rest }, ...groups] : groups
+  // Agents without a declared phase come first, then all declared phases in order.
+  resolvePhaseGroups(workflow: WorkflowVM) {
+    const phases = new Map<string, WorkflowAgentVM[]>(workflow.phases.map(title => [title, []]))
+    const unassigned: WorkflowAgentVM[] = []
+    for (const agent of workflow.agents) {
+      const group = phases.get(agent.phase) ?? unassigned
+      group.push(agent)
+    }
+    const groups = workflow.phases.map(title => ({ title, agents: phases.get(title)! }))
+    if (unassigned.length) groups.unshift({ title: '', agents: unassigned })
+    return groups
   },
 
   // The live state of a run's agent, when its own event is newer.
@@ -66,9 +72,11 @@ const methods = {
 }
 
 const tasks = computed<TaskVM[]>(() => sessionActivity.resolveTasks(props.session))
-const workflows = computed<WorkflowVM[]>(() => props.session.workflowOrder
+const graph = computed(() => taskGraphCounts(props.session.taskGraph))
+const workflows = computed(() => props.session.workflowOrder
   .map(id => props.session.workflows[id])
-  .filter((w): w is WorkflowVM => !!w && (w.state === 'running' || !clearedWorkflows.value.has(w.id))))
+  .filter((w): w is WorkflowVM => !!w && (w.state === 'running' || !clearedWorkflows.value.has(w.id)))
+  .map(workflow => ({ workflow, groups: methods.resolvePhaseGroups(workflow) })))
 
 watch(() => props.session.meta.id, () => clearedWorkflows.value.clear())
 </script>
@@ -98,7 +106,7 @@ watch(() => props.session.meta.id, () => clearedWorkflows.value.clear())
         {{ tt('Workflows') }} <span class="text-strong">{{ workflows.length }}</span>
       </div>
       <div
-        v-for="w in workflows"
+        v-for="{ workflow: w, groups } in workflows"
         :key="w.id"
         class="shrink-0 border border-line bg-surface"
       >
@@ -126,7 +134,7 @@ watch(() => props.session.meta.id, () => clearedWorkflows.value.clear())
             class="whitespace-pre-wrap text-bad"
           >{{ w.error }}</span>
           <template
-            v-for="g in methods.resolvePhaseGroups(w)"
+            v-for="g in groups"
             :key="g.title"
           >
             <span
@@ -193,14 +201,14 @@ watch(() => props.session.meta.id, () => clearedWorkflows.value.clear())
       </div>
     </template>
     <template
-      v-if="session.taskGraph.length"
+      v-if="graph.total"
       #afterRunning
     >
       <div
         data-task-graph
         class="flex flex-col gap-1 px-3 py-2 text-[12px]"
       >
-        <span class="text-[11.5px] font-medium text-muted">{{ tt('Task graph · {0} of {1} done', [taskGraphCounts(session.taskGraph).done, taskGraphCounts(session.taskGraph).total]) }}</span>
+        <span class="text-[11.5px] font-medium text-muted">{{ tt('Task graph · {0} of {1} done', [graph.done, graph.total]) }}</span>
         <div
           v-for="t in session.taskGraph"
           :key="t.id"

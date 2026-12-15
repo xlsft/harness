@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils'
-import { computed, ref } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import TasksPane from '~/components/tasks/Pane.vue'
 import AgentsPane from '~/components/agents/Pane.vue'
 import { createSessionState } from '~/lib/session/reducer'
+import { tt } from '~~/modules/locales/runtime'
 import UiActivityPanel from '~~/modules/ui/components/data/activity-panel/ActivityPanel.vue'
 import UiIcon from '~~/modules/ui/components/element/icon/Icon.vue'
 import UiEmpty from '~~/modules/ui/components/feedback/empty/Empty.vue'
@@ -13,7 +14,7 @@ vi.mock('~/composables/panes/usePanes', () => ({ usePanes: () => ({ openPane: vi
 
 const store = { stopSubagent: vi.fn(), stopTask: vi.fn(), stopWorkflow: vi.fn() }
 const global = {
-  mocks: { tt: (label: string) => label, formatDuration: String },
+  mocks: { tt, formatDuration: String },
   components: { UiEmpty, UiActivityPanel, UiIcon },
   stubs: {
     UiPanel: { template: '<div><slot name="actions" /><slot /></div>' },
@@ -99,7 +100,7 @@ it('opens only one agent, resets selection and respects remote controls', async 
 })
 
 it('keeps the graph visible after clearing the last completed task', async () => {
-  const session = tasks('graph')
+  const session = reactive(tasks('graph'))
   session.taskOrder = ['two']
   session.taskGraph = [{
     id: 'node', title: 'Graph node', status: 'done', description: '', ownerName: '',
@@ -107,7 +108,12 @@ it('keeps the graph visible after clearing the last completed task', async () =>
   }]
   const wrapper = mount(TasksPane, { global, props: { session } })
   await wrapper.get('[aria-label="Clear finished"]').trigger('click')
-  expect(wrapper.get('[data-task-graph]').text()).toContain('Graph node')
+  const graph = wrapper.get('[data-task-graph]')
+  expect(graph.text()).toContain('Graph node')
+  expect(graph.text()).toContain('1 of 1 done')
+  session.taskGraph[0]!.status = 'in_progress'
+  await nextTick()
+  expect(graph.text()).toContain('0 of 1 done')
   expect(wrapper.text()).not.toContain('No background tasks')
 })
 
@@ -135,4 +141,19 @@ it('distinguishes active work from queued agents and keeps stopped work muted', 
   expect(agentPane.find('svg.text-accent').exists()).toBe(true)
   expect(agentPane.find('.h-spin').exists()).toBe(false)
   expect(agentPane.find('svg.text-bad').exists()).toBe(true)
+})
+
+it('keeps undeclared phases first and regroups agents in declared order as the workflow changes', async () => {
+  const session = reactive(tasks('workflow'))
+  const workflow = session.workflows.one!
+  workflow.phases = ['Prepare', 'Review']
+  workflow.agents = ['Review', 'Other', 'Prepare', 'Review'].map((phase, i) => ({
+    agentId: String(i), label: 'Agent ' + i, phase, state: 'running' as const, cached: false, error: ''
+  }))
+  const wrapper = mount(TasksPane, { global, props: { session } })
+  expect(wrapper.text()).toMatch(/Agent 1.*Prepare.*Agent 2.*Review.*Agent 0.*Agent 3/)
+  workflow.agents[1]!.phase = 'Review'
+  workflow.phases.unshift('Plan')
+  await nextTick()
+  expect(wrapper.text()).toMatch(/Plan.*Prepare.*Agent 2.*Review.*Agent 0.*Agent 1.*Agent 3/)
 })
