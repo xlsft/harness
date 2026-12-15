@@ -316,9 +316,12 @@ const workspaceTabs = computed(() => vs.value.tabs.map(item => ({
 
     <div
       v-else
-      class="flex min-h-0 flex-1"
+      class="@container flex min-h-0 flex-1"
     >
-      <div class="flex min-w-0 flex-1 flex-col">
+      <div
+        class="flex min-w-0 flex-1 flex-col"
+        :class="settings.tree && !vs.selected && '@max-md:hidden'"
+      >
         <div class="flex h-[38px] shrink-0 items-center gap-2 border-b border-line px-3.5 text-[12px] text-muted">
           <span
             class="min-w-0 flex-1 truncate"
@@ -383,7 +386,8 @@ const workspaceTabs = computed(() => vs.value.tabs.map(item => ({
 
       <div
         v-if="settings.tree"
-        class="flex min-h-0 w-[260px] shrink-0 flex-col border-l border-line"
+        class="flex min-h-0 w-65 shrink-0 flex-col border-l border-line"
+        :class="vs.selected ? 'max-w-1/2' : '@max-md:w-full @max-md:border-l-0'"
       >
         <div class="border-b border-line p-2">
           <label class="flex h-[30px] items-center gap-2 border border-line bg-surface px-[9px] text-[12px] focus-within:border-accent">
