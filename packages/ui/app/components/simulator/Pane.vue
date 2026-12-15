@@ -1,104 +1,30 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
-import type { PanelControls } from '~~/modules/ui/types'
-import { useSimulatorStore } from '~/stores/simulator.store'
-import { useConnectionStore } from '~/stores/connection.store'
-// The iOS Simulator pane (docs/design/demo-recording.md): the simulators of this Mac, boot or shut one down, and the
-// booted one streamed as frames. A click on the frame is a tap, a drag a swipe, a long press holds; keys typed while
-// the frame has focus go to the device. The client does the input through SimulatorKit, headless, so Simulator.app
-// need not be open. Device-local: a session of another machine gets a note instead.
+import { useSessionSimulator } from '~/composables/useSessionSimulator'
 import type { SessionState } from '~/lib/session/types'
-import type { SimulatorDeviceVM, SimulatorFrameVM, SimulatorInputVM } from '~~/modules/rpc/runtime/types'
+import type { PanelControls, UiSelectOption } from '~~/modules/ui/types'
 
 const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
-const simulator = useSimulatorStore()
-const connection = useConnectionStore()
 
-const available = computed<boolean>(() => !!connection.version && !props.session.meta.remote && simulator.available)
-let generation = 0
-const devices = ref<SimulatorDeviceVM[]>([])
-const unavailable = ref('')
-const error = ref('')
-const loading = ref(false)
-const busy = ref(false)
-const udid = ref('')
-const frame = ref<SimulatorFrameVM | null>(null)
+const img = ref<HTMLImageElement | null>(null)
+let press: { x: number, y: number, t: number, px: number, py: number } | undefined
+let text = ''
+let flushTimer: ReturnType<typeof setTimeout> | undefined
 
-const device = computed(() => devices.value.find(d => d.udid === udid.value))
-const booted = computed(() => device.value?.state === 'Booted')
-const options = computed(() => devices.value.map(d => ({ value: d.udid, label: d.name, hint: `${d.runtimeName} · ${d.state}` })))
-
-async function refresh() {
-  if (loading.value) return
-  if (!available.value) {
-    unavailable.value = tt('The iOS Simulator can only be used from the machine that runs this session.')
-    return
-  }
-  const current = generation
-  loading.value = true
-  error.value = ''
-  try {
-    const r = await simulator.list()
-    if (current !== generation || !r) return
-    devices.value = r.devices
-    unavailable.value = r.unavailable
-    if (!devices.value.some(d => d.udid === udid.value)) udid.value = (devices.value.find(d => d.state === 'Booted') ?? devices.value[0])?.udid ?? ''
-    updateStream()
-  } catch (e) {
-    if (current === generation) error.value = errorText(e)
-  } finally {
-    if (current === generation) loading.value = false
-  }
-}
-
-async function act(fn: () => Promise<void> | undefined) {
-  if (busy.value || loading.value || !available.value || !udid.value) return
-  const current = generation
-  busy.value = true
-  error.value = ''
-  try {
-    await fn()
-    if (current === generation) await refresh()
-  } catch (e) {
-    if (current === generation) error.value = errorText(e)
-  } finally {
-    if (current === generation) busy.value = false
-  }
-}
-
-const boot = () => act(() => simulator.boot(udid.value))
-const shutdown = () => act(() => simulator.shutdown(udid.value))
-
-// The frame stream of the booted device; the previous frame's blob URL is let go when a new one arrives.
-let watching: { id: string, controller: AbortController } | undefined
-function setFrame(f: SimulatorFrameVM | null) {
-  if (frame.value?.url.startsWith('blob:')) URL.revokeObjectURL(frame.value.url)
-  frame.value = f
-}
-function stopWatching() {
-  watching?.controller.abort()
-  watching = undefined
+function clearInput() {
   clearTimeout(flushTimer)
-  pending = ''
-  press = null
-  setFrame(null)
+  text = ''
+  press = undefined
 }
-function updateStream() {
-  const id = available.value && !unavailable.value && booted.value ? udid.value : undefined
-  if (id === watching?.id) return
-  stopWatching()
-  if (!id) return
-  const controller = new AbortController()
-  watching = { id, controller }
-  simulator.subscribe(id, (f) => {
-    if (!controller.signal.aborted) setFrame(f)
-    else if (f.url.startsWith('blob:')) URL.revokeObjectURL(f.url)
-  }, controller.signal).catch((e) => {
-    if (!controller.signal.aborted) error.value = errorText(e)
-  }).finally(() => {
-    if (!controller.signal.aborted) stopWatching()
-  })
-}
+
+const {
+  available, pending, booted, state, devices, udid, frame, refresh, power, send
+} = useSessionSimulator(() => props.session, clearInput)
+
+const options = computed<UiSelectOption[]>(() => devices.value.map(device => ({
+  value: device.udid,
+  label: device.name,
+  hint: `${device.runtimeName} · ${device.state}`
+})))
 
 // The agent's latest action on this device, shown for a few seconds.
 const now = ref(Date.now())
@@ -109,21 +35,7 @@ const activity = computed(() => {
   return a && a.udid === udid.value && now.value - a.at < 4000 ? a.action : ''
 })
 
-async function send(input: SimulatorInputVM) {
-  if (!available.value || !booted.value || unavailable.value) return
-  const current = generation
-  const stream = watching
-  const id = udid.value
-  try {
-    await simulator.send(id, input)
-  } catch (e) {
-    if (current === generation && id === udid.value && stream === watching) error.value = errorText(e)
-  }
-}
-
 // Pointer → tap, long press or swipe, as fractions of the frame.
-const img = ref<HTMLImageElement | null>(null)
-let press: { x: number, y: number, t: number, px: number, py: number } | null = null
 function fraction(e: PointerEvent) {
   const r = img.value!.getBoundingClientRect()
   return { x: Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1), y: Math.min(Math.max((e.clientY - r.top) / r.height, 0), 1) }
@@ -137,7 +49,7 @@ function onDown(e: PointerEvent) {
 function onUp(e: PointerEvent) {
   if (!press || !img.value) return
   const start = press
-  press = null
+  press = undefined
   const held = Math.round(performance.now() - start.t)
   const end = fraction(e)
   if (Math.hypot(e.clientX - start.px, e.clientY - start.py) < 6) {
@@ -152,15 +64,13 @@ const NAMED: Record<string, string> = {
   Enter: 'return', Backspace: 'delete', Delete: 'forward_delete', Tab: 'tab', Escape: 'escape',
   ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Home: 'home', End: 'end', PageUp: 'page_up', PageDown: 'page_down'
 }
-let pending = ''
-let flushTimer: ReturnType<typeof setTimeout> | undefined
 function flush() {
   clearTimeout(flushTimer)
-  if (pending) send({ kind: 'text', text: pending })
-  pending = ''
+  if (text) void send({ kind: 'text', text })
+  text = ''
 }
 function onKey(e: KeyboardEvent) {
-  if (!watching || e.isComposing) return
+  if (!frame.value || e.isComposing) return
   const mods = [e.ctrlKey && 'ctrl', e.altKey && 'alt', e.metaKey && 'cmd'].filter(Boolean) as string[]
   if (NAMED[e.key] || mods.length) {
     const key = NAMED[e.key] ?? (e.key.length === 1 ? e.key.toLowerCase() : '')
@@ -172,26 +82,10 @@ function onKey(e: KeyboardEvent) {
   }
   if (e.key.length !== 1) return
   e.preventDefault()
-  pending += e.key
+  text += e.key
   clearTimeout(flushTimer)
   flushTimer = setTimeout(flush, 150)
 }
-watch(udid, updateStream, { flush: 'sync' })
-watch([() => props.session.meta.id, () => connection.version, available], () => {
-  generation++
-  stopWatching()
-  devices.value = []
-  udid.value = ''
-  busy.value = false
-  loading.value = false
-  unavailable.value = ''
-  error.value = ''
-  void refresh()
-}, { immediate: true, flush: 'sync' })
-onBeforeUnmount(() => {
-  generation++
-  stopWatching()
-})
 </script>
 
 <template>
@@ -205,27 +99,27 @@ onBeforeUnmount(() => {
         :size="30"
         icon="reload"
         :label="tt('Refresh')"
-        :disabled="busy || loading || !available"
+        :disabled="pending || !available"
         @click="refresh"
       />
     </template>
     <div
-      v-if="!unavailable && devices.length"
+      v-if="!state.unavailable && devices.length"
       class="flex h-[44px] shrink-0 items-center gap-2 border-b border-line px-2"
     >
       <UiSelect
         v-model="udid"
         :options="options"
-        :disabled="busy || loading"
+        :disabled="pending"
         :aria-label="tt('Device')"
         class="min-w-0 flex-1"
       />
       <UiButton
         v-if="!booted"
-        :disabled="busy || loading || !udid"
-        @click="boot"
+        :disabled="pending || !udid"
+        @click="power('boot')"
       >
-        {{ busy ? tt('Booting…') : tt('Boot') }}
+        {{ state.busy ? tt('Booting…') : tt('Boot') }}
       </UiButton>
       <template v-else>
         <UiIconButton
@@ -241,27 +135,27 @@ onBeforeUnmount(() => {
           @click="send({ kind: 'button', button: 'lock' })"
         />
         <UiButton
-          :disabled="busy || loading"
-          @click="shutdown"
+          :disabled="pending"
+          @click="power('shutdown')"
         >
           {{ tt('Shut down') }}
         </UiButton>
       </template>
     </div>
     <UiNotice
-      v-if="error"
+      v-if="state.error"
       variant="error"
       appearance="bar"
     >
-      {{ error }}
+      {{ state.error }}
     </UiNotice>
     <div class="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-3">
       <span
-        v-if="unavailable"
+        v-if="state.unavailable"
         class="max-w-[360px] text-center text-[12.5px] text-muted"
-      >{{ unavailable }}</span>
+      >{{ state.unavailable }}</span>
       <UiLoader
-        v-else-if="loading && !devices.length"
+        v-else-if="state.loading && !devices.length"
         variant="inline"
       />
       <span
