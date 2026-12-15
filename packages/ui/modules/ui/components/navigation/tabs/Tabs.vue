@@ -19,6 +19,16 @@ const selected = computed<number>(() => props.tabs.findIndex(tab => tab.value ==
 const workspace = computed<boolean>(() => props.variant === 'workspace')
 
 const methods = {
+  reveal() {
+    if (!workspace.value || !list.value) return
+    const tab = list.value.children[selected.value]
+    if (!tab) return
+    // Scroll only this strip. scrollIntoView can also move the surrounding transcript.
+    const bounds = list.value.getBoundingClientRect()
+    const item = tab.getBoundingClientRect()
+    if (item.left < bounds.left) list.value.scrollLeft += item.left - bounds.left
+    else if (item.right > bounds.right) list.value.scrollLeft += item.right - bounds.right
+  },
   focus(index: number) {
     list.value?.querySelectorAll<HTMLElement>('[role=tab]')[index]?.focus()
   },
@@ -54,8 +64,12 @@ const methods = {
   }
 }
 
-watch(selected, (index) => {
-  if (workspace.value) list.value?.querySelectorAll<HTMLElement>('[role=tab]')[index]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+watch(selected, methods.reveal, { flush: 'post' })
+watch([list, workspace], ([element, enabled], _, cleanup) => {
+  if (!element || !enabled) return
+  const observer = new ResizeObserver(methods.reveal)
+  observer.observe(element)
+  cleanup(() => observer.disconnect())
 }, { flush: 'post' })
 </script>
 
