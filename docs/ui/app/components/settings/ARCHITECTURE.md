@@ -62,3 +62,7 @@ The [access store](../../../../../packages/ui/app/stores/access.store.ts) shares
 ## Speech choices
 
 [Speech choices](../../../../../packages/ui/app/components/settings/speech/Kind.vue) share one row for synced and device providers, model, language and voice. Provider changes reset model and voice in the selected scope. Other edits replace the active choice while keeping its remaining values. Speed stays beside the preview. See [the form tests](../../../../../packages/ui/test/settings/modelForms.test.ts).
+
+## Computer access
+
+[Computer use](../../../../../packages/ui/app/components/settings/computer/Frame.vue) sends device-local changes through the [device store](../../../../../packages/ui/app/stores/device.store.ts). [UiSettingsToggle](../../../../../packages/ui/modules/ui/components/layout/settings-toggle/SettingsToggle.vue) displays each warning and names the action separately from the app. The frame owns the save lock and refreshes OS permissions on focus.
