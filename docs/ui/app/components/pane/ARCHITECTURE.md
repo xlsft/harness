@@ -30,3 +30,5 @@ The [Visual card](../../../../../packages/ui/app/components/transcript/output/Vi
 ## Streaming connections
 
 [Browser](../../../../../packages/ui/app/lib/browser/connection.ts) and [terminal](../../../../../packages/ui/app/lib/terminal/connection.ts) supply distinct service paths and protocols to the [agent socket adapter](../../../../../packages/ui/modules/rpc/runtime/socket.ts). The adapter retains the deployment prefix, removes query and fragment, offers the fresh ticket in a subprotocol and detaches callbacks before closing. Browser commands, terminal replay, reconnect decisions and queue limits remain local to each connection. [Socket tests](../../../../../packages/ui/test/agentSocket.test.ts) exercise text, binary frames and ticket renewal.
+
+Each connection creates independent typed events through `createSocketEvent`. Dispatch snapshots its listeners in registration order. Adding or removing a listener during delivery affects the next event. Subscriptions survive socket replacement and repeated unsubscribe calls are safe. See the [terminal listener test](../../../../../packages/ui/test/terminal.test.ts).

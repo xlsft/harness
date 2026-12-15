@@ -303,7 +303,11 @@ function interactions(c) {
     ['Issues · select a project', 'Choose a project or a saved view', 'Frame filter watcher', 'Cancel delayed search on project change', 'Issues store', 'Read the list independently of board data', 'List view', 'Show the current result or a retry action'],
     ['Environment · recent folders', 'Session, import, extension or schedule', 'Environment store', 'Join reads on the active connection', 'Client', 'List recently used folders once', 'Caller', 'Use its own projection and error handling'],
     ['Visual · send a message', 'Card or pane receives a frame event', 'useVisualFrame', 'Check the source window and current nonce', 'Session store', 'Send the text with the visual ID', 'Transcript', 'Display the message in the owning session'],
-    ['Browser or terminal · connect', 'Request a fresh ticket', 'Connection', 'Choose protocol and service endpoint', 'Agent socket', 'Bind callbacks and open the binary stream', 'Feature connection', 'Own replay, retries and queue limits']
+    ['Browser or terminal · connect', 'Request a fresh ticket', 'Connection', 'Choose protocol and service endpoint', 'Agent socket', 'Bind callbacks and open the binary stream', 'Feature connection', 'Own replay, retries and queue limits'],
+    ['Issue editors · choose a tracker', 'Board or project requests connections', 'Tracker store', 'Share the pending catalog with settings', 'useTrackerChoices', 'Filter by target and preserve scope keys', 'Editor', 'Keep disabled board bindings visible'],
+    ['Session · choose a host', 'Select a machine or Cloud', 'useSessionHost', 'Keep one checkout draft for both menus', 'useSessionLaunch', 'Normalize repository and base ref', 'Hosts store', 'Start the requested work once'],
+    ['Chat · choose effort', 'Read model or agent levels', 'UiLevelSlider', 'Map the native range to a stable ID', 'Session controls or side chat', 'Emit the ID to the owning controller', 'Active model', 'Keep the provider’s ordering and labels'],
+    ['Session · finish a turn', 'Receive the end event or recover idle', 'Reducer', 'Distinguish recovery from interruption', 'clearTurn', 'Release pending prompts and streaming flags', 'Transcript', 'Preserve live subagents on parent interrupt']
   ]
   const start = 2362
   const step = 129
