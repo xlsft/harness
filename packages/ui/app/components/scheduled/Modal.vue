@@ -63,7 +63,6 @@ watch(() => [state.value.frequency, state.value.time, state.value.minute, state.
   d.value.cron = cronOfSimple({ frequency: state.value.frequency, time, weekday: Number(state.value.weekday) }, d.value.cron)
 })
 
-const field = 'h-9 w-full border border-accented bg-default px-3 text-[13px] text-strong outline-none focus:border-accent'
 const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text-[13px] leading-[1.6] text-strong outline-none placeholder:text-dimmed focus:border-accent'
 </script>
 
@@ -101,11 +100,11 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
           <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-4">
             <label class="flex flex-col gap-1.5 text-strong">
               {{ tt('Name') }}
-              <input
+              <UiInput
                 v-model="d.name"
-                :class="field"
+                size="md"
                 :placeholder="tt('Optional')"
-              >
+              />
             </label>
 
             <label class="flex flex-col gap-1.5 text-strong">
@@ -151,46 +150,50 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
                     class="flex shrink-0 items-center gap-1.5 text-muted"
                   >
                     {{ tt('at minute') }}
-                    <input
+                    <UiInput
                       v-model="state.minute"
                       inputmode="numeric"
                       maxlength="2"
-                      :class="[field, '!w-16']"
+                      size="md"
+                      class="w-16"
                       :aria-label="tt('Minute')"
-                    >
+                    />
                   </label>
-                  <input
+                  <UiInput
                     v-else-if="state.frequency !== 'custom'"
                     v-model="state.time"
                     type="time"
-                    :class="[field, '!w-[120px] shrink-0']"
+                    size="md"
+                    class="w-30 shrink-0"
                     :aria-label="tt('Time')"
-                  >
-                  <input
+                  />
+                  <UiInput
                     v-else
                     v-model="d.cron"
-                    :class="[field, 'min-w-0 flex-1 font-mono']"
+                    size="md"
+                    class="min-w-0 flex-1 font-mono"
                     :aria-label="tt('Minute, hour, day, month, weekday')"
                     placeholder="0 9 * * 1-5"
-                  >
+                  />
                 </template>
-                <input
+                <UiInput
                   v-else-if="d.trigger === 'once'"
                   v-model="d.at"
                   type="datetime-local"
-                  :class="field"
+                  size="md"
                   :aria-label="tt('At')"
-                >
+                />
                 <label
                   v-else-if="d.trigger === 'interval'"
                   class="flex items-center gap-1.5 text-muted"
                 >
-                  <input
+                  <UiInput
                     v-model="d.everyMinutes"
                     inputmode="decimal"
-                    :class="[field, '!w-20']"
+                    size="md"
+                    class="w-20"
                     :aria-label="tt('Minutes between runs')"
-                  >
+                  />
                   {{ tt('minutes') }}
                 </label>
               </div>
@@ -284,24 +287,26 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
                       />
                     </div>
                   </div>
-                  <input
+                  <UiInput
                     v-if="d.awayHostId"
                     v-model="d.repositoryKey"
-                    :class="field"
+                    size="md"
+                    :aria-label="tt('Repository')"
                     :placeholder="tt('host/owner/repository (default: the folder\'s remote)')"
-                  >
+                  />
                 </div>
               </template>
             </div>
           </div>
 
-          <p
+          <UiNotice
             v-if="state.error"
-            role="alert"
-            class="m-0 shrink-0 px-5 pb-3 text-bad"
+            variant="error"
+            appearance="plain"
+            class="shrink-0 px-5 pb-3"
           >
             {{ state.error }}
-          </p>
+          </UiNotice>
           <div class="flex shrink-0 justify-end gap-2 border-t border-line px-5 py-3">
             <UiButton
               size="md"
