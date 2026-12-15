@@ -9,11 +9,13 @@ import { useConnectionStore } from '~/stores/connection.store'
 // of another machine, and a client that cannot answer, show what the transcript's Edit / Write calls did instead.
 // Review comments: hover a line, add a comment; it goes to the agent as soon as it is saved (queued while
 // a turn runs) and stays on its line marked as sent.
-import type { SessionState, ToolItem } from '~/lib/session/types'
-import type { DiffComment, ThreadEntry } from '~/lib/review'
-import type { FileChange, PatchHunk } from '~/utils/tools'
+import type { SessionState } from '~/lib/session/types'
+import type { DiffComment } from '~/lib/review'
+import type { PatchHunk } from '~/utils/tools'
 import { isDesktop, openWithDefaultApp, revealInFolder } from '~~/modules/platform/desktop'
 import { Virtualizer, VList } from 'virtua/vue'
+import { diff, type DiffGroup } from '~/lib/files/diff'
+import { threads } from '~/lib/files/threads'
 import { SessionDiffLoader, type DiffBaseChoice, type DiffBases, type SessionDiff } from '~/lib/files/sessionDiff'
 
 const props = defineProps<{ pane?: PaneName, session: SessionState }>()
@@ -22,47 +24,23 @@ const store = useSessionStore()
 const workspace = useFilesStore()
 const connection = useConnectionStore()
 
-const relative = (path: string) => {
-  const cwd = props.session.meta.cwd.replace(/\/+$/, '')
-  return cwd && path.startsWith(`${cwd}/`) ? path.slice(cwd.length + 1) : path
-}
-
 // Comments survive closing and reopening the pane within the session (not a reload).
 const comments = useState<DiffComment[]>(`diff-comments-${props.session.meta.id}`, () => [])
-function reviewMessage(list: DiffComment[]) {
-  return formatReview(list.map(c => ({ path: relative(c.path), line: c.line, sign: c.sign ?? (c.side === 'old' ? '-' : '+'), code: c.code, text: c.text })))
-}
-
 // Saved comments that have not gone out yet are sent right away, then marked; each keeps the message
 // that carried it, to find the agent's answer.
 watch(comments, async (list) => {
   const fresh = list.filter(c => !c.sent)
   if (!fresh.length) return
-  const message = reviewMessage(fresh)
+  const message = threads.format(fresh, props.session.meta.cwd)
   comments.value = list.map(c => c.sent ? c : { ...c, sent: true, thread: [{ text: c.text, message }] })
   await store.send(props.session.meta.id, message)
 })
 
-// The agent's answer to a message: the last text it wrote between that message and the next user message.
-function replyTo(message: string): ThreadEntry['reply'] {
-  const items = props.session.items
-  const at = items.findLastIndex(i => i.kind === 'user' && i.text.trim() === message.trim())
-  if (at < 0) return null
-  let reply: ThreadEntry['reply'] = { text: '', streaming: true }
-  for (const it of items.slice(at + 1)) {
-    if (it.kind === 'user') break
-    if (it.kind !== 'assistant') continue
-    const text = it.blocks.filter(b => b.type === 'text').map(b => b.text).join('\n').trim()
-    if (text) reply = { text, streaming: it.streaming }
-  }
-  return reply
-}
-
-const threadOf = (c: DiffComment): ThreadEntry[] => (c.thread ?? []).map(e => ({ text: e.text, reply: replyTo(e.message) }))
+const threadOf = (comment: DiffComment) => threads.resolve(comment, props.session.items)
 
 // A reply continues the thread: same line, the user's new words.
 async function onReply(c: DiffComment, text: string) {
-  const message = reviewMessage([{ ...c, text }])
+  const message = threads.format([{ ...c, text }], props.session.meta.cwd)
   comments.value = comments.value.map(x => x.id === c.id ? { ...x, thread: [...(x.thread ?? []), { text, message }] } : x)
   await store.send(props.session.meta.id, message)
 }
@@ -173,42 +151,7 @@ watch(() => live.value?.large ? groups.value.filter(g => !isCollapsed(g.path) &&
   }
 })
 
-// --- From the transcript ---
-const edits = computed(() => props.session.items.filter((i): i is ToolItem => i.kind === 'tool' && isEditTool(i.name) && i.status === 'ok' && patchOf(i).length > 0))
-const files = computed(() => fileChanges(edits.value))
-
-interface DiffGroup {
-  path: string
-  label: string
-  kind: FileChange['kind']
-  oldPath: string
-  hunks: PatchHunk[]
-  stats: { add: number, del: number }
-  binary: boolean
-  tooLarge: boolean
-}
-
-// One continuous diff: one net diff per file.
-const groups = computed<DiffGroup[]>(() => {
-  if (live.value) {
-    return live.value.files.map(f => ({
-      path: f.path, label: f.label, kind: f.kind, oldPath: f.oldPath, hunks: f.hunks, stats: { add: f.add, del: f.del }, binary: f.binary, tooLarge: f.tooLarge
-    }))
-  }
-  // Files in first-edit order.
-  const map = new Map<string, { path: string, label: string, tools: ToolItem[] }>()
-  for (const t of edits.value) {
-    const path = editedPath(t)
-    if (!map.has(path)) map.set(path, { path, label: toolTarget(t), tools: [] })
-    map.get(path)!.tools.push(t)
-  }
-  // The file's net change when the edits can be replayed from the recorded original, else each edit's hunks.
-  return [...map.values()].map(({ tools, path, label }) => {
-    const hunks = netPatch(tools) ?? tools.flatMap(patchOf)
-    const kind = files.value.find(f => f.path === path)?.kind ?? 'M'
-    return { path, label: relative(label), kind, oldPath: '', hunks, stats: patchStats(hunks), binary: false, tooLarge: false }
-  }).filter(g => g.hunks.length)
-})
+const groups = computed<DiffGroup[]>(() => diff.groups(live.value?.files, props.session.items, props.session.meta.cwd))
 
 const VIEW_KEY = 'harness-diff-view'
 const view = ref<'unified' | 'split'>('unified')
@@ -253,20 +196,9 @@ const isCollapsed = (path: string) => collapsed.value[path] ?? !!live.value?.lar
 
 // Long files open in parts: a diff of many thousand lines is more than a page should lay out at once.
 const LINES_STEP = 1000
-const shownLines = reactive<Record<string, number>>({})
+const shownLines = ref<Record<string, number>>({})
 const lineCount = (g: DiffGroup) => hunksOf(g).reduce((n, h) => n + h.lines.length, 0)
-function visibleHunks(g: DiffGroup): PatchHunk[] {
-  let left = shownLines[g.path] ?? LINES_STEP
-  if (lineCount(g) <= left) return hunksOf(g)
-  const out: PatchHunk[] = []
-  for (const h of hunksOf(g)) {
-    if (left <= 0) break
-    out.push(h.lines.length > left ? { ...h, lines: h.lines.slice(0, left) } : h)
-    left -= h.lines.length
-  }
-  return out
-}
-const hiddenLines = (g: DiffGroup) => Math.max(0, lineCount(g) - (shownLines[g.path] ?? LINES_STEP))
+const hiddenLines = (g: DiffGroup) => Math.max(0, lineCount(g) - (shownLines.value[g.path] ?? LINES_STEP))
 
 // The pane's list: the summary, the note, then a row per file; only what is on screen is rendered.
 type DiffRow = { kind: 'summary' } | { kind: 'truncated' } | { kind: 'file', group: DiffGroup }
@@ -305,12 +237,6 @@ function noHunks(g: DiffGroup) {
   if (hunksOf(g).length) return ''
   if (isDocumentPath(g.path)) return 'The file changed, its readable content did not'
   return g.kind === 'R' ? 'Renamed, no line changes' : 'No line changes'
-}
-
-function diffText(g: DiffGroup) {
-  const out = [`--- a/${g.label}`, `+++ b/${g.label}`]
-  for (const h of hunksOf(g)) out.push(`@@ -${h.oldStart},${h.oldLines} +${h.newStart},${h.newLines} @@${h.header ? ' ' + h.header : ''}`, ...h.lines)
-  return out.join('\n')
 }
 
 async function copy(text: string) {
@@ -601,7 +527,7 @@ async function copy(text: string) {
                   :aria-label="tt('File actions')"
                   class="w-[250px] border border-accented bg-hover py-1 text-[12.5px]"
                 >
-                  <PaneMenuItem @click="attach = [...attach, relative(row.group.path)]; fileMenu = ''">
+                  <PaneMenuItem @click="attach = [...attach, diff.relative(row.group.path, session.meta.cwd)]; fileMenu = ''">
                     {{ tt('Attach as context') }}
                   </PaneMenuItem>
                   <UPopover
@@ -617,13 +543,13 @@ async function copy(text: string) {
                         :aria-label="tt('Copy')"
                         class="w-[180px] border border-accented bg-hover py-1 text-[12.5px]"
                       >
-                        <PaneMenuItem @click="copy(relative(row.group.path))">
+                        <PaneMenuItem @click="copy(diff.relative(row.group.path, session.meta.cwd))">
                           {{ tt('Relative path') }}
                         </PaneMenuItem>
                         <PaneMenuItem @click="copy(row.group.path)">
                           {{ tt('Absolute path') }}
                         </PaneMenuItem>
-                        <PaneMenuItem @click="copy(diffText(row.group))">
+                        <PaneMenuItem @click="copy(diff.format(row.group.label, hunksOf(row.group)))">
                           {{ tt('Diff') }}
                         </PaneMenuItem>
                       </div>
@@ -669,7 +595,7 @@ async function copy(text: string) {
           <TranscriptDiffView
             v-model:comments="comments"
             :path="row.group.path"
-            :hunks="visibleHunks(row.group)"
+            :hunks="diff.visible(hunksOf(row.group), shownLines[row.group.path] ?? LINES_STEP)"
             :mode="view"
             :thread-of="threadOf"
             bare
