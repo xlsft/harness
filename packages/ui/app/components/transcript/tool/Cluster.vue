@@ -4,10 +4,7 @@
 // line per remark (expands in place). Ctrl+O (verbose) opens them all.
 import { imageSrc } from '~/lib/session/objects'
 import type { ToolItem } from '~/lib/session/types'
-
-export type ClusterEntry
-  = | { kind: 'tool', key: string, tool: ToolItem }
-    | { kind: 'note', key: string, text: string, thinking: boolean }
+import type { ClusterEntry } from '~/lib/session/transcript'
 
 const props = defineProps<{ entries: ClusterEntry[], sessionId: string }>()
 const now = useNow()
