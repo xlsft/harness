@@ -3,6 +3,7 @@
 // context is lost), sized to its box (fit addon), with links clickable and the colours, font and code size of the
 // current theme. It only draws: the parent feeds output with write() and gets keystrokes from `data`, and the
 // terminal's size from `resize`.
+import { openExternal } from '~~/modules/platform/desktop'
 import '@xterm/xterm/css/xterm.css'
 import type { Terminal, ITheme } from '@xterm/xterm'
 
@@ -85,7 +86,7 @@ onMounted(async () => {
   const fitAddon = new FitAddon()
   fit = fitAddon
   term.loadAddon(fitAddon)
-  term.loadAddon(new WebLinksAddon((_e, uri) => window.open(uri, '_blank', 'noopener')))
+  term.loadAddon(new WebLinksAddon((_e, uri) => void openExternal(uri)))
   term.open(host.value)
   try {
     const webgl = new WebglAddon()

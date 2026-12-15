@@ -3,7 +3,7 @@
 // resources and the error if connecting failed. Approval and sign-in live here.
 import { ApprovalState, canSignIn, GetOAuthFlowResponse_State, McpServerSource, McpServerState, needsDecision, stateView, TRANSPORT_LABELS, transportName, type InspectMcpServerResponse, type McpRule, type McpServerEntry } from '~/lib/mcp/types'
 import { AuthState } from '~/gen/harness/mcp/v1/mcp_pb'
-import { isDesktop, openExternal } from '~~/modules/platform/desktop'
+import { openExternal } from '~~/modules/platform/desktop'
 
 const props = defineProps<{
   entry: McpServerEntry
@@ -61,8 +61,7 @@ async function signIn() {
   signingIn.value = true
   try {
     const flow = await store.startOAuth(server.value.id)
-    if (isDesktop()) await openExternal(flow.authorizationUrl)
-    else window.open(flow.authorizationUrl, '_blank', 'noopener')
+    await openExternal(flow.authorizationUrl)
     for (;;) {
       await new Promise(r => setTimeout(r, 2000))
       if (cancelled) return

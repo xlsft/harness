@@ -61,11 +61,6 @@ const LINKS = [
   { label: tt('Report an issue'), detail: 'GitHub issues', url: 'https://github.com/xlsft/harness/issues', icon: 'flag' }
 ] as const
 
-function open(url: string) {
-  if (desktop) openExternal(url)
-  else window.open(url, '_blank', 'noopener')
-}
-
 // Troubleshooting: the client writes the report (versions, sync, what each open session's model lacks, the end of its
 // log, nothing secret); this page only copies it or opens the folder it names.
 const diagCopied = ref(false)
@@ -191,7 +186,7 @@ async function openLogs() {
         <button
           type="button"
           class="text-[11.5px] text-muted hover:text-strong"
-          @click="open(`${RELEASES_URL}/tag/${latestTag}`)"
+          @click="openExternal(`${RELEASES_URL}/tag/${latestTag}`)"
         >
           {{ tt('What\'s new') }}
         </button>
@@ -258,7 +253,7 @@ async function openLogs() {
           :key="l.url"
           type="button"
           class="group flex min-h-11 items-center gap-3 border-b border-default px-4 text-left last:border-b-0 hover:bg-hover"
-          @click="open(l.url)"
+          @click="openExternal(l.url)"
         >
           <UiIcon
             :name="l.icon"
@@ -280,7 +275,7 @@ async function openLogs() {
       <button
         type="button"
         class="text-strong hover:text-accent"
-        @click="open('https://github.com/xlsft')"
+        @click="openExternal('https://github.com/xlsft')"
       >
         {{ tt('xlsft') }}
       </button>

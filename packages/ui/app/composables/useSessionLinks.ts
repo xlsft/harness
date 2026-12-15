@@ -1,6 +1,6 @@
 import { useConnectionStore } from '~/stores/connection.store'
 import { useBrowserStore } from '~/stores/browser.store'
-import { isDesktop, openExternal as desktopOpenExternal } from '~~/modules/platform/desktop'
+import { openExternal } from '~~/modules/platform/desktop'
 
 export type SessionLinkEvent = { metaKey?: boolean, ctrlKey?: boolean, preventDefault: () => void }
 export type SessionLinkOutcome = 'internal' | 'blocked' | 'external' | 'embedded'
@@ -64,11 +64,7 @@ export function useSessionLinks() {
       embedded,
       platform: navigator.platform,
       openEmbedded: () => browser.openUrl(session!.meta.id, httpLink(href)),
-      openExternal: async () => {
-        const url = httpLink(href)
-        if (isDesktop()) await desktopOpenExternal(url)
-        else window.open(url, '_blank', 'noopener,noreferrer')
-      },
+      openExternal: () => openExternal(httpLink(href)),
       showBrowser: () => openPane('browser')
     })
   }
