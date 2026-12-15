@@ -133,24 +133,6 @@ const baseTitle = computed(() => live.value?.baseLabel ? `${live.value.baseLabel
 // A large diff comes without hunks: a file's arrive when it is opened, once per version of the diff.
 const loadedHunks = ref<Record<string, { version: string, hunks: PatchHunk[] }>>({})
 const hunksOf = (g: DiffGroup) => live.value?.large ? loadedHunks.value[g.path]?.hunks ?? [] : g.hunks
-const fetching = new Set<string>()
-watch(() => live.value?.large ? groups.value.filter(g => !isCollapsed(g.path) && !g.binary && !g.tooLarge).map(g => g.path) : [], async (open) => {
-  const version = live.value?.version ?? ''
-  if (!connection.version) return
-  for (const path of open) {
-    if (loadedHunks.value[path]?.version === version || fetching.has(path)) continue
-    fetching.add(path)
-    try {
-      const f = await workspace.fileDiff(sid.value, path, base.value)
-      loadedHunks.value = { ...loadedHunks.value, [path]: { version, hunks: f.hunks } }
-    } catch {
-      loadedHunks.value = { ...loadedHunks.value, [path]: { version, hunks: [] } }
-    } finally {
-      fetching.delete(path)
-    }
-  }
-})
-
 const groups = computed<DiffGroup[]>(() => diff.groups(live.value?.files, props.session.items, props.session.meta.cwd))
 
 const VIEW_KEY = 'harness-diff-view'
@@ -193,6 +175,24 @@ function toggleViewed(path: string) {
 
 // A collapsed file mounts no diff. Until the user says otherwise, a large diff starts with every file collapsed.
 const isCollapsed = (path: string) => collapsed.value[path] ?? !!live.value?.large
+
+const fetching = new Set<string>()
+watch(() => live.value?.large ? groups.value.filter(g => !isCollapsed(g.path) && !g.binary && !g.tooLarge).map(g => g.path) : [], async (open) => {
+  const version = live.value?.version ?? ''
+  if (!connection.version) return
+  for (const path of open) {
+    if (loadedHunks.value[path]?.version === version || fetching.has(path)) continue
+    fetching.add(path)
+    try {
+      const f = await workspace.fileDiff(sid.value, path, base.value)
+      loadedHunks.value = { ...loadedHunks.value, [path]: { version, hunks: f.hunks } }
+    } catch {
+      loadedHunks.value = { ...loadedHunks.value, [path]: { version, hunks: [] } }
+    } finally {
+      fetching.delete(path)
+    }
+  }
+})
 
 // Long files open in parts: a diff of many thousand lines is more than a page should lay out at once.
 const LINES_STEP = 1000
