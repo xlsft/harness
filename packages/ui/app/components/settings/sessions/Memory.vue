@@ -1,17 +1,15 @@
 <script setup lang="ts">
 // Settings > Memory: what the agent keeps per project, to read, change and delete, and the switch that turns it off. The
 // client rebuilds a project's index from its files; nothing here writes the index.
-import { useSettingsAction } from '~/composables/settings/useSettingsAction'
+import { usePreferenceSwitch } from '~/composables/settings/usePreferenceFields'
 import type { AutoMemoryProject } from '~/lib/library/types'
 
 const memoryStore = useMemoryStore()
-const preferences = usePreferencesStore()
 const store = useSessionStore()
-const enabled = ref(true)
 const projects = ref<AutoMemoryProject[]>([])
 const projectKey = ref('')
 const loaded = ref(false)
-const { error, run } = useSettingsAction()
+const { enabled, read, setEnabled, error, run } = usePreferenceSwitch('autoMemoryEnabled')
 
 const project = computed(() => projects.value.find(p => p.projectKey === projectKey.value) ?? null)
 const projectOptions = computed(() => projects.value.map(p => ({ value: p.projectKey, label: p.projectKey, hint: `${p.files.length} ${p.files.length === 1 ? 'note' : 'notes'}` })))
@@ -23,9 +21,9 @@ const confirming = ref(false)
 const NEW_NOTE = '---\nname: \ndescription: \ntype: project\n---\n\n'
 
 onMounted(async () => {
-  if (!preferences.connected) return
+  if (!memoryStore.connected) return
   await run(async () => {
-    enabled.value = (await preferences.read()).autoMemoryEnabled
+    await read()
     const cwd = store.current && !store.current.meta.remote && !store.current.meta.noFolder ? store.current.meta.cwd : ''
     const list = await memoryStore.listMemory(cwd) ?? []
     projects.value = list
@@ -33,16 +31,6 @@ onMounted(async () => {
   })
   loaded.value = true
 })
-
-async function setEnabled(autoMemoryEnabled: boolean) {
-  if (!preferences.connected) return
-  const previous = enabled.value
-  enabled.value = autoMemoryEnabled
-  const saved = await run(async () => {
-    enabled.value = (await preferences.update({ autoMemoryEnabled })).autoMemoryEnabled
-  })
-  if (!saved) enabled.value = previous
-}
 
 function edit(name: string, content: string) {
   confirming.value = false

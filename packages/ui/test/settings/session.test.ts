@@ -176,13 +176,33 @@ it('sends tuning as one preference and locks the other choices until rollback', 
   expect(wrapper.find('[role="alert"] button').exists()).toBe(false)
 })
 
-it('keeps a rejected note draft open and applies a confirmed deletion to its project', async () => {
+function mountMemory() {
   vi.stubGlobal('useMemoryStore', useMemoryStore)
-  const memory = useMemoryStore()
-  const remove = vi.spyOn(memory, 'deleteMemory')
-  const view = mount(Memory, {
+  return mount(Memory, {
     global: { components: { ...components, UiButton, UiNotice, UiToggle }, mocks: { tt }, stubs: { UiSelect: true, UiIconButton: true } }
   })
+}
+
+it('shows the optimistic memory switch and restores it on refusal without reloading notes', async () => {
+  const request = Promise.withResolvers<never>()
+  const update = vi.spyOn(usePreferencesStore(), 'update').mockReturnValueOnce(request.promise)
+  const list = vi.spyOn(useMemoryStore(), 'listMemory')
+  wrapper = mountMemory()
+  await flushPromises()
+  const toggle = wrapper.get('[aria-label="Auto memory"]')
+  await toggle.trigger('click')
+  expect(update).toHaveBeenCalledExactlyOnceWith({ autoMemoryEnabled: false })
+  expect(toggle.attributes('aria-checked')).toBe('false')
+  request.reject(new Error('[permission_denied] Refused'))
+  await flushPromises()
+  expect(toggle.attributes('aria-checked')).toBe('true')
+  expect(wrapper.get('[role="alert"]').text()).toBe('Refused')
+  expect(list).toHaveBeenCalledOnce()
+})
+
+it('keeps a rejected note draft open and applies a confirmed deletion to its project', async () => {
+  const remove = vi.spyOn(useMemoryStore(), 'deleteMemory')
+  const view = mountMemory()
   wrapper = view
   await flushPromises()
   const click = (name: string) => view.findAll('button').find(item => item.text() === name)!.trigger('click')
@@ -221,6 +241,12 @@ it('rolls back refused hook changes without refreshing the device list', async (
   await flushPromises()
   expect(read).toHaveBeenCalledTimes(2)
   expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  expect(toggle.attributes('aria-checked')).toBe('false')
+  read.mockRejectedValueOnce(new Error('[unavailable] List unavailable'))
+  await toggle.trigger('click')
+  await flushPromises()
+  expect(toggle.attributes('aria-checked')).toBe('false')
+  expect(wrapper.get('[role="alert"]').text()).toBe('List unavailable')
 })
 
 it('locks policy changes through failure and lets the administrator retry', async () => {

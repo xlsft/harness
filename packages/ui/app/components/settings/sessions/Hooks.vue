@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useSettingsAction } from '~/composables/settings/useSettingsAction'
+import { usePreferenceSwitch } from '~/composables/settings/usePreferenceFields'
 
 // Settings > Hooks: the switch that turns hooks off (a user preference, synced) and a read-only list of what is configured for
 // the open session or the levels that do not depend on a folder. The client works out whether each runs; trusting what the
@@ -7,13 +7,11 @@ import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import type { ConfiguredHookVM } from '~~/modules/rpc/runtime/types'
 
 const deviceStore = useDeviceStore()
-const preferences = usePreferencesStore()
 const store = useSessionStore()
 
 const hooks = ref<ConfiguredHookVM[]>([])
-const enabled = ref(true)
 const loaded = ref(false)
-const { error, run } = useSettingsAction()
+const { enabled, read, setEnabled, error, run } = usePreferenceSwitch('hooksEnabled', refresh)
 const trusting = ref('')
 
 // Sessions of an external agent run no hooks of ours: their folder's list says what a session of this client would run.
@@ -22,35 +20,20 @@ const scope = computed(() => session.value?.cwd
   ? `What runs in ${session.value.cwd}. Files changed since the session opened apply from its next start.`
   : 'What runs whatever the folder. Open a session to see the hooks of its project too.')
 
-function runAndRefresh(action: () => Promise<unknown>) {
-  return run(async () => {
-    await action()
-    if (!deviceStore.connected) return
-    hooks.value = await deviceStore.listHooks({ sessionId: session.value?.id, cwd: session.value?.cwd })
-  })
+async function refresh() {
+  if (!deviceStore.connected) return
+  hooks.value = await deviceStore.listHooks({ sessionId: session.value?.id, cwd: session.value?.cwd })
 }
 
 onMounted(async () => {
   if (!deviceStore.connected) return
-  loaded.value = await runAndRefresh(async () => {
-    enabled.value = (await preferences.read()).hooksEnabled
-  })
+  loaded.value = await run(read)
 })
-
-async function save(hooksEnabled: boolean) {
-  if (!deviceStore.connected) return
-  const previous = enabled.value
-  enabled.value = hooksEnabled
-  const saved = await runAndRefresh(async () => {
-    enabled.value = (await preferences.update({ hooksEnabled })).hooksEnabled
-  })
-  if (!saved) enabled.value = previous
-}
 
 async function trust({ trustHash }: ConfiguredHookVM) {
   if (!deviceStore.connected) return
   trusting.value = trustHash
-  await runAndRefresh(() => deviceStore.setHooksTrust(trustHash, true))
+  await run(() => deviceStore.setHooksTrust(trustHash, true))
   trusting.value = ''
 }
 
@@ -89,7 +72,7 @@ function statusClass(h: ConfiguredHookVM) {
       :label="tt('Run hooks')"
       :description="tt('Saved to your account, so it applies on every machine, and to running sessions from their next hook. Hooks in an organization policy keep running.')"
       :disabled="!loaded"
-      @update:model-value="save"
+      @update:model-value="setEnabled"
     />
     <h3 class="mt-5 mb-1 text-[12.5px] text-strong">
       {{ tt('Configured') }}

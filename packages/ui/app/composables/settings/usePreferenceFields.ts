@@ -1,4 +1,5 @@
 import { computed, onScopeDispose, ref, shallowReactive, watch } from 'vue'
+import { useSettingsAction } from './useSettingsAction'
 import { errorText } from '~/lib/error'
 import { useConnectionStore } from '~/stores/connection.store'
 import { usePreferencesStore } from '~/stores/preferences.store'
@@ -72,4 +73,31 @@ export function usePreferenceFields<K extends PreferenceField>(initial: Pick<Use
   }
 
   return { form, loaded, pending, save, retry, policy, error, errors, failure }
+}
+
+/**
+ * @param key Account switch loaded alongside a section's device data.
+ * @param refresh Optional list refresh after each successful section action.
+ * @returns The switch, manual read, optimistic write and shared section action runner.
+ */
+export function usePreferenceSwitch(key: 'autoMemoryEnabled' | 'hooksEnabled', refresh?: () => Promise<void>) {
+  const preferences = usePreferencesStore()
+  const enabled = ref<boolean>(true)
+  const { error, run } = useSettingsAction(refresh)
+
+  async function read() {
+    enabled.value = (await preferences.read())[key]
+  }
+
+  async function setEnabled(value: boolean) {
+    if (!preferences.connected) return
+    const before = enabled.value
+    enabled.value = value
+    const saved = await run(async () => {
+      enabled.value = (await preferences.update({ [key]: value }))[key]
+    })
+    if (!saved) enabled.value = before
+  }
+
+  return { enabled, read, setEnabled, error, run }
 }
