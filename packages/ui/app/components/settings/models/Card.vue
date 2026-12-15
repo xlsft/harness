@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useTemplateRef } from 'vue'
+import type Balance from './Balance.vue'
 import type Credentials from './Credentials.vue'
 import { errorText } from '~/lib/error'
 
@@ -7,14 +8,13 @@ import { errorText } from '~/lib/error'
 // caller may take. LLM providers list the models they offer (asked from the service, or the preset's curated
 // list) with a switch each: on adds the model to the catalog, off removes it. Classifier providers show
 // their decision models. Global providers are read-only for non-admins.
-import type { ProviderLimitsView } from '~/lib/limits/types'
 import type { ModelCandidateView, ModelPriceView, PresetView, PriceSourceName, ProtocolView, ProviderPatch, ProviderView, TestResult } from '~/lib/providers/types'
 import { contextLabel } from '~/lib/providers/types'
 import type { EffortName } from '~/lib/session/types'
 
 const providersStore = useProvidersStore()
 const sessions = useSessionStore()
-const limitsStore = useLimitsStore()
+const connection = useConnectionStore()
 const { prefs, save: saveDefault, effortOf, setEffort } = useSessionDefaults()
 // The model new sessions start with: the one chosen here, else the server's default.
 const isDefault = (id: string) => ((!prefs.value.engine && prefs.value.model) || sessions.defaultModel || sessions.models[0]?.id) === id
@@ -155,46 +155,13 @@ async function acceptPrice(m: { id: string }) {
   }
 }
 
-// --- Balance ---------------------------------------------------------------------------------------
-
-// A provider that cannot report its balance takes an entered amount, which the server turns into an estimate. Whether it
-// may is the server's call (balanceEntry).
-const limits = ref<ProviderLimitsView | null>(null)
-async function loadLimits() {
-  if (p.value.group !== 'llm' || !p.value.editable) return
-  try {
-    limits.value = await limitsStore.readProvider(p.value.id) ?? null
-  } catch { /* no server: no entry */ }
-}
-onMounted(loadLimits)
-const estimate = computed(() => limits.value?.balance?.estimated ? limits.value.balance : undefined)
-const editingBalance = ref(false)
-const balanceAmount = ref('')
-const balanceDate = ref('')
-const today = () => {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-function toggleBalance() {
-  editingBalance.value = !editingBalance.value
-  balanceAmount.value = estimate.value?.balance !== undefined ? String(Math.max(0, estimate.value.balance)) : ''
-  balanceDate.value = ''
-}
-async function saveBalance(amount: number | undefined) {
-  // The start of the chosen day here; no date: right now.
-  const asOf = amount !== undefined && balanceDate.value ? new Date(`${balanceDate.value}T00:00:00`).toISOString() : undefined
-  const ok = await run('balance', async () => {
-    limits.value = await limitsStore.saveEstimate(p.value.id, amount, asOf)
-  })
-  if (ok) editingBalance.value = false
-}
-
 // Decision models of a classifier provider (the preset's list; a custom one is set in the classifier).
 const decisionModels = computed(() => props.preset?.defaultModels ?? [])
 
 // --- Edit / key / disconnect -----------------------------------------------------------------------
 
 const editing = ref(false)
+const balance = useTemplateRef<InstanceType<typeof Balance>>('balance')
 const credentials = useTemplateRef<InstanceType<typeof Credentials>>('credentials')
 
 // Editing the connection or changing its primary key invalidates the last test and model discovery.
@@ -314,12 +281,13 @@ const PRICE_FIELDS = [
             {{ tt('Models{0}', [p.models.length ? ` · ${p.models.length}` : '']) }}
           </UiButton>
           <UiButton
-            v-if="limits?.balanceEntry"
+            v-if="balance?.available"
+            :disabled="balance.pending"
             size="sm"
-            :aria-expanded="editingBalance"
-            @click="toggleBalance"
+            :aria-expanded="balance.editing"
+            @click="balance?.toggle()"
           >
-            {{ estimate ? tt('Balance ~${0}', [estimate.balance!.toFixed(2)]) : tt('Balance') }}
+            {{ balance.label }}
           </UiButton>
           <UiButton
             v-if="!preset?.cloud"
@@ -372,46 +340,18 @@ const PRICE_FIELDS = [
         :preset="preset"
         :commit="commit"
       />
+    </template>
 
-      <form
-        v-if="editingBalance"
-        class="flex flex-wrap items-center gap-2 pr-3 pb-2.5 pl-[52px] text-[11.5px] text-muted max-sm:pl-3"
-        @submit.prevent="saveBalance(Number(balanceAmount))"
-      >
-        <UiInput
-          v-model="balanceAmount"
-          inputmode="decimal"
-          :aria-label="tt('Balance of {0} in USD', [p.name])"
-          :placeholder="tt('Balance, USD')"
-          class="w-full bg-default max-w-[120px]"
-        />
-        <UiInput
-          v-model="balanceDate"
-          type="date"
-          :max="today()"
-          :aria-label="tt('Date of that balance; empty means now')"
-          :title="tt('The balance at the start of this day; empty means right now')"
-          class="w-full bg-default max-w-[140px]"
-        />
-        <UiButton
-          size="sm"
-          type="submit"
-          variant="primary"
-          :disabled="!balanceAmount.trim() || busy === 'balance'"
-        >
-          {{ tt('Save') }}
-        </UiButton>
-        <UiButton
-          v-if="estimate"
-          size="sm"
-          :disabled="busy === 'balance'"
-          @click="saveBalance(undefined)"
-        >
-          {{ tt('Clear') }}
-        </UiButton>
-        <span class="min-w-[200px] flex-1">{{ tt('An estimate: this amount minus what requests through harness cost from then on. Spending elsewhere isn\'t seen; after a top-up, enter it again.') }}</span>
-      </form>
+    <SettingsModelsBalance
+      v-if="p.editable && p.group === 'llm'"
+      :key="`${connection.version}:${p.id}`"
+      ref="balance"
+      :provider="p"
+      :hidden="editing"
+      @error="emit('error', $event)"
+    />
 
+    <template v-if="!editing">
       <SettingsProviderChoice
         v-if="classifier"
         :provider="p"

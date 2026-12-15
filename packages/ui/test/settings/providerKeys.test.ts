@@ -1,50 +1,14 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount } from '@vue/test-utils'
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { flushPromises } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
+import { mountProviderCard } from './providerCard'
 import SettingsModelsCredentials from '~/components/settings/models/Credentials.vue'
-import Card from '~/components/settings/models/Card.vue'
-import type { PresetView, ProviderView } from '~/lib/providers/types'
-import { tt } from '~~/modules/locales/runtime'
-import UiButton from '~~/modules/ui/components/element/button/Button.vue'
-import UiInput from '~~/modules/ui/components/form/input/Input.vue'
-
-const provider: ProviderView = {
-  id: 'one', name: 'One', scope: 'personal', group: 'llm', type: 'demo', presetId: 'demo', baseUrl: '',
-  keySet: true, keyHint: '123', headerNames: [], enabled: true, allowPrivateNetwork: false, editable: true, models: [],
-  credentials: [{ id: 'extra', label: 'Extra', hint: '789', enabled: true, priority: 1, status: 'active' }]
-}
-const preset: PresetView = {
-  id: 'demo', group: 'llm', type: 'demo', name: 'Demo', description: '', icon: '',
-  local: false, docsUrl: '', keyUrl: '', baseUrl: '', defaultModels: [], discoversModels: true, fields: []
-}
-
-function setup() {
-  const store = { addCredential: vi.fn(), updateCredential: vi.fn(), deleteCredential: vi.fn(), update: vi.fn() }
-  const dependencies = {
-    tt, computed, ref, reactive, watch, onMounted,
-    useProvidersStore: () => store,
-    useSessionStore: () => ({ models: [] }),
-    useLimitsStore: () => ({ readProvider: async () => undefined }),
-    useSessionDefaults: () => ({ prefs: ref({}) })
-  }
-  for (const [name, value] of Object.entries(dependencies)) vi.stubGlobal(name, value)
-  const wrapper = mount(Card, {
-    props: { provider, preset, protocols: [], canManageGlobal: false },
-    global: {
-      mocks: { tt },
-      components: { UiInput, UiButton, SettingsModelsCredentials },
-      stubs: { SettingsModelsCustom: true, SettingsProviderChoice: true, UiIcon: true, UiToggle: true }
-    }
-  })
-  const click = (name: string) => wrapper.findAll('button').find(button => button.text() === name)!.trigger('click')
-  return { wrapper, store, click }
-}
+import type { ProviderView } from '~/lib/providers/types'
 
 afterEach(() => vi.unstubAllGlobals())
 
 it('never carries a key or label between the primary, additional and named replacement forms', async () => {
-  const { wrapper, click, store } = setup()
+  const { wrapper, click, store } = mountProviderCard()
   await click('Add key')
   await wrapper.get('[aria-label="Key label"]').setValue('label')
   await wrapper.get('input[type=password]').setValue('extra-key')
@@ -67,7 +31,7 @@ it('never carries a key or label between the primary, additional and named repla
 })
 
 it('guards repeated submits and keeps a failed draft available only for the original target', async () => {
-  const { wrapper, click, store } = setup()
+  const { wrapper, click, store } = mountProviderCard()
   const pending = Promise.withResolvers<ProviderView>()
   store.addCredential.mockReturnValueOnce(pending.promise)
   await click('Add key')
@@ -89,7 +53,7 @@ it('guards repeated submits and keeps a failed draft available only for the orig
 })
 
 it('clears drafts on permission loss or when the selected credential disappears', async () => {
-  const { wrapper, click } = setup()
+  const { wrapper, click, provider } = mountProviderCard()
   await click('Replace')
   await wrapper.get('input[type=password]').setValue('old-secret')
   await wrapper.setProps({ provider: { ...provider, credentials: [] } })
@@ -104,7 +68,7 @@ it('clears drafts on permission loss or when the selected credential disappears'
 })
 
 it('updates the primary key as a provider patch and respects cloud restrictions', async () => {
-  const { wrapper, click, store } = setup()
+  const { wrapper, click, store, preset } = mountProviderCard()
   await wrapper.setProps({ preset: { ...preset, cloud: 'aws' } })
   expect(wrapper.text()).not.toContain('Add key')
   await click('Replace key')
@@ -120,7 +84,7 @@ it('updates the primary key as a provider patch and respects cloud restrictions'
 })
 
 it('limits additional key controls to editors while preserving the read-only status', async () => {
-  const { wrapper, store, click } = setup()
+  const { wrapper, store, click, provider } = mountProviderCard()
   await wrapper.setProps({ provider: { ...provider, scope: 'global', editable: false } })
   expect(wrapper.text()).toContain('Extra')
   expect(wrapper.text()).toContain('789')
