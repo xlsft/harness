@@ -6,7 +6,7 @@ import type { Attachment } from '~/lib/session/types'
 import { imageSrc } from '~/lib/session/objects'
 import { FROM_VISUAL } from '~/lib/visual'
 import { FROM_PLUGIN } from '~/lib/plugins/ui'
-import { RAN_PREFIX } from '~/stores/sessions'
+import { RAN_PREFIX } from '~/stores/session.store'
 
 const props = withDefaults(defineProps<{
   text: string

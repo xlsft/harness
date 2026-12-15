@@ -5,7 +5,7 @@
 import type { SessionState } from '~/lib/session/types'
 import { sentFileUrl, type SentFileBytes } from '~/composables/useSentFiles'
 import { visualDocument } from '~/lib/visual'
-import { newUuid } from '~/stores/sessions'
+import { newUuid } from '~/stores/session.store'
 
 const props = defineProps<{ session: SessionState, menu: string }>()
 const { closePane } = usePanes()

@@ -6,7 +6,7 @@ import { createSessionState, reduceAll, sessionMeta } from '~/lib/session/reduce
 import type { UserItem } from '~/lib/session/types'
 import { EventBuilder, sessionInfo } from '~~/modules/rpc/runtime/events'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
-import { useSessionStore } from '~/stores/sessions'
+import { useSessionStore } from '~/stores/session.store'
 import { formatAgo } from '~/utils/format'
 
 vi.mock('vue', () => ({ markRaw: <T>(v: T) => v, toRaw: <T>(v: T) => v }))

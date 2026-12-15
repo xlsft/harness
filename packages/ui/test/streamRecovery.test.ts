@@ -8,7 +8,7 @@ import { createSessionState, sessionMeta } from '~/lib/session/reducer'
 import { EventBuilder, sessionInfo } from '~~/modules/rpc/runtime/events'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import type { SubscribeHandlers } from '~~/modules/rpc/runtime/types'
-import { INTERRUPT_SETTLE_MS, RECONCILE_MS, STALL_MS, useSessionStore } from '~/stores/sessions'
+import { INTERRUPT_SETTLE_MS, RECONCILE_MS, STALL_MS, useSessionStore } from '~/stores/session.store'
 
 vi.mock('vue', () => ({ markRaw: <T>(v: T) => v, toRaw: <T>(v: T) => v }))
 

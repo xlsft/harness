@@ -5,7 +5,7 @@
 import type { ToolItem } from '~/lib/session/types'
 import { saveFile } from '~/lib/download'
 import { visualDocument, type VisualMessage } from '~/lib/visual'
-import { newUuid } from '~/stores/sessions'
+import { newUuid } from '~/stores/session.store'
 
 const props = defineProps<{ versions: ToolItem[], sessionId: string }>()
 const store = useSessionStore()

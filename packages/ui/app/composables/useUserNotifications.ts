@@ -3,7 +3,7 @@
 // another device gets them too while it follows the session; there is no push to a device that is not connected.
 import { notify } from '~~/modules/platform/desktop'
 import { takeUserNotification } from '~/lib/session/userTools'
-import { newUuid } from '~/stores/sessions'
+import { newUuid } from '~/stores/session.store'
 
 const STORAGE_KEY = 'harness-notified'
 const RENEW_MS = 20_000

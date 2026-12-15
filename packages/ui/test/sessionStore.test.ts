@@ -4,7 +4,7 @@ import { createSessionState, sessionMeta } from '~/lib/session/reducer'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import { MODELS } from '~~/modules/rpc/runtime/scenario'
 import type { SessionPatch } from '~~/modules/rpc/runtime/types'
-import { useSessionStore } from '~/stores/sessions'
+import { useSessionStore } from '~/stores/session.store'
 
 // The store imports markRaw from 'vue', which Nuxt provides and this package does not depend on directly
 // (pinia brings its own copy).

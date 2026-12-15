@@ -24,7 +24,7 @@ export default defineNuxtConfig({
     '@nuxt/ui',
     '@nuxtjs/mdc',
     '~~/modules/locales',
-    '@pinia/nuxt'
+    '~~/modules/stores'
   ],
 
   // The UI is a client app talking to a local agent: no server rendering needed.

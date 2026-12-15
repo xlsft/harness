@@ -6,7 +6,7 @@ import type { SessionState } from '~/lib/session/types'
 import { capabilityLabel, type PluginPaneDocVM } from '~/lib/plugins/types'
 import { pluginPaneDocument, themeStyle, PLUGIN_UI_VERSION, type PaneRequest } from '~/lib/plugins/ui'
 import { themeTokens } from '~/lib/visual'
-import { newUuid } from '~/stores/sessions'
+import { newUuid } from '~/stores/session.store'
 
 const props = defineProps<{ session: SessionState, menu: string }>()
 const { closePane, openPane } = usePanes()

@@ -6,7 +6,7 @@ import { categorySwatches, contextUsageFromProto, mcpToolLabel, percentOf } from
 import { createSessionState, reduce } from '~/lib/session/reducer'
 import type { CompactItem } from '~/lib/session/types'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
-import { useSessionStore } from '~/stores/sessions'
+import { useSessionStore } from '~/stores/session.store'
 
 vi.mock('vue', () => ({ markRaw: <T>(v: T) => v, toRaw: <T>(v: T) => v }))
 

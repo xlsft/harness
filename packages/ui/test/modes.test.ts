@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createSessionState, sessionMeta } from '~/lib/session/reducer'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import { MockUsersApi } from '~/lib/users/mock'
-import { useSessionStore } from '~/stores/sessions'
+import { useSessionStore } from '~/stores/session.store'
 import { allowedModes, fitMode, nextMode } from '~/utils/composer'
 
 vi.mock('vue', () => ({ markRaw: <T>(v: T) => v, toRaw: <T>(v: T) => v }))

@@ -3,7 +3,7 @@
 // inside it posts a "[from visual <id>]" message to the session, as in the card.
 import type { SessionState } from '~/lib/session/types'
 import { visualDocument, type VisualMessage } from '~/lib/visual'
-import { newUuid } from '~/stores/sessions'
+import { newUuid } from '~/stores/session.store'
 
 const props = defineProps<{ session: SessionState, menu: string }>()
 const { closePane } = usePanes()

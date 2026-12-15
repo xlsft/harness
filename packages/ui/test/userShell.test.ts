@@ -5,7 +5,7 @@ import type { UserShellItem } from '~/lib/session/types'
 import { EventBuilder } from '~~/modules/rpc/runtime/events'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import { runMockShell } from '~~/modules/rpc/runtime/mockShell'
-import { useSessionStore } from '~/stores/sessions'
+import { useSessionStore } from '~/stores/session.store'
 import { composerRoute } from '~/utils/composer'
 
 vi.mock('vue', () => ({ markRaw: <T>(v: T) => v, toRaw: <T>(v: T) => v }))

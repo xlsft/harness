@@ -14,7 +14,7 @@ import { createSessionState, reduce, reduceAll } from '~/lib/session/reducer'
 import type { QuestionItem, QuestionItemVM, QuestionReply } from '~/lib/session/types'
 import { EventBuilder } from '~~/modules/rpc/runtime/events'
 import type { SessionTransport } from '~~/modules/rpc/runtime/types'
-import { useSessionStore } from '~/stores/sessions'
+import { useSessionStore } from '~/stores/session.store'
 
 vi.mock('vue', () => ({ markRaw: <T>(v: T) => v, toRaw: <T>(v: T) => v }))
 
