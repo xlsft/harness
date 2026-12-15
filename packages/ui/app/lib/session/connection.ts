@@ -31,7 +31,7 @@ type Owner = SessionOwner & ReturnType<typeof createConnectionState> & {
   refreshList(): Promise<void>
   refreshDeviceSettings(): Promise<void>
   refreshAcpAgents(): Promise<unknown>
-  refreshModels(options?: { reconcile?: boolean }): Promise<void>
+  refreshModels(options?: { reconcile?: boolean, initial?: InitializeResponse }): Promise<void>
   refreshModes(): Promise<void>
   quietly(request: Promise<unknown>): void
 }
@@ -77,7 +77,7 @@ export const connectionActions = {
       this.serverVersion = init.serverVersion
       this.defaultModel = init.defaultModel
       this.applyModes(init)
-      await this.refreshModels({ reconcile: false })
+      await this.refreshModels({ reconcile: false, initial: init })
       if (!active()) return
       await this.refreshList()
       if (!active()) return

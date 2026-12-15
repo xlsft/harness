@@ -24,7 +24,7 @@ Use a stateless method when the caller owns the result. For example, [readConnec
 [Connection actions](../../../../packages/ui/app/lib/session/connection.ts) select the client for the [application entry point](../../../../packages/ui/app/app.vue). The browser console calls `connectWeb` to enable server access without starting an agent session. Desktop, IDE and browsers with an endpoint call `connect`. Standalone startup calls `init` with the configured transport.
 
 1. Attach the original client's SSH API to the SSH store. Restoring a tunnel can replace the session transport while host management stays local.
-2. Bind [object tickets](../../../../packages/ui/app/lib/session/objects.ts) to the selected client. Read identity, versions, model defaults, permission policy and the model catalog.
+2. Bind [object tickets](../../../../packages/ui/app/lib/session/objects.ts) to the selected client. Use one Initialize response for identity, versions, defaults, permissions and the model catalog. The [Connect adapter](../../../../packages/ui/modules/rpc/runtime/connect.ts) maps that response, including legacy model IDs. A later catalog refresh requests a new snapshot.
 3. Await the first session list before publishing `ready`. A failed initialization records an error. Only a successful load starts device settings, ACP discovery and client-side refreshes.
 4. [The lifecycle](../../../../packages/ui/app/lib/session/lifecycle.ts) owns the focus listener for model refresh, the four-second session poll and the thirty-second policy poll. Disposing the store removes all three.
 

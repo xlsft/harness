@@ -58,6 +58,24 @@ it('waits for the initial list before loading device settings or ACP agents', as
   store.$dispose()
 })
 
+it('uses one handshake for startup and fetches a fresh catalog on demand', async () => {
+  const { store, transport } = setup()
+  const client = new ConnectTransport('https://agent.example.test')
+  const init = await transport.initialize()
+  const initialize = vi.spyOn(client, 'initialize')
+    .mockResolvedValueOnce({ ...init, models: [], modelIds: ['initial'] })
+    .mockResolvedValue({ ...init, models: [], modelIds: ['updated'] })
+  vi.spyOn(client, 'listSessions').mockResolvedValue([])
+  await store.init(client)
+  expect(initialize).toHaveBeenCalledOnce()
+  expect(store.models.map(model => model.id)).toEqual(['initial'])
+
+  await store.refreshModels()
+  expect(initialize).toHaveBeenCalledTimes(2)
+  expect(store.models.map(model => model.id)).toEqual(['updated'])
+  store.$dispose()
+})
+
 it('reports an initialization failure without starting background work', async () => {
   const { store, transport, device, agents } = setup()
   vi.spyOn(transport, 'initialize').mockRejectedValue(new Error('offline'))

@@ -464,7 +464,7 @@ export interface SessionTransport {
 
   // Not part of AgentService yet: the model catalog (provider, context, price) comes from the server in M1+.
   // Connect falls back to InitializeResponse.model_ids.
-  listModels(): Promise<ModelInfo[]>
+  listModels(initial?: InitializeResponse): Promise<ModelInfo[]>
 
   // Per-user preferences; an update changes only the fields it sets and returns them all.
   getUserPreferences(): Promise<UserPreferences>

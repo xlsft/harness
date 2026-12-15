@@ -19,6 +19,7 @@ import { createConnectTransport } from '@connectrpc/connect-web'
 import {
   AgentService,
   QuestionOutcome,
+  type InitializeResponse,
   type PermissionMode,
   type RespondToPermissionRequest_Decision,
   type RespondToPlanRequest_Decision,
@@ -590,8 +591,8 @@ export class ConnectTransport implements SessionTransport {
     await this.client.answerWorktreeSetup({ sessionId, setupId, accept })
   }
 
-  async listModels(): Promise<ModelInfo[]> {
-    const init = await this.initialize()
+  async listModels(initial?: InitializeResponse): Promise<ModelInfo[]> {
+    const init = initial ?? await this.initialize()
     // An older client sends ids only.
     if (!init.models.length) return init.modelIds.map(id => ({ id, provider: '', contextWindow: 0, price: '' }))
     const fmt = (n: number) => `$${Number(n.toFixed(2))}`
