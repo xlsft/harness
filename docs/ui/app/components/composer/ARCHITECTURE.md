@@ -55,3 +55,7 @@ The [Escape shortcut](../../../../../packages/ui/app/composables/accessibility/u
 The composer warning, footer ring and Details meter use [resolveSessionContext](../../../../../packages/ui/app/lib/session/context.ts). An unknown agent capacity remains zero for the footer and estimated for warnings. Details uses a loaded count even when zero. Both hosts mount the [context breakdown](../../../../../packages/ui/app/components/context/Breakdown.vue). A session change that also changes turn state issues one read and retires the old reply.
 
 [Menu options](../../../../../packages/ui/app/lib/menu.ts) describe visible choices for slash commands and mentions. Command matching can use that contract without importing composer attachment logic. The [catalog](../../../../../packages/ui/app/lib/session/catalog.ts) supplies the model contract for context limits, session controls and the RPC adapter.
+
+## Fullscreen previews
+
+The gallery and attachment editor share [UiModal](../../../../../packages/ui/modules/ui/components/overlay/modal/Modal.vue). Its focus scope keeps Tab inside the preview and restores the opener after dismissal. Nested popovers can handle Escape first. Arrow navigation stays inside the gallery. The attachment editor handles undo, text cancellation and discard confirmation, then emits close after the leave transition. [Preview tests](../../../../../packages/ui/test/imagePreview.test.ts) exercise these boundaries.

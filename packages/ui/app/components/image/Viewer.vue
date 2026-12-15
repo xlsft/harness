@@ -19,71 +19,55 @@ function go(step: number) {
   const next = images.value[at.value + step]
   if (next) url.value = next.url
 }
-function onKey(e: KeyboardEvent) {
-  if (!current.value) return
-  if (e.key === 'Escape') close()
-  else if (e.key === 'ArrowLeft') go(-1)
-  else if (e.key === 'ArrowRight') go(1)
-  else return
-  e.preventDefault()
-  e.stopPropagation()
-}
-onMounted(() => window.addEventListener('keydown', onKey, true))
-onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKey, true)
-  close()
-})
+onBeforeUnmount(close)
 </script>
 
 <template>
-  <Teleport to="body">
-    <Transition
-      name="h-modal"
-    >
+  <UiModal
+    :open="!!current"
+    :label="tt('Image')"
+    placement="fullscreen"
+    @dismiss="close"
+    @click.self="close"
+    @keydown.left.prevent.stop="go(-1)"
+    @keydown.right.prevent.stop="go(1)"
+  >
+    <template v-if="current">
       <div
-        v-if="current"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="tt('Image')"
-        class="fixed inset-0 z-50 flex flex-col bg-black/85"
+        class="flex min-h-0 flex-1 items-center justify-center p-10"
         @click.self="close"
       >
-        <div
-          class="flex min-h-0 flex-1 items-center justify-center p-10"
-          @click.self="close"
+        <img
+          :src="current.url"
+          :alt="current.caption"
+          class="max-h-full max-w-full object-contain"
         >
-          <img
-            :src="current.url"
-            :alt="current.caption"
-            class="max-h-full max-w-full object-contain"
-          >
-        </div>
-        <div class="flex shrink-0 items-center gap-3 px-4 pb-3 text-[12.5px] text-toned">
-          <span class="min-w-0 flex-1 truncate">{{ current.caption }}</span>
-          <UiIconButton
-            icon="arrow-left"
-            :label="tt('Previous image')"
-            :size="30"
-            :disabled="at <= 0"
-            @click="go(-1)"
-          />
-          <span class="tabular-nums">{{ tt('{0} of {1}', [at + 1, images.length]) }}</span>
-          <UiIconButton
-            icon="arrow-right"
-            :label="tt('Next image')"
-            :size="30"
-            :disabled="at >= images.length - 1"
-            @click="go(1)"
-          />
-        </div>
+      </div>
+      <div class="flex shrink-0 items-center gap-3 px-4 pb-3 text-[12.5px] text-toned">
+        <span class="min-w-0 flex-1 truncate">{{ current.caption }}</span>
         <UiIconButton
-          icon="close"
-          :label="tt('Close')"
+          icon="arrow-left"
+          :label="tt('Previous image')"
           :size="30"
-          class="absolute top-3 right-3"
-          @click="close"
+          :disabled="at <= 0"
+          @click="go(-1)"
+        />
+        <span class="tabular-nums">{{ tt('{0} of {1}', [at + 1, images.length]) }}</span>
+        <UiIconButton
+          icon="arrow-right"
+          :label="tt('Next image')"
+          :size="30"
+          :disabled="at >= images.length - 1"
+          @click="go(1)"
         />
       </div>
-    </Transition>
-  </Teleport>
+      <UiIconButton
+        icon="close"
+        :label="tt('Close')"
+        :size="30"
+        class="absolute top-3 right-3"
+        @click="close"
+      />
+    </template>
+  </UiModal>
 </template>
