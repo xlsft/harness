@@ -4,12 +4,31 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import Groups from '~/components/settings/users/Groups.vue'
 import SettingsUsersQuota from '~/components/settings/users/Quota.vue'
+import { MockUsersApi } from '~/lib/users/mock'
+import { MockEnterpriseApi } from '~/lib/enterprise/mock'
+import UiDisclosureRow from '~~/modules/ui/components/layout/disclosure-row/DisclosureRow.vue'
 import { tt } from '~~/modules/locales/runtime'
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
 
 afterEach(() => vi.unstubAllGlobals())
+
+async function mountGroups(api: object) {
+  const useRoles = () => ({ roles: ref([{ id: 'user' }, { id: 'admin' }]), label: (id: string) => id === 'user' ? 'Member' : 'Admin', load: vi.fn() })
+  const useAccess = () => ({ can: (permission: string) => permission === 'quotas.write' || permission === 'directory.write' })
+  for (const [name, value] of Object.entries({ computed, onMounted, ref, watch, tt, useAccess, useRoles, useEnterpriseStore: () => api })) vi.stubGlobal(name, value)
+  const wrapper = mount(Groups, {
+    props: { users: await new MockUsersApi().list() },
+    global: {
+      mocks: { tt },
+      components: { UiInput, UiButton, UiDisclosureRow, UiNotice, SettingsUsersQuota },
+      stubs: { UiSettingsSection: { template: '<section><slot /></section>' }, UiIcon: true }
+    }
+  })
+  await flushPromises()
+  return wrapper
+}
 
 it('uses the same blank, zero and invalid amount rules for limits and the session budget', async () => {
   const api = {
@@ -18,18 +37,7 @@ it('uses the same blank, zero and invalid amount rules for limits and the sessio
     setRoleQuota: vi.fn(),
     setSessionBudget: vi.fn()
   }
-  const useRoles = () => ({ roles: ref([{ id: 'user' }, { id: 'admin' }]), label: (id: string) => id === 'user' ? 'Member' : 'Admin', load: vi.fn() })
-  const useAccess = () => ({ can: (permission: string) => permission === 'quotas.write' })
-  for (const [name, value] of Object.entries({ computed, onMounted, ref, watch, tt, useAccess, useRoles, useEnterpriseStore: () => api })) vi.stubGlobal(name, value)
-  const wrapper = mount(Groups, {
-    props: { users: [] },
-    global: {
-      mocks: { tt },
-      components: { UiInput, UiButton, UiNotice, SettingsUsersQuota },
-      stubs: { UiSettingsSection: { template: '<section><slot /></section>' }, UiDisclosureRow: true }
-    }
-  })
-  await flushPromises()
+  const wrapper = await mountGroups(api)
   const daily = wrapper.get<HTMLInputElement>('[aria-label="Daily limit of Member in USD"]')
   const monthly = wrapper.get<HTMLInputElement>('[aria-label="Monthly limit of Member in USD"]')
   const budget = wrapper.get<HTMLInputElement>('[aria-label="Budget of one session in USD"]')
@@ -56,5 +64,31 @@ it('uses the same blank, zero and invalid amount rules for limits and the sessio
   await flushPromises()
   expect(wrapper.text()).toContain('Quota rejected')
   expect(adminForm!.get<HTMLInputElement>('input').element.value).toBe('12')
+  wrapper.unmount()
+})
+
+it('refreshes only accepted quota changes and reports accepted membership even when the refresh fails', async () => {
+  const api = new MockEnterpriseApi()
+  const list = vi.spyOn(api, 'listGroups')
+  const save = vi.spyOn(api, 'setGroupQuota').mockRejectedValueOnce(new Error('Quota rejected'))
+  const wrapper = await mountGroups(api)
+  await wrapper.get('[aria-expanded="false"]').trigger('click')
+  const form = wrapper.get('[aria-label="Spend limits of Engineering"]')
+  await form.get('input').setValue('10')
+  await form.trigger('submit')
+  await flushPromises()
+  expect(list).toHaveBeenCalledOnce()
+  expect(wrapper.text()).toContain('Quota rejected')
+  await form.trigger('submit')
+  await flushPromises()
+  expect(save).toHaveBeenLastCalledWith('grp_eng', { dailyUsd: 10 })
+  expect(list).toHaveBeenCalledTimes(2)
+  expect(wrapper.text()).not.toContain('Quota rejected')
+  expect(wrapper.emitted('changed')).toBeUndefined()
+  list.mockRejectedValueOnce(new Error('List unavailable'))
+  await wrapper.get('input[type="checkbox"]').setValue(true)
+  await flushPromises()
+  expect(wrapper.text()).toContain('List unavailable')
+  expect(wrapper.emitted('changed')).toEqual([[]])
   wrapper.unmount()
 })

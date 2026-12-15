@@ -5,74 +5,73 @@ import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 // Settings > Users, under the list: groups and the quotas per group and per role, and the budget of one session. Local groups
 // are edited here; those from SCIM, an identity provider or LDAP follow their source, but can carry a quota all the same.
 import { limitText, parseLimit, type GroupView, type QuotaLimits, type Quotas } from '~/lib/enterprise/types'
-import type { UserRole, UserView } from '~/lib/users/types'
+import type { UserView } from '~/lib/users/types'
 
-const enterpriseStore = useEnterpriseStore()
 const props = defineProps<{ users: UserView[] }>()
 const emit = defineEmits<{ changed: [] }>()
+const enterpriseStore = useEnterpriseStore()
 const access = useAccess()
+const roles = useRoles()
 
 // Quota watches the limits object to distinguish an incoming value from a local edit.
 const EMPTY_LIMITS: QuotaLimits = {}
 const groups = ref<GroupView[]>([])
 const quotas = ref<Quotas>({ users: {}, groups: {}, roles: {} })
 const { error, run } = useSettingsAction()
-const newName = ref('')
-const open = ref('')
+const newName = ref<string>('')
+const open = ref<string>('')
 const { confirming, confirmAction } = useActionConfirmation()
-const sessionBudget = ref('')
+const sessionBudget = ref<string>('')
 
 const canGroups = computed(() => access.can('directory.write'))
 const canQuotas = computed(() => access.can('quotas.write'))
 
+const roleRows = computed(() => roles.roles.value.map(({ id }) => ({ id, label: roles.label(id) })))
+const SOURCE: Record<string, string> = { scim: 'SCIM', sso: 'identity provider', ldap: 'LDAP' }
+
+const memberNames = (group: GroupView) => group.memberIds.map(id => props.users.find(user => user.id === id)?.name ?? id)
+
 async function load() {
-  await run(async () => {
-    const [g, q] = await Promise.all([enterpriseStore.listGroups(), enterpriseStore.getQuotas()])
-    groups.value = g
-    quotas.value = q
-    sessionBudget.value = limitText(q.sessionUsd)
-  })
+  const [directory, limits] = await Promise.all([enterpriseStore.listGroups(), enterpriseStore.getQuotas()])
+  groups.value = directory
+  quotas.value = limits
+  sessionBudget.value = limitText(limits.sessionUsd)
 }
-onMounted(load)
+
+async function update(action: () => Promise<unknown>) {
+  const saved = await run(action)
+  if (saved) await run(load)
+  // A membership change still needs to reach the user list if this refresh fails.
+  return saved
+}
 
 async function create() {
   if (!newName.value.trim()) return
-  if (await run(() => enterpriseStore.createGroup(newName.value))) {
+  await update(async () => {
+    await enterpriseStore.createGroup(newName.value)
     newName.value = ''
-    await load()
-  }
+  })
 }
 
-async function remove(g: GroupView) {
-  if (!confirmAction(g.id)) return
-  if (await run(() => enterpriseStore.deleteGroup(g.id))) await load()
+function remove(id: string) {
+  if (confirmAction(id)) return update(() => enterpriseStore.deleteGroup(id))
 }
 
-async function toggleMember(g: GroupView, id: string) {
-  const next = g.memberIds.includes(id) ? g.memberIds.filter(x => x !== id) : [...g.memberIds, id]
-  if (await run(() => enterpriseStore.setGroupMembers(g.id, next))) {
-    await load()
-    emit('changed')
-  }
+async function toggleMember({ id, memberIds }: GroupView, userId: string) {
+  const next = memberIds.includes(userId) ? memberIds.filter(member => member !== userId) : [...memberIds, userId]
+  if (await update(() => enterpriseStore.setGroupMembers(id, next))) emit('changed')
 }
 
-async function saveGroup(g: GroupView, l: QuotaLimits) {
-  if (await run(() => enterpriseStore.setGroupQuota(g.id, l))) await load()
+function saveQuota(scope: 'group' | 'role', id: string, limits: QuotaLimits) {
+  return update(() => scope === 'group' ? enterpriseStore.setGroupQuota(id, limits) : enterpriseStore.setRoleQuota(id, limits))
 }
 
-async function saveRole(r: UserRole, l: QuotaLimits) {
-  if (await run(() => enterpriseStore.setRoleQuota(r, l))) await load()
+function saveBudget() {
+  return update(() => enterpriseStore.setSessionBudget(parseLimit(sessionBudget.value.trim())))
 }
 
-async function saveBudget() {
-  if (await run(() => enterpriseStore.setSessionBudget(parseLimit(sessionBudget.value.trim())))) await load()
-}
-
-const SOURCE: Record<string, string> = { scim: 'SCIM', sso: 'identity provider', ldap: 'LDAP' }
-const roles = useRoles()
-const ROLES = computed(() => roles.roles.value.map(r => r.id))
+onMounted(() => run(load))
 onMounted(() => roles.load())
-const memberNames = (g: GroupView) => g.memberIds.map(id => props.users.find(u => u.id === id)?.name ?? id)
 </script>
 
 <template>
@@ -95,16 +94,16 @@ const memberNames = (g: GroupView) => g.memberIds.map(id => props.users.find(u =
     </h3>
     <div class="mb-4 flex flex-col gap-2 border border-default px-3 py-3">
       <div
-        v-for="r in ROLES"
-        :key="r"
+        v-for="role in roleRows"
+        :key="role.id"
         class="flex flex-wrap items-center gap-3"
       >
-        <span class="w-[70px] text-[12px] text-toned">{{ roles.label(r) }}</span>
+        <span class="w-[70px] text-[12px] text-toned">{{ role.label }}</span>
         <SettingsUsersQuota
-          :limits="quotas.roles[r] ?? EMPTY_LIMITS"
-          :name="roles.label(r)"
+          :limits="quotas.roles[role.id] ?? EMPTY_LIMITS"
+          :name="role.label"
           :readonly="!canQuotas"
-          @save="saveRole(r, $event)"
+          @save="saveQuota('role', role.id, $event)"
         />
       </div>
       <form
@@ -140,12 +139,13 @@ const memberNames = (g: GroupView) => g.memberIds.map(id => props.users.find(u =
       class="mb-2 flex items-center gap-2"
       @submit.prevent="create"
     >
-      <input
+      <UiInput
         v-model="newName"
+        size="regular"
         :placeholder="tt('New group')"
         :aria-label="tt('New group name')"
-        class="h-8 max-w-[260px] flex-1 border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent"
-      >
+        class="max-w-[260px] flex-1 bg-default"
+      />
       <UiButton
         size="sm"
         type="submit"
@@ -177,7 +177,7 @@ const memberNames = (g: GroupView) => g.memberIds.map(id => props.users.find(u =
           :limits="quotas.groups[g.id] ?? EMPTY_LIMITS"
           :name="g.name"
           :readonly="!canQuotas"
-          @save="saveGroup(g, $event)"
+          @save="saveQuota('group', g.id, $event)"
         />
         <div
           v-if="g.source === 'local' && canGroups"
@@ -208,7 +208,7 @@ const memberNames = (g: GroupView) => g.memberIds.map(id => props.users.find(u =
           <UiButton
             size="xs"
             tone="danger"
-            @click="remove(g)"
+            @click="remove(g.id)"
           >
             {{ confirming === g.id ? tt('Confirm delete {0}', [g.name]) : tt('Delete group') }}
           </UiButton>

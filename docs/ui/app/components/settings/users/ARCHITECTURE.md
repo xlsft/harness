@@ -35,3 +35,5 @@ Account creation uses a submission lock. Failed requests keep the draft availabl
 UiField renders the four labeled inputs. The creation form owns the username pattern, LDAP requirement and visibility of the local password field.
 
 Missing role and group limits share a stable empty value. Rendering a save error leaves the first quota draft intact for correction or retry.
+
+Groups owns one save and reload sequence for six operations. Rejected edits leave the directory untouched. A confirmed membership edit still notifies the user list when the subsequent group refresh fails. Role and group limits share one dispatcher. Quota owns amount editing and validation.
