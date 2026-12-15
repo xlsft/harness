@@ -67,7 +67,10 @@ const title = computed(() => {
 const stored = computed<InstalledExternalSkill | undefined>(() => (props.target.kind === 'skill' ? props.target.row.external : undefined))
 const entry = computed(() => (props.target.kind === 'connector' ? props.target.row.entry : undefined))
 
+let request = 0
 async function loadExtras() {
+  const version = ++request
+  inspecting.value = false
   error.value = ''
   skillDetail.value = null
   external.value = null
@@ -76,20 +79,23 @@ async function loadExtras() {
   const t = props.target
   try {
     if (t.kind === 'skill' && t.row.command) {
-      skillDetail.value = await store.getSkill(t.row.command.name, t.row.command.path, props.cwd)
+      const result = await store.getSkill(t.row.command.name, t.row.command.path, props.cwd)
+      if (version === request) skillDetail.value = result
     } else if (t.kind === 'discover' && t.item.externalId) {
-      external.value = await store.getExternal(t.item.externalId)
+      const result = await store.getExternal(t.item.externalId)
+      if (version === request) external.value = result
     } else if (t.kind === 'connector' && t.row.entry?.server?.id && t.row.entry.state === 1) {
       inspecting.value = true
-      inspection.value = await store.inspectServer(t.row.entry.server.id, props.cwd)
+      const result = await store.inspectServer(t.row.entry.server.id, props.cwd)
+      if (version === request) inspection.value = result
     }
   } catch (e) {
-    error.value = message(e)
+    if (version === request) error.value = message(e)
   } finally {
-    inspecting.value = false
+    if (version === request) inspecting.value = false
   }
 }
-watch(() => props.target, loadExtras, { immediate: true })
+watch([() => props.target, () => props.cwd], loadExtras, { immediate: true })
 
 function discoverContents(it: DiscoverItem): PluginContentsVM | null {
   return it.contents ? contentsFromProto(it.contents) : null
