@@ -20,14 +20,17 @@ const desktop = isDesktop()
 // A plugin pane is titled by what it shows.
 const { open: pluginOpen } = usePluginPane()
 const pluginTitle = computed(() => pluginOpen.value[props.session.meta.id]?.title ?? '')
-function onFullKey(e: KeyboardEvent) {
-  if (e.key === 'Escape') leave(props.session.meta.id)
-}
-watch(full, (v) => {
-  if (v) document.addEventListener('keydown', onFullKey)
-  else document.removeEventListener('keydown', onFullKey)
+
+watch(full, (shown, _, onCleanup) => {
+  if (!shown || typeof window === 'undefined') return
+  function onEscape(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
+    if (document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="menu"][data-state="open"]')) return
+    leave(props.session.meta.id)
+  }
+  window.addEventListener('keydown', onEscape)
+  onCleanup(() => window.removeEventListener('keydown', onEscape))
 }, { immediate: true })
-onBeforeUnmount(() => document.removeEventListener('keydown', onFullKey))
 
 // The panel owns the height and wrapping of its handle. Keep text selection native.
 function onPointerDown(event: PointerEvent) {

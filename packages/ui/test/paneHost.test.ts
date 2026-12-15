@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils'
-import { computed, ref, watch, onBeforeUnmount } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import Host from '~/components/pane/Host.vue'
 import { createSessionState } from '~/lib/session/reducer'
@@ -20,7 +20,6 @@ function mountHost(full = false) {
   const leave = vi.fn()
   vi.stubGlobal('computed', computed)
   vi.stubGlobal('watch', watch)
-  vi.stubGlobal('onBeforeUnmount', onBeforeUnmount)
   vi.stubGlobal('usePanes', () => ({}))
   vi.stubGlobal('usePluginPane', () => ({ open: ref({}) }))
   vi.stubGlobal('usePaneLayout', () => ({ drag: ref(), startDrag }))
@@ -32,7 +31,9 @@ function mountHost(full = false) {
   return { wrapper, startDrag, leave }
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 it('uses the header hit area even when it wraps and leaves fields and content alone', async () => {
   const { wrapper, startDrag } = mountHost()
@@ -43,4 +44,24 @@ it('uses the header hit area even when it wraps and leaves fields and content al
   await wrapper.get('button').trigger('pointerdown', { button: 0, clientY: 80 })
   expect(startDrag).toHaveBeenCalledWith('files', expect.anything())
   wrapper.unmount()
+})
+
+it('lets an overlay consume Escape and releases the shortcut on unmount', () => {
+  const { wrapper, leave } = mountHost(true)
+  const escape = () => new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+  const consumed = escape()
+  consumed.preventDefault()
+  document.dispatchEvent(consumed)
+  const overlay = document.createElement('div')
+  overlay.setAttribute('role', 'dialog')
+  overlay.dataset.state = 'open'
+  document.body.append(overlay)
+  overlay.dispatchEvent(escape())
+  overlay.remove()
+  expect(leave).not.toHaveBeenCalled()
+  document.dispatchEvent(escape())
+  expect(leave).toHaveBeenCalledWith('one')
+  wrapper.unmount()
+  document.dispatchEvent(escape())
+  expect(leave).toHaveBeenCalledOnce()
 })
