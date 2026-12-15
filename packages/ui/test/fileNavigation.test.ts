@@ -24,7 +24,7 @@ afterEach(() => {
 function navigation(remote = false) {
   const sid = ref('a')
   const roots = ref<FileRoot[]>([])
-  const view = { selected: '', tabs: [], source: {}, expanded: [] }
+  const view = { cwd: '/project', selected: '', tabs: [], source: {}, expanded: [] }
   const vs = computed(() => view)
   const tree = ref({ reveal: vi.fn() })
   const workspace = {

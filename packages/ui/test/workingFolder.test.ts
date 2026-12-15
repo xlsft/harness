@@ -29,9 +29,8 @@ afterEach(() => {
 
 function createFolder() {
   const meta = reactive({ id: 'one', cwd: '/first', remote: false })
-  const refresh = vi.fn()
-  const folder = scope.run(() => useWorkingFolder(() => meta, refresh))!
-  return { meta, refresh, ...folder }
+  const folder = scope.run(() => useWorkingFolder(() => meta))!
+  return { meta, ...folder }
 }
 
 it.each(['switch', 'reconnect', 'move', 'remote', 'dispose'])('ignores a late native selection after %s', async (reason) => {
@@ -55,20 +54,22 @@ it.each(['switch', 'reconnect', 'move', 'remote', 'dispose'])('ignores a late na
   expect(pending.value).toBe(false)
 })
 
-it('does not reset the active tree when a move finishes after switching sessions', async () => {
-  const { meta, pick, refresh } = createFolder()
+it('keeps a newer selection active when an older move finishes after switching sessions', async () => {
+  const { meta, pick, pending } = createFolder()
   const move = Promise.withResolvers<undefined>()
   environment.changeFolder.mockReturnValueOnce(move.promise)
   const moving = pick('change', '/selected')
   expect(environment.changeFolder).toHaveBeenCalledWith('one', '/selected')
   meta.id = 'two'
+  desktop.mockReturnValue(false)
+  await pick('add')
   move.resolve(undefined)
   await moving
-  expect(refresh).not.toHaveBeenCalled()
+  expect(pending.value).toBe(true)
 })
 
-it('refreshes the tree once when moving reopens the same session', async () => {
-  const { meta, pick, refresh } = createFolder()
+it('only moves once when selecting a folder reopens the same session', async () => {
+  const { meta, pick, pending } = createFolder()
   picker.mockResolvedValueOnce('/selected')
   environment.changeFolder.mockImplementationOnce(() => {
     meta.cwd = '/selected'
@@ -76,12 +77,13 @@ it('refreshes the tree once when moving reopens the same session', async () => {
   await Promise.all([pick('change'), pick('add')])
   expect(picker).toHaveBeenCalledOnce()
   expect(environment.changeFolder).toHaveBeenCalledWith('one', '/selected')
-  expect(refresh).toHaveBeenCalledOnce()
+  expect(environment.changeFolder).toHaveBeenCalledOnce()
+  expect(pending.value).toBe(false)
 })
 
 it('uses the active web action only once and ignores cancelled selections', async () => {
   desktop.mockReturnValue(false)
-  const { pick, browsing, choose, refresh } = createFolder()
+  const { pick, browsing, choose, pending } = createFolder()
   await pick('change')
   expect(browsing.value).toBe(true)
   browsing.value = false
@@ -91,7 +93,7 @@ it('uses the active web action only once and ignores cancelled selections', asyn
   await Promise.all([choose('/extra'), choose('/duplicate')])
   expect(environment.addDirectory).toHaveBeenCalledExactlyOnceWith('one', '/extra')
   expect(browsing.value).toBe(false)
-  expect(refresh).not.toHaveBeenCalled()
+  expect(pending.value).toBe(false)
   expect(toast).toHaveBeenCalledOnce()
 })
 

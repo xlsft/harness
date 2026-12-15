@@ -19,16 +19,13 @@ const {
 
 const {
   remote, settings, vs, roots, rootsError, rows, reading, readErrors, selectedContent,
-  query, searching, hits, loadRoots, refresh, toggle, selectTab, closeTab
+  query, searching, hits, refresh, toggle, selectTab, closeTab
 } = workspace
 
 const treeRef = useTemplateRef<{ reveal: (path: string) => void }>('treeRef')
 const { highlight, openHit, openRow: onTreeOpen } = useFileNavigation(workspace, cwd, showTarget, treeRef)
 
-const { browsing, pending, pick, choose } = useWorkingFolder(() => props.session.meta, async () => {
-  vs.value.expanded = []
-  await loadRoots()
-})
+const { browsing, pending, pick, choose } = useWorkingFolder(() => props.session.meta)
 
 const folderGone = computed<boolean>(() => !!roots.value.find(r => r.path === cwd())?.missing)
 const source = computed({

@@ -11,13 +11,9 @@ type Action = 'change' | 'add'
 /**
  * Binds a native or in-app folder choice to the session that requested it.
  * @param meta Current session identity and working directory.
- * @param afterChange Refresh the active file tree after a successful move.
  * @returns Folder commands, pending state and visibility of the in-app browser.
  */
-export function useWorkingFolder(
-  meta: () => Pick<SessionMeta, 'id' | 'cwd' | 'remote'>,
-  afterChange?: () => Promise<void>
-) {
+export function useWorkingFolder(meta: () => Pick<SessionMeta, 'id' | 'cwd' | 'remote'>) {
   const environment = useEnvironmentStore()
   const connection = useConnectionStore()
   const toast = useToast()
@@ -60,7 +56,6 @@ export function useWorkingFolder(
       try {
         if (action === 'change') {
           await environment.changeFolder(id, path)
-          if (request.value === saving) await afterChange?.()
         } else {
           await environment.addDirectory(id, path)
           if (request.value === saving) {

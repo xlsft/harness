@@ -20,6 +20,7 @@ function loadSettings(): Settings {
 }
 interface Tab { path: string, pinned: boolean }
 interface ViewState {
+  cwd: string
   tabs: Tab[]
   selected: string
   expanded: string[]
@@ -44,6 +45,7 @@ export function useFileWorkspace(session: () => SessionState) {
   const workspace = useFilesStore()
   const connection = useConnectionStore()
   const sid = computed<string>(() => session().meta.id)
+  const cwd = computed<string>(() => session().meta.cwd)
   const remote = computed<boolean>(() => !!session().meta.remote)
   const settings = useState<Settings>('files-settings', loadSettings)
   watch(settings, (s) => {
@@ -56,7 +58,7 @@ export function useFileWorkspace(session: () => SessionState) {
 
   const views = useState<Record<string, ViewState>>('files-views', () => ({}))
   watch(sid, (id) => {
-    if (!views.value[id]) views.value[id] = { tabs: [], selected: '', expanded: [], source: {} }
+    if (!views.value[id]) views.value[id] = { cwd: cwd.value, tabs: [], selected: '', expanded: [], source: {} }
   }, { immediate: true, flush: 'sync' })
   const vs = computed<ViewState>(() => views.value[sid.value]!)
 
@@ -159,6 +161,10 @@ export function useFileWorkspace(session: () => SessionState) {
     },
     async reset() {
       methods.invalidate()
+      if (vs.value.cwd !== cwd.value) {
+        vs.value.cwd = cwd.value
+        vs.value.expanded = []
+      }
       const version = state.version
       roots.value = []
       rootsError.value = undefined
@@ -231,7 +237,8 @@ export function useFileWorkspace(session: () => SessionState) {
     .join(','))
   let writeTimer: ReturnType<typeof setTimeout> | undefined
   let poll: ReturnType<typeof setInterval> | undefined
-  watch([sid, remote, () => connection.version], methods.reset, { immediate: true })
+  // A move reopens the session even when a previously missing folder has the same path.
+  watch([session, sid, cwd, remote, () => connection.version], methods.reset, { immediate: true })
   watch(() => settings.value.showIgnored, () => {
     state.listing++
     listings.value = {}
@@ -258,7 +265,6 @@ export function useFileWorkspace(session: () => SessionState) {
   return {
     sid, remote, settings, vs, roots, rootsError, rows, status, reading, readErrors, selectedContent,
     ...filter,
-    loadRoots: methods.loadRoots,
     refresh: methods.refresh,
     reveal: methods.reveal,
     expand: methods.expand,
