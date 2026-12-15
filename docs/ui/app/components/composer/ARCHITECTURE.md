@@ -21,3 +21,7 @@ Run `pnpm exec vitest run test/composerDraft.test.ts test/composerAttachments.te
 [useComposerInput](../../../../../packages/ui/app/composables/composer/useComposerInput.ts) owns the box reference, text, files and caret placement. A pane publishes paths through `composer-attach`. The input formats mentions, clears the consumed paths and restores focus after render. Only a new prompt takes already queued paths on mount.
 
 In an existing session the same input consumes quote replies and editor appends. [Frame](../../../../../packages/ui/app/components/composer/Frame.vue) retains the session ID, reads the selected files and calls the [outbox](../../../../../packages/ui/app/lib/session/outbox.ts) through Pinia. Test the handoff with `test/composerInput.test.ts` and delivery with `test/delivery.test.ts`.
+
+## Folder mentions
+
+[useFolderMention](../../../../../packages/ui/app/composables/composer/useFolderMention.ts) chooses the native dialog on desktop and exposes the in-app directory picker elsewhere. Both selections use the same relative path formatter, preserve trailing whitespace and restore focus after insertion. Cancelling a native selection leaves the draft untouched. Cover these paths in `test/composerFolder.test.ts` and the path formatter in `test/composerBox.test.ts`.

@@ -5,7 +5,7 @@
 // `sending` a send under way; the #top, #instead (in place of the field) and #bottom slots sit in the same column.
 import { matchSlash } from '~/lib/session/slashCommands'
 import type { ComposerFile, ComposerMode, ComposerPreset, MenuOption } from '~/utils/composer'
-import { isDesktop, pickFolder } from '~~/modules/platform/desktop'
+import { useFolderMention } from '~/composables/composer/useFolderMention'
 import { useComposerAttachments } from '~/composables/composer/useComposerAttachments'
 
 const props = withDefaults(defineProps<{
@@ -36,7 +36,7 @@ const { dragging, previewing, uploading, rejected, ...attachments } = useCompose
 
 // The "+" menu: attach files, mention a folder, start a slash command, or a shell command.
 const plusOpen = ref(false)
-const browsingFolder = ref(false)
+const { browsingFolder, chooseFolder, mentionFolder } = useFolderMention(() => props.cwd, text, focusEnd)
 function focusEnd() {
   nextTick(() => {
     const el = input.value
@@ -46,20 +46,11 @@ function focusEnd() {
   })
 }
 defineExpose({ focusEnd })
-function insertText(t: string) {
-  text.value = text.value && !/\s$/.test(text.value) ? `${text.value} ${t}` : `${text.value}${t}`
-  focusEnd()
-}
-function mentionFolder(path: string | null) {
-  if (path) insertText(folderMention(path, props.cwd))
-}
 async function plus(action: 'files' | 'folder' | 'slash' | 'shell') {
   plusOpen.value = false
   if (action === 'files') fileInput.value?.click()
-  else if (action === 'folder') {
-    if (isDesktop()) mentionFolder(await pickFolder(props.cwd))
-    else browsingFolder.value = true
-  } else if (action === 'slash') {
+  else if (action === 'folder') await chooseFolder()
+  else if (action === 'slash') {
     mode.value = 'normal'
     text.value = '/'
     focusEnd()
