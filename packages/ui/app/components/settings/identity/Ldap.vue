@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useFormSubmission } from '~/composables/forms/useFormSubmission'
+import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { useIdentitySettings } from '~/composables/settings/useIdentitySettings'
 import { errorText } from '~/lib/error'
 
@@ -7,58 +7,63 @@ import { errorText } from '~/lib/error'
 // checks the directory (and local accounts per the chosen order); a successful bind creates or updates the
 // local account. The search account's password is write-only. "Test connection" and "Test user lookup" run
 // against the form as it is, before saving.
-import { DEFAULT_LDAP_FILTER, emptyLdapSettings, type LdapSettings, type LdapTestResult, type LdapUserLookup } from '~/lib/users/types'
+import { DEFAULT_LDAP_FILTER, type LdapSettings, type LdapTestResult, type LdapUserLookup } from '~/lib/users/types'
 
 const usersStore = useUsersStore()
 
-const draft = ref<LdapSettings>(emptyLdapSettings())
-const loaded = ref<boolean>(false)
-const urls = ref('')
-const breakGlass = ref('')
+const draft = ref<ReturnType<typeof createDraft>>()
 const saved = ref<boolean>(false)
 const test = ref<LdapTestResult>()
 const login = ref<string>('')
 const lookup = ref<LdapUserLookup | { found: false, message: string }>()
-const { writable, roles, error, useSubmission } = useIdentitySettings(async () => show(await usersStore.getLdap()))
+const { writable, roles, error, useSubmission } = useIdentitySettings(async () => {
+  draft.value = createDraft(await usersStore.getLdap())
+})
 
-function show(v: LdapSettings) {
-  draft.value = { ...v, roleMappings: v.roleMappings.map(rule => ({ ...rule })) }
-  loaded.value = true
-  urls.value = v.urls.join('\n')
-  breakGlass.value = v.breakGlassLogins.join('\n')
+function copyMappings(rules: LdapSettings['roleMappings']) {
+  return rules.map(rule => ({ ...rule }))
 }
 
-const lines = (v: string) => v.split(/[\n,]/).map(x => x.trim()).filter(Boolean)
+function createDraft(settings: LdapSettings) {
+  return {
+    ...settings,
+    urls: settings.urls.join('\n'),
+    breakGlassLogins: settings.breakGlassLogins.join('\n'),
+    roleMappings: copyMappings(settings.roleMappings)
+  }
+}
 
-// The form as settings (lists from their text areas).
-function current(): LdapSettings {
-  return { ...draft.value, urls: lines(urls.value), breakGlassLogins: lines(breakGlass.value) }
+function createRequest(form: ReturnType<typeof createDraft>): LdapSettings {
+  const lines = (text: string) => text.split(/[\n,]/).map(line => line.trim()).filter(Boolean)
+  return {
+    ...form,
+    urls: lines(form.urls),
+    breakGlassLogins: lines(form.breakGlassLogins),
+    roleMappings: copyMappings(form.roleMappings)
+  }
 }
 
 const { submit: save, pending: saving } = useSubmission(async () => {
-  if (!loaded.value) return
+  if (!draft.value) return
   saved.value = false
-  show(await usersStore.setLdap(current()))
+  draft.value = createDraft(await usersStore.setLdap(createRequest(draft.value)))
   saved.value = true
 })
 
-// Both directory checks share a lock. Each reports its result beside its own control.
-const { submit: testConnection, run: verify, pending: testing } = useFormSubmission(async () => {
-  try {
-    test.value = await usersStore.testLdap(current())
-  } catch (cause) {
-    test.value = { ok: false, message: errorText(cause) }
-  }
-})
+const { run: verify, pending: testing } = useSubmissionLock()
 
-function testUser() {
-  const user = login.value.trim()
-  if (!user) return
+function check(kind: 'connection' | 'user') {
   return verify(async () => {
+    const user = login.value.trim()
+    if (!draft.value || !writable.value || (kind === 'user' && !user)) return
+    const settings = createRequest(draft.value)
     try {
-      lookup.value = await usersStore.testLdapUser(current(), user)
+      if (kind === 'user') lookup.value = await usersStore.testLdapUser(settings, user)
+      else test.value = await usersStore.testLdap(settings)
     } catch (cause) {
-      lookup.value = { found: false, message: errorText(cause) }
+      const message = errorText(cause)
+      if (kind === 'user') lookup.value = { found: false, message }
+      else test.value = { ok: false, message }
     }
   })
 }
@@ -78,7 +83,7 @@ function testUser() {
       {{ error }}
     </UiNotice>
     <form
-      v-if="loaded"
+      v-if="draft"
       class="flex flex-col"
       @submit.prevent="save"
     >
@@ -98,7 +103,7 @@ function testUser() {
           :description="tt('ldap:// or ldaps:// URLs, one per line, tried in order.')"
         >
           <UiTextarea
-            v-model="urls"
+            v-model="draft.urls"
             :aria-label="tt('LDAP server URLs')"
             placeholder="ldaps://ldap.example.com"
             spellcheck="false"
@@ -257,7 +262,7 @@ function testUser() {
             />
             <UiTextarea
               v-if="draft.localLogin === 'break_glass'"
-              v-model="breakGlass"
+              v-model="draft.breakGlassLogins"
               :aria-label="tt('Break-glass logins')"
               :placeholder="tt('Usernames or emails, one per line')"
               spellcheck="false"
@@ -276,7 +281,7 @@ function testUser() {
               size="sm"
               :disabled="testing"
               class="self-start"
-              @click="testConnection"
+              @click="check('connection')"
             >
               {{ tt('Test connection') }}
             </UiButton>
@@ -296,12 +301,12 @@ function testUser() {
                 autocapitalize="none"
                 spellcheck="false"
                 class="bg-default w-0 min-w-0 flex-1"
-                @keydown.enter.prevent="testUser"
+                @keydown.enter.prevent="check('user')"
               />
               <UiButton
                 size="sm"
                 :disabled="testing || !login.trim()"
-                @click="testUser"
+                @click="check('user')"
               >
                 {{ tt('Test user lookup') }}
               </UiButton>

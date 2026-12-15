@@ -75,6 +75,34 @@ it('keeps LDAP draft parsing and save independent of the two mutually exclusive 
   expect(wrapper.text()).not.toContain('[invalid]')
 })
 
+it('isolates each LDAP check and save and reloads the accepted form without its password', async () => {
+  const original: LdapSettings = {
+    ...emptyLdapSettings(), localLogin: 'break_glass', breakGlassLogins: ['root'],
+    roleMappings: [{ group: 'engineering', role: 'user' }]
+  }
+  const testLdap = vi.fn(async (_settings: LdapSettings) => ({ ok: true, message: 'Connected' }))
+  const setLdap = vi.fn(async (settings: LdapSettings) => ({ ...settings, bindPassword: '', bindPasswordSet: true }))
+  const { global } = setup({ getLdap: () => original, testLdap, setLdap })
+  const wrapper = mount(Ldap, { global })
+  await flushPromises()
+  const password = wrapper.get('input[aria-label="Bind password"]')
+  const logins = wrapper.get('textarea[aria-label="Break-glass logins"]')
+  await password.setValue('test-only')
+  await logins.setValue('root, backup\nbackup')
+  await wrapper.findAll('button').find(button => button.text() === 'Test connection')!.trigger('click')
+  await flushPromises()
+  const checked = testLdap.mock.calls[0]![0]
+  expect(checked.breakGlassLogins).toEqual(['root', 'backup', 'backup'])
+  expect(checked.roleMappings[0]).not.toBe(original.roleMappings[0])
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  const submitted = setLdap.mock.calls[0]![0]
+  expect(submitted).toEqual(checked)
+  expect(submitted.roleMappings[0]).not.toBe(checked.roleMappings[0])
+  expect(password.element).toMatchObject({ value: '' })
+  expect(logins.element).toMatchObject({ value: 'root\nbackup\nbackup' })
+})
+
 it('prevents an auditor from submitting a disabled directory form', async () => {
   const setLdap = vi.fn()
   const { global } = setup({ getLdap: emptyLdapSettings, setLdap }, false)
