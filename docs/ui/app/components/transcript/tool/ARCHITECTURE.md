@@ -1,0 +1,15 @@
+# Transcript tool output
+
+[UI architecture](../../../../ARCHITECTURE.md) · [Source directory](../../../../../../packages/ui/app/components/transcript/tool)
+
+![A command owns its actions. The shared output renders tokens and never starts or stops a command.](architecture.svg)
+
+[Shell](../../../../../../packages/ui/app/components/transcript/tool/Shell.vue) represents a command submitted from the composer. [Call](../../../../../../packages/ui/app/components/transcript/tool/Call.vue) renders model tool activity, including Bash. Each owner decides when output starts folded and which actions the current session supports.
+
+## Output boundaries
+
+[OutputToggle](../../../../../../packages/ui/app/components/transcript/tool/OutputToggle.vue) binds the open flag and exposes the expanded state through a labeled 24-pixel icon button. [Output](../../../../../../packages/ui/app/components/transcript/tool/Output.vue) draws highlighted lines, scrolling and the streaming caret. Plain tool output keeps the caret on the last line. Shell requests a trailing line break before its slot appends stderr, failures and the localized truncation notice. Preserve empty lines when changing highlighting.
+
+## Keyboard and actions
+
+Bash places its disclosure, background action and Stop in sibling buttons. The disclosure owns the expanded state and focus outline. Remote sessions omit the background action. Activating Stop keeps the current view open. The [interaction tests](../../../../../../packages/ui/test/transcriptOutput.test.ts) check action boundaries, terminal whitespace, folding, status and remote behavior.

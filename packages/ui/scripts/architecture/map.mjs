@@ -307,7 +307,11 @@ function interactions(c) {
     ['Issue editors · choose a tracker', 'Board or project requests connections', 'Tracker store', 'Share the pending catalog with settings', 'useTrackerChoices', 'Filter by target and preserve scope keys', 'Editor', 'Keep disabled board bindings visible'],
     ['Session · choose a host', 'Select a machine or Cloud', 'useSessionHost', 'Keep one checkout draft for both menus', 'useSessionLaunch', 'Normalize repository and base ref', 'Hosts store', 'Start the requested work once'],
     ['Chat · choose effort', 'Read model or agent levels', 'UiLevelSlider', 'Map the native range to a stable ID', 'Session controls or side chat', 'Emit the ID to the owning controller', 'Active model', 'Keep the provider’s ordering and labels'],
-    ['Session · finish a turn', 'Receive the end event or recover idle', 'Reducer', 'Distinguish recovery from interruption', 'clearTurn', 'Release pending prompts and streaming flags', 'Transcript', 'Preserve live subagents on parent interrupt']
+    ['Session · finish a turn', 'Receive the end event or recover idle', 'Reducer', 'Distinguish recovery from interruption', 'clearTurn', 'Release pending prompts and streaming flags', 'Transcript', 'Preserve live subagents on parent interrupt'],
+    ['Import · choose sections', 'Retain the selection for each source', 'Import actions', 'Send enabled choices to the source', 'Source adapter', 'Assemble a typed request', 'Shared import stream', 'Preserve progress order and final counts'],
+    ['Speech · preview a voice', 'Start a provider synthesis', 'Speech player', 'Keep one handle per playback channel', 'Audio element', 'Play only the current result', 'Preview teardown', 'Cancel the pending read or release its URL'],
+    ['Files · render a local preview', 'Watch the current document', 'createFilePreview', 'Register cleanup before loading bytes', 'Viewer', 'Use a URL owned by this read', 'Selection or unmount', 'Revoke it and discard late responses'],
+    ['Tool · expand output', 'Toggle the output disclosure', 'Shell or Call', 'Choose initial folding and status', 'Output', 'Render token lines and streaming caret', 'Shell slot', 'Append errors and truncation details']
   ]
   const start = 2362
   const step = 129
