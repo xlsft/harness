@@ -11,11 +11,12 @@ import { MockSpeechApi } from '~/lib/speech/mock'
 import { tt } from '~~/modules/locales/runtime'
 import SettingsAddRow from '~/components/settings/AddRow.vue'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
+import UiSettingsSelect from '~~/modules/ui/components/layout/settings-select/SettingsSelect.vue'
 import UiSettingsToggle from '~~/modules/ui/components/layout/settings-toggle/SettingsToggle.vue'
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 
 const global = {
-  components: { SettingsAddRow, SettingsModelsImageRoles, UiButton, UiInput, UiSettingsToggle },
+  components: { SettingsAddRow, SettingsModelsImageRoles, UiButton, UiInput, UiSettingsSelect, UiSettingsToggle },
   mocks: { tt },
   stubs: {
     UiSettingsSection: { template: '<section><slot /></section>' },
@@ -208,12 +209,14 @@ it('ignores a voice list returned after switching back to another provider', asy
 it('targets the active speech scope while provider selection resets only the selected scope', async () => {
   const { wrapper, settings } = await mountVoiceSettings(new MockSpeechApi())
   const choose = (label: string, value: string) => wrapper.getComponent<ComponentPublicInstance>(`[aria-label="${label}"]`).vm.$emit('update:modelValue', value)
+  choose('Speed', '1.25')
   choose('Voice', 'ash')
   choose('Provider on this device', 'macos-say')
   const device = { providerId: 'macos-say', model: '', voice: 'Samantha', speed: 1.5 }
   await wrapper.setProps({ settings: { ...settings, device: { ...settings.device, tts: device }, tts: device } })
   choose('Voice', 'Daniel')
   expect(wrapper.emitted('update')).toEqual([
+    [{ syncedTts: { ...settings.synced.tts, speed: 1.25 } }],
     [{ syncedTts: { ...settings.synced.tts, voice: 'ash' } }],
     [{ deviceTts: { ...settings.device.tts, providerId: 'macos-say', model: '', voice: '' } }],
     [{ deviceTts: { ...device, voice: 'Daniel' } }]

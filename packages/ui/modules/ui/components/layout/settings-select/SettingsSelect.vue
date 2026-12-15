@@ -10,6 +10,7 @@ defineProps<{
   options: UiSelectOption[]
   disabled?: boolean
   compact?: boolean
+  wide?: boolean
 }>()
 const value = defineModel<string>({ required: true })
 </script>
@@ -20,15 +21,18 @@ const value = defineModel<string>({ required: true })
     :description="description"
   >
     <div
-      class="max-w-full shrink-0"
-      :class="compact ? 'w-40' : 'w-50'"
+      class="flex max-w-full shrink-0 items-center gap-2"
+      :class="{ 'w-40': compact, 'w-50': !compact && !wide, 'w-60 max-sm:w-full': wide && !compact }"
     >
-      <UiSelect
-        v-model="value"
-        :aria-label="selectLabel ?? label"
-        :options="options"
-        :disabled="disabled"
-      />
+      <div class="min-w-0 flex-1">
+        <UiSelect
+          v-model="value"
+          :aria-label="selectLabel ?? label"
+          :options="options"
+          :disabled="disabled"
+        />
+      </div>
+      <slot name="actions" />
     </div>
   </UiSettingsRow>
 </template>

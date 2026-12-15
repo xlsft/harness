@@ -17,3 +17,15 @@ it('keeps a distinct accessible name and forwards the selected string to its own
   expect(select.props('ariaLabel')).toBe('Interface text size')
   expect(select.props('disabled')).toBe(true)
 })
+
+it('allows a separate action while the choice is locked', async () => {
+  const row = mount(UiSettingsSelect, {
+    props: { label: 'Speed', modelValue: '1', options: [{ label: '1×', value: '1' }], wide: true, disabled: true },
+    slots: { actions: '<button>Preview</button>' },
+    global: { stubs: { UiSelect: true } }
+  })
+  expect(row.getComponent('ui-select-stub').props('disabled')).toBe(true)
+  expect(row.get('button').element.disabled).toBe(false)
+  await row.get('button').trigger('click')
+  expect(row.emitted('update:modelValue')).toBeUndefined()
+})

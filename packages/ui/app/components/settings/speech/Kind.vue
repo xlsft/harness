@@ -96,7 +96,7 @@ watch(() => [provider.value?.id, effective.value.model], async (_, __, onCleanup
 }, { immediate: true })
 
 type ChoiceField = {
-  key: 'synced' | 'device' | 'model' | 'language' | 'voice'
+  key: 'synced' | 'device' | 'model' | 'language' | 'voice' | 'speed'
   label: string
   description?: string
   ariaLabel?: string
@@ -131,11 +131,15 @@ const fields = computed<ChoiceField[]>(() => {
   if (!stt.value && voices.value.length > 1) rows.push({
     key: 'voice', label: tt('Voice'), value: effective.value.voice, options: voices.value
   })
+  if (!stt.value) rows.push({
+    key: 'speed', label: tt('Speed'), value: String(effective.value.speed || 1), options: SPEEDS, disabled: !active.supportsSpeed
+  })
   return rows
 })
 
 function select(key: ChoiceField['key'], value: string) {
   if (key === 'device' || key === 'synced') return pick(key, value)
+  if (key === 'speed') return patch(owner.value, { speed: Number(value) })
   patch(owner.value, { [key]: value })
 }
 
@@ -222,36 +226,22 @@ async function clearKey(p: SpeechProviderView) {
     :title="stt ? tt('Speech to text') : tt('Text to speech')"
     :description="stt ? tt('Turns what you say into a message in the composer.') : tt('Reads answers aloud from the speaker button under them.')"
   >
-    <UiSettingsRow
+    <UiSettingsSelect
       v-for="field in fields"
       :key="field.key"
+      wide
       :label="field.label"
       :description="field.description"
+      :model-value="field.value"
+      :options="field.options"
+      :disabled="field.disabled"
+      :select-label="field.ariaLabel"
+      @update:model-value="select(field.key, $event)"
     >
-      <div class="w-[240px] shrink-0 max-sm:w-full">
-        <UiSelect
-          :model-value="field.value"
-          :options="field.options"
-          :disabled="field.disabled"
-          :aria-label="field.ariaLabel ?? field.label"
-          @update:model-value="select(field.key, $event)"
-        />
-      </div>
-    </UiSettingsRow>
-    <UiSettingsRow
-      v-if="provider && !stt"
-      :label="tt('Speed')"
-    >
-      <div class="flex w-[240px] shrink-0 items-center gap-2 max-sm:w-full">
-        <div class="min-w-0 flex-1">
-          <UiSelect
-            :model-value="String(effective.speed || 1)"
-            :options="SPEEDS"
-            :disabled="!provider.supportsSpeed"
-            :aria-label="tt('Speed')"
-            @update:model-value="patch(owner, { speed: Number($event) })"
-          />
-        </div>
+      <template
+        v-if="field.key === 'speed' && provider"
+        #actions
+      >
         <UiButton
           size="md"
           :disabled="!provider.available"
@@ -262,8 +252,8 @@ async function clearKey(p: SpeechProviderView) {
             :size="13"
           />{{ previewing ? tt('Stop') : tt('Preview') }}
         </UiButton>
-      </div>
-    </UiSettingsRow>
+      </template>
+    </UiSettingsSelect>
 
     <UiSettingsToggle
       v-if="!stt"
