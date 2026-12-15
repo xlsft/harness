@@ -18,10 +18,31 @@ test('includes route discovery, nested templates, auto-imports and type-only dep
   assert.deepEqual(pane.get('modules/ui/types.ts'), new Set(['type']))
 })
 
-test('resolves the dynamic browser panel through its registry', () => {
+test('keeps runtime dependencies acyclic, including lazy views and auto-imports', () => {
+  const visited = new Set()
+  const path = new Set()
+  function visit(file) {
+    if (path.has(file)) assert.fail('Runtime dependency cycle: ' + [...path, file].slice([...path].indexOf(file)).join(' → '))
+    if (visited.has(file)) return
+    path.add(file)
+    for (const [target, kinds] of graph.get(file)) {
+      if (!graph.has(target) || (kinds.size === 1 && kinds.has('type'))) continue
+      visit(target)
+    }
+    path.delete(file)
+    visited.add(file)
+  }
+  for (const file of graph.keys()) visit(file)
+})
+
+test('loads pane views only through the host and keeps metadata independent', () => {
   const registry = 'app/lib/panes/registry.ts'
   assert.ok(graph.get('app/components/pane/Host.vue').has(registry))
-  assert.ok(graph.get(registry).get('app/components/browser/Pane.vue').has('lazy'))
+  const views = 'app/lib/panes/views.ts'
+  assert.ok(graph.get('app/components/pane/Host.vue').has(views))
+  assert.ok(graph.get(views).get('app/components/browser/Pane.vue').has('lazy'))
+  assert.ok([...graph.get(registry).keys()].every(file => !file.endsWith('.vue')))
+  assert.deepEqual([...graph.keys()].filter(file => graph.get(file).has(views)), ['app/components/pane/Host.vue'])
 })
 
 test('includes generated contracts and excludes tests and stories', () => {

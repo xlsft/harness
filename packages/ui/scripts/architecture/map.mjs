@@ -161,7 +161,9 @@ function routes(c, graph) {
 function panes(c, graph) {
   const x = 1240
   const registry = readFileSync(new URL('../../app/lib/panes/registry.ts', import.meta.url), 'utf8')
-  const entries = [...registry.matchAll(/^ {2}(\w+): \{\s*component: .*?import\('~\/components\/(.*?)\.vue'\).*?\n[\s\S]*?width: (\d+)/gm)]
+  const views = readFileSync(new URL('../../app/lib/panes/views.ts', import.meta.url), 'utf8')
+  const components = new Map([...views.matchAll(/^ {2}(\w+): .*?import\('~\/components\/(.*?)\.vue'\)/gm)].map(([, key, path]) => [key, path]))
+  const entries = [...registry.matchAll(/^ {2}(\w+): \{\n[\s\S]*?width: (\d+)/gm)]
   const owners = {
     details: 'useSessionDestinations · vcs',
     terminal: 'useTerminalTabs → terminal',
@@ -174,16 +176,18 @@ function panes(c, graph) {
     simulator: 'useSessionSimulator → simulator',
     artifact: 'library · connection',
     sentfile: 'useSentFiles · session',
-    visual: 'useVisualPane · session',
+    visual: 'useVisualFrame · session',
     plugin: 'usePluginPane · extensions'
   }
-  const lazy = [...graph.get('app/lib/panes/registry.ts').values()].filter(kinds => kinds.has('lazy'))
+  const lazy = [...graph.get('app/lib/panes/views.ts').values()].filter(kinds => kinds.has('lazy'))
   if (lazy.length !== entries.length) throw new Error('Review lazy panel registration')
   c.panel(x, 790, 1120, 1340, 'Workspace   /   ' + entries.length + ' lazy panels', TEAL)
-  c.text(x + 28, 918, 'pane/Host.vue   →   PANE_REGISTRY   →   async component', 27, TEAL, true)
+  c.text(x + 28, 918, 'pane/Host.vue   →   PANE_VIEWS   →   async component', 27, TEAL, true)
   c.text(x + 28, 963, 'The host supplies close, expand and fullscreen behavior where enabled.', 24, MUTED)
   for (const [offset, label] of [[28, 'KEY'], [208, 'COMPONENT'], [486, 'BEHAVIOR OR STORE'], [1006, 'PX']]) c.text(x + offset, 1031, label, 21, MUTED, true)
-  for (const [i, [, key, component, width]] of entries.entries()) {
+  for (const [i, [, key, width]] of entries.entries()) {
+    const component = components.get(key)
+    if (!component) throw new Error('Register a lazy view for ' + key)
     const y = 1085 + 65 * i
     if (!owners[key]) throw new Error('Describe the new pane ' + key)
     if (i % 2 === 0) c.rect(x + 18, y - 40, 1084, 60, TINT)

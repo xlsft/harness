@@ -7,12 +7,9 @@ import Host from '~/components/pane/Host.vue'
 import { createSessionState } from '~/lib/session/reducer'
 
 vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: () => false }))
-vi.mock('~/lib/panes/registry', () => ({
-  PANE_REGISTRY: {
-    files: {
-      title: () => 'Files',
-      component: { template: '<section><header data-panel-header><button>Tab</button><input></header><main /></section>' }
-    }
+vi.mock('~/lib/panes/views', () => ({
+  PANE_VIEWS: {
+    files: { template: '<section><header data-panel-header><button>Tab</button><input></header><main /></section>' }
   }
 }))
 

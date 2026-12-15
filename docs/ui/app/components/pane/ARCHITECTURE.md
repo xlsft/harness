@@ -42,3 +42,9 @@ The [retry timer](../../../../../packages/ui/modules/rpc/runtime/socket.retry.ts
 ## Suppressing repeated requests
 
 [Shown history](../../../../../packages/ui/app/lib/session/shown.ts) keeps the most recent 200 accepted IDs for each channel. Show requests wait for their active session and use Nuxt state `show-applied` with `harness-shown`. Notifications use `harness-notified` and an app-local list. They expire after five minutes and are recorded before the focus check so returning to the background cannot replay them. Blocked storage still allows in-memory suppression. See [history tests](../../../../../packages/ui/test/shownHistory.test.ts).
+
+## Register a pane without introducing a cycle
+
+1. Add the stable key, width constraints and optional shortcuts to [registry.ts](../../../../../packages/ui/app/lib/panes/registry.ts). Layout, storage and menu code read only this metadata.
+2. Add the same key to [views.ts](../../../../../packages/ui/app/lib/panes/views.ts). The typed table requires a lazy component for every key. Only [Host.vue](../../../../../packages/ui/app/components/pane/Host.vue) imports the table. A pane can now use layout actions without those actions loading the pane again.
+3. Describe the behavior owner in [the map](../../../../../packages/ui/scripts/architecture/map.mjs) and run `node --test scripts/architecture/check.test.mjs` after Nuxt preparation. The check walks static imports, auto-imports, Vue views and lazy edges and prints a cycle path on failure. Type-only edges remain visible in the full dependency explorer.

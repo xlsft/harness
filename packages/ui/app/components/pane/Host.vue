@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { hasKeyboardOverlay } from '~/lib/a11y/keyboard'
 import type { SessionState } from '~/lib/session/types'
+import { PANE_VIEWS } from '~/lib/panes/views'
 import { PANE_REGISTRY, type PaneName } from '~/lib/panes/registry'
 import type { PanelControls } from '~~/modules/ui/types'
 import { isDesktop } from '~~/modules/platform/desktop'
@@ -85,7 +86,7 @@ const highlight = computed(() => ({
       </h2>
     </header>
     <component
-      :is="definition.component"
+      :is="PANE_VIEWS[pane]"
       :class="full && 'min-h-0 flex-1'"
       :controls="controls"
       :session="session"
