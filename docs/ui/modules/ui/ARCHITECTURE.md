@@ -19,3 +19,9 @@ Reuse [form controls](../../../../packages/ui/modules/ui/components/form) for fi
 3. Run `pnpm exec vitest run test/uiArchitecture.test.ts modules/ui` and `pnpm storybook:build` from the UI package. Exercise keyboard focus, narrow layouts and long labels in both themes.
 
 The [application guide](../../../../packages/ui/README.md#where-to-change-the-ui) walks through registering panels and connecting their actions.
+
+## Shared workspaces and multiline fields
+
+[UiTabs](../../../../packages/ui/modules/ui/components/navigation/tabs/Tabs.vue) renders the label, preview emphasis, count and optional status from `UiTab`. Browser, file and terminal panes translate their own state into these fields. Use the leading slot for a feature icon. Keep selection, closing and resource cleanup in the pane. Preserve the default tab body when only the icon changes so truncation and status remain consistent.
+
+[UiTextarea](../../../../packages/ui/modules/ui/components/form/textarea/Textarea.vue) binds a string model and forwards attributes to its native control. Choose a size for the minimum height. Policy and identity forms own parsing, validation and persistence. Exercise both controls with the adjacent stories and tests.
