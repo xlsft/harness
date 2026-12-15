@@ -9,6 +9,7 @@
 | Lifetime | Owner | Invalidation |
 | --- | --- | --- |
 | Active transport | [Session store](../../../../packages/ui/app/stores/session.store.ts) | Reconnect or teardown |
+| Local SSH client | [SSH store](../../../../packages/ui/app/stores/ssh.store.ts) | Replace when the original client changes. [Host operations](../components/ssh/ARCHITECTURE.md) stay local across a tunnel switch. |
 | Connection identity | [Connection store](../../../../packages/ui/app/stores/connection.store.ts) | Every transport change, zero while disconnected |
 | Issue workspace | [Issues store](../../../../packages/ui/app/stores/issues.store.ts) | Workspace replacement clears lists, active board and selected card |
 | Catalog operations | [Extensions store](../../../../packages/ui/app/stores/extensions.store.ts) | The detail reader additionally tracks selection and directory |
