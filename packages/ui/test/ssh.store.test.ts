@@ -1,0 +1,42 @@
+// @vitest-environment happy-dom
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { MockSshApi, writeActiveHost, type SshConnectionVM } from '~/lib/ssh'
+import { useSshStore } from '~/stores/ssh.store'
+import { useSessionStore } from '~/stores/session.store'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
+
+const saved = { hostId: 'one', name: 'One' }
+const connection: SshConnectionVM = { hostId: 'one', url: 'http://localhost', token: '', platform: '', email: '' }
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  writeActiveHost(saved)
+})
+afterEach(() => writeActiveHost(null))
+
+it('continues using the local host directory after session traffic changes client', async () => {
+  const local = new MockSshApi()
+  vi.spyOn(local, 'connections').mockResolvedValue([connection])
+  const ssh = useSshStore()
+  ssh.attach(local)
+  expect(await ssh.restore()).toEqual(connection)
+  useSessionStore().transport = new MockTransport()
+  expect(ssh.host).toEqual(saved)
+  const entry = await ssh.save({ name: 'Another', destination: 'example.test', port: 0, identityFile: '' })
+  expect(await local.list()).toEqual([entry])
+  expect(await ssh.list()).toEqual([entry])
+})
+
+it('ignores late tunnel discovery after replacing the local API', async () => {
+  const local = new MockSshApi()
+  const pending = Promise.withResolvers<SshConnectionVM[]>()
+  vi.spyOn(local, 'connections').mockReturnValue(pending.promise)
+  const ssh = useSshStore()
+  ssh.attach(local)
+  const attempt = ssh.restore()
+  ssh.attach(new MockSshApi())
+  pending.resolve([connection])
+  expect(await attempt).toBeUndefined()
+  expect(ssh.host).toBeNull()
+})

@@ -9,7 +9,7 @@ const props = defineProps<{ host: SshHostVM }>()
 const emit = defineEmits<{ close: [] }>()
 // False plays the closing animation; the parent hears close once it has finished.
 const shown = ref(true)
-const store = useSessionStore()
+const ssh = useSshStore()
 
 const check = ref<SshKeyCheck | null>(null)
 const stages = ref<SshStage[]>([])
@@ -19,7 +19,6 @@ const busy = ref(false)
 const confirmForget = ref(false)
 const lifetime = new AbortController()
 
-const api = () => store.sshApi!
 const title = computed(() => props.host.name || props.host.destination)
 
 async function verify() {
@@ -28,7 +27,7 @@ async function verify() {
   check.value = null
   busy.value = true
   try {
-    const result = await api().checkKey(props.host.id)
+    const result = await ssh.checkKey(props.host.id)
     if (lifetime.signal.aborted) return
     check.value = result
     if (check.value.status === 'verified') await connect()
@@ -45,7 +44,7 @@ async function trust() {
   busy.value = true
   error.value = ''
   try {
-    await api().trustKey(props.host.id, check.value.fingerprint)
+    await ssh.trustKey(props.host.id, check.value.fingerprint)
     await connect()
   } catch (e) {
     if (lifetime.signal.aborted) return
@@ -61,7 +60,7 @@ async function forgetAndCheck() {
   error.value = ''
   confirmForget.value = false
   try {
-    await api().forgetKey(props.host.id)
+    await ssh.forgetKey(props.host.id)
     await verify()
   } catch (e) {
     if (lifetime.signal.aborted) return
@@ -74,14 +73,14 @@ async function connect() {
   if (lifetime.signal.aborted) return
   stages.value = []
   code.value = null
-  const conn = await api().connect(props.host.id, window.location.origin, (s) => {
+  const hostId = await ssh.connect(props.host.id, (s) => {
     if (lifetime.signal.aborted) return
     stages.value = [...stages.value, s]
     if (s.userCode) code.value = s
     else if (s.stage !== 'sign_in') code.value = null
   }, lifetime.signal)
   if (lifetime.signal.aborted) return
-  store.enterSshHost({ hostId: conn.hostId, name: title.value })
+  ssh.enter({ hostId, name: title.value })
 }
 
 function cancel() {

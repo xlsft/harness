@@ -10,12 +10,11 @@ afterEach(() => vi.unstubAllGlobals())
 
 function setup() {
   const key = Promise.withResolvers<{ status: string }>()
-  const ready = Promise.withResolvers<{ hostId: string }>()
+  const ready = Promise.withResolvers<string>()
   const connect = vi.fn(() => ready.promise)
   const enterSshHost = vi.fn()
-  const sshApi = { checkKey: () => key.promise, connect }
-  const useSessionStore = () => ({ sshApi, enterSshHost })
-  for (const [name, value] of Object.entries({ useSessionStore, computed, onBeforeUnmount, onMounted, ref, tt })) vi.stubGlobal(name, value)
+  const useSshStore = () => ({ checkKey: () => key.promise, connect, enter: enterSshHost })
+  for (const [name, value] of Object.entries({ useSshStore, computed, onBeforeUnmount, onMounted, ref, tt })) vi.stubGlobal(name, value)
   const wrapper = mount(ConnectModal, {
     props: { host: { id: 'one', name: 'One', destination: 'example.test', port: 0, identityFile: '' } },
     global: {
@@ -44,7 +43,7 @@ it('ignores a ready response that arrives after unmount', async () => {
   await flushPromises()
   expect(connect).toHaveBeenCalledOnce()
   wrapper.unmount()
-  ready.resolve({ hostId: 'one' })
+  ready.resolve('one')
   await flushPromises()
   expect(enterSshHost).not.toHaveBeenCalled()
 })
@@ -52,7 +51,7 @@ it('ignores a ready response that arrives after unmount', async () => {
 it('switches to the verified host while the dialog is active', async () => {
   const { key, ready, enterSshHost } = setup()
   key.resolve({ status: 'verified' })
-  ready.resolve({ hostId: 'one' })
+  ready.resolve('one')
   await flushPromises()
   expect(enterSshHost).toHaveBeenCalledExactlyOnceWith({ hostId: 'one', name: 'One' })
 })

@@ -5,7 +5,7 @@ import { errorText } from '~/lib/error'
 // config, and this app never sees a key or a password. Kept on this device, never synced.
 import type { SshHostVM } from '~/lib/ssh'
 
-const store = useSessionStore()
+const ssh = useSshStore()
 const hosts = ref<SshHostVM[]>([])
 const adding = ref(false)
 const destination = ref('')
@@ -17,7 +17,7 @@ const connecting = ref<SshHostVM | null>(null)
 
 async function load() {
   try {
-    hosts.value = await store.sshApi?.list() ?? []
+    hosts.value = await ssh.list()
   } catch (e) {
     error.value = errorText(e)
   }
@@ -27,7 +27,7 @@ onMounted(load)
 async function add() {
   error.value = ''
   try {
-    await store.sshApi?.save({ name: name.value.trim(), destination: destination.value.trim(), port: Number(port.value) || 0, identityFile: identityFile.value.trim() })
+    await ssh.save({ name: name.value.trim(), destination: destination.value.trim(), port: Number(port.value) || 0, identityFile: identityFile.value.trim() })
     destination.value = name.value = port.value = identityFile.value = ''
     adding.value = false
     await load()
@@ -39,7 +39,7 @@ async function add() {
 async function remove(id: string) {
   error.value = ''
   try {
-    await store.sshApi?.remove(id)
+    await ssh.remove(id)
     await load()
   } catch (e) {
     error.value = errorText(e)
@@ -69,13 +69,13 @@ async function remove(id: string) {
       >
         <SettingsMonogram
           icon="terminal"
-          :dim="store.sshHost?.hostId !== h.id"
+          :dim="ssh.host?.hostId !== h.id"
         />
         <span class="flex min-w-0 flex-1 flex-col gap-0.5">
           <span class="flex items-center gap-2 text-[12.5px] text-strong">
             {{ h.name || h.destination }}
             <span
-              v-if="store.sshHost?.hostId === h.id"
+              v-if="ssh.host?.hostId === h.id"
               class="text-[11px] text-ok"
             >{{ tt('connected') }}</span>
           </span>
@@ -83,7 +83,7 @@ async function remove(id: string) {
         </span>
         <UiButton
           size="sm"
-          :disabled="store.sshHost?.hostId === h.id"
+          :disabled="ssh.host?.hostId === h.id"
           @click="connecting = h"
         >
           {{ tt('Connect') }}

@@ -22,7 +22,7 @@ import { liveOutbox, type OutboxEntry } from '~/lib/session/delivery'
 import { descendants } from '~/lib/session/tree'
 import { setObjectTicketSource } from '~/lib/session/objects'
 import { browserAgentToken, ConnectTransport, createTransport, type ModelInfo, type SessionTransport } from '~~/modules/rpc/runtime'
-import { readActiveHost, writeActiveHost, type ActiveSshHost, type SshApi } from '~/lib/ssh'
+import { useSshStore } from './ssh.store'
 import type { DeviceSettings, SessionPatch } from '~~/modules/rpc/runtime/types'
 import { allowedModes, nextMode } from '~/utils/composer'
 
@@ -100,10 +100,6 @@ function selectAcpOption(session: SessionState | undefined, field: 'currentModeI
 export const useSessionStore = defineStore('sessions', {
   state: () => ({
     transport: null as SessionTransport | null,
-    // SSH hosts always go through the local client; this window may be running on one of them (lib/ssh).
-    sshApi: null as SshApi | null,
-    sshHost: null as ActiveSshHost | null,
-    sshLost: false,
     ready: false,
     error: '',
     // The client stopped answering (network error, process gone); the desktop app reconnects on this.
@@ -183,17 +179,11 @@ export const useSessionStore = defineStore('sessions', {
         browserAgentToken(String(config.public.agentToken ?? ''))
       )
       this.transport = markRaw(local)
-      this.sshApi = markRaw(local.ssh())
-      // This window was on an SSH host: the tunnel is the local client's, so it outlives a reload.
+      const ssh = useSshStore()
+      ssh.attach(local.ssh())
       if (import.meta.client) {
-        const active = readActiveHost()
-        const live = active && (await this.sshApi.connections().catch(() => [])).find(c => c.hostId === active.hostId)
-        if (active && live) {
-          this.transport = markRaw(new ConnectTransport(live.url, live.token))
-          this.sshHost = active
-        } else if (active) {
-          writeActiveHost(null)
-        }
+        const live = await ssh.restore()
+        if (live) this.transport = markRaw(new ConnectTransport(live.url, live.token))
       }
       const tickets = this.transport
       setObjectTicketSource(() => tickets.createObjectTicket(), shallowRef(null))
@@ -224,34 +214,9 @@ export const useSessionStore = defineStore('sessions', {
       }
     },
 
-    // Moves this window onto a connected SSH host. It reloads, so nothing of this computer's sessions stays behind in it.
-    enterSshHost(host: ActiveSshHost) {
-      writeActiveHost(host)
-      window.location.reload()
-    },
-
-    // Back to this computer. The client on the host goes away with the connection; its sessions stay on its disk.
-    async leaveSshHost() {
-      const host = this.sshHost
-      writeActiveHost(null)
-      if (host) await this.sshApi?.disconnect(host.hostId).catch(() => {})
-      window.location.reload()
-    },
-
-    async checkSshConnection() {
-      const host = this.sshHost
-      if (!host || !this.sshApi) return
-      try {
-        this.sshLost = !(await this.sshApi.connections()).some(c => c.hostId === host.hostId)
-      } catch { /* the local client is what is gone; the rest of the app says so */ }
-    },
-
     async reconnectSshHost() {
-      const host = this.sshHost
-      if (!host || !this.sshApi) return
       try {
-        await this.sshApi.connect(host.hostId, window.location.origin, () => {})
-        window.location.reload()
+        await useSshStore().reconnect()
       } catch (e) {
         this.error = e instanceof Error ? e.message : String(e)
       }

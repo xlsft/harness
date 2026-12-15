@@ -9,7 +9,7 @@ import { CLOUD_HOST, hostLoadText, type HostView } from '~/lib/hosts/types'
 // remote: offers "Another machine…", a session started on one of the user's other machines (docs/design/chat.md).
 const props = defineProps<{ agentHosts?: HostView[], current?: string, remote?: boolean }>()
 const emit = defineEmits<{ close: [], pick: [hostId: string], remote: [] }>()
-const store = useSessionStore()
+const ssh = useSshStore()
 const query = ref('')
 const hosts = ref<SshHostVM[]>([])
 const connecting = ref<SshHostVM | null>(null)
@@ -22,10 +22,10 @@ const shownAgentHosts = computed(() => {
 const runners = computed(() => (props.agentHosts ?? []).filter(h => h.scope === 'cloud'))
 const cloudReason = computed(() => runners.value.some(h => !h.unavailableReason) ? '' : runners.value[0]?.unavailableReason ?? '')
 const showCloud = computed(() => runners.value.length > 0 && (!query.value.trim() || tt('Cloud').toLowerCase().includes(query.value.trim().toLowerCase())))
-const local = computed(() => !store.sshHost && !props.current)
+const local = computed(() => !ssh.host && !props.current)
 
 onMounted(async () => {
-  hosts.value = await store.sshApi?.list().catch(() => []) ?? []
+  hosts.value = await ssh.list().catch(() => [])
 })
 
 function openSettings() {
@@ -45,7 +45,7 @@ function startRemote() {
 
 function pickLocal() {
   emit('pick', '')
-  if (store.sshHost) store.leaveSshHost()
+  if (ssh.host) ssh.leave()
   else emit('close')
 }
 </script>
@@ -123,10 +123,10 @@ function pickLocal() {
     v-for="h in shown"
     :key="h.id"
     role="menuitemradio"
-    :checked="store.sshHost?.hostId === h.id"
-    :highlight="store.sshHost?.hostId === h.id"
+    :checked="ssh.host?.hostId === h.id"
+    :highlight="ssh.host?.hostId === h.id"
     icon="terminal"
-    @click="store.sshHost?.hostId === h.id ? emit('close') : connecting = h"
+    @click="ssh.host?.hostId === h.id ? emit('close') : connecting = h"
   >
     <span class="min-w-0 truncate">{{ h.name || h.destination }}</span>
   </UiMenuItem>
