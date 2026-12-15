@@ -267,22 +267,25 @@ const workspaceTabs = computed(() => tabs.value.map(item => ({
       >{{ frame.width }} × {{ frame.height }}</span>
     </div>
 
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 flex shrink-0 items-center gap-2 border-b border-line px-3 py-1.5 text-[12px] text-bad"
+      variant="error"
+      appearance="bar"
     >
-      <span class="min-w-0 flex-1 truncate">{{ error }}</span>
-      <UiButton @click="stopPhase === 'failed' ? stop() : start()">
-        {{ tt('Try again') }}
-      </UiButton>
-    </p>
-    <p
+      {{ error }}
+      <template #actions>
+        <UiButton @click="stopPhase === 'failed' ? stop() : start()">
+          {{ tt('Try again') }}
+        </UiButton>
+      </template>
+    </UiNotice>
+    <UiNotice
       v-else-if="link === 'reconnecting'"
-      class="m-0 shrink-0 border-b border-line px-3 py-1.5 text-[12px] text-warn"
+      variant="warning"
+      appearance="bar"
     >
       {{ tt('Reconnecting to the browser…') }}
-    </p>
+    </UiNotice>
 
     <div
       ref="stage"

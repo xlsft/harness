@@ -43,11 +43,13 @@ const statusText = (s: PreviewServerVM) => (s.status === 'exited' ? `exited ${s.
         class="shrink-0"
       >{{ statusText(s) }}</span>
       <span class="flex-1" />
-      <span
+      <UiNotice
         v-if="stops.get(s.id)?.error"
-        role="alert"
-        class="min-w-0 wrap-anywhere text-bad"
-      >{{ stops.get(s.id)?.error }}</span>
+        variant="error"
+        appearance="plain"
+      >
+        {{ stops.get(s.id)?.error }}
+      </UiNotice>
       <UiButton
         :aria-pressed="logsOf === s.id"
         @click="toggleLogs(s.id)"
@@ -74,13 +76,14 @@ const statusText = (s: PreviewServerVM) => (s.status === 'exited' ? `exited ${s.
         >
         {{ tt('Errors only') }}
       </label>
-      <p
+      <UiNotice
         v-if="failure"
-        role="alert"
-        class="m-0 px-3 pb-1 text-bad"
+        variant="error"
+        appearance="plain"
+        class="px-3 pb-1"
       >
         {{ failure }}
-      </p>
+      </UiNotice>
       <pre
         ref="output"
         class="m-0 max-h-[200px] overflow-auto px-3 pb-2 font-mono text-[11.5px] leading-[1.45] whitespace-pre-wrap text-strong"

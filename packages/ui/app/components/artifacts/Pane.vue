@@ -53,13 +53,13 @@ watch([() => props.session.meta.id, () => connection.version], () => {
     :controls="controls"
     :title="tt('Artifacts of this session')"
   >
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 px-3.5 py-2 text-[12px] text-bad"
+      variant="error"
+      appearance="bar"
     >
       {{ error }}
-    </p>
+    </UiNotice>
     <p
       v-else-if="loaded && !items.length"
       class="m-0 px-3.5 py-3 text-[12.5px] text-muted"

@@ -261,11 +261,13 @@ const workspaceTabs = computed(() => (ctl.value?.chats ?? []).map(chat => ({
       v-if="!remote"
       class="flex shrink-0 flex-col gap-1.5 px-3 pt-2.5 pb-3"
     >
-      <span
+      <UiNotice
         v-if="chat?.error || ctl?.error"
-        role="alert"
-        class="text-[11.5px] text-bad"
-      >{{ chat?.error || ctl?.error }}</span>
+        variant="error"
+        appearance="plain"
+      >
+        {{ chat?.error || ctl?.error }}
+      </UiNotice>
       <div
         class="border bg-surface"
         :class="inputText.trim() ? 'border-accent' : 'border-line-strong'"

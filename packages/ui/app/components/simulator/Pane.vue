@@ -222,13 +222,13 @@ onBeforeUnmount(() => clearTimeout(flushTimer))
         </UiButton>
       </template>
     </div>
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 border-b border-line px-3 py-1.5 text-[12px] text-bad"
+      variant="error"
+      appearance="bar"
     >
       {{ error }}
-    </p>
+    </UiNotice>
     <div class="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-3">
       <span
         v-if="unavailable"
