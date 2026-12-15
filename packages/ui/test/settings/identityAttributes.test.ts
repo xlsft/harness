@@ -3,8 +3,10 @@ import { mount } from '@vue/test-utils'
 import { computed } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import Attributes from '~/components/settings/identity/Attributes.vue'
+import SettingsIdentityField from '~/components/settings/identity/Field.vue'
 import { tt } from '~~/modules/locales/runtime'
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
+import UiTextarea from '~~/modules/ui/components/form/textarea/Textarea.vue'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -17,7 +19,7 @@ it.each([
   vi.stubGlobal('tt', tt)
   const wrapper = mount(Attributes, {
     props: { protocol, username: '', email: '', name: '', groups: '' },
-    global: { components: { UiInput }, stubs: { UiIcon: true } }
+    global: { components: { SettingsIdentityField, UiInput, UiTextarea }, stubs: { UiIcon: true } }
   })
   const inputs = wrapper.findAll('input')
   expect(inputs.map(input => input.attributes('placeholder'))).toEqual(placeholders)

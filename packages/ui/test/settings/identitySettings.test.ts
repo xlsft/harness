@@ -2,6 +2,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import SettingsIdentityField from '~/components/settings/identity/Field.vue'
 import Ldap from '~/components/settings/identity/Ldap.vue'
 import Provisioning from '~/components/settings/identity/Provisioning.vue'
 import Sso from '~/components/settings/identity/Sso.vue'
@@ -27,7 +28,7 @@ function setup(store: object, writable = true) {
   })) vi.stubGlobal(name, value)
   const global = {
     mocks: { tt },
-    components: { UiButton, UiInput, UiTextarea },
+    components: { SettingsIdentityField, UiButton, UiInput, UiTextarea },
     stubs: {
       UiSettingsSection: slot, UiSettingsRow: slot, UiNotice: slot, UiToggle: true, UiSelect: true,
       SettingsIdentityMappings: true, SettingsIdentityAttributes: true, UiIcon: true, SettingsSecret: true
@@ -96,7 +97,9 @@ it('blocks repeated token submissions and releases the lock on refusal', async (
 })
 
 it('opens the SSO editor after loading the provider list and policy together', async () => {
+  const testSso = vi.fn()
   const { global, load } = setup({
+    testSso,
     listSso: async () => [],
     getSsoSettings: async () => ({ requireSso: false, breakGlassLogins: ['root'] }),
     getMfaPolicy: async () => ({ required: false, roles: [], exemptSso: false })
@@ -106,7 +109,18 @@ it('opens the SSO editor after loading the provider list and policy together', a
   expect(load).toHaveBeenCalledOnce()
   expect(wrapper.get('textarea[aria-label="Break-glass logins"]').element).toMatchObject({ value: 'root' })
   await wrapper.findAll('button').find(button => button.text() === 'Add OIDC provider')!.trigger('click')
-  expect(wrapper.find('form[aria-label="OIDC provider"]').exists()).toBe(true)
+  const editor = wrapper.get('form[aria-label="OIDC provider"]')
+  const name = editor.get<HTMLInputElement>('input[aria-label="Name on the sign-in button"]')
+  expect(name.element.required).toBe(true)
+  await name.setValue('Example')
+  const secret = editor.get('input[type="password"]')
+  expect(secret.attributes('autocomplete')).toBe('new-password')
+  await secret.setValue('test-only')
+  await editor.get('textarea[aria-label="Allowed groups, one per line"]').setValue('Team A\nTeam B')
+  await editor.findAll('button').find(button => button.text() === 'Test')!.trigger('click')
+  expect(testSso).toHaveBeenCalledWith(expect.objectContaining({
+    name: 'Example', clientSecret: 'test-only', allowedGroups: ['Team A', 'Team B']
+  }))
 })
 
 it('preserves a rejected sign-in requirement draft and its error until a successful retry', async () => {

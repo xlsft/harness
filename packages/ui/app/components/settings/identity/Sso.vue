@@ -96,8 +96,6 @@ function toggleMfaRole(r: UserRole) {
   const roles = mfaPolicy.value.roles.includes(r) ? mfaPolicy.value.roles.filter(x => x !== r) : [...mfaPolicy.value.roles, r]
   saveMfa({ roles })
 }
-
-const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
 </script>
 
 <template>
@@ -171,16 +169,13 @@ const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
         @submit.prevent="save"
       >
         <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-          <label :class="label">{{ tt('Name on the sign-in button') }}
-            <UiInput
-              v-model="form.name"
-              required
-              :disabled="!writable"
-              :placeholder="tt('Corp SSO')"
-              size="regular"
-              class="w-full bg-default"
-            />
-          </label>
+          <SettingsIdentityField
+            v-model="form.name"
+            :label="tt('Name on the sign-in button')"
+            required
+            :disabled="!writable"
+            :placeholder="tt('Corp SSO')"
+          />
           <label class="flex items-center gap-2 self-end text-[12px] text-toned">
             <UiToggle
               v-model="form.enabled"
@@ -191,49 +186,37 @@ const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
         </div>
 
         <template v-if="form.protocol === 'oidc'">
-          <label :class="label">{{ tt('Issuer URL') }}
-            <UiInput
-              v-model="form.issuer"
-              :disabled="!writable"
-              placeholder="https://idp.example.com/realms/corp"
-              spellcheck="false"
-              size="regular"
-              class="w-full bg-default"
-            />
-          </label>
+          <SettingsIdentityField
+            v-model="form.issuer"
+            :label="tt('Issuer URL')"
+            :disabled="!writable"
+            placeholder="https://idp.example.com/realms/corp"
+            spellcheck="false"
+          />
           <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-            <label :class="label">{{ tt('Client ID') }}
-              <UiInput
-                v-model="form.clientId"
-                :disabled="!writable"
-                spellcheck="false"
-                autocomplete="off"
-                size="regular"
-                class="w-full bg-default"
-              />
-            </label>
-            <label :class="label">{{ tt('Client secret{0}', [form.clientSecretSet ? ' (set; empty keeps it)' : '']) }}
-              <UiInput
-                v-model="form.clientSecret"
-                type="password"
-                :disabled="!writable"
-                autocomplete="new-password"
-                :placeholder="form.clientSecretSet ? '••••••••' : tt('Empty for a public client')"
-                size="regular"
-                class="w-full bg-default"
-              />
-            </label>
-          </div>
-          <label :class="label">{{ tt('Extra scopes, besides openid, email and profile') }}
-            <UiInput
-              v-model="scopes"
+            <SettingsIdentityField
+              v-model="form.clientId"
+              :label="tt('Client ID')"
               :disabled="!writable"
-              placeholder="groups"
               spellcheck="false"
-              size="regular"
-              class="w-full bg-default"
+              autocomplete="off"
             />
-          </label>
+            <SettingsIdentityField
+              v-model="form.clientSecret"
+              :label="tt('Client secret{0}', [form.clientSecretSet ? ' (set; empty keeps it)' : ''])"
+              type="password"
+              :disabled="!writable"
+              autocomplete="new-password"
+              :placeholder="form.clientSecretSet ? '••••••••' : tt('Empty for a public client')"
+            />
+          </div>
+          <SettingsIdentityField
+            v-model="scopes"
+            :label="tt('Extra scopes, besides openid, email and profile')"
+            :disabled="!writable"
+            placeholder="groups"
+            spellcheck="false"
+          />
           <div
             v-if="form.redirectUri"
             class="flex items-center gap-2 text-[11.5px] text-muted"
@@ -250,35 +233,27 @@ const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
         </template>
 
         <template v-else>
-          <label :class="label">{{ tt('Identity provider\'s sign-in URL') }}
-            <UiInput
-              v-model="form.idpSsoUrl"
-              :disabled="!writable"
-              placeholder="https://idp.example.com/sso/saml"
-              spellcheck="false"
-              size="regular"
-              class="w-full bg-default"
-            />
-          </label>
-          <label :class="label">{{ tt('Identity provider\'s entity ID') }}
-            <UiInput
-              v-model="form.idpEntityId"
-              :disabled="!writable"
-              placeholder="https://idp.example.com/entity"
-              spellcheck="false"
-              size="regular"
-              class="w-full bg-default"
-            />
-          </label>
-          <label :class="label">{{ tt('Identity provider\'s signing certificate (PEM)') }}
-            <UiTextarea
-              v-model="form.idpCertificate"
-              :disabled="!writable"
-              placeholder="-----BEGIN CERTIFICATE-----"
-              spellcheck="false"
-              size="sm"
-            />
-          </label>
+          <SettingsIdentityField
+            v-model="form.idpSsoUrl"
+            :label="tt('Identity provider\'s sign-in URL')"
+            :disabled="!writable"
+            placeholder="https://idp.example.com/sso/saml"
+            spellcheck="false"
+          />
+          <SettingsIdentityField
+            v-model="form.idpEntityId"
+            :label="tt('Identity provider\'s entity ID')"
+            :disabled="!writable"
+            placeholder="https://idp.example.com/entity"
+            spellcheck="false"
+          />
+          <SettingsIdentityField
+            v-model="form.idpCertificate"
+            :label="tt('Identity provider\'s signing certificate (PEM)')"
+            multiline
+            :disabled="!writable"
+            placeholder="-----BEGIN CERTIFICATE-----"
+          />
           <dl
             v-if="form.samlAcsUrl"
             class="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[11.5px]"
@@ -315,23 +290,19 @@ const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
               :readonly="!writable"
             />
             <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-              <label :class="label">{{ tt('Allowed email domains, one per line') }}
-                <UiTextarea
-                  v-model="domains"
-                  :disabled="!writable"
-                  placeholder="corp.example.com"
-                  spellcheck="false"
-                  size="sm"
-                />
-              </label>
-              <label :class="label">{{ tt('Allowed groups, one per line') }}
-                <UiTextarea
-                  v-model="allowedGroups"
-                  :disabled="!writable"
-                  spellcheck="false"
-                  size="sm"
-                />
-              </label>
+              <SettingsIdentityField
+                v-model="domains"
+                :label="tt('Allowed email domains, one per line')"
+                multiline
+                :disabled="!writable"
+                placeholder="corp.example.com"
+              />
+              <SettingsIdentityField
+                v-model="allowedGroups"
+                :label="tt('Allowed groups, one per line')"
+                multiline
+                :disabled="!writable"
+              />
             </div>
             <label class="flex items-center gap-2 text-[12px] text-toned">
               <UiToggle

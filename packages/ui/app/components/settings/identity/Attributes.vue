@@ -27,21 +27,15 @@ const fields = computed(() => {
 
 <template>
   <div :class="protocol ? 'grid grid-cols-2 gap-3 max-sm:grid-cols-1' : 'flex w-[300px] gap-2 max-sm:w-full'">
-    <label
+    <SettingsIdentityField
       v-for="field in fields"
       :key="field.label"
-      :class="protocol ? 'flex flex-col gap-1 text-[11.5px] text-muted' : 'min-w-0 flex-1'"
-    >
-      <span v-if="protocol">{{ field.label }}</span>
-      <UiInput
-        v-model="field.model.value"
-        :aria-label="field.label"
-        :disabled="readonly"
-        :placeholder="field.placeholder"
-        spellcheck="false"
-        size="regular"
-        class="w-full bg-default"
-      />
-    </label>
+      v-model="field.model.value"
+      :label="field.label"
+      :compact="!protocol"
+      :disabled="readonly"
+      :placeholder="field.placeholder"
+      spellcheck="false"
+    />
   </div>
 </template>
