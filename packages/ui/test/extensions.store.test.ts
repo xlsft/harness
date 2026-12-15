@@ -49,6 +49,43 @@ describe('extension catalog', () => {
     expect(store.plugins).toBe(visible)
   })
 
+  it('shares a pending section page and permits a retry after both readers see a failure', async () => {
+    const store = useExtensionsStore()
+    const api = useSessionStore().transport!.extensions()
+    await store.load('connectors', '/first', { kind: ExtensionKind.CONNECTOR, refresh: true })
+    const delayed = Promise.withResolvers<DiscoverExtensionsResponse>()
+    const read = vi.spyOn(api, 'discover').mockReturnValueOnce(delayed.promise)
+    const readers = Promise.allSettled([store.loadMore('more', 'registry'), store.loadMore('more', 'registry')])
+    delayed.reject(new Error('registry unavailable'))
+    expect((await readers).map(result => result.status)).toEqual(['rejected', 'rejected'])
+    expect(read).toHaveBeenCalledOnce()
+    await store.loadMore('more', 'registry')
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(read.mock.calls[1]![0].refresh).toBeUndefined()
+    expect(store.discover?.sections.find(section => section.key === 'registry')?.nextCursor).toBe('')
+  })
+
+  it('keeps the new folder page pending when the previous folder finishes first', async () => {
+    const store = useExtensionsStore()
+    const api = useSessionStore().transport!.extensions()
+    const query = { kind: ExtensionKind.CONNECTOR }
+    const page = await api.discover({ ...query, cursor: 'more' })
+    await store.load('connectors', '/first', query)
+    const previous = Promise.withResolvers<DiscoverExtensionsResponse>()
+    const current = Promise.withResolvers<DiscoverExtensionsResponse>()
+    const read = vi.spyOn(api, 'discover').mockReturnValueOnce(previous.promise)
+    const stale = store.loadMore('more', 'registry')
+    await store.load('connectors', '/second', query)
+    read.mockReturnValueOnce(current.promise)
+    const pending = store.loadMore('more', 'registry')
+    previous.resolve(page)
+    await stale
+    const joined = store.loadMore('more', 'registry')
+    current.resolve(page)
+    await Promise.all([pending, joined])
+    expect(read.mock.calls.map(([request]) => request.cwd)).toEqual(['/first', '/second', '/second'])
+  })
+
   it('does not append a delayed section to another folder', async () => {
     const store = useExtensionsStore()
     const api = useSessionStore().transport!.extensions()

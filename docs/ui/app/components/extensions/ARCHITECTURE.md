@@ -53,3 +53,9 @@ Reloading a document, stopping navigation or closing the panel retires its pendi
 ## Installation from discovery
 
 The catalog and detail panel call `installListing` on the [extensions store](../../../../../packages/ui/app/stores/extensions.store.ts) with the selected project. The store combines the plugin returned by installation with publisher, licensing and category data from the listing. The approval sheet receives that result directly. Approval remains a separate action. The source form, catalog and plugin menu use [resolveInstallNotice](../../../../../packages/ui/app/lib/extensions/view.ts) for installation feedback.
+
+## Discovery pagination
+
+The [extensions store](../../../../../packages/ui/app/stores/extensions.store.ts) accepts the latest catalog response. Starting another load invalidates the previous cursors immediately, even while the old cards are still on screen. Clearing the store also removes the visible cards.
+
+[Discovery](../../../../../packages/ui/app/lib/extensions/discovery.ts) pairs the accepted response with its folder and filters. A page request consumes the cursor of a specific section. Readers of that section share a pending request and its failure. A retry starts a fresh read. Other sections can finish independently. The first page's explicit refresh flag does not carry over. Only the original query and section can accept an append. [Catalog tests](../../../../../packages/ui/test/extensions.store.test.ts) exercise concurrent readers, retry and identical cursor strings across folders.

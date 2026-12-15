@@ -4,7 +4,8 @@ import { useEnvironmentStore } from '~/stores/environment.store'
 import { bindOperations } from '~/lib/operations'
 import { useSessionClient } from '~/lib/session/client'
 import { computed, shallowRef, watch } from 'vue'
-import type { DiscoverExtensionsResponse, DiscoverItem, DiscoverQuery, ExtensionPluginVM, ExtensionPluginsVM, ExtensionsApi, ExtensionType, ListExtensionConnectorsResponse, ListExtensionSkillsResponse } from '~/lib/extensions/types'
+import { createDiscovery } from '~/lib/extensions/discovery'
+import type { DiscoverItem, DiscoverQuery, ExtensionPluginVM, ExtensionPluginsVM, ExtensionsApi, ExtensionType, ListExtensionConnectorsResponse, ListExtensionSkillsResponse } from '~/lib/extensions/types'
 import { contentsFromProto } from '~/lib/plugins/connect'
 import type { PluginsApi } from '~/lib/plugins/types'
 import type { McpApi } from '~/lib/mcp/types'
@@ -13,11 +14,11 @@ import type { McpApi } from '~/lib/mcp/types'
 export const useExtensionsStore = defineStore('extensions', () => {
   const { session, client, connected } = useSessionClient()
   const environment = useEnvironmentStore()
-  const state: { version: number, query?: DiscoverQuery } = { version: 0 }
+  let revision = 0
   const skills = shallowRef<ListExtensionSkillsResponse>()
   const plugins = shallowRef<ExtensionPluginsVM>()
   const connectors = shallowRef<ListExtensionConnectorsResponse>()
-  const discover = shallowRef<DiscoverExtensionsResponse>()
+  const discovery = createDiscovery(query => client().extensions().discover(query))
   const cwd = computed<string>(() => session.current?.meta.noFolder ? '' : session.current?.meta.cwd ?? '')
 
   const methods = {
@@ -31,54 +32,36 @@ export const useExtensionsStore = defineStore('extensions', () => {
     listUi: (id: string) => client().plugins().listUi(id),
     listSlashCommands: (target: SlashTarget) => client().listSlashCommands(target),
     clear() {
-      state.version++
-      state.query = undefined
+      revision++
+      discovery.invalidate({ clear: true })
       skills.value = undefined
       plugins.value = undefined
       connectors.value = undefined
-      discover.value = undefined
     },
     async load(type: ExtensionType, folder: string, query?: DiscoverQuery) {
-      const version = ++state.version
-      state.query = undefined
+      const version = ++revision
+      discovery.invalidate()
       const api = client().extensions()
       if (query) {
-        const result = await api.discover({ ...query, cwd: folder })
-        if (version !== state.version) return
-        state.query = { ...query, refresh: undefined, cwd: folder }
-        discover.value = result
+        const request = { ...query, cwd: folder }
+        const result = await api.discover(request)
+        if (version === revision) discovery.publish(request, result)
         return
       }
       if (type === 'skills') {
         const result = await api.skills(folder)
-        if (version === state.version) skills.value = result
+        if (version === revision) skills.value = result
         return
       }
       if (type === 'plugins') {
         const result = await api.plugins(folder)
-        if (version === state.version) plugins.value = result
+        if (version === revision) plugins.value = result
         return
       }
       const result = await api.connectors(folder)
-      if (version === state.version) connectors.value = result
+      if (version === revision) connectors.value = result
     },
-    async loadMore(cursor: string, key: string) {
-      if (!state.query) return
-      const query = { ...state.query, section: key, cursor }
-      const version = state.version
-      const section = discover.value?.sections.find(item => item.key === query.section)
-      if (!section || !query.cursor || section.nextCursor !== query.cursor) return
-      const result = await client().extensions().discover(query)
-      if (version !== state.version || !discover.value?.sections.includes(section)) return
-      const next = result.sections.find(item => item.key === query.section)
-      const items = [...section.items, ...(next?.items ?? [])]
-      discover.value = {
-        ...discover.value,
-        sections: discover.value.sections.map(item => item === section
-          ? { ...item, items, nextCursor: next?.nextCursor ?? '', total: items.length }
-          : item)
-      }
-    },
+    loadMore: discovery.loadMore,
     async listFolders() {
       return (await environment.listRecentFolders()).map(folder => folder.path)
     },
@@ -126,7 +109,7 @@ export const useExtensionsStore = defineStore('extensions', () => {
     skills: skills as Readonly<typeof skills>,
     plugins: plugins as Readonly<typeof plugins>,
     connectors: connectors as Readonly<typeof connectors>,
-    discover: discover as Readonly<typeof discover>,
+    discover: discovery.results,
     ...methods
   }
 })
