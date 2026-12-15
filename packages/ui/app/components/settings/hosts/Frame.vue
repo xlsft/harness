@@ -222,19 +222,21 @@ const liveStates: HostWorkView['state'][] = ['queued', 'preparing', 'running']
               />{{ tt('Add') }}
             </UiButton>
           </div>
-          <div
+          <SettingsHostsRegistration
             v-if="adding"
-            class="flex flex-col gap-2 border-t border-default py-3 pr-3 pl-[52px] text-[12px]"
+            v-model:name="draft.name"
+            v-model:max-sessions="draft.maxSessions"
+            class="border-t border-default py-3 pr-3 pl-[52px] text-[12px]"
+            placeholder="build-box"
+            :limit-label="tt('Sessions at once')"
+            :disabled="draft.team && !draft.groupId"
+            @add="addMachine"
+            @close="adding = false"
           >
-            <label class="flex flex-col gap-1 text-muted">
-              {{ tt('Name') }}
-              <UiInput
-                v-model="draft.name"
-                size="regular"
-                placeholder="build-box"
-              />
-            </label>
-            <template v-if="canWrite">
+            <template
+              v-if="canWrite"
+              #audience
+            >
               <span class="flex items-center gap-1.5 text-muted">
                 <UiToggle
                   v-model="draft.team"
@@ -265,33 +267,7 @@ const liveStates: HostWorkView['state'][] = ['queued', 'preparing', 'running']
                 </label>
               </template>
             </template>
-            <label class="flex items-center gap-1.5 text-muted">
-              {{ tt('Sessions at once') }}
-              <UiInput
-                v-model="draft.maxSessions"
-                type="number"
-                min="1"
-                size="regular"
-                class="w-16"
-              />
-            </label>
-            <div class="flex gap-2">
-              <UiButton
-                variant="primary"
-                size="sm"
-                :disabled="!draft.name.trim() || (draft.team && !draft.groupId)"
-                @click="addMachine"
-              >
-                {{ tt('Add machine') }}
-              </UiButton>
-              <UiButton
-                size="sm"
-                @click="adding = false"
-              >
-                {{ tt('Close') }}
-              </UiButton>
-            </div>
-          </div>
+          </SettingsHostsRegistration>
         </div>
       </div>
     </section>

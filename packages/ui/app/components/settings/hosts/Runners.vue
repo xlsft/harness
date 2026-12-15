@@ -208,53 +208,29 @@ const live = (c: CloudSessionView) => c.state === 'starting' || c.state === 'run
       {{ tt('No machines for cloud sessions yet.') }}
     </p>
 
-    <div
+    <SettingsHostsRegistration
       v-if="adding"
-      class="flex flex-col gap-2 border border-line p-3"
+      v-model:name="draft.name"
+      v-model:max-sessions="draft.maxSessions"
+      class="border border-line p-3"
+      placeholder="runner-1"
+      :limit-label="tt('Containers at once')"
+      @add="addMachine"
+      @close="adding = false"
     >
-      <label class="flex flex-col gap-1 text-muted">
-        {{ tt('Name') }}
-        <UiInput
-          v-model="draft.name"
-          size="regular"
-          placeholder="runner-1"
-        />
-      </label>
-      <label class="flex flex-col gap-1 text-muted">
-        {{ tt('For') }}
-        <UiSelect
-          v-model="draft.groupId"
-          :options="audiences"
-        />
-      </label>
-      <label class="flex items-center gap-1.5 text-muted">
-        {{ tt('Containers at once') }}
-        <UiInput
-          v-model="draft.maxSessions"
-          type="number"
-          min="1"
-          size="regular"
-          class="w-16"
-        />
-      </label>
-      <SettingsHostsConfig v-model="newConfig" />
-      <div class="flex gap-2">
-        <UiButton
-          variant="primary"
-          size="sm"
-          :disabled="!draft.name.trim()"
-          @click="addMachine"
-        >
-          {{ tt('Add machine') }}
-        </UiButton>
-        <UiButton
-          size="sm"
-          @click="adding = false"
-        >
-          {{ tt('Close') }}
-        </UiButton>
-      </div>
-    </div>
+      <template #audience>
+        <label class="flex flex-col gap-1 text-muted">
+          {{ tt('For') }}
+          <UiSelect
+            v-model="draft.groupId"
+            :options="audiences"
+          />
+        </label>
+      </template>
+      <template #config>
+        <SettingsHostsConfig v-model="newConfig" />
+      </template>
+    </SettingsHostsRegistration>
     <div v-else-if="canWrite">
       <UiButton
         size="sm"
