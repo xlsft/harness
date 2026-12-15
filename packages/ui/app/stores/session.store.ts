@@ -13,7 +13,8 @@ import { createSessionState, sessionMeta, settleTurn } from '~/lib/session/reduc
 import type { SessionState } from '~/lib/session/types'
 import { connectionActions, createConnectionState } from '~/lib/session/connection'
 import { historyActions } from '~/lib/session/history'
-import type { DeviceSettings, SessionPatch } from '~~/modules/rpc/runtime/types'
+import { createDevicePreferenceState, devicePreferenceActions } from '~/lib/session/preferences'
+import type { SessionPatch } from '~~/modules/rpc/runtime/types'
 import { requestActions } from '~/lib/session/requests'
 import { sessionOptions } from '~/lib/session/options'
 
@@ -39,9 +40,7 @@ export const useSessionStore = defineStore('sessions', {
     sessions: {} as Record<string, SessionState>,
     currentId: '',
     ...createOutboxState(),
-    // This device's preferences as the client has them (deviceSettingsLoaded: it answered once).
-    deviceSettings: { theme: '', notifications: true, imageModel: '', allowRemoteStarts: false } as DeviceSettings,
-    deviceSettingsLoaded: false,
+    ...createDevicePreferenceState(),
     // Remote sessions the user chose to drive from here ("Continue via remote control"): the composer replaces
     // the "Running on <device>" notice while the session stays remote-controllable.
     remoteControl: {} as Record<string, boolean>,
@@ -236,16 +235,7 @@ export const useSessionStore = defineStore('sessions', {
       await this.transport?.setAutoContinue(id, on)
     },
 
-    async refreshDeviceSettings() {
-      if (!this.transport) return
-      this.deviceSettings = await this.transport.getDeviceSettings()
-      this.deviceSettingsLoaded = true
-    },
-
-    async updateDeviceSettings(patch: Partial<DeviceSettings>) {
-      this.deviceSettings = { ...this.deviceSettings, ...patch }
-      if (this.transport) this.deviceSettings = await this.transport.updateDeviceSettings(patch)
-    },
+    ...devicePreferenceActions,
 
     // The client decides: the switch shows what SessionInfo.keep_awake says.
     async setKeepAwake(id: string, enabled: boolean) {
