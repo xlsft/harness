@@ -67,3 +67,7 @@ A change to the mention token or its source retires the previous lookup and clea
 [useComposerSuggestions](../../../../../packages/ui/app/composables/composer/useComposerSuggestions.ts) detects the trailing token, matches commands, loads mentions and owns selection and completion. Keyboard and pointer choices share the same insertion path. Box owns the textarea, mode changes, submission and native event handling.
 
 During IME composition the textarea leaves key presses to the input method before checking shortcuts. Confirming or dismissing a candidate cannot apply a suggestion or send the draft.
+
+## Annotating an attachment
+
+[AttachmentPreview](../../../../../packages/ui/app/components/composer/AttachmentPreview.vue) owns the modal, tool menu, dismissal and notifications. [useAttachmentEditor](../../../../../packages/ui/app/composables/composer/useAttachmentEditor.ts) observes the stage and translates pointer positions to image pixels. Strokes, shapes and text share one commit path. Only committed shapes enter undo history and export. The preview and export share a painter. The encoded type determines the replacement filename. The composer owns file replacement and thumbnail URLs. [Editor tests](../../../../../packages/ui/test/attachmentEditor.test.ts) cover this boundary.
