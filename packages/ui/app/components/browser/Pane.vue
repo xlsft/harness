@@ -143,26 +143,22 @@ const workspaceTabs = computed<BrowserTab[]>(() => tabs.value.map<BrowserTab>(it
         :disabled="!state"
         @click="navigation.reload"
       />
-      <label class="flex h-[30px] min-w-0 flex-1 items-center gap-2 border border-line bg-surface px-2.5 focus-within:border-accent">
-        <UiIcon
-          name="globe"
-          :size="13"
-          class="text-muted"
-        />
+      <label class="min-w-0 flex-1">
         <span class="sr-only">{{ tt('Address') }}</span>
-        <input
+        <UiInput
           v-model="address"
-          type="text"
+          icon="globe"
+          size="regular"
+          class="w-full bg-surface"
           spellcheck="false"
           autocapitalize="off"
           autocorrect="off"
           :placeholder="tt('Type a URL')"
-          class="min-w-0 flex-1 truncate bg-transparent text-[12.5px] text-strong outline-none placeholder:text-muted"
           :disabled="!state"
           @focus="editing = true"
           @blur="editing = false"
           @keydown.enter="go"
-        >
+        />
       </label>
       <UiIconButton
         :size="30"

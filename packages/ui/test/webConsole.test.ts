@@ -5,6 +5,7 @@ import WebConsole from '~/components/web/Console.vue'
 import { tt } from '~~/modules/locales/runtime'
 import { AGENT_URL_STORAGE_KEY } from '~~/modules/platform/endpoint'
 import { AGENT_TOKEN_STORAGE_KEY } from '~~/modules/rpc/runtime/token'
+import UiInput from '../modules/ui/components/form/input/Input.vue'
 
 const connectWeb = vi.fn()
 const load = vi.fn()
@@ -14,8 +15,10 @@ function openConsole() {
   return mount(WebConsole, {
     global: {
       mocks: { tt },
+      components: { UiInput },
       stubs: {
         UiWordmark: true,
+        UiIcon: true,
         UiLoader: { template: '<progress />' },
         UiButton: { template: '<button><slot /></button>' },
         SettingsPage: { props: { serverOnly: Boolean }, template: '<div v-if="serverOnly">Server settings</div>' }
@@ -77,6 +80,8 @@ it('offers tab-local client setup when no session is available', async () => {
   expect(wrapper.get('a').attributes('href')).toBe('/device?return=/')
   expect(wrapper.text()).not.toContain('Server settings')
   const address = wrapper.get('input:not([type=password])')
+  expect(address.element).toMatchObject({ required: true, autocomplete: 'off' })
+  expect(wrapper.get('input[type=password]').element).toMatchObject({ required: true, autocomplete: 'off' })
   await address.setValue('http://')
   expect(wrapper.get('code').text()).toContain('127.0.0.1:7801')
   await address.setValue(' http://localhost:7890/ ')

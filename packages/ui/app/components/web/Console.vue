@@ -3,8 +3,6 @@ import { useWebConsole } from '~/composables/platform/useWebConsole'
 
 const props = defineProps<{ error?: string }>()
 const { state, form, command, signInPath, signOut, connect } = useWebConsole()
-
-const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent'
 </script>
 
 <template>
@@ -53,22 +51,22 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
             @submit.prevent="connect"
           >
             <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Client address') }}
-              <input
+              <UiInput
                 v-model="form.url"
                 required
                 spellcheck="false"
                 autocomplete="off"
-                :class="input"
-              >
+                size="regular"
+              />
             </label>
             <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Token (it prints it at start)') }}
-              <input
+              <UiInput
                 v-model="form.token"
                 type="password"
                 required
                 autocomplete="off"
-                :class="input"
-              >
+                size="regular"
+              />
             </label>
             <UiButton
               size="md"

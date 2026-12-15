@@ -12,6 +12,8 @@ Use a primitive for an interaction that can be demonstrated with example data in
 
 Reuse [form controls](../../../../packages/ui/modules/ui/components/form) for field interaction and [layout components](../../../../packages/ui/modules/ui/components/layout) for alignment. A provider row that knows about OAuth and borrowed credentials belongs in [connection settings](../../app/components/settings/connections/ARCHITECTURE.md).
 
+[Browser address](../../../../packages/ui/app/components/browser/Pane.vue) and [client sign-in](../../../../packages/ui/app/components/web/Console.vue) use the regular [UiInput](../../../../packages/ui/modules/ui/components/form/input/Input.vue). The kit draws the icon and focus border and forwards native attributes and events to the input. Browser navigation owns address editing and Enter. Client sign-in owns the required address and password fields. Check both with `pnpm exec vitest run test/browserPane.test.ts test/webConsole.test.ts`.
+
 ## Extending the kit
 
 1. Check the closest primitive and its stories. Add a slot for content supplied by the caller or a variant for a shared presentation choice.
