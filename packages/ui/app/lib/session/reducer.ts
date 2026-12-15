@@ -875,7 +875,8 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
       // conversation now ends before that message); the marker stays.
       const m = e.value.mode
       if (m === RewindRequest_Mode.CODE_AND_CONVERSATION || m === RewindRequest_Mode.CONVERSATION) {
-        transcriptItems.rewind(s, e.value.checkpointId)
+        const removed = transcriptItems.rewind(s, e.value.checkpointId)
+        assistantMessages.discard(s, removed)
       }
       transcriptItems.append(s, { kind: 'rewound', id: 'r' + seq, filesRestored: e.value.filesRestored, filesSkipped: e.value.filesSkipped })
       break

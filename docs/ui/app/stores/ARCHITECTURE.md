@@ -163,3 +163,5 @@ The reducer decides when a conversation rewind applies and when an abandoned rep
 [Assistant messages](../../../../packages/ui/app/lib/session/transcript/assistant.ts) merge ephemeral deltas and durable snapshots on the same indexed row. Tool-only messages retain grouping metadata without inserting an empty row. The reducer owns event order, turn status and token accounting.
 
 The next visible block closes a thinking interval. The final snapshot carries each measured interval by its original content index. A zero duration stays zero. Missing intervals remain unknown.
+
+On conversation rewind the transcript returns the removed suffix. Assistant messages clear timers and tool ownership for discarded groups. A surviving assistant or tool row keeps its group intact even when other calls fall beyond the checkpoint.

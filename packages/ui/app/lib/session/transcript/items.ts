@@ -46,12 +46,13 @@ export const transcriptItems = {
     reindex(state)
   },
 
-  /** Drop the checkpoint prompt and its suffix if the prompt is in this transcript. */
+  /** Return the discarded prompt and suffix, or no rows for an unknown checkpoint. */
   rewind(state: Transcript, checkpointId: string) {
     const position = state.index[key('user', checkpointId)]
-    if (position === undefined) return
-    state.items.splice(position)
+    if (position === undefined) return []
+    const removed = state.items.splice(position)
     reindex(state)
+    return removed
   },
 
   /** Discard streaming replies left without a final message after cancellation. */

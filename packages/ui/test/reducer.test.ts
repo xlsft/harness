@@ -16,6 +16,31 @@ function setup() {
 }
 
 describe('checkpoint replay', () => {
+  it('forgets discarded tool groups and thinking timers while preserving earlier groups', () => {
+    const { b, s } = setup()
+    const call = (id: string) => ({ toolUse: { id, name: 'Read', input: {} } })
+    b.user('first', 'Keep')
+    b.assistant('kept', 'model', [call('one'), call('two')])
+    b.toolStarted('one', 'Read', {}, 'one')
+    b.user('second', 'Checkpoint')
+    b.toolStarted('two', 'Read', {}, 'two')
+    b.assistant('visible', 'model', [{ text: 'Inspect' }, call('three')])
+    b.assistant('hidden', 'model', [call('four'), call('five')])
+    b.toolStarted('four', 'Read', {}, 'four')
+    b.delta('partial', 0, 'thinking', 'Plan')
+    b.rewound('second', RewindRequest_Mode.CONVERSATION)
+    reduceAll(s, b.events)
+    expect(s.thinkingStartedAt).toEqual({})
+    expect(s.toolOwners).toEqual({
+      one: { messageId: 'kept', count: 2 },
+      two: { messageId: 'kept', count: 2 }
+    })
+    reduce(s, b.toolStarted('two', 'Read', {}, 'two'))
+    expect(s.items.at(-1)).toMatchObject({ messageId: 'kept', grouped: true })
+    reduce(s, b.toolStarted('four', 'Read', {}, 'four'))
+    expect(s.items.at(-1)).toMatchObject({ messageId: '', grouped: false })
+  })
+
   it.each([
     [RewindRequest_Mode.CODE, ['user', 'user', 'rewound']],
     [RewindRequest_Mode.CONVERSATION, ['user', 'rewound']],

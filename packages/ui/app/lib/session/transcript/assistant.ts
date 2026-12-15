@@ -1,5 +1,5 @@
 import type { AssistantDelta, AssistantMessage } from '~/gen/harness/agent/v1/agent_pb'
-import type { AssistantItem, SessionState } from '../types'
+import type { AssistantItem, SessionState, TranscriptItem } from '../types'
 import { transcriptItems } from './items'
 
 type Transcript = Pick<SessionState, 'items' | 'index' | 'thinkingStartedAt' | 'toolOwners' | 'turnModel'>
@@ -9,6 +9,11 @@ function stopThinking(state: Transcript, messageId: string) {
   const { [messageId]: started, ...remaining } = state.thinkingStartedAt
   state.thinkingStartedAt = remaining
   return started
+}
+
+function assistantId(row: TranscriptItem) {
+  if (row.kind === 'assistant') return row.id
+  if (row.kind === 'tool' && row.messageId) return row.messageId
 }
 
 /** Project ephemeral fragments and complete assistant messages onto the same indexed rows. */
@@ -65,6 +70,19 @@ export const assistantMessages = {
     const snapshot: AssistantItem = { kind: 'assistant', id: messageId, model, blocks, streaming: false, toolUseIds }
     if (existing) Object.assign(existing, snapshot)
     else transcriptItems.append(state, snapshot)
+  },
+
+  /**
+   * @param state Transcript after a conversation rewind.
+   * @param removed Discarded rows, including calls that represent a tool-only message.
+   */
+  discard(state: Transcript, removed: TranscriptItem[]) {
+    if (!removed.length) return
+    const discarded = new Set(removed.map(assistantId))
+    // A group can straddle the checkpoint when one call starts later than its siblings.
+    for (const row of state.items) discarded.delete(assistantId(row))
+    state.toolOwners = Object.fromEntries(Object.entries(state.toolOwners).filter(([, owner]) => !discarded.has(owner.messageId)))
+    state.thinkingStartedAt = Object.fromEntries(Object.entries(state.thinkingStartedAt).filter(([id]) => !discarded.has(id)))
   },
 
   /**
