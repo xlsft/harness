@@ -1,28 +1,10 @@
-// The session panel: packages/ui in a webview. Its messages are lib/ide.ts on the UI's side.
+// The session panel: packages/ui in a webview. Its messages are modules/platform/ide.ts on the UI's side.
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import * as vscode from 'vscode'
 import type { Endpoint } from '../client/locate.ts'
 import { renderPage } from './html.ts'
-
-export type ToPage
-  = | { type: 'add-context', path: string, lineStart: number, lineEnd: number }
-    | { type: 'add-text', text: string }
-    | { type: 'new-session', folder: string }
-    | { type: 'interrupt' }
-    | { type: 'focus-composer' }
-    | { type: 'theme', kind: 'light' | 'dark' }
-    | { type: 'probe' }
-
-export type FromPage
-  = | { type: 'ready', connected: boolean, error: string }
-    | { type: 'session', id: string, cwd: string }
-    | { type: 'open-file', path: string, line: number, endLine: number }
-    | { type: 'open-diff', sessionId: string, path: string }
-    | { type: 'connection-lost' }
-    | { type: 'context-added', mention: string }
-    | { type: 'probe-result', text: string, elements: number }
-    | { type: 'blocked', directive: string, uri: string }
+import { isPageMessage, type FromPage, type ToPage } from './messages.ts'
 
 export interface PanelHost {
   extensionUri: vscode.Uri
@@ -45,6 +27,7 @@ function escapeHtml(s: string): string {
 export class SessionPanel implements vscode.Disposable {
   private panel: vscode.WebviewPanel | undefined
   private ready = false
+  private revision = 0
   private queue: ToPage[] = []
   private readonly host: PanelHost
   private readonly themeSub: vscode.Disposable
@@ -77,7 +60,8 @@ export class SessionPanel implements vscode.Disposable {
       this.panel = undefined
       this.ready = false
     })
-    panel.webview.onDidReceiveMessage((m: FromPage) => {
+    panel.webview.onDidReceiveMessage((m: unknown) => {
+      if (panel !== this.panel || !isPageMessage(m)) return
       if (m.type === 'ready') {
         this.ready = true
         for (const queued of this.queue.splice(0)) void panel.webview.postMessage(queued)
@@ -95,6 +79,7 @@ export class SessionPanel implements vscode.Disposable {
   }
 
   private async render(panel: vscode.WebviewPanel, ui: vscode.Uri) {
+    const request = ++this.revision
     const index = vscode.Uri.joinPath(ui, 'index.html')
     if (!existsSync(index.fsPath)) {
       panel.webview.html = this.message('The UI is missing from this build. Run <code>node scripts/build.mjs --ui</code> in packages/vscode.')
@@ -104,10 +89,12 @@ export class SessionPanel implements vscode.Disposable {
     try {
       ep = await this.host.endpoint()
     } catch (err) {
+      if (request !== this.revision || panel !== this.panel) return
       panel.webview.html = this.message(escapeHtml(err instanceof Error ? err.message : String(err)))
       this.host.onNoClient(err)
       return
     }
+    if (request !== this.revision || panel !== this.panel) return
     // The client may be on the other side of a port forward (remote development).
     const port = Number(new URL(ep.url).port)
     panel.webview.options = { ...panel.webview.options, portMapping: [{ webviewPort: port, extensionHostPort: port }] }

@@ -12,7 +12,8 @@ import { getDiagnostics } from './editor/diagnostics.ts'
 import { DiffController } from './editor/diff.ts'
 import { ReviewController } from './editor/review.ts'
 import { formatCommand, TerminalWatcher } from './editor/terminal.ts'
-import { SessionPanel, type FromPage } from './panel/panel.ts'
+import { SessionPanel } from './panel/panel.ts'
+import type { FromPage } from './panel/messages.ts'
 import type { BridgeHandlers, ReadBufferResponse } from './protocol.ts'
 
 /** What the extension gives back: the extension tests read it. */
