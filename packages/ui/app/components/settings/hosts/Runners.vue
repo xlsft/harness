@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
+import { useSettingsAction } from '~/composables/useSettingsAction'
 import { useCopyText } from '~/composables/useCopyText'
 // Settings > Hosts > Cloud runners (docs/design/cloud-sessions.md): runner nodes that start a container per session. Admins
 // add them and set their image, runtime, limits and timeouts; everyone sees the runners there for them and their own cloud
@@ -16,7 +16,7 @@ const toast = useToast()
 
 const canWrite = computed(() => access.can('hosts.write'))
 const canAll = computed(() => access.can('hosts.read'))
-const error = ref('')
+const { error, run } = useSettingsAction()
 const token = ref('')
 const adding = ref(false)
 const confirming = ref('')
@@ -31,17 +31,6 @@ const newConfig = reactive<RunnerConfigForm>(runnerForm(null))
 watch(() => props.runners, (rs) => {
   for (const r of rs) if (!forms[r.id]) forms[r.id] = runnerForm(r.cloud)
 }, { immediate: true })
-
-async function run(fn: () => Promise<unknown>) {
-  try {
-    await fn()
-    error.value = ''
-    return true
-  } catch (e) {
-    error.value = errorText(e)
-    return false
-  }
-}
 
 async function loadSessions() {
   await run(async () => {

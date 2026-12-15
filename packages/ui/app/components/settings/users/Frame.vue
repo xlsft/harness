@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useCopyText } from '~/composables/useCopyText'
-import { errorText } from '~/lib/error'
+import { useSettingsAction } from '~/composables/useSettingsAction'
 
 // Settings > Users (admins): the server's accounts. Search, add a user (password, generated once, or a
 // directory user), and per user: role, reset password, disable / enable, delete, their devices and web
@@ -35,20 +35,9 @@ const canWriteQuotas = computed(() => access.can('quotas.write'))
 const users = ref<UserView[]>([])
 const query = ref('')
 const loading = ref(true)
-const error = ref('')
+const { error, run } = useSettingsAction()
 // A password shown once after it was generated: for whom and the value.
 const revealed = ref<{ email: string, password: string } | null>(null)
-
-async function run(fn: () => Promise<unknown>) {
-  try {
-    await fn()
-    error.value = ''
-    return true
-  } catch (e) {
-    error.value = errorText(e)
-    return false
-  }
-}
 
 async function load() {
   await run(async () => {

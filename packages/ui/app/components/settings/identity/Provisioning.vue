@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useCopyText } from '~/composables/useCopyText'
-import { errorText } from '~/lib/error'
+import { useSettingsAction } from '~/composables/useSettingsAction'
 
 // Settings > Provisioning: SCIM 2.0, for an identity provider to create, update and remove users and groups. The base URL and
 // tokens to give it (a token shows once), and which groups give which role.
@@ -15,19 +15,8 @@ const state = ref<ScimState | null>(null)
 const mappings = ref<RoleMapping[]>([])
 const name = ref('')
 const revealed = ref<{ name: string, value: string } | null>(null)
-const error = ref('')
+const { error, run } = useSettingsAction()
 const confirming = ref('')
-
-async function run(fn: () => Promise<unknown>) {
-  try {
-    await fn()
-    error.value = ''
-    return true
-  } catch (e) {
-    error.value = errorText(e)
-    return false
-  }
-}
 
 async function load() {
   await run(async () => {

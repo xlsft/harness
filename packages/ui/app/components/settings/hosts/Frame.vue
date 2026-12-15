@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useCopyText } from '~/composables/useCopyText'
-import { errorText } from '~/lib/error'
+import { useSettingsAction } from '~/composables/useSettingsAction'
 
 // Settings > Hosts: always-on hosts (docs/design/hosts.md). Everyone sees and registers their own; roles that read hosts see
 // all of them with load and workers, and admins register team hosts and set their limits. The server decides all of it.
@@ -18,7 +18,7 @@ const hosts = computed(() => all.value.filter(h => h.scope !== 'cloud'))
 const runners = computed(() => all.value.filter(h => h.scope === 'cloud'))
 const work = ref<HostWorkView[]>([])
 const groups = ref<GroupView[]>([])
-const error = ref('')
+const { error, run } = useSettingsAction()
 const adding = ref(false)
 const token = ref('')
 const confirming = ref('')
@@ -26,17 +26,6 @@ const draft = reactive({ name: '', team: false, groupId: '', maxSessions: '4', m
 
 const canAll = computed(() => access.can('hosts.read'))
 const canWrite = computed(() => access.can('hosts.write'))
-
-async function run(fn: () => Promise<unknown>) {
-  try {
-    await fn()
-    error.value = ''
-    return true
-  } catch (e) {
-    error.value = errorText(e)
-    return false
-  }
-}
 
 async function load() {
   await run(async () => {

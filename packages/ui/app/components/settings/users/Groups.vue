@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
+import { useSettingsAction } from '~/composables/useSettingsAction'
 
 // Settings > Users, under the list: groups and the quotas per group and per role, and the budget of one session. Local groups
 // are edited here; those from SCIM, an identity provider or LDAP follow their source, but can carry a quota all the same.
@@ -13,7 +13,7 @@ const access = useAccess()
 
 const groups = ref<GroupView[]>([])
 const quotas = ref<Quotas>({ users: {}, groups: {}, roles: {} })
-const error = ref('')
+const { error, run } = useSettingsAction()
 const newName = ref('')
 const open = ref('')
 const confirming = ref('')
@@ -21,17 +21,6 @@ const sessionBudget = ref('')
 
 const canGroups = computed(() => access.can('directory.write'))
 const canQuotas = computed(() => access.can('quotas.write'))
-
-async function run(fn: () => Promise<unknown>) {
-  try {
-    await fn()
-    error.value = ''
-    return true
-  } catch (e) {
-    error.value = errorText(e)
-    return false
-  }
-}
 
 async function load() {
   await run(async () => {

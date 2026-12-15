@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useCopyText } from '~/composables/useCopyText'
-import { errorText } from '~/lib/error'
+import { useSettingsAction } from '~/composables/useSettingsAction'
 
 // Settings > SSO: OIDC and SAML identity providers, next to LDAP. Enabled ones become buttons on the sign-in page, the page the
 // desktop app and the CLI open to connect, so no client needs anything else. A Test runs on the form before it is saved, and a
@@ -27,20 +27,9 @@ const allowedGroups = ref('')
 const result = ref<SsoTestResult | null>(null)
 const testing = ref(false)
 const saving = ref(false)
-const error = ref('')
+const { error, run } = useSettingsAction()
 const confirming = ref('')
 const loading = ref(true)
-
-async function run(fn: () => Promise<unknown>) {
-  try {
-    await fn()
-    error.value = ''
-    return true
-  } catch (e) {
-    error.value = errorText(e)
-    return false
-  }
-}
 
 async function load() {
   await run(async () => {

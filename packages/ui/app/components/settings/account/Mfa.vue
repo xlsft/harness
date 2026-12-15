@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useCopyText } from '~/composables/useCopyText'
-import { errorText } from '~/lib/error'
+import { useSettingsAction } from '~/composables/useSettingsAction'
 
 // Settings > Account: two-factor sign-in with an authenticator app. Turning it on shows a QR code and the key, a code confirms it,
 // and the recovery codes show once. It is asked for on the sign-in page, which also covers approving new devices.
@@ -13,18 +13,7 @@ const enrollment = ref<MfaEnrollment | null>(null)
 const recovery = ref<string[]>([])
 const code = ref('')
 const manage = ref<'' | 'disable' | 'regenerate'>('')
-const error = ref('')
-
-async function run(fn: () => Promise<unknown>) {
-  try {
-    await fn()
-    error.value = ''
-    return true
-  } catch (e) {
-    error.value = errorText(e)
-    return false
-  }
-}
+const { error, run } = useSettingsAction()
 
 const load = () => run(async () => {
   status.value = await enterpriseStore.mfaStatus()
