@@ -3,18 +3,9 @@ import type { UiLevel } from '~~/modules/ui/types'
 import type { EffortName, PermissionModeName } from '~/lib/session/types'
 import { attachmentError, attachmentKind } from '~/lib/session/attachments'
 import { basename } from './format'
-import type { IconName } from '~~/modules/ui/utils/icons'
+import type { MenuOption } from '~/lib/menu'
 
-export interface MenuOption {
-  key: string
-  label: string
-  detail: string
-  tag?: string
-  icon?: IconName
-  iconCls?: string
-  // Picking it does this instead of inserting anything (the "Choose folder…" row before a folder is chosen).
-  run?: () => void
-}
+export type { MenuOption } from '~/lib/menu'
 
 // A file in the composer; `file` holds its bytes until the message goes.
 export interface ComposerFile {
