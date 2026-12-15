@@ -56,3 +56,18 @@ it('lets nested popovers consume Escape and distinguishes backdrop dismissal', a
     wrapper.unmount()
   }
 })
+
+it('uses a borderless full-window dialog for fullscreen previews', () => {
+  const wrapper = mount(UiModal, {
+    props: { label: 'Preview', placement: 'fullscreen', open: true },
+    global: { stubs: { teleport: true } }
+  })
+  try {
+    const dialog = wrapper.get('[role=dialog]')
+    expect(dialog.classes()).toContain('size-full')
+    expect(dialog.classes()).not.toContain('border')
+    expect(dialog.attributes('aria-label')).toBe('Preview')
+  } finally {
+    wrapper.unmount()
+  }
+})

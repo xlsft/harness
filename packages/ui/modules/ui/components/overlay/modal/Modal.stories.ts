@@ -26,3 +26,19 @@ export const Default: Story = {}
 
 /** Reserve space below the dialog for search results. */
 export const Top: Story = { args: { placement: 'top' } }
+
+/** Preview the full-window surface used by image viewers. */
+export const Fullscreen: Story = {
+  args: { placement: 'fullscreen', label: 'Image preview' },
+  render: args => ({
+    components: { UiModal, UiButton },
+    setup: () => ({ args, open: ref(false) }),
+    template: `<UiButton @click="open = true">Preview</UiButton>
+      <UiModal v-bind="args" :open="open" @dismiss="open = false">
+        <div class="flex flex-1 items-center justify-center" @click.self="open = false">
+          <div class="bg-surface p-6">Image preview</div>
+        </div>
+        <UiButton class="self-center" @click="open = false">Close</UiButton>
+      </UiModal>`
+  })
+}

@@ -73,3 +73,5 @@ Use `UiInput type="number"` for a text draft with native numeric validation. The
 ## Provider marks
 
 [UiMonogram](../../../../packages/ui/modules/ui/components/brand/monogram/Monogram.vue) renders a decorative tile for settings and [scheduled work](../../../../packages/ui/app/components/scheduled/Page.vue). It looks up exact keys in the [bundled SVG table](../../../../packages/ui/modules/ui/utils/providerLogos.ts). Single-color logos inherit the theme through a mask and colored logos retain their palette. Unknown keys fall back to the supplied icon or two characters. The tile never requests external images. The original [application export](../../../../packages/ui/app/utils/providerLogos.ts) keeps the path used by client contracts.
+
+[UiModal](../../../../packages/ui/modules/ui/components/overlay/modal/Modal.vue) supports fullscreen previews with a full-viewport focus scope and a dark backdrop. Preview controls own navigation and editing shortcuts. The modal owns focus containment, focus restoration and unhandled Escape.

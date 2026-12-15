@@ -6,7 +6,7 @@ const props = defineProps<{
   open: boolean
   label: string
   as?: 'form' | 'div'
-  placement?: 'center' | 'top' | 'window'
+  placement?: 'center' | 'top' | 'window' | 'fullscreen'
   initialFocus?: 'dialog' | 'first'
   appear?: boolean
 }>()
@@ -40,8 +40,10 @@ function escape(event: KeyboardEvent) {
     >
       <div
         v-if="open"
-        class="fixed inset-0 z-40 flex justify-center bg-ground/60"
+        class="fixed inset-0 flex justify-center"
         :class="{
+          'z-50 bg-black/85': placement === 'fullscreen',
+          'z-40 bg-ground/60': placement !== 'fullscreen',
           'items-start px-6 pt-[12vh]': placement === 'top',
           'items-center px-6 pt-[52px] pb-6 max-sm:p-0': placement === 'window',
           'items-center p-6': !placement || placement === 'center'
@@ -57,7 +59,8 @@ function escape(event: KeyboardEvent) {
           role="dialog"
           aria-modal="true"
           :aria-label="label"
-          class="flex flex-col rounded-panel border border-line-strong"
+          class="flex flex-col"
+          :class="placement === 'fullscreen' ? 'relative size-full outline-none' : 'rounded-panel border border-line-strong'"
           v-bind="$attrs"
           @mount-auto-focus="focus"
           @keydown.esc="escape"
