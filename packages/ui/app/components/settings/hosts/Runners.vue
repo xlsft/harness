@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 import { useCopyText } from '~/composables/useCopyText'
 // Settings > Hosts > Cloud runners (docs/design/cloud-sessions.md): runner nodes that start a container per session. Admins
 // add them and set their image, runtime, limits and timeouts; everyone sees the runners there for them and their own cloud
@@ -37,7 +38,7 @@ async function run(fn: () => Promise<unknown>) {
     error.value = ''
     return true
   } catch (e) {
-    error.value = e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
+    error.value = errorText(e)
     return false
   }
 }

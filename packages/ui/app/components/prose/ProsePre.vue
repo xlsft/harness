@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 // Fenced code block (Md.dc.html "code"): language tag, file name, Copy, line numbers, design-palette highlighting.
 // Shell blocks also get Run: the command runs in the open session's shell (as the composer's shell mode does).
 import type { UserShellItem } from '~/lib/session/types'
@@ -35,7 +36,7 @@ async function run() {
   try {
     commandId.value = await store.runShell(s.meta.id, blockCommand.value, { inline: true })
   } catch (e) {
-    toast.add({ title: tt('Could not run the command'), description: e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e), color: 'error' })
+    toast.add({ title: tt('Could not run the command'), description: errorText(e), color: 'error' })
   }
 }
 

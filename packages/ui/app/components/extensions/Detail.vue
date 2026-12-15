@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 // The detail of an item: what it holds, what it may do, where it comes from, its version and approval, with what can be done about it.
 import { isDesktop, revealInFolder } from '~~/modules/platform/desktop'
 import type { ConnectorOption, DiscoverItem, ExtensionConnector, ExtensionMarketplace, ExtensionPluginVM, ExtensionSkill, GetExternalSkillResponse, GetSkillDetailResponse, InstalledExternalSkill } from '~/lib/extensions/types'
@@ -33,10 +34,6 @@ const inspection = ref<InspectMcpServerResponse | undefined>()
 const inspecting = ref(false)
 const editing = ref(false)
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function run(f: () => Promise<unknown>, done = '') {
   busy.value = true
   note.value = ''
@@ -46,7 +43,7 @@ async function run(f: () => Promise<unknown>, done = '') {
     note.value = done
     emit('changed')
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     busy.value = false
   }
@@ -90,7 +87,7 @@ async function loadExtras() {
       if (version === request) inspection.value = result
     }
   } catch (e) {
-    if (version === request) error.value = message(e)
+    if (version === request) error.value = errorText(e)
   } finally {
     if (version === request) inspecting.value = false
   }

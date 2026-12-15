@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 // One server in the detail of Extensions > Connectors: its state and who manages it, its tools with their permission rules, prompts,
 // resources and the error if connecting failed. Approval and sign-in live here.
 import { ApprovalState, canSignIn, GetOAuthFlowResponse_State, McpServerSource, McpServerState, needsDecision, stateView, TRANSPORT_LABELS, transportName, type InspectMcpServerResponse, type McpRule, type McpServerEntry } from '~/lib/mcp/types'
@@ -23,17 +24,13 @@ const signInAvailable = computed(() => canSignIn(props.entry))
 const toolCount = computed(() => props.inspection?.tools.length ?? 0)
 const failed = computed(() => props.inspection?.error ?? '')
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function run(fn: () => Promise<unknown>) {
   busy.value = true
   try {
     await fn()
     emit('changed')
   } catch (e) {
-    emit('failed', message(e))
+    emit('failed', errorText(e))
   } finally {
     busy.value = false
   }
@@ -71,7 +68,7 @@ async function signIn() {
     }
     emit('changed')
   } catch (e) {
-    emit('failed', message(e))
+    emit('failed', errorText(e))
   } finally {
     signingIn.value = false
   }

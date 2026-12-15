@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 // A row (or button) that opens a small menu of actions under it: the folder, branch and relay menus of session
 // details. Items run on click and close the menu; `null` items are separators; failures show a toast.
 import type { RowMenuItem } from '~/lib/menu'
@@ -15,7 +16,7 @@ async function run(it: RowMenuItem) {
   try {
     await it.run()
   } catch (e) {
-    toast.add({ title: tt('Could not {0}', [it.label.replace(/…$/, '').toLowerCase()]), description: e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e), color: 'error' })
+    toast.add({ title: tt('Could not {0}', [it.label.replace(/…$/, '').toLowerCase()]), description: errorText(e), color: 'error' })
   }
 }
 </script>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 // Moving a session to an always-on host (docs/design/hosts.md, decisions 21 to 27). The client says what would go and why
 // it can't; nothing moves until the user presses Move. Opened from the session menu or /move.
 import type { HostView, MoveCheck } from '~/lib/hosts/types'
@@ -26,10 +27,6 @@ const error = ref('')
 const message = ref('')
 const openPullRequest = ref(false)
 const stopTurn = ref(false)
-
-function errorText(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
 
 const options = computed(() => hosts.value.map(h => ({ value: h.id, label: h.name, hint: h.unavailableReason || (h.online ? '' : tt('offline')) })))
 

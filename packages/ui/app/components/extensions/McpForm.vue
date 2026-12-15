@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 // Add or edit an MCP server. The client and the server validate; this form only turns its fields into the message.
 // Secret values are write-only: stored ones are listed by name and can be replaced or removed, never read.
 import { draftOf, emptyDraft, McpServerSource, secretChangesOf, serverFrom, serverOf, sourcesFor, TRANSPORT_LABELS, type McpDraft, type McpServerEntry } from '~/lib/mcp/types'
@@ -39,10 +40,6 @@ function toggleRemoval(name: string) {
   draft.value.removeSecrets = list.includes(name) ? list.filter(n => n !== name) : [...list, name]
 }
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function save() {
   saving.value = true
   error.value = ''
@@ -58,7 +55,7 @@ async function save() {
     }
     emit('saved')
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     saving.value = false
   }

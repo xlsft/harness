@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 // One provider source of Settings > Providers ("LLM models" or "Classifiers"): the presets first, each with
 // its connections underneath (one for everyone and/or one of the user's own), then any number of custom
 // providers. Connecting a preset asks only for what the service needs.
@@ -47,7 +48,7 @@ async function create(draft: ProviderDraft) {
     addingCustom.value = false
     emit('changed')
   } catch (e) {
-    emit('error', e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e))
+    emit('error', errorText(e))
   } finally {
     busy.value = false
   }

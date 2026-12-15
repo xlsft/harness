@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 // Settings > About: what `harness-client doctor` says about the machine this client runs on. The client runs the checks
 // (AgentService.RunDoctor); opening the page runs the quick ones, and the button also starts the MCP servers.
 import type { DoctorCheckVM, DoctorReport, DoctorState } from '~/lib/doctor'
@@ -17,7 +18,7 @@ async function run(mcp: boolean) {
     report.value = await deviceStore.runDoctor({ skipMcp: !mcp })
     withMcp.value = mcp
   } catch (e) {
-    error.value = e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
+    error.value = errorText(e)
   } finally {
     running.value = false
   }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 // The context breakdown the client computes (AgentService.GetContextUsage): categories with a segmented bar,
 // deferred tool definitions, the MCP tools and what is left until auto-compaction, with a Compact session button.
 // Fetched when mounted and again after each turn or compaction; shown in the details pane's Context section and
@@ -33,23 +34,19 @@ async function load() {
       error.value = ''
     }
   } catch (e) {
-    if (mine === request) error.value = props.session.meta.remote ? 'The breakdown is available on the session\'s machine.' : message(e)
+    if (mine === request) error.value = props.session.meta.remote ? 'The breakdown is available on the session\'s machine.' : errorText(e)
   } finally {
     if (mine === request) loading.value = false
   }
 }
 onMounted(load)
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function compact() {
   error.value = ''
   try {
     await store.compact(props.session.meta.id)
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
   void load()
 }

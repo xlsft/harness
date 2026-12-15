@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 // The Create PR button's dialog: the client reads the branch and has the agent draft the title and body; the user edits
 // them and sends back what they kept. Pushing, choosing the provider and binding the PR are the client's business.
 import type { PullRequestDraft } from '~~/modules/rpc/runtime/types'
@@ -20,10 +21,6 @@ const loading = ref(false)
 const creating = ref(false)
 const error = ref('')
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function load() {
   loading.value = true
   error.value = ''
@@ -35,7 +32,7 @@ async function load() {
     body.value = d.body
     base.value = d.baseBranch
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     loading.value = false
   }
@@ -62,7 +59,7 @@ async function create() {
     open.value = false
     toast.add({ title: pr.existed ? tt('PR {0} was already open', [pr.number]) : tt('Opened PR {0}', [pr.number]), description: pr.title, actions: [{ label: tt('Open'), onClick: () => void openExternal(pr.url) }] })
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     creating.value = false
   }

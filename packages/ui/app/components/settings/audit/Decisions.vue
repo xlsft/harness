@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 // The classifier's decisions, under the audit log: what auto mode allowed or refused, what decided it and why. For admins and
 // auditors; the server refuses everyone else.
 import type { DecisionRecordView } from '~/lib/enterprise/types'
@@ -26,7 +27,7 @@ async function load() {
     decisions.value = (await enterpriseStore.listDecisions({ sessionId: session.value.trim() })).decisions
     error.value = ''
   } catch (e) {
-    error.value = e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
+    error.value = errorText(e)
   } finally {
     loading.value = false
   }

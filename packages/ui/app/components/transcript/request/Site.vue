@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 import { useBrowserStore } from '~/stores/browser.store'
 import { useConnectionStore } from '~/stores/connection.store'
 // The session's browser runs in the user's own Chrome and the agent wants a site it has no grant for. Pages stay out of reach
@@ -20,7 +21,7 @@ async function answer(a: BrowserSiteAnswer) {
   try {
     await browser.respondToSite(props.sessionId, props.item.id, a)
   } catch (e) {
-    error.value = e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
+    error.value = errorText(e)
   } finally {
     sending.value = false
   }

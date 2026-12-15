@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 import { useEnvironmentStore } from '~/stores/environment.store'
 import { useConnectionStore } from '~/stores/connection.store'
 // Edit environment: the session folder's environment (lib/environment) — a name, the folders (the primary one
@@ -29,9 +30,6 @@ const serverErrors = ref<{ line: number, message: string }[]>([])
 const branches = ref<Record<string, { value: string, label: string, hint?: string }[]>>({})
 const browsing = ref(false)
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
 const base = (p: string) => p.replace(/\/+$/, '').split('/').pop() || p
 
 async function load() {
@@ -51,7 +49,7 @@ async function load() {
     ]
     for (const f of folders.value) loadBranches(f.path)
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     loading.value = false
   }
@@ -114,7 +112,7 @@ async function save() {
     if (e instanceof EnvironmentParseError) {
       serverErrors.value = e.errors
       screen.value = 'env'
-    } else error.value = message(e)
+    } else error.value = errorText(e)
   } finally {
     saving.value = false
   }

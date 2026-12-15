@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 // Above the composer while a session has a goal: the condition, the turns taken of the cap, and what the last check said.
 // The client runs the goal; the buttons send `/goal stop` and `/goal resume`, as the user could type them. Also above the
 // composer: where a moved session went, what became of a host's work, and a best-of-N attempt's test result.
@@ -30,7 +31,7 @@ async function openMoved() {
     await store.refreshList()
     store.open(work.sessionId)
   } catch (e) {
-    toast.add({ title: tt('Could not open it on {0}', [m.hostName]), description: e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e), color: 'error' })
+    toast.add({ title: tt('Could not open it on {0}', [m.hostName]), description: errorText(e), color: 'error' })
   }
 }
 // An attempt of a best-of-N group: its number, its last test result, and the way to the comparison.

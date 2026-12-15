@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 // Above the composer: recording a demo into a skill (docs/design/demo-recording.md). The tools menu's "Record a demo"
 // opens the picker here: the user ticks the apps the recording may watch (tiers from the active security profile;
 // blocked apps cannot be picked) and starts it. While it runs this is the indicator with Stop and Discard; the client
@@ -43,10 +44,6 @@ async function load() {
 watch(picking, (v) => {
   if (v) load()
 }, { immediate: true })
-
-function errorText(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
 
 function toggle(appId: string, on: boolean) {
   const next = new Set(chosen.value)

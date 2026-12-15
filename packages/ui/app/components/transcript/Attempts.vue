@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 // Inline Best-of-N comparison. Creation belongs to /bestof; this page only reads a group and keeps or discards attempts.
 import type { AttemptGroupView, AttemptView } from '~/lib/hosts/types'
 import { attemptCheckText, attemptStateText } from '~/lib/hosts/types'
@@ -13,9 +14,6 @@ const group = ref<AttemptGroupView | null>(null)
 const confirmDiscard = ref(false)
 let timer: ReturnType<typeof setInterval> | undefined
 
-function errorText(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
 async function loadGroup() {
   if (!view.value) return
   try {

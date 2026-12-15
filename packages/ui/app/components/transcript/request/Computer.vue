@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 // ComputerAccess: the model asks to use apps of this machine. Each app comes with the tier the client gave it, and the
 // user approves them one by one. Grants last for the session. Resolved by ComputerAccessResolved; once resolved it
 // collapses to one muted line.
@@ -30,7 +31,7 @@ async function answer(ids: string[]) {
   try {
     await device.respondToComputerAccess(props.sessionId, props.item.id, ids)
   } catch (e) {
-    error.value = e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
+    error.value = errorText(e)
   } finally {
     sending.value = false
   }

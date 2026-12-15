@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 // Settings > Import: bringing work from another tool. The client lists the sources (ListImportSources); a row opens
 // that source's screen: the Claude Code imports have their own, every other source the generic one.
 import type { ImportSourceInfo } from '~/lib/import/sources'
@@ -14,7 +15,7 @@ onMounted(async () => {
     if (!importsStore.connected) throw new Error('not connected to the client')
     sources.value = (await importsStore.list()).sources
   } catch (e) {
-    error.value = e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
+    error.value = errorText(e)
   }
   loading.value = false
 })

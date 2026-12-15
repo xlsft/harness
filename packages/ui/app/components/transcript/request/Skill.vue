@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 // DemoSkillSave: the skill the agent drafted from a demo recording. The user edits the SKILL.md, picks where it goes
 // (the project's .harness/skills or their personal skills) and saves it, or discards it with a note for the agent.
 // The client writes the file only on Save; the card is the approval. Resolved by DemoSkillReviewResolved, then one
@@ -29,7 +30,7 @@ async function answer(save: boolean) {
   try {
     await device.respondToDemoSkillReview(props.sessionId, props.item.id, { save, content: content.value, scope: scope.value === 'personal' ? 'personal' : 'project', note: note.value })
   } catch (e) {
-    error.value = e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
+    error.value = errorText(e)
   } finally {
     sending.value = false
   }

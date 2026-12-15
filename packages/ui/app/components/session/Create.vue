@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 // New session screen (like Claude Code's): pick where the session runs, then type the first message.
 // Centre: No folder, recent folders, Choose folder…, environment, the worktree switch. Bottom: the composer with
 // chips for environment, folder (No folder / recent / Open folder… / branch), worktree, model, effort and mode.
@@ -137,7 +138,7 @@ async function prepareIssueSession(id: string, connection: number) {
     worktree.value = !!p.folder
     text.value = p.prompt
   } catch (e) {
-    error.value = e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
+    error.value = errorText(e)
   }
 }
 watch(() => [route.query.issue, issues.connection] as const, ([id, connection]) => {

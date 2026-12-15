@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 // Start on a machine (phone dispatch, docs/design/chat.md): a new session on one of the user's other machines that is
 // online and takes remote starts, in one of its recent folders, in a chosen mode. The server and that machine decide
 // whether it may start; this only collects the choice and opens the session once it exists.
@@ -29,10 +30,6 @@ const MODE_LABELS: Record<string, string> = {
   dontAsk: tt('Don\'t ask (deny what would ask)')
 }
 
-function messageOf(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 // A machine signed in again gets a new device, so one computer can be listed many times: keep one per name, the one that
 // can take the start, else the one online, else the one seen last.
 const rank = (m: MachineView) => (m.online && m.remoteStarts ? 2 : m.online ? 1 : 0)
@@ -59,7 +56,7 @@ onMounted(async () => {
     machines.value = await remoteStore.machines()
     hostId.value = usable.value[0]?.hostId ?? ''
   } catch (e) {
-    error.value = messageOf(e)
+    error.value = errorText(e)
   } finally {
     loading.value = false
   }
@@ -75,7 +72,7 @@ watch(hostId, async (id) => {
     folders.value = await remoteStore.folders(id)
     folder.value = folders.value[0]?.path ?? ''
   } catch (e) {
-    error.value = messageOf(e)
+    error.value = errorText(e)
   } finally {
     loadingFolders.value = false
   }
@@ -90,7 +87,7 @@ async function start() {
     message.value = ''
     emit('started', id)
   } catch (e) {
-    error.value = messageOf(e)
+    error.value = errorText(e)
   } finally {
     busy.value = false
   }

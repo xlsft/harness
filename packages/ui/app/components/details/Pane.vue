@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 import { useCopyText } from '~/composables/useCopyText'
 import { useWorkingFolder } from '~/composables/useWorkingFolder'
 import { useEnvironmentStore } from '~/stores/environment.store'
@@ -25,7 +26,7 @@ const relay = computed({
     try {
       await store.setSessionRelay(props.session.meta.id, on)
     } catch (e) {
-      toast.add({ title: on ? tt('Could not turn on remote control') : tt('Could not turn off remote control'), description: e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e), color: 'error' })
+      toast.add({ title: on ? tt('Could not turn on remote control') : tt('Could not turn off remote control'), description: errorText(e), color: 'error' })
     }
   }
 })
@@ -37,7 +38,7 @@ const autoFix = computed({
     try {
       await vcs.setPrMonitor(props.session.meta.id, on)
     } catch (e) {
-      toast.add({ title: on ? tt('Could not turn on auto-fix') : tt('Could not turn off auto-fix'), description: e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e), color: 'error' })
+      toast.add({ title: on ? tt('Could not turn on auto-fix') : tt('Could not turn off auto-fix'), description: errorText(e), color: 'error' })
     }
   }
 })

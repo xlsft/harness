@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 // Extensions: type tabs, Yours or Discover, and a row of search, filter, sort and Add. The
 // client joins and decides (ExtensionsService); this page keeps what is being looked at, in the URL so Back and links work, and sends
 // intent. Plugins and connectors change through PluginsApi and McpApi, with their approvals.
@@ -45,10 +46,6 @@ function clearFilters() {
 
 const KINDS: Record<ExtensionType, ExtensionKind> = { skills: ExtensionKind.SKILL, connectors: ExtensionKind.CONNECTOR, plugins: ExtensionKind.PLUGIN }
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 let asked = 0
 async function load(opts: { refresh?: boolean, quiet?: boolean } = {}) {
   if (!store.connected) return
@@ -70,7 +67,7 @@ async function load(opts: { refresh?: boolean, quiet?: boolean } = {}) {
       : undefined)
     if (n === asked) error.value = ''
   } catch (e) {
-    if (n === asked) error.value = message(e)
+    if (n === asked) error.value = errorText(e)
   } finally {
     if (n === asked) loading.value = false
   }
@@ -112,7 +109,7 @@ async function quietly(f: () => Promise<unknown>, done = '') {
     error.value = ''
   } catch (e) {
     await load({ quiet: true })
-    error.value = message(e)
+    error.value = errorText(e)
     return
   }
   await load({ quiet: true })
@@ -226,7 +223,7 @@ async function openPlugin(id: string) {
     const found = await store.findPlugin(id, cwd.value)
     if (found && n === asked) detail.value = { kind: 'plugin', row: found }
   } catch (e) {
-    if (n === asked) error.value = message(e)
+    if (n === asked) error.value = errorText(e)
   }
 }
 

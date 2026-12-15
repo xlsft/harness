@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 // The forms behind Add, and the folder chooser on the web, where there's no system dialog.
 import type { ConnectorOption } from '~/lib/extensions/types'
 
@@ -24,10 +25,6 @@ const busy = ref(false)
 const TITLES: Record<AddMode, string> = { skill: 'Create a skill', install: 'Install from a folder or URL', connector: 'Add a connector', marketplace: 'Add a marketplace', folder: 'Open a folder' }
 const area = 'min-h-24 w-full min-w-0 border border-accented bg-default px-2.5 py-1.5 text-[12.5px] text-strong outline-none focus:border-accent'
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function submit() {
   busy.value = true
   error.value = ''
@@ -45,7 +42,7 @@ async function submit() {
       emit('folder', path.value.trim())
     }
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     busy.value = false
   }

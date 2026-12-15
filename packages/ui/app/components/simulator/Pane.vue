@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
 import { useSimulatorStore } from '~/stores/simulator.store'
 import { useConnectionStore } from '~/stores/connection.store'
@@ -25,10 +26,6 @@ const frame = ref<SimulatorFrameVM | null>(null)
 const device = computed(() => devices.value.find(d => d.udid === udid.value))
 const booted = computed(() => device.value?.state === 'Booted')
 const options = computed(() => devices.value.map(d => ({ value: d.udid, label: d.name, hint: `${d.runtimeName} · ${d.state}` })))
-
-function errorText(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
 
 async function refresh() {
   if (remote.value || !simulator.available) {

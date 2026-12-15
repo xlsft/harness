@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
 // Connecting this window to a saved SSH host. First the host's key: a new one is shown and must be accepted, a changed one stops
 // everything until the user deliberately forgets the old one. Then the client's stages, with the code to confirm when the
 // host's client has to sign in. All the work is in the local client; ready reloads the window onto the host.
@@ -19,7 +20,6 @@ const confirmForget = ref(false)
 let abort: AbortController | null = null
 
 const api = () => store.sshApi!
-const message = (e: unknown) => e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
 const title = computed(() => props.host.name || props.host.destination)
 
 async function verify() {
@@ -30,7 +30,7 @@ async function verify() {
     check.value = await api().checkKey(props.host.id)
     if (check.value.status === 'verified') await connect()
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     busy.value = false
   }
@@ -44,7 +44,7 @@ async function trust() {
     await api().trustKey(props.host.id, check.value.fingerprint)
     await connect()
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
     await verify()
   } finally {
     busy.value = false
@@ -59,7 +59,7 @@ async function forgetAndCheck() {
     await api().forgetKey(props.host.id)
     await verify()
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
     busy.value = false
   }
 }
