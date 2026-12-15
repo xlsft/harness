@@ -1,18 +1,18 @@
 <script setup lang="ts">
 // One server in the detail of Extensions > Connectors: its state and who manages it, its tools with their permission rules, prompts,
 // resources and the error if connecting failed. Approval and sign-in live here.
-import { ApprovalState, canSignIn, GetOAuthFlowResponse_State, McpServerSource, McpServerState, needsDecision, stateView, TRANSPORT_LABELS, transportName, type InspectMcpServerResponse, type McpApi, type McpRule, type McpServerEntry } from '~/lib/mcp/types'
+import { ApprovalState, canSignIn, GetOAuthFlowResponse_State, McpServerSource, McpServerState, needsDecision, stateView, TRANSPORT_LABELS, transportName, type InspectMcpServerResponse, type McpRule, type McpServerEntry } from '~/lib/mcp/types'
 import { AuthState } from '~/gen/harness/mcp/v1/mcp_pb'
 import { isDesktop, openExternal } from '~~/modules/platform/desktop'
 
 const props = defineProps<{
   entry: McpServerEntry
   folder: string
-  api: McpApi
   inspection?: InspectMcpServerResponse
   inspecting: boolean
 }>()
 const emit = defineEmits<{ changed: [], edit: [], failed: [message: string] }>()
+const store = useExtensionsStore()
 
 const busy = ref(false)
 const server = computed(() => props.entry.server!)
@@ -40,15 +40,15 @@ async function run(fn: () => Promise<unknown>) {
 }
 
 async function toggle(enabled: boolean) {
-  await run(() => props.api.update({ ...server.value, enabled }, { set: {}, remove: [] }, server.value.version))
+  await run(() => store.updateServer({ ...server.value, enabled }, { set: {}, remove: [] }, server.value.version))
 }
 
 async function remove() {
-  await run(() => props.api.remove(server.value.id))
+  await run(() => store.removeServer(server.value.id))
 }
 
 async function approve(approved: boolean) {
-  await run(() => props.api.setApproval(server.value.id, props.folder, approved))
+  await run(() => store.setServerApproval(server.value.id, props.folder, approved))
 }
 
 // OAuth: the flow runs on the server. The user signs in in a browser; this polls until the flow ends.
@@ -60,13 +60,13 @@ onBeforeUnmount(() => {
 async function signIn() {
   signingIn.value = true
   try {
-    const flow = await props.api.startOAuth(server.value.id)
+    const flow = await store.startOAuth(server.value.id)
     if (isDesktop()) await openExternal(flow.authorizationUrl)
     else window.open(flow.authorizationUrl, '_blank', 'noopener')
     for (;;) {
       await new Promise(r => setTimeout(r, 2000))
       if (cancelled) return
-      const f = await props.api.oauthFlow(flow.flowId)
+      const f = await store.getOAuthFlow(flow.flowId)
       if (f.state === GetOAuthFlowResponse_State.COMPLETED) break
       if (f.state !== GetOAuthFlowResponse_State.PENDING) throw new Error(f.errorMessage || 'The sign-in did not finish')
     }
@@ -79,7 +79,7 @@ async function signIn() {
 }
 
 async function signOut() {
-  await run(() => props.api.revokeAuth(server.value.id))
+  await run(() => store.revokeAuth(server.value.id))
 }
 
 const RULES: { value: string, label: string }[] = [
@@ -89,7 +89,7 @@ const RULES: { value: string, label: string }[] = [
   { value: 'deny', label: tt('Deny') }
 ]
 async function setRule(tool: string, value: string) {
-  await run(() => props.api.setToolRule(server.value.name, tool, (value === 'none' ? '' : value) as McpRule, local.value))
+  await run(() => store.setToolRule(server.value.name, tool, (value === 'none' ? '' : value) as McpRule, local.value))
 }
 </script>
 

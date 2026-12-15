@@ -20,12 +20,9 @@ const emit = defineEmits<{ 'close': [], 'changed': [], 'open-plugin': [string], 
 // Closing goes through the sheet, which slides out first and then emits close.
 const sheet = ref<{ close: () => void } | null>(null)
 const closeSheet = () => sheet.value ? sheet.value.close() : emit('close')
-const store = useSessionStore()
-const extensions = () => store.transport!.extensions()
-const plugins = () => store.transport!.plugins()
+const store = useExtensionsStore()
 // Status-bar items and panes follow what changes here.
 const { refresh: refreshPluginUi } = usePluginPane()
-const mcp = () => store.transport!.mcp()
 
 const error = ref('')
 const note = ref('')
@@ -79,12 +76,12 @@ async function loadExtras() {
   const t = props.target
   try {
     if (t.kind === 'skill' && t.row.command) {
-      skillDetail.value = await extensions().skillDetail(t.row.command.name, t.row.command.path, props.cwd)
+      skillDetail.value = await store.getSkill(t.row.command.name, t.row.command.path, props.cwd)
     } else if (t.kind === 'discover' && t.item.externalId) {
-      external.value = await extensions().externalSkill(t.item.externalId)
+      external.value = await store.getExternal(t.item.externalId)
     } else if (t.kind === 'connector' && t.row.entry?.server?.id && t.row.entry.state === 1) {
       inspecting.value = true
-      inspection.value = await mcp().inspect(t.row.entry.server.id, props.cwd)
+      inspection.value = await store.inspectServer(t.row.entry.server.id, props.cwd)
     }
   } catch (e) {
     error.value = message(e)
@@ -101,12 +98,12 @@ function discoverContents(it: DiscoverItem): PluginContentsVM | null {
 // ---- plugins ----
 function installListing(it: DiscoverItem) {
   return run(async () => {
-    const p = await plugins().install(it.pluginId, props.cwd)
+    const p = await store.installPlugin(it.pluginId, props.cwd)
     emit('target', { kind: 'plugin', row: { plugin: p, category: it.category, tags: it.tags, publisher: it.publisher, homepage: it.homepage, license: it.license, folder: '' } })
   })
 }
 async function refreshPlugin(row: ExtensionPluginVM) {
-  const st = await plugins().list(props.cwd)
+  const st = await store.listPlugins(props.cwd)
   const p = st.plugins.find(x => x.id === row.plugin.id)
   if (p) emit('target', { kind: 'plugin', row: { ...row, plugin: p } })
 }
@@ -119,19 +116,19 @@ function pluginChange(row: ExtensionPluginVM, f: () => Promise<unknown>, done = 
 }
 function updatePlugin(row: ExtensionPluginVM) {
   return pluginChange(row, async () => {
-    const res = await plugins().update(row.plugin.id, props.cwd)
+    const res = await store.updatePlugin(row.plugin.id, props.cwd)
     note.value = res.note
   })
 }
 function revokeUi(row: ExtensionPluginVM, capability: string) {
   return pluginChange(row, async () => {
-    await plugins().setUiGrant(row.plugin.id, capability, false, '')
+    await store.setUiGrant(row.plugin.id, capability, false, '')
   })
 }
 function removePlugin(row: ExtensionPluginVM) {
   if (!window.confirm(tt('Remove {0} and its data folder?', [row.plugin.id]))) return
   return run(async () => {
-    await plugins().remove(row.plugin.id, false)
+    await store.removePlugin(row.plugin.id, false)
     closeSheet()
   })
 }
@@ -141,7 +138,7 @@ function toggleSkill(row: ExtensionSkill) {
   const c = row.command
   if (!c) return
   return run(async () => {
-    await store.transport!.setSkillEnabled(c.name, !c.enabled)
+    await store.setSkillEnabled(c.name, !c.enabled)
     c.enabled = !c.enabled
   })
 }
@@ -149,7 +146,7 @@ function removeSkill(row: ExtensionSkill) {
   const c = row.command
   if (!c || !window.confirm(tt('Delete {0} from this device? Its files go too.', [c.name]))) return
   return run(async () => {
-    await extensions().removeSkill(c.name, c.path, props.cwd)
+    await store.removeSkill(c.name, c.path, props.cwd)
     closeSheet()
   })
 }
@@ -159,20 +156,20 @@ function installExternal(it: DiscoverItem) {
   const shown = external.value
   if (!shown) return
   return run(async () => {
-    const skill = await extensions().installExternal(it.externalId, shown.hash)
+    const skill = await store.installExternal(it.externalId, shown.hash)
     if (skill) emit('target', { kind: 'skill', row: { $typeName: 'harness.agent.v1.ExtensionSkill', pluginId: '', updatedAt: '', canRemove: false, folder: skill.folder, blockedByPolicy: false, external: skill } })
   }, 'Stored. It doesn\'t load until you approve it below.')
 }
 function approveExternal(e: InstalledExternalSkill, approved: boolean) {
   return run(async () => {
-    await extensions().setExternalApproval(e.name, approved, approved ? e.contentHash : '')
+    await store.setExternalApproval(e.name, approved, approved ? e.contentHash : '')
     e.approved = approved
   }, approved ? 'Approved on this device.' : 'It no longer loads here.')
 }
 function removeExternal(e: InstalledExternalSkill) {
   if (!window.confirm(tt('Delete {0} from this device? Its files go too.', [e.name]))) return
   return run(async () => {
-    await extensions().removeExternal(e.name)
+    await store.removeExternal(e.name)
     closeSheet()
   })
 }
@@ -181,7 +178,7 @@ function removeExternal(e: InstalledExternalSkill) {
 function removeMarket(m: ExtensionMarketplace) {
   if (!window.confirm(tt('Remove the marketplace {0} and the plugins installed from it?', [m.name]))) return
   return run(async () => {
-    await plugins().removeMarketplace(m.name)
+    await store.removeMarketplace(m.name)
     closeSheet()
   })
 }
@@ -575,7 +572,6 @@ const hasActions = computed(() => {
           v-if="editing && entry"
           :entry="entry"
           :can-manage-org="canManageOrg"
-          :api="mcp()"
           @saved="editing = false; emit('changed'); closeSheet()"
           @cancel="editing = false"
         />
@@ -583,7 +579,6 @@ const hasActions = computed(() => {
           v-else-if="entry"
           :entry="entry"
           :folder="cwd"
-          :api="mcp()"
           :inspection="inspection"
           :inspecting="inspecting"
           @changed="emit('changed'); closeSheet()"
@@ -872,7 +867,7 @@ const hasActions = computed(() => {
           variant="primary"
           size="md"
           :disabled="busy"
-          @click="pluginChange(target.row, () => plugins().install(target.kind === 'plugin' ? target.row.plugin.id : '', cwd))"
+          @click="pluginChange(target.row, () => store.installPlugin(target.kind === 'plugin' ? target.row.plugin.id : '', cwd))"
         >
           {{ tt('Install') }}
         </UiButton>
@@ -882,7 +877,7 @@ const hasActions = computed(() => {
             variant="primary"
             size="md"
             :disabled="busy"
-            @click="pluginChange(target.row, () => plugins().setApproval(target.kind === 'plugin' ? target.row.plugin.id : '', true, target.kind === 'plugin' ? target.row.plugin.contentHash : ''), 'Approved on this device.')"
+            @click="pluginChange(target.row, () => store.setPluginApproval(target.kind === 'plugin' ? target.row.plugin.id : '', true, target.kind === 'plugin' ? target.row.plugin.contentHash : ''), 'Approved on this device.')"
           >
             {{ runsPrograms(target.row.plugin.contents) ? tt('Approve: let these run with my rights') : tt('Approve on this device') }}
           </UiButton>
@@ -890,14 +885,14 @@ const hasActions = computed(() => {
             v-else
             size="md"
             :disabled="busy"
-            @click="pluginChange(target.row, () => plugins().setApproval(target.kind === 'plugin' ? target.row.plugin.id : '', false, ''))"
+            @click="pluginChange(target.row, () => store.setPluginApproval(target.kind === 'plugin' ? target.row.plugin.id : '', false, ''))"
           >
             {{ tt('Take back approval') }}
           </UiButton>
           <UiButton
             size="md"
             :disabled="busy || target.row.plugin.managed"
-            @click="pluginChange(target.row, () => plugins().setEnabled(target.kind === 'plugin' ? target.row.plugin.id : '', target.kind === 'plugin' && !target.row.plugin.enabled))"
+            @click="pluginChange(target.row, () => store.setPluginEnabled(target.kind === 'plugin' ? target.row.plugin.id : '', target.kind === 'plugin' && !target.row.plugin.enabled))"
           >
             {{ target.row.plugin.enabled ? tt('Turn off') : tt('Turn on') }}
           </UiButton>
@@ -911,7 +906,7 @@ const hasActions = computed(() => {
           <UiButton
             size="md"
             :disabled="busy"
-            @click="pluginChange(target.row, () => plugins().setPinned(target.kind === 'plugin' ? target.row.plugin.id : '', target.kind === 'plugin' && !target.row.plugin.pinned))"
+            @click="pluginChange(target.row, () => store.setPluginPinned(target.kind === 'plugin' ? target.row.plugin.id : '', target.kind === 'plugin' && !target.row.plugin.pinned))"
           >
             {{ target.row.plugin.pinned ? tt('Unpin') : tt('Pin') }}
           </UiButton>
@@ -954,7 +949,7 @@ const hasActions = computed(() => {
           v-if="!target.market.builtin"
           size="md"
           :disabled="busy"
-          @click="run(() => plugins().updateMarketplace(target.kind === 'marketplace' ? target.market.name : ''), 'Up to date.')"
+          @click="run(() => store.updateMarketplace(target.kind === 'marketplace' ? target.market.name : ''), 'Up to date.')"
         >
           {{ tt('Update') }}
         </UiButton>

@@ -5,7 +5,7 @@ import type { DiscoverExtensionsResponse, DiscoverItem, ExtensionType } from '~/
 import { shortDate } from '~/lib/extensions/view'
 
 const props = defineProps<{
-  data: DiscoverExtensionsResponse | null
+  data?: DiscoverExtensionsResponse
   type: ExtensionType
   category: string
   section: string

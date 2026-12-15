@@ -2,8 +2,9 @@
 // Extensions: type tabs, Yours or Discover, and a row of search, filter, sort and Add. The
 // client joins and decides (ExtensionsService); this page keeps what is being looked at, in the URL so Back and links work, and sends
 // intent. Plugins and connectors change through PluginsApi and McpApi, with their approvals.
+import { storeToRefs } from 'pinia'
 import { isDesktop, pickFolder } from '~~/modules/platform/desktop'
-import { ExtensionKind, type ConnectorOption, type DiscoverExtensionsResponse, type DiscoverItem, type ExtensionConnector, type ExtensionMarketplace, type ExtensionPluginsVM, type ExtensionPluginVM, type ExtensionSkill, type ExtensionType, type ExtensionView, type ListExtensionConnectorsResponse, type ListExtensionSkillsResponse } from '~/lib/extensions/types'
+import { ExtensionKind, type ConnectorOption, type DiscoverItem, type ExtensionConnector, type ExtensionMarketplace, type ExtensionPluginVM, type ExtensionSkill, type ExtensionType, type ExtensionView } from '~/lib/extensions/types'
 import { narrowConnectors, narrowPlugins, narrowSkills, parseType, parseView } from '~/lib/extensions/view'
 import type { FilterMenu } from '~/components/extensions/Toolbar.vue'
 import type { AddMode } from '~/components/extensions/Add.vue'
@@ -11,7 +12,7 @@ import type { DetailTarget } from '~/components/extensions/Detail.vue'
 
 const route = useRoute()
 const router = useRouter()
-const store = useSessionStore()
+const store = useExtensionsStore()
 const settingsModal = useSettingsModal()
 
 const type = computed<ExtensionType>(() => parseType(route.query.type))
@@ -21,7 +22,7 @@ function go(next: { type?: ExtensionType, view?: ExtensionView }) {
   void router.replace({ query: { type: next.type ?? type.value, view: next.view ?? view.value, ...(settings ? { settings } : {}) } })
 }
 
-const cwd = ref(store.current?.meta.noFolder ? '' : store.current?.meta.cwd ?? '')
+const cwd = ref<string>(store.cwd)
 const query = ref('')
 const sort = ref('')
 const error = ref('')
@@ -32,10 +33,7 @@ const addMode = ref<AddMode | null>(null)
 const addOption = ref<ConnectorOption | null>(null)
 const folders = ref<string[]>([])
 
-const skills = ref<ListExtensionSkillsResponse | null>(null)
-const plugins = ref<ExtensionPluginsVM | null>(null)
-const connectors = ref<ListExtensionConnectorsResponse | null>(null)
-const discover = ref<DiscoverExtensionsResponse | null>(null)
+const { skills, plugins, connectors, discover } = storeToRefs(store)
 
 // The filters of each view, cleared when it changes.
 const filter = reactive({ source: '', state: '', manager: '', connectorType: '', status: '', category: '', hideInstalled: '', section: '' })
@@ -47,33 +45,29 @@ function clearFilters() {
 
 const KINDS: Record<ExtensionType, ExtensionKind> = { skills: ExtensionKind.SKILL, connectors: ExtensionKind.CONNECTOR, plugins: ExtensionKind.PLUGIN }
 
-function api() {
-  return store.transport!.extensions()
-}
-
 function message(e: unknown) {
   return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
 }
 
 let asked = 0
 async function load(opts: { refresh?: boolean, quiet?: boolean } = {}) {
-  if (!store.transport) return
+  if (!store.connected) return
   const n = ++asked
   if (!opts.quiet) loading.value = true
   try {
-    if (view.value === 'discover') {
-      const res = await api().discover({ kind: KINDS[type.value], query: query.value, category: filter.category, section: filter.section, source: filter.source, connectorType: filter.connectorType, hideInstalled: filter.hideInstalled === 'yes', sort: sort.value, refresh: opts.refresh, cwd: cwd.value })
-      if (n === asked) discover.value = res
-    } else if (type.value === 'skills') {
-      const res = await api().skills(cwd.value)
-      if (n === asked) skills.value = res
-    } else if (type.value === 'plugins') {
-      const res = await api().plugins(cwd.value)
-      if (n === asked) plugins.value = res
-    } else {
-      const res = await api().connectors(cwd.value)
-      if (n === asked) connectors.value = res
-    }
+    await store.load(type.value, cwd.value, view.value === 'discover'
+      ? {
+          kind: KINDS[type.value],
+          query: query.value,
+          category: filter.category,
+          section: filter.section,
+          source: filter.source,
+          connectorType: filter.connectorType,
+          hideInstalled: filter.hideInstalled === 'yes',
+          sort: sort.value,
+          refresh: opts.refresh
+        }
+      : undefined)
     if (n === asked) error.value = ''
   } catch (e) {
     if (n === asked) error.value = message(e)
@@ -97,31 +91,32 @@ watch(query, () => {
   clearTimeout(typing)
   typing = setTimeout(() => load({ quiet: true }), 250)
 })
-onBeforeUnmount(() => clearTimeout(typing))
+onBeforeUnmount(() => {
+  clearTimeout(typing)
+  store.clear()
+})
 
 onMounted(async () => {
   await load()
   try {
-    folders.value = ((await store.transport?.listRecentFolders()) ?? []).map(f => f.path)
+    folders.value = await store.listFolders()
   } catch { /* the folder row still takes a path */ }
 })
 
 // Runs a change, says what came of it and reads the list again.
-async function act(f: () => Promise<unknown>, done = '') {
+async function quietly(f: () => Promise<unknown>, done = '') {
   note.value = ''
   try {
     const said = await f()
     note.value = done || (typeof said === 'string' ? said : '')
     error.value = ''
   } catch (e) {
-    error.value = message(e)
     await load({ quiet: true })
-    throw e
+    error.value = message(e)
+    return
   }
   await load({ quiet: true })
 }
-// For menus, where the failure has already been said.
-const quietly = (f: () => Promise<unknown>, done = '') => act(f, done).catch(() => {})
 
 async function openFolder() {
   if (isDesktop()) {
@@ -132,7 +127,7 @@ async function openFolder() {
   addMode.value = 'folder'
 }
 function trustFolder() {
-  return quietly(() => store.transport!.mcp().setTrust(cwd.value, true), 'This folder is trusted now.')
+  return quietly(() => store.setTrust(cwd.value, true), 'This folder is trusted now.')
 }
 
 // ---- what the page shows ----
@@ -214,23 +209,25 @@ async function addFromDiscover(it: DiscoverItem) {
     return
   }
   await quietly(async () => {
-    const p = await store.transport!.plugins().install(it.pluginId, cwd.value)
+    const p = await store.installPlugin(it.pluginId, cwd.value)
     detail.value = { kind: 'plugin', row: { plugin: p, category: it.category, tags: it.tags, publisher: it.publisher, homepage: it.homepage, license: it.license, folder: '' } }
     return tt('Installed {0}. Nothing of it runs until you approve it.', [p.id])
   })
 }
 
-function openPlugin(id: string) {
+async function openPlugin(id: string) {
   const row = plugins.value?.groups.flatMap(g => g.plugins).find(p => p.plugin.id === id)
   if (row) {
     detail.value = { kind: 'plugin', row }
     return
   }
-  void (async () => {
-    const res = await api().plugins(cwd.value)
-    const found = res.groups.flatMap(g => g.plugins).find(p => p.plugin.id === id)
-    if (found) detail.value = { kind: 'plugin', row: found }
-  })()
+  const n = asked
+  try {
+    const found = await store.findPlugin(id, cwd.value)
+    if (found && n === asked) detail.value = { kind: 'plugin', row: found }
+  } catch (e) {
+    if (n === asked) error.value = message(e)
+  }
 }
 
 function openSkill(row: ExtensionSkill) {
@@ -247,15 +244,11 @@ function openMarketplace(m: ExtensionMarketplace) {
 }
 
 async function moreFromSection(cursor: string, key: string) {
-  const res = await api().discover({ kind: KINDS[type.value], query: query.value, category: filter.category, section: key, source: filter.source, connectorType: filter.connectorType, hideInstalled: filter.hideInstalled === 'yes', sort: sort.value, cursor, cwd: cwd.value })
-  if (!discover.value) return
-  const add = res.sections.find(s => s.key === key)
-  for (const s of discover.value.sections) {
-    if (s.key === key) {
-      s.items = [...s.items, ...(add?.items ?? [])]
-      s.nextCursor = add?.nextCursor ?? ''
-      s.total = s.items.length
-    }
+  const n = asked
+  try {
+    await store.loadMore({ kind: KINDS[type.value], query: query.value, category: filter.category, section: key, source: filter.source, connectorType: filter.connectorType, hideInstalled: filter.hideInstalled === 'yes', sort: sort.value, cursor, cwd: cwd.value })
+  } catch (e) {
+    if (n === asked) error.value = message(e)
   }
 }
 

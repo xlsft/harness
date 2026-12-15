@@ -8,7 +8,7 @@ import { auditSummary, shortDate, skillTags, type StatusView } from '~/lib/exten
 
 const props = defineProps<{ groups: ExtensionSkillGroup[], cwd: string, act: (f: () => Promise<unknown>, done?: string) => Promise<unknown> }>()
 const emit = defineEmits<{ 'open': [ExtensionSkill], 'open-plugin': [string] }>()
-const store = useSessionStore()
+const store = useExtensionsStore()
 
 function rowName(s: ExtensionSkill) {
   return s.command?.name ?? s.external?.name ?? ''
@@ -26,14 +26,14 @@ function menu(s: ExtensionSkill): (RowMenuItem | null)[] {
   const items: (RowMenuItem | null)[] = [{ label: tt('Open'), run: () => emit('open', s) }]
   const c = s.command
   if (c?.switchable && !s.blockedByPolicy) {
-    items.push({ label: c.enabled ? tt('Turn off') : tt('Turn on'), disabled: !!c.shadowedBy, run: () => props.act(() => store.transport!.setSkillEnabled(c.name, !c.enabled)) })
+    items.push({ label: c.enabled ? tt('Turn off') : tt('Turn on'), disabled: !!c.shadowedBy, run: () => props.act(() => store.setSkillEnabled(c.name, !c.enabled)) })
   }
   if (s.pluginId) items.push({ label: tt('Open its plugin'), run: () => emit('open-plugin', s.pluginId) })
   if (s.folder && isDesktop()) items.push({ label: tt('Show in folder'), run: () => revealInFolder(s.folder) })
   if (s.external) {
-    items.push(null, { label: tt('Remove'), run: () => confirmRemove(s.external!.name, () => store.transport!.extensions().removeExternal(s.external!.name)) })
+    items.push(null, { label: tt('Remove'), run: () => confirmRemove(s.external!.name, () => store.removeExternal(s.external!.name)) })
   } else if (s.canRemove && c) {
-    items.push(null, { label: tt('Remove'), run: () => confirmRemove(c.name, () => store.transport!.extensions().removeSkill(c.name, c.path, props.cwd)) })
+    items.push(null, { label: tt('Remove'), run: () => confirmRemove(c.name, () => store.removeSkill(c.name, c.path, props.cwd)) })
   }
   return items
 }

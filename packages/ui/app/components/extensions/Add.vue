@@ -9,7 +9,7 @@ const emit = defineEmits<{ close: [], done: [string], folder: [string] }>()
 // Closing goes through the sheet, which slides out first and then emits close.
 const sheet = ref<{ close: () => void } | null>(null)
 const closeSheet = () => sheet.value ? sheet.value.close() : emit('close')
-const store = useSessionStore()
+const store = useExtensionsStore()
 
 const name = ref('')
 const description = ref('')
@@ -34,13 +34,13 @@ async function submit() {
   error.value = ''
   try {
     if (props.mode === 'skill') {
-      const where = await store.transport!.extensions().createSkill({ name: name.value.trim(), description: description.value.trim(), body: body.value, cwd: inProject.value ? props.cwd : '' })
+      const where = await store.createSkill({ name: name.value.trim(), description: description.value.trim(), body: body.value, cwd: inProject.value ? props.cwd : '' })
       emit('done', tt('Created {0}.', [where]))
     } else if (props.mode === 'install') {
-      const p = await store.transport!.plugins().install(spec.value.trim(), props.cwd)
+      const p = await store.installPlugin(spec.value.trim(), props.cwd)
       emit('done', tt('Installed {0}. Nothing of it runs until you approve it.', [p.id]))
     } else if (props.mode === 'marketplace') {
-      const n = await store.transport!.plugins().addMarketplace(source.value.trim())
+      const n = await store.addMarketplace(source.value.trim())
       emit('done', tt('Added {0}. Nothing was installed.', [n]))
     } else if (props.mode === 'folder') {
       emit('folder', path.value.trim())
@@ -76,7 +76,6 @@ const canSubmit = computed(() => {
       :entry="null"
       :initial="option"
       :can-manage-org="canManageOrg"
-      :api="store.transport!.mcp()"
       @saved="emit('done', 'Added the connector.')"
       @cancel="closeSheet()"
     />

@@ -15,8 +15,7 @@ const props = defineProps<{
   act: (f: () => Promise<unknown>, done?: string) => Promise<unknown>
 }>()
 const emit = defineEmits<{ 'open': [ExtensionPluginVM], 'open-marketplace': [ExtensionMarketplace] }>()
-const store = useSessionStore()
-const api = () => store.transport!.plugins()
+const store = useExtensionsStore()
 
 function statusOf(p: PluginVM): StatusView | null {
   switch (p.status) {
@@ -32,21 +31,21 @@ function statusOf(p: PluginVM): StatusView | null {
 function menu(row: ExtensionPluginVM): (RowMenuItem | null)[] {
   const p = row.plugin
   if (p.status === 'not_installed') {
-    return [{ label: tt('Open'), run: () => emit('open', row) }, { label: tt('Install'), run: () => props.act(() => api().install(p.id, props.cwd), tt('Installed {0}. Nothing of it runs until you approve it.', [p.id])) }]
+    return [{ label: tt('Open'), run: () => emit('open', row) }, { label: tt('Install'), run: () => props.act(() => store.installPlugin(p.id, props.cwd), tt('Installed {0}. Nothing of it runs until you approve it.', [p.id])) }]
   }
   const items: (RowMenuItem | null)[] = [
     { label: p.approved ? tt('Open') : tt('Open and approve'), run: () => emit('open', row) },
-    { label: p.enabled ? tt('Turn off') : tt('Turn on'), disabled: p.managed, run: () => props.act(() => api().setEnabled(p.id, !p.enabled)) },
+    { label: p.enabled ? tt('Turn off') : tt('Turn on'), disabled: p.managed, run: () => props.act(() => store.setPluginEnabled(p.id, !p.enabled)) },
     { label: tt('Update'), run: () => props.act(async () => {
-      const res = await api().update(p.id, props.cwd)
+      const res = await store.updatePlugin(p.id, props.cwd)
       return res.changed ? `${p.id} is now ${res.plugin?.version}. Read what it holds and approve it again.` : res.note
     }) },
-    { label: p.pinned ? tt('Unpin') : tt('Pin this version'), run: () => props.act(() => api().setPinned(p.id, !p.pinned)) }
+    { label: p.pinned ? tt('Unpin') : tt('Pin this version'), run: () => props.act(() => store.setPluginPinned(p.id, !p.pinned)) }
   ]
   if (row.folder && isDesktop()) items.push({ label: tt('Show in folder'), run: () => revealInFolder(row.folder) })
   if (!p.managed) {
     items.push(null, { label: tt('Remove'), run: () => {
-      if (window.confirm(tt('Remove {0} and its data folder?', [p.id]))) return props.act(() => api().remove(p.id, false))
+      if (window.confirm(tt('Remove {0} and its data folder?', [p.id]))) return props.act(() => store.removePlugin(p.id, false))
     } })
   }
   return items
@@ -55,11 +54,11 @@ function menu(row: ExtensionPluginVM): (RowMenuItem | null)[] {
 function marketMenu(m: ExtensionMarketplace): (RowMenuItem | null)[] {
   const items: (RowMenuItem | null)[] = [
     { label: tt('Open'), run: () => emit('open-marketplace', m) },
-    { label: tt('Update'), disabled: m.builtin, run: () => props.act(() => api().updateMarketplace(m.name), `${m.name} is up to date.`) }
+    { label: tt('Update'), disabled: m.builtin, run: () => props.act(() => store.updateMarketplace(m.name), `${m.name} is up to date.`) }
   ]
   if (!m.managed && !m.builtin) {
     items.push(null, { label: tt('Remove'), run: () => {
-      if (window.confirm(tt('Remove the marketplace {0} and the plugins installed from it?', [m.name]))) return props.act(() => api().removeMarketplace(m.name))
+      if (window.confirm(tt('Remove the marketplace {0} and the plugins installed from it?', [m.name]))) return props.act(() => store.removeMarketplace(m.name))
     } })
   }
   return items
@@ -106,8 +105,8 @@ const hasMarkets = computed(() => props.marketplaces.length + suggestedRows.valu
       :name="name"
       :tags="['This project asks for it']"
       :source="source"
-      :items="[{ label: 'Add', run: () => act(() => api().addMarketplace(source), tt('Added {0}. Nothing was installed.', [name])) }]"
-      @open="act(() => api().addMarketplace(source), tt('Added {0}. Nothing was installed.', [name]))"
+      :items="[{ label: 'Add', run: () => act(() => store.addMarketplace(source), tt('Added {0}. Nothing was installed.', [name])) }]"
+      @open="act(() => store.addMarketplace(source), tt('Added {0}. Nothing was installed.', [name]))"
     />
     <ExtensionsRow
       v-for="m in marketplaces"

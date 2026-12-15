@@ -7,18 +7,17 @@ import { connectorStatus, providedBy, TONE_CLASS } from '~/lib/extensions/view'
 
 const props = defineProps<{ rows: ExtensionConnector[], cwd: string, act: (f: () => Promise<unknown>, done?: string) => Promise<unknown> }>()
 const emit = defineEmits<{ open: [ExtensionConnector], add: [] }>()
-const store = useSessionStore()
-const mcp = () => store.transport!.mcp()
+const store = useExtensionsStore()
 
 function menu(c: ExtensionConnector): (RowMenuItem | null)[] {
   const items: (RowMenuItem | null)[] = [{ label: tt('Open'), run: () => emit('open', c) }]
   const e = c.entry
   const s = e?.server
   if (e && s) {
-    if (e.canEdit) items.push({ label: s.enabled ? tt('Turn off') : tt('Turn on'), run: () => props.act(() => mcp().update({ ...s, enabled: !s.enabled }, { set: {}, remove: [] }, s.version)) })
+    if (e.canEdit) items.push({ label: s.enabled ? tt('Turn off') : tt('Turn on'), run: () => props.act(() => store.updateServer({ ...s, enabled: !s.enabled }, { set: {}, remove: [] }, s.version)) })
     if (e.canRemove) {
       items.push(null, { label: tt('Remove'), run: () => {
-        if (window.confirm(tt('Remove the connector {0}?', [s.name]))) return props.act(() => mcp().remove(s.id))
+        if (window.confirm(tt('Remove the connector {0}?', [s.name]))) return props.act(() => store.removeServer(s.id))
       } })
     }
   }

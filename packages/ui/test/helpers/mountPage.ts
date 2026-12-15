@@ -1,6 +1,8 @@
 // Mounts the real Extensions page without Nuxt: its auto-imports become globals, its components are the real ones, and only the Nuxt UI
 // popover (a portal) and the router are stand-ins.
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { useExtensionsStore } from '~/stores/extensions.store'
 import * as vue from 'vue'
 import { defineComponent, h, reactive, ref } from 'vue'
 import { vi } from 'vitest'
@@ -25,6 +27,7 @@ export function stubNuxtGlobals(services: { transport: unknown, query: Record<st
       route.query = to.query
     }
   }))
+  vi.stubGlobal('useExtensionsStore', useExtensionsStore)
   vi.stubGlobal('useSessionStore', () => ({ transport: services.transport, current: null }))
   vi.stubGlobal('useSettingsModal', () => ({ open: services.openSettings }))
   vi.stubGlobal('useToast', () => ({ add: () => {} }))
@@ -74,7 +77,7 @@ export async function mountExtensions() {
   const page = registered.ExtensionsPage as never
   const wrapper = mount(page, {
     attachTo: document.body,
-    global: { components: { ...registered, UPopover: PopoverStub } as never, stubs: { teleport: true }, mocks: { tt } }
+    global: { plugins: [createPinia()], components: { ...registered, UPopover: PopoverStub } as never, stubs: { teleport: true }, mocks: { tt } }
   })
   await settle()
   return wrapper

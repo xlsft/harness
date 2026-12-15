@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // Add or edit an MCP server. The client and the server validate; this form only turns its fields into the message.
 // Secret values are write-only: stored ones are listed by name and can be replaced or removed, never read.
-import { draftOf, emptyDraft, McpServerSource, secretChangesOf, serverFrom, serverOf, sourcesFor, TRANSPORT_LABELS, type McpApi, type McpDraft, type McpServerEntry } from '~/lib/mcp/types'
+import { draftOf, emptyDraft, McpServerSource, secretChangesOf, serverFrom, serverOf, sourcesFor, TRANSPORT_LABELS, type McpDraft, type McpServerEntry } from '~/lib/mcp/types'
 import type { ConnectorOption } from '~/lib/extensions/types'
 
-const props = defineProps<{ entry: McpServerEntry | null, canManageOrg: boolean, api: McpApi, initial?: ConnectorOption | null }>()
+const props = defineProps<{ entry: McpServerEntry | null, canManageOrg: boolean, initial?: ConnectorOption | null }>()
 const emit = defineEmits<{ saved: [], cancel: [] }>()
+const store = useExtensionsStore()
 
 function firstDraft(): McpDraft {
   if (props.entry?.server) return draftOf(props.entry.server)
@@ -48,12 +49,12 @@ async function save() {
   try {
     const secrets = secretChangesOf(draft.value)
     if (props.entry?.server) {
-      const r = await props.api.update(serverOf(draft.value, props.entry.server), secrets, props.entry.server.version)
+      const r = await store.updateServer(serverOf(draft.value, props.entry.server), secrets, props.entry.server.version)
       if (r.conflict?.server) {
         throw new Error('Someone else changed this server in the meantime. Close the form and open it again to see the change.')
       }
     } else {
-      await props.api.create(source.value, serverOf(draft.value), secrets)
+      await store.createServer(source.value, serverOf(draft.value), secrets)
     }
     emit('saved')
   } catch (e) {

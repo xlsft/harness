@@ -1,0 +1,116 @@
+import { defineStore } from 'pinia'
+import { computed, shallowRef, watch } from 'vue'
+import type { DiscoverExtensionsResponse, DiscoverQuery, ExtensionPluginsVM, ExtensionsApi, ExtensionType, ListExtensionConnectorsResponse, ListExtensionSkillsResponse } from '~/lib/extensions/types'
+import type { PluginsApi } from '~/lib/plugins/types'
+import type { McpApi } from '~/lib/mcp/types'
+
+/** Owns the extension catalog, marketplace actions and connector permissions for the current client. */
+export const useExtensionsStore = defineStore('extensions', () => {
+  const session = useSessionStore()
+  const state = { version: 0 }
+  const skills = shallowRef<ListExtensionSkillsResponse>()
+  const plugins = shallowRef<ExtensionPluginsVM>()
+  const connectors = shallowRef<ListExtensionConnectorsResponse>()
+  const discover = shallowRef<DiscoverExtensionsResponse>()
+  const connected = computed<boolean>(() => !!session.transport)
+  const cwd = computed<string>(() => session.current?.meta.noFolder ? '' : session.current?.meta.cwd ?? '')
+
+  function client() {
+    if (!session.transport) throw new Error('Not connected')
+    return session.transport
+  }
+
+  const methods = {
+    clear() {
+      state.version++
+      skills.value = undefined
+      plugins.value = undefined
+      connectors.value = undefined
+      discover.value = undefined
+    },
+    async load(type: ExtensionType, folder: string, query?: DiscoverQuery) {
+      const version = ++state.version
+      const api = client().extensions()
+      if (query) {
+        const result = await api.discover({ ...query, cwd: folder })
+        if (version === state.version) discover.value = result
+        return
+      }
+      if (type === 'skills') {
+        const result = await api.skills(folder)
+        if (version === state.version) skills.value = result
+        return
+      }
+      if (type === 'plugins') {
+        const result = await api.plugins(folder)
+        if (version === state.version) plugins.value = result
+        return
+      }
+      const result = await api.connectors(folder)
+      if (version === state.version) connectors.value = result
+    },
+    async loadMore(query: DiscoverQuery) {
+      const version = state.version
+      const section = discover.value?.sections.find(item => item.key === query.section)
+      if (!section || !query.cursor || section.nextCursor !== query.cursor) return
+      const result = await client().extensions().discover(query)
+      if (version !== state.version || !discover.value || section.nextCursor !== query.cursor) return
+      const next = result.sections.find(item => item.key === query.section)
+      const items = [...section.items, ...(next?.items ?? [])]
+      discover.value = {
+        ...discover.value,
+        sections: discover.value.sections.map(item => item === section
+          ? { ...item, items, nextCursor: next?.nextCursor ?? '', total: items.length }
+          : item)
+      }
+    },
+    async listFolders() {
+      return (await client().listRecentFolders()).map(folder => folder.path)
+    },
+    async findPlugin(id: string, folder: string) {
+      const result = await client().extensions().plugins(folder)
+      return result.groups.flatMap(group => group.plugins).find(row => row.plugin.id === id)
+    },
+    setSkillEnabled: (name: string, enabled: boolean) => client().setSkillEnabled(name, enabled),
+    getSkill: (...args: Parameters<ExtensionsApi['skillDetail']>) => client().extensions().skillDetail(...args),
+    createSkill: (...args: Parameters<ExtensionsApi['createSkill']>) => client().extensions().createSkill(...args),
+    removeSkill: (...args: Parameters<ExtensionsApi['removeSkill']>) => client().extensions().removeSkill(...args),
+    getExternal: (...args: Parameters<ExtensionsApi['externalSkill']>) => client().extensions().externalSkill(...args),
+    installExternal: (...args: Parameters<ExtensionsApi['installExternal']>) => client().extensions().installExternal(...args),
+    setExternalApproval: (...args: Parameters<ExtensionsApi['setExternalApproval']>) => client().extensions().setExternalApproval(...args),
+    removeExternal: (...args: Parameters<ExtensionsApi['removeExternal']>) => client().extensions().removeExternal(...args),
+    installPlugin: (...args: Parameters<PluginsApi['install']>) => client().plugins().install(...args),
+    listPlugins: (...args: Parameters<PluginsApi['list']>) => client().plugins().list(...args),
+    updatePlugin: (...args: Parameters<PluginsApi['update']>) => client().plugins().update(...args),
+    removePlugin: (...args: Parameters<PluginsApi['remove']>) => client().plugins().remove(...args),
+    setPluginApproval: (...args: Parameters<PluginsApi['setApproval']>) => client().plugins().setApproval(...args),
+    setPluginEnabled: (...args: Parameters<PluginsApi['setEnabled']>) => client().plugins().setEnabled(...args),
+    setPluginPinned: (...args: Parameters<PluginsApi['setPinned']>) => client().plugins().setPinned(...args),
+    setUiGrant: (...args: Parameters<PluginsApi['setUiGrant']>) => client().plugins().setUiGrant(...args),
+    addMarketplace: (...args: Parameters<PluginsApi['addMarketplace']>) => client().plugins().addMarketplace(...args),
+    removeMarketplace: (...args: Parameters<PluginsApi['removeMarketplace']>) => client().plugins().removeMarketplace(...args),
+    updateMarketplace: (...args: Parameters<PluginsApi['updateMarketplace']>) => client().plugins().updateMarketplace(...args),
+    inspectServer: (...args: Parameters<McpApi['inspect']>) => client().mcp().inspect(...args),
+    updateServer: (...args: Parameters<McpApi['update']>) => client().mcp().update(...args),
+    createServer: (...args: Parameters<McpApi['create']>) => client().mcp().create(...args),
+    removeServer: (...args: Parameters<McpApi['remove']>) => client().mcp().remove(...args),
+    setServerApproval: (...args: Parameters<McpApi['setApproval']>) => client().mcp().setApproval(...args),
+    setTrust: (...args: Parameters<McpApi['setTrust']>) => client().mcp().setTrust(...args),
+    setToolRule: (...args: Parameters<McpApi['setToolRule']>) => client().mcp().setToolRule(...args),
+    startOAuth: (...args: Parameters<McpApi['startOAuth']>) => client().mcp().startOAuth(...args),
+    getOAuthFlow: (...args: Parameters<McpApi['oauthFlow']>) => client().mcp().oauthFlow(...args),
+    revokeAuth: (...args: Parameters<McpApi['revokeAuth']>) => client().mcp().revokeAuth(...args)
+  }
+
+  watch(() => session.transport, methods.clear, { flush: 'sync' })
+
+  return {
+    connected,
+    cwd,
+    skills: skills as Readonly<typeof skills>,
+    plugins: plugins as Readonly<typeof plugins>,
+    connectors: connectors as Readonly<typeof connectors>,
+    discover: discover as Readonly<typeof discover>,
+    ...methods
+  }
+})
