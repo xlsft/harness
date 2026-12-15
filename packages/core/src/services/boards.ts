@@ -407,7 +407,6 @@ async function enrich(p: Principal, cards: CardRow[]): Promise<CardView[]> {
   const rel = schema.boardCardRelation;
   const rels = await db.select().from(rel).where(or(inArray(rel.cardId, ids), inArray(rel.otherId, ids)));
   const otherIds = [...new Set(rels.flatMap((r) => [r.cardId, r.otherId]))];
-  const lv = await levels(p);
   const c = schema.boardCard;
   const b = schema.board;
   const others = otherIds.length
@@ -416,7 +415,7 @@ async function enrich(p: Principal, cards: CardRow[]): Promise<CardView[]> {
           .select({ card: c })
           .from(c)
           .innerJoin(b, eq(b.id, c.boardId))
-          .where(and(inArray(c.id, otherIds), visibleWhere(p, lv)))
+          .where(and(inArray(c.id, otherIds), visibleWhere(p, await levels(p))))
       ).map((r) => r.card)
     : [];
   const names = await tickers([...cards, ...others].map((x) => x.projectId));
