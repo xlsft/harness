@@ -112,7 +112,6 @@ const efforts = computed(() => modelEfforts(model.value))
 const effort = computed(() => fitEffort(chat.value?.info.effort ?? defaults.value.effort ?? 'medium', efforts.value))
 const modelOpen = ref(false)
 const effortOpen = ref(false)
-const BTN = 'flex shrink-0 items-center gap-[5px] border px-1.5 py-0.5 text-[11px] whitespace-nowrap text-muted hover:text-toned'
 
 function pickModel(id: string) {
   modelOpen.value = false
@@ -321,65 +320,37 @@ const workspaceTabs = computed(() => (ctl.value?.chats ?? []).map(chat => ({
       <div class="flex min-w-0 items-center gap-0.5 text-[11px] whitespace-nowrap text-muted">
         <span class="min-w-0 flex-1 truncate">{{ tt('read-only · sees the main session') }}</span>
 
-        <UPopover
+        <UiPicker
           v-model:open="modelOpen"
-          :content="{ side: 'top', align: 'end', sideOffset: 6 }"
+          compact
+          layout="wide"
+          :label="tt('Side chat model')"
+          :value="modelId"
+          :detail="model?.provider?.toLowerCase().replace(' · local', '')"
         >
-          <button
-            type="button"
-            :aria-label="tt('Side chat model')"
-            :class="[BTN, modelOpen ? 'border-accent' : 'border-transparent']"
-          >
-            <span class="text-strong">{{ modelId }}</span><span
-              v-if="model?.provider"
-              class="max-sm:hidden"
-            >· {{ model.provider.toLowerCase().replace(' · local', '') }}</span>
-            <UiIcon
-              name="down"
-              :size="11"
-            />
-          </button>
-          <template #content>
-            <div
-              role="listbox"
-              :aria-label="tt('Side chat model')"
-              class="w-[380px] max-w-[calc(100vw-32px)] border border-accented bg-hover text-[12.5px]"
-            >
-              <ComposerModels
-                :selected="modelId"
-                :scope="{ kind: 'server' }"
-                @pick="pickModel"
-              />
-            </div>
-          </template>
-        </UPopover>
+          <ComposerModels
+            :selected="modelId"
+            :scope="{ kind: 'server' }"
+            @pick="pickModel"
+          />
+        </UiPicker>
 
-        <UPopover
+        <UiPicker
           v-if="effort"
           v-model:open="effortOpen"
-          :content="{ side: 'top', align: 'end', sideOffset: 6 }"
+          compact
+          layout="custom"
+          class="max-sm:hidden"
+          :label="tt('Side chat effort')"
+          :value="EFFORT_LABEL[effort]"
         >
-          <button
-            type="button"
-            :aria-label="tt('Side chat effort')"
-            :class="[BTN, effortOpen ? 'border-accent' : 'border-transparent', 'max-sm:hidden']"
-          >
-            {{ EFFORT_LABEL[effort] }}<UiIcon
-              name="down"
-              :size="11"
-            />
-          </button>
-          <template #content>
-            <div class="border border-accented bg-hover">
-              <ComposerEffort
-                :model-value="effort"
-                :levels="harnessEffortLevels(efforts)"
-                :recommended="model?.defaultEffort"
-                @update:model-value="ctl?.setEffort($event as EffortName)"
-              />
-            </div>
-          </template>
-        </UPopover>
+          <ComposerEffort
+            :model-value="effort"
+            :levels="harnessEffortLevels(efforts)"
+            :recommended="model?.defaultEffort"
+            @update:model-value="ctl?.setEffort($event as EffortName)"
+          />
+        </UiPicker>
       </div>
     </div>
   </UiPanel>

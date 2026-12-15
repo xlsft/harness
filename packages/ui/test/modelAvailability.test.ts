@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { create } from '@bufbuild/protobuf'
 import { AcpModeSchema } from '~/gen/harness/agent/v1/acp_pb'
 import { MODES } from '~/utils/composer'
-import ComposerPicker from '~/components/composer/Picker.vue'
+import UiPicker from '../modules/ui/components/overlay/picker/Picker.vue'
 import UiOption from '../modules/ui/components/form/option/Option.vue'
 import ComposerFrame from '~/components/composer/Frame.vue'
 import ComposerSessionControls from '~/components/composer/SessionControls.vue'
@@ -151,7 +151,7 @@ describe('model selector availability', () => {
         scope: { kind: 'session', engine: 'harness', acp: null }
       },
       global: {
-        components: { UPopover: PopoverStub, ComposerPicker },
+        components: { UPopover: PopoverStub, UiPicker },
         mocks: { tt },
         stubs: { ComposerModels: true, ComposerEffort: true }
       }
@@ -174,7 +174,7 @@ it('uses the active engine’s mode list and closes the picker after a selection
   wrapper = mount(ComposerSessionControls, {
     props: { model: 'm', label: 'Model', efforts: [], mode: 'auto' },
     global: {
-      components: { ComposerPicker, UiOption },
+      components: { UiPicker, UiOption },
       mocks: { tt },
       stubs: {
         ComposerModels: true,

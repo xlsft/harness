@@ -61,13 +61,14 @@ watch(picker, (p) => {
 </script>
 
 <template>
-  <ComposerPicker
-    v-model:menu="menu"
-    name="model"
+  <UiPicker
+    :open="menu === 'model'"
+    layout="wide"
     :label="tt('Model')"
     :value="label"
-    :provider="provider"
+    :detail="provider"
     :disabled="noModels"
+    @update:open="menu = $event ? 'model' : ''"
   >
     <ComposerModels
       :selected="model"
@@ -75,14 +76,16 @@ watch(picker, (p) => {
       :scope="scope"
       @pick="(id, engine) => { emit('update:model', id, engine); menu = '' }"
     />
-  </ComposerPicker>
+  </UiPicker>
 
-  <ComposerPicker
+  <UiPicker
     v-if="effort && efforts.length"
-    v-model:menu="menu"
-    name="effort"
+    :open="menu === 'effort'"
+    layout="custom"
+    class="max-sm:hidden @max-[560px]:hidden"
     :label="tt('Effort')"
     :value="effortLabel"
+    @update:open="menu = $event ? 'effort' : ''"
   >
     <ComposerEffort
       :model-value="effort"
@@ -90,14 +93,14 @@ watch(picker, (p) => {
       :recommended="recommended"
       @update:model-value="emit('update:effort', $event)"
     />
-  </ComposerPicker>
+  </UiPicker>
 
-  <ComposerPicker
+  <UiPicker
     v-if="modeLabel !== undefined"
-    v-model:menu="menu"
-    name="mode"
+    :open="menu === 'mode'"
     :label="acpModes ? tt('Agent mode') : tt('Permission mode')"
     :value="modeLabel"
+    @update:open="menu = $event ? 'mode' : ''"
   >
     <UiOption
       v-for="option in modeOptions"
@@ -111,5 +114,5 @@ watch(picker, (p) => {
         <span :class="option.cls">{{ option.label }}</span>
       </template>
     </UiOption>
-  </ComposerPicker>
+  </UiPicker>
 </template>
