@@ -1,5 +1,7 @@
 # Session creation and navigation
 
+![Create.vue coordinates useSessionOptions, useSessionDefaults, Destination selection. The creator owns the request. Subscription recovery stays with the session store.](architecture.svg)
+
 [Create](Create.vue) owns the submission. It combines the destination, prompt, attachments and resolved options, starts the session and navigates to it. Follow the local, remote host and fork branches separately when extending the request. They accept different inputs.
 
 - [useSessionOptions](../../composables/session/useSessionOptions.ts) reconciles the model and engine against available agents, policy, effort choices and fork state. Add constraints here so the controls and submitted choice agree.
