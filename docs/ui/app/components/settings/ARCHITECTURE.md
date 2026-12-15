@@ -29,6 +29,8 @@ Run `pnpm exec vitest run test/settings` from the UI package.
 
 ## Shared fields and provider editors
 
+[SettingsToggle](../../../../../packages/ui/modules/ui/components/layout/settings-toggle/SettingsToggle.vue) uses the row label as the switch's accessible name. The owner chooses where to store the value. [Screen reader mode](../../../../../packages/ui/app/components/settings/appearance/Frame.vue) and [automatic reading](../../../../../packages/ui/app/components/settings/speech/Kind.vue) stay in this browser. [Remote starts](../../../../../packages/ui/app/components/settings/hosts/Remote.vue) changes the device snapshot and respects managed policy. A change to automatic reading never sends a provider update. See the [speech tests](../../../../../packages/ui/test/settings/modelForms.test.ts) and [remote policy tests](../../../../../packages/ui/test/settings/remoteFolders.test.ts).
+
 Policy, LDAP and SSO bind multiline configuration to [UiTextarea](../../../modules/ui/ARCHITECTURE.md). The control supplies monospace text, focus treatment and vertical resizing. Keep line splitting, secret handling and request construction in the owning form. [Provider cards](models/ARCHITECTURE.md) give credentials and balance estimates separate editing lifetimes.
 
 ## Session settings

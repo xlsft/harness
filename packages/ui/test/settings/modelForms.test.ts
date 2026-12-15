@@ -10,10 +10,11 @@ import { MockImagesApi } from '~/lib/images/mock'
 import { MockSpeechApi } from '~/lib/speech/mock'
 import { tt } from '~~/modules/locales/runtime'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
+import UiSettingsToggle from '~~/modules/ui/components/layout/settings-toggle/SettingsToggle.vue'
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 
 const global = {
-  components: { SettingsModelsImageRoles, UiButton, UiInput },
+  components: { SettingsModelsImageRoles, UiButton, UiInput, UiSettingsToggle },
   mocks: { tt },
   stubs: {
     UiSettingsSection: { template: '<section><slot /></section>' },
@@ -135,12 +136,22 @@ async function mountVoiceSettings(speech: MockSpeechApi) {
       stubs: {
         ...global.stubs,
         UiSettingsRow: { template: '<div><slot /></div>' },
+        UiToggle: false,
         UiSelect: { name: 'UiSelect', props: ['options'], template: '<button />' }
       }
     }
   })
   return { wrapper, settings, providers }
 }
+
+it('changes automatic reading locally without updating the speech provider', async () => {
+  const autoRead = ref(false)
+  vi.stubGlobal('useAutoReadAloud', () => autoRead)
+  const { wrapper } = await mountVoiceSettings(new MockSpeechApi())
+  await wrapper.get('[aria-label="Read answers automatically"]').trigger('click')
+  expect(autoRead.value).toBe(true)
+  expect(wrapper.emitted('update')).toBeUndefined()
+})
 
 it('ignores a voice list returned after switching back to another provider', async () => {
   const speech = new MockSpeechApi()

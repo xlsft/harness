@@ -264,16 +264,12 @@ async function clearKey(p: SpeechProviderView) {
       </div>
     </UiSettingsRow>
 
-    <UiSettingsRow
+    <UiSettingsToggle
       v-if="!stt"
+      v-model="autoRead"
       :label="tt('Read answers automatically')"
       :description="tt('Each new answer is read aloud when it finishes. This device only.')"
-    >
-      <UiToggle
-        v-model="autoRead"
-        :label="tt('Read answers automatically')"
-      />
-    </UiSettingsRow>
+    />
 
     <div class="mt-3 overflow-hidden border border-default">
       <div

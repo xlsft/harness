@@ -146,17 +146,13 @@ onMounted(refresh)
       {{ error }}
     </UiNotice>
 
-    <UiSettingsRow
+    <UiSettingsToggle
       :label="tt('Allow remote starts')"
       :description="policyOff ? tt('Your organization\'s policy turned remote starts off.') : tt('This machine only: the setting stays here and is never synced. Sessions start in one of its recent folders.')"
-    >
-      <UiToggle
-        :model-value="store.deviceSettings.allowRemoteStarts && !policyOff"
-        :disabled="policyOff"
-        :label="tt('Allow remote starts')"
-        @update:model-value="methods.setAllow"
-      />
-    </UiSettingsRow>
+      :model-value="store.deviceSettings.allowRemoteStarts && !policyOff"
+      :disabled="policyOff"
+      @update:model-value="methods.setAllow"
+    />
 
     <h3 class="mt-6 mb-1 text-[13px] font-semibold text-strong">
       {{ tt('Chat apps') }}

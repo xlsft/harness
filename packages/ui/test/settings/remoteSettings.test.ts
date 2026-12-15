@@ -33,7 +33,7 @@ it('refreshes remote settings only after accepting a personal bot and allows ret
     global: {
       mocks: { tt },
       components: { SettingsChatBotForm, UiButton, UiInput, UiNotice, UiSettingsSection },
-      stubs: { UiIcon: true, UiSelect: true, UiSettingsRow: true, UiToggle: true, SettingsMonogram: true }
+      stubs: { UiIcon: true, UiSelect: true, UiSettingsToggle: true, SettingsMonogram: true }
     }
   })
   await flushPromises()

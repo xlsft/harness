@@ -201,16 +201,12 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
   <p class="set-sub">
     {{ tt('The color-blind themes are in the theme lists above.') }}
   </p>
-  <UiSettingsRow
+  <UiSettingsToggle
     :label="tt('Screen reader mode')"
     :description="tt('Says when the agent starts, finishes or needs you, and reads its answers; takes away motion and decoration. For this browser.')"
-  >
-    <UiToggle
-      :model-value="screenReader.enabled.value"
-      :label="tt('Screen reader mode')"
-      @update:model-value="screenReader.set($event)"
-    />
-  </UiSettingsRow>
+    :model-value="screenReader.enabled.value"
+    @update:model-value="screenReader.set"
+  />
   <UiSettingsRow
     v-if="locales.length > 1"
     :label="tt('Language')"
