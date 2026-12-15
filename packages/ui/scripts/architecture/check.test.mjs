@@ -1,0 +1,41 @@
+import { renderTree } from './tree.mjs'
+import { strict as assert } from 'node:assert'
+import { test } from 'node:test'
+import { collectDependencies } from './graph.mjs'
+
+const graph = collectDependencies()
+
+test('includes route discovery, nested templates, auto-imports and type-only dependencies', () => {
+  assert.deepEqual(graph.get('nuxt.config.ts').get('app/pages/index.vue'), new Set(['entry']))
+  const page = graph.get('app/pages/index.vue')
+  assert.ok(page.get('app/components/session/Create.vue').has('view'))
+  assert.ok(page.get('app/stores/session.store.ts').has('auto'))
+  const row = graph.get('app/components/settings/connections/Row.vue')
+  assert.ok(row.get('modules/locales/runtime.ts').has('auto'))
+  assert.ok(row.get('modules/ui/components/element/button/Button.vue').has('view'))
+  const pane = graph.get('app/components/pane/Host.vue')
+  assert.deepEqual(pane.get('modules/ui/types.ts'), new Set(['type']))
+})
+
+test('resolves the dynamic browser panel through its registry', () => {
+  const registry = 'app/lib/panes/registry.ts'
+  assert.ok(graph.get('app/components/pane/Host.vue').has(registry))
+  assert.ok(graph.get(registry).get('app/components/browser/Pane.vue').has('lazy'))
+})
+
+test('includes generated contracts and excludes tests and stories', () => {
+  assert.ok(graph.has('app/gen/harness/agent/v1/agent_pb.ts'))
+  assert.ok([...graph.keys()].every(path => !/\.(stories|test|spec)\.ts$/.test(path)))
+})
+
+test('prints every edge once even for shared dependencies, cycles and isolated sources', () => {
+  const tree = renderTree(graph)
+  const rows = tree.split('\n').filter(line => /[├└]─ /.test(line))
+  assert.equal(rows.length, [...graph.values()].reduce((sum, edges) => sum + edges.size, 0))
+  const edges = path => new Map([[path, new Set(['import'])]])
+  const example = renderTree(new Map([
+    ['nuxt.config.ts', edges('a.ts')], ['a.ts', edges('b.ts')], ['b.ts', edges('a.ts')], ['alone.ts', new Map()]
+  ]))
+  assert.match(example, /↪ a\.ts/)
+  assert.match(example, /alone\.ts · 0 edges/)
+})
