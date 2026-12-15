@@ -34,6 +34,12 @@ Run `pnpm exec vitest run test/sessionOptions.test.ts test/sessionCreateMenus.te
 
 For a sub-session, `useSessionTargets` offers the current window on every host. A browser can also open the current path with only the selected session ID in the query. Exports use the library store and [download helper](../../../../../packages/ui/app/lib/download.ts) on both hosts. Verify host choices, path changes and download contents in `test/sessionCopyPath.test.ts`.
 
+## Host checkout
+
+The central card and footer menu share [useSessionHost](../../../../../packages/ui/app/composables/session/useSessionHost.ts). The checkout draft uses the destination fields of [StartWork](../../../../../packages/ui/app/lib/hosts/types.ts). Both always-on machines and cloud runners offer a draft pull request or a branch. Only an always-on machine may keep the work on that machine. Choosing Cloud converts that choice to a branch and keeps the repository and base ref.
+
+[Create](../../../../../packages/ui/app/components/session/Create.vue) combines the checkout with the prompt, model, effort and permission mode. [Launch](../../../../../packages/ui/app/composables/session/useSessionLaunch.ts) normalizes the repository and trims the base ref on the outgoing request, leaving the draft intact. Exercise destination changes and the final request in `test/sessionLaunch.test.ts`.
+
 ## Handoff to the transcript
 
 [useSessionLaunch](../../../../../packages/ui/app/composables/session/useSessionLaunch.ts) owns the submission lock, waiting state and transition to a session URL. All three paths remove the creation parameters `new`, `cwd`, `fork` and `draft`, replacing the session ID and preserving unrelated query values such as open panes.

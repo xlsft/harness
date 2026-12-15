@@ -77,7 +77,7 @@ export function useSessionLaunch(text: Ref<string>) {
       const { signal } = lifetime
       const repositoryKey = repositoryKeyOf(input.repositoryKey)
       if (!repositoryKey) throw new Error('Name the repository, as host/owner/name.')
-      let work = await hosts.start({ ...input, repositoryKey, idempotencyKey: crypto.randomUUID() })
+      let work = await hosts.start({ ...input, repositoryKey, baseRef: input.baseRef.trim(), idempotencyKey: crypto.randomUUID() })
       if (signal.aborted) return
       text.value = ''
       waitingWork.value = work

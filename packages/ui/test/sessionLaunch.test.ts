@@ -1,11 +1,13 @@
 import { effectScope, reactive, ref } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { useSessionHost } from '~/composables/session/useSessionHost'
+import { CLOUD_HOST } from '~/lib/hosts/types'
 import { useSessionLaunch } from '~/composables/session/useSessionLaunch'
 
 const connection = reactive({ version: 1 })
 vi.mock('~/stores/connection.store', () => ({ useConnectionStore: () => connection }))
 const session = { send: vi.fn(), refreshList: vi.fn(), drafts: {} as Record<string, string> }
-const hosts = { start: vi.fn(), get: vi.fn(), cancel: vi.fn() }
+const hosts = { list: vi.fn(), start: vi.fn(), get: vi.fn(), cancel: vi.fn() }
 vi.mock('~/stores/session.store', () => ({ useSessionStore: () => session }))
 vi.mock('~/stores/hosts.store', () => ({ useHostsStore: () => hosts }))
 const replace = vi.fn()
@@ -132,4 +134,28 @@ it('does not navigate on a previous client after its list refresh resolves', asy
   list.resolve(undefined)
   await pending
   expect(replace).not.toHaveBeenCalled()
+})
+
+it('keeps the checkout draft when switching hosts and uses a branch for cloud-only work', async () => {
+  const { launch } = setup()
+  const { hosts: choices, host, draft, landingOptions, hostName, load } = useSessionHost()
+  hosts.list.mockResolvedValueOnce([{ id: 'machine', name: 'Office' }])
+  await load()
+  host.value = 'machine'
+  expect(hostName.value).toBe('Office')
+  expect(landingOptions.value.map(option => option.value)).toEqual(['pull_request', 'branch', 'none'])
+  draft.value.repositoryKey = request.repositoryKey
+  draft.value.baseRef = '  main '
+  draft.value.landing = 'none'
+  host.value = CLOUD_HOST
+  expect(landingOptions.value.map(option => option.value)).toEqual(['pull_request', 'branch'])
+  hosts.start.mockResolvedValueOnce({ id: 'job', sessionId: 'running' })
+  await launch.startHosted({ ...draft.value, model: '', prompt: 'hello' })
+  expect(hosts.start).toHaveBeenCalledWith({
+    ...request, hostId: CLOUD_HOST, baseRef: 'main', repositoryKey: 'github.com/team/app', idempotencyKey: expect.any(String)
+  })
+  expect(draft.value.baseRef).toBe('  main ')
+  hosts.list.mockRejectedValueOnce(new Error('Unavailable'))
+  await load()
+  expect(choices.value).toEqual([])
 })

@@ -1,18 +1,17 @@
 <script setup lang="ts">
 import { errorText } from '~/lib/error'
 import { useSessionFolder } from '~/composables/session/useSessionFolder'
+import { useSessionHost } from '~/composables/session/useSessionHost'
 import { useSessionLaunch } from '~/composables/session/useSessionLaunch'
 import { useSessionOptions } from '~/composables/session/useSessionOptions'
 import { useSessionPrompt } from '~/composables/session/useSessionPrompt'
+import { workStateText } from '~/lib/hosts/types'
 import { readAttachments } from '~/lib/session/attachments'
 import { isDesktop } from '~~/modules/platform/desktop'
 import { ideHost } from '~~/modules/platform/ide'
 
-import { CLOUD_HOST, workStateText, type HostView, type WorkLanding } from '~/lib/hosts/types'
-
 const store = useSessionStore()
 const issues = useIssuesStore()
-const hostStore = useHostsStore()
 const collapsed = useState('sidebar-collapsed', () => false)
 const route = useRoute()
 
@@ -28,31 +27,12 @@ const { busy, error, worktreeFailed, waitingWork, cancelWaiting } = launch
 const menu = ref<'' | 'env' | 'env-centre' | 'folder'>('')
 const toast = useToast()
 
-// An always-on host instead of this computer (docs/design/hosts.md): the session then runs in a checkout the host makes
-// of the repository, and its work lands as a pull request, a branch, or stays there.
-const hosts = ref<HostView[]>([])
-const host = ref('')
-const repository = ref('')
-const hostBase = ref('')
-const landing = ref<WorkLanding>('pull_request')
-const freshClone = ref(false)
-const cloud = computed(() => host.value === CLOUD_HOST)
-const hostName = computed(() => (cloud.value ? tt('Cloud') : hosts.value.find(h => h.id === host.value)?.name ?? ''))
-const landingOptions = computed(() => cloud.value
-  ? [{ value: 'pull_request', label: tt('A draft pull request') }, { value: 'branch', label: tt('A branch') }]
-  : [{ value: 'pull_request', label: tt('A draft pull request') }, { value: 'branch', label: tt('A branch') }, { value: 'none', label: tt('Nothing: it stays on that machine') }])
-async function loadHosts() {
-  try {
-    hosts.value = await hostStore.list()
-  } catch {
-    hosts.value = [] // an older server, or none: this computer is what there is
-  }
-}
+const { hosts, host, draft: checkout, cloud, hostName, landingOptions, load: loadHosts } = useSessionHost()
+
 function pickHost(id: string) {
   folder.cancelPicker()
   host.value = id
   error.value = ''
-  if (id === CLOUD_HOST && landing.value === 'none') landing.value = 'branch'
 }
 
 const environmentMenu = computed(() => ({
@@ -138,15 +118,11 @@ function start() {
   return launch.submit(async () => {
     if (host.value) {
       return launch.startHosted({
-        hostId: host.value,
-        repositoryKey: repository.value,
-        baseRef: hostBase.value.trim(),
+        ...checkout.value,
         prompt: msg,
         model: model.value,
         effort: serverEffort.value,
-        permissionMode: mode.value,
-        landing: landing.value,
-        freshClone: freshClone.value
+        permissionMode: mode.value
       })
     }
     // Before the session exists: a file that cannot be sent leaves no empty session behind.
@@ -213,24 +189,24 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
       >
         <label class="flex flex-col gap-1 text-muted">
           {{ tt('Repository on {0}', [hostName]) }}
-          <input
-            v-model="repository"
+          <UiInput
+            v-model="checkout.repositoryKey"
+            size="regular"
             placeholder="github.com/owner/repository"
-            class="h-8 border border-line bg-transparent px-2 text-strong outline-none focus:border-accent"
-          >
+          />
         </label>
         <label class="flex flex-col gap-1 text-muted">
           {{ tt('Starting from') }}
-          <input
-            v-model="hostBase"
+          <UiInput
+            v-model="checkout.baseRef"
+            size="regular"
             placeholder="the default branch"
-            class="h-8 border border-line bg-transparent px-2 text-strong outline-none focus:border-accent"
-          >
+          />
         </label>
         <label class="flex flex-col gap-1 text-muted">
           {{ tt('The work lands as') }}
           <UiSelect
-            v-model="landing"
+            v-model="checkout.landing"
             :options="landingOptions"
             :aria-label="tt('The work lands as')"
           />
@@ -240,7 +216,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
           class="flex items-center gap-2 text-muted"
         >
           <UiToggle
-            v-model="freshClone"
+            v-model="checkout.freshClone"
             :label="tt('A full copy of the repository (slower, fully separate)')"
           />
           {{ tt('A full copy of the repository (slower, fully separate)') }}
