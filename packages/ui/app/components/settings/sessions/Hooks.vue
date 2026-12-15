@@ -130,39 +130,40 @@ function statusClass(h: ConfiguredHookVM) {
       <li
         v-for="(h, i) in hooks"
         :key="i"
-        class="set-row"
         data-hook-row
       >
-        <div class="set-label min-w-0">
-          <span>{{ h.event }}<template v-if="h.matcher">
-            · {{ h.matcher }}
-          </template></span>
-          <span class="set-desc break-all"><code>{{ h.command || h.handlerType }}</code></span>
-          <span class="set-desc">
-            {{ tt('{0} · {1} settings', [h.handlerType, h.source]) }}<template v-if="h.sourcePath">
-              ({{ h.sourcePath }})
-            </template><template v-if="h.timeoutSeconds">
-              {{ tt('· {0} s', [h.timeoutSeconds]) }}
-            </template><template v-if="h.async">
-              {{ tt('· on its own') }}
-            </template>
-          </span>
-          <span
-            v-if="h.reason"
-            class="set-desc"
-          >{{ h.reason }}</span>
-        </div>
-        <div class="flex shrink-0 items-center gap-2 text-[12px]">
-          <span :class="statusClass(h)">{{ STATUS_LABEL[h.status] }}</span>
-          <UiButton
-            v-if="h.status === 'needs_device_trust'"
-            size="sm"
-            :disabled="trusting === h.trustHash"
-            @click="trust(h)"
-          >
-            {{ tt('Trust on this machine') }}
-          </UiButton>
-        </div>
+        <UiSettingsRow
+          :label="h.matcher ? `${h.event} · ${h.matcher}` : h.event"
+          variant="wide"
+        >
+          <template #description>
+            <span class="set-desc break-all"><code>{{ h.command || h.handlerType }}</code></span>
+            <span class="set-desc">
+              {{ tt('{0} · {1} settings', [h.handlerType, h.source]) }}<template v-if="h.sourcePath">
+                ({{ h.sourcePath }})
+              </template><template v-if="h.timeoutSeconds">
+                {{ tt('· {0} s', [h.timeoutSeconds]) }}
+              </template><template v-if="h.async">
+                {{ tt('· on its own') }}
+              </template>
+            </span>
+            <span
+              v-if="h.reason"
+              class="set-desc"
+            >{{ h.reason }}</span>
+          </template>
+          <div class="flex shrink-0 items-center gap-2 text-[12px]">
+            <span :class="statusClass(h)">{{ STATUS_LABEL[h.status] }}</span>
+            <UiButton
+              v-if="h.status === 'needs_device_trust'"
+              size="sm"
+              :disabled="trusting === h.trustHash"
+              @click="trust(h)"
+            >
+              {{ tt('Trust on this machine') }}
+            </UiButton>
+          </div>
+        </UiSettingsRow>
       </li>
     </ul>
   </UiSettingsSection>

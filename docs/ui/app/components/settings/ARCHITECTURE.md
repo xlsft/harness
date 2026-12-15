@@ -20,3 +20,9 @@ Run `pnpm exec vitest run test/settings` from the UI package.
 ## Shared fields and provider editors
 
 Policy, LDAP and SSO bind multiline configuration to [UiTextarea](../../../modules/ui/ARCHITECTURE.md). The control supplies monospace text, focus treatment and vertical resizing. Keep line splitting, secret handling and request construction in the owning form. [Provider cards](models/ARCHITECTURE.md) give credentials and balance estimates separate editing lifetimes.
+
+## Session settings
+
+[Session settings](../../../../../packages/ui/app/components/settings/sessions/Frame.vue) groups the managed policy and new-session defaults in separate named sections. The policy section appears only when active. Worktree changes go to [browser defaults](../../../../../packages/ui/app/composables/session/useSessionDefaults.ts). Notifications go to the session store's device settings.
+
+[Hooks](../../../../../packages/ui/app/components/settings/sessions/Hooks.vue) keeps the configured hooks in a semantic list. Each item uses a wide settings row with command and source details in the description slot. Changing the account preference affects all machines. Trusting a hook updates this device and refreshes the list. Verify these boundaries in `test/settings/session.test.ts`.
