@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useLibraryStore } from '~/stores/library.store'
 // Artifact pane: what this session published, without leaving it. One opens in the same viewer as the Artifacts screen.
 import { usePanes } from '~/composables/usePanes'
 import { ArtifactFilter, ARTIFACT_VIEW, errorText, timeAgo, type Artifact } from '~/lib/library/types'
@@ -7,30 +8,34 @@ import type { SessionState } from '~/lib/session/types'
 const props = defineProps<{ session: SessionState, menu: string }>()
 
 const { closePane } = usePanes()
-const store = useSessionStore()
+const library = useLibraryStore()
 const items = ref<Artifact[]>([])
 const selected = ref('')
 const loaded = ref(false)
 const error = ref('')
 
+let request = 0
 async function load() {
-  const api = store.transport?.library()
-  if (!api) return
+  const id = ++request
+  if (!library.connection) return
   try {
-    items.value = await api.listArtifacts({ filter: ArtifactFilter.MINE, sessionId: props.session.meta.id })
+    const next = await library.listArtifacts({ filter: ArtifactFilter.MINE, sessionId: props.session.meta.id })
+    if (id !== request) return
+    items.value = next
     error.value = ''
     if (items.value.length === 1 && !selected.value) selected.value = items.value[0]!.id
   } catch (e) {
-    error.value = errorText(e)
+    if (id === request) error.value = errorText(e)
   } finally {
-    loaded.value = true
+    if (id === request) loaded.value = true
   }
 }
-onMounted(load)
-watch(() => props.session.meta.id, () => {
+watch([() => props.session.meta.id, () => library.connection], () => {
+  items.value = []
+  loaded.value = false
   selected.value = ''
-  load()
-})
+  void load()
+}, { immediate: true })
 </script>
 
 <template>

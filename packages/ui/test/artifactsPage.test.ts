@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // XH-25: the catalog's presets (Page builds, the rest wait), the search icon opening the artifacts context, artifacts
 // opening in the session's browser pane, and a page preview when the server has one.
+import { createPinia } from 'pinia'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -70,10 +71,13 @@ const BrowserPane = defineComponent({
   setup: () => () => h('div', { class: 'browser-pane' })
 })
 
+vi.mock('~/stores/session.store', () => ({ useSessionStore: () => store }))
+
 function mountPage() {
   wrapper = mount(ArtifactsPage, {
     props: { view: 'grid' },
     global: {
+      plugins: [createPinia()],
       stubs: {
         PageShell,
         PageTabs: true,

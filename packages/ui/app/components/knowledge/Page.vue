@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { useLibraryStore } from '~/stores/library.store'
 // Knowledge: every source this user can read. Internal documents live on the server; documents of connected trackers are read live.
 // Agents search them all with KnowledgeSearch. The server and the client enforce who sees what: `writable` and `editable` are their
 // answers, and writing only appears where they would accept it.
 import { openExternal } from '~~/modules/platform/desktop'
 import { errorText, formatSize, KnowledgeSourceKind, Scope, timeAgo, type KnowledgeDocument, type KnowledgeHit, type KnowledgeSource, type KnowledgeWarning } from '~/lib/library/types'
 
-const store = useSessionStore()
+const library = useLibraryStore()
 const sources = ref<KnowledgeSource[]>([])
 const sourceId = ref('')
 const documents = ref<KnowledgeDocument[]>([])
@@ -18,7 +19,9 @@ const search = ref('')
 const hits = ref<KnowledgeHit[] | null>(null)
 const warnings = ref<KnowledgeWarning[]>([])
 
-const api = () => store.transport?.library()
+let browseId = 0
+let sourceRequest = 0
+let documentRequest = 0
 const source = computed(() => sources.value.find(s => s.ref?.id === sourceId.value))
 const isInternal = computed(() => source.value?.ref?.kind === KnowledgeSourceKind.INTERNAL)
 const writableScopes = computed(() => sources.value.filter(s => s.writable && s.ref?.kind === KnowledgeSourceKind.INTERNAL))
@@ -26,13 +29,14 @@ const writableScopes = computed(() => sources.value.filter(s => s.writable && s.
 const scopeText = (s: Scope | undefined) => (s === Scope.ORG ? tt('Global') : tt('Yours'))
 
 async function loadSources() {
-  const a = api()
-  if (!a) return
+  if (!library.connection) return
   try {
-    sources.value = await a.listSources()
+    const request = ++sourceRequest
+    const next = await library.listSources()
+    if (request !== sourceRequest) return
+    sources.value = next
     if (!sources.value.some(s => s.ref?.id === sourceId.value)) sourceId.value = sources.value[0]?.ref?.id ?? ''
     await browse()
-    error.value = ''
   } catch (e) {
     error.value = errorText(e)
   } finally {
@@ -41,20 +45,23 @@ async function loadSources() {
 }
 
 async function browse() {
-  const a = api()
-  if (!a || !sourceId.value) return
+  const id = ++browseId
+  if (!library.connection || !sourceId.value) return
   try {
-    const r = await a.browseSource(sourceId.value, crumbs.value.at(-1)?.id ?? '')
+    const r = await library.browseSource(sourceId.value, crumbs.value.at(-1)?.id ?? '')
+    if (id !== browseId) return
     documents.value = r.documents
     hasMore.value = r.hasMore
     error.value = ''
   } catch (e) {
+    if (id !== browseId) return
     documents.value = []
     error.value = errorText(e)
   }
 }
 
 function pick(id: string) {
+  documentRequest++
   sourceId.value = id
   crumbs.value = []
   editing.value = null
@@ -62,22 +69,35 @@ function pick(id: string) {
 }
 
 onMounted(loadSources)
-watch(() => store.transport, loadSources)
+watch(() => library.connection, () => {
+  sourceRequest++
+  browseId++
+  documentRequest++
+  seq++
+  clearTimeout(timer)
+  sources.value = []
+  documents.value = []
+  crumbs.value = []
+  hits.value = null
+  warnings.value = []
+  editing.value = null
+  search.value = ''
+  void loadSources()
+})
 
 let seq = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 watch(search, (q) => {
   clearTimeout(timer)
+  const n = ++seq
   if (!q.trim()) {
-    seq++
     hits.value = null
     warnings.value = []
     return
   }
   timer = setTimeout(async () => {
-    const n = ++seq
     try {
-      const res = await api()?.searchKnowledge(q)
+      const res = await library.searchKnowledge(q)
       if (n === seq) {
         hits.value = res?.hits ?? []
         warnings.value = res?.warnings ?? []
@@ -95,6 +115,7 @@ const saving = ref(false)
 const confirming = ref(false)
 
 function newDocument() {
+  documentRequest++
   confirming.value = false
   const scope = source.value?.writable && isInternal.value ? source.value.ref!.scope : Scope.USER
   editing.value = { id: '', title: '', content: '', scope, sourceName: '', editable: true, url: '', sourceLabel: '' }
@@ -103,7 +124,9 @@ function newDocument() {
 async function openDocument(id: string) {
   confirming.value = false
   try {
-    const res = await api()?.readDocument(id)
+    const request = ++documentRequest
+    const res = await library.readDocument(id)
+    if (request !== documentRequest) return
     if (!res?.document) return
     const d = res.document
     editing.value = { id, title: d.title, content: res.content, scope: d.scope, sourceName: d.sourceName, editable: d.editable, url: d.url, sourceLabel: d.source?.name ?? '' }
@@ -137,12 +160,11 @@ async function pickFile(e: Event) {
 
 async function save() {
   const d = editing.value
-  const a = api()
-  if (!d || !a) return
+  if (saving.value || !d || !library.connection) return
   saving.value = true
   try {
-    if (d.id) await a.updateDocument(d.id, { title: d.title, content: d.content })
-    else await a.createDocument({ scope: d.scope, title: d.title, content: d.content, sourceName: d.sourceName })
+    if (d.id) await library.updateDocument(d.id, { title: d.title, content: d.content })
+    else await library.createDocument({ scope: d.scope, title: d.title, content: d.content, sourceName: d.sourceName })
     editing.value = null
     error.value = ''
     await loadSources()
@@ -161,7 +183,7 @@ async function remove() {
     return
   }
   try {
-    await api()?.deleteDocument(d.id)
+    await library.deleteDocument(d.id)
     editing.value = null
     await loadSources()
   } catch (e) {

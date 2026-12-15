@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useLibraryStore } from '~/stores/library.store'
 // Artifacts: what sessions published, in a grid or a list (`view`). A preset starts a session that builds a new one.
 // An artifact opens in the session's built-in browser beside this screen (the Artifacts pane), or in the viewer (?id=)
 // when there is no browser to drive. The server says what the user may see: their own, private until they share it,
@@ -9,6 +10,7 @@ import { ARTIFACT_PRESETS, type ArtifactPreset } from '~/lib/library/presets'
 const props = defineProps<{ view: 'grid' | 'list' }>()
 const emit = defineEmits<{ 'update:view': [view: 'grid' | 'list'] }>()
 
+const library = useLibraryStore()
 const store = useSessionStore()
 const route = useRoute()
 const router = useRouter()
@@ -48,11 +50,10 @@ function close() {
 
 let seq = 0
 async function load() {
-  const api = store.transport?.library()
-  if (!api) return
+  if (!library.connection) return
   const n = ++seq
   try {
-    const list = await api.listArtifacts({ filter: filter.value })
+    const list = await library.listArtifacts({ filter: filter.value })
     if (n !== seq) return
     items.value = list
     error.value = ''
@@ -64,7 +65,19 @@ async function load() {
   }
 }
 onMounted(load)
-watch(() => store.transport, load)
+watch(() => library.connection, () => {
+  seq++
+  previewRun++
+  previewTried.clear()
+  items.value = []
+  thumbs.value = {}
+  loaded.value = false
+  void load()
+})
+onBeforeUnmount(() => {
+  seq++
+  previewRun++
+})
 watch(filter, load)
 
 // A page's picture of the version on the card. The server keeps one per version; a missing or stale one is taken by
@@ -73,19 +86,18 @@ const previewTried = new Set<string>()
 let previewRun = 0
 
 async function thumbUrl(a: Artifact) {
-  const api = store.transport?.library()
-  if (!api || thumbs.value[a.id]) return
+  if (!library.connection || thumbs.value[a.id]) return
   try {
-    const url = await api.artifactUrl(a.id, { thumbnail: true })
-    if (url) thumbs.value = { ...thumbs.value, [a.id]: url }
+    const run = previewRun
+    const url = await library.artifactUrl(a.id, { thumbnail: true })
+    if (run === previewRun && url) thumbs.value = { ...thumbs.value, [a.id]: url }
   } catch {
     // The icon stays.
   }
 }
 
 async function loadPreviews(list: Artifact[]) {
-  const transport = store.transport
-  if (!transport) return
+  if (!library.connection) return
   const run = ++previewRun
   for (const a of list) {
     if (run !== previewRun) return
@@ -96,11 +108,9 @@ async function loadPreviews(list: Artifact[]) {
     if (previewTried.has(key)) continue
     previewTried.add(key)
     try {
-      const url = await transport.library().artifactUrl(a.id)
-      if (!url) continue
-      const shot = await transport.browser().captureScreenshot(url)
-      const updated = await transport.library().setArtifactThumbnail(a.id, a.current.number, shot.jpeg)
+      const updated = await library.capturePreview(a.id, a.current.number)
       if (run !== previewRun) return
+      if (!updated) continue
       items.value = items.value.map(x => x.id === updated.id ? updated : x)
       await thumbUrl(updated)
     } catch {

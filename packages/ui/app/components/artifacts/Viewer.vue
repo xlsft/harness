@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useLibraryStore } from '~/stores/library.store'
 // One artifact: its title, versions, sharing, and the file itself. A page runs in a frame sandboxed with scripts only, so
 // it has an opaque origin and no way to the app; the address's answer says the same, so a link pasted elsewhere is as
 // safe as the frame. A PDF needs the browser's viewer, which a sandboxed answer turns away, so it comes through a blob.
@@ -8,9 +9,9 @@ import { saveFile } from '~/lib/download'
 const props = defineProps<{ id: string }>()
 const emit = defineEmits<{ close: [], changed: [], deleted: [] }>()
 
-const store = useSessionStore()
+const library = useLibraryStore()
 const toast = useToast()
-const api = computed(() => store.transport?.library())
+let request = 0
 
 const artifact = ref<Artifact | null>(null)
 const versions = ref<ArtifactVersion[]>([])
@@ -40,34 +41,43 @@ function clearBlob() {
   if (blobUrl.value) URL.revokeObjectURL(blobUrl.value)
   blobUrl.value = ''
 }
-onBeforeUnmount(clearBlob)
+onBeforeUnmount(() => {
+  request++
+  clearBlob()
+})
 
 async function load() {
-  const a = api.value
-  if (!a) return
+  const id = ++request
+  if (!library.connection) return
   error.value = ''
   clearBlob()
   url.value = ''
   try {
-    const res = await a.getArtifact(props.id, version.value)
+    const res = await library.getArtifact(props.id, version.value)
+    if (id !== request) return
     artifact.value = res.artifact ?? null
     versions.value = res.versions
     text.value = res.text
     const k = artifact.value?.kind
     if (k === ArtifactKind.PAGE || k === ArtifactKind.IMAGE || k === ArtifactKind.PDF) {
-      url.value = await a.artifactUrl(props.id, { version: version.value })
+      const href = await library.artifactUrl(props.id, { version: version.value })
+      if (id !== request) return
+      url.value = href
       if (!url.value) error.value = 'Artifacts live on the server, and this client is not connected to one.'
     }
     if (k === ArtifactKind.PDF && url.value) {
-      const res = await fetch(url.value)
-      if (!res.ok) throw new Error(`The file could not be read (${res.status})`)
-      blobUrl.value = URL.createObjectURL(new Blob([await res.arrayBuffer()], { type: 'application/pdf' }))
+      const bytes = await library.readFile(url.value)
+      if (id !== request) return
+      blobUrl.value = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
     }
   } catch (e) {
-    error.value = errorText(e)
+    if (id === request) error.value = errorText(e)
   }
 }
-watch(() => props.id, () => {
+watch([() => props.id, () => library.connection], () => {
+  confirming.value = false
+  renaming.value = false
+  clearBlob()
   version.value = 0
   artifact.value = null
   load()
@@ -91,7 +101,7 @@ async function act(fn: () => Promise<unknown>) {
 }
 
 const setAccess = (visibility: ArtifactVisibility, indexable = artifact.value?.indexable ?? false) => act(async () => {
-  artifact.value = await api.value!.setArtifactAccess(props.id, visibility, indexable)
+  artifact.value = await library.setArtifactAccess(props.id, visibility, indexable)
   emit('changed')
 })
 const toggleIndexable = (on: boolean) => setAccess(ArtifactVisibility.PUBLIC, on)
@@ -107,7 +117,7 @@ function startRename() {
   renaming.value = true
 }
 const saveTitle = () => act(async () => {
-  artifact.value = await api.value!.renameArtifact(props.id, draftTitle.value)
+  artifact.value = await library.renameArtifact(props.id, draftTitle.value)
   renaming.value = false
   emit('changed')
 })
@@ -115,11 +125,9 @@ const saveTitle = () => act(async () => {
 const download = () => act(async () => {
   const name = artifact.value?.current?.ref?.name || artifact.value?.title || 'artifact'
   await saveFile(name, async () => {
-    const href = await api.value!.artifactUrl(props.id, { version: version.value })
+    const href = await library.artifactUrl(props.id, { version: version.value })
     if (!href) throw new Error('Artifacts live on the server, and this client is not connected to one.')
-    const res = await fetch(href)
-    if (!res.ok) throw new Error(`The file could not be read (${res.status})`)
-    return new Uint8Array(await res.arrayBuffer())
+    return new Uint8Array(await library.readFile(href))
   }, toast)
 })
 
@@ -128,7 +136,7 @@ const remove = () => act(async () => {
     confirming.value = true
     return
   }
-  await api.value!.deleteArtifact(props.id)
+  await library.deleteArtifact(props.id)
   emit('deleted')
 })
 </script>
