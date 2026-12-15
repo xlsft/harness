@@ -79,16 +79,16 @@ function channels(c) {
   c.section(708, '02', 'Shared transport and live feedback', 'Read the upper arrows to the right for requests and the lower arrows to the left for return values or callbacks.')
   const rows = [
     ['browser/Pane.vue', 'Address bar and viewport', 'session + size', 'pixels + tabs', 'useSessionBrowser', 'useBrowserSurface.render', 'open(id, size)', 'onFrame / onState', 'browser.store', 'BrowserConnection', 'browser()', 'frame stream'],
-    ['terminal/Pane.vue', 'Tabs and selected shell', 'session + cwd', 'tabs + ticket', 'useTerminalTabs', 'Own tab list and selection', 'create / list', 'terminal info', 'terminal.store', 'session.whenOpen', 'terminals()', 'info + ticket'],
+    ['terminal/Pane.vue', 'Tabs and selected shell', 'session + cwd', 'tabs + ticket', 'useTerminalTabs', 'Own tab list and selection', 'create / list', 'terminal info', 'terminal.store', 'history.ts · whenOpen', 'terminals()', 'info + ticket'],
     ['terminal/View.vue', 'XTerm display and input', 'id + ticket', 'bytes / exit', 'View mount scope', 'Attach and remove listeners', 'connect(id, ticket)', 'onData / onExit', 'terminal.store', 'TerminalConnection', 'terminals()', 'PTY socket'],
-    ['diff/Pane.vue', 'Comparison and visible rows', 'session + base', 'hunks + rows', 'useSessionDiff', 'Keep comparison state', 'diff(id, tag, base)', 'diff response', 'files.store', 'session.whenOpen', 'sessionDiff', 'file changes'],
+    ['diff/Pane.vue', 'Comparison and visible rows', 'session + base', 'hunks + rows', 'useSessionDiff', 'Keep comparison state', 'diff(id, tag, base)', 'diff response', 'files.store', 'history.ts · whenOpen', 'sessionDiff', 'file changes'],
     ['connections/Form.vue', 'Edit tracker credentials', 'submit', 'pending / error', 'useFormSubmission', 'Run the form save callback', 'saveConnection', 'resolve / reject', 'trackers.store', 'Select active IssuesApi', 'issues()', 'save result']
   ]
   c.rect(2870, 800, 670, 855, INK, 18)
   c.text(3205, 869, 'session.store.ts', 42, WHITE, true, 'middle')
   c.text(3205, 921, 'Active SessionTransport', 29, '#7de3d0', true, 'middle')
   const notes = [
-    ['01  /  Choose the client', 'MockTransport or ConnectTransport', 'A live SSH tunnel can replace the target.'],
+    ['01  /  connection.ts selects a client', 'MockTransport or ConnectTransport', 'A live SSH tunnel can replace the target.'],
     ['02  /  Resolve an operation', 'Domain APIs expose named methods.', 'The view receives data or a connection.'],
     ['03  /  Deliver updates', 'Promises return snapshots. Live handles', 'deliver frames, state or terminal bytes.'],
     ['04  /  Replace the connection', 'connection.store changes its version.', 'Consumers invalidate old work.']
@@ -243,7 +243,14 @@ function interactions(c) {
     ['Connector detail · sign in', 'McpServer.vue supplies the server ID', 'useConnectorSignIn', 'Bind useConnectionActions to version and ID', 'extensions.store → openExternal', 'Start OAuth, then poll the flow every two seconds', 'Refresh the connected server', 'A replaced sheet cannot open a stale sign-in URL.'],
     ['Transcript · answer a request', 'Permission, question or plan card', 'Session store → requests.ts', 'Send the session ID, request ID and decision', 'Transport → session event stream', 'A resolution event identifies the pending request', 'The reducer clears the matching ID', 'A successful RPC alone does not resolve the card.'],
     ['Code block · run inline', 'ProsePre.vue calls runShell with inline enabled', 'Session store → commands.ts', 'Subscribe and record the command UUID locally', 'Transport → runShellCommand', 'Stream shell events under the same UUID', 'Output appears inside the code block', 'The transcript skips the duplicate shell card.'],
-    ['Session list · background refresh', 'A timer or action calls refreshList', 'lifecycle.beginRead → listSessions', 'Track request order for this resource and client', 'Session store → reconcile', 'Apply metadata or check an active stream', 'Sidebar reflects the accepted list', 'A late poll cannot overwrite a newer success.']
+    ['Session list · background refresh', 'A timer or action calls refreshList', 'lifecycle.beginRead → listSessions', 'Track request order for this resource and client', 'Session store → reconcile', 'Apply metadata or check an active stream', 'Sidebar reflects the accepted list', 'A late poll cannot overwrite a newer success.'],
+    ['Startup · choose a client', 'Desktop, IDE or web supplies the endpoint', 'Session store → connection.ts', 'Attach local SSH and check for a live tunnel', 'Selected client → session options', 'Initialize identity, permissions and model list', 'Publish ready after the first list', 'Only the current client may start polling.'],
+    ['Model list · startup, settings or focus', 'A provider change calls device.refreshModels', 'options.ts → listModels', 'All three paths share one snapshot sequence', 'lifecycle.ts → accept', 'Check transport identity and successful read order', 'Show the accepted catalog', 'Focus can reconcile a model. Settings only refresh.'],
+    ['Open or retry a stream', 'Select a session or reconnect after a failure', 'streams.ts → trimStreams', 'Reserve a slot and keep the selected session', 'subscription.ts → subscribe', 'Register cancellation before receiving controls', 'At most four streams stay open', 'A stream evicted for capacity uses list polling.'],
+    ['Stream · change of event log', 'A control frame carries a different log ID', 'replay.ts → restartStream(true)', 'Discard the previous log and its queued events', 'streams.ts → subscription.ts', 'Create a clean snapshot and replay from zero', 'Transcript follows the replacement log', 'A late stop handle closes only its original stream.'],
+    ['Read a closed session', 'A file or terminal read reports “not open”', 'history.ts → whenOpen', 'Request a single resume for this session ID', 'lifecycle.ts → createSession', 'Share the pending request within this window', 'Each caller retries its own read once', 'Another window has an independent resume.'],
+    ['Sent file · read stored bytes', 'useSentFiles requests an object by digest', 'objects.ts → createObjectTicket', 'Concurrent readers share one pending ticket', 'Selected client → object URL', 'Fetch bytes only for the original ticket binding', 'File preview receives the bytes', 'Release the binding on client change or disposal.'],
+    ['Review · create a pull request', 'Details opens the form with the session ID', 'usePullRequest → VCS store', 'Load a proposal and edit the local fields', 'createPullRequest → provider result', 'Send a snapshot and await the link', 'Success offers a link to the request', 'An older result cannot close a reopened dialog.']
   ]
   const start = 2362
   const step = 129
