@@ -33,3 +33,7 @@ Use the default anchor for browser navigation. Use `as="button"` for commands th
 ## Global search
 
 [useSearchResults](../../../../../packages/ui/app/composables/navigation/useSearchResults.ts) scopes each result group to the current connection. Session changes invalidate file results. File searches run immediately. Transcript and artifact searches wait 200 ms. Closing the dialog cancels pending delays and retires responses. All shows up to six files, eight transcript matches and four artifacts. A dedicated scope allows fifty results. [Modal tests](../../../../../packages/ui/test/searchModal.test.ts) cover changing servers and sessions.
+
+## Navigation and rename
+
+[useSidebarActions](../../../../../packages/ui/app/composables/navigation/useSidebarActions.ts) coordinates header controls, search, settings, folder links and row actions. The sidebar and search share [useSessionNavigation](../../../../../packages/ui/app/composables/session/useSessionNavigation.ts) for new drafts with an optional folder. A connection change clears menus and title drafts synchronously before blur can rename a matching ID on another server. The visible editor selects its own input. See [sidebar tests](../../../../../packages/ui/test/sidebarActions.test.ts).

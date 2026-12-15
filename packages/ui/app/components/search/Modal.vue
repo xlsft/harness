@@ -13,7 +13,7 @@ import { parseSearchQuery, type SearchKind } from '~/lib/search'
 
 const { open, prefill } = useSearch()
 const store = useSessionStore()
-const { openSession: select } = useSessionNavigation('link')
+const { openSession: select, newSession } = useSessionNavigation('link')
 const settings = useSettingsModal()
 const { show } = useShow()
 const { openArtifact } = useArtifactOpen()
@@ -94,7 +94,7 @@ const { files, transcripts, artifacts } = useSearchResults(open, q, effectiveKin
 const actions = computed<Item[]>(() => [
   { key: 'a:new', icon: 'plus', label: tt('New session'), run: () => {
     close()
-    navigateTo({ path: '/', query: { new: '1' } })
+    newSession()
   } },
   { key: 'a:settings', icon: 'settings', label: tt('Settings'), run: () => {
     close()
@@ -180,7 +180,7 @@ function projectItem(p: { cwd: string, n: number }): Item {
     hint: `${p.cwd.replace(/^\/Users\/[^/]+/, '~')} · ${p.n} ${p.n === 1 ? 'session' : 'sessions'}`,
     run: () => {
       close()
-      navigateTo({ path: '/', query: { new: '1', cwd: p.cwd } })
+      newSession(p.cwd)
     }
   }
 }

@@ -1,21 +1,18 @@
 <script setup lang="ts">
-import { useSessionNavigation } from '~/composables/session/useSessionNavigation'
-// Sessions sidebar (Main.dc.html): window row, wordmark, primary nav, sessions grouped by project (sessions
-// without a folder under Chats, first), account footer.
-// Sub-sessions (forks) are listed under their parent with an └ connector; a parent row folds them (▾/▸).
+import { useSidebarActions } from '~/composables/navigation/useSidebarActions'
 import { useSidebarSections } from '~/composables/session/useSidebarSections'
-import { isDesktop } from '~~/modules/platform/desktop'
-import { useFolderProjects } from '~/composables/issues/useFolderProjects'
 import type { SessionState } from '~/lib/session/types'
 import { sessionMark } from '~/lib/session/statusMark'
 import type { HistoryGrouping } from '~/lib/session/tree'
 import type { IconName } from '~~/modules/ui/utils/icons'
 
 const store = useSessionStore()
-const { projects: issueProjects, links: folderLinks, resolveProject: linkedProjectOf, bind } = useFolderProjects()
+const {
+  actions, row, selected, moreOpen, collapsed, open, desktop,
+  onSettings, projects, links, resolveProject
+} = useSidebarActions()
 const route = useRoute()
-const collapsed = useState('sidebar-collapsed', () => false)
-const open = useState('sidebar-open', () => false)
+const update = useAppUpdate()
 const { grouping, sections, toggleGroup, toggleFold, togglePinGroup, showMore } = useSidebarSections(() => store.sessionList)
 const GROUPING_OPTIONS: { value: HistoryGrouping, label: string, icon: IconName }[] = [
   { value: 'directory', label: tt('Directory'), icon: 'folder' },
@@ -23,14 +20,10 @@ const GROUPING_OPTIONS: { value: HistoryGrouping, label: string, icon: IconName 
   { value: 'none', label: tt('None'), icon: 'list' }
 ]
 
-const groupMenuFor = ref('')
-const toast = useToast()
-async function bindFolder(cwd: string, projectId: string) {
-  try {
-    await bind(cwd, projectId)
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
-    toast.add({ title: tt('Could not link the folder'), description: msg.replace(/^\[\w+\]\s*/, ''), color: 'error' })
+// Both the column and the overlay render the same editor. Focus only the visible copy.
+const vSelectTitle = {
+  mounted(input: HTMLInputElement) {
+    if (input.offsetParent) input.select()
   }
 }
 
@@ -50,41 +43,8 @@ function deviceTitle(s: SessionState) {
   return where
 }
 
-const settings = useSettingsModal()
-const searchOpen = useState('search-open', () => false)
-const onSettings = settings.isOpen
-const { inTranscript, openSession } = useSessionNavigation()
-
-const mark = sessionMark
-
-// The session whose menu is open (the "…" or a right click) and the one being renamed in place.
-const menuFor = ref('')
-const renaming = ref('')
-const draft = ref('')
-function startRename(s: SessionState) {
-  draft.value = s.meta.title
-  renaming.value = s.meta.id
-  nextTick(() => (document.querySelector('[data-rename]') as HTMLInputElement | null)?.select())
-}
-function finishRename(save: boolean) {
-  if (save && renaming.value) store.quietly(store.rename(renaming.value, draft.value))
-  renaming.value = ''
-}
-
-// The new-session screen; `cwd` preselects a folder (the "+" next to a group).
-function newSession(cwd?: string) {
-  open.value = false
-  navigateTo({ path: '/', query: { new: '1', ...(cwd ? { cwd } : {}) } })
-}
-
-const desktop = isDesktop()
-const update = useAppUpdate()
-
-// Footer: the account menu (AccountMenu) and the settings button.
-
 const NuxtLink = resolveComponent('NuxtLink')
 
-// `soon`: not built yet; the row shows a badge and does nothing.
 const nav = [
   { label: tt('Artifacts'), icon: 'copy' as const, to: '/artifacts', beta: true },
   { label: tt('Scheduled'), icon: 'clock' as const, to: '/scheduled', beta: false },
@@ -97,13 +57,7 @@ const more = [
   { label: tt('Knowledge'), icon: 'page' as const, to: '/knowledge' }
 ]
 const isCurrent = (to?: string) => !!to && route.path.startsWith(to)
-const moreOpen = ref(false)
 const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
-function openMore(to: string) {
-  moreOpen.value = false
-  open.value = false
-  void navigateTo(to)
-}
 </script>
 
 <template>
@@ -146,7 +100,7 @@ function openMore(to: string) {
         icon="sidebar"
         :label="tt('Toggle sidebar')"
         kbd="meta+b"
-        @click="collapsed = !collapsed; open = false"
+        @click="actions.toggle"
       />
     </div>
 
@@ -154,14 +108,14 @@ function openMore(to: string) {
       <a
         href="#"
         class="nav-row px-[9px] hover:bg-hover text-strong"
-        @click.prevent="newSession()"
+        @click.prevent="actions.create()"
       >
         <UiIcon name="plus" />{{ tt('New session') }}<span class="flex-1" /><UiKeys keys="meta+n" />
       </a>
       <a
         href="#"
         class="nav-row px-[9px] hover:bg-hover text-strong"
-        @click.prevent="searchOpen = true; open = false"
+        @click.prevent="actions.search"
       >
         <UiIcon name="search" />{{ tt('Search') }}<span class="flex-1" /><UiKeys keys="meta+k" />
       </a>
@@ -206,7 +160,7 @@ function openMore(to: string) {
           :active="isCurrent(item.to)"
           :value="tt('Beta')"
           value-class="rounded-chip border border-accent px-1 text-[10px] leading-[14px] text-accent"
-          @click="openMore(item.to)"
+          @click="actions.navigate(item.to)"
         >
           {{ item.label }}
         </UiMenuItem>
@@ -267,9 +221,9 @@ function openMore(to: string) {
             />
             <span class="truncate text-[12px]">{{ g.name }}</span>
             <span
-              v-if="g.cwd && linkedProjectOf(g.cwd)?.local?.ticker"
+              v-if="g.cwd && resolveProject(g.cwd)?.local?.ticker"
               class="shrink-0 text-[10.5px] text-muted"
-            >{{ linkedProjectOf(g.cwd)!.local!.ticker }}</span>
+            >{{ resolveProject(g.cwd)!.local!.ticker }}</span>
           </button>
           <button
             v-if="g.cwd || g.chats"
@@ -277,7 +231,7 @@ function openMore(to: string) {
             :aria-label="g.chats ? tt('New session without a folder') : tt('New session in {0}', [g.name])"
             :title="g.chats ? tt('New session without a folder') : tt('New session in {0}', [g.cwd])"
             class="flex size-5 shrink-0 items-center justify-center text-muted hover:bg-hover hover:text-strong"
-            @click="newSession(g.cwd || undefined)"
+            @click="actions.create(g.cwd || undefined)"
           >
             <UiIcon
               name="plus"
@@ -289,12 +243,12 @@ function openMore(to: string) {
             :name="g.name"
             :folder="g.cwd"
             :pinned="g.pinned"
-            :projects="issueProjects"
-            :links="folderLinks"
-            :open="groupMenuFor === g.key"
-            @update:open="groupMenuFor = $event ? g.key : ''"
+            :projects="projects"
+            :links="links"
+            :open="row.group === g.key"
+            @update:open="row.group = $event ? g.key : undefined"
             @toggle-pin="togglePinGroup(g.key)"
-            @bind="bindFolder(g.cwd, $event)"
+            @bind="actions.bindFolder(g.cwd, $event)"
           />
         </div>
         <template
@@ -302,26 +256,27 @@ function openMore(to: string) {
           :key="s.meta.id"
         >
           <input
-            v-if="renaming === s.meta.id"
-            v-model="draft"
+            v-if="row.rename && row.rename.id === s.meta.id"
+            v-model="row.rename.title"
+            v-select-title
             data-rename
             :aria-label="tt('Session title')"
             class="mx-[2px] h-7 border border-accent bg-default px-[7px] text-[12.5px] text-strong outline-none"
             :style="depth ? { marginLeft: `${2 + depth * STEP}px` } : undefined"
-            @keydown.enter.prevent="finishRename(true)"
-            @keydown.esc.prevent="finishRename(false)"
-            @blur="finishRename(true)"
+            @keydown.enter.prevent="actions.finishRename(true)"
+            @keydown.esc.prevent="actions.finishRename(false)"
+            @blur="actions.finishRename(true)"
           >
           <a
             v-else
             href="#"
             class="group/row nav-row relative pr-[9px] [contain-intrinsic-size:auto_28px] [content-visibility:auto] hover:bg-hover"
-            :class="[inTranscript && s.meta.id === store.currentId ? 'nav-row-current' : '', menuFor === s.meta.id ? 'bg-hover' : '']"
+            :class="[s.meta.id === selected ? 'nav-row-current' : '', row.menu === s.meta.id ? 'bg-hover' : '']"
             :style="indent(depth)"
             :data-depth="depth"
-            @click.prevent="openSession(s.meta.id); open = false"
-            @contextmenu.prevent="menuFor = s.meta.id"
-            @dblclick.prevent="startRename(s)"
+            @click.prevent="actions.select(s.meta.id)"
+            @contextmenu.prevent="row.menu = s.meta.id"
+            @dblclick.prevent="actions.startRename(s.meta)"
           >
             <!-- └ connector of a sub-session -->
             <span
@@ -349,7 +304,7 @@ function openMore(to: string) {
             >{{ s.meta.title }}</span>
             <span class="flex-1" />
             <span
-              v-if="s.meta.remote && menuFor !== s.meta.id"
+              v-if="s.meta.remote && row.menu !== s.meta.id"
               :title="deviceTitle(s)"
               class="max-w-[84px] shrink-0 truncate text-[10.5px] text-muted group-hover/row:hidden"
               :class="s.meta.deviceOnline === false && 'opacity-60'"
@@ -357,24 +312,24 @@ function openMore(to: string) {
             <SessionMenu
               :session="s"
               :sub="depth > 0"
-              :children="menuFor === s.meta.id ? store.childrenOf(s.meta.id).length : 0"
-              :open="menuFor === s.meta.id"
-              @update:open="menuFor = $event ? s.meta.id : ''"
-              @rename="startRename(s)"
+              :children="row.menu === s.meta.id ? store.childrenOf(s.meta.id).length : 0"
+              :open="row.menu === s.meta.id"
+              @update:open="row.menu = $event ? s.meta.id : undefined"
+              @rename="actions.startRename(s.meta)"
             />
-            <template v-if="menuFor !== s.meta.id">
+            <template v-if="row.menu !== s.meta.id">
               <span
                 v-if="s.meta.unread"
                 class="mr-1 size-1.5 shrink-0 rounded-full bg-accent group-hover/row:hidden"
               />
-              <template v-else-if="mark(s)">
+              <template v-else-if="sessionMark(s)">
                 <span
-                  v-if="mark(s)!.loader"
+                  v-if="sessionMark(s)!.loader"
                   role="img"
-                  :aria-label="mark(s)!.label"
-                  :title="mark(s)!.label"
+                  :aria-label="sessionMark(s)!.label"
+                  :title="sessionMark(s)!.label"
                   class="mr-1 flex shrink-0 group-hover/row:hidden"
-                  :class="mark(s)!.cls"
+                  :class="sessionMark(s)!.cls"
                 >
                   <UiIcon
                     name="loading"
@@ -385,8 +340,8 @@ function openMore(to: string) {
                 <span
                   v-else
                   class="mr-1 text-[10.5px] group-hover/row:hidden"
-                  :class="mark(s)!.cls"
-                >{{ mark(s)!.text }}</span>
+                  :class="sessionMark(s)!.cls"
+                >{{ sessionMark(s)!.text }}</span>
               </template>
             </template>
           </a>
@@ -403,21 +358,21 @@ function openMore(to: string) {
       v-if="update.phase.value !== 'idle'"
       type="button"
       class="flex h-8 shrink-0 items-center gap-2 border-t border-default px-3.5 text-left text-[11.5px] text-muted hover:bg-hover hover:text-strong"
-      @click="settings.open('about'); open = false"
+      @click="actions.settings('about')"
     >
       <span class="size-1.5 shrink-0 bg-accent" />
       <span class="truncate">{{ tt('{0} · v{1}', [update.phase.value === 'installed' ? tt('Restart to update') : tt('Update available'), update.version.value]) }}</span>
     </button>
 
     <template #footer>
-      <AccountMenu @navigate="open = false" />
+      <AccountMenu @navigate="actions.close" />
       <span class="flex-1" />
       <UiIconButton
         icon="settings"
         :label="tt('Settings')"
         kbd="meta+,"
         :pressed="onSettings"
-        @click="settings.open(); open = false"
+        @click="actions.settings()"
       />
     </template>
   </UDashboardSidebar>
