@@ -13,7 +13,7 @@
     "typecheck": "nuxt typecheck",
     "test": "vitest run",
     "storybook": "STORYBOOK=true storybook dev -p 6006 --disable-telemetry",
-    "storybook:build": "STORYBOOK=true storybook build -o dist/storybook --disable-telemetry",
+    "storybook:build": "STORYBOOK=true storybook build -o .cache/storybook-static --disable-telemetry",
     "i18n": "node scripts/i18n-extract.mjs"
   },
   "dependencies": {
