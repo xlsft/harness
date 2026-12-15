@@ -2,7 +2,7 @@
 
 [UI architecture](../../ARCHITECTURE.md) · [Source directory](../../../../packages/ui/modules/ui)
 
-![Feature view coordinates UiPanel, UiActivityPanel, Form primitives. Shared controls handle interaction. The feature owns permissions, requests and mutations.](architecture.svg)
+![Panels, tabs, activity rows, empty states and forms are independent of domain stores.](architecture.svg)
 
 [Nuxt registration](../../../../packages/ui/modules/ui/index.ts) prefixes each filename with `Ui` and ignores its directory in the public name. A component can move to a better category without renaming its callers. Filenames therefore need to be unique across the kit.
 
