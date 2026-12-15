@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useConnectionStore } from '~/stores/connection.store'
 import { useLibraryStore } from '~/stores/library.store'
 // One artifact: its title, versions, sharing, and the file itself. A page runs in a frame sandboxed with scripts only, so
 // it has an opaque origin and no way to the app; the address's answer says the same, so a link pasted elsewhere is as
@@ -9,6 +10,7 @@ import { saveFile } from '~/lib/download'
 const props = defineProps<{ id: string }>()
 const emit = defineEmits<{ close: [], changed: [], deleted: [] }>()
 
+const connection = useConnectionStore()
 const library = useLibraryStore()
 const toast = useToast()
 let request = 0
@@ -48,7 +50,7 @@ onBeforeUnmount(() => {
 
 async function load() {
   const id = ++request
-  if (!library.connection) return
+  if (!connection.version) return
   error.value = ''
   clearBlob()
   url.value = ''
@@ -74,7 +76,7 @@ async function load() {
     if (id === request) error.value = errorText(e)
   }
 }
-watch([() => props.id, () => library.connection], () => {
+watch([() => props.id, () => connection.version], () => {
   confirming.value = false
   renaming.value = false
   clearBlob()

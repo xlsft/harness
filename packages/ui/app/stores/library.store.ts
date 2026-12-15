@@ -1,23 +1,17 @@
 import { defineStore } from 'pinia'
-import { shallowRef, watch } from 'vue'
 import { useSessionStore } from './session.store'
 import type { LibraryApi } from '~/lib/library/types'
 
 /** Provides independent artifact and knowledge queries to concurrent panes. */
 export const useLibraryStore = defineStore('library', () => {
   const session = useSessionStore()
-  const connection = shallowRef<number>(0)
-  let version = 0
-  watch(() => session.transport, (transport) => {
-    connection.value = transport ? ++version : 0
-  }, { immediate: true, flush: 'sync' })
-
   function client() {
     if (!session.transport) throw new Error('Not connected')
     return session.transport.library()
   }
 
   const methods = {
+    exportSession: (...args: Parameters<LibraryApi['exportSession']>) => client().exportSession(...args),
     async capturePreview(id: string, number: number) {
       const transport = session.transport
       if (!transport) return
@@ -34,7 +28,7 @@ export const useLibraryStore = defineStore('library', () => {
     },
     listArtifacts: (query: Parameters<LibraryApi['listArtifacts']>[0]) => client().listArtifacts(query),
     getArtifact: (id: string, version: number) => client().getArtifact(id, version),
-    artifactUrl: (id: string, options: Parameters<LibraryApi['artifactUrl']>[1]) => client().artifactUrl(id, options),
+    artifactUrl: (id: string, options?: Parameters<LibraryApi['artifactUrl']>[1]) => client().artifactUrl(id, options),
     setArtifactAccess: (...args: Parameters<LibraryApi['setArtifactAccess']>) => client().setArtifactAccess(...args),
     renameArtifact: (id: string, title: string) => client().renameArtifact(id, title),
     deleteArtifact: (id: string) => client().deleteArtifact(id),
@@ -46,5 +40,5 @@ export const useLibraryStore = defineStore('library', () => {
     updateDocument: (...args: Parameters<LibraryApi['updateDocument']>) => client().updateDocument(...args),
     deleteDocument: (id: string) => client().deleteDocument(id)
   }
-  return { connection: connection as Readonly<typeof connection>, ...methods }
+  return { ...methods }
 })

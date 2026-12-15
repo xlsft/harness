@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useConnectionStore } from '~/stores/connection.store'
 import { useLibraryStore } from '~/stores/library.store'
 // Knowledge: every source this user can read. Internal documents live on the server; documents of connected trackers are read live.
 // Agents search them all with KnowledgeSearch. The server and the client enforce who sees what: `writable` and `editable` are their
@@ -6,6 +7,7 @@ import { useLibraryStore } from '~/stores/library.store'
 import { openExternal } from '~~/modules/platform/desktop'
 import { errorText, formatSize, KnowledgeSourceKind, Scope, timeAgo, type KnowledgeDocument, type KnowledgeHit, type KnowledgeSource, type KnowledgeWarning } from '~/lib/library/types'
 
+const connection = useConnectionStore()
 const library = useLibraryStore()
 const sources = ref<KnowledgeSource[]>([])
 const sourceId = ref('')
@@ -29,7 +31,7 @@ const writableScopes = computed(() => sources.value.filter(s => s.writable && s.
 const scopeText = (s: Scope | undefined) => (s === Scope.ORG ? tt('Global') : tt('Yours'))
 
 async function loadSources() {
-  if (!library.connection) return
+  if (!connection.version) return
   try {
     const request = ++sourceRequest
     const next = await library.listSources()
@@ -46,7 +48,7 @@ async function loadSources() {
 
 async function browse() {
   const id = ++browseId
-  if (!library.connection || !sourceId.value) return
+  if (!connection.version || !sourceId.value) return
   try {
     const r = await library.browseSource(sourceId.value, crumbs.value.at(-1)?.id ?? '')
     if (id !== browseId) return
@@ -69,7 +71,7 @@ function pick(id: string) {
 }
 
 onMounted(loadSources)
-watch(() => library.connection, () => {
+watch(() => connection.version, () => {
   sourceRequest++
   browseId++
   documentRequest++
@@ -160,7 +162,7 @@ async function pickFile(e: Event) {
 
 async function save() {
   const d = editing.value
-  if (saving.value || !d || !library.connection) return
+  if (saving.value || !d || !connection.version) return
   saving.value = true
   try {
     if (d.id) await library.updateDocument(d.id, { title: d.title, content: d.content })

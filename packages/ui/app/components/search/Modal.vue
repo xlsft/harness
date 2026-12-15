@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useLibraryStore } from '~/stores/library.store'
+import { useConnectionStore } from '~/stores/connection.store'
 // Search (⌘K): sessions, files of the open session, projects (folders), artifacts and actions in one list. A screen can
 // open it on a context (`@artifacts ` from the catalog), and typing `@sessions`, `@code`, `@projects` or `@artifacts`
 // does the same. Empty, it shows what needs attention, recent sessions and actions; typing filters every group, and
@@ -11,7 +11,7 @@ import { ARTIFACT_VIEW, type Artifact, type TranscriptHit } from '~/lib/library/
 import { parseSearchQuery, type SearchKind } from '~/lib/search'
 
 const { open, prefill } = useSearch()
-const library = useLibraryStore()
+const connection = useConnectionStore()
 const search = useSearchStore()
 const store = useSessionStore()
 const settings = useSettingsModal()
@@ -92,11 +92,11 @@ const projects = computed(() => {
 // Files of the open session (the client's file suggestions), fetched as you type.
 const files = ref<string[]>([])
 let seq = 0
-watch([q, effectiveKind, open, () => library.connection, () => store.current?.meta.id], async () => {
+watch([q, effectiveKind, open, () => connection.version, () => store.current?.meta.id], async () => {
   const text = q.value.trim()
   const n = ++seq
   const current = store.current
-  if (!open.value || !text || !current || current.meta.remote || (effectiveKind.value !== 'all' && effectiveKind.value !== 'code') || !library.connection) {
+  if (!open.value || !text || !current || current.meta.remote || (effectiveKind.value !== 'all' && effectiveKind.value !== 'code') || !connection.version) {
     files.value = []
     return
   }
@@ -112,11 +112,11 @@ watch([q, effectiveKind, open, () => library.connection, () => store.current?.me
 const transcripts = ref<TranscriptHit[]>([])
 let transcriptSeq = 0
 let transcriptTimer: ReturnType<typeof setTimeout> | undefined
-watch([q, effectiveKind, open, () => library.connection], () => {
+watch([q, effectiveKind, open, () => connection.version], () => {
   clearTimeout(transcriptTimer)
   const text = q.value.trim()
   const n = ++transcriptSeq
-  if (!open.value || text.length < 2 || (effectiveKind.value !== 'all' && effectiveKind.value !== 'sessions') || !library.connection) {
+  if (!open.value || text.length < 2 || (effectiveKind.value !== 'all' && effectiveKind.value !== 'sessions') || !connection.version) {
     transcripts.value = []
     return
   }
@@ -135,12 +135,12 @@ onBeforeUnmount(() => clearTimeout(transcriptTimer))
 const artifacts = ref<Artifact[]>([])
 let artifactSeq = 0
 let artifactTimer: ReturnType<typeof setTimeout> | undefined
-watch([q, effectiveKind, open, () => library.connection], () => {
+watch([q, effectiveKind, open, () => connection.version], () => {
   clearTimeout(artifactTimer)
   const text = q.value.trim()
   const n = ++artifactSeq
   const wanted = effectiveKind.value === 'artifacts' || (effectiveKind.value === 'all' && text.length >= 2)
-  if (!open.value || !wanted || !library.connection) {
+  if (!open.value || !wanted || !connection.version) {
     artifacts.value = []
     return
   }

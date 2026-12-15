@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useConnectionStore } from '~/stores/connection.store'
 import { useLibraryStore } from '~/stores/library.store'
 // Artifact pane: what this session published, without leaving it. One opens in the same viewer as the Artifacts screen.
 import { usePanes } from '~/composables/usePanes'
@@ -8,6 +9,7 @@ import type { SessionState } from '~/lib/session/types'
 const props = defineProps<{ session: SessionState, menu: string }>()
 
 const { closePane } = usePanes()
+const connection = useConnectionStore()
 const library = useLibraryStore()
 const items = ref<Artifact[]>([])
 const selected = ref('')
@@ -17,7 +19,7 @@ const error = ref('')
 let request = 0
 async function load() {
   const id = ++request
-  if (!library.connection) return
+  if (!connection.version) return
   try {
     const next = await library.listArtifacts({ filter: ArtifactFilter.MINE, sessionId: props.session.meta.id })
     if (id !== request) return
@@ -30,7 +32,7 @@ async function load() {
     if (id === request) loaded.value = true
   }
 }
-watch([() => props.session.meta.id, () => library.connection], () => {
+watch([() => props.session.meta.id, () => connection.version], () => {
   items.value = []
   loaded.value = false
   selected.value = ''

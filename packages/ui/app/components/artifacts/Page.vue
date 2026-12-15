@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useConnectionStore } from '~/stores/connection.store'
 import { useLibraryStore } from '~/stores/library.store'
 // Artifacts: what sessions published, in a grid or a list (`view`). A preset starts a session that builds a new one.
 // An artifact opens in the session's built-in browser beside this screen (the Artifacts pane), or in the viewer (?id=)
@@ -10,6 +11,7 @@ import { ARTIFACT_PRESETS, type ArtifactPreset } from '~/lib/library/presets'
 const props = defineProps<{ view: 'grid' | 'list' }>()
 const emit = defineEmits<{ 'update:view': [view: 'grid' | 'list'] }>()
 
+const connection = useConnectionStore()
 const library = useLibraryStore()
 const store = useSessionStore()
 const route = useRoute()
@@ -50,7 +52,7 @@ function close() {
 
 let seq = 0
 async function load() {
-  if (!library.connection) return
+  if (!connection.version) return
   const n = ++seq
   try {
     const list = await library.listArtifacts({ filter: filter.value })
@@ -65,7 +67,7 @@ async function load() {
   }
 }
 onMounted(load)
-watch(() => library.connection, () => {
+watch(() => connection.version, () => {
   seq++
   previewRun++
   previewTried.clear()
@@ -86,7 +88,7 @@ const previewTried = new Set<string>()
 let previewRun = 0
 
 async function thumbUrl(a: Artifact) {
-  if (!library.connection || thumbs.value[a.id]) return
+  if (!connection.version || thumbs.value[a.id]) return
   try {
     const run = previewRun
     const url = await library.artifactUrl(a.id, { thumbnail: true })
@@ -97,7 +99,7 @@ async function thumbUrl(a: Artifact) {
 }
 
 async function loadPreviews(list: Artifact[]) {
-  if (!library.connection) return
+  if (!connection.version) return
   const run = ++previewRun
   for (const a of list) {
     if (run !== previewRun) return
