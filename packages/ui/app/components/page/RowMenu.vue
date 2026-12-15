@@ -21,34 +21,29 @@ async function run(it: RowMenuItem) {
 </script>
 
 <template>
-  <UPopover
+  <UiMenu
     v-model:open="open"
-    :content="{ side: 'bottom', align: align ?? 'start', sideOffset: 4 }"
+    :label="label"
+    :align="align ?? 'start'"
   >
-    <slot :open="open" />
-    <template #content>
-      <div
-        role="menu"
-        :aria-label="label"
-        class="min-w-[200px] border border-accented bg-hover py-1 text-[12.5px]"
-      >
-        <template
-          v-for="(it, i) in shown"
-          :key="i"
-        >
-          <div
-            v-if="!it"
-            class="my-1 h-px bg-line-strong"
-          />
-          <UiMenuItem
-            v-else
-            :disabled="it.disabled"
-            @click="run(it)"
-          >
-            {{ it.label }}
-          </UiMenuItem>
-        </template>
-      </div>
+    <template #trigger>
+      <slot :open="open" />
     </template>
-  </UPopover>
+    <template
+      v-for="(it, i) in shown"
+      :key="i"
+    >
+      <div
+        v-if="!it"
+        class="my-1 h-px bg-line-strong"
+      />
+      <UiMenuItem
+        v-else
+        :disabled="it.disabled"
+        @click="run(it)"
+      >
+        {{ it.label }}
+      </UiMenuItem>
+    </template>
+  </UiMenu>
 </template>
