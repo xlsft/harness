@@ -7,14 +7,14 @@ import { avatarColor } from '~~/modules/ui/utils/avatarColor'
 // Settings > Account: who you are (avatar, name, handle, role, how you sign in), your password (local accounts),
 // the devices signed in to your account, and signing out of this computer (desktop).
 import { AVATAR_MAX_BYTES, AVATAR_MAX_SIDE, AVATAR_TYPES, avatarUrl, type AccountDevice } from '~/lib/account/types'
-import { isDesktop, logout as desktopLogout } from '~~/modules/platform/desktop'
+import { useAccountSession } from '~/composables/account/useAccountSession'
 
 const accountStore = useAccountStore()
 const ROLE_NAME: Record<string, string> = { admin: 'Admin', auditor: 'Auditor', billing: 'Billing' }
 
 const store = useSessionStore()
 const toast = useToast()
-const desktop = isDesktop()
+const { desktop, host, signOut } = useAccountSession()
 const { profile, error } = storeToRefs(accountStore)
 
 const devices = ref<AccountDevice[]>([])
@@ -34,13 +34,6 @@ onMounted(() => {
   loadDevices()
 })
 
-const host = computed(() => {
-  try {
-    return store.account.server ? new URL(store.account.server).host : ''
-  } catch {
-    return store.account.server
-  }
-})
 const initial = computed(() => (profile.value?.name || profile.value?.username || store.userEmail || '?').charAt(0).toUpperCase())
 const ldap = computed(() => profile.value?.source === 'ldap')
 // Who manages the name and password when it is not this server.
@@ -145,11 +138,6 @@ async function revoke(d: AccountDevice) {
   } catch (err) {
     toast.add({ title: tt('Could not sign the device out'), description: errorText(err), color: 'error' })
   }
-}
-
-async function signOut() {
-  await desktopLogout()
-  window.location.reload()
 }
 
 // The red outline of every sign-out button on the page.

@@ -1,102 +1,45 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-// The account button at the foot of the sidebar: avatar, name and server, and a menu with the settings you reach for
-// most (account, usage, users for admins), the server in a browser, About, then (desktop) the accounts this device was
-// signed in to, a server to type, and signing out. This device signs in to one account at a time, so choosing another
-// signs out here and starts the sign-in on that server at once. Signing out asks first: the first click turns the row
-// into a confirmation, the second signs out.
+import { useAccountSwitcher } from '~/composables/account/useAccountSession'
 import { avatarUrl } from '~/lib/account/types'
-import { isDesktop, logout as desktopLogout, machineConfig, openExternal } from '~~/modules/platform/desktop'
-import { recentAccounts, rememberAccount, signInServer, type RecentAccount } from '~/lib/account/recent'
+import { errorText } from '~/lib/error'
 
 const emit = defineEmits<{ navigate: [] }>()
 
 const store = useSessionStore()
 const settings = useSettingsModal()
 const toast = useToast()
-const desktop = isDesktop()
-const open = ref(false)
-const confirmSignOut = ref(false)
-const accounts = ref<RecentAccount[]>([])
-const server = ref('')
-// A server the administrator set for this machine: no other can be chosen.
-const managed = ref(false)
-const switchError = ref('')
-const busy = ref(false)
-watch(open, async (v) => {
-  if (!v) {
-    confirmSignOut.value = false
-    return
-  }
-  switchError.value = ''
-  server.value = ''
-  if (!desktop) return
-  accounts.value = recentAccounts()
-  try {
-    managed.value = !!(await machineConfig()).serverUrl
-  } catch {
-    managed.value = false
-  }
+const open = ref<boolean>(false)
+const { desktop, host, choices, managed, state, switchTo, openServer, signOut } = useAccountSwitcher(open)
+const confirmSignOut = ref<boolean>(false)
+const server = ref<string>('')
+watch(open, (visible) => {
+  if (visible) server.value = ''
+  else confirmSignOut.value = false
 })
-const isCurrent = (a: RecentAccount) => a.server === store.account.server && a.email === store.userEmail
-const hostOf = (url: string) => {
-  try {
-    return new URL(url).host
-  } catch {
-    return url
-  }
-}
 
 // The profile (name, avatar, role) from the server; the shell's whoami until it loads.
 const account = useAccountStore()
 const { profile } = storeToRefs(account)
 watch(() => account.connected, () => account.load(), { immediate: true })
-// Switch account offers the accounts this device was signed in to.
-watchEffect(() => {
-  if (desktop && store.account.server && store.userEmail) rememberAccount({ server: store.account.server, email: store.userEmail, name: profile.value?.name || store.account.name || '' })
-})
 const displayName = computed(() => profile.value?.name || store.account.name || store.userEmail.split('@')[0] || tt('Not signed in'))
 const isAdmin = computed(() => (profile.value?.role || store.account.role) === 'admin')
-const host = computed(() => {
-  try {
-    return store.account.server ? new URL(store.account.server).host : ''
-  } catch {
-    return store.account.server
-  }
-})
-
 function openSettings(section?: string) {
   open.value = false
   emit('navigate')
   settings.open(section)
 }
 
-async function switchTo(url: string) {
-  const target = url.trim().replace(/\/+$/, '')
-  if (!target || busy.value) return
-  busy.value = true
-  switchError.value = ''
-  signInServer.remember(target, { autoSignIn: true })
-  try {
-    await desktopLogout()
-    window.location.reload()
-  } catch (err) {
-    busy.value = false
-    switchError.value = err instanceof Error ? err.message : String(err)
-  }
-}
-
-async function signOut() {
+async function confirmLogout() {
   if (!confirmSignOut.value) {
     confirmSignOut.value = true
     return
   }
   open.value = false
   try {
-    await desktopLogout()
-    window.location.reload()
+    await signOut()
   } catch (err) {
-    toast.add({ title: tt('Could not sign out'), description: err instanceof Error ? err.message : String(err), color: 'error' })
+    toast.add({ title: tt('Could not sign out'), description: errorText(err), color: 'error' })
   }
 }
 </script>
@@ -189,7 +132,7 @@ async function signOut() {
     <UiMenuItem
       v-if="store.account.server"
       icon="arrow-up-right"
-      @click="open = false; openExternal(store.account.server)"
+      @click="openServer"
     >
       {{ tt('Open in browser') }}
     </UiMenuItem>
@@ -202,17 +145,17 @@ async function signOut() {
     <template v-if="desktop">
       <div class="my-1 h-px bg-line-strong" />
       <div
-        v-if="!managed && accounts.length"
+        v-if="!managed && choices.length"
         role="group"
         :aria-label="tt('Accounts')"
       >
         <button
-          v-for="a in accounts"
+          v-for="a in choices"
           :key="a.server + a.email"
           type="button"
           role="menuitemradio"
-          :aria-checked="isCurrent(a)"
-          :disabled="busy || isCurrent(a)"
+          :aria-checked="a.current"
+          :disabled="state.pending || a.current"
           class="flex w-full items-center gap-2 px-[9px] py-1.5 text-left enabled:hover:bg-raised disabled:cursor-default"
           @click="switchTo(a.server)"
         >
@@ -222,10 +165,10 @@ async function signOut() {
           />
           <span class="flex min-w-0 flex-1 flex-col">
             <span class="truncate text-strong">{{ a.name || a.email }}</span>
-            <span class="truncate text-[11px] text-muted">{{ a.name ? `${a.email} · ${hostOf(a.server)}` : hostOf(a.server) }}</span>
+            <span class="truncate text-[11px] text-muted">{{ a.name ? `${a.email} · ${a.host}` : a.host }}</span>
           </span>
           <UiIcon
-            v-if="isCurrent(a)"
+            v-if="a.current"
             name="check"
             :size="14"
             class="shrink-0 text-accent"
@@ -243,23 +186,23 @@ async function signOut() {
           inputmode="url"
           spellcheck="false"
           autocomplete="url"
-          :disabled="busy"
+          :disabled="state.pending"
           :aria-label="tt('Sign in to another server')"
           :placeholder="tt('Another server, then Enter')"
           class="h-7 w-full border border-accented bg-surface px-2 text-[12px] text-strong outline-none placeholder:text-dimmed focus:border-accent"
         >
       </form>
       <p
-        v-if="switchError"
+        v-if="state.error"
         role="alert"
         class="m-0 px-[9px] py-1 text-[11.5px] text-bad"
       >
-        {{ switchError }}
+        {{ state.error }}
       </p>
       <UiMenuItem
         icon="arrow-left"
         danger
-        @click="signOut"
+        @click="confirmLogout"
       >
         {{ confirmSignOut ? tt('Sign out? Click again') : tt('Sign out') }}
       </UiMenuItem>
