@@ -6,6 +6,19 @@ import { getDefaultAttributes } from 'eslint-plugin-better-tailwindcss/api/defau
 
 export default withNuxt(
   {
+    files: ['app/**/*.vue', 'modules/ui/**/*.vue'],
+    rules: {
+      'no-restricted-globals': ['error', {
+        checkGlobalObject: true,
+        globals: [
+          { name: 'fetch', message: 'Use a domain operation or platform adapter.' },
+          { name: 'localStorage', message: 'Keep browser persistence in a composable or adapter.' },
+          { name: 'sessionStorage', message: 'Keep browser persistence in a composable or adapter.' }
+        ]
+      }]
+    }
+  },
+  {
     files: ['app/components/**/*.{vue,ts}'],
     plugins: { architecture: { rules: { 'feature-imports': featureImports } } },
     rules: { 'architecture/feature-imports': 'error' }
