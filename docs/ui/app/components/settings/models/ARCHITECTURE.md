@@ -87,3 +87,7 @@ Model and search cards use [useProviderCard](../../../../../../packages/ui/app/c
 [Images](../../../../../../packages/ui/app/components/settings/models/Images.vue) derives provider descriptions and example IDs from one API mapping. One list of price fields drives draft initialization, editing and submission. Blank creation prices omit pricing. Editing a model sends all three rates and converts empty fields to zero. Failed saves preserve the draft. Verify both paths in [model forms](../../../../../../packages/ui/test/settings/modelForms.test.ts).
 
 Classifier and search settings retire pending reads when a newer read or optimistic edit starts. An older response cannot restore a previous access level, replace the new choice or display an outdated error. Independent writes retain their existing rollback rules. See [provider settings tests](../../../../../../packages/ui/test/providerSettings.test.ts).
+
+## Default models
+
+[Slots](../../../../../../packages/ui/app/components/settings/models/Slots.vue) loads the selected models, server defaults and edit access together. An edit replaces one role in a copy of the full selection, preserving the hidden plan role. The submission lock spans the write and model catalog refresh. A failure restores the prior selection and releases the lock for retry. [Slot tests](../../../../../../packages/ui/test/settings/modelSlots.test.ts) cover duplicate events, failed writes and read-only access.

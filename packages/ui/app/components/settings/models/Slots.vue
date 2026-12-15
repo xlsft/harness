@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
+import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
+import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 
 // Settings > Models > Defaults: the server-wide default model per role (slots). Admins pick a global model
 // or "Server default" for each row and the change is saved at once; everyone else sees the choices read-only.
@@ -20,8 +21,8 @@ const ROWS: { key: keyof ModelSlots, label: string, desc: string }[] = [
 const slots = ref<ModelSlots>(emptySlots())
 const editable = ref(false)
 const loaded = ref(false)
-const saving = ref(false)
-const error = ref('')
+const { pending: saving, run: submit } = useSubmissionLock()
+const { error, run } = useSettingsAction()
 
 const models = computed(() => slotModelOptions(props.providers))
 // Per row: "Server default" names the model it currently resolves to.
@@ -38,33 +39,25 @@ function label(id: string, key: keyof ModelSlots) {
   return d ? `Server default (${d})` : 'Server default'
 }
 
-onMounted(async () => {
-  try {
-    const r = await providersStore.getSlots()
-    slots.value = r.slots
-    defaults.value = r.defaults
-    editable.value = r.editable
-    loaded.value = true
-  } catch (e) {
-    error.value = errorText(e)
-  }
-})
+onMounted(() => run(async () => {
+  const settings = await providersStore.getSlots()
+  slots.value = settings.slots
+  defaults.value = settings.defaults
+  editable.value = settings.editable
+  loaded.value = true
+}))
 
-async function set(key: keyof ModelSlots, id: string) {
-  const prev = slots.value
-  slots.value = { ...prev, [key]: id }
-  saving.value = true
-  try {
-    slots.value = await providersStore.setSlots(slots.value)
-    error.value = ''
-    // The catalog carries the effective slots (new sessions, titles).
-    if (providersStore.connected) await deviceStore.refreshModels()
-  } catch (e) {
-    slots.value = prev
-    error.value = errorText(e)
-  } finally {
-    saving.value = false
-  }
+function set(key: keyof ModelSlots, id: string) {
+  if (!editable.value) return
+  return submit(async () => {
+    const previous = slots.value
+    slots.value = { ...previous, [key]: id }
+    const saved = await run(async () => {
+      slots.value = await providersStore.setSlots(slots.value)
+      if (providersStore.connected) await deviceStore.refreshModels()
+    })
+    if (!saved) slots.value = previous
+  })
 }
 </script>
 
