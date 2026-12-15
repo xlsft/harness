@@ -2,21 +2,14 @@
 import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
 import { useFilesStore } from '~/stores/files.store'
 import { useConnectionStore } from '~/stores/connection.store'
-// Diff pane (header "Diff" button). Not drawn as its own artboard: built from Diff.dc.html —
-// the turn summary on top, then every changed file of the session as a unified / split diff, edge to edge.
-// The list is what the client measures on disk (GetSessionDiff), so shell commands' edits show; it refreshes on
-// open, after any tool finishes, when a turn ends, on a light poll while visible and by the header's button. Sessions
-// of another machine, and a client that cannot answer, show what the transcript's Edit / Write calls did instead.
-// Review comments: hover a line, add a comment; it goes to the agent as soon as it is saved (queued while
-// a turn runs) and stays on its line marked as sent.
+import { useSessionDiff } from '~/composables/useSessionDiff'
 import type { SessionState } from '~/lib/session/types'
 import type { DiffComment } from '~/lib/review'
-import type { PatchHunk } from '~/utils/tools'
 import { isDesktop, openWithDefaultApp, revealInFolder } from '~~/modules/platform/desktop'
 import { Virtualizer, VList } from 'virtua/vue'
-import { diff, type DiffGroup } from '~/lib/files/diff'
+import { diff } from '~/lib/files/diff'
 import { threads } from '~/lib/files/threads'
-import { SessionDiffLoader, type DiffBaseChoice, type DiffBases, type SessionDiff } from '~/lib/files/sessionDiff'
+import type { DiffBaseChoice, DiffBases } from '~/lib/files/sessionDiff'
 
 const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
 const store = useSessionStore()
@@ -44,65 +37,11 @@ async function onReply(c: DiffComment, text: string) {
   await store.send(props.session.meta.id, message)
 }
 
-// --- What the client measures ---
-const sid = computed(() => props.session.meta.id)
-const remote = computed(() => !!props.session.meta.remote)
-// The last answer, per session: reopening the pane shows it at once. A failed refresh keeps it, a client that never
-// answered leaves it null (the transcript's list shows).
-const measured = useState<Record<string, SessionDiff>>('diff-measured', () => ({}))
-// A session of another machine is measured there, through the relay (docs/design/hosts.md, decision 31).
-const live = computed<SessionDiff | null>(() => measured.value[sid.value] ?? null)
-const refreshing = ref(false)
-// What the changes are compared with: all of them by default. Per session, kept while the app is open.
-const base = useState<DiffBaseChoice>(`diff-base-${props.session.meta.id}`, () => ({ kind: 'all' }))
-const loader = new SessionDiffLoader({
-  base: base.value,
-  // The client sets the pace; a hidden page does not ask.
-  shouldPoll: () => document.visibilityState === 'visible',
-  fetch: (ifNoneMatch, b) => {
-    return workspace.diff(sid.value, ifNoneMatch, b)
-  },
-  onChange: (diff) => {
-    measured.value = { ...measured.value, [sid.value]: diff }
-  },
-  onError: () => {
-    // The transcript's list, or the last answer, stays on show.
-  }
-})
-
-async function refresh() {
-  refreshing.value = true
-  await loader.load()
-  refreshing.value = false
-}
-
-function restart() {
-  loader.reset(measured.value[sid.value]?.version ?? '')
-  void refresh()
-}
-onMounted(restart)
-watch(sid, restart)
-watch(() => connection.version, (t, old) => t && t !== old && restart())
-
-// Any tool may have changed files (Bash above all): once one finishes, refresh, debounced over a burst.
-const finishedTools = computed(() => props.session.items
-  .filter(i => i.kind === 'tool' && i.status !== 'running')
-  .map(i => i.id)
-  .join(','))
-let toolTimer: ReturnType<typeof setTimeout> | undefined
-watch(finishedTools, (now, before) => {
-  if (now === before) return
-  clearTimeout(toolTimer)
-  toolTimer = setTimeout(() => void refresh(), 500)
-})
-watch(() => props.session.meta.status, (s, before) => {
-  if (before === 'working' && s !== 'working') void refresh()
-})
-onMounted(() => loader.start())
-onBeforeUnmount(() => {
-  loader.stop()
-  clearTimeout(toolTimer)
-})
+const {
+  sid, live, base, refreshing, review, groups, summary, rows, step,
+  refresh, pickBase: compare, toggleViewed, isCollapsed, hunksOf, noHunks, visibleLines, hiddenLines, showMore
+} = useSessionDiff(() => props.session)
+const remote = computed<boolean>(() => !!props.session.meta.remote)
 
 // The comparison menu: the choices come from the client when it opens.
 const baseMenu = ref(false)
@@ -120,19 +59,10 @@ const branches = computed(() => {
   return (bases.value?.branches ?? []).filter(b => !q || b.name.toLowerCase().includes(q))
 })
 function pickBase(b: DiffBaseChoice) {
-  base.value = b
   baseMenu.value = false
-  measured.value = Object.fromEntries(Object.entries(measured.value).filter(([k]) => k !== sid.value))
-  loadedHunks.value = {}
-  loader.setBase(b)
-  void refresh()
+  compare(b)
 }
 const baseTitle = computed(() => live.value?.baseLabel ? `${live.value.baseLabel} → ${live.value.headLabel || 'working tree'}` : '')
-
-// A large diff comes without hunks: a file's arrive when it is opened, once per version of the diff.
-const loadedHunks = ref<Record<string, { version: string, hunks: PatchHunk[] }>>({})
-const hunksOf = (g: DiffGroup) => live.value?.large ? loadedHunks.value[g.path]?.hunks ?? [] : g.hunks
-const groups = computed<DiffGroup[]>(() => diff.groups(live.value?.files, props.session.items, props.session.meta.cwd))
 
 const VIEW_KEY = 'harness-diff-view'
 const view = ref<'unified' | 'split'>('unified')
@@ -154,58 +84,12 @@ function setView(v: 'unified' | 'split') {
   }
 }
 
-// Totals from the net diffs, not the sum of every edit.
-const summary = computed(() => groups.value.map(g => ({ kind: g.kind, path: g.path, add: g.stats.add, del: g.stats.del })))
-
-// Per-file state for this session: collapsed, and viewed (which also collapses it).
-const collapsed = useState<Record<string, boolean>>(`diff-collapsed-${props.session.meta.id}`, () => ({}))
-const viewed = useState<Record<string, boolean>>(`diff-viewed-${props.session.meta.id}`, () => ({}))
 const fileMenu = ref('')
 const desktop = isDesktop()
 const copyMenu = ref(false)
 const { openPane } = usePanes()
 const filesOpen = useState<string>('files-open-path', () => '')
 const attach = useState<string[]>('composer-attach', () => [])
-
-function toggleViewed(path: string) {
-  viewed.value[path] = !viewed.value[path]
-  collapsed.value[path] = viewed.value[path]!
-}
-
-// A collapsed file mounts no diff. Until the user says otherwise, a large diff starts with every file collapsed.
-const isCollapsed = (path: string) => collapsed.value[path] ?? !!live.value?.large
-
-const fetching = new Set<string>()
-watch(() => live.value?.large ? groups.value.filter(g => !isCollapsed(g.path) && !g.binary && !g.tooLarge).map(g => g.path) : [], async (open) => {
-  const version = live.value?.version ?? ''
-  if (!connection.version) return
-  for (const path of open) {
-    if (loadedHunks.value[path]?.version === version || fetching.has(path)) continue
-    fetching.add(path)
-    try {
-      const f = await workspace.fileDiff(sid.value, path, base.value)
-      loadedHunks.value = { ...loadedHunks.value, [path]: { version, hunks: f.hunks } }
-    } catch {
-      loadedHunks.value = { ...loadedHunks.value, [path]: { version, hunks: [] } }
-    } finally {
-      fetching.delete(path)
-    }
-  }
-})
-
-// Long files open in parts: a diff of many thousand lines is more than a page should lay out at once.
-const LINES_STEP = 1000
-const shownLines = ref<Record<string, number>>({})
-const lineCount = (g: DiffGroup) => hunksOf(g).reduce((n, h) => n + h.lines.length, 0)
-const hiddenLines = (g: DiffGroup) => Math.max(0, lineCount(g) - (shownLines.value[g.path] ?? LINES_STEP))
-
-// The pane's list: the summary, the note, then a row per file; only what is on screen is rendered.
-type DiffRow = { kind: 'summary' } | { kind: 'truncated' } | { kind: 'file', group: DiffGroup }
-const rows = computed<DiffRow[]>(() => [
-  { kind: 'summary' },
-  ...(live.value?.truncated ? [{ kind: 'truncated' as const }] : []),
-  ...groups.value.map(group => ({ kind: 'file' as const, group }))
-])
 
 function openFile(path: string) {
   filesOpen.value = path
@@ -219,24 +103,11 @@ const { target: showTarget } = useShow()
 watch(showTarget, async (t) => {
   if (t?.kind !== 'diff') return
   showTarget.value = null
-  if (t.path) collapsed.value[t.path] = false
+  if (t.path) review.value.collapsed[t.path] = false
   await nextTick()
   const at = t.path ? rows.value.findIndex(r => r.kind === 'file' && r.group.path === t.path) : -1
   list.value?.scrollToIndex(Math.max(at, 0))
 }, { immediate: true })
-
-// Office files and PDFs reach this pane as text the client projected from them, one addressed line per paragraph, cell or shape.
-const isDocumentPath = (p: string) => /\.(docx|docm|dotx|dotm|xlsx|xlsm|xltx|xltm|pptx|pptm|potx|potm|ppsx|ppsm|pdf)$/i.test(p)
-
-// Why a file has no hunks to show.
-function noHunks(g: DiffGroup) {
-  if (g.binary) return isDocumentPath(g.path) ? 'Document that cannot be compared by content' : 'Binary file'
-  if (g.tooLarge) return 'Too large to show'
-  if (live.value?.large && !loadedHunks.value[g.path]) return 'Loading…'
-  if (hunksOf(g).length) return ''
-  if (isDocumentPath(g.path)) return 'The file changed, its readable content did not'
-  return g.kind === 'R' ? 'Renamed, no line changes' : 'No line changes'
-}
 
 async function copy(text: string) {
   try {
@@ -447,7 +318,7 @@ async function copy(text: string) {
         <div
           :title="row.group.oldPath ? `${row.group.oldPath} → ${row.group.path}` : row.group.path"
           class="sticky top-0 z-10 flex cursor-pointer items-center gap-2 border-b border-default bg-surface py-[3px] pr-1.5 pl-2 text-[12px] text-toned"
-          @click="collapsed[row.group.path] = !isCollapsed(row.group.path)"
+          @click="review.collapsed[row.group.path] = !isCollapsed(row.group.path)"
         >
           <UiIcon
             name="down"
@@ -461,7 +332,7 @@ async function copy(text: string) {
           >{{ row.group.kind }}</span>
           <span
             class="min-w-0 flex-1 truncate"
-            :class="viewed[row.group.path] && 'text-muted'"
+            :class="review.viewed[row.group.path] && 'text-muted'"
           >{{ row.group.label }}</span>
           <span class="text-ok">+{{ row.group.stats.add }}</span><span class="text-bad">−{{ row.group.stats.del }}</span>
           <div
@@ -470,11 +341,11 @@ async function copy(text: string) {
           >
             <UiIconButton
               icon="check"
-              :label="viewed[row.group.path] ? tt('Mark as not viewed') : tt('Mark as viewed')"
+              :label="review.viewed[row.group.path] ? tt('Mark as not viewed') : tt('Mark as viewed')"
               :size="26"
               :icon-size="13"
-              :pressed="viewed[row.group.path]"
-              :class="viewed[row.group.path] && 'text-accent'"
+              :pressed="review.viewed[row.group.path]"
+              :class="review.viewed[row.group.path] && 'text-accent'"
               @click="toggleViewed(row.group.path)"
             />
             <UiIconButton
@@ -529,7 +400,7 @@ async function copy(text: string) {
                 {{ tt('Show whole file') }}
               </UiMenuItem>
               <UiMenuItem @click="toggleViewed(row.group.path); fileMenu = ''">
-                {{ viewed[row.group.path] ? tt('Mark as not viewed') : tt('Mark as viewed') }}
+                {{ review.viewed[row.group.path] ? tt('Mark as not viewed') : tt('Mark as viewed') }}
               </UiMenuItem>
               <div class="my-1 h-px bg-line-strong" />
               <UiMenuItem @click="openFile(row.group.path)">
@@ -562,7 +433,7 @@ async function copy(text: string) {
           <TranscriptDiffView
             v-model:comments="comments"
             :path="row.group.path"
-            :hunks="diff.visible(hunksOf(row.group), shownLines[row.group.path] ?? LINES_STEP)"
+            :hunks="visibleLines(row.group)"
             :mode="view"
             :thread-of="threadOf"
             bare
@@ -573,9 +444,9 @@ async function copy(text: string) {
             v-if="hiddenLines(row.group)"
             type="button"
             class="w-full border-t border-default px-3 py-1.5 text-left text-[12px] text-muted hover:bg-hover"
-            @click="shownLines[row.group.path] = (shownLines[row.group.path] ?? LINES_STEP) + LINES_STEP"
+            @click="showMore(row.group.path)"
           >
-            {{ tt('Show {0} more of {1} lines', [Math.min(hiddenLines(row.group), LINES_STEP), hiddenLines(row.group)]) }}
+            {{ tt('Show {0} more of {1} lines', [Math.min(hiddenLines(row.group), step), hiddenLines(row.group)]) }}
           </button>
         </template>
       </section>
