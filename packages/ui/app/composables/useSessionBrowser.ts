@@ -4,7 +4,7 @@ import { useBrowserStore } from '~/stores/browser.store'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useSessionStore } from '~/stores/session.store'
 import type { BrowserConnection, BrowserConnectionState } from '~/lib/browser/connection'
-import type { BrowserAvailabilityVM, BrowserStateVM } from '~/lib/browser/types'
+import type { BrowserAvailabilityVM, BrowserInstallHandle, BrowserStateVM } from '~/lib/browser/types'
 import type { SessionState } from '~/lib/session/types'
 import { errorText } from '~/lib/error'
 
@@ -23,7 +23,10 @@ export function useSessionBrowser(session: () => SessionState) {
   const error = ref('')
   const address = ref('')
   const editing = ref(false)
+  let request = 0
   let conn: BrowserConnection | null = null
+  let installation: BrowserInstallHandle | undefined
+  let listeners: (() => void)[] = []
   const surface = useBrowserSurface(() => conn)
 
   const tabs = computed(() => state.value?.tabs ?? [])
@@ -35,46 +38,63 @@ export function useSessionBrowser(session: () => SessionState) {
   const chromeAvailable = ref(false)
 
   async function refreshChrome() {
+    const id = request
     try {
-      chromeAvailable.value = (await browser.realChrome(session().meta.id)).available
-    } catch { chromeAvailable.value = false }
+      const chrome = await browser.realChrome(session().meta.id)
+      if (id === request) chromeAvailable.value = chrome.available
+    } catch {
+      if (id === request) chromeAvailable.value = false
+    }
   }
 
-  // Moves the session's browser to the user's Chrome or back; the view reconnects to what runs now.
+  // Commands belong to the session in which they started, including any UI side effects.
+  async function run(action: (sessionId: string) => Promise<unknown>) {
+    const id = request
+    error.value = ''
+    try {
+      await action(session().meta.id)
+      return id === request
+    } catch (e) {
+      if (id === request) error.value = errorText(e)
+      return false
+    }
+  }
+
+  // Moves the browser to the user's Chrome or back, then reconnects to what runs now.
   async function switchChrome(on: boolean) {
-    error.value = ''
-    try {
-      await browser.useRealChrome(session().meta.id, on)
-      disconnect()
-      connect()
-      void refreshChrome()
-    } catch (e) {
-      error.value = errorText(e)
-    }
+    const current = request
+    const switched = await run(id => browser.useRealChrome(id, on))
+    if (!switched || current !== request) return
+    invalidateRequests()
+    void connect()
+    void refreshChrome()
   }
 
-  async function toggleRecording() {
-    error.value = ''
-    try {
-      await browser.record(session().meta.id, !recording.value)
-    } catch (e) {
-      error.value = errorText(e)
-    }
+  function toggleRecording() {
+    return run(id => browser.record(id, !recording.value))
   }
 
   async function connect(retryOpen = true) {
     disconnect()
     error.value = ''
     if (remote.value || !connection.version || !availability.value?.available) return
-    const c = browser.open(session().meta.id, surface.viewportOption())
+    let c: BrowserConnection
+    try {
+      c = browser.open(session().meta.id, surface.viewportOption())
+    } catch (e) {
+      error.value = errorText(e)
+      return
+    }
     conn = c
-    c.onFrame(surface.render)
-    c.onState((s) => {
-      state.value = s
-      if (!editing.value) address.value = tab.value?.url === 'about:blank' ? '' : tab.value?.url ?? ''
-    })
-    c.onError(m => (error.value = m))
-    c.onConnectionChange(s => (link.value = s))
+    listeners = [
+      c.onFrame(surface.render),
+      c.onState((s) => {
+        state.value = s
+        if (!editing.value) address.value = tab.value?.url === 'about:blank' ? '' : tab.value?.url ?? ''
+      }),
+      c.onError(m => (error.value = m)),
+      c.onConnectionChange(s => (link.value = s))
+    ]
     try {
       await c.connect()
     } catch (e) {
@@ -92,16 +112,36 @@ export function useSessionBrowser(session: () => SessionState) {
     }
   }
   function disconnect() {
+    for (const unsubscribe of listeners) unsubscribe()
+    listeners = []
     conn?.close()
     conn = null
+    link.value = 'idle'
     state.value = null
     surface.clear()
   }
 
-  let request = 0
-  async function start() {
-    const id = ++request
+  function invalidateRequests() {
+    request++
+    // The download belongs to the client. Only its progress stream belongs to this pane.
+    installation?.cancel()
+    installation = undefined
+    installing.value = null
+  }
+
+  function reset() {
+    invalidateRequests()
+    availability.value = null
+    chromeAvailable.value = false
+    editing.value = false
+    address.value = ''
+    error.value = ''
     disconnect()
+  }
+
+  async function start() {
+    reset()
+    const id = request
     if (remote.value || !connection.version) return
     try {
       const available = await browser.availability()
@@ -110,29 +150,32 @@ export function useSessionBrowser(session: () => SessionState) {
       void connect()
       void refreshChrome()
     } catch (e) {
-      error.value = errorText(e)
+      if (id === request) error.value = errorText(e)
     }
   }
   onMounted(start)
-  onBeforeUnmount(() => {
-    request++
-    disconnect()
-  })
-  watch([() => session().meta.id, () => connection.version], start)
+  onBeforeUnmount(reset)
+  watch([() => session().meta.id, remote, () => connection.version], start, { flush: 'sync' })
 
   async function install() {
+    if (installing.value !== null) return
     installing.value = 0
     const id = request
     try {
-      const handle = browser.install((got, total) => (installing.value = total ? got / total : 0))
-      const available = await handle.done
+      installation = browser.install((got, total) => {
+        if (id === request) installing.value = total ? got / total : 0
+      })
+      const available = await installation.done
       if (id !== request) return
       if (available) availability.value = available
       await connect()
     } catch (e) {
       if (id === request) error.value = errorText(e)
     } finally {
-      installing.value = null
+      if (id === request) {
+        installing.value = null
+        installation = undefined
+      }
     }
   }
 
@@ -144,22 +187,16 @@ export function useSessionBrowser(session: () => SessionState) {
     editing.value = false
     surface.view.canvas.value?.focus()
   }
-  async function clearData() {
-    try {
-      await browser.clearData(session().meta.id)
-      return true
-    } catch (e) {
-      error.value = errorText(e)
-    }
+
+  function clearData() {
+    return run(id => browser.clearData(id))
   }
+
   async function stopBrowser() {
-    disconnect()
-    try {
-      await browser.close(session().meta.id)
-    } catch (e) {
-      error.value = errorText(e)
-    }
-    return true
+    reset()
+    const id = request
+    await run(sessionId => browser.close(sessionId))
+    return id === request
   }
 
   const navigation = {

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSessionBrowser } from '~/composables/useSessionBrowser'
 import { createSessionState } from '~/lib/session/reducer'
 import { MockBrowserApi } from '~/lib/browser/mock'
-import type { BrowserApi } from '~/lib/browser/types'
+import type { BrowserApi, RealChromeVM } from '~/lib/browser/types'
 
 let browser: BrowserApi
 const connection = reactive({ version: 1 })
@@ -67,6 +67,82 @@ describe('session browser', () => {
     connection.version = 1
     await flushPromises()
     expect(open).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
+
+  it('ignores late availability errors and the previous Chrome status', async () => {
+    const stale = Promise.withResolvers<never>()
+    vi.spyOn(browser, 'availability').mockReturnValueOnce(stale.promise)
+    const chrome = Promise.withResolvers<RealChromeVM>()
+    vi.spyOn(browser, 'realChrome').mockReturnValueOnce(chrome.promise)
+    const { pane, session, wrapper } = openPane()
+    session.value = createSessionState('second')
+    await flushPromises()
+    session.value = createSessionState('third')
+    await flushPromises()
+    stale.reject(new Error('[unavailable] old session'))
+    chrome.resolve({ available: true, inUse: false, allowedSites: [] })
+    await flushPromises()
+    expect(pane.error.value).toBe('')
+    expect(pane.chromeAvailable.value).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('drops address edits and keeps late commands from closing or reconnecting a different session', async () => {
+    const close = Promise.withResolvers<undefined>()
+    const change = Promise.withResolvers<undefined>()
+    vi.spyOn(browser, 'close').mockReturnValueOnce(close.promise)
+    vi.spyOn(browser, 'useRealChrome').mockReturnValueOnce(change.promise)
+    const open = vi.spyOn(browser, 'open')
+    const { pane, session, wrapper } = openPane()
+    await flushPromises()
+    pane.address.value = 'first.session'
+    pane.editing.value = true
+    const switched = pane.switchChrome(true)
+    const stopped = pane.stopBrowser()
+    session.value = createSessionState('second')
+    await flushPromises()
+    close.resolve(undefined)
+    change.resolve(undefined)
+    expect(await stopped).toBe(false)
+    await switched
+    expect(pane.address.value).not.toBe('first.session')
+    expect(pane.editing.value).toBe(false)
+    expect(open).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
+  it('cancels the install progress subscription and ignores late updates on disconnect', async () => {
+    browser = new MockBrowserApi({ available: false })
+    const cancel = vi.fn()
+    const pending = Promise.withResolvers<undefined>()
+    const install = vi.spyOn(browser, 'install').mockReturnValue({ cancel, done: pending.promise })
+    const { pane, wrapper } = openPane()
+    await flushPromises()
+    const attempt = pane.install()
+    await pane.install()
+    expect(install).toHaveBeenCalledOnce()
+    connection.version = 0
+    await flushPromises()
+    expect(cancel).toHaveBeenCalledOnce()
+    install.mock.calls[0]![0]?.(25, 100)
+    expect(pane.installing.value).toBeNull()
+    expect(pane.availability.value).toBeNull()
+    pending.resolve(undefined)
+    await attempt
+    wrapper.unmount()
+  })
+
+  it('reports synchronous connection errors and lets the user retry', async () => {
+    const open = vi.spyOn(browser, 'open').mockImplementationOnce(() => {
+      throw new Error('[unavailable] connection lost')
+    })
+    const { pane, wrapper } = openPane()
+    await flushPromises()
+    expect(pane.error.value).toBe('connection lost')
+    await pane.start()
+    expect(open).toHaveBeenCalledTimes(2)
+    expect(pane.error.value).toBe('')
     wrapper.unmount()
   })
 })
