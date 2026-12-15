@@ -1,19 +1,9 @@
 <script setup lang="ts">
 import { formatAccountDate, formatDirectoryAge } from '~/lib/account/time'
-import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
-import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
+import { useUserActions } from '~/composables/users/useUserActions'
 import { useUserDirectory } from '~/composables/users/useUserDirectory'
-import { useSettingsAction } from '~/composables/settings/useSettingsAction'
+import type { UserRole, UserView } from '~/lib/users/types'
 
-// Settings > Users (admins): the server's accounts. Search, add a user (password, generated once, or a
-// directory user), and per user: role, reset password, disable / enable, delete, their devices and web
-// sessions, and their personal providers (key set or not; keys are never shown). The server enforces the
-// rules (admin only, the last admin stays, nobody disables or deletes themselves); errors show inline.
-import type { NewUser, UserRole, UserView } from '~/lib/users/types'
-import { downloadCsv } from '~~/modules/platform/download'
-
-const usersStore = useUsersStore()
-const enterpriseStore = useEnterpriseStore()
 const roles = useRoles()
 const roleOptions = roles.options
 const SOURCE_LABEL: Record<UserView['source'], string> = { local: 'Local password', ldap: 'LDAP directory', sso: 'Identity provider', scim: 'Provisioned, signs in through SSO' }
@@ -25,88 +15,15 @@ const canSeeSessions = computed(() => access.can('users.write') || access.can('s
 const canReadQuotas = computed(() => access.can('quotas.read'))
 const canWriteQuotas = computed(() => access.can('quotas.write'))
 
-const { users, query, loading, searchError, load, replace } = useUserDirectory()
-const { error, run } = useSettingsAction()
-// A password shown once after it was generated: for whom and the value.
-const revealed = ref<{ email: string, password: string } | null>(null)
+const directory = useUserDirectory()
+const { users, query, loading, searchError, load } = directory
+const { actions, error, form, saving, revealed, selection, confirming, busy } = useUserActions(directory)
 
 onMounted(async () => {
   await access.load()
   void roles.load()
   await load()
 })
-
-// --- Add -----------------------------------------------------------------------------------------------
-
-const emptyForm = (): NewUser => ({ name: '', username: '', email: '', password: '', generatePassword: true, role: 'user', ldap: false })
-const form = ref<NewUser | null>(null)
-const { pending: saving, run: submit } = useSubmissionLock()
-
-async function create() {
-  const draft = form.value
-  if (!draft) return
-  const created = await run(async () => {
-    const { user, generatedPassword } = await usersStore.create(draft)
-    if (generatedPassword) revealed.value = { email: user.email, password: generatedPassword }
-  })
-  if (!created) return
-  if (form.value === draft) form.value = null
-  await load()
-}
-
-// --- One user ------------------------------------------------------------------------------------------
-
-const open = ref('')
-const newPassword = ref('')
-const { confirming, confirmAction } = useActionConfirmation()
-
-function toggle(u: UserView) {
-  confirming.value = ''
-  newPassword.value = ''
-  open.value = open.value === u.id ? '' : u.id
-}
-
-async function setRole(u: UserView, role: UserRole) {
-  await run(async () => replace(await usersStore.setRole(u.id, role)))
-}
-
-async function setDisabled(u: UserView) {
-  if (!u.disabled && !confirmAction(`disable:${u.id}`)) return
-  await run(async () => {
-    replace(await usersStore.setDisabled(u.id, !u.disabled))
-  })
-}
-
-async function resetPassword(u: UserView, generate: boolean) {
-  await run(async () => {
-    const p = await usersStore.resetPassword(u.id, generate ? { generate: true } : { password: newPassword.value })
-    newPassword.value = ''
-    revealed.value = generate ? { email: u.email, password: p } : null
-  })
-}
-
-async function remove(u: UserView) {
-  if (!confirmAction(`delete:${u.id}`)) return
-  if (await run(() => usersStore.remove(u.id))) {
-    open.value = ''
-    await load()
-  }
-}
-
-async function resetMfa(u: UserView) {
-  if (!confirmAction(`mfa:${u.id}`)) return
-  await run(async () => {
-    await enterpriseStore.resetUserMfa(u.id)
-    await load()
-  })
-}
-
-async function exportUsage(u: UserView) {
-  await run(async () => {
-    const r = await enterpriseStore.exportUsage({ userId: u.id })
-    downloadCsv(`harness-usage-${u.username || u.id}.csv`, r.csv)
-  })
-}
 </script>
 
 <template>
@@ -144,7 +61,7 @@ async function exportUsage(u: UserView) {
       :value="revealed.password"
       :title="tt('New password for {0}', [revealed.email])"
       :description="tt('Shown only now. Hand it over securely; it cannot be shown again.')"
-      @done="revealed = null"
+      @done="revealed = undefined"
     />
 
     <div class="mb-2 flex items-center gap-2">
@@ -160,7 +77,7 @@ async function exportUsage(u: UserView) {
       <UiButton
         v-if="!form && writable"
         size="sm"
-        @click="form = emptyForm()"
+        @click="actions.add"
       >
         <UiIcon
           name="plus"
@@ -173,7 +90,7 @@ async function exportUsage(u: UserView) {
       v-if="form"
       class="mb-2 flex flex-col gap-3 border border-default p-3"
       :aria-label="tt('New user')"
-      @submit.prevent="submit(create)"
+      @submit.prevent="actions.create"
     >
       <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
         <UiField
@@ -239,7 +156,7 @@ async function exportUsage(u: UserView) {
           size="md"
           variant="ghost"
           tone="muted"
-          @click="form = null"
+          @click="form = undefined"
         >
           {{ tt('Cancel') }}
         </UiButton>
@@ -267,9 +184,9 @@ async function exportUsage(u: UserView) {
       <UiDisclosureRow
         v-for="u in users"
         :key="u.id"
-        :expanded="open === u.id"
+        :expanded="selection.id === u.id"
         wrap
-        @toggle="toggle(u)"
+        @toggle="actions.toggle(u)"
       >
         <template #summary>
           <UiAvatar
@@ -350,18 +267,20 @@ async function exportUsage(u: UserView) {
           class="flex flex-wrap items-center gap-1.5"
         >
           <UiSelect
+            :disabled="busy"
             :model-value="u.role"
             :aria-label="tt('Role of {0}', [u.name])"
             :title="roles.hint(u.role)"
             :options="roleOptions"
             class="mr-2 w-[140px]"
-            @update:model-value="$event !== u.role && setRole(u, $event as UserRole)"
+            @update:model-value="actions.setRole(u, $event as UserRole)"
           />
           <UiButton
             v-if="!u.isSelf"
             size="sm"
             :tone="u.disabled ? 'default' : 'danger'"
-            @click="setDisabled(u)"
+            :disabled="busy"
+            @click="actions.setDisabled(u)"
           >
             {{ u.disabled ? tt('Enable') : confirming === `disable:${u.id}` ? tt('Confirm disable') : tt('Disable') }}
           </UiButton>
@@ -369,14 +288,16 @@ async function exportUsage(u: UserView) {
             v-if="!u.isSelf"
             size="sm"
             tone="danger"
-            @click="remove(u)"
+            :disabled="busy"
+            @click="actions.remove(u)"
           >
             {{ confirming === `delete:${u.id}` ? tt('Confirm delete {0}', [u.email]) : tt('Delete') }}
           </UiButton>
           <UiButton
             v-if="u.mfaEnabled"
             size="sm"
-            @click="resetMfa(u)"
+            :disabled="busy"
+            @click="actions.resetMfa(u)"
           >
             {{ confirming === `mfa:${u.id}` ? tt('Confirm: remove their authenticator') : tt('Reset 2FA') }}
           </UiButton>
@@ -392,7 +313,7 @@ async function exportUsage(u: UserView) {
         <div v-if="access.can('usage.read')">
           <UiButton
             size="xs"
-            @click="exportUsage(u)"
+            @click="actions.exportUsage(u)"
           >
             <UiIcon
               name="download"
@@ -408,10 +329,11 @@ async function exportUsage(u: UserView) {
           <span class="text-[11.5px] text-muted">{{ tt('Password') }}</span>
           <form
             class="flex flex-wrap items-center gap-2"
-            @submit.prevent="resetPassword(u, false)"
+            @submit.prevent="actions.resetPassword(u, false)"
           >
             <UiInput
-              v-model="newPassword"
+              v-model="selection.password"
+              :disabled="busy"
               type="password"
               minlength="8"
               autocomplete="new-password"
@@ -422,13 +344,14 @@ async function exportUsage(u: UserView) {
             <UiButton
               size="sm"
               type="submit"
-              :disabled="newPassword.length < 8"
+              :disabled="busy || selection.password.length < 8"
             >
               {{ tt('Set') }}
             </UiButton>
             <UiButton
               size="sm"
-              @click="resetPassword(u, true)"
+              :disabled="busy"
+              @click="actions.resetPassword(u, true)"
             >
               {{ tt('Generate new') }}
             </UiButton>

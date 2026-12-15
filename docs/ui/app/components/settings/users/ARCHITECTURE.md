@@ -20,7 +20,7 @@ Run `pnpm exec vitest run test/settings/userConnections.test.ts test/settings/us
 
 [UiDisclosureRow](../../../../../../packages/ui/modules/ui/components/layout/disclosure-row/DisclosureRow.vue) renders a native button, the expansion indicator and the details only while expanded. Put noninteractive labels in the summary slot and editor controls in the default slot. Each list owns one open ID and decides how to handle a toggle.
 
-- [Frame](../../../../../../packages/ui/app/components/settings/users/Frame.vue) clears the password draft and pending confirmation on every toggle. Closing a row disposes its connections reader.
+- The account action controller clears the password draft and pending confirmation on every toggle. Closing a row disposes its connections reader.
 - [Groups](../../../../../../packages/ui/app/components/settings/users/Groups.vue) selects a group independently of the account above it.
 - [Roles](../../../../../../packages/ui/app/components/settings/users/Roles.vue) copies permissions before editing. Collapsing the temporary new role removes it from the list.
 
@@ -39,3 +39,7 @@ Missing role and group limits share a stable empty value. Rendering a save error
 Groups owns one save and reload sequence for six operations. Rejected edits leave the directory untouched. A confirmed membership edit still notifies the user list when the subsequent group refresh fails. Role and group limits share one dispatcher. Quota owns amount editing and validation.
 
 Group creation holds a submission lock through directory refresh. Users can type the next group name during that request. Completion clears only the submitted name.
+
+## Account actions
+
+[useUserActions](../../../../../../packages/ui/app/composables/users/useUserActions.ts) serializes writes per account. Role and status changes patch directory rows. Creation, deletion and MFA reset reload the active search. A delayed reset clears only its original password draft. Deletion closes only the affected account. The directory retains ownership of filtering and pagination.

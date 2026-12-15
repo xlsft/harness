@@ -62,7 +62,8 @@ function setup(transport: MockTransport) {
       }
     }
   })
-  return { wrapper, session }
+  const select = (name: string) => wrapper.findAll('[aria-expanded]').find(row => row.text().includes(name))!.trigger('click')
+  return { wrapper, session, select }
 }
 
 it('loads the new server directory in an open settings page and discards the old response', async () => {
@@ -168,4 +169,48 @@ it('keeps native password and directory username constraints on the active accou
   await form.get('[aria-label="Directory user"]').trigger('click')
   expect(username.element.required).toBe(true)
   expect(form.find('input[type="password"]').exists()).toBe(false)
+})
+
+it('locks password changes per account and never clears a different user’s draft', async () => {
+  const transport = server()
+  const pending = Promise.withResolvers<string>()
+  const reset = vi.spyOn(transport.users(), 'resetPassword').mockReturnValueOnce(pending.promise)
+  const { wrapper, select } = setup(transport)
+  await flushPromises()
+  await select('Bob')
+  await wrapper.get('input[type=password]').setValue('first draft')
+  const form = wrapper.get('form')
+  await form.trigger('submit')
+  await form.trigger('submit')
+  expect(reset.mock.calls).toEqual([['usr_bob', { password: 'first draft' }]])
+  expect(form.get<HTMLButtonElement>('button[type=submit]').element.disabled).toBe(true)
+  await select('You')
+  const field = wrapper.get<HTMLInputElement>('input[type=password]')
+  expect(field.element.disabled).toBe(false)
+  await field.setValue('second draft')
+  pending.resolve('')
+  await flushPromises()
+  expect(field.element.value).toBe('second draft')
+})
+
+it('keeps the newly selected row open when a confirmed deletion refreshes the directory', async () => {
+  const transport = server()
+  const pending = Promise.withResolvers<undefined>()
+  const remove = vi.spyOn(transport.users(), 'remove').mockReturnValueOnce(pending.promise)
+  const list = vi.spyOn(transport.users(), 'list')
+  const { wrapper, select } = setup(transport)
+  await flushPromises()
+  const click = (label: string) => wrapper.findAll('button').find(button => button.text().startsWith(label))!.trigger('click')
+  await select('Ada Lovelace')
+  await click(tt('Delete'))
+  expect(remove).not.toHaveBeenCalled()
+  await click(tt('Confirm delete {0}', ['ada@example.com']))
+  expect(remove).toHaveBeenCalledExactlyOnceWith('usr_ada')
+  await select('Bob')
+  await wrapper.get('input[type=password]').setValue('new draft')
+  pending.resolve(undefined)
+  await flushPromises()
+  expect(list).toHaveBeenCalledTimes(2)
+  expect(wrapper.get('[aria-expanded=true]').text()).toContain('Bob')
+  expect(wrapper.get<HTMLInputElement>('input[type=password]').element.value).toBe('new draft')
 })
