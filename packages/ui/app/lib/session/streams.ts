@@ -2,6 +2,8 @@ import type { SessionEvent } from '~/gen/harness/agent/v1/agent_pb'
 import { getLifecycle } from './lifecycle'
 import { createSessionState } from './reducer'
 import { subscribeSession } from './subscription'
+import { isBusyStatus } from './turnState'
+import type { Status } from './types'
 
 const MAX_STREAMS = 4
 const RETRY_MIN_MS = 1000
@@ -39,11 +41,10 @@ function defineStreamActions<Actions>(actions: Actions & ThisType<Owner & Action
 export const streamActions = defineStreamActions({
   // A streamed session shows a running turn the client lists as not running: tolerated for a moment (the list
   // and the stream race), then the stream is opened again to catch up.
-  reconcile(id: string, listed: string) {
+  reconcile(id: string, listed: Status) {
     const { listedIdleSince } = getLifecycle(this)
     const s = this.sessions[id]
-    const listedBusy = listed === 'working' || listed === 'needs_input'
-    if (!s || s.meta.remote || !this.isBusy(id) || listedBusy) {
+    if (!s || s.meta.remote || !this.isBusy(id) || isBusyStatus(listed)) {
       listedIdleSince.delete(id)
       return
     }

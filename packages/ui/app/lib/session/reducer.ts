@@ -16,6 +16,7 @@ import { EditorReview_State } from '~/gen/harness/agent/v1/ide_pb'
 import { HookRun_Status } from '~/gen/harness/agent/v1/hooks_pb'
 import { WorktreeSetup_State, WorktreeSetupStep_Status, type WorktreeSetup } from '~/gen/harness/agent/v1/worktree_setup_pb'
 import { sessionNoteOf } from './links'
+import { hasPendingInput, isBusyStatus } from './turnState'
 import { blockAttachments, isFileBlock } from './attachments'
 import { accessItem, computerUseVM, toolImages } from './computer'
 import { demoRecordingVM, demoReviewItem } from './demo'
@@ -454,7 +455,7 @@ function setStatus(s: SessionState, status: Status) {
 }
 
 function blockingStatus(s: SessionState): Status {
-  return s.pendingPermission || s.pendingQuestion || s.pendingPlan || s.pendingComputerAccess || s.pendingDemoReview ? 'needs_input' : 'working'
+  return hasPendingInput(s) ? 'needs_input' : 'working'
 }
 
 // A reply streamed outside a turn (the model's answer to a Stop) that was cancelled leaves deltas with no final
@@ -465,10 +466,6 @@ function dropUnfinished(s: SessionState) {
   if (kept.length === s.items.length) return
   s.items = kept
   reindex(s)
-}
-
-function isBusy(status: Status) {
-  return status === 'working' || status === 'needs_input'
 }
 
 // The client says no turn runs (its live status, or an Interrupt it answered with idle) while this state still
@@ -491,7 +488,7 @@ export function settleTurn(s: SessionState) {
   s.pendingDemoReview = null
   if (s.computerUse) s.computerUse = { ...s.computerUse, controlling: false, action: '' }
   s.browserAction = null
-  if (isBusy(s.meta.status) || s.meta.status === 'waiting_for_connection') setStatus(s, 'idle')
+  if (isBusyStatus(s.meta.status) || s.meta.status === 'waiting_for_connection') setStatus(s, 'idle')
 }
 
 // The session as the client has it now (SubscribeResponse.session after the replay). Its status wins over the
