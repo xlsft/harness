@@ -77,7 +77,15 @@ export function useSessionDiff(session: () => SessionState) {
 
   const isCollapsed = (path: string) => review.value.collapsed[path] ?? !!live.value?.large
   const groups = computed<DiffGroup[]>(() => diff.groups(live.value?.files, session().items, session().meta.cwd))
-  const summary = computed(() => groups.value.map(g => ({ kind: g.kind, path: g.path, add: g.stats.add, del: g.stats.del })))
+  const totals = computed(() => {
+    let add = 0
+    let del = 0
+    for (const { stats } of groups.value) {
+      add += stats.add
+      del += stats.del
+    }
+    return { add, del }
+  })
   const rows = computed<DiffRow[]>(() => [
     { kind: 'summary' },
     ...(live.value?.truncated ? [{ kind: 'truncated' as const }] : []),
@@ -168,7 +176,7 @@ export function useSessionDiff(session: () => SessionState) {
   })
 
   return {
-    sid, live, base, refreshing, review, groups, summary, rows, step: LINES_STEP,
+    sid, live, base, refreshing, review, groups, totals, rows, step: LINES_STEP,
     refresh, pickBase, toggleViewed, isCollapsed, hunksOf, noHunks, visibleLines, hiddenLines, showMore
   }
 }

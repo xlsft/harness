@@ -9,7 +9,7 @@ import { VList } from 'virtua/vue'
 const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
 const { comments, onReply, threadOf } = useDiffReview(() => props.session)
 const {
-  sid, live, base, refreshing, review, groups, summary, rows, step,
+  sid, live, base, refreshing, review, groups, totals, rows, step,
   refresh, pickBase, toggleViewed, isCollapsed, hunksOf, noHunks, visibleLines, hiddenLines, showMore
 } = useSessionDiff(() => props.session)
 const remote = computed<boolean>(() => !!props.session.meta.remote)
@@ -103,12 +103,14 @@ watch(showTarget, async (t) => {
       :data="rows"
       class="min-h-0 flex-1"
     >
-      <TranscriptDiffSummary
+      <div
         v-if="row.kind === 'summary'"
-        :files="summary"
-        flush
-        total-only
-      />
+        class="flex items-center gap-[9px] border-b border-default bg-surface px-3 py-[7px] text-[12px]"
+      >
+        <span class="flex-1 text-strong">{{ tt('{0} files changed', [groups.length]) }}</span>
+        <span class="text-ok">+{{ totals.add }}</span>
+        <span class="text-bad">−{{ totals.del }}</span>
+      </div>
       <div
         v-else-if="row.kind === 'truncated'"
         class="border-b border-default px-3 py-[5px] text-[12px] text-muted"
