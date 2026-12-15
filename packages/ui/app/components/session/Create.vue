@@ -201,7 +201,6 @@ async function browse() {
 function choose(path: string) {
   folder.select(path)
   menu.value = ''
-  browsing.value = false
   box.value?.focusEnd()
 }
 
@@ -755,17 +754,10 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
       </template>
     </UModal>
 
-    <UModal
+    <EnvironmentDirectoryPicker
       v-model:open="browsing"
-      :ui="{ content: 'w-auto max-w-none bg-transparent ring-0' }"
-    >
-      <template #content>
-        <SessionCreateDirectoryBrowser
-          :start="cwd"
-          @pick="choose"
-          @close="browsing = false"
-        />
-      </template>
-    </UModal>
+      :start="cwd"
+      @pick="choose"
+    />
   </div>
 </template>

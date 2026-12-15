@@ -272,18 +272,11 @@ const workspaceTabs = computed(() => vs.value.tabs.map(item => ({
           >
             {{ tt('Switch to another folder') }}
           </UiButton>
-          <UModal
+          <EnvironmentDirectoryPicker
             v-model:open="browsing"
-            :ui="{ content: 'w-auto max-w-none bg-transparent ring-0' }"
-          >
-            <template #content>
-              <SessionCreateDirectoryBrowser
-                start=""
-                @pick="choose"
-                @close="browsing = false"
-              />
-            </template>
-          </UModal>
+            start=""
+            @pick="choose"
+          />
         </div>
 
         <div

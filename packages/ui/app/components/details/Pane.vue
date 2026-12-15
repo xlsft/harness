@@ -413,17 +413,10 @@ function taskMeta(command: string, tail: string) {
       v-model:open="creatingPr"
       :session-id="session.meta.id"
     />
-    <UModal
+    <EnvironmentDirectoryPicker
       v-model:open="browsing"
-      :ui="{ content: 'w-auto max-w-none bg-transparent ring-0' }"
-    >
-      <template #content>
-        <SessionCreateDirectoryBrowser
-          :start="session.meta.cwd"
-          @pick="choose"
-          @close="browsing = false"
-        />
-      </template>
-    </UModal>
+      :start="session.meta.cwd"
+      @pick="choose"
+    />
   </aside>
 </template>

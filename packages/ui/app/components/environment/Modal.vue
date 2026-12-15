@@ -73,7 +73,6 @@ async function loadBranches(path: string) {
 }
 
 async function addFolder(path: string | null) {
-  browsing.value = false
   if (!path || folders.value.some(f => f.path === path)) return
   folders.value.push({ path, worktree: false, baseRef: '', primary: false, exists: true })
   loadBranches(path)
@@ -344,17 +343,10 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
         </div>
       </div>
     </Transition>
-    <UModal
+    <EnvironmentDirectoryPicker
       v-model:open="browsing"
-      :ui="{ content: 'w-auto max-w-none bg-transparent ring-0' }"
-    >
-      <template #content>
-        <SessionCreateDirectoryBrowser
-          :start="folders[0]?.path ?? ''"
-          @pick="addFolder"
-          @close="browsing = false"
-        />
-      </template>
-    </UModal>
+      :start="folders[0]?.path ?? ''"
+      @pick="addFolder"
+    />
   </Teleport>
 </template>

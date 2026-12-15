@@ -50,7 +50,6 @@ function insertText(t: string) {
   focusEnd()
 }
 function mentionFolder(path: string | null) {
-  browsingFolder.value = false
   if (path) insertText(folderMention(path, props.cwd))
 }
 async function plus(action: 'files' | 'folder' | 'slash' | 'shell') {
@@ -601,18 +600,11 @@ async function stopRecording(keep: boolean, thenSend = false) {
 
     <slot name="bottom" />
 
-    <UModal
+    <EnvironmentDirectoryPicker
       v-model:open="browsingFolder"
-      :ui="{ content: 'w-auto max-w-none bg-transparent ring-0' }"
-    >
-      <template #content>
-        <SessionCreateDirectoryBrowser
-          :start="cwd"
-          @pick="mentionFolder"
-          @close="browsingFolder = false"
-        />
-      </template>
-    </UModal>
+      :start="cwd"
+      @pick="mentionFolder"
+    />
 
     <ComposerAttachmentPreview
       v-if="previewing?.file"

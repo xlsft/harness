@@ -49,7 +49,7 @@ function mountBox(text: string) {
     },
     global: {
       components: { UPopover: PopoverStub, UTooltip: PopoverStub, UiIconButton },
-      stubs: { UiIcon: true, UModal: true, ComposerMenus: true, UiMenuItem: true, SessionCreateDirectoryBrowser: true, ComposerAttachmentThumb: true, ComposerAttachmentPreview: true },
+      stubs: { UiIcon: true, UModal: true, ComposerMenus: true, UiMenuItem: true, EnvironmentDirectoryPicker: true, ComposerAttachmentThumb: true, ComposerAttachmentPreview: true },
       mocks: { tt }
     }
   })
