@@ -1,5 +1,7 @@
 # Application sidebar
 
+![Sidebar.vue coordinates Session tree, usePinnedKeys, useFolderProjects. A local project badge and its menu checkmark must resolve to the same folder binding.](architecture.svg)
+
 [Sidebar](Sidebar.vue) composes session navigation and project badges. It owns which groups are open and how much of each group is visible. [Session tree helpers](../../lib/session/tree.ts) determine grouping and parent relationships. Apply limits to top-level rows so expanded children stay with their parent.
 
 | Value | Owner |
