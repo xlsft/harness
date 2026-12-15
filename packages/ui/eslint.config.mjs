@@ -1,9 +1,15 @@
 // @ts-check
+import featureImports from './scripts/feature-imports.mjs'
 import withNuxt from './.nuxt/eslint.config.mjs'
 import betterTailwindcss from 'eslint-plugin-better-tailwindcss'
 import { getDefaultAttributes } from 'eslint-plugin-better-tailwindcss/api/defaults'
 
 export default withNuxt(
+  {
+    files: ['app/components/**/*.{vue,ts}'],
+    plugins: { architecture: { rules: { 'feature-imports': featureImports } } },
+    rules: { 'architecture/feature-imports': 'error' }
+  },
   {
     files: ['app/**/*.vue', 'app/composables/**/*.ts'],
     rules: {
