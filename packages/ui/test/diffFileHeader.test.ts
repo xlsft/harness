@@ -5,7 +5,13 @@ import { afterEach, expect, it, vi } from 'vitest'
 import FileHeader from '~/components/diff/FileHeader.vue'
 import type { DiffGroup } from '~/lib/files/diff'
 
-afterEach(() => vi.unstubAllGlobals())
+const host = vi.hoisted(() => ({ isDesktop: vi.fn(() => false), openWithDefaultApp: vi.fn(), revealInFolder: vi.fn() }))
+vi.mock('~~/modules/platform/desktop', () => host)
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.resetAllMocks()
+})
 
 const group: DiffGroup = {
   path: '/repo/name', label: 'name', kind: 'R', oldPath: '/repo/original', hunks: [],
@@ -64,5 +70,23 @@ it('copies the selected paths and all loaded changes, including lazy hunks', asy
   await click('Absolute path')
   await click('Diff')
   expect(writeText.mock.calls).toEqual([['name'], ['/repo/name'], [expect.stringContaining('+one')]])
+  wrapper.unmount()
+})
+
+it('uses the current absolute path for desktop commands only', async () => {
+  const browser = mountHeader()
+  await browser.click('Open in default app')
+  await browser.click('Show in Finder')
+  expect(host.openWithDefaultApp).not.toHaveBeenCalled()
+  expect(host.revealInFolder).not.toHaveBeenCalled()
+  browser.wrapper.unmount()
+
+  host.isDesktop.mockReturnValue(true)
+  const { wrapper, click } = mountHeader()
+  await wrapper.setProps({ group: { ...group, path: '/repo/updated' } })
+  await click('Open in default app')
+  await click('Show in Finder')
+  expect(host.openWithDefaultApp).toHaveBeenCalledWith('/repo/updated')
+  expect(host.revealInFolder).toHaveBeenCalledWith('/repo/updated')
   wrapper.unmount()
 })

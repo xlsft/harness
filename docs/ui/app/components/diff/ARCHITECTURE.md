@@ -11,3 +11,9 @@
 - [useViewChoice](../../../../../packages/ui/app/composables/settings/useViewChoice.ts) remembers unified or split layout across sessions. Review state stays scoped to the session.
 
 Run `pnpm exec vitest run test/diffPane.test.ts test/useSessionDiff.test.ts test/settings/viewChoice.test.ts` from the UI package. Switch layout while a file is collapsed and follow a file jump after switching sessions.
+
+## File commands
+
+[FileHeader](../../../../../packages/ui/app/components/diff/FileHeader.vue) owns disclosure, menu visibility and viewed state. It passes an absolute path to Files and the native host, and a working-directory-relative mention to the composer. [File commands](../../../../../packages/ui/app/composables/files/useFileCommands.ts) share the attachment queue and native capabilities with [file menus](../../../../../packages/ui/app/composables/files/useFileActions.ts). The Files pane consumes the requested path through [file navigation](../../../../../packages/ui/app/composables/files/useFileNavigation.ts).
+
+Exercise browser and desktop availability, renamed files, clipboard content and attachment paths in `test/diffFileHeader.test.ts` and `test/fileActions.test.ts`.

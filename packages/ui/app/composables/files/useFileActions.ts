@@ -2,7 +2,7 @@ import { computed, ref, watch } from 'vue'
 import { errorText } from '~/lib/error'
 import { baseName, dirName, relativePath, statusOf, type TreeRow } from '~/lib/files/tree'
 import type { RowMenuItem } from '~/lib/menu'
-import { isDesktop, openWithDefaultApp, revealInFolder } from '~~/modules/platform/desktop'
+import { useFileCommands } from './useFileCommands'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { useTerminalRequests } from '~/composables/terminal/useTerminalRequests'
 import type { useFileWorkspace } from './useFileWorkspace'
@@ -27,8 +27,7 @@ export function useFileActions(
   const toast = useToast()
   const copyText = useCopyText()
   const { openTerminal } = useTerminalRequests()
-  const desktop = isDesktop()
-  const attach = useState<string[]>('composer-attach', () => [])
+  const { desktop, openWithDefaultApp, revealInFolder, attach } = useFileCommands()
   const menu = ref<{ row: FileTarget, point: MenuPoint }>()
 
   const methods = {
@@ -79,7 +78,7 @@ export function useFileActions(
     if (!dir) items.push({ label: tt('Open'), run: () => workspace.openFile(path, true) })
     if (!dir && git) items.push({ label: tt('Open in diff'), run: () => show({ kind: 'diff', path }) })
     items.push(
-      { label: tt('Attach as context'), run: () => attach.value.push(methods.mention(path)), sep: true },
+      { label: tt('Attach as context'), run: () => attach(methods.mention(path)), sep: true },
       { label: tt('Copy path'), run: () => methods.copyPath(path), sep: true },
       { label: tt('Copy relative path'), run: () => methods.copyPath(path, true) }
     )

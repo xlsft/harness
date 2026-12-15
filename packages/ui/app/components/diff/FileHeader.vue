@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { diff, type DiffGroup } from '~/lib/files/diff'
 import type { PatchHunk } from '~/utils/tools'
-import { isDesktop, openWithDefaultApp, revealInFolder } from '~~/modules/platform/desktop'
+import { useFileCommands, useOpenFile } from '~/composables/files/useFileCommands'
 
 const props = defineProps<{
   group: DiffGroup
@@ -15,21 +15,18 @@ const props = defineProps<{
 const emit = defineEmits<{ toggle: [], viewed: [] }>()
 
 const copyText = useCopyText()
-const { openPane } = usePanes()
-const desktop = isDesktop()
-const filesOpen = useState<string>('files-open-path', () => '')
-const attach = useState<string[]>('composer-attach', () => [])
+const { desktop, openWithDefaultApp, revealInFolder, attach } = useFileCommands()
+const showFile = useOpenFile()
 const menu = ref<{ open?: boolean, copy?: boolean }>({})
 
 function openFile() {
   menu.value = {}
-  filesOpen.value = props.group.path
-  openPane('files')
+  showFile(props.group.path)
 }
 
 function attachFile() {
   menu.value = {}
-  attach.value = [...attach.value, relative.value]
+  attach(relative.value)
 }
 
 function toggleViewed() {
