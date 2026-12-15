@@ -12,7 +12,7 @@ import { createSessionState, sessionMeta } from '~/lib/session/reducer'
 import { connectionActions, createConnectionState } from '~/lib/session/connection'
 import { historyActions } from '~/lib/session/history'
 import { createDevicePreferenceState, devicePreferenceActions } from '~/lib/session/preferences'
-import type { SessionPatch } from '~~/modules/rpc/runtime/types'
+import { metadataActions } from '~/lib/session/metadata'
 import { requestActions } from '~/lib/session/requests'
 import { sessionOptions } from '~/lib/session/options'
 
@@ -105,38 +105,7 @@ export const useSessionStore = defineStore('sessions', {
       })
     },
 
-    // Per-user state (pinned, unread, archived, title) lives on the harness server: the change shows at once and
-    // is rolled back when the client refuses it.
-    // (Detaching a sub-session goes through detach.)
-    async updateSession(id: string, patch: Omit<SessionPatch, 'detachFromParent'>) {
-      const s = this.sessions[id]
-      if (!s || !this.transport) return
-      const keys = (Object.keys(patch) as (keyof typeof patch)[]).filter(k => patch[k] !== undefined)
-      const before = Object.fromEntries(keys.map(k => [k, s.meta[k]]))
-      Object.assign(s.meta, Object.fromEntries(keys.map(k => [k, patch[k]])))
-      try {
-        const info = await this.transport.updateSession(id, patch)
-        Object.assign(s.meta, { pinned: info.pinned, unread: info.unread, archived: info.archived, title: info.title })
-      } catch (err) {
-        Object.assign(s.meta, before)
-        throw err
-      }
-    },
-
-    async setPinned(id: string, on: boolean) {
-      await this.updateSession(id, { pinned: on })
-    },
-
-    async setUnread(id: string, on: boolean) {
-      await this.updateSession(id, { unread: on })
-    },
-
-    async rename(id: string, title: string) {
-      const t = title.trim()
-      if (!t || t === this.sessions[id]?.meta.title) return
-      await this.updateSession(id, { title: t })
-    },
-
+    ...metadataActions,
     ...historyActions,
 
     ...turnActions,
