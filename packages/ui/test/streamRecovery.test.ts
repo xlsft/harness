@@ -96,6 +96,62 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+describe('session replay', () => {
+  it('holds history across heartbeats and publishes it with the live status', () => {
+    const { store, client } = setup()
+    store.open(ID)
+    const stream = client.last.h
+    const history = new EventBuilder(ID, T0)
+    turn(history)
+    stream.onControl?.({ logId: 'log_a' })
+    for (const event of history.events) stream.onEvent(event)
+    stream.onControl?.({ logId: 'log_a' })
+    expect(s(store)).toMatchObject({ loading: true, items: [], lastSeq: 0 })
+
+    stream.onControl?.({ logId: 'log_a', session: client.info(SessionStatus.IDLE) })
+    expect(s(store)).toMatchObject({ loading: false, meta: { status: 'idle' }, lastSeq: Number(history.events.at(-1)!.seq) })
+    expect(s(store).items.filter(item => item.kind === 'user')).toHaveLength(1)
+    store.$dispose()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('publishes a slow replay at the deadline without pacing the rest of its history', () => {
+    const { store, client } = setup()
+    store.open(ID)
+    const stream = client.last.h
+    const history = new EventBuilder(ID, T0)
+    turn(history)
+    stream.onControl?.({ logId: 'log_a' })
+    for (const event of history.events.slice(0, -1)) stream.onEvent(event)
+    vi.advanceTimersByTime(19_999)
+    expect(s(store).loading).toBe(true)
+    vi.advanceTimersByTime(1)
+    expect(s(store).loading).toBe(false)
+    const delta = history.events.at(-1)!
+    stream.onEvent(delta)
+    expect(s(store).lastSeq).toBe(Number(delta.seq))
+    store.$dispose()
+  })
+
+  it('keeps a replaced replay from publishing over a new event log', () => {
+    const { store, client } = setup()
+    store.open(ID)
+    const stale = client.last.h
+    stale.onControl?.({ logId: 'log_a' })
+    const old = new EventBuilder(ID, T0)
+    old.user('old', 'old message')
+    stale.onEvent(old.events[0]!)
+    stale.onControl?.({ logId: 'log_b' })
+    expect(client.last.afterSeq).toBe(0)
+    client.serve(client.last, 'log_b', [])
+    stale.onControl?.({ logId: 'log_a', session: client.info() })
+    stale.onEnd?.()
+    vi.advanceTimersByTime(20_000)
+    expect(s(store)).toMatchObject({ logId: 'log_b', items: [], loading: false })
+    store.$dispose()
+  })
+})
+
 describe('stream liveness', () => {
   it('reopens a stream whose tail never arrived and catches up from lastSeq', async () => {
     const { store, client } = setup()

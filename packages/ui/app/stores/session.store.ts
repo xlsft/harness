@@ -3,8 +3,9 @@
 import { attachmentFiles, blockAttachments, messageContent, type OutgoingAttachment } from '~/lib/session/attachments'
 import { defineStore } from 'pinia'
 import { getLifecycle } from '~/lib/session/lifecycle'
+import { createSessionReplay } from '~/lib/session/replay'
 import { MAIN_SESSION } from '~~/modules/rpc/runtime/scenario'
-import { markRaw, toRaw } from 'vue'
+import { markRaw } from 'vue'
 import {
   PermissionMode,
   RespondToPermissionRequest_Decision,
@@ -60,18 +61,6 @@ const RETRY_MIN_MS = 1000
 const RETRY_MAX_MS = 15_000
 export const RECONCILE_MS = 6000
 export const INTERRUPT_SETTLE_MS = 4000
-// A replay that never says it is over is shown anyway after this long.
-const REPLAY_MAX_MS = 20_000
-
-// A plain deep copy of a session state, to reduce a replay into without rendering every event.
-function copyState(s: SessionState): SessionState {
-  const raw = toRaw(s)
-  try {
-    return structuredClone(raw)
-  } catch {
-    return JSON.parse(JSON.stringify(raw)) as SessionState
-  }
-}
 
 // Errors that mean the client is unreachable rather than that a call was refused.
 export const isNetworkError = (msg: string) => /unavailable|failed to fetch|load failed|networkerror|network error|connection (refused|reset|lost)/i.test(msg)
@@ -413,8 +402,7 @@ export const useSessionStore = defineStore('sessions', {
       // it was closed here (also when trimmed); events still in flight are harmless, but no watchdog or retry.
       let done = false
       let stopped = false
-      // Control messages say when the replay is over (caughtUp); a stream without them never says it.
-      let caughtUp = false
+      const replay = createSessionReplay(this.sessions, id)
       const end = () => {
         done = true
         stopped = true
@@ -429,45 +417,22 @@ export const useSessionStore = defineStore('sessions', {
           if (!stopped) this.restartStream(id)
         })
       }
-      // A first open replays the whole history: it is reduced into a plain copy (no rendering per event) and shown
-      // at once when the client says the replay is over (or after REPLAY_MAX_MS, or when the stream ends), so the
-      // transcript never shows the intermediate states of old turns. Meanwhile the session shows as loading.
-      let draft: SessionState | null = null
-      let draftTimer: ReturnType<typeof setTimeout> | undefined
-      const flush = () => {
-        if (draftTimer) clearTimeout(draftTimer)
-        draftTimer = undefined
-        if (!draft) return
-        const d = draft
-        draft = null
-        d.loading = false
-        this.sessions[id] = d
-      }
-      // Only streams that say when the replay is over (control messages, the first one before the replay) buffer.
-      const startDraft = () => {
-        const cur = this.sessions[id]!
-        if (draft || caughtUp || cur.lastSeq !== 0 || cur.items.length) return
-        draft = copyState(cur)
-        cur.loading = true
-        draftTimer = setTimeout(flush, REPLAY_MAX_MS)
-      }
-      const live = () => draft ?? this.sessions[id]!
       const applyEvent = (ev: SessionEvent, paced = false) => {
         if (done) return
-        const s = live()
+        const s = replay.state
         reduce(s, ev)
         if (ev.event.case === 'deviceSettingsChanged') this.quietly(this.refreshDeviceSettings())
         this.pruneOutbox(id, ev)
         // A turn that finished while another session was open leaves this one unread.
         if (ev.event.case === 'turnFinished' && this.currentId !== id && !s.meta.unread && !s.meta.remote) this.quietly(this.updateSession(id, { unread: true }))
         // Not while the replay runs: an idle status from history would drop the stream before the live turn.
-        if (!paced && this.currentId !== id && s.meta.status === 'idle' && (caughtUp || !beats)) this.trimStreams()
+        if (!paced && this.currentId !== id && s.meta.status === 'idle' && (replay.caughtUp || !beats)) this.trimStreams()
       }
       const pacing = new EventPacer<SessionEvent>(ev => applyEvent(ev, true))
       const unsubscribe = (replaced?: boolean) => {
         if (replaced) done = true
         pacing.flush()
-        flush()
+        replay.flush()
         stopped = true
         lifecycle.clearWatchdog(id)
         stop()
@@ -476,31 +441,22 @@ export const useSessionStore = defineStore('sessions', {
         onControl: (c) => {
           if (done || stopped) return
           pacing.flush()
-          const s = live()
           beats = true
           alive()
-          // Seqs count in one event log; a client that reopened the session (it restarted) has started another.
-          if (s.logId ? c.logId !== s.logId : s.lastSeq > 0) {
+          if (!replay.accept(c)) {
             this.restartStream(id, true)
             return
           }
-          s.logId = c.logId
-          if (!c.session) {
-            startDraft()
-            return
-          }
-          caughtUp = true
+          if (!c.session) return
           lifecycle.clearRetry(id)
-          applyLiveInfo(s, c.session)
-          flush()
-          if (this.currentId !== id && s.meta.status === 'idle') this.trimStreams()
+          if (this.currentId !== id && replay.state.meta.status === 'idle') this.trimStreams()
         },
         onEvent: (ev) => {
           if (done) return
           alive()
           // Replay is reduced in one pass. Live text and tool cards trickle in ordered batches; every other event is a
           // barrier, so questions, final messages, user input and TurnFinished flush first and apply immediately.
-          if (caughtUp && !draft && isPacedEvent(ev)) pacing.push(ev)
+          if (replay.caughtUp && isPacedEvent(ev)) pacing.push(ev)
           else {
             pacing.flush()
             applyEvent(ev)
@@ -510,12 +466,12 @@ export const useSessionStore = defineStore('sessions', {
         // next open reads it again.
         onEnd: () => {
           pacing.flush()
-          flush()
+          replay.flush()
           if (!stopped) end()
         },
         onError: (err) => {
           pacing.flush()
-          flush()
+          replay.flush()
           if (stopped) return
           end()
           const msg = err instanceof Error ? err.message : String(err)
