@@ -30,7 +30,7 @@ async function loadDevices() {
   }
 }
 onMounted(() => {
-  void accountStore.load({ force: true })
+  void accountStore.load({ cached: false })
   loadDevices()
 })
 

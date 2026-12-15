@@ -36,9 +36,10 @@ export const useAccountStore = defineStore('account', () => {
 
   const methods = {
     ...bindOperations(() => client().account(), ['changePassword', 'devices', 'me', 'revokeDevice']),
-    async load(options: { force?: boolean } = {}) {
-      if (!connected.value || (profile.value && !options.force)) return
-      await profileRead.read(options)
+    // Opening settings bypasses the saved snapshot. Only force replaces an outstanding read.
+    async load({ cached = true, force = false } = {}) {
+      if (!connected.value || (cached && profile.value && !force)) return
+      await profileRead.read({ force })
     },
     async update(patch: AccountPatch) {
       profileRead.invalidate()
