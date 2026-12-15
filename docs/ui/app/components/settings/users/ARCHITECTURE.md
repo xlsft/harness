@@ -33,3 +33,5 @@ Run `pnpm exec vitest run modules/ui/components/layout/disclosure-row test/setti
 Account creation uses a submission lock. Failed requests keep the draft available for retry. A completed request refreshes the directory and closes only the submitted draft. Cancelling and opening a replacement while the first request is pending preserves the replacement.
 
 UiField renders the four labeled inputs. The creation form owns the username pattern, LDAP requirement and visibility of the local password field.
+
+Missing role and group limits share a stable empty value. Rendering a save error leaves the first quota draft intact for correction or retry.

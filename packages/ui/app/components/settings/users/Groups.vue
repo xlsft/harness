@@ -12,6 +12,8 @@ const props = defineProps<{ users: UserView[] }>()
 const emit = defineEmits<{ changed: [] }>()
 const access = useAccess()
 
+// Quota watches the limits object to distinguish an incoming value from a local edit.
+const EMPTY_LIMITS: QuotaLimits = {}
 const groups = ref<GroupView[]>([])
 const quotas = ref<Quotas>({ users: {}, groups: {}, roles: {} })
 const { error, run } = useSettingsAction()
@@ -99,7 +101,7 @@ const memberNames = (g: GroupView) => g.memberIds.map(id => props.users.find(u =
       >
         <span class="w-[70px] text-[12px] text-toned">{{ roles.label(r) }}</span>
         <SettingsUsersQuota
-          :limits="quotas.roles[r] ?? {}"
+          :limits="quotas.roles[r] ?? EMPTY_LIMITS"
           :name="roles.label(r)"
           :readonly="!canQuotas"
           @save="saveRole(r, $event)"
@@ -172,7 +174,7 @@ const memberNames = (g: GroupView) => g.memberIds.map(id => props.users.find(u =
           <span class="text-[11.5px] text-dimmed">{{ g.memberIds.length }} {{ g.memberIds.length === 1 ? 'member' : 'members' }}</span>
         </template>
         <SettingsUsersQuota
-          :limits="quotas.groups[g.id] ?? {}"
+          :limits="quotas.groups[g.id] ?? EMPTY_LIMITS"
           :name="g.name"
           :readonly="!canQuotas"
           @save="saveGroup(g, $event)"
