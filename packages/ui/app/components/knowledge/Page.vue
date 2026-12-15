@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useKnowledgeEditor } from '~/composables/knowledge/useKnowledgeEditor'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useLibraryStore } from '~/stores/library.store'
 // Knowledge: every source this user can read. Internal documents live on the server; documents of connected trackers are read live.
@@ -23,7 +24,7 @@ const warnings = ref<KnowledgeWarning[]>([])
 
 let browseId = 0
 let sourceRequest = 0
-let documentRequest = 0
+const { editing, saving, confirming, close, create, openDocument, importFile, save, remove } = useKnowledgeEditor(error, loadSources)
 const source = computed(() => sources.value.find(s => s.ref?.id === sourceId.value))
 const isInternal = computed(() => source.value?.ref?.kind === KnowledgeSourceKind.INTERNAL)
 const writableScopes = computed(() => sources.value.filter(s => s.writable && s.ref?.kind === KnowledgeSourceKind.INTERNAL))
@@ -63,10 +64,9 @@ async function browse() {
 }
 
 function pick(id: string) {
-  documentRequest++
   sourceId.value = id
   crumbs.value = []
-  editing.value = null
+  close()
   void browse()
 }
 
@@ -74,7 +74,6 @@ onMounted(loadSources)
 watch(() => connection.version, () => {
   sourceRequest++
   browseId++
-  documentRequest++
   seq++
   clearTimeout(timer)
   sources.value = []
@@ -82,7 +81,6 @@ watch(() => connection.version, () => {
   crumbs.value = []
   hits.value = null
   warnings.value = []
-  editing.value = null
   search.value = ''
   void loadSources()
 })
@@ -111,30 +109,8 @@ watch(search, (q) => {
 })
 onBeforeUnmount(() => clearTimeout(timer))
 
-// The reader and editor: a new document (id '') or an open one.
-const editing = ref<{ id: string, title: string, content: string, scope: Scope, sourceName: string, editable: boolean, url: string, sourceLabel: string } | null>(null)
-const saving = ref(false)
-const confirming = ref(false)
-
 function newDocument() {
-  documentRequest++
-  confirming.value = false
-  const scope = source.value?.writable && isInternal.value ? source.value.ref!.scope : Scope.USER
-  editing.value = { id: '', title: '', content: '', scope, sourceName: '', editable: true, url: '', sourceLabel: '' }
-}
-
-async function openDocument(id: string) {
-  confirming.value = false
-  try {
-    const request = ++documentRequest
-    const res = await library.readDocument(id)
-    if (request !== documentRequest) return
-    if (!res?.document) return
-    const d = res.document
-    editing.value = { id, title: d.title, content: res.content, scope: d.scope, sourceName: d.sourceName, editable: d.editable, url: d.url, sourceLabel: d.source?.name ?? '' }
-  } catch (e) {
-    error.value = errorText(e)
-  }
+  create(source.value?.writable && isInternal.value ? source.value.ref!.scope : Scope.USER)
 }
 
 function openChildren(d: KnowledgeDocument) {
@@ -142,55 +118,11 @@ function openChildren(d: KnowledgeDocument) {
   void browse()
 }
 
-async function pickFile(e: Event) {
-  const input = e.target as HTMLInputElement
+function pickFile(event: Event) {
+  const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
-  if (!file || !editing.value) return
-  const buffer = await file.arrayBuffer()
-  try {
-    // Text only: a PDF or a Word file would fail here rather than be stored as noise.
-    editing.value.content = new TextDecoder('utf-8', { fatal: true }).decode(buffer)
-  } catch {
-    error.value = tt('{0} is not a text file. Knowledge takes text and Markdown.', [file.name])
-    return
-  }
-  editing.value.sourceName = file.name
-  if (!editing.value.title) editing.value.title = file.name.replace(/\.[^.]+$/, '')
-  error.value = ''
-}
-
-async function save() {
-  const d = editing.value
-  if (saving.value || !d || !connection.version) return
-  saving.value = true
-  try {
-    if (d.id) await library.updateDocument(d.id, { title: d.title, content: d.content })
-    else await library.createDocument({ scope: d.scope, title: d.title, content: d.content, sourceName: d.sourceName })
-    editing.value = null
-    error.value = ''
-    await loadSources()
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    saving.value = false
-  }
-}
-
-async function remove() {
-  const d = editing.value
-  if (!d?.id) return
-  if (!confirming.value) {
-    confirming.value = true
-    return
-  }
-  try {
-    await library.deleteDocument(d.id)
-    editing.value = null
-    await loadSources()
-  } catch (e) {
-    error.value = errorText(e)
-  }
+  if (file) return importFile(file)
 }
 </script>
 
@@ -296,7 +228,7 @@ async function remove() {
         <UiButton
           size="md"
           variant="ghost"
-          @click="editing = null"
+          @click="close"
         >
           {{ editing.editable ? tt('Cancel') : tt('Close') }}
         </UiButton>

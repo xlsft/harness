@@ -116,6 +116,7 @@ The [development guide](../../packages/ui/README.md#development) covers running 
 | New session, model policy or group menu | [Sessions](app/components/session/ARCHITECTURE.md) |
 | Drafts, files and model favorites | [Composer](app/components/composer/ARCHITECTURE.md) |
 | Change review and threads | [Diff](app/components/diff/ARCHITECTURE.md) |
+| Source browsing, file imports and document edits | [Knowledge](app/components/knowledge/ARCHITECTURE.md) |
 | Scheduled tasks, machine choices and run history | [Scheduled tasks](app/components/scheduled/ARCHITECTURE.md) |
 | Board selection and folder bindings | [Issues](app/components/issues/ARCHITECTURE.md) |
 | Skill, plugin or connector inspection | [Extensions](app/components/extensions/ARCHITECTURE.md) |
