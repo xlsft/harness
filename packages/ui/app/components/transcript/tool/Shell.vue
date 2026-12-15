@@ -94,7 +94,7 @@ async function stop() {
       <span
         v-if="item.truncated"
         class="text-dimmed"
-      >[long output: the middle was cut]{{ '\n' }}</span>
+      >{{ tt('[long output: the middle was cut]') }}{{ '\n' }}</span>
     </TranscriptToolOutput>
     <div
       v-if="open && item.cwd && !running"
