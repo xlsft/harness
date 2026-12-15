@@ -2,6 +2,7 @@
 import { computed, effectScope, nextTick, reactive, ref, watch } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { panesOf, usePaneLayout, usePaneWorkspace } from '~/composables/usePaneLayout'
+import { usePaneFullscreen } from '~/composables/usePaneFullscreen'
 import { usePanes } from '~/composables/usePanes'
 
 function setup(query: Record<string, string>, ready = true) {
@@ -91,6 +92,37 @@ describe('session pane workspace', () => {
     await nextTick()
     expect(page.panes.value).toEqual(['details'])
     expect(replace).toHaveBeenLastCalledWith({ query: { session: 'second' } })
+    scope.stop()
+  })
+})
+
+describe('full screen pane lifecycle', () => {
+  it('exits full screen on close even if the pane reopens in the same tick', () => {
+    const { mount, scope } = setup({ session: 'first', panes: 'terminal,files' })
+    mount()
+    const actions = scope.run(usePanes)!
+    const full = scope.run(usePaneFullscreen)!
+    full.enter('first', 'terminal')
+    actions.closePane('files')
+    expect(full.isFull('first', 'terminal')).toBe(true)
+    actions.togglePane('terminal')
+    actions.openPane('terminal')
+    expect(full.isFull('first', 'terminal')).toBe(false)
+    scope.stop()
+  })
+
+  it('clears only the affected session when a link closes its pane', async () => {
+    const { mount, route, scope } = setup({ session: 'first', pane: 'terminal' })
+    mount()
+    const full = scope.run(usePaneFullscreen)!
+    full.enter('first', 'terminal')
+    route.query = { session: 'second', pane: 'terminal' }
+    await nextTick()
+    full.enter('second', 'terminal')
+    route.query = { session: 'second', panes: 'none' }
+    await nextTick()
+    expect(full.isFull('first', 'terminal')).toBe(true)
+    expect(full.isFull('second', 'terminal')).toBe(false)
     scope.stop()
   })
 })

@@ -1,4 +1,4 @@
-import type { PaneName } from '~/composables/usePanes'
+import type { PaneName } from '~/lib/panes/registry'
 
 // The pane shown full screen, per session. Any pane except session details can be; it stays mounted, so a terminal or a
 // browser keeps its state when it grows and shrinks.
@@ -9,7 +9,7 @@ export function usePaneFullscreen() {
     full.value = { ...full.value, [sessionId]: pane }
   }
   const leave = (sessionId: string) => {
-    full.value = { ...full.value, [sessionId]: undefined }
+    Reflect.deleteProperty(full.value, sessionId)
   }
   return { isFull, enter, leave }
 }

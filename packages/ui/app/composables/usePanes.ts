@@ -3,6 +3,7 @@
 // link is applied once to the session it opens.
 // `?menu=<name>` opens a pane's menu on load (used to reach the menu states of the artboards).
 import { computed, watch } from 'vue'
+import { usePaneFullscreen } from './usePaneFullscreen'
 import { isDesktop } from '~~/modules/platform/desktop'
 
 import { isPane, type PaneName } from '~/lib/panes/registry'
@@ -38,6 +39,7 @@ function saveAll(all: Record<string, PaneName[]>) {
 
 function usePaneSelection() {
   const store = useSessionStore()
+  const fullscreen = usePaneFullscreen()
 
   // Phones open panes on demand only (they cover the transcript); desktop shows session details by default.
   const desktop = useState('layout-desktop', () => import.meta.client ? isDesktop() || window.matchMedia('(min-width: 1024px)').matches : true)
@@ -49,6 +51,10 @@ function usePaneSelection() {
   const panes = computed<PaneName[]>(() => bySession.value[sid.value] ?? (desktop.value ? ['details'] : []))
 
   function save(next: PaneName[]) {
+    // A close followed by a reopen in the same tick must still leave full screen.
+    if (panes.value.some(p => !next.includes(p) && fullscreen.isFull(sid.value, p))) {
+      fullscreen.leave(sid.value)
+    }
     bySession.value = { ...bySession.value, [sid.value]: normalize(next) }
     saveAll(bySession.value)
   }
