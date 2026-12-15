@@ -2,7 +2,7 @@
 
 [UI architecture](../../../ARCHITECTURE.md) · [Source directory](../../../../../packages/ui/app/components/issues)
 
-![Issues store coordinates Board reads, createCardSelection, Folder queries. A connection change clears workspace data even when the next server uses the same IDs.](architecture.svg)
+![Issue workspace and card selection. New connections retire both pending reads and the navigation that would start further reads.](architecture.svg)
 
 [The store](../../../../../packages/ui/app/stores/issues.store.ts) owns workspace reads and their results. [Card selection](../../../../../packages/ui/app/lib/issues/selection.ts) owns the detail snapshot and its related reads. Opening a card can load data from both a server and the current device. Keep the same selection identity through those reads.
 

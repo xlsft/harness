@@ -2,7 +2,7 @@
 
 [UI architecture](../../../ARCHITECTURE.md) · [Source directory](../../../../../packages/ui/app/components/extensions)
 
-![The detail sheet binds inspection, plugin actions, folder access and connector sign-in to its selection.](architecture.svg)
+![Extension catalog and actions. Catalog changes retire stale reads. The active selection controls navigation after a write.](architecture.svg)
 
 [Detail](../../../../../packages/ui/app/components/extensions/Detail.vue) displays the selected catalog item and coordinates action feedback. [useExtensionDetail](../../../../../packages/ui/app/composables/extensions/useExtensionDetail.ts) owns the inspection, loading state and errors. Its identity includes the item, working directory and connection version. Any of these can invalidate the previous request.
 

@@ -2,7 +2,7 @@
 
 [UI architecture](../../../ARCHITECTURE.md) · [Source directory](../../../../../packages/ui/app/components/session)
 
-![Creation, host waiting and selection of an existing session follow separate paths.](architecture.svg)
+![New session ownership. The first message belongs to the original connection even when navigation unmounts the draft.](architecture.svg)
 
 [Create](../../../../../packages/ui/app/components/session/Create.vue) collects destination, prompt, attachments and resolved options. The launch composable sequences submission and navigation. The store translates the chosen options into a request.
 
