@@ -4,6 +4,7 @@ import { markRaw } from 'vue'
 import { create } from '@bufbuild/protobuf'
 import { ScheduleRunSchema } from '~/gen/harness/agent/v1/schedules_pb'
 import { useSessionStore } from '~/stores/session.store'
+import { usePreferencesStore } from '~/stores/preferences.store'
 import { useScheduleStore } from '~/stores/schedule.store'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import type { ScheduleList, ScheduleRun } from '~/lib/schedule/types'
@@ -12,6 +13,21 @@ describe('schedule history', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     useSessionStore().transport = markRaw(new MockTransport())
+  })
+
+  it('invalidates pending preference reads when a visit enables scheduling', async () => {
+    const client = useSessionStore().transport!
+    const preferences = usePreferencesStore()
+    await client.updateUserPreferences({ schedulesEnabled: false })
+    const previous = await client.getUserPreferences()
+    const slow = Promise.withResolvers<typeof previous>()
+    vi.spyOn(client, 'getUserPreferences').mockReturnValueOnce(slow.promise)
+    const pending = preferences.read()
+    await useScheduleStore().load()
+    const fresh = preferences.read()
+    slow.resolve(previous)
+    await pending
+    expect((await fresh).schedulesEnabled).toBe(true)
   })
 
   it('shares a slow poll but lets a mutation refresh replace it', async () => {

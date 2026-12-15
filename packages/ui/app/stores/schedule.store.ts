@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { usePreferencesStore } from '~/stores/preferences.store'
 import { useHostsStore } from '~/stores/hosts.store'
 import { useEnvironmentStore } from '~/stores/environment.store'
 import { createSharedRead } from '~/lib/sharedRead'
@@ -14,6 +15,7 @@ export const SCHEDULE_REFRESH = 5000
 /** Owns the schedules, run history and machine choices for the active connection. */
 export const useScheduleStore = defineStore('schedule', () => {
   const session = useSessionStore()
+  const preferences = usePreferencesStore()
   const environment = useEnvironmentStore()
   const machines = useHostsStore()
   const api = computed(() => session.transport?.schedules())
@@ -37,7 +39,7 @@ export const useScheduleStore = defineStore('schedule', () => {
     data.value = next
     if (!next.enabled && !state.enabled) {
       state.enabled = true
-      await session.transport?.updateUserPreferences({ schedulesEnabled: true })
+      await preferences.update({ schedulesEnabled: true })
     }
     if (id === state.list && openRuns.value) await methods.loadRuns(openRuns.value)
   })

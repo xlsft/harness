@@ -1,0 +1,11 @@
+# Scheduled tasks
+
+[UI architecture](../../../ARCHITECTURE.md) · [Source directory](../../../../../packages/ui/app/components/scheduled)
+
+![A connection change retires list, history and choice requests together.](architecture.svg)
+
+The [page](../../../../../packages/ui/app/components/scheduled/Page.vue) owns the selected tab, draft and feedback. It loads choices and schedules together. The five-second poll skips edits and explicit history loads. Leaving the page stops polling and releases the open history.
+
+The [schedule store](../../../../../packages/ui/app/stores/schedule.store.ts) joins list requests and replaces them after a write. The list, history and machine choices have separate request counters. A history response belongs to the schedule selected when the request began. Personal hosts and folders settle independently so an unavailable history service leaves machine selection usable.
+
+Opening the page when scheduling is disabled currently enables it once per connection. This [pending product decision](../../../inactive-actions.md) is unchanged. The write goes through the [preferences store](../../../../../packages/ui/app/stores/preferences.store.ts) so a later settings read cannot join a pre-activation request. [Schedule tests](../../../../../packages/ui/test/schedule.store.test.ts) cover shared reads, activation, reconnect and selection changes.
