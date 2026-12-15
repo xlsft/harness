@@ -53,7 +53,7 @@ export interface UsageInit {
 }
 
 /** Mock reports use readable state names and the generated usage fields. */
-export type UsageLimitInit = Omit<MessageInitShape<typeof UsageLimitSchema>, 'state'> & { state: UsageLimitStateName }
+export type UsageLimitInit = Omit<MessageInitShape<typeof UsageLimitSchema>, 'state' | '$typeName'> & { state: UsageLimitStateName }
 
 export interface UserShellInit {
   command: string
