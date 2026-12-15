@@ -1,14 +1,16 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from '@vue/test-utils'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, effectScope, onMounted, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import Secret from '~/components/settings/Secret.vue'
+import { useAboutActions } from '~/composables/settings/useAboutActions'
 import About from '~/components/settings/about/Frame.vue'
 import { serverUpgradeCommands } from '~/lib/releases'
 import { tt } from '~~/modules/locales/runtime'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
 
-vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: () => false }))
+const openWithDefaultApp = vi.hoisted(() => vi.fn())
+vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: () => false, openExternal: vi.fn(), openWithDefaultApp }))
 vi.mock('~/lib/releases', async importOriginal => ({
   ...await importOriginal<typeof import('~/lib/releases')>(),
   latestReleaseTag: async () => 'v2.0.0'
@@ -89,4 +91,22 @@ it('copies the current one-time value and leaves clearing it to its owner', asyn
   await done!.trigger('click')
   expect(wrapper.emitted('done')).toEqual([[]])
   wrapper.unmount()
+})
+
+it('opens the latest diagnostics directory on retry without copying the report', async () => {
+  const getDiagnostics = vi.fn().mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce({ logsDir: '/logs', text: 'local report' })
+  const writeText = vi.fn()
+  vi.stubGlobal('useDeviceStore', () => ({ getDiagnostics }))
+  vi.stubGlobal('useToast', () => ({ add: vi.fn() }))
+  vi.stubGlobal('navigator', { clipboard: { writeText } })
+  const scope = effectScope()
+  const about = scope.run(useAboutActions)!
+  await about.diagnostics('logs')
+  expect(about.diagError.value).toBe('Offline')
+  expect(openWithDefaultApp).not.toHaveBeenCalled()
+  await about.diagnostics('logs')
+  expect(openWithDefaultApp).toHaveBeenCalledWith('/logs')
+  expect(writeText).not.toHaveBeenCalled()
+  expect(about.diagError.value).toBe('')
+  scope.stop()
 })
