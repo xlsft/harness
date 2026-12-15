@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSessionNavigation } from '~/composables/session/useSessionNavigation'
 import { useSessionTargets, useSidebarMenu } from '~/composables/session/useSidebarMenu'
 import type { SessionState } from '~/lib/session/types'
 
@@ -22,6 +23,7 @@ const shown = computed({
 
 const store = useSessionStore()
 const route = useRoute()
+const { openSession } = useSessionNavigation()
 const id = computed(() => props.session.meta.id)
 const pinned = computed(() => props.session.meta.pinned)
 const unread = computed(() => props.session.meta.unread)
@@ -29,12 +31,7 @@ const remote = computed(() => props.session.meta.remote)
 const confirmDelete = ref(false)
 
 const { run, folderActions } = useSidebarMenu(open, 'session', () => props.session.meta.cwd)
-const { openTargets, exportTargets } = useSessionTargets(id, openHere)
-
-function openHere() {
-  store.open(id.value)
-  if (route.path !== '/' || route.query.new) return navigateTo({ path: '/' })
-}
+const { openTargets, exportTargets } = useSessionTargets(id, () => openSession(id.value))
 
 const canFork = computed(() => !store.sessions[id.value]?.meta.unsupported.includes('fork'))
 // Moving to an always-on host (docs/design/hosts.md, decision 26): only the confirmation opens here.

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSessionNavigation } from '~/composables/session/useSessionNavigation'
 import { storeToRefs } from 'pinia'
 import { SCHEDULE_REFRESH, useScheduleStore } from '~/stores/schedule.store'
 import { errorText } from '~/lib/library/types'
@@ -22,6 +23,7 @@ import {
 import { draftOfTemplate, SCHEDULE_TEMPLATES, type ScheduleTemplate } from '~/lib/schedule/templates'
 
 const store = useSessionStore()
+const { openSession } = useSessionNavigation()
 const schedules = useScheduleStore()
 const { data, folders, hosts, runs, openRuns } = storeToRefs(schedules)
 const draft = ref<ScheduleDraft>()
@@ -104,10 +106,6 @@ const methods = {
     } finally {
       state.value.loading = undefined
     }
-  },
-  openSession(id: string) {
-    store.open(id)
-    navigateTo({ path: '/' })
   },
   async initialize() {
     draft.value = undefined
@@ -325,7 +323,7 @@ await methods.initialize()
                 <UiButton
                   v-if="r.sessionId"
                   variant="ghost"
-                  @click="methods.openSession(r.sessionId)"
+                  @click="openSession(r.sessionId)"
                 >
                   {{ tt('Open session') }}
                 </UiButton>

@@ -1,14 +1,15 @@
 <script setup lang="ts">
+import { useSessionNavigation } from '~/composables/session/useSessionNavigation'
 // A row that names another session and opens it: the session's name, title and, while it is known here, its state.
 const props = defineProps<{ id: string, name?: string, title?: string, state?: string }>()
 const store = useSessionStore()
-const route = useRoute()
+const { showTranscript } = useSessionNavigation()
 const live = computed(() => store.sessions[props.id]?.meta)
 const label = computed(() => live.value?.title || props.title || props.name || props.id)
 const state = computed(() => (live.value?.status ?? props.state ?? '').replaceAll('_', ' '))
 async function open() {
   await store.openLinked(props.id)
-  if (route.path !== '/' || route.query.new) await navigateTo({ path: '/' })
+  await showTranscript()
 }
 </script>
 

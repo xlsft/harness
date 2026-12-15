@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSessionNavigation } from '~/composables/session/useSessionNavigation'
 import { useConnectionStore } from '~/stores/connection.store'
 // Search (⌘K): sessions, files of the open session, projects (folders), artifacts and actions in one list. A screen can
 // open it on a context (`@artifacts ` from the catalog), and typing `@sessions`, `@code`, `@projects` or `@artifacts`
@@ -14,7 +15,7 @@ const { open, prefill } = useSearch()
 const connection = useConnectionStore()
 const search = useSearchStore()
 const store = useSessionStore()
-const route = useRoute()
+const { openSession: select } = useSessionNavigation('link')
 const settings = useSettingsModal()
 const { show } = useShow()
 const { openArtifact } = useArtifactOpen()
@@ -59,8 +60,7 @@ function close() {
 }
 function openSession(id: string) {
   close()
-  store.open(id)
-  if (route.path !== '/' || route.query.new === '1') navigateTo({ path: '/', query: { session: id } })
+  select(id)
 }
 const base = (p: string) => p.replace(/\/+$/, '').split('/').pop() || p
 const matches = (text: string, q: string) => {

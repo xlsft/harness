@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSessionNavigation } from '~/composables/session/useSessionNavigation'
 import { useIssuesStore } from '~/stores/issues.store'
 import { storeToRefs } from 'pinia'
 import { getCurrentScope } from 'vue'
@@ -85,10 +86,7 @@ function startSession() {
   navigateTo({ path: '/', query: { new: '1', issue: card.value!.id } })
 }
 
-function openSession(id: string) {
-  store.open(id)
-  navigateTo({ path: '/', query: { session: id } })
-}
+const { openSession } = useSessionNavigation('link')
 
 const stageOptions = computed(() => (board.value?.stages ?? []).map(s => ({ value: s.id, label: s.name })))
 const priorityOptions = PRIORITIES.map(p => ({ value: String(p.value), label: p.label }))

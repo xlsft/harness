@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSessionNavigation } from '~/composables/session/useSessionNavigation'
 import { storeToRefs } from 'pinia'
 import { useInboxStore } from '~/stores/inbox.store'
 import { VList } from 'virtua/vue'
@@ -15,7 +16,7 @@ import {
   type InboxRow
 } from '~/lib/inbox/types'
 
-const store = useSessionStore()
+const { openSession: select } = useSessionNavigation()
 const inbox = useInboxStore()
 const { view } = storeToRefs(inbox)
 const only = ref<InboxGroup | undefined>()
@@ -54,8 +55,7 @@ function markRead(it: InboxItem, read = true) {
 
 function openSession(it: InboxItem) {
   if (it.unread) markRead(it)
-  store.open(it.sessionId)
-  navigateTo({ path: '/' })
+  select(it.sessionId)
 }
 
 function allow(it: InboxItem, r: InboxRequest, always = false) {

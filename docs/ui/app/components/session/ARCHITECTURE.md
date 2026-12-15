@@ -2,9 +2,9 @@
 
 [UI architecture](../../../ARCHITECTURE.md) · [Source directory](../../../../../packages/ui/app/components/session)
 
-![Create.vue coordinates useSessionOptions, useSessionDefaults, Destination selection. The creator owns the request. Subscription recovery stays with the session store.](architecture.svg)
+![Creation, host waiting and selection of an existing session follow separate paths.](architecture.svg)
 
-[Create](../../../../../packages/ui/app/components/session/Create.vue) owns the submission. It combines the destination, prompt, attachments and resolved options, starts the session and navigates to it. Follow the local, remote host and fork branches separately when extending the request. They accept different inputs.
+[Create](../../../../../packages/ui/app/components/session/Create.vue) collects destination, prompt, attachments and resolved options. The launch composable sequences submission and navigation. The store translates the chosen options into a request.
 
 - [useSessionOptions](../../../../../packages/ui/app/composables/session/useSessionOptions.ts) reconciles the model and engine against available agents, policy, effort choices and fork state. Add constraints here so the controls and submitted choice agree.
 - [useSessionDefaults](../../../../../packages/ui/app/composables/session/useSessionDefaults.ts) reads and writes remembered choices. Keep fallback and storage compatibility here.
@@ -47,3 +47,16 @@ For a sub-session, `useSessionTargets` offers the current window on every host. 
 Exercise the ordering, query cleanup and different list failure policies in `test/sessionLaunch.test.ts`.
 
 A host poll belongs to the mounted draft and connection. Closing the form stops local checks. Only an explicit Cancel asks the host to cancel work. Late checks cannot clear a newer submission lock or navigate after a connection change. A local first message can still be sent after the session has replaced an initially empty screen.
+
+## Select an existing session
+
+[useSessionNavigation](../../../../../packages/ui/app/composables/session/useSessionNavigation.ts) owns the route decision. The sidebar uses the same computed value to highlight the current row. The new-session form at `/?new=1` needs a route change even though its path is already `/`.
+
+| Entry | Caller prepares | On entering the transcript |
+| --- | --- | --- |
+| Sidebar, session menu, scheduled runs | Pass a known ID. The sidebar closes its drawer. | Open the session and go to `/`. |
+| Inbox | Mark an unread row read. | Select its ID and go to `/`. |
+| Search and issue detail | Search closes the modal. Both supply a link destination. | Select the session and include `?session=<id>`. |
+| Transcript reference | Wait for `openLinked` to load or resume an unknown ID. | Show the transcript without reopening the session. |
+
+When already viewing a transcript, changing the selection leaves pane parameters untouched. Creation uses a different transition because it must remove draft parameters and replace the current history entry. Run `pnpm exec vitest run test/sessionNavigation.test.ts test/searchModal.test.ts test/issues.detail.test.ts`.

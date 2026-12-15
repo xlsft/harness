@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSessionNavigation } from '~/composables/session/useSessionNavigation'
 // Sessions sidebar (Main.dc.html): window row, wordmark, primary nav, sessions grouped by project (sessions
 // without a folder under Chats, first), account footer.
 // Sub-sessions (forks) are listed under their parent with an └ connector; a parent row folds them (▾/▸).
@@ -49,14 +50,10 @@ function deviceTitle(s: SessionState) {
   return where
 }
 
-const onArtifacts = computed(() => route.path.startsWith('/artifacts'))
 const settings = useSettingsModal()
 const searchOpen = useState('search-open', () => false)
 const onSettings = settings.isOpen
-// A page other than the session view is open (or the new-session screen): no session row is current.
-const onExtensions = computed(() => route.path.startsWith('/extensions'))
-const onScheduled = computed(() => route.path.startsWith('/scheduled'))
-const onPage = computed(() => onArtifacts.value || onExtensions.value || onScheduled.value || route.path.startsWith('/inbox') || route.path.startsWith('/knowledge') || route.path.startsWith('/issues') || !!route.query.new)
+const { inTranscript, openSession } = useSessionNavigation()
 
 const mark = sessionMark
 
@@ -72,12 +69,6 @@ function startRename(s: SessionState) {
 function finishRename(save: boolean) {
   if (save && renaming.value) store.quietly(store.rename(renaming.value, draft.value))
   renaming.value = ''
-}
-
-function openSession(id: string) {
-  store.open(id)
-  open.value = false
-  if (route.path !== '/' || route.query.new) navigateTo({ path: '/' })
 }
 
 // The new-session screen; `cwd` preselects a folder (the "+" next to a group).
@@ -325,10 +316,10 @@ function openMore(to: string) {
             v-else
             href="#"
             class="group/row nav-row relative pr-[9px] [contain-intrinsic-size:auto_28px] [content-visibility:auto] hover:bg-hover"
-            :class="[!onPage && s.meta.id === store.currentId ? 'nav-row-current' : '', menuFor === s.meta.id ? 'bg-hover' : '']"
+            :class="[inTranscript && s.meta.id === store.currentId ? 'nav-row-current' : '', menuFor === s.meta.id ? 'bg-hover' : '']"
             :style="indent(depth)"
             :data-depth="depth"
-            @click.prevent="openSession(s.meta.id)"
+            @click.prevent="openSession(s.meta.id); open = false"
             @contextmenu.prevent="menuFor = s.meta.id"
             @dblclick.prevent="startRename(s)"
           >

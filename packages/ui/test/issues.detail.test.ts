@@ -16,6 +16,7 @@ afterEach(() => vi.unstubAllGlobals())
 function mountDetail() {
   const pinia = createPinia()
   setActivePinia(pinia)
+  vi.stubGlobal('useRoute', () => ({ path: '/issues', query: {} }))
   for (const [name, value] of Object.entries({ ref, computed, useSessionStore, tt })) vi.stubGlobal(name, value)
   const session = useSessionStore()
   session.transport = markRaw(new MockTransport())
