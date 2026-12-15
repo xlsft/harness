@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useActionConfirmation } from '~/composables/useActionConfirmation'
+import { useUserDirectory } from '~/composables/useUserDirectory'
 import { useCopyText } from '~/composables/useCopyText'
 import { useSettingsAction } from '~/composables/useSettingsAction'
 
@@ -24,34 +25,16 @@ const canSeeSessions = computed(() => access.can('users.write') || access.can('s
 const canReadQuotas = computed(() => access.can('quotas.read'))
 const canWriteQuotas = computed(() => access.can('quotas.write'))
 
-const users = ref<UserView[]>([])
-const query = ref('')
-const loading = ref(true)
+const { users, query, loading, searchError, load, replace } = useUserDirectory()
 const { error, run } = useSettingsAction()
 // A password shown once after it was generated: for whom and the value.
 const revealed = ref<{ email: string, password: string } | null>(null)
 
-async function load() {
-  await run(async () => {
-    users.value = await usersStore.list(query.value)
-  })
-  loading.value = false
-}
 onMounted(async () => {
   await access.load()
   void roles.load()
   await load()
 })
-
-let searchTimer: ReturnType<typeof setTimeout> | undefined
-watch(query, () => {
-  clearTimeout(searchTimer)
-  searchTimer = setTimeout(load, 200)
-})
-
-function replace(u: UserView) {
-  users.value = users.value.map(x => x.id === u.id ? u : x)
-}
 
 function ago(iso: string) {
   return iso ? formatAge(Date.now() - new Date(iso).getTime()) : 'never'
@@ -149,6 +132,20 @@ async function exportUsage(u: UserView) {
       class="mb-3"
     >
       {{ error }}
+    </UiNotice>
+
+    <UiNotice
+      v-if="searchError"
+      variant="error"
+      appearance="outline"
+      class="mb-3"
+    >
+      {{ searchError }}
+      <template #actions>
+        <UiButton @click="load">
+          {{ tt('Try again') }}
+        </UiButton>
+      </template>
     </UiNotice>
 
     <div
@@ -509,7 +506,7 @@ async function exportUsage(u: UserView) {
       </div>
     </div>
     <p
-      v-else
+      v-else-if="!searchError"
       class="m-0 border border-default px-3 py-5 text-center text-[12.5px] text-muted"
     >
       {{ query ? tt('No users match.') : tt('No users.') }}
