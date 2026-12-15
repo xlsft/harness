@@ -1,4 +1,4 @@
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 import { emptyManagedPolicy, lines, type ManagedPolicy, type ManagedPolicyState } from '~/lib/enterprise/types'
 
@@ -9,6 +9,7 @@ const POLICY_LISTS = [
 ] as const
 
 type ListField = typeof POLICY_LISTS[number]
+type Draft = ReturnType<typeof createDraft>
 
 function createDraft(policy: ManagedPolicy) {
   const lists = Object.fromEntries(POLICY_LISTS.map(key => [key, policy[key].join('\n')])) as Record<ListField, string>
@@ -31,28 +32,34 @@ function resolveLimit(value: string) {
 export function usePolicyForm() {
   const enterprise = useEnterpriseStore()
   const access = useAccess()
-  const policy = ref<ReturnType<typeof createDraft>>(createDraft(emptyManagedPolicy()))
+  const policy = ref<Draft>(createDraft(emptyManagedPolicy()))
   const choices = ref<Pick<ManagedPolicyState, 'providers' | 'mcpServers'>>()
   const saved = ref<boolean>(false)
   const writable = computed<boolean>(() => access.can('policy.write'))
 
-  function show({ policy: source, providers, mcpServers }: ManagedPolicyState) {
+  watch(policy, () => {
+    saved.value = false
+  }, { deep: true, flush: 'sync' })
+
+  function show({ policy: source, providers, mcpServers }: ManagedPolicyState, submitted?: Draft) {
     choices.value = { providers, mcpServers }
-    policy.value = createDraft(source)
+    // Every draft field is scalar, including multiline lists. Keep only edits made in flight.
+    const edits = Object.entries(policy.value).filter(([key, value]) => submitted && value !== submitted[key as keyof Draft])
+    policy.value = { ...createDraft(source), ...Object.fromEntries(edits) }
+    saved.value = !!submitted && !edits.length
   }
 
   const { submit, run, pending, error } = useFormSubmission(async () => {
     if (!choices.value || !writable.value) return
     saved.value = false
-    const draft = policy.value
+    const draft = { ...policy.value }
     const lists = Object.fromEntries(POLICY_LISTS.map(key => [key, lines(draft[key])])) as Pick<ManagedPolicy, ListField>
     show(await enterprise.setManagedPolicy({
       ...draft,
       ...lists,
       cloudMaxSessionsPerUser: resolveLimit(draft.cloudMaxSessionsPerUser),
       cloudMaxSessionsPerGroup: resolveLimit(draft.cloudMaxSessionsPerGroup)
-    }))
-    saved.value = true
+    }), draft)
   })
 
   onMounted(() => run(async () => {

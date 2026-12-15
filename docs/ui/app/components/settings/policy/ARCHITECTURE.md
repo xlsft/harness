@@ -11,3 +11,5 @@
 [Frame](../../../../../../packages/ui/app/components/settings/policy/Frame.vue) binds each boolean rule to [UiSettingsToggle](../../../../../../packages/ui/modules/ui/components/layout/settings-toggle/SettingsToggle.vue). The editor decides whether a user can change the rule and when an allow list appears. Hiding the list leaves its draft intact. The three-state tool deferral choice uses a select so an unset value remains distinct from a forced choice.
 
 [Entries](../../../../../../packages/ui/app/components/settings/policy/Entries.vue) pairs a restriction switch with allowed providers, MCP servers, plugin sources or skills. The form owns the switch and text separately. Turning a restriction off hides its editor and suggestions while retaining its draft.
+
+The form snapshots its flat draft before submission. A successful response refreshes choices and normalizes only untouched fields. Values edited during the request survive for the next save. Any edit clears the saved indicator.

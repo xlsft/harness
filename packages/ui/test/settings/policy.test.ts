@@ -77,6 +77,40 @@ it('normalizes one policy snapshot while preserving the draft through a refused 
   expect(wrapper.get('[role="status"]').text()).toContain('Saved')
 })
 
+it('keeps later edits while applying the server response to untouched fields', async () => {
+  const { wrapper, save } = await setup()
+  const pending = Promise.withResolvers<ManagedPolicyState>()
+  save.mockReturnValueOnce(pending.promise)
+  const providers = wrapper.get('textarea[aria-label="Allowed providers"]')
+  const limit = wrapper.get('input[aria-label="Per user"]')
+  const toggle = wrapper.get('[aria-label="Only allowed MCP servers"]')
+  await providers.setValue('first')
+  await wrapper.get('form').trigger('submit')
+  await providers.setValue(' second ')
+  await toggle.trigger('click')
+  const submitted = save.mock.calls[0]![0]
+  expect(submitted.allowedProviders).toEqual(['first'])
+  pending.resolve({
+    policy: { ...submitted, cloudMaxSessionsPerUser: 7 },
+    updatedAt: '', providers: [{ id: 'added', label: 'Added' }], mcpServers: []
+  })
+  await flushPromises()
+  expect((providers.element as HTMLTextAreaElement).value).toBe(' second ')
+  expect(toggle.attributes('aria-checked')).toBe('false')
+  expect((limit.element as HTMLInputElement).value).toBe('7')
+  expect(wrapper.text()).toContain('+ Added')
+  expect(wrapper.find('[role="status"]').exists()).toBe(false)
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(save).toHaveBeenLastCalledWith({
+    ...submitted, allowedProviders: ['second'], restrictMcpServers: false, cloudMaxSessionsPerUser: 7
+  })
+  expect((providers.element as HTMLTextAreaElement).value).toBe('second')
+  expect(wrapper.get('[role="status"]').text()).toContain('Saved')
+  await providers.setValue('third')
+  expect(wrapper.find('[role="status"]').exists()).toBe(false)
+})
+
 it('retains allowed entries while their restriction is off and saves both fields independently', async () => {
   const { wrapper, save } = await setup()
   const toggle = wrapper.get('[aria-label="Only allowed providers"]')
