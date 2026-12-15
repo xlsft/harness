@@ -3,11 +3,11 @@
 import type { RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
 import { isDesktop, pickFolder } from '~~/modules/platform/desktop'
 
-const deviceStore = useDeviceStore()
 const props = defineProps<{ busy?: boolean, showRecent?: boolean }>()
 const emit = defineEmits<{ look: [path: string] }>()
 const path = defineModel<string>({ default: '' })
 
+const deviceStore = useDeviceStore()
 const folders = ref<RecentFolder[]>([])
 
 onMounted(async () => {
@@ -25,10 +25,7 @@ function look(p = path.value) {
 
 async function browse() {
   const p = await pickFolder(path.value)
-  if (p) {
-    path.value = p
-    look(p)
-  }
+  if (p) pick(p)
 }
 
 function pick(p: string) {
@@ -42,12 +39,13 @@ function pick(p: string) {
     class="mb-2 flex gap-2"
     @submit.prevent="look()"
   >
-    <input
+    <UiInput
       v-model="path"
+      size="regular"
       :placeholder="tt('Folder path')"
       :aria-label="tt('Folder path')"
-      class="h-8 min-w-0 flex-1 border border-accented bg-default px-2.5 text-[12.5px] text-strong outline-none focus:border-accent"
-    >
+      class="min-w-0 flex-1"
+    />
     <UiButton
       v-if="isDesktop()"
       @click="browse"

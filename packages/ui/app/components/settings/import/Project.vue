@@ -1,15 +1,11 @@
 <script setup lang="ts">
 // Settings > Import > A folder. The same import as the offer on opening a folder, for any folder and at any time, also after
 // the offer was dismissed. Scanning writes nothing; what is brought stays in the folder.
-import type { RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
-import { isDesktop, pickFolder } from '~~/modules/platform/desktop'
 import { comingOver, kindLabel, type ProjectImportItem, type ProjectImportReport, type ProjectImportScan } from '~/lib/import/project'
 
 defineEmits<{ back: [] }>()
 
 const importsStore = useImportsStore()
-const deviceStore = useDeviceStore()
-const folders = ref<RecentFolder[]>([])
 const path = ref('')
 const scan = ref<ProjectImportScan | null>(null)
 const report = ref<ProjectImportReport | null>(null)
@@ -23,41 +19,18 @@ const canRun = computed(() => !!scan.value && rows.value.length > 0 && (toBring.
 
 const STATUS_WORD: Record<ProjectImportItem['status'], string> = { new: 'new', exists: 'already there', skipped: 'left out', imported: 'imported', error: 'failed' }
 
-onMounted(async () => {
-  try {
-    folders.value = await deviceStore.listRecentFolders()
-  } catch {
-    // Older client: the path can still be typed.
-  }
-})
-
-async function look() {
+async function look(folder: string) {
   scan.value = null
   report.value = null
   error.value = ''
-  const p = path.value.trim()
-  if (!p) return
   busy.value = true
   try {
-    scan.value = await importsStore.scanProject(p)
+    scan.value = await importsStore.scanProject(folder)
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
   } finally {
     busy.value = false
   }
-}
-
-async function browse() {
-  const p = await pickFolder(path.value)
-  if (p) {
-    path.value = p
-    await look()
-  }
-}
-
-function pick(p: string) {
-  path.value = p
-  void look()
 }
 
 async function run() {
@@ -92,42 +65,12 @@ async function run() {
   <p class="set-sub">
     {{ tt('Brings CLAUDE.md into AGENTS.md, and what is under .claude into .harness, so that it is read. The originals stay as they are. Hooks and allow rules apply only once you trust the folder; local settings wait for that.') }}
   </p>
-  <form
-    class="mb-2 flex gap-2"
-    @submit.prevent="look"
-  >
-    <input
-      v-model="path"
-      :placeholder="tt('Folder path')"
-      :aria-label="tt('Folder path')"
-      class="h-8 min-w-0 flex-1 border border-accented bg-default px-2.5 text-[12.5px] text-strong outline-none focus:border-accent"
-    >
-    <UiButton
-      v-if="isDesktop()"
-      @click="browse"
-    >
-      {{ tt('Choose…') }}
-    </UiButton>
-    <UiButton
-      type="submit"
-      :disabled="busy || !path.trim()"
-    >
-      {{ tt('Look') }}
-    </UiButton>
-  </form>
-  <div
-    v-if="folders.length && !scan"
-    class="mb-3 flex flex-wrap gap-1.5"
-  >
-    <UiButton
-      v-for="f in folders.slice(0, 6)"
-      :key="f.path"
-      :title="f.path"
-      @click="pick(f.path)"
-    >
-      {{ f.name }}
-    </UiButton>
-  </div>
+  <SettingsImportFolder
+    v-model="path"
+    :busy="busy"
+    :show-recent="!scan"
+    @look="look"
+  />
   <p
     v-if="error"
     role="alert"
