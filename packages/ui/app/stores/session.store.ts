@@ -1,5 +1,6 @@
 // Session store: one SessionState per session, fed by the transport's Subscribe stream through the reducer.
 
+import { creationActions } from '~/lib/session/creation'
 import { createCommandState, defineCommandActions } from '~/lib/session/commands'
 import { createOutboxState, defineOutboxActions } from '~/lib/session/outbox'
 import { defineStore } from 'pinia'
@@ -9,7 +10,7 @@ import { MAIN_SESSION } from '~~/modules/rpc/runtime/scenario'
 import { RewindRequest_Mode } from '~/gen/harness/agent/v1/agent_pb'
 import type { SessionInfo } from '~/gen/harness/agent/v1/agent_pb'
 import { createSessionState, sessionMeta, settleTurn } from '~/lib/session/reducer'
-import type { EffortName, PermissionModeName, SessionState } from '~/lib/session/types'
+import type { SessionState } from '~/lib/session/types'
 import { connectionActions, createConnectionState } from '~/lib/session/connection'
 import { historyActions } from '~/lib/session/history'
 import type { DeviceSettings, SessionPatch } from '~~/modules/rpc/runtime/types'
@@ -64,28 +65,7 @@ export const useSessionStore = defineStore('sessions', {
   actions: {
     ...sessionOptions.actions,
     ...connectionActions,
-
-    // Starts a session on the client and opens it; it goes to the top of the list. `forkOf` continues a copy of
-    // that session's transcript (a remote session's is downloaded from the harness server: "Continue here").
-    async createSession(opts: { cwd: string, model?: string, effort?: EffortName, mode?: PermissionModeName, worktree?: { name?: string, branch?: string, baseRef?: string, fromPr?: string }, forkOf?: string, engine?: string, acpModeId?: string, acpEffortId?: string }) {
-      if (!this.transport) throw new Error('not connected')
-      const info = await this.transport.createSession({
-        cwd: opts.cwd,
-        model: opts.model,
-        effort: opts.effort ? sessionOptions.effort[opts.effort] : undefined,
-        permissionMode: opts.mode ? sessionOptions.mode[opts.mode] : undefined,
-        worktree: opts.worktree,
-        engine: opts.engine,
-        acpModeId: opts.acpModeId,
-        acpEffortId: opts.acpEffortId,
-        ...(opts.forkOf && { resumeSessionId: opts.forkOf, fork: true })
-      })
-      if (opts.effort) this.effort[info.id] = opts.effort
-      this.sessions[info.id] = createSessionState(info.id, sessionMeta(info))
-      this.order = [info.id, ...this.order.filter(id => id !== info.id)]
-      this.open(info.id)
-      return info.id
-    },
+    ...creationActions,
 
     // The session list, and the state of sessions without an event stream (their status, title, marks). A busy
     // session that went idle while not open is left unread (a remote one only by its own machine).
@@ -144,20 +124,6 @@ export const useSessionStore = defineStore('sessions', {
       if (!s?.meta.remote || !s.meta.remoteControllable) return
       this.remoteControl[id] = true
       if (this.currentId === id && !this.unsubscribers[id]) this.open(id)
-    },
-
-    // A new sub-session continuing from a copy of this one's transcript (the client names the parent and titles it
-    // "<parent title> (fork)"). `at` forks before that user message instead of at the end; `draft` goes into the
-    // fork's composer (the message it was forked from, to send again or edit).
-    async fork(id: string, opts: { at?: string, draft?: string } = {}) {
-      const s = this.sessions[id]
-      if (!s || !this.transport) return
-      const info = await this.transport.createSession({ cwd: s.meta.cwd, resumeSessionId: id, fork: true, ...(opts.at && { forkAtMessageId: opts.at }) })
-      this.sessions[info.id] = createSessionState(info.id, sessionMeta(info))
-      this.order = [info.id, ...this.order.filter(x => x !== info.id)]
-      if (opts.draft) this.drafts[info.id] = opts.draft
-      this.open(info.id)
-      return info.id
     },
 
     // Opens a session another one links to; one this frontend has not listed yet is read first.
