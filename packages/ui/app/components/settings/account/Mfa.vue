@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
+import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 import { useCopyText } from '~/composables/platform/useCopyText'
-import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 
 // Settings > Account: two-factor sign-in with an authenticator app. Turning it on shows a QR code and the key, a code confirms it,
 // and the recovery codes show once. It is asked for on the sign-in page, which also covers approving new devices.
@@ -12,22 +11,31 @@ const copyText = useCopyText()
 const status = ref<MfaStatus | null>(null)
 const enrollment = ref<MfaEnrollment | null>(null)
 const recovery = ref<string[]>([])
-const code = ref('')
+const code = ref<string>('')
 const manage = ref<'' | 'disable' | 'regenerate'>('')
-const { error, run } = useSettingsAction()
-const { pending, run: submitOnce } = useSubmissionLock()
 
-const load = () => run(async () => {
+async function load() {
   status.value = await enterpriseStore.mfaStatus()
-})
-onMounted(load)
+}
 
 async function start() {
-  await run(async () => {
-    enrollment.value = await enterpriseStore.startMfa()
-    code.value = ''
-  })
+  enrollment.value = await enterpriseStore.startMfa()
+  code.value = ''
 }
+
+const { pending, error, run, submit } = useFormSubmission(async () => {
+  const kind = enrollment.value ? 'enroll' : manage.value
+  if (!kind) return
+  const value = code.value.trim()
+  if (kind === 'enroll') recovery.value = await enterpriseStore.confirmMfa(value)
+  else if (kind === 'disable') await enterpriseStore.disableMfa(value)
+  else recovery.value = await enterpriseStore.regenerateRecoveryCodes(value)
+
+  code.value = ''
+  manage.value = ''
+  enrollment.value = null
+  await load()
+})
 
 const fields = computed(() => {
   if (enrollment.value) return { label: tt('Code from the authenticator'), placeholder: '123456', submit: tt('Turn on') }
@@ -35,23 +43,7 @@ const fields = computed(() => {
   return { label: tt('A current code'), placeholder: tt('Current code'), submit: tt('Replace codes') }
 })
 
-async function submit() {
-  const kind = enrollment.value ? 'enroll' : manage.value
-  if (!kind) return
-  const value = code.value.trim()
-  const saved = await run(async () => {
-    if (kind === 'enroll') {
-      recovery.value = await enterpriseStore.confirmMfa(value)
-      enrollment.value = null
-    } else {
-      if (kind === 'disable') await enterpriseStore.disableMfa(value)
-      else recovery.value = await enterpriseStore.regenerateRecoveryCodes(value)
-      manage.value = ''
-    }
-    code.value = ''
-  })
-  if (saved) await load()
-}
+onMounted(() => run(load))
 </script>
 
 <template>
@@ -116,7 +108,7 @@ async function submit() {
           v-if="!status.enabled"
           size="sm"
           :disabled="pending"
-          @click="submitOnce(start)"
+          @click="run(start)"
         >
           {{ tt('Turn on') }}
         </UiButton>
@@ -144,7 +136,7 @@ async function submit() {
       v-if="enrollment || (status && manage)"
       :class="enrollment ? 'flex flex-col gap-3 border border-default p-3' : 'mt-2'"
       :aria-label="enrollment ? tt('Set up an authenticator') : undefined"
-      @submit.prevent="submitOnce(submit)"
+      @submit.prevent="submit"
     >
       <template v-if="enrollment">
         <span class="text-[12px] text-toned">{{ tt('Scan this with your authenticator app, or type the key into it. Then enter the code it shows.') }}</span>

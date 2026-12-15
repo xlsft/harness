@@ -5,10 +5,18 @@ import { afterEach, expect, it, vi } from 'vitest'
 import Mfa from '~/components/settings/account/Mfa.vue'
 import { tt } from '~~/modules/locales/runtime'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
+import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 import UiSettingsRow from '~~/modules/ui/components/layout/settings-row/SettingsRow.vue'
 
 afterEach(() => vi.unstubAllGlobals())
+
+function mountMfa(api: object) {
+  for (const [name, value] of Object.entries({ computed, onMounted, ref, tt, useEnterpriseStore: () => api, useToast: () => ({}) })) vi.stubGlobal(name, value)
+  return mount(Mfa, {
+    global: { mocks: { tt }, components: { UiButton, UiInput, UiNotice, UiSettingsRow }, stubs: { UiIcon: true } }
+  })
+}
 
 it('keeps rejected codes for retry and refreshes status once per confirmed operation', async () => {
   const api = {
@@ -18,10 +26,7 @@ it('keeps rejected codes for retry and refreshes status once per confirmed opera
     regenerateRecoveryCodes: vi.fn().mockResolvedValue(['second']),
     disableMfa: vi.fn()
   }
-  for (const [name, value] of Object.entries({ computed, onMounted, ref, tt, useEnterpriseStore: () => api, useToast: () => ({}) })) vi.stubGlobal(name, value)
-  const wrapper = mount(Mfa, {
-    global: { mocks: { tt }, components: { UiButton, UiInput, UiSettingsRow }, stubs: { UiNotice: true, UiIcon: true } }
-  })
+  const wrapper = mountMfa(api)
   async function click(label: string) {
     await wrapper.findAll('button').find(button => button.text() === label)!.trigger('click')
     await flushPromises()
@@ -52,5 +57,30 @@ it('keeps rejected codes for retry and refreshes status once per confirmed opera
   await submit('recovery-code')
   expect(api.disableMfa).toHaveBeenCalledWith('recovery-code')
   expect(api.mfaStatus).toHaveBeenCalledTimes(4)
+  wrapper.unmount()
+})
+
+it('keeps new recovery codes visible if the status refresh fails and locks actions until it settles', async () => {
+  const refresh = Promise.withResolvers<never>()
+  const api = {
+    mfaStatus: vi.fn().mockResolvedValueOnce({ enabled: true }).mockReturnValueOnce(refresh.promise),
+    regenerateRecoveryCodes: vi.fn().mockResolvedValue(['replacement'])
+  }
+  const wrapper = mountMfa(api)
+  await flushPromises()
+  const replace = wrapper.findAll('button').find(button => button.text() === 'New recovery codes')!
+  await replace.trigger('click')
+  await wrapper.get('input').setValue('123456')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(api.regenerateRecoveryCodes).toHaveBeenCalledOnce()
+  expect(api.mfaStatus).toHaveBeenCalledTimes(2)
+  expect(replace.attributes('disabled')).toBeDefined()
+  expect(wrapper.find('form').exists()).toBe(false)
+  refresh.reject(new Error('[failed] Status unavailable'))
+  await flushPromises()
+  expect(wrapper.get('[role=alert]').text()).toBe('Status unavailable')
+  expect(wrapper.get('[role=status]').text()).toContain('replacement')
+  expect(replace.attributes('disabled')).toBeUndefined()
   wrapper.unmount()
 })
