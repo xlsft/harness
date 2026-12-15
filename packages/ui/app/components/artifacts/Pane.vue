@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
+import type { PanelControls } from '~~/modules/ui/types'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useLibraryStore } from '~/stores/library.store'
 // Artifact pane: what this session published, without leaving it. One opens in the same viewer as the Artifacts screen.

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** A string value with a visible label and optional hint or category. */
 export interface UiSelectOption {
   value: string
   label: string

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
+import type { PanelControls } from '~~/modules/ui/types'
 // A plugin's pane (docs/design/plugin-ui.md): the page the client built, in a frame sandboxed with scripts only. The page talks
 // to the app only through window.harness; each call goes to the client, which checks the capability was declared and approved
 // on this device. A capability not yet decided on is asked for here, outside the frame, where the page can't reach.

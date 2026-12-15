@@ -1,7 +1,7 @@
 <script setup lang="ts" generic="T extends TaskVM | SubagentVM">
 import { computed, ref } from 'vue'
 import type { SubagentVM, TaskVM, WorkflowVM } from '~/lib/session/types'
-import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
+import type { PanelControls } from '~~/modules/ui/types'
 import type { IconName } from '~~/modules/ui/utils/icons'
 
 const props = defineProps<{

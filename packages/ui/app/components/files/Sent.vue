@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
+import type { PanelControls } from '~~/modules/ui/types'
 // Side pane of a SendUserFile card: renders an image, SVG, PDF, Markdown or HTML file. HTML runs like a Visual, in a
 // frame sandboxed with scripts only (null origin) under the same CSP; an SVG is drawn as an image, so its scripts do not
 // run.

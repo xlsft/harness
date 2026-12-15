@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
+import type { PanelControls } from '~~/modules/ui/types'
 import { useSessionDiff } from '~/composables/useSessionDiff'
 import type { SessionState } from '~/lib/session/types'
 import { useDiffReview } from '~/composables/useDiffReview'

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
+import type { PanelControls } from '~~/modules/ui/types'
 import { useFileActions } from '~/composables/useFileActions'
 import { useFileNavigation } from '~/composables/useFileNavigation'
 import { useFileWorkspace } from '~/composables/useFileWorkspace'

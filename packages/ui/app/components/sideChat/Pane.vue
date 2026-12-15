@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
+import type { PanelControls } from '~~/modules/ui/types'
 import { useSideChatStore } from '~/stores/sideChat.store'
 import { useConnectionStore } from '~/stores/connection.store'
 // Side chat pane (docs/design/ui/SideChat.dc.html): the session's side chats as tabs, each a read-only

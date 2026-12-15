@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { errorText } from '~/lib/error'
-import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
+import type { PanelControls } from '~~/modules/ui/types'
 import { useSimulatorStore } from '~/stores/simulator.store'
 import { useConnectionStore } from '~/stores/connection.store'
 // The iOS Simulator pane (docs/design/demo-recording.md): the simulators of this Mac, boot or shut one down, and the

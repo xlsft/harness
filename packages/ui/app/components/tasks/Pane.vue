@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { IconName } from '~~/modules/ui/utils/icons'
-import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
+import type { PanelControls } from '~~/modules/ui/types'
 // Background tasks pane (docs/design/ui/TasksPane.dc.html), on real session data: running tasks are
 // cards (the first one open, each toggles with its chevron), finished runs are rows with ✓ / ✕.
 import PaneActivity from '~/components/pane/Activity.vue'

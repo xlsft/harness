@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
+import type { PanelControls } from '~~/modules/ui/types'
 // Side pane of a Visual card: the model's HTML at the pane's size, in a frame sandboxed with scripts only. harness.send()
 // inside it posts a "[from visual <id>]" message to the session, as in the card.
 import type { SessionState } from '~/lib/session/types'

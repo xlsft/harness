@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { SessionState } from '~/lib/session/types'
 import { PANE_REGISTRY, type PaneName } from '~/lib/panes/registry'
-import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
+import type { PanelControls } from '~~/modules/ui/types'
 import { isDesktop } from '~~/modules/platform/desktop'
 
 const props = defineProps<{ pane: PaneName, session: SessionState }>()

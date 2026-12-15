@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useCopyText } from '~/composables/useCopyText'
-import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
+import type { PanelControls } from '~~/modules/ui/types'
 import { useTerminalTabs } from '~/composables/useTerminalTabs'
 import type { SessionState } from '~/lib/session/types'
 import { CURSOR_STYLES, type CursorStyle } from '~/lib/fixtures/terminal'
