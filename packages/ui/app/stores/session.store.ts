@@ -88,6 +88,18 @@ export function newUuid() {
   return (globalThis.crypto?.randomUUID?.() ?? `ui-${Date.now()}-${uid}`)
 }
 
+function selectAcpOption(session: SessionState | undefined, field: 'currentModeId' | 'currentEffortId', value: string) {
+  const previous = session?.meta.acp?.[field]
+  if (session?.meta.acp) session.meta.acp = { ...session.meta.acp, [field]: value }
+
+  return function rollback() {
+    // A different field may have been confirmed while this request was in flight.
+    const current = session?.meta.acp
+    if (!session || !current || previous === undefined || current[field] !== value) return
+    session.meta.acp = { ...current, [field]: previous }
+  }
+}
+
 export const useSessionStore = defineStore('sessions', {
   state: () => ({
     transport: null as SessionTransport | null,
@@ -844,26 +856,22 @@ export const useSessionStore = defineStore('sessions', {
 
     // Switches an ACP session to one of its agent's modes. Shows at once, rolled back when the client refuses it.
     async setAcpMode(id: string, modeId: string) {
-      const s = this.sessions[id]
-      const prev = s?.meta.acp
-      if (s?.meta.acp) s.meta.acp = { ...s.meta.acp, currentModeId: modeId }
+      const rollback = selectAcpOption(this.sessions[id], 'currentModeId', modeId)
       try {
         await this.transport?.acp().setMode(id, modeId)
       } catch (err) {
-        if (s) s.meta.acp = prev ?? null
+        rollback()
         this.error = err instanceof Error ? err.message : String(err)
       }
     },
 
     // One of the agent's own effort levels; shows at once, rolled back when the client refuses it.
     async setAcpEffort(id: string, levelId: string) {
-      const s = this.sessions[id]
-      const prev = s?.meta.acp
-      if (s?.meta.acp) s.meta.acp = { ...s.meta.acp, currentEffortId: levelId }
+      const rollback = selectAcpOption(this.sessions[id], 'currentEffortId', levelId)
       try {
         await this.transport?.setEffort(id, Effort.UNSPECIFIED, levelId)
       } catch (err) {
-        if (s) s.meta.acp = prev ?? null
+        rollback()
         this.error = err instanceof Error ? err.message : String(err)
       }
     },

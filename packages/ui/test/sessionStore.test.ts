@@ -281,6 +281,52 @@ describe('the session store and ACP agents', () => {
     expect(store.error).toMatch(/no effort level "medium"/)
   })
 
+  it('keeps a confirmed effort change when an earlier mode change fails', async () => {
+    const { store, transport } = await setup()
+    const id = await store.createSession({ cwd: '/tmp/p', engine: 'acp:codex-acp', acpModeId: 'auto', acpEffortId: 'deep' })
+    const mode = Promise.withResolvers<never>()
+    vi.spyOn(transport.acp(), 'setMode').mockReturnValueOnce(mode.promise)
+    vi.spyOn(transport, 'setEffort').mockResolvedValueOnce(undefined)
+
+    const pending = store.setAcpMode(id, 'read-only')
+    await store.setAcpEffort(id, 'quick')
+    mode.reject(new Error('Mode refused'))
+    await pending
+
+    expect(store.sessions[id]!.meta.acp).toMatchObject({ currentModeId: 'auto', currentEffortId: 'quick' })
+    expect(store.error).toBe('Mode refused')
+  })
+
+  it('keeps a confirmed mode change when an earlier effort change fails', async () => {
+    const { store, transport } = await setup()
+    const id = await store.createSession({ cwd: '/tmp/p', engine: 'acp:codex-acp', acpModeId: 'auto', acpEffortId: 'deep' })
+    const effort = Promise.withResolvers<never>()
+    vi.spyOn(transport, 'setEffort').mockReturnValueOnce(effort.promise)
+    vi.spyOn(transport.acp(), 'setMode').mockResolvedValueOnce(undefined)
+
+    const pending = store.setAcpEffort(id, 'quick')
+    await store.setAcpMode(id, 'read-only')
+    effort.reject(new Error('Effort refused'))
+    await pending
+
+    expect(store.sessions[id]!.meta.acp).toMatchObject({ currentModeId: 'read-only', currentEffortId: 'deep' })
+    expect(store.error).toBe('Effort refused')
+  })
+
+  it('does not roll a later mode selection back on an earlier refusal', async () => {
+    const { store, transport } = await setup()
+    const id = await store.createSession({ cwd: '/tmp/p', engine: 'acp:codex-acp', acpModeId: 'auto' })
+    const first = Promise.withResolvers<never>()
+    vi.spyOn(transport.acp(), 'setMode').mockReturnValueOnce(first.promise)
+
+    const pending = store.setAcpMode(id, 'read-only')
+    await store.setAcpMode(id, 'full-access')
+    first.reject(new Error('Mode refused'))
+    await pending
+
+    expect(store.sessions[id]!.meta.acp?.currentModeId).toBe('full-access')
+  })
+
   it('shows a model or mode at once and takes it back when the client refuses', async () => {
     const { store } = await setup()
     const id = await store.createSession({ cwd: '/tmp/p', engine: 'acp:codex-acp' })
