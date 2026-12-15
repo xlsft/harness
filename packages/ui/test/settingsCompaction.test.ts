@@ -2,7 +2,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, defineComponent, h, onMounted, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import SettingsCompaction from '~/components/settings/SettingsCompaction.vue'
+import SettingsCompaction from '~/components/settings/Compaction.vue'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import { tt } from '~~/modules/locales/runtime'
 

@@ -5,7 +5,7 @@ import { create } from '@bufbuild/protobuf'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { computed, onMounted, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import ComposerFooter from '~/components/composer/ComposerFooter.vue'
+import ComposerFooter from '~/components/composer/Footer.vue'
 import { AcpAgentLimitsSchema, AcpLimitWindowSchema, AcpModelSchema, AcpSessionStateSchema } from '~/gen/harness/agent/v1/acp_pb'
 import { createSessionState } from '~/lib/session/reducer'
 import { tt } from '~~/modules/locales/runtime'
@@ -47,9 +47,9 @@ function mountFooter(session: ReturnType<typeof createSessionState>) {
     global: {
       stubs: {
         UiKeys: true,
-        PluginStatusItems: true,
-        SessionControls: true,
-        ContextBreakdown: true,
+        ComposerPluginStatusItems: true,
+        ComposerSessionControls: true,
+        ComposerContext: true,
         LimitsBlock: true,
         UPopover: { props: ['open'], emits: ['update:open'], template: '<div><slot /><slot name="content" /></div>' }
       },

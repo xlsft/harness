@@ -4,7 +4,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import LimitsBlock from '~/components/LimitsBlock.vue'
+import LimitsBlock from '~/components/limits/Block.vue'
 import { formatPercent, formatResetIn, usageTone } from '~/lib/limits/format'
 import { createSessionState } from '~/lib/session/reducer'
 import { tt } from '~~/modules/locales/runtime'

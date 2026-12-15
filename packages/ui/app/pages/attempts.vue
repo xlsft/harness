@@ -1,3 +1,3 @@
 <template>
-  <AttemptsView />
+  <TranscriptAttempts />
 </template>

@@ -182,7 +182,7 @@ const gutter = computed(() => `${Math.max(2, String(lineCount.value).length) + 2
       ref="scroller"
       class="min-h-0 flex-1 overflow-auto px-[18px] py-4"
     >
-      <MarkdownBlock :text="content.text" />
+      <TranscriptMarkdownBlock :text="content.text" />
     </div>
 
     <pre

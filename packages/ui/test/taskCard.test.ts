@@ -3,7 +3,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import TaskCard from '~/components/transcript/TaskCard.vue'
+import TranscriptTaskCard from '~/components/transcript/TaskCard.vue'
 import { tt } from '~~/modules/locales/runtime'
 
 let wrapper: VueWrapper | undefined
@@ -40,7 +40,7 @@ afterEach(() => {
 
 describe('the background command row', () => {
   it('truncates the label and the command so Stop stays inside', async () => {
-    wrapper = mount(TaskCard, {
+    wrapper = mount(TranscriptTaskCard, {
       props: { task, sessionId: 's1' },
       global: { stubs: { UiIcon: true }, mocks: { tt, formatClock: () => '1m 00s', formatDuration: () => '1m 00s' } }
     })

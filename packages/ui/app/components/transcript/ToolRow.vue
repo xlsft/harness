@@ -65,7 +65,7 @@ async function toBackground() {
     class="border-t border-default empty:hidden"
     :class="['Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'DocumentEdit', 'Task', 'Agent'].includes(tool.name) && 'p-2'"
   >
-    <ToolCall
+    <TranscriptToolCall
       :tool="tool"
       :session-id="sessionId"
       headless

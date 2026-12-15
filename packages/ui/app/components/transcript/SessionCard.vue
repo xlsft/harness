@@ -25,7 +25,7 @@ const STATE_TEXT = { dismissed: 'Dismissed', expired: 'Expired' } as const
 </script>
 
 <template>
-  <SessionRow
+  <TranscriptSessionRow
     v-if="card.kind === 'session'"
     :id="card.id"
     :name="card.name"
@@ -35,7 +35,7 @@ const STATE_TEXT = { dismissed: 'Dismissed', expired: 'Expired' } as const
     v-else-if="card.kind === 'list'"
     class="flex flex-col gap-1"
   >
-    <SessionRow
+    <TranscriptSessionRow
       v-for="r in card.rows"
       :id="r.id"
       :key="r.id"
@@ -57,7 +57,7 @@ const STATE_TEXT = { dismissed: 'Dismissed', expired: 'Expired' } as const
     <p class="m-0 line-clamp-3 leading-[1.55] whitespace-pre-wrap text-muted">
       {{ card.prompt }}
     </p>
-    <SessionRow
+    <TranscriptSessionRow
       v-if="card.proposal?.state === 'started'"
       :id="card.proposal.sessionId"
       :name="card.proposal.sessionName"

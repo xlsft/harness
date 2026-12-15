@@ -118,7 +118,7 @@ const usageLine = computed(() => {
     data-session-note
   >
     <span class="whitespace-pre-wrap">{{ notice.text }}</span>
-    <SessionRow
+    <TranscriptSessionRow
       :id="notice.session.id"
       :name="notice.session.name"
       :title="notice.session.title"
@@ -160,7 +160,7 @@ const usageLine = computed(() => {
       v-if="summaryOpen && compact.summary"
       class="max-h-80 overflow-y-auto border border-default bg-surface px-4 py-3 text-[13px]"
     >
-      <MarkdownBlock :text="compact.summary" />
+      <TranscriptMarkdownBlock :text="compact.summary" />
     </div>
   </div>
 

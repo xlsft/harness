@@ -4,23 +4,23 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, defineComponent, h, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import Transcript from '~/components/Transcript.vue'
+import TranscriptFrame from '~/components/transcript/Frame.vue'
 import { createSessionState } from '~/lib/session/reducer'
 import type { AssistantItem, SessionState, ToolItem } from '~/lib/session/types'
 import { tt } from '~~/modules/locales/runtime'
 
 const ToolClusterStub = defineComponent({
-  name: 'ToolCluster',
+  name: 'TranscriptToolCluster',
   props: ['entries', 'sessionId'],
   setup: () => () => h('div')
 })
 const MarkdownBlockStub = defineComponent({
-  name: 'MarkdownBlock',
+  name: 'TranscriptMarkdownBlock',
   props: ['text', 'streaming'],
   setup: () => () => h('div')
 })
 const ThinkingBlockStub = defineComponent({
-  name: 'ThinkingBlock',
+  name: 'TranscriptThinkingBlock',
   props: ['text', 'durationMs', 'streaming'],
   setup: () => () => h('div')
 })
@@ -72,16 +72,16 @@ function sessionWith(items: SessionState['items']): SessionState {
   return s
 }
 function mountTranscript(session: SessionState) {
-  wrapper = mount(Transcript, {
+  wrapper = mount(TranscriptFrame, {
     props: { session },
     global: {
-      components: { ToolCluster: ToolClusterStub, MarkdownBlock: MarkdownBlockStub, ThinkingBlock: ThinkingBlockStub },
+      components: { TranscriptToolCluster: ToolClusterStub, TranscriptMarkdownBlock: MarkdownBlockStub, TranscriptThinkingBlock: ThinkingBlockStub },
       stubs: {
-        UiIcon: true, UiMark: true, SelectionMenu: true, ImageViewer: true, ToolGroup: true, VisualCard: true,
-        SentFilesCard: true, FindingsCard: true, UserMessage: true, MessageActions: true,
-        SessionCard: true, ToolCall: true, PermissionCard: true, QuestionCard: true, BrowserSiteCard: true,
-        ComputerAccessCard: true, DemoSkillReviewCard: true, PlanCard: true, TodoCard: true, TaskCard: true,
-        ShellCard: true, EventCard: true, WorktreeSetupCard: true, NextStepBox: true, ChapterToc: true
+        UiIcon: true, UiMark: true, TranscriptSelectionMenu: true, ImageViewer: true, TranscriptToolGroup: true, TranscriptVisualCard: true,
+        TranscriptSentFilesCard: true, TranscriptFindingsCard: true, TranscriptUserMessage: true, TranscriptMessageActions: true,
+        TranscriptSessionCard: true, TranscriptToolCall: true, TranscriptPermissionCard: true, TranscriptQuestionCard: true, TranscriptBrowserSiteCard: true,
+        TranscriptComputerAccessCard: true, TranscriptDemoSkillReviewCard: true, TranscriptPlanCard: true, TranscriptTodoCard: true, TranscriptTaskCard: true,
+        TranscriptShellCard: true, TranscriptEventCard: true, TranscriptWorktreeSetupCard: true, TranscriptNextStepBox: true, TranscriptChapterToc: true
       },
       mocks: { tt, formatDuration: () => '1m 00s', formatTokens: (n: number) => String(n) }
     }
@@ -90,7 +90,7 @@ function mountTranscript(session: SessionState) {
 }
 
 describe('answer text around tool calls', () => {
-  it('stays a full block between calls; the thinking before it stays a ThinkingBlock', async () => {
+  it('stays a full block between calls; the thinking before it stays a TranscriptThinkingBlock', async () => {
     const w = mountTranscript(sessionWith([
       { kind: 'user', id: 'u1', text: 'go', attachments: [], at: 1 },
       assistant('a1', [{ type: 'thinking', text: 'let me check', durationMs: 5 }, { type: 'text', text: 'Checking the port first.' }]),
@@ -116,7 +116,7 @@ describe('answer text around tool calls', () => {
       assistant('a3', [{ type: 'text', text: 'All done.\n\n```\nport 22 closed\n```' }])
     ]))
     await flushPromises()
-    // Thinking before the first call stays a collapsed ThinkingBlock of its own.
+    // Thinking before the first call stays a collapsed TranscriptThinkingBlock of its own.
     expect(w.findAllComponents(ThinkingBlockStub).map(c => c.props('text'))).toEqual(['first thought'])
     const clusters = w.findAllComponents(ToolClusterStub)
     expect(clusters).toHaveLength(1)

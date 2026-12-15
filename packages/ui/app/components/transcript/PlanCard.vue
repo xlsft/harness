@@ -46,7 +46,7 @@ const label = computed(() => ({
       <span class="truncate text-[11px] text-muted">{{ item.planFilePath }}</span>
     </div>
     <div class="px-3 py-2.5">
-      <MarkdownBlock :text="item.plan" />
+      <TranscriptMarkdownBlock :text="item.plan" />
     </div>
     <div
       v-if="pending"

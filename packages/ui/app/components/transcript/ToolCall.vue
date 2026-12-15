@@ -144,13 +144,13 @@ const { open: openImage } = useImageViewer()
 </script>
 
 <template>
-  <AgentCard
+  <TranscriptAgentCard
     v-if="kind === 'agent'"
     :tool="tool"
     :session-id="sessionId"
   />
 
-  <DiffView
+  <TranscriptDiffView
     v-else-if="kind === 'diff'"
     :path="tool.name === 'NotebookEdit' ? `${toolTarget(tool)} · ${notebookCellLabel(tool)}` : toolTarget(tool)"
     :hunks="patchOf(tool)"

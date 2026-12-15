@@ -77,7 +77,7 @@ const POPOVER = { side: 'top', align: 'end', sideOffset: 6 } as const
         :aria-label="tt('Model')"
         class="w-[380px] max-w-[calc(100vw-32px)] overflow-hidden border border-accented bg-hover text-[12.5px]"
       >
-        <ModelList
+        <ComposerModels
           :selected="model"
           :selected-engine="modelEngine"
           :scope="scope"
@@ -101,7 +101,7 @@ const POPOVER = { side: 'top', align: 'end', sideOffset: 6 } as const
     </button>
     <template #content>
       <div class="overflow-hidden border border-accented bg-hover">
-        <EffortSlider
+        <ComposerEffort
           :model-value="effort"
           :levels="efforts"
           :recommended="recommended"

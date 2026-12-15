@@ -92,26 +92,26 @@ useSlashActions()
           :session="session"
         />
         <template v-if="session">
-          <Transcript
+          <TranscriptFrame
             :session="session"
             class="min-h-0 flex-1"
           />
           <!-- Over the chat's last 24px, so the chat scrolls behind the top of the text box -->
           <div class="pointer-events-none relative z-10 -mt-6 shrink-0 px-5 pb-[11px]">
             <div class="pointer-events-auto mx-auto flex max-w-[790px] flex-col gap-1.5">
-              <CloudNotice :session="session" />
+              <AccountCloud :session="session" />
               <RemoteNotice
                 v-if="readOnly"
                 :session="session"
               />
-              <Composer
+              <ComposerFrame
                 v-else
                 :session="session"
               />
             </div>
           </div>
         </template>
-        <NewSession v-else-if="composing" />
+        <SessionCreate v-else-if="composing" />
         <div
           v-else
           class="flex flex-1 items-center justify-center text-[12.5px] text-muted"
@@ -146,7 +146,7 @@ useSlashActions()
       v-if="session && !wide && covering"
       class="fixed inset-0 z-40 bg-default"
     >
-      <RightPane
+      <PaneHost
         :pane="covering"
         :session="session"
       />

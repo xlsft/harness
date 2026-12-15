@@ -31,11 +31,10 @@ export default defineNuxtConfig({
   // The UI is a client app talking to a local agent: no server rendering needed.
   ssr: false,
 
-  // Components are named by file, not by folder (transcript/ToolCall.vue is <ToolCall>).
-  // Prose* are global so MDC renders markdown with them instead of Nuxt UI's prose components.
+  // MDC requires global Prose components. Application components derive names from their paths.
   components: [
-    { path: '~/components/prose', pathPrefix: false, global: true, priority: 10 },
-    { path: '~/components', pathPrefix: false }
+    { path: '~/components/prose', global: true, priority: 10 },
+    { path: '~/components', ignore: ['prose/**'] }
   ],
 
   devtools: {

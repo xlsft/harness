@@ -2,7 +2,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import ComposerBox from '~/components/composer/ComposerBox.vue'
+import ComposerBox from '~/components/composer/Box.vue'
 import { tt } from '~~/modules/locales/runtime'
 
 const PopoverStub = defineComponent({
@@ -46,7 +46,7 @@ function mountBox() {
     },
     global: {
       components: { UPopover: PopoverStub },
-      stubs: { UiIcon: true, UModal: true, ComposerMenus: true, PaneMenuItem: true, NewDirectoryBrowser: true, AttachmentThumb: true, AttachmentPreview: true },
+      stubs: { UiIcon: true, UModal: true, ComposerMenus: true, PaneMenuItem: true, SessionCreateDirectoryBrowser: true, ComposerAttachmentThumb: true, ComposerAttachmentPreview: true },
       mocks: { tt }
     }
   })

@@ -2,7 +2,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import Composer from '~/components/Composer.vue'
+import ComposerFrame from '~/components/composer/Frame.vue'
 import { createSessionState, sessionMeta } from '~/lib/session/reducer'
 import type { SessionState } from '~/lib/session/types'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
@@ -66,11 +66,11 @@ afterEach(() => {
 })
 
 async function mountComposer() {
-  wrapper = mount(Composer, {
+  wrapper = mount(ComposerFrame, {
     props: { session },
     global: {
       components: { ComposerBox: BoxStub, ComposerFooter: { template: '<footer />' } },
-      stubs: { UiIcon: true, UiButton: true, UsageLimitBanner: true, GoalBanner: true, DelegateBanner: true, ComputerUseBar: true, DemoRecordingBar: true },
+      stubs: { UiIcon: true, UiButton: true, LimitsBanner: true, SessionGoal: true, SessionDelegate: true, ComposerComputer: true, ComposerRecording: true },
       mocks: { tt }
     }
   })

@@ -113,7 +113,7 @@ const time = computed(() => {
         v-for="(e, i) in entries"
         :key="e.key"
       >
-        <ToolRow
+        <TranscriptToolRow
           v-if="e.kind === 'tool'"
           :tool="e.tool"
           :session-id="sessionId"
@@ -142,7 +142,7 @@ const time = computed(() => {
             v-if="notes[e.key]"
             class="border-t border-default bg-surface px-3 py-2 text-[13px]"
           >
-            <MarkdownBlock :text="e.text" />
+            <TranscriptMarkdownBlock :text="e.text" />
           </div>
         </template>
       </template>

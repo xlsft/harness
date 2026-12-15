@@ -2,8 +2,8 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import Composer from '~/components/Composer.vue'
-import SessionControls from '~/components/composer/SessionControls.vue'
+import ComposerFrame from '~/components/composer/Frame.vue'
+import ComposerSessionControls from '~/components/composer/SessionControls.vue'
 import { createSessionState, sessionMeta } from '~/lib/session/reducer'
 import type { SessionState } from '~/lib/session/types'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
@@ -52,18 +52,18 @@ let session: SessionState
 let wrapper: VueWrapper | undefined
 
 async function mountComposer() {
-  wrapper = mount(Composer, {
+  wrapper = mount(ComposerFrame, {
     props: { session },
     global: {
       components: { ComposerBox: ComposerBoxStub, ComposerFooter: { template: '<footer />' }, UiButton: ButtonStub },
       mocks: { tt },
       stubs: {
         UiIcon: true,
-        UsageLimitBanner: true,
-        GoalBanner: true,
-        DelegateBanner: true,
-        ComputerUseBar: true,
-        DemoRecordingBar: true
+        LimitsBanner: true,
+        SessionGoal: true,
+        SessionDelegate: true,
+        ComposerComputer: true,
+        ComposerRecording: true
       }
     }
   })
@@ -138,7 +138,7 @@ describe('model selector availability', () => {
   it('is disabled only while a Harness session has no online server models', async () => {
     store = makeStore([])
     vi.stubGlobal('useSessionStore', () => store)
-    wrapper = mount(SessionControls, {
+    wrapper = mount(ComposerSessionControls, {
       props: {
         model: 'removed-model',
         label: 'removed-model',
@@ -148,7 +148,7 @@ describe('model selector availability', () => {
       global: {
         components: { UPopover: PopoverStub },
         mocks: { tt },
-        stubs: { ModelList: true, EffortSlider: true }
+        stubs: { ComposerModels: true, ComposerEffort: true }
       }
     })
     const button = wrapper.get('button[aria-label="Model"]')

@@ -9,8 +9,8 @@ export default withNuxt(
     ignores: ['app/gen/**', 'testdata/**']
   },
   {
-    // The design names these single-word components (Composer, Transcript).
-    files: ['app/components/Composer.vue', 'app/components/Transcript.vue', 'modules/ui/components/**/*.vue'],
+    // Nuxt prefixes local names with the domain directory.
+    files: ['app/components/**/*.vue', 'modules/ui/components/**/*.vue'],
     rules: { 'vue/multi-word-component-names': 'off' }
   },
   {

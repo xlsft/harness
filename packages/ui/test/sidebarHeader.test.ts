@@ -4,7 +4,7 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import PageHeader from '~/components/PageHeader.vue'
+import PageHeader from '~/components/page/Header.vue'
 import { tt } from '~~/modules/locales/runtime'
 
 let desktop = false

@@ -4,7 +4,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import ArtifactsPage from '~/components/ArtifactsPage.vue'
+import ArtifactsPage from '~/components/artifacts/Page.vue'
 import { useArtifactOpen } from '~/composables/useArtifactOpen'
 import { ArtifactKind, ArtifactVisibility } from '~/lib/library/types'
 import { tt } from '~~/modules/locales/runtime'
@@ -79,8 +79,8 @@ function mountPage() {
         PageTabs: true,
         UiIcon,
         UiIconButton,
-        PresetDoodle: true,
-        ArtifactViewer: true,
+        ScheduledPreset: true,
+        ArtifactsViewer: true,
         BrowserPane
       },
       mocks: { tt }

@@ -2,7 +2,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import AttemptsView from '~/components/AttemptsView.vue'
+import TranscriptAttempts from '~/components/transcript/Attempts.vue'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import { tt } from '~~/modules/locales/runtime'
 
@@ -38,7 +38,7 @@ afterEach(() => {
 
 describe('inline attempts comparison', () => {
   it('renders as a page with Keep/Discard and no creation modal', async () => {
-    wrapper = mount(AttemptsView, {
+    wrapper = mount(TranscriptAttempts, {
       global: { stubs: { UiButton: { template: '<button><slot /></button>' }, UiLoader: true, DiffPane: true }, mocks: { tt } }
     })
     await flushPromises()

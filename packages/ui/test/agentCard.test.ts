@@ -3,7 +3,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import AgentCard from '~/components/transcript/AgentCard.vue'
+import TranscriptAgentCard from '~/components/transcript/AgentCard.vue'
 import { tt } from '~~/modules/locales/runtime'
 
 let wrapper: VueWrapper | undefined
@@ -46,10 +46,10 @@ afterEach(() => {
 })
 
 function mountCard() {
-  wrapper = mount(AgentCard, {
+  wrapper = mount(TranscriptAgentCard, {
     props: { tool, sessionId: 's1' },
     global: {
-      stubs: { UiIcon: true, UiButton: true, MarkdownBlock: true },
+      stubs: { UiIcon: true, UiButton: true, TranscriptMarkdownBlock: true },
       mocks: { tt, toolTarget: () => 'find where usage is collected across the whole gateway', formatDuration: () => '1m 00s', formatTokens: (n: number) => String(n) }
     }
   })

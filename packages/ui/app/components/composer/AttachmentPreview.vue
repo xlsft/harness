@@ -290,7 +290,7 @@ const toolLook = (on: boolean) => on ? 'bg-raised text-strong' : 'text-muted'
                 :title="tt('Shapes')"
                 :class="[TOOL_BTN, toolLook(isShape)]"
               >
-                <AnnotateGlyph :tool="isShape ? tool as typeof lastShape : lastShape" />
+                <ComposerAnnotateGlyph :tool="isShape ? tool as typeof lastShape : lastShape" />
               </button>
               <template #content>
                 <div
@@ -306,7 +306,7 @@ const toolLook = (on: boolean) => on ? 'bg-raised text-strong' : 'text-muted'
                     reserve
                     @click="tool = s.tool; lastShape = s.tool; menu = ''"
                   >
-                    <AnnotateGlyph :tool="s.tool" />{{ s.label }}
+                    <ComposerAnnotateGlyph :tool="s.tool" />{{ s.label }}
                   </PaneMenuItem>
                 </div>
               </template>
@@ -320,7 +320,7 @@ const toolLook = (on: boolean) => on ? 'bg-raised text-strong' : 'text-muted'
               :class="[TOOL_BTN, toolLook(tool === 'text')]"
               @click="tool = 'text'"
             >
-              <AnnotateGlyph tool="text" />
+              <ComposerAnnotateGlyph tool="text" />
             </button>
 
             <UPopover

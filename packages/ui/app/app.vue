@@ -23,7 +23,7 @@ onMounted(primeSounds)
 useScreenReader().start()
 useHead({ htmlAttrs: { lang: currentLocale() } })
 const config = useRuntimeConfig()
-// Served by the server itself: a client to connect to, or the console for what needs none (components/WebConsole.vue).
+// Served by the server itself: a client to connect to, or the console for what needs none (components/web/Console.vue).
 const ide = ideHost()
 const web = !desktop && !ide && String(config.public.transport) === 'web'
 const phase = ref<'checking' | 'signin' | 'ready' | 'web'>(desktop ? 'checking' : 'ready')
@@ -111,7 +111,7 @@ if (desktop) {
       aria-hidden="true"
       class="pointer-events-none fixed inset-0 z-[100] rounded-[26px] border border-warn"
     />
-    <DevBuildBadge
+    <AppBuild
       v-if="desktop"
       class="pointer-events-none fixed top-[12px] left-[88px] z-50"
     />
@@ -134,11 +134,11 @@ if (desktop) {
     />
     <template v-else>
       <NuxtPage />
-      <ScreenReaderRegions />
+      <AppRegions />
       <SshHostBar />
       <SettingsModal />
       <SearchModal />
-      <MoveSessionDialog />
+      <SessionMove />
     </template>
   </UApp>
 </template>

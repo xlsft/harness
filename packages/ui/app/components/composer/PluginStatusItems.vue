@@ -51,7 +51,7 @@ function click(it: PluginStatusItemVM) {
       :key="key(it)"
       :open="asking !== null && key(asking) === key(it)"
       :content="{ side: 'top', align: 'start', sideOffset: 6 }"
-      @update:open="v => { if (!v) asking = null }"
+      @update:open="(v: boolean) => { if (!v) asking = null }"
     >
       <button
         type="button"

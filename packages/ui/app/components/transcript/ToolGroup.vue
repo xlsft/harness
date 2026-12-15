@@ -12,7 +12,7 @@ const verbose = useState('transcript-verbose', () => false)
     v-if="verbose"
     class="flex flex-col gap-[15px]"
   >
-    <ToolCall
+    <TranscriptToolCall
       v-for="t in tools"
       :key="t.id"
       :tool="t"
@@ -23,7 +23,7 @@ const verbose = useState('transcript-verbose', () => false)
     v-else
     class="overflow-hidden border border-default"
   >
-    <ToolRow
+    <TranscriptToolRow
       v-for="(t, i) in tools"
       :key="t.id"
       :tool="t"
