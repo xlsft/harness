@@ -92,17 +92,27 @@ With the mock, a message sent to an idle session starts a live turn: text contai
 ### Add a workspace panel
 
 1. Start with a feature view under `app/components/<entity>/Pane.vue`. Register its lazy import, translated title, dimensions and available actions in the [registry](app/lib/panes/registry.ts). The registry key is persisted in links and saved layouts.
-2. Use `UiPanel` with the host's `controls`. Put workspace `UiTabs` in the `tabs` slot and menus in `actions`. The header handles narrow splits and provides the drag handle. [Terminal](app/components/terminal/Pane.vue) and [Browser](app/components/browser/Pane.vue) use the same shell.
+2. Use `UiPanel` with the host's `controls`. Put workspace `UiTabs` in the `tabs` slot and menus in `actions`. Use the optional `toolbar` slot for a second row of controls outside the drag handle. The header handles narrow splits. [Terminal](app/components/terminal/Pane.vue) and [Browser](app/components/browser/Pane.vue) use the same shell.
 3. Keep loading, cancellation and cleanup with the feature that starts the work. [Browser session](app/composables/browser/useSessionBrowser.ts) owns its connection. [Browser surface](app/composables/browser/useBrowserSurface.ts) owns rendering and input. Test a session switch while a request is pending.
 4. Check the panel at full width and beside two other panels. Open a menu, press Escape and verify focus returns. Enter fullscreen, return and check the active tab and content.
 
+For panels that list running and finished work, start with [UiActivityPanel](modules/ui/components/data/activity-panel/ActivityPanel.vue). Pass items with stable IDs and an `isRunning` predicate. The feature supplies row content and handles stop requests. [Tasks](app/components/tasks/Pane.vue) also clears its own workflow list when the panel emits `clear`. Key the panel by session so reused item IDs start with fresh expansion state.
+
+### Build a dialog
+
+Use [UiModal](modules/ui/components/overlay/modal/Modal.vue) for a custom shell with a backdrop, focus containment and a closing transition. Bind `open` and `label`. Handle `dismiss` in the owner. The [environment editor](app/components/environment/Modal.vue) uses the dismissal source to go back one level on Escape. The [search dialog](app/components/search/Modal.vue) uses `initial-focus="first"` to start typing immediately.
+
+For a form, set `as="form"` and handle `@submit.prevent`. Keep the draft and success action with the creator. [useFormSubmission](app/composables/forms/useFormSubmission.ts) guards concurrent submits and exposes the pending state and failure. See the [extension form](app/components/extensions/Add.vue) for validation and retry.
+
 ### Extend the shared kit
 
-Nuxt registers each primitive as `Ui<Filename>`. Import public types such as `PanelControls` from [the kit's type entry point](modules/ui/types.ts). Group each primitive with its examples and interaction tests under `modules/ui/components/<role>/<kebab-name>/`. The [architecture tests](test/uiArchitecture.test.ts) check for duplicate names and missing stories. Use [Panel stories](modules/ui/components/layout/panel/Panel.stories.ts) as a starting point for narrow layouts.
+Nuxt registers each primitive as `Ui<Filename>`. Import public types such as `PanelControls` from [the kit's type entry point](modules/ui/types.ts). Group each primitive with its examples and interaction tests under `modules/ui/components/<role>/<kebab-name>/`. The [architecture tests](test/uiArchitecture.test.ts) check for duplicate names and verify that the category, title and component in each story match its directory. Use [Panel stories](modules/ui/components/layout/panel/Panel.stories.ts) as a starting point for narrow layouts.
 
 ## Feature boundaries
 
 Nuxt resolves component names from their paths. For example, `app/components/issues/Frame.vue` renders as `IssuesFrame`. Pages assemble frames. A frame owns route selection and composes the domain views. Shared presentation lives in `modules/ui`, with the `Ui` prefix reserved for local primitives and `U` for upstream Nuxt UI.
+
+The [ESLint rule](scripts/feature-imports.mjs) checks explicit imports between sibling component directories, including Nuxt aliases and relative paths. Use a common parent for composition and domain types for shared contracts.
 
 Keep feature hooks under `app/composables/<domain>/useSubject.ts`. Nuxt scans one domain directory below `composables` and exposes the same names across the app. Use a unique hook name, even across directories. Explicit imports in tests and non-Nuxt code include the domain. Put pure calculations under `app/lib/<domain>`.
 
