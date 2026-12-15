@@ -26,17 +26,21 @@ const fetched = computed(() => shortDate(props.data?.registryFetchedAt ?? ''))
 const store = useExtensionsStore()
 const state = ref<{ more?: string, failed?: string }>({})
 
+watch(() => props.data, () => {
+  state.value = {}
+})
+
 async function loadMore(cursor: string, key: string) {
-  if (state.value.more) return
-  const data = props.data
-  state.value.more = key
-  state.value.failed = undefined
+  const current = state.value
+  if (current.more) return
+  current.more = key
+  current.failed = undefined
   try {
     await store.loadMore(cursor, key)
   } catch {
-    if (data === props.data) state.value.failed = key
+    current.failed = key
   } finally {
-    state.value.more = undefined
+    current.more = undefined
   }
 }
 </script>
