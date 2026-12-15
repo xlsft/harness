@@ -213,6 +213,68 @@ describe('stream liveness', () => {
   })
 })
 
+describe('subscription boundaries', () => {
+  it('does not register an already completed snapshot', () => {
+    const { store, client } = setup()
+    const subscribe = vi.spyOn(client, 'subscribe').mockImplementation((_id, _after, handlers) => {
+      handlers.onEnd?.()
+      return vi.fn()
+    })
+
+    store.subscribe(ID)
+    expect(store.unsubscribers[ID]).toBeUndefined()
+    store.subscribe(ID)
+    expect(subscribe).toHaveBeenCalledTimes(2)
+    store.$dispose()
+  })
+
+  it('drains paced events before choosing the retry cursor', () => {
+    const { store, client } = setup()
+    store.open(ID)
+    client.serve(client.last, 'log_a', [])
+    const live = new EventBuilder(ID, T0)
+    live.toolStarted('pending', 'Bash', { command: 'pwd' }, 'Bash pwd')
+    const event = live.events[0]!
+    client.last.h.onEvent(event)
+    expect(s(store).lastSeq).toBe(0)
+
+    client.last.h.onError?.(new Error('connection reset'))
+    expect(s(store).lastSeq).toBe(Number(event.seq))
+    expect(store.unsubscribers[ID]).toBeUndefined()
+    vi.advanceTimersByTime(1000)
+    expect(client.last.afterSeq).toBe(Number(event.seq))
+    store.$dispose()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('discards paced and late events when replacing the stream', () => {
+    const { store, client } = setup()
+    store.open(ID)
+    const old = client.last
+    client.serve(old, 'log_a', [])
+    const live = new EventBuilder(ID, T0)
+    live.toolStarted('pending', 'Bash', { command: 'pwd' }, 'Bash pwd')
+    old.h.onEvent(live.events[0]!)
+
+    store.restartStream(ID)
+    expect(old.closed).toBe(true)
+    expect(client.last.afterSeq).toBe(0)
+    client.serve(client.last, 'log_a', [])
+    const stop = store.unsubscribers[ID]
+    live.turnFinished('success')
+    old.h.onEvent(live.events[1]!)
+    old.h.onError?.(new Error('connection reset'))
+    old.h.onEnd?.()
+    vi.advanceTimersByTime(1000)
+    expect(s(store)).toMatchObject({ items: [], lastSeq: 0, meta: { status: 'working' } })
+    expect(store.unsubscribers[ID]).toBe(stop)
+    expect(store.error).toBe('')
+    expect(client.streams).toHaveLength(2)
+    store.$dispose()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
 describe('client restarted mid-turn', () => {
   it('resumes the session, drops the old log and shows the lost turn interrupted', async () => {
     const { store, client } = setup()

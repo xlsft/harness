@@ -3,7 +3,7 @@
 import { attachmentFiles, blockAttachments, messageContent, type OutgoingAttachment } from '~/lib/session/attachments'
 import { defineStore } from 'pinia'
 import { getLifecycle } from '~/lib/session/lifecycle'
-import { createSessionReplay } from '~/lib/session/replay'
+import { subscribeSession } from '~/lib/session/subscription'
 import { MAIN_SESSION } from '~~/modules/rpc/runtime/scenario'
 import { markRaw } from 'vue'
 import {
@@ -16,16 +16,17 @@ import {
 import type { SessionEvent, SessionInfo } from '~/gen/harness/agent/v1/agent_pb'
 import { AcpModelsStatus, type AcpAgent } from '~/gen/harness/agent/v1/acp_pb'
 import { Effort } from '~/gen/harness/llm/v1/content_pb'
-import { applyLiveInfo, createSessionState, permissionModeName, reduce, sessionMeta, settleTurn } from '~/lib/session/reducer'
+import { applyLiveInfo, createSessionState, permissionModeName, sessionMeta, settleTurn } from '~/lib/session/reducer'
 import type { EffortName, PermissionModeName, QuestionAnswerVM, SessionState } from '~/lib/session/types'
 import { liveOutbox, type OutboxEntry } from '~/lib/session/delivery'
-import { EventPacer, isPacedEvent } from '~/lib/session/pacing'
 import { descendants } from '~/lib/session/tree'
 import { setObjectTicketSource } from '~/lib/session/objects'
 import { browserAgentToken, ConnectTransport, createTransport, type ModelInfo, type SessionTransport } from '~~/modules/rpc/runtime'
 import { readActiveHost, writeActiveHost, type ActiveSshHost, type SshApi } from '~/lib/ssh'
 import type { DeviceSettings, SessionPatch } from '~~/modules/rpc/runtime/types'
 import { allowedModes, nextMode } from '~/utils/composer'
+
+export { STALL_MS } from '~/lib/session/subscription'
 
 const MODE_TO_PB: Record<PermissionModeName, PermissionMode> = {
   default: PermissionMode.DEFAULT,
@@ -51,15 +52,11 @@ const LIST_POLL_MS = 4000
 const ACP_PROBE_POLL_MS = 1500
 // How often the permission mode policy is read again (an admin may change it while the app runs).
 const MODES_POLL_MS = 30_000
-// Stream liveness. A stream that sent control messages beats every 15 s: one silent for STALL_MS is dead (a sleep,
-// a WebView fetch that stopped delivering, a proxy) and is opened again after lastSeq. A broken stream is retried
-// with backoff up to RETRY_MAX_MS. A busy session the list has seen idle for RECONCILE_MS, or still busy
-// INTERRUPT_SETTLE_MS after Stop, gets its stream opened again too: the stream's first message after the replay
-// carries the client's live status, which wins.
-export const STALL_MS = 35_000
 const RETRY_MIN_MS = 1000
 const RETRY_MAX_MS = 15_000
+/** How long a busy stream may disagree with an idle session listing. */
 export const RECONCILE_MS = 6000
+/** Time allowed for a stopped turn to settle before requesting its live status. */
 export const INTERRUPT_SETTLE_MS = 4000
 
 // Errors that mean the client is unreachable rather than that a call was refused.
@@ -406,86 +403,19 @@ export const useSessionStore = defineStore('sessions', {
 
     // Opens the session's event stream (no-op while one is open).
     subscribe(id: string, resumed = false) {
-      if (this.unsubscribers[id] || !this.transport || !this.sessions[id]) return
-      const lifecycle = getLifecycle(this)
-      if (lifecycle.disposed) return
-      const state = this.sessions[id]!
-      // done: the stream ended or was replaced (restartStream), so whatever it still delivers is ignored. stopped:
-      // it was closed here (also when trimmed); events still in flight are harmless, but no watchdog or retry.
-      let done = false
-      let stopped = false
-      const replay = createSessionReplay(this.sessions, id)
-      const end = () => {
-        done = true
-        stopped = true
-        lifecycle.clearWatchdog(id)
-        if (this.unsubscribers[id] === unsubscribe) Reflect.deleteProperty(this.unsubscribers, id)
-      }
-      // Any message proves the stream alive; once it sent control messages (so it beats), silence ends it.
-      let beats = false
-      const alive = () => {
-        if (!beats || stopped) return
-        lifecycle.watch(id, STALL_MS, () => {
-          if (!stopped) this.restartStream(id)
-        })
-      }
-      const applyEvent = (ev: SessionEvent, paced = false) => {
-        if (done) return
-        const s = replay.state
-        reduce(s, ev)
-        if (ev.event.case === 'deviceSettingsChanged') this.quietly(this.refreshDeviceSettings())
-        this.pruneOutbox(id, ev)
-        // A turn that finished while another session was open leaves this one unread.
-        if (ev.event.case === 'turnFinished' && this.currentId !== id && !s.meta.unread && !s.meta.remote) this.quietly(this.updateSession(id, { unread: true }))
-        // Not while the replay runs: an idle status from history would drop the stream before the live turn.
-        if (!paced && this.currentId !== id && s.meta.status === 'idle' && (replay.caughtUp || !beats)) this.trimStreams()
-      }
-      const pacing = new EventPacer<SessionEvent>(ev => applyEvent(ev, true))
-      const unsubscribe = (replaced?: boolean) => {
-        if (replaced) done = true
-        pacing.flush()
-        replay.flush()
-        stopped = true
-        lifecycle.clearWatchdog(id)
-        stop()
-      }
-      const stop = this.transport.subscribe(id, state.lastSeq, {
-        onControl: (c) => {
-          if (done || stopped) return
-          pacing.flush()
-          beats = true
-          alive()
-          if (!replay.accept(c)) {
-            this.restartStream(id, true)
-            return
-          }
-          if (!c.session) return
-          lifecycle.clearRetry(id)
-          if (this.currentId !== id && replay.state.meta.status === 'idle') this.trimStreams()
+      subscribeSession(this, id, {
+        restart: reset => this.restartStream(id, reset),
+        onIdle: () => {
+          if (this.currentId !== id) this.trimStreams()
         },
-        onEvent: (ev) => {
-          if (done) return
-          alive()
-          // Replay is reduced in one pass. Live text and tool cards trickle in ordered batches; every other event is a
-          // barrier, so questions, final messages, user input and TurnFinished flush first and apply immediately.
-          if (replay.caughtUp && isPacedEvent(ev)) pacing.push(ev)
-          else {
-            pacing.flush()
-            applyEvent(ev)
+        onEvent: (event, state) => {
+          if (event.event.case === 'deviceSettingsChanged') this.quietly(this.refreshDeviceSettings())
+          this.pruneOutbox(id, event)
+          if (event.event.case === 'turnFinished' && this.currentId !== id && !state.meta.unread && !state.meta.remote) {
+            this.quietly(this.updateSession(id, { unread: true }))
           }
-        },
-        // The stream of a remote session ends after its server transcript (or when its relay stream closes); the
-        // next open reads it again.
-        onEnd: () => {
-          pacing.flush()
-          replay.flush()
-          if (!stopped) end()
         },
         onError: (err) => {
-          pacing.flush()
-          replay.flush()
-          if (stopped) return
-          end()
           const msg = err instanceof Error ? err.message : String(err)
           if (this.sessions[id]?.meta.remote) {
             this.error = msg
@@ -496,7 +426,7 @@ export const useSessionStore = defineStore('sessions', {
           // from its transcript, then subscribe again. Tried once per open.
           if (!resumed && /not open|not_found|not found/i.test(msg)) {
             this.resume(id).catch((e) => {
-              if (lifecycle.disposed || !this.sessions[id]) return
+              if (getLifecycle(this).disposed || !this.sessions[id]) return
               this.sessions[id].meta.status = 'waiting_for_connection'
               this.error = e instanceof Error ? e.message : String(e)
               this.retryStream(id)
@@ -510,8 +440,6 @@ export const useSessionStore = defineStore('sessions', {
           this.retryStream(id)
         }
       })
-      if (stopped) return
-      this.unsubscribers[id] = unsubscribe
     },
 
     // Drives a remote session from here through the relay: the composer replaces the notice, and a snapshot read

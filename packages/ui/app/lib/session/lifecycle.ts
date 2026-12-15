@@ -1,13 +1,14 @@
 type Timer = ReturnType<typeof setTimeout>
 
-interface Owner {
+/** Session subscriptions and the window lifetime that bounds them. */
+export interface SessionOwner {
   unsubscribers: Record<string, (replaced?: boolean) => void>
   $dispose(): void
 }
 
-const lifecycles = new WeakMap<Owner, ReturnType<typeof createLifecycle>>()
+const lifecycles = new WeakMap<SessionOwner, ReturnType<typeof createLifecycle>>()
 
-function createLifecycle(owner: Owner) {
+function createLifecycle(owner: SessionOwner) {
   const watchdogs = new Map<string, Timer>()
   const retries = new Map<string, { attempt: number, timer?: Timer }>()
   const resuming = new Map<string, Promise<void>>()
@@ -109,7 +110,7 @@ function createLifecycle(owner: Owner) {
  * @param owner Session store whose transport owns the streams.
  * @returns The lifecycle for this store instance, independent of matching session IDs elsewhere.
  */
-export function getLifecycle(owner: Owner) {
+export function getLifecycle(owner: SessionOwner) {
   const existing = lifecycles.get(owner)
   if (existing) return existing
   const lifecycle = createLifecycle(owner)

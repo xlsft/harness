@@ -1,0 +1,101 @@
+import type { SessionEvent } from '~/gen/harness/agent/v1/agent_pb'
+import type { SessionTransport } from '~~/modules/rpc/runtime/types'
+import { getLifecycle, type SessionOwner } from './lifecycle'
+import { EventPacer, isPacedEvent } from './pacing'
+import { reduce } from './reducer'
+import { createSessionReplay } from './replay'
+import type { SessionState } from './types'
+
+/** Allow two missed 15-second heartbeats before reopening a silent stream. */
+export const STALL_MS = 35_000
+
+/**
+ * Follow one event log, delivering replay and paced live events in order.
+ * @param owner The window's session snapshots, transport and active subscriptions.
+ * @param id Session to follow from its last reduced event.
+ * @param actions Store decisions triggered by stream events and recovery signals.
+ */
+export function subscribeSession(owner: SessionOwner & {
+  sessions: Record<string, SessionState>
+  transport: Pick<SessionTransport, 'subscribe'> | null
+}, id: string, actions: {
+  restart(reset?: boolean): void
+  onEvent(event: SessionEvent, state: SessionState): void
+  onIdle(): void
+  onError(error: unknown): void
+}) {
+  const state = owner.sessions[id]
+  if (!state || !owner.transport || owner.unsubscribers[id]) return
+  const lifecycle = getLifecycle(owner)
+  if (lifecycle.disposed) return
+
+  const replay = createSessionReplay(owner.sessions, id)
+  const pacing = new EventPacer<SessionEvent>(event => apply(event, true))
+  // Trimming allows events already in flight to finish. Replacing a log discards them.
+  let phase: 'open' | 'trimmed' | 'closed' = 'open'
+  let heartbeats = false
+
+  function watchStream() {
+    if (!heartbeats || phase !== 'open') return
+    lifecycle.watch(id, STALL_MS, () => {
+      if (phase === 'open') actions.restart()
+    })
+  }
+
+  function apply(event: SessionEvent, paced = false) {
+    if (phase === 'closed') return
+    const target = replay.state
+    reduce(target, event)
+    actions.onEvent(event, target)
+    // An idle status in history says nothing about the current turn.
+    if (!paced && (!heartbeats || replay.caughtUp) && target.meta.status === 'idle') actions.onIdle()
+  }
+
+  function drain() {
+    pacing.flush()
+    replay.flush()
+  }
+
+  function finish() {
+    drain()
+    if (phase !== 'open') return false
+    phase = 'closed'
+    lifecycle.clearWatchdog(id)
+    if (owner.unsubscribers[id] === unsubscribe) Reflect.deleteProperty(owner.unsubscribers, id)
+    return true
+  }
+
+  function unsubscribe(replaced?: boolean) {
+    phase = replaced ? 'closed' : 'trimmed'
+    drain()
+    lifecycle.clearWatchdog(id)
+    stop()
+  }
+
+  const stop = owner.transport.subscribe(id, state.lastSeq, {
+    onControl(control) {
+      if (phase !== 'open') return
+      pacing.flush()
+      heartbeats = true
+      watchStream()
+      if (!replay.accept(control)) return actions.restart(true)
+      if (!control.session) return
+      lifecycle.clearRetry(id)
+      if (replay.state.meta.status === 'idle') actions.onIdle()
+    },
+    onEvent(event) {
+      if (phase === 'closed') return
+      watchStream()
+      if (replay.caughtUp && isPacedEvent(event)) return pacing.push(event)
+      // Permission prompts, turn completion and other barriers must see every earlier delta.
+      pacing.flush()
+      apply(event)
+    },
+    onEnd: finish,
+    onError(error) {
+      if (finish()) actions.onError(error)
+    }
+  })
+  // Snapshot transports may finish synchronously, before subscribe returns.
+  if (phase === 'open') owner.unsubscribers[id] = unsubscribe
+}
