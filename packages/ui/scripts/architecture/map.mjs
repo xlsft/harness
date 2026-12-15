@@ -343,7 +343,8 @@ function interactions(c) {
     ['Extensions · skill commands', 'YoursSkills menu or detail sheet', 'useSkillActions', 'Use catalog or confirmed sheet flags', 'Extensions store', 'Send the inspected hash for installation', 'useExtensionDetail', 'Select the skill only in the original sheet'],
     ['Extensions · next page', 'Discover.vue sends the section and cursor', 'Extensions store', 'Publish only the latest discovery query', 'discovery.ts', 'Share one request for the current section', 'Discover.vue', 'Replace cards and release the old retry state'],
     ['Issues · choose a board', 'Frame opens or changes workspace', 'useIssueWorkspace', 'Select project and stop obsolete navigation', 'Issues store', 'Read boards and cards by resource revision', 'Frame.vue', 'Render current cards and keep list independent'],
-    ['Issues · inline creation', 'Enter a board, view or card name', 'useIssueCreation', 'Lock one draft and capture the input', 'Issues store', 'Create the entity using the selected scope', 'Frame.vue', 'Keep newer edits and refresh the collection']
+    ['Issues · inline creation', 'Enter a board, view or card name', 'useIssueCreation', 'Lock one draft and capture the input', 'Issues store', 'Create the entity using the selected scope', 'Frame.vue', 'Keep newer edits and refresh the collection'],
+    ['External navigation · commands', 'Tracker, PR, verification or release URL', 'AppExternalLink', 'Keep button content and native semantics', 'Platform opener', 'Validate web destinations or call the host', 'System browser or desktop settings', 'Do not submit the surrounding form']
   ]
   const start = 2362
   const step = 129
