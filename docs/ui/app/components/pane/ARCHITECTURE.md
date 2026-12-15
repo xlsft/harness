@@ -25,7 +25,7 @@ Change the predicate once when introducing a state. Verify summaries, rows and p
 
 ## Embedded content
 
-The [Visual card](../../../../../packages/ui/app/components/transcript/output/Visual.vue) and [Visual pane](../../../../../packages/ui/app/components/visual/Pane.vue) each mount [useVisualFrame](../../../../../packages/ui/app/composables/panes/useVisualFrame.ts) with a separate nonce. Both keep the scripts-only iframe sandbox. The composable rebuilds the themed document, checks the sending window and nonce before accepting a message, rotates the nonce on replay and removes the listener on unmount. Only the card uses reported heights. The pane fills its workspace. Check both message guards and disposal in [visual frame tests](../../../../../packages/ui/test/visualFrame.test.ts).
+The [Visual card](../../../../../packages/ui/app/components/transcript/output/Visual.vue) and [Visual pane](../../../../../packages/ui/app/components/visual/Pane.vue) each mount [useVisualFrame](../../../../../packages/ui/app/composables/panes/useVisualFrame.ts) with a separate nonce. Both keep the scripts-only iframe sandbox. The composable rebuilds the themed document, checks the sending window and nonce before accepting a message, rotates the nonce on replay and on changes to the session, visual ID, HTML or theme, and removes the listener on unmount. Queued messages and height reports are rejected before Vue replaces the old frame. Only the card uses reported heights. The pane fills its workspace. Check both message guards and disposal in [visual frame tests](../../../../../packages/ui/test/visualFrame.test.ts).
 
 ## Streaming connections
 

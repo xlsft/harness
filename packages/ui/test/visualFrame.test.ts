@@ -69,3 +69,19 @@ it('rebuilds the document on replay and routes subsequent messages to the curren
   post({ send: 'next' })
   expect(send).toHaveBeenCalledExactlyOnceWith('two', '[from visual map] next')
 })
+
+it.each(['session', 'visual', 'html', 'theme'])('rejects queued messages immediately after a %s change', (change) => {
+  const { bridge, session, visual, theme, send, resize, post } = setup()
+  const retired = bridge.nonce.value
+  if (change === 'session') session.value = 'two'
+  if (change === 'visual') visual.value.id = 'map'
+  if (change === 'html') visual.value.html = '<p>next version</p>'
+  if (change === 'theme') theme.value = 'light'
+  post({ harnessVisual: retired, send: 'retired', height: 777 })
+  expect(send).not.toHaveBeenCalled()
+  expect(resize).not.toHaveBeenCalled()
+  expect(bridge.srcdoc.value).toContain(bridge.nonce.value)
+  post({ send: 'current', height: 160 })
+  expect(send).toHaveBeenCalledExactlyOnceWith(session.value, `[from visual ${visual.value.id}] current`)
+  expect(resize).toHaveBeenCalledExactlyOnceWith(160)
+})

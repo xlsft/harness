@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { visualDocument, type VisualMessage } from '~/lib/visual'
 import { newUuid } from '~/stores/session.store'
 import type { OpenVisual } from './useVisualPane'
@@ -34,6 +34,8 @@ export function useVisualFrame(
     if (text) store.send(sessionId(), `[from visual ${visual()?.id ?? ''}] ${text}`)
   }
 
+  // Retire the previous document before Vue replaces the iframe or its content window.
+  watch([sessionId, () => visual()?.id, () => visual()?.html, theme], replay, { flush: 'sync' })
   onMounted(() => window.addEventListener('message', onMessage))
   onBeforeUnmount(() => window.removeEventListener('message', onMessage))
   return { frame, nonce, srcdoc, replay }
