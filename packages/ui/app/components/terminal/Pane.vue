@@ -134,24 +134,25 @@ const workspaceTabs = computed<UiTab<string>[]>(() => state.value.tabs.map(item 
       </UiMenu>
     </template>
 
-    <p
+    <UiEmpty
       v-if="remote"
-      class="m-0 flex flex-1 items-center justify-center px-6 text-center text-[12.5px] text-muted"
-    >
-      {{ tt('This session runs on {0}; terminals open on the computer a session runs on.', [session.meta.deviceName || 'another computer']) }}
-    </p>
-    <p
+      variant="panel"
+      tone="muted"
+      :title="tt('This session runs on {0}; terminals open on the computer a session runs on.', [session.meta.deviceName || 'another computer'])"
+    />
+    <UiEmpty
       v-else-if="state.error && !state.tabs.length"
-      class="m-0 flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center text-[12.5px] text-muted"
+      variant="panel"
+      tone="error"
+      :title="state.error"
     >
-      <span class="text-bad">{{ state.error }}</span>
       <UiButton
         size="md"
         @click="create()"
       >
         {{ tt('Try again') }}
       </UiButton>
-    </p>
+    </UiEmpty>
     <div
       v-else
       class="relative min-h-0 flex-1"

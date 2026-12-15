@@ -319,13 +319,13 @@ const workspaceTabs = computed<BrowserTab[]>(() => tabs.value.map<BrowserTab>(it
         />
       </div>
 
-      <!-- Nothing to show yet -->
-      <div
+      <UiEmpty
         v-if="remote"
-        class="absolute inset-0 flex items-center justify-center p-6 text-center text-[12.5px] text-muted"
-      >
-        {{ tt('This session runs on {0}; its browser opens there.', [session.meta.deviceName || 'another computer']) }}
-      </div>
+        variant="panel"
+        tone="muted"
+        :title="tt('This session runs on {0}; its browser opens there.', [session.meta.deviceName || 'another computer'])"
+        class="absolute inset-0"
+      />
       <UiEmpty
         v-else-if="availability && !availability.available"
         variant="panel"

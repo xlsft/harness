@@ -43,11 +43,11 @@ onBeforeUnmount(() => window.removeEventListener('message', onMessage))
       sandbox="allow-scripts"
       class="min-h-0 w-full flex-1 border-0"
     />
-    <div
+    <UiEmpty
       v-else
-      class="flex flex-1 items-center justify-center p-6 text-center text-[12.5px] text-muted"
-    >
-      {{ tt('No visual open') }}
-    </div>
+      variant="panel"
+      tone="muted"
+      :title="tt('No visual open')"
+    />
   </UiPanel>
 </template>

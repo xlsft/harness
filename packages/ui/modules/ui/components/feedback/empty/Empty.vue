@@ -3,6 +3,7 @@ import type { IconName } from '../../../utils/icons'
 
 defineProps<{
   variant?: 'inline' | 'panel'
+  tone?: 'muted' | 'error'
   title: string
   description?: string
   icon?: IconName
@@ -29,7 +30,12 @@ defineProps<{
     </span>
     <p
       class="m-0"
-      :class="variant === 'panel' ? 'font-display text-sm text-strong' : icon && 'text-sm'"
+      :role="tone === 'error' ? 'alert' : undefined"
+      :class="{
+        'font-display text-sm text-strong': variant === 'panel' && !tone,
+        'text-sm': variant !== 'panel' && icon,
+        'text-bad': tone === 'error'
+      }"
     >
       {{ title }}
     </p>

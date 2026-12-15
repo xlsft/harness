@@ -262,33 +262,30 @@ async function allowNetwork() {
       class="min-h-0 w-full flex-1 border-0"
       @load="onLoad"
     />
-    <div
-      v-else
-      class="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-[12.5px] text-muted"
+    <UiEmpty
+      v-else-if="stopped"
+      variant="panel"
+      tone="muted"
+      :title="tt('This pane tried to leave its page and was stopped.')"
     >
-      <template v-if="stopped">
-        <p class="m-0">
-          {{ tt('This pane tried to leave its page and was stopped.') }}
-        </p>
-        <UiButton
-          size="sm"
-          @click="load"
-        >
-          {{ tt('Reload') }}
-        </UiButton>
-      </template>
-      <p
-        v-else-if="problem"
-        class="m-0 text-bad"
+      <UiButton
+        size="sm"
+        @click="load"
       >
-        {{ problem }}
-      </p>
-      <p
-        v-else-if="!current"
-        class="m-0"
-      >
-        {{ tt('No plugin pane open') }}
-      </p>
-    </div>
+        {{ tt('Reload') }}
+      </UiButton>
+    </UiEmpty>
+    <UiEmpty
+      v-else-if="problem"
+      variant="panel"
+      tone="error"
+      :title="problem"
+    />
+    <UiEmpty
+      v-else-if="!current"
+      variant="panel"
+      tone="muted"
+      :title="tt('No plugin pane open')"
+    />
   </UiPanel>
 </template>

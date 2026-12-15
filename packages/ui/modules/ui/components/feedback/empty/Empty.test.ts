@@ -16,3 +16,20 @@ it('keeps inline messages compact and renders details and actions when supplied'
   expect(wrapper.text()).toContain('Try another keyword.')
   expect(wrapper.get('button').text()).toBe('Clear filters')
 })
+
+it('keeps panel messages scrollable and announces failures separately from recovery actions', async () => {
+  const wrapper = mount(UiEmpty, {
+    props: { title: 'Waiting for the host', variant: 'panel', tone: 'muted' },
+    slots: { default: '<button>Retry</button>' },
+    global: { stubs: { UiIcon: true } }
+  })
+  expect(wrapper.classes()).toContain('overflow-auto')
+  expect(wrapper.get('p').classes()).not.toContain('text-strong')
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  await wrapper.setProps({ tone: 'error', title: 'Host disconnected' })
+  expect(wrapper.get('[role="alert"]').text()).toBe('Host disconnected')
+  expect(wrapper.get('button').text()).toBe('Retry')
+  await wrapper.setProps({ tone: undefined })
+  expect(wrapper.get('p').classes()).toContain('text-strong')
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+})

@@ -143,22 +143,24 @@ function onKey(e: KeyboardEvent) {
       {{ state.error }}
     </UiNotice>
     <div class="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-3">
-      <span
+      <UiEmpty
         v-if="state.unavailable"
-        class="max-w-[360px] text-center text-[12.5px] text-muted"
-      >{{ state.unavailable }}</span>
+        variant="panel"
+        tone="muted"
+        :title="state.unavailable"
+        class="max-w-sm self-stretch"
+      />
       <UiLoader
         v-else-if="state.loading && !devices.length"
         variant="inline"
       />
-      <span
-        v-else-if="!devices.length"
-        class="text-center text-[12.5px] text-muted"
-      >{{ tt('No simulators on this Mac. Add one in Xcode > Window > Devices and Simulators.') }}</span>
-      <span
-        v-else-if="!booted"
-        class="text-center text-[12.5px] text-muted"
-      >{{ tt('Boot the device to see its screen.') }}</span>
+      <UiEmpty
+        v-else-if="!devices.length || !booted"
+        variant="panel"
+        tone="muted"
+        :title="devices.length ? tt('Boot the device to see its screen.') : tt('No simulators on this Mac. Add one in Xcode > Window > Devices and Simulators.')"
+        class="self-stretch"
+      />
       <UiLoader
         v-else-if="!frame"
         variant="inline"

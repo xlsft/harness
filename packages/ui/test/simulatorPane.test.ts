@@ -2,6 +2,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import UiEmpty from '~~/modules/ui/components/feedback/empty/Empty.vue'
 import UiPanel from '~~/modules/ui/components/layout/panel/Panel.vue'
 import SimulatorPane from '~/components/simulator/Pane.vue'
 import { createSessionState } from '~/lib/session/reducer'
@@ -55,7 +56,7 @@ function mountPane(remote = false) {
     props: { session: createSessionState('first', { remote }) },
     global: {
       mocks: { tt },
-      components: { UiPanel },
+      components: { UiPanel, UiEmpty },
       stubs: {
         UiIcon: true,
         UiButton: { template: '<button><slot /></button>' },
@@ -207,5 +208,17 @@ it('never subscribes after a delayed device list resolves past unmount', async (
   pane.unmount()
   pending.resolve(list('old'))
   await flushPromises()
+  expect(simulator.subscribe).not.toHaveBeenCalled()
+})
+
+it('distinguishes an empty device list from a simulator awaiting boot', async () => {
+  simulator.list.mockResolvedValueOnce(list())
+  const pane = mountPane()
+  await flushPromises()
+  expect(pane.getComponent(UiEmpty).text()).toContain('No simulators on this Mac')
+  simulator.list.mockResolvedValueOnce({ devices: [{ udid: 'phone', name: 'Phone', runtimeName: 'iOS', state: 'Shutdown' }], unavailable: '' })
+  await pane.get('[aria-label="Refresh"]').trigger('click')
+  await flushPromises()
+  expect(pane.getComponent(UiEmpty).text()).toContain('Boot the device')
   expect(simulator.subscribe).not.toHaveBeenCalled()
 })

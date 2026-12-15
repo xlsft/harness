@@ -33,3 +33,13 @@ export const Panel: Story = {
     template: '<div class="flex h-24 w-56 border border-line"><UiEmpty v-bind="args" /></div>'
   })
 }
+
+/** Test a scrollable failure and its recovery action in a short split. */
+export const PanelError: Story = {
+  args: { variant: 'panel', tone: 'error', title: 'Unable to load this session. Check your connection and retry.' },
+  render: args => ({
+    components: { UiButton, UiEmpty },
+    setup: () => ({ args }),
+    template: '<div class="flex h-24 w-56 border border-line"><UiEmpty v-bind="args"><UiButton>Retry</UiButton></UiEmpty></div>'
+  })
+}

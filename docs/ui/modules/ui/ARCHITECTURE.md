@@ -33,3 +33,9 @@ The [application guide](../../../../packages/ui/README.md#where-to-change-the-ui
 - Files disables refresh on a remote session. Changes omits it remotely and marks the button busy during a local read.
 - Simulator disables refresh while pending or unavailable. Plugin reloads its document. Visual replaces its frame nonce to replay the current document.
 - Keep menus and feature toggles in the actions slot. The host supplies expand and close separately. Use the Refresh and NarrowSplit stories to check long titles and constrained widths.
+
+## Panel body states
+
+[UiEmpty](../../../../packages/ui/modules/ui/components/feedback/empty/Empty.vue) with `variant="panel"` centers content and keeps it scrollable when a split shrinks. Leave the tone unset for a heading with details. Use `tone="muted"` for a short explanation such as a remote browser, a missing visual or a simulator awaiting boot. Use `tone="error"` for a failure that should be announced.
+
+[Terminal](../../../../packages/ui/app/components/terminal/Pane.vue) and [Plugin](../../../../packages/ui/app/components/plugin/Pane.vue) supply their own recovery buttons in the default slot. The alert contains only the failure text. Keep the conditions, button labels and recovery operations in the pane. Verify a short split in the PanelError story and device transitions in `test/simulatorPane.test.ts`.
