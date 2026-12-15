@@ -1,16 +1,19 @@
 <script setup lang="ts">
+import { storeToRefs } from 'pinia'
 import { avatarColor } from '~~/modules/ui/utils/avatarColor'
+
 // Settings > Account: who you are (avatar, name, handle, role, how you sign in), your password (local accounts),
 // the devices signed in to your account, and signing out of this computer (desktop).
 import { AVATAR_MAX_BYTES, AVATAR_MAX_SIDE, AVATAR_TYPES, avatarUrl, type AccountDevice } from '~/lib/account/types'
 import { isDesktop, logout as desktopLogout } from '~~/modules/platform/desktop'
 
+const accountStore = useAccountStore()
 const ROLE_NAME: Record<string, string> = { admin: 'Admin', auditor: 'Auditor', billing: 'Billing' }
 
 const store = useSessionStore()
 const toast = useToast()
 const desktop = isDesktop()
-const { profile, error, load, update } = useAccountProfile()
+const { profile, error } = storeToRefs(accountStore)
 
 const devices = ref<AccountDevice[]>([])
 const devicesError = ref('')
@@ -20,16 +23,16 @@ function message(e: unknown) {
 }
 
 async function loadDevices() {
-  if (!store.transport) return
+  if (!accountStore.connected) return
   try {
-    devices.value = await store.transport.account().devices()
+    devices.value = await accountStore.devices()
     devicesError.value = ''
   } catch (e) {
     devicesError.value = message(e)
   }
 }
 onMounted(() => {
-  load(true)
+  void accountStore.load({ force: true })
   loadDevices()
 })
 
@@ -68,7 +71,7 @@ async function onPick(e: Event) {
   if (!file) return
   busy.value = true
   try {
-    await update({ image: await avatarDataUrl(file, AVATAR_MAX_SIDE, AVATAR_MAX_BYTES) })
+    await accountStore.update({ image: await avatarDataUrl(file, AVATAR_MAX_SIDE, AVATAR_MAX_BYTES) })
   } catch (err) {
     toast.add({ title: tt('Could not set the picture'), description: message(err), color: 'error' })
   } finally {
@@ -78,7 +81,7 @@ async function onPick(e: Event) {
 async function removeAvatar() {
   busy.value = true
   try {
-    await update({ image: '' })
+    await accountStore.update({ image: '' })
   } catch (err) {
     toast.add({ title: tt('Could not remove the picture'), description: message(err), color: 'error' })
   } finally {
@@ -100,7 +103,7 @@ async function saveName() {
     return
   }
   try {
-    await update({ name: v })
+    await accountStore.update({ name: v })
     editing.value = false
   } catch (err) {
     toast.add({ title: tt('Could not rename'), description: message(err), color: 'error' })
@@ -113,10 +116,10 @@ const pwError = ref('')
 const pwBusy = ref(false)
 const pwReady = computed(() => pw.current && pw.next.length >= 8 && pw.next === pw.confirm)
 async function changePassword() {
-  if (!store.transport || !pwReady.value) return
+  if (!accountStore.connected || !pwReady.value) return
   pwBusy.value = true
   try {
-    await store.transport.account().changePassword(pw.current, pw.next, pw.others)
+    await accountStore.changePassword(pw.current, pw.next, pw.others)
     Object.assign(pw, { current: '', next: '', confirm: '', others: false })
     pwError.value = ''
     toast.add({ title: tt('Password changed'), color: 'neutral' })
@@ -132,14 +135,14 @@ const mismatch = computed(() => pw.confirm !== '' && pw.next !== pw.confirm)
 // Devices: revoking asks once more on the same button.
 const confirmRevoke = ref('')
 async function revoke(d: AccountDevice) {
-  if (!store.transport) return
+  if (!accountStore.connected) return
   if (confirmRevoke.value !== d.id) {
     confirmRevoke.value = d.id
     return
   }
   confirmRevoke.value = ''
   try {
-    await store.transport.account().revokeDevice(d.id)
+    await accountStore.revokeDevice(d.id)
     devices.value = devices.value.filter(x => x.id !== d.id)
   } catch (err) {
     toast.add({ title: tt('Could not sign the device out'), description: message(err), color: 'error' })

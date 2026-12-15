@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { storeToRefs } from 'pinia'
 // The account button at the foot of the sidebar: avatar, name and server, and a menu with the settings you reach for
 // most (account, usage, users for admins), the server in a browser, About, then (desktop) the accounts this device was
 // signed in to, a server to type, and signing out. This device signs in to one account at a time, so choosing another
@@ -47,8 +48,9 @@ const hostOf = (url: string) => {
 }
 
 // The profile (name, avatar, role) from the server; the shell's whoami until it loads.
-const { profile, load: loadProfile } = useAccountProfile()
-onMounted(() => loadProfile())
+const account = useAccountStore()
+const { profile } = storeToRefs(account)
+watch(() => account.connected, () => account.load(), { immediate: true })
 // Switch account offers the accounts this device was signed in to.
 watchEffect(() => {
   if (desktop && store.account.server && store.userEmail) rememberAccount({ server: store.account.server, email: store.userEmail, name: profile.value?.name || store.account.name || '' })
