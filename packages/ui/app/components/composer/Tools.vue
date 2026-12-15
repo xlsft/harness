@@ -36,7 +36,7 @@ const local = computed(() => !!current.value && !current.value.meta.remote)
 const LOCAL_ONLY: PaneName[] = ['simulator']
 const items = computed(() => allItems.filter(i => !current.value?.meta.unsupported.includes(FEATURE_OF[i.pane] ?? '') && (local.value || !LOCAL_ONLY.includes(i.pane))))
 const picker = useDemoRecordingPicker()
-const canRecord = computed(() => local.value && !!store.transport?.startDemoRecording && !current.value?.demoRecording?.recording)
+const canRecord = computed(() => local.value && store.canRecord && !current.value?.demoRecording?.recording)
 
 function recordDemo() {
   if (store.currentId) picker.open(store.currentId)

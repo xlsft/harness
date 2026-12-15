@@ -176,6 +176,9 @@ export const useSessionStore = defineStore('sessions', {
     defaultSessionId(state): string | undefined {
       return state.currentId || (state.sessions[MAIN_SESSION] ? MAIN_SESSION : state.order[0])
     },
+    canRecord(state): boolean {
+      return !!state.transport?.startDemoRecording
+    },
     current(state): SessionState | undefined {
       return state.sessions[state.currentId]
     },
@@ -194,6 +197,12 @@ export const useSessionStore = defineStore('sessions', {
     },
     async connect(url: string, token: string) {
       await this.init(new ConnectTransport(url, token))
+    },
+    async backgroundTool(id: string, tool: string) {
+      await this.transport?.backgroundToolCall(id, tool, 'user')
+    },
+    async listRecordingApps() {
+      return this.transport?.listDemoRecordingApps?.()
     },
     async init(transport?: SessionTransport) {
       if (this.ready) return

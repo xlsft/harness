@@ -61,7 +61,7 @@ const bashOutput = computed(() => {
 const toast = useToast()
 async function toBackground() {
   try {
-    await store.transport?.backgroundToolCall(props.sessionId, t.value.id, 'user')
+    await store.backgroundTool(props.sessionId, t.value.id)
   } catch (e) {
     toast.add({ title: tt('Could not move it to the background'), description: e instanceof Error ? e.message : String(e), color: 'error' })
   }

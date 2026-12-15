@@ -11,7 +11,7 @@ const toast = useToast()
 const canBackground = computed(() => props.tool.name === 'Bash' && props.tool.status === 'running' && !store.sessions[props.sessionId]?.meta.remote)
 async function toBackground() {
   try {
-    await store.transport?.backgroundToolCall(props.sessionId, props.tool.id, 'user')
+    await store.backgroundTool(props.sessionId, props.tool.id)
   } catch (e) {
     toast.add({ title: tt('Could not move it to the background'), description: e instanceof Error ? e.message : String(e), color: 'error' })
   }

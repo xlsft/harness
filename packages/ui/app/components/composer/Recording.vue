@@ -29,7 +29,7 @@ async function load() {
   loading.value = true
   unavailable.value = ''
   try {
-    const r = await store.transport?.listDemoRecordingApps?.()
+    const r = await store.listRecordingApps()
     apps.value = r?.apps ?? []
     unavailable.value = r ? r.unavailable : tt('Recording a demo is not available here.')
     chosen.value = new Set()
