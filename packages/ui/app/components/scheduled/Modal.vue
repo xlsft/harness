@@ -110,7 +110,7 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
 
       <div class="flex flex-col gap-1.5">
         <span class="text-strong">{{ tt('Trigger') }}</span>
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 max-sm:grid max-sm:grid-cols-1">
           <div class="min-w-0 flex-1">
             <UiSelect
               v-model="d.trigger"
@@ -155,7 +155,7 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
               v-model="state.time"
               type="time"
               size="md"
-              class="w-30 shrink-0"
+              class="w-30 shrink-0 max-sm:w-full"
               :aria-label="tt('Time')"
             />
             <UiInput
@@ -210,19 +210,18 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
         </p>
       </div>
 
-      <div class="flex items-center justify-between gap-3 border-t border-line pt-4">
-        <span class="flex flex-col gap-0.5">
-          <span class="text-strong">{{ tt('Folder') }}</span>
-          <span class="text-[11.5px] text-muted">{{ tt('Where each run works. Without one it only talks.') }}</span>
-        </span>
-        <div class="w-[240px] shrink-0">
+      <UiSettingsRow
+        :label="tt('Folder')"
+        :description="tt('Where each run works. Without one it only talks.')"
+      >
+        <div class="w-60 shrink-0 max-sm:w-full">
           <UiSelect
             v-model="d.cwd"
             :options="folders"
             :aria-label="tt('Folder')"
           />
         </div>
-      </div>
+      </UiSettingsRow>
 
       <div class="flex flex-col gap-3 border-t border-line pt-4">
         <button
@@ -240,16 +239,15 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
           />
         </button>
         <template v-if="state.advanced">
-          <div class="flex items-center justify-between gap-3">
-            <span class="text-toned">{{ tt('Permissions') }}</span>
-            <div class="w-[240px] shrink-0">
+          <UiSettingsRow :label="tt('Permissions')">
+            <div class="w-60 shrink-0 max-sm:w-full">
               <UiSelect
                 v-model="d.permissionMode"
                 :options="modes"
                 :aria-label="tt('Permissions')"
               />
             </div>
-          </div>
+          </UiSettingsRow>
           <label class="flex items-center justify-between gap-3 text-toned">
             {{ tt('Run once when back if a time was missed') }}
             <UiToggle
@@ -268,16 +266,15 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
             v-if="hosts.length > 1"
             class="flex flex-col gap-2"
           >
-            <div class="flex items-center justify-between gap-3">
-              <span class="text-toned">{{ tt('While its machine is away') }}</span>
-              <div class="w-[240px] shrink-0">
+            <UiSettingsRow :label="tt('While its machine is away')">
+              <div class="w-60 shrink-0 max-sm:w-full">
                 <UiSelect
                   v-model="d.awayHostId"
                   :options="hosts"
                   :aria-label="tt('While its machine is away')"
                 />
               </div>
-            </div>
+            </UiSettingsRow>
             <UiInput
               v-if="d.awayHostId"
               v-model="d.repositoryKey"
