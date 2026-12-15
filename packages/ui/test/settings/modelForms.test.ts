@@ -10,13 +10,15 @@ import { MockImagesApi } from '~/lib/images/mock'
 import { MockSpeechApi } from '~/lib/speech/mock'
 import { tt } from '~~/modules/locales/runtime'
 import SettingsAddRow from '~/components/settings/AddRow.vue'
+import SettingsProviderForm from '~/components/settings/provider/Form.vue'
+import UiField from '~~/modules/ui/components/form/field/Field.vue'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
 import UiSettingsSelect from '~~/modules/ui/components/layout/settings-select/SettingsSelect.vue'
 import UiSettingsToggle from '~~/modules/ui/components/layout/settings-toggle/SettingsToggle.vue'
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 
 const global = {
-  components: { SettingsAddRow, SettingsModelsImageRoles, UiButton, UiInput, UiSettingsSelect, UiSettingsToggle },
+  components: { SettingsAddRow, SettingsModelsImageRoles, SettingsProviderForm, UiButton, UiField, UiInput, UiSettingsSelect, UiSettingsToggle },
   mocks: { tt },
   stubs: {
     UiSettingsSection: { template: '<section><slot /></section>' },
@@ -131,12 +133,16 @@ it('refreshes local providers once after a custom endpoint is added', async () =
   const list = vi.fn(async () => ({ providers: [], disabledByPolicy: false }))
   vi.stubGlobal('useModelsStore', () => ({ list, add }))
   const form = await open(mount(Local, { global }), 'Add')
+  expect(form.get('button[type=submit]').attributes('disabled')).toBeDefined()
+  expect(form.find('ui-toggle-stub').exists()).toBe(false)
+  await form.get('input[aria-label="Name"]').setValue(' Home ')
+  await form.get('input[aria-label="API key"]').setValue(' secret ')
   await form.get('input[aria-label="Base URL"]').setValue('http://localhost:8000')
   await form.trigger('submit')
   await form.trigger('submit')
   pending.resolve(undefined)
   await flushPromises()
-  expect(add).toHaveBeenCalledOnce()
+  expect(add).toHaveBeenCalledExactlyOnceWith({ kind: 'custom', name: 'Home', baseUrl: 'http://localhost:8000', apiKey: 'secret' })
   expect(list.mock.calls).toEqual([[{ refresh: false }], [{ refresh: true }]])
 })
 

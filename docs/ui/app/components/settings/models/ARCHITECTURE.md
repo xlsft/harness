@@ -91,3 +91,5 @@ Classifier and search settings retire pending reads when a newer read or optimis
 ## Default models
 
 [Slots](../../../../../../packages/ui/app/components/settings/models/Slots.vue) loads the selected models, server defaults and edit access together. An edit replaces one role in a copy of the full selection, preserving the hidden plan role. The submission lock spans the write and model catalog refresh. A failure restores the prior selection and releases the lock for retry. [Slot tests](../../../../../../packages/ui/test/settings/modelSlots.test.ts) cover duplicate events, failed writes and read-only access.
+
+Local and Custom use UiField for endpoint inputs and SettingsProviderForm for cancellation, readiness and pending submissions. Local keeps credentials on the device and refreshes after a successful add. Custom validates extra headers and emits provider drafts or patches.

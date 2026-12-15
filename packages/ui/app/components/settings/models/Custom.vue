@@ -94,53 +94,41 @@ function submit() {
           :options="protocols.map(t => ({ value: t.id, label: t.label }))"
         />
       </label>
-      <label class="flex flex-col gap-1 text-[11.5px] text-muted">
-        {{ tt('Name') }}
-        <UiInput
-          v-model="form.name"
-          required
-          placeholder="e.g. Team gateway"
-          size="regular"
-          class="w-full bg-default"
-        />
-      </label>
-      <label class="col-span-2 flex flex-col gap-1 text-[11.5px] text-muted max-sm:col-span-1">
-        {{ group === 'classifier' ? tt('Endpoint URL') : tt('Base URL') }}
-        <UiInput
-          v-model="form.baseUrl"
-          type="url"
-          required
-          :placeholder="protocol?.baseUrlHint ?? 'https://api.example.com/v1'"
-          size="regular"
-          class="w-full bg-default"
-        />
-      </label>
-      <label class="col-span-2 flex flex-col gap-1 text-[11.5px] text-muted max-sm:col-span-1">
-        {{ group === 'classifier' ? tt('API key or bearer token') : tt('API key') }}
-        <UiInput
-          v-model="form.apiKey"
-          type="password"
-          autocomplete="off"
-          :disabled="form.clearKey"
-          :placeholder="provider?.keySet ? tt('Set ({0}); leave empty to keep it', [provider.keyHint]) : tt('Optional; stored encrypted, never shown again')"
-          size="regular"
-          class="w-full bg-default"
-        />
-      </label>
-      <label class="col-span-2 flex flex-col gap-1 text-[11.5px] text-muted max-sm:col-span-1">
-        {{ tt('Extra headers') }}
-        <textarea
-          v-model="form.headers"
-          rows="2"
-          :placeholder="provider?.headerNames.length ? tt('Set: {0}. Type new ones to replace them', [provider.headerNames.join(', ')]) : tt('One per line, e.g. X-Team: core')"
-          class="w-full resize-y border border-accented bg-default px-2 py-1.5 font-mono text-[12px] text-strong outline-none focus:border-accent"
-        />
-        <span
-          v-if="headerError"
-          role="alert"
-          class="text-bad"
-        >{{ headerError }}</span>
-      </label>
+      <UiField
+        v-model="form.name"
+        :label="tt('Name')"
+        required
+        placeholder="e.g. Team gateway"
+      />
+    </div>
+    <UiField
+      v-model="form.baseUrl"
+      :label="group === 'classifier' ? tt('Endpoint URL') : tt('Base URL')"
+      type="url"
+      required
+      :placeholder="protocol?.baseUrlHint ?? 'https://api.example.com/v1'"
+    />
+    <UiField
+      v-model="form.apiKey"
+      :label="group === 'classifier' ? tt('API key or bearer token') : tt('API key')"
+      type="password"
+      autocomplete="off"
+      :disabled="form.clearKey"
+      :placeholder="provider?.keySet ? tt('Set ({0}); leave empty to keep it', [provider.keyHint]) : tt('Optional; stored encrypted, never shown again')"
+    />
+    <div class="flex flex-col gap-1">
+      <UiField
+        v-model="form.headers"
+        :label="tt('Extra headers')"
+        multiline
+        rows="2"
+        :placeholder="provider?.headerNames.length ? tt('Set: {0}. Type new ones to replace them', [provider.headerNames.join(', ')]) : tt('One per line, e.g. X-Team: core')"
+      />
+      <span
+        v-if="headerError"
+        role="alert"
+        class="text-xs text-bad"
+      >{{ headerError }}</span>
     </div>
     <template #scope>
       <label

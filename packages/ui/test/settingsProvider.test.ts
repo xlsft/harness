@@ -12,12 +12,13 @@ import type { PresetView, ProviderView } from '~/lib/providers/types'
 import { tt } from '~~/modules/locales/runtime'
 import SettingsAddRow from '~/components/settings/AddRow.vue'
 import UiButton from '../modules/ui/components/element/button/Button.vue'
+import UiField from '../modules/ui/components/form/field/Field.vue'
 import UiInput from '../modules/ui/components/form/input/Input.vue'
 import UiToggle from '../modules/ui/components/form/toggle/Toggle.vue'
 
 const global = {
   mocks: { tt },
-  components: { SettingsAddRow, SettingsProviderField, SettingsProviderForm, UiButton, UiInput, UiToggle },
+  components: { SettingsAddRow, SettingsProviderField, SettingsProviderForm, UiButton, UiField, UiInput, UiToggle },
   stubs: { UiSelect: true, AppExternalLink: true, UiIcon: true }
 }
 const preset: PresetView = {
@@ -155,5 +156,14 @@ describe('provider settings forms', () => {
     await wrapper.get('input[type=url]').setValue('https://example.org')
     await wrapper.get('form').trigger('submit')
     expect(wrapper.emitted('create')?.[0]?.[0]).toMatchObject({ scope: 'personal', type: 'demo', name: 'Test', baseUrl: 'https://example.org' })
+    const headers = wrapper.get('textarea[aria-label="Extra headers"]')
+    await headers.setValue('invalid')
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.emitted('create')).toHaveLength(1)
+    expect(wrapper.get('[role=alert]').text()).toContain('invalid')
+    await headers.setValue('X-Team: core')
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.emitted('create')?.[1]?.[0]).toMatchObject({ headers: { 'X-Team': 'core' } })
+    expect(wrapper.find('[role=alert]').exists()).toBe(false)
   })
 })

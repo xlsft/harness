@@ -250,54 +250,44 @@ function details(m: LocalModel) {
         :action="tt('Add')"
         dim
       >
-        <form
-          class="flex flex-col gap-2 border-t border-default px-3 py-2.5 pl-[52px]"
-          @submit.prevent="add"
+        <SettingsProviderForm
+          :shared="false"
+          :can-share="false"
+          :busy="pending"
+          :ready="/^https?:\/\/.+/.test(draft.baseUrl.trim())"
+          :action="tt('Add')"
+          :aria-label="tt('Custom endpoint')"
+          class="pl-[52px]"
+          @submit="add"
+          @cancel="adding = false"
         >
           <div class="flex gap-2 max-sm:flex-col">
-            <UiInput
-              v-model="draft.name"
-              :placeholder="tt('Name')"
-              :aria-label="tt('Name')"
-              size="regular"
-              class="min-w-0 bg-default w-[160px] max-sm:w-full"
-            />
-            <UiInput
+            <div class="w-40 max-sm:w-full">
+              <UiField
+                v-model="draft.name"
+                compact
+                :label="tt('Name')"
+                :placeholder="tt('Name')"
+              />
+            </div>
+            <UiField
               v-model="draft.baseUrl"
+              compact
+              :label="tt('Base URL')"
               placeholder="http://192.168.1.10:8000/v1"
-              :aria-label="tt('Base URL')"
               autocapitalize="off"
               spellcheck="false"
-              size="regular"
-              class="min-w-0 bg-default flex-1"
             />
           </div>
-          <UiInput
+          <UiField
             v-model="draft.apiKey"
+            compact
+            :label="tt('API key')"
             type="password"
             autocomplete="off"
             :placeholder="tt('API key (optional, kept on this computer)')"
-            :aria-label="tt('API key')"
-            size="regular"
-            class="min-w-0 bg-default"
           />
-          <div class="flex justify-end gap-2">
-            <UiButton
-              size="md"
-              @click="adding = false"
-            >
-              {{ tt('Cancel') }}
-            </UiButton>
-            <UiButton
-              size="md"
-              variant="primary"
-              type="submit"
-              :disabled="pending || !/^https?:\/\/.+/.test(draft.baseUrl.trim())"
-            >
-              {{ tt('Add') }}
-            </UiButton>
-          </div>
-        </form>
+        </SettingsProviderForm>
       </SettingsAddRow>
 
       <p
