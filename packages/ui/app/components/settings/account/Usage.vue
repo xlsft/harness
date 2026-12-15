@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { onScopeDispose } from 'vue'
+import { createSharedRead } from '~/lib/sharedRead'
 import { tokens, money, cost } from '~/lib/usage/format'
 import { errorText } from '~/lib/error'
 
@@ -13,11 +15,13 @@ const accountStore = useAccountStore()
 const usageStore = useUsageStore()
 const access = useAccess()
 
+const USER_DIRECTORY_DAYS = '90'
+const DAY_MS = 86_400_000
 const RANGES = [
   { value: '1', label: tt('Last 24 hours') },
   { value: '7', label: tt('Last 7 days') },
   { value: '30', label: tt('Last 30 days') },
-  { value: '90', label: tt('Last 90 days') }
+  { value: USER_DIRECTORY_DAYS, label: tt('Last 90 days') }
 ]
 const range = ref('30')
 
@@ -26,18 +30,31 @@ const isAdmin = ref(false)
 const scope = ref('me')
 const report = ref<UsageReport | null>(null)
 const users = ref<AdminUsageReport['users']>([])
-const knownUsers = ref<AdminUsageReport['users']>([])
+const knownUsers = ref<AdminUsageReport['users']>()
 const loading = ref(false)
 const error = ref('')
 
 const exporting = ref(false)
+
+function resolveStart(days: string) {
+  return new Date(Date.now() - Number(days) * DAY_MS).toISOString()
+}
+
+const directory = createSharedRead(() => usageStore.getUsage({ from: resolveStart(USER_DIRECTORY_DAYS) }))
+
+async function readReport(selected: string, days: string): Promise<AdminUsageReport> {
+  if (selected === 'all' && days === USER_DIRECTORY_DAYS) return directory.read()
+  const input = { from: resolveStart(days) }
+  if (selected === 'me') return { report: await usageStore.getMyUsage(input), users: [] }
+  return usageStore.getUsage(input, selected === 'all' ? undefined : selected)
+}
 
 /** The records behind this view. Someone else's records on their personal providers come without model or cost. */
 async function exportCsv() {
   if (!enterpriseStore.connected) return
   exporting.value = true
   try {
-    const from = new Date(Date.now() - Number(range.value) * 86400_000).toISOString()
+    const from = resolveStart(range.value)
     const userId = scope.value === 'all' ? undefined : scope.value === 'me' ? await myId() : scope.value
     const r = await enterpriseStore.exportUsage({ from, userId })
     downloadCsv('harness-usage.csv', r.csv)
@@ -59,17 +76,19 @@ async function myId() {
 }
 
 let revision = 0
+let disposed = false
+onScopeDispose(() => {
+  disposed = true
+  revision++
+})
 
 async function load() {
   const current = ++revision
   if (!enterpriseStore.connected) return
   loading.value = true
   const selected = scope.value
-  const input = { from: new Date(Date.now() - Number(range.value) * 86400_000).toISOString() }
   try {
-    const result = selected === 'me'
-      ? { report: await usageStore.getMyUsage(input), users: [] }
-      : await usageStore.getUsage(input, selected === 'all' ? undefined : selected)
+    const result = await readReport(selected, range.value)
     if (current !== revision) return
     report.value = result.report
     users.value = result.users
@@ -89,11 +108,13 @@ onMounted(async () => {
   } catch {
     isAdmin.value = false
   }
+  if (disposed) return
   await load()
   // Users to pick from: everyone with usage in the last 90 days.
-  if (isAdmin.value && enterpriseStore.connected) {
+  if (!disposed && isAdmin.value && enterpriseStore.connected && !knownUsers.value) {
     try {
-      knownUsers.value = (await usageStore.getUsage({ from: new Date(Date.now() - 90 * 86400_000).toISOString() })).users
+      const result = await directory.read()
+      if (!disposed) knownUsers.value ??= result.users
     } catch { /* the picker keeps Me / Everyone */ }
   }
 })
@@ -102,7 +123,7 @@ watch([range, scope], load)
 const scopes = computed(() => [
   { value: 'me', label: tt('Only me') },
   { value: 'all', label: tt('Everyone') },
-  ...knownUsers.value.map(u => ({ value: u.userId, label: u.name || u.username || u.email, hint: u.username ? `@${u.username}` : undefined, group: 'Users' }))
+  ...(knownUsers.value ?? []).map(u => ({ value: u.userId, label: u.name || u.username || u.email, hint: u.username ? `@${u.username}` : undefined, group: 'Users' }))
 ])
 
 const anyCost = computed(() => !!report.value && report.value.totals.unpricedTokens < report.value.totals.totalTokens)

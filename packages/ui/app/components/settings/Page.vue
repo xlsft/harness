@@ -101,7 +101,10 @@ watch(() => connection.version, async (version) => {
     <div class="min-w-0 flex-1 overflow-y-auto px-(--set-gutter) pt-5 pb-8 [--set-gutter:28px] max-sm:[--set-gutter:16px]">
       <SettingsAppearanceFrame v-if="section === 'appearance'" />
 
-      <SettingsAccountUsage v-else-if="section === 'usage'" />
+      <SettingsAccountUsage
+        v-else-if="section === 'usage'"
+        :key="connection.version"
+      />
 
       <SettingsSessionsSandbox v-else-if="section === 'sandbox'" />
 
