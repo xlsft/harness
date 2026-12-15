@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
 import { useFileActions } from '~/composables/useFileActions'
+import { useFileNavigation } from '~/composables/useFileNavigation'
 import { useFileWorkspace } from '~/composables/useFileWorkspace'
 import { useEnvironmentStore } from '~/stores/environment.store'
 import { useConnectionStore } from '~/stores/connection.store'
 import { Virtualizer } from 'virtua/vue'
 import type { SessionState } from '~/lib/session/types'
-import {
-  absolutePath, baseName, relativePath, showTargetFile, type TreeRow
-} from '~/lib/files/tree'
+import { baseName, relativePath } from '~/lib/files/tree'
 import { pickFolder } from '~~/modules/platform/desktop'
 
 const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
@@ -18,14 +17,18 @@ const connection = useConnectionStore()
 const toast = useToast()
 const { show, target: showTarget } = useShow()
 const workspace = useFileWorkspace(() => props.session)
+const cwd = () => props.session.meta.cwd
 const {
   menu, open: menuOpen, actions, desktop, openWithDefaultApp, openRow, openTab, copyPath, run
-} = useFileActions(workspace, () => props.session.meta.cwd, show)
+} = useFileActions(workspace, cwd, show)
 
 const {
   sid, remote, settings, vs, roots, rootsError, rows, reading, readErrors, selectedContent,
-  query, searching, hits, loadRoots, refresh, expand, toggle, reveal, openFile, selectTab, closeTab
+  query, searching, hits, loadRoots, refresh, toggle, selectTab, closeTab
 } = workspace
+
+const treeRef = useTemplateRef<{ reveal: (path: string) => void }>('treeRef')
+const { highlight, openHit, openRow: onTreeOpen } = useFileNavigation(workspace, cwd, showTarget, treeRef)
 
 function message(e: unknown) {
   return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
@@ -50,26 +53,6 @@ async function folderChosen(path: string | null) {
   }
 }
 
-// --- Tree ---
-const treeRef = ref<{ reveal: (path: string) => void } | null>(null)
-
-async function revealInTree(path: string) {
-  if (await reveal(path)) treeRef.value?.reveal(path)
-}
-
-// --- Tabs ---
-// Lines Show asked for, per file, and a counter to scroll to them again.
-const shownLines = ref<Record<string, { start: number, end: number }>>({})
-const scrollRequest = ref(0)
-
-function onTreeOpen(r: TreeRow, pin: boolean) {
-  if (r.deleted) {
-    toast.add({ title: `${r.name} was deleted`, description: tt('Open it in the diff to see what it had.'), color: 'neutral' })
-    return
-  }
-  openFile(r.path, pin)
-}
-
 const source = computed({
   get: () => !!vs.value.source[vs.value.selected],
   set: (v: boolean) => {
@@ -85,51 +68,6 @@ const canToggleSource = computed(() => {
 // The breadcrumb: the root's name, then the path inside it.
 const crumbs = computed(() => vs.value.selected ? relativePath(vs.value.selected, roots.value).split('/') : [])
 
-// --- Opening from elsewhere ---
-function cwd() {
-  return roots.value[0]?.path ?? props.session.meta.cwd
-}
-
-// Show: open the file (kept, not a preview), then scroll to its lines, highlighted.
-watch(showTarget, (t) => {
-  if (t?.kind !== 'file' || remote.value) return
-  showTarget.value = null
-  const { path, lines } = showTargetFile(t, cwd())
-  if (lines) shownLines.value = { ...shownLines.value, [path]: lines }
-  else {
-    const { [path]: _l, ...rest } = shownLines.value
-    shownLines.value = rest
-  }
-  openFile(path, true)
-  scrollRequest.value++
-  void revealInTree(path)
-}, { immediate: true })
-
-// "Open file" from other panes (diff).
-const filesOpen = useState<string>('files-open-path', () => '')
-watch(filesOpen, (p) => {
-  if (!p || remote.value) return
-  filesOpen.value = ''
-  const path = absolutePath(p, cwd())
-  openFile(path, true)
-  void revealInTree(path)
-}, { immediate: true })
-// The roots arrive after a request that came in first: reveal it then.
-watch(roots, () => vs.value.selected && void revealInTree(vs.value.selected))
-
-async function openHit(hit: { path: string, dir: boolean }) {
-  query.value = ''
-  if (hit.dir) {
-    await revealInTree(hit.path)
-    expand(hit.path)
-    treeRef.value?.reveal(hit.path)
-    return
-  }
-  openFile(hit.path, true)
-  await revealInTree(hit.path)
-}
-
-// --- Settings menu ---
 const settingsOpen = ref(false)
 const TAB_SIZES = [2, 4, 8]
 
@@ -295,8 +233,8 @@ const workspaceTabs = computed(() => vs.value.tabs.map(item => ({
           :error="readErrors[vs.selected] ?? ''"
           :wrap="settings.wrap"
           :tab-size="settings.tabSize"
-          :lines="shownLines[vs.selected] ?? null"
-          :scroll-request="scrollRequest"
+          :lines="highlight.lines"
+          :scroll-request="highlight.scroll"
           :desktop="desktop"
           @copy-path="copyPath(vs.selected)"
           @open-app="openWithDefaultApp(vs.selected)"
