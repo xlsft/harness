@@ -3,7 +3,7 @@
 // browser; this screen shows the code to confirm and waits. The last server is remembered, unless the machine's
 // administrator set one (serverUrl, deploy/mdm): then that one is the only choice.
 import { cancelLogin, login, machineConfig, openExternal, type LoginEvent } from '~~/modules/platform/desktop'
-import { LAST_SERVER, takeAutoSignIn } from '~/lib/account/recent'
+import { signInServer, takeAutoSignIn } from '~/lib/account/recent'
 
 const props = defineProps<{ error?: string }>()
 const emit = defineEmits<{ signedIn: [] }>()
@@ -29,11 +29,7 @@ watch(() => props.error, (v) => {
 let stop: (() => void) | undefined
 
 onMounted(async () => {
-  try {
-    server.value = localStorage.getItem(LAST_SERVER) || 'http://localhost:3737'
-  } catch {
-    server.value = 'http://localhost:3737'
-  }
+  server.value = signInServer.read()
   try {
     const machine = await machineConfig()
     if (machine.serverUrl) {
@@ -54,11 +50,7 @@ async function start() {
   busy.value = true
   error.value = ''
   code.value = null
-  try {
-    localStorage.setItem(LAST_SERVER, url)
-  } catch {
-    // Not remembered.
-  }
+  signInServer.remember(url)
   try {
     stop?.()
     stop = await login(url, (e: LoginEvent) => {

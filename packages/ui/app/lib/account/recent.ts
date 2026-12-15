@@ -1,17 +1,46 @@
-// Accounts this window has been signed in to (desktop): server, email and name, for the accounts in the account menu. Kept in local storage
-// of this device only; no tokens. The sign-in screen reads LAST_SERVER, and starts at once when AUTO_SIGN_IN is set.
-
+/** Storage key for the server selected in the desktop shell. */
 export const LAST_SERVER = 'harness-server-url'
+/** Storage key for a one-time desktop login request after switching accounts. */
 export const AUTO_SIGN_IN = 'harness-sign-in-auto'
+const SERVER_FALLBACK = 'http://localhost:3737'
 const RECENT = 'harness-recent-accounts'
 const MAX = 6
 
+/** Last sign-in destination for this device. Managed machine settings take precedence. */
+export const signInServer = {
+  /** @returns The remembered server or the local default when storage is unavailable. */
+  read(): string {
+    try {
+      return localStorage.getItem(LAST_SERVER) || SERVER_FALLBACK
+    } catch {
+      // Storage can be disabled. The server field still accepts a manual address.
+      return SERVER_FALLBACK
+    }
+  },
+
+  /**
+   * @param server Address with surrounding whitespace and trailing slashes removed.
+   * @param options An account switch also accepts a bare host and requests sign-in after reload.
+   */
+  remember(server: string, options?: { autoSignIn: boolean }) {
+    const target = options?.autoSignIn && !/^https?:\/\//.test(server) ? `https://${server}` : server
+    try {
+      localStorage.setItem(LAST_SERVER, target)
+      if (options?.autoSignIn) localStorage.setItem(AUTO_SIGN_IN, '1')
+    } catch {
+      // The login flow can continue manually when the device cannot remember the selection.
+    }
+  }
+}
+
+/** Account menu identity stored on this device without login credentials. */
 export interface RecentAccount {
   server: string
   email: string
   name: string
 }
 
+/** @returns Most recently used accounts first. */
 export function recentAccounts(): RecentAccount[] {
   try {
     const v = JSON.parse(localStorage.getItem(RECENT) || '[]')
@@ -21,7 +50,7 @@ export function recentAccounts(): RecentAccount[] {
   }
 }
 
-// rememberAccount puts the signed-in account first.
+/** @param a Signed-in account to put first in the account menu. */
 export function rememberAccount(a: RecentAccount) {
   if (!a.server || !a.email) return
   try {
@@ -32,7 +61,7 @@ export function rememberAccount(a: RecentAccount) {
   }
 }
 
-// takeAutoSignIn reports whether the sign-in screen should start on its own, once.
+/** @returns Whether to start sign-in now, consuming the request once. */
 export function takeAutoSignIn(): boolean {
   try {
     const v = localStorage.getItem(AUTO_SIGN_IN) === '1'
