@@ -15,3 +15,13 @@ Run `pnpm exec vitest run test/settings/userConnections.test.ts test/settings/us
 ## Refresh the role directory
 
 [Roles](../../../../../../packages/ui/app/components/settings/users/Roles.vue) serializes save and remove with [useFormSubmission](../../../../../../packages/ui/app/composables/forms/useFormSubmission.ts). After a mutation [useRoles](../../../../../../packages/ui/app/composables/users/useRoles.ts) asks the [access store](../../../../../../packages/ui/app/stores/access.store.ts) for one fresh read. The editor gets the server's exact rows or an error. Pickers reuse this read and retain built-in options if the directory is empty or unavailable. A response from before the mutation cannot replace its result. Run `pnpm exec vitest run test/access.store.test.ts test/settings/roleEditor.test.ts`.
+
+## Expand an account, group or role
+
+[UiDisclosureRow](../../../../../../packages/ui/modules/ui/components/layout/disclosure-row/DisclosureRow.vue) renders a native button, the expansion indicator and the details only while expanded. Put noninteractive labels in the summary slot and editor controls in the default slot. Each list owns one open ID and decides how to handle a toggle.
+
+- [Frame](../../../../../../packages/ui/app/components/settings/users/Frame.vue) clears the password draft and pending confirmation on every toggle. Closing a row disposes its connections reader.
+- [Groups](../../../../../../packages/ui/app/components/settings/users/Groups.vue) selects a group independently of the account above it.
+- [Roles](../../../../../../packages/ui/app/components/settings/users/Roles.vue) copies permissions before editing. Collapsing the temporary new role removes it from the list.
+
+Run `pnpm exec vitest run modules/ui/components/layout/disclosure-row test/settings/userServer.test.ts test/settings/roleEditor.test.ts`.

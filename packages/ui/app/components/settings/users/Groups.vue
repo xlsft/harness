@@ -163,75 +163,61 @@ const memberNames = (g: GroupView) => g.memberIds.map(id => props.users.find(u =
       v-if="groups.length"
       class="overflow-hidden border border-default"
     >
-      <div
+      <UiDisclosureRow
         v-for="g in groups"
         :key="g.id"
-        class="flex flex-col border-b border-default last:border-b-0"
+        :expanded="open === g.id"
+        @toggle="open = open === g.id ? '' : g.id"
       >
-        <button
-          type="button"
-          class="flex items-center gap-2 rounded-none px-3 py-2 text-left text-[12.5px] hover:bg-hover"
-          :aria-expanded="open === g.id"
-          @click="open = open === g.id ? '' : g.id"
-        >
+        <template #summary>
           <span class="min-w-0 flex-1 truncate text-strong">{{ g.name }}</span>
           <span
             v-if="SOURCE[g.source]"
             class="border border-default px-1 text-[10.5px] text-muted"
           >{{ SOURCE[g.source] }}</span>
           <span class="text-[11.5px] text-dimmed">{{ g.memberIds.length }} {{ g.memberIds.length === 1 ? 'member' : 'members' }}</span>
-          <UiIcon
-            :name="open === g.id ? 'up' : 'down'"
-            :size="12"
-            class="text-muted"
-          />
-        </button>
+        </template>
+        <SettingsUsersQuota
+          :limits="quotas.groups[g.id] ?? {}"
+          :name="g.name"
+          :readonly="!canQuotas"
+          @save="saveGroup(g, $event)"
+        />
         <div
-          v-if="open === g.id"
-          class="flex flex-col gap-3 border-t border-default px-3 py-3 text-[12px]"
+          v-if="g.source === 'local' && canGroups"
+          class="flex flex-col gap-1"
         >
-          <SettingsUsersQuota
-            :limits="quotas.groups[g.id] ?? {}"
-            :name="g.name"
-            :readonly="!canQuotas"
-            @save="saveGroup(g, $event)"
-          />
-          <div
-            v-if="g.source === 'local' && canGroups"
-            class="flex flex-col gap-1"
+          <span class="text-[11.5px] text-muted">{{ tt('Members') }}</span>
+          <label
+            v-for="u in users"
+            :key="u.id"
+            class="flex items-center gap-2 text-[12px] text-toned"
           >
-            <span class="text-[11.5px] text-muted">{{ tt('Members') }}</span>
-            <label
-              v-for="u in users"
-              :key="u.id"
-              class="flex items-center gap-2 text-[12px] text-toned"
-            >
-              <input
-                type="checkbox"
-                :checked="g.memberIds.includes(u.id)"
-                @change="toggleMember(g, u.id)"
-              >{{ u.name }} <span class="text-dimmed">{{ u.email }}</span>
-            </label>
-          </div>
-          <p
-            v-else
-            class="m-0 text-[11.5px] text-muted"
-          >
-            {{ memberNames(g).join(', ') || tt('No members.') }}<template v-if="g.source !== 'local'">
-              {{ tt('Membership comes from {0}.', [SOURCE[g.source] ?? g.source]) }}
-            </template>
-          </p>
-          <div v-if="g.source === 'local' && canGroups">
-            <UiButton
-              size="xs"
-              tone="danger"
-              @click="remove(g)"
-            >
-              {{ confirming === g.id ? tt('Confirm delete {0}', [g.name]) : tt('Delete group') }}
-            </UiButton>
-          </div>
+            <input
+              type="checkbox"
+              :checked="g.memberIds.includes(u.id)"
+              @change="toggleMember(g, u.id)"
+            >{{ u.name }} <span class="text-dimmed">{{ u.email }}</span>
+          </label>
         </div>
-      </div>
+        <p
+          v-else
+          class="m-0 text-[11.5px] text-muted"
+        >
+          {{ memberNames(g).join(', ') || tt('No members.') }}<template v-if="g.source !== 'local'">
+            {{ tt('Membership comes from {0}.', [SOURCE[g.source] ?? g.source]) }}
+          </template>
+        </p>
+        <div v-if="g.source === 'local' && canGroups">
+          <UiButton
+            size="xs"
+            tone="danger"
+            @click="remove(g)"
+          >
+            {{ confirming === g.id ? tt('Confirm delete {0}', [g.name]) : tt('Delete group') }}
+          </UiButton>
+        </div>
+      </UiDisclosureRow>
     </div>
     <p
       v-else

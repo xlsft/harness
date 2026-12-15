@@ -286,17 +286,14 @@ async function exportUsage(u: UserView) {
       v-else-if="users.length"
       class="overflow-hidden border border-default"
     >
-      <div
+      <UiDisclosureRow
         v-for="u in users"
         :key="u.id"
-        class="flex flex-col border-b border-default last:border-b-0"
+        :expanded="open === u.id"
+        wrap
+        @toggle="toggle(u)"
       >
-        <button
-          type="button"
-          class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-none px-3 py-2.5 text-left text-[12.5px] hover:bg-hover"
-          :aria-expanded="open === u.id"
-          @click="toggle(u)"
-        >
+        <template #summary>
           <UiAvatar
             :src="u.image"
             :name="u.name"
@@ -332,160 +329,149 @@ async function exportUsage(u: UserView) {
             </span>
           </span>
           <span class="text-[11.5px] text-dimmed">{{ tt('signed in {0}', [ago(u.lastSignInAt)]) }}</span>
-          <UiIcon
-            :name="open === u.id ? 'up' : 'down'"
-            :size="12"
-            class="text-muted"
-          />
-        </button>
+        </template>
+        <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[11.5px]">
+          <dt class="text-muted">
+            {{ tt('Created') }}
+          </dt><dd class="m-0 text-toned">
+            {{ day(u.createdAt) }}
+          </dd>
+          <dt class="text-muted">
+            {{ tt('Last sign-in') }}
+          </dt><dd class="m-0 text-toned">
+            {{ u.lastSignInAt ? day(u.lastSignInAt) : 'never' }}
+          </dd>
+          <dt class="text-muted">
+            {{ tt('Last seen') }}
+          </dt><dd class="m-0 text-toned">
+            {{ u.lastSeenAt ? ago(u.lastSeenAt) : 'never' }}
+          </dd>
+          <dt class="text-muted">
+            {{ tt('Sign-in') }}
+          </dt><dd class="m-0 text-toned">
+            {{ SOURCE_LABEL[u.source] }}
+          </dd>
+          <template v-if="u.groups.length">
+            <dt class="text-muted">
+              {{ tt('Groups') }}
+            </dt><dd class="m-0 text-toned">
+              {{ u.groups.join(', ') }}
+            </dd>
+          </template>
+          <template v-if="u.disabled">
+            <dt class="text-muted">
+              {{ tt('Disabled') }}
+            </dt><dd class="m-0 text-bad">
+              {{ u.disabledReason || 'yes' }}
+            </dd>
+          </template>
+        </dl>
 
         <div
-          v-if="open === u.id"
-          class="flex flex-col gap-3 border-t border-default px-3 py-3 text-[12px]"
+          v-if="writable"
+          class="flex flex-wrap items-center gap-1.5"
         >
-          <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[11.5px]">
-            <dt class="text-muted">
-              {{ tt('Created') }}
-            </dt><dd class="m-0 text-toned">
-              {{ day(u.createdAt) }}
-            </dd>
-            <dt class="text-muted">
-              {{ tt('Last sign-in') }}
-            </dt><dd class="m-0 text-toned">
-              {{ u.lastSignInAt ? day(u.lastSignInAt) : 'never' }}
-            </dd>
-            <dt class="text-muted">
-              {{ tt('Last seen') }}
-            </dt><dd class="m-0 text-toned">
-              {{ u.lastSeenAt ? ago(u.lastSeenAt) : 'never' }}
-            </dd>
-            <dt class="text-muted">
-              {{ tt('Sign-in') }}
-            </dt><dd class="m-0 text-toned">
-              {{ SOURCE_LABEL[u.source] }}
-            </dd>
-            <template v-if="u.groups.length">
-              <dt class="text-muted">
-                {{ tt('Groups') }}
-              </dt><dd class="m-0 text-toned">
-                {{ u.groups.join(', ') }}
-              </dd>
-            </template>
-            <template v-if="u.disabled">
-              <dt class="text-muted">
-                {{ tt('Disabled') }}
-              </dt><dd class="m-0 text-bad">
-                {{ u.disabledReason || 'yes' }}
-              </dd>
-            </template>
-          </dl>
-
-          <div
-            v-if="writable"
-            class="flex flex-wrap items-center gap-1.5"
+          <UiSelect
+            :model-value="u.role"
+            :aria-label="tt('Role of {0}', [u.name])"
+            :title="roles.hint(u.role)"
+            :options="roleOptions"
+            class="mr-2 w-[140px]"
+            @update:model-value="$event !== u.role && setRole(u, $event as UserRole)"
+          />
+          <UiButton
+            v-if="!u.isSelf"
+            size="sm"
+            :tone="u.disabled ? 'default' : 'danger'"
+            @click="setDisabled(u)"
           >
-            <UiSelect
-              :model-value="u.role"
-              :aria-label="tt('Role of {0}', [u.name])"
-              :title="roles.hint(u.role)"
-              :options="roleOptions"
-              class="mr-2 w-[140px]"
-              @update:model-value="$event !== u.role && setRole(u, $event as UserRole)"
+            {{ u.disabled ? tt('Enable') : confirming === `disable:${u.id}` ? tt('Confirm disable') : tt('Disable') }}
+          </UiButton>
+          <UiButton
+            v-if="!u.isSelf"
+            size="sm"
+            tone="danger"
+            @click="remove(u)"
+          >
+            {{ confirming === `delete:${u.id}` ? tt('Confirm delete {0}', [u.email]) : tt('Delete') }}
+          </UiButton>
+          <UiButton
+            v-if="u.mfaEnabled"
+            size="sm"
+            @click="resetMfa(u)"
+          >
+            {{ confirming === `mfa:${u.id}` ? tt('Confirm: remove their authenticator') : tt('Reset 2FA') }}
+          </UiButton>
+        </div>
+
+        <SettingsUsersLimits
+          v-if="canReadQuotas"
+          :user-id="u.id"
+          :name="u.name"
+          :readonly="!canWriteQuotas"
+          @error="error = $event"
+        />
+        <div v-if="access.can('usage.read')">
+          <UiButton
+            size="xs"
+            @click="exportUsage(u)"
+          >
+            <UiIcon
+              name="download"
+              :size="11"
+            />{{ tt('Usage as CSV') }}
+          </UiButton>
+        </div>
+
+        <div
+          v-if="u.source === 'local' && writable"
+          class="flex flex-col gap-1.5"
+        >
+          <span class="text-[11.5px] text-muted">{{ tt('Password') }}</span>
+          <form
+            class="flex flex-wrap items-center gap-2"
+            @submit.prevent="resetPassword(u, false)"
+          >
+            <UiInput
+              v-model="newPassword"
+              type="password"
+              minlength="8"
+              autocomplete="new-password"
+              :aria-label="tt('New password for {0}', [u.name])"
+              :placeholder="tt('New password')"
+              class="w-full bg-default max-w-[220px]"
             />
             <UiButton
-              v-if="!u.isSelf"
               size="sm"
-              :tone="u.disabled ? 'default' : 'danger'"
-              @click="setDisabled(u)"
+              type="submit"
+              :disabled="newPassword.length < 8"
             >
-              {{ u.disabled ? tt('Enable') : confirming === `disable:${u.id}` ? tt('Confirm disable') : tt('Disable') }}
+              {{ tt('Set') }}
             </UiButton>
             <UiButton
-              v-if="!u.isSelf"
               size="sm"
-              tone="danger"
-              @click="remove(u)"
+              @click="resetPassword(u, true)"
             >
-              {{ confirming === `delete:${u.id}` ? tt('Confirm delete {0}', [u.email]) : tt('Delete') }}
+              {{ tt('Generate new') }}
             </UiButton>
-            <UiButton
-              v-if="u.mfaEnabled"
-              size="sm"
-              @click="resetMfa(u)"
-            >
-              {{ confirming === `mfa:${u.id}` ? tt('Confirm: remove their authenticator') : tt('Reset 2FA') }}
-            </UiButton>
-          </div>
-
-          <SettingsUsersLimits
-            v-if="canReadQuotas"
-            :user-id="u.id"
-            :name="u.name"
-            :readonly="!canWriteQuotas"
-            @error="error = $event"
-          />
-          <div v-if="access.can('usage.read')">
-            <UiButton
-              size="xs"
-              @click="exportUsage(u)"
-            >
-              <UiIcon
-                name="download"
-                :size="11"
-              />{{ tt('Usage as CSV') }}
-            </UiButton>
-          </div>
-
-          <div
-            v-if="u.source === 'local' && writable"
-            class="flex flex-col gap-1.5"
-          >
-            <span class="text-[11.5px] text-muted">{{ tt('Password') }}</span>
-            <form
-              class="flex flex-wrap items-center gap-2"
-              @submit.prevent="resetPassword(u, false)"
-            >
-              <UiInput
-                v-model="newPassword"
-                type="password"
-                minlength="8"
-                autocomplete="new-password"
-                :aria-label="tt('New password for {0}', [u.name])"
-                :placeholder="tt('New password')"
-                class="w-full bg-default max-w-[220px]"
-              />
-              <UiButton
-                size="sm"
-                type="submit"
-                :disabled="newPassword.length < 8"
-              >
-                {{ tt('Set') }}
-              </UiButton>
-              <UiButton
-                size="sm"
-                @click="resetPassword(u, true)"
-              >
-                {{ tt('Generate new') }}
-              </UiButton>
-            </form>
-          </div>
-          <p
-            v-else-if="u.source === 'ldap' || u.source === 'sso'"
-            class="m-0 text-[11.5px] text-muted"
-          >
-            {{ tt('The password is managed in {0}.', [u.source === 'ldap' ? 'the directory' : 'the identity provider']) }}
-          </p>
-
-          <SettingsUsersConnections
-            v-if="canSeeSessions"
-            :key="u.id"
-            v-model:confirming="confirming"
-            :user-id="u.id"
-            :disabled="u.disabled"
-            :writable="writable"
-          />
+          </form>
         </div>
-      </div>
+        <p
+          v-else-if="u.source === 'ldap' || u.source === 'sso'"
+          class="m-0 text-[11.5px] text-muted"
+        >
+          {{ tt('The password is managed in {0}.', [u.source === 'ldap' ? 'the directory' : 'the identity provider']) }}
+        </p>
+
+        <SettingsUsersConnections
+          v-if="canSeeSessions"
+          :key="u.id"
+          v-model:confirming="confirming"
+          :user-id="u.id"
+          :disabled="u.disabled"
+          :writable="writable"
+        />
+      </UiDisclosureRow>
     </div>
     <p
       v-else-if="!searchError"

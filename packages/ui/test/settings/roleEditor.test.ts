@@ -10,6 +10,7 @@ import { useAccessStore } from '~/stores/access.store'
 import { useEnterpriseStore } from '~/stores/enterprise.store'
 import { useSessionStore } from '~/stores/session.store'
 import { tt } from '~~/modules/locales/runtime'
+import UiDisclosureRow from '~~/modules/ui/components/layout/disclosure-row/DisclosureRow.vue'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
 import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
@@ -28,7 +29,7 @@ async function setup() {
     global: {
       plugins: [pinia],
       mocks: { tt },
-      components: { UiButton, UiNotice },
+      components: { UiDisclosureRow, UiButton, UiNotice },
       stubs: { UiSettingsSection: { template: '<section><slot /></section>' }, UiIcon: true, UiIconButton: true }
     }
   })

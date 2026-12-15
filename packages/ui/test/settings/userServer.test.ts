@@ -13,6 +13,7 @@ import { usePreferencesStore } from '~/stores/preferences.store'
 import { useSessionStore } from '~/stores/session.store'
 import { useUsersStore } from '~/stores/users.store'
 import { tt } from '~~/modules/locales/runtime'
+import UiDisclosureRow from '~~/modules/ui/components/layout/disclosure-row/DisclosureRow.vue'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
 
 enableAutoUnmount(afterEach)
@@ -40,7 +41,7 @@ function setup(transport: MockTransport) {
   })) vi.stubGlobal(name, value)
   const wrapper = mount(SettingsPage, {
     global: {
-      components: { SettingsUsersFrame },
+      components: { UiDisclosureRow, SettingsUsersFrame },
       mocks: { tt },
       stubs: {
         UiSettingsSection: { template: '<section><slot /></section>' },

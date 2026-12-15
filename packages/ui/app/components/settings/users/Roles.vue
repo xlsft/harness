@@ -130,17 +130,13 @@ const has = (r: RoleView, id: string) => r.permissions.includes(id)
       v-else
       class="overflow-hidden border border-default"
     >
-      <div
+      <UiDisclosureRow
         v-for="r in rows"
         :key="r.id"
-        class="flex flex-col border-b border-default last:border-b-0"
+        :expanded="open === r.id"
+        @toggle="r.id === 'new' ? (open = '') : edit(r)"
       >
-        <button
-          type="button"
-          class="flex items-center gap-2 rounded-none px-3 py-2 text-left text-[12.5px] hover:bg-hover"
-          :aria-expanded="open === r.id"
-          @click="r.id === 'new' ? (open = '') : edit(r)"
-        >
+        <template #summary>
           <span class="min-w-0 flex-1 truncate text-strong">{{ r.name }}</span>
           <span
             v-if="r.builtin"
@@ -150,91 +146,80 @@ const has = (r: RoleView, id: string) => r.permissions.includes(id)
             v-if="r.id !== 'new'"
             class="text-[11.5px] text-dimmed"
           >{{ tt('{0} permissions', [r.permissions.length]) }} · {{ r.memberCount }} {{ r.memberCount === 1 ? tt('member') : tt('members') }}</span>
-          <UiIcon
-            :name="open === r.id ? 'up' : 'down'"
-            :size="12"
-            class="text-muted"
-          />
-        </button>
+        </template>
+        <template v-if="r.editable && canWrite">
+          <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Name') }}
+            <input
+              v-model="draft.name"
+              :aria-label="tt('Role name')"
+              class="h-8 max-w-[320px] border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent"
+            >
+          </label>
+          <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Description') }}
+            <input
+              v-model="draft.description"
+              :aria-label="tt('Role description')"
+              class="h-8 border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent"
+            >
+          </label>
+        </template>
+        <p
+          v-else-if="r.description"
+          class="m-0 text-toned"
+        >
+          {{ r.description }}
+        </p>
 
         <div
-          v-if="open === r.id"
-          class="flex flex-col gap-3 border-t border-default px-3 py-3 text-[12px]"
+          v-for="a in areas"
+          :key="a.area"
+          class="flex flex-col gap-1"
         >
-          <template v-if="r.editable && canWrite">
-            <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Name') }}
-              <input
-                v-model="draft.name"
-                :aria-label="tt('Role name')"
-                class="h-8 max-w-[320px] border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent"
-              >
-            </label>
-            <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Description') }}
-              <input
-                v-model="draft.description"
-                :aria-label="tt('Role description')"
-                class="h-8 border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent"
-              >
-            </label>
-          </template>
-          <p
-            v-else-if="r.description"
-            class="m-0 text-toned"
+          <span class="text-[11.5px] font-semibold text-strong">{{ a.label }}</span>
+          <label
+            v-for="p in a.permissions"
+            :key="p.id"
+            class="flex items-start gap-2 text-toned"
+            :title="p.id"
           >
-            {{ r.description }}
-          </p>
-
-          <div
-            v-for="a in areas"
-            :key="a.area"
-            class="flex flex-col gap-1"
-          >
-            <span class="text-[11.5px] font-semibold text-strong">{{ a.label }}</span>
-            <label
-              v-for="p in a.permissions"
-              :key="p.id"
-              class="flex items-start gap-2 text-toned"
-              :title="p.id"
+            <input
+              type="checkbox"
+              class="mt-[3px]"
+              :checked="r.editable && canWrite ? draft.permissions.includes(p.id) : has(r, p.id)"
+              :disabled="!(r.editable && canWrite) || busy || (!grantable(p.id) && !draft.permissions.includes(p.id))"
+              @change="toggle(p.id)"
             >
-              <input
-                type="checkbox"
-                class="mt-[3px]"
-                :checked="r.editable && canWrite ? draft.permissions.includes(p.id) : has(r, p.id)"
-                :disabled="!(r.editable && canWrite) || busy || (!grantable(p.id) && !draft.permissions.includes(p.id))"
-                @change="toggle(p.id)"
-              >
-              <span>{{ p.label }}<span
-                v-if="p.description"
-                class="text-dimmed"
-              > · {{ p.description }}</span></span>
-            </label>
-          </div>
-
-          <div
-            v-if="r.editable && canWrite"
-            class="flex flex-wrap items-center gap-2"
-          >
-            <UiButton
-              size="sm"
-              variant="primary"
-              :disabled="busy || !draft.name.trim()"
-              @click="save"
-            >
-              {{ draft.id ? tt('Save') : tt('Create role') }}
-            </UiButton>
-            <span class="flex-1" />
-            <UiButton
-              v-if="draft.id"
-              size="sm"
-              tone="danger"
-              :disabled="busy"
-              @click="remove(r)"
-            >
-              {{ confirming === r.id ? (r.memberCount ? tt('Confirm: {0} members become users', [r.memberCount]) : tt('Confirm delete {0}', [r.name])) : tt('Delete role') }}
-            </UiButton>
-          </div>
+            <span>{{ p.label }}<span
+              v-if="p.description"
+              class="text-dimmed"
+            > · {{ p.description }}</span></span>
+          </label>
         </div>
-      </div>
+
+        <div
+          v-if="r.editable && canWrite"
+          class="flex flex-wrap items-center gap-2"
+        >
+          <UiButton
+            size="sm"
+            variant="primary"
+            :disabled="busy || !draft.name.trim()"
+            @click="save"
+          >
+            {{ draft.id ? tt('Save') : tt('Create role') }}
+          </UiButton>
+          <span class="flex-1" />
+          <UiButton
+            v-if="draft.id"
+            size="sm"
+            tone="danger"
+            :disabled="busy"
+            @click="remove(r)"
+          >
+            {{ confirming === r.id ? (r.memberCount ? tt('Confirm: {0} members become users', [r.memberCount]) : tt('Confirm delete {0}', [r.name])) : tt('Delete role') }}
+          </UiButton>
+        </div>
+      </UiDisclosureRow>
     </div>
   </UiSettingsSection>
 </template>
