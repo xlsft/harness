@@ -69,3 +69,10 @@ test('renders all store and kit columns without missing labels', () => {
     assert.ok(svg.includes('>' + path.split('/').at(-1).split('.')[0] + '</text>'), path)
   }
 })
+
+test('transport adapters do not import session event reduction', () => {
+  for (const [file, dependencies] of graph) {
+    if (!file.startsWith('modules/rpc/runtime/') && !file.endsWith('/connect.ts')) continue
+    assert.ok(!dependencies.has('app/lib/session/reducer.ts'), file + ' must consume the session contract directly')
+  }
+})

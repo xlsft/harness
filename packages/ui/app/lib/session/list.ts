@@ -2,7 +2,8 @@ import { MAIN_SESSION } from '~~/modules/rpc/runtime/scenario'
 import type { SessionTransport } from '~~/modules/rpc/runtime/types'
 import { getLifecycle, type SessionOwner } from './lifecycle'
 import { beginMetadataRead } from './metadata'
-import { createSessionState, sessionMeta, statusName } from './reducer'
+import { createSessionState, sessionMeta } from './reducer'
+import { statusName } from './status'
 import type { SessionState, Status } from './types'
 
 function createListState() {

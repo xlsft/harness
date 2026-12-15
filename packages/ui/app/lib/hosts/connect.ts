@@ -6,7 +6,7 @@ import { AgentService, PermissionMode, type AttemptCheck } from '~/gen/harness/a
 import { Effort } from '~/gen/harness/llm/v1/content_pb'
 import { AgentHostIsolation, AgentHostScope, AttemptState as PbAttemptState, HostsService, HostWorkLanding, HostWorkState, LocalAttemptsService, type AgentHost, type AttemptGroup, type CloudRunnerConfig, type CloudSession, type HostWork } from '~/gen/harness/relay/v1/hosts_pb'
 import { permissionModeName } from '~/lib/session/permissionMode'
-import { cloudEnvironmentName } from '~/lib/session/reducer'
+import { cloudEnvironmentName } from '~/lib/session/status'
 import type { AttemptCheckVM } from '~/lib/session/types'
 import { CLOUD_HOST, type AttemptGroupView, type AttemptState, type CloudSessionView, type HostChanges, type HostsApi, type HostView, type HostWorkView, type MoveOptions, type NewHost, type RunnerConfigView, type StartAttempts, type StartWork, type WorkLanding, type WorkState } from './types'
 

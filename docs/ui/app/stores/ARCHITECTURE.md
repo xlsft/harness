@@ -151,3 +151,5 @@ The [inbox store](../../../../packages/ui/app/stores/inbox.store.ts) buffers liv
 [Background reasons](../../../../packages/ui/app/lib/session/backgroundReason.ts) map the four triggers used by the RPC client, mock and event reducer. Replayed events without a recorded reason keep the historical agent label. The RPC client can send a request without importing the transcript reducer.
 
 [Usage limit reports](../../../../packages/ui/app/lib/session/usageLimit.ts) share wire state codes between session snapshots, live events and the mock. The mock builder uses the generated UsageLimit schema for optional fields and defaults. When auto-continue changes, the mock forwards the existing report with the updated flag. Display conversion stays outside the transport.
+
+[Session and environment status](../../../../packages/ui/app/lib/session/status.ts) translate generated states for the session list, live event reducer and cloud host views. The [dependency check](../../../../packages/ui/scripts/architecture/check.test.mjs) rejects direct imports of the reducer from RPC runtime files and Connect adapters.

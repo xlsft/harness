@@ -15,6 +15,7 @@ import { SessionProposal_State } from '~/gen/harness/agent/v1/session_links_pb'
 import { EditorReview_State } from '~/gen/harness/agent/v1/ide_pb'
 import { HookRun_Status } from '~/gen/harness/agent/v1/hooks_pb'
 import { WorktreeSetup_State, WorktreeSetupStep_Status, type WorktreeSetup } from '~/gen/harness/agent/v1/worktree_setup_pb'
+import { cloudEnvironmentName, statusName } from './status'
 import { usageLimitVM } from './usageLimit'
 import { backgroundReasonName } from './backgroundReason'
 import { permissionModeName } from './permissionMode'
@@ -28,14 +29,12 @@ import { SubagentState, SubagentStepStatus, type SubagentInfo } from '~/gen/harn
 import { WorkflowState, type WorkflowInfo } from '~/gen/harness/agent/v1/workflows_pb'
 import type { AssistantDelta, AttemptCheck, SessionEvent, SessionInfo, SessionMoved, ShowRequested, UserMessage } from '~/gen/harness/agent/v1/agent_pb'
 import {
-  CloudEnvironmentState,
   Compacted_Trigger,
   Notice_Level,
   PullRequest_State,
   RespondToPermissionRequest_Decision,
   RespondToPlanRequest_Decision,
   RewindRequest_Mode,
-  SessionStatus,
   ShowRequested_Kind,
   TaskFinished_Reason,
   Todo_Status,
@@ -44,7 +43,6 @@ import {
 import type {
   AttemptCheckVM,
   SessionMovedVM,
-  CloudEnvironmentName,
   HookItem,
   SubagentStateName,
   SubagentStep,
@@ -171,28 +169,7 @@ export { permissionModeName, permissionModePb } from './permissionMode'
 
 export { backgroundReasonName, backgroundReasonPb } from './backgroundReason'
 
-export function statusName(status: SessionStatus): Status {
-  switch (status) {
-    case SessionStatus.WORKING: return 'working'
-    case SessionStatus.NEEDS_INPUT: return 'needs_input'
-    case SessionStatus.WAITING_FOR_CONNECTION: return 'waiting_for_connection'
-    case SessionStatus.ERROR: return 'error'
-    default: return 'idle'
-  }
-}
-
-const CLOUD: Record<number, CloudEnvironmentName> = {
-  [CloudEnvironmentState.STARTING]: 'starting',
-  [CloudEnvironmentState.RUNNING]: 'running',
-  [CloudEnvironmentState.IDLE]: 'idle',
-  [CloudEnvironmentState.REMOVED]: 'removed',
-  [CloudEnvironmentState.FAILED]: 'failed',
-  [CloudEnvironmentState.ENDED]: 'ended'
-}
-
-export function cloudEnvironmentName(state: CloudEnvironmentState): CloudEnvironmentName {
-  return CLOUD[state] ?? ''
-}
+export { cloudEnvironmentName, statusName } from './status'
 
 export function sessionMeta(info: SessionInfo): SessionMeta {
   const pr = info.pullRequest
