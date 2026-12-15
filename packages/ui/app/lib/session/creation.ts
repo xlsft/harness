@@ -1,9 +1,10 @@
 import type { NewSessionOptions, SessionTransport } from '~~/modules/rpc/runtime/types'
+import { getLifecycle, type SessionOwner } from './lifecycle'
 import { sessionOptions } from './options'
 import { createSessionState, sessionMeta } from './reducer'
 import type { EffortName, PermissionModeName, SessionState } from './types'
 
-type CreationOwner = {
+type CreationOwner = SessionOwner & {
   transport: Pick<SessionTransport, 'createSession'> | null
   sessions: Record<string, SessionState>
   order: string[]
@@ -19,8 +20,12 @@ type SessionChoice = Pick<NewSessionOptions, 'cwd' | 'model' | 'worktree' | 'eng
 }
 
 async function createAndOpen(owner: CreationOwner, request: NewSessionOptions, local: { effort?: EffortName, draft?: string }) {
-  if (!owner.transport) throw new Error('not connected')
-  const info = await owner.transport.createSession(request)
+  const transport = owner.transport
+  const lifecycle = getLifecycle(owner)
+  if (!transport || lifecycle.disposed) throw new Error('not connected')
+  const info = await transport.createSession(request)
+  // Returning the old ID would let the caller send its first message on a different client.
+  if (lifecycle.disposed || owner.transport !== transport) throw new Error('not connected')
   const { id } = info
   if (local.effort) owner.effort[id] = local.effort
   owner.sessions[id] = createSessionState(id, sessionMeta(info))

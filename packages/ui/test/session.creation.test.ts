@@ -68,3 +68,22 @@ it('does not publish a rejected fork or send an empty checkpoint', async () => {
   expect(store.sessions.child).toBeUndefined()
   store.$dispose()
 })
+
+it.each(['replace', 'dispose'])('does not return an obsolete session ID after client %s', async (action) => {
+  const { store, create } = setup()
+  const pending = Promise.withResolvers<ReturnType<typeof sessionInfo>>()
+  create.mockReturnValueOnce(pending.promise)
+  const opening = action === 'replace'
+    ? store.createSession({ cwd: '/project', effort: 'high' })
+    : store.fork('parent', { draft: 'edit this' })
+  if (action === 'replace') store.transport = new MockTransport({ tick: 0 })
+  else store.$dispose()
+  pending.resolve(sessionInfo({ id: 'obsolete' }))
+  await expect(opening).rejects.toThrow('not connected')
+  expect(store.order).toEqual(['parent'])
+  expect(store.sessions.obsolete).toBeUndefined()
+  expect(store.effort.obsolete).toBeUndefined()
+  expect(store.drafts.obsolete).toBeUndefined()
+  expect(store.subscribe).not.toHaveBeenCalled()
+  if (action === 'replace') store.$dispose()
+})
