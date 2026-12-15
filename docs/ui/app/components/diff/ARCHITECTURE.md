@@ -17,3 +17,9 @@ Run `pnpm exec vitest run test/diffPane.test.ts test/useSessionDiff.test.ts test
 [FileHeader](../../../../../packages/ui/app/components/diff/FileHeader.vue) owns disclosure, menu visibility and viewed state. It passes an absolute path to Files and the native host, and a working-directory-relative mention to the composer. [File commands](../../../../../packages/ui/app/composables/files/useFileCommands.ts) share the attachment queue and native capabilities with [file menus](../../../../../packages/ui/app/composables/files/useFileActions.ts). The Files pane consumes the requested path through [file navigation](../../../../../packages/ui/app/composables/files/useFileNavigation.ts).
 
 Exercise browser and desktop availability, renamed files, clipboard content and attachment paths in `test/diffFileHeader.test.ts` and `test/fileActions.test.ts`.
+
+## Pull request creation
+
+[Details](../../../../../packages/ui/app/components/details/Pane.vue) supplies the session ID and opens [PullRequest](../../../../../packages/ui/app/components/diff/PullRequest.vue). [usePullRequest](../../../../../packages/ui/app/composables/review/usePullRequest.ts) requests a branch proposal from the [VCS store](../../../../../packages/ui/app/stores/vcs.store.ts) and copies title, body and base branch into the editable form. A missing provider or blank title blocks submission. Draft and monitoring choices stay local to the dialog.
+
+Creation sends a snapshot of those five fields. The client owns pushing and provider selection. Success closes the dialog and offers a notification action that delegates to the platform. Rejection preserves the edits for retry. Run `test/pullRequestForm.test.ts`, `test/pullRequest.test.ts` and `test/vcs.test.ts`.
