@@ -1,5 +1,7 @@
 # Extension details
 
+![useExtensionDetail coordinates Local skill, Discovery listing, Ready connector. Only the current selection can publish results, errors or a completed loading state.](architecture.svg)
+
 [Detail](Detail.vue) displays the selected catalog item and owns user actions. [useExtensionDetail](../../composables/extensions/useExtensionDetail.ts) owns the inspection, loading state and errors. Its identity includes the item, working directory and connection version. Any of these can invalidate the previous request.
 
 | Selection | Source |
