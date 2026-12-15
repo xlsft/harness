@@ -7,6 +7,7 @@ import Frame from '~/components/settings/policy/Frame.vue'
 import { emptyManagedPolicy, type ManagedPolicy, type ManagedPolicyState } from '~/lib/enterprise/types'
 import { tt } from '~~/modules/locales/runtime'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
+import UiField from '~~/modules/ui/components/form/field/Field.vue'
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 import UiTextarea from '~~/modules/ui/components/form/textarea/Textarea.vue'
 import UiSettingsToggle from '~~/modules/ui/components/layout/settings-toggle/SettingsToggle.vue'
@@ -18,7 +19,7 @@ import UiSettingsSection from '~~/modules/ui/components/layout/settings-section/
 enableAutoUnmount(afterEach)
 afterEach(() => vi.unstubAllGlobals())
 
-async function setup(writable = true) {
+async function setup(writable = true, initialError?: Error) {
   const policy = {
     ...emptyManagedPolicy(),
     restrictProviders: true, allowedProviders: ['existing'],
@@ -29,18 +30,20 @@ async function setup(writable = true) {
   const save = vi.fn(async (draft: ManagedPolicy): Promise<ManagedPolicyState> => ({ ...state, policy: draft }))
   vi.stubGlobal('tt', tt)
   vi.stubGlobal('computed', computed)
-  vi.stubGlobal('useAccess', () => ({ load: vi.fn(), can: (key: string) => writable || key === 'policy.read' }))
-  vi.stubGlobal('useEnterpriseStore', () => ({ getManagedPolicy: async () => state, setManagedPolicy: save }))
+  const read = vi.fn(async () => state)
+  if (initialError) read.mockRejectedValueOnce(initialError)
+  vi.stubGlobal('useAccess', () => ({ can: (key: string) => writable || key === 'policy.read' }))
+  vi.stubGlobal('useEnterpriseStore', () => ({ getManagedPolicy: read, setManagedPolicy: save }))
   vi.stubGlobal('usePreferencesStore', () => ({}))
   const wrapper = mount(Frame, {
     global: {
-      components: { UiSettingsSelect, UiSettingsSection, UiSettingsRow, UiTextarea, UiInput, UiButton, UiSettingsToggle, UiNotice, SettingsPolicyEntries },
+      components: { UiSettingsSelect, UiSettingsSection, UiSettingsRow, UiField, UiTextarea, UiInput, UiButton, UiSettingsToggle, UiNotice, SettingsPolicyEntries },
       stubs: { SettingsPolicyNotice: true, UiIcon: true, UiSelect: true, UiIconButton: true },
       mocks: { tt }
     }
   })
   await flushPromises()
-  return { wrapper, save, policy }
+  return { wrapper, save, policy, read }
 }
 
 it('normalizes one policy snapshot while preserving the draft through a refused save', async () => {
@@ -148,10 +151,35 @@ it('displays the effective policy already loaded by Settings without another pre
     props: { managed },
     global: {
       mocks: { tt }, components: { UiSettingsSelect, UiSettingsSection, UiNotice },
-      stubs: { SettingsPolicyNotice: { props: ['policy'], template: '<span>{{ policy.active }}</span>' }, UiInput: true, UiSettingsRow: true, UiSettingsToggle: true, UiSettingsSelect: true, UiSelect: true, UiButton: true, SettingsPolicyEntries: true }
+      stubs: { UiField: true, SettingsPolicyNotice: { props: ['policy'], template: '<span>{{ policy.active }}</span>' }, UiInput: true, UiSettingsRow: true, UiSettingsToggle: true, UiSettingsSelect: true, UiSelect: true, UiButton: true, SettingsPolicyEntries: true }
     }
   })
   await flushPromises()
   expect(wrapper.get('span').text()).toBe('true')
   expect(read).not.toHaveBeenCalled()
+})
+
+it('retries a failed policy read without submitting an empty policy', async () => {
+  const { wrapper, save, read } = await setup(true, new Error('[unavailable] Offline'))
+  const alert = wrapper.get('[role="alert"]')
+  expect(alert.text()).toContain('Offline')
+  expect(wrapper.find('form').exists()).toBe(false)
+  await alert.get('button').trigger('click')
+  await flushPromises()
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(save).not.toHaveBeenCalled()
+  expect(wrapper.get<HTMLTextAreaElement>('[aria-label="Allowed providers"]').element.value).toBe('existing')
+})
+
+it('round trips forced and inherited tool deferral with the other rule fields', async () => {
+  const { wrapper, save, policy } = await setup()
+  await wrapper.get('[aria-label="Deny"]').setValue(' Read \n Read ')
+  const defer = wrapper.findAllComponents(UiSettingsSelect)[0]!
+  for (const [choice, expected] of [['off', false], ['on', true], ['', null]] as const) {
+    defer.vm.$emit('update:modelValue', choice)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(save).toHaveBeenLastCalledWith({ ...policy, denyRules: ['Read'], deferBuiltinTools: expected })
+    expect(defer.props('modelValue')).toBe(choice)
+  }
 })

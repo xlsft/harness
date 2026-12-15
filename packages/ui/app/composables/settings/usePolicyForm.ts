@@ -16,6 +16,7 @@ function createDraft(policy: ManagedPolicy) {
   return {
     ...policy,
     ...lists,
+    deferBuiltinTools: policy.deferBuiltinTools === null ? '' : policy.deferBuiltinTools ? 'on' : 'off',
     cloudMaxSessionsPerUser: String(policy.cloudMaxSessionsPerUser),
     cloudMaxSessionsPerGroup: String(policy.cloudMaxSessionsPerGroup)
   }
@@ -23,6 +24,17 @@ function createDraft(policy: ManagedPolicy) {
 
 function resolveLimit(value: string) {
   return Math.max(0, Math.round(Number(value) || 0))
+}
+
+function createRequest(draft: Draft): ManagedPolicy {
+  const lists = Object.fromEntries(POLICY_LISTS.map(key => [key, lines(draft[key])])) as Pick<ManagedPolicy, ListField>
+  return {
+    ...draft,
+    ...lists,
+    deferBuiltinTools: draft.deferBuiltinTools === '' ? null : draft.deferBuiltinTools === 'on',
+    cloudMaxSessionsPerUser: resolveLimit(draft.cloudMaxSessionsPerUser),
+    cloudMaxSessionsPerGroup: resolveLimit(draft.cloudMaxSessionsPerGroup)
+  }
 }
 
 /**
@@ -53,19 +65,16 @@ export function usePolicyForm() {
     if (!choices.value || !writable.value) return
     saved.value = false
     const draft = { ...policy.value }
-    const lists = Object.fromEntries(POLICY_LISTS.map(key => [key, lines(draft[key])])) as Pick<ManagedPolicy, ListField>
-    show(await enterprise.setManagedPolicy({
-      ...draft,
-      ...lists,
-      cloudMaxSessionsPerUser: resolveLimit(draft.cloudMaxSessionsPerUser),
-      cloudMaxSessionsPerGroup: resolveLimit(draft.cloudMaxSessionsPerGroup)
-    }), draft)
+    show(await enterprise.setManagedPolicy(createRequest(draft)), draft)
   })
 
-  onMounted(() => run(async () => {
-    await access.load()
-    if (access.can('policy.read')) show(await enterprise.getManagedPolicy())
-  }))
+  // Settings resolves access before this section can open. Other readers see the effective policy.
+  function load() {
+    if (choices.value || !access.can('policy.read')) return
+    return run(async () => show(await enterprise.getManagedPolicy()))
+  }
 
-  return { policy, choices, writable, saved, pending, error, submit }
+  onMounted(load)
+
+  return { policy, choices, writable, saved, pending, error, load, submit }
 }

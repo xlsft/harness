@@ -4,8 +4,7 @@ import type { ManagedPolicyView } from '~~/modules/rpc/runtime/types'
 
 defineProps<{ managed?: ManagedPolicyView }>()
 
-const { policy, choices, writable, saved, pending, error, submit } = usePolicyForm()
-const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
+const { policy, choices, writable, saved, pending, error, load, submit } = usePolicyForm()
 const CLOUD_LIMITS = [
   { key: 'cloudMaxSessionsPerUser', label: tt('Per user') },
   { key: 'cloudMaxSessionsPerGroup', label: tt('Per group') }
@@ -25,10 +24,6 @@ const DEFER_CHOICES = [
   { value: 'on', label: tt('Loaded on demand') },
   { value: 'off', label: tt('Always loaded') }
 ]
-const deferChoice = computed({
-  get: () => policy.value.deferBuiltinTools === null ? '' : policy.value.deferBuiltinTools ? 'on' : 'off',
-  set: (v: string) => { policy.value.deferBuiltinTools = v === '' ? null : v === 'on' }
-})
 const RELEASE_CHANNELS = [
   { value: 'stable', label: tt('Stable') },
   { value: 'prerelease', label: tt('Prerelease') }
@@ -73,6 +68,18 @@ const RESTRICTIONS = [
       class="mb-3"
     >
       {{ error }}
+      <template
+        v-if="!choices"
+        #actions
+      >
+        <UiButton
+          size="sm"
+          :disabled="pending"
+          @click="load"
+        >
+          {{ tt('Retry') }}
+        </UiButton>
+      </template>
     </UiNotice>
 
     <form
@@ -88,18 +95,15 @@ const RESTRICTIONS = [
         {{ tt('One per line, in the settings syntax:') }} <code>Bash(rm:*)</code>, <code>Read</code>, <code>WebFetch(domain:example.com)</code>{{ tt('. Deny beats ask beats allow.') }}
       </p>
       <div class="grid grid-cols-3 gap-3 max-md:grid-cols-1">
-        <label
+        <UiField
           v-for="rule in RULES"
           :key="rule.key"
-          :class="label"
-        >
-          {{ rule.label }}
-          <UiTextarea
-            v-model="policy[rule.key]"
-            :disabled="!writable"
-            spellcheck="false"
-          />
-        </label>
+          v-model="policy[rule.key]"
+          :label="rule.label"
+          multiline
+          size="regular"
+          :disabled="!writable"
+        />
       </div>
       <UiSettingsToggle
         v-model="policy.managedRulesOnly"
@@ -189,13 +193,13 @@ const RESTRICTIONS = [
           />
         </div>
       </UiSettingsRow>
-      <label :class="label">
-        {{ tt('Hosts a cloud session may reach, one per line (example.com, *.example.com, example.com:8443). Empty: the package registries and your code hosts. Your server is always reachable.') }}
-        <UiTextarea
-          v-model="policy.cloudEgressAllow"
-          :disabled="!writable"
-        />
-      </label>
+      <UiField
+        v-model="policy.cloudEgressAllow"
+        :label="tt('Hosts a cloud session may reach, one per line (example.com, *.example.com, example.com:8443). Empty: the package registries and your code hosts. Your server is always reachable.')"
+        multiline
+        size="regular"
+        :disabled="!writable"
+      />
 
       <h3 class="m-0 mt-2 text-[12.5px] font-semibold text-strong">
         {{ tt('MCP servers') }}
@@ -278,7 +282,7 @@ const RESTRICTIONS = [
         {{ tt('Tool definitions') }}
       </h3>
       <UiSettingsSelect
-        v-model="deferChoice"
+        v-model="policy.deferBuiltinTools"
         :label="tt('Rarely used tools')"
         :description="tt('Loaded on demand: smaller, cheaper requests, and one more step the first time an agent needs such a tool. Always loaded: every tool definition in every request. Applies to sessions opened afterwards.')"
         :options="DEFER_CHOICES"
@@ -292,21 +296,16 @@ const RESTRICTIONS = [
         {{ tt('The versions of the app and harness-client people may run, as X.Y.Z. Outside them clients warn and keep working, and their updates go no further than the maximum. Empty: no bound.') }}
       </p>
       <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-        <label
+        <UiField
           v-for="bound in VERSION_BOUNDS"
           :key="bound.key"
-          :class="label"
-        >
-          {{ bound.label }}
-          <UiInput
-            v-model.trim="policy[bound.key]"
-            :disabled="!writable"
-            :placeholder="bound.placeholder"
-            spellcheck="false"
-            size="regular"
-            class="w-full bg-default font-mono"
-          />
-        </label>
+          v-model.trim="policy[bound.key]"
+          :label="bound.label"
+          :disabled="!writable"
+          :placeholder="bound.placeholder"
+          spellcheck="false"
+          class="font-mono"
+        />
       </div>
 
       <UiSettingsSelect

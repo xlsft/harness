@@ -13,3 +13,5 @@
 [Entries](../../../../../../packages/ui/app/components/settings/policy/Entries.vue) pairs a restriction switch with allowed providers, MCP servers, plugin sources or skills. The form owns the switch and text separately. Turning a restriction off hides its editor and suggestions while retaining its draft.
 
 The form snapshots its flat draft before submission. A successful response refreshes choices and normalizes only untouched fields. Values edited during the request survive for the next save. Any edit clears the saved indicator.
+
+Settings resolves access before opening the policy section. The form uses that access and serializes the initial read, retry and save. Retry fetches choices only when no draft has loaded. The tool deferral selector maps its three choices to null, true and false. UiField labels rule lists, cloud egress and version bounds. [Policy tests](../../../../../../packages/ui/test/settings/policy.test.ts) cover the round trip.
