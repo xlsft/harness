@@ -2,21 +2,16 @@
 import { errorText } from '~/lib/error'
 import { useCopyText } from '~/composables/useCopyText'
 import { useWorkingFolder } from '~/composables/useWorkingFolder'
-import { useEnvironmentStore } from '~/stores/environment.store'
-import { useConnectionStore } from '~/stores/connection.store'
+import { useSessionDestinations } from '~/composables/useSessionDestinations'
 // Session details (the right panel of Main.dc.html): environment, context, outputs, changes,
 // agents and background tasks of the current session.
 import type { SessionState, ToolItem } from '~/lib/session/types'
 import { isDesktop, openExternal, revealInFolder } from '~~/modules/platform/desktop'
-import { sessionWebUrl, type FolderInfo } from '~/lib/environment/types'
 import type { RowMenuItem } from '~/lib/menu'
-import type { RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
 
 const props = defineProps<{ session: SessionState }>()
 const store = useSessionStore()
 const vcs = useVcsStore()
-const environment = useEnvironmentStore()
-const connection = useConnectionStore()
 const now = useNow()
 // The session relay switch (remote control): on mirrors the session to the harness server. A remote session's
 // switch belongs to its machine (read-only here).
@@ -73,37 +68,7 @@ const editing = ref(false)
 const { openPane } = usePanes()
 const { browsing, pending, pick, choose } = useWorkingFolder(() => props.session.meta)
 
-// Git facts of the folder (its web page for "Open repository…"), and the server's web address for the relay links.
-const folder = ref<FolderInfo | null>(null)
-const webUrl = ref('')
-watch(() => [props.session.meta.id, props.session.meta.cwd, props.session.meta.gitBranch], async () => {
-  folder.value = null
-  if (!connection.version || props.session.meta.remote) return
-  try {
-    folder.value = await environment.folderInfo(props.session.meta.cwd)
-  } catch { /* no git facts: the menu leaves the repository item out */ }
-}, { immediate: true })
-onMounted(async () => {
-  try {
-    webUrl.value = await environment.webUrl() ?? ''
-  } catch { /* no web link */ }
-})
-const sessionLink = computed(() => sessionWebUrl(webUrl.value, props.session.meta.id))
-const repoHost = computed(() => {
-  try {
-    const h = new URL(folder.value?.webUrl ?? '').host
-    return h === 'github.com' ? 'GitHub' : h
-  } catch {
-    return ''
-  }
-})
-
-// A session without a folder gets one from the same picker as the new-session screen.
-const assigning = ref(false)
-const recent = ref<RecentFolder[]>([])
-watch(assigning, async (open) => {
-  if (open && connection.version) recent.value = await environment.listRecentFolders().catch(() => [])
-})
+const { assigning, folder, recent, sessionLink, repoHost } = useSessionDestinations(() => props.session.meta)
 function assign(path: string) {
   assigning.value = false
   if (path) void pick('change', path)
