@@ -129,20 +129,14 @@ const POPOVER = { side: 'top', align: 'end', sideOffset: 6 } as const
         :aria-label="tt('Agent mode')"
         class="w-[340px] max-w-[calc(100vw-32px)] overflow-hidden border border-accented bg-hover text-[12.5px]"
       >
-        <div
+        <UiOption
           v-for="m in acpModes.modes"
           :key="m.id"
-          role="option"
-          :aria-selected="m.id === acpModes.current"
-          class="flex cursor-pointer flex-col rounded-none border-l-2 px-2.5 py-1.5"
-          :class="m.id === acpModes.current ? 'border-l-accent bg-raised' : 'border-l-transparent hover:bg-raised'"
+          :selected="m.id === acpModes.current"
+          :label="m.name"
+          :description="m.description"
           @click="emit('update:acpMode', m.id); menu = ''"
-        >
-          <span class="text-strong">{{ m.name }}</span><span
-            v-if="m.description"
-            class="text-[11px] text-muted"
-          >{{ m.description }}</span>
-        </div>
+        />
       </div>
     </template>
   </UPopover>
@@ -165,17 +159,18 @@ const POPOVER = { side: 'top', align: 'end', sideOffset: 6 } as const
         :aria-label="tt('Permission mode')"
         class="w-[340px] max-w-[calc(100vw-32px)] overflow-hidden border border-accented bg-hover text-[12.5px]"
       >
-        <div
+        <UiOption
           v-for="m in store.availableModes"
           :key="m.key"
-          role="option"
-          :aria-selected="m.key === mode"
-          class="flex cursor-pointer flex-col rounded-none border-l-2 px-2.5 py-1.5"
-          :class="[m.key === mode ? 'border-l-accent bg-raised' : 'border-l-transparent hover:bg-raised', m.sep ? 'border-t border-t-default' : '']"
+          :selected="m.key === mode"
+          :description="m.detail"
+          :class="m.sep && 'border-t border-t-default'"
           @click="emit('update:mode', m.key); menu = ''"
         >
-          <span :class="m.cls">{{ m.label }}</span><span class="text-[11px] text-muted">{{ m.detail }}</span>
-        </div>
+          <template #label>
+            <span :class="m.cls">{{ m.label }}</span>
+          </template>
+        </UiOption>
       </div>
     </template>
   </UPopover>

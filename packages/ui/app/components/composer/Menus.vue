@@ -12,13 +12,11 @@ defineEmits<{ pick: [option: MenuOption], hover: [index: number] }>()
     :aria-label="kind === 'slash' ? tt('Commands') : tt('Mentions')"
     class="border border-accented bg-hover text-[12.5px]"
   >
-    <div
+    <UiOption
       v-for="(o, i) in options"
       :key="o.key"
-      role="option"
-      :aria-selected="i === active"
-      class="flex cursor-pointer items-center border-l-2 px-2.5 py-1.5"
-      :class="[i === active ? 'border-accent bg-raised' : 'border-transparent', kind === 'slash' ? 'gap-3' : 'gap-2.5']"
+      :selected="i === active"
+      tabindex="-1"
       @mouseenter="$emit('hover', i)"
       @mousedown.prevent="$emit('pick', o)"
     >
@@ -36,7 +34,7 @@ defineEmits<{ pick: [option: MenuOption], hover: [index: number] }>()
         <span class="text-strong">{{ o.label }}</span>
         <span class="truncate text-muted">{{ o.detail }}</span>
       </template>
-    </div>
+    </UiOption>
     <div
       v-if="kind === 'slash'"
       class="flex gap-3.5 border-t border-default px-2.5 py-[5px] text-[11px] text-muted"

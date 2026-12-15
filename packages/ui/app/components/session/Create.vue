@@ -482,57 +482,34 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
           :aria-label="tt('Folder')"
           class="overflow-hidden border border-accented bg-surface text-[12.5px]"
         >
-          <div
+          <UiOption
             role="radio"
-            :aria-checked="!cwd"
+            :selected="!cwd"
             :title="tt('The session gets a private folder of its own')"
-            class="flex cursor-pointer items-center gap-2.5 border-l-2 px-3 py-2"
-            :class="!cwd ? 'border-accent bg-raised text-strong' : 'border-transparent text-toned hover:bg-raised hover:text-strong'"
+            icon="chat"
+            :label="tt('No folder')"
+            :value="tt('chat')"
             @click="choose('')"
-          >
-            <UiIcon
-              name="chat"
-              :size="14"
-              class="shrink-0 text-muted"
-            />
-            <span class="min-w-0 flex-1 truncate">{{ tt('No folder') }}</span>
-            <span class="shrink-0 text-[11px] text-muted">{{ tt('chat') }}</span>
-          </div>
-          <div
+          />
+          <UiOption
             v-for="f in folders.slice(0, 3)"
             :key="f.path"
             role="radio"
-            :aria-checked="f.path === cwd"
+            :selected="f.path === cwd"
             :title="f.path"
-            class="flex cursor-pointer items-center gap-2.5 border-l-2 px-3 py-2"
-            :class="f.path === cwd ? 'border-accent bg-raised text-strong' : 'border-transparent text-toned hover:bg-raised hover:text-strong'"
+            icon="folder"
+            :label="f.name"
+            :value="f.gitBranch"
             @click="choose(f.path)"
-          >
-            <UiIcon
-              name="folder"
-              :size="14"
-              class="shrink-0 text-muted"
-            />
-            <span class="min-w-0 flex-1 truncate">{{ f.name }}</span>
-            <span
-              v-if="f.gitBranch"
-              class="shrink-0 text-[11px] text-muted"
-            >{{ f.gitBranch }}</span>
-          </div>
-          <div
+          />
+          <UiOption
             v-if="cwd && !folders.slice(0, 3).some(f => f.path === cwd)"
             role="radio"
-            aria-checked="true"
+            selected
             :title="cwd"
-            class="flex items-center gap-2.5 border-l-2 border-accent bg-raised px-3 py-2 text-strong"
-          >
-            <UiIcon
-              name="folder"
-              :size="14"
-              class="shrink-0 text-muted"
-            />
-            <span class="min-w-0 flex-1 truncate">{{ folder.name(cwd) }}</span>
-          </div>
+            icon="folder"
+            :label="folder.name(cwd)"
+          />
           <button
             type="button"
             class="flex w-full items-center gap-2.5 rounded-none border-l-2 border-transparent px-3 py-2 text-left text-toned hover:bg-raised hover:text-strong"

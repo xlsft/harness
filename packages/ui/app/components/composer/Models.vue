@@ -96,38 +96,41 @@ function pickFirst() {
         <div
           v-for="m in sec.rows"
           :key="m.key"
-          role="option"
-          :aria-selected="m.key === selectedKey"
-          :aria-disabled="!pickable(m) || undefined"
-          :title="m.disabledReason || undefined"
-          class="group/model flex min-h-8 items-center gap-3 rounded-none px-3"
-          :class="[m.key === selectedKey && 'bg-raised shadow-[inset_2px_0_0_var(--color-accent)]', pickable(m) && 'cursor-pointer', pickable(m) && m.key !== selectedKey && 'hover:bg-raised']"
-          @click="pickable(m) && emit('pick', m.id, m.engine)"
+          class="group/model flex min-w-0 items-center"
+          :class="m.key === selectedKey && 'bg-raised'"
         >
-          <span class="flex min-w-0 flex-1 items-baseline gap-2.5">
+          <UiOption
+            :selected="m.key === selectedKey"
+            :disabled="!pickable(m)"
+            :title="m.disabledReason || undefined"
+            class="min-h-8 flex-1"
+            @click="emit('pick', m.id, m.engine)"
+          >
+            <span class="flex min-w-0 flex-1 items-baseline gap-2.5">
+              <span
+                class="shrink-0"
+                :class="pickable(m) ? 'text-strong' : 'text-muted'"
+              >{{ m.name }}</span>
+              <span
+                v-if="m.detail"
+                class="min-w-0 truncate text-[11px] text-muted"
+              >{{ m.detail }}</span>
+            </span>
             <span
-              class="shrink-0"
-              :class="pickable(m) ? 'text-strong' : 'text-muted'"
-            >{{ m.name }}</span>
+              v-if="m.offline"
+              class="text-[11px] text-orange"
+            >{{ tt('offline') }}</span>
             <span
-              v-if="m.detail"
-              class="min-w-0 truncate text-[11px] text-muted"
-            >{{ m.detail }}</span>
-          </span>
-          <span
-            v-if="m.offline"
-            class="text-[11px] text-orange"
-          >{{ tt('offline') }}</span>
-          <span
-            v-else-if="m.contextWindow"
-            class="shrink-0 text-[11px] text-muted tabular-nums"
-          >{{ contextLabel(m.contextWindow) }}{{ m.price ? ` · ${m.price}` : '' }}</span>
+              v-else-if="m.contextWindow"
+              class="shrink-0 text-[11px] text-muted tabular-nums"
+            >{{ contextLabel(m.contextWindow) }}{{ m.price ? ` · ${m.price}` : '' }}</span>
+          </UiOption>
           <button
             type="button"
             :aria-label="favorites.includes(m.key) ? tt('Remove {0} from favorites', [m.name]) : tt('Add {0} to favorites', [m.name])"
             :aria-pressed="favorites.includes(m.key)"
             class="flex h-6 shrink-0 items-center justify-center overflow-hidden transition-[width,margin] duration-150"
-            :class="favorites.includes(m.key) ? 'w-6 text-warn' : '-ml-3 w-0 text-muted group-hover/model:ml-0 group-hover/model:w-6 hover:text-strong focus-visible:ml-0 focus-visible:w-6'"
+            :class="favorites.includes(m.key) ? 'w-6 text-warn' : 'w-0 text-muted group-hover/model:w-6 hover:text-strong focus-visible:w-6'"
             @click.stop="toggleFavorite(m.key)"
           >
             <UiIcon
