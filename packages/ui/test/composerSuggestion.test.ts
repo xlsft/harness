@@ -108,4 +108,38 @@ describe('composer menu navigation', () => {
     expect(box.emitted('update:text')?.at(-1)).toEqual([expected])
     expect(box.emitted('submit')).toBeUndefined()
   })
+
+  it('discards old mention rows while the token or source changes', async () => {
+    const box = mountBox('see @a')
+    const input = box.get('textarea')
+    const old = Promise.withResolvers<MenuOption[]>()
+    const current = Promise.withResolvers<MenuOption[]>()
+    const rows = [{ key: 'alpha', label: 'alpha', detail: '' }]
+    await box.setProps({ suggest: async (query: string) => query === 'a' ? rows : old.promise })
+    await flushPromises()
+    await input.setValue('see @b')
+    await input.trigger('keydown', { key: 'Tab' })
+    expect(box.emitted('update:text')?.at(-1)).toEqual(['see @b'])
+
+    await box.setProps({ suggest: () => current.promise })
+    old.resolve(rows)
+    await flushPromises()
+    await input.trigger('keydown', { key: 'Tab' })
+    expect(box.emitted('update:text')?.at(-1)).toEqual(['see @b'])
+    current.resolve([{ key: 'src/beta', label: 'beta', detail: 'src' }])
+    await flushPromises()
+    await input.trigger('keydown', { key: 'Tab' })
+    expect(box.emitted('update:text')?.at(-1)).toEqual(['see @src/beta '])
+  })
+
+  it('keeps a selectable command after the slash list shrinks', async () => {
+    const first = { key: 'one', label: '/one', detail: '' }
+    const box = mountBox('/', [first, { key: 'two', label: '/two', detail: '' }])
+    const input = box.get('textarea')
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    await box.setProps({ commands: [first] })
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(box.emitted('update:text')?.at(-1)).toEqual(['/one '])
+    expect(box.emitted('submit')).toBeUndefined()
+  })
 })

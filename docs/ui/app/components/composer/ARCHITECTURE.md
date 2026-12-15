@@ -59,3 +59,7 @@ The composer warning, footer ring and Details meter use [resolveSessionContext](
 ## Fullscreen previews
 
 The gallery and attachment editor share [UiModal](../../../../../packages/ui/modules/ui/components/overlay/modal/Modal.vue). Its focus scope keeps Tab inside the preview and restores the opener after dismissal. Nested popovers can handle Escape first. Arrow navigation stays inside the gallery. The attachment editor handles undo, text cancellation and discard confirmation, then emits close after the leave transition. [Preview tests](../../../../../packages/ui/test/imagePreview.test.ts) exercise these boundaries.
+
+## Menu selection
+
+A change to the mention token or its source retires the previous lookup and clears selectable results immediately. If the command list shrinks past the current index, selection returns to the first row. The [keyboard tests](../../../../../packages/ui/test/composerSuggestion.test.ts) verify both transitions.

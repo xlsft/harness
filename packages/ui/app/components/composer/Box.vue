@@ -90,13 +90,19 @@ const menu = computed<'slash' | 'mention' | ''>(() => {
 const slashOptions = computed(() => matchSlash(props.commands, token.value).slice(0, 8))
 const options = computed(() => menu.value === 'slash' ? slashOptions.value : mentionOptions.value)
 
-let asked = 0
-watch([menu, token, () => props.suggest], async () => {
+watch(options, (rows) => {
+  if (menuIndex.value >= rows.length) menuIndex.value = 0
+})
+watch([menu, token, () => props.suggest], async ([kind, query, suggest], _, cleanup) => {
   menuIndex.value = 0
-  if (menu.value !== 'mention') return
-  const n = ++asked
-  const found = await props.suggest(token.value.slice(1))
-  if (n === asked) mentionOptions.value = found
+  mentionOptions.value = []
+  if (kind !== 'mention') return
+  let active = true
+  cleanup(() => {
+    active = false
+  })
+  const found = await suggest(query.slice(1))
+  if (active) mentionOptions.value = found
 }, { immediate: true })
 
 const showSuggestion = computed(() => !!suggestion.value.trim() && !hasText.value && mode.value === 'normal')
