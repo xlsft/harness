@@ -1,3 +1,4 @@
+import { createSpeechPlayer } from '~/lib/speech/player'
 import { errorText } from '~/lib/error'
 import { useSpeechStore } from '~/stores/speech.store'
 // Read aloud: one message speaks at a time, app-wide. The text-to-speech provider of Settings › Speech speaks it
@@ -6,10 +7,9 @@ import { useSpeechStore } from '~/stores/speech.store'
 import { guessLang, speakable } from '~/lib/speech/speakable'
 import { BROWSER_SPEECH_PROVIDER } from '~/lib/speech/types'
 
-// Transcript playback and settings previews share one player. Turn IDs can recur after a stop.
+// A turn can replay under the same key while an earlier settings lookup is pending.
 let playbackVersion = 0
-let player: HTMLAudioElement | null = null
-let synthesis: { cancel(): void } | null = null
+const player = createSpeechPlayer()
 
 const AUTO_KEY = 'harness-read-aloud-auto'
 
@@ -39,19 +39,10 @@ export function useReadAloud() {
   const loading = useState<string>('read-aloud-loading', () => '')
   const supported = typeof window !== 'undefined'
 
-  function releasePlayer() {
-    if (!player) return
-    player.pause()
-    URL.revokeObjectURL(player.src)
-    player = null
-  }
-
   function stop() {
     playbackVersion++
     if (supported && 'speechSynthesis' in window) window.speechSynthesis.cancel()
-    synthesis?.cancel()
-    synthesis = null
-    releasePlayer()
+    player.stop()
     speaking.value = ''
     loading.value = ''
   }
@@ -87,19 +78,11 @@ export function useReadAloud() {
     speaking.value = key
     try {
       const handle = speech.synthesize(text, { plainText: true })
-      synthesis = handle
-      const { audio } = await handle.done
-      if (version !== playbackVersion) return
-      synthesis = null
-      player = new Audio()
-      player.src = URL.createObjectURL(audio)
-      player.onended = player.onerror = () => {
-        if (version !== playbackVersion) return
-        releasePlayer()
+      await player.play(handle, () => {
         speaking.value = ''
-      }
-      loading.value = ''
-      await player.play()
+      }, () => {
+        loading.value = ''
+      })
     } catch (e) {
       if (version !== playbackVersion) return
       stop()

@@ -108,3 +108,20 @@ describe('read aloud cancellation', () => {
     reader.stop()
   })
 })
+
+it('releases a rejected playback URL once and reports the error', async () => {
+  const reader = useReadAloud()
+  const revokeObjectURL = vi.fn()
+  vi.stubGlobal('URL', { createObjectURL: () => 'blob:failure', revokeObjectURL })
+  vi.stubGlobal('Audio', class {
+    pause = vi.fn()
+    play = vi.fn().mockRejectedValue(new Error('blocked'))
+  })
+  speech.getSettings.mockResolvedValue({ tts: { providerId: 'piper' } })
+  speech.synthesize.mockReturnValue({ done: Promise.resolve({ audio: new Blob() }), cancel: vi.fn() })
+  await reader.toggle('turn', 'First')
+  expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:failure')
+  expect(reader.speaking.value).toBe('')
+  expect(reader.loading.value).toBe('')
+  expect(toast).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ description: 'blocked' }))
+})
