@@ -2,6 +2,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import UiPanel from '~~/modules/ui/components/layout/panel/Panel.vue'
 import SimulatorPane from '~/components/simulator/Pane.vue'
 import { createSessionState } from '~/lib/session/reducer'
 import { tt } from '~~/modules/locales/runtime'
@@ -54,8 +55,9 @@ function mountPane(remote = false) {
     props: { session: createSessionState('first', { remote }) },
     global: {
       mocks: { tt },
+      components: { UiPanel },
       stubs: {
-        UiPanel: { template: '<div><slot name="actions" /><slot /></div>' },
+        UiIcon: true,
         UiButton: { template: '<button><slot /></button>' },
         UiIconButton: { props: ['label'], template: '<button :aria-label="label" />' },
         UiNotice: { template: '<div role="alert"><slot /></div>' },

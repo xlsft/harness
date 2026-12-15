@@ -103,9 +103,9 @@ function onKey(e: KeyboardEvent) {
         @click="refresh"
       />
     </template>
-    <div
+    <template
       v-if="!state.unavailable && devices.length"
-      class="flex h-[44px] shrink-0 items-center gap-2 border-b border-line px-2"
+      #toolbar
     >
       <UiSelect
         v-model="udid"
@@ -141,7 +141,7 @@ function onKey(e: KeyboardEvent) {
           {{ tt('Shut down') }}
         </UiButton>
       </template>
-    </div>
+    </template>
     <UiNotice
       v-if="state.error"
       variant="error"

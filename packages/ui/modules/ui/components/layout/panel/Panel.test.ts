@@ -38,3 +38,14 @@ it('keeps the add action outside the tablist and omits unavailable commands', as
   await wrapper.get('button').trigger('click')
   expect(wrapper.emitted('add')).toHaveLength(1)
 })
+
+it('places toolbar controls outside the drag handle before panel content', () => {
+  const wrapper = mount(UiPanel, {
+    global,
+    props: { label: 'Preview' },
+    slots: { toolbar: '<input aria-label="Address" />', default: '<main />' }
+  })
+  const header = wrapper.get('[data-panel-header]').element
+  expect(header.nextElementSibling).toBe(wrapper.get('input').element.parentElement)
+  expect(header.nextElementSibling?.nextElementSibling).toBe(wrapper.get('main').element)
+})

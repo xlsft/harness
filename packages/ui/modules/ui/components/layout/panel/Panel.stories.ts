@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt'
 import { ref } from 'vue'
+import UiInput from '../../form/input/Input.vue'
+import UiButton from '../../element/button/Button.vue'
 import UiPanel from './Panel.vue'
 import UiTabs from '../../navigation/tabs/Tabs.vue'
 
@@ -55,6 +57,27 @@ export const NarrowSplit: Story = {
       <UiPanel label="Terminal" title="Terminal">
         <template #tabs>
           <UiTabs v-model="selected" variant="workspace" label="Shells" :tabs="tabs" @close="close" />
+        </template>
+        <div class="p-3">Panel content</div>
+      </UiPanel>
+    </div>`
+  })
+}
+
+/** Keep navigation controls outside the draggable header. */
+export const Toolbar: Story = {
+  args: { toolbarSize: 'sm' },
+  render: args => ({
+    components: { UiPanel, UiInput, UiButton },
+    setup() {
+      const query = ref('')
+      return { args, query }
+    },
+    template: `<div class="h-56 w-80 border border-line">
+      <UiPanel v-bind="args">
+        <template #toolbar>
+          <UiInput v-model="query" class="min-w-0 flex-1" aria-label="Filter" placeholder="Filter" />
+          <UiButton :disabled="!query" @click="query = ''">Clear</UiButton>
         </template>
         <div class="p-3">Panel content</div>
       </UiPanel>

@@ -65,6 +65,7 @@ const workspaceTabs = computed(() => tabs.value.map(item => ({
     :controls="controls"
     :close-label="tt('Close browser')"
     :add-label="state ? tt('New browser tab') : undefined"
+    toolbar-size="sm"
     @add="navigation.newTab()"
   >
     <template #tabs>
@@ -121,7 +122,7 @@ const workspaceTabs = computed(() => tabs.value.map(item => ({
       </UiMenu>
     </template>
 
-    <div class="flex h-[44px] shrink-0 items-center gap-1 border-b border-line px-2">
+    <template #toolbar>
       <UiIconButton
         :size="30"
         icon="arrow-left"
@@ -180,7 +181,7 @@ const workspaceTabs = computed(() => tabs.value.map(item => ({
         :disabled="!state"
         @click="viewportBar = !viewportBar"
       />
-    </div>
+    </template>
 
     <BrowserPreviewBar
       v-if="!remote && connected"

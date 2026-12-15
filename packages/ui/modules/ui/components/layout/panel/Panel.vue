@@ -9,6 +9,7 @@ defineProps<{
   controls?: PanelControls
   closeLabel?: string
   addLabel?: string
+  toolbarSize?: 'sm' | 'md'
 }>()
 
 const emit = defineEmits<{ add: [] }>()
@@ -72,6 +73,13 @@ const emit = defineEmits<{ add: [] }>()
         />
       </div>
     </header>
+    <div
+      v-if="$slots.toolbar"
+      class="flex h-11 shrink-0 items-center border-b border-line px-2"
+      :class="toolbarSize === 'sm' ? 'gap-1' : 'gap-2'"
+    >
+      <slot name="toolbar" />
+    </div>
     <slot />
   </section>
 </template>
