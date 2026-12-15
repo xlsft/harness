@@ -1,121 +1,27 @@
 <script setup lang="ts">
 import { useKnowledgeEditor } from '~/composables/knowledge/useKnowledgeEditor'
-import { useConnectionStore } from '~/stores/connection.store'
-import { useLibraryStore } from '~/stores/library.store'
+import { useKnowledgeBrowser } from '~/composables/knowledge/useKnowledgeBrowser'
 // Knowledge: every source this user can read. Internal documents live on the server; documents of connected trackers are read live.
 // Agents search them all with KnowledgeSearch. The server and the client enforce who sees what: `writable` and `editable` are their
 // answers, and writing only appears where they would accept it.
 import { openExternal } from '~~/modules/platform/desktop'
-import { errorText, formatSize, KnowledgeSourceKind, Scope, timeAgo, type KnowledgeDocument, type KnowledgeHit, type KnowledgeSource, type KnowledgeWarning } from '~/lib/library/types'
+import { formatSize, KnowledgeSourceKind, Scope, timeAgo } from '~/lib/library/types'
 
-const connection = useConnectionStore()
-const library = useLibraryStore()
-const sources = ref<KnowledgeSource[]>([])
-const sourceId = ref('')
-const documents = ref<KnowledgeDocument[]>([])
-const crumbs = ref<{ id: string, title: string }[]>([])
-const hasMore = ref(false)
-const loaded = ref(false)
-const error = ref('')
-
-const search = ref('')
-const hits = ref<KnowledgeHit[] | null>(null)
-const warnings = ref<KnowledgeWarning[]>([])
-
-let browseId = 0
-let sourceRequest = 0
+const error = ref<string>('')
+const { sources, sourceId, source, directory, crumbs, search, results, loadSources, browse, openChildren } = useKnowledgeBrowser(error)
 const { editing, saving, confirming, close, create, openDocument, importFile, save, remove } = useKnowledgeEditor(error, loadSources)
-const source = computed(() => sources.value.find(s => s.ref?.id === sourceId.value))
 const isInternal = computed(() => source.value?.ref?.kind === KnowledgeSourceKind.INTERNAL)
 const writableScopes = computed(() => sources.value.filter(s => s.writable && s.ref?.kind === KnowledgeSourceKind.INTERNAL))
 
 const scopeText = (s: Scope | undefined) => (s === Scope.ORG ? tt('Global') : tt('Yours'))
 
-async function loadSources() {
-  if (!connection.version) return
-  try {
-    const request = ++sourceRequest
-    const next = await library.listSources()
-    if (request !== sourceRequest) return
-    sources.value = next
-    if (!sources.value.some(s => s.ref?.id === sourceId.value)) sourceId.value = sources.value[0]?.ref?.id ?? ''
-    await browse()
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    loaded.value = true
-  }
-}
-
-async function browse() {
-  const id = ++browseId
-  if (!connection.version || !sourceId.value) return
-  try {
-    const r = await library.browseSource(sourceId.value, crumbs.value.at(-1)?.id ?? '')
-    if (id !== browseId) return
-    documents.value = r.documents
-    hasMore.value = r.hasMore
-    error.value = ''
-  } catch (e) {
-    if (id !== browseId) return
-    documents.value = []
-    error.value = errorText(e)
-  }
-}
-
 function pick(id: string) {
-  sourceId.value = id
-  crumbs.value = []
   close()
-  void browse()
+  void browse(id)
 }
-
-onMounted(loadSources)
-watch(() => connection.version, () => {
-  sourceRequest++
-  browseId++
-  seq++
-  clearTimeout(timer)
-  sources.value = []
-  documents.value = []
-  crumbs.value = []
-  hits.value = null
-  warnings.value = []
-  search.value = ''
-  void loadSources()
-})
-
-let seq = 0
-let timer: ReturnType<typeof setTimeout> | undefined
-watch(search, (q) => {
-  clearTimeout(timer)
-  const n = ++seq
-  if (!q.trim()) {
-    hits.value = null
-    warnings.value = []
-    return
-  }
-  timer = setTimeout(async () => {
-    try {
-      const res = await library.searchKnowledge(q)
-      if (n === seq) {
-        hits.value = res?.hits ?? []
-        warnings.value = res?.warnings ?? []
-      }
-    } catch (e) {
-      if (n === seq) error.value = errorText(e)
-    }
-  }, 250)
-})
-onBeforeUnmount(() => clearTimeout(timer))
 
 function newDocument() {
   create(source.value?.writable && isInternal.value ? source.value.ref!.scope : Scope.USER)
-}
-
-function openChildren(d: KnowledgeDocument) {
-  crumbs.value = [...crumbs.value, { id: d.id.split(':').slice(2).join(':'), title: d.title }]
-  void browse()
 }
 
 function pickFile(event: Event) {
@@ -253,11 +159,11 @@ function pickFile(event: Event) {
     />
 
     <div
-      v-if="hits"
+      v-if="results"
       class="flex flex-col gap-2"
     >
       <UiNotice
-        v-for="w in warnings"
+        v-for="w in results.warnings"
         :key="w.source?.id"
         variant="warning"
         appearance="plain"
@@ -265,11 +171,11 @@ function pickFile(event: Event) {
         {{ tt('{0} could not answer: {1}', [w.source?.name ?? '', w.message]) }}
       </UiNotice>
       <UiEmpty
-        v-if="!hits.length"
+        v-if="!results.hits.length"
         :title="tt('Nothing matches.')"
       />
       <button
-        v-for="(h, i) in hits"
+        v-for="(h, i) in results.hits"
         :key="`${h.documentId}:${i}`"
         type="button"
         class="flex flex-col gap-1 border border-line p-2.5 text-left hover:border-line-strong"
@@ -309,7 +215,7 @@ function pickFile(event: Event) {
           <button
             type="button"
             class="text-accent hover:underline"
-            @click="crumbs = []; browse()"
+            @click="browse(sourceId)"
           >
             {{ source?.ref?.name }}
           </button>
@@ -321,18 +227,18 @@ function pickFile(event: Event) {
             <button
               type="button"
               class="text-accent hover:underline"
-              @click="crumbs = crumbs.slice(0, i + 1); browse()"
+              @click="browse(sourceId, crumbs.slice(0, i + 1))"
             >
               {{ c.title }}
             </button>
           </template>
         </div>
         <UiEmpty
-          v-if="loaded && !documents.length && !error"
+          v-if="directory && !directory.documents.length && !error"
           :title="tt('No documents here.')"
         />
         <div
-          v-for="d in documents"
+          v-for="d in directory?.documents"
           :key="d.id"
           class="flex items-center gap-3 border-b border-line px-1 hover:bg-hover"
         >
@@ -363,7 +269,7 @@ function pickFile(event: Event) {
           </UiButton>
         </div>
         <p
-          v-if="hasMore"
+          v-if="directory?.hasMore"
           class="m-0 pt-2 text-[12px] text-muted"
         >
           {{ tt('There are more; search to find them.') }}

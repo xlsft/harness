@@ -4,7 +4,7 @@
 
 ![Changing servers retires pending document reads and closes the editor.](architecture.svg)
 
-The [page](../../../../../packages/ui/app/components/knowledge/Page.vue) owns navigation, breadcrumbs and search. It selects the new document scope from the writable internal source. Other sources default to personal visibility. A connected provider supplies its own read-only document and link.
+The [page](../../../../../packages/ui/app/components/knowledge/Page.vue) delegates navigation, breadcrumbs and search to [useKnowledgeBrowser](../../../../../packages/ui/app/composables/knowledge/useKnowledgeBrowser.ts). The browser keeps the current directory when a user navigates during a source refresh. If the selected source disappears, it opens the replacement at its root. Documents and pagination update together. Connection changes and disposal retire outstanding responses, errors and searches. [Browser tests](../../../../../packages/ui/test/knowledgeBrowser.test.ts) cover these transitions. It selects the new document scope from the writable internal source. Other sources default to personal visibility. A connected provider supplies its own read-only document and link.
 
 [useKnowledgeEditor](../../../../../packages/ui/app/composables/knowledge/useKnowledgeEditor.ts) owns the draft, deletion confirmation and submission lock. It reads source data through the [library store](../../../../../packages/ui/app/stores/library.store.ts). A document response can open only the selection that requested it. A local file belongs to a specific draft. Selecting a second file invalidates the first result even if the slower file finishes last.
 
