@@ -1,3 +1,4 @@
+import { useSpeechStore } from '~/stores/speech.store'
 // Dictation: records the microphone and turns it into text with the speech-to-text provider of Settings › Speech
 // (an engine on this computer, the server's, or the browser's own recognition). Records what the provider takes
 // as it is: compressed audio from MediaRecorder when it accepts it, else 16 kHz WAV (local engines without
@@ -11,7 +12,7 @@ const WAV_RATE = 16_000
 type Recognition = { lang: string, continuous: boolean, interimResults: boolean, start(): void, stop(): void, abort(): void, onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null, onerror: ((e: { error: string }) => void) | null, onend: (() => void) | null }
 
 export function useDictation() {
-  const store = useSessionStore()
+  const speech = useSpeechStore()
   const state = ref<'idle' | 'starting' | 'recording' | 'transcribing'>('idle')
   const levels = ref<number[]>(Array(BARS).fill(0))
   const startedAt = ref(0)
@@ -42,8 +43,7 @@ export function useDictation() {
 
   // The provider in effect for dictation, and the audio type to record for it.
   async function choose() {
-    const api = store.transport!.speech()
-    const [settings, list] = await Promise.all([api.getSettings(), api.listProviders('stt')])
+    const [settings, list] = await Promise.all([speech.getSettings(), speech.listProviders('stt')])
     const id = settings.stt.providerId
     if (!id) throw new Error('Choose a dictation provider in Settings › Speech.')
     language = settings.stt.language
@@ -152,7 +152,7 @@ export function useDictation() {
     }
     state.value = 'transcribing'
     try {
-      const res = await store.transport!.speech().transcribe(audio, { mimeType })
+      const res = await speech.transcribe(audio, { mimeType })
       return res.text.trim()
     } finally {
       state.value = 'idle'

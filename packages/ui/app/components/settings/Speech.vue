@@ -4,27 +4,22 @@
 // device (an engine on this computer or the browser's own, never synced; it wins here), then its model, language
 // or voice, and lists the providers: local engines with their downloadable models, the server's with their key
 // (admins set it). Every change saves at once.
-import type { LocalSpeechModelView, SpeechApi, SpeechProvidersList, SpeechSettings, SpeechSettingsPatch } from '~/lib/speech/types'
+import type { LocalSpeechModelView, SpeechProvidersList, SpeechSettings, SpeechSettingsPatch } from '~/lib/speech/types'
 
-const store = useSessionStore()
-
+const speechStore = useSpeechStore()
 const list = ref<SpeechProvidersList>({ providers: [], serverError: '', canManageGlobal: false })
 const settings = ref<SpeechSettings | null>(null)
 const models = ref<LocalSpeechModelView[]>([])
 const loading = ref(true)
 const error = ref('')
 
-function api(): SpeechApi {
-  if (!store.transport) throw new Error('not connected to the client')
-  return store.transport.speech()
-}
 function message(e: unknown) {
   return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
 }
 
 async function load() {
   try {
-    const [l, s, m] = await Promise.all([api().listProviders(), api().getSettings(), api().listLocalModels()])
+    const [l, s, m] = await Promise.all([speechStore.listProviders(), speechStore.getSettings(), speechStore.listLocalModels()])
     list.value = l
     settings.value = s
     models.value = m.models
@@ -39,7 +34,7 @@ onMounted(load)
 async function update(patch: SpeechSettingsPatch) {
   error.value = ''
   try {
-    settings.value = await api().updateSettings(patch)
+    settings.value = await speechStore.updateSettings(patch)
   } catch (e) {
     error.value = message(e)
   }
@@ -84,7 +79,6 @@ async function update(patch: SpeechSettingsPatch) {
         :settings="settings"
         :models="models"
         :can-manage-global="list.canManageGlobal"
-        :api="api()"
         @update="update"
         @reload="load"
         @error="error = $event"

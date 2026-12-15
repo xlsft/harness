@@ -4,15 +4,15 @@
 // model and language or voice and speed of the provider in effect, then the providers: engines on this computer
 // with their models to download, the server's with their key (admins).
 import type { UiSelectOption } from '~~/modules/ui/components/form/Select.vue'
-import { BROWSER_SPEECH_PROVIDER, type LocalSpeechModelView, type SpeechApi, type SpeechKindName, type SpeechProviderView, type SpeechSettings, type SpeechSettingsPatch, type SttChoice, type TtsChoice } from '~/lib/speech/types'
+import { BROWSER_SPEECH_PROVIDER, type LocalSpeechModelView, type SpeechKindName, type SpeechProviderView, type SpeechSettings, type SpeechSettingsPatch, type SttChoice, type TtsChoice } from '~/lib/speech/types'
 
+const speechStore = useSpeechStore()
 const props = defineProps<{
   kind: SpeechKindName
   providers: SpeechProviderView[]
   settings: SpeechSettings
   models: LocalSpeechModelView[]
   canManageGlobal: boolean
-  api: SpeechApi
 }>()
 const emit = defineEmits<{ update: [patch: SpeechSettingsPatch], reload: [], error: [message: string] }>()
 
@@ -78,7 +78,7 @@ watch(() => [provider.value?.id, effective.value.model], async () => {
   voices.value = [{ value: '', label: tt('Default'), hint: p.defaultVoice }, ...p.voices.filter(usable).map(toOption)]
   if (!p.listsVoices) return
   try {
-    voices.value = [{ value: '', label: tt('Default'), hint: p.defaultVoice }, ...(await props.api.listVoices(p.id, effective.value.model || undefined)).filter(usable).map(toOption)]
+    voices.value = [{ value: '', label: tt('Default'), hint: p.defaultVoice }, ...(await speechStore.listVoices(p.id, effective.value.model || undefined)).filter(usable).map(toOption)]
   } catch { /* the built-in list stays */ }
 }, { immediate: true })
 
@@ -98,7 +98,7 @@ async function preview() {
       previewing.value = false
       return
     }
-    const { audio } = await props.api.synthesize('This is how answers will sound when read aloud.', { plainText: true }).done
+    const { audio } = await speechStore.synthesize('This is how answers will sound when read aloud.', { plainText: true }).done
     player = new Audio(URL.createObjectURL(audio))
     player.onended = player.onerror = () => (previewing.value = false)
     await player.play()
@@ -115,7 +115,7 @@ const modelsOf = (p: SpeechProviderView) => props.models.filter(m => m.providerI
 async function download(m: LocalSpeechModelView) {
   progress[m.id] = 0
   try {
-    await props.api.downloadModel(m.id, (got, total) => (progress[m.id] = total ? got / total : 0)).done
+    await speechStore.downloadModel(m.id, (got, total) => (progress[m.id] = total ? got / total : 0)).done
     emit('reload')
   } catch (e) {
     emit('error', e instanceof Error ? e.message : String(e))
@@ -125,7 +125,7 @@ async function download(m: LocalSpeechModelView) {
 }
 async function remove(m: LocalSpeechModelView) {
   try {
-    await props.api.deleteModel(m.id)
+    await speechStore.deleteModel(m.id)
     emit('reload')
   } catch (e) {
     emit('error', e instanceof Error ? e.message : String(e))
@@ -140,7 +140,7 @@ const saving = ref(false)
 async function saveKey(p: SpeechProviderView) {
   saving.value = true
   try {
-    await props.api.setProviderKey(p.id, keyValue.value.trim())
+    await speechStore.setProviderKey(p.id, keyValue.value.trim())
     keying.value = ''
     keyValue.value = ''
     emit('reload')
@@ -152,7 +152,7 @@ async function saveKey(p: SpeechProviderView) {
 }
 async function clearKey(p: SpeechProviderView) {
   try {
-    await props.api.clearProviderKey(p.id)
+    await speechStore.clearProviderKey(p.id)
     emit('reload')
   } catch (e) {
     emit('error', e instanceof Error ? e.message : String(e))

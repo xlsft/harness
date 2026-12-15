@@ -1,3 +1,4 @@
+import { useSpeechStore } from '~/stores/speech.store'
 // Read aloud: one message speaks at a time, app-wide. The text-to-speech provider of Settings › Speech speaks it
 // (an engine on this computer or the server's); with none chosen, or the browser's own voice chosen, the browser
 // speaks it (Web Speech).
@@ -27,7 +28,7 @@ export function useAutoReadAloud() {
 }
 
 export function useReadAloud() {
-  const store = useSessionStore()
+  const speech = useSpeechStore()
   const toast = useToast()
   const speaking = useState<string>('read-aloud', () => '')
   // The key being synthesized (before any sound).
@@ -62,17 +63,16 @@ export function useReadAloud() {
     stop()
     const text = speakable(markdown)
     if (!text) return
-    const api = store.transport?.speech()
     let providerId = ''
     try {
-      providerId = (await api?.getSettings())?.tts.providerId ?? ''
+      providerId = (await speech.getSettings())?.tts.providerId ?? ''
     } catch { /* no settings: the browser's voice */ }
-    if (!api || !providerId || providerId === BROWSER_SPEECH_PROVIDER) return browser(key, text)
+    if (!speech.connected || !providerId || providerId === BROWSER_SPEECH_PROVIDER) return browser(key, text)
 
     loading.value = key
     speaking.value = key
     try {
-      const handle = api.synthesize(text, { plainText: true })
+      const handle = speech.synthesize(text, { plainText: true })
       synthesis = handle
       const { audio } = await handle.done
       if (speaking.value !== key) return
