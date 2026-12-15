@@ -4,12 +4,11 @@ import { creationActions } from '~/lib/session/creation'
 import { createCommandState, defineCommandActions } from '~/lib/session/commands'
 import { createOutboxState, defineOutboxActions } from '~/lib/session/outbox'
 import { defineStore } from 'pinia'
-import { getLifecycle } from '~/lib/session/lifecycle'
-import { isNetworkError, streamActions } from '~/lib/session/streams'
 import { sessionIndex } from '~/lib/session/list'
-import { RewindRequest_Mode } from '~/gen/harness/agent/v1/agent_pb'
+import { streamActions } from '~/lib/session/streams'
+import { turnActions } from '~/lib/session/turnActions'
 import type { SessionInfo } from '~/gen/harness/agent/v1/agent_pb'
-import { createSessionState, sessionMeta, settleTurn } from '~/lib/session/reducer'
+import { createSessionState, sessionMeta } from '~/lib/session/reducer'
 import { connectionActions, createConnectionState } from '~/lib/session/connection'
 import { historyActions } from '~/lib/session/history'
 import { createDevicePreferenceState, devicePreferenceActions } from '~/lib/session/preferences'
@@ -20,9 +19,7 @@ import { sessionOptions } from '~/lib/session/options'
 export { RAN_PREFIX } from '~/lib/session/commands'
 export { STALL_MS } from '~/lib/session/subscription'
 export { isNetworkError, RECONCILE_MS } from '~/lib/session/streams'
-
-/** Time allowed for a stopped turn to settle before requesting its live status. */
-export const INTERRUPT_SETTLE_MS = 4000
+export { INTERRUPT_SETTLE_MS } from '~/lib/session/turnActions'
 
 let uid = 0
 
@@ -142,63 +139,11 @@ export const useSessionStore = defineStore('sessions', {
 
     ...historyActions,
 
-    isBusy(id: string) {
-      const st = this.sessions[id]?.meta.status
-      return st === 'working' || st === 'needs_input'
-    },
-
+    ...turnActions,
     ...defineCommandActions(newUuid),
     ...defineOutboxActions(newUuid),
 
-    // Rewinds code and conversation to just before a user message (the checkpoint of its turn); the message comes
-    // back into the composer. A message without file checkpoints (injected into a running turn, or a session
-    // without file history) rewinds the conversation only.
-    async rewind(id: string, messageId: string) {
-      if (!this.transport) return
-      let res: { restoredPrompt: string }
-      try {
-        res = await this.transport.rewind(id, messageId, RewindRequest_Mode.CODE_AND_CONVERSATION)
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err)
-        if (/in progress|busy|not open|not found/i.test(msg)) throw err
-        res = await this.transport.rewind(id, messageId, RewindRequest_Mode.CONVERSATION)
-      }
-      if (res.restoredPrompt) this.drafts[id] = res.restoredPrompt
-    },
-
-    // Stop always ends in a state the client agrees with: nothing running (idle, or the session is not live on the
-    // client) settles the turn here; a turn that does not end soon gets its stream opened again, whose live status
-    // then wins.
-    async interrupt(id: string) {
-      if (!this.transport) return
-      try {
-        const res = await this.transport.interrupt(id)
-        const s = this.sessions[id]
-        if (!s) return
-        if (res?.idle) {
-          settleTurn(s)
-          return
-        }
-        getLifecycle(this).defer(INTERRUPT_SETTLE_MS, () => {
-          if (this.sessions[id] === s && this.isBusy(id) && !s.pendingPermission && !s.pendingQuestion && !s.pendingPlan && !s.pendingComputerAccess && !s.pendingDemoReview) this.restartStream(id)
-        })
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err)
-        const s = this.sessions[id]
-        if (s && !s.meta.remote && /not open|not_found|not found/i.test(msg)) {
-          settleTurn(s)
-          return
-        }
-        this.error = msg
-        if (isNetworkError(msg)) this.connectionLost = true
-      }
-    },
-
     ...requestActions,
-
-    async setAutoContinue(id: string, on: boolean) {
-      await this.transport?.setAutoContinue(id, on)
-    },
 
     ...devicePreferenceActions,
 
