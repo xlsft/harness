@@ -1,24 +1,13 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
-// A row (or button) that opens a small menu of actions under it: the folder, branch and relay menus of session
-// details. Items run on click and close the menu; `null` items are separators; failures show a toast.
+import { useRowMenuAction } from '~/composables/navigation/useRowMenuAction'
 import type { RowMenuItem } from '~/lib/menu'
 
 const props = defineProps<{ items: (RowMenuItem | null)[], label: string, align?: 'start' | 'end' }>()
-const open = ref(false)
-const toast = useToast()
+const open = ref<boolean>(false)
+const run = useRowMenuAction(open, () => props.items)
 
 // Separators only between visible items, never first or last.
 const shown = computed(() => props.items.filter((it, i, all) => it || (i > 0 && all[i - 1] && all.slice(i + 1).some(Boolean))))
-
-async function run(it: RowMenuItem) {
-  open.value = false
-  try {
-    await it.run()
-  } catch (e) {
-    toast.add({ title: tt('Could not {0}', [it.label.replace(/…$/, '').toLowerCase()]), description: errorText(e), color: 'error' })
-  }
-}
 </script>
 
 <template>
@@ -27,7 +16,10 @@ async function run(it: RowMenuItem) {
     :label="label"
     :align="align ?? 'start'"
   >
-    <template #trigger>
+    <template
+      v-if="$slots.default"
+      #trigger
+    >
       <slot :open="open" />
     </template>
     <template

@@ -1,5 +1,5 @@
 import { computed, ref, watch } from 'vue'
-import { errorText } from '~/lib/error'
+import { useRowMenuAction } from '~/composables/navigation/useRowMenuAction'
 import { baseName, dirName, relativePath, statusOf, type TreeRow } from '~/lib/files/tree'
 import type { RowMenuItem } from '~/lib/menu'
 import { useFileCommands } from './useFileCommands'
@@ -24,7 +24,6 @@ export function useFileActions(
   cwd: () => string,
   show: ReturnType<typeof useShow>['show']
 ) {
-  const toast = useToast()
   const copyText = useCopyText()
   const { openTerminal } = useTerminalRequests()
   const { desktop, openWithDefaultApp, revealInFolder, attach } = useFileCommands()
@@ -52,15 +51,6 @@ export function useFileActions(
         if (base && path.startsWith(base + '/')) return path.slice(base.length + 1)
       }
       return path
-    },
-    async run(action: FileAction) {
-      if (!actions.value.includes(action)) return
-      menu.value = undefined
-      try {
-        await action.run()
-      } catch (cause) {
-        toast.add({ title: tt('Could not {0}', [action.label.toLowerCase()]), description: errorText(cause), color: 'error' })
-      }
     }
   }
 
@@ -90,9 +80,11 @@ export function useFileActions(
     return items
   })
 
+  const run = useRowMenuAction(open, () => actions.value)
+
   watch([workspace.sid, workspace.remote, cwd], () => {
     menu.value = undefined
   }, { flush: 'sync' })
 
-  return { menu, open, actions, desktop, openWithDefaultApp, ...methods }
+  return { menu, open, actions, run, desktop, openWithDefaultApp, ...methods }
 }

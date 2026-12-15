@@ -109,18 +109,7 @@ function menu(c: ExtensionConnector): (RowMenuItem | null)[] {
             :items="menu(c)"
             :label="tt('Actions for {0}', [c.name])"
             align="end"
-          >
-            <button
-              type="button"
-              :aria-label="tt('Actions for {0}', [c.name])"
-              class="flex size-7 cursor-pointer items-center justify-center text-muted hover:text-strong"
-            >
-              <UiIcon
-                name="more"
-                :size="15"
-              />
-            </button>
-          </PageRowMenu>
+          />
         </td>
       </tr>
     </tbody>

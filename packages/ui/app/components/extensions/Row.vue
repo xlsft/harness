@@ -62,17 +62,6 @@ const shortTags = computed(() => compactTags(props.tags ?? []))
       :items="items"
       :label="tt('Actions for {0}', [name])"
       align="end"
-    >
-      <button
-        type="button"
-        :aria-label="tt('Actions for {0}', [name])"
-        class="flex size-7 shrink-0 cursor-pointer items-center justify-center text-muted hover:text-strong"
-      >
-        <UiIcon
-          name="more"
-          :size="15"
-        />
-      </button>
-    </PageRowMenu>
+    />
   </div>
 </template>
