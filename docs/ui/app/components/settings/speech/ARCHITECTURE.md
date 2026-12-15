@@ -19,3 +19,5 @@ All six speech choices use the wide UiSettingsSelect layout. Its actions slot ke
 ## Provider mutations
 
 [useSpeechProviders](../../../../../../packages/ui/app/composables/settings/useSpeechProviders.ts) groups models by provider and tracks progress per model. Each section locks mutations per provider key or local model. Independent changes can finish concurrently. Each successful change requests a catalog refresh. SettingsProviderForm and UiField keep failed key drafts editable. Losing permission clears the draft. Closing the section suppresses notifications while downloads continue.
+
+Only the most recent catalog request can publish provider and model rows or a failure. A settings edit acknowledged while the catalog loads retains its new value. [Catalog tests](../../../../../../packages/ui/test/settings/speechCatalog.test.ts) complete overlapping refreshes out of order and change dictation language during a refresh.

@@ -12,19 +12,24 @@ const speechStore = useSpeechStore()
 const list = ref<SpeechProvidersList>({ providers: [], serverError: '', canManageGlobal: false })
 const settings = ref<SpeechSettings | null>(null)
 const models = ref<LocalSpeechModelView[]>([])
-const loading = ref(true)
-const error = ref('')
+const loading = ref<boolean>(true)
+const error = ref<string>('')
+let catalogRevision = 0
 
 async function load() {
+  const current = ++catalogRevision
+  const previous = settings.value
   try {
-    const [l, s, m] = await Promise.all([speechStore.listProviders(), speechStore.getSettings(), speechStore.listLocalModels()])
-    list.value = l
-    settings.value = s
-    models.value = m.models
+    const [providers, preferences, local] = await Promise.all([speechStore.listProviders(), speechStore.getSettings(), speechStore.listLocalModels()])
+    if (current !== catalogRevision) return
+    list.value = providers
+    models.value = local.models
+    // An acknowledged edit can replace the preferences while the directory is still loading.
+    if (settings.value === previous) settings.value = preferences
   } catch (e) {
-    error.value = errorText(e)
+    if (current === catalogRevision) error.value = errorText(e)
   } finally {
-    loading.value = false
+    if (current === catalogRevision) loading.value = false
   }
 }
 onMounted(load)
