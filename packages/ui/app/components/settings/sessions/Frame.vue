@@ -55,8 +55,7 @@ const notifications = computed<boolean>({
     />
   </UiSettingsRow>
   <SettingsSessionsCompaction />
-  <SettingsSessionsLanguage />
-  <SettingsSessionsEditor />
+  <SettingsSessionsTools />
   <SettingsSessionsPullRequests />
   <SettingsSessionsAgents />
 </template>
