@@ -1,5 +1,6 @@
 // Session store: one SessionState per session, fed by the transport's Subscribe stream through the reducer.
 
+import { newUuid } from '~~/modules/platform/identity'
 import { creationActions } from '~/lib/session/creation'
 import { createCommandState, defineCommandActions } from '~/lib/session/commands'
 import { createOutboxState, defineOutboxActions } from '~/lib/session/outbox'
@@ -21,12 +22,8 @@ export { STALL_MS } from '~/lib/session/subscription'
 export { isNetworkError, RECONCILE_MS } from '~/lib/session/streams'
 export { INTERRUPT_SETTLE_MS } from '~/lib/session/turnActions'
 
-let uid = 0
-
-export function newUuid() {
-  uid += 1
-  return (globalThis.crypto?.randomUUID?.() ?? `ui-${Date.now()}-${uid}`)
-}
+/** Preserve the session module's original identifier export for existing callers. */
+export { newUuid }
 
 export const useSessionStore = defineStore('sessions', {
   state: () => ({

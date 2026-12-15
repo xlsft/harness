@@ -5,7 +5,7 @@ import { useConnectionStore } from '~/stores/connection.store'
 import { notify } from '~~/modules/platform/desktop'
 import { shownHistory } from '~/lib/session/shown'
 import { takeUserNotification } from '~/lib/session/userTools'
-import { newUuid } from '~/stores/session.store'
+import { newUuid } from '~~/modules/platform/identity'
 
 const RENEW_MS = 20_000
 

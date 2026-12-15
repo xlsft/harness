@@ -1,6 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { visualDocument, type VisualMessage } from '~/lib/visual'
-import { newUuid } from '~/stores/session.store'
+import { newUuid } from '~~/modules/platform/identity'
 import type { OpenVisual } from './useVisualPane'
 
 /**

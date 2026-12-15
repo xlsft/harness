@@ -4,7 +4,7 @@ import type { SessionState } from '~/lib/session/types'
 import type { PluginPaneDocVM } from '~/lib/plugins/types'
 import { pluginPaneDocument, themeStyle, PLUGIN_UI_VERSION, type PaneRequest } from '~/lib/plugins/ui'
 import { themeTokens } from '~/lib/visual'
-import { newUuid } from '~/stores/session.store'
+import { newUuid } from '~~/modules/platform/identity'
 
 class CallError extends Error {
   constructor(public code: string, message: string) {

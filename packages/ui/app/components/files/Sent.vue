@@ -7,7 +7,7 @@ import type { PanelControls } from '~~/modules/ui/types'
 import type { SessionState } from '~/lib/session/types'
 import { createSentFileBlob, type SentFileBytes } from '~/composables/files/useSentFiles'
 import { visualDocument } from '~/lib/visual'
-import { newUuid } from '~/stores/session.store'
+import { newUuid } from '~~/modules/platform/identity'
 
 const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
 const { open, load, download } = useSentFiles()
