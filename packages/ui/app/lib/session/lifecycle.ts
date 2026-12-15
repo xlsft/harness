@@ -2,6 +2,7 @@ type Timer = ReturnType<typeof setTimeout>
 
 /** Session subscriptions and the window lifetime that bounds them. */
 export interface SessionOwner {
+  readonly transport: object | null
   unsubscribers: Record<string, (replaced?: boolean) => void>
   $dispose(): void
 }
@@ -26,9 +27,10 @@ function createLifecycle(owner: SessionOwner) {
   const methods = {
     // A later failure must not invalidate an older successful snapshot.
     beginRead(resource: keyof typeof applied) {
+      const client = owner.transport
       const request = ++sequence
       return function accept() {
-        if (disposed || request <= applied[resource]) return false
+        if (disposed || client !== owner.transport || request <= applied[resource]) return false
         applied[resource] = request
         return true
       }

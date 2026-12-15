@@ -72,6 +72,8 @@ Run `pnpm exec vitest run test/delivery.test.ts test/session.options.test.ts tes
 
 ## Follow a session across actions
 
+[Lifecycle](../../../../packages/ui/app/lib/session/lifecycle.ts) captures the current client when a model, agent, mode, session or preference request starts. Only a successful response advances that resource's sequence. A later failure leaves an earlier success eligible. A client change or disposal invalidates the response regardless of order. Preference loading also records the first valid read when a newer save has already supplied the displayed values.
+
 | Intent | Owner | Handoff and invariant |
 | --- | --- | --- |
 | Create or fork | [Creation](../../../../packages/ui/app/lib/session/creation.ts) | Both paths install a fresh snapshot, record membership, move the ID to the front exactly once and select it. Local effort and a fork draft are visible before opening. A response from a retired client cannot enter the current store. |

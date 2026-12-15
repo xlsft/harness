@@ -56,7 +56,7 @@ export const sessionIndex = {
       } finally {
         lifecycle.listReads.delete(changed)
       }
-      if (transport !== this.transport || !accept()) return
+      if (!accept()) return
       const order: string[] = []
       for (const info of list) {
         if (changed.has(info.id)) continue

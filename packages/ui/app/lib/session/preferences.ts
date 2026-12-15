@@ -35,7 +35,7 @@ export const devicePreferenceActions = {
     const accept = lifecycle.beginRead('preferences')
     try {
       const settings = await client.updateDeviceSettings(patch)
-      if (client === this.transport && accept()) this.deviceSettings = settings
+      if (accept()) this.deviceSettings = settings
     } catch (error) {
       // Preserve the remote start switch's rollback without reverting a later edit.
       if (patch.allowRemoteStarts !== undefined && this.deviceSettings === optimistic && this.transport === client && !lifecycle.disposed) {

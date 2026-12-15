@@ -83,7 +83,7 @@ export const sessionOptions = defineOptions({
     const transport = this.transport
     const accept = getLifecycle(this).beginRead('models')
     const models = await transport.listModels()
-    if (transport !== this.transport || !accept()) return
+    if (!accept()) return
     this.models = models
     if (reconcile && this.currentId) await this.reconcileModel(this.currentId)
   },
@@ -160,7 +160,7 @@ export const sessionOptions = defineOptions({
     const transport = this.transport
     const accept = getLifecycle(this).beginRead('agents')
     const list = await transport.acp().listAgents(opts)
-    if (transport !== this.transport || !accept()) return undefined
+    if (!accept()) return undefined
     this.acpAgents = list.agents
     this.acpSwitchRefusal = list.sessionSwitchRefusal
     this.acpLoaded = true
@@ -214,7 +214,7 @@ export const sessionOptions = defineOptions({
       const transport = this.transport
       const accept = getLifecycle(this).beginRead('modes')
       const init = await transport.initialize()
-      if (transport === this.transport && accept()) this.applyModes(init)
+      if (accept()) this.applyModes(init)
     } catch {
       // Unreachable for now; the next poll tries again.
     }
