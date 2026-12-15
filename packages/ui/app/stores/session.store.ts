@@ -6,11 +6,10 @@ import { createOutboxState, defineOutboxActions } from '~/lib/session/outbox'
 import { defineStore } from 'pinia'
 import { getLifecycle } from '~/lib/session/lifecycle'
 import { isNetworkError, streamActions } from '~/lib/session/streams'
-import { MAIN_SESSION } from '~~/modules/rpc/runtime/scenario'
+import { sessionIndex } from '~/lib/session/list'
 import { RewindRequest_Mode } from '~/gen/harness/agent/v1/agent_pb'
 import type { SessionInfo } from '~/gen/harness/agent/v1/agent_pb'
 import { createSessionState, sessionMeta, settleTurn } from '~/lib/session/reducer'
-import type { SessionState } from '~/lib/session/types'
 import { connectionActions, createConnectionState } from '~/lib/session/connection'
 import { historyActions } from '~/lib/session/history'
 import { createDevicePreferenceState, devicePreferenceActions } from '~/lib/session/preferences'
@@ -36,9 +35,7 @@ export const useSessionStore = defineStore('sessions', {
   state: () => ({
     ...createConnectionState(),
     ...sessionOptions.state(),
-    order: [] as string[],
-    sessions: {} as Record<string, SessionState>,
-    currentId: '',
+    ...sessionIndex.state(),
     ...createOutboxState(),
     ...createDevicePreferenceState(),
     // Remote sessions the user chose to drive from here ("Continue via remote control"): the composer replaces
@@ -50,15 +47,7 @@ export const useSessionStore = defineStore('sessions', {
 
   getters: {
     ...sessionOptions.getters,
-    defaultSessionId(state): string | undefined {
-      return state.currentId || (state.sessions[MAIN_SESSION] ? MAIN_SESSION : state.order[0])
-    },
-    current(state): SessionState | undefined {
-      return state.sessions[state.currentId]
-    },
-    sessionList(state): SessionState[] {
-      return state.order.map(id => state.sessions[id]!).filter(s => s && !s.meta.archived)
-    }
+    ...sessionIndex.getters
   },
 
   actions: {
@@ -66,31 +55,7 @@ export const useSessionStore = defineStore('sessions', {
     ...connectionActions,
     ...creationActions,
 
-    // The session list, and the state of sessions without an event stream (their status, title, marks). A busy
-    // session that went idle while not open is left unread (a remote one only by its own machine).
-    async refreshList() {
-      if (!this.transport) return
-      const transport = this.transport
-      const accept = getLifecycle(this).beginRead('sessions')
-      const list = await transport.listSessions()
-      if (transport !== this.transport || !accept()) return
-      for (const info of list) {
-        const s = this.sessions[info.id]
-        if (!s) {
-          this.sessions[info.id] = createSessionState(info.id, sessionMeta(info))
-          continue
-        }
-        if (this.unsubscribers[info.id]) {
-          this.reconcile(info.id, sessionMeta(info).status)
-          continue
-        }
-        const wasBusy = s.meta.status === 'working' || s.meta.status === 'needs_input'
-        s.meta = { ...s.meta, ...sessionMeta(info) }
-        if (wasBusy && s.meta.status === 'idle' && this.currentId !== info.id && !s.meta.unread && !s.meta.remote) this.quietly(this.updateSession(info.id, { unread: true }))
-      }
-      this.order = list.map(i => i.id)
-    },
-
+    ...sessionIndex.actions,
     ...streamActions,
 
     open(id: string, resumed = false) {
