@@ -1,20 +1,17 @@
 <script setup lang="ts">
 import { resolveListIndex } from '~~/modules/ui/utils/navigation'
 import { useSessionNavigation } from '~/composables/session/useSessionNavigation'
-import { useConnectionStore } from '~/stores/connection.store'
+import { useSearchResults } from '~/composables/navigation/useSearchResults'
 // Search (⌘K): sessions, files of the open session, projects (folders), artifacts and actions in one list. A screen can
 // open it on a context (`@artifacts ` from the catalog), and typing `@sessions`, `@code`, `@projects` or `@artifacts`
 // does the same. Empty, it shows what needs attention, recent sessions and actions; typing filters every group, and
 // looks through the transcripts of every session (the client's search, on this machine and the server). ←/→ switch the
 // type, ↑/↓ move, Enter opens, Esc closes.
 import type { IconName } from '~~/modules/ui/utils/icons'
-import { useSearchStore } from '~/stores/search.store'
-import { ARTIFACT_VIEW, type Artifact, type TranscriptHit } from '~/lib/library/types'
+import { ARTIFACT_VIEW, type Artifact } from '~/lib/library/types'
 import { parseSearchQuery, type SearchKind } from '~/lib/search'
 
 const { open, prefill } = useSearch()
-const connection = useConnectionStore()
-const search = useSearchStore()
 const store = useSessionStore()
 const { openSession: select } = useSessionNavigation('link')
 const settings = useSettingsModal()
@@ -89,71 +86,10 @@ const projects = computed(() => {
   return [...seen].map(([cwd, n]) => ({ cwd, n }))
 })
 
-// Files of the open session (the client's file suggestions), fetched as you type.
-const files = ref<string[]>([])
-let seq = 0
-watch([q, effectiveKind, open, () => connection.version, () => store.current?.meta.id], async () => {
-  const text = q.value.trim()
-  const n = ++seq
-  const current = store.current
-  if (!open.value || !text || !current || current.meta.remote || (effectiveKind.value !== 'all' && effectiveKind.value !== 'code') || !connection.version) {
-    files.value = []
-    return
-  }
-  try {
-    const res = await search.findFiles(current.meta.id, text, effectiveKind.value === 'code' ? 50 : 6)
-    if (n === seq) files.value = res
-  } catch {
-    if (n === seq) files.value = []
-  }
+const { files, transcripts, artifacts } = useSearchResults(open, q, effectiveKind, () => {
+  const meta = store.current?.meta
+  return meta?.remote ? undefined : meta?.id
 })
-
-// What was said in sessions: searched by the client, a moment after typing stops.
-const transcripts = ref<TranscriptHit[]>([])
-let transcriptSeq = 0
-let transcriptTimer: ReturnType<typeof setTimeout> | undefined
-watch([q, effectiveKind, open, () => connection.version], () => {
-  clearTimeout(transcriptTimer)
-  const text = q.value.trim()
-  const n = ++transcriptSeq
-  if (!open.value || text.length < 2 || (effectiveKind.value !== 'all' && effectiveKind.value !== 'sessions') || !connection.version) {
-    transcripts.value = []
-    return
-  }
-  transcriptTimer = setTimeout(async () => {
-    try {
-      const res = await search.findTranscripts(text, effectiveKind.value === 'sessions' ? 50 : 8)
-      if (n === transcriptSeq) transcripts.value = res
-    } catch {
-      if (n === transcriptSeq) transcripts.value = []
-    }
-  }, 200)
-})
-onBeforeUnmount(() => clearTimeout(transcriptTimer))
-
-// Artifacts: the catalog's own search, in its context (all of them, empty text) or as one group among the results.
-const artifacts = ref<Artifact[]>([])
-let artifactSeq = 0
-let artifactTimer: ReturnType<typeof setTimeout> | undefined
-watch([q, effectiveKind, open, () => connection.version], () => {
-  clearTimeout(artifactTimer)
-  const text = q.value.trim()
-  const n = ++artifactSeq
-  const wanted = effectiveKind.value === 'artifacts' || (effectiveKind.value === 'all' && text.length >= 2)
-  if (!open.value || !wanted || !connection.version) {
-    artifacts.value = []
-    return
-  }
-  artifactTimer = setTimeout(async () => {
-    try {
-      const list = await search.findArtifacts(text, effectiveKind.value === 'artifacts' ? 50 : 4)
-      if (n === artifactSeq) artifacts.value = list
-    } catch {
-      if (n === artifactSeq) artifacts.value = []
-    }
-  }, 200)
-})
-onBeforeUnmount(() => clearTimeout(artifactTimer))
 
 const actions = computed<Item[]>(() => [
   { key: 'a:new', icon: 'plus', label: tt('New session'), run: () => {

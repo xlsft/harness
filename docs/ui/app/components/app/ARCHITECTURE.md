@@ -27,3 +27,7 @@ Run `pnpm exec vitest run test/sidebarSections.test.ts test/sessionTree.test.ts 
 ## External destinations
 
 [AppExternalLink](../../../../../packages/ui/app/components/app/ExternalLink.vue) is shared by settings, [SSH sign-in](../../../../../packages/ui/app/components/ssh/ConnectModal.vue) and [extension facts](../../../../../packages/ui/app/components/extensions/Facts.vue). On the web the browser handles the anchor, including modifier keys. On desktop the [platform opener](../../../../../packages/ui/modules/platform/desktop.ts) handles the click in the system browser. [Session links](../../../../../packages/ui/app/composables/session/useSessionLinks.ts) have a separate choice of embedded or external browsing. Check both paths in [the link tests](../../../../../packages/ui/test/appExternalLink.test.ts).
+
+## Global search
+
+[useSearchResults](../../../../../packages/ui/app/composables/navigation/useSearchResults.ts) scopes each result group to the current connection. Session changes invalidate file results. File searches run immediately. Transcript and artifact searches wait 200 ms. Closing the dialog cancels pending delays and retires responses. All shows up to six files, eight transcript matches and four artifacts. A dedicated scope allows fifty results. [Modal tests](../../../../../packages/ui/test/searchModal.test.ts) cover changing servers and sessions.
