@@ -8,6 +8,12 @@
 
 [Detail](../../../../../packages/ui/app/components/issues/Detail.vue) submits an edit and refreshes the selected card. Before asking the store to reload, verify the view is still mounted, the workspace connection is current and the card still matches. Reloading an earlier ID selects it again.
 
+## Project and filter changes
+
+[Frame](../../../../../packages/ui/app/components/issues/Frame.vue) selects the board independently from the list. Its list watcher clears obsolete results through the store, then loads the new project with all saved filters applied. The board response never starts a second list request. Switching to list mode or editing a filter waits 200 ms. The watcher cancels its timer on another change or when the frame closes.
+
+Card mutations still refresh the board and active list together. Completing a board read leaves a list failure visible so Retry can load the same project again. The [frame tests](../../../../../packages/ui/test/issues.frame.test.ts) check fast and slow board responses, saved views, rapid search edits and retry.
+
 ## Multiline edits
 
 [UiTextarea](../../../../../packages/ui/modules/ui/components/form/textarea/Textarea.vue) uses the plain variant and native row counts for issue descriptions, comments and project notes. Detail passes the current description as a value and saves only on the native change event. Typing a comment or editing a project updates a local draft until the form submits. The control forwards read-only access and leaves the save decision to the caller.

@@ -45,9 +45,10 @@ const project = computed(() => projects.value.find(p => p.id === projectId.value
 const columns = computed(() => cardsByStage(board.value?.stages ?? [], cards.value))
 
 async function act(fn: () => Promise<unknown>) {
+  // Board and list reads can finish independently. A success must not clear the other's failure.
+  state.value.error = undefined
   try {
     await fn()
-    state.value.error = undefined
   } catch (e) {
     state.value.error = errorText(e)
   }
@@ -69,10 +70,10 @@ async function loadBoards(selected = boardId.value) {
   await issues.loadBoards(id)
   if (id !== projectId.value) return
   boardId.value = boards.value.some(b => b.id === selected) ? selected : boards.value[0]?.id ?? ''
-  await loadBoard()
+  await issues.loadBoard(boardId.value)
 }
 
-async function loadBoard() {
+async function refreshCards() {
   await Promise.all([issues.loadBoard(boardId.value), loadList()])
 }
 
@@ -97,14 +98,18 @@ watch(() => issues.connection, () => {
   state.value.loaded = undefined
   if (issues.connection) void loadProjects()
 })
-let timer: ReturnType<typeof setTimeout> | undefined
-watch([filter, () => state.value.mode], () => {
-  clearTimeout(timer)
+const ISSUE_FILTER_DELAY_MS = 200
+watch([filter, () => state.value.mode, () => state.value.loaded], ([next, mode, loaded], [previous, , wasLoaded], cleanup) => {
   void issues.loadList()
-  if (!issues.connection || state.value.mode !== 'list') return
-  timer = setTimeout(() => act(loadList), 200)
+  if (!issues.connection || !loaded || mode !== 'list') return
+  // Project switches and retries refresh immediately. Delay only edits and entering list mode.
+  if (!wasLoaded || next.projectId !== previous.projectId) {
+    void act(loadList)
+    return
+  }
+  const timer = setTimeout(() => act(loadList), ISSUE_FILTER_DELAY_MS)
+  cleanup(() => clearTimeout(timer))
 })
-onBeforeUnmount(() => clearTimeout(timer))
 
 const newTitle = ref<Record<string, string>>({})
 const addCard = (stageId: string) => act(async () => {
@@ -112,7 +117,7 @@ const addCard = (stageId: string) => act(async () => {
   if (!title || !board.value) return
   await issues.createCard({ boardId: board.value.id, stageId, title })
   newTitle.value[stageId] = ''
-  await loadBoard()
+  await refreshCards()
 })
 
 const newBoardName = ref<string>('')
@@ -137,7 +142,7 @@ const moveTo = (c: Card, stageId: string, beforeCardId = '') => act(async () => 
   try {
     await issues.moveCard(c.id, { stageId, beforeCardId, expectedVersion: c.version })
   } finally {
-    await loadBoard()
+    await refreshCards()
   }
 })
 
@@ -285,7 +290,7 @@ await loadProjects()
             :model-value="boardId"
             :options="boardOptions"
             :aria-label="tt('Board')"
-            @update:model-value="(id: string) => { boardId = id; act(loadBoard) }"
+            @update:model-value="(id: string) => { boardId = id; act(refreshCards) }"
           />
         </div>
         <UiButton
@@ -300,7 +305,7 @@ await loadProjects()
           v-if="board"
           size="sm"
           variant="ghost"
-          @click="act(async () => { await issues.syncBoard(board!.id); await loadBoard() })"
+          @click="act(async () => { await issues.syncBoard(board!.id); await refreshCards() })"
         >
           {{ tt('Sync now') }}
         </UiButton>
@@ -518,7 +523,7 @@ await loadProjects()
                 v-if="c.output?.status === CardOutputStatus.FAILED"
                 type="button"
                 class="relative z-10 text-accent hover:underline"
-                @click.stop="act(async () => { await issues.retryOutput(c.id); await loadBoard() })"
+                @click.stop="act(async () => { await issues.retryOutput(c.id); await refreshCards() })"
               >{{ tt('Retry') }}</button>
             </span>
           </article>
@@ -571,7 +576,7 @@ await loadProjects()
       :key="state.openId"
       :project-scope="project?.scope ?? ProjectScope.PERSONAL"
       @close="state.openId = undefined"
-      @changed="act(loadBoard)"
+      @changed="act(refreshCards)"
     />
   </PageShell>
 </template>
