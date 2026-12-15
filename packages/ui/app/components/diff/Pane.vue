@@ -1,20 +1,15 @@
 <script setup lang="ts">
 import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
-import { useFilesStore } from '~/stores/files.store'
-import { useConnectionStore } from '~/stores/connection.store'
 import { useSessionDiff } from '~/composables/useSessionDiff'
 import type { SessionState } from '~/lib/session/types'
 import type { DiffComment } from '~/lib/review'
 import { isDesktop, openWithDefaultApp, revealInFolder } from '~~/modules/platform/desktop'
-import { Virtualizer, VList } from 'virtua/vue'
+import { VList } from 'virtua/vue'
 import { diff } from '~/lib/files/diff'
 import { threads } from '~/lib/files/threads'
-import type { DiffBaseChoice, DiffBases } from '~/lib/files/sessionDiff'
 
 const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
 const store = useSessionStore()
-const workspace = useFilesStore()
-const connection = useConnectionStore()
 
 // Comments survive closing and reopening the pane within the session (not a reload).
 const comments = useState<DiffComment[]>(`diff-comments-${props.session.meta.id}`, () => [])
@@ -39,29 +34,10 @@ async function onReply(c: DiffComment, text: string) {
 
 const {
   sid, live, base, refreshing, review, groups, summary, rows, step,
-  refresh, pickBase: compare, toggleViewed, isCollapsed, hunksOf, noHunks, visibleLines, hiddenLines, showMore
+  refresh, pickBase, toggleViewed, isCollapsed, hunksOf, noHunks, visibleLines, hiddenLines, showMore
 } = useSessionDiff(() => props.session)
 const remote = computed<boolean>(() => !!props.session.meta.remote)
 
-// The comparison menu: the choices come from the client when it opens.
-const baseMenu = ref(false)
-const baseSub = ref<'' | 'ref' | 'commits'>('')
-const bases = ref<DiffBases | null>(null)
-const branchFilter = ref('')
-watch(baseMenu, async (on) => {
-  baseSub.value = ''
-  branchFilter.value = ''
-  if (!on || remote.value || !connection.version) return
-  bases.value = await workspace.listBases(sid.value).catch(() => bases.value)
-})
-const branches = computed(() => {
-  const q = branchFilter.value.trim().toLowerCase()
-  return (bases.value?.branches ?? []).filter(b => !q || b.name.toLowerCase().includes(q))
-})
-function pickBase(b: DiffBaseChoice) {
-  baseMenu.value = false
-  compare(b)
-}
 const baseTitle = computed(() => live.value?.baseLabel ? `${live.value.baseLabel} → ${live.value.headLabel || 'working tree'}` : '')
 
 const VIEW_KEY = 'harness-diff-view'
@@ -130,120 +106,14 @@ async function copy(text: string) {
         v-if="!baseTitle"
         class="font-display text-[13px] text-strong"
       >{{ tt('Changes') }}</span>
-      <UiMenu
+      <DiffComparison
         v-else
-        v-model:open="baseMenu"
-        :label="tt('Compare with')"
-        align="start"
-        size="lg"
-      >
-        <template #trigger>
-          <button
-            type="button"
-            :aria-label="tt('Compare with')"
-            class="flex min-w-0 items-center gap-1.5 px-1.5 py-1 font-display text-[13px] text-strong hover:bg-hover"
-            :class="baseMenu && 'bg-hover'"
-          >
-            <span class="truncate">{{ baseTitle }}</span>
-            <UiIcon
-              name="down"
-              :size="12"
-              class="shrink-0 text-muted"
-            />
-          </button>
-        </template>
-        <UiMenuItem
-          role="menuitemradio"
-          :checked="base.kind === 'all'"
-          :value="bases?.defaultLabel ? `vs ${bases.defaultLabel}` : ''"
-          reserve
-          @click="pickBase({ kind: 'all' })"
-        >
-          {{ tt('All changes') }}
-        </UiMenuItem>
-        <UiMenuItem
-          v-if="bases?.inGit"
-          role="menuitemradio"
-          :checked="base.kind === 'uncommitted'"
-          reserve
-          @click="pickBase({ kind: 'uncommitted' })"
-        >
-          {{ tt('Uncommitted changes') }}
-        </UiMenuItem>
-        <template v-if="bases?.inGit">
-          <div class="my-1 h-px bg-line-strong" />
-          <UPopover
-            :open="baseSub === 'ref'"
-            :content="{ side: 'right', align: 'start', sideOffset: 4 }"
-            @update:open="baseSub = $event ? 'ref' : ''"
-          >
-            <UiMenuItem
-              sub
-              :value="base.kind === 'ref' ? base.ref : bases.defaultLabel"
-            >
-              {{ tt('Compare against') }}
-            </UiMenuItem>
-            <template #content>
-              <div class="flex max-h-[320px] w-[260px] flex-col border border-accented bg-hover text-[12.5px]">
-                <input
-                  v-model="branchFilter"
-                  :aria-label="tt('Filter branches')"
-                  :placeholder="tt('Filter branches')"
-                  class="border-b border-default bg-transparent px-[9px] py-1.5 outline-none"
-                >
-                <div class="min-h-0 flex-1 overflow-y-auto py-1">
-                  <Virtualizer
-                    v-slot="{ item: b }"
-                    :data="branches"
-                  >
-                    <UiMenuItem
-                      :key="b.name"
-                      role="menuitemradio"
-                      :checked="base.kind === 'ref' && base.ref === b.name"
-                      reserve
-                      @click="pickBase({ kind: 'ref', ref: b.name })"
-                    >
-                      {{ b.name }}
-                    </UiMenuItem>
-                  </Virtualizer>
-                </div>
-              </div>
-            </template>
-          </UPopover>
-          <UPopover
-            :open="baseSub === 'commits'"
-            :content="{ side: 'right', align: 'start', sideOffset: 4 }"
-            @update:open="baseSub = $event ? 'commits' : ''"
-          >
-            <UiMenuItem
-              sub
-              :value="String(bases.commits.length)"
-              :disabled="!bases.commits.length"
-            >
-              {{ tt('Commits') }}
-            </UiMenuItem>
-            <template #content>
-              <div class="h-[320px] max-h-[60vh] w-[340px] overflow-y-auto border border-accented bg-hover py-1 text-[12.5px]">
-                <Virtualizer
-                  v-slot="{ item: c }"
-                  :data="bases.commits"
-                >
-                  <UiMenuItem
-                    :key="c.sha"
-                    role="menuitemradio"
-                    :checked="base.kind === 'commit' && base.sha === c.sha"
-                    :value="c.sha.slice(0, 7)"
-                    reserve
-                    @click="pickBase({ kind: 'commit', sha: c.sha })"
-                  >
-                    <span class="block max-w-[210px] truncate">{{ c.subject }}</span>
-                  </UiMenuItem>
-                </Virtualizer>
-              </div>
-            </template>
-          </UPopover>
-        </template>
-      </UiMenu>
+        :session-id="sid"
+        :remote="remote"
+        :title="baseTitle"
+        :base="base"
+        @pick="pickBase"
+      />
       <span
         v-if="live?.large"
         class="ml-1.5 shrink-0 border border-line px-1.5 py-px text-[11px] text-muted"
