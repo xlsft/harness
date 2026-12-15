@@ -109,3 +109,9 @@ From `packages/ui`, run `pnpm exec vitest run test/session.{creation,list,metada
 ## Scheduled tasks
 
 The [scheduled page](../../../../packages/ui/app/components/scheduled/Page.vue) polls every five seconds for externally started runs. Concurrent readers share the [schedule list](../../../../packages/ui/app/stores/schedule.store.ts) and open history refresh. After a mutation the page forces a fresh read. Disconnecting retires the pending request. The [tests](../../../../packages/ui/test/schedule.store.test.ts) cover slow reads, retry and reconnect.
+
+## Exposing a domain operation
+
+[bindOperations](../../../../packages/ui/app/lib/operations.ts) takes a service resolver and a list of method names. Each store explicitly selects the actions its consumers may call. The resolver runs when the action is invoked, so a component can keep the action across a reconnect. The original service remains the receiver. Synchronous cancellation handles stay synchronous. Adding a method to a transport does not publish it in Pinia.
+
+Use the [enterprise store](../../../../packages/ui/app/stores/enterprise.store.ts) for an example of grouping calls by responsibility. Keep operations with custom arguments, caching, rollback, optional client behavior or multiple requests in the store. The [client tests](../../../../packages/ui/test/session.client.test.ts) exercise window isolation, reconnects, argument forwarding and the exposed names.

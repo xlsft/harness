@@ -1,3 +1,4 @@
+import { bindOperations } from '~/lib/operations'
 import { createPinia } from 'pinia'
 import { markRaw } from 'vue'
 import { expect, it, vi } from 'vitest'
@@ -29,4 +30,21 @@ it('resolves the current transport of the original window on every domain call',
   session.transport = null
   expect(account.connected).toBe(false)
   expect(vcs.connected).toBe(false)
+})
+
+it('exposes only named operations and keeps the current receiver and synchronous result', () => {
+  const service = {
+    base: 2,
+    add(value: number, scale = 1) {
+      return this.base + value * scale
+    },
+    clear() { this.base = 0 }
+  }
+  let active = service
+  const actions = bindOperations(() => active, ['add'])
+  expect(Object.keys(actions)).toEqual(['add'])
+  const { add } = actions
+  expect(add(3)).toBe(5)
+  active = { ...service, base: 10 }
+  expect(add(3, 2)).toBe(16)
 })
