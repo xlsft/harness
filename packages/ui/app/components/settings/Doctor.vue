@@ -69,13 +69,13 @@ const problems = computed(() => report.value?.checks.filter(c => c.status === 'w
         {{ running ? tt('Checking…') : withMcp ? tt('Check again') : tt('Also start MCP servers') }}
       </button>
     </div>
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 border border-bad px-3 py-2 text-[12px] text-bad"
+      variant="error"
+      appearance="outline"
     >
       {{ error }}
-    </p>
+    </UiNotice>
     <ul
       v-else-if="report"
       class="m-0 flex list-none flex-col overflow-hidden border border-default p-0"

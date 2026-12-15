@@ -178,13 +178,14 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
     :title="tt('Remote starts')"
     :description="tt('Start sessions on this machine from your phone or a chat app. Only you can, and only in folders you have worked in here.')"
   >
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 mb-3 border border-bad px-3 py-2 text-[12px] text-bad"
+      variant="error"
+      appearance="outline"
+      class="mb-3"
     >
       {{ error }}
-    </p>
+    </UiNotice>
 
     <UiSettingsRow
       :label="tt('Allow remote starts')"

@@ -56,13 +56,14 @@ async function save() {
     class="mt-6"
     :title="tt('Agents')"
   >
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 mb-3 border border-bad px-3 py-2 text-[12px] text-bad"
+      variant="error"
+      appearance="outline"
+      class="mb-3"
     >
       {{ error }}
-    </p>
+    </UiNotice>
     <UiSettingsRow
       for="subagent-max-depth"
       :label="tt('Nesting depth')"

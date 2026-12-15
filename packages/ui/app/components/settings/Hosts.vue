@@ -114,13 +114,14 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
       {{ tt('A server or container of yours that stays online, so work goes on while your laptop sleeps: it takes new sessions, scheduled runs whose computer is away, and auto-fix jobs. To add one, run') }} <code>harness-client daemon</code> {{ tt('on a server or in a container (') }}<code>deploy/compose.host.yml</code>{{ tt('), with the token you get here.') }}
     </template>
 
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 mb-3 border border-bad px-3 py-2 text-[12px] text-bad"
+      variant="error"
+      appearance="outline"
+      class="mb-3"
     >
       {{ error }}
-    </p>
+    </UiNotice>
 
     <div
       v-if="token"

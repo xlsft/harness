@@ -117,20 +117,16 @@ const input = 'h-8 min-w-0 border border-accented bg-default px-2.5 text-[12.5px
       {{ tt('Model servers running on this machine, called directly by this computer. Free, offline, and never synced to your other devices.') }}
     </p>
 
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 mb-3 flex items-start gap-2 border border-bad px-3 py-2 text-[12px] text-bad"
+      variant="error"
+      appearance="outline"
+      class="mb-3"
+      :dismiss-label="tt('Dismiss')"
+      @dismiss="error = ''"
     >
-      <span class="flex-1">{{ error }}</span>
-      <UiIconButton
-        icon="x"
-        :label="tt('Dismiss')"
-        :size="26"
-        :icon-size="12"
-        @click="error = ''"
-      />
-    </p>
+      {{ error }}
+    </UiNotice>
     <p
       v-if="loading"
       class="m-0 py-2 text-[12.5px] text-muted"

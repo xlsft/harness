@@ -145,20 +145,16 @@ function resets(at: string) {
       {{ tt('Agent CLIs that run a whole session on your own subscription, through the Agent Client Protocol. Installed and signed in on this computer only; their limits are visible to you alone.') }}
     </p>
 
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 mb-3 flex items-start gap-2 border border-bad px-3 py-2 text-[12px] text-bad"
+      variant="error"
+      appearance="outline"
+      class="mb-3"
+      :dismiss-label="tt('Dismiss')"
+      @dismiss="error = ''"
     >
-      <span class="flex-1">{{ error }}</span>
-      <UiIconButton
-        icon="x"
-        :label="tt('Dismiss')"
-        :size="26"
-        :icon-size="12"
-        @click="error = ''"
-      />
-    </p>
+      {{ error }}
+    </UiNotice>
     <p
       v-if="loading"
       class="m-0 py-2 text-[12.5px] text-muted"

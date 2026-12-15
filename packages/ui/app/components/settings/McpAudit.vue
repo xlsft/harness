@@ -68,13 +68,14 @@ const when = (at: string) => new Date(at).toLocaleString()
           class="w-[220px]"
         />
       </div>
-      <p
+      <UiNotice
         v-if="error"
-        role="alert"
-        class="m-0 mb-2 border border-bad px-3 py-2 text-[12px] text-bad"
+        variant="error"
+        appearance="outline"
+        class="mb-2"
       >
         {{ error }}
-      </p>
+      </UiNotice>
       <p
         v-if="!entries.length && !loading && !error"
         class="m-0 border border-default px-3 py-2.5 text-[12px] text-muted"

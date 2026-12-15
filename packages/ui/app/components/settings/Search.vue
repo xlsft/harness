@@ -97,20 +97,16 @@ async function testBuiltin() {
     :title="tt('Search')"
     :description="tt('Where web search results come from. The built-in SearXNG works without a key; connect a search API for better results. Admins choose the default for everyone; you can pick another one for yourself. Keys are stored encrypted and never shown again.')"
   >
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 mb-3 flex items-start gap-2 border border-bad px-3 py-2 text-[12px] text-bad"
+      variant="error"
+      appearance="outline"
+      class="mb-3"
+      :dismiss-label="tt('Dismiss')"
+      @dismiss="error = ''"
     >
-      <span class="flex-1">{{ error }}</span>
-      <UiIconButton
-        icon="x"
-        :label="tt('Dismiss')"
-        :size="26"
-        :icon-size="12"
-        @click="error = ''"
-      />
-    </p>
+      {{ error }}
+    </UiNotice>
     <p
       v-if="loading"
       class="m-0 py-4 text-[12.5px] text-muted"

@@ -118,13 +118,14 @@ const has = (r: RoleView, id: string) => r.permissions.includes(id)
     :title="tt('Roles')"
     :description="tt('A role is a set of administration permissions. Everyone uses the product the same way; roles decide who administers the server. Built-in roles cannot be changed. You can grant only permissions you hold yourself.')"
   >
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 mb-3 border border-bad px-3 py-2 text-[12px] text-bad"
+      variant="error"
+      appearance="outline"
+      class="mb-3"
     >
       {{ error }}
-    </p>
+    </UiNotice>
 
     <div
       v-if="canWrite"

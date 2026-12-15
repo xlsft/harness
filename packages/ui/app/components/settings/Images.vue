@@ -198,13 +198,14 @@ async function add() {
     :title="tt('Images')"
     :description="tt('The model the agent uses to make images (the ImageGenerate tool). Without one, sessions have no such tool.')"
   >
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 mb-3 border border-bad px-3 py-2 text-[12px] text-bad"
+      variant="error"
+      appearance="outline"
+      class="mb-3"
     >
       {{ error }}
-    </p>
+    </UiNotice>
     <template v-if="view">
       <UiSettingsRow
         v-if="!serverOnly"

@@ -76,13 +76,14 @@ const when = (iso: string) => iso ? new Date(iso).toLocaleString() : 'never'
     :title="tt('User sync (SCIM)')"
     :description="tt('SCIM 2.0: your identity provider creates and updates users and groups here, and deactivating someone there signs them out here. Provisioned accounts have no password and sign in through SSO.')"
   >
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 mb-3 border border-bad px-3 py-2 text-[12px] text-bad"
+      variant="error"
+      appearance="outline"
+      class="mb-3"
     >
       {{ error }}
-    </p>
+    </UiNotice>
 
     <template v-if="state">
       <div class="mb-4 flex items-center gap-2 text-[12px] text-muted">

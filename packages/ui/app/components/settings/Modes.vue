@@ -70,13 +70,14 @@ async function setAllowed(k: PermissionModeName, on: boolean) {
         {{ tt('Allowed switches a mode on or off for everyone on this server.') }}
       </template>
     </template>
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 mb-3 border border-bad px-3 py-2 text-[12px] text-bad"
+      variant="error"
+      appearance="outline"
+      class="mb-3"
     >
       {{ error }}
-    </p>
+    </UiNotice>
     <div class="overflow-hidden border border-default">
       <div
         v-for="(m, i) in rows"

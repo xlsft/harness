@@ -62,13 +62,14 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
     :title="tt('Chat apps')"
     :description="tt('People mention the Slack app or write to the Telegram bot, and a session starts on one of their own computers or an always-on machine. The thread or chat gets progress, permission questions and the answer.')"
   >
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 mb-3 border border-bad px-3 py-2 text-[12px] text-bad"
+      variant="error"
+      appearance="outline"
+      class="mb-3"
     >
       {{ error }}
-    </p>
+    </UiNotice>
     <p
       v-if="app?.disabledByPolicy"
       role="status"

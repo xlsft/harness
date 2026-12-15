@@ -157,13 +157,14 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
     :title="tt('Code hosting')"
     :description="tt('What opens pull requests, reads CI and follows reviews. A server connection goes first; the CLIs on this machine cover the rest.')"
   >
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 mb-3 border border-bad px-3 py-2 text-[12px] text-bad"
+      variant="error"
+      appearance="outline"
+      class="mb-3"
     >
       {{ error }}
-    </p>
+    </UiNotice>
 
     <section
       :aria-label="tt('Your accounts')"

@@ -54,13 +54,14 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
     :title="tt('SSH hosts')"
     :description="tt('A window can run on another machine: its sessions, files and terminals are that machine\'s. Sign-in is your own ssh setup, with your agent and ~/.ssh/config. Nothing here is synced to your other devices.')"
   >
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 mb-3 border border-bad px-3 py-2 text-[12px] text-bad"
+      variant="error"
+      appearance="outline"
+      class="mb-3"
     >
       {{ error }}
-    </p>
+    </UiNotice>
 
     <div class="mb-8 overflow-hidden border border-default text-[12.5px]">
       <div

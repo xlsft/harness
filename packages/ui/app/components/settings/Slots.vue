@@ -81,13 +81,14 @@ async function set(key: keyof ModelSlots, id: string) {
     <p class="m-0 mt-1 mb-2 text-[12px] text-muted">
       {{ tt('Models used when nothing else is chosen. Applies to every user{0}.', [editable ? '' : '; admins change them']) }}
     </p>
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 mb-3 border border-bad px-3 py-2 text-[12px] text-bad"
+      variant="error"
+      appearance="outline"
+      class="mb-3"
     >
       {{ error }}
-    </p>
+    </UiNotice>
     <template v-if="loaded">
       <UiSettingsRow
         v-for="row in ROWS"

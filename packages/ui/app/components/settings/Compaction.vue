@@ -93,13 +93,14 @@ async function saveDefer(v: boolean) {
     :title="tt('Context')"
     :description="tt('Saved to your account on the server, so it applies on every machine.')"
   >
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 mb-3 border border-bad px-3 py-2 text-[12px] text-bad"
+      variant="error"
+      appearance="outline"
+      class="mb-3"
     >
       {{ error }}
-    </p>
+    </UiNotice>
     <UiSettingsRow
       :label="tt('Auto-compact threshold')"
       :description="tt('Automatically compact at this share of the model\'s context window. Applies to sessions opened from then on, including their subagents.')"

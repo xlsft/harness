@@ -231,13 +231,14 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
     <p class="set-sub">
       {{ tt('Connect wikis and knowledge bases. Knowledge and the agents read their documents live; nothing of them is stored. A source can use the sign-in of an issue tracker connection of the same vendor.') }}
     </p>
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 mb-3 border border-bad px-3 py-2 text-[12px] text-bad"
+      variant="error"
+      appearance="outline"
+      class="mb-3"
     >
       {{ error }}
-    </p>
+    </UiNotice>
 
     <template
       v-for="group in [{ title: tt('Local'), about: tt('Only you read these. Credentials are in the system keychain and requests go from this device. Never synced.'), list: device, scope: TrackerConnectionScope.DEVICE, show: true }, { title: tt('Global'), about: tt('Kept on the server, which makes the requests. Everyone can search them; the credentials never reach them.'), list: company, scope: TrackerConnectionScope.ADMIN, show: isAdmin || company.length > 0 }]"

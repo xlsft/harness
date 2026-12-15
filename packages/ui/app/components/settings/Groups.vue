@@ -101,13 +101,14 @@ const memberNames = (g: GroupView) => g.memberIds.map(id => props.users.find(u =
     :title="tt('Groups and quotas')"
     :description="tt('Spend limits the organization sets, in USD per UTC day and calendar month. For a user, their own limit applies, else the strictest of their groups\', else their role\'s. Spend on someone\'s personal providers counts towards none of these, and their own provider limits stay visible only to them.')"
   >
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 mb-3 border border-bad px-3 py-2 text-[12px] text-bad"
+      variant="error"
+      appearance="outline"
+      class="mb-3"
     >
       {{ error }}
-    </p>
+    </UiNotice>
 
     <h3 class="m-0 mb-2 text-[12.5px] font-semibold text-strong">
       {{ tt('Per role') }}

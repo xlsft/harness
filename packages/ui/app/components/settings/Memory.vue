@@ -94,13 +94,14 @@ async function remove() {
     :title="tt('Memory')"
     :description="tt('The agent keeps notes per project for later sessions, and a new session starts with their index. They are stored on this machine and on your account on the server, and nobody else can see them.')"
   >
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 mb-3 border border-bad px-3 py-2 text-[12px] text-bad"
+      variant="error"
+      appearance="outline"
+      class="mb-3"
     >
       {{ error }}
-    </p>
+    </UiNotice>
     <label class="mb-4 flex items-center gap-3 text-[13px] text-strong">
       <UiToggle
         :model-value="enabled"

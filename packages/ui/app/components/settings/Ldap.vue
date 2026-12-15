@@ -96,13 +96,14 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
     :title="tt('LDAP')"
     :description="tt('Sign in with directory accounts (OpenLDAP, Active Directory). The sign-in page checks the directory; a successful sign-in creates or updates the account here, without a local password.')"
   >
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 mb-3 border border-bad px-3 py-2 text-[12px] text-bad"
+      variant="error"
+      appearance="outline"
+      class="mb-3"
     >
       {{ error }}
-    </p>
+    </UiNotice>
     <form
       v-if="s"
       class="flex flex-col"
@@ -164,13 +165,14 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
             :label="tt('Skip certificate verification')"
           />
         </UiSettingsRow>
-        <p
+        <UiNotice
           v-if="s.skipVerify"
-          role="alert"
-          class="m-0 mb-2 border border-bad px-3 py-2 text-[12px] text-bad"
+          variant="error"
+          appearance="outline"
+          class="mb-2"
         >
           {{ tt('Insecure: anyone between this server and the directory can read passwords. Use it only to test, then add the CA certificate instead.') }}
-        </p>
+        </UiNotice>
 
         <UiSettingsRow
           :label="tt('Search account')"
