@@ -10,13 +10,14 @@ import Group from '~/components/settings/provider/Group.vue'
 import SettingsProviderPreset from '~/components/settings/provider/Preset.vue'
 import type { PresetView, ProviderView } from '~/lib/providers/types'
 import { tt } from '~~/modules/locales/runtime'
+import SettingsAddRow from '~/components/settings/AddRow.vue'
 import UiButton from '../modules/ui/components/element/button/Button.vue'
 import UiInput from '../modules/ui/components/form/input/Input.vue'
 import UiToggle from '../modules/ui/components/form/toggle/Toggle.vue'
 
 const global = {
   mocks: { tt },
-  components: { SettingsProviderField, SettingsProviderForm, UiButton, UiInput, UiToggle },
+  components: { SettingsAddRow, SettingsProviderField, SettingsProviderForm, UiButton, UiInput, UiToggle },
   stubs: { UiSelect: true, SettingsLink: true, UiIcon: true }
 }
 const preset: PresetView = {
@@ -71,6 +72,8 @@ describe('provider settings forms', () => {
     expect(row.find('button').exists()).toBe(true)
     await wrapper.setProps({ group: 'llm', presets: [{ ...preset, local: true }] })
     expect(row.find('button').exists()).toBe(false)
+    await wrapper.setProps({ group: 'classifier', canManageGlobal: false })
+    expect(wrapper.text()).not.toContain('Add custom')
   })
 
   it('guards invalid and pending submissions and keeps local presets global', async () => {

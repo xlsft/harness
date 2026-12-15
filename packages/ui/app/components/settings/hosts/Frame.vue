@@ -201,29 +201,14 @@ const liveStates: HostWorkView['state'][] = ['queued', 'preparing', 'running']
           </div>
         </div>
 
-        <div class="flex flex-col">
-          <div class="flex items-center gap-3 px-3 py-2.5">
-            <SettingsMonogram
-              icon="plus"
-              :dim="!hosts.length"
-            />
-            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span class="text-[12.5px] text-strong">{{ tt('Add a machine') }}</span>
-              <span class="truncate text-[11.5px] text-muted">{{ tt('A server or container that runs harness-client daemon with the token you get here.') }}</span>
-            </span>
-            <UiButton
-              v-if="!adding"
-              size="sm"
-              @click="adding = true"
-            >
-              <UiIcon
-                name="plus"
-                :size="12"
-              />{{ tt('Add') }}
-            </UiButton>
-          </div>
+        <SettingsAddRow
+          v-model:open="adding"
+          :title="tt('Add a machine')"
+          :description="tt('A server or container that runs harness-client daemon with the token you get here.')"
+          :action="tt('Add')"
+          :dim="!hosts.length"
+        >
           <SettingsHostsRegistration
-            v-if="adding"
             v-model:name="draft.name"
             v-model:max-sessions="draft.maxSessions"
             class="border-t border-default py-3 pr-3 pl-[52px] text-[12px]"
@@ -268,7 +253,7 @@ const liveStates: HostWorkView['state'][] = ['queued', 'preparing', 'running']
               </template>
             </template>
           </SettingsHostsRegistration>
-        </div>
+        </SettingsAddRow>
       </div>
     </section>
 

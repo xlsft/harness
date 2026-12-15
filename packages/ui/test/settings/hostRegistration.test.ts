@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
-import { mount } from '@vue/test-utils'
-import { computed } from 'vue'
+import { flushPromises, mount } from '@vue/test-utils'
+import { computed, onMounted, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import SettingsAddRow from '~/components/settings/AddRow.vue'
+import Ssh from '~/components/settings/hosts/Ssh.vue'
 import Registration from '~/components/settings/hosts/Registration.vue'
 import { tt } from '~~/modules/locales/runtime'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
@@ -31,4 +33,33 @@ it('keeps the draft with the creator and respects both name and audience validat
   expect(row.emitted('add')).toEqual([[]])
   expect(row.emitted('close')).toEqual([[]])
   row.unmount()
+})
+
+it('keeps the SSH draft on cancel and closes the editor after saving', async () => {
+  const ssh = { list: vi.fn(async () => []), save: vi.fn() }
+  for (const [name, value] of Object.entries({ computed, onMounted, ref, tt, useSshStore: () => ssh })) vi.stubGlobal(name, value)
+  const wrapper = mount(Ssh, {
+    global: {
+      mocks: { tt },
+      components: { SettingsAddRow, UiButton, UiInput },
+      stubs: {
+        UiSettingsSection: { template: '<section><slot /></section>' },
+        UiNotice: true, UiIcon: true, SettingsMonogram: true, SshConnectModal: true
+      }
+    }
+  })
+  await wrapper.get('button').trigger('click')
+  await wrapper.get('input').setValue('builder')
+  await wrapper.get('form button[type=button]').trigger('click')
+  expect(wrapper.find('form').exists()).toBe(false)
+  await wrapper.get('button').trigger('click')
+  expect(wrapper.get<HTMLInputElement>('input').element.value).toBe('builder')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(ssh.save).toHaveBeenCalledExactlyOnceWith({ destination: 'builder', name: '', port: 0, identityFile: '' })
+  expect(ssh.list).toHaveBeenCalledTimes(2)
+  expect(wrapper.find('form').exists()).toBe(false)
+  await wrapper.get('button').trigger('click')
+  expect(wrapper.get<HTMLInputElement>('input').element.value).toBe('')
+  wrapper.unmount()
 })

@@ -98,29 +98,14 @@ async function remove(id: string) {
         </UiButton>
       </div>
 
-      <div class="flex flex-col">
-        <div class="flex items-center gap-3 px-3 py-2.5">
-          <SettingsMonogram
-            icon="plus"
-            :dim="!hosts.length"
-          />
-          <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span class="text-[12.5px] text-strong">{{ tt('Add a machine') }}</span>
-            <span class="truncate text-[11.5px] text-muted">{{ tt('An alias from ~/.ssh/config or user@host, signed in with your own ssh setup.') }}</span>
-          </span>
-          <UiButton
-            v-if="!adding"
-            size="sm"
-            @click="adding = true"
-          >
-            <UiIcon
-              name="plus"
-              :size="12"
-            />{{ tt('Add') }}
-          </UiButton>
-        </div>
+      <SettingsAddRow
+        v-model:open="adding"
+        :title="tt('Add a machine')"
+        :description="tt('An alias from ~/.ssh/config or user@host, signed in with your own ssh setup.')"
+        :action="tt('Add')"
+        :dim="!hosts.length"
+      >
         <form
-          v-if="adding"
           class="grid gap-2 border-t border-default py-3 pr-3 pl-[52px] sm:grid-cols-2"
           :aria-label="tt('Add an SSH host')"
           @submit.prevent="add"
@@ -181,7 +166,7 @@ async function remove(id: string) {
             </UiButton>
           </div>
         </form>
-      </div>
+      </SettingsAddRow>
     </div>
     <SshConnectModal
       v-if="connecting"

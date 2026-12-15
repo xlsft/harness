@@ -103,40 +103,27 @@ const groups = computed(() => {
       <slot name="rows" />
     </div>
     <div class="flex flex-col border-t border-default">
-      <div class="flex items-center gap-3 px-3 py-2.5">
-        <SettingsMonogram
-          icon="plus"
-          :dim="!groups.custom.length"
-        />
-        <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span class="text-[12.5px] text-strong">{{ tt('Custom') }}</span>
-          <span class="truncate text-[11.5px] text-muted">{{ customDescription }}</span>
-        </span>
-        <UiButton
-          v-if="canAdd && !state.addingCustom"
-          size="sm"
-          @click="state.addingCustom = true"
-        >
-          <UiIcon
-            name="plus"
-            :size="12"
-          />{{ tt('Add custom') }}
-        </UiButton>
-      </div>
-      <slot
-        v-if="state.addingCustom"
-        name="custom"
-        :busy="!!state.busy"
-        :create="create"
-        :cancel="() => state.addingCustom = undefined"
+      <SettingsAddRow
+        v-model:open="state.addingCustom"
+        :title="tt('Custom')"
+        :description="customDescription"
+        :action="canAdd ? tt('Add custom') : undefined"
+        :dim="!groups.custom.length"
       >
-        <SettingsProviderConnect
-          :can-manage-global="canManageGlobal"
+        <slot
+          name="custom"
           :busy="!!state.busy"
-          @submit="create"
-          @cancel="state.addingCustom = undefined"
-        />
-      </slot>
+          :create="create"
+          :cancel="() => state.addingCustom = undefined"
+        >
+          <SettingsProviderConnect
+            :can-manage-global="canManageGlobal"
+            :busy="!!state.busy"
+            @submit="create"
+            @cancel="state.addingCustom = undefined"
+          />
+        </slot>
+      </SettingsAddRow>
       <template
         v-for="provider in groups.custom"
         :key="provider.id"

@@ -9,12 +9,13 @@ import Kind from '~/components/settings/speech/Kind.vue'
 import { MockImagesApi } from '~/lib/images/mock'
 import { MockSpeechApi } from '~/lib/speech/mock'
 import { tt } from '~~/modules/locales/runtime'
+import SettingsAddRow from '~/components/settings/AddRow.vue'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
 import UiSettingsToggle from '~~/modules/ui/components/layout/settings-toggle/SettingsToggle.vue'
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 
 const global = {
-  components: { SettingsModelsImageRoles, UiButton, UiInput, UiSettingsToggle },
+  components: { SettingsAddRow, SettingsModelsImageRoles, UiButton, UiInput, UiSettingsToggle },
   mocks: { tt },
   stubs: {
     UiSettingsSection: { template: '<section><slot /></section>' },
