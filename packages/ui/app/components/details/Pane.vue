@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCopyText } from '~/composables/useCopyText'
 import { useWorkingFolder } from '~/composables/useWorkingFolder'
 import { useEnvironmentStore } from '~/stores/environment.store'
 import { useConnectionStore } from '~/stores/connection.store'
@@ -65,6 +66,7 @@ const noFolder = computed(() => props.session.meta.noFolder)
 
 const desktop = isDesktop()
 const toast = useToast()
+const copyText = useCopyText({ color: 'neutral' })
 const { openTerminal } = useTerminalRequests()
 const editing = ref(false)
 const { openPane } = usePanes()
@@ -106,10 +108,6 @@ function assign(path: string) {
   if (path) void pick('change', path)
 }
 
-async function copy(text: string, what: string) {
-  await navigator.clipboard.writeText(text)
-  toast.add({ title: `${what} copied`, color: 'neutral' })
-}
 // Menus of the folder and branch rows (a remote session's folders are on another machine: copy only).
 const folderMenu = computed<(RowMenuItem | null)[]>(() => {
   const cwd = props.session.meta.cwd
@@ -118,7 +116,7 @@ const folderMenu = computed<(RowMenuItem | null)[]>(() => {
   if (noFolder.value) {
     return [
       ...(desktop && local ? [{ label: tt('Show in Finder'), run: () => revealInFolder(cwd) }] : []),
-      { label: tt('Copy path'), run: () => copy(cwd, 'Path') },
+      { label: tt('Copy path'), run: () => copyText(cwd, tt('Path copied')) },
       ...(local ? [null, { label: tt('Open in terminal'), run: () => openTerminal(cwd) }] : [])
     ]
   }
@@ -126,7 +124,7 @@ const folderMenu = computed<(RowMenuItem | null)[]>(() => {
     ...(desktop && local ? [{ label: tt('Show in Finder'), run: () => revealInFolder(cwd) }] : []),
     ...(web ? [{ label: tt('Open repository on {0}', [repoHost.value]), run: () => openExternal(web) }] : []),
     null,
-    { label: tt('Copy path'), run: () => copy(cwd, 'Path') },
+    { label: tt('Copy path'), run: () => copyText(cwd, tt('Path copied')) },
     // A session on an ACP agent stays in the folder it started in: the client refuses both.
     ...(local && !props.session.meta.unsupported.includes('move_folder')
       ? [
@@ -141,11 +139,11 @@ const folderMenu = computed<(RowMenuItem | null)[]>(() => {
 const relayMenu = computed<(RowMenuItem | null)[]>(() => relay.value
   ? [
       { label: tt('Open on the web'), run: () => openExternal(sessionLink.value) },
-      { label: tt('Copy link'), run: () => copy(sessionLink.value, 'Link') }
+      { label: tt('Copy link'), run: () => copyText(sessionLink.value, tt('Link copied')) }
     ]
   : [])
 const branchMenu = computed<(RowMenuItem | null)[]>(() => [
-  { label: tt('Copy branch name'), run: () => copy(props.session.meta.gitBranch || 'main', 'Branch name') },
+  { label: tt('Copy branch name'), run: () => copyText(props.session.meta.gitBranch || 'main', tt('Branch name copied')) },
   null,
   ...(props.session.meta.remote ? [] : [{ label: tt('Open in terminal'), run: () => openTerminal(props.session.meta.cwd) }])
 ])
