@@ -22,6 +22,54 @@ type ListOwner = SessionOwner & ListState & {
   updateSession(id: string, patch: { unread: boolean }): Promise<void>
 }
 
+type MembershipOwner = SessionOwner & Pick<ListState, 'order'>
+
+const memberships = new WeakMap<MembershipOwner, { reads: Set<Set<string>>, deleting: Set<string> }>()
+
+function membership(owner: MembershipOwner) {
+  let state = memberships.get(owner)
+  if (!state) {
+    state = { reads: new Set(), deleting: new Set() }
+    memberships.set(owner, state)
+  }
+  return state
+}
+
+/** Coordinate local session insertion and optimistic removal with in-flight list reads. */
+export const sessionMembership = {
+  /**
+   * Put a new session first and protect it from older polls.
+   * @param owner Store displaying the session.
+   * @param id Created or forked session ID.
+   */
+  prepend(owner: MembershipOwner, id: string) {
+    for (const read of membership(owner).reads) read.add(id)
+    owner.order = [id, ...owner.order.filter(other => other !== id)]
+  },
+
+  /**
+   * Hide a session until the client confirms deletion, restoring its position on refusal.
+   * @param owner Store displaying the session.
+   * @param id Session being deleted.
+   * @param request Submit deletion to the owning client.
+   */
+  async remove(owner: MembershipOwner, id: string, request: () => Promise<void>) {
+    const state = membership(owner)
+    const at = owner.order.indexOf(id)
+    for (const read of state.reads) read.add(id)
+    state.deleting.add(id)
+    owner.order = owner.order.filter(other => other !== id)
+    try {
+      await request()
+    } catch (error) {
+      if (at >= 0 && !owner.order.includes(id)) owner.order = [...owner.order.slice(0, at), id, ...owner.order.slice(at)]
+      throw error
+    } finally {
+      state.deleting.delete(id)
+    }
+  }
+}
+
 /** Ordered session snapshots, selection and list reconciliation for one Pinia store. */
 export const sessionIndex = {
   state: createListState,
@@ -44,9 +92,21 @@ export const sessionIndex = {
       const transport = this.transport
       if (!transport) return
       const accept = getLifecycle(this).beginRead('sessions')
-      const list = await transport.listSessions()
+      const { reads, deleting } = membership(this)
+      // Only IDs touched during this request override the server's order and metadata.
+      const changed = new Set(deleting)
+      reads.add(changed)
+      let list
+      try {
+        list = await transport.listSessions()
+      } finally {
+        reads.delete(changed)
+      }
       if (transport !== this.transport || !accept()) return
+      const order: string[] = []
       for (const info of list) {
+        if (changed.has(info.id)) continue
+        order.push(info.id)
         const session = this.sessions[info.id]
         if (!session) {
           this.sessions[info.id] = createSessionState(info.id, sessionMeta(info))
@@ -63,7 +123,12 @@ export const sessionIndex = {
           this.quietly(this.updateSession(info.id, { unread: true }))
         }
       }
-      this.order = list.map(info => info.id)
+      if (changed.size) {
+        this.order.forEach((id, index) => {
+          if (changed.has(id)) order.splice(index, 0, id)
+        })
+      }
+      this.order = order
     }
   } satisfies ThisType<ListOwner>
 }

@@ -1,4 +1,5 @@
 import type { NewSessionOptions, SessionTransport } from '~~/modules/rpc/runtime/types'
+import { sessionMembership } from './list'
 import { getLifecycle, type SessionOwner } from './lifecycle'
 import { sessionOptions } from './options'
 import { createSessionState, sessionMeta } from './reducer'
@@ -29,7 +30,7 @@ async function createAndOpen(owner: CreationOwner, request: NewSessionOptions, l
   const { id } = info
   if (local.effort) owner.effort[id] = local.effort
   owner.sessions[id] = createSessionState(id, sessionMeta(info))
-  owner.order = [id, ...owner.order.filter(other => other !== id)]
+  sessionMembership.prepend(owner, id)
   if (local.draft) owner.drafts[id] = local.draft
   owner.open(id)
   return id

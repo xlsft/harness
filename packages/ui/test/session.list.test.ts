@@ -51,3 +51,51 @@ it('marks only a local background session unread when the list shows it became i
   expect(update).toHaveBeenCalledExactlyOnceWith('background', { unread: true })
   store.$dispose()
 })
+
+it('keeps a newly created session in front of other rows returned by a slow poll', async () => {
+  const { store, list } = setup()
+  const pending = Promise.withResolvers<ReturnType<typeof sessionInfo>[]>()
+  list.mockReturnValueOnce(pending.promise)
+  const reading = store.refreshList()
+  vi.spyOn(store.transport!, 'createSession').mockResolvedValue(sessionInfo({ id: 'new' }))
+  vi.spyOn(store, 'open').mockImplementation(() => {})
+  await store.createSession({ cwd: '/work' })
+  pending.resolve([sessionInfo({ id: 'other' })])
+  await reading
+  expect(store.order).toEqual(['new', 'other'])
+  store.$dispose()
+})
+
+it('does not restore a deleted session from a list requested before deletion', async () => {
+  const { store, list } = setup()
+  const rows = [sessionInfo({ id: 'deleted' }), sessionInfo({ id: 'other' })]
+  list.mockResolvedValueOnce(rows)
+  await store.refreshList()
+  const pending = Promise.withResolvers<typeof rows>()
+  list.mockReturnValueOnce(pending.promise)
+  const reading = store.refreshList()
+  vi.spyOn(store.transport!, 'deleteSession').mockResolvedValue(undefined)
+  await store.deleteSession('deleted')
+  pending.resolve([rows[0]!, sessionInfo({ id: 'other', title: 'Updated' })])
+  await reading
+  expect(store.order).toEqual(['other'])
+  expect(store.sessions.deleted).toBeUndefined()
+  expect(store.sessions.other?.meta.title).toBe('Updated')
+  store.$dispose()
+})
+
+it('keeps a pending deletion hidden through a poll and restores the original position on failure', async () => {
+  const { store, list } = setup()
+  const rows = ['a', 'b', 'c'].map(id => sessionInfo({ id }))
+  list.mockResolvedValue(rows)
+  await store.refreshList()
+  const pending = Promise.withResolvers<undefined>()
+  vi.spyOn(store.transport!, 'deleteSession').mockReturnValueOnce(pending.promise)
+  const deleting = store.deleteSession('b')
+  await store.refreshList()
+  expect(store.order).toEqual(['a', 'c'])
+  pending.reject(new Error('refused'))
+  await expect(deleting).rejects.toThrow('refused')
+  expect(store.order).toEqual(['a', 'b', 'c'])
+  store.$dispose()
+})

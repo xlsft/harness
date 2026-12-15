@@ -1,4 +1,5 @@
 import type { SessionPatch, SessionTransport } from '~~/modules/rpc/runtime/types'
+import { sessionMembership } from './list'
 import { getLifecycle, type SessionOwner } from './lifecycle'
 import { applyLiveInfo } from './reducer'
 import { descendants } from './tree'
@@ -71,15 +72,9 @@ export const historyActions = defineHistory({
   async deleteSession(id: string) {
     if (!this.sessions[id] || !this.transport) return
     for (const c of this.order.filter(x => this.sessions[x]?.meta.parentId === id)) await this.detach(c)
-    const at = this.order.indexOf(id)
+    const transport = this.transport
     this.forget(id)
-    this.order = this.order.filter(x => x !== id)
-    try {
-      await this.transport.deleteSession(id)
-    } catch (err) {
-      if (at >= 0 && !this.order.includes(id)) this.order = [...this.order.slice(0, at), id, ...this.order.slice(at)]
-      throw err
-    }
+    await sessionMembership.remove(this, id, () => transport.deleteSession(id))
     Reflect.deleteProperty(this.sessions, id)
     Reflect.deleteProperty(this.outbox, id)
     Reflect.deleteProperty(this.effort, id)
