@@ -315,7 +315,10 @@ function interactions(c) {
     ['Import · choose sections', 'Retain the selection for each source', 'Import actions', 'Send enabled choices to the source', 'Source adapter', 'Assemble a typed request', 'Shared import stream', 'Preserve progress order and final counts'],
     ['Speech · preview a voice', 'Start a provider synthesis', 'Speech player', 'Keep one handle per playback channel', 'Audio element', 'Play only the current result', 'Preview teardown', 'Cancel the pending read or release its URL'],
     ['Files · render a local preview', 'Watch the current document', 'createFilePreview', 'Register cleanup before loading bytes', 'Viewer', 'Use a URL owned by this read', 'Selection or unmount', 'Revoke it and discard late responses'],
-    ['Tool · expand output', 'Toggle the output disclosure', 'Shell or Call', 'Choose initial folding and status', 'Output', 'Render token lines and streaming caret', 'Shell slot', 'Append errors and truncation details']
+    ['Tool · expand output', 'Toggle the output disclosure', 'Shell or Call', 'Choose initial folding and status', 'Output', 'Render token lines and streaming caret', 'Shell slot', 'Append errors and truncation details'],
+    ['Panes · mount a view', 'Resolve a persisted key', 'Pane registry', 'Read metadata without loading a view', 'Pane host', 'Select a lazy component from PANE_VIEWS', 'Pane content', 'Receive host controls and session state'],
+    ['Diff · change layout', 'Select split or unified display', 'Patch rows', 'Project both sides and preserve hunk IDs', 'Review anchors', 'Resolve each comment once per patch', 'Diff view', 'Share line numbers across layouts'],
+    ['Context · expand details', 'Select a session and model', 'resolveSessionContext', 'Combine model and agent capacity', 'Context breakdown', 'Count categories for the active session', 'Details meter', 'Prefer measured usage including zero']
   ]
   const start = 2362
   const step = 129

@@ -47,3 +47,11 @@ The [Escape shortcut](../../../../../packages/ui/app/composables/accessibility/u
 [Search](../../../../../packages/ui/app/components/search/Modal.vue) uses the same index calculation for results and scopes. It accepts horizontal arrows for scope changes only in an empty query or with Alt. Check these boundaries in `test/composerSuggestion.test.ts` and `test/searchModal.test.ts`.
 
 [Session controls](../../../../../packages/ui/app/components/composer/SessionControls.vue) and [side chat](../../../../../packages/ui/app/components/sideChat/Pane.vue) supply the effort levels, current choice and recommendation to [UiLevelSlider](../../../../../packages/ui/modules/ui/components/form/level-slider/LevelSlider.vue). Harness labels come from the composer utility. Agent choices retain their own names and order. Changes go back to the owning session or side chat controller.
+
+[Model choices](../../../../../packages/ui/app/lib/acp/modelChoices.ts) match a search by group, name or ID and partition matching rows by engine-qualified favorite key in one pass. The [picker](../../../../../packages/ui/app/components/composer/Models.vue) reads the favorite marker from the section. Enter and pointer selection share the same availability rule, including offline favorites and restricted ACP models. Side chat requests the server-only scope. Exercise these paths in `test/acp.test.ts`.
+
+## Context and commands
+
+The composer warning, footer ring and Details meter use [resolveSessionContext](../../../../../packages/ui/app/lib/session/context.ts). An unknown agent capacity remains zero for the footer and estimated for warnings. Details uses a loaded count even when zero. Both hosts mount the [context breakdown](../../../../../packages/ui/app/components/context/Breakdown.vue). A session change that also changes turn state issues one read and retires the old reply.
+
+[Menu options](../../../../../packages/ui/app/lib/menu.ts) describe visible choices for slash commands and mentions. Command matching can use that contract without importing composer attachment logic. The [catalog](../../../../../packages/ui/app/lib/session/catalog.ts) supplies the model contract for context limits, session controls and the RPC adapter.

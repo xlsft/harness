@@ -69,3 +69,7 @@ Use `UiInput type="number"` for a text draft with native numeric validation. The
 ## Ordered levels
 
 [UiLevelSlider](../../../../packages/ui/modules/ui/components/form/level-slider/LevelSlider.vue) renders a discrete sequence of IDs and labels. A native range owns pointer capture, touch and keyboard input. The component translates numeric positions into IDs in the supplied order, announces a recommended choice and hides the track when the sequence is empty. The [interaction tests](../../../../packages/ui/modules/ui/components/form/level-slider/LevelSlider.test.ts) cover ordering, the accessible value and initial load. Model and agent policy stays with the caller.
+
+## Provider marks
+
+[UiMonogram](../../../../packages/ui/modules/ui/components/brand/monogram/Monogram.vue) renders a decorative tile for settings and [scheduled work](../../../../packages/ui/app/components/scheduled/Page.vue). It looks up exact keys in the [bundled SVG table](../../../../packages/ui/modules/ui/utils/providerLogos.ts). Single-color logos inherit the theme through a mask and colored logos retain their palette. Unknown keys fall back to the supplied icon or two characters. The tile never requests external images. The original [application export](../../../../packages/ui/app/utils/providerLogos.ts) keeps the path used by client contracts.
