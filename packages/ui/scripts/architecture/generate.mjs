@@ -1,3 +1,4 @@
+import { renderMap } from './map.mjs'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { collectDependencies } from './graph.mjs'
 import { renderTree } from './tree.mjs'
@@ -30,4 +31,12 @@ if (process.argv.includes('--check')) {
   if (html !== updated) throw new Error('Refresh the dependency explorer with node scripts/architecture/generate.mjs')
 } else {
   writeFileSync(explorer, updated)
+}
+
+const map = new URL('architecture.svg', guide)
+const image = renderMap(graph)
+if (process.argv.includes('--check')) {
+  if (readFileSync(map, 'utf8') !== image) throw new Error('Refresh the architecture map with node scripts/architecture/generate.mjs')
+} else {
+  writeFileSync(map, image)
 }

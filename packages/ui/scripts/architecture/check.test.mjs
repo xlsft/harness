@@ -1,3 +1,4 @@
+import { renderMap } from './map.mjs'
 import { renderTree } from './tree.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
@@ -38,4 +39,13 @@ test('prints every edge once even for shared dependencies, cycles and isolated s
   ]))
   assert.match(example, /↪ a\.ts/)
   assert.match(example, /alone\.ts · 0 edges/)
+})
+
+test('renders all store and kit columns without missing labels', () => {
+  const svg = renderMap(graph)
+  assert.doesNotMatch(svg, />undefined<|NaN/)
+  for (const path of graph.keys()) {
+    if (!path.startsWith('app/stores/') && !(path.startsWith('modules/ui/components/') && path.endsWith('.vue'))) continue
+    assert.ok(svg.includes('>' + path.split('/').at(-1).split('.')[0] + '</text>'), path)
+  }
 })

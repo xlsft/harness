@@ -1,14 +1,30 @@
 # Harness UI architecture
 
-[Explore dependencies offline](dependencies.html) · [Find the owner](#find-the-owner) · [Full dependency tree](#full-dependency-tree) · [Refresh the graph](#refresh-the-dependency-tree)
+[Open the full-size review map](architecture.svg) · [Explore a file](dependencies.html) · [Find the owner](#find-the-owner) · [Full dependency tree](#full-dependency-tree)
 
-Open `docs/ui/dependencies.html` locally in a browser, or download the raw HTML file from GitHub first. Search for a path such as `app/components/app/Sidebar.vue`. The left column shows its consumers and the right column shows what it uses. Select a neighbor to recenter, filter by edge kind or follow the shortest path from Nuxt. Browser Back retraces your steps. All data is embedded.
+[![Harness UI review map covering host startup, transport calls and replies, routes, panel registration, settings, message delivery and dependency counts](architecture.svg)](architecture.svg)
 
-Start with the feature that owns the interaction. Its guide links the view to the composable, store and regression tests. The [development guide](../../packages/ui/README.md#development) covers running Nuxt and selecting a transport.
+## Read the review map
 
-![UI dependencies from pages and components through composables and stores to platform adapters and RPC](architecture.svg)
+Open the SVG at its original size and zoom into the numbered sections. Paths start at [packages/ui](../../packages/ui).
 
-The arrows show dependencies. A domain store gets its client from the active session. Generated contracts live in [app/gen](../../packages/ui/app/gen). Components submit named operations and receive data. The UI kit accepts typed inputs and emits intent.
+| Section | Review question | Trace in the source |
+| --- | --- | --- |
+| 01 · Startup | Which host selects the active client? | [app.vue](../../packages/ui/app/app.vue) chooses a platform. [Session initialization](../../packages/ui/app/stores/session.store.ts) can resume an existing SSH tunnel. |
+| 02 · Requests and replies | Who owns the live handle after a store call? | [Browser](../../packages/ui/app/composables/browser/useSessionBrowser.ts) registers frame and state callbacks. [Terminal tabs](../../packages/ui/app/composables/terminal/useTerminalTabs.ts) own selection and creation. [Terminal view](../../packages/ui/app/components/terminal/View.vue) owns the socket listeners. |
+| 03 · Composition | Where does a route, panel or settings section enter the view? | [Pages](../../packages/ui/app/pages), the [lazy panel registry](../../packages/ui/app/lib/panes/registry.ts) and [settings section selection](../../packages/ui/app/components/settings/Page.vue) are separate entry points. |
+| 04 · Runtime handoffs | How does one feature change another without importing its implementation? | Compare the [route query](../../packages/ui/app/composables/settings/useSettingsModal.ts), a [consumed quote](../../packages/ui/app/composables/composer/useQuoteRequests.ts), a [terminal request](../../packages/ui/app/composables/terminal/useTerminalRequests.ts) and a [stream-driven target](../../packages/ui/app/composables/panes/useShow.ts). |
+| 05 · Send and replay | Which operation confirms receipt and which event updates history? | [Composer](../../packages/ui/app/components/composer/Frame.vue) submits through the store. [Connect](../../packages/ui/modules/rpc/runtime/connect.ts) returns an RPC result independently of [subscription callbacks](../../packages/ui/app/lib/session/subscription.ts). The ordering shown is one possible execution. |
+| 06 · Feature matrix | How many files in a feature directly depend on a store or shared control? | Follow blank cells through composables in the explorer. A direct type reference also counts. |
+| 07 · Layer matrix | What is the reach of a change? | Read across a row for outgoing edges and down a column for incoming edges. A pair of files counts once even if it shares multiple symbols. |
+
+### Inspect a change
+
+Open [dependencies.html](dependencies.html) locally in a browser, or download the raw HTML file from GitHub first. Search for `app/components/app/Sidebar.vue`. The left column shows its consumers and the right column shows what it uses. Select a neighbor to recenter, filter by edge kind or follow the shortest path from Nuxt. Browser Back retraces your steps. All data is embedded.
+
+For example, to review a change to the folder badge, follow `Sidebar.vue → useFolderProjects.ts → issues.store.ts`. The store reads projects and device bindings. The badge and the session group menu share [ancestor resolution](../../packages/ui/app/lib/issues/folder.ts). Verify a direct binding, an inherited binding, a similarly named sibling folder and a connection change while the read is pending.
+
+The [development guide](../../packages/ui/README.md#development) covers running Nuxt and selecting a transport.
 
 ## Find the owner
 
@@ -35,7 +51,7 @@ A form owns its editable draft. A composable owns resources tied to a mounted fe
 
 ## Refresh the dependency tree
 
-Run these commands from `packages/ui` after adding a page, changing a component name or moving imports. Nuxt supplies the component and auto-import registries. The generator updates the appendix below the marker and the embedded graph data in the HTML explorer. Keep hand-written explanations above it.
+Run these commands from `packages/ui` after adding a page, changing a component name or moving imports. Nuxt supplies the component and auto-import registries. The generator updates the appendix, the embedded graph data in the HTML explorer and the SVG. Review the hand-written communication paths in [map.mjs](../../packages/ui/scripts/architecture/map.mjs) when an operation or event changes. The matrices and file counts come from the source graph. Keep hand-written explanations above it.
 
 ```sh
 pnpm exec nuxt prepare
