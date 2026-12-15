@@ -43,9 +43,10 @@ async function loadMore(cursor: string, key: string) {
 
 <template>
   <div class="flex flex-col gap-6">
-    <p
+    <UiNotice
       v-if="data?.registryProblem"
-      class="m-0 flex items-center gap-2 border border-l-2 border-default border-l-warn px-2.5 py-1.5 text-[12.5px] text-toned"
+      variant="warning"
+      class="flex items-center gap-2"
     >
       <span class="flex-1">{{ tt('{0} What you see is what was saved.', [data.registryProblem]) }}</span>
       <UiButton
@@ -54,19 +55,19 @@ async function loadMore(cursor: string, key: string) {
       >
         {{ tt('Try again') }}
       </UiButton>
-    </p>
-    <p
+    </UiNotice>
+    <UiNotice
       v-if="data?.externalProblem"
-      class="m-0 border border-l-2 border-default border-l-warn px-2.5 py-1.5 text-[12.5px] text-toned"
+      variant="warning"
     >
       {{ data.externalProblem }}
-    </p>
-    <p
+    </UiNotice>
+    <UiNotice
       v-if="data?.externalBlockedByPolicy && type === 'skills'"
-      class="m-0 border border-l-2 border-default border-l-warn px-2.5 py-1.5 text-[12.5px] text-toned"
+      variant="warning"
     >
       {{ tt('Your administrator turned external skill search off.') }}
-    </p>
+    </UiNotice>
 
     <div
       v-if="category || section"
@@ -214,12 +215,10 @@ async function loadMore(cursor: string, key: string) {
       </div>
     </section>
 
-    <p
+    <UiEmpty
       v-if="nothing"
-      class="m-0 text-[12.5px] text-muted"
-    >
-      {{ query || category ? tt('Nothing matches.') : tt('Nothing to show here yet. Add a marketplace to see what it offers.') }}
-    </p>
+      :title="query || category ? tt('Nothing matches.') : tt('Nothing to show here yet. Add a marketplace to see what it offers.')"
+    />
     <UiLoader
       v-if="loading"
       variant="inline"

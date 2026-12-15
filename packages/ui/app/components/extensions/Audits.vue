@@ -11,12 +11,13 @@ defineProps<{ audits: readonly SkillAudit[] }>()
     class="flex flex-col gap-1 text-[12px]"
     data-audits
   >
-    <p
+    <UiNotice
       v-if="!audits.length"
-      class="m-0 text-warn"
+      variant="warning"
+      appearance="plain"
     >
       {{ tt('The source has no audit of this skill. That isn\'t a pass.') }}
-    </p>
+    </UiNotice>
     <div
       v-for="a in audits"
       :key="a.provider"

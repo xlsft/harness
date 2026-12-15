@@ -271,46 +271,43 @@ function added(said: string) {
     />
 
     <div class="flex flex-col gap-6">
-      <p
+      <UiNotice
         v-if="error"
-        role="alert"
-        class="m-0 border border-l-2 border-default border-l-bad px-2.5 py-1.5 text-[12.5px] text-toned"
+        variant="error"
       >
         {{ error }}
-      </p>
-      <p
+      </UiNotice>
+      <UiNotice
         v-if="note"
-        role="status"
-        class="m-0 border border-l-2 border-default border-l-accent px-2.5 py-1.5 text-[12.5px] text-toned"
       >
         {{ note }}
-      </p>
+      </UiNotice>
 
       <template v-if="view === 'yours'">
-        <p
+        <UiNotice
           v-if="type === 'skills' && skills?.policyNote"
-          class="m-0 border border-l-2 border-default border-l-warn px-2.5 py-1.5 text-[12.5px] text-toned"
+          variant="warning"
         >
           {{ skills.policyNote }}
-        </p>
-        <p
+        </UiNotice>
+        <UiNotice
           v-if="type === 'plugins' && plugins?.sourcesRestricted"
-          class="m-0 border border-l-2 border-default border-l-warn px-2.5 py-1.5 text-[12.5px] text-toned"
+          variant="warning"
         >
           {{ tt('Your administrator allows plugins only from the sources they list.') }}
-        </p>
-        <p
+        </UiNotice>
+        <UiNotice
           v-if="type === 'connectors' && connectors?.registryError"
-          class="m-0 border border-l-2 border-default border-l-warn px-2.5 py-1.5 text-[12.5px] text-toned"
+          variant="warning"
         >
           {{ tt('Connectors from your account and your admin can\'t be listed: {0}', [connectors.registryError]) }}
-        </p>
-        <p
+        </UiNotice>
+        <UiNotice
           v-if="type === 'connectors' && connectors?.projectError"
-          class="m-0 border border-l-2 border-default border-l-bad px-2.5 py-1.5 text-[12.5px] text-toned"
+          variant="error"
         >
           {{ connectors.projectError }}
-        </p>
+        </UiNotice>
 
         <ExtensionsProjectRow
           v-if="projectRow"

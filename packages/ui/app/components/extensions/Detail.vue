@@ -236,41 +236,37 @@ const hasActions = computed(() => {
     </template>
 
     <div class="flex flex-col gap-4 text-[12.5px]">
-      <p
+      <UiNotice
         v-if="error"
-        role="alert"
-        class="m-0 border border-l-2 border-default border-l-bad px-2.5 py-1.5 text-toned"
+        variant="error"
       >
         {{ error }}
-      </p>
-      <p
+      </UiNotice>
+      <UiNotice
         v-if="note"
-        role="status"
-        class="m-0 border border-l-2 border-default border-l-accent px-2.5 py-1.5 text-toned"
       >
         {{ note }}
-      </p>
+      </UiNotice>
 
       <!-- A skill -->
       <template v-if="target.kind === 'skill'">
         <p class="m-0 text-toned">
           {{ target.row.command?.description ?? stored?.description }}
         </p>
-        <p
+        <UiNotice
           v-if="target.row.blockedByPolicy"
-          class="m-0 border border-l-2 border-default border-l-warn px-2.5 py-1.5 text-toned"
+          variant="warning"
         >
           {{ tt('Set by your administrator: this skill can\'t run.') }}
-        </p>
+        </UiNotice>
 
         <template v-if="stored">
-          <section
-            class="flex flex-col gap-2 border border-default p-3"
-            data-approval
-          >
-            <h3 class="m-0 text-[12.5px] text-strong">
-              {{ tt('Approval on this device') }}
-            </h3>
+          <UiCard data-approval>
+            <template #header>
+              <h3 class="m-0 text-[12.5px] text-strong">
+                {{ tt('Approval on this device') }}
+              </h3>
+            </template>
             <p
               class="m-0 text-[12px]"
               :class="stored.approved ? 'text-ok' : 'text-warn'"
@@ -278,7 +274,7 @@ const hasActions = computed(() => {
               {{ stored.approved ? tt('Approved as it is now.') : stored.changedOnDisk ? tt('Its files no longer match what was stored. Install it again.') : tt('It doesn\'t load until you approve exactly these files.') }}
             </p>
             <ExtensionsAudits :audits="stored.audits" />
-          </section>
+          </UiCard>
           <dl class="m-0 grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 text-[12px] max-sm:grid-cols-1">
             <dt class="text-muted">
               {{ tt('Source') }}
@@ -367,13 +363,14 @@ const hasActions = computed(() => {
             </dd>
           </template>
         </dl>
-        <p
+        <UiNotice
           v-for="p in target.row.command?.problems ?? []"
           :key="p"
-          class="m-0 text-[12px] text-warn"
+          variant="warning"
+          appearance="plain"
         >
           {{ p }}
-        </p>
+        </UiNotice>
 
         <section
           v-if="skillDetail?.files.length"
@@ -411,12 +408,12 @@ const hasActions = computed(() => {
         >
           {{ target.row.plugin.reason }}
         </p>
-        <p
+        <UiNotice
           v-if="target.row.plugin.managed"
-          class="m-0 border border-l-2 border-default border-l-warn px-2.5 py-1.5 text-toned"
+          variant="warning"
         >
           {{ tt('Set by your administrator: it stays on, and each device still approves what runs.') }}
-        </p>
+        </UiNotice>
         <section class="flex flex-col gap-1.5">
           <h3 class="m-0 text-[12px] font-normal text-muted">
             {{ tt('What it holds') }}
@@ -431,12 +428,12 @@ const hasActions = computed(() => {
           <h3 class="m-0 text-[12px] font-normal text-muted">
             {{ tt('Its panes on this device') }}
           </h3>
-          <p
+          <UiNotice
             v-if="target.row.plugin.uiBlocked"
-            class="m-0 border border-l-2 border-default border-l-warn px-2.5 py-1.5 text-[12px] text-toned"
+            variant="warning"
           >
             {{ target.row.plugin.uiBlocked }}
-          </p>
+          </UiNotice>
           <p class="m-0 text-[12px] text-muted">
             {{ tt('A pane asks the first time it needs each of these. What you allow holds on this device, for this version.') }}
           </p>
@@ -514,13 +511,14 @@ const hasActions = computed(() => {
             </dd>
           </template>
         </dl>
-        <p
+        <UiNotice
           v-for="(x, i) in target.row.plugin.problems"
           :key="i"
-          class="m-0 text-[12px] text-bad"
+          variant="error"
+          appearance="plain"
         >
           {{ x }}
-        </p>
+        </UiNotice>
       </template>
 
       <!-- A connector -->
@@ -595,18 +593,19 @@ const hasActions = computed(() => {
 
       <!-- Something to add -->
       <template v-else-if="target.kind === 'discover'">
-        <p
+        <UiNotice
           v-if="target.item.refusal"
-          class="m-0 border border-l-2 border-default border-l-warn px-2.5 py-1.5 text-toned"
+          variant="warning"
         >
           {{ tt('Set by your administrator: {0}', [target.item.refusal]) }}
-        </p>
-        <p
+        </UiNotice>
+        <UiNotice
           v-if="target.item.problem"
-          class="m-0 text-[12px] text-warn"
+          variant="warning"
+          appearance="plain"
         >
           {{ target.item.problem }}
-        </p>
+        </UiNotice>
         <p
           v-if="target.item.description || external?.description"
           class="m-0 text-toned"
@@ -630,12 +629,13 @@ const hasActions = computed(() => {
             {{ tt('What it holds') }}
           </h3>
           <ExtensionsContents :contents="discoverContents(target.item)!" />
-          <p
+          <UiNotice
             v-if="runsPrograms(discoverContents(target.item)!)"
-            class="m-0 text-[12px] text-warn"
+            variant="warning"
+            appearance="plain"
           >
             {{ tt('It can run programs with your rights, once you approve it.') }}
-          </p>
+          </UiNotice>
         </section>
         <p
           v-else-if="target.item.pluginId"
@@ -643,16 +643,17 @@ const hasActions = computed(() => {
         >
           {{ tt('Its files aren\'t on this device yet, so what it holds is shown after installing, before anything of it runs.') }}
         </p>
-        <section
+        <UiCard
           v-for="o in target.item.options"
           :key="o.label"
-          class="flex flex-col gap-1 border border-default p-3"
           data-option
         >
-          <div class="flex items-center gap-2">
+          <template #header>
             <h3 class="m-0 flex-1 text-[12.5px] text-strong">
               {{ o.label }}
             </h3>
+          </template>
+          <template #trailing>
             <UiButton
               size="xs"
               :disabled="!!target.item.refusal || target.item.installed"
@@ -660,7 +661,7 @@ const hasActions = computed(() => {
             >
               {{ tt('Set up') }}
             </UiButton>
-          </div>
+          </template>
           <code class="break-all text-[12px] text-toned">{{ o.remote ? o.server?.remote?.url : [o.server?.stdio?.command, ...(o.server?.stdio?.args ?? [])].join(' ') }}</code>
           <p
             v-for="r in o.required"
@@ -671,7 +672,7 @@ const hasActions = computed(() => {
               : {{ r.description }}
             </template>
           </p>
-        </section>
+        </UiCard>
         <dl class="m-0 grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 text-[12px] max-sm:grid-cols-1">
           <template v-if="target.item.publisher">
             <dt class="text-muted">
@@ -768,12 +769,13 @@ const hasActions = computed(() => {
         >
           {{ target.market.description }}
         </p>
-        <p
+        <UiNotice
           v-if="target.market.refusal || target.market.problem"
-          class="m-0 text-[12px] text-warn"
+          variant="warning"
+          appearance="plain"
         >
           {{ target.market.refusal || target.market.problem }}
-        </p>
+        </UiNotice>
         <dl class="m-0 grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 text-[12px] max-sm:grid-cols-1">
           <dt class="text-muted">
             {{ tt('Source') }}
