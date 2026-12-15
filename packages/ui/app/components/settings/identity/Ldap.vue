@@ -1,46 +1,32 @@
 <script setup lang="ts">
+import { useFormSubmission } from '~/composables/forms/useFormSubmission'
+import { useIdentitySettings } from '~/composables/settings/useIdentitySettings'
 import { errorText } from '~/lib/error'
 
 // Settings > Users > LDAP (admins): sign-in against an LDAP / Active Directory directory. The sign-in page then
 // checks the directory (and local accounts per the chosen order); a successful bind creates or updates the
 // local account. The search account's password is write-only. "Test connection" and "Test user lookup" run
 // against the form as it is, before saving.
-import type { LdapSettings, LdapUserLookup } from '~/lib/users/types'
-import { DEFAULT_LDAP_FILTER, emptyLdapSettings } from '~/lib/users/types'
+import { DEFAULT_LDAP_FILTER, emptyLdapSettings, type LdapSettings, type LdapTestResult, type LdapUserLookup } from '~/lib/users/types'
 
 const usersStore = useUsersStore()
-const access = useAccess()
-// Auditors read this; the fieldset below locks every control for them.
-const writable = computed(() => access.can('sign_in.write'))
 
 const draft = ref<LdapSettings>(emptyLdapSettings())
 const loaded = ref<boolean>(false)
 const urls = ref('')
 const breakGlass = ref('')
-const error = ref('')
-const saved = ref(false)
-const saving = ref(false)
-const testing = ref(false)
-const test = ref<{ ok: boolean, message: string } | null>(null)
-const login = ref('')
-const lookup = ref<LdapUserLookup | null>(null)
+const saved = ref<boolean>(false)
+const test = ref<LdapTestResult>()
+const login = ref<string>('')
+const lookup = ref<LdapUserLookup | { found: false, message: string }>()
+const { writable, roles, error, useSubmission } = useIdentitySettings(async () => show(await usersStore.getLdap()))
 
 function show(v: LdapSettings) {
-  draft.value = v
+  draft.value = { ...v, roleMappings: v.roleMappings.map(rule => ({ ...rule })) }
   loaded.value = true
   urls.value = v.urls.join('\n')
   breakGlass.value = v.breakGlassLogins.join('\n')
 }
-
-const roles = useRoles()
-onMounted(async () => {
-  void roles.load()
-  try {
-    show(await usersStore.getLdap())
-  } catch (e) {
-    error.value = errorText(e)
-  }
-})
 
 const lines = (v: string) => v.split(/[\n,]/).map(x => x.trim()).filter(Boolean)
 
@@ -49,42 +35,32 @@ function current(): LdapSettings {
   return { ...draft.value, urls: lines(urls.value), breakGlassLogins: lines(breakGlass.value) }
 }
 
-async function save() {
+const { submit: save, pending: saving } = useSubmission(async () => {
   if (!loaded.value) return
-  saving.value = true
   saved.value = false
-  try {
-    show(await usersStore.setLdap(current()))
-    error.value = ''
-    saved.value = true
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    saving.value = false
-  }
-}
+  show(await usersStore.setLdap(current()))
+  saved.value = true
+})
 
-async function testConnection() {
-  testing.value = true
+// Both directory checks share a lock. Each reports its result beside its own control.
+const { submit: testConnection, run: verify, pending: testing } = useFormSubmission(async () => {
   try {
     test.value = await usersStore.testLdap(current())
-  } catch (e) {
-    test.value = { ok: false, message: errorText(e) }
-  } finally {
-    testing.value = false
+  } catch (cause) {
+    test.value = { ok: false, message: errorText(cause) }
   }
-}
+})
 
-async function testUser() {
-  if (!login.value.trim()) return
-  testing.value = true
-  try {
-    lookup.value = await usersStore.testLdapUser(current(), login.value.trim())
-  } catch (e) {
-    lookup.value = { found: false, message: errorText(e), dn: '', username: '', email: '', name: '', groups: [], allowed: false, admin: false, role: 'user', userId: '' }
-  } finally {
-    testing.value = false
-  }
+function testUser() {
+  const user = login.value.trim()
+  if (!user) return
+  return verify(async () => {
+    try {
+      lookup.value = await usersStore.testLdapUser(current(), user)
+    } catch (cause) {
+      lookup.value = { found: false, message: errorText(cause) }
+    }
+  })
 }
 </script>
 

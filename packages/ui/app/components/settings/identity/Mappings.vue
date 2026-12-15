@@ -8,7 +8,6 @@ const emit = defineEmits<{ 'update:modelValue': [RoleMapping[]] }>()
 
 const roles = useRoles()
 const ROLES = roles.options
-onMounted(() => roles.load())
 
 function set(i: number, patch: Partial<RoleMapping>) {
   emit('update:modelValue', props.modelValue.map((m, j) => j === i ? { ...m, ...patch } : m))

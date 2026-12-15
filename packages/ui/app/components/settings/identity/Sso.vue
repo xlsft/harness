@@ -1,20 +1,17 @@
 <script setup lang="ts">
 import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
 import { useCopyText } from '~/composables/platform/useCopyText'
-import { useSettingsAction } from '~/composables/settings/useSettingsAction'
+import { useIdentitySettings } from '~/composables/settings/useIdentitySettings'
 
 // Settings > SSO: OIDC and SAML identity providers, next to LDAP. Enabled ones become buttons on the sign-in page, the page the
 // desktop app and the CLI open to connect, so no client needs anything else. A Test runs on the form before it is saved, and a
 // saved provider offers a real sign-in that shows what came back and creates nothing. The client secret is write-only. Below,
 // the requirement to sign in through SSO, and the requirement of a second factor.
-import { emptySsoProvider, type MfaPolicy, type SsoProtocol, type SsoProviderView, type SsoSettings, type SsoTestResult } from '~/lib/enterprise/types'
+import { lines, emptySsoProvider, type MfaPolicy, type SsoProtocol, type SsoProviderView, type SsoSettings, type SsoTestResult } from '~/lib/enterprise/types'
 import type { UserRole } from '~/lib/users/types'
-import { lines } from '~/lib/enterprise/types'
 
 const enterpriseStore = useEnterpriseStore()
 const copyText = useCopyText()
-const access = useAccess()
-const writable = computed(() => access.can('sign_in.write'))
 
 const providers = ref<SsoProviderView[]>([])
 const settings = ref<SsoSettings>({ requireSso: false, breakGlassLogins: [] })
@@ -26,23 +23,17 @@ const scopes = ref('')
 const domains = ref('')
 const allowedGroups = ref('')
 const result = ref<SsoTestResult | null>(null)
-const testing = ref(false)
-const saving = ref(false)
-const { error, run } = useSettingsAction()
 const { confirming, confirmAction } = useActionConfirmation()
-const loading = ref(true)
+const { roles, writable, loading, error, run, useSubmission } = useIdentitySettings(load)
+const ROLES = computed(() => roles.roles.value.map(r => r.id))
 
 async function load() {
-  await run(async () => {
-    const [p, s, m] = await Promise.all([enterpriseStore.listSso(), enterpriseStore.getSsoSettings(), enterpriseStore.getMfaPolicy()])
-    providers.value = p
-    settings.value = s
-    breakGlass.value = s.breakGlassLogins.join('\n')
-    mfaPolicy.value = m
-  })
-  loading.value = false
+  const [p, s, m] = await Promise.all([enterpriseStore.listSso(), enterpriseStore.getSsoSettings(), enterpriseStore.getMfaPolicy()])
+  providers.value = p
+  settings.value = s
+  breakGlass.value = s.breakGlassLogins.join('\n')
+  mfaPolicy.value = m
 }
-onMounted(load)
 
 function edit(p: SsoProviderView) {
   editing.value = true
@@ -67,31 +58,22 @@ function current(): SsoProviderView {
   return { ...f, scopes: scopes.value.split(/\s+/).filter(Boolean), allowedDomains: lines(domains.value), allowedGroups: lines(allowedGroups.value) }
 }
 
-async function save() {
-  saving.value = true
-  const ok = await run(async () => {
-    const saved = await enterpriseStore.saveSso(current())
-    // Stays open: now it has the URLs to register at the provider, and can be tried.
-    edit(saved)
-  })
-  saving.value = false
-  if (ok) await load()
-}
+const { submit: save, pending: saving } = useSubmission(async () => {
+  // Keep the saved provider open with its new registration URLs.
+  edit(await enterpriseStore.saveSso(current()))
+  await load()
+})
 
-async function test() {
-  testing.value = true
+const { submit: test, pending: testing } = useSubmission(async () => {
   result.value = null
-  await run(async () => {
-    result.value = await enterpriseStore.testSso(current())
-  })
-  testing.value = false
-}
+  result.value = await enterpriseStore.testSso(current())
+})
 
 async function remove(p: SsoProviderView) {
   if (!confirmAction(p.id)) return
   if (await run(() => enterpriseStore.deleteSso(p.id))) {
     closeEditor()
-    await load()
+    await run(load)
   }
 }
 
@@ -100,7 +82,7 @@ async function saveSettings() {
     settings.value = await enterpriseStore.setSsoSettings({ requireSso: settings.value.requireSso, breakGlassLogins: lines(breakGlass.value) })
     breakGlass.value = settings.value.breakGlassLogins.join('\n')
   })
-  await load()
+  await run(load)
 }
 
 async function saveMfa(patch: Partial<MfaPolicy>) {
@@ -118,9 +100,6 @@ function toggleMfaRole(r: UserRole) {
 }
 
 const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
-const roles = useRoles()
-const ROLES = computed(() => roles.roles.value.map(r => r.id))
-onMounted(() => roles.load())
 </script>
 
 <template>

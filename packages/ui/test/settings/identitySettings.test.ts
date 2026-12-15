@@ -1,0 +1,110 @@
+// @vitest-environment happy-dom
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { computed, ref } from 'vue'
+import { afterEach, expect, it, vi } from 'vitest'
+import Ldap from '~/components/settings/identity/Ldap.vue'
+import Provisioning from '~/components/settings/identity/Provisioning.vue'
+import Sso from '~/components/settings/identity/Sso.vue'
+import { emptyLdapSettings, type LdapSettings } from '~/lib/users/types'
+import { tt } from '~~/modules/locales/runtime'
+import UiButton from '~~/modules/ui/components/element/button/Button.vue'
+import UiInput from '~~/modules/ui/components/form/input/Input.vue'
+import UiTextarea from '~~/modules/ui/components/form/textarea/Textarea.vue'
+
+enableAutoUnmount(afterEach)
+afterEach(() => vi.unstubAllGlobals())
+
+function setup(store: object, writable = true) {
+  const load = vi.fn()
+  const slot = { template: '<div><slot /></div>' }
+  for (const [name, value] of Object.entries({
+    tt, computed, ref,
+    useAccess: () => ({ can: (key: string) => writable && key === 'sign_in.write' }),
+    useRoles: () => ({ roles: ref([]), load }),
+    useUsersStore: () => store,
+    useEnterpriseStore: () => store,
+    useToast: () => ({ add: vi.fn() })
+  })) vi.stubGlobal(name, value)
+  const global = {
+    mocks: { tt },
+    components: { UiButton, UiInput, UiTextarea },
+    stubs: {
+      UiSettingsSection: slot, UiSettingsRow: slot, UiNotice: slot, UiToggle: true, UiSelect: true,
+      SettingsIdentityMappings: true, SettingsIdentityAttributes: true, UiIcon: true, SettingsSecret: true
+    }
+  }
+  return { global, load }
+}
+
+it('keeps LDAP draft parsing and save independent of the two mutually exclusive checks', async () => {
+  const request = Promise.withResolvers<LdapSettings>()
+  const setLdap = vi.fn(() => request.promise)
+  const check = Promise.withResolvers<undefined>()
+  const testLdapUser = vi.fn(() => check.promise)
+  const { global, load } = setup({ getLdap: emptyLdapSettings, setLdap, testLdapUser })
+  const wrapper = mount(Ldap, { global })
+  await flushPromises()
+  expect(load).toHaveBeenCalledOnce()
+  await wrapper.get('textarea[aria-label="LDAP server URLs"]').setValue('ldap://one, ldap://two\nldap://three')
+  const login = wrapper.get('input[aria-label="Login to look up"]')
+  await login.setValue('  user  ')
+  await login.trigger('keydown', { key: 'Enter' })
+  await login.trigger('keydown', { key: 'Enter' })
+  expect(testLdapUser).toHaveBeenCalledOnce()
+  expect(testLdapUser).toHaveBeenCalledWith(expect.anything(), 'user')
+  await wrapper.get('form').trigger('submit')
+  await wrapper.get('form').trigger('submit')
+  expect(setLdap).toHaveBeenCalledOnce()
+  expect(setLdap).toHaveBeenCalledWith(expect.objectContaining({ urls: ['ldap://one', 'ldap://two', 'ldap://three'] }))
+  check.reject(new Error('[failed] Invalid login'))
+  request.reject(new Error('[invalid] Bad config'))
+  await flushPromises()
+  expect(wrapper.text()).toContain('Invalid login')
+  expect(wrapper.text()).toContain('Bad config')
+  expect(wrapper.text()).not.toContain('[invalid]')
+})
+
+it('prevents an auditor from submitting a disabled directory form', async () => {
+  const setLdap = vi.fn()
+  const { global } = setup({ getLdap: emptyLdapSettings, setLdap }, false)
+  const wrapper = mount(Ldap, { global })
+  await flushPromises()
+  await wrapper.get('form').trigger('submit')
+  expect(setLdap).not.toHaveBeenCalled()
+})
+
+it('blocks repeated token submissions and releases the lock on refusal', async () => {
+  const pending = Promise.withResolvers<undefined>()
+  const createScimToken = vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValueOnce({ token: { name: 'One' }, value: 'example' })
+  const getScim = vi.fn(async () => ({ roleMappings: [], tokens: [] }))
+  const { global } = setup({ getScim, createScimToken })
+  const wrapper = mount(Provisioning, { global })
+  await flushPromises()
+  await wrapper.get('input').setValue('One')
+  const form = wrapper.get('form')
+  await form.trigger('submit')
+  await form.trigger('submit')
+  expect(createScimToken).toHaveBeenCalledOnce()
+  pending.reject(new Error('Denied'))
+  await flushPromises()
+  expect(wrapper.text()).toContain('Denied')
+  await form.trigger('submit')
+  await flushPromises()
+  expect(createScimToken).toHaveBeenCalledTimes(2)
+  expect(getScim).toHaveBeenCalledTimes(2)
+  expect(wrapper.text()).not.toContain('Denied')
+})
+
+it('opens the SSO editor after loading the provider list and policy together', async () => {
+  const { global, load } = setup({
+    listSso: async () => [],
+    getSsoSettings: async () => ({ requireSso: false, breakGlassLogins: ['root'] }),
+    getMfaPolicy: async () => ({ required: false, roles: [], exemptSso: false })
+  })
+  const wrapper = mount(Sso, { global })
+  await flushPromises()
+  expect(load).toHaveBeenCalledOnce()
+  expect(wrapper.get('textarea[aria-label="Break-glass logins"]').element).toMatchObject({ value: 'root' })
+  await wrapper.findAll('button').find(button => button.text() === 'Add OIDC provider')!.trigger('click')
+  expect(wrapper.find('form[aria-label="OIDC provider"]').exists()).toBe(true)
+})

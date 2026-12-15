@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
 import { useCopyText } from '~/composables/platform/useCopyText'
-import { useSettingsAction } from '~/composables/settings/useSettingsAction'
+import { useIdentitySettings } from '~/composables/settings/useIdentitySettings'
 
 // Settings > Provisioning: SCIM 2.0, for an identity provider to create, update and remove users and groups. The base URL and
 // tokens to give it (a token shows once), and which groups give which role.
@@ -9,42 +9,34 @@ import type { RoleMapping, ScimState } from '~/lib/enterprise/types'
 
 const enterpriseStore = useEnterpriseStore()
 const copyText = useCopyText()
-const access = useAccess()
-const writable = computed(() => access.can('sign_in.write'))
 
 const state = ref<ScimState | null>(null)
 const mappings = ref<RoleMapping[]>([])
 const name = ref('')
 const revealed = ref<{ name: string, value: string } | null>(null)
-const { error, run } = useSettingsAction()
+const { writable, error, run, useSubmission } = useIdentitySettings(load)
 const { confirming, confirmAction } = useActionConfirmation()
 
 async function load() {
-  await run(async () => {
-    state.value = await enterpriseStore.getScim()
-    mappings.value = [...state.value.roleMappings]
-  })
+  state.value = await enterpriseStore.getScim()
+  mappings.value = state.value.roleMappings.map(rule => ({ ...rule }))
 }
-onMounted(load)
 
-async function create() {
-  if (await run(async () => {
-    const r = await enterpriseStore.createScimToken(name.value)
-    revealed.value = { name: r.token.name, value: r.value }
-    name.value = ''
-  })) await load()
-}
+const { submit: create, pending: creating } = useSubmission(async () => {
+  const r = await enterpriseStore.createScimToken(name.value)
+  revealed.value = { name: r.token.name, value: r.value }
+  name.value = ''
+  await load()
+})
 
 async function revoke(id: string) {
   if (!confirmAction(id)) return
-  if (await run(() => enterpriseStore.revokeScimToken(id))) await load()
+  if (await run(() => enterpriseStore.revokeScimToken(id))) await run(load)
 }
 
-async function saveMappings() {
-  await run(async () => {
-    mappings.value = await enterpriseStore.setScimMappings(mappings.value)
-  })
-}
+const { submit: saveMappings, pending: saving } = useSubmission(async () => {
+  mappings.value = await enterpriseStore.setScimMappings(mappings.value)
+})
 
 const when = (iso: string) => iso ? new Date(iso).toLocaleString() : 'never'
 </script>
@@ -129,7 +121,7 @@ const when = (iso: string) => iso ? new Date(iso).toLocaleString() : 'never'
         <UiButton
           size="sm"
           type="submit"
-          :disabled="!name.trim()"
+          :disabled="creating || !name.trim()"
         >
           {{ tt('Create token') }}
         </UiButton>
@@ -152,6 +144,7 @@ const when = (iso: string) => iso ? new Date(iso).toLocaleString() : 'never'
       >
         <UiButton
           size="sm"
+          :disabled="saving"
           @click="saveMappings"
         >
           {{ tt('Save rules') }}
