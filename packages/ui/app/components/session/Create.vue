@@ -15,19 +15,18 @@
 // The text box is the session's (ComposerBox), less what needs a session: no shell or memory, the commands known
 // without one (none for an agent: it advertises them once started), and @ lists the folders of the chosen folder, for
 // ListDirectory shows folders and SuggestFiles needs a session; with no folder chosen @ offers the folder picker.
-import type { Branch, RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
+import { useSessionFolder } from '~/composables/useSessionFolder'
 import type { EffortName, PermissionModeName } from '~/lib/session/types'
 import { SessionFeature } from '~/gen/harness/agent/v1/acp_pb'
 import { fitAcpChoice, newSessionAgentEffort, newSessionChoice, type ModelScope } from '~/lib/acp/modelChoices'
 import { readAttachments } from '~/lib/session/attachments'
-import type { ComposerFile, MenuOption } from '~/utils/composer'
+import type { ComposerFile } from '~/utils/composer'
 import { isDesktop, pickFolder } from '~~/modules/platform/desktop'
 import { ideHost } from '~~/modules/platform/ide'
 
 import { CLOUD_HOST, repositoryKeyOf, workStateText, type HostView, type HostWorkView, type WorkLanding } from '~/lib/hosts/types'
 
 const store = useSessionStore()
-const environment = useEnvironmentStore()
 const issues = useIssuesStore()
 const hostStore = useHostsStore()
 const collapsed = useState('sidebar-collapsed', () => false)
@@ -35,16 +34,10 @@ const route = useRoute()
 const router = useRouter()
 
 const PREFS = 'harness-new-session'
-const RECENT = 'harness-recent-cwds'
 
-const folders = ref<RecentFolder[]>([])
-const cwd = ref('')
-const worktree = ref(false)
-const baseRef = ref('')
-// A pull request to start the worktree from, by number or URL (the client fetches it); it takes the place of the branch.
-const fromPr = ref('')
-const branches = ref<Branch[]>([])
-const current = ref('')
+const folder = useSessionFolder(newSessionFolder(route.query) || (ideHost()?.folder ?? ''), browse)
+const { cwd, folders, branches, current, baseRef, fromPr, suggest } = folder
+const worktree = ref<boolean>(false)
 const model = ref('')
 // The engine of the chosen model when it is an ACP agent's ("acp:<id>"), and that agent's mode and effort to start on.
 const engine = ref('')
@@ -101,8 +94,6 @@ function takeDraft(d: unknown) {
   nextTick(() => box.value?.focusEnd())
 }
 watch(() => route.query.draft, takeDraft, { immediate: true })
-
-const name = (p: string) => p.replace(/\/+$/, '').split('/').pop() || p
 
 // An always-on host instead of this computer (docs/design/hosts.md): the session then runs in a checkout the host makes
 // of the repository, and its work lands as a pull request, a branch, or stays there.
@@ -169,30 +160,6 @@ function writeJSON(key: string, v: unknown) {
   }
 }
 
-// Recent folders come from the client; a client without ListRecentFolders falls back to this browser's
-// history and the folders of the listed sessions.
-async function loadFolders() {
-  try {
-    folders.value = await environment.listRecentFolders()
-  } catch {
-    const paths = [...readJSON<string[]>(RECENT, []), ...store.sessionList.map(s => s.meta.cwd)]
-    folders.value = [...new Set(paths.filter(Boolean))].map(p => ({ path: p, name: name(p), exists: true }) as RecentFolder)
-  }
-}
-
-async function loadBranches() {
-  branches.value = []
-  current.value = ''
-  if (!cwd.value) return
-  try {
-    const res = await environment.listBranches(cwd.value)
-    branches.value = res.branches
-    current.value = res.current
-  } catch {
-    // Older client: no branch list; the worktree starts from HEAD.
-  }
-}
-
 onMounted(async () => {
   const prefs = readJSON<{ worktree?: boolean, model?: string, engine?: string, acpMode?: string, acpEffort?: string, effort?: EffortName, mode?: PermissionModeName }>(PREFS, {})
   worktree.value = prefs.worktree ?? false
@@ -204,10 +171,7 @@ onMounted(async () => {
   generalEffort.value = prefs.effort ?? 'medium'
   fitStartEffort()
   mode.value = fitMode(prefs.mode ?? 'auto', store.disabledModes)
-  await Promise.all([loadFolders(), loadHosts()])
-  const asked = newSessionFolder(route.query) || (ideHost()?.folder ?? '')
-  cwd.value = asked
-  if (asked && !folders.value.some(f => f.path === asked)) folders.value.unshift({ path: asked, name: name(asked), exists: true } as RecentFolder)
+  await Promise.all([folder.load(), loadHosts()])
   box.value?.focusEnd()
   takeLinkDraft()
 })
@@ -220,11 +184,6 @@ watch(() => store.disabledModes, (disabled) => {
 // "+" next to a sidebar group, or the top New session (no cwd: back to no folder), while this screen is open.
 watch(() => route.query.cwd, (asked) => {
   if (route.query.new) choose(newSessionFolder({ cwd: asked }))
-})
-
-watch(cwd, () => {
-  baseRef.value = ''
-  loadBranches()
 })
 
 // "Open folder…": the native picker in the desktop app, the client's directory browser on the web.
@@ -240,28 +199,14 @@ async function browse() {
 
 // '' is No folder.
 function choose(path: string) {
-  cwd.value = path
+  folder.select(path)
   menu.value = ''
   browsing.value = false
   box.value?.focusEnd()
-  if (path && !folders.value.some(f => f.path === path)) folders.value.unshift({ path, name: name(path), exists: true } as RecentFolder)
 }
 
 // What the client finds for the chosen folder. An agent's own commands are known once its session runs.
 const commands = useSlashMenu(() => engine.value ? null : { cwd: cwd.value }, () => text.value)
-const suggest = computed(() => {
-  const folder = cwd.value
-  return async (q: string): Promise<MenuOption[]> => {
-    if (!folder) return [{ key: 'choose-folder', label: tt('Choose folder…'), detail: 'to mention what is in it', icon: 'folder', iconCls: 'text-muted', run: browse }]
-    const { dir, sub, match } = folderLookup(folder, q)
-    try {
-      const { entries } = await environment.listDirectory(dir)
-      return fileMentionOptions(entries.filter(e => e.name.toLowerCase().includes(match)).slice(0, 8).map(e => `${sub}${e.name}/`))
-    } catch {
-      return []
-    }
-  }
-})
 
 // The chosen agent; a session continuing another machine's transcript cannot run on one.
 const agent = computed(() => engine.value ? store.acpAgents.find(a => a.engine === engine.value) : undefined)
@@ -412,7 +357,7 @@ async function start() {
     })
     const { cwd: _old, ...prefs } = readJSON<Record<string, unknown>>(PREFS, {})
     writeJSON(PREFS, { ...prefs, model: model.value, engine: engine.value, acpMode: acpMode.value, acpEffort: acpEffort.value, effort: generalEffort.value, mode: mode.value, ...(cwd.value && !noWorktree.value && { worktree: worktree.value }) })
-    if (cwd.value) writeJSON(RECENT, [cwd.value, ...readJSON<string[]>(RECENT, []).filter(p => p !== cwd.value)].slice(0, 20))
+    folder.remember(cwd.value)
     if (issueSession.value && issues.connection) void issues.linkSession(issueSession.value.id, id, cwd.value && worktree.value ? issueSession.value.branch : '').catch(() => {})
     text.value = ''
     files.value = []
@@ -586,7 +531,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
               :size="14"
               class="shrink-0 text-muted"
             />
-            <span class="min-w-0 flex-1 truncate">{{ name(cwd) }}</span>
+            <span class="min-w-0 flex-1 truncate">{{ folder.name(cwd) }}</span>
           </div>
           <button
             type="button"
@@ -765,7 +710,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
                   <UiIcon
                     :name="cwd ? 'folder' : 'chat'"
                     :size="12"
-                  /><span class="max-w-[160px] truncate text-strong">{{ cwd ? name(cwd) : tt('No folder') }}</span>
+                  /><span class="max-w-[160px] truncate text-strong">{{ cwd ? folder.name(cwd) : tt('No folder') }}</span>
                 </button>
                 <template #content>
                   <SessionCreateFolderMenu
