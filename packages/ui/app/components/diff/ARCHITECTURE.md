@@ -1,5 +1,7 @@
 # Diff panel
 
+![Pane.vue coordinates useSessionDiff, useDiffReview, useViewChoice. Expand a collapsed file before resolving its scroll position in the visible rows.](architecture.svg)
+
 [Pane](Pane.vue) renders virtualized rows and owns focus, the view menu and scrolling. The session is the source of review identity. A file jump expands the file before resolving the row index on the next render.
 
 - [useSessionDiff](../../composables/review/useSessionDiff.ts) provides comparisons, grouped files, visible rows and viewed state.
