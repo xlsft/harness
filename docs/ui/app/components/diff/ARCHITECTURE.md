@@ -2,7 +2,7 @@
 
 [UI architecture](../../../ARCHITECTURE.md) · [Source directory](../../../../../packages/ui/app/components/diff)
 
-![Diff presentation, file commands and branch drafting have separate owners.](architecture.svg)
+![Diff comment placement and delivery. When two matches have equal distance, the original hunk breaks the tie.](architecture.svg)
 
 [Pane](../../../../../packages/ui/app/components/diff/Pane.vue) renders virtualized rows and owns focus, the view menu and scrolling. The session is the source of review identity. A file jump expands the file before resolving the row index on the next render.
 

@@ -1,6 +1,6 @@
 # Provider cards and estimates
 
-![Connected providers share actions and reads. Model cards own the estimate editor.](architecture.svg)
+![Provider cards and model choices. A primary credential change invalidates discovery and any check using the previous key.](architecture.svg)
 
 [UI architecture](../../../../ARCHITECTURE.md) · [Source directory](../../../../../../packages/ui/app/components/settings/models)
 

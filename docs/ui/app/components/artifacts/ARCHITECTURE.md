@@ -2,7 +2,7 @@
 
 [UI architecture](../../../ARCHITECTURE.md) · [Source directory](../../../../../packages/ui/app/components/artifacts)
 
-![Each catalog or pane owns a list. The viewer reports edits and deletion to that list.](architecture.svg)
+![Artifact preview and ownership. A new selection retires previous replies. Version reads keep acknowledged edits.](architecture.svg)
 
 ## Creating an artifact
 

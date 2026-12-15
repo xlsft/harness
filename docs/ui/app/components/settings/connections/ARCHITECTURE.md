@@ -2,7 +2,7 @@
 
 [UI architecture](../../../../ARCHITECTURE.md) · [Source directory](../../../../../../packages/ui/app/components/settings/connections)
 
-![Trackers and knowledge share scoped rows and form actions. Code hosts own a separate sign-in flow.](architecture.svg)
+![Connection setup and authorization. A server switch retires previous requests before the new directory appears.](architecture.svg)
 
 [Catalog](../../../../../../packages/ui/app/components/settings/connections/Catalog.vue) renders tracker and knowledge connections. Settings keys it by section so changing sections discards the open form and authorization checks. [useConnectionCatalog](../../../../../../packages/ui/app/composables/settings/useConnectionCatalog.ts) groups offerings by scope, keeps saved rows for retired providers and refreshes after a successful change. The knowledge path keeps its query and borrowed credentials when toggled. Only administrators edit company rows. [Row](../../../../../../packages/ui/app/components/settings/connections/Row.vue) emits intent and has no client of its own.
 
