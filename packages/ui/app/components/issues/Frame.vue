@@ -227,7 +227,7 @@ await loadProjects()
             :model-value="projectId"
             :options="projectOptions"
             :aria-label="tt('Project')"
-            @update:model-value="id => { projectId = String(id); act(() => loadBoards()) }"
+            @update:model-value="(id: string) => { projectId = id; act(() => loadBoards()) }"
           />
         </div>
         <UiButton
@@ -246,10 +246,9 @@ await loadProjects()
         </UiButton>
       </div>
 
-      <p
+      <UiNotice
         v-if="state.error"
-        role="alert"
-        class="m-0 border border-l-2 border-default border-l-bad px-2.5 py-1.5 text-[12.5px] text-toned"
+        variant="error"
       >
         {{ state.error }}
         <button
@@ -259,7 +258,7 @@ await loadProjects()
         >
           {{ tt('Retry') }}
         </button>
-      </p>
+      </UiNotice>
 
       <IssuesProjectForm
         v-if="state.editing === 'project' && project"
@@ -286,7 +285,7 @@ await loadProjects()
             :model-value="boardId"
             :options="boardOptions"
             :aria-label="tt('Board')"
-            @update:model-value="id => { boardId = String(id); act(loadBoard) }"
+            @update:model-value="(id: string) => { boardId = id; act(loadBoard) }"
           />
         </div>
         <UiButton
@@ -310,12 +309,12 @@ await loadProjects()
           class="flex items-center gap-2"
           @submit.prevent="addBoard"
         >
-          <input
+          <UiInput
             v-model="newBoardName"
             :placeholder="tt('New board')"
             :aria-label="tt('New board')"
-            class="w-[150px] border border-line bg-transparent px-2 py-1 text-[12.5px] text-strong outline-none focus:border-accent"
-          >
+            class="w-38"
+          />
           <label
             v-if="canManage"
             class="flex items-center gap-1.5 text-[12px] text-toned"
@@ -340,18 +339,14 @@ await loadProjects()
         v-else
         class="flex flex-wrap items-center gap-2"
       >
-        <label class="flex h-8 items-center gap-2 border border-line px-2.5 text-muted focus-within:border-accent">
-          <UiIcon
-            name="search"
-            :size="13"
-          />
-          <input
-            v-model="query"
-            :placeholder="tt('Search issues')"
-            :aria-label="tt('Search issues')"
-            class="w-[180px] bg-transparent text-[12.5px] text-strong outline-none placeholder:text-muted"
-          >
-        </label>
+        <UiInput
+          v-model="query"
+          type="search"
+          icon="search"
+          :placeholder="tt('Search issues')"
+          :aria-label="tt('Search issues')"
+          class="w-56"
+        />
         <div class="w-[130px] shrink-0">
           <UiSelect
             v-model="priority"
@@ -359,12 +354,12 @@ await loadProjects()
             :aria-label="tt('Priority')"
           />
         </div>
-        <input
+        <UiInput
           v-model="label"
           :placeholder="tt('Label')"
           :aria-label="tt('Label')"
-          class="w-[110px] border border-line bg-transparent px-2 py-1 text-[12.5px] text-strong outline-none focus:border-accent"
-        >
+          class="w-28"
+        />
         <label class="flex items-center gap-1.5 text-[12px] text-toned">
           <UiToggle
             v-model="state.mine"
@@ -384,12 +379,12 @@ await loadProjects()
           class="flex items-center gap-2"
           @submit.prevent="saveView"
         >
-          <input
+          <UiInput
             v-model="viewName"
             :placeholder="tt('Save this view as')"
             :aria-label="tt('Name of the view')"
-            class="w-[130px] border border-line bg-transparent px-2 py-1 text-[12.5px] text-strong outline-none focus:border-accent"
-          >
+            class="w-32"
+          />
           <UiButton
             size="sm"
             type="submit"
@@ -436,12 +431,10 @@ await loadProjects()
       v-if="state.mode === 'board'"
       class="flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2"
     >
-      <p
+      <UiEmpty
         v-if="state.loaded && !board"
-        class="m-0 text-[12.5px] text-muted"
-      >
-        {{ tt('This project has no board you can see yet. Add one above.') }}
-      </p>
+        :title="tt('This project has no board you can see yet. Add one above.')"
+      />
       <div
         v-for="s in board?.stages ?? []"
         :key="s.id"
@@ -535,12 +528,13 @@ await loadProjects()
           class="border-t border-line p-1.5"
           @submit.prevent="addCard(s.id)"
         >
-          <input
+          <UiInput
             v-model="newTitle[s.id]"
             :placeholder="tt('Add an issue')"
             :aria-label="tt('Add an issue to {0}', [s.name])"
-            class="w-full bg-transparent px-1 py-0.5 text-[12.5px] text-strong outline-none placeholder:text-muted"
-          >
+            variant="plain"
+            class="w-full"
+          />
         </form>
       </div>
     </div>
@@ -549,12 +543,10 @@ await loadProjects()
       v-else
       class="min-h-0 flex-1 overflow-y-auto pb-2"
     >
-      <p
+      <UiEmpty
         v-if="!list.length"
-        class="m-0 text-[12.5px] text-muted"
-      >
-        {{ tt('Nothing matches.') }}
-      </p>
+        :title="tt('Nothing matches.')"
+      />
       <button
         v-for="c in list"
         :key="c.id"

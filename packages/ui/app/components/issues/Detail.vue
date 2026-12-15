@@ -87,7 +87,6 @@ function openSession(id: string) {
 const stageOptions = computed(() => (board.value?.stages ?? []).map(s => ({ value: s.id, label: s.name })))
 const priorityOptions = PRIORITIES.map(p => ({ value: String(p.value), label: p.label }))
 const relationOptions = RELATIONS.map(r => ({ value: String(r.value), label: r.label }))
-const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] text-strong outline-none focus:border-accent'
 await load()
 </script>
 
@@ -115,21 +114,21 @@ await load()
         {{ tt('Close') }}
       </UiButton>
     </div>
-    <p
+    <UiNotice
       v-if="state.error"
-      role="alert"
-      class="m-0 border border-l-2 border-default border-l-bad px-2.5 py-1.5 text-[12.5px] text-toned"
+      variant="error"
     >
       {{ state.error }}
-    </p>
+    </UiNotice>
     <template v-if="card">
-      <input
-        :value="card.title"
+      <UiInput
+        :model-value="card.title"
         :aria-label="tt('Title')"
         :readonly="!canEdit"
-        class="border border-line bg-transparent px-2 py-1 text-[15px] font-medium text-strong outline-none focus:border-accent"
+        size="md"
+        class="font-medium"
         @change="save({ title: ($event.target as HTMLInputElement).value })"
-      >
+      />
       <p
         v-if="externalNote(card)"
         class="m-0 text-[12px] text-bad"
@@ -172,23 +171,21 @@ await load()
         </div>
         <label class="flex items-center gap-1.5">
           {{ tt('Due') }}
-          <input
+          <UiInput
             type="date"
-            :value="dueDate"
+            :model-value="dueDate"
             :readonly="!canEdit"
-            :class="inputClass"
             @change="save({ dueAt: ($event.target as HTMLInputElement).value ? new Date(($event.target as HTMLInputElement).value).toISOString() : '' })"
-          >
+          />
         </label>
       </div>
-      <input
-        :value="card.labels.join(', ')"
+      <UiInput
+        :model-value="card.labels.join(', ')"
         :placeholder="tt('Labels, separated by commas')"
         :aria-label="tt('Labels')"
         :readonly="!canEdit"
-        :class="inputClass"
         @change="save({ labels: ($event.target as HTMLInputElement).value.split(',').map(s => s.trim()).filter(Boolean) })"
-      >
+      />
       <div class="flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
         <span>{{ tt('Assignees:') }}</span>
         <button
@@ -312,12 +309,12 @@ await load()
               :aria-label="tt('Relation')"
             />
           </div>
-          <input
+          <UiInput
             v-model="relOther"
             :placeholder="tt('Another issue, such as ABC-12')"
             :aria-label="tt('Other issue')"
-            :class="[inputClass, 'min-w-0 flex-1']"
-          >
+            class="min-w-0 flex-1"
+          />
           <UiButton
             size="sm"
             type="submit"

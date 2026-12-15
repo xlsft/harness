@@ -117,7 +117,6 @@ async function remove() {
   }
 }
 
-const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] text-strong outline-none focus:border-accent'
 await load()
 </script>
 
@@ -126,19 +125,19 @@ await load()
     class="flex max-h-[60svh] flex-col gap-2.5 overflow-y-auto border border-line p-3.5"
     @submit.prevent="save"
   >
-    <p
+    <UiNotice
       v-if="state.error"
-      role="alert"
-      class="m-0 text-[12.5px] text-bad"
+      variant="error"
+      appearance="plain"
     >
       {{ state.error }}
-    </p>
+    </UiNotice>
     <div class="flex flex-wrap items-center gap-2 text-[12.5px] text-toned">
-      <input
+      <UiInput
         v-model="name"
         :aria-label="tt('Name of the board')"
-        :class="[inputClass, 'w-[240px]']"
-      >
+        class="w-60"
+      />
       <span class="text-muted">{{ board.scope === BoardScope.PERSONAL ? tt('Yours alone: your local connections or global ones.') : tt('Shared with the project: global connections only.') }}</span>
     </div>
     <div
@@ -147,12 +146,12 @@ await load()
       class="flex flex-col gap-1.5 border border-line p-2.5"
     >
       <div class="flex items-center gap-2">
-        <input
+        <UiInput
           v-model="s.name"
           :placeholder="tt('Name of the stage')"
           :aria-label="tt('Name of the stage')"
-          :class="[inputClass, 'min-w-0 flex-1']"
-        >
+          class="min-w-0 flex-1"
+        />
         <UiButton
           size="sm"
           variant="ghost"
@@ -205,12 +204,12 @@ await load()
             class="text-muted"
             :title="inp.connection.id"
           >{{ tt('A connection on another device') }}</span>
-          <input
+          <UiInput
             v-model="inp.query"
             :placeholder="queryExample(inp.connection)"
             :aria-label="tt('Query')"
-            :class="[inputClass, 'min-w-[180px] flex-1 font-mono']"
-          >
+            class="min-w-45 flex-1 font-mono"
+          />
           <label class="flex items-center gap-1">
             {{ tt('every') }}
             <input
@@ -219,7 +218,7 @@ await load()
               min="60"
               max="86400"
               :aria-label="tt('Seconds between polls')"
-              :class="[inputClass, 'w-[70px]']"
+              class="h-7 w-18 border border-line bg-transparent px-2 text-xs text-strong outline-none focus:border-accent"
             >
             {{ tt('s') }}
           </label>
@@ -238,18 +237,23 @@ await load()
             {{ tt('Remove') }}
           </UiButton>
         </div>
-        <p
+        <UiNotice
           v-if="results[`i${i}:${n}`]?.error"
-          class="m-0 text-[12px] text-bad"
+          variant="error"
+          appearance="plain"
         >
           {{ results[`i${i}:${n}`]!.error }}
-        </p>
+        </UiNotice>
         <p
-          v-else-if="results[`i${i}:${n}`]"
-          class="m-0 text-[12px] text-muted"
+          v-else-if="results[`i${i}:${n}`]?.issues?.length"
+          class="m-0 text-xs text-muted"
         >
-          {{ results[`i${i}:${n}`]!.issues!.length ? results[`i${i}:${n}`]!.issues!.map(x => x.id).join(', ') : tt('Nothing matches.') }}
+          {{ results[`i${i}:${n}`]!.issues!.map(x => x.id).join(', ') }}
         </p>
+        <UiEmpty
+          v-else-if="results[`i${i}:${n}`]"
+          :title="tt('Nothing matches.')"
+        />
       </div>
 
       <div
@@ -288,13 +292,13 @@ await load()
           class="flex flex-wrap items-center gap-2 text-[12px] text-toned"
         >
           <span class="w-[46px]">{{ tt('sets') }}</span>
-          <input
+          <UiInput
             v-model="f.name"
             :placeholder="tt('Field, such as Stage')"
             :aria-label="tt('Field')"
             :list="`fields-${i}-${n}`"
-            :class="[inputClass, 'w-[150px]']"
-          >
+            class="w-38"
+          />
           <datalist :id="`fields-${i}-${n}`">
             <option
               v-for="x in fieldsFor[`o${i}:${n}`] ?? []"
@@ -302,18 +306,18 @@ await load()
               :value="x.name"
             />
           </datalist>
-          <input
+          <UiInput
             v-model="f.value"
             :placeholder="tt('Value, such as Review')"
             :aria-label="tt('Value')"
-            :class="[inputClass, 'w-[150px]']"
-          >
-          <input
+            class="w-38"
+          />
+          <UiInput
             v-model="fieldProject"
             :placeholder="tt('Project to read fields from')"
             :aria-label="tt('Project to read fields from')"
-            :class="[inputClass, 'w-[170px]']"
-          >
+            class="w-42"
+          />
           <UiButton
             size="sm"
             variant="ghost"
@@ -323,12 +327,11 @@ await load()
             {{ tt('Load fields') }}
           </UiButton>
         </div>
-        <input
+        <UiInput
           v-model="out.comment"
           :placeholder="tt('A comment to post as well (optional)')"
           :aria-label="tt('Comment')"
-          :class="inputClass"
-        >
+        />
       </div>
 
       <div
@@ -351,12 +354,10 @@ await load()
         </UiButton>
       </div>
     </div>
-    <p
+    <UiEmpty
       v-if="!connections.length"
-      class="m-0 text-[12px] text-muted"
-    >
-      {{ tt('No connection to use yet: add one in Settings, Trackers. Stages work without one.') }}
-    </p>
+      :title="tt('No connection to use yet: add one in Settings, Trackers. Stages work without one.')"
+    />
     <div class="flex items-center gap-2">
       <UiButton
         size="sm"

@@ -137,7 +137,6 @@ async function remove() {
 
 const connectionOptions = computed(() => [{ value: '', label: tt('Internal') }, ...connections.value.map(c => ({ value: c.id, label: c.scope === TrackerConnectionScope.DEVICE ? tt('{0} (this device)', [c.name]) : c.name }))])
 const keyOptions = computed(() => providerProjects.value.map(p => ({ value: p.key, label: `${p.key} · ${p.metadata?.name}` })))
-const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] text-strong outline-none focus:border-accent'
 await load()
 </script>
 
@@ -146,13 +145,13 @@ await load()
     class="flex flex-col gap-2.5 border border-line p-3.5"
     @submit.prevent="save"
   >
-    <p
+    <UiNotice
       v-if="state.error"
-      role="alert"
-      class="m-0 text-[12.5px] text-bad"
+      variant="error"
+      appearance="plain"
     >
       {{ state.error }}
-    </p>
+    </UiNotice>
     <div
       v-if="!project"
       class="flex flex-wrap items-center gap-2 text-[12.5px] text-toned"
@@ -187,34 +186,34 @@ await load()
       </label>
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      <input
+      <UiInput
         v-model="form.ticker"
         :placeholder="defaults?.ticker || tt('Ticker, such as ABC')"
         :aria-label="tt('Ticker')"
         :readonly="!canManage"
-        :class="[inputClass, 'w-[130px]']"
-      >
-      <input
+        class="w-32"
+      />
+      <UiInput
         v-model="form.name"
         :placeholder="defaults?.name || tt('Name')"
         :aria-label="tt('Name')"
         :readonly="!canManage"
-        :class="[inputClass, 'min-w-[180px] flex-1']"
-      >
-      <input
+        class="min-w-45 flex-1"
+      />
+      <UiInput
         v-model="form.logo"
         :placeholder="defaults?.logo || tt('Logo: an image URL or an emoji')"
         :aria-label="tt('Logo')"
         :readonly="!canManage"
-        :class="[inputClass, 'w-[180px]']"
-      >
-      <input
+        class="w-45"
+      />
+      <UiInput
         v-model="form.color"
         :placeholder="tt('Color, #rrggbb')"
         :aria-label="tt('Color')"
         :readonly="!canManage"
-        :class="[inputClass, 'w-[110px]']"
-      >
+        class="w-28"
+      />
     </div>
     <textarea
       v-model="form.description"
@@ -234,11 +233,11 @@ await load()
     <template v-if="project">
       <label class="flex flex-wrap items-center gap-2 text-[12.5px] text-toned">
         {{ tt('Folder on this device') }}
-        <input
+        <UiInput
           v-model="folder"
           :placeholder="tt('/path/to/the/repository')"
-          :class="[inputClass, 'min-w-[240px] flex-1 font-mono']"
-        >
+          class="min-w-60 flex-1 font-mono"
+        />
       </label>
       <p class="m-0 text-[11.5px] text-muted">
         {{ tt('Sessions opened in this folder know their project, and an issue\'s session starts here. The link stays on this device.') }}
@@ -286,13 +285,13 @@ await load()
               :aria-label="tt('Share with')"
             />
           </div>
-          <input
+          <UiInput
             v-if="Number(newShare.subject) !== ProjectShareSubject.EVERYONE"
             v-model="newShare.subjectId"
             :placeholder="Number(newShare.subject) === ProjectShareSubject.ROLE ? 'admin, user' : Number(newShare.subject) === ProjectShareSubject.GROUP ? tt('Name of the group') : tt('Email')"
             :aria-label="tt('Who')"
-            :class="[inputClass, 'w-[180px]']"
-          >
+            class="w-45"
+          />
           <div class="w-[120px] shrink-0">
             <UiSelect
               v-model="newShare.level"
