@@ -229,12 +229,7 @@ const dot = computed(() => {
       </UiButton>
     </form>
 
-    <SettingsSearchChoice
-      :provider-id="p.id"
-      :name="p.name"
-      :shared="p.scope === 'global'"
-      :enabled="p.enabled"
-    />
+    <SettingsProviderChoice :provider="p" />
 
     <SettingsSearchOptions
       v-if="showOptions && p.editable && specs.length"

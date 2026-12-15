@@ -38,15 +38,6 @@ const emit = defineEmits<{ changed: [], error: [message: string] }>()
 
 const p = computed(() => props.provider)
 const classifier = computed(() => p.value.group === 'classifier')
-// Classifiers page: whether this provider is the default for everyone (admins set it) and whether the
-// caller uses it for themselves (off follows the default); one at a time each.
-const classifierState = useClassifierStore()
-const defaultForAll = computed(() => classifierState.my?.defaultProviderId === p.value.id)
-const mine = computed(() => classifierState.my?.mine.choice === 'provider' && classifierState.my.mine.providerId === p.value.id)
-const decidesForMe = computed(() => classifierState.effectiveProviderId === p.value.id)
-function toggleMine() {
-  void classifierState.setMine(mine.value ? { choice: 'default' } : { choice: 'provider', providerId: p.value.id })
-}
 const busy = ref('')
 const test = ref<TestResult | null>(null)
 
@@ -539,63 +530,10 @@ const PRICE_FIELDS = [
         <span class="min-w-[200px] flex-1">{{ tt('An estimate: this amount minus what requests through harness cost from then on. Spending elsewhere isn\'t seen; after a top-up, enter it again.') }}</span>
       </form>
 
-      <!-- Classifier: the default for everyone (admins; one at a time, none means rules, then the model)
-           and the caller's own choice (off follows the default). -->
-      <div
-        v-if="classifier && classifierState.my && p.scope === 'global'"
-        class="flex flex-wrap items-center gap-x-4 gap-y-1.5 pr-3 pb-2 pl-[52px] text-[11.5px] max-sm:pl-3"
-      >
-        <button
-          v-if="classifierState.settings"
-          type="button"
-          role="switch"
-          :aria-checked="defaultForAll"
-          :aria-label="tt('Use {0} by default for everyone', [p.name])"
-          class="flex items-center gap-1.5"
-          :class="defaultForAll ? 'text-strong' : 'text-muted hover:text-strong'"
-          @click="classifierState.setDefault(defaultForAll ? '' : p.id)"
-        >
-          <span
-            class="flex size-3.5 items-center justify-center border"
-            :class="defaultForAll ? 'border-accent bg-accent' : 'border-accented'"
-          ><UiIcon
-            v-if="defaultForAll"
-            name="check"
-            :size="10"
-            class="text-strong"
-          /></span>
-          {{ tt('default for everyone') }}
-        </button>
-        <span
-          v-else-if="defaultForAll"
-          class="text-muted"
-        >{{ tt('default for everyone') }}</span>
-        <button
-          v-if="p.enabled"
-          type="button"
-          role="switch"
-          :aria-checked="mine"
-          :aria-label="tt('Use {0} for me', [p.name])"
-          class="flex items-center gap-1.5"
-          :class="mine ? 'text-strong' : 'text-muted hover:text-strong'"
-          @click="toggleMine"
-        >
-          <span
-            class="flex size-3.5 items-center justify-center border"
-            :class="mine ? 'border-accent bg-accent' : 'border-accented'"
-          ><UiIcon
-            v-if="mine"
-            name="check"
-            :size="10"
-            class="text-strong"
-          /></span>
-          {{ tt('use for me') }}
-        </button>
-        <span
-          v-if="decidesForMe"
-          class="text-ok"
-        >{{ tt('deciding for you') }}</span>
-      </div>
+      <SettingsProviderChoice
+        v-if="classifier"
+        :provider="p"
+      />
 
       <!-- Classifier: its decision models -->
       <div

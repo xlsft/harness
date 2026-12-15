@@ -152,13 +152,7 @@ async function testBuiltin() {
             {{ testingBuiltin ? tt('Testing…') : tt('Test') }}
           </UiButton>
         </div>
-        <SettingsSearchChoice
-          :provider-id="builtin.id"
-          :name="builtin.name"
-          shared
-          enabled
-          builtin
-        />
+        <SettingsProviderChoice :provider="builtin" />
       </div>
 
       <!-- Presets -->
