@@ -145,7 +145,7 @@ const { open: openImage } = useImageViewer()
 </script>
 
 <template>
-  <TranscriptAgentCard
+  <TranscriptToolAgent
     v-if="kind === 'agent'"
     :tool="tool"
     :session-id="sessionId"

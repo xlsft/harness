@@ -4,7 +4,7 @@
 import type { SessionState, ToolItem, TranscriptItem, UserItem } from '~/lib/session/types'
 import { hasActions, pendingMessages } from '~/lib/session/delivery'
 import { chaptersOf, linkedSessionIds, SESSION_CARD_TOOLS } from '~/lib/session/links'
-import type { ClusterEntry } from '~/components/transcript/ToolCluster.vue'
+import type { ClusterEntry } from '~/components/transcript/tool/Cluster.vue'
 import { findingsOf, sentFilesOf } from '~/lib/session/userTools'
 
 const props = defineProps<{ session: SessionState }>()
@@ -323,7 +323,7 @@ function toBottom() {
       class="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto px-5 pt-[21px] pb-[144px]"
       @scroll="onScroll"
     >
-      <TranscriptSelectionMenu :root="scroller" />
+      <TranscriptMessageSelection :root="scroller" />
       <ImageViewer :session="session" />
       <!-- The history is being replayed (first open): shown at once when it is in -->
       <div
@@ -352,17 +352,17 @@ function toBottom() {
             :tools="b.tools"
             :session-id="session.meta.id"
           />
-          <TranscriptVisualCard
+          <TranscriptOutputVisual
             v-else-if="b.kind === 'visual'"
             :versions="b.versions"
             :session-id="session.meta.id"
           />
-          <TranscriptSentFilesCard
+          <TranscriptOutputFiles
             v-else-if="b.kind === 'files'"
             :tool="b.tool"
             :session-id="session.meta.id"
           />
-          <TranscriptFindingsCard
+          <TranscriptOutputFindings
             v-else-if="b.kind === 'findings'"
             :tool="b.tool"
             :session-id="session.meta.id"
@@ -377,7 +377,7 @@ function toBottom() {
               v-if="b.item.kind === 'user'"
               class="group/msg flex flex-col gap-1"
             >
-              <TranscriptUserMessage
+              <TranscriptMessageUser
                 :text="b.item.text"
                 :attachments="b.item.attachments"
               />
@@ -400,7 +400,7 @@ function toBottom() {
                 :key="i"
               >
                 <!-- Reasoning the model kept to itself (signature only) has nothing to show. -->
-                <TranscriptThinkingBlock
+                <TranscriptMessageThinking
                   v-if="blk.type === 'thinking' && (blk.text || (b.item.streaming && i === b.item.blocks.length - 1))"
                   :text="blk.text"
                   :duration-ms="blk.durationMs"
@@ -447,71 +447,71 @@ function toBottom() {
               :tool="b.item"
               :session-id="session.meta.id"
             />
-            <TranscriptPermissionCard
+            <TranscriptRequestPermission
               v-else-if="b.item.kind === 'permission'"
               :item="b.item"
               :session-id="session.meta.id"
             />
-            <TranscriptQuestionCard
+            <TranscriptRequestQuestion
               v-else-if="b.item.kind === 'question'"
               :item="b.item"
               :session-id="session.meta.id"
             />
-            <TranscriptBrowserSiteCard
+            <TranscriptRequestSite
               v-else-if="b.item.kind === 'browserSite'"
               :item="b.item"
               :session-id="session.meta.id"
             />
-            <TranscriptComputerAccessCard
+            <TranscriptRequestComputer
               v-else-if="b.item.kind === 'computerAccess'"
               :item="b.item"
               :session-id="session.meta.id"
             />
-            <TranscriptDemoSkillReviewCard
+            <TranscriptRequestSkill
               v-else-if="b.item.kind === 'demoSkillReview'"
               :item="b.item"
               :session-id="session.meta.id"
             />
-            <TranscriptPlanCard
+            <TranscriptRequestPlan
               v-else-if="b.item.kind === 'plan'"
               :item="b.item"
               :session-id="session.meta.id"
             />
-            <TranscriptTodoCard
+            <TranscriptToolTodo
               v-else-if="b.item.kind === 'todos'"
               :todos="b.item.todos"
               :subagents="session.subagents"
               :tasks="session.tasks"
             />
-            <TranscriptTaskCard
+            <TranscriptToolTask
               v-else-if="b.item.kind === 'task' && session.tasks[b.item.taskId ?? b.item.id]"
               :task="session.tasks[b.item.taskId ?? b.item.id]!"
               :session-id="session.meta.id"
               :end="!!b.item.end"
             />
-            <TranscriptShellCard
+            <TranscriptToolShell
               v-else-if="b.item.kind === 'shell' && !store.inlineShells[b.item.id]"
               :item="b.item"
               :session-id="session.meta.id"
             />
-            <TranscriptEventCard
+            <TranscriptSessionEvent
               v-else-if="b.item.kind === 'notice'"
               :notice="b.item"
             />
-            <TranscriptEventCard
+            <TranscriptSessionEvent
               v-else-if="b.item.kind === 'hook'"
               :hook="b.item"
             />
-            <TranscriptWorktreeSetupCard
+            <TranscriptToolWorktree
               v-else-if="b.item.kind === 'worktreeSetup'"
               :item="b.item"
               :session-id="session.meta.id"
             />
-            <TranscriptEventCard
+            <TranscriptSessionEvent
               v-else-if="b.item.kind === 'compact'"
               :compact="b.item"
             />
-            <TranscriptEventCard
+            <TranscriptSessionEvent
               v-else-if="b.item.kind === 'turn'"
               :turn="b.item"
               :speaking="readAloud.speaking.value === b.item.id"
@@ -539,7 +539,7 @@ function toBottom() {
           class="group/msg flex flex-col gap-1"
           :data-pending="q.delivery"
         >
-          <TranscriptUserMessage
+          <TranscriptMessageUser
             :text="q.text"
             :attachments="q.attachments"
             :queued="q.delivery === 'queued' || q.delivery === 'held'"
@@ -562,13 +562,13 @@ function toBottom() {
           />
         </div>
 
-        <TranscriptTodoCard
+        <TranscriptToolTodo
           v-if="pinnedPlan"
           :todos="pinnedPlan.todos"
           :subagents="session.subagents"
           :tasks="session.tasks"
         />
-        <TranscriptNextStepBox
+        <TranscriptSessionNext
           v-if="nextStep"
           :tool="nextStep"
           :session-id="session.meta.id"
@@ -586,7 +586,7 @@ function toBottom() {
         </div>
       </div>
     </div>
-    <TranscriptChapterToc
+    <TranscriptSessionChapters
       v-if="chapters.length"
       :chapters="chapters"
       :root="scroller"

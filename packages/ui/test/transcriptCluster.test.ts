@@ -20,7 +20,7 @@ const MarkdownBlockStub = defineComponent({
   setup: () => () => h('div')
 })
 const ThinkingBlockStub = defineComponent({
-  name: 'TranscriptThinkingBlock',
+  name: 'TranscriptMessageThinking',
   props: ['text', 'durationMs', 'streaming'],
   setup: () => () => h('div')
 })
@@ -75,13 +75,13 @@ function mountTranscript(session: SessionState) {
   wrapper = mount(TranscriptFrame, {
     props: { session },
     global: {
-      components: { TranscriptToolCluster: ToolClusterStub, TranscriptMarkdownBlock: MarkdownBlockStub, TranscriptThinkingBlock: ThinkingBlockStub },
+      components: { TranscriptToolCluster: ToolClusterStub, TranscriptMarkdownBlock: MarkdownBlockStub, TranscriptMessageThinking: ThinkingBlockStub },
       stubs: {
-        UiIcon: true, UiMark: true, TranscriptSelectionMenu: true, ImageViewer: true, TranscriptToolGroup: true, TranscriptVisualCard: true,
-        TranscriptSentFilesCard: true, TranscriptFindingsCard: true, TranscriptUserMessage: true, TranscriptMessageActions: true,
-        TranscriptSessionCard: true, TranscriptToolCall: true, TranscriptPermissionCard: true, TranscriptQuestionCard: true, TranscriptBrowserSiteCard: true,
-        TranscriptComputerAccessCard: true, TranscriptDemoSkillReviewCard: true, TranscriptPlanCard: true, TranscriptTodoCard: true, TranscriptTaskCard: true,
-        TranscriptShellCard: true, TranscriptEventCard: true, TranscriptWorktreeSetupCard: true, TranscriptNextStepBox: true, TranscriptChapterToc: true
+        UiIcon: true, UiMark: true, TranscriptMessageSelection: true, ImageViewer: true, TranscriptToolGroup: true, TranscriptOutputVisual: true,
+        TranscriptOutputFiles: true, TranscriptOutputFindings: true, TranscriptMessageUser: true, TranscriptMessageActions: true,
+        TranscriptSessionCard: true, TranscriptToolCall: true, TranscriptRequestPermission: true, TranscriptRequestQuestion: true, TranscriptRequestSite: true,
+        TranscriptRequestComputer: true, TranscriptRequestSkill: true, TranscriptRequestPlan: true, TranscriptToolTodo: true, TranscriptToolTask: true,
+        TranscriptToolShell: true, TranscriptSessionEvent: true, TranscriptToolWorktree: true, TranscriptSessionNext: true, TranscriptSessionChapters: true
       },
       mocks: { tt, formatDuration: () => '1m 00s', formatTokens: (n: number) => String(n) }
     }
@@ -90,7 +90,7 @@ function mountTranscript(session: SessionState) {
 }
 
 describe('answer text around tool calls', () => {
-  it('stays a full block between calls; the thinking before it stays a TranscriptThinkingBlock', async () => {
+  it('stays a full block between calls; the thinking before it stays a TranscriptMessageThinking', async () => {
     const w = mountTranscript(sessionWith([
       { kind: 'user', id: 'u1', text: 'go', attachments: [], at: 1 },
       assistant('a1', [{ type: 'thinking', text: 'let me check', durationMs: 5 }, { type: 'text', text: 'Checking the port first.' }]),
@@ -116,7 +116,7 @@ describe('answer text around tool calls', () => {
       assistant('a3', [{ type: 'text', text: 'All done.\n\n```\nport 22 closed\n```' }])
     ]))
     await flushPromises()
-    // Thinking before the first call stays a collapsed TranscriptThinkingBlock of its own.
+    // Thinking before the first call stays a collapsed TranscriptMessageThinking of its own.
     expect(w.findAllComponents(ThinkingBlockStub).map(c => c.props('text'))).toEqual(['first thought'])
     const clusters = w.findAllComponents(ToolClusterStub)
     expect(clusters).toHaveLength(1)

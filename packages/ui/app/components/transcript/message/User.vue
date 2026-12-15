@@ -107,7 +107,7 @@ const parsed = computed(() => {
         >
       </component>
     </div>
-    <TranscriptMediaAttachment
+    <TranscriptMessageMedia
       v-if="others.length"
       :files="others"
       side="right"
@@ -188,7 +188,7 @@ const parsed = computed(() => {
         :size="13"
       />{{ tt('Stopped') }}
     </span>
-    <TranscriptReviewMessage
+    <TranscriptMessageReview
       v-else-if="review"
       :items="review"
     />
