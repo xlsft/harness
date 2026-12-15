@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="548" viewBox="0 0 1080 548" role="img" aria-labelledby="title desc">
-  <title id="title">Extension inspection</title>
-  <desc id="desc">useExtensionDetail coordinates Local skill, Discovery listing, Ready connector. Only the current selection can publish results, errors or a completed loading state.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="660" viewBox="0 0 1080 660" role="img" aria-labelledby="title desc">
+  <title id="title">Extension details and sign-in</title>
+  <desc id="desc">Detail.vue coordinates useExtensionDetail, usePluginActions, useExtensionFolder, useConnectorSignIn. Closing the sheet cancels pending sign-in checks. A late start cannot open a browser.</desc>
   <style>
     text { font-family: Arial, Helvetica, sans-serif; fill: #172c42 }
     .label { font-size: 14px; letter-spacing: 1.7px; font-weight: bold; fill: #45617b }
@@ -12,64 +12,78 @@
   <defs>
     <marker id="arrow" markerWidth="7" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L7 4L0 8Z" fill="#608199"/></marker>
   </defs>
-  <rect width="1080" height="548" rx="18" fill="#f4f8fc"/>
+  <rect width="1080" height="660" rx="18" fill="#f4f8fc"/>
   <path d="M0 18Q0 0 18 0H1062Q1080 0 1080 18V74H0Z" fill="#142d44"/>
   <path d="M32 24H39V50H32ZM45 32H52V50H45ZM58 18H65V50H58Z" fill="#59d7bd"/>
-  <text x="84" y="47" class="light" font-size="26" font-weight="bold">Extension inspection</text>
+  <text x="84" y="47" class="light" font-size="26" font-weight="bold">Extension details and sign-in</text>
   <text x="1048" y="43" text-anchor="end" class="label light">HARNESS  /  UI</text>
   <text x="32" y="111" class="label">ENTRY POINT</text>
   <text x="376" y="111" class="label">RESPONSIBILITY</text>
   <text x="756" y="111" class="label">RESULT</text>
-  <g transform="translate(32 242)">
+  <g transform="translate(32 298)">
     <rect width="274" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#386ac4"/>
-    <text x="18" y="34" class="name">useExtensionDetail</text>
-    <text x="18" y="60" class="note">Track item, folder and server</text>
+    <text x="18" y="34" class="name">Detail.vue</text>
+    <text x="18" y="60" class="note">Item, project and server</text>
   </g>
-  <path class="wire" d="M306 284H336M336 172V396"/>
+  <path class="wire" d="M306 340H336M336 172V508"/>
   <path class="wire" marker-end="url(#arrow)" d="M336 172H371"/>
   <path class="wire" marker-end="url(#arrow)" d="M684 172H751"/>
   <g transform="translate(376 130)">
     <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
-    <text x="18" y="34" class="name">Local skill</text>
-    <text x="18" y="60" class="note">Read command name and path</text>
+    <text x="18" y="34" class="name">useExtensionDetail</text>
+    <text x="18" y="60" class="note">Inspect the current selection</text>
   </g>
   <g transform="translate(756 130)">
     <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
-    <text x="18" y="34" class="name">Skill details</text>
-    <text x="18" y="60" class="note">Use the working folder</text>
+    <text x="18" y="34" class="name">Item facts</text>
+    <text x="18" y="60" class="note">Ignore stale inspections</text>
   </g>
   <path class="wire" marker-end="url(#arrow)" d="M336 284H371"/>
   <path class="wire" marker-end="url(#arrow)" d="M684 284H751"/>
   <g transform="translate(376 242)">
     <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
-    <text x="18" y="34" class="name">Discovery listing</text>
-    <text x="18" y="60" class="note">Resolve listing and external ID</text>
+    <text x="18" y="34" class="name">usePluginActions</text>
+    <text x="18" y="60" class="note">Apply a catalog command</text>
   </g>
   <g transform="translate(756 242)">
     <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
-    <text x="18" y="34" class="name">Plugin preview</text>
-    <text x="18" y="60" class="note">Show available contents</text>
+    <text x="18" y="34" class="name">Updated plugin</text>
+    <text x="18" y="60" class="note">Refresh the selected ID</text>
   </g>
   <path class="wire" marker-end="url(#arrow)" d="M336 396H371"/>
   <path class="wire" marker-end="url(#arrow)" d="M684 396H751"/>
   <g transform="translate(376 354)">
     <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
-    <text x="18" y="34" class="name">Ready connector</text>
-    <text x="18" y="60" class="note">Inspect the selected server</text>
+    <text x="18" y="34" class="name">useExtensionFolder</text>
+    <text x="18" y="60" class="note">Build a reveal action</text>
   </g>
   <g transform="translate(756 354)">
     <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
-    <text x="18" y="34" class="name">Connector facts</text>
-    <text x="18" y="60" class="note">Show tools and status</text>
+    <text x="18" y="34" class="name">Native folder</text>
+    <text x="18" y="60" class="note">Desktop with a known path</text>
   </g>
-  <path d="M32 488H1048" stroke="#c6d7e5"/>
-  <circle cx="42" cy="518" r="5" fill="#107e77"/>
-  <text x="60" y="524" font-size="17" font-weight="bold">Only the current selection can publish results, errors or a completed loading state.</text>
+  <path class="wire" marker-end="url(#arrow)" d="M336 508H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 508H751"/>
+  <g transform="translate(376 466)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">useConnectorSignIn</text>
+    <text x="18" y="60" class="note">Start OAuth and poll its flow</text>
+  </g>
+  <g transform="translate(756 466)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">Connector status</text>
+    <text x="18" y="60" class="note">Refresh on completion</text>
+  </g>
+  <path d="M32 600H1048" stroke="#c6d7e5"/>
+  <circle cx="42" cy="630" r="5" fill="#107e77"/>
+  <text x="60" y="636" font-size="17" font-weight="bold">Closing the sheet cancels pending sign-in checks. A late start cannot open a browser.</text>
 </svg>

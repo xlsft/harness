@@ -2,9 +2,9 @@
 import { errorText } from '~/lib/error'
 // One server in the detail of Extensions > Connectors: its state and who manages it, its tools with their permission rules, prompts,
 // resources and the error if connecting failed. Approval and sign-in live here.
-import { ApprovalState, canSignIn, GetOAuthFlowResponse_State, McpServerSource, McpServerState, needsDecision, stateView, TRANSPORT_LABELS, transportName, type InspectMcpServerResponse, type McpRule, type McpServerEntry } from '~/lib/mcp/types'
+import { ApprovalState, canSignIn, McpServerSource, McpServerState, needsDecision, stateView, TRANSPORT_LABELS, transportName, type InspectMcpServerResponse, type McpRule, type McpServerEntry } from '~/lib/mcp/types'
 import { AuthState } from '~/gen/harness/mcp/v1/mcp_pb'
-import { openExternal } from '~~/modules/platform/desktop'
+import { useConnectorSignIn } from '~/composables/extensions/useConnectorSignIn'
 
 const props = defineProps<{
   entry: McpServerEntry
@@ -48,31 +48,11 @@ async function approve(approved: boolean) {
   await run(() => store.setServerApproval(server.value.id, props.folder, approved))
 }
 
-// OAuth: the flow runs on the server. The user signs in in a browser; this polls until the flow ends.
-const signingIn = ref(false)
-let cancelled = false
-onBeforeUnmount(() => {
-  cancelled = true
-})
-async function signIn() {
-  signingIn.value = true
-  try {
-    const flow = await store.startOAuth(server.value.id)
-    await openExternal(flow.authorizationUrl)
-    for (;;) {
-      await new Promise(r => setTimeout(r, 2000))
-      if (cancelled) return
-      const f = await store.getOAuthFlow(flow.flowId)
-      if (f.state === GetOAuthFlowResponse_State.COMPLETED) break
-      if (f.state !== GetOAuthFlowResponse_State.PENDING) throw new Error(f.errorMessage || 'The sign-in did not finish')
-    }
-    emit('changed')
-  } catch (e) {
-    emit('failed', errorText(e))
-  } finally {
-    signingIn.value = false
-  }
-}
+const { signIn, signingIn } = useConnectorSignIn(
+  () => server.value.id,
+  () => emit('changed'),
+  message => emit('failed', message)
+)
 
 async function signOut() {
   await run(() => store.revokeAuth(server.value.id))

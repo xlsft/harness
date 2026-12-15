@@ -2,7 +2,7 @@
 
 [UI architecture](../../../ARCHITECTURE.md) · [Source directory](../../../../../packages/ui/app/components/extensions)
 
-![useExtensionDetail coordinates Local skill, Discovery listing, Ready connector. Only the current selection can publish results, errors or a completed loading state.](architecture.svg)
+![The detail sheet binds inspection, plugin actions, folder access and connector sign-in to its selection.](architecture.svg)
 
 [Detail](../../../../../packages/ui/app/components/extensions/Detail.vue) displays the selected catalog item and owns user actions. [useExtensionDetail](../../../../../packages/ui/app/composables/extensions/useExtensionDetail.ts) owns the inspection, loading state and errors. Its identity includes the item, working directory and connection version. Any of these can invalidate the previous request.
 
@@ -25,3 +25,9 @@ After a change in the sheet the action refreshes the plugin pane, reads the list
 ## Project and installation folders
 
 [Folder actions](../../../../../packages/ui/app/composables/extensions/useExtensionFolder.ts) separate two paths. Selecting a project changes the catalog's working directory and triggers its existing reload watcher. Desktop cancellation retains the current path. Other hosts open the manual entry form. Revealing an installation uses the row's own folder and leaves the project untouched. The skill and plugin menus and the skill detail sheet share the same command, available only on desktop with a known path. Test both host branches in `test/extensions.folders.test.ts`.
+
+## Connector sign-in
+
+[McpServer](../../../../../packages/ui/app/components/extensions/McpServer.vue) delegates sign-in to [useConnectorSignIn](../../../../../packages/ui/app/composables/extensions/useConnectorSignIn.ts). The extensions store starts a flow using the server ID. The platform opens the returned URL and the composable checks the flow ID every two seconds until it completes or fails.
+
+The [shared action scope](../../../../../packages/ui/app/composables/connections/useConnectionActions.ts) cancels waits when the connector ID or connection version changes, or when the sheet closes. Stale responses cannot launch a browser, publish errors or refresh a different server. Cancellation is local. It does not revoke authorization on the server. See `test/extensions.signIn.test.ts`.
