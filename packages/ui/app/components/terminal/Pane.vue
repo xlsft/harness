@@ -11,7 +11,7 @@ import { CURSOR_STYLES, type CursorStyle } from '~/lib/fixtures/terminal'
 
 const props = defineProps<{ session: SessionState, menu: string }>()
 
-const store = useSessionStore()
+const store = useTerminalStore()
 const toast = useToast()
 const { closePane } = usePanes()
 const { request } = useTerminalRequests()
@@ -29,12 +29,15 @@ function message(e: unknown) {
 }
 
 async function create(cwd?: string) {
-  if (!store.transport || remote.value) return
+  if (!store.connected || remote.value) return
   try {
-    const { terminal, ticket } = await store.whenOpen(props.session.meta.id, () => store.transport!.terminals().create({ sessionId: props.session.meta.id, cwd }))
+    const sessionId = props.session.meta.id
+    const { terminal, ticket } = await store.create(sessionId, cwd)
+    if (sessionId !== props.session.meta.id) return
     tabs.value.push({ info: terminal, ticket })
     selected.value = terminal.id
     error.value = ''
+    return terminal.id
   } catch (e) {
     error.value = message(e)
   }
@@ -47,9 +50,11 @@ let loaded = false
 let wanted = ''
 async function load() {
   loaded = false
-  if (!store.transport || remote.value) return
+  if (!store.connected || remote.value) return
   try {
-    const list = await store.whenOpen(props.session.meta.id, () => store.transport!.terminals().list(props.session.meta.id))
+    const sessionId = props.session.meta.id
+    const list = await store.list(sessionId)
+    if (sessionId !== props.session.meta.id) return
     tabs.value = list.map(asTab)
     selected.value = tabs.value.at(-1)?.info.id ?? ''
     loaded = true
@@ -65,8 +70,10 @@ watch(() => props.session.meta.id, load)
 // Brings up a tab the agent started or a tool row links to: it may be newer than the list, or long gone.
 async function reveal(id: string) {
   wanted = ''
-  if (!tabs.value.some(t => t.info.id === id) && store.transport) {
-    const list = await store.whenOpen(props.session.meta.id, () => store.transport!.terminals().list(props.session.meta.id))
+  if (!tabs.value.some(t => t.info.id === id) && store.connected) {
+    const sessionId = props.session.meta.id
+    const list = await store.list(sessionId)
+    if (sessionId !== props.session.meta.id) return
     for (const info of list) {
       if (!tabs.value.some(t => t.info.id === info.id)) tabs.value.push(asTab(info))
     }
@@ -94,7 +101,7 @@ async function closeTab(id: string) {
   tabs.value.splice(i, 1)
   if (selected.value === id) selected.value = tabs.value[Math.max(0, i - 1)]?.info.id ?? ''
   try {
-    await store.transport?.terminals().kill(id)
+    await store.close(id)
   } catch { /* already gone */ }
   if (!tabs.value.length) closePane('terminal')
 }
@@ -102,12 +109,16 @@ async function closeTab(id: string) {
 // An exited shell: a new one in the same folder takes its place.
 async function restart() {
   const t = tab.value
-  if (!t || !store.transport) return
+  if (!t || !store.connected) return
   const id = t.info.id
-  await create(t.info.cwd)
+  if (!await create(t.info.cwd)) return
   const i = tabs.value.findIndex(x => x.info.id === id)
   if (i >= 0) tabs.value.splice(i, 1)
-  store.transport.terminals().kill(id).catch(() => {})
+  try {
+    await store.close(id)
+  } catch (e) {
+    error.value = message(e)
+  }
 }
 
 async function killCurrent() {

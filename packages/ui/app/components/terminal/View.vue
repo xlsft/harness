@@ -7,14 +7,14 @@ import type { TerminalInfo } from '~/lib/terminal/types'
 const props = defineProps<{ info: TerminalInfo, ticket?: string, active: boolean, cursorStyle: 'block' | 'bar' | 'underline', cursorBlink: boolean }>()
 const emit = defineEmits<{ exit: [code: number], state: [state: TerminalConnectionState] }>()
 
-const store = useSessionStore()
+const store = useTerminalStore()
 const screen = ref<{ write: (d: string | Uint8Array) => void, reset: () => void, focus: () => void, clear: () => void } | null>(null)
 let conn: TerminalConnection | null = null
 const offs: (() => void)[] = []
 
 onMounted(() => {
-  if (!store.transport) return
-  conn = store.transport.terminals().connect(props.info.id, props.ticket)
+  if (!store.connected) return
+  conn = store.connect(props.info.id, props.ticket)
   offs.push(
     conn.onAttach(() => screen.value?.reset()),
     conn.onData(d => screen.value?.write(d)),
