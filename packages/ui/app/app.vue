@@ -1,10 +1,9 @@
 <script setup lang="ts">
 // The web UI connects as configured (mock or a client URL). In the desktop shell it first checks the sign-in
-// with the shell, then asks it for the sidecar's endpoint (lib/desktop.ts).
+// with the shell, then asks it for the sidecar's endpoint (modules/platform/desktop.ts).
 import { agentEndpoint, authStatus, guardQuit, isDesktop } from '~~/modules/platform/desktop'
 import { ideHost } from '~~/modules/platform/ide'
 import { primeSounds } from '~/lib/sound'
-import { ConnectTransport } from '~~/modules/rpc/runtime'
 import { browserClientEndpoint, forgetClientEndpoint } from '~~/modules/platform/endpoint'
 
 useSeoMeta({
@@ -45,7 +44,7 @@ async function connectDesktop() {
     }
     store.account = { name: status.name ?? '', server: status.server ?? '', role: status.role ?? '' }
     const ep = await agentEndpoint()
-    await store.init(new ConnectTransport(ep.url, ep.token))
+    await store.connect(ep.url, ep.token)
     endpointUrl = ep.url
     phase.value = 'ready'
     // harness:// links wait in the shell until here: signed in and connected.
@@ -86,7 +85,7 @@ if (desktop) {
     if (!endpoint) {
       phase.value = 'web'
     } else {
-      await store.init(new ConnectTransport(endpoint.url, endpoint.token))
+      await store.connect(endpoint.url, endpoint.token)
       if (!store.ready) {
         // Forgotten, so a reload is not stuck on it; the form offers it again.
         webError.value = store.error || 'no answer'
@@ -97,7 +96,7 @@ if (desktop) {
   }
 } else if (ide) {
   // In an editor: the extension started or found the client and put its endpoint in the page.
-  await store.init(new ConnectTransport(ide.url, ide.token))
+  await store.connect(ide.url, ide.token)
   useIdeHost()
 } else {
   await store.init()

@@ -2,6 +2,7 @@
 
 import { attachmentFiles, blockAttachments, messageContent, type OutgoingAttachment } from '~/lib/session/attachments'
 import { defineStore } from 'pinia'
+import { MAIN_SESSION } from '~~/modules/rpc/runtime/scenario'
 import { markRaw, toRaw } from 'vue'
 import {
   PermissionMode,
@@ -172,6 +173,9 @@ export const useSessionStore = defineStore('sessions', {
   }),
 
   getters: {
+    defaultSessionId(state): string | undefined {
+      return state.currentId || (state.sessions[MAIN_SESSION] ? MAIN_SESSION : state.order[0])
+    },
     current(state): SessionState | undefined {
       return state.sessions[state.currentId]
     },
@@ -185,6 +189,12 @@ export const useSessionStore = defineStore('sessions', {
   },
 
   actions: {
+    connectWeb(origin: string) {
+      this.transport = markRaw(new ConnectTransport(origin))
+    },
+    async connect(url: string, token: string) {
+      await this.init(new ConnectTransport(url, token))
+    },
     async init(transport?: SessionTransport) {
       if (this.ready) return
       const config = useRuntimeConfig()

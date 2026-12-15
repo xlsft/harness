@@ -1,7 +1,6 @@
 <script setup lang="ts">
 // Session view (Main.dc.html and the Main* screens): sidebar · header + transcript + composer · right panes (several can be open side by side).
 import { SplitterGroup, SplitterPanel } from 'reka-ui'
-import { MAIN_SESSION } from '~~/modules/rpc/runtime/scenario'
 import { PANE_WIDTH } from '~/composables/usePanes'
 import { panesOf } from '~/composables/usePaneLayout'
 import { isDesktop } from '~~/modules/platform/desktop'
@@ -51,7 +50,7 @@ const composing = computed(() => route.query.new === '1' || (store.ready && !sto
 // ?session= switch back the session just picked.
 watch([() => store.ready, requested], () => {
   if (!store.ready || route.query.new === '1') return
-  const id = requested.value && store.sessions[requested.value] ? requested.value : store.currentId || (store.sessions[MAIN_SESSION] ? MAIN_SESSION : store.order[0])
+  const id = requested.value && store.sessions[requested.value] ? requested.value : store.defaultSessionId
   if (id && id !== store.currentId) store.open(id)
 }, { immediate: true })
 watch(() => store.currentId, (id) => {

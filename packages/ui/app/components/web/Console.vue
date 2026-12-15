@@ -3,7 +3,6 @@
 // the server never executes anything, so this page says so and connects to one with its address and token. What needs no client
 // works from here with the browser's session: the account and, by role, the server's administration.
 import { saveClientEndpoint } from '~~/modules/platform/endpoint'
-import { ConnectTransport } from '~~/modules/rpc/runtime'
 
 const props = defineProps<{ error?: string }>()
 const store = useSessionStore()
@@ -36,7 +35,7 @@ onMounted(async () => {
     if (s?.user) {
       user.value = s.user
       // The same screens as in the app, talking to this server directly: everything they call takes the session cookie.
-      store.transport = markRaw(new ConnectTransport(origin))
+      store.connectWeb(origin)
       await access.load(true)
     }
   } finally {
