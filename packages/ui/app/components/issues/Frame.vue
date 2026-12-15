@@ -473,19 +473,18 @@ await loadProjects()
             v-for="c in columns[s.id]"
             :key="c.id"
             :draggable="board?.canEdit"
-            class="flex cursor-pointer flex-col gap-1 border border-line bg-default p-2 hover:border-line-strong"
+            class="relative flex cursor-pointer flex-col gap-1 border border-line bg-default p-2 hover:border-line-strong"
             :class="state.dragging?.id === c.id ? 'opacity-50' : ''"
             @dragstart="onDragStart($event, c)"
             @dragover.prevent
             @drop.prevent.stop="onDrop(s.id, c.id)"
-            @click="state.openId = c.id"
           >
             <span class="flex items-center gap-1.5 text-[11px] text-muted">
               <button
                 v-if="c.external?.url"
                 type="button"
-                class="hover:underline"
-                @click.stop="openExternal(c.external.url)"
+                class="relative z-10 hover:underline"
+                @click="openExternal(c.external.url)"
               >{{ c.key }}</button>
               <span v-else>{{ c.key }}</span>
               <span
@@ -494,7 +493,13 @@ await loadProjects()
               >{{ priorityLabel(c.priority) }}</span>
               <span v-if="c.commentCount">{{ tt('{0} comments', [c.commentCount]) }}</span>
             </span>
-            <span class="text-[13px] text-strong">{{ c.title }}</span>
+            <button
+              type="button"
+              class="text-left text-[13px] text-strong after:absolute after:inset-0"
+              @click="state.openId = c.id"
+            >
+              {{ c.title }}
+            </button>
             <span
               v-if="c.labels.length"
               class="flex flex-wrap gap-1"
@@ -519,7 +524,7 @@ await loadProjects()
               <button
                 v-if="c.output?.status === CardOutputStatus.FAILED"
                 type="button"
-                class="text-accent hover:underline"
+                class="relative z-10 text-accent hover:underline"
                 @click.stop="act(async () => { await issues.retryOutput(c.id); await loadBoard() })"
               >{{ tt('Retry') }}</button>
             </span>
