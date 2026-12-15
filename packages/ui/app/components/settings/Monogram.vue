@@ -5,7 +5,8 @@ import { PROVIDER_LOGOS } from '~/utils/providerLogos'
 import type { IconName } from '~~/modules/ui/utils/icons'
 
 const props = defineProps<{ text?: string, icon?: IconName, dim?: boolean }>()
-const logo = computed(() => (props.text ? PROVIDER_LOGOS[props.text] : undefined))
+const logo = computed<string | undefined>(() => props.text && Object.hasOwn(PROVIDER_LOGOS, props.text) ? PROVIDER_LOGOS[props.text] : undefined)
+const src = computed<string>(() => `data:image/svg+xml,${encodeURIComponent(logo.value ?? '').replaceAll('\'', '%27')}`)
 </script>
 
 <template>
@@ -14,13 +15,17 @@ const logo = computed(() => (props.text ? PROVIDER_LOGOS[props.text] : undefined
     class="flex size-7 shrink-0 items-center justify-center rounded-control border border-line bg-raised font-mono text-[10.5px] font-semibold tracking-wide"
     :class="[dim ? 'text-dimmed' : 'text-strong', logo && dim ? 'opacity-60' : '']"
   >
-    <!-- Bundled, static markup (no user input). -->
-    <!-- eslint-disable-next-line vue/no-v-html -->
     <span
-      v-if="logo"
-      class="flex size-4 [&>svg]:size-4"
-      v-html="logo"
+      v-if="logo?.includes('currentColor')"
+      class="size-4 bg-current"
+      :style="{ mask: `url('${src}') center / contain no-repeat` }"
     />
+    <img
+      v-else-if="logo"
+      class="size-4"
+      :src="src"
+      alt=""
+    >
     <UiIcon
       v-else-if="icon"
       :name="icon"
