@@ -5,8 +5,9 @@ import { errorText } from '~/lib/error'
 // intent. Plugins and connectors change through PluginsApi and McpApi, with their approvals.
 import { storeToRefs } from 'pinia'
 import { useExtensionFolder } from '~/composables/extensions/useExtensionFolder'
-import { ExtensionKind, type AddMode, type ConnectorOption, type DetailTarget, type DiscoverItem, type ExtensionConnector, type ExtensionMarketplace, type ExtensionPluginVM, type ExtensionSkill, type ExtensionType, type ExtensionView, type FilterMenu } from '~/lib/extensions/types'
-import { narrowConnectors, narrowPlugins, narrowSkills, parseType, parseView, resolveInstallNotice } from '~/lib/extensions/view'
+import { useExtensionFilters } from '~/composables/extensions/useExtensionFilters'
+import type { AddMode, ConnectorOption, DetailTarget, DiscoverItem, ExtensionConnector, ExtensionMarketplace, ExtensionPluginVM, ExtensionSkill, ExtensionType, ExtensionView } from '~/lib/extensions/types'
+import { parseType, parseView, resolveInstallNotice } from '~/lib/extensions/view'
 
 const route = useRoute()
 const router = useRouter()
@@ -20,8 +21,10 @@ function go(next: { type?: ExtensionType, view?: ExtensionView }) {
   void router.replace({ query: { type: next.type ?? type.value, view: next.view ?? view.value, ...(settings ? { settings } : {}) } })
 }
 
-const query = ref('')
-const sort = ref('')
+const {
+  query, sort, filter, filters, setFilter, sortOptions, discoverOptions,
+  skillGroups, pluginGroups, connectorRows, shownMarketplaces
+} = useExtensionFilters(type, view)
 const error = ref('')
 const note = ref('')
 const loading = ref(false)
@@ -35,35 +38,14 @@ const { cwd, openFolder } = useExtensionFolder(store.cwd, () => {
 
 const { skills, plugins, connectors, discover } = storeToRefs(store)
 
-// The filters of each view, cleared when it changes.
-const filter = reactive({ source: '', state: '', manager: '', connectorType: '', status: '', category: '', hideInstalled: '', section: '' })
-function clearFilters() {
-  Object.assign(filter, { source: '', state: '', manager: '', connectorType: '', status: '', category: '', hideInstalled: '', section: '' })
-  sort.value = ''
-  query.value = ''
-}
-
-const KINDS: Record<ExtensionType, ExtensionKind> = { skills: ExtensionKind.SKILL, connectors: ExtensionKind.CONNECTOR, plugins: ExtensionKind.PLUGIN }
-
 let asked = 0
 async function load(opts: { refresh?: boolean, quiet?: boolean } = {}) {
   if (!store.connected) return
   const n = ++asked
   if (!opts.quiet) loading.value = true
   try {
-    await store.load(type.value, cwd.value, view.value === 'discover'
-      ? {
-          kind: KINDS[type.value],
-          query: query.value,
-          category: filter.category,
-          section: filter.section,
-          source: filter.source,
-          connectorType: filter.connectorType,
-          hideInstalled: filter.hideInstalled === 'yes',
-          sort: sort.value,
-          refresh: opts.refresh
-        }
-      : undefined)
+    const options = discoverOptions.value
+    await store.load(type.value, cwd.value, options ? { ...options, query: query.value, refresh: opts.refresh } : undefined)
     if (n === asked) error.value = ''
   } catch (e) {
     if (n === asked) error.value = errorText(e)
@@ -73,7 +55,6 @@ async function load(opts: { refresh?: boolean, quiet?: boolean } = {}) {
 }
 
 watch([type, view], () => {
-  clearFilters()
   void load()
 })
 watch(cwd, () => load())
@@ -119,63 +100,11 @@ function trustFolder() {
 }
 
 // ---- what the page shows ----
-const projectRow = computed(() => view.value === 'yours')
 const trusted = computed(() => {
   if (type.value === 'skills') return skills.value?.folderTrusted ?? false
   if (type.value === 'plugins') return plugins.value?.folderTrusted ?? false
   return connectors.value?.projectTrusted ?? false
 })
-
-const allSkillGroups = computed(() => {
-  const res = skills.value
-  if (!res) return []
-  const groups = [...res.groups]
-  // Stored from search and waiting for this device: they belong with the others from there.
-  if (res.waiting.length) {
-    const i = groups.findIndex(g => g.key === 'external')
-    if (i >= 0) groups[i] = { ...groups[i]!, skills: [...res.waiting, ...groups[i]!.skills] }
-    else groups.splice(groups.findIndex(g => g.key !== 'project' && g.key !== 'personal') < 0 ? groups.length : groups.findIndex(g => g.key !== 'project' && g.key !== 'personal'), 0, { $typeName: 'harness.agent.v1.ExtensionSkillGroup', key: 'external', title: 'skills.sh', skills: res.waiting })
-  }
-  return groups
-})
-const skillGroups = computed(() => narrowSkills(allSkillGroups.value, { query: query.value, source: filter.source, state: filter.state, sort: sort.value }))
-const pluginGroups = computed(() => narrowPlugins(plugins.value?.groups ?? [], { query: query.value, source: filter.source, state: filter.state, sort: sort.value }))
-const connectorRows = computed(() => narrowConnectors(connectors.value?.connectors ?? [], { query: query.value, manager: filter.manager, type: filter.connectorType, status: filter.status }))
-const shownMarketplaces = computed(() => {
-  const q = query.value.toLowerCase()
-  return (filter.source || filter.state) ? [] : (plugins.value?.marketplaces ?? []).filter(m => !q || `${m.name} ${m.source} ${m.description}`.toLowerCase().includes(q))
-})
-
-const stateOptions = [{ value: '', label: tt('Any state') }, { value: 'on', label: tt('On') }, { value: 'off', label: tt('Off') }, { value: 'attention', label: tt('Needs attention') }]
-const filters = computed<FilterMenu[]>(() => {
-  if (view.value === 'discover') {
-    const out: FilterMenu[] = []
-    if (discover.value?.sources.length) out.push({ key: 'source', title: tt('Source'), options: [{ value: '', label: tt('Any source') }, ...discover.value.sources.map(s => ({ value: s, label: s }))] })
-    if (type.value === 'connectors') out.push({ key: 'connectorType', title: tt('Type'), options: [{ value: '', label: tt('Any type') }, { value: 'local', label: tt('Local') }, { value: 'remote', label: tt('Remote') }] })
-    out.push({ key: 'hideInstalled', title: tt('Added'), options: [{ value: '', label: tt('Show all') }, { value: 'yes', label: tt('Hide what I have') }] })
-    return out
-  }
-  if (type.value === 'connectors') {
-    return [
-      { key: 'manager', title: tt('Managed by'), options: [{ value: '', label: tt('Anyone') }, { value: 'Device', label: tt('This device') }, { value: 'Account', label: tt('My account') }, { value: 'Admin', label: tt('Admin') }, { value: 'Repository', label: tt('Repository') }, { value: 'Plugin', label: tt('A plugin') }] },
-      { key: 'connectorType', title: tt('Type'), options: [{ value: '', label: tt('Any type') }, { value: 'local', label: tt('Local') }, { value: 'remote', label: tt('Remote') }] },
-      { key: 'status', title: tt('Status'), options: [{ value: '', label: tt('Any status') }, { value: 'connected', label: tt('Connected') }, { value: 'attention', label: tt('Needs attention') }] }
-    ]
-  }
-  const groups = type.value === 'skills' ? allSkillGroups.value.map(g => ({ key: g.key, title: g.title })) : (plugins.value?.groups ?? []).map(g => ({ key: g.key, title: g.title }))
-  return [
-    { key: 'source', title: tt('Source'), options: [{ value: '', label: tt('Any source') }, ...groups.map(g => ({ value: g.key, label: g.title }))] },
-    { key: 'state', title: tt('State'), options: stateOptions }
-  ]
-})
-const sortOptions = computed(() => {
-  if (view.value === 'discover') return type.value === 'connectors' ? [{ value: '', label: tt('As listed') }, { value: 'name', label: tt('Name') }, { value: 'updated', label: tt('Recently updated') }] : [{ value: '', label: tt('As listed') }, { value: 'name', label: tt('Name') }]
-  return type.value === 'connectors' ? [] : [{ value: '', label: tt('As listed') }, { value: 'name', label: tt('Name') }, { value: 'recent', label: tt('Recently added') }]
-})
-const filterValues = computed<Record<string, string>>(() => ({ ...filter }))
-function setFilter(key: string, value: string) {
-  (filter as Record<string, string>)[key] = value
-}
 
 const addItems = computed(() => [
   { label: tt('Create a skill…'), run: () => { addMode.value = 'skill' } },
@@ -245,7 +174,7 @@ function added(said: string) {
       :type="type"
       :view="view"
       :filters="filters"
-      :filter-values="filterValues"
+      :filter-values="filter"
       :sort-options="sortOptions"
       :add-items="addItems"
       @update:type="go({ type: $event })"
@@ -293,7 +222,6 @@ function added(said: string) {
         </UiNotice>
 
         <ExtensionsProjectRow
-          v-if="projectRow"
           :cwd="cwd"
           :trusted="trusted"
           :what="type"

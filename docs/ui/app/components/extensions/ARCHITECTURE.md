@@ -61,3 +61,7 @@ The [extensions store](../../../../../packages/ui/app/stores/extensions.store.ts
 [Discovery](../../../../../packages/ui/app/lib/extensions/discovery.ts) pairs the accepted response with its folder and filters. A page request consumes the cursor of a specific section. Readers of that section share a pending request and its failure. A retry starts a fresh read. Other sections can finish independently. The first page's explicit refresh flag does not carry over. Only the original query and section can accept an append. [Catalog tests](../../../../../packages/ui/test/extensions.store.test.ts) exercise concurrent readers, retry and identical cursor strings across folders.
 
 [Discover](../../../../../packages/ui/app/components/extensions/Discover.vue) keeps loading and retry labels local to the displayed response. Replacing the response releases the previous button lock immediately. A late rejection updates only the detached state. The [view regression test](../../../../../packages/ui/test/extensions.discovery.test.ts) replaces the catalog while keeping the same section key and cursor.
+
+## Catalog filters
+
+[useExtensionFilters](../../../../../packages/ui/app/composables/extensions/useExtensionFilters.ts) builds toolbar options and clears the previous selection on tab and view changes. Installed rows are filtered locally after merging pending skills into the external group. Discover receives a typed query for remote filtering.
