@@ -2,7 +2,7 @@
 
 [UI architecture](../../../../ARCHITECTURE.md) · [Source directory](../../../../../../packages/ui/app/components/settings/connections)
 
-![Trackers or Knowledge coordinates Row.vue, Form.vue, Form.vue and SignIn.vue. The list owns authorization and refresh. A borrowed sign-in omits personal secrets.](architecture.svg)
+![Account actions, credential forms, OAuth and GitHub registration have distinct owners.](architecture.svg)
 
 [Trackers](../../../../../../packages/ui/app/components/settings/connections/Trackers.vue) and [Knowledge](../../../../../../packages/ui/app/components/settings/connections/Knowledge.vue) group providers by scope. Each list owns enablement, removal confirmation and refresh. The list chooses the service for sign-in and testing by saved ID. They pass presentation data and the permission decision to [Row](../../../../../../packages/ui/app/components/settings/connections/Row.vue). A row emits user intent and has no client of its own.
 
