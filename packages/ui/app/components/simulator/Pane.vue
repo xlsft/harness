@@ -14,7 +14,8 @@ const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
 const simulator = useSimulatorStore()
 const connection = useConnectionStore()
 
-const remote = computed(() => !!props.session.meta.remote)
+const available = computed<boolean>(() => !!connection.version && !props.session.meta.remote && simulator.available)
+let generation = 0
 const devices = ref<SimulatorDeviceVM[]>([])
 const unavailable = ref('')
 const error = ref('')
@@ -28,36 +29,40 @@ const booted = computed(() => device.value?.state === 'Booted')
 const options = computed(() => devices.value.map(d => ({ value: d.udid, label: d.name, hint: `${d.runtimeName} · ${d.state}` })))
 
 async function refresh() {
-  if (remote.value || !simulator.available) {
+  if (loading.value) return
+  if (!available.value) {
     unavailable.value = tt('The iOS Simulator can only be used from the machine that runs this session.')
     return
   }
+  const current = generation
   loading.value = true
+  error.value = ''
   try {
     const r = await simulator.list()
-    if (!r) return
+    if (current !== generation || !r) return
     devices.value = r.devices
     unavailable.value = r.unavailable
     if (!devices.value.some(d => d.udid === udid.value)) udid.value = (devices.value.find(d => d.state === 'Booted') ?? devices.value[0])?.udid ?? ''
+    updateStream()
   } catch (e) {
-    error.value = errorText(e)
+    if (current === generation) error.value = errorText(e)
   } finally {
-    loading.value = false
+    if (current === generation) loading.value = false
   }
 }
 
-watch(() => connection.version, refresh, { immediate: true })
-
 async function act(fn: () => Promise<void> | undefined) {
+  if (busy.value || loading.value || !available.value || !udid.value) return
+  const current = generation
   busy.value = true
   error.value = ''
   try {
     await fn()
-    await refresh()
+    if (current === generation) await refresh()
   } catch (e) {
-    error.value = errorText(e)
+    if (current === generation) error.value = errorText(e)
   } finally {
-    busy.value = false
+    if (current === generation) busy.value = false
   }
 }
 
@@ -65,30 +70,35 @@ const boot = () => act(() => simulator.boot(udid.value))
 const shutdown = () => act(() => simulator.shutdown(udid.value))
 
 // The frame stream of the booted device; the previous frame's blob URL is let go when a new one arrives.
-let watching: AbortController | null = null
+let watching: { id: string, controller: AbortController } | undefined
 function setFrame(f: SimulatorFrameVM | null) {
   if (frame.value?.url.startsWith('blob:')) URL.revokeObjectURL(frame.value.url)
   frame.value = f
 }
 function stopWatching() {
-  watching?.abort()
-  watching = null
+  watching?.controller.abort()
+  watching = undefined
+  clearTimeout(flushTimer)
+  pending = ''
+  press = null
   setFrame(null)
 }
-watch([udid, booted, () => connection.version], () => {
+function updateStream() {
+  const id = available.value && !unavailable.value && booted.value ? udid.value : undefined
+  if (id === watching?.id) return
   stopWatching()
-  if (!booted.value) return
-  const ctl = new AbortController()
-  watching = ctl
-  const id = udid.value
+  if (!id) return
+  const controller = new AbortController()
+  watching = { id, controller }
   simulator.subscribe(id, (f) => {
-    if (!ctl.signal.aborted) setFrame(f)
+    if (!controller.signal.aborted) setFrame(f)
     else if (f.url.startsWith('blob:')) URL.revokeObjectURL(f.url)
-  }, ctl.signal).catch((e) => {
-    if (!ctl.signal.aborted) error.value = errorText(e)
+  }, controller.signal).catch((e) => {
+    if (!controller.signal.aborted) error.value = errorText(e)
+  }).finally(() => {
+    if (!controller.signal.aborted) stopWatching()
   })
-}, { immediate: true })
-onBeforeUnmount(stopWatching)
+}
 
 // The agent's latest action on this device, shown for a few seconds.
 const now = ref(Date.now())
@@ -100,11 +110,14 @@ const activity = computed(() => {
 })
 
 async function send(input: SimulatorInputVM) {
-  if (!booted.value) return
+  if (!available.value || !booted.value || unavailable.value) return
+  const current = generation
+  const stream = watching
+  const id = udid.value
   try {
-    await simulator.send(udid.value, input)
+    await simulator.send(id, input)
   } catch (e) {
-    error.value = errorText(e)
+    if (current === generation && id === udid.value && stream === watching) error.value = errorText(e)
   }
 }
 
@@ -147,7 +160,7 @@ function flush() {
   pending = ''
 }
 function onKey(e: KeyboardEvent) {
-  if (!booted.value || e.isComposing) return
+  if (!watching || e.isComposing) return
   const mods = [e.ctrlKey && 'ctrl', e.altKey && 'alt', e.metaKey && 'cmd'].filter(Boolean) as string[]
   if (NAMED[e.key] || mods.length) {
     const key = NAMED[e.key] ?? (e.key.length === 1 ? e.key.toLowerCase() : '')
@@ -163,7 +176,22 @@ function onKey(e: KeyboardEvent) {
   clearTimeout(flushTimer)
   flushTimer = setTimeout(flush, 150)
 }
-onBeforeUnmount(() => clearTimeout(flushTimer))
+watch(udid, updateStream, { flush: 'sync' })
+watch([() => props.session.meta.id, () => connection.version, available], () => {
+  generation++
+  stopWatching()
+  devices.value = []
+  udid.value = ''
+  busy.value = false
+  loading.value = false
+  unavailable.value = ''
+  error.value = ''
+  void refresh()
+}, { immediate: true, flush: 'sync' })
+onBeforeUnmount(() => {
+  generation++
+  stopWatching()
+})
 </script>
 
 <template>
@@ -177,7 +205,7 @@ onBeforeUnmount(() => clearTimeout(flushTimer))
         :size="30"
         icon="reload"
         :label="tt('Refresh')"
-        :disabled="loading || remote"
+        :disabled="busy || loading || !available"
         @click="refresh"
       />
     </template>
@@ -188,12 +216,13 @@ onBeforeUnmount(() => clearTimeout(flushTimer))
       <UiSelect
         v-model="udid"
         :options="options"
+        :disabled="busy || loading"
         :aria-label="tt('Device')"
         class="min-w-0 flex-1"
       />
       <UiButton
         v-if="!booted"
-        :disabled="busy || !udid"
+        :disabled="busy || loading || !udid"
         @click="boot"
       >
         {{ busy ? tt('Booting…') : tt('Boot') }}
@@ -212,7 +241,7 @@ onBeforeUnmount(() => clearTimeout(flushTimer))
           @click="send({ kind: 'button', button: 'lock' })"
         />
         <UiButton
-          :disabled="busy"
+          :disabled="busy || loading"
           @click="shutdown"
         >
           {{ tt('Shut down') }}
