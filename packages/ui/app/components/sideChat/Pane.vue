@@ -182,13 +182,12 @@ const workspaceTabs = computed(() => (ctl.value?.chats ?? []).map(chat => ({
     </template>
 
     <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div
+      <UiEmpty
         v-if="remote"
-        class="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center"
-      >
-        <span class="text-[13.5px] text-strong">{{ tt('Side chats run on the session\'s machine') }}</span>
-        <span class="max-w-[320px] text-[12px] leading-[1.55] text-muted">{{ tt('This session belongs to another machine. Open a side chat from that machine\'s app.') }}</span>
-      </div>
+        variant="panel"
+        :title="tt('Side chats run on the session\'s machine')"
+        :description="tt('This session belongs to another machine. Open a side chat from that machine\'s app.')"
+      />
 
       <div
         v-else-if="ctl?.loading && !ctl.chats.length"
@@ -197,13 +196,12 @@ const workspaceTabs = computed(() => (ctl.value?.chats ?? []).map(chat => ({
         <span class="text-[12px] text-muted">{{ tt('Loading side chats…') }}</span>
       </div>
 
-      <div
+      <UiEmpty
         v-else-if="!chat?.messages.length"
-        class="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center"
-      >
-        <span class="text-[13.5px] text-strong">{{ EMPTY.title }}</span>
-        <span class="max-w-[320px] text-[12px] leading-[1.55] text-muted">{{ EMPTY.body }}</span>
-      </div>
+        variant="panel"
+        :title="EMPTY.title"
+        :description="EMPTY.body"
+      />
 
       <div
         v-else

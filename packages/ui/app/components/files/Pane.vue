@@ -306,18 +306,13 @@ const workspaceTabs = computed(() => vs.value.tabs.map(item => ({
       </UiMenu>
     </template>
 
-    <div
+    <UiEmpty
       v-if="remote"
-      class="flex flex-1 flex-col items-center justify-center gap-2.5 p-5 text-center"
-    >
-      <UiIcon
-        name="monitor"
-        :size="26"
-        class="text-muted"
-      />
-      <span class="text-[13px] text-strong">{{ tt('Files are on another machine') }}</span>
-      <span class="max-w-[360px] text-[12px] text-muted">{{ remoteText }}</span>
-    </div>
+      variant="panel"
+      icon="monitor"
+      :title="tt('Files are on another machine')"
+      :description="remoteText"
+    />
 
     <div
       v-else

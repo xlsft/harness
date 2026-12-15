@@ -422,18 +422,13 @@ async function copy(text: string) {
         </template>
       </UPopover>
     </template>
-    <div
+    <UiEmpty
       v-if="!groups.length"
-      class="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center"
-    >
-      <UiIcon
-        name="diff"
-        :size="24"
-        class="text-muted"
-      />
-      <span class="text-strong">{{ tt('No changes yet') }}</span>
-      <span class="max-w-80 text-[12px] leading-[1.55] text-muted">{{ live ? tt('Files changed in this session show up here for review.') : tt('Edits the agent makes in this session show up here for review.') }}</span>
-    </div>
+      variant="panel"
+      icon="diff"
+      :title="tt('No changes yet')"
+      :description="live ? tt('Files changed in this session show up here for review.') : tt('Edits the agent makes in this session show up here for review.')"
+    />
     <VList
       v-else
       ref="list"

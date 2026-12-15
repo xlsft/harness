@@ -23,3 +23,13 @@ export const Action: Story = {
     template: '<UiEmpty v-bind="args"><UiButton size="md">Add a document</UiButton></UiEmpty>'
   })
 }
+
+/** Keep the title and actions reachable in small split views. */
+export const Panel: Story = {
+  args: { variant: 'panel', title: 'No file open', description: 'Choose a file in the tree.', icon: 'folder' },
+  render: args => ({
+    components: { UiEmpty },
+    setup: () => ({ args }),
+    template: '<div class="flex h-24 w-56 border border-line"><UiEmpty v-bind="args" /></div>'
+  })
+}

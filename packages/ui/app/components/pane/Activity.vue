@@ -78,7 +78,7 @@ const workflows = computed<WorkflowVM[]>(() => props.workflows?.filter(w => w.st
     <UiEmpty
       v-if="!running.length && !finished.length && !workflows.length && !$slots.graph"
       v-bind="empty"
-      class="min-h-0 flex-1 justify-center overflow-auto px-6"
+      variant="panel"
     />
     <div
       v-else

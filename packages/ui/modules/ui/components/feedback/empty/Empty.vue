@@ -2,6 +2,7 @@
 import type { IconName } from '../../../utils/icons'
 
 defineProps<{
+  variant?: 'inline' | 'panel'
   title: string
   description?: string
   icon?: IconName
@@ -11,11 +12,15 @@ defineProps<{
 <template>
   <div
     class="min-w-0 text-xs wrap-anywhere text-muted"
-    :class="icon && 'flex flex-col items-center gap-3 py-10 text-center'"
+    :class="[
+      variant === 'panel' && 'flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-2 overflow-auto p-4 text-center',
+      variant !== 'panel' && icon && 'flex flex-col items-center gap-3 py-10 text-center'
+    ]"
   >
     <span
       v-if="icon"
-      class="flex size-14 items-center justify-center rounded-full border border-line"
+      class="flex shrink-0 items-center justify-center"
+      :class="variant !== 'panel' && 'size-14 rounded-full border border-line'"
     >
       <UiIcon
         :name="icon"
@@ -24,13 +29,14 @@ defineProps<{
     </span>
     <p
       class="m-0"
-      :class="icon && 'text-sm'"
+      :class="variant === 'panel' ? 'font-display text-sm text-strong' : icon && 'text-sm'"
     >
       {{ title }}
     </p>
     <p
       v-if="description"
-      class="m-0 max-w-sm text-dimmed"
+      class="m-0 max-w-sm"
+      :class="variant === 'panel' ? 'text-muted' : 'text-dimmed'"
     >
       {{ description }}
     </p>

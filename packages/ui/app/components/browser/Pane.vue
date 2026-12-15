@@ -611,17 +611,14 @@ const workspaceTabs = computed(() => tabs.value.map(item => ({
       >
         {{ tt('This session runs on {0}; its browser opens there.', [session.meta.deviceName || 'another computer']) }}
       </div>
-      <div
+      <UiEmpty
         v-else-if="availability && !availability.available"
-        class="absolute inset-0 flex flex-col items-center justify-center gap-2.5 p-6 text-center"
+        variant="panel"
+        icon="globe"
+        :title="tt('No browser found on this computer')"
+        :description="tt('Install Chrome, Chromium, Edge or Brave, or download a private copy of Chrome for Testing for harness to use.')"
+        class="absolute inset-0"
       >
-        <UiIcon
-          name="globe"
-          :size="30"
-          class="text-muted"
-        />
-        <span class="font-display text-[15px] text-strong">{{ tt('No browser found on this computer') }}</span>
-        <span class="max-w-[340px] text-[12.5px] leading-[1.55] text-muted">{{ tt('Install Chrome, Chromium, Edge or Brave, or download a private copy of Chrome for Testing for harness to use.') }}</span>
         <span
           v-if="installing !== null"
           class="mt-1 flex w-[220px] items-center gap-2 text-[11.5px] text-muted tabular-nums"
@@ -639,19 +636,15 @@ const workspaceTabs = computed(() => tabs.value.map(item => ({
         >
           {{ tt('Download Chrome for Testing {0}', [availability.downloadVersion]) }}
         </UiButton>
-      </div>
-      <div
+      </UiEmpty>
+      <UiEmpty
         v-else-if="state && blank"
-        class="absolute inset-0 flex flex-col items-center justify-center gap-2.5 p-6 text-center"
-      >
-        <UiIcon
-          name="globe"
-          :size="30"
-          class="text-muted"
-        />
-        <span class="font-display text-[15px] text-strong">{{ tt('Browse with the agent') }}</span>
-        <span class="max-w-[340px] text-[12.5px] leading-[1.55] text-muted">{{ tt('Type a URL, or ask the agent to open, click and check pages. It sees this same browser, and asks before acting on a new site.') }}</span>
-      </div>
+        variant="panel"
+        icon="globe"
+        :title="tt('Browse with the agent')"
+        :description="tt('Type a URL, or ask the agent to open, click and check pages. It sees this same browser, and asks before acting on a new site.')"
+        class="absolute inset-0"
+      />
       <div
         v-else-if="!state && !error"
         class="absolute inset-0 flex items-center justify-center"
