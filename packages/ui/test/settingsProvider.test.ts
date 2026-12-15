@@ -47,7 +47,7 @@ describe('provider settings forms', () => {
       },
       global: {
         ...global, components: { ...global.components, SettingsProviderConnect: ProviderConnect, SettingsProviderPreset },
-        stubs: { ...global.stubs, SettingsMonogram: true }
+        stubs: { ...global.stubs, UiMonogram: true }
       },
       slots: { card: ({ provider, preset, fresh }) => h('output', [provider.id, preset?.id, String(fresh)].join('/')) }
     })

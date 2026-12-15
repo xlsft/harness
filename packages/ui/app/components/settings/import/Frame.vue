@@ -74,17 +74,13 @@ function where(s: ImportSourceInfo) {
         >
           <!-- The tool's logo; a folder import also shows a folder. -->
           <span class="relative shrink-0">
-            <SettingsMonogram
-              v-if="s.logo"
-              :text="s.logo"
-            />
-            <SettingsMonogram
-              v-else-if="s.folderLevel && !s.userLevel && s.id === 'folder'"
+            <UiMonogram
+              v-if="!s.logo && s.folderLevel && !s.userLevel && s.id === 'folder'"
               icon="folder"
             />
-            <SettingsMonogram
+            <UiMonogram
               v-else
-              :text="s.name"
+              :text="s.logo || s.name"
             />
             <span
               v-if="s.folderLevel && !s.userLevel && s.logo"

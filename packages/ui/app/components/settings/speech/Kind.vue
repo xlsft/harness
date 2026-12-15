@@ -280,7 +280,7 @@ async function clearKey(p: SpeechProviderView) {
         :class="i > 0 && 'border-t border-default'"
       >
         <div class="flex items-center gap-3 px-3 py-2.5">
-          <SettingsMonogram
+          <UiMonogram
             :text="p.icon"
             :dim="!p.available"
           />

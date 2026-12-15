@@ -13,7 +13,7 @@ const emit = defineEmits<{ connect: [] }>()
 
 <template>
   <div class="flex items-center gap-3 px-3 py-2.5">
-    <SettingsMonogram
+    <UiMonogram
       :text="monogram"
       :dim="!connected"
     />

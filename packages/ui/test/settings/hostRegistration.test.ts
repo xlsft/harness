@@ -44,7 +44,7 @@ it('keeps the SSH draft on cancel and closes the editor after saving', async () 
       components: { SettingsAddRow, UiButton, UiInput },
       stubs: {
         UiSettingsSection: { template: '<section><slot /></section>' },
-        UiNotice: true, UiIcon: true, SettingsMonogram: true, SshConnectModal: true
+        UiNotice: true, UiIcon: true, UiMonogram: true, SshConnectModal: true
       }
     }
   })

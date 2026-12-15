@@ -75,7 +75,7 @@ async function testBuiltin() {
       >
         <div class="flex flex-col">
           <div class="flex items-center gap-3 px-3 py-2.5">
-            <SettingsMonogram :text="builtin.icon" />
+            <UiMonogram :text="builtin.icon" />
             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
               <span class="flex items-center gap-2 text-[12.5px] text-strong">
                 {{ builtin.name }}

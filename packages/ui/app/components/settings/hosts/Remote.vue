@@ -171,7 +171,7 @@ onMounted(refresh)
         :class="{ 'border-t border-default': pi > 0 }"
       >
         <div class="flex items-center gap-3 px-3 py-2.5">
-          <SettingsMonogram
+          <UiMonogram
             :text="p"
             :dim="!providers.includes(p) && !(p === 'telegram' && bot)"
           />

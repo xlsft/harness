@@ -125,7 +125,7 @@ onMounted(refresh)
         class="flex items-center gap-3 px-3 py-2.5"
         :class="{ 'border-t border-default': i > 0 }"
       >
-        <SettingsMonogram
+        <UiMonogram
           :text="mono(a.kind)"
           :dim="a.state !== 'connected'"
         />
@@ -180,7 +180,7 @@ onMounted(refresh)
         :class="{ 'border-t border-default': i > 0 || !loaded.clis }"
       >
         <div class="flex items-center gap-3 px-3 py-2.5">
-          <SettingsMonogram
+          <UiMonogram
             :text="mono(c.name)"
             :dim="!signedIn(c)"
           />
@@ -241,7 +241,7 @@ onMounted(refresh)
         :key="c.id"
         class="flex items-center gap-3 border-b border-default px-3 py-2.5"
       >
-        <SettingsMonogram :text="mono(c.kind)" />
+        <UiMonogram :text="mono(c.kind)" />
         <span class="flex min-w-0 flex-1 flex-col gap-0.5">
           <span class="flex items-center gap-2 text-[12.5px] text-strong">
             {{ c.name || c.baseUrl }}

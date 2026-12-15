@@ -17,7 +17,7 @@ const emit = defineEmits<{ authorize: [], test: [], edit: [], toggle: [], remove
     class="flex flex-wrap items-center gap-3 border-t border-default px-3 py-2.5 sm:pl-[52px]"
   >
     <div class="flex min-w-0 grow basis-44 items-center gap-3">
-      <SettingsMonogram
+      <UiMonogram
         :text="monogram"
         :dim="!connection.enabled"
       />

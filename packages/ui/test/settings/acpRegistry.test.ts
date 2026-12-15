@@ -21,7 +21,7 @@ it('uses the session registry for terminal login and subsequent model probe upda
   const wrapper = mount(Acp, {
     global: {
       mocks: { tt },
-      stubs: { UiButton: { template: '<button><slot /></button>' }, SettingsMonogram: true, UiIcon: true, UiIconButton: true, UiNotice: true }
+      stubs: { UiButton: { template: '<button><slot /></button>' }, UiMonogram: true, UiIcon: true, UiIconButton: true, UiNotice: true }
     }
   })
   await flushPromises()

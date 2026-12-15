@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import { computed } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import AppExternalLink from '~/components/app/ExternalLink.vue'
-import SettingsMonogram from '~/components/settings/Monogram.vue'
+import UiMonogram from '~~/modules/ui/components/brand/monogram/Monogram.vue'
 import Preset from '~/components/settings/provider/Preset.vue'
 import { tt } from '~~/modules/locales/runtime'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
@@ -12,7 +12,7 @@ function setup() {
   vi.stubGlobal('computed', computed)
   return mount(Preset, {
     props: { monogram: 'DM', name: 'Demo', description: 'Team search', connected: false, canConnect: true },
-    global: { mocks: { tt }, components: { AppExternalLink, SettingsMonogram, UiButton }, stubs: { UiIcon: true } }
+    global: { mocks: { tt }, components: { AppExternalLink, UiMonogram, UiButton }, stubs: { UiIcon: true } }
   })
 }
 
@@ -20,11 +20,11 @@ afterEach(() => vi.unstubAllGlobals())
 
 it('allows an additional connection to an already connected provider', async () => {
   const row = setup()
-  expect(row.getComponent(SettingsMonogram).props('dim')).toBe(true)
+  expect(row.getComponent(UiMonogram).props('dim')).toBe(true)
   expect(row.find('a').exists()).toBe(false)
   expect(row.text()).not.toContain('connected')
   await row.setProps({ connected: true, docsUrl: 'https://example.org/docs' })
-  expect(row.getComponent(SettingsMonogram).props('dim')).toBe(false)
+  expect(row.getComponent(UiMonogram).props('dim')).toBe(false)
   expect(row.get('a').attributes('href')).toBe('https://example.org/docs')
   expect(row.text()).toContain('connected')
   await row.get('button').trigger('click')

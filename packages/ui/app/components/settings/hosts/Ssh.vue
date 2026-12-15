@@ -67,7 +67,7 @@ async function remove(id: string) {
         :key="h.id"
         class="flex items-center gap-3 border-b border-default px-3 py-2.5"
       >
-        <SettingsMonogram
+        <UiMonogram
           icon="terminal"
           :dim="ssh.host?.hostId !== h.id"
         />

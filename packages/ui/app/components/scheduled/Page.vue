@@ -199,7 +199,7 @@ await methods.initialize()
             class="flex items-start gap-3 px-3 py-2.5"
             :class="(s.paused || s.done) && 'opacity-70'"
           >
-            <SettingsMonogram :icon="s.trigger?.kind === ScheduleTriggerKind.WEBHOOK ? 'hook' : 'clock'" />
+            <UiMonogram :icon="s.trigger?.kind === ScheduleTriggerKind.WEBHOOK ? 'hook' : 'clock'" />
             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
               <span class="flex flex-wrap items-center gap-1.5 text-[12.5px] text-strong">
                 <span class="truncate">{{ s.name || s.prompt.slice(0, 60) }}</span>

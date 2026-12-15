@@ -1,8 +1,7 @@
 <script setup lang="ts">
-// Square icon of a provider preset: its logo when one is bundled (utils/providerLogos.ts, keyed by the
-// preset's icon), an app icon (`icon`, e.g. custom providers), else the text ("TS"). Nothing is fetched.
-import { PROVIDER_LOGOS } from '~/utils/providerLogos'
-import type { IconName } from '~~/modules/ui/utils/icons'
+import { computed } from 'vue'
+import { PROVIDER_LOGOS } from '../../../utils/providerLogos'
+import type { IconName } from '../../../utils/icons'
 
 const props = defineProps<{ text?: string, icon?: IconName, dim?: boolean }>()
 const logo = computed<string | undefined>(() => props.text && Object.hasOwn(PROVIDER_LOGOS, props.text) ? PROVIDER_LOGOS[props.text] : undefined)

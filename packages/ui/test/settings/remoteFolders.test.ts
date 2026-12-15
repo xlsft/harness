@@ -44,7 +44,7 @@ async function mountSettings(policyOff = false) {
       components: { UiSelect, UiSettingsToggle },
       stubs: {
         UiIcon: true, UiButton: true, UiNotice: true, UiSettingsRow: { template: '<div><slot /></div>' }, UiInput: true,
-        SettingsMonogram: true, SettingsChatBotForm: true,
+        UiMonogram: true, SettingsChatBotForm: true,
         UiSettingsSection: { template: '<section><slot /></section>' },
         UPopover: { template: '<div><slot /><slot name="content" /></div>' }
       }

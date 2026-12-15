@@ -6,7 +6,7 @@ const open = defineModel<boolean>('open')
 <template>
   <div class="flex flex-col">
     <div class="flex items-center gap-3 px-3 py-2.5">
-      <SettingsMonogram
+      <UiMonogram
         icon="plus"
         :dim="dim"
       />

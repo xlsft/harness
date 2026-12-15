@@ -290,7 +290,7 @@ const desktop = isDesktop()
           :class="{ 'border-t border-default': i > 0 }"
         >
           <div class="flex items-center gap-3 px-3 py-2.5">
-            <SettingsMonogram
+            <UiMonogram
               :icon="p.id === 'screen_recording' ? 'monitor' : 'cursor'"
               :dim="!p.granted"
             />

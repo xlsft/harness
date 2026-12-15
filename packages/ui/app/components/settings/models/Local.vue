@@ -144,7 +144,7 @@ function details(m: LocalModel) {
         :class="i > 0 && 'border-t border-default'"
       >
         <div class="flex items-center gap-3 px-3 py-2.5">
-          <SettingsMonogram
+          <UiMonogram
             :text="p.name.slice(0, 2).toUpperCase()"
             :dim="!p.enabled || !p.reachable"
           />

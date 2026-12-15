@@ -151,7 +151,7 @@ onMounted(() => load())
             class="size-7 shrink-0 text-strong [mask-position:center] [mask-repeat:no-repeat] [mask-size:16px]"
             :style="{ maskImage: icon(a), backgroundColor: 'currentColor' }"
           />
-          <SettingsMonogram
+          <UiMonogram
             v-else
             :text="a.name.slice(0, 2).toUpperCase()"
           />
@@ -289,7 +289,7 @@ onMounted(() => load())
           :aria-expanded="!!state.browsing"
           @click="state.browsing = !state.browsing"
         >
-          <SettingsMonogram
+          <UiMonogram
             icon="plus"
             dim
           />
@@ -327,7 +327,7 @@ onMounted(() => load())
                 class="size-7 shrink-0 text-muted [mask-position:center] [mask-repeat:no-repeat] [mask-size:16px]"
                 :style="{ maskImage: icon(a), backgroundColor: 'currentColor' }"
               />
-              <SettingsMonogram
+              <UiMonogram
                 v-else
                 :text="a.name.slice(0, 2).toUpperCase()"
                 dim

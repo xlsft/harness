@@ -91,7 +91,7 @@ const liveStates: HostWorkView['state'][] = ['queued', 'preparing', 'running']
           class="flex flex-col border-b border-default"
         >
           <div class="flex items-center gap-3 px-3 py-2.5">
-            <SettingsMonogram
+            <UiMonogram
               icon="box"
               :dim="!h.online"
             />
