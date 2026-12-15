@@ -4,12 +4,6 @@
 const store = useSessionStore()
 const ssh = useSshStore()
 const host = computed(() => ssh.host)
-let poll: ReturnType<typeof setInterval> | undefined
-
-onMounted(() => {
-  poll = setInterval(() => ssh.checkConnection(), 5000)
-})
-onBeforeUnmount(() => clearInterval(poll))
 </script>
 
 <template>

@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia'
-import { shallowRef } from 'vue'
+import { shallowRef, watch } from 'vue'
 import { readActiveHost, writeActiveHost, type ActiveSshHost, type SshApi } from '~/lib/ssh'
+
+const SSH_CHECK_INTERVAL_MS = 5000
 
 /** Owns host operations on the local client even when session traffic runs through a tunnel. */
 export const useSshStore = defineStore('ssh', () => {
@@ -82,5 +84,11 @@ export const useSshStore = defineStore('ssh', () => {
       window.location.reload()
     }
   }
+  watch(host, (active, _, cleanup) => {
+    if (!active) return
+    const timer = setInterval(methods.checkConnection, SSH_CHECK_INTERVAL_MS)
+    cleanup(() => clearInterval(timer))
+  }, { flush: 'sync' })
+
   return { host: host as Readonly<typeof host>, lost: lost as Readonly<typeof lost>, ...methods }
 })

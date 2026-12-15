@@ -13,7 +13,11 @@ beforeEach(() => {
   setActivePinia(createPinia())
   writeActiveHost(saved)
 })
-afterEach(() => writeActiveHost(null))
+afterEach(() => {
+  useSshStore().$dispose()
+  vi.useRealTimers()
+  writeActiveHost(null)
+})
 
 it('continues using the local host directory after session traffic changes client', async () => {
   const local = new MockSshApi()
@@ -57,4 +61,24 @@ it('keeps the newest tunnel status when an older check answers last', async () =
   delayed.resolve([connection])
   await old
   expect(ssh.lost).toBe(true)
+})
+
+it('owns one health timer for an active host and stops it on replacement or disposal', async () => {
+  vi.useFakeTimers()
+  const local = new MockSshApi()
+  const list = vi.spyOn(local, 'connections').mockResolvedValue([connection])
+  const ssh = useSshStore()
+  ssh.attach(local)
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(list).not.toHaveBeenCalled()
+  await ssh.restore()
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(list).toHaveBeenCalledTimes(2)
+  ssh.attach(local)
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(list).toHaveBeenCalledTimes(2)
+  await ssh.restore()
+  ssh.$dispose()
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(list).toHaveBeenCalledTimes(3)
 })
