@@ -32,6 +32,9 @@ it('leaves Escape and reverse tabbing to overlays before handling session comman
   }
   expect(store.interrupt).not.toHaveBeenCalled()
   expect(store.cycleMode).not.toHaveBeenCalled()
+  store.current.meta.status = 'needs_input'
+  expect(press('Escape')).toBe(true)
+  store.current.meta.status = 'working'
   expect(press('Escape')).toBe(false)
   expect(press('Tab')).toBe(false)
   wrapper.unmount()

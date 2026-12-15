@@ -5,6 +5,7 @@
 // the model sees it next), `#` saves to memory; `+` opens a menu for these. Status line, store drafts (rewind, fork,
 // edit a queued message), attachments, drop, voice, context warning, permission waiting, offline and ended states.
 // The field itself is ComposerBox, shared with the new-session screen; this is what it means in a session.
+import { isBusyStatus } from '~/lib/session/turnState'
 import { useComposerInput } from '~/composables/composer/useComposerInput'
 import { useComposerDraft } from '~/composables/composer/useComposerDraft'
 import type { Hint } from '~/components/composer/Footer.vue'
@@ -29,7 +30,7 @@ const id = computed<string>(() => props.session.meta.id)
 useComposerDraft(id, { text, mode }, () => !!props.preset)
 
 const status = computed(() => props.session.meta.status)
-const busy = computed(() => status.value === 'working' || status.value === 'needs_input')
+const busy = computed(() => isBusyStatus(status.value))
 const offline = computed(() => status.value === 'waiting_for_connection')
 const ended = computed(() => status.value === 'ended')
 const planMode = computed(() => props.session.meta.permissionMode === 'plan')

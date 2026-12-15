@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isBusyStatus } from '~/lib/session/turnState'
 import { errorText } from '~/lib/error'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { useWorkingFolder } from '~/composables/session/useWorkingFolder'
@@ -67,6 +68,7 @@ const { openTerminal } = useTerminalRequests()
 const editing = ref(false)
 const { openPane } = usePanes()
 const { browsing, pending, pick, choose } = useWorkingFolder(() => props.session.meta)
+const changeDisabled = computed<boolean>(() => pending.value || isBusyStatus(props.session.meta.status))
 
 const { assigning, folder, recent, sessionLink, repoHost } = useSessionDestinations(() => props.session.meta)
 function assign(path: string) {
@@ -94,7 +96,7 @@ const folderMenu = computed<(RowMenuItem | null)[]>(() => {
     // A session on an ACP agent stays in the folder it started in: the client refuses both.
     ...(local && !props.session.meta.unsupported.includes('move_folder')
       ? [
-          { label: tt('Change folder…'), run: () => pick('change'), disabled: pending.value || props.session.meta.status === 'working' || props.session.meta.status === 'needs_input' },
+          { label: tt('Change folder…'), run: () => pick('change'), disabled: changeDisabled.value },
           { label: tt('Add folder…'), run: () => pick('add'), disabled: pending.value }
         ]
       : []),
@@ -180,7 +182,7 @@ function taskMeta(command: string, tail: string) {
           aria-haspopup="menu"
           :aria-expanded="assigning"
           class="nav-row -mx-[9px] w-[calc(100%+18px)] px-[9px] text-left hover:bg-hover"
-          :disabled="pending || session.meta.status === 'working' || session.meta.status === 'needs_input'"
+          :disabled="changeDisabled"
         >
           <UiIcon name="chat" /><span class="min-w-0 flex-1 truncate">{{ tt('No folder') }}</span><span class="text-[11px] text-muted">{{ tt('Choose…') }}</span>
         </button>

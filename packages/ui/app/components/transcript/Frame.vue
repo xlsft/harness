@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Transcript (Main.dc.html): bottom-anchored column (column-reverse keeps it pinned to the newest item),
 // 790px max, 15px between items. Parallel tool calls of one message collapse into a ToolGroup.
+import { isBusyStatus } from '~/lib/session/turnState'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import type { SessionState, UserItem } from '~/lib/session/types'
 import { hasActions, pendingMessages } from '~/lib/session/delivery'
@@ -31,7 +32,7 @@ const activity = computed(() => {
   if (last?.kind === 'assistant' && last.streaming) return last.blocks[last.blocks.length - 1]?.type === 'thinking' ? 'Thinking' : 'Writing'
   return 'Thinking'
 })
-const busy = computed(() => working.value || props.session.meta.status === 'needs_input')
+const busy = computed(() => isBusyStatus(props.session.meta.status))
 // Another machine's session not driven from here offers Copy only.
 const readOnly = computed(() => props.session.meta.remote && !(store.remoteControl[props.session.meta.id] && props.session.meta.remoteControllable))
 // The last user message keeps its actions row visible; the others show it on hover.

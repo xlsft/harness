@@ -29,3 +29,9 @@ In an existing session the same input consumes quote replies and editor appends.
 ## Session tools
 
 [Tools](../../../../../packages/ui/app/components/composer/Tools.vue) renders menu items from [useComposerTools](../../../../../packages/ui/app/composables/composer/useComposerTools.ts). The composable filters [registered panes](../../../../../packages/ui/app/lib/panes/registry.ts) by session capabilities, checks device recording support and evaluates [keep-awake availability](../../../../../packages/ui/app/utils/keepAwake.ts) against the host and relay state. Opening a pane or recording picker dismisses the menu. The keep-awake action keeps the menu open and reflects the confirmed session state. Check host, relay and keyboard behavior in `test/composerTools.test.ts`.
+
+## Turn controls
+
+[Turn state](../../../../../packages/ui/app/lib/session/turnState.ts) treats both `working` and `needs_input` as busy. [Frame](../../../../../packages/ui/app/components/composer/Frame.vue) passes that decision to the message box for Stop and queue controls. [Transcript](../../../../../packages/ui/app/components/transcript/Frame.vue) uses the same decision for message actions such as rewind. A Stop event targets the displayed session ID. The store owns interruption and recovery.
+
+The [Escape shortcut](../../../../../packages/ui/app/composables/accessibility/useShortcuts.ts) interrupts only while working, after menus and dialogs have had a chance to handle the key. A pending request can therefore keep Stop available without capturing Escape. Check both paths in `test/nextPromptComposer.test.ts` and `test/shortcuts.test.ts`.

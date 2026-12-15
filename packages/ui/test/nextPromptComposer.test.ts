@@ -11,7 +11,7 @@ import { tt } from '~~/modules/locales/runtime'
 
 const states = new Map<string, unknown>()
 const BoxStub = defineComponent({
-  props: { suggestion: { type: String, default: '' } },
+  props: { busy: Boolean, suggestion: { type: String, default: '' } },
   setup(props, { expose }) {
     expose({ focusEnd: () => {} })
     return () => h('div', { 'data-next-prompt': true }, props.suggestion)
@@ -50,6 +50,7 @@ beforeEach(async () => {
     drafts: {} as Record<string, string>,
     draftFiles: {} as Record<string, File[]>,
     mcpCommands: async () => [],
+    interrupt: vi.fn(),
     suggestNextPrompt: vi.fn(async () => 'Run the focused tests')
   })
   vi.stubGlobal('useSessionStore', () => store)
@@ -76,6 +77,25 @@ async function mountComposer() {
   })
   await flushPromises()
 }
+
+describe('composer turn controls', () => {
+  it('keeps Stop available through input requests and targets the displayed session', async () => {
+    await mountComposer()
+    const box = wrapper!.getComponent(BoxStub)
+    expect(box.props('busy')).toBe(false)
+    session.meta.status = 'working'
+    await nextTick()
+    expect(box.props('busy')).toBe(true)
+    session.meta.status = 'needs_input'
+    await nextTick()
+    expect(box.props('busy')).toBe(true)
+    box.vm.$emit('stop')
+    expect(store.interrupt).toHaveBeenCalledExactlyOnceWith(session.meta.id)
+    session.meta.status = 'waiting_for_connection'
+    await nextTick()
+    expect(box.props('busy')).toBe(false)
+  })
+})
 
 describe('next-prompt suggestion in the composer', () => {
   it('shows the auxiliary answer only while the session is idle', async () => {

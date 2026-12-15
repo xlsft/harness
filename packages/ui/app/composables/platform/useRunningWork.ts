@@ -1,4 +1,6 @@
-// What still runs on this machine: sessions in a turn, background tasks, agents. Quitting and restarting stop all of it.
+import { isBusyStatus } from '~/lib/session/turnState'
+
+/** @returns A summary of local work that quitting or restarting would interrupt. */
 export function useRunningWork() {
   const store = useSessionStore()
 
@@ -7,7 +9,7 @@ export function useRunningWork() {
     const all = Object.values(store.sessions).filter(s => !s.meta.remote)
     const count = (n: number, one: string, many: string) => n ? `${n} ${n === 1 ? one : many}` : ''
     const parts = [
-      count(all.filter(s => s.meta.status === 'working' || s.meta.status === 'needs_input').length, 'session is working', 'sessions are working'),
+      count(all.filter(s => isBusyStatus(s.meta.status)).length, 'session is working', 'sessions are working'),
       count(all.reduce((n, s) => n + Object.values(s.tasks).filter(t => t.state === 'running').length, 0), 'background task is running', 'background tasks are running'),
       count(all.reduce((n, s) => n + Object.values(s.subagents).filter(a => a.state === 'running' || a.state === 'queued').length, 0), 'agent is running', 'agents are running')
     ].filter(Boolean)
