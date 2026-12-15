@@ -3,6 +3,7 @@
 // providers, synced) and for this device (an engine on this computer or the browser's own; it wins here), the
 // model and language or voice and speed of the provider in effect, then the providers: engines on this computer
 // with their models to download, the server's with their key (admins).
+import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 import type { UiSelectOption } from '~~/modules/ui/types'
 import { BROWSER_SPEECH_PROVIDER, type LocalSpeechModelView, type SpeechKindName, type SpeechProviderView, type SpeechSettings, type SpeechSettingsPatch, type SttChoice, type TtsChoice } from '~/lib/speech/types'
 
@@ -136,20 +137,19 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
 // Global providers: the admins' key.
 const keying = ref('')
 const keyValue = ref('')
-const saving = ref(false)
-async function saveKey(p: SpeechProviderView) {
-  saving.value = true
-  try {
-    await speechStore.setProviderKey(p.id, keyValue.value.trim())
+const { submit: saveKey, pending: saving, error: failure } = useFormSubmission(async () => {
+  const id = keying.value
+  await speechStore.setProviderKey(id, keyValue.value.trim())
+  if (keying.value === id) {
     keying.value = ''
     keyValue.value = ''
-    emit('reload')
-  } catch (e) {
-    emit('error', e instanceof Error ? e.message : String(e))
-  } finally {
-    saving.value = false
   }
-}
+  emit('reload')
+})
+watch(failure, (message) => {
+  if (message) emit('error', message)
+})
+
 async function clearKey(p: SpeechProviderView) {
   try {
     await speechStore.clearProviderKey(p.id)
@@ -332,16 +332,17 @@ async function clearKey(p: SpeechProviderView) {
         <form
           v-if="keying === p.id"
           class="flex items-center gap-2 border-t border-default px-3 py-2.5"
-          @submit.prevent="saveKey(p)"
+          @submit.prevent="saveKey"
         >
-          <input
+          <UiInput
             v-model="keyValue"
             type="password"
             autocomplete="off"
             :placeholder="`${p.name} API key`"
             :aria-label="`${p.name} API key`"
-            class="h-8 min-w-0 flex-1 border border-accented bg-default px-2.5 text-[12.5px] text-strong outline-none focus:border-accent"
-          >
+            size="regular"
+            class="min-w-0 flex-1 bg-default"
+          />
           <UiButton
             size="md"
             @click="keying = ''"

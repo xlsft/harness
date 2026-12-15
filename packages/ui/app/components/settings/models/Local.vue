@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useFormSubmission } from '~/composables/forms/useFormSubmission'
+import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import { errorText } from '~/lib/error'
 
 // Settings > Models, "On this computer": model servers running on this machine (Ollama, LM Studio, llama.cpp,
@@ -12,50 +14,48 @@ const deviceStore = useDeviceStore()
 const state = ref<LocalProvidersState>({ providers: [], disabledByPolicy: false })
 const loading = ref(true)
 const refreshing = ref(false)
-const error = ref('')
-
-async function run(fn: () => Promise<unknown>) {
-  error.value = ''
-  try {
-    await fn()
-  } catch (e) {
-    error.value = errorText(e)
-  }
-}
+const { run, error } = useSettingsAction()
 
 async function load(refresh = false) {
   refreshing.value = refresh
   await run(async () => {
-    state.value = await modelsStore.list({ refresh })
+    try {
+      state.value = await modelsStore.list({ refresh })
+    } finally {
+      loading.value = false
+      refreshing.value = false
+      // A failed local probe can still leave new models available to the session pickers.
+      if (refresh && modelsStore.connected) await deviceStore.refreshModels()
+    }
   })
-  loading.value = false
-  refreshing.value = false
-  // New models join the pickers.
-  if (refresh && modelsStore.connected) await deviceStore.refreshModels()
 }
 onMounted(() => load())
 
 const reachable = computed(() => state.value.providers.filter(p => p.reachable || !p.builtin))
 const offline = computed(() => state.value.providers.filter(p => !p.reachable && p.builtin))
 
-const toggle = (p: LocalProvider) => run(async () => {
-  await modelsStore.update(p.id, { enabled: !p.enabled })
-  await load(true)
-})
-const remove = (p: LocalProvider) => run(async () => {
-  await modelsStore.remove(p.id)
-  await load(true)
-})
+async function change(mutate: () => Promise<unknown>) {
+  if (await run(mutate)) await load(true)
+}
+
+const methods = {
+  toggle: (p: LocalProvider) => change(() => modelsStore.update(p.id, { enabled: !p.enabled })),
+  remove: (p: LocalProvider) => change(() => modelsStore.remove(p.id)),
+  deleteModel: (p: LocalProvider, m: LocalModel) => change(() => modelsStore.deleteOllamaModel(m.name, p.id))
+}
 
 // Custom endpoint.
 const adding = ref(false)
-const draft = reactive({ name: '', baseUrl: 'http://', apiKey: '' })
-const add = () => run(async () => {
-  await modelsStore.add({ kind: 'custom', name: draft.name.trim() || undefined, baseUrl: draft.baseUrl.trim(), apiKey: draft.apiKey.trim() || undefined })
+const createDraft = () => ({ name: '', baseUrl: 'http://', apiKey: '' })
+const draft = ref<ReturnType<typeof createDraft>>(createDraft())
+const { submit: add, pending, error: failure } = useFormSubmission(async () => {
+  const { name, baseUrl, apiKey } = draft.value
+  await modelsStore.add({ kind: 'custom', name: name.trim() || undefined, baseUrl: baseUrl.trim(), apiKey: apiKey.trim() || undefined })
   adding.value = false
-  Object.assign(draft, { name: '', baseUrl: 'http://', apiKey: '' })
+  draft.value = createDraft()
   await load(true)
 })
+watch(failure, message => error.value = message ?? '')
 
 // Ollama pulls.
 const pullName = ref('')
@@ -82,11 +82,6 @@ function pull(p: LocalProvider) {
   })
 }
 onBeforeUnmount(() => pullHandle?.cancel())
-const deleteModel = (p: LocalProvider, m: LocalModel) => run(async () => {
-  await modelsStore.deleteOllamaModel(m.name, p.id)
-  await load(true)
-})
-
 const gb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`
 const ctx = (n: number) => n >= 1000 ? `${Math.round(n / 1000)}k context` : ''
 function details(m: LocalModel) {
@@ -173,14 +168,14 @@ function details(m: LocalModel) {
             v-if="!p.builtin"
             size="sm"
             tone="danger"
-            @click="remove(p)"
+            @click="methods.remove(p)"
           >
             {{ tt('Remove') }}
           </UiButton>
           <UiToggle
             :model-value="p.enabled"
             :label="tt('Use {0}', [p.name])"
-            @update:model-value="toggle(p)"
+            @update:model-value="methods.toggle(p)"
           />
         </div>
 
@@ -201,7 +196,7 @@ function details(m: LocalModel) {
               v-if="p.kind === 'ollama'"
               size="sm"
               tone="danger"
-              @click="deleteModel(p, m)"
+              @click="methods.deleteModel(p, m)"
             >
               {{ tt('Delete') }}
             </UiButton>
@@ -314,7 +309,7 @@ function details(m: LocalModel) {
               size="md"
               variant="primary"
               type="submit"
-              :disabled="!/^https?:\/\/.+/.test(draft.baseUrl.trim())"
+              :disabled="pending || !/^https?:\/\/.+/.test(draft.baseUrl.trim())"
             >
               {{ tt('Add') }}
             </UiButton>

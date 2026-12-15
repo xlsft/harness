@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
+import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 
 // Settings > Images (docs/design/images.md): the image model of the ImageGenerate tool. Each user picks one for all
 // their devices (synced) or follows the server default; a device may use a model of a local OpenAI-compatible server
@@ -25,40 +25,25 @@ const localProviders = ref<LocalProvider[]>([])
 const localOff = ref(false)
 const deviceProvider = ref('')
 const deviceModel = ref('')
-const error = ref('')
-const busy = ref(false)
+const { submit, run, pending: busy, error } = useFormSubmission(add)
 // Provider id → logo key in providerLogos, from the preset each Models provider was connected from.
 const icons = ref<Record<string, string>>({})
 
-async function run(f: () => Promise<void>) {
-  busy.value = true
-  error.value = ''
-  try {
-    await f()
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    busy.value = false
-  }
-}
-
 async function load() {
-  await run(async () => {
-    view.value = await imagesStore.settings()
-    void loadIcons()
-    if (props.serverOnly || !imagesStore.connected) return
-    mine.value = (await preferences.read()).imageModel
-    await store.refreshDeviceSettings()
-    const local = await modelsStore.list().catch(() => ({ providers: [], disabledByPolicy: true }))
-    localOff.value = local.disabledByPolicy
-    // Ollama has no image API.
-    localProviders.value = local.providers.filter(p => p.enabled && p.kind !== 'ollama')
-    const m = /^local:([^/]+)\/(.+)$/.exec(store.deviceSettings.imageModel)
-    deviceProvider.value = m?.[1] ?? ''
-    deviceModel.value = m?.[2] ?? ''
-  })
+  view.value = await imagesStore.settings()
+  void loadIcons()
+  if (props.serverOnly || !imagesStore.connected) return
+  mine.value = (await preferences.read()).imageModel
+  await store.refreshDeviceSettings()
+  const local = await modelsStore.list().catch(() => ({ providers: [], disabledByPolicy: true }))
+  localOff.value = local.disabledByPolicy
+  // Ollama has no image API.
+  localProviders.value = local.providers.filter(p => p.enabled && p.kind !== 'ollama')
+  const m = /^local:([^/]+)\/(.+)$/.exec(store.deviceSettings.imageModel)
+  deviceProvider.value = m?.[1] ?? ''
+  deviceModel.value = m?.[2] ?? ''
 }
-onMounted(load)
+onMounted(() => run(load))
 
 async function loadIcons() {
   try {
@@ -167,25 +152,24 @@ async function savePrice(m: ImageModelView) {
 }
 
 // Adding a model, under the provider whose "Add model" was pressed.
-const draft = reactive({ providerId: '', upstreamModel: '', name: '', perImage: '', roles: [] as string[] })
-const draftProvider = computed(() => view.value?.providers.find(p => p.id === draft.providerId))
-function startAdd(p: ImageProviderView) {
-  Object.assign(draft, { providerId: p.id, upstreamModel: '', name: '', perImage: '', roles: [] })
+function createDraft(providerId = '') {
+  return { providerId, upstreamModel: '', name: '', perImage: '', roles: [] as string[] }
 }
+const draft = ref<ReturnType<typeof createDraft>>(createDraft())
+const draftProvider = computed(() => view.value?.providers.find(p => p.id === draft.value.providerId))
 const placeholderOf = (p?: ImageProviderView) => p?.api === 'gemini' ? 'gemini-2.5-flash-image' : p?.api === 'openrouter' ? 'google/gemini-2.5-flash-image' : 'gpt-image-1'
 async function add() {
-  await run(async () => {
-    const perImage = Number(draft.perImage)
-    await imagesStore.add({
-      providerId: draft.providerId,
-      upstreamModel: draft.upstreamModel.trim(),
-      name: draft.name.trim() || undefined,
-      roles: draftProvider.value?.personal ? undefined : draft.roles,
-      pricing: draft.perImage.trim() && Number.isFinite(perImage) ? { perImage, input: 0, output: 0 } : undefined
-    })
-    Object.assign(draft, { providerId: '', upstreamModel: '', name: '', perImage: '', roles: [] })
-    view.value = await imagesStore.settings()
+  const { providerId, upstreamModel, name, perImage, roles } = draft.value
+  const amount = Number(perImage)
+  await imagesStore.add({
+    providerId,
+    upstreamModel: upstreamModel.trim(),
+    name: name.trim() || undefined,
+    roles: draftProvider.value?.personal ? undefined : roles,
+    pricing: perImage.trim() && Number.isFinite(amount) ? { perImage: amount, input: 0, output: 0 } : undefined
   })
+  draft.value = createDraft()
+  view.value = await imagesStore.settings()
 }
 </script>
 
@@ -330,7 +314,8 @@ async function add() {
             <UiButton
               v-if="g.provider && draft.providerId !== g.provider.id"
               size="sm"
-              @click="startAdd(g.provider)"
+              :disabled="busy"
+              @click="draft = createDraft(g.provider.id)"
             >
               <UiIcon
                 name="plus"
@@ -342,7 +327,7 @@ async function add() {
             v-if="g.provider && draft.providerId === g.provider.id"
             class="flex flex-col gap-2 border-t border-default py-3 pr-3 pl-[52px] max-sm:pl-3"
             :aria-label="tt('Add an image model')"
-            @submit.prevent="add"
+            @submit.prevent="submit"
           >
             <div class="grid gap-2 sm:grid-cols-2">
               <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Model id at the provider') }}
@@ -506,6 +491,7 @@ async function add() {
                 icon="x"
                 :label="tt('Remove {0}', [m.name])"
                 :size="26"
+                :disabled="busy"
                 @click="remove(m)"
               />
             </div>

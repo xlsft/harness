@@ -31,3 +31,7 @@ Run `pnpm exec vitest run test/settings/providerBalance.test.ts test/settings/pr
 ## Connected provider actions
 
 [Header](../../../../../../packages/ui/app/components/settings/provider/Header.vue) renders status and actions around a slot for the card's own content. [useProviderCard](../../../../../../packages/ui/app/composables/settings/useProviderCard.ts) runs Test, Enable and Disconnect. The four-second confirmation belongs to the selected provider. Model discovery and credential modes stay in the model card. The [search card](../../../../../../packages/ui/app/components/settings/search/Card.vue) retains its own key, URL and query options. Verify actions with `pnpm exec vitest run test/settings/providerActions.test.ts`.
+
+## Local and image operations
+
+[Images](../../../../../../packages/ui/app/components/settings/models/Images.vue), [Local](../../../../../../packages/ui/app/components/settings/models/Local.vue) and [speech provider settings](../../../../../../packages/ui/app/components/settings/speech/Kind.vue) use [useFormSubmission](../../../../../../packages/ui/app/composables/forms/useFormSubmission.ts) to prevent duplicate mutations. An image removal and its reload share a single lock. Download progress remains independent of key and endpoint forms. Exercise repeated activation in `test/settings/modelForms.test.ts`.
