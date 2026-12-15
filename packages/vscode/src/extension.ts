@@ -11,6 +11,7 @@ import { sessionChanges } from './client/rpc.ts'
 import { getDiagnostics } from './editor/diagnostics.ts'
 import { DiffController } from './editor/diff.ts'
 import { ReviewController } from './editor/review.ts'
+import { createSessionStatus } from './editor/session.status.ts'
 import { formatCommand, TerminalWatcher } from './editor/terminal.ts'
 import { SessionPanel } from './panel/panel.ts'
 import type { FromPage } from './panel/messages.ts'
@@ -41,7 +42,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
   const diffs = new DiffController()
   const terminals = new TerminalWatcher()
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 50)
-  status.command = 'harness.reviewChanges'
   context.subscriptions.push(output, diffs, terminals, status)
 
   let lockFile = ''
@@ -57,6 +57,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
         lockFile
       }
     }
+  })
+
+  const session = createSessionStatus({
+    status,
+    log,
+    readChanges: async id => sessionChanges(await endpoint(), id)
   })
 
   async function restartClient() {
@@ -75,7 +81,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
     openFile: req => openFile(req.path ?? '', req.line ?? 0, req.endLine ?? 0),
     readBuffer,
     editApplied: (req) => {
-      void refreshChanges()
+      void session.refreshChanges()
       // Most sessions approve edits by themselves: this is where the user gets to see them.
       const show = vscode.workspace.getConfiguration('harness').get<boolean>('showAppliedEdits', true)
       if (show && !req.reviewed && req.sessionId && req.path) void review.openDiff(req.sessionId, req.path, { background: true }).catch((err: unknown) => log(String(err)))
@@ -97,37 +103,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
 
   // ---- the panel ----
 
-  let currentSession = ''
-  let changed = 0
   const added: string[] = []
   const blocked: string[] = []
   const probes: ((r: { text: string, elements: number }) => void)[] = []
   let resolveReady: (r: { connected: boolean, error: string }) => void = () => {}
   const panelReady = new Promise<{ connected: boolean, error: string }>(r => (resolveReady = r))
-  const sessionWaiters: ((id: string) => void)[] = []
-
-  let revision = 0
-  async function refreshChanges() {
-    const request = ++revision
-    const session = currentSession
-    if (!currentSession) {
-      changed = 0
-      status.hide()
-      return
-    }
-    try {
-      const changes = await sessionChanges(await endpoint(), session)
-      if (request !== revision) return
-      changed = changes.length
-    } catch (err) {
-      log(`could not read the session's changes: ${String(err)}`)
-      return
-    }
-    status.text = `$(diff) ${changed} changed`
-    status.tooltip = 'Review what this xlsft`s harness session changed'
-    if (changed > 0) status.show()
-    else status.hide()
-  }
 
   const onPageMessage = (m: FromPage) => {
     switch (m.type) {
@@ -136,9 +116,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
         resolveReady({ connected: m.connected, error: m.error })
         break
       case 'session':
-        currentSession = m.id
-        if (m.id) for (const resolve of sessionWaiters.splice(0)) resolve(m.id)
-        void refreshChanges()
+        void session.select(m.id)
         break
       case 'open-file':
         void openFile(m.path, m.line, m.endLine)
@@ -173,7 +151,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
   }
 
   const panel = new SessionPanel({ extensionUri: context.extensionUri, endpoint, folder: firstFolder, log, onMessage: onPageMessage, onNoClient: err => void explain(err) })
-  const review = new ReviewController({ endpoint, sessionId: () => currentSession, log })
+  const review = new ReviewController({ endpoint, sessionId: session.sessionId, log })
   context.subscriptions.push(panel, review)
 
   const register = (id: string, run: (...args: never[]) => unknown) => context.subscriptions.push(vscode.commands.registerCommand(id, run))
@@ -230,10 +208,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
     lockFile,
     endpoint,
     panelReady,
-    sessionId: () => currentSession,
-    whenSession: () => currentSession ? Promise.resolve(currentSession) : new Promise(r => sessionWaiters.push(r)),
+    sessionId: session.sessionId,
+    whenSession: session.whenSession,
     openDiffs: () => diffs.count(),
-    changedFiles: () => changed,
+    changedFiles: session.changedFiles,
     contextAdded: () => added,
     blocked: () => blocked,
     probePanel: () => new Promise((resolve) => {
