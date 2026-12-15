@@ -35,51 +35,45 @@ const showAwake = computed<boolean>(() => !!current.value && keepAwakeAvailable(
 </script>
 
 <template>
-  <div
-    role="menu"
-    :aria-label="tt('Tools')"
-    class="menu-panel w-[290px] overflow-hidden p-0"
+  <UiMenuItem
+    v-for="item in items"
+    :key="item.pane"
+    role="menuitemcheckbox"
+    :checked="isOpen(item.pane)"
+    :icon="item.icon"
+    :kbd="item.kbd"
+    gap="gap-2.5"
+    @click="methods.choose(item.pane)"
   >
+    {{ item.label }}
+  </UiMenuItem>
+  <template v-if="canRecord">
+    <div class="h-px bg-line" />
     <UiMenuItem
-      v-for="item in items"
-      :key="item.pane"
-      role="menuitemcheckbox"
-      :checked="isOpen(item.pane)"
-      :icon="item.icon"
-      :kbd="item.kbd"
+      icon="monitor"
       gap="gap-2.5"
-      @click="methods.choose(item.pane)"
+      @click="methods.recordDemo"
     >
-      {{ item.label }}
+      <span class="flex min-w-0 flex-col gap-px">
+        <span class="text-strong">{{ tt('Record a demo') }}</span>
+        <span class="text-[11px] text-muted">{{ tt('Show a workflow once; the agent turns it into a skill') }}</span>
+      </span>
     </UiMenuItem>
-    <template v-if="canRecord">
-      <div class="h-px bg-line" />
-      <UiMenuItem
-        icon="monitor"
-        gap="gap-2.5"
-        @click="methods.recordDemo"
-      >
-        <span class="flex min-w-0 flex-col gap-px">
-          <span class="text-strong">{{ tt('Record a demo') }}</span>
-          <span class="text-[11px] text-muted">{{ tt('Show a workflow once; the agent turns it into a skill') }}</span>
-        </span>
-      </UiMenuItem>
-    </template>
-    <template v-if="showAwake">
-      <div class="h-px bg-line-strong" />
-      <UiMenuItem
-        role="menuitemcheckbox"
-        :checked="current?.meta.keepAwake"
-        icon="sun"
-        gap="gap-2.5"
-        reserve
-        @click="methods.toggleAwake"
-      >
-        <span class="flex min-w-0 flex-col gap-px">
-          <span class="text-strong">{{ tt('Keep computer awake') }}</span>
-          <span class="text-[11px] text-muted">{{ tt('While this session works') }}</span>
-        </span>
-      </UiMenuItem>
-    </template>
-  </div>
+  </template>
+  <template v-if="showAwake">
+    <div class="h-px bg-line-strong" />
+    <UiMenuItem
+      role="menuitemcheckbox"
+      :checked="current?.meta.keepAwake"
+      icon="sun"
+      gap="gap-2.5"
+      reserve
+      @click="methods.toggleAwake"
+    >
+      <span class="flex min-w-0 flex-col gap-px">
+        <span class="text-strong">{{ tt('Keep computer awake') }}</span>
+        <span class="text-[11px] text-muted">{{ tt('While this session works') }}</span>
+      </span>
+    </UiMenuItem>
+  </template>
 </template>

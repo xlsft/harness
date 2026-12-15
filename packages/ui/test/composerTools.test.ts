@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import { enableAutoUnmount, mount } from '@vue/test-utils'
-import { computed, nextTick, reactive } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
-import Tools from '~/components/composer/Tools.vue'
+import Header from '~/components/session/Header.vue'
+import ComposerTools from '~/components/composer/Tools.vue'
 import { createSessionState } from '~/lib/session/reducer'
 import { keepAwakeAvailable } from '~/utils/keepAwake'
 import { tt } from '~~/modules/locales/runtime'
+import UiMenu from '~~/modules/ui/components/overlay/menu/Menu.vue'
 import UiMenuItem from '~~/modules/ui/components/overlay/menu-item/MenuItem.vue'
 
 vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: () => true }))
@@ -20,17 +22,27 @@ function mountTools(remote = false) {
   const open = vi.fn()
   const setKeepAwake = vi.fn()
   vi.stubGlobal('computed', computed)
+  vi.stubGlobal('ref', ref)
+  vi.stubGlobal('useState', (_key: string, init: () => unknown) => ref(init()))
   vi.stubGlobal('keepAwakeAvailable', keepAwakeAvailable)
   vi.stubGlobal('useSessionStore', () => ({
     sessions: { one: session }, currentId: 'one', remoteControl: {}, setKeepAwake, quietly: vi.fn()
   }))
   vi.stubGlobal('useDeviceStore', () => ({ canRecord: true }))
   vi.stubGlobal('useDemoRecordingPicker', () => ({ open }))
-  vi.stubGlobal('usePanes', () => ({ isOpen: (pane: string) => pane === 'terminal', togglePane }))
-  const wrapper = mount(Tools, {
+  vi.stubGlobal('usePanes', () => ({ menu: ref('tools'), isOpen: (pane: string) => pane === 'terminal', togglePane }))
+  const wrapper = mount(Header, {
+    attachTo: document.body,
+    props: { session },
     global: {
-      components: { UiMenuItem },
-      stubs: { UiIcon: true, UiKeys: true },
+      components: { ComposerTools, UiMenu, UiMenuItem },
+      stubs: {
+        UiIcon: true, UiKeys: true, UiIconButton: true,
+        UPopover: {
+          props: ['open'],
+          template: '<div><slot /><slot v-if="open" name="content" /></div>'
+        }
+      },
       mocks: { tt }
     }
   })
@@ -51,7 +63,7 @@ it('shows current panes and shortcuts, closing on selection', async () => {
   expect(item('Files').attributes('aria-checked')).toBe('false')
   await terminal.trigger('click')
   expect(togglePane).toHaveBeenCalledWith('terminal')
-  expect(wrapper.emitted('select')).toHaveLength(1)
+  expect(wrapper.find('[role=menu]').exists()).toBe(false)
 })
 
 it('opens recording for the active local session', async () => {
@@ -60,7 +72,7 @@ it('opens recording for the active local session', async () => {
   expect(record.attributes('role')).toBe('menuitem')
   await record.trigger('click')
   expect(open).toHaveBeenCalledWith('one')
-  expect(wrapper.emitted('select')).toHaveLength(1)
+  expect(wrapper.find('[role=menu]').exists()).toBe(false)
 })
 
 it('keeps one awake control open and reflects the confirmed state', async () => {
@@ -70,7 +82,7 @@ it('keeps one awake control open and reflects the confirmed state', async () => 
   expect(awake.attributes('role')).toBe('menuitemcheckbox')
   await awake.trigger('click')
   expect(setKeepAwake).toHaveBeenCalledExactlyOnceWith('one', true)
-  expect(wrapper.emitted('select')).toBeUndefined()
+  expect(wrapper.find('[role=menu]').exists()).toBe(true)
   expect(awake.attributes('aria-checked')).toBe('false')
   session.meta.keepAwake = true
   await nextTick()
@@ -80,4 +92,13 @@ it('keeps one awake control open and reflects the confirmed state', async () => 
 it('hides device tools when viewing a remote session without control', () => {
   const { wrapper } = mountTools(true)
   expect(wrapper.text()).not.toMatch(/Record a demo|Keep computer awake|iOS Simulator/)
+})
+
+it('navigates the single tools menu from the keyboard', async () => {
+  const { wrapper, item } = mountTools()
+  expect(wrapper.findAll('[role=menu]')).toHaveLength(1)
+  await item('Terminal').trigger('keydown', { key: 'End' })
+  expect(document.activeElement).toBe(item('Keep computer awake').element)
+  await item('Keep computer awake').trigger('keydown', { key: 'ArrowDown' })
+  expect(document.activeElement).toBe(wrapper.get('[role=menuitemcheckbox]').element)
 })

@@ -63,23 +63,22 @@ const buttons = computed(() => paneActions('header'))
       :class="b.pane !== 'details' && b.pane !== 'terminal' ? 'max-sm:hidden @max-[640px]:hidden' : ''"
       @click="togglePane(b.pane)"
     />
-    <UPopover
+    <UiMenu
       v-model:open="toolsOpen"
-      :content="{ align: 'end', side: 'bottom', sideOffset: 4, alignOffset: -4 }"
+      :label="tt('Tools')"
+      size="lg"
     >
-      <button
-        type="button"
-        :aria-label="tt('More tools')"
-        aria-haspopup="menu"
-        :aria-expanded="toolsOpen"
-        class="flex size-7 items-center justify-center border"
-        :class="toolsOpen ? 'border-default bg-raised text-strong' : 'border-transparent text-muted hover:text-highlighted'"
-      >
-        <UiIcon name="more" />
-      </button>
-      <template #content>
-        <ComposerTools @select="toolsOpen = false" />
+      <template #trigger>
+        <UiIconButton
+          icon="more"
+          :label="tt('More tools')"
+          aria-haspopup="menu"
+          :aria-expanded="toolsOpen"
+          :active="toolsOpen"
+          :pressed="toolsOpen"
+        />
       </template>
-    </UPopover>
+      <ComposerTools @select="toolsOpen = false" />
+    </UiMenu>
   </header>
 </template>
