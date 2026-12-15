@@ -6,9 +6,9 @@
 import { openExternal } from '~~/modules/platform/desktop'
 import '@xterm/xterm/css/xterm.css'
 import type { Terminal, ITheme } from '@xterm/xterm'
-import { mountTerminalScreen } from '~/lib/terminal/screen'
+import { mountTerminalScreen, type CursorStyle } from '~/lib/terminal/screen'
 
-const props = withDefaults(defineProps<{ cursorStyle?: 'block' | 'bar' | 'underline', cursorBlink?: boolean }>(), { cursorStyle: 'block', cursorBlink: true })
+const props = withDefaults(defineProps<{ cursorStyle?: CursorStyle, cursorBlink?: boolean }>(), { cursorStyle: 'block', cursorBlink: true })
 const emit = defineEmits<{ data: [data: string], resize: [cols: number, rows: number], title: [title: string] }>()
 
 const host = ref<HTMLElement | null>(null)

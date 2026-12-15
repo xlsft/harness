@@ -2,9 +2,10 @@
 // One live terminal: an XTerm screen wired to the client's PTY over its socket (lib/terminal). Reconnects replay the
 // recent output, so the screen is reset before each replay. The pane keeps a view per tab and hides the others.
 import type { TerminalConnection, TerminalConnectionState } from '~/lib/terminal/connection'
+import type { CursorStyle } from '~/lib/terminal/screen'
 import type { TerminalInfo } from '~/lib/terminal/types'
 
-const props = defineProps<{ info: TerminalInfo, ticket?: string, active: boolean, cursorStyle: 'block' | 'bar' | 'underline', cursorBlink: boolean }>()
+const props = defineProps<{ info: TerminalInfo, ticket?: string, active: boolean, cursorStyle: CursorStyle, cursorBlink: boolean }>()
 const emit = defineEmits<{ exit: [code: number], state: [state: TerminalConnectionState] }>()
 
 const store = useTerminalStore()

@@ -3,7 +3,7 @@ import { useCopyText } from '~/composables/useCopyText'
 import type { PanelControls } from '~~/modules/ui/types'
 import { useTerminalTabs } from '~/composables/useTerminalTabs'
 import type { SessionState } from '~/lib/session/types'
-import { CURSOR_STYLES, type CursorStyle } from '~/lib/fixtures/terminal'
+import type { CursorStyle } from '~/lib/terminal/screen'
 
 const props = defineProps<{ session: SessionState, controls?: PanelControls, menu: string }>()
 
@@ -26,9 +26,13 @@ const cursorMenu = ref(false)
 watch(menuOpen, (v) => {
   if (!v) cursorMenu.value = false
 })
-const cursorStyle = ref<CursorStyle>('Block')
+const cursorLabels = computed<Record<CursorStyle, string>>(() => ({
+  block: tt('Block'),
+  bar: tt('Bar'),
+  underline: tt('Underline')
+}))
+const cursorStyle = ref<CursorStyle>('block')
 const blink = ref(true)
-const xtermCursor = computed(() => cursorStyle.value.toLowerCase() as 'block' | 'bar' | 'underline')
 
 const workspaceTabs = computed<{ value: string, label: string, title: string, item: typeof state.value.tabs[number] }[]>(() => state.value.tabs.map(item => ({
   value: item.info.id,
@@ -76,7 +80,7 @@ const workspaceTabs = computed<{ value: string, label: string, title: string, it
       >
         <UiMenuItem
           :highlight="cursorMenu"
-          :value="cursorStyle"
+          :value="cursorLabels[cursorStyle]"
           :aria-expanded="cursorMenu"
           sub
           @click="cursorMenu = !cursorMenu"
@@ -90,15 +94,15 @@ const workspaceTabs = computed<{ value: string, label: string, title: string, it
           class="pl-3"
         >
           <UiMenuItem
-            v-for="s in CURSOR_STYLES"
-            :key="s"
+            v-for="(label, style) in cursorLabels"
+            :key="style"
             role="menuitemradio"
             gap="gap-0"
-            :checked="cursorStyle === s"
-            :active="cursorStyle === s"
-            @click="cursorStyle = s; menuOpen = false"
+            :checked="cursorStyle === style"
+            :active="cursorStyle === style"
+            @click="cursorStyle = style; menuOpen = false"
           >
-            {{ s }}
+            {{ label }}
           </UiMenuItem>
         </div>
         <UiMenuItem
@@ -161,7 +165,7 @@ const workspaceTabs = computed<{ value: string, label: string, title: string, it
         :info="t.info"
         :ticket="t.ticket"
         :active="t.info.id === state.selected"
-        :cursor-style="xtermCursor"
+        :cursor-style="cursorStyle"
         :cursor-blink="blink"
         class="absolute inset-0"
         @exit="code => t.exitCode = code"

@@ -1,4 +1,7 @@
-import type { Terminal } from '@xterm/xterm'
+import type { ITerminalOptions, Terminal } from '@xterm/xterm'
+
+/** A cursor shape supported by the installed terminal renderer. */
+export type CursorStyle = NonNullable<ITerminalOptions['cursorStyle']>
 
 /**
  * Mount one xterm renderer. Keep its initial viewport alive through the first
