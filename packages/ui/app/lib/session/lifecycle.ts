@@ -11,6 +11,8 @@ const lifecycles = new WeakMap<SessionOwner, ReturnType<typeof createLifecycle>>
 function createLifecycle(owner: SessionOwner) {
   const applied = { models: 0, agents: 0, modes: 0, sessions: 0, preferences: 0 }
   let sequence = 0
+  const listReads = new Set<Set<string>>()
+  const deleting = new Set<string>()
   const watchdogs = new Map<string, Timer>()
   const retries = new Map<string, { attempt: number, timer?: Timer }>()
   const resuming = new Map<string, Promise<void>>()
@@ -30,6 +32,9 @@ function createLifecycle(owner: SessionOwner) {
         applied[resource] = request
         return true
       }
+    },
+    markMembershipChange(id: string) {
+      for (const changed of listReads) changed.add(id)
     },
     clearWatchdog(id: string) {
       clearTimeout(watchdogs.get(id))
@@ -115,6 +120,8 @@ function createLifecycle(owner: SessionOwner) {
   }
   return {
     ...methods,
+    listReads,
+    deleting,
     listedIdleSince,
     get disposed() {
       return disposed
