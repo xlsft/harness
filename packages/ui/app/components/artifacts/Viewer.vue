@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { PanelControls } from '~~/modules/ui/types'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useLibraryStore } from '~/stores/library.store'
@@ -8,7 +9,7 @@ import { useLibraryStore } from '~/stores/library.store'
 import { ArtifactKind, ArtifactVisibility, ARTIFACT_VIEW, errorText, formatSize, timeAgo, type Artifact, type ArtifactVersion } from '~/lib/library/types'
 import { saveFile } from '~/lib/download'
 
-const props = defineProps<{ id: string }>()
+const props = defineProps<{ id: string, controls?: PanelControls }>()
 const emit = defineEmits<{ close: [], changed: [], deleted: [] }>()
 
 const connection = useConnectionStore()
@@ -146,6 +147,7 @@ const remove = () => act(async () => {
 <template>
   <UiPanel
     :label="tt('Artifact')"
+    :controls="controls"
     wrap-actions
   >
     <template #title>

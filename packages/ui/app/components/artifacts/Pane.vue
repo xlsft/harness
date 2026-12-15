@@ -26,6 +26,7 @@ watch([() => props.session.meta.id, () => connection.version], () => {
   <ArtifactsViewer
     v-if="selected"
     :id="selected"
+    :controls="controls"
     @close="selected = ''"
     @changed="load"
     @deleted="selected = ''; load()"

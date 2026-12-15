@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
 import { createPinia } from 'pinia'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import Pane from '~/components/artifacts/Pane.vue'
+import { createSessionState } from '~/lib/session/reducer'
 import Viewer from '~/components/artifacts/Viewer.vue'
 import { ArtifactKind, ArtifactVisibility } from '~/lib/library/types'
 import { tt } from '~~/modules/locales/runtime'
@@ -13,6 +15,7 @@ import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
 
 const artifact = { id: 'a', title: 'Report', mine: true, kind: ArtifactKind.PAGE, visibility: ArtifactVisibility.PRIVATE }
 const api = {
+  listArtifacts: async () => [artifact],
   getArtifact: async () => ({ artifact, versions: [], text: '' }),
   artifactUrl: async () => 'about:blank',
   renameArtifact: vi.fn()
@@ -21,25 +24,32 @@ vi.mock('~/stores/session.store', () => ({ useSessionStore: () => ({ transport: 
 
 afterEach(() => vi.unstubAllGlobals())
 
-it('keeps the page mounted through a failed rename, retry and return to the list', async () => {
+function click(wrapper: VueWrapper, label: string) {
+  const button = wrapper.findAll('header button').find(item => item.text() === label)
+  if (!button) throw new Error(`Missing header action: ${label}`)
+  return button.trigger('click')
+}
+
+function setup() {
   for (const [name, value] of Object.entries({ computed, onBeforeUnmount, ref, watch, tt, useToast: () => ({}) })) vi.stubGlobal(name, value)
-  const wrapper = mount(Viewer, {
-    props: { id: 'a' },
-    global: {
-      plugins: [createPinia()],
-      mocks: { tt },
-      components: { UiPanel, UiInput, UiButton, UiNotice },
-      stubs: {
-        UiIconButton: { props: ['label'], template: '<button>{{ label }}</button>' },
-        UiIcon: true, UiSelect: true, UiToggle: true, TranscriptMarkdownBlock: true
-      }
+  return {
+    plugins: [createPinia()],
+    mocks: { tt },
+    components: { ArtifactsViewer: Viewer, UiPanel, UiInput, UiButton, UiNotice },
+    stubs: {
+      UiIconButton: { props: ['label'], template: '<button>{{ label }}</button>' },
+      UiIcon: true, UiSelect: true, UiToggle: true, TranscriptMarkdownBlock: true
     }
-  })
+  }
+}
+
+it('keeps the page mounted through a failed rename, retry and return to the list', async () => {
+  const wrapper = mount(Viewer, { props: { id: 'a' }, global: setup() })
+  expect(wrapper.getComponent(UiPanel).props('controls')).toBeUndefined()
   await flushPromises()
   const frame = wrapper.get('iframe').element
-  const click = (label: string) => wrapper.findAll('header button').find(item => item.text() === label)!.trigger('click')
   expect(wrapper.getComponent(UiPanel).props('wrapActions')).toBe(true)
-  await click('Rename')
+  await click(wrapper, 'Rename')
   await wrapper.get('input[aria-label="Title"]').setValue('Updated')
   api.renameArtifact.mockRejectedValueOnce(new Error('[denied] Try again'))
   await wrapper.get('form').trigger('submit')
@@ -53,7 +63,27 @@ it('keeps the page mounted through a failed rename, retry and return to the list
   expect(wrapper.get('header').text()).toContain('Updated')
   expect(wrapper.get('iframe').element).toBe(frame)
   expect(wrapper.emitted('changed')).toEqual([[]])
-  await click('Back')
+  await click(wrapper, 'Back')
   expect(wrapper.emitted('close')).toEqual([[]])
+  wrapper.unmount()
+})
+
+it('routes host actions to the pane while Back returns to the session list', async () => {
+  const controls = { expand: vi.fn(), close: vi.fn() }
+  const wrapper = mount(Pane, { props: { session: createSessionState('s1'), controls }, global: setup() })
+  await flushPromises()
+  const frame = wrapper.get('iframe').element
+  await click(wrapper, 'Open full screen')
+  expect(controls.expand).toHaveBeenCalledOnce()
+  await wrapper.setProps({ controls: { close: controls.close } })
+  expect(wrapper.get('header').text()).not.toContain('Open full screen')
+  expect(wrapper.get('iframe').element).toBe(frame)
+  await click(wrapper, 'Close')
+  expect(controls.close).toHaveBeenCalledOnce()
+  expect(wrapper.findComponent(Viewer).exists()).toBe(true)
+  await click(wrapper, 'Back')
+  expect(wrapper.findComponent(Viewer).exists()).toBe(false)
+  expect(wrapper.get('header').text()).toContain('Artifacts of this session')
+  expect(controls.close).toHaveBeenCalledOnce()
   wrapper.unmount()
 })

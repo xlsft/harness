@@ -14,6 +14,7 @@ A refresh keeps existing rows until the latest request succeeds. Changing the co
 | --- | --- | --- |
 | List accepted | Start preview capture one page at a time. An unavailable thumbnail leaves the icon in place. | Keep server order. Open a single item automatically only if nothing is selected. |
 | Artifact selected | [useArtifactOpen](../../../../../packages/ui/app/composables/navigation/useArtifactOpen.ts) chooses the session browser or the viewer route. | Replace the session list with the selected viewer. |
+| Open full screen or Close | The standalone viewer has no host actions. | Both the list and viewer bind the current panel controls. The host handles expansion and closing. |
 | Back | Remove the viewer ID from the query. | Clear the selection. |
 | Changed or deleted | Refresh the list. Close the viewer after deletion. | Refresh the list. Clear selection before refreshing after deletion. |
 
