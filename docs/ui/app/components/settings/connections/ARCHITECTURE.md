@@ -43,3 +43,5 @@ Run `pnpm exec vitest run test/settings/connectionForm.test.ts test/settings/con
 Code host creation and removal share one directory write lock through refresh. Repeated submits and delete clicks cannot start overlapping writes. CLI discovery and browser sign-in keep their own lifetimes.
 
 CodeHosts renders one preset and form layout for both providers. Each editor keeps a separate typed draft. Closing one leaves both drafts intact. GitHub delegates registration to browser authorization. A successful GitLab save clears credentials and preserves the instance URL even if the subsequent CLI check fails.
+
+[GitLab](../../../../../../packages/ui/app/components/settings/connections/GitLab.vue) owns the order and input types of the credential fields. It edits only the local draft supplied by CodeHosts. The parent owns validation, submission, clearing secrets after success and the shared footer.

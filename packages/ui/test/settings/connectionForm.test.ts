@@ -6,6 +6,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import SettingsConnectionsRow from '~/components/settings/connections/Row.vue'
 import SettingsConnectionsForm from '~/components/settings/connections/Form.vue'
+import SettingsConnectionsGitLab from '~/components/settings/connections/GitLab.vue'
 import CodeHosts from '~/components/settings/connections/CodeHosts.vue'
 import SettingsConnectionsGroup from '~/components/settings/connections/Group.vue'
 import Catalog from '~/components/settings/connections/Catalog.vue'
@@ -54,7 +55,7 @@ function setup(actions: object) {
   })) vi.stubGlobal(name, value)
   return {
     mocks: { tt },
-    components: { SettingsConnectionsGroup, SettingsConnectionsRow, SettingsConnectionsForm, SettingsConnectionsSignIn, SettingsProviderPreset, UiButton, UiInput, UiSettingsSection },
+    components: { SettingsConnectionsGitLab, SettingsConnectionsGroup, SettingsConnectionsRow, SettingsConnectionsForm, SettingsConnectionsSignIn, SettingsProviderPreset, UiButton, UiInput, UiSettingsSection },
     stubs: {
       UiMonogram: true, AppExternalLink: true, UiIcon: true, UiToggle: true,
       UiNotice: { template: '<div role="alert"><slot /></div>' },
