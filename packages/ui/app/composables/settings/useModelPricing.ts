@@ -44,13 +44,14 @@ export function useModelPricing(run: ReturnType<typeof useProviderCard>['run'], 
       draft.value = next
     },
     async commit(id: string, action: 'save' | 'accept') {
+      const editor = draft.value
       const value = patch.value
-      if (action === 'save' && (draft.value?.id !== id || value === undefined)) return
+      if (action === 'save' && (editor?.id !== id || value === undefined)) return
       const ok = await run(`price:${id}`, () => action === 'accept'
         ? providers.acceptModelPriceChange(id)
         : providers.setModelPricing(id, value ?? null))
       if (!ok) return
-      if (action === 'save' || draft.value?.id === id) draft.value = undefined
+      if (editor?.id === id && editor === draft.value) draft.value = undefined
       changed()
     }
   }

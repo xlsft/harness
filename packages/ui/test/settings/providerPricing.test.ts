@@ -59,3 +59,19 @@ it('accepts a held price without saving stale draft values', async () => {
   expect(wrapper.find('form').exists()).toBe(false)
   expect(wrapper.emitted('changed')).toHaveLength(1)
 })
+
+it('keeps a newly opened editor when a previous model finishes saving', async () => {
+  const { form, wrapper, store, model, provider } = await setup()
+  const other = { ...model, id: 'b', upstream: 'beta', name: 'Beta' }
+  await wrapper.setProps({ provider: { ...provider, models: [model, other] } })
+  const reply = Promise.withResolvers<undefined>()
+  store.setModelPricing.mockReturnValueOnce(reply.promise)
+  await form.trigger('submit')
+  await wrapper.get('button[aria-label="Price of Beta"]').trigger('click')
+  const editor = 'form[aria-label="Price of Beta"] input'
+  await wrapper.get(editor).setValue('4')
+  reply.resolve(undefined)
+  await flushPromises()
+  expect(wrapper.get<HTMLInputElement>(editor).element.value).toBe('4')
+  expect(wrapper.emitted('changed')).toHaveLength(1)
+})

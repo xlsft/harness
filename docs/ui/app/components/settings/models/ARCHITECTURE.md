@@ -57,3 +57,5 @@ The [provider store](../../../../../../packages/ui/app/stores/providers.store.ts
 ## Model token prices
 
 [useModelPricing](../../../../../../packages/ui/app/composables/settings/useModelPricing.ts) owns one draft per provider card. Its field list drives initial values, inputs and the all-blank check. An empty draft explicitly sets no price. Otherwise both input and output are required. Zero is a value, and blank cache rates remain unspecified. Saving a manual price and accepting a held proposal share the card's pending and error state. Acceptance uses the provider's proposal and discards an open draft for that model. A refused save keeps the draft for retry. Run `pnpm exec vitest run test/settings/providerPricing.test.ts`.
+
+A completed price change refreshes the list and closes only the editor instance associated with that request. Switching models or reopening an editor while a save is pending preserves the new draft.
