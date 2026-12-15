@@ -18,7 +18,7 @@ const route = useRoute()
 const router = useRouter()
 const { openSearch } = useSearch()
 const { embedded, openArtifact } = useArtifactOpen()
-const { isOpen } = usePanes()
+const { isOpen, closePane } = usePanes()
 
 const FILTERS = [
   { label: tt('All'), value: ArtifactFilter.ALL },
@@ -328,6 +328,7 @@ function onDeleted() {
     >
       <BrowserPane
         :session="paneSession"
+        :controls="{ close: () => closePane('browser') }"
         menu=""
       />
     </div>

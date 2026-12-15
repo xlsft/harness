@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import type { PaneName } from '~/composables/usePanes'
+import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
 import { useFileWorkspace } from '~/composables/useFileWorkspace'
 import { useEnvironmentStore } from '~/stores/environment.store'
 import { useConnectionStore } from '~/stores/connection.store'
 import { Virtualizer } from 'virtua/vue'
-import { usePanes } from '~/composables/usePanes'
 import type { SessionState } from '~/lib/session/types'
 import type { GitStatus } from '~/lib/files/types'
 import {
@@ -13,12 +12,11 @@ import {
 } from '~/lib/files/tree'
 import { isDesktop, openWithDefaultApp, pickFolder, revealInFolder } from '~~/modules/platform/desktop'
 
-const props = defineProps<{ pane?: PaneName, session: SessionState, menu?: string }>()
+const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
 
 const environment = useEnvironmentStore()
 const connection = useConnectionStore()
 const toast = useToast()
-const { closePane } = usePanes()
 const { show } = useShow()
 const { openTerminal } = useTerminalRequests()
 const desktop = isDesktop()
@@ -142,10 +140,10 @@ const menuOpen = computed({
     if (!v) menuRow.value = null
   }
 })
-const section = ref<HTMLElement | null>(null)
+const section = useTemplateRef<{ bounds: () => DOMRect | undefined }>('section')
 
 function openMenu(target: { path: string, dir: boolean, git: GitStatus, name: string }, at: { x: number, y: number }) {
-  const box = section.value?.getBoundingClientRect()
+  const box = section.value?.bounds()
   const w = 220
   const x = box ? Math.min(at.x - box.left, box.width - w - 4) : at.x
   const y = box ? at.y - box.top : at.y
@@ -219,74 +217,56 @@ const remoteText = computed(() => {
 </script>
 
 <template>
-  <section
+  <UiPanel
     ref="section"
-    :aria-label="tt('Files')"
-    class="relative flex h-full flex-col overflow-hidden bg-default"
+    :label="tt('Files')"
+    :controls="controls"
+    :close-label="tt('Close files')"
+    :title="tt('Files')"
+    :tabs-label="tt('Open files')"
   >
-    <div class="flex h-[44px] shrink-0 items-stretch border-b border-line pr-1.5">
-      <div class="flex items-center px-3 font-display text-[13px] text-strong">
-        {{ tt('Files') }}
-      </div>
-      <div
-        role="tablist"
-        :aria-label="tt('Open files')"
-        class="flex min-w-0 items-stretch overflow-x-auto [scrollbar-width:none]"
+    <template #tabs>
+      <PaneTab
+        v-for="t in vs.tabs"
+        :key="t.path"
+        :selected="t.path === vs.selected"
+        :italic="!t.pinned"
+        :title="t.path"
+        class="gap-2 px-3"
+        @select="selectTab(t.path)"
+        @close="closeTab(t.path)"
+        @dblclick="t.pinned = true"
+        @contextmenu.prevent="onTabMenu(t.path, $event)"
       >
-        <PaneTab
-          v-for="t in vs.tabs"
-          :key="t.path"
-          :selected="t.path === vs.selected"
-          :italic="!t.pinned"
-          :title="t.path"
-          class="gap-2 px-3"
-          @select="selectTab(t.path)"
-          @close="closeTab(t.path)"
-          @dblclick="t.pinned = true"
-          @contextmenu.prevent="onTabMenu(t.path, $event)"
-        >
-          {{ baseName(t.path) }}
-        </PaneTab>
-      </div>
-      <span class="flex-1" />
-      <div class="flex items-center gap-[2px]">
-        <UiIconButton
-          :size="30"
-          icon="refresh"
-          :label="tt('Refresh')"
-          :disabled="remote"
-          @click="refresh()"
-        />
-        <UiIconButton
-          :size="30"
-          icon="list"
-          :label="tt('Toggle file tree')"
-          :pressed="settings.tree"
-          :aria-pressed="settings.tree"
-          @click="settings.tree = !settings.tree"
-        />
-        <UiIconButton
-          :size="30"
-          icon="more"
-          :label="tt('Files settings')"
-          white
-          :pressed="settingsOpen"
-          data-menu-anchor
-          @click="settingsOpen = !settingsOpen"
-        />
-        <PaneFullButton
-          v-if="pane"
-          :pane="pane"
-          :session-id="session.meta.id"
-        />
-        <UiIconButton
-          :size="30"
-          icon="close"
-          :label="tt('Close files')"
-          @click="closePane('files')"
-        />
-      </div>
-    </div>
+        {{ baseName(t.path) }}
+      </PaneTab>
+    </template>
+    <template #actions>
+      <UiIconButton
+        :size="30"
+        icon="refresh"
+        :label="tt('Refresh')"
+        :disabled="remote"
+        @click="refresh()"
+      />
+      <UiIconButton
+        :size="30"
+        icon="list"
+        :label="tt('Toggle file tree')"
+        :pressed="settings.tree"
+        :aria-pressed="settings.tree"
+        @click="settings.tree = !settings.tree"
+      />
+      <UiIconButton
+        :size="30"
+        icon="more"
+        :label="tt('Files settings')"
+        white
+        :pressed="settingsOpen"
+        data-menu-anchor
+        @click="settingsOpen = !settingsOpen"
+      />
+    </template>
 
     <div
       v-if="remote"
@@ -564,5 +544,5 @@ const remoteText = computed(() => {
         </UiMenuItem>
       </div>
     </PaneMenu>
-  </section>
+  </UiPanel>
 </template>

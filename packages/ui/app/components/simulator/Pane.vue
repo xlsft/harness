@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PaneName } from '~/composables/usePanes'
+import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
 import { useSimulatorStore } from '~/stores/simulator.store'
 import { useConnectionStore } from '~/stores/connection.store'
 // The iOS Simulator pane (docs/design/demo-recording.md): the simulators of this Mac, boot or shut one down, and the
@@ -9,10 +9,9 @@ import { useConnectionStore } from '~/stores/connection.store'
 import type { SessionState } from '~/lib/session/types'
 import type { SimulatorDeviceVM, SimulatorFrameVM, SimulatorInputVM } from '~~/modules/rpc/runtime/types'
 
-const props = defineProps<{ pane?: PaneName, session: SessionState }>()
+const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
 const simulator = useSimulatorStore()
 const connection = useConnectionStore()
-const { closePane } = usePanes()
 
 const remote = computed(() => !!props.session.meta.remote)
 const devices = ref<SimulatorDeviceVM[]>([])
@@ -171,12 +170,12 @@ onBeforeUnmount(() => clearTimeout(flushTimer))
 </script>
 
 <template>
-  <section
-    :aria-label="tt('iOS Simulator')"
-    class="flex h-full flex-col overflow-hidden bg-default"
+  <UiPanel
+    :label="tt('iOS Simulator')"
+    :controls="controls"
+    :title="tt('iOS Simulator')"
   >
-    <div class="flex h-[44px] shrink-0 items-center gap-[2px] border-b border-line pr-1.5 pl-3.5">
-      <span class="min-w-0 flex-1 truncate font-display text-[13px] text-strong">{{ tt('iOS Simulator') }}</span>
+    <template #actions>
       <UiIconButton
         :size="30"
         icon="reload"
@@ -184,18 +183,7 @@ onBeforeUnmount(() => clearTimeout(flushTimer))
         :disabled="loading || remote"
         @click="refresh"
       />
-      <PaneFullButton
-        v-if="pane"
-        :pane="pane"
-        :session-id="session.meta.id"
-      />
-      <UiIconButton
-        :size="30"
-        icon="close"
-        :label="tt('Close')"
-        @click="closePane('simulator')"
-      />
-    </div>
+    </template>
     <div
       v-if="!unavailable && devices.length"
       class="flex h-[44px] shrink-0 items-center gap-2 border-b border-line px-2"
@@ -287,5 +275,5 @@ onBeforeUnmount(() => clearTimeout(flushTimer))
         class="absolute top-3 left-3 border border-l-2 border-default border-l-accent bg-surface px-2 py-1 text-[11.5px] text-toned"
       >{{ tt('Agent: {0}', [activity]) }}</span>
     </div>
-  </section>
+  </UiPanel>
 </template>

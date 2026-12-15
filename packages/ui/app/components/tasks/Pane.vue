@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PaneName } from '~/composables/usePanes'
+import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
 // Background tasks pane (docs/design/ui/TasksPane.dc.html), on real session data: running tasks are
 // cards (the first one open, each toggles with its chevron), finished runs are rows with ✓ / ✕.
 import { usePanes } from '~/composables/usePanes'
@@ -7,9 +7,9 @@ import type { SessionState, TaskVM, WorkflowAgentVM, WorkflowVM } from '~/lib/se
 import { taskPid } from '~/lib/fixtures/tasks'
 import { taskGraphCounts, taskNodeLine } from '~/lib/session/teamwork'
 
-const props = defineProps<{ pane?: PaneName, session: SessionState, menu: string }>()
+const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
 
-const { openPane, closePane } = usePanes()
+const { openPane } = usePanes()
 const store = useTasksStore()
 const now = useNow()
 
@@ -76,31 +76,19 @@ function clearFinished() {
 </script>
 
 <template>
-  <section
-    :aria-label="tt('Background tasks')"
-    class="flex h-full flex-col overflow-hidden bg-default"
+  <UiPanel
+    :label="tt('Background tasks')"
+    :controls="controls"
+    :title="tt('Background tasks')"
   >
-    <div class="flex h-[44px] shrink-0 items-center gap-[2px] border-b border-line pr-1.5 pl-3.5">
-      <span class="font-display text-[13px] text-strong">{{ tt('Background tasks') }}</span>
-      <span class="flex-1" />
+    <template #actions>
       <UiIconButton
         :size="30"
         icon="trash"
         :label="tt('Clear finished')"
         @click="clearFinished"
       />
-      <PaneFullButton
-        v-if="pane"
-        :pane="pane"
-        :session-id="session.meta.id"
-      />
-      <UiIconButton
-        :size="30"
-        icon="close"
-        :label="tt('Close')"
-        @click="closePane('tasks')"
-      />
-    </div>
+    </template>
 
     <div
       v-if="!running.length && !finished.length && !workflows.length && !session.taskGraph.length"
@@ -320,5 +308,5 @@ function clearFinished() {
         </template>
       </template>
     </div>
-  </section>
+  </UiPanel>
 </template>

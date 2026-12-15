@@ -1,15 +1,13 @@
 <script setup lang="ts">
-import type { PaneName } from '~/composables/usePanes'
+import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
 // Agents pane (docs/design/ui/AgentsPane.dc.html): the session's subagents, from the client's SubagentUpdated events.
 // A running agent shows its current tool and latest steps; any agent opens to its transcript.
-import { usePanes } from '~/composables/usePanes'
 import type { GetSubagentTranscriptResponse } from '~/gen/harness/agent/v1/subagents_pb'
 import type { SessionState, SubagentStep, SubagentVM } from '~/lib/session/types'
 import type { IconName } from '~~/modules/ui/utils/icons'
 
-const props = defineProps<{ pane?: PaneName, session: SessionState, menu: string }>()
+const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
 
-const { closePane } = usePanes()
 const store = useTasksStore()
 const now = useNow()
 
@@ -71,31 +69,19 @@ function elapsed(a: SubagentVM) {
 </script>
 
 <template>
-  <section
-    :aria-label="tt('Agents')"
-    class="flex h-full flex-col overflow-hidden bg-default"
+  <UiPanel
+    :label="tt('Agents')"
+    :controls="controls"
+    :title="tt('Agents')"
   >
-    <div class="flex h-[44px] shrink-0 items-center gap-[2px] border-b border-line pr-1.5 pl-3.5">
-      <span class="font-display text-[13px] text-strong">{{ tt('Agents') }}</span>
-      <span class="flex-1" />
+    <template #actions>
       <UiIconButton
         :size="30"
         icon="trash"
         :label="tt('Clear finished')"
         @click="clearFinished"
       />
-      <PaneFullButton
-        v-if="pane"
-        :pane="pane"
-        :session-id="session.meta.id"
-      />
-      <UiIconButton
-        :size="30"
-        icon="close"
-        :label="tt('Close')"
-        @click="closePane('agents')"
-      />
-    </div>
+    </template>
 
     <div
       v-if="!running.length && !finished.length"
@@ -242,5 +228,5 @@ function elapsed(a: SubagentVM) {
         </template>
       </template>
     </div>
-  </section>
+  </UiPanel>
 </template>

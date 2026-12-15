@@ -1,15 +1,13 @@
 <script setup lang="ts">
-import type { PaneName } from '~/composables/usePanes'
+import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useLibraryStore } from '~/stores/library.store'
 // Artifact pane: what this session published, without leaving it. One opens in the same viewer as the Artifacts screen.
-import { usePanes } from '~/composables/usePanes'
 import { ArtifactFilter, ARTIFACT_VIEW, errorText, timeAgo, type Artifact } from '~/lib/library/types'
 import type { SessionState } from '~/lib/session/types'
 
-const props = defineProps<{ pane?: PaneName, session: SessionState, menu: string }>()
+const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
 
-const { closePane } = usePanes()
 const connection = useConnectionStore()
 const library = useLibraryStore()
 const items = ref<Artifact[]>([])
@@ -49,25 +47,12 @@ watch([() => props.session.meta.id, () => connection.version], () => {
     @changed="load"
     @deleted="selected = ''; load()"
   />
-  <section
+  <UiPanel
     v-else
-    :aria-label="tt('Artifacts of this session')"
-    class="flex h-full flex-col overflow-hidden bg-default"
+    :label="tt('Artifacts of this session')"
+    :controls="controls"
+    :title="tt('Artifacts of this session')"
   >
-    <div class="flex h-[44px] shrink-0 items-center gap-[2px] border-b border-line pr-1.5 pl-3.5">
-      <span class="min-w-0 flex-1 truncate font-display text-[13px] text-strong">{{ tt('Artifacts') }}</span>
-      <PaneFullButton
-        v-if="pane"
-        :pane="pane"
-        :session-id="session.meta.id"
-      />
-      <UiIconButton
-        :size="30"
-        icon="close"
-        :label="tt('Close')"
-        @click="closePane('artifact')"
-      />
-    </div>
     <p
       v-if="error"
       role="alert"
@@ -101,5 +86,5 @@ watch([() => props.session.meta.id, () => connection.version], () => {
         </span>
       </button>
     </div>
-  </section>
+  </UiPanel>
 </template>

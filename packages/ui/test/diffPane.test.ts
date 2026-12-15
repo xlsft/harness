@@ -28,7 +28,7 @@ it('reopens a cached large diff with collapsed files before fetching any hunks',
     props: { session: createSessionState('session') },
     global: {
       mocks: { tt: (key: string) => key },
-      stubs: { UPopover: true, UiIconButton: true, UiIcon: true, UiMenuItem: true, TranscriptDiffSummary: true, TranscriptDiffView: true, PaneFullButton: true }
+      stubs: { UPopover: true, UiIconButton: true, UiIcon: true, UiMenuItem: true, TranscriptDiffSummary: true, TranscriptDiffView: true, UiPanel: { template: '<section><slot name="title" /><slot name="actions" /><slot /></section>' } }
     }
   })
   expect(wrapper.text()).toContain('Changes')

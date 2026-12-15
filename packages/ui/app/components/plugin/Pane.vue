@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PaneName } from '~/composables/usePanes'
+import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
 // A plugin's pane (docs/design/plugin-ui.md): the page the client built, in a frame sandboxed with scripts only. The page talks
 // to the app only through window.harness; each call goes to the client, which checks the capability was declared and approved
 // on this device. A capability not yet decided on is asked for here, outside the frame, where the page can't reach.
@@ -9,8 +9,8 @@ import { pluginPaneDocument, themeStyle, PLUGIN_UI_VERSION, type PaneRequest } f
 import { themeTokens } from '~/lib/visual'
 import { newUuid } from '~/stores/session.store'
 
-const props = defineProps<{ pane?: PaneName, session: SessionState, menu: string }>()
-const { closePane, openPane } = usePanes()
+const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
+const { openPane } = usePanes()
 const { open, refresh } = usePluginPane()
 const store = useExtensionsStore()
 const { theme } = useAppearance()
@@ -184,35 +184,26 @@ async function allowNetwork() {
 </script>
 
 <template>
-  <section
-    :aria-label="current?.title ?? tt('Plugin')"
-    class="flex h-full flex-col overflow-hidden bg-default"
+  <UiPanel
+    :label="current?.title ?? tt('Plugin')"
+    :controls="controls"
   >
-    <div class="flex h-[44px] shrink-0 items-center gap-[2px] border-b border-line pr-1.5 pl-3.5">
+    <template #title>
       <span class="min-w-0 flex-1 truncate font-display text-[13px] text-strong">
         {{ current?.title ?? tt('Plugin') }}<span
           v-if="doc"
           class="ml-2 text-[11.5px] text-muted"
         >{{ doc.pluginName }}</span>
       </span>
+    </template>
+    <template #actions>
       <UiIconButton
         :size="30"
         icon="reload"
         :label="tt('Reload')"
         @click="load"
       />
-      <PaneFullButton
-        v-if="pane"
-        :pane="pane"
-        :session-id="session.meta.id"
-      />
-      <UiIconButton
-        :size="30"
-        icon="close"
-        :label="tt('Close')"
-        @click="closePane('plugin')"
-      />
-    </div>
+    </template>
 
     <div
       v-if="ask && doc"
@@ -305,5 +296,5 @@ async function allowNetwork() {
         {{ tt('No plugin pane open') }}
       </p>
     </div>
-  </section>
+  </UiPanel>
 </template>

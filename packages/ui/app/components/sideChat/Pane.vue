@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PaneName } from '~/composables/usePanes'
+import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
 import { useSideChatStore } from '~/stores/sideChat.store'
 import { useConnectionStore } from '~/stores/connection.store'
 // Side chat pane (docs/design/ui/SideChat.dc.html): the session's side chats as tabs, each a read-only
@@ -11,7 +11,7 @@ import type { EffortName, SessionState } from '~/lib/session/types'
 import { sideChatDefaults } from '~/lib/sidechat/controller'
 import type { SideChatMessage } from '~/lib/sidechat/types'
 
-const props = defineProps<{ pane?: PaneName, session: SessionState, menu: string }>()
+const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
 
 const { closePane } = usePanes()
 const store = useSessionStore()
@@ -150,57 +150,31 @@ watch(() => chat.value?.messages.map(m => m.text.length).join(), () => {
 </script>
 
 <template>
-  <section
-    :aria-label="tt('Side chat')"
-    class="relative flex h-full flex-col overflow-hidden bg-default"
+  <UiPanel
+    :label="tt('Side chat')"
+    :controls="controls"
+    :close-label="tt('Close side chat')"
+    :tabs-label="tt('Side chats')"
+    :add-label="!remote ? tt('New side chat') : undefined"
+    @add="ctl?.newChat()"
   >
-    <div class="flex h-[44px] shrink-0 items-stretch border-b border-line pr-1.5">
-      <div
-        role="tablist"
-        :aria-label="tt('Side chats')"
-        class="flex min-w-0 items-stretch overflow-x-auto"
+    <template #tabs>
+      <PaneTab
+        v-for="c in ctl?.chats ?? []"
+        :key="c.info.id"
+        :selected="c.info.id === ctl?.selectedId"
+        class="max-w-[220px] gap-2 px-3"
+        @select="ctl?.select(c.info.id)"
+        @close="closeChat(c.info.id)"
       >
-        <PaneTab
-          v-for="c in ctl?.chats ?? []"
-          :key="c.info.id"
-          :selected="c.info.id === ctl?.selectedId"
-          class="max-w-[220px] gap-2 px-3"
-          @select="ctl?.select(c.info.id)"
-          @close="closeChat(c.info.id)"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-            class="size-[13px] shrink-0 fill-current"
-          ><path :d="CHAT_ICON" /></svg>
-          <span class="truncate">{{ c.info.title }}</span>
-        </PaneTab>
-        <button
-          v-if="!remote"
-          type="button"
-          :aria-label="tt('New side chat')"
-          :title="tt('New side chat')"
-          class="flex w-9 shrink-0 items-center justify-center border-r border-line text-muted hover:text-strong"
-          @click="ctl?.newChat()"
-        >
-          <UiIcon name="plus" />
-        </button>
-      </div>
-      <span class="flex-1" />
-      <div class="flex items-center gap-[2px]">
-        <PaneFullButton
-          v-if="pane"
-          :pane="pane"
-          :session-id="session.meta.id"
-        />
-        <UiIconButton
-          :size="30"
-          icon="close"
-          :label="tt('Close side chat')"
-          @click="closePane('sidechat')"
-        />
-      </div>
-    </div>
+        <svg
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          class="size-[13px] shrink-0 fill-current"
+        ><path :d="CHAT_ICON" /></svg>
+        <span class="truncate">{{ c.info.title }}</span>
+      </PaneTab>
+    </template>
 
     <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div
@@ -416,5 +390,5 @@ watch(() => chat.value?.messages.map(m => m.text.length).join(), () => {
         </UPopover>
       </div>
     </div>
-  </section>
+  </UiPanel>
 </template>

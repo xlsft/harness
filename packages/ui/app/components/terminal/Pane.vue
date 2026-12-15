@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PaneName } from '~/composables/usePanes'
+import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
 // Terminal pane: the session's terminals as tabs, each a real shell on this computer (TerminalView, the client's
 // PTY). Terminals keep running when the pane closes and come back when it opens; closing a tab kills its shell.
 // "+" and "Open in terminal" (useTerminalRequests) start new ones; an exited shell can be restarted in place. The agent
@@ -10,7 +10,7 @@ import type { TerminalConnectionState } from '~/lib/terminal/connection'
 import type { TerminalInfo } from '~/lib/terminal/types'
 import { CURSOR_STYLES, type CursorStyle } from '~/lib/fixtures/terminal'
 
-const props = defineProps<{ pane?: PaneName, session: SessionState, menu: string }>()
+const props = defineProps<{ session: SessionState, controls?: PanelControls, menu: string }>()
 
 const store = useTerminalStore()
 const toast = useToast()
@@ -155,76 +155,50 @@ async function copy(text: string) {
 </script>
 
 <template>
-  <section
-    :aria-label="tt('Terminal')"
-    class="relative flex h-full flex-col overflow-hidden bg-default"
+  <UiPanel
+    :label="tt('Terminal')"
+    :controls="controls"
+    :close-label="tt('Close terminal pane')"
+    :title="tt('Terminal')"
+    :tabs-label="tt('Terminal tabs')"
+    :add-label="!remote ? tt('New terminal tab') : undefined"
+    @add="create()"
   >
-    <div class="flex h-[44px] shrink-0 items-stretch border-b border-line pr-1.5">
-      <div class="flex items-center px-3 font-display text-[13px] text-strong">
-        {{ tt('Terminal') }}
-      </div>
-      <div
-        role="tablist"
-        :aria-label="tt('Terminal tabs')"
-        class="flex min-w-0 items-stretch overflow-hidden"
+    <template #tabs>
+      <PaneTab
+        v-for="t in tabs"
+        :key="t.info.id"
+        :selected="t.info.id === selected"
+        edge="left"
+        class="gap-[7px] px-2.5"
+        :title="t.info.cwd"
+        @select="selected = t.info.id"
+        @close="closeTab(t.info.id)"
       >
-        <PaneTab
-          v-for="t in tabs"
-          :key="t.info.id"
-          :selected="t.info.id === selected"
-          edge="left"
-          class="gap-[7px] px-2.5"
-          :title="t.info.cwd"
-          @select="selected = t.info.id"
-          @close="closeTab(t.info.id)"
-        >
-          <UiIcon
-            name="term"
-            :size="13"
-          />{{ title(t) }}<span
-            v-if="t.exitCode !== undefined"
-            class="text-[11px]"
-            :class="t.exitCode ? 'text-bad' : 'text-muted'"
-          >{{ t.exitCode }}</span><span
-            v-else-if="t.state === 'reconnecting'"
-            class="text-[11px] text-warn"
-          >●</span>
-        </PaneTab>
-        <button
-          v-if="!remote"
-          type="button"
-          :aria-label="tt('New terminal tab')"
-          :title="tt('New terminal tab')"
-          class="flex w-9 items-center justify-center rounded-none border-x border-line text-muted hover:text-strong"
-          @click="create()"
-        >
-          <UiIcon name="plus" />
-        </button>
-      </div>
-      <span class="flex-1" />
-      <div class="flex items-center gap-[2px]">
-        <UiIconButton
-          :size="30"
-          icon="more"
-          :label="tt('Terminal settings')"
-          white
-          :pressed="menuOpen"
-          data-menu-anchor
-          @click="menuOpen = !menuOpen"
-        />
-        <PaneFullButton
-          v-if="pane"
-          :pane="pane"
-          :session-id="session.meta.id"
-        />
-        <UiIconButton
-          :size="30"
-          icon="close"
-          :label="tt('Close terminal pane')"
-          @click="closePane('terminal')"
-        />
-      </div>
-    </div>
+        <UiIcon
+          name="term"
+          :size="13"
+        />{{ title(t) }}<span
+          v-if="t.exitCode !== undefined"
+          class="text-[11px]"
+          :class="t.exitCode ? 'text-bad' : 'text-muted'"
+        >{{ t.exitCode }}</span><span
+          v-else-if="t.state === 'reconnecting'"
+          class="text-[11px] text-warn"
+        >●</span>
+      </PaneTab>
+    </template>
+    <template #actions>
+      <UiIconButton
+        :size="30"
+        icon="more"
+        :label="tt('Terminal settings')"
+        white
+        :pressed="menuOpen"
+        data-menu-anchor
+        @click="menuOpen = !menuOpen"
+      />
+    </template>
 
     <p
       v-if="remote"
@@ -345,5 +319,5 @@ async function copy(text: string) {
         </UiMenuItem>
       </div>
     </PaneMenu>
-  </section>
+  </UiPanel>
 </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PaneName } from '~/composables/usePanes'
+import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
 import { useFilesStore } from '~/stores/files.store'
 import { useConnectionStore } from '~/stores/connection.store'
 // Diff pane (header "Diff" button). Not drawn as its own artboard: built from Diff.dc.html —
@@ -18,8 +18,7 @@ import { diff, type DiffGroup } from '~/lib/files/diff'
 import { threads } from '~/lib/files/threads'
 import { SessionDiffLoader, type DiffBaseChoice, type DiffBases, type SessionDiff } from '~/lib/files/sessionDiff'
 
-const props = defineProps<{ pane?: PaneName, session: SessionState }>()
-const { closePane } = usePanes()
+const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
 const store = useSessionStore()
 const workspace = useFilesStore()
 const connection = useConnectionStore()
@@ -251,11 +250,11 @@ async function copy(text: string) {
 </script>
 
 <template>
-  <section
-    :aria-label="tt('Changes')"
-    class="flex h-full flex-col bg-default"
+  <UiPanel
+    :label="tt('Changes')"
+    :controls="controls"
   >
-    <div class="flex h-11 shrink-0 items-center gap-0.5 border-b border-default pr-1.5 pl-3.5">
+    <template #title>
       <span
         v-if="!baseTitle"
         class="font-display text-[13px] text-strong"
@@ -383,7 +382,8 @@ async function copy(text: string) {
         class="ml-1.5 shrink-0 border border-line px-1.5 py-px text-[11px] text-muted"
         :title="tt('A large diff: files stay collapsed until you open them')"
       >{{ tt('Large diff') }}</span>
-      <span class="flex-1" />
+    </template>
+    <template #actions>
       <UiIconButton
         v-if="!remote"
         icon="refresh"
@@ -421,18 +421,7 @@ async function copy(text: string) {
           </div>
         </template>
       </UPopover>
-      <PaneFullButton
-        v-if="pane"
-        :pane="pane"
-        :session-id="session.meta.id"
-      />
-      <UiIconButton
-        icon="close"
-        :label="tt('Close')"
-        :size="30"
-        @click="closePane('diff')"
-      />
-    </div>
+    </template>
     <div
       v-if="!groups.length"
       class="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center"
@@ -613,5 +602,5 @@ async function copy(text: string) {
         </template>
       </section>
     </VList>
-  </section>
+  </UiPanel>
 </template>

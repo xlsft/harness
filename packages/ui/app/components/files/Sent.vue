@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PaneName } from '~/composables/usePanes'
+import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
 // Side pane of a SendUserFile card: renders an image, SVG, PDF, Markdown or HTML file. HTML runs like a Visual, in a
 // frame sandboxed with scripts only (null origin) under the same CSP; an SVG is drawn as an image, so its scripts do not
 // run.
@@ -8,8 +8,7 @@ import { sentFileUrl, type SentFileBytes } from '~/composables/useSentFiles'
 import { visualDocument } from '~/lib/visual'
 import { newUuid } from '~/stores/session.store'
 
-const props = defineProps<{ pane?: PaneName, session: SessionState, menu: string }>()
-const { closePane } = usePanes()
+const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
 const { open, load, download } = useSentFiles()
 const file = computed(() => open.value[props.session.meta.id] ?? null)
 const toast = useToast()
@@ -55,12 +54,12 @@ async function save() {
 </script>
 
 <template>
-  <section
-    :aria-label="tt('File')"
-    class="flex h-full flex-col overflow-hidden bg-default"
+  <UiPanel
+    :label="tt('File')"
+    :controls="controls"
+    :title="file?.name ?? tt('File')"
   >
-    <div class="flex h-[44px] shrink-0 items-center gap-[2px] border-b border-line pr-1.5 pl-3.5">
-      <span class="min-w-0 flex-1 truncate font-display text-[13px] text-strong">{{ file?.name ?? tt('File') }}</span>
+    <template #actions>
       <UiIconButton
         v-if="file"
         :size="30"
@@ -68,18 +67,7 @@ async function save() {
         :label="tt('Download')"
         @click="save"
       />
-      <PaneFullButton
-        v-if="pane"
-        :pane="pane"
-        :session-id="session.meta.id"
-      />
-      <UiIconButton
-        :size="30"
-        icon="close"
-        :label="tt('Close')"
-        @click="closePane('sentfile')"
-      />
-    </div>
+    </template>
     <p
       v-if="content?.changed"
       class="m-0 border-b border-line px-3.5 py-1.5 text-[12px] text-muted"
@@ -138,5 +126,5 @@ async function save() {
         {{ tt('Download') }}
       </UiButton>
     </div>
-  </section>
+  </UiPanel>
 </template>

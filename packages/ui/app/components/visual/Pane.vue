@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import type { PaneName } from '~/composables/usePanes'
+import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
 // Side pane of a Visual card: the model's HTML at the pane's size, in a frame sandboxed with scripts only. harness.send()
 // inside it posts a "[from visual <id>]" message to the session, as in the card.
 import type { SessionState } from '~/lib/session/types'
 import { visualDocument, type VisualMessage } from '~/lib/visual'
 import { newUuid } from '~/stores/session.store'
 
-const props = defineProps<{ pane?: PaneName, session: SessionState, menu: string }>()
-const { closePane } = usePanes()
+const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
 const { open } = useVisualPane()
 const store = useSessionStore()
 const visual = computed(() => open.value[props.session.meta.id] ?? null)
@@ -28,30 +27,19 @@ onBeforeUnmount(() => window.removeEventListener('message', onMessage))
 </script>
 
 <template>
-  <section
-    :aria-label="tt('Visual')"
-    class="flex h-full flex-col overflow-hidden bg-default"
+  <UiPanel
+    :label="tt('Visual')"
+    :controls="controls"
+    :title="visual?.title ?? tt('Visual')"
   >
-    <div class="flex h-[44px] shrink-0 items-center gap-[2px] border-b border-line pr-1.5 pl-3.5">
-      <span class="min-w-0 flex-1 truncate font-display text-[13px] text-strong">{{ visual?.title ?? tt('Visual') }}</span>
+    <template #actions>
       <UiIconButton
         :size="30"
         icon="reload"
         :label="tt('Replay')"
         @click="nonce = newUuid()"
       />
-      <PaneFullButton
-        v-if="pane"
-        :pane="pane"
-        :session-id="session.meta.id"
-      />
-      <UiIconButton
-        :size="30"
-        icon="close"
-        :label="tt('Close')"
-        @click="closePane('visual')"
-      />
-    </div>
+    </template>
     <iframe
       v-if="srcdoc"
       ref="frame"
@@ -67,5 +55,5 @@ onBeforeUnmount(() => window.removeEventListener('message', onMessage))
     >
       {{ tt('No visual open') }}
     </div>
-  </section>
+  </UiPanel>
 </template>

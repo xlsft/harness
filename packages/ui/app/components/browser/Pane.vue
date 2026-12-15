@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PaneName } from '~/composables/usePanes'
+import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
 import { useBrowserStore } from '~/stores/browser.store'
 import { useConnectionStore } from '~/stores/connection.store'
 // Browser pane: the session's real browser (a Chromium on the client's machine, ~/lib/browser), shared with the
@@ -13,7 +13,7 @@ import type { BrowserConnection, BrowserConnectionState } from '~/lib/browser/co
 import type { BrowserAvailabilityVM, BrowserFrame, BrowserStateVM, ViewportPreset } from '~/lib/browser/types'
 import type { SessionState } from '~/lib/session/types'
 
-const props = defineProps<{ pane?: PaneName, session: SessionState, menu: string }>()
+const props = defineProps<{ session: SessionState, controls?: PanelControls, menu: string }>()
 
 const store = useSessionStore()
 const browser = useBrowserStore()
@@ -342,78 +342,54 @@ async function copyUrl() {
 </script>
 
 <template>
-  <section
-    :aria-label="tt('Browser')"
-    class="relative flex h-full flex-col overflow-hidden bg-default"
+  <UiPanel
+    :label="tt('Browser')"
+    :controls="controls"
+    :close-label="tt('Close browser')"
+    :tabs-label="tt('Browser tabs')"
+    :add-label="state ? tt('New browser tab') : undefined"
+    @add="conn?.newTab()"
   >
-    <div class="flex h-[44px] shrink-0 items-stretch border-b border-line pr-1.5">
-      <div
-        role="tablist"
-        :aria-label="tt('Browser tabs')"
-        class="flex min-w-0 items-stretch overflow-hidden"
+    <template #tabs>
+      <PaneTab
+        v-for="t in tabs"
+        :key="t.id"
+        :selected="t.active"
+        class="max-w-[200px] gap-2 px-3"
+        :title="t.url"
+        @select="conn?.switchTab(t.id)"
+        @close="conn?.closeTab(t.id)"
       >
-        <PaneTab
-          v-for="t in tabs"
-          :key="t.id"
-          :selected="t.active"
-          class="max-w-[200px] gap-2 px-3"
-          :title="t.url"
-          @select="conn?.switchTab(t.id)"
-          @close="conn?.closeTab(t.id)"
-        >
-          <UiIcon
-            v-if="t.loading"
-            name="loading"
-            spin
-            :size="13"
-            class="text-accent"
-          />
-          <span
-            v-else
-            class="flex size-3.5 shrink-0 items-center justify-center bg-raised text-[9px] text-strong not-italic"
-          >{{ tabLetter(t) }}</span>
-          <span class="truncate">{{ t.title || t.url || tt('New tab') }}</span>
-          <span
-            v-if="t.consoleErrors"
-            class="shrink-0 text-[10.5px] text-bad"
-            :title="`${t.consoleErrors} console errors`"
-          >{{ t.consoleErrors }}</span>
-        </PaneTab>
-        <button
-          v-if="state"
-          type="button"
-          :aria-label="tt('New browser tab')"
-          :title="tt('New browser tab')"
-          class="flex w-9 shrink-0 items-center justify-center rounded-none border-r border-line text-muted hover:text-strong"
-          @click="conn?.newTab()"
-        >
-          <UiIcon name="plus" />
-        </button>
-      </div>
-      <span class="flex-1" />
-      <div class="flex items-center gap-[2px]">
-        <UiIconButton
-          :size="30"
-          icon="more"
-          :label="tt('Browser settings')"
-          white
-          :pressed="menuOpen"
-          data-menu-anchor
-          @click="menuOpen = !menuOpen"
+        <UiIcon
+          v-if="t.loading"
+          name="loading"
+          spin
+          :size="13"
+          class="text-accent"
         />
-        <PaneFullButton
-          v-if="pane"
-          :pane="pane"
-          :session-id="session.meta.id"
-        />
-        <UiIconButton
-          :size="30"
-          icon="close"
-          :label="tt('Close browser')"
-          @click="closePane('browser')"
-        />
-      </div>
-    </div>
+        <span
+          v-else
+          class="flex size-3.5 shrink-0 items-center justify-center bg-raised text-[9px] text-strong not-italic"
+        >{{ tabLetter(t) }}</span>
+        <span class="truncate">{{ t.title || t.url || tt('New tab') }}</span>
+        <span
+          v-if="t.consoleErrors"
+          class="shrink-0 text-[10.5px] text-bad"
+          :title="`${t.consoleErrors} console errors`"
+        >{{ t.consoleErrors }}</span>
+      </PaneTab>
+    </template>
+    <template #actions>
+      <UiIconButton
+        :size="30"
+        icon="more"
+        :label="tt('Browser settings')"
+        white
+        :pressed="menuOpen"
+        data-menu-anchor
+        @click="menuOpen = !menuOpen"
+      />
+    </template>
 
     <div class="flex h-[44px] shrink-0 items-center gap-1 border-b border-line px-2">
       <UiIconButton
@@ -692,5 +668,5 @@ async function copyUrl() {
         </UiMenuItem>
       </div>
     </PaneMenu>
-  </section>
+  </UiPanel>
 </template>

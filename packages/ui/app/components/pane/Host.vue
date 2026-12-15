@@ -3,16 +3,21 @@
 // to place it beside (left / right) or under / above (top / bottom) that pane, or on its middle to swap.
 import type { SessionState } from '~/lib/session/types'
 import { PANE_REGISTRY, type PaneName } from '~/lib/panes/registry'
+import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
 import { isDesktop } from '~~/modules/platform/desktop'
 
 const props = defineProps<{ pane: PaneName, session: SessionState }>()
-const { menu } = usePanes()
+const { menu, closePane } = usePanes()
 const { drag, startDrag } = usePaneLayout()
 
 const definition = computed(() => PANE_REGISTRY[props.pane])
 
-const { isFull, leave } = usePaneFullscreen()
+const { isFull, enter, leave } = usePaneFullscreen()
 const full = computed(() => props.pane !== 'details' && isFull(props.session.meta.id, props.pane))
+const controls = computed<PanelControls>(() => ({
+  close: () => closePane(props.pane),
+  expand: full.value ? undefined : () => enter(props.session.meta.id, props.pane)
+}))
 const desktop = isDesktop()
 // A plugin pane is titled by what it shows.
 const { open: pluginOpen } = usePluginPane()
@@ -79,9 +84,9 @@ const highlight = computed(() => ({
     <component
       :is="definition.component"
       :class="full && 'min-h-0 flex-1'"
-      :pane="pane === 'details' ? undefined : pane"
+      :controls="pane === 'details' ? undefined : controls"
       :session="session"
-      :menu="menu"
+      :menu="pane === 'browser' || pane === 'terminal' ? menu : undefined"
     />
     <div
       v-if="region"
