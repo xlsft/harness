@@ -7,11 +7,7 @@ const props = defineProps<{ board: Board, project?: Project }>()
 const emit = defineEmits<{ close: [], changed: [] }>()
 
 const issues = useIssuesStore()
-const state = ref<{
-  error?: string
-  confirming?: boolean
-  saving?: boolean
-}>({})
+const error = ref<string>()
 
 const name = ref<string>(props.board.name)
 const stages = ref<StageInit[]>(stagesToInit(props.board.stages))
@@ -24,7 +20,7 @@ async function load() {
     providers.value = r?.providers ?? []
     connections.value = (r?.connections ?? []).filter(c => props.board.scope === BoardScope.PERSONAL || c.scope === TrackerConnectionScope.ADMIN)
   } catch (e) {
-    state.value.error = errorText(e)
+    error.value = errorText(e)
   }
 }
 
@@ -81,57 +77,33 @@ const fieldProject = ref<string>(props.project?.externalKey ?? '')
 async function loadFields(key: string, c: { scope: TrackerConnectionScope, id: string }) {
   try {
     fieldsFor.value[key] = (await issues.listFields(c, fieldProject.value.trim())) ?? []
-    state.value.error = undefined
+    error.value = undefined
   } catch (e) {
-    state.value.error = errorText(e)
+    error.value = errorText(e)
   }
 }
 
 async function save() {
-  if (state.value.saving) return
-  state.value.saving = true
-  try {
-    await issues.updateBoard(props.board.id, name.value.trim(), stages.value)
-    emit('changed')
-  } catch (e) {
-    state.value.error = errorText(e)
-  } finally {
-    state.value.saving = undefined
-  }
+  await issues.updateBoard(props.board.id, name.value.trim(), stages.value)
+  emit('changed')
 }
 
 async function remove() {
-  if (state.value.saving) return
-  if (!state.value.confirming) {
-    state.value.confirming = true
-    return
-  }
-  state.value.saving = true
-  try {
-    await issues.deleteBoard(props.board.id)
-    emit('changed')
-  } catch (e) {
-    state.value.error = errorText(e)
-  } finally {
-    state.value.saving = undefined
-  }
+  await issues.deleteBoard(props.board.id)
+  emit('changed')
 }
 
 await load()
 </script>
 
 <template>
-  <form
-    class="flex max-h-[60svh] flex-col gap-2.5 overflow-y-auto border border-line p-3.5"
-    @submit.prevent="save"
+  <IssuesEditor
+    v-model:error="error"
+    class="max-h-[60svh] overflow-y-auto"
+    :save="save"
+    :remove="remove"
+    @close="emit('close')"
   >
-    <UiNotice
-      v-if="state.error"
-      variant="error"
-      appearance="plain"
-    >
-      {{ state.error }}
-    </UiNotice>
     <div class="flex flex-wrap items-center gap-2 text-[12.5px] text-toned">
       <UiInput
         v-model="name"
@@ -358,7 +330,7 @@ await load()
       v-if="!connections.length"
       :title="tt('No connection to use yet: add one in Settings, Trackers. Stages work without one.')"
     />
-    <div class="flex items-center gap-2">
+    <template #leading>
       <UiButton
         size="sm"
         @click="addStage"
@@ -366,29 +338,6 @@ await load()
         {{ tt('Add a stage') }}
       </UiButton>
       <span class="flex-1" />
-      <UiButton
-        size="md"
-        variant="primary"
-        type="submit"
-        :disabled="state.saving"
-      >
-        {{ tt('Save') }}
-      </UiButton>
-      <UiButton
-        size="md"
-        variant="ghost"
-        @click="emit('close')"
-      >
-        {{ tt('Close') }}
-      </UiButton>
-      <UiButton
-        size="md"
-        tone="danger"
-        :disabled="state.saving"
-        @click="remove"
-      >
-        {{ state.confirming ? tt('Delete with all its issues') : tt('Delete') }}
-      </UiButton>
-    </div>
-  </form>
+    </template>
+  </IssuesEditor>
 </template>

@@ -17,3 +17,7 @@
 [ProjectForm](../../../../../packages/ui/app/components/issues/ProjectForm.vue) edits the project's direct binding. [useFolderProjects](../../../../../packages/ui/app/composables/issues/useFolderProjects.ts) loads the sidebar's own list and links together. It clears both on a connection change and ignores superseded reads. [resolveFolderLink](../../../../../packages/ui/app/lib/issues/folder.ts) matches a whole path or the longest matching parent. Both the menu and badge use that choice.
 
 Run `pnpm exec vitest run test/issues.store.test.ts test/issues.detail.test.ts test/folderProjects.test.ts` from the UI package. Include switching cards mid-save and switching servers mid-read.
+
+## Edit a board or project
+
+[BoardForm](../../../../../packages/ui/app/components/issues/BoardForm.vue) and [ProjectForm](../../../../../packages/ui/app/components/issues/ProjectForm.vue) own their drafts, permissions and store calls. [Editor](../../../../../packages/ui/app/components/issues/Editor.vue) owns the form, error notice and action row. Pass a remove operation only when deletion is available. The second activation confirms deletion. [useFormSubmission](../../../../../packages/ui/app/composables/forms/useFormSubmission.ts) gives both mutations one pending flag, so a submit event cannot start a save during removal. Test both directions in `test/issues.editor.test.ts`.

@@ -9,8 +9,6 @@ const emit = defineEmits<{ close: [], changed: [], created: [id: string] }>()
 const issues = useIssuesStore()
 const state = ref<{
   error?: string
-  confirming?: boolean
-  saving?: boolean
   saved?: string
   isAdmin?: boolean
 }>({})
@@ -81,31 +79,23 @@ watch(() => form.value.connection, async (id) => {
 })
 
 async function save() {
-  if (state.value.saving) return
   state.value.error = undefined
   state.value.saved = undefined
-  state.value.saving = true
-  try {
-    const metadata = { ticker: form.value.ticker.trim().toUpperCase(), name: form.value.name.trim(), description: form.value.description, logo: form.value.logo.trim(), color: form.value.color.trim() }
-    if (props.project) {
-      await issues.updateProject(props.project.id, metadata)
-      await issues.setShares(props.project.id, shares.value)
-      const next = folder.value.trim()
-      if (linkedFolder.value && linkedFolder.value !== next) await issues.setFolderLink(linkedFolder.value, '')
-      if (next) await issues.setFolderLink(next, props.project.id)
-      linkedFolder.value = next
-      state.value.saved = tt('Saved')
-      emit('changed')
-    } else {
-      const ref = refOf(form.value.connection)
-      const p = await issues.createProject({ scope: form.value.global ? ProjectScope.GLOBAL : ProjectScope.PERSONAL, metadata, connection: ref, externalKey: ref ? form.value.key : '', provider: ref ? picked.value?.metadata : undefined })
-      await issues.createBoard({ projectId: p.id, scope: form.value.global ? BoardScope.SHARED : BoardScope.PERSONAL, name: tt('Board') })
-      emit('created', p.id)
-    }
-  } catch (e) {
-    state.value.error = errorText(e)
-  } finally {
-    state.value.saving = undefined
+  const metadata = { ticker: form.value.ticker.trim().toUpperCase(), name: form.value.name.trim(), description: form.value.description, logo: form.value.logo.trim(), color: form.value.color.trim() }
+  if (props.project) {
+    await issues.updateProject(props.project.id, metadata)
+    await issues.setShares(props.project.id, shares.value)
+    const next = folder.value.trim()
+    if (linkedFolder.value && linkedFolder.value !== next) await issues.setFolderLink(linkedFolder.value, '')
+    if (next) await issues.setFolderLink(next, props.project.id)
+    linkedFolder.value = next
+    state.value.saved = tt('Saved')
+    emit('changed')
+  } else {
+    const ref = refOf(form.value.connection)
+    const p = await issues.createProject({ scope: form.value.global ? ProjectScope.GLOBAL : ProjectScope.PERSONAL, metadata, connection: ref, externalKey: ref ? form.value.key : '', provider: ref ? picked.value?.metadata : undefined })
+    await issues.createBoard({ projectId: p.id, scope: form.value.global ? BoardScope.SHARED : BoardScope.PERSONAL, name: tt('Board') })
+    emit('created', p.id)
   }
 }
 
@@ -118,21 +108,9 @@ function addShare() {
 }
 
 async function remove() {
-  if (state.value.saving) return
-  if (!state.value.confirming) {
-    state.value.confirming = true
-    return
-  }
-  state.value.saving = true
-  try {
-    await issues.deleteProject(props.project!.id)
-    emit('changed')
-    emit('close')
-  } catch (e) {
-    state.value.error = errorText(e)
-  } finally {
-    state.value.saving = undefined
-  }
+  await issues.deleteProject(props.project!.id)
+  emit('changed')
+  emit('close')
 }
 
 const connectionOptions = computed(() => [{ value: '', label: tt('Internal') }, ...connections.value.map(c => ({ value: c.id, label: c.scope === TrackerConnectionScope.DEVICE ? tt('{0} (this device)', [c.name]) : c.name }))])
@@ -141,17 +119,13 @@ await load()
 </script>
 
 <template>
-  <form
-    class="flex flex-col gap-2.5 border border-line p-3.5"
-    @submit.prevent="save"
+  <IssuesEditor
+    v-model:error="state.error"
+    :save="save"
+    :remove="project && canManage ? remove : undefined"
+    :submit-label="project ? tt('Save') : tt('Create')"
+    @close="emit('close')"
   >
-    <UiNotice
-      v-if="state.error"
-      variant="error"
-      appearance="plain"
-    >
-      {{ state.error }}
-    </UiNotice>
     <div
       v-if="!project"
       class="flex flex-wrap items-center gap-2 text-[12.5px] text-toned"
@@ -312,33 +286,8 @@ await load()
       </template>
     </template>
 
-    <div class="flex items-center gap-2">
-      <UiButton
-        size="md"
-        variant="primary"
-        type="submit"
-        :disabled="state.saving"
-      >
-        {{ project ? tt('Save') : tt('Create') }}
-      </UiButton>
-      <UiButton
-        size="md"
-        variant="ghost"
-        @click="emit('close')"
-      >
-        {{ tt('Close') }}
-      </UiButton>
-      <span class="text-[12px] text-muted">{{ state.saved }}</span>
-      <span class="flex-1" />
-      <UiButton
-        v-if="project && canManage"
-        size="md"
-        tone="danger"
-        :disabled="state.saving"
-        @click="remove"
-      >
-        {{ state.confirming ? tt('Delete with all its issues') : tt('Delete') }}
-      </UiButton>
-    </div>
-  </form>
+    <template #status>
+      <span class="flex-1 text-[12px] text-muted">{{ state.saved }}</span>
+    </template>
+  </IssuesEditor>
 </template>
