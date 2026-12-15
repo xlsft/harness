@@ -7,47 +7,25 @@ import { subscribeSession } from '~/lib/session/subscription'
 import { MAIN_SESSION } from '~~/modules/rpc/runtime/scenario'
 import { markRaw } from 'vue'
 import {
-  PermissionMode,
   RespondToPermissionRequest_Decision,
   RespondToPlanRequest_Decision,
   RewindRequest_Mode
 } from '~/gen/harness/agent/v1/agent_pb'
 import type { SessionInfo } from '~/gen/harness/agent/v1/agent_pb'
-import { AcpModelsStatus, type AcpAgent } from '~/gen/harness/agent/v1/acp_pb'
-import { Effort } from '~/gen/harness/llm/v1/content_pb'
-import { applyLiveInfo, createSessionState, permissionModeName, sessionMeta, settleTurn } from '~/lib/session/reducer'
+import { applyLiveInfo, createSessionState, sessionMeta, settleTurn } from '~/lib/session/reducer'
 import type { EffortName, PermissionModeName, QuestionAnswerVM, SessionState } from '~/lib/session/types'
 import { descendants } from '~/lib/session/tree'
 import { setObjectTicketSource } from '~/lib/session/objects'
-import { browserAgentToken, ConnectTransport, createTransport, type ModelInfo, type SessionTransport } from '~~/modules/rpc/runtime'
+import { browserAgentToken, ConnectTransport, createTransport, type SessionTransport } from '~~/modules/rpc/runtime'
 import { useSshStore } from './ssh.store'
 import type { DeviceSettings, SessionPatch } from '~~/modules/rpc/runtime/types'
-import { allowedModes, nextMode } from '~/utils/composer'
+import { sessionOptions } from '~/lib/session/options'
 
 export { STALL_MS } from '~/lib/session/subscription'
-
-const MODE_TO_PB: Record<PermissionModeName, PermissionMode> = {
-  default: PermissionMode.DEFAULT,
-  accept_edits: PermissionMode.ACCEPT_EDITS,
-  plan: PermissionMode.PLAN,
-  dont_ask: PermissionMode.DONT_ASK,
-  bypass: PermissionMode.BYPASS_PERMISSIONS,
-  auto: PermissionMode.AUTO
-}
-
-const EFFORT_TO_PB: Record<EffortName, Effort> = {
-  low: Effort.LOW,
-  medium: Effort.MEDIUM,
-  high: Effort.HIGH,
-  xhigh: Effort.XHIGH,
-  max: Effort.MAX
-}
 
 // Event streams kept open at once (see trimStreams) and how often the list refreshes the other sessions.
 const MAX_STREAMS = 4
 const LIST_POLL_MS = 4000
-// How often the ACP agents are listed again while a model probe runs.
-const ACP_PROBE_POLL_MS = 1500
 // How often the permission mode policy is read again (an admin may change it while the app runs).
 const MODES_POLL_MS = 30_000
 const RETRY_MIN_MS = 1000
@@ -83,18 +61,6 @@ export function newUuid() {
   return (globalThis.crypto?.randomUUID?.() ?? `ui-${Date.now()}-${uid}`)
 }
 
-function selectAcpOption(session: SessionState | undefined, field: 'currentModeId' | 'currentEffortId' | 'currentModelId', value: string) {
-  const previous = session?.meta.acp?.[field]
-  if (session?.meta.acp) session.meta.acp = { ...session.meta.acp, [field]: value }
-
-  return function rollback() {
-    // A different field may have been confirmed while this request was in flight.
-    const current = session?.meta.acp
-    if (!session || !current || previous === undefined || current[field] !== value) return
-    session.meta.acp = { ...current, [field]: previous }
-  }
-}
-
 export const useSessionStore = defineStore('sessions', {
   state: () => ({
     transport: null as SessionTransport | null,
@@ -105,31 +71,19 @@ export const useSessionStore = defineStore('sessions', {
     userEmail: '',
     clientVersion: '',
     serverVersion: '',
-    // The server's default session model (its main slot); empty when unknown.
-    defaultModel: '',
-    // The client's Shift+Tab cycle and the modes the server's policy disables (Initialize); disabled modes are
-    // offered nowhere.
-    permissionModes: [] as PermissionModeName[],
-    disabledModes: [] as PermissionModeName[],
     // The signed-in account as the desktop shell reports it (whoami); empty on the web.
     account: { name: '', server: '', role: '' },
-    models: [] as ModelInfo[],
+    ...sessionOptions.state(),
     order: [] as string[],
     sessions: {} as Record<string, SessionState>,
     currentId: '',
     ...createOutboxState(),
-    effort: {} as Record<string, EffortName>,
     // This device's preferences as the client has them (deviceSettingsLoaded: it answered once).
     deviceSettings: { theme: '', notifications: true, imageModel: '', allowRemoteStarts: false } as DeviceSettings,
     deviceSettingsLoaded: false,
     // Remote sessions the user chose to drive from here ("Continue via remote control"): the composer replaces
     // the "Running on <device>" notice while the session stays remote-controllable.
     remoteControl: {} as Record<string, boolean>,
-    // The client's ACP agents, for the model list and Settings (device-local, never synced), and why a harness session
-    // cannot pick their models.
-    acpAgents: [] as AcpAgent[],
-    acpSwitchRefusal: '',
-    acpLoaded: false,
     // Sessions with a compaction requested from here (button or /compact) that has not returned yet.
     compacting: {} as Record<string, boolean>,
     unsubscribers: {} as Record<string, (replaced?: boolean) => void>,
@@ -139,6 +93,7 @@ export const useSessionStore = defineStore('sessions', {
   }),
 
   getters: {
+    ...sessionOptions.getters,
     defaultSessionId(state): string | undefined {
       return state.currentId || (state.sessions[MAIN_SESSION] ? MAIN_SESSION : state.order[0])
     },
@@ -147,14 +102,11 @@ export const useSessionStore = defineStore('sessions', {
     },
     sessionList(state): SessionState[] {
       return state.order.map(id => state.sessions[id]!).filter(s => s && !s.meta.archived)
-    },
-    // The permission modes to offer (pickers, Settings), without the disabled ones.
-    availableModes(state) {
-      return allowedModes(state.disabledModes)
     }
   },
 
   actions: {
+    ...sessionOptions.actions,
     connectWeb(origin: string) {
       this.transport = markRaw(new ConnectTransport(origin))
     },
@@ -221,8 +173,8 @@ export const useSessionStore = defineStore('sessions', {
       const info = await this.transport.createSession({
         cwd: opts.cwd,
         model: opts.model,
-        effort: opts.effort ? EFFORT_TO_PB[opts.effort] : undefined,
-        permissionMode: opts.mode ? MODE_TO_PB[opts.mode] : undefined,
+        effort: opts.effort ? sessionOptions.effort[opts.effort] : undefined,
+        permissionMode: opts.mode ? sessionOptions.mode[opts.mode] : undefined,
         worktree: opts.worktree,
         engine: opts.engine,
         acpModeId: opts.acpModeId,
@@ -238,22 +190,6 @@ export const useSessionStore = defineStore('sessions', {
 
     // The session list, and the state of sessions without an event stream (their status, title, marks). A busy
     // session that went idle while not open is left unread (a remote one only by its own machine).
-    async refreshModels() {
-      if (!this.transport) return
-      this.models = await this.transport.listModels()
-      if (this.currentId) await this.reconcileModel(this.currentId)
-    },
-
-    // A Harness session cannot keep a model that disappeared or went offline. ACP model ids belong to their own
-    // agent and are reconciled by that agent, not by the server catalog.
-    async reconcileModel(id: string) {
-      const s = this.sessions[id]
-      if (!s || s.meta.engine !== 'harness') return
-      if (this.models.some(m => m.id === s.meta.model && !m.offline)) return
-      const fallback = this.models.find(m => m.id === this.defaultModel && !m.offline) ?? this.models.find(m => !m.offline)
-      if (fallback) await this.setModel(id, fallback.id)
-    },
-
     async refreshList() {
       if (!this.transport) return
       const list = await this.transport.listSessions()
@@ -647,86 +583,6 @@ export const useSessionStore = defineStore('sessions', {
       await this.transport?.respondToPlan(id, requestId, d, feedback)
     },
 
-    // engine: the engine of the picked model; omitted means the session's own. Shows at once, rolled back when the
-    // client refuses it.
-    async setModel(id: string, model: string, engine?: string) {
-      const s = this.sessions[id]
-      const prev = s?.meta.model
-      const rollback = selectAcpOption(s, 'currentModelId', model)
-      if (s) s.meta.model = model
-      try {
-        await this.transport?.setModel(id, model, engine)
-      } catch (err) {
-        // A later manual choice wins over this request's rollback.
-        if (s && s.meta.model === model) {
-          s.meta.model = prev ?? s.meta.model
-          rollback()
-        }
-        this.error = err instanceof Error ? err.message : String(err)
-      }
-    },
-
-    // Switches an ACP session to one of its agent's modes. Shows at once, rolled back when the client refuses it.
-    async setAcpMode(id: string, modeId: string) {
-      const rollback = selectAcpOption(this.sessions[id], 'currentModeId', modeId)
-      try {
-        await this.transport?.acp().setMode(id, modeId)
-      } catch (err) {
-        rollback()
-        this.error = err instanceof Error ? err.message : String(err)
-      }
-    },
-
-    // One of the agent's own effort levels; shows at once, rolled back when the client refuses it.
-    async setAcpEffort(id: string, levelId: string) {
-      const rollback = selectAcpOption(this.sessions[id], 'currentEffortId', levelId)
-      try {
-        await this.transport?.setEffort(id, Effort.UNSPECIFIED, levelId)
-      } catch (err) {
-        rollback()
-        this.error = err instanceof Error ? err.message : String(err)
-      }
-    },
-
-    // The next mode for Shift+Tab: the agent's own modes in a session on an agent, the client's cycle otherwise.
-    cycleMode(id: string) {
-      const s = this.sessions[id]
-      if (!s) return
-      if (s.meta.engine === 'harness') {
-        this.quietly(this.setPermissionMode(id, nextMode(s.meta.permissionMode, this.permissionModes, this.disabledModes)))
-        return
-      }
-      const modes = s.meta.acp?.modes ?? []
-      if (!modes.length) return
-      const at = modes.findIndex(m => m.id === s.meta.acp!.currentModeId)
-      this.quietly(this.setAcpMode(id, modes[(at + 1) % modes.length]!.id))
-    },
-
-    // The ACP agents on this client (Settings, and the model list's groups). The list never waits for a model probe:
-    // while an agent has one running it is listed again shortly, the only way the client tells how a probe went.
-    async refreshAcpAgents(opts: { refresh?: boolean, cachedOnly?: boolean } = {}) {
-      if (!this.transport) return undefined
-      const list = await this.transport.acp().listAgents(opts)
-      this.acpAgents = list.agents
-      this.acpSwitchRefusal = list.sessionSwitchRefusal
-      this.acpLoaded = true
-      this.watchAcpProbes()
-      return list
-    },
-
-    // An agent an action returned (install, sign-in): its probe may have just started.
-    putAcpAgent(agent: AcpAgent) {
-      this.acpAgents = this.acpAgents.some(a => a.id === agent.id) ? this.acpAgents.map(a => a.id === agent.id ? agent : a) : [...this.acpAgents, agent]
-      this.watchAcpProbes()
-    },
-
-    watchAcpProbes() {
-      if (!this.acpAgents.some(a => a.modelsStatus === AcpModelsStatus.PROBING)) return
-      getLifecycle(this).probe(ACP_PROBE_POLL_MS, () => {
-        this.quietly(this.refreshAcpAgents({ cachedOnly: true }))
-      })
-    },
-
     async setAutoContinue(id: string, on: boolean) {
       await this.transport?.setAutoContinue(id, on)
     },
@@ -747,27 +603,6 @@ export const useSessionStore = defineStore('sessions', {
       await this.transport?.setKeepAwake(id, enabled)
     },
 
-    async setEffort(id: string, effort: EffortName) {
-      this.effort[id] = effort
-      const s = this.sessions[id]
-      if (s) s.meta.effort = effort
-      await this.transport?.setEffort(id, EFFORT_TO_PB[effort])
-    },
-
-    async setPermissionMode(id: string, mode: PermissionModeName) {
-      const s = this.sessions[id]
-      const prev = s?.meta.permissionMode
-      if (s) s.meta.permissionMode = mode
-      try {
-        await this.transport?.setPermissionMode(id, MODE_TO_PB[mode])
-      } catch (err) {
-        // Refused (e.g. the mode was just disabled by the server's policy): show the mode the session is in.
-        if (s && prev && s.meta.permissionMode === mode) s.meta.permissionMode = prev
-        this.error = err instanceof Error ? err.message : String(err)
-        await this.refreshModes()
-      }
-    },
-
     // The session relay switch: shows at once, rolled back when the client refuses it (the caller reports the error).
     async setSessionRelay(id: string, on: boolean) {
       const s = this.sessions[id]
@@ -780,21 +615,6 @@ export const useSessionStore = defineStore('sessions', {
       } catch (err) {
         if (s.meta.relayEnabled === on) s.meta.relayEnabled = prev
         throw err
-      }
-    },
-
-    applyModes(init: { permissionModes: PermissionMode[], disabledPermissionModes: PermissionMode[] }) {
-      this.permissionModes = init.permissionModes.map(permissionModeName)
-      this.disabledModes = init.disabledPermissionModes.map(permissionModeName).filter(m => m !== 'default')
-    },
-
-    // Reads the permission mode policy again (Initialize); failures keep the last known one.
-    async refreshModes() {
-      if (!this.transport) return
-      try {
-        this.applyModes(await this.transport.initialize())
-      } catch {
-        // Unreachable for now; the next poll tries again.
       }
     },
 

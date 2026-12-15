@@ -1,0 +1,211 @@
+import { PermissionMode, type InitializeResponse } from '~/gen/harness/agent/v1/agent_pb'
+import { AcpModelsStatus, type AcpAgent } from '~/gen/harness/agent/v1/acp_pb'
+import { Effort } from '~/gen/harness/llm/v1/content_pb'
+import type { AcpApi } from '~/lib/acp/types'
+import { getLifecycle, type SessionOwner } from '~/lib/session/lifecycle'
+import { permissionModeName } from '~/lib/session/reducer'
+import type { EffortName, PermissionModeName, SessionState } from '~/lib/session/types'
+import { allowedModes, nextMode } from '~/utils/composer'
+import type { ModelInfo, SessionTransport } from '~~/modules/rpc/runtime'
+
+const MODE_TO_PB: Record<PermissionModeName, PermissionMode> = {
+  default: PermissionMode.DEFAULT,
+  accept_edits: PermissionMode.ACCEPT_EDITS,
+  plan: PermissionMode.PLAN,
+  dont_ask: PermissionMode.DONT_ASK,
+  bypass: PermissionMode.BYPASS_PERMISSIONS,
+  auto: PermissionMode.AUTO
+}
+
+const EFFORT_TO_PB: Record<EffortName, Effort> = {
+  low: Effort.LOW,
+  medium: Effort.MEDIUM,
+  high: Effort.HIGH,
+  xhigh: Effort.XHIGH,
+  max: Effort.MAX
+}
+
+// How often the ACP agents are listed again while a model probe runs.
+const ACP_PROBE_POLL_MS = 1500
+
+function createOptionState() {
+  return {
+    defaultModel: '',
+    models: [] as ModelInfo[],
+    effort: {} as Record<string, EffortName>,
+    permissionModes: [] as PermissionModeName[],
+    disabledModes: [] as PermissionModeName[],
+    acpAgents: [] as AcpAgent[],
+    acpSwitchRefusal: '',
+    acpLoaded: false
+  }
+}
+
+type OptionOwner = SessionOwner & ReturnType<typeof createOptionState> & {
+  transport: Pick<SessionTransport, 'listModels' | 'setModel' | 'setEffort' | 'acp' | 'initialize' | 'setPermissionMode'> | null
+  sessions: Record<string, SessionState>
+  currentId: string
+  error: string
+  quietly(request: Promise<unknown>): void
+}
+
+function defineOptions<Actions>(actions: Actions & ThisType<OptionOwner & Actions>) {
+  return {
+    state: createOptionState,
+    mode: MODE_TO_PB,
+    effort: EFFORT_TO_PB,
+    getters: {
+      availableModes(state: ReturnType<typeof createOptionState>) {
+        return allowedModes(state.disabledModes)
+      }
+    },
+    actions
+  }
+}
+
+function selectAcpOption(session: SessionState | undefined, field: 'currentModeId' | 'currentEffortId' | 'currentModelId', value: string) {
+  const previous = session?.meta.acp?.[field]
+  if (session?.meta.acp) session.meta.acp = { ...session.meta.acp, [field]: value }
+
+  return function rollback() {
+    // A different field may have been confirmed while this request was in flight.
+    const current = session?.meta.acp
+    if (!session || !current || previous === undefined || current[field] !== value) return
+    session.meta.acp = { ...current, [field]: previous }
+  }
+}
+
+/** Model catalog, ACP choices and permission policy composed into each session store. */
+export const sessionOptions = defineOptions({
+  async refreshModels() {
+    if (!this.transport) return
+    this.models = await this.transport.listModels()
+    if (this.currentId) await this.reconcileModel(this.currentId)
+  },
+
+  // A Harness session cannot keep a model that disappeared or went offline. ACP model ids belong to their own
+  // agent and are reconciled by that agent, not by the server catalog.
+  async reconcileModel(id: string) {
+    const s = this.sessions[id]
+    if (!s || s.meta.engine !== 'harness') return
+    if (this.models.some(m => m.id === s.meta.model && !m.offline)) return
+    const fallback = this.models.find(m => m.id === this.defaultModel && !m.offline) ?? this.models.find(m => !m.offline)
+    if (fallback) await this.setModel(id, fallback.id)
+  },
+
+  // engine: the engine of the picked model; omitted means the session's own. Shows at once, rolled back when the
+  // client refuses it.
+  async setModel(id: string, model: string, engine?: string) {
+    const s = this.sessions[id]
+    const prev = s?.meta.model
+    const rollback = selectAcpOption(s, 'currentModelId', model)
+    if (s) s.meta.model = model
+    try {
+      await this.transport?.setModel(id, model, engine)
+    } catch (err) {
+      // A later manual choice wins over this request's rollback.
+      if (s && s.meta.model === model) {
+        s.meta.model = prev ?? s.meta.model
+        rollback()
+      }
+      this.error = err instanceof Error ? err.message : String(err)
+    }
+  },
+
+  // Switches an ACP session to one of its agent's modes. Shows at once, rolled back when the client refuses it.
+  async setAcpMode(id: string, modeId: string) {
+    const rollback = selectAcpOption(this.sessions[id], 'currentModeId', modeId)
+    try {
+      await this.transport?.acp().setMode(id, modeId)
+    } catch (err) {
+      rollback()
+      this.error = err instanceof Error ? err.message : String(err)
+    }
+  },
+
+  // One of the agent's own effort levels; shows at once, rolled back when the client refuses it.
+  async setAcpEffort(id: string, levelId: string) {
+    const rollback = selectAcpOption(this.sessions[id], 'currentEffortId', levelId)
+    try {
+      await this.transport?.setEffort(id, Effort.UNSPECIFIED, levelId)
+    } catch (err) {
+      rollback()
+      this.error = err instanceof Error ? err.message : String(err)
+    }
+  },
+
+  // The next mode for Shift+Tab: the agent's own modes in a session on an agent, the client's cycle otherwise.
+  cycleMode(id: string) {
+    const s = this.sessions[id]
+    if (!s) return
+    if (s.meta.engine === 'harness') {
+      this.quietly(this.setPermissionMode(id, nextMode(s.meta.permissionMode, this.permissionModes, this.disabledModes)))
+      return
+    }
+    const modes = s.meta.acp?.modes ?? []
+    if (!modes.length) return
+    const at = modes.findIndex(m => m.id === s.meta.acp!.currentModeId)
+    this.quietly(this.setAcpMode(id, modes[(at + 1) % modes.length]!.id))
+  },
+
+  // The ACP agents on this client (Settings, and the model list's groups). The list never waits for a model probe:
+  // while an agent has one running it is listed again shortly, the only way the client tells how a probe went.
+  async refreshAcpAgents(opts: Parameters<AcpApi['listAgents']>[0] = {}) {
+    if (!this.transport) return undefined
+    const list = await this.transport.acp().listAgents(opts)
+    this.acpAgents = list.agents
+    this.acpSwitchRefusal = list.sessionSwitchRefusal
+    this.acpLoaded = true
+    this.watchAcpProbes()
+    return list
+  },
+
+  // An agent an action returned (install, sign-in): its probe may have just started.
+  putAcpAgent(agent: AcpAgent) {
+    this.acpAgents = this.acpAgents.some(a => a.id === agent.id) ? this.acpAgents.map(a => a.id === agent.id ? agent : a) : [...this.acpAgents, agent]
+    this.watchAcpProbes()
+  },
+
+  watchAcpProbes() {
+    if (!this.acpAgents.some(a => a.modelsStatus === AcpModelsStatus.PROBING)) return
+    getLifecycle(this).probe(ACP_PROBE_POLL_MS, () => {
+      this.quietly(this.refreshAcpAgents({ cachedOnly: true }))
+    })
+  },
+
+  async setEffort(id: string, effort: EffortName) {
+    this.effort[id] = effort
+    const s = this.sessions[id]
+    if (s) s.meta.effort = effort
+    await this.transport?.setEffort(id, EFFORT_TO_PB[effort])
+  },
+
+  async setPermissionMode(id: string, mode: PermissionModeName) {
+    const s = this.sessions[id]
+    const prev = s?.meta.permissionMode
+    if (s) s.meta.permissionMode = mode
+    try {
+      await this.transport?.setPermissionMode(id, MODE_TO_PB[mode])
+    } catch (err) {
+      // Refused (e.g. the mode was just disabled by the server's policy): show the mode the session is in.
+      if (s && prev && s.meta.permissionMode === mode) s.meta.permissionMode = prev
+      this.error = err instanceof Error ? err.message : String(err)
+      await this.refreshModes()
+    }
+  },
+
+  applyModes(init: Pick<InitializeResponse, 'permissionModes' | 'disabledPermissionModes'>) {
+    this.permissionModes = init.permissionModes.map(permissionModeName)
+    this.disabledModes = init.disabledPermissionModes.map(permissionModeName).filter(m => m !== 'default')
+  },
+
+  // Reads the permission mode policy again (Initialize); failures keep the last known one.
+  async refreshModes() {
+    if (!this.transport) return
+    try {
+      this.applyModes(await this.transport.initialize())
+    } catch {
+      // Unreachable for now; the next poll tries again.
+    }
+  }
+})

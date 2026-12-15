@@ -1,0 +1,48 @@
+import { createPinia } from 'pinia'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AcpModelsStatus } from '~/lib/acp/types'
+import { useSessionStore } from '~/stores/session.store'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
+
+async function setup() {
+  const store = useSessionStore(createPinia())
+  store.transport = new MockTransport({ tick: 0 })
+  await store.refreshAcpAgents()
+  const list = vi.spyOn(store.transport.acp(), 'listAgents')
+  const agent = store.acpAgents.find(agent => agent.modelsStatus === AcpModelsStatus.OK)!
+  return { store, list, probing: { ...agent, modelsStatus: AcpModelsStatus.PROBING } }
+}
+
+describe('session model probes', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('coalesces probe updates and stops reading the cache when the model list settles', async () => {
+    const { store, list, probing } = await setup()
+    vi.useFakeTimers()
+    store.putAcpAgent(probing)
+    store.putAcpAgent(probing)
+    expect(store.acpAgents.filter(agent => agent.id === probing.id)).toEqual([probing])
+
+    await vi.runOnlyPendingTimersAsync()
+    expect(list).toHaveBeenCalledExactlyOnceWith({ cachedOnly: true })
+    expect(store.acpAgents.find(agent => agent.id === probing.id)?.modelsStatus).toBe(AcpModelsStatus.OK)
+    expect(vi.getTimerCount()).toBe(0)
+    store.$dispose()
+  })
+
+  it('cancels only the disposed store’s pending probe', async () => {
+    const first = await setup()
+    const second = await setup()
+    vi.useFakeTimers()
+    first.store.putAcpAgent(first.probing)
+    second.store.putAcpAgent(second.probing)
+    first.store.$dispose()
+
+    await vi.runOnlyPendingTimersAsync()
+    expect(first.list).not.toHaveBeenCalled()
+    expect(second.list).toHaveBeenCalledExactlyOnceWith({ cachedOnly: true })
+    second.store.$dispose()
+  })
+})
