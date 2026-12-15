@@ -338,7 +338,8 @@ function interactions(c) {
     ['Cloud · display worker state', 'Host service and session snapshots', 'Session protocol', 'Translate shared environment states', 'Hosts and session views', 'Use the same cloud labels', 'Unknown state', 'Leave local environments unlabeled'],
     ['Settings · save group quotas', 'Keep the draft in the quota editor', 'Groups', 'Submit only the selected role or group', 'Enterprise store', 'Write limits before refreshing', 'Quota editor', 'Retain the initial draft after rejection'],
     ['Panel · open fullscreen', 'Pane host requests Back navigation', 'PageHeader', 'Apply the drag region and window inset', 'UI kit', 'Render the accessible action', 'Pane host', 'Own exit and Escape handling'],
-    ['Transcript · rewind', 'Live or replayed checkpoint event', 'Session reducer', 'Check mode before changing rows', 'transcript/items.ts', 'Trim from the prompt and rebuild positions', 'Reducer appends the marker', 'Code-only rewind retains the conversation']
+    ['Transcript · rewind', 'Live or replayed checkpoint event', 'Session reducer', 'Check mode before changing rows', 'transcript/items.ts', 'Trim from the prompt and rebuild positions', 'Reducer appends the marker', 'Code-only rewind retains the conversation'],
+    ['Transcript · run progress', 'Reducer receives a hook or setup update', 'transcript/runs.ts', 'Convert wire status and output to a snapshot', 'transcriptItems.upsertRun', 'Update by kind and ID in the same position', 'Event.vue or Worktree.vue', 'Render the latest state on the original row']
   ]
   const start = 2362
   const step = 129
