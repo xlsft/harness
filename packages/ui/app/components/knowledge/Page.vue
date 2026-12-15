@@ -213,26 +213,25 @@ async function remove() {
       {{ tt('Agents search all of these with KnowledgeSearch, as reference material rather than instructions. Documents from a tracker are read live and never copied here. What is yours stays visible to you alone.') }}
     </p>
 
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 border border-l-2 border-default border-l-bad px-2.5 py-1.5 text-[12.5px] text-toned"
+      variant="error"
     >
       {{ error }}
-    </p>
+    </UiNotice>
 
     <form
       v-if="editing"
       class="flex flex-col gap-2.5 border border-line p-3.5"
       @submit.prevent="save"
     >
-      <input
+      <UiInput
         v-model="editing.title"
         :placeholder="tt('Title')"
         :aria-label="tt('Title')"
         :readonly="!editing.editable"
-        class="border border-line bg-transparent px-2.5 py-1.5 text-[13px] text-strong outline-none focus:border-accent"
-      >
+        size="md"
+      />
       <div
         v-if="editing.sourceLabel"
         class="flex flex-wrap items-center gap-2 text-[12px] text-muted"
@@ -313,37 +312,30 @@ async function remove() {
       </div>
     </form>
 
-    <label class="flex h-8 items-center gap-2 border border-line px-2.5 text-muted focus-within:border-accent">
-      <UiIcon
-        name="search"
-        :size="13"
-      />
-      <input
-        v-model="search"
-        :placeholder="tt('Search every source, as an agent would')"
-        :aria-label="tt('Search Knowledge')"
-        class="min-w-0 flex-1 bg-transparent text-[12.5px] text-strong outline-none placeholder:text-muted"
-      >
-    </label>
+    <UiInput
+      v-model="search"
+      type="search"
+      icon="search"
+      :placeholder="tt('Search every source, as an agent would')"
+      :aria-label="tt('Search Knowledge')"
+    />
 
     <div
       v-if="hits"
       class="flex flex-col gap-2"
     >
-      <p
+      <UiNotice
         v-for="w in warnings"
         :key="w.source?.id"
-        role="status"
-        class="m-0 text-[12px] text-bad"
+        variant="warning"
+        appearance="plain"
       >
         {{ tt('{0} could not answer: {1}', [w.source?.name ?? '', w.message]) }}
-      </p>
-      <p
+      </UiNotice>
+      <UiEmpty
         v-if="!hits.length"
-        class="m-0 text-[12.5px] text-muted"
-      >
-        {{ tt('Nothing matches.') }}
-      </p>
+        :title="tt('Nothing matches.')"
+      />
       <button
         v-for="(h, i) in hits"
         :key="`${h.documentId}:${i}`"
@@ -403,12 +395,10 @@ async function remove() {
             </button>
           </template>
         </div>
-        <p
+        <UiEmpty
           v-if="loaded && !documents.length && !error"
-          class="m-0 text-[12.5px] text-muted"
-        >
-          {{ tt('No documents here.') }}
-        </p>
+          :title="tt('No documents here.')"
+        />
         <div
           v-for="d in documents"
           :key="d.id"
