@@ -1,3 +1,4 @@
+import { useExtensionRemoval } from '~/composables/extensions/useExtensionRemoval'
 import type { ExtensionPluginVM } from '~/lib/extensions/types'
 import { useExtensionsStore } from '~/stores/extensions.store'
 
@@ -18,6 +19,7 @@ export function usePluginActions(
   }
 ) {
   const store = useExtensionsStore()
+  const removal = useExtensionRemoval(run, sheet?.close)
   const pane = sheet ? usePluginPane() : undefined
 
   function change(row: ExtensionPluginVM, action: () => Promise<unknown>, done?: string) {
@@ -57,13 +59,7 @@ export function usePluginActions(
         return result.changed ? `${row.plugin.id} is now ${result.plugin?.version}. Read what it holds and approve it again.` : result.note
       })
     },
-    remove(row: ExtensionPluginVM) {
-      const { id } = row.plugin
-      if (!window.confirm(tt('Remove {0} and its data folder?', [id]))) return
-      return run(async () => {
-        await store.removePlugin(id, false)
-        sheet?.close()
-      })
-    }
+    remove: removal.plugin,
+    removeMarketplace: removal.marketplace
   }
 }

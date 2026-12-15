@@ -3,10 +3,11 @@ import { create } from '@bufbuild/protobuf'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { useExtensionRemoval } from '~/composables/extensions/useExtensionRemoval'
 import YoursPlugins from '~/components/extensions/YoursPlugins.vue'
 import type { ExtensionPluginVM } from '~/lib/extensions/types'
 import Detail, { type DetailTarget } from '~/components/extensions/Detail.vue'
-import { DiscoverItemSchema, ExtensionConnectorSchema, ExtensionSkillSchema, GetExternalSkillResponseSchema, GetSkillDetailResponseSchema, type GetExternalSkillResponse, type GetSkillDetailResponse } from '~/gen/harness/agent/v1/extensions_pb'
+import { DiscoverItemSchema, ExtensionConnectorSchema, ExtensionMarketplaceSchema, ExtensionSkillSchema, GetExternalSkillResponseSchema, GetSkillDetailResponseSchema, type GetExternalSkillResponse, type GetSkillDetailResponse } from '~/gen/harness/agent/v1/extensions_pb'
 import { InspectMcpServerResponseSchema, McpServerState, type InspectMcpServerResponse } from '~/gen/harness/agent/v1/mcp_pb'
 import { PluginSchema, PluginStatus } from '~/gen/harness/agent/v1/plugins_pb'
 import { pluginFromProto } from '~/lib/plugins/connect'
@@ -24,6 +25,9 @@ const store = {
   setPluginApproval: vi.fn(),
   updatePlugin: vi.fn(),
   listPlugins: vi.fn(),
+  removeSkill: vi.fn(),
+  removeExternal: vi.fn(),
+  removeMarketplace: vi.fn(),
   inspectServer: vi.fn()
 }
 vi.mock('~/stores/extensions.store', () => ({ useExtensionsStore: () => store }))
@@ -199,4 +203,36 @@ it('reveals the selected skill installation only when a folder is known', async 
   expect(revealInFolder).toHaveBeenCalledWith('/skills/one')
   await sheet.setProps({ target: skill('') })
   expect(sheet.text()).not.toContain('Show in folder')
+})
+
+it('removes only the selected skill source after confirmation, closing only on success', async () => {
+  const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValue(true)
+  vi.stubGlobal('confirm', confirm)
+  const run = vi.fn((action: () => Promise<void>) => action())
+  const close = vi.fn()
+  const removal = useExtensionRemoval(run, close)
+  const local = create(ExtensionSkillSchema, { canRemove: true, command: { name: 'one', path: 'one/SKILL.md' } })
+  await removal.skill(local, '/project')
+  expect(run).not.toHaveBeenCalled()
+  store.removeSkill.mockRejectedValueOnce(new Error('denied'))
+  await expect(removal.skill(local, '/project')).rejects.toThrow('denied')
+  expect(store.removeSkill).toHaveBeenCalledWith('one', 'one/SKILL.md', '/project')
+  expect(close).not.toHaveBeenCalled()
+
+  const external = create(ExtensionSkillSchema, { ...local, external: { name: 'stored' } })
+  await removal.skill(external, '/project')
+  expect(store.removeExternal).toHaveBeenCalledWith('stored')
+  expect(store.removeSkill).toHaveBeenCalledOnce()
+  expect(close).toHaveBeenCalledOnce()
+})
+
+it('removes a marketplace through the catalog runner and leaves refresh to the caller', async () => {
+  const confirm = vi.fn().mockReturnValue(true)
+  vi.stubGlobal('confirm', confirm)
+  const run = vi.fn((action: () => Promise<void>) => action())
+  await useExtensionRemoval(run).marketplace(create(ExtensionMarketplaceSchema, { name: 'acme' }))
+  expect(confirm).toHaveBeenCalledWith('Remove the marketplace acme and the plugins installed from it?')
+  expect(store.removeMarketplace).toHaveBeenCalledWith('acme')
+  expect(run).toHaveBeenCalledOnce()
+  expect(store.listPlugins).not.toHaveBeenCalled()
 })

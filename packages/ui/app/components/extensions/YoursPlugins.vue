@@ -56,9 +56,7 @@ function marketMenu(m: ExtensionMarketplace): (RowMenuItem | null)[] {
     { label: tt('Update'), disabled: m.builtin, run: () => props.act(() => store.updateMarketplace(m.name), `${m.name} is up to date.`) }
   ]
   if (!m.managed && !m.builtin) {
-    items.push(null, { label: tt('Remove'), run: () => {
-      if (window.confirm(tt('Remove the marketplace {0} and the plugins installed from it?', [m.name]))) return props.act(() => store.removeMarketplace(m.name))
-    } })
+    items.push(null, { label: tt('Remove'), run: () => pluginActions.removeMarketplace(m) })
   }
   return items
 }

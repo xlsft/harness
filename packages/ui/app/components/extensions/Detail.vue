@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { useExtensionRemoval } from '~/composables/extensions/useExtensionRemoval'
 import { usePluginActions } from '~/composables/extensions/usePluginActions'
 import ExtensionsFacts from './Facts.vue'
 import { useExtensionDetail } from '~/composables/extensions/useExtensionDetail'
 import { errorText } from '~/lib/error'
 // The detail of an item: what it holds, what it may do, where it comes from, its version and approval, with what can be done about it.
 import { resolveExtensionFolderAction } from '~/composables/extensions/useExtensionFolder'
-import type { ConnectorOption, DetailTarget, DiscoverItem, ExtensionMarketplace, ExtensionSkill, InstalledExternalSkill } from '~/lib/extensions/types'
+import type { ConnectorOption, DetailTarget, DiscoverItem, ExtensionSkill, InstalledExternalSkill } from '~/lib/extensions/types'
 import { connectorStatus, providedBy, TONE_CLASS } from '~/lib/extensions/view'
 import { capabilityLabel, runsPrograms, statusLabel } from '~/lib/plugins/types'
 import { useExtensionsStore } from '~/stores/extensions.store'
@@ -75,14 +76,7 @@ function toggleSkill(row: ExtensionSkill) {
     c.enabled = !c.enabled
   })
 }
-function removeSkill(row: ExtensionSkill) {
-  const c = row.command
-  if (!c || !window.confirm(tt('Delete {0} from this device? Its files go too.', [c.name]))) return
-  return run(async () => {
-    await store.removeSkill(c.name, c.path, props.cwd)
-    closeSheet()
-  })
-}
+const removal = useExtensionRemoval(run, closeSheet)
 
 // ---- external skills ----
 function installExternal(it: DiscoverItem) {
@@ -98,22 +92,6 @@ function approveExternal(e: InstalledExternalSkill, approved: boolean) {
     await store.setExternalApproval(e.name, approved, approved ? e.contentHash : '')
     e.approved = approved
   }, approved ? 'Approved on this device.' : 'It no longer loads here.')
-}
-function removeExternal(e: InstalledExternalSkill) {
-  if (!window.confirm(tt('Delete {0} from this device? Its files go too.', [e.name]))) return
-  return run(async () => {
-    await store.removeExternal(e.name)
-    closeSheet()
-  })
-}
-
-// ---- marketplaces ----
-function removeMarket(m: ExtensionMarketplace) {
-  if (!window.confirm(tt('Remove the marketplace {0} and the plugins installed from it?', [m.name]))) return
-  return run(async () => {
-    await store.removeMarketplace(m.name)
-    closeSheet()
-  })
 }
 
 const folderAction = computed(() => props.target.kind === 'skill' ? resolveExtensionFolderAction(props.target.row.folder) : undefined)
@@ -532,20 +510,11 @@ const hasActions = computed(() => {
         </UiButton>
         <span class="flex-1" />
         <UiButton
-          v-if="stored"
+          v-if="stored || target.row.canRemove"
           size="md"
           tone="danger"
           :disabled="busy"
-          @click="removeExternal(stored)"
-        >
-          {{ tt('Remove') }}
-        </UiButton>
-        <UiButton
-          v-else-if="target.row.canRemove"
-          size="md"
-          tone="danger"
-          :disabled="busy"
-          @click="removeSkill(target.row)"
+          @click="removal.skill(target.row, cwd)"
         >
           {{ tt('Remove') }}
         </UiButton>
@@ -649,7 +618,7 @@ const hasActions = computed(() => {
           size="md"
           tone="danger"
           :disabled="busy"
-          @click="removeMarket(target.market)"
+          @click="pluginActions.removeMarketplace(target.market)"
         >
           {{ tt('Remove') }}
         </UiButton>

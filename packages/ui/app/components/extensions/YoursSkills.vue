@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useExtensionRemoval } from '~/composables/extensions/useExtensionRemoval'
 // Yours > Skills: rows under their sources. A skill's switch follows the user across machines; one stored from search also waits for this
 // device's approval, which is in its detail.
 import type { RowMenuItem } from '~/lib/menu'
@@ -9,6 +10,7 @@ import { auditSummary, shortDate, skillTags, type StatusView } from '~/lib/exten
 const props = defineProps<{ groups: ExtensionSkillGroup[], cwd: string, act: (f: () => Promise<unknown>, done?: string) => Promise<unknown> }>()
 const emit = defineEmits<{ 'open': [ExtensionSkill], 'open-plugin': [string] }>()
 const store = useExtensionsStore()
+const removal = useExtensionRemoval(props.act)
 
 function rowName(s: ExtensionSkill) {
   return s.command?.name ?? s.external?.name ?? ''
@@ -31,17 +33,10 @@ function menu(s: ExtensionSkill): (RowMenuItem | null)[] {
   if (s.pluginId) items.push({ label: tt('Open its plugin'), run: () => emit('open-plugin', s.pluginId) })
   const folder = resolveExtensionFolderAction(s.folder)
   if (folder) items.push(folder)
-  if (s.external) {
-    items.push(null, { label: tt('Remove'), run: () => confirmRemove(s.external!.name, () => store.removeExternal(s.external!.name)) })
-  } else if (s.canRemove && c) {
-    items.push(null, { label: tt('Remove'), run: () => confirmRemove(c.name, () => store.removeSkill(c.name, c.path, props.cwd)) })
+  if (s.external || (s.canRemove && c)) {
+    items.push(null, { label: tt('Remove'), run: () => removal.skill(s, props.cwd) })
   }
   return items
-}
-
-function confirmRemove(name: string, f: () => Promise<unknown>) {
-  if (!window.confirm(tt('Delete {0} from this device? Its files go too.', [name]))) return
-  return props.act(f)
 }
 </script>
 

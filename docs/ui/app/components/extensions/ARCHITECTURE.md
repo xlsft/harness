@@ -22,6 +22,8 @@ Run `pnpm exec vitest run test/extensions.detail.test.ts test/extensions.store.t
 
 After a change in the sheet the action refreshes the plugin pane, reads the list again and selects the matching ID if it still exists. Removal closes the sheet through the supplied callback. A catalog action needs no sheet instance. Exercise both callers in `test/extensions.detail.test.ts`.
 
+[useExtensionRemoval](../../../../../packages/ui/app/composables/extensions/useExtensionRemoval.ts) shares confirmation and removal between the catalog menus and the detail sheet. A local skill uses its command name, path and working folder. A stored external skill takes precedence over its command and uses its installed name. Plugins use their ID and marketplaces use their name. Cancellation skips the action runner. Only successful removal closes the sheet. The caller owns catalog refresh and error reporting.
+
 ## Project and installation folders
 
 [Folder actions](../../../../../packages/ui/app/composables/extensions/useExtensionFolder.ts) separate two paths. Selecting a project changes the catalog's working directory and triggers its existing reload watcher. Desktop cancellation retains the current path. Other hosts open the manual entry form. Revealing an installation uses the row's own folder and leaves the project untouched. The skill and plugin menus and the skill detail sheet share the same command, available only on desktop with a known path. Test both host branches in `test/extensions.folders.test.ts`.
