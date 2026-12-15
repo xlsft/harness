@@ -2,6 +2,7 @@
 import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
 // Agents pane (docs/design/ui/AgentsPane.dc.html): the session's subagents, from the client's SubagentUpdated events.
 // A running agent shows its current tool and latest steps; any agent opens to its transcript.
+import PaneActivity from '~/components/pane/Activity.vue'
 import AgentsHistory from './History.vue'
 import type { SessionState, SubagentStep, SubagentVM } from '~/lib/session/types'
 import type { IconName } from '~~/modules/ui/utils/icons'
@@ -11,12 +12,6 @@ const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
 const store = useTasksStore()
 const now = useNow()
 
-const cleared = ref<string[]>([])
-const agents = computed(() => props.session.subagentOrder.map(id => props.session.subagents[id]!))
-const running = computed(() => agents.value.filter(a => a.state === 'running' || a.state === 'queued'))
-const finished = computed(() => agents.value.filter(a => a.state !== 'running' && a.state !== 'queued' && !cleared.value.includes(a.id)))
-const finishedOpen = ref(true)
-
 const STEP: Record<SubagentStep['status'], { icon: IconName, color: string, fg: string }> = {
   done: { icon: 'check', color: 'text-ok', fg: 'text-muted' },
   running: { icon: 'loading', color: 'text-accent', fg: 'text-strong' },
@@ -24,187 +19,95 @@ const STEP: Record<SubagentStep['status'], { icon: IconName, color: string, fg: 
   failed: { icon: 'x', color: 'text-bad', fg: 'text-toned' }
 }
 
-function clearFinished() {
-  cleared.value = [...cleared.value, ...finished.value.map(a => a.id)]
+const methods = {
+  resolveIcon(agent: SubagentVM, running: boolean): IconName {
+    if (running) return 'ai'
+    return agent.state === 'finished' ? 'check' : 'x'
+  },
+  resolveColor(agent: SubagentVM, running: boolean) {
+    if (running) return 'text-accent'
+    return agent.state === 'finished' ? 'text-ok' : 'text-bad'
+  }
 }
+
+const agents = computed<SubagentVM[]>(() => props.session.subagentOrder.map(id => props.session.subagents[id]).filter((a): a is SubagentVM => !!a))
 
 // A session of another machine that this client cannot drive shows what synced, read-only.
-const canStop = computed(() => !props.session.meta.remote || props.session.meta.remoteControllable)
-
-function stop(a: SubagentVM) {
-  store.stopSubagent(props.session.meta.id, a.id)
-}
-
-// The agent whose transcript is open.
-const openId = ref('')
-function toggleTranscript(a: SubagentVM) {
-  openId.value = openId.value === a.id ? '' : a.id
-}
-
-function elapsed(a: SubagentVM) {
-  return formatDuration((a.finishedAt || now.value) - a.startedAt)
-}
+const canStop = computed<boolean>(() => !props.session.meta.remote || !!props.session.meta.remoteControllable)
 </script>
 
 <template>
-  <UiPanel
-    :label="tt('Agents')"
+  <PaneActivity
+    :key="session.meta.id"
     :controls="controls"
     :title="tt('Agents')"
+    :empty="{
+      icon: 'ai',
+      title: tt('No agents running'),
+      description: tt('Subagents started from this session show up here with their own tasks.')
+    }"
+    :items="agents"
+    :expand-label="tt('Transcript')"
+    :stop-label="canStop ? tt('Stop agent') : undefined"
+    @stop="store.stopSubagent(session.meta.id, $event.id)"
   >
-    <template #actions>
-      <UiIconButton
-        :size="30"
-        icon="trash"
-        :label="tt('Clear finished')"
-        @click="clearFinished"
-      />
-    </template>
-
-    <div
-      v-if="!running.length && !finished.length"
-      class="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center"
-    >
+    <template #summary="{ item: a, running }">
       <UiIcon
-        name="ai"
-        :size="24"
-        class="text-muted"
+        :name="methods.resolveIcon(a, running)"
+        :size="13"
+        :class="methods.resolveColor(a, running)"
       />
-      <span class="text-strong">{{ tt('No agents running') }}</span>
-      <span class="max-w-[320px] text-[12px] leading-[1.55] text-muted">{{ tt('Subagents started from this session show up here with their own tasks.') }}</span>
-    </div>
-
-    <div
-      v-else
-      class="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-3"
-    >
-      <div class="px-[2px] pt-[2px] pb-1 text-[12px] text-muted">
-        {{ tt('Running') }} <span class="text-strong">{{ running.length }}</span>
-      </div>
+      <span
+        class="min-w-0 truncate"
+        :class="running ? 'text-strong' : 'flex-1 text-toned'"
+      >{{ a.name }}</span>
+      <template v-if="running">
+        <span
+          v-if="a.team"
+          class="shrink-0 border border-default px-1 text-[10px] leading-[14px] text-muted"
+        >{{ a.team }}</span>
+        <span class="shrink-0 text-[11px] text-muted">{{ a.type }}</span>
+        <span class="ml-auto text-[11px] whitespace-nowrap text-muted">{{ a.state === 'queued' ? 'queued' : a.currentTool || a.model }}</span>
+      </template>
+      <template v-else>
+        <span
+          v-if="a.state !== 'finished'"
+          class="text-[11px] text-muted"
+        >{{ a.state }}</span>
+        <span class="text-[11px] whitespace-nowrap text-muted">{{ tt('{0} tool calls', [a.toolCalls]) }}</span>
+      </template>
+      <span class="text-[11.5px] whitespace-nowrap text-muted">{{ formatDuration((a.finishedAt || now) - a.startedAt) }}</span>
+    </template>
+    <template #default="{ item: a, open, running }">
       <div
-        v-for="a in running"
-        :key="a.id"
-        class="shrink-0 border border-line bg-surface"
+        v-if="running && a.steps.length"
+        class="flex flex-col border-t border-muted py-1.5 pr-2.5 pl-[29px]"
       >
-        <div class="flex h-[38px] items-center gap-2 pr-2 pl-2.5 text-[12.5px]">
-          <button
-            type="button"
-            :aria-expanded="openId === a.id"
-            :aria-label="tt('Transcript')"
-            class="flex min-w-0 flex-1 items-center gap-2 text-left"
-            @click="toggleTranscript(a)"
-          >
-            <UiIcon
-              :name="openId === a.id ? 'down' : 'right'"
-              :size="12"
-              class="text-muted"
-            />
-            <UiIcon
-              name="ai"
-              :size="13"
-              class="text-accent"
-            />
-            <span class="min-w-0 truncate text-strong">{{ a.name }}</span>
-            <span
-              v-if="a.team"
-              class="shrink-0 border border-default px-1 text-[10px] leading-[14px] text-muted"
-            >{{ a.team }}</span>
-            <span class="shrink-0 text-[11px] text-muted">{{ a.type }}</span>
-          </button>
-          <span class="text-[11px] whitespace-nowrap text-muted">{{ a.state === 'queued' ? 'queued' : a.currentTool || a.model }}</span>
-          <span class="text-[11.5px] whitespace-nowrap text-muted">{{ elapsed(a) }}</span>
-          <button
-            v-if="canStop"
-            type="button"
-            :aria-label="tt('Stop agent')"
-            :title="tt('Stop agent')"
-            class="flex size-6 shrink-0 items-center justify-center border border-line bg-raised hover:border-line-strong"
-            @click="stop(a)"
-          >
-            <span class="size-2 bg-strong" />
-          </button>
+        <div class="flex h-[22px] items-center text-[12px] text-muted">
+          {{ tt('{0} tool calls', [a.toolCalls]) }}
         </div>
         <div
-          v-if="a.steps.length"
-          class="flex flex-col border-t border-muted py-1.5 pr-2.5 pl-[29px]"
-        >
-          <div class="flex h-[22px] items-center text-[12px] text-muted">
-            {{ tt('{0} tool calls', [a.toolCalls]) }}
-          </div>
-          <div
-            v-for="s in a.steps"
-            :key="s.id"
-            class="flex h-[26px] items-center gap-2 border-l border-line pl-2.5 text-[12px]"
-          >
-            <UiIcon
-              :name="STEP[s.status].icon"
-              :size="12"
-              :spin="s.status === 'running'"
-              :class="STEP[s.status].color"
-            />
-            <span
-              class="min-w-0 flex-1 truncate"
-              :class="STEP[s.status].fg"
-            >{{ s.tool }}{{ s.target ? ` ${s.target}` : '' }}</span>
-          </div>
-        </div>
-        <AgentsHistory
-          v-if="openId === a.id"
-          :session-id="session.meta.id"
-          :agent="a"
-        />
-      </div>
-
-      <template v-if="finished.length">
-        <button
-          type="button"
-          :aria-expanded="finishedOpen"
-          class="flex items-center gap-1.5 px-[2px] pt-3.5 pb-1 text-left text-[12px] text-muted"
-          @click="finishedOpen = !finishedOpen"
+          v-for="s in a.steps"
+          :key="s.id"
+          class="flex h-[26px] items-center gap-2 border-l border-line pl-2.5 text-[12px]"
         >
           <UiIcon
-            :name="finishedOpen ? 'down' : 'right'"
-            :size="11"
-          />{{ tt('Finished') }} <span class="text-strong">{{ finished.length }}</span>
-        </button>
-        <template v-if="finishedOpen">
-          <div
-            v-for="a in finished"
-            :key="a.id"
-            class="shrink-0 border border-muted bg-surface"
-          >
-            <button
-              type="button"
-              :aria-expanded="openId === a.id"
-              class="flex h-[34px] w-full items-center gap-2 px-2.5 text-left text-[12.5px]"
-              @click="toggleTranscript(a)"
-            >
-              <UiIcon
-                :name="openId === a.id ? 'down' : 'right'"
-                :size="12"
-                class="text-muted"
-              />
-              <UiIcon
-                :name="a.state === 'finished' ? 'check' : 'x'"
-                :size="13"
-                :class="a.state === 'finished' ? 'text-ok' : 'text-bad'"
-              />
-              <span class="min-w-0 flex-1 truncate text-toned">{{ a.name }}</span>
-              <span
-                v-if="a.state !== 'finished'"
-                class="text-[11px] text-muted"
-              >{{ a.state }}</span>
-              <span class="text-[11px] whitespace-nowrap text-muted">{{ tt('{0} tool calls', [a.toolCalls]) }}</span>
-              <span class="text-[11.5px] whitespace-nowrap text-muted">{{ elapsed(a) }}</span>
-            </button>
-            <AgentsHistory
-              v-if="openId === a.id"
-              :session-id="session.meta.id"
-              :agent="a"
-            />
-          </div>
-        </template>
-      </template>
-    </div>
-  </UiPanel>
+            :name="STEP[s.status].icon"
+            :size="12"
+            :spin="s.status === 'running'"
+            :class="STEP[s.status].color"
+          />
+          <span
+            class="min-w-0 flex-1 truncate"
+            :class="STEP[s.status].fg"
+          >{{ s.tool }}{{ s.target ? ` ${s.target}` : '' }}</span>
+        </div>
+      </div>
+      <AgentsHistory
+        v-if="open"
+        :session-id="session.meta.id"
+        :agent="a"
+      />
+    </template>
+  </PaneActivity>
 </template>

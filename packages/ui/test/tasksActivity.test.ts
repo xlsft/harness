@@ -1,0 +1,111 @@
+// @vitest-environment happy-dom
+import { mount } from '@vue/test-utils'
+import { computed, ref } from 'vue'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import TasksPane from '~/components/tasks/Pane.vue'
+import AgentsPane from '~/components/agents/Pane.vue'
+import { createSessionState } from '~/lib/session/reducer'
+import UiEmpty from '~~/modules/ui/components/feedback/empty/Empty.vue'
+
+vi.mock('~/composables/usePanes', () => ({ usePanes: () => ({ openPane: vi.fn() }) }))
+
+const store = { stopSubagent: vi.fn(), stopTask: vi.fn(), stopWorkflow: vi.fn() }
+const global = {
+  mocks: { tt: (label: string) => label, formatDuration: String },
+  components: { UiEmpty },
+  stubs: {
+    UiPanel: { template: '<div><slot name="actions" /><slot /></div>' },
+    UiIconButton: { props: ['label'], template: '<button :aria-label="label" />' },
+    AgentsHistory: { props: ['agent'], template: '<section>{{ agent.name }}</section>' },
+    UiIcon: true,
+    UiButton: true
+  }
+}
+
+beforeEach(() => {
+  vi.stubGlobal('computed', computed)
+  vi.stubGlobal('useTasksStore', () => store)
+  vi.stubGlobal('useNow', () => ref(1000))
+  vi.stubGlobal('formatDuration', String)
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.clearAllMocks()
+})
+
+function tasks(id: string) {
+  const session = createSessionState(id)
+  session.taskOrder = ['one', 'two']
+  for (const task of session.taskOrder) {
+    session.tasks[task] = {
+      id: task, toolUseId: '', command: task, description: '', outputPath: '',
+      state: task === 'one' ? 'running' : 'done', exitCode: 0, durationMs: 100, startedAt: 0, tail: task + ' output'
+    }
+  }
+  session.workflowOrder = ['one']
+  session.workflows.one = {
+    id: 'one', toolUseId: '', name: 'Workflow', description: '', state: 'finished', agents: [],
+    phases: [], currentPhase: '', log: [], startedAt: 0, finishedAt: 100, error: '', result: '', tokens: 0, costUsd: 0
+  }
+  return session
+}
+
+it('clears only finished work and resets collapsed rows when sessions share ids', async () => {
+  const wrapper = mount(TasksPane, { global, props: { session: tasks('a') } })
+  expect(wrapper.get('pre').text()).toBe('one output')
+  await wrapper.get('[aria-label="Stop"]').trigger('click')
+  expect(store.stopTask).toHaveBeenCalledWith('a', 'one')
+  await wrapper.get('[aria-expanded]').trigger('click')
+  expect(wrapper.find('pre').exists()).toBe(false)
+  await wrapper.get('[aria-label="Clear finished"]').trigger('click')
+  expect(wrapper.text()).toContain('one')
+  expect(wrapper.text()).not.toContain('Workflow')
+  expect(wrapper.text()).not.toContain('two')
+  await wrapper.setProps({ session: tasks('b') })
+  expect(wrapper.get('pre').text()).toBe('one output')
+  expect(wrapper.text()).toContain('Workflow')
+  expect(wrapper.text()).toContain('two')
+  await wrapper.setProps({ session: createSessionState('c') })
+  expect(wrapper.text()).toContain('No background tasks')
+})
+
+function agents(id: string, remote: boolean) {
+  const session = createSessionState(id, { remote, remoteControllable: false })
+  session.subagentOrder = ['first', 'second']
+  for (const name of session.subagentOrder) {
+    session.subagents[name] = {
+      id: name, name, type: '', parentId: '', toolUseId: '', team: '', model: '', state: 'queued',
+      currentTool: '', steps: [], toolCalls: 0, inputTokens: 0, outputTokens: 0, tokens: 0, costUsd: 0,
+      startedAt: 0, finishedAt: 0, report: '', error: '', worktreePath: '', worktreeBranch: ''
+    }
+  }
+  return session
+}
+
+it('opens only one agent, resets selection and respects remote controls', async () => {
+  const wrapper = mount(AgentsPane, { global, props: { session: agents('a', false) } })
+  const buttons = wrapper.findAll('[aria-label="Transcript"]')
+  await buttons[0]!.trigger('click')
+  await buttons[1]!.trigger('click')
+  expect(wrapper.findAll('section')).toHaveLength(1)
+  expect(wrapper.get('section').text()).toBe('second')
+  await wrapper.get('[aria-label="Stop agent"]').trigger('click')
+  expect(store.stopSubagent).toHaveBeenCalledWith('a', 'first')
+  await wrapper.setProps({ session: agents('b', true) })
+  expect(wrapper.find('section').exists()).toBe(false)
+  expect(wrapper.find('[aria-label="Stop agent"]').exists()).toBe(false)
+})
+
+it('keeps the graph visible after clearing the last completed task', async () => {
+  const session = tasks('graph')
+  session.taskOrder = ['two']
+  session.taskGraph = [{
+    id: 'node', title: 'Graph node', status: 'done', description: '', ownerName: '',
+    blockedBy: [], waitingFor: [], team: '', note: ''
+  }]
+  const wrapper = mount(TasksPane, { global, props: { session } })
+  await wrapper.get('[aria-label="Clear finished"]').trigger('click')
+  expect(wrapper.get('[data-task-graph]').text()).toContain('Graph node')
+  expect(wrapper.text()).not.toContain('No background tasks')
+})
