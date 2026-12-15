@@ -27,6 +27,9 @@ export const useIssuesStore = defineStore('issues', () => {
   }
 
   const methods = {
+    listProjects: (...args: Parameters<IssuesApi['listProjects']>) => client().listProjects(...args),
+    prepareSession: (...args: Parameters<IssuesApi['prepareSession']>) => client().prepareSession(...args),
+    linkSession: (...args: Parameters<IssuesApi['linkSession']>) => client().linkSession(...args),
     async loadProjects() {
       const id = ++state.projects
       const source = client()

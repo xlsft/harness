@@ -10,6 +10,7 @@ import { groupSessions, limitTree, sessionTree, type HistoryGrouping } from '~/l
 import type { IconName } from '~~/modules/ui/utils/icons'
 
 const store = useSessionStore()
+const issues = useIssuesStore()
 const route = useRoute()
 const collapsed = useState('sidebar-collapsed', () => false)
 const open = useState('sidebar-open', () => false)
@@ -52,13 +53,12 @@ function togglePinGroup(key: string) {
 const issueProjects = ref<Project[]>([])
 const folderLinks = ref<FolderProject[]>([])
 async function loadIssueLinks() {
-  const a = store.transport?.issues()
-  if (!a) return
+  if (!issues.connection) return
   try {
-    [issueProjects.value, folderLinks.value] = await Promise.all([a.listProjects(), a.listFolderLinks()])
+    [issueProjects.value, folderLinks.value] = await Promise.all([issues.listProjects(), issues.listFolderLinks()])
   } catch { /* no server, no links */ }
 }
-watch(() => store.transport, loadIssueLinks, { immediate: true })
+watch(() => issues.connection, loadIssueLinks, { immediate: true })
 
 // The project a folder resolves to; the device walks up from the cwd, so a binding of a parent folder counts.
 function linkedProjectOf(cwd: string): Project | undefined {
@@ -74,11 +74,10 @@ function linkedProjectOf(cwd: string): Project | undefined {
 const groupMenuFor = ref('')
 const toast = useToast()
 async function bindFolder(cwd: string, projectId: string) {
-  const a = store.transport?.issues()
-  if (!a) return
+  if (!issues.connection) return
   try {
-    await a.setFolderLink(cwd, projectId)
-    folderLinks.value = await a.listFolderLinks()
+    await issues.setFolderLink(cwd, projectId)
+    folderLinks.value = await issues.listFolderLinks()
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
     toast.add({ title: tt('Could not link the folder'), description: msg.replace(/^\[\w+\]\s*/, ''), color: 'error' })
