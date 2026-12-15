@@ -12,3 +12,8 @@ type Story = StoryObj<typeof meta>
 
 /** Show the default Loader appearance. */
 export const Default: Story = {}
+
+export const Inline: Story = {
+  args: { variant: 'inline' },
+  parameters: { layout: 'centered' }
+}

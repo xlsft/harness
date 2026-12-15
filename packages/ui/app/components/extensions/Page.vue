@@ -351,7 +351,7 @@ function added(said: string) {
         />
         <UiLoader
           v-if="loading"
-          class="text-muted"
+          variant="inline"
         />
       </template>
 

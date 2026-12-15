@@ -168,7 +168,7 @@ async function openSession(id: string) {
       v-else-if="view"
       class="m-0 flex items-center gap-2 text-[12px] text-muted"
     >
-      <UiLoader /> {{ tt('Loading the attempts') }}
+      <UiLoader variant="inline" /> {{ tt('Loading the attempts') }}
     </p>
     <footer
       v-if="group"

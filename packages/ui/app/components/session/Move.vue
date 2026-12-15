@@ -129,7 +129,7 @@ const facts = computed(() => {
           v-if="checking"
           class="m-0 flex items-center gap-2 text-[12px] text-muted"
         >
-          <UiLoader /> {{ tt('Looking at what would go') }}
+          <UiLoader variant="inline" /> {{ tt('Looking at what would go') }}
         </p>
         <template v-else-if="check">
           <p

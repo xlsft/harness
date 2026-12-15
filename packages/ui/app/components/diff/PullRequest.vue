@@ -88,7 +88,7 @@ async function create() {
           v-if="loading"
           class="m-0 flex items-center gap-2 text-[12px] text-muted"
         >
-          <UiLoader /> {{ tt('The agent is drafting the title and description') }}
+          <UiLoader variant="inline" /> {{ tt('The agent is drafting the title and description') }}
         </p>
         <template v-if="draft">
           <p

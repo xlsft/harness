@@ -246,7 +246,10 @@ onBeforeUnmount(() => clearTimeout(flushTimer))
         v-if="unavailable"
         class="max-w-[360px] text-center text-[12.5px] text-muted"
       >{{ unavailable }}</span>
-      <UiLoader v-else-if="loading && !devices.length" />
+      <UiLoader
+        v-else-if="loading && !devices.length"
+        variant="inline"
+      />
       <span
         v-else-if="!devices.length"
         class="text-center text-[12.5px] text-muted"
@@ -255,7 +258,10 @@ onBeforeUnmount(() => clearTimeout(flushTimer))
         v-else-if="!booted"
         class="text-center text-[12.5px] text-muted"
       >{{ tt('Boot the device to see its screen.') }}</span>
-      <UiLoader v-else-if="!frame" />
+      <UiLoader
+        v-else-if="!frame"
+        variant="inline"
+      />
       <div
         v-else
         tabindex="0"

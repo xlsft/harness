@@ -131,7 +131,10 @@ const watched = computed(() => state.value?.apps.map(a => a.name).join(', ') ?? 
       />
     </template>
     <span class="text-toned">{{ tt('Show the agent a workflow once; it drafts a skill from it for you to review. Pick the apps to record: nothing else is seen.') }}</span>
-    <UiLoader v-if="loading" />
+    <UiLoader
+      v-if="loading"
+      variant="inline"
+    />
     <p
       v-else-if="unavailable"
       role="alert"

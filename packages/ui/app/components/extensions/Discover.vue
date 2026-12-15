@@ -222,7 +222,7 @@ async function loadMore(cursor: string, key: string) {
     </p>
     <UiLoader
       v-if="loading"
-      class="text-muted"
+      variant="inline"
     />
   </div>
 </template>

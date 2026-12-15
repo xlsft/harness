@@ -304,9 +304,10 @@ await methods.initialize()
             v-if="openRuns === s.id"
             class="flex flex-col pr-3 pb-2.5 pl-[52px]"
           >
-            <span
+            <UiLoader
               v-if="state.loading"
-            ><UiLoader /></span>
+              variant="inline"
+            />
             <UiEmpty
               v-else-if="!runs.length"
               class="py-1"
