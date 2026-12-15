@@ -99,28 +99,26 @@ const outsideWithoutPrompt = toggle('outsideWithoutPrompt')
     >
       {{ status.reason }}
     </p>
-    <div class="set-row">
-      <div class="set-label">
-        <span>{{ tt('Run commands in the sandbox') }}</span>
+    <UiSettingsRow
+      :label="tt('Run commands in the sandbox')"
+    >
+      <template #description>
         <span class="set-desc">
           <template v-if="required">{{ tt('Required by your administrator.') }}</template>
           <template v-else>{{ tt('Applies from the next command. Commands the model asks to run outside it go to you, every time.') }}</template>
         </span>
-      </div>
+      </template>
       <UiToggle
         v-model="enabled"
         :label="tt('Run commands in the sandbox')"
         :disabled="!loaded || unavailable || required"
       />
-    </div>
-    <div class="set-row">
-      <label
-        class="set-label"
-        for="sandbox-write-paths"
-      >
-        <span>{{ tt('More write paths') }}</span>
-        <span class="set-desc">{{ tt('One per line, absolute or starting with ~/. Protected paths (.git/hooks, shell startup files, ~/.ssh, harness settings) stay closed whatever this says.') }}</span>
-      </label>
+    </UiSettingsRow>
+    <UiSettingsRow
+      for="sandbox-write-paths"
+      :label="tt('More write paths')"
+      :description="tt('One per line, absolute or starting with ~/. Protected paths (.git/hooks, shell startup files, ~/.ssh, harness settings) stay closed whatever this says.')"
+    >
       <textarea
         id="sandbox-write-paths"
         v-model="paths"
@@ -130,15 +128,12 @@ const outsideWithoutPrompt = toggle('outsideWithoutPrompt')
         :disabled="!loaded || unavailable"
         @change="save({ allowedWritePaths: lines(paths) })"
       />
-    </div>
-    <div class="set-row">
-      <label
-        class="set-label"
-        for="sandbox-hosts"
-      >
-        <span>{{ tt('More allowed hosts') }}</span>
-        <span class="set-desc">{{ tt('One per line: example.com, *.example.com, either with :port. Always allowed: {0}.', [status?.builtinHosts.join(', ')]) }}</span>
-      </label>
+    </UiSettingsRow>
+    <UiSettingsRow
+      for="sandbox-hosts"
+      :label="tt('More allowed hosts')"
+      :description="tt('One per line: example.com, *.example.com, either with :port. Always allowed: {0}.', [status?.builtinHosts.join(', ')])"
+    >
       <textarea
         id="sandbox-hosts"
         v-model="hosts"
@@ -148,42 +143,41 @@ const outsideWithoutPrompt = toggle('outsideWithoutPrompt')
         :disabled="!loaded || unavailable"
         @change="save({ allowedHosts: lines(hosts) })"
       />
-    </div>
-    <div class="set-row">
-      <div class="set-label">
-        <span>{{ tt('Allow localhost') }}</span>
-        <span class="set-desc">{{ tt('Commands may listen on local ports and reach what listens on this machine, which tests with a local server need. It also reaches every other local service. Preview servers always can.') }}</span>
-      </div>
+    </UiSettingsRow>
+    <UiSettingsRow
+      :label="tt('Allow localhost')"
+      :description="tt('Commands may listen on local ports and reach what listens on this machine, which tests with a local server need. It also reaches every other local service. Preview servers always can.')"
+    >
       <UiToggle
         v-model="allowLocalhost"
         :label="tt('Allow localhost')"
         :disabled="!loaded || unavailable"
       />
-    </div>
-    <div class="set-row">
-      <div class="set-label">
-        <span>{{ tt('Skip prompts for sandboxed commands') }}</span>
-        <span class="set-desc">{{ tt('A command that would ask for permission runs in the sandbox without asking. Deny and ask rules still apply.') }}</span>
-      </div>
+    </UiSettingsRow>
+    <UiSettingsRow
+      :label="tt('Skip prompts for sandboxed commands')"
+      :description="tt('A command that would ask for permission runs in the sandbox without asking. Deny and ask rules still apply.')"
+    >
       <UiToggle
         v-model="autoAllowBash"
         :label="tt('Skip prompts for sandboxed commands')"
         :disabled="!loaded || unavailable"
       />
-    </div>
-    <div class="set-row">
-      <div class="set-label">
-        <span>{{ tt('Run outside the sandbox without a special prompt') }}</span>
+    </UiSettingsRow>
+    <UiSettingsRow
+      :label="tt('Run outside the sandbox without a special prompt')"
+    >
+      <template #description>
         <span class="set-desc">
           <template v-if="status?.outsideRefusedByPolicy">{{ tt('Your administrator does not allow running outside the sandbox.') }}</template>
           <template v-else>{{ tt('A command the model asks to run outside it gets the normal permission check, which bypass mode passes, instead of always asking you.') }}</template>
         </span>
-      </div>
+      </template>
       <UiToggle
         v-model="outsideWithoutPrompt"
         :label="tt('Run outside the sandbox without a special prompt')"
         :disabled="!loaded || unavailable || status?.outsideRefusedByPolicy"
       />
-    </div>
+    </UiSettingsRow>
   </section>
 </template>

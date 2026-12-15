@@ -162,13 +162,10 @@ const input = 'h-8 w-[180px] border border-accented bg-default px-2 text-[12.5px
     </form>
 
     <template v-else-if="status">
-      <div class="set-row">
-        <div class="set-label">
-          <span>{{ status.enabled ? tt('On') : tt('Off') }}</span>
-          <span class="set-desc">
-            {{ status.enabled ? `${status.recoveryCodesLeft} recovery ${status.recoveryCodesLeft === 1 ? 'code' : 'codes'} left.` : tt('Only your password protects this account.') }}
-          </span>
-        </div>
+      <UiSettingsRow
+        :label="status.enabled ? tt('On') : tt('Off')"
+        :description="status.enabled ? `${status.recoveryCodesLeft} recovery ${status.recoveryCodesLeft === 1 ? 'code' : 'codes'} left.` : tt('Only your password protects this account.')"
+      >
         <div class="flex gap-2">
           <UiButton
             v-if="!status.enabled"
@@ -194,7 +191,7 @@ const input = 'h-8 w-[180px] border border-accented bg-default px-2 text-[12.5px
             </UiButton>
           </template>
         </div>
-      </div>
+      </UiSettingsRow>
       <form
         v-if="manage"
         class="mt-2 flex items-center gap-2"

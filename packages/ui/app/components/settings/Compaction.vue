@@ -105,11 +105,10 @@ async function saveDefer(v: boolean) {
     >
       {{ error }}
     </p>
-    <div class="set-row">
-      <div class="set-label">
-        <span>{{ tt('Auto-compact threshold') }}</span>
-        <span class="set-desc">{{ tt('Automatically compact at this share of the model\'s context window. Applies to sessions opened from then on, including their subagents.') }}</span>
-      </div>
+    <UiSettingsRow
+      :label="tt('Auto-compact threshold')"
+      :description="tt('Automatically compact at this share of the model\'s context window. Applies to sessions opened from then on, including their subagents.')"
+    >
       <div class="w-[200px]">
         <UiSelect
           v-model="autoCompactValue"
@@ -118,32 +117,32 @@ async function saveDefer(v: boolean) {
           :disabled="!loaded"
         />
       </div>
-    </div>
-    <div class="set-row">
-      <div class="set-label">
-        <span>{{ tt('Compact idle sessions') }}</span>
-        <span class="set-desc">{{ tt('After 30 minutes without activity, sessions above half their context window are compacted in the background.') }}</span>
-      </div>
+    </UiSettingsRow>
+    <UiSettingsRow
+      :label="tt('Compact idle sessions')"
+      :description="tt('After 30 minutes without activity, sessions above half their context window are compacted in the background.')"
+    >
       <UiToggle
         v-model="value"
         :label="tt('Compact idle sessions')"
         :disabled="!loaded"
       />
-    </div>
-    <div class="set-row">
-      <div class="set-label">
-        <span>{{ tt('Load rarely used tools on demand') }}</span>
+    </UiSettingsRow>
+    <UiSettingsRow
+      :label="tt('Load rarely used tools on demand')"
+    >
+      <template #description>
         <span class="set-desc">{{ tt('Browser, computer use, pull request, schedule and other specialised tools are listed by name only, and the agent loads one when it needs it. Every request is smaller and cheaper; the first use of such a tool takes one more step. Applies to new sessions.') }}</span>
         <span
           v-if="deferForced !== null"
           class="set-desc"
         >{{ tt('Set by your administrator') }}</span>
-      </div>
+      </template>
       <UiToggle
         v-model="deferValue"
         :label="tt('Load rarely used tools on demand')"
         :disabled="!loaded || deferForced !== null"
       />
-    </div>
+    </UiSettingsRow>
   </section>
 </template>

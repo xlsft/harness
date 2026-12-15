@@ -209,14 +209,12 @@ async function add() {
       {{ error }}
     </p>
     <template v-if="view">
-      <div
+      <UiSettingsRow
         v-if="!serverOnly"
-        class="set-row"
+        variant="wide"
+        :label="tt('Your image model')"
+        :description="tt('On all your devices. Server default follows what the administrator chose.')"
       >
-        <div class="set-label min-w-0 flex-1">
-          <span>{{ tt('Your image model') }}</span>
-          <span class="set-desc">{{ tt('On all your devices. Server default follows what the administrator chose.') }}</span>
-        </div>
         <div class="w-[300px] shrink-0 max-sm:w-full">
           <UiSelect
             :model-value="mine"
@@ -226,16 +224,14 @@ async function add() {
             @update:model-value="setMine(String($event ?? ''))"
           />
         </div>
-      </div>
+      </UiSettingsRow>
 
-      <div
+      <UiSettingsRow
         v-if="!serverOnly && !localOff"
-        class="set-row"
+        variant="wide"
+        :label="tt('On this device')"
+        :description="tt('A local OpenAI-compatible server with an images endpoint. Kept on this device only; it wins over your image model here.')"
       >
-        <div class="set-label min-w-0 flex-1">
-          <span>{{ tt('On this device') }}</span>
-          <span class="set-desc">{{ tt('A local OpenAI-compatible server with an images endpoint. Kept on this device only; it wins over your image model here.') }}</span>
-        </div>
         <div class="flex w-[300px] shrink-0 flex-col gap-2 max-sm:w-full">
           <UiSelect
             v-model="deviceProvider"
@@ -273,13 +269,13 @@ async function add() {
             class="set-desc"
           >{{ tt('In use here: {0}', [store.deviceSettings.imageModel]) }}</span>
         </div>
-      </div>
+      </UiSettingsRow>
 
-      <div class="set-row">
-        <div class="set-label min-w-0 flex-1">
-          <span>{{ tt('Server default') }}</span>
-          <span class="set-desc">{{ view.canManage ? tt('For everyone who has not picked a model and may use this one.') : tt('Chosen by the administrator.') }}</span>
-        </div>
+      <UiSettingsRow
+        variant="wide"
+        :label="tt('Server default')"
+        :description="view.canManage ? tt('For everyone who has not picked a model and may use this one.') : tt('Chosen by the administrator.')"
+      >
         <div
           v-if="view.canManage"
           class="w-[300px] shrink-0 max-sm:w-full"
@@ -297,7 +293,7 @@ async function add() {
           class="text-[12.5px]"
           :class="defaultName ? 'text-strong' : 'text-muted'"
         >{{ defaultName || tt('None') }}</span>
-      </div>
+      </UiSettingsRow>
 
       <h3 class="m-0 mt-6 text-[13px] font-semibold text-strong">
         {{ tt('Image models') }}

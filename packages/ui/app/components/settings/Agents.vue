@@ -66,14 +66,11 @@ async function save() {
     >
       {{ error }}
     </p>
-    <div class="set-row">
-      <label
-        class="set-label"
-        for="subagent-max-depth"
-      >
-        <span>{{ tt('Nesting depth') }}</span>
-        <span class="set-desc">{{ tt('How many levels of agents a session may start, from 1 to 5. At 2, its agents may start agents of their own, and those may not.') }}</span>
-      </label>
+    <UiSettingsRow
+      for="subagent-max-depth"
+      :label="tt('Nesting depth')"
+      :description="tt('How many levels of agents a session may start, from 1 to 5. At 2, its agents may start agents of their own, and those may not.')"
+    >
       <input
         id="subagent-max-depth"
         v-model.number="depth"
@@ -85,15 +82,12 @@ async function save() {
         :disabled="!loaded"
         @change="save"
       >
-    </div>
-    <div class="set-row">
-      <label
-        class="set-label"
-        for="subagent-max-running"
-      >
-        <span>{{ tt('Agents running at once') }}</span>
-        <span class="set-desc">{{ tt('How many agents of a session work at the same time, from 1 to 32. The others wait for a free slot.') }}</span>
-      </label>
+    </UiSettingsRow>
+    <UiSettingsRow
+      for="subagent-max-running"
+      :label="tt('Agents running at once')"
+      :description="tt('How many agents of a session work at the same time, from 1 to 32. The others wait for a free slot.')"
+    >
       <input
         id="subagent-max-running"
         v-model.number="running"
@@ -105,15 +99,12 @@ async function save() {
         :disabled="!loaded"
         @change="save"
       >
-    </div>
-    <div class="set-row">
-      <label
-        class="set-label"
-        for="workflow-max-agents"
-      >
-        <span>{{ tt('Agents per workflow') }}</span>
-        <span class="set-desc">{{ tt('The most agents one run of a workflow may call, from 1 to 200. Past it, the script gets an error.') }}</span>
-      </label>
+    </UiSettingsRow>
+    <UiSettingsRow
+      for="workflow-max-agents"
+      :label="tt('Agents per workflow')"
+      :description="tt('The most agents one run of a workflow may call, from 1 to 200. Past it, the script gets an error.')"
+    >
       <input
         id="workflow-max-agents"
         v-model.number="perWorkflow"
@@ -125,15 +116,12 @@ async function save() {
         :disabled="!loaded"
         @change="save"
       >
-    </div>
-    <div class="set-row">
-      <label
-        class="set-label"
-        for="best-of-n-parallel"
-      >
-        <span>{{ tt('Attempts working at once') }}</span>
-        <span class="set-desc">{{ tt('Best of N: how many attempts of a group work at the same time, from 1 to 5. The others wait.') }}</span>
-      </label>
+    </UiSettingsRow>
+    <UiSettingsRow
+      for="best-of-n-parallel"
+      :label="tt('Attempts working at once')"
+      :description="tt('Best of N: how many attempts of a group work at the same time, from 1 to 5. The others wait.')"
+    >
       <input
         id="best-of-n-parallel"
         v-model.number="attemptsAtOnce"
@@ -145,15 +133,12 @@ async function save() {
         :disabled="!loaded"
         @change="save"
       >
-    </div>
-    <div class="set-row">
-      <label
-        class="set-label"
-        for="best-of-n-budget"
-      >
-        <span>{{ tt('Budget per attempt') }}</span>
-        <span class="set-desc">{{ tt('Best of N: what one attempt may spend, in USD; 0 for no limit of your own. An attempt that reaches it stops.') }}</span>
-      </label>
+    </UiSettingsRow>
+    <UiSettingsRow
+      for="best-of-n-budget"
+      :label="tt('Budget per attempt')"
+      :description="tt('Best of N: what one attempt may spend, in USD; 0 for no limit of your own. An attempt that reaches it stops.')"
+    >
       <input
         id="best-of-n-budget"
         v-model.number="attemptBudget"
@@ -165,6 +150,6 @@ async function save() {
         :disabled="!loaded"
         @change="save"
       >
-    </div>
+    </UiSettingsRow>
   </section>
 </template>

@@ -286,25 +286,22 @@ const input = 'h-8 w-full border border-accented bg-default px-2.5 text-[12.5px]
       {{ tt('Remove picture') }}
     </UiButton>
   </div>
-  <div class="set-row">
-    <div class="set-label">
-      <span>{{ tt('Signs in with') }}</span>
-      <span class="set-desc">{{ managedBy ? `${managedBy} manages your name and password.` : profile?.source === 'scim' ? tt('Provisioned by your organization. You sign in through SSO.') : tt('A password stored on this server.') }}</span>
-    </div>
+  <UiSettingsRow
+    :label="tt('Signs in with')"
+    :description="managedBy ? `${managedBy} manages your name and password.` : profile?.source === 'scim' ? tt('Provisioned by your organization. You sign in through SSO.') : tt('A password stored on this server.')"
+  >
     <span class="text-[12.5px] text-strong">{{ signInLabel }}</span>
-  </div>
-  <div class="set-row">
-    <div class="set-label">
-      <span>{{ tt('Member since') }}</span>
-    </div>
+  </UiSettingsRow>
+  <UiSettingsRow
+    :label="tt('Member since')"
+  >
     <span class="text-[12.5px] text-strong">{{ date(profile?.createdAt ?? '') }}</span>
-  </div>
-  <div class="set-row">
-    <div class="set-label">
-      <span>{{ tt('Last sign-in') }}</span>
-    </div>
+  </UiSettingsRow>
+  <UiSettingsRow
+    :label="tt('Last sign-in')"
+  >
     <span class="text-[12.5px] text-strong">{{ ago(profile?.lastSignInAt ?? '') }}</span>
-  </div>
+  </UiSettingsRow>
 
   <SettingsMfa v-if="profile" />
 
@@ -411,14 +408,12 @@ const input = 'h-8 w-full border border-accented bg-default px-2.5 text-[12.5px]
     </button>
   </div>
 
-  <div
+  <UiSettingsRow
     v-if="desktop"
-    class="set-row mt-8"
+    class="mt-8"
+    :label="tt('Sign out of this computer')"
+    :description="tt('Stops the agent here and forgets its credentials.')"
   >
-    <div class="set-label">
-      <span>{{ tt('Sign out of this computer') }}</span>
-      <span class="set-desc">{{ tt('Stops the agent here and forgets its credentials.') }}</span>
-    </div>
     <button
       type="button"
       :class="danger"
@@ -426,5 +421,5 @@ const input = 'h-8 w-full border border-accented bg-default px-2.5 text-[12.5px]
     >
       {{ tt('Sign out') }}
     </button>
-  </div>
+  </UiSettingsRow>
 </template>

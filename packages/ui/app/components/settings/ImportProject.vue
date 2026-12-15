@@ -165,16 +165,16 @@ async function run() {
           {{ i.note }}
         </p>
       </div>
-      <div class="set-row mt-4">
-        <div class="set-label">
-          <span>{{ tt('Replace what differs') }}</span>
-          <span class="set-desc">{{ tt('An earlier import, or a file already in .harness. Off, those stay as they are.') }}</span>
-        </div>
+      <UiSettingsRow
+        class="mt-4"
+        :label="tt('Replace what differs')"
+        :description="tt('An earlier import, or a file already in .harness. Off, those stay as they are.')"
+      >
         <UiToggle
           v-model="force"
           :label="tt('Replace what differs')"
         />
-      </div>
+      </UiSettingsRow>
       <UiButton
         variant="primary"
         size="sm"

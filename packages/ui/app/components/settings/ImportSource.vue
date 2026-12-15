@@ -334,33 +334,31 @@ const summary = computed(() => {
         </div>
       </section>
 
-      <div class="set-row">
-        <div class="set-label">
-          <span>{{ tt('Overwrite existing') }}</span>
-          <span class="set-desc">{{ tt('Replace what is already there with the same name. Off, it stays as it is.') }}</span>
-        </div>
+      <UiSettingsRow
+        :label="tt('Overwrite existing')"
+        :description="tt('Replace what is already there with the same name. Off, it stays as it is.')"
+      >
         <UiToggle
           v-model="force"
           :label="tt('Overwrite existing')"
         />
-      </div>
-      <div
+      </UiSettingsRow>
+      <UiSettingsRow
         v-if="anySecrets"
-        class="set-row"
+        :label="tt('Include secrets')"
       >
-        <div class="set-label">
-          <span>{{ tt('Include secrets') }}</span>
+        <template #description>
           <span
             class="set-desc"
             :class="secrets ? 'text-error' : ''"
           >{{ tt('Brings values that look like API keys or tokens. Off leaves them empty, to fill in later.') }}</span>
-        </div>
+        </template>
         <UiToggle
           v-model="secrets"
           :label="tt('Include secrets')"
           :disabled="!secretsChosen"
         />
-      </div>
+      </UiSettingsRow>
       <div class="set-row items-center">
         <span class="text-[12.5px] text-muted">{{ ids.length ? tt('{0} chosen', [ids.length]) : tt('Nothing chosen yet') }}</span>
         <UiButton

@@ -61,18 +61,17 @@ async function save() {
     <p class="set-sub">
       {{ tt('Saved to your account on the server, so it applies on every machine.') }}
     </p>
-    <div class="set-row">
-      <div class="set-label">
-        <span>{{ tt('Commit attribution') }}</span>
-        <span class="set-desc">{{ tt('End agent commits with Co-Authored-By: <model display name> via xlsft\'s harness <dev@xlsft.com>. Off keeps only the repository\'s own attribution policy.') }}</span>
-      </div>
+    <UiSettingsRow
+      :label="tt('Commit attribution')"
+      :description="tt('End agent commits with Co-Authored-By: <model display name> via xlsft\'s harness <dev@xlsft.com>. Off keeps only the repository\'s own attribution policy.')"
+    >
       <UiToggle
         :model-value="contribution"
         :disabled="!loaded"
         :aria-label="tt('Commit attribution')"
         @update:model-value="saveContribution"
       />
-    </div>
+    </UiSettingsRow>
   </section>
 
   <section
@@ -92,14 +91,11 @@ async function save() {
     >
       {{ error }}
     </p>
-    <div class="set-row">
-      <label
-        class="set-label"
-        for="pr-wakes-per-hour"
-      >
-        <span>{{ tt('Auto-fix wakes per hour') }}</span>
-        <span class="set-desc">{{ tt('How many times per hour a watched pull request may wake a session, from 1 to 240. What is over the limit waits.') }}</span>
-      </label>
+    <UiSettingsRow
+      for="pr-wakes-per-hour"
+      :label="tt('Auto-fix wakes per hour')"
+      :description="tt('How many times per hour a watched pull request may wake a session, from 1 to 240. What is over the limit waits.')"
+    >
       <input
         id="pr-wakes-per-hour"
         v-model.number="draft"
@@ -111,6 +107,6 @@ async function save() {
         :disabled="!loaded"
         @change="save"
       >
-    </div>
+    </UiSettingsRow>
   </section>
 </template>

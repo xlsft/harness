@@ -106,17 +106,16 @@ function statusClass(h: ConfiguredHookVM) {
     >
       {{ error }}
     </p>
-    <div class="set-row">
-      <div class="set-label">
-        <span>{{ tt('Run hooks') }}</span>
-        <span class="set-desc">{{ tt('Saved to your account, so it applies on every machine, and to running sessions from their next hook. Hooks in an organization policy keep running.') }}</span>
-      </div>
+    <UiSettingsRow
+      :label="tt('Run hooks')"
+      :description="tt('Saved to your account, so it applies on every machine, and to running sessions from their next hook. Hooks in an organization policy keep running.')"
+    >
       <UiToggle
         v-model="value"
         :label="tt('Run hooks')"
         :disabled="!loaded"
       />
-    </div>
+    </UiSettingsRow>
     <h3 class="mt-5 mb-1 text-[12.5px] text-strong">
       {{ tt('Configured') }}
     </h3>

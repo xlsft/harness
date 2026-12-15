@@ -209,26 +209,24 @@ const notifications = computed({
         <p class="set-sub">
           {{ tt('What the new-session screen starts with. Changing a chip there updates these too.') }}
         </p>
-        <div class="set-row">
-          <div class="set-label">
-            <span>{{ tt('Worktree') }}</span>
-            <span class="set-desc">{{ tt('Each new session works on its own copy of the repository, on a new branch, so your folder stays as it is. (It uses a git worktree.)') }}</span>
-          </div>
+        <UiSettingsRow
+          :label="tt('Worktree')"
+          :description="tt('Each new session works on its own copy of the repository, on a new branch, so your folder stays as it is. (It uses a git worktree.)')"
+        >
           <UiToggle
             v-model="worktree"
             :label="tt('Worktree by default')"
           />
-        </div>
-        <div class="set-row">
-          <div class="set-label">
-            <span>{{ tt('Notifications') }}</span>
-            <span class="set-desc">{{ tt('Tell this device when a session finishes or needs you. Not synced.') }}</span>
-          </div>
+        </UiSettingsRow>
+        <UiSettingsRow
+          :label="tt('Notifications')"
+          :description="tt('Tell this device when a session finishes or needs you. Not synced.')"
+        >
           <UiToggle
             v-model="notifications"
             :label="tt('Notifications')"
           />
-        </div>
+        </UiSettingsRow>
         <SettingsCompaction />
         <SettingsLanguageServers />
         <SettingsEditorIntegration />

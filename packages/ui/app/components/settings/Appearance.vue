@@ -103,11 +103,10 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
   <p class="set-sub">
     {{ tt('How the app looks in this browser.') }}
   </p>
-  <div class="set-row">
-    <div class="set-label">
-      <span>{{ tt('Mode') }}</span>
-      <span class="set-desc">{{ tt('Light, dark, or the same as the system.') }}</span>
-    </div>
+  <UiSettingsRow
+    :label="tt('Mode')"
+    :description="tt('Light, dark, or the same as the system.')"
+  >
     <div class="w-[200px]">
       <UiSelect
         v-model="mode"
@@ -115,7 +114,7 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
         :aria-label="tt('Appearance mode')"
       />
     </div>
-  </div>
+  </UiSettingsRow>
   <div
     v-for="k in KINDS"
     :key="k.kind"
@@ -171,11 +170,10 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
       </button>
     </div>
   </div>
-  <div class="set-row">
-    <div class="set-label">
-      <span>{{ tt('Text size') }}</span>
-      <span class="set-desc">{{ tt('The interface\'s text; everything else scales with it.') }}</span>
-    </div>
+  <UiSettingsRow
+    :label="tt('Text size')"
+    :description="tt('The interface\'s text; everything else scales with it.')"
+  >
     <div class="w-[200px]">
       <UiSelect
         v-model="uiSize"
@@ -183,12 +181,11 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
         :aria-label="tt('Text size')"
       />
     </div>
-  </div>
-  <div class="set-row">
-    <div class="set-label">
-      <span>{{ tt('Math font') }}</span>
-      <span class="set-desc">{{ tt('Formulas. The theme picks one; choose another to override it for this browser.') }}</span>
-    </div>
+  </UiSettingsRow>
+  <UiSettingsRow
+    :label="tt('Math font')"
+    :description="tt('Formulas. The theme picks one; choose another to override it for this browser.')"
+  >
     <div class="w-[200px]">
       <UiSelect
         v-model="mathFont"
@@ -196,7 +193,7 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
         :aria-label="tt('Math font')"
       />
     </div>
-  </div>
+  </UiSettingsRow>
 
   <h2 class="set-h mt-8">
     {{ tt('Accessibility') }}
@@ -204,31 +201,27 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
   <p class="set-sub">
     {{ tt('The color-blind themes are in the theme lists above.') }}
   </p>
-  <div class="set-row">
-    <div class="set-label">
-      <span>{{ tt('Screen reader mode') }}</span>
-      <span class="set-desc">{{ tt('Says when the agent starts, finishes or needs you, and reads its answers; takes away motion and decoration. For this browser.') }}</span>
-    </div>
+  <UiSettingsRow
+    :label="tt('Screen reader mode')"
+    :description="tt('Says when the agent starts, finishes or needs you, and reads its answers; takes away motion and decoration. For this browser.')"
+  >
     <UiToggle
       :model-value="screenReader.enabled.value"
       :label="tt('Screen reader mode')"
       @update:model-value="screenReader.set($event)"
     />
-  </div>
-  <div
+  </UiSettingsRow>
+  <UiSettingsRow
     v-if="locales.length > 1"
-    class="set-row"
+    :label="tt('Language')"
   >
-    <div class="set-label">
-      <span>{{ tt('Language') }}</span>
-    </div>
     <UiSelect
       :model-value="currentLocale()"
       :options="locales"
       :aria-label="tt('Language')"
       @update:model-value="pickLocale"
     />
-  </div>
+  </UiSettingsRow>
 
   <h2 class="set-h mt-8">
     {{ tt('Code') }}
@@ -250,11 +243,10 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
       />
     </div>
   </div>
-  <div class="set-row">
-    <div class="set-label">
-      <span>{{ tt('Code font') }}</span>
-      <span class="set-desc">{{ tt('A monospace font installed on this computer; empty: the theme\'s.') }}</span>
-    </div>
+  <UiSettingsRow
+    :label="tt('Code font')"
+    :description="tt('A monospace font installed on this computer; empty: the theme\'s.')"
+  >
     <input
       v-model.lazy="codeFont"
       placeholder="e.g. JetBrains Mono"
@@ -265,12 +257,11 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
       maxlength="120"
       class="h-8 w-[200px] border border-accented bg-default px-2.5 text-[12.5px] text-strong outline-none placeholder:text-muted focus:border-accent"
     >
-  </div>
-  <div class="set-row">
-    <div class="set-label">
-      <span>{{ tt('Terminal font') }}</span>
-      <span class="set-desc">{{ tt('Any installed font; empty: the theme\'s Nerd Font, with icons for prompts and tools.') }}</span>
-    </div>
+  </UiSettingsRow>
+  <UiSettingsRow
+    :label="tt('Terminal font')"
+    :description="tt('Any installed font; empty: the theme\'s Nerd Font, with icons for prompts and tools.')"
+  >
     <input
       v-model.lazy="terminalFont"
       :placeholder="themeTerminalFont"
@@ -281,12 +272,11 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
       maxlength="120"
       class="h-8 w-[200px] border border-accented bg-default px-2.5 text-[12.5px] text-strong outline-none placeholder:text-muted focus:border-accent"
     >
-  </div>
-  <div class="set-row">
-    <div class="set-label">
-      <span>{{ tt('Code font size') }}</span>
-      <span class="set-desc">{{ tt('Code and the terminal; independent of the text size.') }}</span>
-    </div>
+  </UiSettingsRow>
+  <UiSettingsRow
+    :label="tt('Code font size')"
+    :description="tt('Code and the terminal; independent of the text size.')"
+  >
     <div class="w-[200px]">
       <UiSelect
         v-model="codeSize"
@@ -294,5 +284,5 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
         :aria-label="tt('Code font size')"
       />
     </div>
-  </div>
+  </UiSettingsRow>
 </template>

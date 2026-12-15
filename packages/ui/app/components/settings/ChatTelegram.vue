@@ -71,14 +71,15 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
       {{ error }}
     </p>
     <template v-if="app">
-      <div class="set-row">
-        <span class="set-label">
-          <span>{{ tt('Telegram') }}</span>
+      <UiSettingsRow
+        :label="tt('Telegram')"
+      >
+        <template #description>
           <span class="set-desc">
             <template v-if="app.configured">{{ tt('Connected to @{0} by {1}; last update {2}', [app.teamName, activeLabel, app.lastEventAt ? new Date(app.lastEventAt).toLocaleString() : tt('none yet')]) }}</template>
             <template v-else>{{ tt('Not connected. Create a bot with @BotFather and paste its token. People link their chat with a code from Settings > Remote, and only private chats are served.') }}</template>
           </span>
-        </span>
+        </template>
         <UiButton
           v-if="app.configured"
           size="sm"
@@ -87,7 +88,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
         >
           {{ tt('Remove') }}
         </UiButton>
-      </div>
+      </UiSettingsRow>
       <p
         v-if="app.lastError"
         class="m-0 text-[12px] text-bad"
@@ -95,12 +96,10 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
         {{ app.lastError }}
       </p>
       <template v-if="app.configured && app.activeDelivery === 'webhook'">
-        <div class="set-row">
-          <span class="set-label">
-            <span>{{ tt('Webhook') }}</span>
-            <span class="set-desc">{{ tt('Set on Telegram by this server, with a secret token it checks on every update.') }}</span>
-          </span>
-        </div>
+        <UiSettingsRow
+          :label="tt('Webhook')"
+          :description="tt('Set on Telegram by this server, with a secret token it checks on every update.')"
+        />
         <code class="mb-3 block break-all border border-line px-2 py-1 text-[12px] text-strong">{{ app.requestUrl }}</code>
       </template>
 

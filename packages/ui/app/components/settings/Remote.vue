@@ -192,20 +192,17 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
       {{ error }}
     </p>
 
-    <div class="set-row">
-      <span class="set-label">
-        <span>{{ tt('Allow remote starts') }}</span>
-        <span class="set-desc">
-          {{ policyOff ? tt('Your organization\'s policy turned remote starts off.') : tt('This machine only: the setting stays here and is never synced. Sessions start in one of its recent folders.') }}
-        </span>
-      </span>
+    <UiSettingsRow
+      :label="tt('Allow remote starts')"
+      :description="policyOff ? tt('Your organization\'s policy turned remote starts off.') : tt('This machine only: the setting stays here and is never synced. Sessions start in one of its recent folders.')"
+    >
       <UiToggle
         :model-value="allow && !policyOff"
         :disabled="policyOff"
         :label="tt('Allow remote starts')"
         @update:model-value="setAllow"
       />
-    </div>
+    </UiSettingsRow>
 
     <h3 class="mt-6 mb-1 text-[13px] font-semibold text-strong">
       {{ tt('Chat apps') }}

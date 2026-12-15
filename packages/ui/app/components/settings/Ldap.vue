@@ -118,22 +118,20 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
         :disabled="!writable"
         class="m-0 flex flex-col border-0 p-0"
       >
-        <div class="set-row">
-          <div class="set-label">
-            <span>{{ tt('LDAP sign-in') }}</span>
-            <span class="set-desc">{{ tt('Off: only local accounts sign in.') }}</span>
-          </div>
+        <UiSettingsRow
+          :label="tt('LDAP sign-in')"
+          :description="tt('Off: only local accounts sign in.')"
+        >
           <UiToggle
             v-model="s.enabled"
             :label="tt('Enable LDAP sign-in')"
           />
-        </div>
+        </UiSettingsRow>
 
-        <div class="set-row">
-          <div class="set-label">
-            <span>{{ tt('Servers') }}</span>
-            <span class="set-desc">{{ tt('ldap:// or ldaps:// URLs, one per line, tried in order.') }}</span>
-          </div>
+        <UiSettingsRow
+          :label="tt('Servers')"
+          :description="tt('ldap:// or ldaps:// URLs, one per line, tried in order.')"
+        >
           <textarea
             v-model="urls"
             :aria-label="tt('LDAP server URLs')"
@@ -141,22 +139,20 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
             spellcheck="false"
             :class="area"
           />
-        </div>
-        <div class="set-row">
-          <div class="set-label">
-            <span>{{ tt('StartTLS') }}</span>
-            <span class="set-desc">{{ tt('Upgrade ldap:// connections to TLS.') }}</span>
-          </div>
+        </UiSettingsRow>
+        <UiSettingsRow
+          :label="tt('StartTLS')"
+          :description="tt('Upgrade ldap:// connections to TLS.')"
+        >
           <UiToggle
             v-model="s.startTls"
             :label="tt('Use StartTLS')"
           />
-        </div>
-        <div class="set-row">
-          <div class="set-label">
-            <span>{{ tt('CA certificate') }}</span>
-            <span class="set-desc">{{ tt('PEM, for a private CA. Empty: the system roots.') }}</span>
-          </div>
+        </UiSettingsRow>
+        <UiSettingsRow
+          :label="tt('CA certificate')"
+          :description="tt('PEM, for a private CA. Empty: the system roots.')"
+        >
           <textarea
             v-model="s.caCert"
             :aria-label="tt('CA certificate')"
@@ -164,17 +160,16 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
             spellcheck="false"
             :class="area"
           />
-        </div>
-        <div class="set-row">
-          <div class="set-label">
-            <span>{{ tt('Skip certificate check') }}</span>
-            <span class="set-desc">{{ tt('Accepts any server certificate.') }}</span>
-          </div>
+        </UiSettingsRow>
+        <UiSettingsRow
+          :label="tt('Skip certificate check')"
+          :description="tt('Accepts any server certificate.')"
+        >
           <UiToggle
             v-model="s.skipVerify"
             :label="tt('Skip certificate verification')"
           />
-        </div>
+        </UiSettingsRow>
         <p
           v-if="s.skipVerify"
           role="alert"
@@ -183,11 +178,10 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
           {{ tt('Insecure: anyone between this server and the directory can read passwords. Use it only to test, then add the CA certificate instead.') }}
         </p>
 
-        <div class="set-row">
-          <div class="set-label">
-            <span>{{ tt('Search account') }}</span>
-            <span class="set-desc">{{ tt('Bind DN to search users with. Empty: anonymous search.') }}</span>
-          </div>
+        <UiSettingsRow
+          :label="tt('Search account')"
+          :description="tt('Bind DN to search users with. Empty: anonymous search.')"
+        >
           <div class="flex flex-col gap-2">
             <input
               v-model="s.bindDn"
@@ -214,12 +208,11 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
               >{{ tt('Remove the stored password') }}
             </label>
           </div>
-        </div>
-        <div class="set-row">
-          <div class="set-label">
-            <span>{{ tt('User search') }}</span>
-            <span class="set-desc">{{ tt('Base DN and filter; {0} is the login, escaped.', ['{' + '{username}' + '}']) }}</span>
-          </div>
+        </UiSettingsRow>
+        <UiSettingsRow
+          :label="tt('User search')"
+          :description="tt('Base DN and filter; {0} is the login, escaped.', ['{' + '{username}' + '}'])"
+        >
           <div class="flex flex-col gap-2">
             <input
               v-model="s.userBaseDn"
@@ -237,12 +230,11 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
               class="font-mono"
             >
           </div>
-        </div>
-        <div class="set-row">
-          <div class="set-label">
-            <span>{{ tt('Attributes') }}</span>
-            <span class="set-desc">{{ tt('Username, email and display name (AD: sAMAccountName, mail, displayName).') }}</span>
-          </div>
+        </UiSettingsRow>
+        <UiSettingsRow
+          :label="tt('Attributes')"
+          :description="tt('Username, email and display name (AD: sAMAccountName, mail, displayName).')"
+        >
           <div class="flex w-[300px] gap-2 max-sm:w-full">
             <input
               v-model="s.usernameAttribute"
@@ -269,12 +261,11 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
               class="w-0 min-w-0 flex-1"
             >
           </div>
-        </div>
-        <div class="set-row">
-          <div class="set-label">
-            <span>{{ tt('Groups') }}</span>
-            <span class="set-desc">{{ tt('Allowed: only its members sign in. Admins: its members become admins, everyone else users.') }}</span>
-          </div>
+        </UiSettingsRow>
+        <UiSettingsRow
+          :label="tt('Groups')"
+          :description="tt('Allowed: only its members sign in. Admins: its members become admins, everyone else users.')"
+        >
           <div class="flex flex-col gap-2">
             <input
               v-model="s.allowedGroupDn"
@@ -291,33 +282,30 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
               :class="input"
             >
           </div>
-        </div>
-        <div class="set-row">
-          <div class="set-label">
-            <span>{{ tt('Group to role rules') }}</span>
-            <span class="set-desc">{{ tt('Group DN to role, re-checked at every sign-in; the admin group goes first. First match wins, no match is a plain user. Empty: roles are managed in Users.') }}</span>
-          </div>
+        </UiSettingsRow>
+        <UiSettingsRow
+          :label="tt('Group to role rules')"
+          :description="tt('Group DN to role, re-checked at every sign-in; the admin group goes first. First match wins, no match is a plain user. Empty: roles are managed in Users.')"
+        >
           <SettingsRoleMappings
             v-model="s.roleMappings"
             placeholder="cn=auditors,ou=groups,dc=example,dc=com"
             class="max-w-[420px]"
           />
-        </div>
-        <div class="set-row">
-          <div class="set-label">
-            <span>{{ tt('Create accounts') }}</span>
-            <span class="set-desc">{{ tt('On first sign-in. Off: add directory users under Users first.') }}</span>
-          </div>
+        </UiSettingsRow>
+        <UiSettingsRow
+          :label="tt('Create accounts')"
+          :description="tt('On first sign-in. Off: add directory users under Users first.')"
+        >
           <UiToggle
             v-model="s.autoCreateUsers"
             :label="tt('Create accounts on first sign-in')"
           />
-        </div>
-        <div class="set-row">
-          <div class="set-label">
-            <span>{{ tt('Local accounts') }}</span>
-            <span class="set-desc">{{ tt('Who may still sign in with a local password.') }}</span>
-          </div>
+        </UiSettingsRow>
+        <UiSettingsRow
+          :label="tt('Local accounts')"
+          :description="tt('Who may still sign in with a local password.')"
+        >
           <div class="flex flex-col gap-2">
             <UiSelect
               v-model="s.localLogin"
@@ -333,13 +321,12 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
               :class="area"
             />
           </div>
-        </div>
+        </UiSettingsRow>
 
-        <div class="set-row">
-          <div class="set-label">
-            <span>{{ tt('Test') }}</span>
-            <span class="set-desc">{{ tt('Uses the form as it is, before saving.') }}</span>
-          </div>
+        <UiSettingsRow
+          :label="tt('Test')"
+          :description="tt('Uses the form as it is, before saving.')"
+        >
           <div class="flex w-[300px] flex-col gap-2 max-sm:w-full">
             <UiButton
               size="sm"
@@ -393,7 +380,7 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
               </template>
             </div>
           </div>
-        </div>
+        </UiSettingsRow>
 
         <div class="flex items-center justify-end gap-3 pt-3">
           <span

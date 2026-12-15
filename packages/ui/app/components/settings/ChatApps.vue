@@ -84,14 +84,15 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
     </p>
 
     <template v-if="app">
-      <div class="set-row">
-        <span class="set-label">
-          <span>{{ tt('Slack') }}</span>
+      <UiSettingsRow
+        :label="tt('Slack')"
+      >
+        <template #description>
           <span class="set-desc">
             <template v-if="app.configured">{{ tt('Connected to {0} ({1}); last event {2}', [app.teamName || app.teamId, app.teamId, app.lastEventAt ? new Date(app.lastEventAt).toLocaleString() : tt('none yet')]) }}</template>
             <template v-else>{{ tt('Not connected') }}</template>
           </span>
-        </span>
+        </template>
         <UiButton
           v-if="app.configured"
           size="sm"
@@ -100,19 +101,17 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
         >
           {{ tt('Remove') }}
         </UiButton>
-      </div>
+      </UiSettingsRow>
       <p
         v-if="app.lastError"
         class="m-0 text-[12px] text-bad"
       >
         {{ app.lastError }}
       </p>
-      <div class="set-row">
-        <span class="set-label">
-          <span>{{ tt('Request URL') }}</span>
-          <span class="set-desc">{{ tt('Use it for Event Subscriptions (app_mention, message.im, message.channels) and Interactivity. Scopes: app_mentions:read, chat:write, im:history, channels:history, users:read, users:read.email.') }}</span>
-        </span>
-      </div>
+      <UiSettingsRow
+        :label="tt('Request URL')"
+        :description="tt('Use it for Event Subscriptions (app_mention, message.im, message.channels) and Interactivity. Scopes: app_mentions:read, chat:write, im:history, channels:history, users:read, users:read.email.')"
+      />
       <code class="mb-3 block break-all border border-line px-2 py-1 text-[12px] text-strong">{{ app.requestUrl }}</code>
 
       <form

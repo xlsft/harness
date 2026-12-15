@@ -89,15 +89,13 @@ async function set(key: keyof ModelSlots, id: string) {
       {{ error }}
     </p>
     <template v-if="loaded">
-      <div
+      <UiSettingsRow
         v-for="row in ROWS"
         :key="row.key"
-        class="set-row"
+        variant="wide"
+        :label="row.label"
+        :description="row.desc"
       >
-        <div class="set-label min-w-0 flex-1">
-          <span>{{ row.label }}</span>
-          <span class="set-desc">{{ row.desc }}</span>
-        </div>
         <div
           v-if="editable"
           class="w-[300px] shrink-0 max-sm:w-full"
@@ -115,7 +113,7 @@ async function set(key: keyof ModelSlots, id: string) {
           class="text-[12.5px]"
           :class="slots[row.key] ? 'text-strong' : 'text-muted'"
         >{{ label(slots[row.key], row.key) }}</span>
-      </div>
+      </UiSettingsRow>
     </template>
   </section>
 </template>

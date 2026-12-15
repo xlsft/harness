@@ -64,21 +64,18 @@ const rows: { key: Keys, label: string, desc: string }[] = [
     >
       {{ error }}
     </p>
-    <div
+    <UiSettingsRow
       v-for="row in rows"
       :key="row.key"
-      class="set-row"
+      :label="row.label"
+      :description="row.desc"
     >
-      <div class="set-label">
-        <span>{{ row.label }}</span>
-        <span class="set-desc">{{ row.desc }}</span>
-      </div>
       <UiToggle
         :model-value="state[row.key]"
         :label="row.label"
         :disabled="!loaded"
         @update:model-value="(v: boolean) => save(row.key, v)"
       />
-    </div>
+    </UiSettingsRow>
   </section>
 </template>

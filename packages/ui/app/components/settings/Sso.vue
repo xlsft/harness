@@ -482,22 +482,20 @@ onMounted(() => roles.load())
       <h3 class="mt-4 mb-1 text-[12.5px] font-semibold text-strong">
         {{ tt('Require SSO') }}
       </h3>
-      <div class="set-row">
-        <div class="set-label">
-          <span>{{ tt('Only through an identity provider') }}</span>
-          <span class="set-desc">{{ tt('Local passwords and LDAP are refused, except for the logins below, which keep working when the provider is down.') }}</span>
-        </div>
+      <UiSettingsRow
+        :label="tt('Only through an identity provider')"
+        :description="tt('Local passwords and LDAP are refused, except for the logins below, which keep working when the provider is down.')"
+      >
         <UiToggle
           v-model="settings.requireSso"
           :disabled="!writable"
           :label="tt('Require SSO')"
         />
-      </div>
-      <div class="set-row">
-        <div class="set-label">
-          <span>{{ tt('Break-glass logins') }}</span>
-          <span class="set-desc">{{ tt('Usernames or emails, one per line.') }}</span>
-        </div>
+      </UiSettingsRow>
+      <UiSettingsRow
+        :label="tt('Break-glass logins')"
+        :description="tt('Usernames or emails, one per line.')"
+      >
         <textarea
           v-model="breakGlass"
           :aria-label="tt('Break-glass logins')"
@@ -506,7 +504,7 @@ onMounted(() => roles.load())
           :class="area"
           class="max-w-[280px]"
         />
-      </div>
+      </UiSettingsRow>
       <div
         v-if="writable"
         class="mb-4 flex justify-end"
@@ -525,22 +523,20 @@ onMounted(() => roles.load())
       <p class="set-sub">
         {{ tt('People set up an authenticator in Settings, Account. Requiring it asks everyone covered to enroll at their next sign-in, and their connected devices stop working until they did. Turn it on for your own account first.') }}
       </p>
-      <div class="set-row">
-        <div class="set-label">
-          <span>{{ tt('Require a second factor') }}</span>
-        </div>
+      <UiSettingsRow
+        :label="tt('Require a second factor')"
+      >
         <UiToggle
           :model-value="mfaPolicy.required"
           :disabled="!writable"
           :label="tt('Require a second factor')"
           @update:model-value="saveMfa({ required: $event })"
         />
-      </div>
-      <div class="set-row">
-        <div class="set-label">
-          <span>{{ tt('For these roles') }}</span>
-          <span class="set-desc">{{ tt('None ticked: everyone.') }}</span>
-        </div>
+      </UiSettingsRow>
+      <UiSettingsRow
+        :label="tt('For these roles')"
+        :description="tt('None ticked: everyone.')"
+      >
         <div class="flex gap-3 text-[12px] text-toned">
           <label
             v-for="r in ROLES"
@@ -555,19 +551,18 @@ onMounted(() => roles.load())
             >{{ roles.label(r) }}
           </label>
         </div>
-      </div>
-      <div class="set-row">
-        <div class="set-label">
-          <span>{{ tt('Trust the identity provider') }}</span>
-          <span class="set-desc">{{ tt('People signing in through SSO are not asked again.') }}</span>
-        </div>
+      </UiSettingsRow>
+      <UiSettingsRow
+        :label="tt('Trust the identity provider')"
+        :description="tt('People signing in through SSO are not asked again.')"
+      >
         <UiToggle
           :model-value="mfaPolicy.exemptSso"
           :disabled="!writable"
           :label="tt('Do not ask people signing in through SSO')"
           @update:model-value="saveMfa({ exemptSso: $event })"
         />
-      </div>
+      </UiSettingsRow>
     </template>
   </div>
 </template>

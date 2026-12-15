@@ -159,21 +159,19 @@ const desktop = isDesktop()
     >
       {{ error }}
     </p>
-    <div class="set-row">
-      <div class="set-label">
-        <span>{{ tt('Allow computer use on this device') }}</span>
-      </div>
+    <UiSettingsRow
+      :label="tt('Allow computer use on this device')"
+    >
       <UiToggle
         v-model="enabled"
         :label="tt('Allow computer use on this device')"
         :disabled="!status || !status.supported || saving"
       />
-    </div>
-    <div class="set-row">
-      <div class="set-label">
-        <span>{{ tt('Security profile') }}</span>
-        <span class="set-desc">{{ PROFILE_NOTES[active] }}</span>
-      </div>
+    </UiSettingsRow>
+    <UiSettingsRow
+      :label="tt('Security profile')"
+      :description="PROFILE_NOTES[active]"
+    >
       <div class="w-40 shrink-0">
         <UiSelect
           v-model="profileChoice"
@@ -182,20 +180,17 @@ const desktop = isDesktop()
           :disabled="!status || saving"
         />
       </div>
-    </div>
+    </UiSettingsRow>
 
     <template v-if="editing">
       <h3 class="set-h mt-5 text-[13px]">
         {{ tt('What the agent may do in each kind of app') }}
       </h3>
-      <div
+      <UiSettingsRow
         v-for="k in KINDS"
         :key="k.key"
-        class="set-row"
+        :label="k.label"
       >
-        <div class="set-label">
-          <span>{{ k.label }}</span>
-        </div>
         <div class="w-40 shrink-0">
           <UiSelect
             :model-value="custom![k.key]"
@@ -205,20 +200,17 @@ const desktop = isDesktop()
             @update:model-value="saveCustom({ [k.key]: $event as ComputerTierName })"
           />
         </div>
-      </div>
+      </UiSettingsRow>
 
       <h3 class="set-h mt-5 text-[13px]">
         {{ tt('Single apps') }}
       </h3>
-      <div
+      <UiSettingsRow
         v-for="a in custom!.apps"
         :key="a.id"
-        class="set-row"
+        :label="appName(a.id)"
+        :description="a.id"
       >
-        <div class="set-label">
-          <span>{{ appName(a.id) }}</span>
-          <span class="set-desc">{{ a.id }}</span>
-        </div>
         <div class="flex shrink-0 items-center gap-2">
           <div class="w-40">
             <UiSelect
@@ -236,7 +228,7 @@ const desktop = isDesktop()
             {{ tt('Remove') }}
           </UiButton>
         </div>
-      </div>
+      </UiSettingsRow>
       <div class="mt-2 w-64">
         <UiSelect
           v-model="addApp"
@@ -253,22 +245,21 @@ const desktop = isDesktop()
       <p class="set-sub">
         {{ tt('Not controllable unless you lift them here, one by one. You still approve each in a session. Harness itself stays blocked, so the agent can never reach its own access card or Stop.') }}
       </p>
-      <div
+      <UiSettingsRow
         v-for="e in status!.blockEntries"
         :key="e.id"
-        class="set-row"
+        :label="e.label"
       >
-        <div class="set-label">
-          <span>{{ e.label }}</span>
+        <template #description>
           <span class="set-desc text-warn">{{ e.warning }}</span>
-        </div>
+        </template>
         <UiToggle
           :model-value="custom!.lifted.includes(e.id)"
           :label="tt('Lift the block on {0}', [e.label])"
           :disabled="saving"
           @update:model-value="toggleLifted(e.id, $event)"
         />
-      </div>
+      </UiSettingsRow>
 
       <h3 class="set-h mt-5 text-[13px]">
         {{ tt('Rules') }}
@@ -276,22 +267,21 @@ const desktop = isDesktop()
       <p class="set-sub">
         {{ tt('All off by default.') }}
       </p>
-      <div
+      <UiSettingsRow
         v-for="s in SWITCHES"
         :key="s.key"
-        class="set-row"
+        :label="s.label"
       >
-        <div class="set-label">
-          <span>{{ s.label }}</span>
+        <template #description>
           <span class="set-desc text-warn">{{ s.warning }}</span>
-        </div>
+        </template>
         <UiToggle
           :model-value="custom![s.key]"
           :label="s.label"
           :disabled="saving"
           @update:model-value="saveCustom({ [s.key]: $event })"
         />
-      </div>
+      </UiSettingsRow>
     </template>
 
     <p

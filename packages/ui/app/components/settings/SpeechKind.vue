@@ -172,11 +172,10 @@ async function clearKey(p: SpeechProviderView) {
       {{ stt ? tt('Turns what you say into a message in the composer.') : tt('Reads answers aloud from the speaker button under them.') }}
     </p>
 
-    <div class="set-row">
-      <div class="set-label">
-        <span>{{ tt('All devices') }}</span>
-        <span class="set-desc">{{ settings.syncedAvailable ? tt('One of the server\'s providers, the same on every device.') : tt('Needs a connection to the server.') }}</span>
-      </div>
+    <UiSettingsRow
+      :label="tt('All devices')"
+      :description="settings.syncedAvailable ? tt('One of the server\'s providers, the same on every device.') : tt('Needs a connection to the server.')"
+    >
       <div class="w-[240px] shrink-0 max-sm:w-full">
         <UiSelect
           :model-value="synced.providerId"
@@ -186,12 +185,11 @@ async function clearKey(p: SpeechProviderView) {
           @update:model-value="pick('synced', $event)"
         />
       </div>
-    </div>
-    <div class="set-row">
-      <div class="set-label">
-        <span>{{ tt('This device') }}</span>
-        <span class="set-desc">{{ tt('Runs on this computer and wins over the choice for all devices here. Never synced.') }}</span>
-      </div>
+    </UiSettingsRow>
+    <UiSettingsRow
+      :label="tt('This device')"
+      :description="tt('Runs on this computer and wins over the choice for all devices here. Never synced.')"
+    >
       <div class="w-[240px] shrink-0 max-sm:w-full">
         <UiSelect
           :model-value="device.providerId"
@@ -200,17 +198,14 @@ async function clearKey(p: SpeechProviderView) {
           @update:model-value="pick('device', $event)"
         />
       </div>
-    </div>
+    </UiSettingsRow>
 
     <template v-if="provider">
-      <div
+      <UiSettingsRow
         v-if="provider.models.length"
-        class="set-row"
+        :label="tt('Model')"
+        :description="tt('Of {0}.', [provider.name])"
       >
-        <div class="set-label">
-          <span>{{ tt('Model') }}</span>
-          <span class="set-desc">{{ tt('Of {0}.', [provider.name]) }}</span>
-        </div>
         <div class="w-[240px] shrink-0 max-sm:w-full">
           <UiSelect
             :model-value="effective.model"
@@ -219,15 +214,12 @@ async function clearKey(p: SpeechProviderView) {
             @update:model-value="patch(owner, { model: $event })"
           />
         </div>
-      </div>
-      <div
+      </UiSettingsRow>
+      <UiSettingsRow
         v-if="stt && provider.supportsLanguage"
-        class="set-row"
+        :label="tt('Language')"
+        :description="tt('A hint for recognition; Detect works it out from the audio.')"
       >
-        <div class="set-label">
-          <span>{{ tt('Language') }}</span>
-          <span class="set-desc">{{ tt('A hint for recognition; Detect works it out from the audio.') }}</span>
-        </div>
         <div class="w-[240px] shrink-0 max-sm:w-full">
           <UiSelect
             :model-value="effective.language"
@@ -236,15 +228,12 @@ async function clearKey(p: SpeechProviderView) {
             @update:model-value="patch(owner, { language: $event })"
           />
         </div>
-      </div>
+      </UiSettingsRow>
       <template v-if="!stt">
-        <div
+        <UiSettingsRow
           v-if="voices.length > 1"
-          class="set-row"
+          :label="tt('Voice')"
         >
-          <div class="set-label">
-            <span>{{ tt('Voice') }}</span>
-          </div>
           <div class="w-[240px] shrink-0 max-sm:w-full">
             <UiSelect
               :model-value="effective.voice"
@@ -253,11 +242,10 @@ async function clearKey(p: SpeechProviderView) {
               @update:model-value="patch(owner, { voice: $event })"
             />
           </div>
-        </div>
-        <div class="set-row">
-          <div class="set-label">
-            <span>{{ tt('Speed') }}</span>
-          </div>
+        </UiSettingsRow>
+        <UiSettingsRow
+          :label="tt('Speed')"
+        >
           <div class="flex w-[240px] shrink-0 items-center gap-2 max-sm:w-full">
             <div class="min-w-0 flex-1">
               <UiSelect
@@ -279,23 +267,20 @@ async function clearKey(p: SpeechProviderView) {
               />{{ previewing ? tt('Stop') : tt('Preview') }}
             </UiButton>
           </div>
-        </div>
+        </UiSettingsRow>
       </template>
     </template>
 
-    <div
+    <UiSettingsRow
       v-if="!stt"
-      class="set-row"
+      :label="tt('Read answers automatically')"
+      :description="tt('Each new answer is read aloud when it finishes. This device only.')"
     >
-      <div class="set-label">
-        <span>{{ tt('Read answers automatically') }}</span>
-        <span class="set-desc">{{ tt('Each new answer is read aloud when it finishes. This device only.') }}</span>
-      </div>
       <UiToggle
         v-model="autoRead"
         :label="tt('Read answers automatically')"
       />
-    </div>
+    </UiSettingsRow>
 
     <div class="mt-3 overflow-hidden border border-default">
       <div
