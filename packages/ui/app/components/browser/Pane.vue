@@ -386,15 +386,27 @@ const workspaceTabs = computed(() => tabs.value.map(item => ({
       </UiTabs>
     </template>
     <template #actions>
-      <UiIconButton
-        :size="30"
-        icon="more"
+      <UiMenu
+        v-model:open="menuOpen"
         :label="tt('Browser settings')"
-        white
-        :pressed="menuOpen"
-        data-menu-anchor
-        @click="menuOpen = !menuOpen"
-      />
+      >
+        <UiMenuItem
+          :disabled="!tab?.url"
+          @click="copyUrl"
+        >
+          {{ tt('Copy page address') }}
+        </UiMenuItem>
+        <UiMenuItem @click="clearData">
+          {{ tt('Clear browsing data') }}
+        </UiMenuItem>
+        <div class="my-1 h-px bg-line-strong" />
+        <UiMenuItem
+          danger
+          @click="stopBrowser"
+        >
+          {{ tt('Stop browser') }}
+        </UiMenuItem>
+      </UiMenu>
     </template>
 
     <div class="flex h-[44px] shrink-0 items-center gap-1 border-b border-line px-2">
@@ -649,30 +661,5 @@ const workspaceTabs = computed(() => tabs.value.map(item => ({
         <UiMark :width="28" />
       </div>
     </div>
-
-    <PaneMenu v-model:open="menuOpen">
-      <div
-        role="menu"
-        :aria-label="tt('Browser settings')"
-        class="absolute top-[46px] right-10 z-30 menu-panel w-[220px]"
-      >
-        <UiMenuItem
-          :disabled="!tab?.url"
-          @click="copyUrl"
-        >
-          {{ tt('Copy page address') }}
-        </UiMenuItem>
-        <UiMenuItem @click="clearData">
-          {{ tt('Clear browsing data') }}
-        </UiMenuItem>
-        <div class="my-1 h-px bg-line-strong" />
-        <UiMenuItem
-          danger
-          @click="stopBrowser"
-        >
-          {{ tt('Stop browser') }}
-        </UiMenuItem>
-      </div>
-    </PaneMenu>
   </UiPanel>
 </template>

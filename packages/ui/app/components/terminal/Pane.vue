@@ -193,15 +193,65 @@ const workspaceTabs = computed(() => tabs.value.map(item => ({
       </UiTabs>
     </template>
     <template #actions>
-      <UiIconButton
-        :size="30"
-        icon="more"
+      <UiMenu
+        v-model:open="menuOpen"
         :label="tt('Terminal settings')"
-        white
-        :pressed="menuOpen"
-        data-menu-anchor
-        @click="menuOpen = !menuOpen"
-      />
+      >
+        <UiMenuItem
+          :highlight="cursorMenu"
+          :value="cursorStyle"
+          :aria-expanded="cursorMenu"
+          sub
+          @click="cursorMenu = !cursorMenu"
+        >
+          {{ tt('Cursor style') }}
+        </UiMenuItem>
+        <div
+          v-if="cursorMenu"
+          role="group"
+          :aria-label="tt('Cursor style')"
+          class="pl-3"
+        >
+          <UiMenuItem
+            v-for="s in CURSOR_STYLES"
+            :key="s"
+            role="menuitemradio"
+            gap="gap-0"
+            :checked="cursorStyle === s"
+            :active="cursorStyle === s"
+            @click="cursorStyle = s; menuOpen = false"
+          >
+            {{ s }}
+          </UiMenuItem>
+        </div>
+        <UiMenuItem
+          role="menuitemcheckbox"
+          :checked="blink"
+          @click="blink = !blink"
+        >
+          {{ tt('Blink cursor') }}
+        </UiMenuItem>
+        <div class="my-1 h-px bg-line-strong" />
+        <UiMenuItem
+          :disabled="!tab"
+          @click="clearCurrent"
+        >
+          {{ tt('Clear') }}
+        </UiMenuItem>
+        <UiMenuItem
+          :disabled="!tab"
+          @click="tab && copy(tab.info.cwd); menuOpen = false"
+        >
+          {{ tt('Copy working directory') }}
+        </UiMenuItem>
+        <UiMenuItem
+          danger
+          :disabled="!tab"
+          @click="killCurrent"
+        >
+          {{ tt('Kill process') }}
+        </UiMenuItem>
+      </UiMenu>
     </template>
 
     <p
@@ -256,72 +306,5 @@ const workspaceTabs = computed(() => tabs.value.map(item => ({
         {{ tt('Restart') }}
       </button>
     </div>
-
-    <PaneMenu v-model:open="menuOpen">
-      <div
-        v-if="cursorMenu"
-        role="menu"
-        :aria-label="tt('Cursor style')"
-        class="absolute top-[46px] right-[262px] z-30 menu-panel w-[170px]"
-      >
-        <UiMenuItem
-          v-for="s in CURSOR_STYLES"
-          :key="s"
-          role="menuitemradio"
-          gap="gap-0"
-          :checked="cursorStyle === s"
-          :active="cursorStyle === s"
-          @click="cursorStyle = s; menuOpen = false"
-        >
-          {{ s }}
-        </UiMenuItem>
-      </div>
-      <div
-        role="menu"
-        :aria-label="tt('Terminal settings')"
-        class="absolute top-[46px] right-10 z-30 menu-panel w-[220px]"
-      >
-        <UiMenuItem
-          :highlight="cursorMenu"
-          :value="cursorStyle"
-          sub
-          @click="cursorMenu = !cursorMenu"
-          @mouseenter="cursorMenu = true"
-        >
-          {{ tt('Cursor style') }}
-        </UiMenuItem>
-        <UiMenuItem
-          role="menuitemcheckbox"
-          :checked="blink"
-          @click="blink = !blink"
-          @mouseenter="cursorMenu = false"
-        >
-          {{ tt('Blink cursor') }}
-        </UiMenuItem>
-        <div class="my-1 h-px bg-line-strong" />
-        <UiMenuItem
-          :disabled="!tab"
-          @click="clearCurrent"
-          @mouseenter="cursorMenu = false"
-        >
-          {{ tt('Clear') }}
-        </UiMenuItem>
-        <UiMenuItem
-          :disabled="!tab"
-          @click="tab && copy(tab.info.cwd); menuOpen = false"
-          @mouseenter="cursorMenu = false"
-        >
-          {{ tt('Copy working directory') }}
-        </UiMenuItem>
-        <UiMenuItem
-          danger
-          :disabled="!tab"
-          @click="killCurrent"
-          @mouseenter="cursorMenu = false"
-        >
-          {{ tt('Kill process') }}
-        </UiMenuItem>
-      </div>
-    </PaneMenu>
   </UiPanel>
 </template>

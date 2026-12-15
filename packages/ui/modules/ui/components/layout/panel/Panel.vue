@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { useTemplateRef } from 'vue'
-
 /** Only the host decides which workspace commands the current panel supports. */
 export interface PanelControls {
   close: () => void
@@ -16,14 +14,10 @@ defineProps<{
 }>()
 
 const emit = defineEmits<{ add: [] }>()
-const root = useTemplateRef<HTMLElement>('root')
-
-defineExpose({ bounds: () => root.value?.getBoundingClientRect() })
 </script>
 
 <template>
   <section
-    ref="root"
     :aria-label="label"
     class="relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-default"
   >

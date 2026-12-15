@@ -140,14 +140,8 @@ const menuOpen = computed({
     if (!v) menuRow.value = null
   }
 })
-const section = useTemplateRef<{ bounds: () => DOMRect | undefined }>('section')
-
 function openMenu(target: { path: string, dir: boolean, git: GitStatus, name: string }, at: { x: number, y: number }) {
-  const box = section.value?.bounds()
-  const w = 220
-  const x = box ? Math.min(at.x - box.left, box.width - w - 4) : at.x
-  const y = box ? at.y - box.top : at.y
-  menuAt.value = { x: Math.max(4, x), y }
+  menuAt.value = at
   menuRow.value = target
 }
 
@@ -226,7 +220,6 @@ const workspaceTabs = computed(() => vs.value.tabs.map(item => ({
 
 <template>
   <UiPanel
-    ref="section"
     :label="tt('Files')"
     :controls="controls"
     :close-label="tt('Close files')"
@@ -266,15 +259,51 @@ const workspaceTabs = computed(() => vs.value.tabs.map(item => ({
         :aria-pressed="settings.tree"
         @click="settings.tree = !settings.tree"
       />
-      <UiIconButton
-        :size="30"
-        icon="more"
+      <UiMenu
+        v-model:open="settingsOpen"
         :label="tt('Files settings')"
-        white
-        :pressed="settingsOpen"
-        data-menu-anchor
-        @click="settingsOpen = !settingsOpen"
-      />
+      >
+        <UiMenuItem
+          role="menuitemcheckbox"
+          :checked="settings.tree"
+          reserve
+          @click="settings.tree = !settings.tree"
+        >
+          {{ tt('Show file tree') }}
+        </UiMenuItem>
+        <UiMenuItem
+          role="menuitemcheckbox"
+          :checked="settings.showIgnored"
+          reserve
+          @click="settings.showIgnored = !settings.showIgnored"
+        >
+          {{ tt('Show ignored files') }}
+        </UiMenuItem>
+        <div class="my-1 h-px bg-line-strong" />
+        <UiMenuItem
+          role="menuitemcheckbox"
+          :checked="settings.wrap"
+          reserve
+          @click="settings.wrap = !settings.wrap"
+        >
+          {{ tt('Word wrap') }}
+        </UiMenuItem>
+        <div class="my-1 h-px bg-line-strong" />
+        <div class="px-[11px] pt-1 pb-0.5 text-[11px] text-muted">
+          {{ tt('Tab size') }}
+        </div>
+        <UiMenuItem
+          v-for="n in TAB_SIZES"
+          :key="n"
+          role="menuitemradio"
+          :checked="settings.tabSize === n"
+          :active="settings.tabSize === n"
+          reserve
+          @click="settings.tabSize = n"
+        >
+          {{ n }}
+        </UiMenuItem>
+      </UiMenu>
     </template>
 
     <div
@@ -331,7 +360,6 @@ const workspaceTabs = computed(() => vs.value.tabs.map(item => ({
             type="button"
             :aria-label="tt('File actions')"
             :title="tt('Actions')"
-            data-menu-anchor
             class="flex size-[26px] items-center justify-center text-muted hover:text-strong"
             @click="onTabMenu(vs.selected, $event)"
           >
@@ -482,76 +510,25 @@ const workspaceTabs = computed(() => vs.value.tabs.map(item => ({
       </div>
     </div>
 
-    <PaneMenu v-model:open="menuOpen">
-      <div
-        v-if="menuAt"
-        role="menu"
-        :aria-label="tt('Actions for {0}', [menuRow?.name])"
-        class="absolute z-30 menu-panel w-[220px]"
-        :style="{ left: `${menuAt.x}px`, top: `${menuAt.y}px` }"
+    <UiMenu
+      v-if="menuAt"
+      v-model:open="menuOpen"
+      :label="tt('Actions for {0}', [menuRow?.name])"
+      :point="menuAt"
+      align="start"
+    >
+      <template
+        v-for="a in actions"
+        :key="a.label"
       >
-        <template
-          v-for="a in actions"
-          :key="a.label"
-        >
-          <div
-            v-if="a.sep && a !== actions[0]"
-            class="my-1 h-px bg-line-strong"
-          />
-          <UiMenuItem @click="runAction(a)">
-            {{ a.label }}
-          </UiMenuItem>
-        </template>
-      </div>
-    </PaneMenu>
-
-    <PaneMenu v-model:open="settingsOpen">
-      <div
-        role="menu"
-        :aria-label="tt('Files settings')"
-        class="absolute top-[46px] right-[74px] z-30 menu-panel w-[230px]"
-      >
-        <UiMenuItem
-          role="menuitemcheckbox"
-          :checked="settings.tree"
-          reserve
-          @click="settings.tree = !settings.tree"
-        >
-          {{ tt('Show file tree') }}
+        <div
+          v-if="a.sep && a !== actions[0]"
+          class="my-1 h-px bg-line-strong"
+        />
+        <UiMenuItem @click="runAction(a)">
+          {{ a.label }}
         </UiMenuItem>
-        <UiMenuItem
-          role="menuitemcheckbox"
-          :checked="settings.showIgnored"
-          reserve
-          @click="settings.showIgnored = !settings.showIgnored"
-        >
-          {{ tt('Show ignored files') }}
-        </UiMenuItem>
-        <div class="my-1 h-px bg-line-strong" />
-        <UiMenuItem
-          role="menuitemcheckbox"
-          :checked="settings.wrap"
-          reserve
-          @click="settings.wrap = !settings.wrap"
-        >
-          {{ tt('Word wrap') }}
-        </UiMenuItem>
-        <div class="my-1 h-px bg-line-strong" />
-        <div class="px-[11px] pt-1 pb-0.5 text-[11px] text-muted">
-          {{ tt('Tab size') }}
-        </div>
-        <UiMenuItem
-          v-for="n in TAB_SIZES"
-          :key="n"
-          role="menuitemradio"
-          :checked="settings.tabSize === n"
-          :active="settings.tabSize === n"
-          reserve
-          @click="settings.tabSize = n"
-        >
-          {{ n }}
-        </UiMenuItem>
-      </div>
-    </PaneMenu>
+      </template>
+    </UiMenu>
   </UiPanel>
 </template>
