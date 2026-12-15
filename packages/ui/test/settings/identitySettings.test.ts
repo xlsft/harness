@@ -108,3 +108,33 @@ it('opens the SSO editor after loading the provider list and policy together', a
   await wrapper.findAll('button').find(button => button.text() === 'Add OIDC provider')!.trigger('click')
   expect(wrapper.find('form[aria-label="OIDC provider"]').exists()).toBe(true)
 })
+
+it('preserves a rejected sign-in requirement draft and its error until a successful retry', async () => {
+  const getSsoSettings = vi.fn(async () => ({ requireSso: false, breakGlassLogins: ['old'] }))
+  const setSsoSettings = vi.fn().mockRejectedValueOnce(new Error('[invalid_argument] Invalid recovery login'))
+  const { global } = setup({
+    listSso: async () => [],
+    getSsoSettings,
+    setSsoSettings,
+    getMfaPolicy: async () => ({ required: false, roles: [], exemptSso: false })
+  })
+  const wrapper = mount(Sso, { global })
+  await flushPromises()
+  const logins = wrapper.get('textarea[aria-label="Break-glass logins"]')
+  await logins.setValue('new\nnew')
+  const save = wrapper.findAll('button').find(button => button.text() === 'Save')!
+  await save.trigger('click')
+  await flushPromises()
+  expect(wrapper.text()).toContain('Invalid recovery login')
+  expect(logins.element).toMatchObject({ value: 'new\nnew' })
+  expect(getSsoSettings).toHaveBeenCalledOnce()
+  const settings = { requireSso: false, breakGlassLogins: ['new'] }
+  setSsoSettings.mockResolvedValueOnce(settings)
+  getSsoSettings.mockResolvedValueOnce(settings)
+  await save.trigger('click')
+  await flushPromises()
+  expect(setSsoSettings).toHaveBeenLastCalledWith(settings)
+  expect(getSsoSettings).toHaveBeenCalledTimes(2)
+  expect(logins.element).toMatchObject({ value: 'new' })
+  expect(wrapper.text()).not.toContain('Invalid recovery login')
+})

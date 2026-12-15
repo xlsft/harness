@@ -9,3 +9,5 @@
 ## Section lifetime
 
 [useIdentitySettings](../../../../../../packages/ui/app/composables/settings/useIdentitySettings.ts) starts the role lookup and section read, resolves write permission and routes notices through a single settings action. Each form has an independent submission lock. LDAP checks share their own lock. [Mappings](../../../../../../packages/ui/app/components/settings/identity/Mappings.vue) uses the section's role options. [Provisioning](../../../../../../packages/ui/app/components/settings/identity/Provisioning.vue) ignores repeated token submissions. Run `pnpm exec vitest run test/settings/identitySettings.test.ts`.
+
+SSO requirement changes keep the entered recovery logins until the server accepts the request. A failed request leaves the notice and draft visible. Only a successful submission refreshes the saved policy. The MFA controls retain their separate update path.

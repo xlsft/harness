@@ -77,13 +77,11 @@ async function remove(p: SsoProviderView) {
   }
 }
 
-async function saveSettings() {
-  await run(async () => {
-    settings.value = await enterpriseStore.setSsoSettings({ requireSso: settings.value.requireSso, breakGlassLogins: lines(breakGlass.value) })
-    breakGlass.value = settings.value.breakGlassLogins.join('\n')
-  })
-  await run(load)
-}
+const { submit: saveSettings, pending: savingSettings } = useSubmission(async () => {
+  settings.value = await enterpriseStore.setSsoSettings({ requireSso: settings.value.requireSso, breakGlassLogins: lines(breakGlass.value) })
+  breakGlass.value = settings.value.breakGlassLogins.join('\n')
+  await load()
+})
 
 async function saveMfa(patch: Partial<MfaPolicy>) {
   const before = mfaPolicy.value
@@ -448,6 +446,7 @@ const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
       >
         <UiButton
           size="sm"
+          :disabled="savingSettings"
           @click="saveSettings"
         >
           {{ tt('Save') }}
