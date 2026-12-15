@@ -37,7 +37,9 @@ The [retry timer](../../../../../packages/ui/modules/rpc/runtime/socket.retry.ts
 
 ## Local preview ownership
 
-[FileViewer](../../../../../packages/ui/app/components/files/FileViewer.vue), [Sent](../../../../../packages/ui/app/components/files/Sent.vue) and [ProseImg](../../../../../packages/ui/app/components/prose/ProseImg.vue) give [createFilePreview](../../../../../packages/ui/app/lib/files/preview.ts) the current watcher's cleanup callback. Replacing the file, displaying SVG source or disposing the viewer releases its object URL. Late reads cannot allocate another URL. [Sent files](../../../../../packages/ui/app/composables/files/useSentFiles.ts) pin the renderer MIME for PDF and SVG. Markdown shares bytes through the store but each mounted image owns its own URL. Remote and caller-supplied URLs stay untouched. Run `pnpm exec vitest run test/filePreview.test.ts test/sentPreview.test.ts test/proseImg.test.ts`.
+[FileViewer](../../../../../packages/ui/app/components/files/FileViewer.vue), [useSentFilePreview](../../../../../packages/ui/app/composables/files/useSentFilePreview.ts) and [ProseImg](../../../../../packages/ui/app/components/prose/ProseImg.vue) give [createFilePreview](../../../../../packages/ui/app/lib/files/preview.ts) the current watcher's cleanup callback. Replacing the file, displaying SVG source or disposing the viewer releases its object URL. Late reads cannot allocate another URL. [Sent files](../../../../../packages/ui/app/composables/files/useSentFiles.ts) pin the renderer MIME for PDF and SVG. Markdown shares bytes through the store but each mounted image owns its own URL. Remote and caller-supplied URLs stay untouched.
+
+[Sent](../../../../../packages/ui/app/components/files/Sent.vue) keeps HTML in a scripts-only sandbox. Its preview controller binds every read to the session and file, decodes Markdown and prepares a separate HTML document per selection. Changing sessions releases the previous URL even when the same file object is selected. See [preview tests](../../../../../packages/ui/test/sentPreview.test.ts).
 
 ## Suppressing repeated requests
 

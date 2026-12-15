@@ -14,7 +14,8 @@ afterEach(() => {
 function setup() {
   const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview')
   const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-  const open = ref({ s: { kind: 'pdf', name: 'report.pdf', mime: 'text/html' } })
+  const file = { kind: 'pdf', name: 'report.pdf', mime: 'text/html' }
+  const open = ref({ s: file, other: file })
   const bytes = new Uint8Array([1, 2])
   const load = vi.fn(async () => ({ bytes, changed: false }))
   const useSentFiles = () => ({ open, load })
@@ -26,7 +27,7 @@ function setup() {
       stubs: { UiPanel: { template: '<section><slot /></section>' }, UiIconButton: true, UiButton: true, MarkdownBlock: true }
     }
   })
-  return { wrapper, create, revoke, open }
+  return { wrapper, create, revoke, open, load }
 }
 
 it('does not allocate a preview when the file arrives after disposal', async () => {
@@ -48,4 +49,28 @@ it('releases a sent preview on replacement and disposal while pinning the render
   expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:preview')
   wrapper.unmount()
   expect(revoke).toHaveBeenCalledTimes(2)
+})
+
+it('reloads an identical file reference when the owning session changes', async () => {
+  const { wrapper, open, load, revoke } = setup()
+  await flushPromises()
+  await wrapper.setProps({ session: createSessionState('other') })
+  await flushPromises()
+  expect(load).toHaveBeenLastCalledWith('other', open.value.s)
+  expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:preview')
+  wrapper.unmount()
+})
+
+it('renders sent HTML as a sandboxed document without allocating a blob URL', async () => {
+  const { wrapper, open, load, create } = setup()
+  load.mockResolvedValueOnce({ bytes: new TextEncoder().encode('<p>Report</p>'), changed: true })
+  open.value.s = { kind: 'html', name: 'report.html', mime: 'text/html' }
+  await flushPromises()
+  const frame = wrapper.get('iframe')
+  expect(frame.attributes('sandbox')).toBe('allow-scripts')
+  expect(frame.attributes('srcdoc')).toContain('Content-Security-Policy')
+  expect(frame.attributes('srcdoc')).toContain('<p>Report</p>')
+  expect(wrapper.text()).toContain('The file changed')
+  expect(create).not.toHaveBeenCalled()
+  wrapper.unmount()
 })

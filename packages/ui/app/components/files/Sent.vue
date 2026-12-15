@@ -1,52 +1,10 @@
 <script setup lang="ts">
-import { createFilePreview } from '~/lib/files/preview'
-import type { PanelControls } from '~~/modules/ui/types'
-// Side pane of a SendUserFile card: renders an image, SVG, PDF, Markdown or HTML file. HTML runs like a Visual, in a
-// frame sandboxed with scripts only (null origin) under the same CSP; an SVG is drawn as an image, so its scripts do not
-// run.
+import { useSentFilePreview } from '~/composables/files/useSentFilePreview'
 import type { SessionState } from '~/lib/session/types'
-import { createSentFileBlob, type SentFileBytes } from '~/composables/files/useSentFiles'
-import { visualDocument } from '~/lib/visual'
-import { newUuid } from '~~/modules/platform/identity'
+import type { PanelControls } from '~~/modules/ui/types'
 
 const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
-const { open, load, download } = useSentFiles()
-const file = computed(() => open.value[props.session.meta.id] ?? null)
-const toast = useToast()
-
-const content = ref<SentFileBytes | null>(null)
-const failed = ref('')
-const url = ref('')
-const nonce = newUuid()
-const text = computed(() => content.value ? new TextDecoder().decode(content.value.bytes) : '')
-const srcdoc = computed(() => file.value?.kind === 'html' && text.value ? visualDocument(text.value, nonce) : '')
-
-watch(file, async (f, _, cleanup) => {
-  url.value = ''
-  content.value = null
-  failed.value = ''
-  if (!f) return
-  const preview = createFilePreview(cleanup)
-  try {
-    const c = await load(props.session.meta.id, f)
-    if (!preview.active || file.value !== f) return
-    content.value = c
-    if (f.kind === 'image' || f.kind === 'svg' || f.kind === 'pdf') url.value = preview.url(createSentFileBlob(f, c.bytes))
-  } catch (e) {
-    if (!preview.active || file.value !== f) return
-    const device = props.session.meta.remote ? props.session.meta.deviceName || 'the machine that runs this session' : ''
-    failed.value = device ? `This file is too large to reach this device. It can be viewed on ${device}.` : e instanceof Error ? e.message : String(e)
-  }
-}, { immediate: true })
-
-async function save() {
-  if (!file.value) return
-  try {
-    await download(props.session.meta.id, file.value)
-  } catch {
-    toast.add({ title: tt('Could not download the file'), color: 'error' })
-  }
-}
+const { file, content, failed, save } = useSentFilePreview(() => props.session)
 </script>
 
 <template>
@@ -88,21 +46,21 @@ async function save() {
       class="flex min-h-0 flex-1 items-start justify-center overflow-auto p-4"
     >
       <img
-        v-if="url"
-        :src="url"
+        v-if="content.url"
+        :src="content.url"
         :alt="file.name"
         class="max-w-full"
       >
     </div>
     <iframe
-      v-else-if="file.kind === 'pdf' && url"
-      :src="url"
+      v-else-if="file.kind === 'pdf' && content.url"
+      :src="content.url"
       :title="file.name"
       class="min-h-0 w-full flex-1 border-0"
     />
     <iframe
       v-else-if="file.kind === 'html'"
-      :srcdoc="srcdoc"
+      :srcdoc="content.srcdoc"
       :title="file.name"
       sandbox="allow-scripts"
       class="min-h-0 w-full flex-1 border-0"
@@ -111,7 +69,7 @@ async function save() {
       v-else-if="file.kind === 'markdown'"
       class="min-h-0 flex-1 overflow-auto px-4 py-3"
     >
-      <MarkdownBlock :text="text" />
+      <MarkdownBlock :text="content.text ?? ''" />
     </div>
     <div
       v-else
