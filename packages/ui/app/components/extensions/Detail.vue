@@ -39,7 +39,7 @@ async function run(f: () => Promise<unknown>, done = '') {
   try {
     await f()
     error.value = ''
-    note.value = done
+    if (done) note.value = done
     emit('changed')
   } catch (e) {
     error.value = errorText(e)

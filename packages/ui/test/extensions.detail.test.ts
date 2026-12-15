@@ -6,12 +6,16 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import Detail, { type DetailTarget } from '~/components/extensions/Detail.vue'
 import { DiscoverItemSchema, ExtensionConnectorSchema, GetExternalSkillResponseSchema, type GetExternalSkillResponse } from '~/gen/harness/agent/v1/extensions_pb'
 import { InspectMcpServerResponseSchema, McpServerState, type InspectMcpServerResponse } from '~/gen/harness/agent/v1/mcp_pb'
+import { PluginSchema, PluginStatus } from '~/gen/harness/agent/v1/plugins_pb'
+import { pluginFromProto } from '~/lib/plugins/connect'
 import { tt } from '~~/modules/locales/runtime'
 
 const connection = reactive({ version: 1 })
 const store = {
   get connected() { return connection.version !== 0 },
   getExternal: vi.fn(),
+  updatePlugin: vi.fn(),
+  listPlugins: vi.fn(),
   inspectServer: vi.fn()
 }
 vi.mock('~/stores/connection.store', () => ({ useConnectionStore: () => connection }))
@@ -94,4 +98,18 @@ it('does not clear the current connector inspector or show an earlier folder’s
   current.resolve(create(InspectMcpServerResponseSchema))
   await flushPromises()
   expect(sheet.text()).toContain('idle')
+})
+
+it('keeps the update result visible after refreshing the plugin', async () => {
+  const plugin = pluginFromProto(create(PluginSchema, { id: 'test', approved: true, status: PluginStatus.ACTIVE }))
+  store.updatePlugin.mockResolvedValue({ note: 'Already up to date' })
+  store.listPlugins.mockResolvedValue({ plugins: [plugin] })
+  const sheet = mountDetail({
+    kind: 'plugin',
+    row: { plugin, tags: [], category: '', publisher: '', homepage: '', license: '', folder: '' }
+  })
+  await sheet.findAll('button').find(button => button.text() === 'Update')!.trigger('click')
+  await flushPromises()
+  expect(store.updatePlugin).toHaveBeenCalledWith('test', '/project')
+  expect(sheet.text()).toContain('Already up to date')
 })
