@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { useRemoteFolders } from '~/composables/hosts/useRemoteFolders'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
-import { useFormSubmission } from '~/composables/forms/useFormSubmission'
+import { useRemoteChat } from '~/composables/hosts/useRemoteChat'
 
 // Settings > Remote: whether this machine takes sessions started elsewhere (device-local, never synced), the chat
 // identities linked to this account and the user's own Telegram bot (only this account sees them), and where sessions a
 // chat app starts run (synced).
 import type { HostView } from '~/lib/hosts/types'
-import { REMOTE_MODES, type ChatBotView, type ChatIdentityView, type ChatKind, type ChatLink, type ChatBotInput, type MachineView } from '~/lib/remote/types'
+import { REMOTE_MODES, type ChatKind, type MachineView } from '~/lib/remote/types'
 import type { ChatDefaults } from '~~/modules/rpc/runtime/types'
 
 const remoteStore = useRemoteStore()
@@ -17,22 +17,17 @@ const store = useSessionStore()
 
 const policyOff = ref(false)
 const chatPolicyOff = ref(false)
-const identities = ref<ChatIdentityView[]>([])
-const chatAvailable = ref(false)
-const providers = ref<ChatKind[]>([])
-// The organization's Telegram bot ('' when none: links then open the user's own bot).
-const telegramBot = ref('')
-const links = reactive<Partial<Record<ChatKind, ChatLink>>>({})
 const machines = ref<MachineView[]>([])
 const agentHosts = ref<HostView[]>([])
 const defaults = reactive<Required<ChatDefaults>>({ deviceId: '', folder: '', mode: '', agentHostId: '', repositoryKey: '' })
-const { error, run } = useSettingsAction()
-const saved = ref(false)
+const { error, run: execute } = useSettingsAction()
+const { directory, links, bot, botForm, editor, chat } = useRemoteChat(run)
+const saved = ref<boolean>(false)
 
-const bot = ref<ChatBotView | undefined>()
-const botAllowed = ref(false)
-const botForm = ref<Required<ChatBotInput>>({ botToken: '', enabled: true, delivery: 'auto' })
-const botSaved = ref(false)
+function run(action: () => Promise<unknown>) {
+  error.value = ''
+  return execute(action)
+}
 
 const PROVIDER_NAMES: Record<ChatKind, string> = { slack: 'Slack', telegram: 'Telegram' }
 const CHAT_KINDS: ChatKind[] = ['slack', 'telegram']
@@ -41,76 +36,37 @@ const access = useAccess()
 const modal = useSettingsModal()
 const canSetUp = computed(() => access.can('policy.write'))
 onMounted(() => access.load())
-const botOpen = ref(false)
 
 // The provider row's line: whether the organization's app is there to link to.
 function about(p: ChatKind) {
-  if (providers.value.includes(p)) return p === 'slack' ? tt('Your organization\'s Slack app') : telegramBot.value ? tt('Your organization\'s bot @{0}', [telegramBot.value]) : tt('Your organization\'s bot')
-  if (p === 'telegram' && botAllowed.value) return tt('Not connected on this server; your own bot works without it')
+  const { providers, telegramBot } = directory.value
+  if (providers.includes(p)) {
+    if (p === 'slack') return tt('Your organization\'s Slack app')
+    return telegramBot ? tt('Your organization\'s bot @{0}', [telegramBot]) : tt('Your organization\'s bot')
+  }
+  if (p === 'telegram' && editor.value.allowed) return tt('Not connected on this server; your own bot works without it')
   return canSetUp.value ? tt('Not connected on this server yet') : tt('Not connected on this server. An admin connects it under Chat apps.')
 }
 
-async function refresh() {
+async function load() {
   if (!remoteStore.connected) return
-  error.value = ''
   await run(async () => {
     await store.refreshDeviceSettings()
     const prefs = await preferences.read().catch(() => undefined)
     policyOff.value = prefs?.managedPolicy?.remoteStartsDisabled ?? false
     chatPolicyOff.value = prefs?.managedPolicy?.chatAppsDisabled ?? false
     if (prefs?.chatDefaults) Object.assign(defaults, { agentHostId: '', repositoryKey: '', ...prefs.chatDefaults })
-    const ids = await remoteStore.identities()
-    identities.value = ids.identities
-    chatAvailable.value = ids.available
-    providers.value = ids.providers
-    telegramBot.value = ids.telegramBot
-    const mine = await remoteStore.myBot().catch(() => ({ bot: undefined, allowed: false }))
-    bot.value = mine.bot
-    botAllowed.value = mine.allowed
-    if (mine.bot) Object.assign(botForm.value, { enabled: mine.bot.enabled, delivery: mine.bot.delivery })
+    await chat.load()
     machines.value = await remoteStore.machines().catch(() => [])
     agentHosts.value = await hostsStore.list().catch(() => [])
   })
 }
 
-async function changeChat(action: () => Promise<void>) {
-  error.value = ''
-  if (await run(action)) await refresh()
-}
-
-const { pending: botBusy, submit: saveBot } = useFormSubmission(async () => {
-  botSaved.value = false
-  await changeChat(async () => {
-    const { botToken, enabled, delivery } = botForm.value
-    bot.value = await remoteStore.putMyBot({ botToken: botToken.trim() || undefined, enabled, delivery })
-    botForm.value.botToken = ''
-    botSaved.value = true
-    botOpen.value = false
-  })
-})
-
 const methods = {
   setAllow(allowRemoteStarts: boolean) {
-    error.value = ''
     return run(() => store.updateDeviceSettings({ allowRemoteStarts }))
   },
-  newLink(provider: ChatKind, personalBot = false) {
-    error.value = ''
-    return run(async () => {
-      links[provider] = await remoteStore.startLink(provider, personalBot)
-    })
-  },
-  unlink(identity: ChatIdentityView) {
-    return changeChat(() => remoteStore.unlink(identity))
-  },
-  removeBot() {
-    return changeChat(async () => {
-      await remoteStore.deleteMyBot()
-      bot.value = undefined
-    })
-  },
   async saveDefaults() {
-    error.value = ''
     saved.value = false
     const repositoryKey = defaults.agentHostId ? defaults.repositoryKey.trim() : ''
     saved.value = await run(() => preferences.update({ chatDefaults: { ...defaults, repositoryKey } }))
@@ -129,7 +85,7 @@ const folderOptions = computed(() => {
 })
 const modeOptions = [{ value: '', label: tt('Default') }, ...REMOTE_MODES.filter(m => m !== 'default').map(m => ({ value: m, label: m }))]
 
-onMounted(refresh)
+onMounted(load)
 </script>
 
 <template>
@@ -173,22 +129,22 @@ onMounted(refresh)
         <div class="flex items-center gap-3 px-3 py-2.5">
           <UiMonogram
             :text="p"
-            :dim="!providers.includes(p) && !(p === 'telegram' && bot)"
+            :dim="!directory.providers.includes(p) && !(p === 'telegram' && bot)"
           />
           <span class="flex min-w-0 flex-1 flex-col gap-0.5">
             <span class="flex items-center gap-2 text-[12.5px] text-strong">
               {{ PROVIDER_NAMES[p] }}
               <span
-                v-if="identities.some(i => i.provider === p)"
+                v-if="directory.identities.some(i => i.provider === p)"
                 class="text-[11px] text-ok"
               >{{ tt('linked') }}</span>
             </span>
             <span class="truncate text-[11.5px] text-muted">{{ about(p) }}</span>
           </span>
           <UiButton
-            v-if="providers.includes(p)"
+            v-if="directory.providers.includes(p)"
             size="sm"
-            @click="methods.newLink(p, p === 'telegram' && !telegramBot)"
+            @click="chat.newLink(p, p === 'telegram' && !directory.telegramBot)"
           >
             {{ links[p] ? tt('New code') : tt('Link account') }}
           </UiButton>
@@ -197,7 +153,7 @@ onMounted(refresh)
             size="sm"
             @click="modal.setSection('chat')"
           >
-            {{ providers.includes(p) ? tt('Settings') : tt('Set up') }}
+            {{ directory.providers.includes(p) ? tt('Settings') : tt('Set up') }}
           </UiButton>
         </div>
 
@@ -221,7 +177,7 @@ onMounted(refresh)
         </div>
 
         <div
-          v-for="i in identities.filter(x => x.provider === p)"
+          v-for="i in directory.identities.filter(x => x.provider === p)"
           :key="`${i.provider}/${i.teamId}/${i.externalUserId}`"
           class="flex items-center gap-3 border-t border-default py-2.5 pr-3 pl-[52px]"
         >
@@ -232,13 +188,13 @@ onMounted(refresh)
           <UiButton
             size="sm"
             tone="danger"
-            @click="methods.unlink(i)"
+            @click="chat.unlink(i)"
           >
             {{ tt('Unlink') }}
           </UiButton>
         </div>
 
-        <template v-if="p === 'telegram' && botAllowed">
+        <template v-if="p === 'telegram' && editor.allowed">
           <div class="flex items-center gap-3 border-t border-default py-2.5 pr-3 pl-[52px]">
             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
               <span class="flex items-center gap-2 text-[12.5px] text-strong">
@@ -260,14 +216,14 @@ onMounted(refresh)
             <UiButton
               v-if="bot"
               size="sm"
-              @click="methods.newLink('telegram', true)"
+              @click="chat.newLink('telegram', true)"
             >
               {{ tt('Create link') }}
             </UiButton>
             <UiButton
-              v-if="!botOpen"
+              v-if="!editor.open"
               size="sm"
-              @click="botOpen = true"
+              @click="editor.open = true"
             >
               {{ bot ? tt('Change') : tt('Connect') }}
             </UiButton>
@@ -275,7 +231,8 @@ onMounted(refresh)
               v-if="bot"
               size="sm"
               tone="danger"
-              @click="methods.removeBot"
+              :disabled="!!editor.pending"
+              @click="chat.updateBot('remove')"
             >
               {{ tt('Remove') }}
             </UiButton>
@@ -293,24 +250,24 @@ onMounted(refresh)
             >{{ links.telegram.deepLink }}</a>
           </div>
           <SettingsChatBotForm
-            v-if="botOpen"
+            v-if="editor.open"
             v-model="botForm"
             provider="telegram"
             personal
             :configured="!!bot"
-            :pending="botBusy ? 'save' : undefined"
-            :saved="botSaved"
+            :pending="editor.pending"
+            :saved="editor.saved"
             :aria-label="tt('Your own Telegram bot')"
             class="border-t border-default px-3 py-3 pl-[52px]"
-            @cancel="botOpen = false"
-            @submit="saveBot"
+            @cancel="editor.open = false"
+            @submit="chat.updateBot('save')"
           />
         </template>
       </div>
     </div>
 
     <template v-if="!chatPolicyOff">
-      <template v-if="chatAvailable">
+      <template v-if="directory.available">
         <h3 class="mt-5 mb-1 text-[12.5px] text-strong">
           {{ tt('Where chat sessions run') }}
         </h3>

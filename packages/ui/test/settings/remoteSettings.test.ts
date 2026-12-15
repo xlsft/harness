@@ -14,20 +14,25 @@ import UiSettingsSection from '~~/modules/ui/components/layout/settings-section/
 enableAutoUnmount(afterEach)
 afterEach(() => vi.unstubAllGlobals())
 
-it('refreshes remote settings only after accepting a personal bot and allows retry with the draft', async () => {
-  const rejected = Promise.withResolvers<never>()
+const token = '123:demodemodemodemodemo'
+
+async function setup(configured = false) {
   const remote = Object.assign(new MockRemoteApi(), { connected: true })
-  const token = '123:demodemodemodemodemo'
-  const putMyBot = vi.spyOn(remote, 'putMyBot').mockReturnValueOnce(rejected.promise)
+  if (configured) await remote.putMyBot({ botToken: token, enabled: true, delivery: 'auto' })
+  const refreshDeviceSettings = vi.fn()
+  const list = vi.fn(async () => [])
+  const read = vi.fn(async () => ({ chatDefaults: { deviceId: '', folder: '', mode: '', agentHostId: 'host', repositoryKey: 'saved' } }))
+  const machines = vi.spyOn(remote, 'machines')
+  const myBot = vi.spyOn(remote, 'myBot')
   const identities = vi.spyOn(remote, 'identities')
   for (const [name, value] of Object.entries({
     tt, computed, onMounted, reactive, ref,
     useAccess: () => ({ load: vi.fn(), can: () => false }),
     useSettingsModal: vi.fn(),
     useRemoteStore: () => remote,
-    useHostsStore: () => ({ list: async () => [] }),
-    usePreferencesStore: () => ({ read: async () => ({}) }),
-    useSessionStore: () => ({ refreshDeviceSettings: vi.fn(), deviceSettings: {} })
+    useHostsStore: () => ({ list }),
+    usePreferencesStore: () => ({ read }),
+    useSessionStore: () => ({ refreshDeviceSettings, deviceSettings: {} })
   })) vi.stubGlobal(name, value)
   const wrapper = mount(Remote, {
     global: {
@@ -36,6 +41,13 @@ it('refreshes remote settings only after accepting a personal bot and allows ret
       stubs: { UiIcon: true, UiSelect: true, UiSettingsToggle: true, UiMonogram: true }
     }
   })
+  return { remote, wrapper, identities, myBot, machines, refreshDeviceSettings, list, read }
+}
+
+it('refreshes remote settings only after accepting a personal bot and allows retry with the draft', async () => {
+  const rejected = Promise.withResolvers<never>()
+  const { remote, wrapper, identities } = await setup()
+  const putMyBot = vi.spyOn(remote, 'putMyBot').mockReturnValueOnce(rejected.promise)
   await flushPromises()
   await wrapper.get('button').trigger('click')
   const form = wrapper.get('form')
@@ -54,4 +66,23 @@ it('refreshes remote settings only after accepting a personal bot and allows ret
   expect(wrapper.find('form[aria-label="Your own Telegram bot"]').exists()).toBe(false)
   expect(wrapper.text()).toContain('@my_demo_bot')
   expect(wrapper.find('[role=alert]').exists()).toBe(false)
+})
+
+it('keeps the destination draft while bot changes refresh chat availability', async () => {
+  const { remote, wrapper, identities, myBot, machines, refreshDeviceSettings, list, read } = await setup(true)
+  const deleteMyBot = vi.spyOn(remote, 'deleteMyBot')
+  await flushPromises()
+  const repository = wrapper.get<HTMLInputElement>('input[aria-label="Repository"]')
+  await repository.setValue('draft')
+  await wrapper.findAll('button').find(button => button.text() === 'Change')!.trigger('click')
+  await wrapper.get('form[aria-label="Your own Telegram bot"]').trigger('submit')
+  await flushPromises()
+  expect(repository.element.value).toBe('draft')
+  const remove = wrapper.findAll('button').find(button => button.text() === 'Remove')!
+  await Promise.all([remove.trigger('click'), remove.trigger('click')])
+  expect(deleteMyBot).toHaveBeenCalledOnce()
+  await flushPromises()
+  expect(wrapper.find('input[aria-label="Repository"]').exists()).toBe(false)
+  expect(identities).toHaveBeenCalledTimes(3)
+  for (const load of [myBot, machines, refreshDeviceSettings, list, read]) expect(load).toHaveBeenCalledOnce()
 })

@@ -22,7 +22,7 @@ Each mounted section calls [useHostSettings](../../../../../../packages/ui/app/c
 
 ## Remote identities and bots
 
-[Remote](../../../../../../packages/ui/app/components/settings/hosts/Remote.vue) uses [useSettingsAction](../../../../../../packages/ui/app/composables/settings/useSettingsAction.ts) for a single notice owned by the latest request. Unlinking an identity and saving or deleting a personal bot refresh the directory only after success. [useFormSubmission](../../../../../../packages/ui/app/composables/forms/useFormSubmission.ts) locks the bot editor through refresh. A rejected token stays in the draft for retry. Exercise these paths in [remote settings tests](../../../../../../packages/ui/test/settings/remoteSettings.test.ts).
+[Remote](../../../../../../packages/ui/app/components/settings/hosts/Remote.vue) uses [useSettingsAction](../../../../../../packages/ui/app/composables/settings/useSettingsAction.ts) for a single notice owned by the latest request. Unlinking an identity and saving or deleting a personal bot refresh the directory only after success. Save and Remove share one pending state through the directory refresh. A rejected token stays in the draft for retry. Exercise these paths in [remote settings tests](../../../../../../packages/ui/test/settings/remoteSettings.test.ts).
 
 Each section owns one [submission lock](../../../../../../packages/ui/app/composables/forms/useFormSubmission.ts) for registration. It ignores duplicate clicks through token delivery, draft reset and refresh. The section keeps its existing error notice. Test with [hostSettings](../../../../../../packages/ui/test/settings/hostSettings.test.ts).
 
@@ -33,3 +33,5 @@ Each section owns one [submission lock](../../../../../../packages/ui/app/compos
 [useConnectionRead](../../../../../../packages/ui/app/lib/session/client.ts) also serves recent folders. Changing connections detaches the pending read and rejects late results even when the same client instance reconnects. [Host store tests](../../../../../../packages/ui/test/hosts.store.test.ts) cover scope separation, reconnect and refresh after mutation.
 
 The directory checks for work and machine changes every 15 seconds while connected. A slow request skips the next tick. A mutation replaces the current request immediately, so an older list or group response cannot overwrite the update. Switching servers clears all three collections before reloading permissions. Closing the panel stops the timer. [Directory tests](../../../../../../packages/ui/test/settings/hostDirectory.test.ts) exercise the timer, replacement and reconnect with the same client.
+
+[useRemoteChat](../../../../../../packages/ui/app/composables/hosts/useRemoteChat.ts) owns provider availability, linked accounts, link codes and the Telegram editor. It adopts the bot returned by the server. Changes refresh identities alone, preserving the destination draft, device preferences and machine choices in Remote.
