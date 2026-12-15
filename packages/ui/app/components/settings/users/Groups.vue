@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 
@@ -18,6 +19,7 @@ const EMPTY_LIMITS: QuotaLimits = {}
 const groups = ref<GroupView[]>([])
 const quotas = ref<Quotas>({ users: {}, groups: {}, roles: {} })
 const { error, run } = useSettingsAction()
+const { pending: creating, run: submit } = useSubmissionLock()
 const newName = ref<string>('')
 const open = ref<string>('')
 const { confirming, confirmAction } = useActionConfirmation()
@@ -46,10 +48,11 @@ async function update(action: () => Promise<unknown>) {
 }
 
 async function create() {
-  if (!newName.value.trim()) return
+  const name = newName.value
+  if (!name.trim()) return
   await update(async () => {
-    await enterpriseStore.createGroup(newName.value)
-    newName.value = ''
+    await enterpriseStore.createGroup(name)
+    if (newName.value === name) newName.value = ''
   })
 }
 
@@ -136,8 +139,9 @@ onMounted(() => roles.load())
     </h3>
     <form
       v-if="canGroups"
+      :aria-label="tt('Add group')"
       class="mb-2 flex items-center gap-2"
-      @submit.prevent="create"
+      @submit.prevent="submit(create)"
     >
       <UiInput
         v-model="newName"
@@ -149,7 +153,7 @@ onMounted(() => roles.load())
       <UiButton
         size="sm"
         type="submit"
-        :disabled="!newName.trim()"
+        :disabled="creating || !newName.trim()"
       >
         {{ tt('Add group') }}
       </UiButton>

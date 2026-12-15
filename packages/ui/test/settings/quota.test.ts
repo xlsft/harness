@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import Groups from '~/components/settings/users/Groups.vue'
 import SettingsUsersQuota from '~/components/settings/users/Quota.vue'
 import { MockUsersApi } from '~/lib/users/mock'
+import type { GroupView } from '~/lib/enterprise/types'
 import { MockEnterpriseApi } from '~/lib/enterprise/mock'
 import UiDisclosureRow from '~~/modules/ui/components/layout/disclosure-row/DisclosureRow.vue'
 import { tt } from '~~/modules/locales/runtime'
@@ -90,5 +91,26 @@ it('refreshes only accepted quota changes and reports accepted membership even w
   await flushPromises()
   expect(wrapper.text()).toContain('List unavailable')
   expect(wrapper.emitted('changed')).toEqual([[]])
+  wrapper.unmount()
+})
+
+it('submits a group name once and keeps a different draft typed during the request', async () => {
+  const api = new MockEnterpriseApi()
+  const request = Promise.withResolvers<GroupView>()
+  const create = vi.spyOn(api, 'createGroup').mockReturnValueOnce(request.promise)
+  const wrapper = await mountGroups(api)
+  const name = wrapper.get<HTMLInputElement>('[aria-label="New group name"]')
+  const form = wrapper.get('form[aria-label="Add group"]')
+  const submit = form.get<HTMLButtonElement>('button[type="submit"]')
+  await name.setValue('Design')
+  await form.trigger('submit')
+  await form.trigger('submit')
+  await name.setValue('Research')
+  expect(create).toHaveBeenCalledExactlyOnceWith('Design')
+  expect(submit.element.disabled).toBe(true)
+  request.resolve({ id: 'grp_design', name: 'Design', source: 'local', memberIds: [] })
+  await flushPromises()
+  expect(name.element.value).toBe('Research')
+  expect(submit.element.disabled).toBe(false)
   wrapper.unmount()
 })
