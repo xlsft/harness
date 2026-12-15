@@ -6,6 +6,17 @@
 import type { ProtocolView, ProviderDraft, ProviderGroupName, ProviderPatch, ProviderView } from '~/lib/providers/types'
 import { parseHeaders } from '~/lib/providers/types'
 
+interface CustomForm {
+  type: string
+  name: string
+  baseUrl: string
+  apiKey: string
+  clearKey: boolean
+  headers: string
+  shared: boolean
+  allowPrivateNetwork: boolean
+}
+
 const props = defineProps<{
   group: ProviderGroupName
   protocols: ProtocolView[]
@@ -17,7 +28,7 @@ const props = defineProps<{
 const emit = defineEmits<{ create: [draft: ProviderDraft], update: [patch: ProviderPatch], cancel: [] }>()
 
 const p = props.provider
-const form = reactive({
+const form = ref<CustomForm>({
   type: p?.type ?? props.protocols[0]?.id ?? '',
   name: p?.name === p?.id ? '' : p?.name ?? '',
   baseUrl: p?.baseUrl ?? '',
@@ -27,48 +38,52 @@ const form = reactive({
   shared: props.group === 'classifier' || p?.scope === 'global',
   allowPrivateNetwork: p?.allowPrivateNetwork ?? false
 })
-const headerError = ref('')
-const protocol = computed(() => props.protocols.find(x => x.id === form.type))
-const global = computed(() => props.group === 'classifier' || form.shared)
+const headerError = ref<string>()
+const protocol = computed(() => props.protocols.find(x => x.id === form.value.type))
+const global = computed(() => props.group === 'classifier' || form.value.shared)
 
 function submit() {
-  const headers = form.headers.trim() ? parseHeaders(form.headers) : undefined
+  const { type, name, baseUrl, apiKey, clearKey, headers: rawHeaders, allowPrivateNetwork } = form.value
+  const headers = rawHeaders.trim() ? parseHeaders(rawHeaders) : undefined
   if (typeof headers === 'string') {
     headerError.value = headers
     return
   }
-  headerError.value = ''
+  headerError.value = undefined
   if (p) {
     emit('update', {
-      type: form.type,
-      name: form.name,
-      baseUrl: form.baseUrl,
-      apiKey: form.clearKey ? '' : form.apiKey || undefined,
+      type,
+      name,
+      baseUrl,
+      apiKey: clearKey ? '' : apiKey || undefined,
       headers,
-      allowPrivateNetwork: p.scope === 'global' ? form.allowPrivateNetwork : undefined
+      allowPrivateNetwork: p.scope === 'global' ? allowPrivateNetwork : undefined
     })
     return
   }
   emit('create', {
     scope: global.value ? 'global' : 'personal',
     group: props.group,
-    type: form.type,
-    name: form.name,
-    baseUrl: form.baseUrl,
-    apiKey: form.apiKey || undefined,
+    type,
+    name,
+    baseUrl,
+    apiKey: apiKey || undefined,
     headers,
-    allowPrivateNetwork: global.value && form.allowPrivateNetwork
+    allowPrivateNetwork: global.value && allowPrivateNetwork
   })
 }
-
-const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent'
 </script>
 
 <template>
-  <form
-    class="flex flex-col gap-3 border-t border-default px-3 py-3"
+  <SettingsProviderForm
+    v-model:shared="form.shared"
+    :can-share="!provider && canManageGlobal && group === 'llm'"
+    :busy="busy"
+    :ready="!!form.baseUrl && !!form.type"
+    :action="provider ? tt('Save') : tt('Add')"
     :aria-label="provider ? tt('Edit {0}', [provider.name]) : tt('New custom provider')"
-    @submit.prevent="submit"
+    @submit="submit"
+    @cancel="emit('cancel')"
   >
     <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
       <label class="flex flex-col gap-1 text-[11.5px] text-muted">
@@ -81,33 +96,33 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
       </label>
       <label class="flex flex-col gap-1 text-[11.5px] text-muted">
         {{ tt('Name') }}
-        <input
+        <UiInput
           v-model="form.name"
           required
           placeholder="e.g. Team gateway"
-          :class="input"
-        >
+          class="w-full bg-default"
+        />
       </label>
       <label class="col-span-2 flex flex-col gap-1 text-[11.5px] text-muted max-sm:col-span-1">
         {{ group === 'classifier' ? tt('Endpoint URL') : tt('Base URL') }}
-        <input
+        <UiInput
           v-model="form.baseUrl"
           type="url"
           required
           :placeholder="protocol?.baseUrlHint ?? 'https://api.example.com/v1'"
-          :class="input"
-        >
+          class="w-full bg-default"
+        />
       </label>
       <label class="col-span-2 flex flex-col gap-1 text-[11.5px] text-muted max-sm:col-span-1">
         {{ group === 'classifier' ? tt('API key or bearer token') : tt('API key') }}
-        <input
+        <UiInput
           v-model="form.apiKey"
           type="password"
           autocomplete="off"
           :disabled="form.clearKey"
           :placeholder="provider?.keySet ? tt('Set ({0}); leave empty to keep it', [provider.keyHint]) : tt('Optional; stored encrypted, never shown again')"
-          :class="input"
-        >
+          class="w-full bg-default"
+        />
       </label>
       <label class="col-span-2 flex flex-col gap-1 text-[11.5px] text-muted max-sm:col-span-1">
         {{ tt('Extra headers') }}
@@ -124,7 +139,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
         >{{ headerError }}</span>
       </label>
     </div>
-    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <template #scope>
       <label
         v-if="provider?.keySet"
         class="flex items-center gap-2 text-[11.5px] text-muted"
@@ -135,15 +150,6 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
         />{{ tt('Remove the key') }}
       </label>
       <label
-        v-if="!provider && canManageGlobal && group === 'llm'"
-        class="flex items-center gap-2 text-[11.5px] text-muted"
-      >
-        <UiToggle
-          v-model="form.shared"
-          :label="tt('Share with everyone on this server')"
-        />{{ tt('Share with everyone on this server') }}
-      </label>
-      <label
         v-if="canManageGlobal && (provider ? provider.scope === 'global' : global)"
         class="flex items-center gap-2 text-[11.5px] text-muted"
       >
@@ -152,23 +158,6 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
           :label="tt('Allow private network')"
         />{{ tt('Allow private network') }}
       </label>
-      <span class="flex-1" />
-      <UiButton
-        size="md"
-        variant="ghost"
-        tone="muted"
-        @click="emit('cancel')"
-      >
-        {{ tt('Cancel') }}
-      </UiButton>
-      <UiButton
-        size="md"
-        variant="primary"
-        type="submit"
-        :disabled="busy || !form.baseUrl || !form.type"
-      >
-        {{ provider ? tt('Save') : tt('Add') }}
-      </UiButton>
-    </div>
-  </form>
+    </template>
+  </SettingsProviderForm>
 </template>
