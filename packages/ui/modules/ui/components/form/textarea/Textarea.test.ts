@@ -25,3 +25,23 @@ it('forwards accessible names, field constraints and layout to the native textar
   await wrapper.setProps({ size: 'regular' })
   expect(field.classes()).toContain('min-h-18')
 })
+
+it('keeps plain field height under native row control and forwards read-only access', () => {
+  const wrapper = mount(UiTextarea, {
+    props: { variant: 'plain', modelValue: 'Original' },
+    attrs: { rows: 2, readonly: true }
+  })
+  const field = wrapper.get('textarea')
+  expect(field.element.readOnly).toBe(true)
+  expect(field.attributes('rows')).toBe('2')
+  expect(field.classes()).not.toContain('min-h-18')
+  expect(field.classes()).not.toContain('font-mono')
+})
+
+it('preserves a plain draft across unrelated changes', async () => {
+  const wrapper = mount(UiTextarea, { props: { variant: 'plain', modelValue: 'Original' } })
+  const field = wrapper.get('textarea')
+  await field.setValue('Unsaved')
+  await wrapper.setProps({ size: 'sm' })
+  expect(field.element.value).toBe('Unsaved')
+})

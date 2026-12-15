@@ -215,13 +215,13 @@ await load()
         class="w-28"
       />
     </div>
-    <textarea
+    <UiTextarea
       v-model="form.description"
       :placeholder="defaults?.description || tt('Description')"
       :aria-label="tt('Description')"
       :readonly="!canManage"
       rows="2"
-      class="resize-y border border-line bg-transparent p-2 text-[12.5px] text-strong outline-none focus:border-accent"
+      variant="plain"
     />
     <p
       v-if="defaults?.name"

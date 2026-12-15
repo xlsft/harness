@@ -208,13 +208,13 @@ await load()
         </button>
         <span v-if="!members.length">{{ card.assigneeIds.map(nameOf).join(', ') || tt('nobody yet') }}</span>
       </div>
-      <textarea
-        :value="card.description"
+      <UiTextarea
+        :model-value="card.description"
         :placeholder="tt('Details')"
         :aria-label="tt('Details')"
         :readonly="!canEdit"
         rows="5"
-        class="resize-y border border-line bg-transparent p-2 text-[12.5px] text-strong outline-none focus:border-accent"
+        variant="plain"
         @change="save({ description: ($event.target as HTMLTextAreaElement).value })"
       />
 
@@ -357,12 +357,12 @@ await load()
           class="flex flex-col gap-1.5"
           @submit.prevent="addComment"
         >
-          <textarea
+          <UiTextarea
             v-model="comment"
             :placeholder="tt('Add a comment')"
             :aria-label="tt('Add a comment')"
             rows="2"
-            class="resize-y border border-line bg-transparent p-2 text-[12.5px] text-strong outline-none focus:border-accent"
+            variant="plain"
           />
           <UiButton
             size="sm"

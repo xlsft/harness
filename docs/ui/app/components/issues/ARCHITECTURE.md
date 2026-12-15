@@ -8,6 +8,10 @@
 
 [Detail](../../../../../packages/ui/app/components/issues/Detail.vue) submits an edit and refreshes the selected card. Before asking the store to reload, verify the view is still mounted, the workspace connection is current and the card still matches. Reloading an earlier ID selects it again.
 
+## Multiline edits
+
+[UiTextarea](../../../../../packages/ui/modules/ui/components/form/textarea/Textarea.vue) uses the plain variant and native row counts for issue descriptions, comments and project notes. Detail passes the current description as a value and saves only on the native change event. Typing a comment or editing a project updates a local draft until the form submits. The control forwards read-only access and leaves the save decision to the caller.
+
 ## Folder bindings
 
 [ProjectForm](../../../../../packages/ui/app/components/issues/ProjectForm.vue) edits the project's direct binding. [useFolderProjects](../../../../../packages/ui/app/composables/issues/useFolderProjects.ts) loads the sidebar's own list and links together. It clears both on a connection change and ignores superseded reads. [resolveFolderLink](../../../../../packages/ui/app/lib/issues/folder.ts) matches a whole path or the longest matching parent. Both the menu and badge use that choice.

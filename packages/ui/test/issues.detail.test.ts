@@ -9,6 +9,7 @@ import { useIssuesStore } from '~/stores/issues.store'
 import { useSessionStore } from '~/stores/session.store'
 import { tt } from '~~/modules/locales/runtime'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import UiTextarea from '~~/modules/ui/components/form/textarea/Textarea.vue'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -31,6 +32,7 @@ function mountDetail() {
   }, {
     global: {
       plugins: [pinia],
+      components: { UiTextarea },
       mocks: { tt },
       stubs: { UiButton: true, UiNotice: true, UiSelect: true, UiInput: true }
     }
@@ -46,7 +48,11 @@ it('does not reopen the previous card after a delayed save', async () => {
     const save = vi.spyOn(api, 'updateCard').mockReturnValueOnce(update.promise)
     const read = vi.spyOn(api, 'getCard')
     const original = issues.detail!.card
-    await wrapper.get('textarea').setValue('Revised')
+    const field = wrapper.get('textarea')
+    field.element.value = 'Revised'
+    await field.trigger('input')
+    expect(save).not.toHaveBeenCalled()
+    await field.trigger('change')
     expect(save).toHaveBeenCalledExactlyOnceWith('crd_1', { description: 'Revised' })
 
     selected.value = 'crd_2'

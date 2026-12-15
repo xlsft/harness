@@ -28,3 +28,12 @@ export const Disabled: Story = {
     template: '<UiTextarea model-value="example.org" aria-label="Domains" disabled />'
   })
 }
+
+/** Set the height of a plain description with the native row count. */
+export const Plain: Story = {
+  render: () => ({
+    components: { UiTextarea },
+    setup: () => ({ text: ref<string>('') }),
+    template: '<label class="flex flex-col gap-1">Description<UiTextarea v-model="text" variant="plain" rows="2" /></label>'
+  })
+}
