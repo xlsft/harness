@@ -1,20 +1,16 @@
 <script setup lang="ts">
+import ExtensionsFacts from './Facts.vue'
+import { useExtensionFacts, type DetailTarget } from '~/composables/useExtensionFacts'
 import { errorText } from '~/lib/error'
 // The detail of an item: what it holds, what it may do, where it comes from, its version and approval, with what can be done about it.
 import { isDesktop, revealInFolder } from '~~/modules/platform/desktop'
-import type { ConnectorOption, DiscoverItem, ExtensionConnector, ExtensionMarketplace, ExtensionPluginVM, ExtensionSkill, GetExternalSkillResponse, GetSkillDetailResponse, InstalledExternalSkill } from '~/lib/extensions/types'
-import { connectorStatus, installsLabel, providedBy, shortDate, TONE_CLASS } from '~/lib/extensions/view'
+import type { ConnectorOption, DiscoverItem, ExtensionMarketplace, ExtensionPluginVM, ExtensionSkill, GetExternalSkillResponse, GetSkillDetailResponse, InstalledExternalSkill } from '~/lib/extensions/types'
+import { connectorStatus, providedBy, TONE_CLASS } from '~/lib/extensions/view'
 import type { InspectMcpServerResponse } from '~/lib/mcp/types'
 import { capabilityLabel, runsPrograms, statusLabel, type PluginContentsVM } from '~/lib/plugins/types'
 import { contentsFromProto } from '~/lib/plugins/connect'
-import { commandFacts, sourceLabel } from '~/lib/session/slashCommands'
 
-export type DetailTarget
-  = | { kind: 'skill', row: ExtensionSkill }
-    | { kind: 'plugin', row: ExtensionPluginVM }
-    | { kind: 'connector', row: ExtensionConnector }
-    | { kind: 'discover', item: DiscoverItem }
-    | { kind: 'marketplace', market: ExtensionMarketplace }
+export type { DetailTarget } from '~/composables/useExtensionFacts'
 
 const props = defineProps<{ target: DetailTarget, cwd: string, canManageOrg: boolean }>()
 const emit = defineEmits<{ 'close': [], 'changed': [], 'open-plugin': [string], 'add-connector': [ConnectorOption], 'target': [DetailTarget] }>()
@@ -30,6 +26,7 @@ const note = ref('')
 const busy = ref(false)
 const skillDetail = ref<GetSkillDetailResponse | null>(null)
 const external = ref<GetExternalSkillResponse | null>(null)
+const facts = useExtensionFacts(() => props.target, () => external.value)
 const inspection = ref<InspectMcpServerResponse | undefined>()
 const inspecting = ref(false)
 const editing = ref(false)
@@ -94,9 +91,10 @@ async function loadExtras() {
 }
 watch([() => props.target, () => props.cwd], loadExtras, { immediate: true })
 
-function discoverContents(it: DiscoverItem): PluginContentsVM | null {
-  return it.contents ? contentsFromProto(it.contents) : null
-}
+const discoverContents = computed<PluginContentsVM | null>(() => {
+  const target = props.target
+  return target.kind === 'discover' && target.item.contents ? contentsFromProto(target.item.contents) : null
+})
 
 // ---- plugins ----
 function installListing(it: DiscoverItem) {
@@ -257,109 +255,25 @@ const hasActions = computed(() => {
           {{ tt('Set by your administrator: this skill can\'t run.') }}
         </UiNotice>
 
-        <template v-if="stored">
-          <UiCard data-approval>
-            <template #header>
-              <h3 class="m-0 text-[12.5px] text-strong">
-                {{ tt('Approval on this device') }}
-              </h3>
-            </template>
-            <p
-              class="m-0 text-[12px]"
-              :class="stored.approved ? 'text-ok' : 'text-warn'"
-            >
-              {{ stored.approved ? tt('Approved as it is now.') : stored.changedOnDisk ? tt('Its files no longer match what was stored. Install it again.') : tt('It doesn\'t load until you approve exactly these files.') }}
-            </p>
-            <ExtensionsAudits :audits="stored.audits" />
-          </UiCard>
-          <dl class="m-0 grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 text-[12px] max-sm:grid-cols-1">
-            <dt class="text-muted">
-              {{ tt('Source') }}
-            </dt><dd class="m-0 break-all text-toned">
-              {{ tt('skills.sh · {0}', [stored.id]) }}
-            </dd>
-            <template v-if="installsLabel(stored.installs)">
-              <dt class="text-muted">
-                {{ tt('Installs') }}
-              </dt><dd class="m-0 text-toned">
-                {{ tt('{0}, as the source counts', [installsLabel(stored.installs)]) }}
-              </dd>
-            </template>
-            <template v-if="stored.license">
-              <dt class="text-muted">
-                {{ tt('License') }}
-              </dt><dd class="m-0 text-toned">
-                {{ stored.license }}
-              </dd>
-            </template>
-            <dt class="text-muted">
-              {{ tt('Pinned to') }}
-            </dt><dd class="m-0 break-all text-toned">
-              {{ stored.pinnedHash }}
-            </dd>
-            <dt class="text-muted">
-              {{ tt('On disk') }}
-            </dt><dd class="m-0 break-all text-toned">
-              {{ stored.contentHash }}
-            </dd>
-            <dt class="text-muted">
-              {{ tt('Folder') }}
-            </dt><dd class="m-0 break-all text-toned">
-              {{ stored.folder }}
-            </dd>
-            <dt class="text-muted">
-              {{ tt('Files') }}
-            </dt><dd class="m-0 break-all text-toned">
-              {{ stored.files.join(', ') }}
-            </dd>
-          </dl>
-        </template>
-
-        <dl
-          v-if="target.row.command"
-          class="m-0 grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 text-[12px] max-sm:grid-cols-1"
+        <UiCard
+          v-if="stored"
+          data-approval
         >
-          <dt class="text-muted">
-            {{ tt('Source') }}
-          </dt><dd class="m-0 text-toned">
-            {{ sourceLabel(target.row.command.source) }}
-          </dd>
-          <template v-if="target.row.command.path && !stored">
-            <dt class="text-muted">
-              {{ tt('File') }}
-            </dt><dd class="m-0 break-all text-toned">
-              {{ target.row.command.path }}
-            </dd>
+          <template #header>
+            <h3 class="m-0 text-[12.5px] text-strong">
+              {{ tt('Approval on this device') }}
+            </h3>
           </template>
-          <template v-if="target.row.updatedAt">
-            <dt class="text-muted">
-              {{ tt('Changed') }}
-            </dt><dd class="m-0 text-toned">
-              {{ shortDate(target.row.updatedAt) }}
-            </dd>
-          </template>
-          <template v-if="commandFacts(target.row.command).length">
-            <dt class="text-muted">
-              {{ tt('What it may do') }}
-            </dt><dd class="m-0 text-toned">
-              {{ commandFacts(target.row.command).join(' · ') }}
-            </dd>
-          </template>
-          <template v-if="target.row.command.argumentHint">
-            <dt class="text-muted">
-              {{ tt('Arguments') }}
-            </dt><dd class="m-0 text-toned">
-              {{ target.row.command.argumentHint }}
-            </dd>
-          </template>
-          <template v-if="target.row.command.skippedFields.length">
-            <dt class="text-muted">
-              {{ tt('Ignored') }}
-            </dt><dd class="m-0 text-muted">
-              {{ target.row.command.skippedFields.join(', ') }}
-            </dd>
-          </template>
-        </dl>
+          <p
+            class="m-0 text-[12px]"
+            :class="stored.approved ? 'text-ok' : 'text-warn'"
+          >
+            {{ stored.approved ? tt('Approved as it is now.') : stored.changedOnDisk ? tt('Its files no longer match what was stored. Install it again.') : tt('It doesn\'t load until you approve exactly these files.') }}
+          </p>
+          <ExtensionsAudits :audits="stored.audits" />
+        </UiCard>
+
+        <ExtensionsFacts :groups="facts" />
         <UiNotice
           v-for="p in target.row.command?.problems ?? []"
           :key="p"
@@ -453,61 +367,7 @@ const hasActions = computed(() => {
             </li>
           </ul>
         </section>
-        <dl class="m-0 grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 text-[12px] max-sm:grid-cols-1">
-          <template v-if="target.row.publisher">
-            <dt class="text-muted">
-              {{ tt('Publisher') }}
-            </dt><dd class="m-0 text-toned">
-              {{ target.row.publisher }}
-            </dd>
-          </template>
-          <dt class="text-muted">
-            {{ tt('Source') }}
-          </dt><dd class="m-0 break-all text-toned">
-            {{ target.row.plugin.source || target.row.plugin.marketplace }}
-          </dd>
-          <template v-if="target.row.plugin.version">
-            <dt class="text-muted">
-              {{ tt('Version') }}
-            </dt><dd class="m-0 text-toned">
-              {{ target.row.plugin.version }}<template v-if="target.row.plugin.pinned">
-                {{ tt(', pinned') }}
-              </template>
-            </dd>
-          </template>
-          <template v-if="target.row.plugin.contentHash">
-            <dt class="text-muted">
-              {{ tt('Content') }}
-            </dt><dd class="m-0 break-all text-toned">
-              <template v-if="target.row.plugin.commit">
-                {{ tt('commit {0},', [target.row.plugin.commit]) }}
-              </template>{{ target.row.plugin.contentHash }}
-            </dd>
-          </template>
-          <template v-if="target.row.license">
-            <dt class="text-muted">
-              {{ tt('License') }}
-            </dt><dd class="m-0 text-toned">
-              {{ target.row.license }}
-            </dd>
-          </template>
-          <template v-if="target.row.plugin.suggestedBy">
-            <dt class="text-muted">
-              {{ tt('Asked for by') }}
-            </dt><dd class="m-0 break-all text-toned">
-              {{ target.row.plugin.suggestedBy }}
-            </dd>
-          </template>
-          <template v-if="target.row.homepage">
-            <dt class="text-muted">
-              {{ tt('Homepage') }}
-            </dt><dd class="m-0">
-              <SettingsLink :href="target.row.homepage">
-                {{ target.row.homepage }}
-              </SettingsLink>
-            </dd>
-          </template>
-        </dl>
+        <ExtensionsFacts :groups="facts" />
         <UiNotice
           v-for="(x, i) in target.row.plugin.problems"
           :key="i"
@@ -526,20 +386,7 @@ const hasActions = computed(() => {
         >
           {{ target.row.statusDetail }}
         </p>
-        <dl class="m-0 grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 text-[12px] max-sm:grid-cols-1">
-          <dt class="text-muted">
-            {{ tt('Type') }}
-          </dt><dd class="m-0 text-toned">
-            {{ target.row.remote ? tt('Remote') : tt('Local') }} ({{ target.row.transport }})<template v-if="target.row.badges.length">
-              · {{ target.row.badges.join(', ') }}
-            </template>
-          </dd>
-          <dt class="text-muted">
-            {{ target.row.remote ? 'URL' : tt('Runs') }}
-          </dt><dd class="m-0 break-all text-toned">
-            <code>{{ target.row.endpoint }}</code>
-          </dd>
-        </dl>
+        <ExtensionsFacts :groups="facts" />
         <section
           v-if="target.row.providers.length"
           class="flex flex-col gap-1.5"
@@ -619,15 +466,15 @@ const hasActions = computed(() => {
           <ExtensionsAudits :audits="external?.audits ?? target.item.audits" />
         </section>
         <section
-          v-if="discoverContents(target.item)"
+          v-if="discoverContents"
           class="flex flex-col gap-1.5"
         >
           <h3 class="m-0 text-[12px] font-normal text-muted">
             {{ tt('What it holds') }}
           </h3>
-          <ExtensionsContents :contents="discoverContents(target.item)!" />
+          <ExtensionsContents :contents="discoverContents" />
           <UiNotice
-            v-if="runsPrograms(discoverContents(target.item)!)"
+            v-if="runsPrograms(discoverContents)"
             variant="warning"
             appearance="plain"
           >
@@ -670,73 +517,7 @@ const hasActions = computed(() => {
             </template>
           </p>
         </UiCard>
-        <dl class="m-0 grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 text-[12px] max-sm:grid-cols-1">
-          <template v-if="target.item.publisher">
-            <dt class="text-muted">
-              {{ tt('Publisher') }}
-            </dt><dd class="m-0 text-toned">
-              {{ target.item.publisher }}
-            </dd>
-          </template>
-          <dt class="text-muted">
-            {{ tt('Source') }}
-          </dt><dd class="m-0 break-all text-toned">
-            {{ target.item.sourceLabel }}<template v-if="target.item.externalId">
-              : {{ target.item.externalId }}
-            </template>
-          </dd>
-          <template v-if="target.item.version">
-            <dt class="text-muted">
-              {{ tt('Version') }}
-            </dt><dd class="m-0 text-toned">
-              {{ target.item.version }}
-            </dd>
-          </template>
-          <template v-if="installsLabel(external?.installs ?? target.item.installs)">
-            <dt class="text-muted">
-              {{ tt('Installs') }}
-            </dt><dd class="m-0 text-toned">
-              {{ tt('{0}, as the source counts', [installsLabel(external?.installs ?? target.item.installs)]) }}
-            </dd>
-          </template>
-          <template v-if="external?.license || target.item.license">
-            <dt class="text-muted">
-              {{ tt('License') }}
-            </dt><dd class="m-0 text-toned">
-              {{ external?.license || target.item.license }}
-            </dd>
-          </template>
-          <template v-if="target.item.category">
-            <dt class="text-muted">
-              {{ tt('Category') }}
-            </dt><dd class="m-0 text-toned">
-              {{ target.item.category }}
-            </dd>
-          </template>
-          <template v-if="target.item.updatedAt">
-            <dt class="text-muted">
-              {{ tt('Updated') }}
-            </dt><dd class="m-0 text-toned">
-              {{ shortDate(target.item.updatedAt) }}
-            </dd>
-          </template>
-          <template v-if="external?.hash">
-            <dt class="text-muted">
-              {{ tt('Would pin') }}
-            </dt><dd class="m-0 break-all text-toned">
-              {{ external.hash }}
-            </dd>
-          </template>
-          <template v-if="target.item.homepage">
-            <dt class="text-muted">
-              {{ tt('Homepage') }}
-            </dt><dd class="m-0">
-              <SettingsLink :href="target.item.homepage">
-                {{ target.item.homepage }}
-              </SettingsLink>
-            </dd>
-          </template>
-        </dl>
+        <ExtensionsFacts :groups="facts" />
         <section
           v-if="external?.files.length"
           class="flex flex-col gap-1"
@@ -773,32 +554,7 @@ const hasActions = computed(() => {
         >
           {{ target.market.refusal || target.market.problem }}
         </UiNotice>
-        <dl class="m-0 grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 text-[12px] max-sm:grid-cols-1">
-          <dt class="text-muted">
-            {{ tt('Source') }}
-          </dt><dd class="m-0 break-all text-toned">
-            {{ target.market.builtin ? tt('Ships with this client') : target.market.source }}
-          </dd>
-          <template v-if="target.market.commit">
-            <dt class="text-muted">
-              {{ tt('Commit') }}
-            </dt><dd class="m-0 break-all text-toned">
-              {{ target.market.commit }}
-            </dd>
-          </template>
-          <template v-if="target.market.updatedAt">
-            <dt class="text-muted">
-              {{ tt('Fetched') }}
-            </dt><dd class="m-0 text-toned">
-              {{ shortDate(target.market.updatedAt) }}
-            </dd>
-          </template>
-          <dt class="text-muted">
-            {{ tt('Plugins') }}
-          </dt><dd class="m-0 text-toned">
-            {{ tt('{0}, {1} installed', [target.market.pluginCount, target.market.installedCount]) }}
-          </dd>
-        </dl>
+        <ExtensionsFacts :groups="facts" />
       </template>
     </div>
 
