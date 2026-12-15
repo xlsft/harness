@@ -1,6 +1,7 @@
 import { MAIN_SESSION } from '~~/modules/rpc/runtime/scenario'
 import type { SessionTransport } from '~~/modules/rpc/runtime/types'
 import { getLifecycle, type SessionOwner } from './lifecycle'
+import { beginMetadataRead } from './metadata'
 import { createSessionState, sessionMeta, statusName } from './reducer'
 import type { SessionState, Status } from './types'
 
@@ -46,6 +47,7 @@ export const sessionIndex = {
       const lifecycle = getLifecycle(this)
       const accept = lifecycle.beginRead('sessions')
       // Only IDs touched during this request override the server's order and metadata.
+      const mergeMetadata = beginMetadataRead()
       const changed = new Set(lifecycle.deleting)
       lifecycle.listReads.add(changed)
       let list
@@ -70,7 +72,7 @@ export const sessionIndex = {
           continue
         }
         const wasBusy = this.isBusy(info.id)
-        session.meta = { ...session.meta, ...sessionMeta(info) }
+        mergeMetadata(session, sessionMeta(info))
         if (wasBusy && session.meta.status === 'idle' && this.currentId !== info.id && !session.meta.unread && !session.meta.remote) {
           this.quietly(this.updateSession(info.id, { unread: true }))
         }

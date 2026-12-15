@@ -1,31 +1,69 @@
 import type { SessionPatch, SessionTransport } from '~~/modules/rpc/runtime/types'
-import type { SessionState } from './types'
+import { getLifecycle, type SessionOwner } from './lifecycle'
+import type { SessionMeta, SessionState } from './types'
 
 type MetadataPatch = Omit<SessionPatch, 'detachFromParent'>
 
-type Owner = {
+type Owner = SessionOwner & {
   transport: Pick<SessionTransport, 'updateSession'> | null
   sessions: Record<string, SessionState>
   updateSession(id: string, patch: MetadataPatch): Promise<void>
 }
 
-/** Update the user-owned session fields. Parent relationships belong to history operations. */
+type Field = keyof MetadataPatch
+type Edit = { confirmed: string | boolean, pending: Map<number, string | boolean>, revision: number }
+
+const edits = new WeakMap<SessionState, Map<Field, Edit>>()
+let revision = 0
+
+/**
+ * Capture which edits a list request can safely replace.
+ * @returns A merger that preserves only pending or more recent local fields.
+ */
+export function beginMetadataRead() {
+  const started = revision
+  return (session: SessionState, incoming: SessionMeta) => {
+    for (const [field, edit] of edits.get(session) ?? []) {
+      if (edit.pending.size || edit.revision > started) Object.assign(incoming, { [field]: session.meta[field] })
+    }
+    session.meta = { ...session.meta, ...incoming }
+  }
+}
+
+/** Apply and settle each user edit independently of unrelated fields in the server reply. */
 export const metadataActions = {
-  // Per-user state (pinned, unread, archived, title) lives on the harness server: the change shows at once and
-  // is rolled back when the client refuses it.
-  // (Detaching a sub-session goes through detach.)
   async updateSession(id: string, patch: MetadataPatch) {
-    const s = this.sessions[id]
-    if (!s || !this.transport) return
-    const keys = (Object.keys(patch) as (keyof typeof patch)[]).filter(k => patch[k] !== undefined)
-    const before = Object.fromEntries(keys.map(k => [k, s.meta[k]]))
-    Object.assign(s.meta, Object.fromEntries(keys.map(k => [k, patch[k]])))
+    const session = this.sessions[id]
+    const client = this.transport
+    if (!session || !client) return
+    const lifecycle = getLifecycle(this)
+    const fields = edits.get(session) ?? new Map<Field, Edit>()
+    edits.set(session, fields)
+    const request = ++revision
+    const keys = (Object.keys(patch) as Field[]).filter(key => patch[key] !== undefined)
+    for (const key of keys) {
+      const edit = fields.get(key)
+      if (!edit?.pending.size) fields.set(key, { confirmed: session.meta[key], pending: new Map(), revision: request })
+      fields.get(key)!.pending.set(request, patch[key]!)
+      Object.assign(session.meta, { [key]: patch[key] })
+    }
+
+    let reply
     try {
-      const info = await this.transport.updateSession(id, patch)
-      Object.assign(s.meta, { pinned: info.pinned, unread: info.unread, archived: info.archived, title: info.title })
-    } catch (err) {
-      Object.assign(s.meta, before)
-      throw err
+      reply = await client.updateSession(id, patch)
+    } finally {
+      for (const key of keys) {
+        const edit = fields.get(key)!
+        if (!edit.pending.delete(request)) continue
+        if (reply) {
+          edit.confirmed = reply[key]
+          for (const older of edit.pending.keys()) if (older < request) edit.pending.delete(older)
+        }
+        edit.revision = ++revision
+        if (client !== this.transport || lifecycle.disposed) continue
+        const value = Array.from(edit.pending.values()).at(-1) ?? edit.confirmed
+        Object.assign(session.meta, { [key]: value })
+      }
     }
   },
 
