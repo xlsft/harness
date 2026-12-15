@@ -76,6 +76,26 @@ describe('session browser', () => {
     expect(conn.state).toBe('closed')
   })
 
+  it('keeps an active edit through page updates but never submits it into another tab', async () => {
+    const open = vi.spyOn(browser, 'open')
+    const { wrapper, pane } = openPane()
+    await flushPromises()
+    const conn = open.mock.results[0]!.value
+    await conn.connect()
+    pane.editing.value = true
+    pane.address.value = 'unfinished query'
+    pane.navigation.takeover()
+    await vi.waitFor(() => expect(pane.takenOver.value).toBe(true))
+    expect(pane.address.value).toBe('unfinished query')
+    conn.newTab('https://next.example')
+    await vi.waitFor(() => expect(pane.tab.value?.url).toBe('https://next.example'))
+    expect(pane.address.value).toBe('https://next.example')
+    const navigate = vi.spyOn(conn, 'navigate')
+    pane.go()
+    expect(navigate).toHaveBeenCalledWith('https://next.example')
+    wrapper.unmount()
+  })
+
   it('keeps browser controls offline until the client connects', async () => {
     connection.version = 0
     const open = vi.spyOn(browser, 'open')

@@ -1,10 +1,11 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useBrowserNavigation } from './useBrowserNavigation'
 import { useBrowserSurface } from './useBrowserSurface'
 import { useBrowserStore } from '~/stores/browser.store'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useSessionStore } from '~/stores/session.store'
 import type { BrowserConnection, BrowserConnectionState } from '~/lib/browser/connection'
-import type { BrowserAvailabilityVM, BrowserInstallHandle, BrowserStateVM } from '~/lib/browser/types'
+import type { BrowserAvailabilityVM, BrowserInstallHandle } from '~/lib/browser/types'
 import type { SessionState } from '~/lib/session/types'
 import { errorText } from '~/lib/error'
 
@@ -18,24 +19,16 @@ export function useSessionBrowser(session: () => SessionState) {
 
   const availability = ref<BrowserAvailabilityVM | null>(null)
   const installing = ref<number | null>(null)
-  const state = ref<BrowserStateVM | null>(null)
   const link = ref<BrowserConnectionState>('idle')
   const error = ref('')
   const stopPhase = ref<'pending' | 'failed'>()
-  const address = ref('')
-  const editing = ref(false)
   let request = 0
   let conn: BrowserConnection | null = null
   let installation: BrowserInstallHandle | undefined
   let listeners: (() => void)[] = []
   const surface = useBrowserSurface(() => conn)
 
-  const tabs = computed(() => state.value?.tabs ?? [])
-  const tab = computed(() => tabs.value.find(t => t.id === state.value?.activeTabId) ?? tabs.value[0])
-  const blank = computed(() => !tab.value?.url || tab.value.url === 'about:blank')
-  const takenOver = computed(() => !!state.value?.takenOver)
-  const realChrome = computed(() => !!state.value?.realChrome)
-  const recording = computed(() => !!state.value?.recording)
+  const { accept, controls } = useBrowserNavigation(() => conn, surface.view.canvas)
   const chromeAvailable = ref(false)
 
   async function refreshChrome() {
@@ -72,7 +65,7 @@ export function useSessionBrowser(session: () => SessionState) {
   }
 
   function toggleRecording() {
-    return run(id => browser.record(id, !recording.value))
+    return run(id => browser.record(id, !controls.recording.value))
   }
 
   async function connect(retryOpen = true) {
@@ -89,10 +82,7 @@ export function useSessionBrowser(session: () => SessionState) {
     conn = c
     listeners = [
       c.onFrame(surface.render),
-      c.onState((s) => {
-        state.value = s
-        if (!editing.value) address.value = tab.value?.url === 'about:blank' ? '' : tab.value?.url ?? ''
-      }),
+      c.onState(accept),
       c.onError(m => (error.value = m)),
       c.onConnectionChange(s => (link.value = s))
     ]
@@ -118,7 +108,7 @@ export function useSessionBrowser(session: () => SessionState) {
     conn?.close()
     conn = null
     link.value = 'idle'
-    state.value = null
+    accept(null)
     surface.clear()
   }
 
@@ -135,8 +125,6 @@ export function useSessionBrowser(session: () => SessionState) {
     invalidateRequests()
     availability.value = null
     chromeAvailable.value = false
-    editing.value = false
-    address.value = ''
     error.value = ''
     disconnect()
   }
@@ -181,15 +169,6 @@ export function useSessionBrowser(session: () => SessionState) {
     }
   }
 
-  function go() {
-    let u = address.value.trim()
-    if (!u) return
-    if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = /^(localhost|127\.|\[::1\])/.test(u) ? `http://${u}` : /\s/.test(u) || !u.includes('.') ? `https://duckduckgo.com/?q=${encodeURIComponent(u)}` : `https://${u}`
-    conn?.navigate(u)
-    editing.value = false
-    surface.view.canvas.value?.focus()
-  }
-
   function clearData() {
     return run(id => browser.clearData(id))
   }
@@ -205,19 +184,9 @@ export function useSessionBrowser(session: () => SessionState) {
     return closed
   }
 
-  const navigation = {
-    newTab: () => conn?.newTab(),
-    switchTab: (id: string) => conn?.switchTab(id),
-    closeTab: (id: string) => conn?.closeTab(id),
-    back: () => conn?.back(),
-    forward: () => conn?.forward(),
-    reload: () => tab.value?.loading ? conn?.stop() : conn?.reload(),
-    takeover: () => conn?.takeover(!takenOver.value)
-  }
-
   return {
-    remote, connected: computed(() => !!connection.version), availability, installing, state, link, error,
-    address, editing, tabs, tab, blank, takenOver, realChrome, recording, chromeAvailable,
-    view: surface.view, navigation, stopPhase, switchChrome, toggleRecording, start, install, go, clearData, stopBrowser
+    ...controls, remote, connected: computed<boolean>(() => !!connection.version), availability, installing, link, error,
+    chromeAvailable, view: surface.view, stopPhase, switchChrome, toggleRecording, start, install, clearData, stopBrowser,
+    interrupt: () => store.interrupt(session().meta.id)
   }
 }

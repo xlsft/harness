@@ -7,14 +7,13 @@ import type { ViewportPreset } from '~/lib/browser/state'
 import type { SessionState } from '~/lib/session/types'
 
 const props = defineProps<{ session: SessionState, controls?: PanelControls, menu: string }>()
-const store = useSessionStore()
 const toast = useToast()
 const copyText = useCopyText()
 const { closePane } = usePanes()
 const {
   remote, connected, availability, installing, state, link, error,
   address, editing, tabs, tab, blank, takenOver, realChrome, recording, chromeAvailable,
-  view, navigation, stopPhase, switchChrome, toggleRecording, start, install, go, clearData, stopBrowser
+  view, navigation, stopPhase, switchChrome, toggleRecording, start, install, go, clearData, stopBrowser, interrupt
 } = useSessionBrowser(() => props.session)
 const { canvas, stage, frame, drawn, preset, pickViewport, mouse, onMove, onWheel, onKey, onPaste } = view
 const viewportBar = ref<boolean>(false)
@@ -26,7 +25,6 @@ const PRESETS: { key: ViewportPreset, label: string }[] = [
 ]
 const tabLetter = (t: { title: string, url: string }) => (t.title || t.url.replace(/^\w+:\/\/(www\.)?/, '') || '·').charAt(0).toUpperCase()
 
-// ── the agent ──
 const action = computed(() => props.session.browserAction)
 const acting = computed(() => action.value?.phase === 'started')
 const target = computed(() => {
@@ -36,20 +34,20 @@ const target = computed(() => {
   return { left: `${(r.x / f.width) * 100}%`, top: `${(r.y / f.height) * 100}%`, width: `${(r.width / f.width) * 100}%`, height: `${(r.height / f.height) * 100}%` }
 })
 
-// ── menu ──
 const menuOpen = ref(props.menu === 'settings')
-async function clear() {
+async function runMenu(command: 'copy' | 'clear' | 'stop') {
   menuOpen.value = false
-  if (await clearData()) toast.add({ title: tt('Browsing data cleared'), color: 'neutral' })
+  if (command === 'copy') {
+    if (tab.value?.url) await copyText(tab.value.url)
+  } else if (command === 'clear') {
+    if (await clearData()) toast.add({ title: tt('Browsing data cleared'), color: 'neutral' })
+  } else if (await stopBrowser()) closePane('browser')
 }
-async function stop() {
-  menuOpen.value = false
-  if (await stopBrowser()) closePane('browser')
-}
-async function copyUrl() {
-  menuOpen.value = false
-  if (tab.value?.url) await copyText(tab.value.url)
-}
+
+const historyButtons = computed(() => [
+  { icon: 'arrow-left', label: tt('Back'), enabled: tab.value?.canGoBack, run: navigation.back },
+  { icon: 'arrow-right', label: tt('Forward'), enabled: tab.value?.canGoForward, run: navigation.forward }
+] as const)
 
 type BrowserTab = UiTab<string> & { item: typeof tabs.value[number] }
 const workspaceTabs = computed<BrowserTab[]>(() => tabs.value.map<BrowserTab>(item => ({
@@ -103,18 +101,18 @@ const workspaceTabs = computed<BrowserTab[]>(() => tabs.value.map<BrowserTab>(it
       >
         <UiMenuItem
           :disabled="!tab?.url"
-          @click="copyUrl"
+          @click="runMenu('copy')"
         >
           {{ tt('Copy page address') }}
         </UiMenuItem>
-        <UiMenuItem @click="clear">
+        <UiMenuItem @click="runMenu('clear')">
           {{ tt('Clear browsing data') }}
         </UiMenuItem>
         <div class="my-1 h-px bg-line-strong" />
         <UiMenuItem
           danger
           :disabled="stopPhase === 'pending'"
-          @click="stop"
+          @click="runMenu('stop')"
         >
           {{ tt('Stop browser') }}
         </UiMenuItem>
@@ -123,18 +121,13 @@ const workspaceTabs = computed<BrowserTab[]>(() => tabs.value.map<BrowserTab>(it
 
     <template #toolbar>
       <UiIconButton
+        v-for="button in historyButtons"
+        :key="button.icon"
         :size="30"
-        icon="arrow-left"
-        :label="tt('Back')"
-        :disabled="!tab?.canGoBack"
-        @click="navigation.back()"
-      />
-      <UiIconButton
-        :size="30"
-        icon="arrow-right"
-        :label="tt('Forward')"
-        :disabled="!tab?.canGoForward"
-        @click="navigation.forward()"
+        :icon="button.icon"
+        :label="button.label"
+        :disabled="!button.enabled"
+        @click="button.run"
       />
       <UiIconButton
         :size="30"
@@ -237,7 +230,7 @@ const workspaceTabs = computed<BrowserTab[]>(() => tabs.value.map<BrowserTab>(it
       <UiButton
         v-if="!takenOver"
         tone="danger"
-        @click="store.interrupt(session.meta.id)"
+        @click="interrupt"
       >
         {{ tt('Stop') }}
       </UiButton>
@@ -270,7 +263,7 @@ const workspaceTabs = computed<BrowserTab[]>(() => tabs.value.map<BrowserTab>(it
     >
       {{ error }}
       <template #actions>
-        <UiButton @click="stopPhase === 'failed' ? stop() : start()">
+        <UiButton @click="stopPhase === 'failed' ? runMenu('stop') : start()">
           {{ tt('Try again') }}
         </UiButton>
       </template>
