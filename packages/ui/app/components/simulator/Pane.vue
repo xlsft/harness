@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useSimulatorStore } from '~/stores/simulator.store'
+import { useConnectionStore } from '~/stores/connection.store'
 // The iOS Simulator pane (docs/design/demo-recording.md): the simulators of this Mac, boot or shut one down, and the
 // booted one streamed as frames. A click on the frame is a tap, a drag a swipe, a long press holds; keys typed while
 // the frame has focus go to the device. The client does the input through SimulatorKit, headless, so Simulator.app
@@ -7,7 +9,8 @@ import type { SessionState } from '~/lib/session/types'
 import type { SimulatorDeviceVM, SimulatorFrameVM, SimulatorInputVM } from '~~/modules/rpc/runtime/types'
 
 const props = defineProps<{ session: SessionState }>()
-const store = useSessionStore()
+const simulator = useSimulatorStore()
+const connection = useConnectionStore()
 const { closePane } = usePanes()
 
 const remote = computed(() => !!props.session.meta.remote)
@@ -28,13 +31,14 @@ function errorText(e: unknown) {
 }
 
 async function refresh() {
-  if (remote.value || !store.transport?.listSimulators) {
+  if (remote.value || !simulator.available) {
     unavailable.value = tt('The iOS Simulator can only be used from the machine that runs this session.')
     return
   }
   loading.value = true
   try {
-    const r = await store.transport.listSimulators()
+    const r = await simulator.list()
+    if (!r) return
     devices.value = r.devices
     unavailable.value = r.unavailable
     if (!devices.value.some(d => d.udid === udid.value)) udid.value = (devices.value.find(d => d.state === 'Booted') ?? devices.value[0])?.udid ?? ''
@@ -45,7 +49,7 @@ async function refresh() {
   }
 }
 
-onMounted(refresh)
+watch(() => connection.version, refresh, { immediate: true })
 
 async function act(fn: () => Promise<void> | undefined) {
   busy.value = true
@@ -60,8 +64,8 @@ async function act(fn: () => Promise<void> | undefined) {
   }
 }
 
-const boot = () => act(() => store.transport?.bootSimulator?.(udid.value))
-const shutdown = () => act(() => store.transport?.shutdownSimulator?.(udid.value))
+const boot = () => act(() => simulator.boot(udid.value))
+const shutdown = () => act(() => simulator.shutdown(udid.value))
 
 // The frame stream of the booted device; the previous frame's blob URL is let go when a new one arrives.
 let watching: AbortController | null = null
@@ -74,13 +78,13 @@ function stopWatching() {
   watching = null
   setFrame(null)
 }
-watch([udid, booted], () => {
+watch([udid, booted, () => connection.version], () => {
   stopWatching()
-  if (!booted.value || !store.transport?.watchSimulator) return
+  if (!booted.value) return
   const ctl = new AbortController()
   watching = ctl
   const id = udid.value
-  store.transport.watchSimulator(id, (f) => {
+  simulator.subscribe(id, (f) => {
     if (!ctl.signal.aborted) setFrame(f)
     else if (f.url.startsWith('blob:')) URL.revokeObjectURL(f.url)
   }, ctl.signal).catch((e) => {
@@ -101,7 +105,7 @@ const activity = computed(() => {
 async function send(input: SimulatorInputVM) {
   if (!booted.value) return
   try {
-    await store.transport?.simulatorInput?.(udid.value, input)
+    await simulator.send(udid.value, input)
   } catch (e) {
     error.value = errorText(e)
   }
