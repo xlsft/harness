@@ -1,15 +1,10 @@
 <script setup lang="ts">
-// Visual tool card: the model's HTML in a sandboxed frame that fits its content (up to 80% of the window),
-// a bar with the title, versions (calls with the same id), replay, opening in the side pane and a menu (source, copy,
-// download). harness.send() inside the visual posts a "[from visual <id>]" message to the session.
 import { useCopyText } from '~/composables/platform/useCopyText'
 import type { ToolItem } from '~/lib/session/types'
 import { saveFile } from '~/lib/download'
-import { visualDocument, type VisualMessage } from '~/lib/visual'
-import { newUuid } from '~/stores/session.store'
+import { useVisualFrame } from '~/composables/panes/useVisualFrame'
 
 const props = defineProps<{ versions: ToolItem[], sessionId: string }>()
-const store = useSessionStore()
 const toast = useToast()
 const copyText = useCopyText({ color: 'neutral' })
 
@@ -23,11 +18,6 @@ const title = computed(() => String(t.value.input.title ?? '') || 'Visual')
 const html = computed(() => String(t.value.input.html ?? ''))
 const drawing = computed(() => t.value.status === 'running' && !html.value)
 
-const nonce = ref(newUuid())
-// Rebuilt when the theme changes, so the visual's CSS variables follow it.
-const { theme } = useAppearance()
-const srcdoc = computed(() => html.value && theme.value ? visualDocument(html.value, nonce.value) : '')
-const frame = ref<HTMLIFrameElement | null>(null)
 const { show, update } = useVisualPane()
 const opened = computed(() => ({ id: id.value || t.value.id, title: title.value, html: html.value }))
 watch(opened, v => update(props.sessionId, v))
@@ -35,19 +25,11 @@ const height = ref(160)
 const menu = ref(false)
 const source = ref(false)
 
-function replay() {
-  nonce.value = newUuid()
-}
-
-function onMessage(e: MessageEvent) {
-  const d = e.data as VisualMessage & { harnessVisual?: string }
-  if (!d || d.harnessVisual !== nonce.value) return
-  if (e.source !== frame.value?.contentWindow) return
-  if (typeof d.height === 'number') height.value = Math.max(40, d.height)
-  if (typeof d.send === 'string' && d.send.trim()) store.send(props.sessionId, `[from visual ${id.value}] ${d.send.trim()}`)
-}
-onMounted(() => window.addEventListener('message', onMessage))
-onBeforeUnmount(() => window.removeEventListener('message', onMessage))
+const { frame, nonce, srcdoc, replay } = useVisualFrame(
+  () => props.sessionId,
+  () => ({ id: id.value, html: html.value }),
+  value => (height.value = Math.max(40, value))
+)
 
 async function copy() {
   menu.value = false
