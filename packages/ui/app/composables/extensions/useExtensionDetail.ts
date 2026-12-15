@@ -21,6 +21,8 @@ export function useExtensionDetail(target: () => DetailTarget, cwd: () => string
     external?: GetExternalSkillResponse
     inspection?: InspectMcpServerResponse
     inspecting?: boolean
+    enabled?: boolean
+    approved?: boolean
     editing?: boolean
     error?: string
   }>({})
@@ -32,7 +34,9 @@ export function useExtensionDetail(target: () => DetailTarget, cwd: () => string
   })
 
   watch([target, cwd, () => connection.version], async ([selected, folder], _, cleanup) => {
-    detail.value = {}
+    detail.value = selected.kind === 'skill'
+      ? { enabled: selected.row.command?.enabled, approved: selected.row.external?.approved }
+      : {}
     if (!store.connected) return
     let active = true
     cleanup(() => {

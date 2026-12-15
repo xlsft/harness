@@ -24,16 +24,17 @@ const busy = ref<boolean>(false)
 // Closing goes through the sheet, which slides out first and then emits close.
 const closeSheet = () => sheet.value ? sheet.value.close() : emit('close')
 
-async function run(f: () => Promise<unknown>, done = '') {
+async function run(action: (current: typeof detail.value) => Promise<unknown>, done = '') {
+  const current = detail.value
   busy.value = true
   note.value = ''
   try {
-    await f()
-    detail.value.error = undefined
-    if (done) note.value = done
+    await action(current)
+    current.error = undefined
+    if (done && current === detail.value) note.value = done
     emit('changed')
   } catch (e) {
-    detail.value.error = errorText(e)
+    current.error = errorText(e)
   } finally {
     busy.value = false
   }
@@ -69,11 +70,12 @@ function installListing(it: DiscoverItem) {
 }
 // ---- skills ----
 function toggleSkill(row: ExtensionSkill) {
-  const c = row.command
-  if (!c) return
-  return run(async () => {
-    await store.setSkillEnabled(c.name, !c.enabled)
-    c.enabled = !c.enabled
+  const command = row.command
+  if (!command) return
+  return run(async (current) => {
+    const enabled = !current.enabled
+    await store.setSkillEnabled(command.name, enabled)
+    current.enabled = enabled
   })
 }
 const removal = useExtensionRemoval(run, closeSheet)
@@ -87,10 +89,10 @@ function installExternal(it: DiscoverItem) {
     if (skill) emit('target', { kind: 'skill', row: { $typeName: 'harness.agent.v1.ExtensionSkill', pluginId: '', updatedAt: '', canRemove: false, folder: skill.folder, blockedByPolicy: false, external: skill } })
   }, 'Stored. It doesn\'t load until you approve it below.')
 }
-function approveExternal(e: InstalledExternalSkill, approved: boolean) {
-  return run(async () => {
-    await store.setExternalApproval(e.name, approved, approved ? e.contentHash : '')
-    e.approved = approved
+function approveExternal(skill: InstalledExternalSkill, approved: boolean) {
+  return run(async (current) => {
+    await store.setExternalApproval(skill.name, approved, approved ? skill.contentHash : '')
+    current.approved = approved
   }, approved ? 'Approved on this device.' : 'It no longer loads here.')
 }
 
@@ -173,9 +175,9 @@ const hasActions = computed(() => {
           </template>
           <p
             class="m-0 text-[12px]"
-            :class="stored.approved ? 'text-ok' : 'text-warn'"
+            :class="detail.approved ? 'text-ok' : 'text-warn'"
           >
-            {{ stored.approved ? tt('Approved as it is now.') : stored.changedOnDisk ? tt('Its files no longer match what was stored. Install it again.') : tt('It doesn\'t load until you approve exactly these files.') }}
+            {{ detail.approved ? tt('Approved as it is now.') : stored.changedOnDisk ? tt('Its files no longer match what was stored. Install it again.') : tt('It doesn\'t load until you approve exactly these files.') }}
           </p>
           <ExtensionsAudits :audits="stored.audits" />
         </UiCard>
@@ -469,7 +471,7 @@ const hasActions = computed(() => {
       <template v-if="target.kind === 'skill'">
         <template v-if="stored">
           <UiButton
-            v-if="!stored.approved && !stored.changedOnDisk"
+            v-if="!detail.approved && !stored.changedOnDisk"
             variant="primary"
             size="md"
             :disabled="busy"
@@ -478,7 +480,7 @@ const hasActions = computed(() => {
             {{ tt('Approve on this device') }}
           </UiButton>
           <UiButton
-            v-else-if="stored.approved"
+            v-else-if="detail.approved"
             size="md"
             :disabled="busy"
             @click="approveExternal(stored, false)"
@@ -492,7 +494,7 @@ const hasActions = computed(() => {
           :disabled="busy || !!target.row.command.shadowedBy"
           @click="toggleSkill(target.row)"
         >
-          {{ target.row.command.enabled ? tt('Turn off') : tt('Turn on') }}
+          {{ detail.enabled ? tt('Turn off') : tt('Turn on') }}
         </UiButton>
         <UiButton
           v-if="target.row.pluginId"

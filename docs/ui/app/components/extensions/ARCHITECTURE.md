@@ -16,6 +16,10 @@ Add a new read through the [extensions store](../../../../../packages/ui/app/sto
 
 Run `pnpm exec vitest run test/extensions.detail.test.ts test/extensions.store.test.ts` from the UI package.
 
+## Skill selection
+
+The sheet copies the command switch and external approval flags into its inspection state. Each action captures that state before awaiting the store. Success updates the captured flag and requests a catalog refresh. A rejected action leaves the selection unchanged. Switching skills while approval is pending keeps the incoming skill's flags and notices independent. The original catalog row stays untouched and toggling a flag does not refetch the skill files. See [detail tests](../../../../../packages/ui/test/extensions.detail.test.ts).
+
 ## Commands shared by two views
 
 [YoursPlugins](../../../../../packages/ui/app/components/extensions/YoursPlugins.vue) and [Detail](../../../../../packages/ui/app/components/extensions/Detail.vue) bind [usePluginActions](../../../../../packages/ui/app/composables/extensions/usePluginActions.ts) to their working directory and action runner. The runner owns pending state, feedback and catalog invalidation. Approval sends the selected content hash. Revocation clears it.

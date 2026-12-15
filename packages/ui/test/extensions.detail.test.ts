@@ -23,6 +23,8 @@ const store = {
   getExternal: vi.fn(),
   resolveListingContents: vi.fn(),
   setPluginApproval: vi.fn(),
+  setSkillEnabled: vi.fn(),
+  setExternalApproval: vi.fn(),
   updatePlugin: vi.fn(),
   listPlugins: vi.fn(),
   removeSkill: vi.fn(),
@@ -235,4 +237,44 @@ it('removes a marketplace through the catalog runner and leaves refresh to the c
   expect(store.removeMarketplace).toHaveBeenCalledWith('acme')
   expect(run).toHaveBeenCalledOnce()
   expect(store.listPlugins).not.toHaveBeenCalled()
+})
+
+it('keeps confirmed skill changes in the current sheet without mutating the catalog or inspecting it again', async () => {
+  const row = create(ExtensionSkillSchema, {
+    command: { name: 'one', path: 'one/SKILL.md', switchable: true, enabled: true },
+    external: { name: 'one', contentHash: 'shown' }
+  })
+  const sheet = mountDetail({ kind: 'skill', row })
+  const click = async (label: string) => {
+    await sheet.findAll('button').find(button => button.text() === label)!.trigger('click')
+    await flushPromises()
+  }
+
+  await click('Turn off')
+  expect(store.setSkillEnabled).toHaveBeenCalledWith('one', false)
+  expect(sheet.text()).toContain('Turn on')
+  expect(row.command?.enabled).toBe(true)
+  await click('Approve on this device')
+  expect(store.setExternalApproval).toHaveBeenCalledWith('one', true, 'shown')
+  expect(sheet.text()).toContain('Take back approval')
+  expect(row.external?.approved).toBe(false)
+  await click('Take back approval')
+  expect(store.setExternalApproval).toHaveBeenLastCalledWith('one', false, '')
+  expect(store.getSkill).toHaveBeenCalledOnce()
+  expect(sheet.emitted('changed')).toHaveLength(3)
+})
+
+it('does not apply a pending approval or its notice to a newly selected skill', async () => {
+  const delayed = Promise.withResolvers<undefined>()
+  store.setExternalApproval.mockReturnValueOnce(delayed.promise)
+  const skill = (name: string): DetailTarget => ({
+    kind: 'skill', row: create(ExtensionSkillSchema, { external: { name, contentHash: name } })
+  })
+  const sheet = mountDetail(skill('first'))
+  await sheet.findAll('button').find(button => button.text() === 'Approve on this device')!.trigger('click')
+  await sheet.setProps({ target: skill('second') })
+  delayed.resolve(undefined)
+  await flushPromises()
+  expect(sheet.text()).toContain('Approve on this device')
+  expect(sheet.text()).not.toContain('Approved on this device.')
 })
