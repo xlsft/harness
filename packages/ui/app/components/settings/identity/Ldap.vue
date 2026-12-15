@@ -7,17 +7,19 @@ import { errorText } from '~/lib/error'
 // checks the directory (and local accounts per the chosen order); a successful bind creates or updates the
 // local account. The search account's password is write-only. "Test connection" and "Test user lookup" run
 // against the form as it is, before saving.
-import { DEFAULT_LDAP_FILTER, type LdapSettings, type LdapTestResult, type LdapUserLookup } from '~/lib/users/types'
+import { DEFAULT_LDAP_FILTER, emptyLdapSettings, type LdapSettings, type LdapTestResult, type LdapUserLookup } from '~/lib/users/types'
 
 const usersStore = useUsersStore()
 
-const draft = ref<ReturnType<typeof createDraft>>()
+const draft = ref<ReturnType<typeof createDraft>>(createDraft(emptyLdapSettings()))
+const loaded = ref<boolean>(false)
 const saved = ref<boolean>(false)
 const test = ref<LdapTestResult>()
 const login = ref<string>('')
 const lookup = ref<LdapUserLookup | { found: false, message: string }>()
 const { writable, roles, error, useSubmission } = useIdentitySettings(async () => {
   draft.value = createDraft(await usersStore.getLdap())
+  loaded.value = true
 })
 
 function copyMappings(rules: LdapSettings['roleMappings']) {
@@ -44,7 +46,7 @@ function createRequest(form: ReturnType<typeof createDraft>): LdapSettings {
 }
 
 const { submit: save, pending: saving } = useSubmission(async () => {
-  if (!draft.value) return
+  if (!loaded.value) return
   saved.value = false
   draft.value = createDraft(await usersStore.setLdap(createRequest(draft.value)))
   saved.value = true
@@ -55,7 +57,7 @@ const { run: verify, pending: testing } = useSubmissionLock()
 function check(kind: 'connection' | 'user') {
   return verify(async () => {
     const user = login.value.trim()
-    if (!draft.value || !writable.value || (kind === 'user' && !user)) return
+    if (!loaded.value || !writable.value || (kind === 'user' && !user)) return
     const settings = createRequest(draft.value)
     try {
       if (kind === 'user') lookup.value = await usersStore.testLdapUser(settings, user)
@@ -83,7 +85,7 @@ function check(kind: 'connection' | 'user') {
       {{ error }}
     </UiNotice>
     <form
-      v-if="draft"
+      v-if="loaded"
       class="flex flex-col"
       @submit.prevent="save"
     >
