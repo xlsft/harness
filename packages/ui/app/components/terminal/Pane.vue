@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCopyText } from '~/composables/useCopyText'
 import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
 import { useTerminalTabs } from '~/composables/useTerminalTabs'
 import type { SessionState } from '~/lib/session/types'
@@ -7,7 +8,7 @@ import { CURSOR_STYLES, type CursorStyle } from '~/lib/fixtures/terminal'
 const props = defineProps<{ session: SessionState, controls?: PanelControls, menu: string }>()
 
 const { state, tab, remote, selected, create, closeTab, restart } = useTerminalTabs(() => props.session.meta)
-const toast = useToast()
+const copyText = useCopyText({ color: 'neutral' })
 
 async function killCurrent() {
   menuOpen.value = false
@@ -28,11 +29,6 @@ watch(menuOpen, (v) => {
 const cursorStyle = ref<CursorStyle>('Block')
 const blink = ref(true)
 const xtermCursor = computed(() => cursorStyle.value.toLowerCase() as 'block' | 'bar' | 'underline')
-
-async function copy(text: string) {
-  await navigator.clipboard.writeText(text)
-  toast.add({ title: tt('Path copied'), color: 'neutral' })
-}
 
 const workspaceTabs = computed<{ value: string, label: string, title: string, item: typeof state.value.tabs[number] }[]>(() => state.value.tabs.map(item => ({
   value: item.info.id,
@@ -121,7 +117,7 @@ const workspaceTabs = computed<{ value: string, label: string, title: string, it
         </UiMenuItem>
         <UiMenuItem
           :disabled="!tab"
-          @click="tab && copy(tab.info.cwd); menuOpen = false"
+          @click="tab && copyText(tab.info.cwd, tt('Path copied')); menuOpen = false"
         >
           {{ tt('Copy working directory') }}
         </UiMenuItem>
