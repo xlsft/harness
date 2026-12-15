@@ -72,3 +72,20 @@ it('keeps refresh before custom actions and host controls as availability change
   expect(buttons()).toEqual(['History', 'Close'])
   expect(wrapper.get('iframe').element).toBe(frame)
 })
+
+it('opts into wrapping both the header and action group without remounting content', async () => {
+  const wrapper = mount(UiPanel, {
+    global,
+    props: { label: 'Editor', title: 'Report' },
+    slots: { actions: '<button>Save</button>', default: '<iframe />' }
+  })
+  const header = wrapper.get('[data-panel-header]')
+  const actions = wrapper.get('button').element.parentElement!
+  const frame = wrapper.get('iframe').element
+  expect(header.classes()).toContain('h-11')
+  expect(actions.classList.contains('flex-wrap')).toBe(false)
+  await wrapper.setProps({ wrapActions: true })
+  expect(header.classes()).toContain('flex-wrap')
+  expect(actions.classList.contains('flex-wrap')).toBe(true)
+  expect(wrapper.get('iframe').element).toBe(frame)
+})

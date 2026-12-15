@@ -117,3 +117,23 @@ export const Refresh: Story = {
     </div>`
   })
 }
+
+/** Let a multi-action header flow onto additional rows in narrow panes. */
+export const WrappedActions: Story = {
+  args: { wrapActions: true },
+  render: args => ({
+    components: { UiPanel, UiButton },
+    setup: () => ({ args }),
+    template: `<div class="h-56 w-64 border border-line">
+      <UiPanel v-bind="args">
+        <template #actions>
+          <UiButton>Rename</UiButton>
+          <UiButton>Sharing settings</UiButton>
+          <UiButton>Download a copy</UiButton>
+          <UiButton tone="danger">Delete</UiButton>
+        </template>
+        <div class="p-3">Panel content</div>
+      </UiPanel>
+    </div>`
+  })
+}

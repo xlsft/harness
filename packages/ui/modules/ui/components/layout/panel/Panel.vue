@@ -10,6 +10,7 @@ defineProps<{
   closeLabel?: string
   addLabel?: string
   refresh?: { label: string, disabled?: boolean, pending?: boolean }
+  wrapActions?: boolean
   toolbarSize?: 'sm' | 'md'
 }>()
 
@@ -23,13 +24,19 @@ const emit = defineEmits<{ add: [], refresh: [] }>()
   >
     <header
       data-panel-header
-      class="flex h-11 shrink-0 items-stretch border-b border-line pr-1.5 @max-xs/panel:pr-0"
-      :class="$slots.tabs && '@max-xs/panel:h-auto @max-xs/panel:flex-wrap'"
+      class="flex shrink-0 items-stretch border-b border-line pr-1.5 @max-xs/panel:pr-0"
+      :class="[
+        wrapActions ? 'min-h-11 flex-wrap gap-y-1.5 py-1.5' : 'h-11',
+        $slots.tabs && '@max-xs/panel:h-auto @max-xs/panel:flex-wrap'
+      ]"
     >
       <div
         v-if="title || $slots.title"
         class="flex min-w-0 items-center gap-1.5 px-3 font-display text-sm text-strong"
-        :class="$slots.tabs && '@max-xs/panel:w-0 @max-xs/panel:grow @max-xs/panel:px-1.5 @max-xs/panel:text-xs'"
+        :class="[
+          wrapActions && 'grow basis-64',
+          $slots.tabs && '@max-xs/panel:w-0 @max-xs/panel:grow @max-xs/panel:px-1.5 @max-xs/panel:text-xs'
+        ]"
       >
         <slot name="title">
           <span class="truncate">{{ title }}</span>
@@ -56,7 +63,10 @@ const emit = defineEmits<{ add: [], refresh: [] }>()
           <UiIcon name="plus" />
         </button>
       </div>
-      <div class="ml-auto flex shrink-0 items-center gap-0.5 @max-xs/panel:min-h-10 @max-xs/panel:gap-0">
+      <div
+        class="ml-auto flex shrink-0 items-center"
+        :class="wrapActions ? 'max-w-full flex-wrap justify-end gap-2 px-1.5' : 'gap-0.5 @max-xs/panel:min-h-10 @max-xs/panel:gap-0'"
+      >
         <UiIconButton
           v-if="refresh"
           :size="30"
