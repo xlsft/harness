@@ -6,14 +6,15 @@ import { errorText } from '~/lib/error'
 // local account. The search account's password is write-only. "Test connection" and "Test user lookup" run
 // against the form as it is, before saving.
 import type { LdapSettings, LdapUserLookup } from '~/lib/users/types'
-import { DEFAULT_LDAP_FILTER } from '~/lib/users/types'
+import { DEFAULT_LDAP_FILTER, emptyLdapSettings } from '~/lib/users/types'
 
 const usersStore = useUsersStore()
 const access = useAccess()
 // Auditors read this; the fieldset below locks every control for them.
 const writable = computed(() => access.can('sign_in.write'))
 
-const s = ref<LdapSettings | null>(null)
+const draft = ref<LdapSettings>(emptyLdapSettings())
+const loaded = ref<boolean>(false)
 const urls = ref('')
 const breakGlass = ref('')
 const error = ref('')
@@ -25,7 +26,8 @@ const login = ref('')
 const lookup = ref<LdapUserLookup | null>(null)
 
 function show(v: LdapSettings) {
-  s.value = v
+  draft.value = v
+  loaded.value = true
   urls.value = v.urls.join('\n')
   breakGlass.value = v.breakGlassLogins.join('\n')
 }
@@ -44,11 +46,11 @@ const lines = (v: string) => v.split(/[\n,]/).map(x => x.trim()).filter(Boolean)
 
 // The form as settings (lists from their text areas).
 function current(): LdapSettings {
-  return { ...s.value!, urls: lines(urls.value), breakGlassLogins: lines(breakGlass.value) }
+  return { ...draft.value, urls: lines(urls.value), breakGlassLogins: lines(breakGlass.value) }
 }
 
 async function save() {
-  if (!s.value) return
+  if (!loaded.value) return
   saving.value = true
   saved.value = false
   try {
@@ -103,7 +105,7 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
       {{ error }}
     </UiNotice>
     <form
-      v-if="s"
+      v-if="loaded"
       class="flex flex-col"
       @submit.prevent="save"
     >
@@ -116,7 +118,7 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
           :description="tt('Off: only local accounts sign in.')"
         >
           <UiToggle
-            v-model="s.enabled"
+            v-model="draft.enabled"
             :label="tt('Enable LDAP sign-in')"
           />
         </UiSettingsRow>
@@ -138,7 +140,7 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
           :description="tt('Upgrade ldap:// connections to TLS.')"
         >
           <UiToggle
-            v-model="s.startTls"
+            v-model="draft.startTls"
             :label="tt('Use StartTLS')"
           />
         </UiSettingsRow>
@@ -147,7 +149,7 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
           :description="tt('PEM, for a private CA. Empty: the system roots.')"
         >
           <textarea
-            v-model="s.caCert"
+            v-model="draft.caCert"
             :aria-label="tt('CA certificate')"
             placeholder="-----BEGIN CERTIFICATE-----"
             spellcheck="false"
@@ -159,12 +161,12 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
           :description="tt('Accepts any server certificate.')"
         >
           <UiToggle
-            v-model="s.skipVerify"
+            v-model="draft.skipVerify"
             :label="tt('Skip certificate verification')"
           />
         </UiSettingsRow>
         <UiNotice
-          v-if="s.skipVerify"
+          v-if="draft.skipVerify"
           variant="error"
           appearance="outline"
           class="mb-2"
@@ -178,26 +180,26 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
         >
           <div class="flex flex-col gap-2">
             <input
-              v-model="s.bindDn"
+              v-model="draft.bindDn"
               :aria-label="tt('Bind DN')"
               placeholder="cn=harness,ou=services,dc=example,dc=com"
               spellcheck="false"
               :class="input"
             >
             <input
-              v-model="s.bindPassword"
+              v-model="draft.bindPassword"
               type="password"
               :aria-label="tt('Bind password')"
               autocomplete="new-password"
-              :placeholder="s.bindPasswordSet ? tt('Password set; type to replace') : tt('Bind password')"
+              :placeholder="draft.bindPasswordSet ? tt('Password set; type to replace') : tt('Bind password')"
               :class="input"
             >
             <label
-              v-if="s.bindPasswordSet"
+              v-if="draft.bindPasswordSet"
               class="flex items-center gap-2 text-[11.5px] text-muted"
             >
               <input
-                v-model="s.clearBindPassword"
+                v-model="draft.clearBindPassword"
                 type="checkbox"
               >{{ tt('Remove the stored password') }}
             </label>
@@ -209,14 +211,14 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
         >
           <div class="flex flex-col gap-2">
             <input
-              v-model="s.userBaseDn"
+              v-model="draft.userBaseDn"
               :aria-label="tt('User search base DN')"
               placeholder="ou=people,dc=example,dc=com"
               spellcheck="false"
               :class="input"
             >
             <input
-              v-model="s.userFilter"
+              v-model="draft.userFilter"
               :aria-label="tt('User filter')"
               :placeholder="DEFAULT_LDAP_FILTER"
               spellcheck="false"
@@ -231,7 +233,7 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
         >
           <div class="flex w-[300px] gap-2 max-sm:w-full">
             <input
-              v-model="s.usernameAttribute"
+              v-model="draft.usernameAttribute"
               :aria-label="tt('Username attribute')"
               placeholder="uid"
               spellcheck="false"
@@ -239,7 +241,7 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
               class="w-0 min-w-0 flex-1"
             >
             <input
-              v-model="s.emailAttribute"
+              v-model="draft.emailAttribute"
               :aria-label="tt('Email attribute')"
               placeholder="mail"
               spellcheck="false"
@@ -247,7 +249,7 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
               class="w-0 min-w-0 flex-1"
             >
             <input
-              v-model="s.nameAttribute"
+              v-model="draft.nameAttribute"
               :aria-label="tt('Display name attribute')"
               placeholder="cn"
               spellcheck="false"
@@ -262,14 +264,14 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
         >
           <div class="flex flex-col gap-2">
             <input
-              v-model="s.allowedGroupDn"
+              v-model="draft.allowedGroupDn"
               :aria-label="tt('Allowed group DN')"
               :placeholder="tt('Allowed group DN (optional)')"
               spellcheck="false"
               :class="input"
             >
             <input
-              v-model="s.adminGroupDn"
+              v-model="draft.adminGroupDn"
               :aria-label="tt('Admin group DN')"
               :placeholder="tt('Admin group DN (optional)')"
               spellcheck="false"
@@ -282,7 +284,7 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
           :description="tt('Group DN to role, re-checked at every sign-in; the admin group goes first. First match wins, no match is a plain user. Empty: roles are managed in Users.')"
         >
           <SettingsIdentityMappings
-            v-model="s.roleMappings"
+            v-model="draft.roleMappings"
             placeholder="cn=auditors,ou=groups,dc=example,dc=com"
             class="max-w-[420px]"
           />
@@ -292,7 +294,7 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
           :description="tt('On first sign-in. Off: add directory users under Users first.')"
         >
           <UiToggle
-            v-model="s.autoCreateUsers"
+            v-model="draft.autoCreateUsers"
             :label="tt('Create accounts on first sign-in')"
           />
         </UiSettingsRow>
@@ -302,12 +304,12 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
         >
           <div class="flex flex-col gap-2">
             <UiSelect
-              v-model="s.localLogin"
+              v-model="draft.localLogin"
               :aria-label="tt('Local accounts')"
               :options="[{ value: 'fallback', label: 'Everyone, when the directory refuses' }, { value: 'break_glass', label: 'Only the break-glass admins below' }]"
             />
             <textarea
-              v-if="s.localLogin === 'break_glass'"
+              v-if="draft.localLogin === 'break_glass'"
               v-model="breakGlass"
               :aria-label="tt('Break-glass logins')"
               :placeholder="tt('Usernames or emails, one per line')"
