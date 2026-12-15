@@ -59,19 +59,25 @@ export const connectionActions = {
     ssh.attach(local.ssh())
     if (import.meta.client) {
       const live = await ssh.restore()
+      if (lifecycle.disposed || this.transport !== local) return
       if (live) this.transport = markRaw(new ConnectTransport(live.url, live.token))
     }
-    const tickets = this.transport
-    setObjectTicketSource(() => tickets.createObjectTicket(), shallowRef(null))
+    const client = this.transport
+    const active = () => !lifecycle.disposed && this.transport === client
+    setObjectTicketSource(() => client.createObjectTicket(), shallowRef(null))
     try {
-      const init = await this.transport.initialize()
+      const init = await client.initialize()
+      if (!active()) return
       this.userEmail = init.userEmail
       this.clientVersion = init.clientVersion
       this.serverVersion = init.serverVersion
       this.defaultModel = init.defaultModel
       this.applyModes(init)
-      this.models = await this.transport.listModels()
+      const models = await client.listModels()
+      if (!active()) return
+      this.models = models
       await this.refreshList()
+      if (!active()) return
       this.ready = true
       this.quietly(this.refreshDeviceSettings())
       this.quietly(this.refreshAcpAgents())
@@ -86,6 +92,7 @@ export const connectionActions = {
         })
       }
     } catch (err) {
+      if (!active()) return
       this.error = err instanceof Error ? err.message : String(err)
     }
   },

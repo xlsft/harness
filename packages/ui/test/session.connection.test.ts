@@ -87,3 +87,55 @@ it('delegates reconnect to the local SSH store and exposes failure to the host b
   expect(store.error).toBe('host unavailable')
   store.$dispose()
 })
+
+it('does not initialize a replacement client with the previous identity', async () => {
+  const { store, transport, device, agents } = setup()
+  const replacement = new MockTransport({ tick: 0 })
+  const models = vi.spyOn(replacement, 'listModels')
+  const pending = store.init(transport)
+  store.transport = replacement
+  await pending
+  expect(store.userEmail).toBe('')
+  expect(models).not.toHaveBeenCalled()
+  expect(store.ready).toBe(false)
+  expect(device).not.toHaveBeenCalled()
+  expect(agents).not.toHaveBeenCalled()
+  store.$dispose()
+})
+
+it('ignores an initialization failure after the client has changed', async () => {
+  const { store, transport } = setup()
+  vi.spyOn(transport, 'initialize').mockRejectedValue(new Error('old connection'))
+  const pending = store.init(transport)
+  store.transport = new MockTransport({ tick: 0 })
+  await pending
+  expect(store.error).toBe('')
+  store.$dispose()
+})
+
+it('discards a model catalog received after store disposal', async () => {
+  const { store, transport } = setup()
+  const models = await transport.listModels()
+  const sessions = vi.spyOn(transport, 'listSessions')
+  vi.spyOn(transport, 'listModels').mockImplementationOnce(async () => {
+    store.$dispose()
+    return models
+  })
+  await store.init(transport)
+  expect(store.models).toEqual([])
+  expect(sessions).not.toHaveBeenCalled()
+  expect(store.ready).toBe(false)
+})
+
+it('does not start background work if the client changes during the first session list', async () => {
+  const { store, transport, device, agents } = setup()
+  vi.spyOn(transport, 'listSessions').mockImplementationOnce(async () => {
+    store.transport = new MockTransport({ tick: 0 })
+    return []
+  })
+  await store.init(transport)
+  expect(store.ready).toBe(false)
+  expect(device).not.toHaveBeenCalled()
+  expect(agents).not.toHaveBeenCalled()
+  store.$dispose()
+})

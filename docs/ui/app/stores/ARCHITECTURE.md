@@ -28,6 +28,8 @@ Use a stateless method when the caller owns the result. For example, [readConnec
 3. Await the first session list before publishing `ready`. A failed initialization records an error. Only a successful load starts device settings, ACP discovery and client-side refreshes.
 4. [The lifecycle](../../../../packages/ui/app/lib/session/lifecycle.ts) owns the focus listener for model refresh, the four-second session poll and the thirty-second policy poll. Disposing the store removes all three.
 
+Each awaited startup step checks that the store still owns the selected client. A replaced client cannot publish a late result or launch background work.
+
 ## Session events
 
 [Subscription](../../../../packages/ui/app/lib/session/subscription.ts) coordinates replay, pacing, the watchdog and unsubscribe for one session. [Lifecycle](../../../../packages/ui/app/lib/session/lifecycle.ts) owns resources shared across subscriptions. Drain queued deltas before applying a barrier such as a permission prompt. A trimmed subscription may finish work for its own snapshot. Once the log is replaced, both arriving and queued events must leave the replacement untouched.
