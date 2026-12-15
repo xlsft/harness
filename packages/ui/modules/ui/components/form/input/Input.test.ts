@@ -36,3 +36,13 @@ it('reflects external model updates and native disabled and readonly attributes'
   await wrapper.setProps({ modelValue: 'new' })
   expect(wrapper.get('input').element).toMatchObject({ value: 'new', disabled: true, readOnly: true })
 })
+
+it('keeps regular form field sizing on the wrapper and password attributes on the input', () => {
+  const wrapper = mount(UiInput, {
+    props: { size: 'regular', type: 'password', class: 'w-full' },
+    attrs: { autocomplete: 'new-password', required: true },
+    global: { stubs: { UiIcon: true } }
+  })
+  expect(wrapper.classes()).toEqual(expect.arrayContaining(['h-8', 'w-full']))
+  expect(wrapper.get('input').element).toMatchObject({ type: 'password', autocomplete: 'new-password', required: true })
+})

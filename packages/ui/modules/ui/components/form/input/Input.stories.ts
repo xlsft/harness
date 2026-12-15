@@ -18,6 +18,9 @@ type Story = StoryObj<typeof meta>
 /** Edit a short text field with a visible label. */
 export const Default: Story = {}
 
+/** Align the field with a 32px select in a form. */
+export const Regular: Story = { args: { size: 'regular' } }
+
 /** Filter with a leading icon. */
 export const Search: Story = {
   args: { type: 'search', icon: 'search' },

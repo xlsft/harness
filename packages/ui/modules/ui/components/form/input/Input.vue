@@ -8,13 +8,18 @@ const props = withDefaults(defineProps<{
   class?: HTMLAttributes['class']
   icon?: IconName
   type?: 'text' | 'search' | 'url' | 'email' | 'password' | 'date' | 'time' | 'datetime-local'
-  size?: 'sm' | 'md'
+  size?: 'sm' | 'regular' | 'md'
   variant?: 'outline' | 'plain'
 }>(), {
   type: 'text',
   size: 'sm',
   variant: 'outline'
 })
+const sizes = {
+  sm: 'h-7 text-xs',
+  regular: 'h-8 text-[12.5px]',
+  md: 'h-9 text-sm'
+}
 const model = defineModel<string>()
 const input = useTemplateRef<HTMLInputElement>('input')
 
@@ -29,7 +34,7 @@ defineExpose({ focus })
   <span
     class="inline-flex max-w-full items-center gap-2 text-muted has-disabled:opacity-50"
     :class="[
-      size === 'md' ? 'h-9 text-sm' : 'h-7 text-xs',
+      sizes[size],
       variant === 'outline' && 'border border-line focus-within:border-accent',
       variant === 'outline' && (size === 'md' ? 'px-3' : 'px-2'),
       variant === 'plain' && 'focus-within:ring-1 focus-within:ring-accent',
