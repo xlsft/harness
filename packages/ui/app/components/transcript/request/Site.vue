@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
+import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 import { useBrowserStore } from '~/stores/browser.store'
 import { useConnectionStore } from '~/stores/connection.store'
 // The session's browser runs in the user's own Chrome and the agent wants a site it has no grant for. Pages stay out of reach
@@ -11,20 +11,15 @@ const props = defineProps<{ item: BrowserSiteItem, sessionId: string }>()
 const browser = useBrowserStore()
 const connection = useConnectionStore()
 
-const sending = ref(false)
-const error = ref('')
+const { submit, run, pending: sending, error } = useFormSubmission(() => respond('session'))
 
-async function answer(a: BrowserSiteAnswer) {
-  if (props.item.state !== 'pending' || sending.value || !connection.version) return
-  sending.value = true
-  error.value = ''
-  try {
-    await browser.respondToSite(props.sessionId, props.item.id, a)
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    sending.value = false
-  }
+function respond(answer: BrowserSiteAnswer) {
+  return browser.respondToSite(props.sessionId, props.item.id, answer)
+}
+
+function answer(choice: BrowserSiteAnswer) {
+  if (props.item.state !== 'pending' || !connection.version) return
+  return choice === 'session' ? submit() : run(() => respond(choice))
 }
 
 const summary = computed(() => {
@@ -67,11 +62,13 @@ const summary = computed(() => {
         {{ tt('Refuse') }}
       </UiButton>
     </div>
-    <span
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="text-bad"
-    >{{ error }}</span>
+      variant="error"
+      appearance="plain"
+    >
+      {{ error }}
+    </UiNotice>
   </UiCard>
   <div
     v-else

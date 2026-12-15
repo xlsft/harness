@@ -5,6 +5,7 @@
 // come first, highlighted. Skip hands the decision back to the model; "Answer with message" uses messages queued
 // before the card opened. A new composer message skips the card and starts the next turn. Resolved by
 // QuestionResolved (answered, skipped, message, cancelled).
+import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 import type { QuestionItem } from '~/lib/session/types'
 import {
   answerSummary,
@@ -24,8 +25,10 @@ const { draft: saved, clear } = useCardDraft(`question:${props.sessionId}:${prop
 const step = computed({ get: () => saved.value.step, set: (v: number) => (saved.value.step = v) })
 const drafts = computed(() => saved.value.drafts)
 watch(() => props.item.state, s => s !== 'pending' && clear())
-const sending = ref(false)
-const error = ref('')
+const { submit, run, pending: sending, error } = useFormSubmission(() => {
+  const answers = props.item.items.map((item, i) => draftAnswer(item, drafts.value[i]!))
+  return store.answerQuestion(props.sessionId, props.item.id, answers)
+})
 
 const q = computed(() => props.item.items[step.value]!)
 const d = computed(() => drafts.value[step.value]!)
@@ -48,27 +51,13 @@ function set(next: QuestionDraft) {
   drafts.value[step.value] = next
 }
 
-async function run(f: () => Promise<void>) {
-  if (sending.value) return
-  sending.value = true
-  error.value = ''
-  try {
-    await f()
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : String(err)
-  } finally {
-    sending.value = false
-  }
-}
-
 function next() {
   if (!valid.value) return
   if (!last.value) {
     step.value += 1
     return
   }
-  const answers = props.item.items.map((it, i) => draftAnswer(it, drafts.value[i]!))
-  run(() => store.answerQuestion(props.sessionId, props.item.id, answers))
+  return submit()
 }
 
 const skip = () => run(() => store.skipQuestion(props.sessionId, props.item.id))
@@ -194,12 +183,14 @@ const resolved = computed(() => ({
         {{ tt('Answer with message') }}
       </UiButton>
     </div>
-    <div
+    <UiNotice
       v-if="error"
-      class="border-t border-default px-3 py-1.5 text-[11.5px] text-bad"
+      variant="error"
+      appearance="plain"
+      class="border-t border-default px-3 py-1.5"
     >
       {{ error }}
-    </div>
+    </UiNotice>
   </UiCard>
   <div
     v-else
