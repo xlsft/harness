@@ -1,7 +1,10 @@
 import { computed, watch, type ComputedRef } from 'vue'
+import { usePaneDrag } from './usePaneDrag'
 import { usePaneRoute, usePanes } from './usePanes'
 import type { PaneName } from '~/lib/panes/registry'
-import { fitToWidth, movePane, panesOf, placeNew, reconcile, regionAt, type DropRegion, type LayoutNode } from '~/lib/panes/layout'
+import { fitToWidth, movePane, panesOf, placeNew, reconcile, type DropRegion, type LayoutNode } from '~/lib/panes/layout'
+
+export type { PaneDrag } from './usePaneDrag'
 
 const STORAGE_KEY = 'harness-pane-layouts'
 
@@ -23,15 +26,6 @@ function saveAll(all: Record<string, LayoutNode>) {
   }
 }
 
-export interface PaneDrag {
-  src: PaneName
-  target: PaneName | null
-  region: DropRegion | null
-}
-
-// Pointer travel before a press on a pane header turns into a drag.
-const DRAG_THRESHOLD = 5
-
 function createPaneLayout(panes: ComputedRef<PaneName[]>) {
   const store = useSessionStore()
   const all = useState<Record<string, LayoutNode>>('pane-layouts', loadAll)
@@ -46,7 +40,6 @@ function createPaneLayout(panes: ComputedRef<PaneName[]>) {
       saveAll(next)
     }
   })
-  const drag = useState<PaneDrag | null>('pane-drag', () => null)
   // Width of the pane area (measured by the page); 0 until known.
   const width = useState<number>('pane-area-width', () => 0)
 
@@ -58,46 +51,7 @@ function createPaneLayout(panes: ComputedRef<PaneName[]>) {
     stored.value = movePane(arranged.value, src, target, region)
   }
 
-  // Pointer-driven drag (works for mouse, pen and touch): panes are found under the pointer by their
-  // data-pane attribute, so no per-pane listeners are needed while dragging.
-  function startDrag(src: PaneName, down: PointerEvent) {
-    const x0 = down.clientX
-    const y0 = down.clientY
-    // From the press, not from the first move: a selection starts on the press and grows with the drag.
-    const noSelect = (e: Event) => e.preventDefault()
-    document.addEventListener('selectstart', noSelect)
-    const onMove = (e: PointerEvent) => {
-      if (!drag.value) {
-        if (Math.hypot(e.clientX - x0, e.clientY - y0) < DRAG_THRESHOLD) return
-        drag.value = { src, target: null, region: null }
-        document.body.style.cursor = 'grabbing'
-        document.body.style.userSelect = 'none'
-        document.body.style.setProperty('-webkit-user-select', 'none')
-        window.getSelection()?.removeAllRanges()
-      }
-      const el = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-pane]')
-      const target = el?.dataset.pane as PaneName | undefined
-      drag.value = target && target !== src
-        ? { src, target, region: regionAt(el!.getBoundingClientRect(), e.clientX, e.clientY) }
-        : { src, target: null, region: null }
-    }
-    const onUp = () => {
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
-      window.removeEventListener('pointercancel', onUp)
-      const d = drag.value
-      if (d?.target && d.region) move(d.src, d.target, d.region)
-      drag.value = null
-      document.body.style.cursor = ''
-      document.body.style.userSelect = ''
-      document.body.style.removeProperty('-webkit-user-select')
-      document.removeEventListener('selectstart', noSelect)
-    }
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
-    window.addEventListener('pointercancel', onUp)
-  }
-
+  const { drag, startDrag } = usePaneDrag(sid, move)
   return { stored, layout: { tree, drag, move, startDrag, width } }
 }
 
