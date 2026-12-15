@@ -2,7 +2,7 @@
 import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
 // Agents pane (docs/design/ui/AgentsPane.dc.html): the session's subagents, from the client's SubagentUpdated events.
 // A running agent shows its current tool and latest steps; any agent opens to its transcript.
-import type { GetSubagentTranscriptResponse } from '~/gen/harness/agent/v1/subagents_pb'
+import AgentsHistory from './History.vue'
 import type { SessionState, SubagentStep, SubagentVM } from '~/lib/session/types'
 import type { IconName } from '~~/modules/ui/utils/icons'
 
@@ -37,31 +37,9 @@ function stop(a: SubagentVM) {
 
 // The agent whose transcript is open.
 const openId = ref('')
-const transcript = ref<GetSubagentTranscriptResponse['items']>([])
-const transcriptError = ref('')
-async function toggleTranscript(a: SubagentVM) {
-  if (openId.value === a.id) {
-    openId.value = ''
-    return
-  }
-  openId.value = a.id
-  transcript.value = []
-  transcriptError.value = ''
-  await loadTranscript(a.id)
+function toggleTranscript(a: SubagentVM) {
+  openId.value = openId.value === a.id ? '' : a.id
 }
-async function loadTranscript(id: string) {
-  try {
-    const items = await store.subagentTranscript(props.session.meta.id, id)
-    if (openId.value === id) transcript.value = items
-  } catch (e) {
-    if (openId.value === id) transcriptError.value = e instanceof Error ? e.message : String(e)
-  }
-}
-// Follows the open agent while it works.
-const openAgent = computed(() => props.session.subagents[openId.value])
-watch(() => [openAgent.value?.toolCalls, openAgent.value?.state], () => {
-  if (openId.value) loadTranscript(openId.value)
-})
 
 function elapsed(a: SubagentVM) {
   return formatDuration((a.finishedAt || now.value) - a.startedAt)
@@ -170,10 +148,10 @@ function elapsed(a: SubagentVM) {
             >{{ s.tool }}{{ s.target ? ` ${s.target}` : '' }}</span>
           </div>
         </div>
-        <AgentsTranscript
+        <AgentsHistory
           v-if="openId === a.id"
-          :items="transcript"
-          :error="transcriptError"
+          :session-id="session.meta.id"
+          :agent="a"
         />
       </div>
 
@@ -219,10 +197,10 @@ function elapsed(a: SubagentVM) {
               <span class="text-[11px] whitespace-nowrap text-muted">{{ tt('{0} tool calls', [a.toolCalls]) }}</span>
               <span class="text-[11.5px] whitespace-nowrap text-muted">{{ elapsed(a) }}</span>
             </button>
-            <AgentsTranscript
+            <AgentsHistory
               v-if="openId === a.id"
-              :items="transcript"
-              :error="transcriptError"
+              :session-id="session.meta.id"
+              :agent="a"
             />
           </div>
         </template>
