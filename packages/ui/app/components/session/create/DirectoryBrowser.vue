@@ -5,7 +5,7 @@ import type { ListDirectoryResponse } from '~/gen/harness/agent/v1/agent_pb'
 
 const props = defineProps<{ start: string }>()
 const emit = defineEmits<{ pick: [path: string], close: [] }>()
-const store = useSessionStore()
+const store = useEnvironmentStore()
 
 const listing = ref<ListDirectoryResponse | null>(null)
 const typed = ref('')
@@ -16,7 +16,7 @@ async function go(path: string) {
   loading.value = true
   error.value = ''
   try {
-    listing.value = await store.transport!.listDirectory(path)
+    listing.value = await store.listDirectory(path)
     typed.value = listing.value.path
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)

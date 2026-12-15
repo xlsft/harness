@@ -27,6 +27,9 @@ import { ideHost } from '~~/modules/platform/ide'
 import { CLOUD_HOST, repositoryKeyOf, workStateText, type HostView, type HostWorkView, type WorkLanding } from '~/lib/hosts/types'
 
 const store = useSessionStore()
+const environment = useEnvironmentStore()
+const issues = useIssuesStore()
+const hostStore = useHostsStore()
 const collapsed = useState('sidebar-collapsed', () => false)
 const route = useRoute()
 const router = useRouter()
@@ -119,7 +122,7 @@ const landingOptions = computed(() => cloud.value
   : [{ value: 'pull_request', label: tt('A draft pull request') }, { value: 'branch', label: tt('A branch') }, { value: 'none', label: tt('Nothing: it stays on that machine') }])
 async function loadHosts() {
   try {
-    hosts.value = await store.transport!.hosts().list()
+    hosts.value = await hostStore.list()
   } catch {
     hosts.value = [] // an older server, or none: this computer is what there is
   }
@@ -134,10 +137,10 @@ const forkOf = computed(() => typeof route.query.fork === 'string' ? store.sessi
 
 // Started from an issue: the client says which folder, branch and first message, and the issue is linked once the session exists.
 const issueSession = ref<{ id: string, branch: string } | null>(null)
-async function prepareIssueSession(id: string) {
+async function prepareIssueSession(id: string, connection: number) {
   try {
-    const p = await store.transport?.issues().prepareSession(id)
-    if (!p) return
+    const p = await issues.prepareSession(id)
+    if (!p || route.query.issue !== id || connection !== issues.connection) return
     issueSession.value = { id, branch: p.branch }
     if (p.folder) choose(p.folder)
     worktree.value = !!p.folder
@@ -146,8 +149,8 @@ async function prepareIssueSession(id: string) {
     error.value = e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
   }
 }
-watch(() => [route.query.issue, store.transport] as const, ([id]) => {
-  if (typeof id === 'string' && issueSession.value?.id !== id) void prepareIssueSession(id)
+watch(() => [route.query.issue, issues.connection] as const, ([id, connection]) => {
+  if (connection && typeof id === 'string' && issueSession.value?.id !== id) void prepareIssueSession(id, connection)
 }, { immediate: true })
 
 function readJSON<T>(key: string, fallback: T): T {
@@ -170,7 +173,7 @@ function writeJSON(key: string, v: unknown) {
 // history and the folders of the listed sessions.
 async function loadFolders() {
   try {
-    folders.value = await store.transport!.listRecentFolders()
+    folders.value = await environment.listRecentFolders()
   } catch {
     const paths = [...readJSON<string[]>(RECENT, []), ...store.sessionList.map(s => s.meta.cwd)]
     folders.value = [...new Set(paths.filter(Boolean))].map(p => ({ path: p, name: name(p), exists: true }) as RecentFolder)
@@ -182,7 +185,7 @@ async function loadBranches() {
   current.value = ''
   if (!cwd.value) return
   try {
-    const res = await store.transport!.listBranches(cwd.value)
+    const res = await environment.listBranches(cwd.value)
     branches.value = res.branches
     current.value = res.current
   } catch {
@@ -252,7 +255,7 @@ const suggest = computed(() => {
     if (!folder) return [{ key: 'choose-folder', label: tt('Choose folder…'), detail: 'to mention what is in it', icon: 'folder', iconCls: 'text-muted', run: browse }]
     const { dir, sub, match } = folderLookup(folder, q)
     try {
-      const { entries } = await store.transport!.listDirectory(dir)
+      const { entries } = await environment.listDirectory(dir)
       return fileMentionOptions(entries.filter(e => e.name.toLowerCase().includes(match)).slice(0, 8).map(e => `${sub}${e.name}/`))
     } catch {
       return []
@@ -325,10 +328,9 @@ watch([model, efforts, recommended], fitStartEffort)
 // Queues the session on the host and follows the work until the session exists, then opens it like any session of another
 // machine. It may wait for a while: the host may be offline or full, and this screen says so.
 async function startOnHost(msg: string) {
-  const api = store.transport!.hosts()
   const key = repositoryKeyOf(repository.value)
   if (!key) throw new Error('Name the repository, as host/owner/name.')
-  let work = await api.start({
+  let work = await hostStore.start({
     hostId: host.value,
     repositoryKey: key,
     baseRef: hostBase.value.trim(),
@@ -345,7 +347,7 @@ async function startOnHost(msg: string) {
   waitingWork.value = work
   while (waiting.value === work.id && !work.sessionId && (work.state === 'queued' || work.state === 'preparing')) {
     await new Promise(r => setTimeout(r, 1000))
-    work = await api.get(work.id)
+    work = await hostStore.get(work.id)
     waitingWork.value = work
   }
   waitingWork.value = null
@@ -361,7 +363,7 @@ async function cancelWaiting() {
   const id = waiting.value
   waiting.value = ''
   busy.value = false
-  await store.transport!.hosts().cancel(id).catch(() => {})
+  await hostStore.cancel(id).catch(() => {})
 }
 
 // Start on a machine: the session runs on another of the user's machines (phone dispatch).
@@ -411,7 +413,7 @@ async function start() {
     const { cwd: _old, ...prefs } = readJSON<Record<string, unknown>>(PREFS, {})
     writeJSON(PREFS, { ...prefs, model: model.value, engine: engine.value, acpMode: acpMode.value, acpEffort: acpEffort.value, effort: generalEffort.value, mode: mode.value, ...(cwd.value && !noWorktree.value && { worktree: worktree.value }) })
     if (cwd.value) writeJSON(RECENT, [cwd.value, ...readJSON<string[]>(RECENT, []).filter(p => p !== cwd.value)].slice(0, 20))
-    if (issueSession.value) void store.transport?.issues().linkSession(issueSession.value.id, id, cwd.value && worktree.value ? issueSession.value.branch : '').catch(() => {})
+    if (issueSession.value && issues.connection) void issues.linkSession(issueSession.value.id, id, cwd.value && worktree.value ? issueSession.value.branch : '').catch(() => {})
     text.value = ''
     files.value = []
     const { new: _new, cwd: _cwd, fork: _fork, issue: _issue, draft: _draft, ...rest } = route.query
