@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
+import { useCopyText } from '~/composables/useCopyText'
 import { usePanes } from '~/composables/usePanes'
 import { useSessionBrowser } from '~/composables/useSessionBrowser'
 import type { ViewportPreset } from '~/lib/browser/types'
@@ -8,6 +9,7 @@ import type { SessionState } from '~/lib/session/types'
 const props = defineProps<{ session: SessionState, controls?: PanelControls, menu: string }>()
 const store = useSessionStore()
 const toast = useToast()
+const copyText = useCopyText()
 const { closePane } = usePanes()
 const {
   remote, connected, availability, installing, state, link, error,
@@ -46,7 +48,7 @@ async function stop() {
 }
 async function copyUrl() {
   menuOpen.value = false
-  if (tab.value?.url) await navigator.clipboard.writeText(tab.value.url)
+  if (tab.value?.url) await copyText(tab.value.url)
 }
 
 const workspaceTabs = computed(() => tabs.value.map(item => ({

@@ -1,0 +1,46 @@
+// @vitest-environment happy-dom
+import { flushPromises, mount } from '@vue/test-utils'
+import { computed, ref } from 'vue'
+import { afterEach, expect, it, vi } from 'vitest'
+import BrowserPane from '~/components/browser/Pane.vue'
+import { createSessionState } from '~/lib/session/reducer'
+import { tt } from '~~/modules/locales/runtime'
+
+const url = 'https://example.org/private'
+vi.mock('~/composables/usePanes', () => ({ usePanes: () => ({ closePane: vi.fn() }) }))
+vi.mock('~/composables/useSessionBrowser', () => ({
+  useSessionBrowser: () => ({ view: {}, navigation: {}, tab: ref({ url }) })
+}))
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+it('shows clipboard failures without leaking the browser address', async () => {
+  const add = vi.fn()
+  vi.stubGlobal('tt', tt)
+  vi.stubGlobal('ref', ref)
+  vi.stubGlobal('computed', computed)
+  vi.stubGlobal('useSessionStore', () => ({}))
+  vi.stubGlobal('useToast', () => ({ add }))
+  const copy = vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error(url))
+  const wrapper = mount(BrowserPane, {
+    props: { session: createSessionState('one'), menu: 'settings' },
+    global: {
+      mocks: { tt },
+      stubs: {
+        UiPanel: { template: '<div><slot name="actions"/></div>' },
+        UiMenu: { template: '<div><slot /></div>' },
+        UiMenuItem: { template: '<button><slot /></button>' },
+        UiButton: true, UiTabs: true, UiIconButton: true, UiIcon: true, UiEmpty: true, UiMark: true, BrowserPreviewBar: true
+      }
+    }
+  })
+  await wrapper.get('button').trigger('click')
+  await flushPromises()
+  expect(copy).toHaveBeenCalledWith(url)
+  expect(add).toHaveBeenCalledWith(expect.objectContaining({ color: 'error' }))
+  expect(JSON.stringify(add.mock.calls)).not.toContain(url)
+  wrapper.unmount()
+})
