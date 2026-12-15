@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// Square select in the app's look (instead of the native <select>, which the OS draws rounded): a field-like
-// button and a menu of options, optionally grouped, with a filter when the list is long.
 export interface UiSelectOption {
   value: string
   label: string
@@ -8,65 +6,59 @@ export interface UiSelectOption {
   group?: string
 }
 
-const props = withDefaults(defineProps<{
+const props = defineProps<{
   options: UiSelectOption[]
   placeholder?: string
   ariaLabel?: string
   disabled?: boolean
-}>(), { placeholder: tt('Choose…'), ariaLabel: undefined, disabled: false })
+}>()
 const model = defineModel<string>({ default: '' })
 
-const open = ref(false)
-const query = ref('')
-const FILTER_FROM = 9
+const SELECT_FILTER_THRESHOLD = 9
+const state = ref<{ open?: boolean, query?: string }>({})
 
-const current = computed(() => props.options.find(o => o.value === model.value))
-const groups = computed(() => {
-  const q = query.value.trim().toLowerCase()
-  const shown = q ? props.options.filter(o => `${o.label} ${o.hint ?? ''} ${o.group ?? ''}`.toLowerCase().includes(q)) : props.options
-  const out: { title: string, options: UiSelectOption[] }[] = []
-  for (const o of shown) {
-    const title = o.group ?? ''
-    const g = out.find(x => x.title === title) ?? out[out.push({ title, options: [] }) - 1]!
-    g.options.push(o)
+function pick(value: string) {
+  model.value = value
+  state.value.open = undefined
+}
+
+const current = computed<UiSelectOption | undefined>(() => props.options.find(option => option.value === model.value))
+const groups = computed<{ title: string, options: UiSelectOption[] }[]>(() => {
+  const query = state.value.query?.trim().toLowerCase()
+  const groups = new Map<string, UiSelectOption[]>()
+  for (const option of props.options) {
+    if (query && !`${option.label} ${option.hint ?? ''} ${option.group ?? ''}`.toLowerCase().includes(query)) continue
+    const title = option.group ?? ''
+    const options = groups.get(title)
+    if (options) options.push(option)
+    else groups.set(title, [option])
   }
-  return out
+  return Array.from(groups, ([title, options]) => ({ title, options }))
 })
 
-// Esc closes the menu (the settings modal around it stays open until the next Esc).
-function onKey(e: KeyboardEvent) {
-  if (e.key === 'Escape') open.value = false
-}
-watch(open, (v) => {
-  if (v) document.addEventListener('keydown', onKey)
-  else document.removeEventListener('keydown', onKey)
+watch(() => state.value.open, (open) => {
+  if (!open) state.value.query = undefined
 })
-onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
-
-function pick(v: string) {
-  model.value = v
-  open.value = false
-  query.value = ''
-}
 </script>
 
 <template>
   <UPopover
-    v-model:open="open"
+    :open="!!state.open"
     :content="{ side: 'bottom', align: 'start', sideOffset: 4 }"
     :disabled="disabled"
+    @update:open="state.open = $event || undefined"
   >
     <button
       type="button"
       :aria-label="ariaLabel"
       :disabled="disabled"
       class="flex h-8 w-full min-w-0 items-center gap-2 border bg-default px-2.5 text-left text-[12.5px] outline-none disabled:opacity-60"
-      :class="open ? 'border-accent' : 'border-accented hover:border-line focus-visible:border-accent'"
+      :class="state.open ? 'border-accent' : 'border-accented hover:border-line focus-visible:border-accent'"
     >
       <span
         class="min-w-0 flex-1 truncate"
         :class="current ? 'text-strong' : 'text-muted'"
-      >{{ current?.label ?? placeholder }}</span>
+      >{{ current?.label ?? placeholder ?? tt('Choose…') }}</span>
       <span
         v-if="current?.hint"
         class="max-w-[45%] shrink-0 truncate text-[11.5px] text-muted"
@@ -84,7 +76,7 @@ function pick(v: string) {
         class="w-(--reka-popover-trigger-width) min-w-[220px] overflow-hidden border border-accented bg-hover text-[12.5px]"
       >
         <label
-          v-if="options.length >= FILTER_FROM"
+          v-if="options.length >= SELECT_FILTER_THRESHOLD"
           class="flex h-8 items-center gap-2 border-b border-default px-2.5 text-muted"
         >
           <UiIcon
@@ -92,7 +84,7 @@ function pick(v: string) {
             :size="13"
           />
           <input
-            v-model="query"
+            v-model="state.query"
             :placeholder="tt('Filter')"
             :aria-label="tt('Filter options')"
             class="min-w-0 flex-1 bg-transparent text-strong outline-none placeholder:text-muted"
@@ -109,12 +101,13 @@ function pick(v: string) {
             >
               {{ g.title }}
             </div>
-            <div
+            <button
               v-for="o in g.options"
               :key="o.value"
+              type="button"
               role="option"
               :aria-selected="o.value === model"
-              class="flex min-h-8 cursor-pointer items-center gap-2 border-l-2 pr-2.5 pl-[8px]"
+              class="flex min-h-8 w-full text-left cursor-pointer items-center gap-2 border-l-2 pr-2.5 pl-[8px]"
               :class="o.value === model ? 'border-accent bg-raised text-strong' : 'border-transparent text-toned hover:bg-raised hover:text-strong'"
               @click="pick(o.value)"
             >
@@ -124,7 +117,7 @@ function pick(v: string) {
                 class="max-w-[45%] shrink-0 truncate text-[11px] text-muted"
                 :title="o.hint"
               >{{ o.hint }}</span>
-            </div>
+            </button>
           </template>
           <p
             v-if="!groups.length"
