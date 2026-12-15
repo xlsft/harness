@@ -51,3 +51,25 @@ it('clears a dismissed search before reopening the select', async () => {
   await wrapper.get('[role=option]').trigger('click')
   expect(wrapper.emitted('update:modelValue')).toEqual([['0']])
 })
+
+it('keeps header icons, toggles and compact actions on the same native button', async () => {
+  vi.stubGlobal('computed', computed)
+  const onClick = vi.fn()
+  const wrapper = mount(UiIconButton, {
+    props: { icon: 'loading', label: 'Refreshing', size: 30, spin: true, white: true },
+    attrs: { onClick, 'data-action': 'refresh' },
+    global: { stubs: { UiIcon: true, UTooltip: { template: '<div><slot /></div>' } } }
+  })
+  const button = wrapper.get('button')
+  expect(button.classes()).toContain('text-strong')
+  expect(button.attributes('aria-pressed')).toBeUndefined()
+  expect(button.attributes('data-action')).toBe('refresh')
+  await button.trigger('click')
+  expect(onClick).toHaveBeenCalledTimes(1)
+  await wrapper.setProps({ size: 24, pressed: true })
+  expect(button.classes()).toContain('size-6')
+  expect(button.attributes('aria-pressed')).toBe('true')
+  await wrapper.setProps({ variant: 'primary', disabled: true })
+  expect(button.element.disabled).toBe(true)
+  expect(button.classes()).toContain('text-disabled')
+})
