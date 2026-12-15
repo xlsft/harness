@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { PaneName } from '~/composables/usePanes'
 // Terminal pane: the session's terminals as tabs, each a real shell on this computer (TerminalView, the client's
 // PTY). Terminals keep running when the pane closes and come back when it opens; closing a tab kills its shell.
 // "+" and "Open in terminal" (useTerminalRequests) start new ones; an exited shell can be restarted in place. The agent
@@ -9,7 +10,7 @@ import type { TerminalConnectionState } from '~/lib/terminal/connection'
 import type { TerminalInfo } from '~/lib/terminal/types'
 import { CURSOR_STYLES, type CursorStyle } from '~/lib/fixtures/terminal'
 
-const props = defineProps<{ session: SessionState, menu: string }>()
+const props = defineProps<{ pane?: PaneName, session: SessionState, menu: string }>()
 
 const store = useTerminalStore()
 const toast = useToast()
@@ -210,7 +211,11 @@ async function copy(text: string) {
           data-menu-anchor
           @click="menuOpen = !menuOpen"
         />
-        <PaneFullButton />
+        <PaneFullButton
+          v-if="pane"
+          :pane="pane"
+          :session-id="session.meta.id"
+        />
         <PaneButton
           icon="close"
           :label="tt('Close terminal pane')"

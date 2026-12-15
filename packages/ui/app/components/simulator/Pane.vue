@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { PaneName } from '~/composables/usePanes'
 import { useSimulatorStore } from '~/stores/simulator.store'
 import { useConnectionStore } from '~/stores/connection.store'
 // The iOS Simulator pane (docs/design/demo-recording.md): the simulators of this Mac, boot or shut one down, and the
@@ -8,7 +9,7 @@ import { useConnectionStore } from '~/stores/connection.store'
 import type { SessionState } from '~/lib/session/types'
 import type { SimulatorDeviceVM, SimulatorFrameVM, SimulatorInputVM } from '~~/modules/rpc/runtime/types'
 
-const props = defineProps<{ session: SessionState }>()
+const props = defineProps<{ pane?: PaneName, session: SessionState }>()
 const simulator = useSimulatorStore()
 const connection = useConnectionStore()
 const { closePane } = usePanes()
@@ -182,7 +183,11 @@ onBeforeUnmount(() => clearTimeout(flushTimer))
         :disabled="loading || remote"
         @click="refresh"
       />
-      <PaneFullButton />
+      <PaneFullButton
+        v-if="pane"
+        :pane="pane"
+        :session-id="session.meta.id"
+      />
       <PaneButton
         icon="close"
         :label="tt('Close')"

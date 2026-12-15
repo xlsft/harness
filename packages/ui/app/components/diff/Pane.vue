@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { PaneName } from '~/composables/usePanes'
 import { useFilesStore } from '~/stores/files.store'
 import { useConnectionStore } from '~/stores/connection.store'
 // Diff pane (header "Diff" button). Not drawn as its own artboard: built from Diff.dc.html —
@@ -15,7 +16,7 @@ import { isDesktop, openWithDefaultApp, revealInFolder } from '~~/modules/platfo
 import { Virtualizer, VList } from 'virtua/vue'
 import { SessionDiffLoader, type DiffBaseChoice, type DiffBases, type SessionDiff } from '~/lib/files/sessionDiff'
 
-const props = defineProps<{ session: SessionState }>()
+const props = defineProps<{ pane?: PaneName, session: SessionState }>()
 const { closePane } = usePanes()
 const store = useSessionStore()
 const workspace = useFilesStore()
@@ -494,7 +495,11 @@ async function copy(text: string) {
           </div>
         </template>
       </UPopover>
-      <PaneFullButton />
+      <PaneFullButton
+        v-if="pane"
+        :pane="pane"
+        :session-id="session.meta.id"
+      />
       <UiIconButton
         icon="close"
         :label="tt('Close')"

@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import type { PaneName } from '~/composables/usePanes'
 // Side pane of a Visual card: the model's HTML at the pane's size, in a frame sandboxed with scripts only. harness.send()
 // inside it posts a "[from visual <id>]" message to the session, as in the card.
 import type { SessionState } from '~/lib/session/types'
 import { visualDocument, type VisualMessage } from '~/lib/visual'
 import { newUuid } from '~/stores/session.store'
 
-const props = defineProps<{ session: SessionState, menu: string }>()
+const props = defineProps<{ pane?: PaneName, session: SessionState, menu: string }>()
 const { closePane } = usePanes()
 const { open } = useVisualPane()
 const store = useSessionStore()
@@ -38,7 +39,11 @@ onBeforeUnmount(() => window.removeEventListener('message', onMessage))
         :label="tt('Replay')"
         @click="nonce = newUuid()"
       />
-      <PaneFullButton />
+      <PaneFullButton
+        v-if="pane"
+        :pane="pane"
+        :session-id="session.meta.id"
+      />
       <PaneButton
         icon="close"
         :label="tt('Close')"

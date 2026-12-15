@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { PaneName } from '~/composables/usePanes'
 import { useFilesStore } from '~/stores/files.store'
 import { useEnvironmentStore } from '~/stores/environment.store'
 import { useConnectionStore } from '~/stores/connection.store'
@@ -18,7 +19,7 @@ import {
 } from '~/lib/files/tree'
 import { isDesktop, openWithDefaultApp, pickFolder, revealInFolder } from '~~/modules/platform/desktop'
 
-const props = defineProps<{ session: SessionState, menu?: string }>()
+const props = defineProps<{ pane?: PaneName, session: SessionState, menu?: string }>()
 
 const workspace = useFilesStore()
 const environment = useEnvironmentStore()
@@ -527,7 +528,11 @@ const remoteText = computed(() => {
           data-menu-anchor
           @click="settingsOpen = !settingsOpen"
         />
-        <PaneFullButton />
+        <PaneFullButton
+          v-if="pane"
+          :pane="pane"
+          :session-id="session.meta.id"
+        />
         <PaneButton
           icon="close"
           :label="tt('Close files')"

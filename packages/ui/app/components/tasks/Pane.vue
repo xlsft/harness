@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { PaneName } from '~/composables/usePanes'
 // Background tasks pane (docs/design/ui/TasksPane.dc.html), on real session data: running tasks are
 // cards (the first one open, each toggles with its chevron), finished runs are rows with ✓ / ✕.
 import { usePanes } from '~/composables/usePanes'
@@ -6,7 +7,7 @@ import type { SessionState, TaskVM, WorkflowAgentVM, WorkflowVM } from '~/lib/se
 import { taskPid } from '~/lib/fixtures/tasks'
 import { taskGraphCounts, taskNodeLine } from '~/lib/session/teamwork'
 
-const props = defineProps<{ session: SessionState, menu: string }>()
+const props = defineProps<{ pane?: PaneName, session: SessionState, menu: string }>()
 
 const { openPane, closePane } = usePanes()
 const store = useSessionStore()
@@ -87,7 +88,11 @@ function clearFinished() {
         :label="tt('Clear finished')"
         @click="clearFinished"
       />
-      <PaneFullButton />
+      <PaneFullButton
+        v-if="pane"
+        :pane="pane"
+        :session-id="session.meta.id"
+      />
       <PaneButton
         icon="close"
         :label="tt('Close')"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { PaneName } from '~/composables/usePanes'
 // A plugin's pane (docs/design/plugin-ui.md): the page the client built, in a frame sandboxed with scripts only. The page talks
 // to the app only through window.harness; each call goes to the client, which checks the capability was declared and approved
 // on this device. A capability not yet decided on is asked for here, outside the frame, where the page can't reach.
@@ -8,7 +9,7 @@ import { pluginPaneDocument, themeStyle, PLUGIN_UI_VERSION, type PaneRequest } f
 import { themeTokens } from '~/lib/visual'
 import { newUuid } from '~/stores/session.store'
 
-const props = defineProps<{ session: SessionState, menu: string }>()
+const props = defineProps<{ pane?: PaneName, session: SessionState, menu: string }>()
 const { closePane, openPane } = usePanes()
 const { open, refresh } = usePluginPane()
 const store = useExtensionsStore()
@@ -199,7 +200,11 @@ async function allowNetwork() {
         :label="tt('Reload')"
         @click="load"
       />
-      <PaneFullButton />
+      <PaneFullButton
+        v-if="pane"
+        :pane="pane"
+        :session-id="session.meta.id"
+      />
       <PaneButton
         icon="close"
         :label="tt('Close')"

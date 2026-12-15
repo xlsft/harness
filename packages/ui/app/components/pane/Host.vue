@@ -27,7 +27,6 @@ const component = computed(() => ({
 
 const { isFull, leave } = usePaneFullscreen()
 const full = computed(() => props.pane !== 'details' && isFull(props.session.meta.id, props.pane))
-provide('pane-full-target', computed(() => props.pane === 'details' ? null : { pane: props.pane, sessionId: props.session.meta.id }))
 const desktop = isDesktop()
 // A plugin pane is titled by what it shows.
 const { open: pluginOpen } = usePluginPane()
@@ -99,6 +98,7 @@ const highlight = computed(() => ({
     <component
       :is="component"
       :class="full && 'min-h-0 flex-1'"
+      :pane="pane === 'details' ? undefined : pane"
       :session="session"
       :menu="menu"
     />

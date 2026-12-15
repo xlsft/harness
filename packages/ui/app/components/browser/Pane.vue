@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { PaneName } from '~/composables/usePanes'
 import { useBrowserStore } from '~/stores/browser.store'
 import { useConnectionStore } from '~/stores/connection.store'
 // Browser pane: the session's real browser (a Chromium on the client's machine, ~/lib/browser), shared with the
@@ -12,7 +13,7 @@ import type { BrowserConnection, BrowserConnectionState } from '~/lib/browser/co
 import type { BrowserAvailabilityVM, BrowserFrame, BrowserStateVM, ViewportPreset } from '~/lib/browser/types'
 import type { SessionState } from '~/lib/session/types'
 
-const props = defineProps<{ session: SessionState, menu: string }>()
+const props = defineProps<{ pane?: PaneName, session: SessionState, menu: string }>()
 
 const store = useSessionStore()
 const browser = useBrowserStore()
@@ -399,7 +400,11 @@ async function copyUrl() {
           data-menu-anchor
           @click="menuOpen = !menuOpen"
         />
-        <PaneFullButton />
+        <PaneFullButton
+          v-if="pane"
+          :pane="pane"
+          :session-id="session.meta.id"
+        />
         <PaneButton
           icon="close"
           :label="tt('Close browser')"

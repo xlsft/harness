@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { PaneName } from '~/composables/usePanes'
 // Side pane of a SendUserFile card: renders an image, SVG, PDF, Markdown or HTML file. HTML runs like a Visual, in a
 // frame sandboxed with scripts only (null origin) under the same CSP; an SVG is drawn as an image, so its scripts do not
 // run.
@@ -7,7 +8,7 @@ import { sentFileUrl, type SentFileBytes } from '~/composables/useSentFiles'
 import { visualDocument } from '~/lib/visual'
 import { newUuid } from '~/stores/session.store'
 
-const props = defineProps<{ session: SessionState, menu: string }>()
+const props = defineProps<{ pane?: PaneName, session: SessionState, menu: string }>()
 const { closePane } = usePanes()
 const { open, load, download } = useSentFiles()
 const file = computed(() => open.value[props.session.meta.id] ?? null)
@@ -66,7 +67,11 @@ async function save() {
         :label="tt('Download')"
         @click="save"
       />
-      <PaneFullButton />
+      <PaneFullButton
+        v-if="pane"
+        :pane="pane"
+        :session-id="session.meta.id"
+      />
       <PaneButton
         icon="close"
         :label="tt('Close')"

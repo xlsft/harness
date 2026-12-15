@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { PaneName } from '~/composables/usePanes'
 // Agents pane (docs/design/ui/AgentsPane.dc.html): the session's subagents, from the client's SubagentUpdated events.
 // A running agent shows its current tool and latest steps; any agent opens to its transcript.
 import { usePanes } from '~/composables/usePanes'
@@ -6,7 +7,7 @@ import type { GetSubagentTranscriptResponse } from '~/gen/harness/agent/v1/subag
 import type { SessionState, SubagentStep, SubagentVM } from '~/lib/session/types'
 import type { IconName } from '~~/modules/ui/utils/icons'
 
-const props = defineProps<{ session: SessionState, menu: string }>()
+const props = defineProps<{ pane?: PaneName, session: SessionState, menu: string }>()
 
 const { closePane } = usePanes()
 const store = useSessionStore()
@@ -82,7 +83,11 @@ function elapsed(a: SubagentVM) {
         :label="tt('Clear finished')"
         @click="clearFinished"
       />
-      <PaneFullButton />
+      <PaneFullButton
+        v-if="pane"
+        :pane="pane"
+        :session-id="session.meta.id"
+      />
       <PaneButton
         icon="close"
         :label="tt('Close')"

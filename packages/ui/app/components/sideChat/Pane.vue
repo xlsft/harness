@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { PaneName } from '~/composables/usePanes'
 import { useSideChatStore } from '~/stores/sideChat.store'
 import { useConnectionStore } from '~/stores/connection.store'
 // Side chat pane (docs/design/ui/SideChat.dc.html): the session's side chats as tabs, each a read-only
@@ -10,7 +11,7 @@ import type { EffortName, SessionState } from '~/lib/session/types'
 import { sideChatDefaults } from '~/lib/sidechat/controller'
 import type { SideChatMessage } from '~/lib/sidechat/types'
 
-const props = defineProps<{ session: SessionState, menu: string }>()
+const props = defineProps<{ pane?: PaneName, session: SessionState, menu: string }>()
 
 const { closePane } = usePanes()
 const store = useSessionStore()
@@ -187,7 +188,11 @@ watch(() => chat.value?.messages.map(m => m.text.length).join(), () => {
       </div>
       <span class="flex-1" />
       <div class="flex items-center gap-[2px]">
-        <PaneFullButton />
+        <PaneFullButton
+          v-if="pane"
+          :pane="pane"
+          :session-id="session.meta.id"
+        />
         <PaneButton
           icon="close"
           :label="tt('Close side chat')"
