@@ -3,9 +3,10 @@
 // ...) that run a whole session on your own subscription. Installed agents first, with their sign-in, version and
 // the subscription limits they report; the rest of the registry below, filtered. Installs, sign-ins and limits
 // stay on this computer: nothing is synced, nobody else sees them.
-import { AcpAuthMethod_Kind, AcpAuthState, AcpModelsStatus, type AcpAgent, type AcpAgentList, type AcpApi, type AcpAuthMethod } from '~/lib/acp/types'
+import { AcpAuthMethod_Kind, AcpAuthState, AcpModelsStatus, type AcpAgent, type AcpAgentList, type AcpAuthMethod } from '~/lib/acp/types'
 import { formatPercent, formatResetIn } from '~/lib/limits/format'
 
+const acpStore = useAcpStore()
 const store = useSessionStore()
 const toast = useToast()
 const list = ref<AcpAgentList>({ agents: [], registryFetchedAt: '', registryError: '', runtimes: [], sessionSwitchRefusal: '' })
@@ -14,10 +15,6 @@ const error = ref('')
 const filter = ref('')
 const browsing = ref(false)
 
-function api(): AcpApi {
-  if (!store.transport) throw new Error('not connected to the client')
-  return store.transport.acp()
-}
 function message(e: unknown) {
   return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
 }
@@ -54,8 +51,8 @@ const progress = reactive<Record<string, { pct: number, text: string }>>({})
 async function install(a: AcpAgent, update = false) {
   progress[a.id] = { pct: 0, text: 'Starting…' }
   try {
-    const call = update ? api().updateAgent : api().installAgent
-    const next = await call.call(api(), a.id, (p) => {
+    const call = update ? acpStore.updateAgent : acpStore.installAgent
+    const next = await call(a.id, (p) => {
       progress[a.id] = { pct: p.bytesTotal ? Number(p.bytesDone) / Number(p.bytesTotal) : progress[a.id]?.pct ?? 0, text: p.message }
     })
     replace(next)
@@ -67,7 +64,7 @@ async function install(a: AcpAgent, update = false) {
 }
 async function uninstall(a: AcpAgent) {
   try {
-    replace(await api().uninstallAgent(a.id))
+    replace(await acpStore.uninstallAgent(a.id))
   } catch (e) {
     error.value = message(e)
   }
@@ -78,7 +75,7 @@ async function uninstall(a: AcpAgent) {
 const pendingLogin = ref<{ agentId: string, line: string, env: string[] } | null>(null)
 async function signIn(a: AcpAgent, m: AcpAuthMethod) {
   try {
-    const r = await api().authenticate({ agentId: a.id, methodId: m.id })
+    const r = await acpStore.authenticate({ agentId: a.id, methodId: m.id })
     if (r.agent) replace(r.agent)
     if (r.authenticated) {
       toast.add({ title: tt('Signed in to {0}', [a.name]), color: 'neutral' })
@@ -92,7 +89,7 @@ async function signIn(a: AcpAgent, m: AcpAuthMethod) {
 }
 async function verify(a: AcpAgent) {
   try {
-    const r = await api().authenticate({ agentId: a.id, verify: true })
+    const r = await acpStore.authenticate({ agentId: a.id, verify: true })
     if (r.agent) replace(r.agent)
     if (r.authenticated) pendingLogin.value = null
     else toast.add({ title: tt('Not signed in yet'), description: tt('Finish the login, then check again.'), color: 'neutral' })
