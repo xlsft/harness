@@ -12,57 +12,73 @@ const toast = useToast()
 const error = ref('')
 const group = ref<AttemptGroupView | null>(null)
 const confirmDiscard = ref(false)
-let timer: ReturnType<typeof setInterval> | undefined
+const ATTEMPT_POLL_MS = 3000
+let active: symbol | undefined
 
-async function loadGroup() {
+// A mutation supersedes any outstanding poll. Only its owner can release the next poll.
+async function updateGroup(
+  request: (id: string) => Promise<AttemptGroupView>,
+  accepted?: (result: AttemptGroupView) => Promise<void> | void
+) {
   if (!view.value) return
+  const token = Symbol()
+  active = token
   try {
-    group.value = await hostStore.getGroup(view.value)
-    if (group.value.attempts.some(a => a.sessionId && !store.sessions[a.sessionId])) await store.refreshList()
-    error.value = ''
-  } catch (e) {
-    error.value = errorText(e)
+    const result = await request(view.value)
+    if (token !== active) return
+    group.value = result
+    await accepted?.(result)
+    if (token === active) error.value = ''
+  } catch (cause) {
+    if (token === active) error.value = errorText(cause)
+  } finally {
+    if (token === active) active = undefined
   }
 }
+
+function loadGroup() {
+  if (active) return
+  void updateGroup(hostStore.getGroup, async (result) => {
+    if (result.attempts.some(a => a.sessionId && !store.sessions[a.sessionId])) await store.refreshList()
+  })
+}
+
 if (typeof route.query.group === 'string') view.value = route.query.group
 watch(() => route.query.group, (id) => {
   if (typeof id === 'string') view.value = id
 })
-watch(view, (v) => {
-  clearInterval(timer)
+watch(view, (id, _, onCleanup) => {
   error.value = ''
   confirmDiscard.value = false
   group.value = null
-  if (!v) return
-  void loadGroup()
-  timer = setInterval(() => void loadGroup(), 3000)
-}, { immediate: true })
-onBeforeUnmount(() => clearInterval(timer))
+  if (!id) return
+  loadGroup()
+  const timer = setInterval(loadGroup, ATTEMPT_POLL_MS)
+  onCleanup(() => {
+    active = undefined
+    clearInterval(timer)
+  })
+}, { immediate: true, flush: 'sync' })
 
 const shown = computed(() => (group.value?.attempts ?? []).filter(a => a.state !== 'discarded'))
 const going = computed(() => (group.value?.attempts ?? []).filter(a => !a.kept && a.state !== 'discarded'))
-async function keep(a: AttemptView) {
+function keep(a: AttemptView) {
   error.value = ''
-  try {
-    group.value = await hostStore.keepAttempt(group.value!.id, a.index)
-  } catch (e) {
-    error.value = errorText(e)
-  }
+  return updateGroup(id => hostStore.keepAttempt(id, a.index))
 }
-async function discard() {
+
+function discard() {
   if (!confirmDiscard.value) {
     confirmDiscard.value = true
     return
   }
   error.value = ''
-  try {
-    group.value = await hostStore.discardAttempts(group.value!.id)
+  return updateGroup(hostStore.discardAttempts, () => {
     confirmDiscard.value = false
     toast.add({ title: tt('The other attempts are being removed') })
-  } catch (e) {
-    error.value = errorText(e)
-  }
+  })
 }
+
 async function openSession(id: string) {
   await store.openLinked(id, 'work')
   view.value = ''

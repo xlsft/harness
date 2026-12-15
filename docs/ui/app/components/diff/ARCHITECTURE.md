@@ -33,3 +33,5 @@ Exercise browser and desktop availability, renamed files, clipboard content and 
 Creation sends a snapshot of those five fields. The client owns pushing and provider selection. Success closes the dialog and offers a notification action that delegates to the platform. Rejection preserves the edits for retry. Run `test/pullRequestForm.test.ts`, `test/pullRequest.test.ts` and `test/vcs.test.ts`.
 
 Each opening has its own revision. Closing invalidates pending branch reads and errors. An earlier create keeps the submission lock until it settles. Success still offers the resulting link but cannot close a newer dialog.
+
+[Attempt comparison](../../../../../packages/ui/app/components/transcript/Attempts.vue) polls every three seconds, skipping a tick while a request is active. Keep or Discard supersedes an earlier read. A group switch or unmount retires pending results, errors and notifications. The [comparison tests](../../../../../packages/ui/test/attemptsInline.test.ts) cover late replies, cleanup and resuming the next scheduled poll.
