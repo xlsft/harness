@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { useRemoteFolders } from '~/composables/useRemoteFolders'
 import { errorText } from '~/lib/error'
 // Start on a machine (phone dispatch, docs/design/chat.md): a new session on one of the user's other machines that is
 // online and takes remote starts, in one of its recent folders, in a chosen mode. The server and that machine decide
 // whether it may start; this only collects the choice and opens the session once it exists.
-import { REMOTE_MODES, type FolderView, type MachineView } from '~/lib/remote/types'
+import { REMOTE_MODES, type MachineView } from '~/lib/remote/types'
 
 const remoteStore = useRemoteStore()
 const emit = defineEmits<{ close: [], started: [id: string] }>()
@@ -11,13 +12,12 @@ const preferences = usePreferencesStore()
 const store = useSessionStore()
 
 const machines = ref<MachineView[]>([])
-const folders = ref<FolderView[]>([])
-const hostId = ref('')
+const hostId = ref<string>('')
+const listing = useRemoteFolders(hostId)
 const folder = ref('')
 const mode = ref('default')
 const message = ref('')
 const loading = ref(true)
-const loadingFolders = ref(false)
 const busy = ref(false)
 const error = ref('')
 const policyOff = ref(false)
@@ -46,7 +46,7 @@ const usable = computed(() => distinct.value.filter(m => m.online && m.remoteSta
 const others = computed(() => distinct.value.filter(m => !(m.online && m.remoteStarts)).sort((a, b) => rank(b) - rank(a) || b.lastSeenAt.localeCompare(a.lastSeenAt)))
 const OTHERS_SHOWN = 3
 const machineOptions = computed(() => usable.value.map(m => ({ value: m.hostId, label: m.name || tt('Unnamed machine') })))
-const folderOptions = computed(() => folders.value.map(f => ({ value: f.path, label: f.name || f.path, hint: f.branch ? `${f.path} · ${f.branch}` : f.path })))
+const folderOptions = computed(() => listing.value.folders.map(f => ({ value: f.path, label: f.name || f.path, hint: f.branch ? `${f.path} · ${f.branch}` : f.path })))
 const modeOptions = computed(() => REMOTE_MODES.filter(m => !(store.disabledModes as string[]).includes(m)).map(m => ({ value: m, label: MODE_LABELS[m] ?? m })))
 const canStart = computed(() => !!hostId.value && !!folder.value && !!message.value.trim() && !busy.value)
 
@@ -62,26 +62,9 @@ onMounted(async () => {
   }
 })
 
-watch(hostId, async (id, _, onCleanup) => {
-  folders.value = []
-  folder.value = ''
-  loadingFolders.value = !!id
-  error.value = ''
-  if (!id) return
-  let active = true
-  onCleanup(() => {
-    active = false
-  })
-  try {
-    const listing = await remoteStore.folders(id)
-    if (!active) return
-    folders.value = listing
-    folder.value = listing[0]?.path ?? ''
-  } catch (e) {
-    if (active) error.value = errorText(e)
-  } finally {
-    if (active) loadingFolders.value = false
-  }
+watch(listing, (snapshot) => {
+  folder.value = snapshot.folders[0]?.path ?? ''
+  error.value = snapshot.error ?? ''
 }, { flush: 'sync' })
 
 async function start() {
@@ -154,8 +137,8 @@ async function start() {
         <UiSelect
           v-model="folder"
           :options="folderOptions"
-          :disabled="loadingFolders || !folders.length"
-          :placeholder="loadingFolders ? tt('Asking the machine…') : tt('No recent folders')"
+          :disabled="listing.loading || !listing.folders.length"
+          :placeholder="listing.loading ? tt('Asking the machine…') : tt('No recent folders')"
           :aria-label="tt('Folder')"
         />
       </label>
