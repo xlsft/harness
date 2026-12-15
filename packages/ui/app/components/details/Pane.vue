@@ -1,15 +1,11 @@
 <script setup lang="ts">
 import { sessionActivity } from '~/lib/session/activity'
-import { isBusyStatus } from '~/lib/session/turnState'
 import { errorText } from '~/lib/error'
-import { useCopyText } from '~/composables/platform/useCopyText'
-import { useWorkingFolder } from '~/composables/session/useWorkingFolder'
-import { useSessionDestinations } from '~/composables/session/useSessionDestinations'
+import { useSessionMenus } from '~/composables/session/useSessionMenus'
 // Session details (the right panel of Main.dc.html): environment, context, outputs, changes,
 // agents and background tasks of the current session.
 import type { SessionState, ToolItem } from '~/lib/session/types'
-import { isDesktop, openExternal, revealInFolder } from '~~/modules/platform/desktop'
-import type { RowMenuItem } from '~/lib/menu'
+import { openExternal } from '~~/modules/platform/desktop'
 
 const props = defineProps<{ session: SessionState }>()
 const store = useSessionStore()
@@ -71,61 +67,14 @@ const cwdParent = computed(() => props.session.meta.cwd.replace(/\/[^/]+$/, ''))
 // Started without a folder: its private directory is shown as "No folder", without repository rows. Its
 // environment is per-session on the client; editing it is not offered here.
 const noFolder = computed(() => props.session.meta.noFolder)
+const device = computed<string>(() => props.session.meta.remote
+  ? tt('remote · {0}', [props.session.meta.deviceName || 'another machine'])
+  : tt('local · {0}', [props.session.meta.deviceName || 'this machine']))
 
-const desktop = isDesktop()
 const toast = useToast()
-const copyText = useCopyText({ color: 'neutral' })
-const { openTerminal } = useTerminalRequests()
 const editing = ref(false)
 const { openPane } = usePanes()
-const { browsing, pending, pick, choose } = useWorkingFolder(() => props.session.meta)
-const changeDisabled = computed<boolean>(() => pending.value || isBusyStatus(props.session.meta.status))
-
-const { assigning, folder, recent, sessionLink, repoHost } = useSessionDestinations(() => props.session.meta)
-function assign(path: string) {
-  assigning.value = false
-  if (path) void pick('change', path)
-}
-
-// Menus of the folder and branch rows (a remote session's folders are on another machine: copy only).
-const folderMenu = computed<(RowMenuItem | null)[]>(() => {
-  const cwd = props.session.meta.cwd
-  const local = !props.session.meta.remote
-  const web = folder.value?.webUrl
-  if (noFolder.value) {
-    return [
-      ...(desktop && local ? [{ label: tt('Show in Finder'), run: () => revealInFolder(cwd) }] : []),
-      { label: tt('Copy path'), run: () => copyText(cwd, tt('Path copied')) },
-      ...(local ? [null, { label: tt('Open in terminal'), run: () => openTerminal(cwd) }] : [])
-    ]
-  }
-  return [
-    ...(desktop && local ? [{ label: tt('Show in Finder'), run: () => revealInFolder(cwd) }] : []),
-    ...(web ? [{ label: tt('Open repository on {0}', [repoHost.value]), run: () => openExternal(web) }] : []),
-    null,
-    { label: tt('Copy path'), run: () => copyText(cwd, tt('Path copied')) },
-    // A session on an ACP agent stays in the folder it started in: the client refuses both.
-    ...(local && !props.session.meta.unsupported.includes('move_folder')
-      ? [
-          { label: tt('Change folder…'), run: () => pick('change'), disabled: changeDisabled.value },
-          { label: tt('Add folder…'), run: () => pick('add'), disabled: pending.value }
-        ]
-      : []),
-    null,
-    ...(local ? [{ label: tt('Open in terminal'), run: () => openTerminal(cwd) }] : [])
-  ]
-})
-const relayMenu = computed<(RowMenuItem | null)[]>(() => relay.value
-  ? [
-      { label: tt('Open on the web'), run: () => openExternal(sessionLink.value) },
-      { label: tt('Copy link'), run: () => copyText(sessionLink.value, tt('Link copied')) }
-    ]
-  : [])
-const branchMenu = computed<(RowMenuItem | null)[]>(() => [
-  { label: tt('Copy branch name'), run: () => copyText(props.session.meta.gitBranch || 'main', tt('Branch name copied')) },
-  null,
-  ...(props.session.meta.remote ? [] : [{ label: tt('Open in terminal'), run: () => openTerminal(props.session.meta.cwd) }])
-])
+const { assigning, recent, assign, browsing, choose, changeDisabled, branch, folderMenu, branchMenu, relayMenu } = useSessionMenus(() => props.session.meta)
 
 function age(ms: number) {
   return `${Math.max(1, Math.round(ms / 60_000))}m`
@@ -153,21 +102,14 @@ function age(ms: number) {
           @click="editing = true"
         />
       </div>
-      <div
-        v-if="session.meta.remote"
-        class="nav-row"
-      >
-        <UiIcon name="monitor" /><span class="min-w-0 truncate">{{ tt('remote · {0}', [session.meta.deviceName || 'another machine']) }}</span><span
-          v-if="session.meta.deviceOnline !== null"
+      <div class="nav-row">
+        <UiIcon name="monitor" />
+        <span class="min-w-0 truncate">{{ device }}</span>
+        <span
+          v-if="session.meta.remote && session.meta.deviceOnline !== null"
           class="shrink-0 text-[11px]"
           :class="session.meta.deviceOnline ? 'text-ok' : 'text-muted'"
         >· {{ session.meta.deviceOnline ? 'online' : 'offline' }}</span>
-      </div>
-      <div
-        v-else
-        class="nav-row"
-      >
-        <UiIcon name="monitor" /><span class="min-w-0 truncate">{{ tt('local · {0}', [session.meta.deviceName || 'this machine']) }}</span>
       </div>
       <!-- No folder yet: pick one, as on the new-session screen (the session moves there) -->
       <div
@@ -181,7 +123,7 @@ function age(ms: number) {
         v-model:open="assigning"
         :folders="recent"
         @select="assign"
-        @browse="assigning = false; pick('change')"
+        @browse="assign()"
       >
         <button
           type="button"
@@ -211,7 +153,7 @@ function age(ms: number) {
         </button>
       </PageRowMenu>
       <PageRowMenu
-        v-if="!noFolder && (!folder || folder.repositoryPath)"
+        v-if="branchMenu.length"
         :items="branchMenu"
         :label="tt('Branch')"
       >
@@ -219,7 +161,7 @@ function age(ms: number) {
           type="button"
           class="nav-row -mx-[9px] w-[calc(100%+18px)] px-[9px] text-left hover:bg-hover"
         >
-          <UiIcon name="branch" /><span class="min-w-0 truncate">{{ session.meta.gitBranch || 'main' }}</span>
+          <UiIcon name="branch" /><span class="min-w-0 truncate">{{ branch }}</span>
         </button>
       </PageRowMenu>
       <div
@@ -234,7 +176,7 @@ function age(ms: number) {
         :title="tt('Follow and answer this session from your phone or the web')"
       >
         <UiIcon name="relay" /><span class="min-w-0 truncate">{{ tt('Remote control') }}</span><span class="flex-1" /><PageRowMenu
-          v-if="sessionLink && relayMenu.length"
+          v-if="relayMenu.length"
           :items="relayMenu"
           :label="tt('Remote control')"
           align="end"
