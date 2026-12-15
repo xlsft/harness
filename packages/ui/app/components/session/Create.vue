@@ -1,20 +1,20 @@
 <script setup lang="ts">
 import { errorText } from '~/lib/error'
 import { useSessionFolder } from '~/composables/session/useSessionFolder'
+import { useSessionLaunch } from '~/composables/session/useSessionLaunch'
 import { useSessionOptions } from '~/composables/session/useSessionOptions'
 import { useSessionPrompt } from '~/composables/session/useSessionPrompt'
 import { readAttachments } from '~/lib/session/attachments'
 import { isDesktop } from '~~/modules/platform/desktop'
 import { ideHost } from '~~/modules/platform/ide'
 
-import { CLOUD_HOST, repositoryKeyOf, workStateText, type HostView, type HostWorkView, type WorkLanding } from '~/lib/hosts/types'
+import { CLOUD_HOST, workStateText, type HostView, type WorkLanding } from '~/lib/hosts/types'
 
 const store = useSessionStore()
 const issues = useIssuesStore()
 const hostStore = useHostsStore()
 const collapsed = useState('sidebar-collapsed', () => false)
 const route = useRoute()
-const router = useRouter()
 
 const folder = useSessionFolder(newSessionFolder(route.query) || (ideHost()?.folder ?? ''), browse)
 const { cwd, folders, branches, current, baseRef, fromPr, suggest, browsing } = folder
@@ -22,10 +22,8 @@ const forkOf = computed(() => typeof route.query.fork === 'string' ? store.sessi
 const options = useSessionOptions(() => !!forkOf.value)
 const { model, engine, mode, worktree, acpMode, serverEffort, noWorktree, controls } = options
 const { box, text, files, focusEnd, fromLink, takeLinkDraft } = useSessionPrompt(() => route.query.draft)
-const busy = ref(false)
-const error = ref('')
-// Creating the worktree failed (git, or a WorktreeCreate hook): starting in the folder itself is offered, never done.
-const worktreeFailed = ref(false)
+const launch = useSessionLaunch(text)
+const { busy, error, worktreeFailed, waiting, waitingWork, cancelWaiting } = launch
 // One open menu at a time; the environment menu has two triggers (centre card and footer chip).
 const menu = ref<'' | 'env' | 'env-centre' | 'folder'>('')
 const toast = useToast()
@@ -38,11 +36,8 @@ const repository = ref('')
 const hostBase = ref('')
 const landing = ref<WorkLanding>('pull_request')
 const freshClone = ref(false)
-const waiting = ref('')
 const cloud = computed(() => host.value === CLOUD_HOST)
 const hostName = computed(() => (cloud.value ? tt('Cloud') : hosts.value.find(h => h.id === host.value)?.name ?? ''))
-// What the work is doing while this screen waits for its session (a cloud session's environment being started, say).
-const waitingWork = ref<HostWorkView | null>(null)
 const landingOptions = computed(() => cloud.value
   ? [{ value: 'pull_request', label: tt('A draft pull request') }, { value: 'branch', label: tt('A branch') }]
   : [{ value: 'pull_request', label: tt('A draft pull request') }, { value: 'branch', label: tt('A branch') }, { value: 'none', label: tt('Nothing: it stays on that machine') }])
@@ -121,47 +116,6 @@ function choose(path: string) {
 // What the client finds for the chosen folder. An agent's own commands are known once its session runs.
 const commands = useSlashMenu(() => engine.value ? null : { cwd: cwd.value }, () => text.value)
 
-// Queues the session on the host and follows the work until the session exists, then opens it like any session of another
-// machine. It may wait for a while: the host may be offline or full, and this screen says so.
-async function startOnHost(msg: string) {
-  const key = repositoryKeyOf(repository.value)
-  if (!key) throw new Error('Name the repository, as host/owner/name.')
-  let work = await hostStore.start({
-    hostId: host.value,
-    repositoryKey: key,
-    baseRef: hostBase.value.trim(),
-    prompt: msg,
-    model: model.value,
-    effort: serverEffort.value,
-    permissionMode: mode.value,
-    landing: landing.value,
-    freshClone: freshClone.value,
-    idempotencyKey: crypto.randomUUID()
-  })
-  text.value = ''
-  waiting.value = work.id
-  waitingWork.value = work
-  while (waiting.value === work.id && !work.sessionId && (work.state === 'queued' || work.state === 'preparing')) {
-    await new Promise(r => setTimeout(r, 1000))
-    work = await hostStore.get(work.id)
-    waitingWork.value = work
-  }
-  waitingWork.value = null
-  if (waiting.value !== work.id) return // cancelled from here
-  waiting.value = ''
-  if (!work.sessionId) throw new Error(work.error || `The host did not start it (${work.state}).`)
-  await store.refreshList()
-  const { new: _new, cwd: _cwd, fork: _fork, draft: _draft, ...rest } = route.query
-  await router.replace({ query: { ...rest, session: work.sessionId } })
-}
-
-async function cancelWaiting() {
-  const id = waiting.value
-  waiting.value = ''
-  busy.value = false
-  await hostStore.cancel(id).catch(() => {})
-}
-
 // Start on a machine: the session runs on another of the user's machines (phone dispatch).
 const remoteOpen = ref(false)
 // Opened from the environment menu: wait until the menu has closed and given focus back, or the dialog takes that as a
@@ -174,22 +128,26 @@ function openRemote() {
 }
 async function startedRemote(id: string) {
   remoteOpen.value = false
-  await store.refreshList().catch(() => {})
-  const { new: _new, cwd: _cwd, fork: _fork, draft: _draft, ...rest } = route.query
-  await router.replace({ query: { ...rest, session: id } })
+  await launch.openRemote(id)
 }
 
-async function start() {
+function start() {
   const msg = text.value.trim()
   if ((!msg && !files.value.length) || busy.value) return
   folder.cancelPicker()
-  busy.value = true
-  error.value = ''
-  worktreeFailed.value = false
-  try {
+  return launch.submit(async () => {
     if (host.value) {
-      await startOnHost(msg)
-      return
+      return launch.startHosted({
+        hostId: host.value,
+        repositoryKey: repository.value,
+        baseRef: hostBase.value.trim(),
+        prompt: msg,
+        model: model.value,
+        effort: serverEffort.value,
+        permissionMode: mode.value,
+        landing: landing.value,
+        freshClone: freshClone.value
+      })
     }
     // Before the session exists: a file that cannot be sent leaves no empty session behind.
     const attachments = await readAttachments(files.value)
@@ -208,19 +166,8 @@ async function start() {
     if (issueSession.value && issues.connection) void issues.linkSession(issueSession.value.id, id, cwd.value && worktree.value ? issueSession.value.branch : '').catch(() => {})
     text.value = ''
     files.value = []
-    const { new: _new, cwd: _cwd, fork: _fork, issue: _issue, draft: _draft, ...rest } = route.query
-    await router.replace({ query: { ...rest, session: id } })
-    // This screen is gone by now: the text goes back into the session's composer.
-    await store.send(id, msg, attachments).catch((err) => {
-      store.drafts[id] = msg
-      toast.add({ title: tt('Could not send the first message'), description: `${err instanceof Error ? err.message : String(err)}${attachments.length ? ' Attach the files again.' : ''}`, color: 'error' })
-    })
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : String(err)
-    worktreeFailed.value = !!(cwd.value && worktree.value && !host.value)
-  } finally {
-    busy.value = false
-  }
+    await launch.sendFirst(id, msg, attachments)
+  }, () => !!(cwd.value && worktree.value && !host.value))
 }
 
 // The user's answer to a failed worktree: the same session, in the folder itself.

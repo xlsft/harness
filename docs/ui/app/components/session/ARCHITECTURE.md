@@ -33,3 +33,15 @@ Run `pnpm exec vitest run test/sessionOptions.test.ts test/sessionCreateMenus.te
 [Menu](../../../../../packages/ui/app/components/session/Menu.vue) and [GroupMenu](../../../../../packages/ui/app/components/session/GroupMenu.vue) share [useSidebarMenu](../../../../../packages/ui/app/composables/session/useSidebarMenu.ts). Each view decides whether its row has local folder actions. The composable resolves the current path on click, closes the menu before dispatch and routes failures to the relevant row. Clipboard errors stay with [useCopyText](../../../../../packages/ui/app/composables/platform/useCopyText.ts).
 
 For a sub-session, `useSessionTargets` offers the current window on every host. A browser can also open the current path with only the selected session ID in the query. Exports use the library store and [download helper](../../../../../packages/ui/app/lib/download.ts) on both hosts. Verify host choices, path changes and download contents in `test/sessionCopyPath.test.ts`.
+
+## Handoff to the transcript
+
+[useSessionLaunch](../../../../../packages/ui/app/composables/session/useSessionLaunch.ts) owns the submission lock, waiting state and transition to a session URL. All three paths remove the creation parameters `new`, `cwd`, `fork` and `draft`, replacing the session ID and preserving unrelated query values such as open panes.
+
+| Destination | Before navigation | First message |
+| --- | --- | --- |
+| Local or continued here | Read attachments before creating the session. The store selects it. Clear the issue parameter after scheduling the link. | Send after navigation. A rejection restores the text in the new session and reports any need to attach files again. |
+| Always-on host or cloud | Normalize the repository, submit the work once and poll while queued or preparing. Await the session list before navigating. | The host takes the prompt with the work request. |
+| Another machine | [RemoteStart](../../../../../packages/ui/app/components/session/create/RemoteStart.vue) supplies the started ID. A failed list refresh can recover on the next poll. | The remote start request already carries the message. |
+
+Exercise the ordering, query cleanup and different list failure policies in `test/sessionLaunch.test.ts`.
