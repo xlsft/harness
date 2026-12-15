@@ -329,48 +329,14 @@ onMounted(() => roles.load())
             {{ tt('Attribute names, who may sign in') }}
           </summary>
           <div class="mt-3 flex flex-col gap-3">
-            <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-              <label :class="label">{{ tt('Email attribute') }}
-                <UiInput
-                  v-model="form.emailAttribute"
-                  :disabled="!writable"
-                  placeholder="email"
-                  spellcheck="false"
-                  size="regular"
-                  class="w-full bg-default"
-                />
-              </label>
-              <label :class="label">{{ tt('Name attribute') }}
-                <UiInput
-                  v-model="form.nameAttribute"
-                  :disabled="!writable"
-                  :placeholder="form.protocol === 'oidc' ? 'name' : 'displayName'"
-                  spellcheck="false"
-                  size="regular"
-                  class="w-full bg-default"
-                />
-              </label>
-              <label :class="label">{{ tt('Username attribute') }}
-                <UiInput
-                  v-model="form.usernameAttribute"
-                  :disabled="!writable"
-                  :placeholder="form.protocol === 'oidc' ? 'preferred_username' : 'username'"
-                  spellcheck="false"
-                  size="regular"
-                  class="w-full bg-default"
-                />
-              </label>
-              <label :class="label">{{ tt('Groups attribute') }}
-                <UiInput
-                  v-model="form.groupsAttribute"
-                  :disabled="!writable"
-                  placeholder="groups"
-                  spellcheck="false"
-                  size="regular"
-                  class="w-full bg-default"
-                />
-              </label>
-            </div>
+            <SettingsIdentityAttributes
+              v-model:username="form.usernameAttribute"
+              v-model:email="form.emailAttribute"
+              v-model:name="form.nameAttribute"
+              v-model:groups="form.groupsAttribute"
+              :protocol="form.protocol"
+              :readonly="!writable"
+            />
             <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
               <label :class="label">{{ tt('Allowed email domains, one per line') }}
                 <UiTextarea

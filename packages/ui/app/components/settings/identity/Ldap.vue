@@ -233,32 +233,11 @@ async function testUser() {
           :label="tt('Attributes')"
           :description="tt('Username, email and display name (AD: sAMAccountName, mail, displayName).')"
         >
-          <div class="flex w-[300px] gap-2 max-sm:w-full">
-            <UiInput
-              v-model="draft.usernameAttribute"
-              :aria-label="tt('Username attribute')"
-              placeholder="uid"
-              spellcheck="false"
-              size="regular"
-              class="bg-default w-0 min-w-0 flex-1"
-            />
-            <UiInput
-              v-model="draft.emailAttribute"
-              :aria-label="tt('Email attribute')"
-              placeholder="mail"
-              spellcheck="false"
-              size="regular"
-              class="bg-default w-0 min-w-0 flex-1"
-            />
-            <UiInput
-              v-model="draft.nameAttribute"
-              :aria-label="tt('Display name attribute')"
-              placeholder="cn"
-              spellcheck="false"
-              size="regular"
-              class="bg-default w-0 min-w-0 flex-1"
-            />
-          </div>
+          <SettingsIdentityAttributes
+            v-model:username="draft.usernameAttribute"
+            v-model:email="draft.emailAttribute"
+            v-model:name="draft.nameAttribute"
+          />
         </UiSettingsRow>
         <UiSettingsRow
           :label="tt('Groups')"
