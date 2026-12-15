@@ -188,12 +188,15 @@ export class TerminalConnection {
   private async dial() {
     if (this.over()) return
     this.setState(this.everOpen ? 'reconnecting' : 'connecting')
+    // A state listener may close the connection synchronously.
+    if (this.over()) return
     let ticket = this.ticket
     this.ticket = undefined
     if (!ticket) {
       try {
         ticket = (await this.link.attach(this.terminalId)).ticket
       } catch (err) {
+        if (this.over()) return
         if (err instanceof TerminalGoneError) {
           this.error = err
           this.stop('closed', err)

@@ -248,14 +248,17 @@ export class BrowserConnection {
   private async dial() {
     if (this.over()) return
     this.setState(this.everOpen ? 'reconnecting' : 'connecting')
+    // A state listener may close the connection synchronously.
+    if (this.over()) return
     let ticket: string
     try {
       const res = await this.link.open(this.sessionId, !this.opened)
+      if (this.over()) return
       this.opened = true
       ticket = res.ticket
       this.setBrowser(res.state)
     } catch (err) {
-      this.retry(err)
+      if (!this.over()) this.retry(err)
       return
     }
     if (this.over()) return
