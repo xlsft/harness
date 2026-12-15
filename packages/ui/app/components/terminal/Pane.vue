@@ -1,126 +1,13 @@
 <script setup lang="ts">
 import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
-// Terminal pane: the session's terminals as tabs, each a real shell on this computer (TerminalView, the client's
-// PTY). Terminals keep running when the pane closes and come back when it opens; closing a tab kills its shell.
-// "+" and "Open in terminal" (useTerminalRequests) start new ones; an exited shell can be restarted in place. The agent
-// shares these tabs: a tab it started comes up through a Show target ('terminal').
-import { usePanes } from '~/composables/usePanes'
+import { useTerminalTabs } from '~/composables/useTerminalTabs'
 import type { SessionState } from '~/lib/session/types'
-import type { TerminalConnectionState } from '~/lib/terminal/connection'
-import type { TerminalInfo } from '~/lib/terminal/types'
 import { CURSOR_STYLES, type CursorStyle } from '~/lib/fixtures/terminal'
 
 const props = defineProps<{ session: SessionState, controls?: PanelControls, menu: string }>()
 
-const store = useTerminalStore()
+const { state, tab, remote, create, closeTab, restart } = useTerminalTabs(() => props.session.meta)
 const toast = useToast()
-const { closePane } = usePanes()
-const { request } = useTerminalRequests()
-const { target: showTarget } = useShow()
-
-interface Tab { info: TerminalInfo, ticket?: string, exitCode?: number, state?: TerminalConnectionState }
-const tabs = ref<Tab[]>([])
-const selected = ref('')
-const tab = computed(() => tabs.value.find(t => t.info.id === selected.value))
-const error = ref('')
-const remote = computed(() => !!props.session.meta.remote)
-
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
-async function create(cwd?: string) {
-  if (!store.connected || remote.value) return
-  try {
-    const sessionId = props.session.meta.id
-    const { terminal, ticket } = await store.create(sessionId, cwd)
-    if (sessionId !== props.session.meta.id) return
-    tabs.value.push({ info: terminal, ticket })
-    selected.value = terminal.id
-    error.value = ''
-    return terminal.id
-  } catch (e) {
-    error.value = message(e)
-  }
-}
-
-const asTab = (info: TerminalInfo): Tab => ({ info, exitCode: info.running ? undefined : info.exitCode })
-
-// The session's terminals that still exist (they outlive the pane); a new one when there are none.
-let loaded = false
-let wanted = ''
-async function load() {
-  loaded = false
-  if (!store.connected || remote.value) return
-  try {
-    const sessionId = props.session.meta.id
-    const list = await store.list(sessionId)
-    if (sessionId !== props.session.meta.id) return
-    tabs.value = list.map(asTab)
-    selected.value = tabs.value.at(-1)?.info.id ?? ''
-    loaded = true
-    if (wanted) await reveal(wanted)
-    if (!tabs.value.length && !request.value) await create()
-  } catch (e) {
-    error.value = message(e)
-  }
-}
-onMounted(load)
-watch(() => props.session.meta.id, load)
-
-// Brings up a tab the agent started or a tool row links to: it may be newer than the list, or long gone.
-async function reveal(id: string) {
-  wanted = ''
-  if (!tabs.value.some(t => t.info.id === id) && store.connected) {
-    const sessionId = props.session.meta.id
-    const list = await store.list(sessionId)
-    if (sessionId !== props.session.meta.id) return
-    for (const info of list) {
-      if (!tabs.value.some(t => t.info.id === info.id)) tabs.value.push(asTab(info))
-    }
-  }
-  if (tabs.value.some(t => t.info.id === id)) selected.value = id
-  else toast.add({ title: tt('That terminal tab has ended'), color: 'neutral' })
-}
-watch(showTarget, (t) => {
-  if (t?.kind !== 'terminal') return
-  showTarget.value = null
-  if (loaded) reveal(t.terminalId).catch(e => error.value = message(e))
-  else wanted = t.terminalId
-}, { immediate: true })
-
-watch(request, (r) => {
-  if (r) {
-    create(r.cwd)
-    request.value = null
-  }
-}, { immediate: true })
-
-async function closeTab(id: string) {
-  const i = tabs.value.findIndex(t => t.info.id === id)
-  if (i < 0) return
-  tabs.value.splice(i, 1)
-  if (selected.value === id) selected.value = tabs.value[Math.max(0, i - 1)]?.info.id ?? ''
-  try {
-    await store.close(id)
-  } catch { /* already gone */ }
-  if (!tabs.value.length) closePane('terminal')
-}
-
-// An exited shell: a new one in the same folder takes its place.
-async function restart() {
-  const t = tab.value
-  if (!t || !store.connected) return
-  const id = t.info.id
-  if (!await create(t.info.cwd)) return
-  const i = tabs.value.findIndex(x => x.info.id === id)
-  if (i >= 0) tabs.value.splice(i, 1)
-  try {
-    await store.close(id)
-  } catch (e) {
-    error.value = message(e)
-  }
-}
 
 async function killCurrent() {
   menuOpen.value = false
@@ -142,21 +29,15 @@ const cursorStyle = ref<CursorStyle>('Block')
 const blink = ref(true)
 const xtermCursor = computed(() => cursorStyle.value.toLowerCase() as 'block' | 'bar' | 'underline')
 
-function onExit(t: Tab, code: number) {
-  t.exitCode = code
-}
-function title(t: Tab) {
-  return t.info.title || t.info.cwd.split('/').pop() || 'shell'
-}
 async function copy(text: string) {
   await navigator.clipboard.writeText(text)
   toast.add({ title: tt('Path copied'), color: 'neutral' })
 }
 
-const workspaceTabs = computed(() => tabs.value.map(item => ({
+const workspaceTabs = computed<{ value: string, label: string, title: string, item: typeof state.value.tabs[number] }[]>(() => state.value.tabs.map(item => ({
   value: item.info.id,
   title: item.info.cwd,
-  label: title(item),
+  label: item.info.title || item.info.cwd.split('/').pop() || 'shell',
   item
 })))
 </script>
@@ -173,7 +54,7 @@ const workspaceTabs = computed(() => tabs.value.map(item => ({
     <template #tabs>
       <UiTabs
         v-slot="{ tab: entry }"
-        v-model="selected"
+        v-model="state.selected"
         :label="tt('Terminal tabs')"
         :tabs="workspaceTabs"
         variant="workspace"
@@ -261,10 +142,10 @@ const workspaceTabs = computed(() => tabs.value.map(item => ({
       {{ tt('This session runs on {0}; terminals open on the computer a session runs on.', [session.meta.deviceName || 'another computer']) }}
     </p>
     <p
-      v-else-if="error && !tabs.length"
+      v-else-if="state.error && !state.tabs.length"
       class="m-0 flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center text-[12.5px] text-muted"
     >
-      <span class="text-bad">{{ error }}</span>
+      <span class="text-bad">{{ state.error }}</span>
       <UiButton
         size="md"
         @click="create()"
@@ -277,17 +158,17 @@ const workspaceTabs = computed(() => tabs.value.map(item => ({
       class="relative min-h-0 flex-1"
     >
       <TerminalView
-        v-for="t in tabs"
-        v-show="t.info.id === selected"
+        v-for="t in state.tabs"
+        v-show="t.info.id === state.selected"
         :key="t.info.id"
         :ref="(el: any) => { if (el) views[t.info.id] = el; else delete views[t.info.id] }"
         :info="t.info"
         :ticket="t.ticket"
-        :active="t.info.id === selected"
+        :active="t.info.id === state.selected"
         :cursor-style="xtermCursor"
         :cursor-blink="blink"
         class="absolute inset-0"
-        @exit="code => onExit(t, code)"
+        @exit="code => t.exitCode = code"
         @state="s => t.state = s"
       />
     </div>
