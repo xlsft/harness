@@ -179,7 +179,7 @@ const when = (iso: string) => iso ? new Date(iso).toLocaleString() : 'never'
       <p class="set-sub">
         {{ tt('Applied when a provisioned group\'s members change. First match wins; no match is a plain user. No rules: roles are managed in Users.') }}
       </p>
-      <SettingsRoleMappings
+      <SettingsIdentityMappings
         v-model="mappings"
         :readonly="!writable"
         :placeholder="tt('SCIM group display name')"

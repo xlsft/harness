@@ -121,11 +121,11 @@ const page = computed(() => ({
     </p>
 
     <template v-else>
-      <SettingsModelTuning
+      <SettingsModelsTuning
         v-if="group === 'llm'"
         :providers="page.providers"
       />
-      <SettingsSlots
+      <SettingsModelsSlots
         v-if="group === 'llm'"
         :providers="list.providers"
       />
@@ -142,7 +142,7 @@ const page = computed(() => ({
           {{ tt('Refresh prices') }}
         </UiButton>
       </div>
-      <SettingsProviderGroup
+      <SettingsModelsGroup
         :group="group"
         title=""
         sub=""
@@ -158,12 +158,12 @@ const page = computed(() => ({
           v-if="group === 'classifier'"
           #rows
         >
-          <SettingsModelClassifier
+          <SettingsModelsClassifier
             :providers="list.providers"
             :can-manage-global="list.canManageGlobal"
           />
         </template>
-      </SettingsProviderGroup>
+      </SettingsModelsGroup>
     </template>
   </UiSettingsSection>
 </template>

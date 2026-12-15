@@ -10,7 +10,7 @@ const access = useAccess()
 const toast = useToast()
 
 const all = ref<HostView[]>([])
-// Runners of cloud sessions have their own section (SettingsRunners).
+// Runners of cloud sessions have their own section (SettingsHostsRunners).
 const hosts = computed(() => all.value.filter(h => h.scope !== 'cloud'))
 const runners = computed(() => all.value.filter(h => h.scope === 'cloud'))
 const work = ref<HostWorkView[]>([])
@@ -365,7 +365,7 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
       </div>
     </section>
 
-    <SettingsRunners
+    <SettingsHostsRunners
       v-if="runners.length || canWrite"
       :runners="runners"
       :groups="groups"

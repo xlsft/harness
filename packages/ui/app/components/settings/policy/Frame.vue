@@ -594,7 +594,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
       </div>
     </form>
 
-    <SettingsManagedNotice
+    <SettingsPolicyNotice
       v-else-if="view"
       :policy="view"
     />

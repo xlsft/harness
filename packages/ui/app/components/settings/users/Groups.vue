@@ -120,7 +120,7 @@ const memberNames = (g: GroupView) => g.memberIds.map(id => props.users.find(u =
         class="flex flex-wrap items-center gap-3"
       >
         <span class="w-[70px] text-[12px] text-toned">{{ roles.label(r) }}</span>
-        <SettingsQuotaForm
+        <SettingsUsersQuota
           :limits="quotas.roles[r] ?? {}"
           :name="roles.label(r)"
           :readonly="!canQuotas"
@@ -206,7 +206,7 @@ const memberNames = (g: GroupView) => g.memberIds.map(id => props.users.find(u =
           v-if="open === g.id"
           class="flex flex-col gap-3 border-t border-default px-3 py-3 text-[12px]"
         >
-          <SettingsQuotaForm
+          <SettingsUsersQuota
             :limits="quotas.groups[g.id] ?? {}"
             :name="g.name"
             :readonly="!canQuotas"

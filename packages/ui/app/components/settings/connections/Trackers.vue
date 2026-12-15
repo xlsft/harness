@@ -326,7 +326,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
                 :aria-label="tt('Name')"
                 :class="[inputClass, 'w-[220px]']"
               >
-              <SettingsProviderSignIn
+              <SettingsConnectionsSignIn
                 v-model="form.signIn"
                 :spec="spec"
                 :choices-for="form.scope === TrackerConnectionScope.ADMIN ? vcsChoices : {}"

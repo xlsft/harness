@@ -408,7 +408,7 @@ onMounted(() => roles.load())
 
         <div class="flex flex-col gap-1.5">
           <span class="text-[11.5px] text-muted">{{ tt('Group to role rules, re-checked at every sign-in. First match wins; no match is a plain user. No rules: roles are managed in Users.') }}</span>
-          <SettingsRoleMappings
+          <SettingsIdentityMappings
             v-model="form.roleMappings"
             :readonly="!writable"
             :placeholder="tt('Group name from the provider')"

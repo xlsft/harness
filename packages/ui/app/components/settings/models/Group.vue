@@ -109,7 +109,7 @@ async function create(draft: ProviderDraft) {
             class="text-[11px] text-dimmed"
           >{{ tt('admins connect it') }}</span>
         </div>
-        <SettingsConnectForm
+        <SettingsModelsConnect
           v-if="connecting === preset.id"
           :preset="preset"
           :can-manage-global="canManageGlobal"
@@ -117,7 +117,7 @@ async function create(draft: ProviderDraft) {
           @submit="create"
           @cancel="connecting = ''"
         />
-        <SettingsProviderCard
+        <SettingsModelsCard
           v-for="c in connectionsOf(preset.id)"
           :key="c.id"
           :provider="c"
@@ -160,7 +160,7 @@ async function create(draft: ProviderDraft) {
             />{{ tt('Add custom') }}
           </UiButton>
         </div>
-        <SettingsCustomForm
+        <SettingsModelsCustom
           v-if="addingCustom"
           :group="group"
           :protocols="protocols"
@@ -169,7 +169,7 @@ async function create(draft: ProviderDraft) {
           @create="create"
           @cancel="addingCustom = false"
         />
-        <SettingsProviderCard
+        <SettingsModelsCard
           v-for="c in custom"
           :key="c.id"
           :provider="c"

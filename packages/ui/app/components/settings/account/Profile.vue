@@ -303,7 +303,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2.5 text-[12.5px]
     <span class="text-[12.5px] text-strong">{{ ago(profile?.lastSignInAt ?? '') }}</span>
   </UiSettingsRow>
 
-  <SettingsMfa v-if="profile" />
+  <SettingsAccountMfa v-if="profile" />
 
   <template v-if="profile && !ldap && profile.source !== 'sso' && profile.source !== 'scim'">
     <h2 class="set-h mt-8">

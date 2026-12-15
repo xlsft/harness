@@ -227,8 +227,8 @@ const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
         {{ tt('Older') }}
       </UiButton>
     </div>
-    <SettingsDecisionLog />
-    <SettingsMcpAudit
+    <SettingsAuditDecisions />
+    <SettingsAuditMcp
       v-if="enterpriseStore.connected"
       class="mt-6"
     />

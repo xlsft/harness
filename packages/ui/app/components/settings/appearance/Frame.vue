@@ -143,7 +143,7 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
         :class="appearance[k.kind] === t.id ? 'border-accent' : 'border-line hover:border-line-strong'"
         @click="setTheme(k.kind, t.id)"
       >
-        <SettingsThemePreview :theme="t" />
+        <SettingsAppearanceTheme :theme="t" />
         <span class="flex h-8 items-center gap-2 border-t border-line px-2.5 text-[12.5px]">
           <span
             class="min-w-0 flex-1 truncate text-strong"
@@ -236,7 +236,7 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
       class="flex min-w-0 flex-1 flex-col gap-1.5"
     >
       <span class="text-[11.5px] text-muted">{{ t.name }}</span>
-      <SettingsCodePreview
+      <SettingsAppearanceCode
         :theme="t"
         :size="appearance.codeSize || CODE_SIZE_DEFAULT"
         :font="previewFont(t)"

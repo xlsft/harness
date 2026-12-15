@@ -287,7 +287,7 @@ const PRICE_FIELDS = [
     :aria-label="`${p.name} (${p.scope === 'global' ? 'everyone' : 'yours'})`"
     role="group"
   >
-    <SettingsCustomForm
+    <SettingsModelsCustom
       v-if="editing"
       :group="p.group"
       :protocols="protocols.filter(x => x.group === p.group)"

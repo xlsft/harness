@@ -172,22 +172,22 @@ const notifications = computed({
     </nav>
 
     <div class="min-w-0 flex-1 overflow-y-auto px-(--set-gutter) pt-5 pb-8 [--set-gutter:28px] max-sm:[--set-gutter:16px]">
-      <SettingsAppearance v-if="section === 'appearance'" />
+      <SettingsAppearanceFrame v-if="section === 'appearance'" />
 
-      <SettingsUsage v-else-if="section === 'usage'" />
+      <SettingsAccountUsage v-else-if="section === 'usage'" />
 
-      <SettingsSandbox v-else-if="section === 'sandbox'" />
+      <SettingsSessionsSandbox v-else-if="section === 'sandbox'" />
 
-      <SettingsHooks v-else-if="section === 'hooks'" />
+      <SettingsSessionsHooks v-else-if="section === 'hooks'" />
 
-      <SettingsCodeHosts v-else-if="section === 'codehosts'" />
-      <SettingsHosts v-else-if="section === 'hosts'" />
+      <SettingsConnectionsCodeHosts v-else-if="section === 'codehosts'" />
+      <SettingsHostsFrame v-else-if="section === 'hosts'" />
 
-      <SettingsTrackers v-else-if="section === 'trackers'" />
-      <SettingsKnowledgeSources v-else-if="section === 'knowledge'" />
-      <SettingsRemote v-else-if="section === 'remote'" />
+      <SettingsConnectionsTrackers v-else-if="section === 'trackers'" />
+      <SettingsConnectionsKnowledge v-else-if="section === 'knowledge'" />
+      <SettingsHostsRemote v-else-if="section === 'remote'" />
 
-      <SettingsChatApps v-else-if="section === 'chat'" />
+      <SettingsChatFrame v-else-if="section === 'chat'" />
 
       <template v-else-if="section === 'sessions'">
         <template v-if="managed?.active">
@@ -197,12 +197,12 @@ const notifications = computed({
           <p class="set-sub">
             {{ tt('This comes first. Nothing here or in a project\'s settings can change it.') }}
           </p>
-          <SettingsManagedNotice
+          <SettingsPolicyNotice
             :policy="managed"
             class="mb-6"
           />
         </template>
-        <SettingsModes />
+        <SettingsSessionsModes />
         <h2 class="set-h">
           {{ tt('New sessions') }}
         </h2>
@@ -227,16 +227,16 @@ const notifications = computed({
             :label="tt('Notifications')"
           />
         </UiSettingsRow>
-        <SettingsCompaction />
-        <SettingsLanguageServers />
-        <SettingsEditorIntegration />
-        <SettingsPullRequests />
-        <SettingsAgents />
+        <SettingsSessionsCompaction />
+        <SettingsSessionsLanguage />
+        <SettingsSessionsEditor />
+        <SettingsSessionsPullRequests />
+        <SettingsSessionsAgents />
       </template>
 
-      <SettingsMemory v-else-if="section === 'memory'" />
+      <SettingsSessionsMemory v-else-if="section === 'memory'" />
 
-      <SettingsImport v-else-if="section === 'import'" />
+      <SettingsImportFrame v-else-if="section === 'import'" />
 
       <template v-else-if="section === 'models' || section === 'classifiers'">
         <p
@@ -252,42 +252,42 @@ const notifications = computed({
             {{ tt('Personal providers are not allowed.') }}
           </template>
         </p>
-        <SettingsProviders
+        <SettingsModelsProviders
           :key="section"
           :group="section === 'models' ? 'llm' : 'classifier'"
         />
         <template v-if="section === 'models' && !serverOnly">
-          <SettingsLocalModels />
-          <SettingsAcpAgents />
+          <SettingsModelsLocal />
+          <SettingsModelsAcp />
         </template>
       </template>
 
-      <SettingsSearch v-else-if="section === 'search'" />
-      <SettingsSpeech v-else-if="section === 'speech'" />
-      <SettingsImages
+      <SettingsSearchFrame v-else-if="section === 'search'" />
+      <SettingsSpeechFrame v-else-if="section === 'speech'" />
+      <SettingsModelsImages
         v-else-if="section === 'images'"
         :server-only="serverOnly"
       />
-      <SettingsComputerUse v-else-if="section === 'computer'" />
-      <SettingsSshHosts v-else-if="section === 'ssh'" />
+      <SettingsComputerFrame v-else-if="section === 'computer'" />
+      <SettingsHostsSsh v-else-if="section === 'ssh'" />
 
-      <SettingsUsers v-else-if="section === 'users'" />
+      <SettingsUsersFrame v-else-if="section === 'users'" />
 
-      <SettingsRoles v-else-if="section === 'roles'" />
+      <SettingsUsersRoles v-else-if="section === 'roles'" />
 
-      <SettingsLdap v-else-if="section === 'ldap'" />
+      <SettingsIdentityLdap v-else-if="section === 'ldap'" />
 
-      <SettingsSso v-else-if="section === 'sso'" />
+      <SettingsIdentitySso v-else-if="section === 'sso'" />
 
-      <SettingsProvisioning v-else-if="section === 'provisioning'" />
+      <SettingsIdentityProvisioning v-else-if="section === 'provisioning'" />
 
-      <SettingsAudit v-else-if="section === 'audit'" />
+      <SettingsAuditFrame v-else-if="section === 'audit'" />
 
-      <SettingsManagedPolicy v-else-if="section === 'policy'" />
+      <SettingsPolicyFrame v-else-if="section === 'policy'" />
 
-      <SettingsAccount v-else-if="section === 'account'" />
+      <SettingsAccountProfile v-else-if="section === 'account'" />
 
-      <SettingsAbout v-else />
+      <SettingsAboutFrame v-else />
     </div>
   </div>
 </template>

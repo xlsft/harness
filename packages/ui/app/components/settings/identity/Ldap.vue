@@ -283,7 +283,7 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
           :label="tt('Group to role rules')"
           :description="tt('Group DN to role, re-checked at every sign-in; the admin group goes first. First match wins, no match is a plain user. Empty: roles are managed in Users.')"
         >
-          <SettingsRoleMappings
+          <SettingsIdentityMappings
             v-model="s.roleMappings"
             placeholder="cn=auditors,ou=groups,dc=example,dc=com"
             class="max-w-[420px]"

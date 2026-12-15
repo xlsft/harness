@@ -141,7 +141,7 @@ const desktop = isDesktop()
 </script>
 
 <template>
-  <SettingsRealChrome class="mb-6" />
+  <SettingsComputerChrome class="mb-6" />
   <UiSettingsSection
     :title="tt('Computer use')"
     :description="tt('Lets the agent see and control apps on this machine. You approve each app in a session, and can stop it at any time. These settings apply to this device only, and the agent cannot change them with its tools.')"

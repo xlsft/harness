@@ -386,14 +386,14 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
               >
                 {{ tt('Signs in as that tracker connection, every time: a new token there is used here at once, and nothing is copied.') }}
               </p>
-              <SettingsProviderSignIn
+              <SettingsConnectionsSignIn
                 v-if="!form.borrow"
                 v-model="form.signIn"
                 :spec="spec"
                 :choices-for="form.scope === TrackerConnectionScope.ADMIN ? vcsChoices : {}"
                 :hide-options="form.scope === TrackerConnectionScope.DEVICE ? VCS_OPTION_KEYS : []"
               />
-              <SettingsProviderSignIn
+              <SettingsConnectionsSignIn
                 v-else
                 v-model="form.signIn"
                 :spec="{ ...spec, authMethods: [] }"

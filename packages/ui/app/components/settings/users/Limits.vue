@@ -44,7 +44,7 @@ function from(source: string) {
   <div class="flex flex-col gap-1.5">
     <span class="text-[11.5px] text-muted">{{ tt('Spend limits') }}</span>
     <template v-if="status">
-      <SettingsQuotaForm
+      <SettingsUsersQuota
         :limits="status.own"
         :name="name"
         :readonly="readonly"

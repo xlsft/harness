@@ -241,7 +241,7 @@ async function openLogs() {
       </div>
     </div>
 
-    <SettingsDoctor />
+    <SettingsAboutDoctor />
 
     <div class="flex flex-col">
       <h3 class="m-0 mb-2 text-[11px] font-normal text-muted">

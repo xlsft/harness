@@ -205,7 +205,7 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
             {{ tt('Takes no new sessions') }}
           </span>
         </div>
-        <SettingsRunnerConfig v-model="forms[r.id]!" />
+        <SettingsHostsConfig v-model="forms[r.id]!" />
         <div class="flex gap-2">
           <UiButton
             size="sm"
@@ -299,7 +299,7 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
           :class="[FIELD, 'w-16']"
         >
       </label>
-      <SettingsRunnerConfig v-model="newConfig" />
+      <SettingsHostsConfig v-model="newConfig" />
       <div class="flex gap-2">
         <UiButton
           variant="primary"

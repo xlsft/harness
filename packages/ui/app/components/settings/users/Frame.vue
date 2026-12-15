@@ -506,7 +506,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
             </UiButton>
           </div>
 
-          <SettingsUserQuota
+          <SettingsUsersLimits
             v-if="canReadQuotas"
             :user-id="u.id"
             :name="u.name"
@@ -649,7 +649,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
       {{ query ? tt('No users match.') : tt('No users.') }}
     </p>
 
-    <SettingsGroups
+    <SettingsUsersGroups
       v-if="canReadQuotas || access.can('directory.read')"
       :users="users"
       @changed="load"
