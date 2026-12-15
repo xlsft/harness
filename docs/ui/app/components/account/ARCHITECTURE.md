@@ -21,3 +21,9 @@ Run `pnpm exec vitest run test/account.session.test.ts test/account.recent.test.
 ## Password changes
 
 [Profile](../../../../../packages/ui/app/components/settings/account/Profile.vue) mounts [Password](../../../../../packages/ui/app/components/settings/account/Password.vue) for a local account and keys it by user ID. The form owns its three fields, revocation choice, validation and submission lock. A refusal leaves the draft for correction. Success clears the draft and requests a device refresh from Profile. Leaving the form suppresses late notifications. Run `pnpm exec vitest run test/settings/accountPassword.test.ts`.
+
+## Usage breakdowns
+
+[Usage](../../../../../packages/ui/app/components/settings/account/Usage.vue) owns the report, scope and chart palette. Its model and user breakdowns share [UsageTable](../../../../../packages/ui/app/components/settings/account/UsageTable.vue). Each instance receives one nonempty collection. Model rows look up their chart colour and show pricing hints. User rows add last activity and emit the selected user ID back to the report. The table never fetches a report or resolves export permissions.
+
+The chart and both tables use [shared formatters](../../../../../packages/ui/app/lib/usage/format.ts). A plus sign means part of the total has no price. An unpriced model shows tokens only. Run `pnpm exec vitest run test/settings/usageTable.test.ts test/usage.test.ts`.

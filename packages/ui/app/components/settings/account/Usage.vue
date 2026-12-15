@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tokens, money, cost } from '~/lib/usage/format'
 import { errorText } from '~/lib/error'
 
 // Settings > Usage: your tokens, requests and spend over a range, as tiles, stacked bars by model, and tables by
@@ -103,16 +104,18 @@ const scopes = computed(() => [
   ...knownUsers.value.map(u => ({ value: u.userId, label: u.name || u.username || u.email, hint: u.username ? `@${u.username}` : undefined, group: 'Users' }))
 ])
 
-// Formatting
-const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 })
-const tokens = (n: number) => n < 1000 ? String(n) : compact.format(n)
-const money = (n: number) => n === 0 ? '$0' : n < 0.01 ? '<$0.01' : `$${n.toFixed(n < 10 ? 2 : n < 1000 ? 1 : 0)}`
-// A cost is shown only where some tokens were priced; partially priced totals say so.
-function cost(t: UsageTotals) {
-  if (t.costUsd === 0 && t.unpricedTokens === t.totalTokens) return '—'
-  return money(t.costUsd) + (t.unpricedTokens > 0 ? '+' : '')
-}
 const anyCost = computed(() => !!report.value && report.value.totals.unpricedTokens < report.value.totals.totalTokens)
+
+const summary = computed(() => {
+  if (!report.value) return []
+  const { totals, models } = report.value
+  return [
+    { label: tt('Tokens'), value: tokens(totals.totalTokens), detail: tt('{0} in · {1} out', [tokens(totals.inputTokens), tokens(totals.outputTokens)]) },
+    { label: tt('Cached'), value: tokens(totals.cacheReadTokens), detail: tt('{0} written', [tokens(totals.cacheWriteTokens)]) },
+    { label: tt('Requests'), value: totals.requests.toLocaleString(), detail: `${models.length} ${models.length === 1 ? 'model' : 'models'}` },
+    { label: tt('Spend'), value: anyCost.value ? money(totals.costUsd) : '—', detail: totals.unpricedTokens ? `${tokens(totals.unpricedTokens)} tokens not priced` : 'all priced' }
+  ]
+})
 
 // Series: the five largest models get the chart colours, the rest fold into "Other". A model keeps its colour
 // while the range or scope changes (colour follows the model, not its rank).
@@ -182,12 +185,8 @@ const classes = computed(() => {
   return all.map(c => ({ ...c, label: CLASS_LABEL[c.requestClass] ?? c.requestClass, share: c.totals.totalTokens / top }))
 })
 
-function ago(iso: string) {
-  if (!iso) return '—'
-  const s = (Date.now() - new Date(iso).getTime()) / 1000
-  if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min ago`
-  if (s < 86400) return `${Math.round(s / 3600)} h ago`
-  return `${Math.round(s / 86400)} d ago`
+function resolveColour(key: string) {
+  return series.value.find(item => item.key === seriesKey(key))?.colour
 }
 </script>
 
@@ -263,25 +262,14 @@ function ago(iso: string) {
 
   <template v-if="report">
     <div class="grid grid-cols-4 border border-line max-md:grid-cols-2">
-      <div class="flex flex-col gap-1 border-r border-line p-3 max-md:border-b">
-        <span class="text-[11.5px] text-muted">{{ tt('Tokens') }}</span>
-        <span class="text-[20px] font-semibold text-strong">{{ tokens(report.totals.totalTokens) }}</span>
-        <span class="text-[11px] text-dimmed">{{ tt('{0} in · {1} out', [tokens(report.totals.inputTokens), tokens(report.totals.outputTokens)]) }}</span>
-      </div>
-      <div class="flex flex-col gap-1 border-r border-line p-3 max-md:border-r-0 max-md:border-b">
-        <span class="text-[11.5px] text-muted">{{ tt('Cached') }}</span>
-        <span class="text-[20px] font-semibold text-strong">{{ tokens(report.totals.cacheReadTokens) }}</span>
-        <span class="text-[11px] text-dimmed">{{ tt('{0} written', [tokens(report.totals.cacheWriteTokens)]) }}</span>
-      </div>
-      <div class="flex flex-col gap-1 border-r border-line p-3">
-        <span class="text-[11.5px] text-muted">{{ tt('Requests') }}</span>
-        <span class="text-[20px] font-semibold text-strong">{{ report.totals.requests.toLocaleString() }}</span>
-        <span class="text-[11px] text-dimmed">{{ report.models.length }} {{ report.models.length === 1 ? 'model' : 'models' }}</span>
-      </div>
-      <div class="flex flex-col gap-1 p-3">
-        <span class="text-[11.5px] text-muted">{{ tt('Spend') }}</span>
-        <span class="text-[20px] font-semibold text-strong">{{ anyCost ? money(report.totals.costUsd) : '—' }}</span>
-        <span class="text-[11px] text-dimmed">{{ report.totals.unpricedTokens ? `${tokens(report.totals.unpricedTokens)} tokens not priced` : 'all priced' }}</span>
+      <div
+        v-for="tile in summary"
+        :key="tile.label"
+        class="flex flex-col gap-1 border-line p-3 md:not-last:border-r max-md:odd:border-r max-md:first:border-b max-md:nth-2:border-b"
+      >
+        <span class="text-[11.5px] text-muted">{{ tile.label }}</span>
+        <span class="text-[20px] font-semibold text-strong">{{ tile.value }}</span>
+        <span class="text-[11px] text-dimmed">{{ tile.detail }}</span>
       </div>
     </div>
 
@@ -371,57 +359,10 @@ function ago(iso: string) {
     </div>
 
     <template v-if="report.models.length">
-      <h3 class="set-h mt-6 !text-[13px]">
-        {{ tt('By model') }}
-      </h3>
-      <table class="mt-2 w-full border-collapse text-[12px]">
-        <thead>
-          <tr class="text-left text-[11.5px] text-muted">
-            <th class="py-1.5 font-normal">
-              {{ tt('Model') }}
-            </th>
-            <th class="py-1.5 text-right font-normal">
-              {{ tt('Requests') }}
-            </th>
-            <th class="py-1.5 text-right font-normal">
-              {{ tt('Tokens') }}
-            </th>
-            <th class="py-1.5 text-right font-normal">
-              {{ tt('Cost') }}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="m in report.models"
-            :key="m.key"
-            class="border-t border-line"
-          >
-            <td class="py-2">
-              <span class="flex items-center gap-2">
-                <span
-                  class="size-2 shrink-0"
-                  :style="{ background: series.find(s => s.key === seriesKey(m.key))?.colour }"
-                />
-                <span class="truncate text-strong">{{ m.displayName }}</span>
-                <span class="truncate text-dimmed">{{ m.providerName }}</span>
-              </span>
-            </td>
-            <td class="py-2 text-right">
-              {{ m.totals.requests.toLocaleString() }}
-            </td>
-            <td class="py-2 text-right text-strong">
-              {{ tokens(m.totals.totalTokens) }}
-            </td>
-            <td
-              class="py-2 text-right"
-              :title="m.priced ? (m.totals.unpricedTokens ? tt('Part of these tokens has no price') : '') : tt('No price, or a subscription: tokens only')"
-            >
-              {{ m.priced ? cost(m.totals) : 'tokens only' }}
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <SettingsAccountUsageTable
+        :rows="report.models"
+        :colour="resolveColour"
+      />
 
       <h3 class="set-h mt-6 !text-[13px]">
         {{ tt('By kind of request') }}
@@ -442,59 +383,10 @@ function ago(iso: string) {
       </div>
     </template>
 
-    <template v-if="users.length">
-      <h3 class="set-h mt-6 !text-[13px]">
-        {{ tt('By user') }}
-      </h3>
-      <table class="mt-2 w-full border-collapse text-[12px]">
-        <thead>
-          <tr class="text-left text-[11.5px] text-muted">
-            <th class="py-1.5 font-normal">
-              {{ tt('User') }}
-            </th>
-            <th class="py-1.5 text-right font-normal">
-              {{ tt('Requests') }}
-            </th>
-            <th class="py-1.5 text-right font-normal">
-              {{ tt('Tokens') }}
-            </th>
-            <th class="py-1.5 text-right font-normal">
-              {{ tt('Cost') }}
-            </th>
-            <th class="py-1.5 text-right font-normal">
-              {{ tt('Last active') }}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="u in users"
-            :key="u.userId"
-            class="cursor-pointer border-t border-line hover:bg-hover"
-            @click="scope = u.userId"
-          >
-            <td class="py-2">
-              <span class="text-strong">{{ u.name || u.username || u.email }}</span>
-              <span
-                v-if="u.username"
-                class="ml-2 text-dimmed"
-              >@{{ u.username }}</span>
-            </td>
-            <td class="py-2 text-right">
-              {{ u.totals.requests.toLocaleString() }}
-            </td>
-            <td class="py-2 text-right text-strong">
-              {{ tokens(u.totals.totalTokens) }}
-            </td>
-            <td class="py-2 text-right">
-              {{ cost(u.totals) }}
-            </td>
-            <td class="py-2 text-right text-muted">
-              {{ ago(u.lastActiveAt) }}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </template>
+    <SettingsAccountUsageTable
+      v-if="users.length"
+      :rows="users"
+      @select="scope = $event"
+    />
   </template>
 </template>
