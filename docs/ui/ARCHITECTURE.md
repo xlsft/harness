@@ -114,6 +114,7 @@ The [development guide](../../packages/ui/README.md#development) covers running 
 | Host registration, runner limits and group visibility | [Machines](app/components/settings/hosts/ARCHITECTURE.md) |
 | Sidebar grouping, badges or pins | [Application sidebar](app/components/app/ARCHITECTURE.md) |
 | Wire conversion for modes, status, background tools and limits | [Session protocol](app/lib/session/protocol/ARCHITECTURE.md) |
+| Environment variables, working folders and branch choices | [Environment](app/components/environment/ARCHITECTURE.md) |
 | New session, model policy or group menu | [Sessions](app/components/session/ARCHITECTURE.md) |
 | Drafts, files and model favorites | [Composer](app/components/composer/ARCHITECTURE.md) |
 | Change review and threads | [Diff](app/components/diff/ARCHITECTURE.md) |

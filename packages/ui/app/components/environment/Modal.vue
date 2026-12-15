@@ -1,122 +1,18 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
-import { useEnvironmentStore } from '~/stores/environment.store'
-import { useConnectionStore } from '~/stores/connection.store'
-// Edit environment: the session folder's environment (lib/environment) — a name, the folders (the primary one
-// and additional working directories, each with the branch a worktree starts from and the Worktree default),
-// and environment variables in .env form on a second screen. Save applies it to the open sessions in the folder
-// from their next tool call; new sessions there start with it.
-import { isDesktop, pickFolder } from '~~/modules/platform/desktop'
-import { parseEnv } from '~/lib/environment/dotenv'
-import { EnvironmentParseError, type EnvironmentView } from '~/lib/environment/types'
+import { useEnvironmentForm } from '~/composables/environment/useEnvironmentForm'
 import type { SessionState } from '~/lib/session/types'
+import { basename } from '~/utils/format'
 
 const props = defineProps<{ session: SessionState }>()
 const open = defineModel<boolean>('open', { default: false })
-const environment = useEnvironmentStore()
-const connection = useConnectionStore()
 const toast = useToast()
-
-interface FolderRow { path: string, worktree: boolean, baseRef: string, primary: boolean, exists: boolean }
-const view = ref<EnvironmentView | null>(null)
-const name = ref('')
-const folders = ref<FolderRow[]>([])
-const env = ref('')
-const screen = ref<'main' | 'env'>('main')
-const loading = ref(false)
-const saving = ref(false)
-const error = ref('')
-const serverErrors = ref<{ line: number, message: string }[]>([])
-const branches = ref<Record<string, { value: string, label: string, hint?: string }[]>>({})
-const browsing = ref(false)
-
-const base = (p: string) => p.replace(/\/+$/, '').split('/').pop() || p
-
-async function load() {
-  if (!connection.version) return
-  loading.value = true
-  error.value = ''
-  serverErrors.value = []
-  screen.value = 'main'
-  try {
-    const v = await environment.load(props.session.meta.id)
-    view.value = v
-    name.value = v.name || base(v.folder)
-    env.value = v.env
-    folders.value = [
-      { path: v.folder, worktree: v.worktree, baseRef: v.baseRef, primary: true, exists: true },
-      ...v.additionalFolders.map(f => ({ path: f.path, worktree: f.worktree, baseRef: f.baseRef, primary: false, exists: f.exists }))
-    ]
-    for (const f of folders.value) loadBranches(f.path)
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    loading.value = false
-  }
-}
-watch(open, v => v && load(), { immediate: true })
-
-// Branches a worktree can start from; the folder's current branch first ('' = it).
-async function loadBranches(path: string) {
-  if (!connection.version || branches.value[path]) return
-  try {
-    const res = await environment.listBranches(path)
-    branches.value[path] = [
-      { value: '', label: res.current || 'current', hint: 'default' },
-      ...res.branches.filter(b => b.name !== res.current).map(b => ({ value: b.name, label: b.name }))
-    ]
-  } catch {
-    branches.value[path] = []
-  }
-}
-
-async function addFolder(path: string | null) {
-  if (!path || folders.value.some(f => f.path === path)) return
-  folders.value.push({ path, worktree: false, baseRef: '', primary: false, exists: true })
-  loadBranches(path)
-}
-async function browse() {
-  if (isDesktop()) addFolder(await pickFolder(folders.value[0]?.path))
-  else browsing.value = true
-}
-function removeFolder(path: string) {
-  folders.value = folders.value.filter(f => f.primary || f.path !== path)
-}
-
-// .env problems while typing (the client checks again on save).
-const envErrors = computed(() => serverErrors.value.length ? serverErrors.value : parseEnv(env.value).errors)
-const varCount = computed(() => parseEnv(env.value).vars.length)
-watch(env, () => (serverErrors.value = []))
-
-async function save() {
-  if (!connection.version || !view.value || envErrors.value.length) {
-    if (envErrors.value.length) screen.value = 'env'
-    return
-  }
-  saving.value = true
-  error.value = ''
-  try {
-    const [primary, ...rest] = folders.value
-    const res = await environment.update({
-      folder: view.value.folder,
-      name: name.value.trim(),
-      worktree: primary!.worktree,
-      baseRef: primary!.baseRef,
-      additionalFolders: rest.map(f => ({ path: f.path, worktree: f.worktree, baseRef: f.baseRef })),
-      env: env.value
-    }, { sessionId: props.session.meta.id })
-    const n = res.appliedSessionIds.length
-    toast.add({ title: tt('Environment saved'), description: n ? tt('Applied to {0} open {1} from their next step.', [n, n === 1 ? 'session' : 'sessions']) : tt('New sessions in this folder start with it.'), color: 'neutral' })
-    open.value = false
-  } catch (e) {
-    if (e instanceof EnvironmentParseError) {
-      serverErrors.value = e.errors
-      screen.value = 'env'
-    } else error.value = errorText(e)
-  } finally {
-    saving.value = false
-  }
-}
+const { draft, state, screen, browsing, browse, addFolder, removeFolder, envErrors, varCount, save } = useEnvironmentForm(open, () => props.session.meta, (n) => {
+  toast.add({
+    title: tt('Environment saved'),
+    description: n ? tt('Applied to {0} open {1} from their next step.', [n, n === 1 ? 'session' : 'sessions']) : tt('New sessions in this folder start with it.'),
+    color: 'neutral'
+  })
+})
 
 function dismiss(source: 'backdrop' | 'escape') {
   if (source === 'escape' && screen.value === 'env') screen.value = 'main'
@@ -155,23 +51,23 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
 
     <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
       <p
-        v-if="loading"
+        v-if="state.loading"
         class="m-0 py-6 text-center text-[12.5px] text-muted"
       >
         {{ tt('Loading…') }}
       </p>
       <p
-        v-else-if="view?.readOnly"
+        v-else-if="draft?.readOnly"
         class="m-0 py-6 text-center text-[12.5px] text-muted"
       >
         {{ tt('This session runs on {0}; its environment is edited there.', [session.meta.deviceName || 'another computer']) }}
       </p>
 
-      <template v-else-if="view && screen === 'main'">
+      <template v-else-if="draft && screen === 'main'">
         <label class="flex flex-col gap-1.5 text-[12.5px] text-strong">
           {{ tt('Name') }}
           <input
-            v-model="name"
+            v-model="draft.name"
             :class="input"
             autocapitalize="off"
             autocorrect="off"
@@ -194,7 +90,7 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
         </div>
         <div class="overflow-hidden border border-line">
           <div
-            v-for="f in folders"
+            v-for="f in draft.folders"
             :key="f.path"
             class="flex items-center gap-2.5 border-b border-line px-3 py-2 text-[12.5px] last:border-b-0"
           >
@@ -206,18 +102,18 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
               class="min-w-0 flex-1 truncate"
               :class="f.exists ? 'text-strong' : 'text-bad'"
               :title="f.path"
-            >{{ base(f.path) }}<span
+            >{{ basename(f.path) }}<span
               v-if="!f.exists"
               class="ml-1.5 text-[11px]"
             >{{ tt('missing') }}</span></span>
             <div
-              v-if="branches[f.path]?.length"
+              v-if="f.branches?.length"
               class="w-[150px] shrink-0"
             >
               <UiSelect
                 v-model="f.baseRef"
-                :options="branches[f.path]!"
-                :aria-label="tt('Branch the copy of {0} starts from', [base(f.path)])"
+                :options="f.branches"
+                :aria-label="tt('Branch the copy of {0} starts from', [basename(f.path)])"
               />
             </div>
             <label class="flex shrink-0 items-center gap-1.5 text-[12px] text-muted">
@@ -227,9 +123,9 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
               >{{ tt('Worktree') }}
             </label>
             <UiIconButton
-              v-if="!f.primary"
+              v-if="f.path !== draft.folder"
               icon="close"
-              :label="tt('Remove {0}', [base(f.path)])"
+              :label="tt('Remove {0}', [basename(f.path)])"
               :size="26"
               :icon-size="12"
               @click="removeFolder(f.path)"
@@ -256,12 +152,12 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
         </button>
       </template>
 
-      <template v-else-if="view && screen === 'env'">
+      <template v-else-if="draft && screen === 'env'">
         <p class="m-0 mb-3 text-[12.5px] text-muted">
-          {{ tt('Set for sessions started in {0}, and for the open ones from their next step.', [name || base(view.folder)]) }}
+          {{ tt('Set for sessions started in {0}, and for the open ones from their next step.', [draft.name || basename(draft.folder)]) }}
         </p>
         <textarea
-          v-model="env"
+          v-model="draft.env"
           :placeholder="PLACEHOLDER"
           :aria-label="tt('Environment variables')"
           autocapitalize="off"
@@ -287,15 +183,15 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
       </template>
 
       <p
-        v-if="error"
+        v-if="state.error"
         class="m-0 mt-3 border border-bad px-3 py-2 text-[12px] text-bad"
       >
-        {{ error }}
+        {{ state.error }}
       </p>
     </div>
 
     <div
-      v-if="view && !view.readOnly"
+      v-if="draft && !draft.readOnly"
       class="flex shrink-0 justify-end gap-2 border-t border-line px-5 py-3"
     >
       <template v-if="screen === 'main'">
@@ -308,10 +204,10 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
         <UiButton
           size="lg"
           variant="primary"
-          :disabled="saving"
+          :disabled="state.saving"
           @click="save"
         >
-          {{ saving ? tt('Saving…') : tt('Save') }}
+          {{ state.saving ? tt('Saving…') : tt('Save') }}
         </UiButton>
       </template>
       <UiButton
@@ -326,7 +222,7 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
   </UiModal>
   <EnvironmentDirectoryPicker
     v-model:open="browsing"
-    :start="folders[0]?.path ?? ''"
+    :start="draft?.folder ?? ''"
     @pick="addFolder"
   />
 </template>
