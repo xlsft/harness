@@ -1,8 +1,8 @@
-import { onScopeDispose, ref, shallowReactive, watch, type Ref } from 'vue'
+import { ref, watch, type Ref } from 'vue'
 import { tt } from '~~/modules/locales/runtime'
 import { openExternal } from '~~/modules/platform/desktop'
 import { postGitHubManifest } from '~~/modules/platform/github'
-import { errorText } from '~/lib/error'
+import { useConnectionActions, waitForPoll } from '~/composables/connections/useConnectionActions'
 import type { TrackerConnection } from '~/lib/issues/types'
 import type { ConnectionView, UserConnectionView, VcsApi } from '~/lib/vcs/types'
 import { useConnectionStore } from '~/stores/connection.store'
@@ -11,50 +11,6 @@ import { useVcsStore } from '~/stores/vcs.store'
 
 const AUTH_POLL_MS = 1500
 const AUTH_CODE_HOST_TIMEOUT_MS = 5 * 60_000
-
-function waitForPoll(signal: AbortSignal) {
-  return new Promise<void>((resolve) => {
-    const timer = setTimeout(() => {
-      signal.removeEventListener('abort', cancel)
-      resolve()
-    }, AUTH_POLL_MS)
-    function cancel() {
-      clearTimeout(timer)
-      resolve()
-    }
-    signal.addEventListener('abort', cancel, { once: true })
-  })
-}
-
-function useConnectionActions(version: () => number, report: (id: string, message: string) => void) {
-  const pending = shallowReactive(new Map<string, AbortController>())
-
-  function cancel() {
-    for (const controller of pending.values()) controller.abort()
-    pending.clear()
-  }
-  watch(version, cancel, { flush: 'sync' })
-  onScopeDispose(cancel)
-
-  async function run(id: string, action: (signal: AbortSignal) => Promise<void>, operation: 'authorize' | 'test' | 'manifest' = 'authorize') {
-    const key = operation + ':' + id
-    if (operation === 'manifest' && pending.has(key)) return false
-    pending.get(key)?.abort()
-    const controller = new AbortController()
-    pending.set(key, controller)
-    try {
-      await action(controller.signal)
-      return !controller.signal.aborted
-    } catch (cause) {
-      if (!controller.signal.aborted) report(id, errorText(cause))
-      return false
-    } finally {
-      if (!controller.signal.aborted) pending.delete(key)
-    }
-  }
-
-  return { run, busy: (id: string) => pending.has('authorize:' + id) }
-}
 
 /**
  * Authorize an existing tracker or knowledge source in the system browser.
@@ -89,7 +45,7 @@ export function useTrackerAuthorization(kind: 'tracker' | 'knowledge', refresh: 
           notes.value[id] = status.error || tt('Authorized')
           return refresh()
         }
-        await waitForPoll(signal)
+        await waitForPoll(signal, AUTH_POLL_MS)
       }
     })
   }
@@ -135,7 +91,7 @@ export function useCodeHostAuthorization(refresh: () => Promise<void>, error: Re
           if (signal.aborted) return
           if (status.state === 'connected') break
           if (status.state === 'error') throw new Error(status.error || 'The authorization failed')
-          await waitForPoll(signal)
+          await waitForPoll(signal, AUTH_POLL_MS)
         }
         if (!signal.aborted) await refresh()
       })

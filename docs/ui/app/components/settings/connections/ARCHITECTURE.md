@@ -16,6 +16,8 @@
 | [Code hosts](../../../../../../packages/ui/app/components/settings/connections/CodeHosts.vue) | The [VCS store](../../../../../../packages/ui/app/stores/vcs.store.ts) checks the account and flow together. A successful sign-in, revocation or five-minute timeout triggers a list refresh. Each account has its own pending state. |
 | GitHub App registration | The server supplies the manifest and destination. The [browser adapter](../../../../../../packages/ui/modules/platform/github.ts) posts a hidden form in a new tab and removes it even when submission fails. The admin completes installation and refreshes the list manually. |
 
+[Connection actions](../../../../../../packages/ui/app/composables/connections/useConnectionActions.ts) track independent requests by operation and account. A new attempt supersedes a previous one for the same key. Switching connections or disposing the scope aborts the outstanding waits. The caller checks cancellation after each remote response.
+
 ## Editing
 
 [Form](../../../../../../packages/ui/app/components/settings/connections/Form.vue) takes the selected provider, capabilities, scope and optional saved connection. Switching the keyed editor creates a fresh draft. [SignIn](../../../../../../packages/ui/app/components/settings/connections/SignIn.vue) renders fields based on the supported methods. Add new provider fields through capabilities and the request builder before adding provider-specific markup.
