@@ -62,3 +62,41 @@ it('forwards explicit opt-out without changing the active session', async () => 
   expect(set).toHaveBeenCalledExactlyOnceWith(ID, false)
   store.$dispose()
 })
+
+it('ignores an idle reply when the next turn has already started', async () => {
+  const { store, transport, session } = setup()
+  session.turnStartedAt = 100
+  vi.spyOn(transport, 'interrupt').mockResolvedValue({ idle: true })
+  const stop = store.interrupt(ID)
+  session.turnStartedAt = 200
+  await stop
+  expect(session.turnStartedAt).toBe(200)
+  expect(store.isBusy(ID)).toBe(true)
+  store.$dispose()
+})
+
+it('does not restart a later turn after the stop deadline', async () => {
+  vi.useFakeTimers()
+  const { store, session, transport } = setup()
+  session.turnStartedAt = 100
+  vi.spyOn(transport, 'interrupt').mockResolvedValue({ idle: false })
+  const restart = vi.spyOn(store, 'restartStream')
+  await store.interrupt(ID)
+  session.turnStartedAt = 200
+  vi.advanceTimersByTime(INTERRUPT_SETTLE_MS)
+  expect(restart).not.toHaveBeenCalled()
+  store.$dispose()
+})
+
+it.each(['client', 'snapshot', 'disposal'])('ignores a stop failure after %s invalidation', async (change) => {
+  const { store, transport } = setup()
+  vi.spyOn(transport, 'interrupt').mockRejectedValue(new Error('connection reset'))
+  const stop = store.interrupt(ID)
+  if (change === 'client') store.transport = new MockTransport({ tick: 0 })
+  if (change === 'snapshot') store.sessions[ID] = createSessionState(ID)
+  if (change === 'disposal') store.$dispose()
+  await stop
+  expect(store.error).toBe('')
+  expect(store.connectionLost).toBe(false)
+  if (change !== 'disposal') store.$dispose()
+})

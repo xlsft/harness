@@ -39,19 +39,25 @@ export const turnActions = {
   },
 
   async interrupt(id: string) {
-    if (!this.transport) return
+    const client = this.transport
+    if (!client) return
+    const lifecycle = getLifecycle(this)
+    const session = this.sessions[id]
+    const started = session?.turnStartedAt
+    // A queued prompt can start the next turn before either the reply or the recovery timer arrives.
+    const current = () => !lifecycle.disposed && this.transport === client
+      && this.sessions[id] === session && session?.turnStartedAt === started
     try {
-      const result = await this.transport.interrupt(id)
-      const session = this.sessions[id]
-      if (!session) return
+      const result = await client.interrupt(id)
+      if (!session || !current()) return
       if (result?.idle) return settleTurn(session)
-      getLifecycle(this).defer(INTERRUPT_SETTLE_MS, () => {
-        if (this.sessions[id] !== session || !isBusyStatus(session.meta.status) || hasPendingInput(session)) return
+      lifecycle.defer(INTERRUPT_SETTLE_MS, () => {
+        if (!current() || !isBusyStatus(session.meta.status) || hasPendingInput(session)) return
         this.restartStream(id)
       })
     } catch (cause) {
+      if (!current()) return
       const message = cause instanceof Error ? cause.message : String(cause)
-      const session = this.sessions[id]
       if (session && !session.meta.remote && /not open|not_found|not found/i.test(message)) return settleTurn(session)
       this.error = message
       if (isNetworkError(message)) this.connectionLost = true
