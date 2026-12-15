@@ -3,26 +3,16 @@ import { useConnectionStore } from '~/stores/connection.store'
 // decides what goes out), and shows the notifications that reach it as system notifications, once each. A viewer on
 // another device gets them too while it follows the session; there is no push to a device that is not connected.
 import { notify } from '~~/modules/platform/desktop'
+import { shownHistory } from '~/lib/session/shown'
 import { takeUserNotification } from '~/lib/session/userTools'
 import { newUuid } from '~/stores/session.store'
 
-const STORAGE_KEY = 'harness-notified'
 const RENEW_MS = 20_000
-
-function loadShown(): string[] {
-  if (!import.meta.client) return []
-  try {
-    const v = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
-  } catch {
-    return []
-  }
-}
 
 export function useUserNotifications() {
   const store = useSessionStore()
   const connection = useConnectionStore()
-  let shown = loadShown()
+  let shown = shownHistory.read('notification')
   const focused = () => document.hasFocus() && !document.hidden
 
   watch(() => store.sessionList.map(s => s.userNotification?.id), () => {
@@ -31,11 +21,7 @@ export function useUserNotifications() {
       const next = takeUserNotification(n, shown, Date.now())
       if (!n || !next) continue
       shown = next
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(shown))
-      } catch {
-        // Storage unavailable: a reload may show the last one again, while it is fresh.
-      }
+      shownHistory.save('notification', shown)
       if (focused() && store.currentId === s.meta.id) continue
       notify(n.title, n.body, 'question').catch(() => {})
     }
