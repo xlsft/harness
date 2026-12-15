@@ -1,15 +1,13 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { buildArgs } from './args.ts'
+import { MessageQueue } from './message.queue.ts'
 import type { ContentBlock, Message, Options, ResultMessage, SendOptions } from './protocol.ts'
 
 /** A running harness-client: send messages, read what comes back. Reading ends when the process ends. */
 export class Session implements AsyncIterable<Message> {
   private proc: ChildProcessWithoutNullStreams
-  private queue: Message[] = []
-  private waiters: (() => void)[] = []
-  private done = false
-  private failure: Error | undefined
+  private readonly queue = new MessageQueue()
   private stderr = ''
   /** Rejects on a spawn error or a nonzero exit without a result. */
   readonly closed: Promise<number>
@@ -39,7 +37,6 @@ export class Session implements AsyncIterable<Message> {
       if (!m || typeof m !== 'object' || typeof m.type !== 'string') return
       if (m.type === 'result') sawResult = true
       this.queue.push(m)
-      this.wake()
     })
     const linesClosed = new Promise<void>(resolve => lines.once('close', resolve))
     this.closed = new Promise<number>((resolve, reject) => {
@@ -52,24 +49,12 @@ export class Session implements AsyncIterable<Message> {
           reject(err)
           return
         }
-        this.finish()
+        this.queue.close()
         resolve(c)
       })
     })
     // Nobody has to look at closed; a rejection also reaches whoever reads the messages.
-    void this.closed.catch(err => this.finish(err))
-  }
-
-  private finish(err?: Error) {
-    this.done = true
-    this.failure ??= err
-    this.wake()
-  }
-
-  private wake() {
-    const w = this.waiters
-    this.waiters = []
-    for (const f of w) f()
+    void this.closed.catch(err => this.queue.close(err))
   }
 
   /**
@@ -96,19 +81,13 @@ export class Session implements AsyncIterable<Message> {
   }
 
   private write(v: unknown) {
-    if (this.done || this.proc.stdin.writableEnded) throw new Error('the session has ended')
+    if (this.queue.closed || this.proc.stdin.writableEnded) throw new Error('the session has ended')
     this.proc.stdin.write(JSON.stringify(v) + '\n')
   }
 
   /** @returns The next queued message, or undefined after the process and stream end. */
-  async next(): Promise<Message | undefined> {
-    for (;;) {
-      const m = this.queue.shift()
-      if (m) return m
-      if (this.failure) throw this.failure
-      if (this.done) return undefined
-      await new Promise<void>(resolve => this.waiters.push(resolve))
-    }
+  next(): Promise<Message | undefined> {
+    return this.queue.next()
   }
 
   /** @returns The next turn result, discarding any preceding stream events. */

@@ -130,3 +130,28 @@ test('killing a session wakes readers waiting for the result', async () => {
     assert.rejects(session.closed, /exited with/)
   ])
 })
+
+test('concurrent reads receive distinct messages in order and all remaining reads finish', async () => {
+  const session = startSession({ binary: fake })
+  const pending = Array.from({ length: 6 }, () => session.next())
+  session.send('queued')
+  session.end()
+  const messages = await Promise.all(pending)
+  assert.deepEqual(messages.map(message => message?.type), [
+    'system', 'user', 'assistant', 'result', undefined, undefined
+  ])
+  assert.equal(await session.closed, 0)
+  assert.equal(await session.next(), undefined)
+})
+
+test('all pending and future reads observe the same process failure', async () => {
+  const session = startSession({ binary: fake, env: { FAKE_FAIL: '1' } })
+  const outcomes = await Promise.allSettled([session.closed, session.next(), session.next()])
+  const [exit, ...reads] = outcomes
+  assert.ok(exit?.status === 'rejected')
+  for (const read of reads) {
+    assert.ok(read.status === 'rejected')
+    assert.equal(read.reason, exit.reason)
+  }
+  await assert.rejects(session.next(), error => error === exit.reason)
+})
