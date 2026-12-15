@@ -1,0 +1,38 @@
+import type { Meta, StoryObj } from '@storybook-vue/nuxt'
+import UiNotice from './Notice.vue'
+
+const meta = {
+  title: 'Element/Notice',
+  component: UiNotice,
+  render: args => ({
+    components: { UiNotice },
+    setup: () => ({ args }),
+    template: '<UiNotice v-bind="args">Changes will appear after the next sync.</UiNotice>'
+  })
+} satisfies Meta<typeof UiNotice>
+
+export default meta
+type Story = StoryObj<typeof meta>
+
+/** Announce a non-urgent status. */
+export const Default: Story = {}
+
+/** Bring attention to a failed operation without opening a dialog. */
+export const Error: Story = {
+  args: { variant: 'error', appearance: 'outline' },
+  render: args => ({
+    components: { UiNotice },
+    setup: () => ({ args }),
+    template: '<UiNotice v-bind="args">Could not save changes. <button type="button" class="underline">Retry</button></UiNotice>'
+  })
+}
+
+/** Display a warning within a form. */
+export const Warning: Story = {
+  args: { variant: 'warning', appearance: 'plain' },
+  render: args => ({
+    components: { UiNotice },
+    setup: () => ({ args }),
+    template: '<UiNotice v-bind="args">Some sources are unavailable.</UiNotice>'
+  })
+}
