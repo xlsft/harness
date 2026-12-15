@@ -45,3 +45,5 @@ Code host creation and removal share one directory write lock through refresh. R
 CodeHosts renders one preset and form layout for both providers. Each editor keeps a separate typed draft. Closing one leaves both drafts intact. GitHub delegates registration to browser authorization. A successful GitLab save clears credentials and preserves the instance URL even if the subsequent CLI check fails.
 
 [GitLab](../../../../../../packages/ui/app/components/settings/connections/GitLab.vue) owns the order and input types of the credential fields. It edits only the local draft supplied by CodeHosts. The parent owns validation, submission, clearing secrets after success and the shared footer.
+
+The tracker store shares pending requests separately for tracker and knowledge catalogs. Explicit refreshes replace a pending read. A connection change retires both readers even when the same transport reconnects. Settings ignore obsolete failures after disconnect.

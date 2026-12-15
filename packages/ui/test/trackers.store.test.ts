@@ -57,7 +57,28 @@ it('retires a pending tracker catalog before reconnecting to the same client', a
   session.transport = client
   const current = useIssuesStore().listConnections()
   delayed.resolve({ connections: [], providers: [] })
-  await old
+  await expect(old).rejects.toThrow('Not connected')
   expect((await current).connections).toHaveLength(1)
   expect(read).toHaveBeenCalledTimes(2)
+})
+
+it('shares knowledge discovery but starts a fresh read on refresh and rejects stale connections', async () => {
+  const session = useSessionStore()
+  const api = session.transport!.issues()
+  const delayed = Promise.withResolvers<Awaited<ReturnType<typeof api.listKnowledgeConnections>>>()
+  const read = vi.spyOn(api, 'listKnowledgeConnections').mockReturnValueOnce(delayed.promise)
+  const first = useTrackersStore().listKnowledgeConnections()
+  const wrapper = mount({ setup: () => useConnectionCatalog('knowledge'), template: '<div />' })
+  expect(read).toHaveBeenCalledOnce()
+  const replacement = Promise.withResolvers<Awaited<ReturnType<typeof api.listKnowledgeConnections>>>()
+  read.mockReturnValueOnce(replacement.promise)
+  const refreshing = wrapper.vm.refresh()
+  expect(read).toHaveBeenCalledTimes(2)
+  session.transport = null
+  replacement.resolve({ connections: [], deviceProviders: [], companyProviders: [] })
+  await refreshing
+  delayed.resolve({ connections: [], deviceProviders: [], companyProviders: [] })
+  await expect(first).rejects.toThrow('Not connected')
+  await flushPromises()
+  expect(wrapper.vm.error).toBe('')
 })

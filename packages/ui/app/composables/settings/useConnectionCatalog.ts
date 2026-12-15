@@ -37,10 +37,10 @@ export function useConnectionCatalog(variant: 'tracker' | 'knowledge') {
 
   async function load(force: boolean) {
     const request = ++revision
-    if (!store.connected) return
     await run(async () => {
+      if (!store.connected) return
       if (knowledge) {
-        const result = await store.listKnowledgeConnections()
+        const result = await store.listKnowledgeConnections({ force })
         if (request !== revision) return
         sources.value = result
       }
