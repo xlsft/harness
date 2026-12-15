@@ -5,6 +5,7 @@ import { attemptCheckText, attemptStateText } from '~/lib/hosts/types'
 
 const view = useAttemptsView()
 const store = useSessionStore()
+const hostStore = useHostsStore()
 const route = useRoute()
 const toast = useToast()
 const error = ref('')
@@ -18,7 +19,7 @@ function errorText(e: unknown) {
 async function loadGroup() {
   if (!view.value) return
   try {
-    group.value = await store.transport!.hosts().getGroup(view.value)
+    group.value = await hostStore.getGroup(view.value)
     if (group.value.attempts.some(a => a.sessionId && !store.sessions[a.sessionId])) await store.refreshList()
     error.value = ''
   } catch (e) {
@@ -45,7 +46,7 @@ const going = computed(() => (group.value?.attempts ?? []).filter(a => !a.kept &
 async function keep(a: AttemptView) {
   error.value = ''
   try {
-    group.value = await store.transport!.hosts().keepAttempt(group.value!.id, a.index)
+    group.value = await hostStore.keepAttempt(group.value!.id, a.index)
   } catch (e) {
     error.value = errorText(e)
   }
@@ -57,7 +58,7 @@ async function discard() {
   }
   error.value = ''
   try {
-    group.value = await store.transport!.hosts().discardAttempts(group.value!.id)
+    group.value = await hostStore.discardAttempts(group.value!.id)
     confirmDiscard.value = false
     toast.add({ title: tt('The other attempts are being removed') })
   } catch (e) {

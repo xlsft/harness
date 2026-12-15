@@ -6,6 +6,7 @@ import type { PermissionModeName } from '~/lib/session/types'
 
 const sessionId = useMoveSession()
 const store = useSessionStore()
+const hostStore = useHostsStore()
 const toast = useToast()
 
 const open = computed({
@@ -39,7 +40,7 @@ async function load() {
   stopTurn.value = false
   openPullRequest.value = false
   try {
-    hosts.value = await store.transport!.hosts().list()
+    hosts.value = await hostStore.list()
   } catch (e) {
     hosts.value = []
     error.value = errorText(e)
@@ -55,7 +56,7 @@ async function runCheck() {
   checking.value = true
   error.value = ''
   try {
-    check.value = await store.transport!.hosts().checkMove(sessionId.value, host.value)
+    check.value = await hostStore.checkMove(sessionId.value, host.value)
   } catch (e) {
     check.value = null
     error.value = errorText(e)
@@ -76,7 +77,7 @@ async function move() {
   moving.value = true
   error.value = ''
   try {
-    const moved = await store.transport!.hosts().move(sessionId.value, host.value, { stopTurn: stopTurn.value, message: message.value.trim(), openPullRequest: openPullRequest.value })
+    const moved = await hostStore.move(sessionId.value, host.value, { stopTurn: stopTurn.value, message: message.value.trim(), openPullRequest: openPullRequest.value })
     toast.add({ title: tt('Moved to {0}', [moved.hostName]), description: tt('It goes on there, on {0}. This copy is read-only.', [moved.branch]) })
     sessionId.value = ''
   } catch (e) {

@@ -8,6 +8,7 @@ import { attemptCheckText } from '~/lib/hosts/types'
 
 const props = defineProps<{ session: SessionState }>()
 const store = useSessionStore()
+const hostStore = useHostsStore()
 const goal = computed(() => props.session.goal)
 const dismissed = ref('')
 const key = computed(() => (goal.value ? `${goal.value.startedAt}:${goal.value.state}` : ''))
@@ -22,9 +23,9 @@ const moved = computed(() => props.session.meta.moved)
 const toast = useToast()
 async function openMoved() {
   const m = moved.value
-  if (!m?.workId || !store.transport) return
+  if (!m?.workId || !hostStore.connected) return
   try {
-    const work = await store.transport.hosts().get(m.workId)
+    const work = await hostStore.get(m.workId)
     if (!work.sessionId) throw new Error(tt('The machine has not started it yet'))
     await store.refreshList()
     store.open(work.sessionId)

@@ -5,9 +5,9 @@
 import { cloudStateText, formatBytes, runnerConfigFromForm, runnerForm, type CloudSessionView, type HostView, type RunnerConfigForm } from '~/lib/hosts/types'
 import type { GroupView } from '~/lib/enterprise/types'
 
+const hostsStore = useHostsStore()
 const props = defineProps<{ runners: HostView[], groups: GroupView[] }>()
 const emit = defineEmits<{ changed: [] }>()
-const store = useSessionStore()
 const access = useAccess()
 const toast = useToast()
 
@@ -29,10 +29,6 @@ watch(() => props.runners, (rs) => {
   for (const r of rs) if (!forms[r.id]) forms[r.id] = runnerForm(r.cloud)
 }, { immediate: true })
 
-function api() {
-  return store.transport!.hosts()
-}
-
 async function run(fn: () => Promise<unknown>) {
   try {
     await fn()
@@ -46,10 +42,10 @@ async function run(fn: () => Promise<unknown>) {
 
 async function loadSessions() {
   await run(async () => {
-    mine.value = await api().listCloudSessions()
+    mine.value = await hostsStore.listCloudSessions()
     if (canAll.value) {
       const all: Record<string, CloudSessionView[]> = {}
-      for (const r of props.runners) all[r.id] = await api().listCloudSessions(r.id)
+      for (const r of props.runners) all[r.id] = await hostsStore.listCloudSessions(r.id)
       sessions.value = all
     }
   })
@@ -58,7 +54,7 @@ watch(() => props.runners.map(r => r.id).join(), loadSessions, { immediate: true
 
 async function create() {
   await run(async () => {
-    const res = await api().create({ name: draft.name, team: false, groupId: draft.groupId, maxSessions: Number(draft.maxSessions) || 0, maxSessionsPerUser: 0, allowedRepositories: [], runner: runnerConfigFromForm(newConfig) })
+    const res = await hostsStore.create({ name: draft.name, team: false, groupId: draft.groupId, maxSessions: Number(draft.maxSessions) || 0, maxSessionsPerUser: 0, allowedRepositories: [], runner: runnerConfigFromForm(newConfig) })
     token.value = res.deviceToken
     draft.name = ''
     adding.value = false
@@ -67,14 +63,14 @@ async function create() {
 }
 
 async function save(r: HostView) {
-  if (await run(() => api().update(r.id, { runner: runnerConfigFromForm(forms[r.id]!) }))) {
+  if (await run(() => hostsStore.update(r.id, { runner: runnerConfigFromForm(forms[r.id]!) }))) {
     toast.add({ title: tt('Saved') })
     emit('changed')
   }
 }
 
-async function update(r: HostView, changes: Parameters<ReturnType<typeof api>['update']>[1]) {
-  if (await run(() => api().update(r.id, changes))) emit('changed')
+async function update(r: HostView, changes: Parameters<typeof hostsStore.update>[1]) {
+  if (await run(() => hostsStore.update(r.id, changes))) emit('changed')
 }
 
 async function remove(r: HostView) {
@@ -83,11 +79,11 @@ async function remove(r: HostView) {
     return
   }
   confirming.value = ''
-  if (await run(() => api().remove(r.id))) emit('changed')
+  if (await run(() => hostsStore.remove(r.id))) emit('changed')
 }
 
 async function stop(c: CloudSessionView, end: boolean) {
-  if (await run(() => api().stopCloudSession(c.id, end))) await loadSessions()
+  if (await run(() => hostsStore.stopCloudSession(c.id, end))) await loadSessions()
 }
 
 async function copyToken() {

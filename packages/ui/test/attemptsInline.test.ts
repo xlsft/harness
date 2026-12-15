@@ -1,6 +1,9 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
+import { useHostsStore } from '~/stores/hosts.store'
+import { useSessionStore } from '~/stores/session.store'
+import { markRaw, computed, onBeforeUnmount, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import TranscriptAttempts from '~/components/transcript/Attempts.vue'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
@@ -16,6 +19,9 @@ beforeEach(async () => {
   transport = new MockTransport({ tick: 0 })
   const group = await transport.hosts().startAttempts({ hostId: '', count: 2, prompt: 'compare two fixes', title: '', repositoryKey: '', baseRef: 'main', model: '', testCommand: '', parallel: 2, budgetUsd: 0, cwd: '/tmp', idempotencyKey: 'inline' })
   groupId = group.id
+  setActivePinia(createPinia())
+  useSessionStore().transport = markRaw(transport)
+  vi.stubGlobal('useHostsStore', useHostsStore)
   const store = { transport, sessions: {}, refreshList: vi.fn(async () => {}), open: vi.fn() }
   for (const [name, fn] of Object.entries({ ref, computed, watch, onBeforeUnmount })) vi.stubGlobal(name, fn)
   vi.stubGlobal('tt', tt)
