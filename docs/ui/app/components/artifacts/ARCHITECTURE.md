@@ -1,0 +1,26 @@
+# Artifact catalog, session pane and viewer
+
+[UI architecture](../../../ARCHITECTURE.md) · [Source directory](../../../../../packages/ui/app/components/artifacts)
+
+![Each catalog or pane owns a list. The viewer reports edits and deletion to that list.](architecture.svg)
+
+## From list to viewer
+
+[Page](../../../../../packages/ui/app/components/artifacts/Page.vue) owns the catalog filter, grid and list layouts. [Pane](../../../../../packages/ui/app/components/artifacts/Pane.vue) asks for the current session's artifacts with the Mine filter. They each create an independent [useArtifactList](../../../../../packages/ui/app/composables/artifacts/useArtifactList.ts) reader backed by the [library store](../../../../../packages/ui/app/stores/library.store.ts).
+
+A refresh keeps existing rows until the latest request succeeds. Changing the connection or session resets the list and hides the empty message until the read settles. The request revision and connection version protect both the rows and the callbacks from stale responses. Disposal invalidates the last request.
+
+| Event | Catalog | Session pane |
+| --- | --- | --- |
+| List accepted | Start preview capture one page at a time. An unavailable thumbnail leaves the icon in place. | Keep server order. Open a single item automatically only if nothing is selected. |
+| Artifact selected | [useArtifactOpen](../../../../../packages/ui/app/composables/navigation/useArtifactOpen.ts) chooses the session browser or the viewer route. | Replace the session list with the selected viewer. |
+| Back | Remove the viewer ID from the query. | Clear the selection. |
+| Changed or deleted | Refresh the list. Close the viewer after deletion. | Refresh the list. Clear selection before refreshing after deletion. |
+
+## Viewer boundaries
+
+[Viewer](../../../../../packages/ui/app/components/artifacts/Viewer.vue) places navigation and the title editor in the title slot of [UiPanel](../../../../../packages/ui/modules/ui/components/layout/panel/Panel.vue). Version, sharing, download and owner actions use the actions slot. The panel's `wrapActions` option allows this header to occupy extra rows in a narrow split. A failed rename keeps the draft and renders a notice above the same preview.
+
+A version change requests the selected content from the library store. Page previews run in a sandboxed frame. PDFs use temporary blob URLs that the viewer revokes on reload and unmount. Markdown, plain text and images each have their own rendering path.
+
+Run `pnpm exec vitest run test/artifactsPage.test.ts test/artifactsViewer.test.ts modules/ui/components/layout/panel/Panel.test.ts` from the UI package. Check wrapped owner actions and a long title in the [panel stories](../../../../../packages/ui/modules/ui/components/layout/panel/Panel.stories.ts).

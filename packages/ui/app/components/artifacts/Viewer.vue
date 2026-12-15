@@ -144,14 +144,11 @@ const remove = () => act(async () => {
 </script>
 
 <template>
-  <section
-    :aria-label="tt('Artifact')"
-    class="flex h-full min-h-0 flex-col bg-default"
+  <UiPanel
+    :label="tt('Artifact')"
+    wrap-actions
   >
-    <div
-      data-panel-header
-      class="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-line px-3.5 py-1.5"
-    >
+    <template #title>
       <UiIconButton
         :size="30"
         icon="arrow-left"
@@ -170,14 +167,14 @@ const remove = () => act(async () => {
       </span>
       <form
         v-if="renaming"
-        class="flex min-w-0 flex-1 items-center gap-1.5"
+        class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5"
         @submit.prevent="saveTitle"
       >
-        <input
+        <UiInput
           v-model="draftTitle"
           :aria-label="tt('Title')"
-          class="min-w-0 flex-1 border border-line bg-transparent px-2 py-0.5 text-[13px] text-strong outline-none focus:border-accent"
-        >
+          class="min-w-0 grow basis-24"
+        />
         <UiButton
           size="sm"
           variant="primary"
@@ -203,6 +200,8 @@ const remove = () => act(async () => {
           class="ml-1 text-[11.5px] text-muted"
         >{{ tt('by {0}', [artifact.ownerName || 'someone else']) }}</span>
       </span>
+    </template>
+    <template #actions>
       <UiSelect
         v-if="versions.length > 1"
         v-model="shownVersion"
@@ -256,15 +255,15 @@ const remove = () => act(async () => {
       >
         {{ confirming ? tt('Delete for good') : tt('Delete') }}
       </UiButton>
-    </div>
+    </template>
 
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 border-b border-line px-3.5 py-1.5 text-[12px] text-bad"
+      variant="error"
+      appearance="bar"
     >
       {{ error }}
-    </p>
+    </UiNotice>
 
     <div
       v-if="!artifact"
@@ -314,5 +313,5 @@ const remove = () => act(async () => {
       <span>{{ artifact.current?.ref?.name }} · {{ formatSize(artifact.current?.ref?.size ?? 0n) }}</span>
       <span>{{ tt('This file is not shown here. Download it to open it.') }}</span>
     </div>
-  </section>
+  </UiPanel>
 </template>
