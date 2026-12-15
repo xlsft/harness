@@ -110,3 +110,13 @@ it('keeps the graph visible after clearing the last completed task', async () =>
   expect(wrapper.get('[data-task-graph]').text()).toContain('Graph node')
   expect(wrapper.text()).not.toContain('No background tasks')
 })
+
+it('skips missing activity records and shows the first local port in the task summary', () => {
+  const session = tasks('work')
+  session.taskOrder.unshift('pending')
+  session.tasks.one!.tail = 'localhost:3000 ready, forwarding to localhost:9000'
+  const wrapper = mount(TasksPane, { global, props: { session } })
+  expect(wrapper.text()).toContain('· :3000')
+  expect(wrapper.text()).toContain('Running 1')
+  expect(wrapper.text()).toContain('Finished 1')
+})

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sessionActivity } from '~/lib/session/activity'
 import { isBusyStatus } from '~/lib/session/turnState'
 import { errorText } from '~/lib/error'
 import { useCopyText } from '~/composables/platform/useCopyText'
@@ -51,10 +52,20 @@ const outputs = computed(() => {
   }
   return [...files].slice(-3)
 })
-const agents = computed(() => props.session.subagentOrder.map(id => props.session.subagents[id]!))
-const runningAgents = computed(() => agents.value.filter(a => a.state === 'running' || a.state === 'queued'))
-const tasks = computed(() => props.session.taskOrder.map(id => props.session.tasks[id]!))
-const runningTasks = computed(() => tasks.value.filter(t => t.state === 'running'))
+
+const activity = computed(() => [
+  { capability: 'sub_sessions', title: tt('Agents'), icon: 'agent' as const, duration: age, items: sessionActivity.resolveAgents(props.session) },
+  { capability: 'background_tasks', title: tt('Background tasks'), icon: 'term' as const, duration: formatDuration, items: sessionActivity.resolveTasks(props.session) }
+].filter(group => !props.session.meta.unsupported.includes(group.capability)).map(({ items, ...group }) => {
+  const running = items.filter(sessionActivity.isRunning).map(item => ({
+    id: item.id,
+    startedAt: item.startedAt,
+    label: 'command' in item ? item.command : item.name,
+    port: 'command' in item ? sessionActivity.resolvePort(item) : undefined
+  }))
+  return { ...group, running, finished: items.length - running.length }
+}))
+
 const repoName = computed(() => basename(props.session.meta.repo || props.session.meta.cwd))
 const cwdParent = computed(() => props.session.meta.cwd.replace(/\/[^/]+$/, ''))
 // Started without a folder: its private directory is shown as "No folder", without repository rows. Its
@@ -118,11 +129,6 @@ const branchMenu = computed<(RowMenuItem | null)[]>(() => [
 
 function age(ms: number) {
   return `${Math.max(1, Math.round(ms / 60_000))}m`
-}
-
-function taskMeta(command: string, tail: string) {
-  const port = tail.match(/localhost:(\d+)/)?.[1]
-  return port ? { text: `:${port}`, cls: 'text-ok' } : null
 }
 </script>
 
@@ -313,54 +319,33 @@ function taskMeta(command: string, tail: string) {
     </section>
 
     <section
-      v-if="!session.meta.unsupported.includes('sub_sessions')"
-      class="flex flex-col border-b border-default px-[13px] py-3"
+      v-for="{ capability, title, icon, duration, running, finished } in activity"
+      :key="capability"
+      class="flex flex-col px-[13px] py-3"
+      :class="capability === 'sub_sessions' && 'border-b border-default'"
     >
       <div class="flex items-center pb-1">
-        <span class="truncate text-[12px] text-muted">{{ tt('Agents') }}</span><span class="flex-1" /><span class="shrink-0 pl-2 text-[10.5px] text-muted">{{ tt('{0} running', [runningAgents.length]) }}</span>
+        <span class="truncate text-[12px] text-muted">{{ title }}</span><span class="flex-1" />
+        <span class="shrink-0 pl-2 text-[10.5px] text-muted">{{ tt('{0} running', [running.length]) }}</span>
       </div>
       <div
-        v-for="a in runningAgents"
-        :key="a.id"
+        v-for="item in running"
+        :key="item.id"
         class="nav-row"
       >
         <UiIcon
-          name="agent"
-          class="text-accent"
-        /><span class="truncate">{{ a.name }}</span>
-        <span class="flex-1" /><span class="text-[10.5px] text-muted">{{ age(now - a.startedAt) }}</span>
-      </div>
-      <div class="nav-row text-muted">
-        <UiIcon name="check" />{{ tt('{0} finished', [agents.length - runningAgents.length]) }}
-      </div>
-    </section>
-
-    <section
-      v-if="!session.meta.unsupported.includes('background_tasks')"
-      class="flex flex-col px-[13px] py-3"
-    >
-      <div class="flex items-center pb-1">
-        <span class="truncate text-[12px] text-muted">{{ tt('Background tasks') }}</span><span class="flex-1" /><span class="shrink-0 pl-2 text-[10.5px] text-muted">{{ tt('{0} running', [runningTasks.length]) }}</span>
-      </div>
-      <div
-        v-for="t in runningTasks"
-        :key="t.id"
-        class="nav-row"
-      >
-        <UiIcon name="term" /><span class="truncate">{{ t.command }}</span>
+          :name="icon"
+          :class="capability === 'sub_sessions' && 'text-accent'"
+        />
+        <span class="truncate">{{ item.label }}</span>
         <span class="flex-1" />
         <span
-          v-if="taskMeta(t.command, t.tail)"
           class="text-[10.5px]"
-          :class="taskMeta(t.command, t.tail)!.cls"
-        >{{ taskMeta(t.command, t.tail)!.text }}</span>
-        <span
-          v-else
-          class="text-[10.5px] text-muted"
-        >{{ formatDuration(now - t.startedAt) }}</span>
+          :class="item.port ? 'text-ok' : 'text-muted'"
+        >{{ item.port || duration(now - item.startedAt) }}</span>
       </div>
       <div class="nav-row text-muted">
-        <UiIcon name="check" />{{ tt('{0} finished', [tasks.length - runningTasks.length]) }}
+        <UiIcon name="check" />{{ tt('{0} finished', [finished]) }}
       </div>
     </section>
     <EnvironmentModal

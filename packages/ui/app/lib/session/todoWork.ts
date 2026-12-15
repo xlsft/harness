@@ -1,5 +1,6 @@
 // The work under a plan item. The client links subagents and background tasks to the item (Todo.agent_ids, task_ids);
 // what still runs is read here from the session's live lists, so work that ends updates the line by itself.
+import { sessionActivity } from './activity'
 import type { SubagentVM, TaskVM, TodoVM } from './types'
 
 export interface TodoWork {
@@ -11,11 +12,8 @@ export interface TodoWork {
 export function todoWork(todo: TodoVM, subagents: Record<string, SubagentVM>, tasks: Record<string, TaskVM>): TodoWork {
   if (todo.status !== 'in_progress') return { agents: 0, tasks: 0 }
   return {
-    agents: todo.agentIds.filter((id) => {
-      const state = subagents[id]?.state
-      return state === 'running' || state === 'queued'
-    }).length,
-    tasks: todo.taskIds.filter(id => tasks[id]?.state === 'running').length
+    agents: todo.agentIds.filter(id => sessionActivity.isRunning(subagents[id])).length,
+    tasks: todo.taskIds.filter(id => sessionActivity.isRunning(tasks[id])).length
   }
 }
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sessionActivity } from '~/lib/session/activity'
 import { ref, watch } from 'vue'
 import type { IconName } from '~~/modules/ui/utils/icons'
 import type { PanelControls } from '~~/modules/ui/types'
@@ -59,8 +60,7 @@ const methods = {
 
   resolveMeta(t: TaskVM) {
     if (t.state !== 'running') return [methods.resolveHome(props.session.meta.cwd), t.outputPath].filter(Boolean).join(' · ')
-    const port = t.tail.match(/localhost:(\d+)/)?.[1]
-    return [methods.resolveHome(props.session.meta.cwd), `pid ${taskPid(t.id)}`, port ? `:${port}` : ''].filter(Boolean).join(' · ')
+    return [methods.resolveHome(props.session.meta.cwd), `pid ${taskPid(t.id)}`, sessionActivity.resolvePort(t)].filter(Boolean).join(' · ')
   },
 
   resolveTail(t: TaskVM) {
@@ -74,7 +74,7 @@ const methods = {
   }
 }
 
-const tasks = computed<TaskVM[]>(() => props.session.taskOrder.map(id => props.session.tasks[id]).filter((t): t is TaskVM => !!t))
+const tasks = computed<TaskVM[]>(() => sessionActivity.resolveTasks(props.session))
 const workflows = computed<WorkflowVM[]>(() => props.session.workflowOrder
   .map(id => props.session.workflows[id])
   .filter((w): w is WorkflowVM => !!w && (w.state === 'running' || !clearedWorkflows.value.has(w.id))))
@@ -93,7 +93,7 @@ watch(() => props.session.meta.id, () => clearedWorkflows.value.clear())
       description: tt('Dev servers, watchers, long test runs, monitors and workflows the agent starts in the background show up here.')
     }"
     :items="tasks"
-    :is-running="task => task.state === 'running'"
+    :is-running="sessionActivity.isRunning"
     :stop-label="tt('Stop')"
     multiple
     @clear="methods.clearFinishedWorkflows"

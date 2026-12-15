@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sessionActivity } from '~/lib/session/activity'
 import type { PanelControls } from '~~/modules/ui/types'
 // Agents pane (docs/design/ui/AgentsPane.dc.html): the session's subagents, from the client's SubagentUpdated events.
 // A running agent shows its current tool and latest steps; any agent opens to its transcript.
@@ -29,7 +30,7 @@ const methods = {
   }
 }
 
-const agents = computed<SubagentVM[]>(() => props.session.subagentOrder.map(id => props.session.subagents[id]).filter((a): a is SubagentVM => !!a))
+const agents = computed<SubagentVM[]>(() => sessionActivity.resolveAgents(props.session))
 
 // A session of another machine that this client cannot drive shows what synced, read-only.
 const canStop = computed<boolean>(() => !props.session.meta.remote || !!props.session.meta.remoteControllable)
@@ -46,7 +47,7 @@ const canStop = computed<boolean>(() => !props.session.meta.remote || !!props.se
       description: tt('Subagents started from this session show up here with their own tasks.')
     }"
     :items="agents"
-    :is-running="agent => agent.state === 'running' || agent.state === 'queued'"
+    :is-running="sessionActivity.isRunning"
     :expand-label="tt('Transcript')"
     :stop-label="canStop ? tt('Stop agent') : undefined"
     @stop="store.stopSubagent(session.meta.id, $event.id)"
