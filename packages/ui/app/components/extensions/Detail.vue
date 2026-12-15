@@ -6,7 +6,8 @@ import { errorText } from '~/lib/error'
 import { isDesktop, revealInFolder } from '~~/modules/platform/desktop'
 import type { ConnectorOption, DiscoverItem, ExtensionMarketplace, ExtensionPluginVM, ExtensionSkill, GetExternalSkillResponse, GetSkillDetailResponse, InstalledExternalSkill } from '~/lib/extensions/types'
 import { connectorStatus, providedBy, TONE_CLASS } from '~/lib/extensions/view'
-import type { InspectMcpServerResponse } from '~/lib/mcp/types'
+import { McpServerState, type InspectMcpServerResponse } from '~/lib/mcp/types'
+import { useConnectionStore } from '~/stores/connection.store'
 import { capabilityLabel, runsPrograms, statusLabel, type PluginContentsVM } from '~/lib/plugins/types'
 import { contentsFromProto } from '~/lib/plugins/connect'
 
@@ -18,6 +19,7 @@ const emit = defineEmits<{ 'close': [], 'changed': [], 'open-plugin': [string], 
 const sheet = ref<{ close: () => void } | null>(null)
 const closeSheet = () => sheet.value ? sheet.value.close() : emit('close')
 const store = useExtensionsStore()
+const connection = useConnectionStore()
 // Status-bar items and panes follow what changes here.
 const { refresh: refreshPluginUi } = usePluginPane()
 
@@ -61,35 +63,37 @@ const title = computed(() => {
 const stored = computed<InstalledExternalSkill | undefined>(() => (props.target.kind === 'skill' ? props.target.row.external : undefined))
 const entry = computed(() => (props.target.kind === 'connector' ? props.target.row.entry : undefined))
 
-let request = 0
-async function loadExtras() {
-  const version = ++request
+watch([() => props.target, () => props.cwd, () => connection.version], async ([target, cwd], _, cleanup) => {
+  let active = true
+  cleanup(() => {
+    active = false
+  })
   inspecting.value = false
   error.value = ''
   skillDetail.value = null
   external.value = null
   inspection.value = undefined
   editing.value = false
-  const t = props.target
+  if (!store.connected) return
+
   try {
-    if (t.kind === 'skill' && t.row.command) {
-      const result = await store.getSkill(t.row.command.name, t.row.command.path, props.cwd)
-      if (version === request) skillDetail.value = result
-    } else if (t.kind === 'discover' && t.item.externalId) {
-      const result = await store.getExternal(t.item.externalId)
-      if (version === request) external.value = result
-    } else if (t.kind === 'connector' && t.row.entry?.server?.id && t.row.entry.state === 1) {
+    if (target.kind === 'skill' && target.row.command) {
+      const result = await store.getSkill(target.row.command.name, target.row.command.path, cwd)
+      if (active) skillDetail.value = result
+    } else if (target.kind === 'discover' && target.item.externalId) {
+      const result = await store.getExternal(target.item.externalId)
+      if (active) external.value = result
+    } else if (target.kind === 'connector' && target.row.entry?.server?.id && target.row.entry.state === McpServerState.READY) {
       inspecting.value = true
-      const result = await store.inspectServer(t.row.entry.server.id, props.cwd)
-      if (version === request) inspection.value = result
+      const result = await store.inspectServer(target.row.entry.server.id, cwd)
+      if (active) inspection.value = result
     }
   } catch (e) {
-    if (version === request) error.value = errorText(e)
+    if (active) error.value = errorText(e)
   } finally {
-    if (version === request) inspecting.value = false
+    if (active) inspecting.value = false
   }
-}
-watch([() => props.target, () => props.cwd], loadExtras, { immediate: true })
+}, { immediate: true })
 
 const discoverContents = computed<PluginContentsVM | null>(() => {
   const target = props.target
