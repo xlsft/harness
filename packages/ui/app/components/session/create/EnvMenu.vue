@@ -48,7 +48,6 @@ function pickLocal() {
   if (store.sshHost) store.leaveSshHost()
   else emit('close')
 }
-const ROW = 'flex cursor-pointer items-center gap-2 border-l-2 px-2.5 py-[5px]'
 </script>
 
 <template>
@@ -71,130 +70,83 @@ const ROW = 'flex cursor-pointer items-center gap-2 border-l-2 px-2.5 py-[5px]'
     <div class="px-2.5 pt-[5px] pb-0.5 text-[11px] text-muted">
       {{ tt('Local') }}
     </div>
-    <div
+    <UiMenuItem
       role="menuitemradio"
-      :aria-checked="local"
-      :class="[ROW, local ? 'border-accent bg-raised text-strong' : 'border-transparent hover:bg-raised']"
+      :checked="local"
+      :highlight="local"
+      icon="monitor"
       @click="pickLocal"
     >
-      <UiIcon
-        name="monitor"
-        :size="13"
-      />
-      <span class="flex-1">{{ tt('This computer') }}</span>
-      <UiIcon
-        v-if="local"
-        name="check"
-        :size="13"
-        class="text-accent"
-      />
-    </div>
-    <div
+      {{ tt('This computer') }}
+    </UiMenuItem>
+    <UiMenuItem
       v-if="remote"
-      role="menuitem"
-      tabindex="0"
-      :class="[ROW, 'border-transparent hover:bg-raised']"
       data-remote-start
+      icon="phone"
+      :value="tt('one of yours, online')"
+      value-class="shrink-0 text-[11px] text-muted"
       @click="startRemote"
-      @keydown.enter="startRemote"
     >
-      <UiIcon
-        name="phone"
-        :size="13"
-      />
-      <span class="flex-1">{{ tt('Another machine…') }}</span>
-      <span class="shrink-0 text-[11px] text-muted">{{ tt('one of yours, online') }}</span>
-    </div>
+      {{ tt('Another machine…') }}
+    </UiMenuItem>
     <template v-if="showCloud">
       <div class="my-1 h-px bg-line" />
-      <div
+      <UiMenuItem
         role="menuitemradio"
-        :aria-checked="current === CLOUD_HOST"
-        :aria-disabled="!!cloudReason"
+        :checked="current === CLOUD_HOST"
+        :highlight="current === CLOUD_HOST"
+        :disabled="!!cloudReason"
         :title="cloudReason || undefined"
-        tabindex="0"
-        :class="[ROW, current === CLOUD_HOST ? 'border-accent bg-raised text-strong' : 'border-transparent', cloudReason ? 'cursor-not-allowed text-muted' : 'hover:bg-raised']"
+        icon="globe"
+        :value="cloudReason ? tt('unavailable') : tt('a fresh machine for each session')"
+        value-class="shrink-0 text-[11px] text-muted"
         @click="!cloudReason && pickAgentHost(CLOUD_HOST)"
-        @keydown.enter="!cloudReason && pickAgentHost(CLOUD_HOST)"
       >
-        <UiIcon
-          name="globe"
-          :size="13"
-        />
-        <span class="min-w-0 flex-1 truncate">{{ tt('Cloud') }}</span>
-        <span class="shrink-0 text-[11px] text-muted">{{ cloudReason ? tt('unavailable') : tt('a fresh machine for each session') }}</span>
-        <UiIcon
-          v-if="current === CLOUD_HOST"
-          name="check"
-          :size="13"
-          class="text-accent"
-        />
-      </div>
+        <span class="min-w-0 truncate">{{ tt('Cloud') }}</span>
+      </UiMenuItem>
     </template>
     <template v-if="shownAgentHosts.length">
       <div class="my-1 h-px bg-line-strong" />
       <div class="px-2.5 pt-[5px] pb-0.5 text-[11px] text-muted">
         {{ tt('Always-on machines') }}
       </div>
-      <div
+      <UiMenuItem
         v-for="h in shownAgentHosts"
         :key="h.id"
         role="menuitemradio"
-        :aria-checked="current === h.id"
-        :aria-disabled="!!h.unavailableReason"
+        :checked="current === h.id"
+        :highlight="current === h.id"
+        :disabled="!!h.unavailableReason"
         :title="h.unavailableReason || undefined"
-        tabindex="0"
-        :class="[ROW, current === h.id ? 'border-accent bg-raised text-strong' : 'border-transparent', h.unavailableReason ? 'cursor-not-allowed text-muted' : 'hover:bg-raised']"
+        icon="box"
+        :value="h.unavailableReason ? tt('unavailable') : hostLoadText(h)"
+        value-class="shrink-0 text-[11px] text-muted"
         @click="!h.unavailableReason && pickAgentHost(h.id)"
-        @keydown.enter="!h.unavailableReason && pickAgentHost(h.id)"
       >
-        <UiIcon
-          name="box"
-          :size="13"
-        />
-        <span class="min-w-0 flex-1 truncate">{{ h.name }}<template v-if="h.groupName"> · {{ h.groupName }}</template></span>
-        <span class="shrink-0 text-[11px] text-muted">{{ h.unavailableReason ? tt('unavailable') : hostLoadText(h) }}</span>
-        <UiIcon
-          v-if="current === h.id"
-          name="check"
-          :size="13"
-          class="text-accent"
-        />
-      </div>
+        <span class="min-w-0 truncate">{{ h.name }}<template v-if="h.groupName"> · {{ h.groupName }}</template></span>
+      </UiMenuItem>
     </template>
     <div class="my-1 h-px bg-line-strong" />
     <div class="px-2.5 pt-[5px] pb-0.5 text-[11px] text-muted">
       {{ tt('SSH') }}
     </div>
-    <div
+    <UiMenuItem
       v-for="h in shown"
       :key="h.id"
       role="menuitemradio"
-      :aria-checked="store.sshHost?.hostId === h.id"
-      tabindex="0"
-      :class="[ROW, store.sshHost?.hostId === h.id ? 'border-accent bg-raised text-strong' : 'border-transparent hover:bg-raised']"
+      :checked="store.sshHost?.hostId === h.id"
+      :highlight="store.sshHost?.hostId === h.id"
+      icon="terminal"
       @click="store.sshHost?.hostId === h.id ? emit('close') : connecting = h"
-      @keydown.enter="store.sshHost?.hostId === h.id ? emit('close') : connecting = h"
     >
-      <UiIcon
-        name="terminal"
-        :size="13"
-      />
-      <span class="min-w-0 flex-1 truncate">{{ h.name || h.destination }}</span>
-    </div>
-    <div
-      role="menuitem"
-      tabindex="0"
-      :class="[ROW, 'border-transparent text-muted hover:bg-raised']"
+      <span class="min-w-0 truncate">{{ h.name || h.destination }}</span>
+    </UiMenuItem>
+    <UiMenuItem
+      icon="plus"
       @click="openSettings"
-      @keydown.enter="openSettings"
     >
-      <UiIcon
-        name="plus"
-        :size="13"
-      />
-      <span class="flex-1">{{ tt('Add an SSH host…') }}</span>
-    </div>
+      {{ tt('Add an SSH host…') }}
+    </UiMenuItem>
     <SshConnectModal
       v-if="connecting"
       :host="connecting"
