@@ -3,7 +3,7 @@
 import type { GoalVM, TaskNodeVM } from './teamwork'
 import type { SlashActionVM } from './slashCommands'
 import type { ObjectRef } from './objects'
-import type { BrowserActionVM } from '~/lib/browser/types'
+import type { BrowserActionVM } from '~/lib/browser/state'
 import type { AcpSessionState } from '~/gen/harness/agent/v1/acp_pb'
 import type { ProjectRun } from '~/gen/harness/agent/v1/project_runs_pb'
 

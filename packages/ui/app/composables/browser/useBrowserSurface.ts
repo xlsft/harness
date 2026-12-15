@@ -1,6 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { BrowserConnection } from '~/lib/browser/connection'
-import { modifierMask, type BrowserFrame, type ViewportPreset } from '~/lib/browser/types'
+import { modifierMask, type BrowserFrame, type ViewportPreset } from '~/lib/browser/state'
 
 /** Owns screencast rendering, viewport sizing and input translation for a browser surface. */
 export function useBrowserSurface(connection: () => BrowserConnection | null) {

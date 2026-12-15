@@ -71,7 +71,7 @@ import type {
   WorktreeSetupStepVM
 } from './types'
 import { answerVM, questionItemVM, questionState } from './question'
-import { actionView } from '~/lib/browser/types'
+import { actionView } from '~/lib/browser/state'
 import { UserShellFinished_Reason } from '~/gen/harness/agent/v1/shell_pb'
 import { SessionFeature } from '~/gen/harness/agent/v1/acp_pb'
 import type { UserShellFinished } from '~/gen/harness/agent/v1/shell_pb'

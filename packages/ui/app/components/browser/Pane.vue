@@ -3,7 +3,7 @@ import type { PanelControls, UiTab } from '~~/modules/ui/types'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { usePanes } from '~/composables/panes/usePanes'
 import { useSessionBrowser } from '~/composables/browser/useSessionBrowser'
-import type { ViewportPreset } from '~/lib/browser/types'
+import type { ViewportPreset } from '~/lib/browser/state'
 import type { SessionState } from '~/lib/session/types'
 
 const props = defineProps<{ session: SessionState, controls?: PanelControls, menu: string }>()

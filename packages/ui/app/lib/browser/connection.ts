@@ -16,7 +16,7 @@ import { createSocketRetry, type SocketRetryOptions } from '~~/modules/rpc/runti
 import { createAgentSocketOpener, createSocketEvent, resolveAgentSocketUrl, type AgentSocketHandlers } from '~~/modules/rpc/runtime/socket'
 import { fromJson, type JsonValue } from '@bufbuild/protobuf'
 import { BrowserActionSchema, BrowserStateSchema } from '~/gen/harness/agent/v1/browser_pb'
-import { actionView, stateView, type BrowserActionVM, type BrowserFrame, type BrowserKeyInput, type BrowserMouseInput, type BrowserStateVM, type ViewportPreset } from './types'
+import { actionView, stateView, type BrowserActionVM, type BrowserFrame, type BrowserKeyInput, type BrowserMouseInput, type BrowserStateVM, type ViewportPreset } from './state'
 
 export const BROWSER_SOCKET_PATH = '/harness.agent.v1.Browser/socket'
 export const BROWSER_SUBPROTOCOL = 'harness-browser.v1'
