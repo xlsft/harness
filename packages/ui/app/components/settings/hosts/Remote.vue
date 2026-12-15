@@ -5,7 +5,7 @@ import { errorText } from '~/lib/error'
 // identities linked to this account and the user's own Telegram bot (only this account sees them), and where sessions a
 // chat app starts run (synced).
 import type { HostView } from '~/lib/hosts/types'
-import { REMOTE_MODES, type ChatBotView, type ChatIdentityView, type ChatKind, type ChatLink, type DeliveryKind, type FolderView, type MachineView } from '~/lib/remote/types'
+import { REMOTE_MODES, type ChatBotView, type ChatIdentityView, type ChatKind, type ChatLink, type ChatBotInput, type FolderView, type MachineView } from '~/lib/remote/types'
 import type { ChatDefaults } from '~~/modules/rpc/runtime/types'
 
 const remoteStore = useRemoteStore()
@@ -32,7 +32,7 @@ const saved = ref(false)
 
 const bot = ref<ChatBotView | undefined>()
 const botAllowed = ref(false)
-const botForm = reactive<{ botToken: string, enabled: boolean, delivery: DeliveryKind }>({ botToken: '', enabled: true, delivery: 'auto' })
+const botForm = ref<Required<ChatBotInput>>({ botToken: '', enabled: true, delivery: 'auto' })
 const botBusy = ref(false)
 const botSaved = ref(false)
 
@@ -69,7 +69,7 @@ async function refresh() {
     const mine = await remoteStore.myBot().catch(() => ({ bot: undefined, allowed: false }))
     bot.value = mine.bot
     botAllowed.value = mine.allowed
-    if (mine.bot) Object.assign(botForm, { enabled: mine.bot.enabled, delivery: mine.bot.delivery })
+    if (mine.bot) Object.assign(botForm.value, { enabled: mine.bot.enabled, delivery: mine.bot.delivery })
     machines.value = await remoteStore.machines().catch(() => [])
     agentHosts.value = await hostsStore.list().catch(() => [])
   } catch (e) {
@@ -109,12 +109,13 @@ async function unlink(id: ChatIdentityView) {
 }
 
 async function saveBot() {
+  if (botBusy.value) return
   error.value = ''
   botSaved.value = false
   botBusy.value = true
   try {
-    bot.value = await remoteStore.putMyBot({ botToken: botForm.botToken.trim() || undefined, enabled: botForm.enabled, delivery: botForm.delivery })
-    botForm.botToken = ''
+    bot.value = await remoteStore.putMyBot({ botToken: botForm.value.botToken.trim() || undefined, enabled: botForm.value.enabled, delivery: botForm.value.delivery })
+    botForm.value.botToken = ''
     botSaved.value = true
     botOpen.value = false
     await refresh()
@@ -145,11 +146,6 @@ const folderOptions = computed(() => {
   return opts
 })
 const modeOptions = [{ value: '', label: tt('Default') }, ...REMOTE_MODES.filter(m => m !== 'default').map(m => ({ value: m, label: m }))]
-const deliveryOptions = computed(() => [
-  { value: 'auto', label: tt('Automatic'), hint: tt('A webhook when this server has a public HTTPS address, polling otherwise') },
-  { value: 'webhook', label: tt('Webhook'), hint: tt('Telegram calls this server') },
-  { value: 'polling', label: tt('Polling'), hint: tt('This server asks Telegram; no public address needed') }
-])
 
 watch(() => machine.value?.hostId, async (hostId) => {
   folders.value = []
@@ -333,61 +329,19 @@ async function saveDefaults() {
               class="text-accent underline"
             >{{ links.telegram.deepLink }}</a>
           </div>
-          <form
+          <SettingsChatBotForm
             v-if="botOpen"
+            v-model="botForm"
+            provider="telegram"
+            personal
+            :configured="!!bot"
+            :pending="botBusy ? 'save' : undefined"
+            :saved="botSaved"
             :aria-label="tt('Your own Telegram bot')"
-            class="flex flex-col gap-2 border-t border-default px-3 py-3 pl-[52px]"
-            @submit.prevent="saveBot"
-          >
-            <p class="m-0 text-[11.5px] text-muted">
-              {{ tt('Only you can see or change it; the token is stored encrypted and never shown again.') }}
-            </p>
-            <UiInput
-              v-model="botForm.botToken"
-              type="password"
-              autocomplete="off"
-              :aria-label="tt('Your bot\'s token')"
-              :placeholder="bot ? tt('Bot token (stored; leave empty to keep)') : tt('Bot token (123456:ABC-...)')"
-            />
-            <label class="flex flex-col gap-1 text-[12px]">
-              <span class="text-muted">{{ tt('Updates') }}</span>
-              <UiSelect
-                v-model="botForm.delivery"
-                :options="deliveryOptions"
-                :aria-label="tt('Updates')"
-              />
-            </label>
-            <div class="flex items-center justify-between gap-4">
-              <span class="set-label">
-                <span>{{ tt('On') }}</span>
-              </span>
-              <UiToggle
-                v-model="botForm.enabled"
-                :label="tt('On')"
-              />
-            </div>
-            <div class="flex items-center justify-end gap-3">
-              <span
-                v-if="botSaved"
-                role="status"
-                class="text-[12px] text-ok"
-              >{{ tt('Saved') }}</span>
-              <UiButton
-                size="md"
-                @click="botOpen = false"
-              >
-                {{ tt('Cancel') }}
-              </UiButton>
-              <UiButton
-                size="md"
-                variant="primary"
-                type="submit"
-                :disabled="botBusy"
-              >
-                {{ botBusy ? tt('Checking the token…') : tt('Save') }}
-              </UiButton>
-            </div>
-          </form>
+            class="border-t border-default px-3 py-3 pl-[52px]"
+            @cancel="botOpen = false"
+            @submit="saveBot"
+          />
         </template>
       </div>
     </div>
