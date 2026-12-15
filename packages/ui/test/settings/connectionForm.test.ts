@@ -7,6 +7,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import SettingsConnectionsRow from '~/components/settings/connections/Row.vue'
 import SettingsConnectionsForm from '~/components/settings/connections/Form.vue'
 import SettingsConnectionsGitLab from '~/components/settings/connections/GitLab.vue'
+import { useSessionStore } from '~/stores/session.store'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import CodeHosts from '~/components/settings/connections/CodeHosts.vue'
 import SettingsConnectionsGroup from '~/components/settings/connections/Group.vue'
 import Catalog from '~/components/settings/connections/Catalog.vue'
@@ -297,4 +299,66 @@ it('does not remove a code host twice while the directory change is pending', as
   await flushPromises()
   expect(connections).toHaveBeenCalledTimes(2)
   expect(remove.attributes('disabled')).toBeUndefined()
+})
+
+it('keeps newer code host rows and ignores a superseded CLI failure', async () => {
+  const global = { ...setup({}), plugins: [createPinia()] }
+  const previous = Promise.withResolvers<{ id: string, kind: string, name: string }[]>()
+  const cli = Promise.withResolvers<never[]>()
+  const current = { id: 'one', kind: 'gitlab', name: 'Current' }
+  const connections = vi.fn().mockResolvedValueOnce([]).mockReturnValueOnce(previous.promise).mockResolvedValueOnce([current])
+  const clis = vi.fn().mockResolvedValueOnce([]).mockReturnValueOnce(cli.promise).mockResolvedValueOnce([])
+  vi.stubGlobal('useUsersStore', () => ({ isAdmin: async () => true }))
+  vi.stubGlobal('useVcsStore', () => ({ connected: true, clis, userConnections: async () => [], connections }))
+  const wrapper = mount(CodeHosts, { global })
+  await flushPromises()
+  const refresh = wrapper.findAll('button').find(button => button.text() === 'Refresh')!
+  await refresh.trigger('click')
+  await flushPromises()
+  await refresh.trigger('click')
+  await flushPromises()
+  expect(wrapper.find('[aria-label="Remove Current"]').exists()).toBe(true)
+  previous.resolve([{ ...current, name: 'Previous' }])
+  cli.reject(new Error('[internal] old CLI error'))
+  await flushPromises()
+  expect(wrapper.find('[aria-label="Remove Current"]').exists()).toBe(true)
+  expect(wrapper.find('[role=alert]').exists()).toBe(false)
+})
+
+it('does not start an administrator request after the code host section closes', async () => {
+  const global = { ...setup({}), plugins: [createPinia()] }
+  const pending = Promise.withResolvers<never[]>()
+  const connections = vi.fn(async () => [])
+  vi.stubGlobal('useUsersStore', () => ({ isAdmin: async () => true }))
+  vi.stubGlobal('useVcsStore', () => ({
+    connected: true, clis: async () => [], userConnections: () => pending.promise, connections
+  }))
+  const wrapper = mount(CodeHosts, { global })
+  wrapper.unmount()
+  pending.resolve([])
+  await flushPromises()
+  expect(connections).not.toHaveBeenCalled()
+})
+
+it('releases a pending directory change on reconnect and skips its late refresh', async () => {
+  const pinia = createPinia()
+  const global = { ...setup({}), plugins: [pinia] }
+  const pending = Promise.withResolvers<undefined>()
+  const connections = vi.fn(async () => [{ id: 'one', kind: 'gitlab', name: 'Team', healthy: true }])
+  vi.stubGlobal('useUsersStore', () => ({ isAdmin: async () => true }))
+  vi.stubGlobal('useVcsStore', () => ({
+    connected: true, clis: async () => [], userConnections: async () => [], connections, deleteConnection: () => pending.promise
+  }))
+  const wrapper = mount(CodeHosts, { global })
+  await flushPromises()
+  const selector = 'button[aria-label="Remove Team"]'
+  await wrapper.get(selector).trigger('click')
+  expect(wrapper.get(selector).attributes('disabled')).toBeDefined()
+  useSessionStore(pinia).transport = new MockTransport()
+  await flushPromises()
+  expect(wrapper.get(selector).attributes('disabled')).toBeUndefined()
+  expect(connections).toHaveBeenCalledTimes(2)
+  pending.resolve(undefined)
+  await flushPromises()
+  expect(connections).toHaveBeenCalledTimes(2)
 })

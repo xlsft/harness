@@ -1,97 +1,16 @@
 <script setup lang="ts">
-import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
-import { errorText } from '~/lib/error'
-import { useCodeHostAuthorization } from '~/composables/settings/useConnectionAuthorization'
-import type { CliView, ConnectionView, GitLabConnectionInput, UserConnectionView, VcsApi } from '~/lib/vcs/types'
+import { useCodeHosts } from '~/composables/settings/useCodeHosts'
+import type { CliView } from '~/lib/vcs/types'
 
-type Group = 'clis' | 'accounts'
-type Host = 'github' | 'gitlab'
-
-const vcsStore = useVcsStore()
-const usersStore = useUsersStore()
-const clis = ref<CliView[]>([])
-const accounts = ref<UserConnectionView[]>([])
-const connections = ref<ConnectionView[]>([])
-const isAdmin = ref(false)
-const error = ref('')
-const authorization = useCodeHostAuthorization(refresh, error)
-
-const GITLAB_EMPTY_DRAFT = { name: '', clientId: '', clientSecret: '', webhookSecret: '', accessToken: '', allowPrivateNetwork: false }
-const gitlab = ref<Required<GitLabConnectionInput>>({ baseUrl: 'https://gitlab.com', ...GITLAB_EMPTY_DRAFT })
-const github = ref<Parameters<VcsApi['gitHubManifest']>[0]>({ baseUrl: 'https://github.com', organization: '', appName: '' })
-
-const state = ref<{
-  loaded: Partial<Record<Group, boolean>>
-  open: Partial<Record<Host, boolean>>
-}>({ loaded: {}, open: {} })
-
-// CLI and account requests settle independently. A successful sibling must retain the other's error.
-async function load(group: Group, read: () => Promise<void>) {
-  try {
-    await read()
-  } catch (cause) {
-    error.value = errorText(cause)
-  }
-  state.value.loaded[group] = true
-}
-
-async function refresh() {
-  if (!vcsStore.connected) return
-  error.value = ''
-  await Promise.all([
-    load('clis', async () => {
-      clis.value = await vcsStore.clis()
-    }),
-    load('accounts', async () => {
-      const [rows, admin] = await Promise.all([vcsStore.userConnections(), usersStore.isAdmin().catch(() => false)])
-      accounts.value = rows
-      isAdmin.value = admin
-      connections.value = admin ? await vcsStore.connections() : []
-    })
-  ])
-}
-
-const { run, pending } = useSubmissionLock()
-
-function change(action: () => Promise<void>) {
-  return run(async () => {
-    error.value = ''
-    try {
-      await action()
-      await refresh()
-    } catch (cause) {
-      error.value = errorText(cause)
-    }
-  })
-}
-
-const methods = {
-  async registerGitHubApp() {
-    if (await authorization.registerGitHubApp(github.value)) state.value.open.github = undefined
-  },
-  saveGitLab() {
-    return change(async () => {
-      const optional = (value: string) => value.trim() || undefined
-      const draft = gitlab.value
-      await vcsStore.putGitLab({
-        name: draft.name.trim(), baseUrl: draft.baseUrl.trim(), allowPrivateNetwork: draft.allowPrivateNetwork,
-        clientId: optional(draft.clientId), clientSecret: optional(draft.clientSecret),
-        webhookSecret: optional(draft.webhookSecret), accessToken: optional(draft.accessToken)
-      })
-      gitlab.value = { baseUrl: draft.baseUrl, ...GITLAB_EMPTY_DRAFT }
-      state.value.open.gitlab = undefined
-    })
-  },
-  removeConnection(id: string) {
-    return change(() => vcsStore.deleteConnection(id))
-  }
-}
+const {
+  clis, accounts, connections, isAdmin, error, loaded, open, gitlab, github, authorization, pending, methods, refresh
+} = useCodeHosts()
 
 const MONO: Record<string, string> = { github: 'github', gitlab: 'gitlab', gh: 'github', glab: 'gitlab' }
 const signedIn = (c: CliView) => c.hosts.some(h => h.login && !h.problem)
 const mono = (k: string) => MONO[k] ?? k.slice(0, 2).toUpperCase()
 const presets = computed<{
-  id: Host
+  id: keyof typeof open.value
   name: string
   description: string
   docsUrl: string
@@ -121,8 +40,6 @@ const presets = computed<{
     disabled: pending.value || !gitlab.value.baseUrl.trim()
   }
 ])
-
-onMounted(refresh)
 </script>
 
 <template>
@@ -144,10 +61,10 @@ onMounted(refresh)
       :description="tt('You on the code hosts this server is connected to. Pull requests, comments and reviews go out under your name.')"
     >
       <div
-        v-if="!state.loaded.accounts || !accounts.length"
+        v-if="!loaded.accounts || !accounts.length"
         class="px-3 py-2.5 text-[12px] text-muted"
       >
-        <template v-if="!state.loaded.accounts">
+        <template v-if="!loaded.accounts">
           {{ tt('Loading…') }}
         </template>
         <template v-else>
@@ -203,7 +120,7 @@ onMounted(refresh)
       :description="tt('The gh and glab command-line tools here and the accounts they are signed in to. Used for hosts the server has no connection to.')"
     >
       <div
-        v-if="!state.loaded.clis"
+        v-if="!loaded.clis"
         class="px-3 py-2.5 text-[12px] text-muted"
       >
         {{ tt('Checking gh and glab…') }}
@@ -212,7 +129,7 @@ onMounted(refresh)
         v-for="(c, i) in clis"
         :key="c.name"
         class="flex flex-col"
-        :class="{ 'border-t border-default': i > 0 || !state.loaded.clis }"
+        :class="{ 'border-t border-default': i > 0 || !loaded.clis }"
       >
         <div class="flex items-center gap-3 px-3 py-2.5">
           <UiMonogram
@@ -319,11 +236,11 @@ onMounted(refresh)
           :description="preset.description"
           :docs-url="preset.docsUrl"
           :connected="false"
-          :can-connect="!state.open[preset.id]"
-          @connect="state.open[preset.id] = true"
+          :can-connect="!open[preset.id]"
+          @connect="open[preset.id] = true"
         />
         <form
-          v-if="state.open[preset.id]"
+          v-if="open[preset.id]"
           :aria-label="preset.label"
           class="flex flex-col gap-2 px-3 pb-3 pl-[52px]"
           @submit.prevent="preset.submit()"
@@ -364,7 +281,7 @@ onMounted(refresh)
             <UiButton
               size="sm"
               tone="muted"
-              @click="state.open[preset.id] = undefined"
+              @click="open[preset.id] = undefined"
             >
               {{ tt('Cancel') }}
             </UiButton>

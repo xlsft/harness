@@ -10,7 +10,7 @@
 
 [Group](../../../../../../packages/ui/app/components/settings/connections/Group.vue) renders the named region, heading, description and list shared by code hosts, trackers and knowledge sources. A footer keeps Refresh outside the bordered list. The screen decides which groups exist and whether an administrator can edit them.
 
-[Preset](../../../../../../packages/ui/app/components/settings/provider/Preset.vue) displays the logo, documentation link and Connect action. Code hosting uses separate presets for GitHub App and GitLab. Opening one leaves the other available. The screen keeps each draft and handles submission. The [connection form tests](../../../../../../packages/ui/test/settings/connectionForm.test.ts) exercise both editors together and verify visibility for non-administrators.
+[Preset](../../../../../../packages/ui/app/components/settings/provider/Preset.vue) displays the logo, documentation link and Connect action. Code hosting uses separate presets for GitHub App and GitLab. Opening one leaves the other available. The [connection form tests](../../../../../../packages/ui/test/settings/connectionForm.test.ts) exercise both editors together and verify visibility for non-administrators.
 
 ## Code host refresh
 
@@ -44,8 +44,10 @@ Code host creation and removal share one directory write lock through refresh. R
 
 CodeHosts renders one preset and form layout for both providers. Each editor keeps a separate typed draft. Closing one leaves both drafts intact. GitHub delegates registration to browser authorization. A successful GitLab save clears credentials and preserves the instance URL even if the subsequent CLI check fails.
 
-[GitLab](../../../../../../packages/ui/app/components/settings/connections/GitLab.vue) owns the order and input types of the credential fields. It edits only the local draft supplied by CodeHosts. The parent owns validation, submission, clearing secrets after success and the shared footer.
+[GitLab](../../../../../../packages/ui/app/components/settings/connections/GitLab.vue) owns the order and input types of the credential fields. It edits only the local draft supplied by CodeHosts. CodeHosts owns the preset descriptions and shared footer.
 
 The tracker store shares pending requests separately for tracker and knowledge catalogs. Explicit refreshes replace a pending read. A connection change retires both readers even when the same transport reconnects. Settings ignore obsolete failures after disconnect.
 
 SignIn resolves options once for tracker and knowledge forms. Page-supplied choices take precedence even when empty. They keep an unlisted saved connection visible. Provider defaults appear only for absent keys. Rendering leaves the draft untouched, including an explicit empty string.
+
+[useCodeHosts](../../../../../../packages/ui/app/composables/settings/useCodeHosts.ts) owns the GitHub and GitLab drafts, CLI discovery and personal and global directories. [useConnectionActions](../../../../../../packages/ui/app/composables/connections/useConnectionActions.ts) replaces overlapping reads per group. CLI and account reads settle independently. A role lookup can start a global query only while the account request is current. GitLab save and removal share a write lock through refresh. Reconnecting clears rows and retires old requests.
