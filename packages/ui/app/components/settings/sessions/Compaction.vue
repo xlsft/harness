@@ -1,88 +1,13 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
+import { usePreferenceFields } from '~/composables/settings/usePreferenceFields'
 
-// Settings > Sessions > Context: per-user preferences about what fills a session's context (UserPreferences, kept in
-// the user's synced settings on the harness server, so they follow them to every machine): automatic and idle compaction,
-// and the deferral of rarely used built-in tool definitions, which the organization's policy may force. Saves at once; a
-// failed save puts the toggle back.
-const preferences = usePreferencesStore()
-
-const compactIdle = ref(true)
-const autoCompact = ref('95')
 const AUTO_COMPACT_OPTIONS = [95, 75, 50, 25].map(n => ({ value: String(n), label: n === 95 ? tt('95% (default)') : `${n}%` }))
-const deferTools = ref(true)
-// The policy's choice when it forces one (null: the user chooses).
-const deferForced = ref<boolean | null>(null)
-const loaded = ref(false)
-const error = ref('')
-
-onMounted(async () => {
-  if (!preferences.connected) return
-  try {
-    const p = await preferences.read()
-    compactIdle.value = p.compactIdleSessions
-    autoCompact.value = String(p.autoCompactPct)
-    deferTools.value = p.deferBuiltinTools
-    deferForced.value = p.managedPolicy?.deferBuiltinTools ?? null
-    loaded.value = true
-  } catch (e) {
-    error.value = errorText(e)
-  }
+const { form, loaded, pending, save, error, policy } = usePreferenceFields({
+  compactIdleSessions: true,
+  autoCompactPct: 95,
+  deferBuiltinTools: true
 })
-
-const value = computed({
-  get: () => compactIdle.value,
-  set: v => void save(v)
-})
-
-const deferValue = computed({
-  get: () => deferForced.value ?? deferTools.value,
-  set: v => void saveDefer(v)
-})
-
-const autoCompactValue = computed({
-  get: () => autoCompact.value,
-  set: v => void saveAutoCompact(v)
-})
-
-async function save(v: boolean) {
-  if (!preferences.connected) return
-  const prev = compactIdle.value
-  compactIdle.value = v
-  try {
-    compactIdle.value = (await preferences.update({ compactIdleSessions: v })).compactIdleSessions
-    error.value = ''
-  } catch (e) {
-    compactIdle.value = prev
-    error.value = errorText(e)
-  }
-}
-
-async function saveAutoCompact(v: string) {
-  if (!preferences.connected) return
-  const prev = autoCompact.value
-  autoCompact.value = v
-  try {
-    autoCompact.value = String((await preferences.update({ autoCompactPct: Number(v) })).autoCompactPct)
-    error.value = ''
-  } catch (e) {
-    autoCompact.value = prev
-    error.value = errorText(e)
-  }
-}
-
-async function saveDefer(v: boolean) {
-  if (!preferences.connected || deferForced.value !== null) return
-  const prev = deferTools.value
-  deferTools.value = v
-  try {
-    deferTools.value = (await preferences.update({ deferBuiltinTools: v })).deferBuiltinTools
-    error.value = ''
-  } catch (e) {
-    deferTools.value = prev
-    error.value = errorText(e)
-  }
-}
+const deferForced = computed(() => policy.value?.deferBuiltinTools ?? null)
 </script>
 
 <template>
@@ -105,10 +30,11 @@ async function saveDefer(v: boolean) {
     >
       <div class="w-[200px]">
         <UiSelect
-          v-model="autoCompactValue"
+          :model-value="String(form.autoCompactPct)"
           :options="AUTO_COMPACT_OPTIONS"
           :aria-label="tt('Auto-compact threshold')"
-          :disabled="!loaded"
+          :disabled="!loaded || pending.has('autoCompactPct')"
+          @update:model-value="save('autoCompactPct', Number($event))"
         />
       </div>
     </UiSettingsRow>
@@ -117,9 +43,10 @@ async function saveDefer(v: boolean) {
       :description="tt('After 30 minutes without activity, sessions above half their context window are compacted in the background.')"
     >
       <UiToggle
-        v-model="value"
+        :model-value="form.compactIdleSessions"
         :label="tt('Compact idle sessions')"
-        :disabled="!loaded"
+        :disabled="!loaded || pending.has('compactIdleSessions')"
+        @update:model-value="save('compactIdleSessions', $event)"
       />
     </UiSettingsRow>
     <UiSettingsRow
@@ -133,9 +60,10 @@ async function saveDefer(v: boolean) {
         >{{ tt('Set by your administrator') }}</span>
       </template>
       <UiToggle
-        v-model="deferValue"
+        :model-value="deferForced ?? form.deferBuiltinTools"
         :label="tt('Load rarely used tools on demand')"
-        :disabled="!loaded || deferForced !== null"
+        :disabled="!loaded || deferForced !== null || pending.has('deferBuiltinTools')"
+        @update:model-value="deferForced === null && save('deferBuiltinTools', $event)"
       />
     </UiSettingsRow>
   </UiSettingsSection>

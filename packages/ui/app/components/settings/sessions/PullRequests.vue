@@ -1,51 +1,10 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
+import { usePreferenceFields } from '~/composables/settings/usePreferenceFields'
 
-// Settings > Sessions > Pull requests: how often a watched pull request may wake a session (UserPreferences, kept in
-// the user's synced settings). The client validates; a refused value puts the field back and says why.
-const preferences = usePreferencesStore()
-
-const wakes = ref(30)
-const contribution = ref(true)
-const draft = ref(30)
-const loaded = ref(false)
-const error = ref('')
-
-onMounted(async () => {
-  if (!preferences.connected) return
-  try {
-    const p = await preferences.read()
-    wakes.value = draft.value = p.prMonitorWakesPerHour
-    contribution.value = p.contribution
-    loaded.value = true
-  } catch (e) {
-    error.value = errorText(e)
-  }
+const { form, loaded, pending, save, error } = usePreferenceFields({
+  prMonitorWakesPerHour: 30,
+  contribution: true
 })
-
-async function saveContribution(v: boolean) {
-  if (!preferences.connected) return
-  const prev = contribution.value
-  contribution.value = v
-  try {
-    contribution.value = (await preferences.update({ contribution: v })).contribution
-    error.value = ''
-  } catch (e) {
-    contribution.value = prev
-    error.value = errorText(e)
-  }
-}
-
-async function save() {
-  if (!preferences.connected || draft.value === wakes.value) return
-  try {
-    wakes.value = draft.value = (await preferences.update({ prMonitorWakesPerHour: Number(draft.value) })).prMonitorWakesPerHour
-    error.value = ''
-  } catch (e) {
-    draft.value = wakes.value
-    error.value = errorText(e)
-  }
-}
 </script>
 
 <template>
@@ -59,10 +18,10 @@ async function save() {
       :description="tt('End agent commits with Co-Authored-By: <model display name> via xlsft\'s harness <dev@xlsft.com>. Off keeps only the repository\'s own attribution policy.')"
     >
       <UiToggle
-        :model-value="contribution"
-        :disabled="!loaded"
+        :model-value="form.contribution"
+        :disabled="!loaded || pending.has('contribution')"
         :aria-label="tt('Commit attribution')"
-        @update:model-value="saveContribution"
+        @update:model-value="save('contribution', $event)"
       />
     </UiSettingsRow>
   </UiSettingsSection>
@@ -85,17 +44,17 @@ async function save() {
       :label="tt('Auto-fix wakes per hour')"
       :description="tt('How many times per hour a watched pull request may wake a session, from 1 to 240. What is over the limit waits.')"
     >
-      <input
+      <UiInput
         id="pr-wakes-per-hour"
-        v-model.number="draft"
+        :model-value="String(form.prMonitorWakesPerHour)"
         type="number"
         min="1"
         max="240"
         step="1"
-        class="w-20 border border-default bg-transparent px-2 py-1 text-[12.5px] text-strong"
-        :disabled="!loaded"
-        @change="save"
-      >
+        class="w-20"
+        :disabled="!loaded || pending.has('prMonitorWakesPerHour')"
+        @change="save('prMonitorWakesPerHour', Number(($event.target as HTMLInputElement).value))"
+      />
     </UiSettingsRow>
   </UiSettingsSection>
 </template>

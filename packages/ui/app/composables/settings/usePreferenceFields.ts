@@ -1,0 +1,68 @@
+import { computed, onScopeDispose, ref, shallowReactive, watch } from 'vue'
+import { errorText } from '~/lib/error'
+import { useConnectionStore } from '~/stores/connection.store'
+import { usePreferencesStore } from '~/stores/preferences.store'
+import type { UserPreferences } from '~~/modules/rpc/runtime/types'
+
+type ScalarField = { [K in keyof UserPreferences]-?: UserPreferences[K] extends number | boolean ? K : never }[keyof UserPreferences]
+
+/**
+ * @param initial Values displayed while a section waits for the shared preference read.
+ * @returns Editable scalar fields, independent pending flags and a notice per settings group.
+ */
+export function usePreferenceFields<K extends ScalarField>(initial: Pick<UserPreferences, K>) {
+  const preferences = usePreferencesStore()
+  const connection = useConnectionStore()
+  const form = shallowReactive({ ...initial })
+  const pending = shallowReactive(new Set<K>())
+  const errors = ref<string[]>([])
+  const failure = ref<string>('')
+  const loaded = ref<boolean>(false)
+  const policy = ref<UserPreferences['managedPolicy']>()
+  const error = computed(() => failure.value || errors.value[0])
+  let active = true
+  onScopeDispose(() => {
+    active = false
+  })
+
+  watch(() => connection.version, async (version) => {
+    loaded.value = false
+    failure.value = ''
+    policy.value = undefined
+    errors.value = []
+    Object.assign(form, initial)
+    pending.clear()
+    if (!version) return
+    try {
+      const saved = await preferences.read()
+      if (!active || connection.version !== version) return
+      for (const key in initial) form[key] = saved[key]
+      policy.value = saved.managedPolicy
+      loaded.value = true
+    } catch (cause) {
+      if (active && connection.version === version) failure.value = errorText(cause)
+    }
+  }, { immediate: true })
+
+  async function save<Field extends K>(key: Field, value: UserPreferences[Field], group = 0) {
+    const version = connection.version
+    if (!version || !loaded.value || pending.has(key) || form[key] === value) return
+    const before = form[key]
+    form[key] = value
+    pending.add(key)
+    try {
+      const saved = await preferences.update({ [key]: value })
+      if (!active || version !== connection.version) return
+      form[key] = saved[key]
+      errors.value[group] = ''
+    } catch (cause) {
+      if (!active || version !== connection.version) return
+      form[key] = before
+      errors.value[group] = errorText(cause)
+    } finally {
+      if (active && version === connection.version) pending.delete(key)
+    }
+  }
+
+  return { form, loaded, pending, save, policy, error, errors, failure }
+}

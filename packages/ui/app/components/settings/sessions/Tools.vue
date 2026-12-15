@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
-import type { UserPreferences } from '~~/modules/rpc/runtime/types'
+import { usePreferenceFields } from '~/composables/settings/usePreferenceFields'
 
-const preferences = usePreferencesStore()
 const TOOLS = [
   {
     title: tt('Language servers'),
@@ -23,52 +21,13 @@ const TOOLS = [
   }
 ] as const
 
-type Tool = typeof TOOLS[number]['rows'][number]['key']
-
-const form = ref<Pick<UserPreferences, Tool>>({
+const { form, loaded, pending, errors, failure, save } = usePreferenceFields({
   lspEnabled: true,
   lspDiagnostics: true,
   lspDiagnosticsStartServer: false,
   ideDiffs: true,
   ideReviewAllEdits: false
 })
-const state = ref<{ loaded?: boolean, error?: string, errors: Record<number, string | undefined>, pending: Partial<Record<Tool, boolean>> }>({
-  errors: {},
-  pending: {}
-})
-
-const methods = {
-  async load() {
-    if (!preferences.connected) return
-    try {
-      const saved = await preferences.read()
-      for (const group of TOOLS) {
-        for (const row of group.rows) form.value[row.key] = saved[row.key]
-      }
-      state.value.loaded = true
-    } catch (error) {
-      state.value.error = errorText(error)
-    }
-  },
-  async save(group: number, key: Tool, value: boolean) {
-    if (!preferences.connected || state.value.pending[key]) return
-    const previous = form.value[key]
-    form.value[key] = value
-    state.value.pending[key] = true
-    try {
-      const saved = await preferences.update({ [key]: value })
-      form.value[key] = saved[key]
-      state.value.errors[group] = undefined
-    } catch (error) {
-      form.value[key] = previous
-      state.value.errors[group] = errorText(error)
-    } finally {
-      state.value.pending[key] = undefined
-    }
-  }
-}
-
-onMounted(methods.load)
 </script>
 
 <template>
@@ -80,12 +39,12 @@ onMounted(methods.load)
     :description="group.description"
   >
     <UiNotice
-      v-if="state.error || state.errors[index]"
+      v-if="failure || errors[index]"
       variant="error"
       appearance="outline"
       class="mb-3"
     >
-      {{ state.error || state.errors[index] }}
+      {{ failure || errors[index] }}
     </UiNotice>
     <UiSettingsRow
       v-for="row in group.rows"
@@ -96,8 +55,8 @@ onMounted(methods.load)
       <UiToggle
         :model-value="form[row.key]"
         :label="row.label"
-        :disabled="!state.loaded || state.pending[row.key]"
-        @update:model-value="methods.save(index, row.key, $event)"
+        :disabled="!loaded || pending.has(row.key)"
+        @update:model-value="save(row.key, $event, index)"
       />
     </UiSettingsRow>
   </UiSettingsSection>
