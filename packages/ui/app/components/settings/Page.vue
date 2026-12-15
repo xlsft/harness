@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { createSettings } from '~/lib/settings'
 import type { ManagedPolicyView } from '~~/modules/rpc/runtime/types'
 
 const props = defineProps<{
@@ -10,44 +11,23 @@ const preferences = usePreferencesStore()
 const modal = useSettingsModal()
 const access = useAccess()
 
-// Grouped like the nav shows them: you, this app, the AI services, the server (admins), the product.
-const SECTIONS = [
-  { key: 'account', label: tt('Account'), icon: 'lock', group: 'you' },
-  { key: 'usage', label: tt('Usage'), icon: 'chart', group: 'you' },
-  { key: 'appearance', label: tt('Appearance'), icon: 'palette', group: 'app' },
-  { key: 'sessions', label: tt('Sessions'), icon: 'session', group: 'app' },
-  { key: 'sandbox', label: tt('Sandbox'), icon: 'box', group: 'app' },
-  { key: 'hooks', label: tt('Hooks'), icon: 'hook', group: 'app' },
-  { key: 'memory', label: tt('Memory'), icon: 'doc', group: 'app' },
-  { key: 'codehosts', label: tt('Code hosting'), icon: 'pull-request', group: 'app' },
-  { key: 'trackers', label: tt('Issue trackers'), icon: 'tasks', group: 'app' },
-  { key: 'knowledge', label: tt('Knowledge sources'), icon: 'page', group: 'app' },
-  { key: 'hosts', label: tt('Always-on machines'), icon: 'box', group: 'app' },
-  { key: 'remote', label: tt('Remote starts'), icon: 'relay', group: 'app' },
-  { key: 'import', label: tt('Import'), icon: 'download', group: 'app' },
-  { key: 'models', label: tt('Models'), icon: 'ai', group: 'ai' },
-  { key: 'classifiers', label: tt('Auto mode checks'), icon: 'filter', group: 'ai' },
-  { key: 'search', label: tt('Search'), icon: 'search', group: 'ai' },
-  { key: 'speech', label: tt('Speech'), icon: 'mic', group: 'ai' },
-  { key: 'images', label: tt('Images'), icon: 'image', group: 'ai' },
-  { key: 'computer', label: tt('Computer use'), icon: 'monitor', group: 'ai' },
-  { key: 'ssh', label: tt('SSH hosts'), icon: 'terminal', group: 'ai' },
-  { key: 'users', label: tt('Users'), icon: 'list', group: 'server' },
-  { key: 'roles', label: tt('Roles'), icon: 'shield', group: 'server' },
-  { key: 'ldap', label: 'LDAP', icon: 'branch', group: 'server' },
-  { key: 'sso', label: 'SSO', icon: 'globe', group: 'server' },
-  { key: 'provisioning', label: tt('User sync (SCIM)'), icon: 'refresh', group: 'server' },
-  { key: 'audit', label: tt('Audit log'), icon: 'history', group: 'server' },
-  { key: 'policy', label: tt('Organization rules'), icon: 'flag', group: 'server' },
-  { key: 'chat', label: tt('Chat apps'), icon: 'chat', group: 'server' },
-  { key: 'about', label: tt('About'), icon: 'info', group: 'product' }
-] as const
-type Section = typeof SECTIONS[number]['key']
+const catalog = createSettings()
+type Section = ReturnType<typeof catalog.allowed>[number]
 
-// Server sections follow what the user's role allows (the server enforces it too).
-const CAPABILITY: Partial<Record<Section, string>> = { users: 'users.read', roles: 'roles.read', ldap: 'sign_in.read', sso: 'sign_in.read', provisioning: 'sign_in.read', audit: 'audit.read', policy: 'policy.read', chat: 'policy.write' }
-// Without the right to read it, the managed policy still shows when it imposes something on this user.
+const query = ref<string>('')
 const managed = ref<ManagedPolicyView>()
+
+const allowed = computed<Section[]>(() => catalog.allowed({
+  serverOnly: props.serverOnly,
+  managed: managed.value?.active,
+  can: access.can
+}))
+const sections = computed<readonly Section[]>(() => catalog.search(allowed.value, query.value))
+const section = computed<Section['key']>({
+  get: () => allowed.value.find(item => item.key === modal.section.value)?.key ?? (props.serverOnly ? 'account' : 'appearance'),
+  set: modal.setSection
+})
+
 onMounted(async () => {
   await access.load()
   try {
@@ -57,57 +37,6 @@ onMounted(async () => {
   } catch {
     // Then it does not show here; the client enforces it all the same.
   }
-})
-const SERVER_ONLY: Section[] = ['account', 'usage', 'models', 'images', 'hosts', 'users', 'roles', 'ldap', 'sso', 'provisioning', 'audit', 'policy']
-// What each section holds, so the filter finds "theme" under Appearance and "LDAP" under Users.
-const KEYWORDS: Record<Section, string> = {
-  usage: 'tokens cost spend money statistics chart',
-  appearance: 'theme light dark mode system colours',
-  sessions: 'permission modes ask auto plan bypass new sessions worktree defaults compact idle compaction context',
-  sandbox: 'sandbox seatbelt restrict commands bash write paths network hosts proxy allowlist localhost',
-  codehosts: 'code hosting github gitlab vcs code host pull request merge request pr connect app oauth gh glab webhook',
-  trackers: 'youtrack jira linear github gitlab yandex kaiten issues issue tracker provider connection token oauth board',
-  knowledge: 'knowledge sources wiki confluence yandex wiki youtrack knowledge base articles documents linear github gitlab kaiten docs connection sign-in borrow',
-  hosts: 'always-on machine host daemon server container cloud remote capacity load workers team isolation',
-  remote: 'remote starts start phone mobile dispatch machine slack telegram chat link account defaults relay bot always-on host',
-  chat: 'slack telegram chat app bot token signing secret teams mention thread webhook polling botfather',
-  hooks: 'hooks pretooluse posttooluse stop sessionstart scripts automation disable trust',
-  memory: 'memory auto notes remember forget index project MEMORY.md',
-  import: 'import bring claude code migrate memory skills agents commands output styles mcp sessions history',
-  models: 'providers llm keys slots default model title effort',
-  classifiers: 'auto mode checks classifier decision model rules safe tool call',
-  search: 'web search providers searxng brave tavily exa kagi perplexity',
-  images: 'image generation pictures picture model imagen gemini gpt-image dall-e openrouter draw icon illustration',
-  speech: 'voice dictation microphone read aloud stt tts parakeet whisper piper elevenlabs openai deepgram minimax',
-  computer: 'computer use desktop apps control screen recording accessibility permissions click type your chrome real browser sites',
-  ssh: 'ssh hosts remote machine server tunnel known hosts key',
-  account: 'sign out server user',
-  roles: 'roles permissions custom role admin auditor billing access',
-  users: 'admin users roles passwords quotas limits spend budget groups auditor billing',
-  ldap: 'ldap directory active directory sign in bind',
-  sso: 'sso single sign-on oidc saml identity provider okta entra two-factor mfa totp require',
-  provisioning: 'user sync scim provisioning okta azure entra tokens groups',
-  audit: 'audit log compliance events sign-ins csv export mcp tool calls servers',
-  policy: 'organization rules managed policy permission rules sandbox required allowed providers mcp servers plugins marketplaces administrator',
-  about: 'version about'
-}
-const query = ref('')
-const allowed = computed(() => SECTIONS.filter((s) => {
-  if (props.serverOnly && !SERVER_ONLY.includes(s.key)) return false
-  if (s.group !== 'server') return true
-  if (s.key === 'policy' && managed.value?.active) return true
-  const cap = CAPABILITY[s.key]
-  return !cap || access.can(cap)
-}))
-const sections = computed(() => {
-  const q = query.value.trim().toLowerCase()
-  return q ? allowed.value.filter(s => `${s.label} ${KEYWORDS[s.key]}`.toLowerCase().includes(q)) : allowed.value
-})
-
-// Old links (?settings=general) open Appearance.
-const section = computed<Section>({
-  get: () => allowed.value.find(s => s.key === modal.section.value)?.key ?? (props.serverOnly ? 'account' : 'appearance'),
-  set: v => modal.setSection(v)
 })
 </script>
 
