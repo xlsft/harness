@@ -176,7 +176,11 @@ watch(() => connection.version, async (version) => {
 
       <SettingsAuditFrame v-else-if="section === 'audit'" />
 
-      <SettingsPolicyFrame v-else-if="section === 'policy'" />
+      <SettingsPolicyFrame
+        v-else-if="section === 'policy'"
+        :key="connection.version"
+        :managed="managed"
+      />
 
       <SettingsAccountProfile v-else-if="section === 'account'" />
 

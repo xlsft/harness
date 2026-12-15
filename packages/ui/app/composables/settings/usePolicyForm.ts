@@ -1,7 +1,6 @@
 import { computed, onMounted, ref } from 'vue'
 import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 import { emptyManagedPolicy, lines, type ManagedPolicy, type ManagedPolicyState } from '~/lib/enterprise/types'
-import type { ManagedPolicyView } from '~~/modules/rpc/runtime/types'
 
 const POLICY_LISTS = [
   'allowRules', 'askRules', 'denyRules', 'allowedProviders', 'allowedMcpServers',
@@ -31,11 +30,9 @@ function resolveLimit(value: string) {
  */
 export function usePolicyForm() {
   const enterprise = useEnterpriseStore()
-  const preferences = usePreferencesStore()
   const access = useAccess()
   const policy = ref<ReturnType<typeof createDraft>>(createDraft(emptyManagedPolicy()))
   const choices = ref<Pick<ManagedPolicyState, 'providers' | 'mcpServers'>>()
-  const view = ref<ManagedPolicyView>()
   const saved = ref<boolean>(false)
   const writable = computed<boolean>(() => access.can('policy.write'))
 
@@ -61,8 +58,7 @@ export function usePolicyForm() {
   onMounted(() => run(async () => {
     await access.load()
     if (access.can('policy.read')) show(await enterprise.getManagedPolicy())
-    else view.value = (await preferences.read()).managedPolicy ?? undefined
   }))
 
-  return { policy, choices, view, writable, saved, pending, error, submit }
+  return { policy, choices, writable, saved, pending, error, submit }
 }

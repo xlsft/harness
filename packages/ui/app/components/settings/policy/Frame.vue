@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { usePolicyForm } from '~/composables/settings/usePolicyForm'
+import type { ManagedPolicyView } from '~~/modules/rpc/runtime/types'
 
-const { policy, choices, view, writable, saved, pending, error, submit } = usePolicyForm()
+defineProps<{ managed?: ManagedPolicyView }>()
+
+const { policy, choices, writable, saved, pending, error, submit } = usePolicyForm()
 const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
 const CLOUD_LIMITS = [
   { key: 'cloudMaxSessionsPerUser', label: tt('Per user') },
@@ -406,8 +409,8 @@ const RESTRICTIONS = [
     </form>
 
     <SettingsPolicyNotice
-      v-else-if="view"
-      :policy="view"
+      v-else-if="managed && !pending && !error"
+      :policy="managed"
     />
     <p
       v-else-if="!error"

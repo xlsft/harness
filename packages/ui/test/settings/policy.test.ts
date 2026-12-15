@@ -83,3 +83,23 @@ it('keeps policy fields read-only for auditors, including implicit submits', asy
   await wrapper.get('form').trigger('submit')
   expect(save).not.toHaveBeenCalled()
 })
+
+it('displays the effective policy already loaded by Settings without another preferences read', async () => {
+  const read = vi.fn()
+  vi.stubGlobal('tt', tt)
+  vi.stubGlobal('computed', computed)
+  vi.stubGlobal('usePreferencesStore', () => ({ read }))
+  vi.stubGlobal('useEnterpriseStore', () => ({}))
+  vi.stubGlobal('useAccess', () => ({ load: vi.fn(), can: () => false }))
+  const managed = { ...emptyManagedPolicy(), active: true, deferBuiltinTools: undefined }
+  const wrapper = mount(Frame, {
+    props: { managed },
+    global: {
+      mocks: { tt }, components: { UiSettingsSection, UiNotice },
+      stubs: { SettingsPolicyNotice: { props: ['policy'], template: '<span>{{ policy.active }}</span>' }, UiInput: true, UiSettingsRow: true, UiToggle: true, UiSelect: true, UiButton: true, SettingsPolicyEntries: true }
+    }
+  })
+  await flushPromises()
+  expect(wrapper.get('span').text()).toBe('true')
+  expect(read).not.toHaveBeenCalled()
+})
