@@ -81,12 +81,13 @@ export const streamActions = defineStreamActions({
   },
 
   // Leave HTTP/1.1 connections available for commands. The list poll covers trimmed sessions.
-  trimStreams() {
+  trimStreams(reserve = false) {
     const needed = (id: string) => id === this.currentId || this.isBusy(id)
     const ids = Object.keys(this.unsubscribers)
     const drop = ids.filter(id => !needed(id))
     const kept = ids.filter(id => needed(id) && id !== this.currentId)
-    while (kept.length + (this.unsubscribers[this.currentId] ? 1 : 0) > MAX_STREAMS) drop.push(kept.shift()!)
+    const available = MAX_STREAMS - (reserve ? 1 : 0) - (this.unsubscribers[this.currentId] ? 1 : 0)
+    while (kept.length > available) drop.push(kept.shift()!)
     if (!drop.length) return
     const rest = { ...this.unsubscribers }
     for (const id of drop) {
@@ -98,6 +99,10 @@ export const streamActions = defineStreamActions({
 
   // Opens the session's event stream (no-op while one is open).
   subscribe(id: string, resumed = false) {
+    // A retry or background command can open a stream without going through open().
+    if (this.transport && this.sessions[id] && !this.unsubscribers[id] && Object.keys(this.unsubscribers).length >= MAX_STREAMS) {
+      this.trimStreams(true)
+    }
     subscribeSession(this, id, {
       restart: reset => this.restartStream(id, reset),
       onIdle: () => {

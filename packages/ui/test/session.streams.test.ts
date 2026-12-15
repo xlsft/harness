@@ -44,3 +44,32 @@ it('skips a delayed retry once the session is no longer visible or busy', () => 
   expect(subscribe).not.toHaveBeenCalled()
   store.$dispose()
 })
+
+it('reserves space for the selected session when four other sessions are busy', () => {
+  const { store, subscribe } = setup()
+  for (const id of ['a', 'b', 'c', 'd', 'selected']) {
+    const session = createSessionState(id)
+    session.meta.status = 'working'
+    store.sessions[id] = session
+    store.open(id)
+  }
+  expect(Object.keys(store.unsubscribers)).toEqual(['b', 'c', 'd', 'selected'])
+  expect(subscribe.mock.results[0]!.value).toHaveBeenCalledOnce()
+  store.$dispose()
+})
+
+it('protects the visible session when a background retry needs a slot', () => {
+  vi.useFakeTimers()
+  const { store } = setup()
+  store.currentId = 'visible'
+  for (const id of ['visible', 'a', 'b', 'c', 'retry']) {
+    const session = createSessionState(id)
+    session.meta.status = 'working'
+    store.sessions[id] = session
+    if (id === 'retry') store.retryStream(id)
+    else store.subscribe(id)
+  }
+  vi.runOnlyPendingTimers()
+  expect(Object.keys(store.unsubscribers)).toEqual(['visible', 'b', 'c', 'retry'])
+  store.$dispose()
+})
