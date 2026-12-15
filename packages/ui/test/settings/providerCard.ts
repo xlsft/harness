@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { vi } from 'vitest'
 import SettingsModelsBalance from '~/components/settings/models/Balance.vue'
 import SettingsModelsCredentials from '~/components/settings/models/Credentials.vue'
+import SettingsProviderHeader from '~/components/settings/provider/Header.vue'
 import Card from '~/components/settings/models/Card.vue'
 import type { PresetView, ProviderView } from '~/lib/providers/types'
 import { tt } from '~~/modules/locales/runtime'
@@ -27,7 +28,7 @@ const preset: PresetView = {
 export function mountProviderCard(readProvider = vi.fn()) {
   const connection = reactive({ version: 1 })
   const limitsStore = { readProvider, saveEstimate: vi.fn() }
-  const store = { addCredential: vi.fn(), updateCredential: vi.fn(), deleteCredential: vi.fn(), update: vi.fn() }
+  const store = { test: vi.fn(), remove: vi.fn(), addCredential: vi.fn(), updateCredential: vi.fn(), deleteCredential: vi.fn(), update: vi.fn() }
   const dependencies = {
     tt, computed, ref, reactive, watch, onMounted,
     useProvidersStore: () => store,
@@ -41,7 +42,7 @@ export function mountProviderCard(readProvider = vi.fn()) {
     props: { provider, preset, protocols: [], canManageGlobal: false },
     global: {
       mocks: { tt },
-      components: { UiInput, UiButton, SettingsModelsCredentials, SettingsModelsBalance },
+      components: { UiInput, UiButton, SettingsProviderHeader, SettingsModelsCredentials, SettingsModelsBalance },
       stubs: { SettingsModelsCustom: true, SettingsProviderChoice: true, UiIcon: true, UiToggle: true }
     }
   })

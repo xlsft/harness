@@ -2,17 +2,16 @@
 import { useTemplateRef } from 'vue'
 import type Balance from './Balance.vue'
 import type Credentials from './Credentials.vue'
-import { errorText } from '~/lib/error'
+import { useProviderCard } from '~/composables/settings/useProviderCard'
 
 // One connected provider (Settings > Providers): status (key, last test), its models and the actions the
 // caller may take. LLM providers list the models they offer (asked from the service, or the preset's curated
 // list) with a switch each: on adds the model to the catalog, off removes it. Classifier providers show
 // their decision models. Global providers are read-only for non-admins.
-import type { ModelCandidateView, ModelPriceView, PresetView, PriceSourceName, ProtocolView, ProviderPatch, ProviderView, TestResult } from '~/lib/providers/types'
+import type { ModelCandidateView, ModelPriceView, PresetView, PriceSourceName, ProtocolView, ProviderPatch, ProviderView } from '~/lib/providers/types'
 import { contextLabel } from '~/lib/providers/types'
 import type { EffortName } from '~/lib/session/types'
 
-const providersStore = useProvidersStore()
 const sessions = useSessionStore()
 const connection = useConnectionStore()
 const { prefs, save: saveDefault, effortOf, setEffort } = useSessionDefaults()
@@ -38,29 +37,11 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ changed: [], error: [message: string] }>()
 
-const p = computed(() => props.provider)
+const { provider: p, providersStore, actions, busy, run, test } = useProviderCard(props, emit)
+const needsKey = computed<boolean>(() => !!props.preset?.fields.some(field =>
+  field.name === 'api_key' && field.required && (!field.modes?.length || field.modes.includes(p.value.options?.credential_mode ?? ''))
+))
 const classifier = computed(() => p.value.group === 'classifier')
-const busy = ref('')
-const test = ref<TestResult | null>(null)
-
-async function run(what: string, fn: () => Promise<unknown>) {
-  busy.value = what
-  try {
-    await fn()
-    return true
-  } catch (e) {
-    emit('error', errorText(e))
-    return false
-  } finally {
-    busy.value = ''
-  }
-}
-
-async function runTest() {
-  await run('test', async () => {
-    test.value = await providersStore.test(p.value.id)
-  })
-}
 
 // --- Models ---------------------------------------------------------------------------------------
 
@@ -169,7 +150,7 @@ async function commit(request: () => Promise<ProviderView>, target: 'primary' | 
   if (!await run(target === 'primary' ? 'save' : 'credential', request)) return false
   if (target === 'primary') {
     editing.value = false
-    test.value = null
+    test.value = undefined
     candidates.value = null
   }
   emit('changed')
@@ -184,21 +165,6 @@ async function commit(request: () => Promise<ProviderView>, target: 'primary' | 
 
 function save(patch: ProviderPatch) {
   return commit(() => providersStore.update(p.value.id, patch), 'primary')
-}
-
-async function toggleEnabled() {
-  if (await run('toggle', () => providersStore.update(p.value.id, { enabled: !p.value.enabled }))) emit('changed')
-}
-
-const confirming = ref(false)
-async function disconnect() {
-  if (!confirming.value) {
-    confirming.value = true
-    setTimeout(() => (confirming.value = false), 4000)
-    return
-  }
-  confirming.value = false
-  if (await run('remove', () => providersStore.remove(p.value.id))) emit('changed')
 }
 
 const meta = computed(() => {
@@ -236,103 +202,56 @@ const PRICE_FIELDS = [
     />
 
     <template v-else>
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-2 py-2 pr-3 pl-[52px] text-[12px] max-sm:pl-3">
-        <span class="flex min-w-[200px] flex-1 flex-col gap-0.5">
-          <span class="flex items-center gap-2 text-strong">
-            <span
-              class="size-1.5 shrink-0"
-              :class="!p.enabled ? 'bg-graphite-400' : test ? (test.ok ? 'bg-ok' : 'bg-bad') : p.keySet || !preset?.fields.some(f => f.required && f.name === 'api_key' && (!f.modes?.length || f.modes.includes(p.options?.credential_mode ?? ''))) ? 'bg-ok' : 'bg-warn'"
-            />
-            <span class="truncate">{{ preset ? (p.scope === 'global' ? tt('Everyone') : tt('Only you')) : p.name }}</span>
-            <span
-              v-if="!preset"
-              class="border border-default px-1 text-[10.5px] text-muted"
-            >{{ p.scope === 'global' ? tt('Everyone') : tt('Only you') }}</span>
-            <span
-              v-if="!p.enabled"
-              class="border border-default px-1 text-[10.5px] text-dimmed"
-            >{{ tt('off') }}</span>
-          </span>
-          <span class="truncate text-[11.5px] text-muted">{{ meta }}</span>
-          <span
-            v-if="test"
-            role="status"
-            class="text-[11.5px]"
-            :class="test.ok ? 'text-ok' : 'text-bad'"
-          >{{ test.message }}</span>
-        </span>
-        <div
-          v-if="p.editable"
-          class="flex flex-wrap gap-1.5"
+      <SettingsProviderHeader
+        :provider="p"
+        :preset="preset"
+        :meta="meta"
+        :needs-key="needsKey"
+        :actions="actions"
+      >
+        <UiButton
+          v-if="!classifier"
+          size="sm"
+          :aria-expanded="open"
+          @click="openModels"
         >
-          <UiButton
-            size="sm"
-            :disabled="busy === 'test'"
-            @click="runTest"
-          >
-            {{ busy === 'test' ? tt('Testing…') : tt('Test') }}
-          </UiButton>
-          <UiButton
-            v-if="!classifier"
-            size="sm"
-            :aria-expanded="open"
-            @click="openModels"
-          >
-            {{ tt('Models{0}', [p.models.length ? ` · ${p.models.length}` : '']) }}
-          </UiButton>
-          <UiButton
-            v-if="balance?.available"
-            :disabled="balance.pending"
-            size="sm"
-            :aria-expanded="balance.editing"
-            @click="balance?.toggle()"
-          >
-            {{ balance.label }}
-          </UiButton>
-          <UiButton
-            v-if="!preset?.cloud"
-            size="sm"
-            :disabled="credentials?.pending"
-            :aria-expanded="credentials?.mode === 'add'"
-            @click="credentials?.edit({ kind: 'add' })"
-          >
-            {{ tt('Add key') }}
-          </UiButton>
-          <UiButton
-            v-if="preset"
-            size="sm"
-            :disabled="credentials?.pending"
-            :aria-expanded="credentials?.mode === 'primary'"
-            @click="credentials?.edit({ kind: 'primary' })"
-          >
-            {{ p.keySet ? tt('Replace key') : tt('Set key') }}
-          </UiButton>
-          <UiButton
-            v-else
-            size="sm"
-            @click="editing = true"
-          >
-            {{ tt('Edit') }}
-          </UiButton>
-          <UiButton
-            size="sm"
-            @click="toggleEnabled"
-          >
-            {{ p.enabled ? tt('Disable') : tt('Enable') }}
-          </UiButton>
-          <UiButton
-            size="sm"
-            tone="danger"
-            @click="disconnect"
-          >
-            {{ confirming ? tt('Confirm') : tt('Disconnect') }}
-          </UiButton>
-        </div>
-        <span
+          {{ tt('Models{0}', [p.models.length ? ` · ${p.models.length}` : '']) }}
+        </UiButton>
+        <UiButton
+          v-if="balance?.available"
+          :disabled="balance.pending"
+          size="sm"
+          :aria-expanded="balance.editing"
+          @click="balance?.toggle()"
+        >
+          {{ balance.label }}
+        </UiButton>
+        <UiButton
+          v-if="!preset?.cloud"
+          size="sm"
+          :disabled="credentials?.pending"
+          :aria-expanded="credentials?.mode === 'add'"
+          @click="credentials?.edit({ kind: 'add' })"
+        >
+          {{ tt('Add key') }}
+        </UiButton>
+        <UiButton
+          v-if="preset"
+          size="sm"
+          :disabled="credentials?.pending"
+          :aria-expanded="credentials?.mode === 'primary'"
+          @click="credentials?.edit({ kind: 'primary' })"
+        >
+          {{ p.keySet ? tt('Replace key') : tt('Set key') }}
+        </UiButton>
+        <UiButton
           v-else
-          class="text-[11.5px] text-dimmed"
-        >{{ tt('managed by admins') }}</span>
-      </div>
+          size="sm"
+          @click="editing = true"
+        >
+          {{ tt('Edit') }}
+        </UiButton>
+      </SettingsProviderHeader>
 
       <SettingsModelsCredentials
         ref="credentials"
