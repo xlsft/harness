@@ -4,7 +4,7 @@ import { useSessionNavigation } from '~/composables/session/useSessionNavigation
 
 afterEach(() => vi.unstubAllGlobals())
 
-it('keeps pane parameters inside a transcript and leaves secondary routes on selection', () => {
+it('delegates routing to the mounted transcript and leaves secondary routes on selection', () => {
   const route = reactive({ path: '/', query: { pane: 'files' } })
   const open = vi.fn()
   const navigate = vi.fn()

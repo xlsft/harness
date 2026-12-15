@@ -1,7 +1,7 @@
 import { computed } from 'vue'
 
 /**
- * Keep the current pane URL when switching sessions inside the transcript.
+ * Let the mounted transcript synchronize its own session URL and pane selection.
  * @param destination Include the selected ID when entering from a shareable link.
  * @returns Transcript visibility, local selection and navigation after a linked load.
  */
