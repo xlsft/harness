@@ -55,7 +55,7 @@ function mountDetail(target: DetailTarget) {
     global: {
       mocks: { tt },
       stubs: {
-        ExtensionsSheet: { props: ['footer'], template: '<div><slot /><footer v-if="footer"><slot name="actions" /></footer></div>' },
+        ExtensionsSheet: { props: ['footer'], template: '<div><header><slot name="header" /></header><slot /><footer v-if="footer"><slot name="actions" /></footer></div>' },
         ExtensionsAudits: true, ExtensionsContents: true, ExtensionsMcpForm: true, AppExternalLink: true,
         ExtensionsMcpServer: { props: ['inspecting', 'inspection'], template: '<span>{{ inspecting ? "pending" : "idle" }}</span>' },
         UiCard: true,
@@ -164,6 +164,28 @@ it('locks mutations during approval while keeping plugin navigation available', 
   delayed.resolve(undefined)
   await flushPromises()
   expect(buttons.every(button => !button.element.disabled)).toBe(true)
+})
+
+it('shows execution warnings only for listings and replaces their summary with installed details', async () => {
+  const row = pluginRow(false)
+  row.plugin.contents.allowedTools = ['Shell']
+  row.plugin.description = 'Installed description'
+  row.plugin.problems = ['Missing file']
+  row.plugin.displayName = 'Installed plugin'
+  store.resolveListingContents.mockReturnValue(row.plugin.contents)
+  const item = create(DiscoverItemSchema, { pluginId: 'test', sourceLabel: 'Example catalog', description: 'Catalog description' })
+  const sheet = mountDetail({ kind: 'discover', item })
+  expect(sheet.get('header').text()).toContain('Example catalog')
+  expect(sheet.text()).toContain('Catalog description')
+  const contents = 'section[aria-label="What it holds"]'
+  expect(sheet.get(contents).text()).toContain('It can run programs with your rights')
+  await sheet.setProps({ target: { kind: 'plugin', row } })
+  expect(sheet.get('header').text()).toContain('Installed plugin')
+  expect(sheet.text()).not.toContain('Catalog description')
+  expect(sheet.text()).toContain('Installed description')
+  expect(sheet.findAll(contents)).toHaveLength(1)
+  expect(sheet.get(contents).text()).not.toContain('It can run programs with your rights')
+  expect(sheet.get('[role="alert"]').text()).toBe('Missing file')
 })
 
 it('opens the installed listing for review without approving or reading the plugin list again', async () => {

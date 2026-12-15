@@ -69,3 +69,5 @@ The [extensions store](../../../../../packages/ui/app/stores/extensions.store.ts
 [useExtensionCatalog](../../../../../packages/ui/app/composables/extensions/useExtensionCatalog.ts) batches folder, tab and filter changes. Discover waits 250 ms for typing. An explicit refresh or filter change consumes pending text immediately. Reconnecting reloads recent folders and the current catalog. [Catalog tests](../../../../../packages/ui/test/extensions.catalog.test.ts) cover obsolete replies and duplicate refreshes.
 
 The detail sheet derives footer visibility and button state from one ordered list of available actions. A pending change locks mutations while plugin and folder navigation remain available. Policy and management flags determine which actions appear or stay disabled.
+
+All five target kinds produce one typed summary. Status, description, facts and diagnostics share a single layout. [Section](../../../../../packages/ui/app/components/extensions/Section.vue) gives audits, capabilities, providers and files named regions. Previews and installed plugins share the contents view. Only previews add the pre-install execution warning.

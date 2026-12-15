@@ -2,16 +2,27 @@
 import { useSkillActions } from '~/composables/extensions/useSkillActions'
 import { usePluginActions } from '~/composables/extensions/usePluginActions'
 import ExtensionsFacts from './Facts.vue'
+import ExtensionsSection from './Section.vue'
 import { useExtensionDetail } from '~/composables/extensions/useExtensionDetail'
-// The detail of an item: what it holds, what it may do, where it comes from, its version and approval, with what can be done about it.
 import { resolveExtensionFolderAction } from '~/composables/extensions/useExtensionFolder'
 import type { RowMenuItem } from '~/lib/menu'
 import { ExtensionKind, type ConnectorOption, type DetailTarget, type DiscoverItem, type InstalledExternalSkill } from '~/lib/extensions/types'
-import { connectorStatus, providedBy, TONE_CLASS } from '~/lib/extensions/view'
-import { capabilityLabel, runsPrograms, statusLabel } from '~/lib/plugins/types'
+import { connectorStatus, providedBy, type StatusView, TONE_CLASS } from '~/lib/extensions/view'
+import { capabilityLabel, type PluginContentsVM, runsPrograms, statusLabel } from '~/lib/plugins/types'
 import { useExtensionsStore } from '~/stores/extensions.store'
 
 export type { DetailTarget } from '~/lib/extensions/types'
+
+type Action = RowMenuItem & { key: string, primary?: boolean, navigation?: boolean }
+
+interface Summary {
+  title: string
+  status?: StatusView
+  description?: string
+  reason?: string
+  contents?: PluginContentsVM
+  problems?: string[]
+}
 
 const props = defineProps<{ target: DetailTarget, cwd: string, canManageOrg: boolean }>()
 const emit = defineEmits<{ 'close': [], 'changed': [], 'open-plugin': [string], 'add-connector': [ConnectorOption], 'target': [DetailTarget] }>()
@@ -40,18 +51,6 @@ const pluginActions = usePluginActions(() => props.cwd, run, {
   close: closeAfterRemoval
 })
 
-const title = computed(() => {
-  const t = props.target
-  switch (t.kind) {
-    case 'skill': return t.row.command?.name ?? t.row.external?.name ?? ''
-    case 'plugin': return t.row.plugin.displayName || t.row.plugin.name
-    case 'connector': return t.row.name
-    case 'discover': return t.item.name
-    case 'marketplace': return t.market.name
-  }
-  return ''
-})
-
 const stored = computed<InstalledExternalSkill | undefined>(() => (props.target.kind === 'skill' ? props.target.row.external : undefined))
 const entry = computed(() => (props.target.kind === 'connector' ? props.target.row.entry : undefined))
 
@@ -68,8 +67,6 @@ const skillActions = useSkillActions(run, {
   close: closeAfterRemoval
 })
 
-type Action = RowMenuItem & { key: string, primary?: boolean, navigation?: boolean }
-
 function approval(approved: boolean, change: (value: boolean) => unknown, programs = false): Action {
   const label = programs ? tt('Approve: let these run with my rights') : tt('Approve on this device')
   return {
@@ -85,6 +82,39 @@ function toggle(enabled: boolean, disabled: boolean, run: Action['run']): Action
 function remove(run: Action['run']): Action {
   return { key: 'remove', label: tt('Remove'), run }
 }
+
+const summary = computed<Summary>(() => {
+  const target = props.target
+  switch (target.kind) {
+    case 'skill': {
+      const { command, external } = target.row
+      return {
+        title: command?.name ?? external?.name ?? '',
+        description: command?.description ?? external?.description,
+        problems: command?.problems
+      }
+    }
+    case 'plugin': {
+      const { displayName, name, status, description, reason, contents, problems } = target.row.plugin
+      return {
+        title: displayName || name,
+        status: { label: statusLabel(status), tone: status === 'active' ? 'ok' : status === 'disabled' ? 'muted' : 'warn' },
+        description, reason, contents, problems
+      }
+    }
+    case 'connector':
+      return { title: target.row.name, status: connectorStatus(target.row.status), reason: target.row.statusDetail }
+    case 'discover':
+      return {
+        title: target.item.name,
+        status: { label: target.item.sourceLabel, tone: 'muted' },
+        description: target.item.description || detail.value.external?.description,
+        contents: discoverContents.value
+      }
+    default:
+      return { title: target.market.name, description: target.market.description }
+  }
+})
 
 const actions = computed<Action[]>(() => {
   const target = props.target
@@ -147,33 +177,20 @@ const actions = computed<Action[]>(() => {
 <template>
   <ExtensionsSheet
     ref="sheet"
-    :label="title"
+    :label="summary.title"
     :footer="!!actions.length"
     @close="emit('close')"
   >
     <template #header>
       <h2 class="m-0 break-words text-[15px] font-semibold text-strong">
-        {{ title }}
+        {{ summary.title }}
       </h2>
       <p
-        v-if="target.kind === 'plugin'"
-        class="m-0 text-[12px]"
-        :class="target.row.plugin.status === 'active' ? 'text-ok' : target.row.plugin.status === 'disabled' ? 'text-muted' : 'text-warn'"
+        v-if="summary.status"
+        class="m-0 text-xs"
+        :class="TONE_CLASS[summary.status.tone]"
       >
-        {{ statusLabel(target.row.plugin.status) }}
-      </p>
-      <p
-        v-else-if="target.kind === 'connector'"
-        class="m-0 text-[12px]"
-        :class="TONE_CLASS[connectorStatus(target.row.status).tone]"
-      >
-        {{ connectorStatus(target.row.status).label }}
-      </p>
-      <p
-        v-else-if="target.kind === 'discover'"
-        class="m-0 text-[12px] text-muted"
-      >
-        {{ target.item.sourceLabel }}
+        {{ summary.status.label }}
       </p>
     </template>
 
@@ -190,11 +207,35 @@ const actions = computed<Action[]>(() => {
         {{ note }}
       </UiNotice>
 
-      <!-- A skill -->
+      <template v-if="target.kind === 'discover'">
+        <UiNotice
+          v-if="target.item.refusal"
+          variant="warning"
+        >
+          {{ tt('Set by your administrator: {0}', [target.item.refusal]) }}
+        </UiNotice>
+        <UiNotice
+          v-if="target.item.problem"
+          variant="warning"
+          appearance="plain"
+        >
+          {{ target.item.problem }}
+        </UiNotice>
+      </template>
+      <p
+        v-if="summary.description"
+        class="m-0 text-toned"
+      >
+        {{ summary.description }}
+      </p>
+      <p
+        v-if="summary.reason"
+        class="m-0 text-xs text-muted"
+      >
+        {{ summary.reason }}
+      </p>
+
       <template v-if="target.kind === 'skill'">
-        <p class="m-0 text-toned">
-          {{ target.row.command?.description ?? stored?.description }}
-        </p>
         <UiNotice
           v-if="target.row.blockedByPolicy"
           variant="warning"
@@ -215,225 +256,92 @@ const actions = computed<Action[]>(() => {
             class="m-0 text-[12px]"
             :class="detail.approved ? 'text-ok' : 'text-warn'"
           >
-            {{ detail.approved ? tt('Approved as it is now.') : stored.changedOnDisk ? tt('Its files no longer match what was stored. Install it again.') : tt('It doesn\'t load until you approve exactly these files.') }}
+            <template v-if="detail.approved">
+              {{ tt('Approved as it is now.') }}
+            </template>
+            <template v-else-if="stored.changedOnDisk">
+              {{ tt('Its files no longer match what was stored. Install it again.') }}
+            </template>
+            <template v-else>
+              {{ tt('It doesn\'t load until you approve exactly these files.') }}
+            </template>
           </p>
           <ExtensionsAudits :audits="stored.audits" />
         </UiCard>
+      </template>
+      <UiNotice
+        v-else-if="target.kind === 'plugin' && target.row.plugin.managed"
+        variant="warning"
+      >
+        {{ tt('Set by your administrator: it stays on, and each device still approves what runs.') }}
+      </UiNotice>
+      <UiNotice
+        v-else-if="target.kind === 'marketplace' && (target.market.refusal || target.market.problem)"
+        variant="warning"
+        appearance="plain"
+      >
+        {{ target.market.refusal || target.market.problem }}
+      </UiNotice>
+      <ExtensionsSection
+        v-if="target.kind === 'discover' && target.item.externalId"
+        :title="tt('Audits, as the source gives them')"
+      >
+        <ExtensionsAudits :audits="detail.external?.audits ?? target.item.audits" />
+      </ExtensionsSection>
 
-        <ExtensionsFacts :groups="facts" />
+      <ExtensionsSection
+        v-if="summary.contents"
+        :title="tt('What it holds')"
+      >
+        <ExtensionsContents :contents="summary.contents" />
         <UiNotice
-          v-for="p in target.row.command?.problems ?? []"
-          :key="p"
+          v-if="target.kind === 'discover' && runsPrograms(summary.contents)"
           variant="warning"
           appearance="plain"
         >
-          {{ p }}
+          {{ tt('It can run programs with your rights, once you approve it.') }}
         </UiNotice>
-
-        <section
-          v-if="detail.skill?.files.length"
-          class="flex flex-col gap-1"
-        >
-          <h3 class="m-0 text-[12px] font-normal text-muted">
-            {{ tt('Files') }}
-          </h3>
-          <p class="m-0 break-all text-[12px] text-toned">
-            {{ detail.skill.files.join(', ') }}
-          </p>
-        </section>
-        <section
-          v-if="detail.skill?.body"
-          class="flex flex-col gap-1"
-        >
-          <h3 class="m-0 text-[12px] font-normal text-muted">
-            {{ tt('Instructions') }}
-          </h3>
-          <pre class="m-0 max-h-[320px] overflow-auto border border-default p-2.5 text-[12px] break-words whitespace-pre-wrap text-toned">{{ detail.skill.body }}<template v-if="detail.skill.truncated">…</template></pre>
-        </section>
-      </template>
-
-      <!-- A plugin -->
-      <template v-else-if="target.kind === 'plugin'">
-        <p
-          v-if="target.row.plugin.description"
-          class="m-0 text-toned"
-        >
-          {{ target.row.plugin.description }}
-        </p>
-        <p
-          v-if="target.row.plugin.reason"
-          class="m-0 text-[12px] text-muted"
-        >
-          {{ target.row.plugin.reason }}
-        </p>
+      </ExtensionsSection>
+      <p
+        v-else-if="target.kind === 'discover' && target.item.pluginId"
+        class="m-0 text-[12px] text-muted"
+      >
+        {{ tt('Its files aren\'t on this device yet, so what it holds is shown after installing, before anything of it runs.') }}
+      </p>
+      <ExtensionsSection
+        v-if="target.kind === 'plugin' && (target.row.plugin.uiGrants.length || target.row.plugin.uiBlocked)"
+        :title="tt('Its panes on this device')"
+        data-plugin-ui-grants
+      >
         <UiNotice
-          v-if="target.row.plugin.managed"
+          v-if="target.row.plugin.uiBlocked"
           variant="warning"
         >
-          {{ tt('Set by your administrator: it stays on, and each device still approves what runs.') }}
+          {{ target.row.plugin.uiBlocked }}
         </UiNotice>
-        <section class="flex flex-col gap-1.5">
-          <h3 class="m-0 text-[12px] font-normal text-muted">
-            {{ tt('What it holds') }}
-          </h3>
-          <ExtensionsContents :contents="target.row.plugin.contents" />
-        </section>
-        <section
-          v-if="target.row.plugin.uiGrants.length || target.row.plugin.uiBlocked"
-          class="flex flex-col gap-1.5"
-          data-plugin-ui-grants
-        >
-          <h3 class="m-0 text-[12px] font-normal text-muted">
-            {{ tt('Its panes on this device') }}
-          </h3>
-          <UiNotice
-            v-if="target.row.plugin.uiBlocked"
-            variant="warning"
-          >
-            {{ target.row.plugin.uiBlocked }}
-          </UiNotice>
-          <p class="m-0 text-[12px] text-muted">
-            {{ tt('A pane asks the first time it needs each of these. What you allow holds on this device, for this version.') }}
-          </p>
-          <ul class="m-0 flex list-none flex-col p-0 text-[12px]">
-            <li
-              v-for="g in target.row.plugin.uiGrants"
-              :key="g.capability"
-              class="flex items-center gap-2 border-b border-line py-1.5 last:border-b-0"
-            >
-              <span class="min-w-0 flex-1 text-toned">{{ capabilityLabel(g.capability, target.row.plugin.contents.uiNetwork) }}</span>
-              <span :class="g.granted ? 'text-ok' : 'text-muted'">{{ g.granted ? tt('Allowed') : tt('Not allowed') }}</span>
-              <UiButton
-                v-if="g.granted"
-                size="xs"
-                tone="danger"
-                @click="pluginActions.revokeUi(target.row, g.capability)"
-              >
-                {{ tt('Revoke') }}
-              </UiButton>
-            </li>
-          </ul>
-        </section>
-        <ExtensionsFacts :groups="facts" />
-        <UiNotice
-          v-for="(x, i) in target.row.plugin.problems"
-          :key="i"
-          variant="error"
-          appearance="plain"
-        >
-          {{ x }}
-        </UiNotice>
-      </template>
-
-      <!-- A connector -->
-      <template v-else-if="target.kind === 'connector'">
-        <p
-          v-if="target.row.statusDetail"
-          class="m-0 text-[12px] text-muted"
-        >
-          {{ target.row.statusDetail }}
+        <p class="m-0 text-[12px] text-muted">
+          {{ tt('A pane asks the first time it needs each of these. What you allow holds on this device, for this version.') }}
         </p>
-        <ExtensionsFacts :groups="facts" />
-        <section
-          v-if="target.row.providers.length"
-          class="flex flex-col gap-1.5"
-          data-providers
-        >
-          <h3 class="m-0 text-[12px] font-normal text-muted">
-            {{ providedBy(target.row) }}
-          </h3>
-          <div
-            v-for="p in target.row.providers"
-            :key="p.server"
-            class="flex items-center gap-2 border-b border-default py-1.5 text-[12px]"
+        <ul class="m-0 flex list-none flex-col p-0 text-[12px]">
+          <li
+            v-for="g in target.row.plugin.uiGrants"
+            :key="g.capability"
+            class="flex items-center gap-2 border-b border-line py-1.5 last:border-b-0"
           >
-            <span class="min-w-0 flex-1 truncate text-toned">{{ p.server }}</span>
+            <span class="min-w-0 flex-1 text-toned">{{ capabilityLabel(g.capability, target.row.plugin.contents.uiNetwork) }}</span>
+            <span :class="g.granted ? 'text-ok' : 'text-muted'">{{ g.granted ? tt('Allowed') : tt('Not allowed') }}</span>
             <UiButton
+              v-if="g.granted"
               size="xs"
-              @click="emit('open-plugin', p.pluginId)"
+              tone="danger"
+              @click="pluginActions.revokeUi(target.row, g.capability)"
             >
-              {{ tt('Open {0}', [p.pluginName]) }}
+              {{ tt('Revoke') }}
             </UiButton>
-          </div>
-          <p
-            v-if="!entry"
-            class="m-0 text-[12px] text-muted"
-          >
-            {{ tt('It comes with its plugins: approve or turn it off there.') }}
-          </p>
-        </section>
-
-        <ExtensionsMcpForm
-          v-if="detail.editing && entry"
-          :entry="entry"
-          :can-manage-org="canManageOrg"
-          @saved="detail.editing = undefined; emit('changed'); closeSheet()"
-          @cancel="detail.editing = undefined"
-        />
-        <ExtensionsMcpServer
-          v-else-if="entry"
-          :entry="entry"
-          :folder="cwd"
-          :inspection="detail.inspection"
-          :inspecting="!!detail.inspecting"
-          @changed="emit('changed'); closeSheet()"
-          @edit="detail.editing = true"
-          @failed="(m: string) => detail.error = m"
-        />
-      </template>
-
-      <!-- Something to add -->
-      <template v-else-if="target.kind === 'discover'">
-        <UiNotice
-          v-if="target.item.refusal"
-          variant="warning"
-        >
-          {{ tt('Set by your administrator: {0}', [target.item.refusal]) }}
-        </UiNotice>
-        <UiNotice
-          v-if="target.item.problem"
-          variant="warning"
-          appearance="plain"
-        >
-          {{ target.item.problem }}
-        </UiNotice>
-        <p
-          v-if="target.item.description || detail.external?.description"
-          class="m-0 text-toned"
-        >
-          {{ target.item.description || detail.external?.description }}
-        </p>
-        <section
-          v-if="target.item.externalId"
-          class="flex flex-col gap-1.5"
-        >
-          <h3 class="m-0 text-[12px] font-normal text-muted">
-            {{ tt('Audits, as the source gives them') }}
-          </h3>
-          <ExtensionsAudits :audits="detail.external?.audits ?? target.item.audits" />
-        </section>
-        <section
-          v-if="discoverContents"
-          class="flex flex-col gap-1.5"
-        >
-          <h3 class="m-0 text-[12px] font-normal text-muted">
-            {{ tt('What it holds') }}
-          </h3>
-          <ExtensionsContents :contents="discoverContents" />
-          <UiNotice
-            v-if="runsPrograms(discoverContents)"
-            variant="warning"
-            appearance="plain"
-          >
-            {{ tt('It can run programs with your rights, once you approve it.') }}
-          </UiNotice>
-        </section>
-        <p
-          v-else-if="target.item.pluginId"
-          class="m-0 text-[12px] text-muted"
-        >
-          {{ tt('Its files aren\'t on this device yet, so what it holds is shown after installing, before anything of it runs.') }}
-        </p>
+          </li>
+        </ul>
+      </ExtensionsSection>
+      <template v-if="target.kind === 'discover'">
         <UiCard
           v-for="o in target.item.options"
           :key="o.label"
@@ -464,45 +372,97 @@ const actions = computed<Action[]>(() => {
             </template>
           </p>
         </UiCard>
-        <ExtensionsFacts :groups="facts" />
-        <section
-          v-if="detail.external?.files.length"
-          class="flex flex-col gap-1"
-        >
-          <h3 class="m-0 text-[12px] font-normal text-muted">
-            {{ tt('Files') }}
-          </h3>
-          <div
-            v-for="f in detail.external.files"
-            :key="f.path"
-            class="flex flex-col gap-0.5"
-          >
-            <span class="break-all text-[12px] text-toned">{{ f.path }}</span>
-            <pre
-              v-if="f.path === 'SKILL.md'"
-              class="m-0 max-h-[280px] overflow-auto border border-default p-2.5 text-[12px] break-words whitespace-pre-wrap text-toned"
-            >{{ f.contents }}</pre>
-          </div>
-        </section>
       </template>
 
-      <!-- A marketplace -->
-      <template v-else>
-        <p
-          v-if="target.market.description"
-          class="m-0 text-toned"
+      <ExtensionsFacts :groups="facts" />
+      <UiNotice
+        v-for="(problem, index) in summary.problems"
+        :key="index"
+        :variant="target.kind === 'plugin' ? 'error' : 'warning'"
+        appearance="plain"
+      >
+        {{ problem }}
+      </UiNotice>
+
+      <template v-if="target.kind === 'connector'">
+        <ExtensionsSection
+          v-if="target.row.providers.length"
+          :title="providedBy(target.row)"
+          data-providers
         >
-          {{ target.market.description }}
-        </p>
-        <UiNotice
-          v-if="target.market.refusal || target.market.problem"
-          variant="warning"
-          appearance="plain"
-        >
-          {{ target.market.refusal || target.market.problem }}
-        </UiNotice>
-        <ExtensionsFacts :groups="facts" />
+          <div
+            v-for="p in target.row.providers"
+            :key="p.server"
+            class="flex items-center gap-2 border-b border-default py-1.5 text-[12px]"
+          >
+            <span class="min-w-0 flex-1 truncate text-toned">{{ p.server }}</span>
+            <UiButton
+              size="xs"
+              @click="emit('open-plugin', p.pluginId)"
+            >
+              {{ tt('Open {0}', [p.pluginName]) }}
+            </UiButton>
+          </div>
+          <p
+            v-if="!entry"
+            class="m-0 text-[12px] text-muted"
+          >
+            {{ tt('It comes with its plugins: approve or turn it off there.') }}
+          </p>
+        </ExtensionsSection>
+        <ExtensionsMcpForm
+          v-if="detail.editing && entry"
+          :entry="entry"
+          :can-manage-org="canManageOrg"
+          @saved="detail.editing = undefined; emit('changed'); closeSheet()"
+          @cancel="detail.editing = undefined"
+        />
+        <ExtensionsMcpServer
+          v-else-if="entry"
+          :entry="entry"
+          :folder="cwd"
+          :inspection="detail.inspection"
+          :inspecting="!!detail.inspecting"
+          @changed="emit('changed'); closeSheet()"
+          @edit="detail.editing = true"
+          @failed="(m: string) => detail.error = m"
+        />
       </template>
+      <template v-else-if="target.kind === 'skill'">
+        <ExtensionsSection
+          v-if="detail.skill?.files.length"
+          :title="tt('Files')"
+          compact
+        >
+          <p class="m-0 break-all text-[12px] text-toned">
+            {{ detail.skill.files.join(', ') }}
+          </p>
+        </ExtensionsSection>
+        <ExtensionsSection
+          v-if="detail.skill?.body"
+          :title="tt('Instructions')"
+          compact
+        >
+          <pre class="m-0 max-h-[320px] overflow-auto border border-default p-2.5 text-[12px] break-words whitespace-pre-wrap text-toned">{{ detail.skill.body }}<template v-if="detail.skill.truncated">…</template></pre>
+        </ExtensionsSection>
+      </template>
+      <ExtensionsSection
+        v-if="target.kind === 'discover' && detail.external?.files.length"
+        :title="tt('Files')"
+        compact
+      >
+        <div
+          v-for="f in detail.external.files"
+          :key="f.path"
+          class="flex flex-col gap-0.5"
+        >
+          <span class="break-all text-[12px] text-toned">{{ f.path }}</span>
+          <pre
+            v-if="f.path === 'SKILL.md'"
+            class="m-0 max-h-[280px] overflow-auto border border-default p-2.5 text-[12px] break-words whitespace-pre-wrap text-toned"
+          >{{ f.contents }}</pre>
+        </div>
+      </ExtensionsSection>
     </div>
 
     <template #actions>
