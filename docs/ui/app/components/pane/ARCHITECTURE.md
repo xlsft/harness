@@ -66,3 +66,7 @@ The Details panel supplies the pull request URL and keeps the status, number and
 ## Terminal screen
 
 View owns the connection. [Emulator](../../../../../packages/ui/app/components/terminal/Emulator.vue) binds its host to [useTerminalScreen](../../../../../packages/ui/app/composables/terminal/useTerminalScreen.ts), which loads xterm and fonts, maps appearance and opens links through the desktop adapter. A fresh attach clears queued replay before rendering. Closing the pane releases input, resize and title subscriptions, the observer and pending animation frame. Only xterm disposal waits for the initial viewport tick. [Renderer tests](../../../../../packages/ui/test/terminalEmulator.test.ts) cover early replay and cleanup.
+
+## Simulator input
+
+[createSimulatorInput](../../../../../packages/ui/app/lib/simulator/input.ts) converts frame coordinates to relative taps and swipes. It groups characters for 150 ms and flushes text before named keys or shortcuts. [useSessionSimulator](../../../../../packages/ui/app/composables/simulator/useSessionSimulator.ts) owns that input buffer alongside the frame stream. Detaching a stream discards unfinished gestures and pending text. The pane binds the image, pointer and key handlers. Home and Lock use the same device owner.

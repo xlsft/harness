@@ -1,4 +1,5 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { createSimulatorInput } from '~/lib/simulator/input'
 import { errorText } from '~/lib/error'
 import type { SessionState } from '~/lib/session/types'
 import { useConnectionStore } from '~/stores/connection.store'
@@ -8,10 +9,9 @@ import type { SimulatorDeviceVM, SimulatorFrameVM, SimulatorInputVM } from '~~/m
 /**
  * Owns device commands and the selected simulator's frame stream for a local session.
  * @param session Session displayed by the pane.
- * @param clearInput Discard keystrokes and unfinished gestures when their stream ends.
  * @returns Device selection, current frame and commands scoped to this connection.
  */
-export function useSessionSimulator(session: () => SessionState, clearInput: () => void) {
+export function useSessionSimulator(session: () => SessionState) {
   const simulator = useSimulatorStore()
   const connection = useConnectionStore()
   const devices = shallowRef<SimulatorDeviceVM[]>([])
@@ -74,7 +74,7 @@ export function useSessionSimulator(session: () => SessionState, clearInput: () 
       if (!stream) return
       stream.controller.abort()
       stream = undefined
-      clearInput()
+      input.reset()
       methods.release(frame.value)
       frame.value = undefined
     },
@@ -103,6 +103,8 @@ export function useSessionSimulator(session: () => SessionState, clearInput: () 
     }
   }
 
+  const img = shallowRef<HTMLImageElement | null>(null)
+  const input = createSimulatorInput(() => frame.value && img.value, methods.send)
   const available = computed<boolean>(() => !!connection.version && !session().meta.remote && simulator.available)
   const pending = computed<boolean>(() => !!state.value.busy || !!state.value.loading)
   const booted = computed<boolean>(() => devices.value.find(device => device.udid === udid.value)?.state === 'Booted')
@@ -120,6 +122,6 @@ export function useSessionSimulator(session: () => SessionState, clearInput: () 
 
   return {
     available, pending, booted, state, devices, udid, frame,
-    refresh: () => methods.updateDevices(), power: methods.updateDevices, send: methods.send
+    refresh: () => methods.updateDevices(), power: methods.updateDevices, input, img
   }
 }
