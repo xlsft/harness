@@ -72,21 +72,15 @@ watch(() => state.value.open, (open) => {
         :aria-label="ariaLabel"
         class="w-(--reka-popover-trigger-width) min-w-[220px] overflow-hidden border border-accented bg-hover text-[12.5px]"
       >
-        <label
+        <UiInput
           v-if="options.length >= SELECT_FILTER_THRESHOLD"
-          class="flex h-8 items-center gap-2 border-b border-default px-2.5 text-muted"
-        >
-          <UiIcon
-            name="search"
-            :size="13"
-          />
-          <input
-            v-model="state.query"
-            :placeholder="tt('Filter')"
-            :aria-label="tt('Filter options')"
-            class="min-w-0 flex-1 bg-transparent text-strong outline-none placeholder:text-muted"
-          >
-        </label>
+          v-model="state.query"
+          icon="search"
+          variant="menu"
+          size="regular"
+          :placeholder="tt('Filter')"
+          :aria-label="tt('Filter options')"
+        />
         <div class="max-h-[280px] overflow-y-auto py-1">
           <template
             v-for="g in groups"

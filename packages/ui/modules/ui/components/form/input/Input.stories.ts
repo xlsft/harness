@@ -41,3 +41,9 @@ export const Disabled: Story = {
     template: '<UiInput model-value="Workspace" aria-label="Name" disabled />'
   })
 }
+
+/** Search within a menu without drawing a second outer border. */
+export const MenuFilter: Story = {
+  ...Search,
+  args: { ...Search.args, variant: 'menu', size: 'regular' }
+}

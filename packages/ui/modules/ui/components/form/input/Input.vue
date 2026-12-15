@@ -9,7 +9,7 @@ const props = withDefaults(defineProps<{
   icon?: IconName
   type?: 'text' | 'search' | 'url' | 'email' | 'password' | 'date' | 'time' | 'datetime-local'
   size?: 'sm' | 'regular' | 'md'
-  variant?: 'outline' | 'plain'
+  variant?: 'outline' | 'plain' | 'menu'
 }>(), {
   type: 'text',
   size: 'sm',
@@ -35,6 +35,7 @@ defineExpose({ focus })
     class="inline-flex max-w-full items-center gap-2 text-muted has-disabled:opacity-50"
     :class="[
       sizes[size],
+      variant === 'menu' && 'w-full border-b border-default px-2.5 focus-within:border-accent',
       variant === 'outline' && 'border border-line focus-within:border-accent',
       variant === 'outline' && (size === 'md' ? 'px-3' : 'px-2'),
       variant === 'plain' && 'focus-within:ring-1 focus-within:ring-accent',

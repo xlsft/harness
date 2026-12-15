@@ -2,6 +2,7 @@
 import { mount } from '@vue/test-utils'
 import { computed, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import UiInput from '../input/Input.vue'
 import UiSelect from './Select.vue'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -15,6 +16,7 @@ it('clears a dismissed search before reopening the select', async () => {
     },
     global: {
       mocks: { tt },
+      components: { UiInput },
       stubs: {
         UiIcon: true,
         UPopover: {
