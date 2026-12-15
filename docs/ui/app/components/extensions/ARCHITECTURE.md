@@ -15,3 +15,9 @@
 Add a new read through the [extensions store](../../../../../packages/ui/app/stores/extensions.store.ts). Apply the watcher's active check to success, failure and cleanup so a previous selection cannot clear a newer loading indicator. Derive display metadata in [useExtensionFacts](../../../../../packages/ui/app/composables/extensions/useExtensionFacts.ts).
 
 Run `pnpm exec vitest run test/extensions.detail.test.ts test/extensions.store.test.ts` from the UI package.
+
+## Commands shared by two views
+
+[YoursPlugins](../../../../../packages/ui/app/components/extensions/YoursPlugins.vue) and [Detail](../../../../../packages/ui/app/components/extensions/Detail.vue) bind [usePluginActions](../../../../../packages/ui/app/composables/extensions/usePluginActions.ts) to their working directory and action runner. The runner owns pending state, feedback and catalog invalidation. Approval sends the selected content hash. Revocation clears it.
+
+After a change in the sheet the action refreshes the plugin pane, reads the list again and selects the matching ID if it still exists. Removal closes the sheet through the supplied callback. A catalog action needs no sheet instance. Exercise both callers in `test/extensions.detail.test.ts`.
