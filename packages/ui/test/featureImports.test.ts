@@ -24,3 +24,16 @@ it.each([
 it('allows local views and shared domain contracts', () => {
   expect(lint('import Output from "./Output.vue"; import { task } from "~/lib/session/types"')).toEqual([])
 })
+
+it.each([
+  'import { openExternal } from "~~/modules/platform/desktop"',
+  'export { isIde } from "@@/modules/platform/ide"',
+  'export * from "../../../modules/platform/web"',
+  'import("~/../modules/platform/download")'
+])('keeps host access behind a feature action in %s', (source) => {
+  expect(lint(source).map(issue => issue.messageId)).toEqual(['platform'])
+})
+
+it('allows platform composables and similarly named external packages', () => {
+  expect(lint('import { useCopyText } from "~/composables/platform/useCopyText"; import "@vendor/modules/platform"')).toEqual([])
+})
