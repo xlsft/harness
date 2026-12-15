@@ -127,7 +127,8 @@ const watched = computed(() => state.value?.apps.map(a => a.name).join(', ') ?? 
       />
       <span class="text-strong">{{ tt('Record a demo') }}</span>
       <span class="flex-1" />
-      <PaneButton
+      <UiIconButton
+        :size="30"
         icon="close"
         :label="tt('Cancel')"
         @click="picker.close(id)"

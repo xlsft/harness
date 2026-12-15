@@ -83,7 +83,8 @@ function clearFinished() {
     <div class="flex h-[44px] shrink-0 items-center gap-[2px] border-b border-line pr-1.5 pl-3.5">
       <span class="font-display text-[13px] text-strong">{{ tt('Background tasks') }}</span>
       <span class="flex-1" />
-      <PaneButton
+      <UiIconButton
+        :size="30"
         icon="trash"
         :label="tt('Clear finished')"
         @click="clearFinished"
@@ -93,7 +94,8 @@ function clearFinished() {
         :pane="pane"
         :session-id="session.meta.id"
       />
-      <PaneButton
+      <UiIconButton
+        :size="30"
         icon="close"
         :label="tt('Close')"
         @click="closePane('tasks')"

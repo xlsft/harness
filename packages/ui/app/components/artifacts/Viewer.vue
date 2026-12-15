@@ -149,7 +149,8 @@ const remove = () => act(async () => {
     class="flex h-full min-h-0 flex-col bg-default"
   >
     <div class="flex min-h-[44px] shrink-0 flex-wrap items-center gap-2 border-b border-line px-3.5 py-1.5">
-      <PaneButton
+      <UiIconButton
+        :size="30"
         icon="arrow-left"
         :label="tt('Back')"
         @click="emit('close')"

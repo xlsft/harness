@@ -203,7 +203,8 @@ async function copy(text: string) {
       </div>
       <span class="flex-1" />
       <div class="flex items-center gap-[2px]">
-        <PaneButton
+        <UiIconButton
+          :size="30"
           icon="more"
           :label="tt('Terminal settings')"
           white
@@ -216,7 +217,8 @@ async function copy(text: string) {
           :pane="pane"
           :session-id="session.meta.id"
         />
-        <PaneButton
+        <UiIconButton
+          :size="30"
           icon="close"
           :label="tt('Close terminal pane')"
           @click="closePane('terminal')"

@@ -250,20 +250,23 @@ const remoteText = computed(() => {
       </div>
       <span class="flex-1" />
       <div class="flex items-center gap-[2px]">
-        <PaneButton
+        <UiIconButton
+          :size="30"
           icon="refresh"
           :label="tt('Refresh')"
           :disabled="remote"
           @click="refresh()"
         />
-        <PaneButton
+        <UiIconButton
+          :size="30"
           icon="list"
           :label="tt('Toggle file tree')"
           :pressed="settings.tree"
           :aria-pressed="settings.tree"
           @click="settings.tree = !settings.tree"
         />
-        <PaneButton
+        <UiIconButton
+          :size="30"
           icon="more"
           :label="tt('Files settings')"
           white
@@ -276,7 +279,8 @@ const remoteText = computed(() => {
           :pane="pane"
           :session-id="session.meta.id"
         />
-        <PaneButton
+        <UiIconButton
+          :size="30"
           icon="close"
           :label="tt('Close files')"
           @click="closePane('files')"

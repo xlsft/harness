@@ -34,7 +34,8 @@ onBeforeUnmount(() => window.removeEventListener('message', onMessage))
   >
     <div class="flex h-[44px] shrink-0 items-center gap-[2px] border-b border-line pr-1.5 pl-3.5">
       <span class="min-w-0 flex-1 truncate font-display text-[13px] text-strong">{{ visual?.title ?? tt('Visual') }}</span>
-      <PaneButton
+      <UiIconButton
+        :size="30"
         icon="reload"
         :label="tt('Replay')"
         @click="nonce = newUuid()"
@@ -44,7 +45,8 @@ onBeforeUnmount(() => window.removeEventListener('message', onMessage))
         :pane="pane"
         :session-id="session.meta.id"
       />
-      <PaneButton
+      <UiIconButton
+        :size="30"
         icon="close"
         :label="tt('Close')"
         @click="closePane('visual')"

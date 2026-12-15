@@ -392,7 +392,8 @@ async function copyUrl() {
       </div>
       <span class="flex-1" />
       <div class="flex items-center gap-[2px]">
-        <PaneButton
+        <UiIconButton
+          :size="30"
           icon="more"
           :label="tt('Browser settings')"
           white
@@ -405,7 +406,8 @@ async function copyUrl() {
           :pane="pane"
           :session-id="session.meta.id"
         />
-        <PaneButton
+        <UiIconButton
+          :size="30"
           icon="close"
           :label="tt('Close browser')"
           @click="closePane('browser')"
@@ -414,19 +416,22 @@ async function copyUrl() {
     </div>
 
     <div class="flex h-[44px] shrink-0 items-center gap-1 border-b border-line px-2">
-      <PaneButton
+      <UiIconButton
+        :size="30"
         icon="arrow-left"
         :label="tt('Back')"
         :disabled="!tab?.canGoBack"
         @click="conn?.back()"
       />
-      <PaneButton
+      <UiIconButton
+        :size="30"
         icon="arrow-right"
         :label="tt('Forward')"
         :disabled="!tab?.canGoForward"
         @click="conn?.forward()"
       />
-      <PaneButton
+      <UiIconButton
+        :size="30"
         :icon="tab?.loading ? 'close' : 'reload'"
         :label="tab?.loading ? tt('Stop') : tt('Reload')"
         :disabled="!state"
@@ -453,14 +458,16 @@ async function copyUrl() {
           @keydown.enter="go"
         >
       </label>
-      <PaneButton
+      <UiIconButton
+        :size="30"
         icon="play"
         :label="recording ? tt('Stop recording') : tt('Record as GIF')"
         :pressed="recording"
         :disabled="!state"
         @click="toggleRecording"
       />
-      <PaneButton
+      <UiIconButton
+        :size="30"
         icon="phone"
         :label="tt('Viewport')"
         :pressed="viewportBar"

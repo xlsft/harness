@@ -193,7 +193,8 @@ watch(() => chat.value?.messages.map(m => m.text.length).join(), () => {
           :pane="pane"
           :session-id="session.meta.id"
         />
-        <PaneButton
+        <UiIconButton
+          :size="30"
           icon="close"
           :label="tt('Close side chat')"
           @click="closePane('sidechat')"

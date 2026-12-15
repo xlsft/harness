@@ -177,7 +177,8 @@ onBeforeUnmount(() => clearTimeout(flushTimer))
   >
     <div class="flex h-[44px] shrink-0 items-center gap-[2px] border-b border-line pr-1.5 pl-3.5">
       <span class="min-w-0 flex-1 truncate font-display text-[13px] text-strong">{{ tt('iOS Simulator') }}</span>
-      <PaneButton
+      <UiIconButton
+        :size="30"
         icon="reload"
         :label="tt('Refresh')"
         :disabled="loading || remote"
@@ -188,7 +189,8 @@ onBeforeUnmount(() => clearTimeout(flushTimer))
         :pane="pane"
         :session-id="session.meta.id"
       />
-      <PaneButton
+      <UiIconButton
+        :size="30"
         icon="close"
         :label="tt('Close')"
         @click="closePane('simulator')"
@@ -212,12 +214,14 @@ onBeforeUnmount(() => clearTimeout(flushTimer))
         {{ busy ? tt('Booting…') : tt('Boot') }}
       </UiButton>
       <template v-else>
-        <PaneButton
+        <UiIconButton
+          :size="30"
           icon="dot"
           :label="tt('Home')"
           @click="send({ kind: 'button', button: 'home' })"
         />
-        <PaneButton
+        <UiIconButton
+          :size="30"
           icon="lock"
           :label="tt('Lock')"
           @click="send({ kind: 'button', button: 'lock' })"

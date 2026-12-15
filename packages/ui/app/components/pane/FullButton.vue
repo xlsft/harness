@@ -6,8 +6,9 @@ const { isFull, enter } = usePaneFullscreen()
 </script>
 
 <template>
-  <PaneButton
+  <UiIconButton
     v-if="!isFull(sessionId, pane)"
+    :size="30"
     icon="full"
     :label="tt('Open full screen')"
     @click="enter(sessionId, pane)"

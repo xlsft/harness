@@ -195,7 +195,8 @@ async function allowNetwork() {
           class="ml-2 text-[11.5px] text-muted"
         >{{ doc.pluginName }}</span>
       </span>
-      <PaneButton
+      <UiIconButton
+        :size="30"
         icon="reload"
         :label="tt('Reload')"
         @click="load"
@@ -205,7 +206,8 @@ async function allowNetwork() {
         :pane="pane"
         :session-id="session.meta.id"
       />
-      <PaneButton
+      <UiIconButton
+        :size="30"
         icon="close"
         :label="tt('Close')"
         @click="closePane('plugin')"

@@ -61,8 +61,9 @@ async function save() {
   >
     <div class="flex h-[44px] shrink-0 items-center gap-[2px] border-b border-line pr-1.5 pl-3.5">
       <span class="min-w-0 flex-1 truncate font-display text-[13px] text-strong">{{ file?.name ?? tt('File') }}</span>
-      <PaneButton
+      <UiIconButton
         v-if="file"
+        :size="30"
         icon="download"
         :label="tt('Download')"
         @click="save"
@@ -72,7 +73,8 @@ async function save() {
         :pane="pane"
         :session-id="session.meta.id"
       />
-      <PaneButton
+      <UiIconButton
+        :size="30"
         icon="close"
         :label="tt('Close')"
         @click="closePane('sentfile')"
