@@ -23,3 +23,7 @@ Run `pnpm exec vitest run test/sessionOptions.test.ts test/sessionCreateMenus.te
 [The session page](../../../../../packages/ui/app/pages/index.vue) places [session controls](../../../../../packages/ui/app/components/session/Header.vue) in the [page header](../../../../../packages/ui/app/components/page/Header.vue). The page header owns the drag region and sidebar buttons. The session content supplies the active title, pane shortcuts and tools menu. Other pages can retain the plain header without loading session controls.
 
 [useSidebarControls](../../../../../packages/ui/app/composables/navigation/useSidebarControls.ts) binds the header to the sidebar's shared column and overlay state. On a narrow browser screen, Sessions opens the overlay. Desktop reserves room for window controls when the sidebar collapses. Exercise both layouts in `test/sidebarHeader.test.ts` and the slotted controls in `test/composerTools.test.ts`.
+
+## Remote prompt fields
+
+[Move](../../../../../packages/ui/app/components/session/Move.vue) and [RemoteStart](../../../../../packages/ui/app/components/session/create/RemoteStart.vue) bind their prompt to the plain [multiline control](../../../modules/ui/ARCHITECTURE.md). Each owner still decides when to send and which session or destination receives the text. Verify prompt submission in `test/remoteStart.test.ts`.
