@@ -1,4 +1,13 @@
-/** Commands that the workspace makes available to a panel. */
-export type { PanelControls } from './components/layout/panel/Panel.vue'
-/** A selectable value, its display name and optional grouping information. */
-export type { UiSelectOption } from './components/form/select/Select.vue'
+/** Only the host decides which workspace commands the current panel supports. */
+export interface PanelControls {
+  close: () => void
+  expand?: () => void
+}
+
+/** A string value with a visible label and optional hint or category. */
+export interface UiSelectOption {
+  value: string
+  label: string
+  hint?: string
+  group?: string
+}

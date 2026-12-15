@@ -1,11 +1,7 @@
 <script setup lang="ts">
-/** A string value with a visible label and optional hint or category. */
-export interface UiSelectOption {
-  value: string
-  label: string
-  hint?: string
-  group?: string
-}
+import type { UiSelectOption } from '../../../types'
+
+export type { UiSelectOption } from '../../../types'
 
 const props = defineProps<{
   options: UiSelectOption[]

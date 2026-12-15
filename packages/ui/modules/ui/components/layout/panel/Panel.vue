@@ -1,9 +1,7 @@
 <script setup lang="ts">
-/** Only the host decides which workspace commands the current panel supports. */
-export interface PanelControls {
-  close: () => void
-  expand?: () => void
-}
+import type { PanelControls } from '../../../types'
+
+export type { PanelControls } from '../../../types'
 
 defineProps<{
   label: string
