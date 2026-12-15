@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { activityIcons } from '~/lib/panes/activity'
 import { sessionActivity } from '~/lib/session/activity'
 import { ref, watch } from 'vue'
-import type { IconName } from '~~/modules/ui/utils/icons'
 import type { PanelControls } from '~~/modules/ui/types'
 // Background tasks pane (docs/design/ui/TasksPane.dc.html), on real session data: running tasks are
 // cards (the first one open, each toggles with its chevron), finished runs are rows with ✓ / ✕.
@@ -28,15 +28,6 @@ const methods = {
     for (const workflow of workflows.value) {
       if (workflow.state !== 'running') clearedWorkflows.value.add(workflow.id)
     }
-  },
-  resolveIcon(work: TaskVM | WorkflowVM): IconName {
-    if (work.state === 'running') return 'loading'
-    return work.state === 'done' || work.state === 'finished' ? 'check' : 'x'
-  },
-  resolveColor(work: TaskVM | WorkflowVM) {
-    if (work.state === 'running') return 'text-accent'
-    if (work.state === 'done' || work.state === 'finished') return 'text-ok'
-    return work.state === 'failed' ? 'text-bad' : 'text-muted'
   },
   // A run's agents by phase: its phases in order, then agents named no phase.
   resolvePhaseGroups(w: WorkflowVM) {
@@ -113,10 +104,8 @@ watch(() => props.session.meta.id, () => clearedWorkflows.value.clear())
       >
         <div class="flex h-[38px] items-center gap-[9px] pr-2 pl-2.5 text-[12.5px]">
           <UiIcon
-            :name="methods.resolveIcon(w)"
+            v-bind="activityIcons.work[w.state]"
             :size="13"
-            :spin="w.state === 'running'"
-            :class="methods.resolveColor(w)"
           />
           <span class="min-w-0 flex-1 truncate text-strong">{{ w.name }}</span>
           <span class="text-[11.5px] whitespace-nowrap text-muted">{{ methods.resolveWorkflowLine(w) }}</span>
@@ -162,10 +151,8 @@ watch(() => props.session.meta.id, () => clearedWorkflows.value.clear())
     </template>
     <template #summary="{ item: t, running }">
       <UiIcon
-        :name="methods.resolveIcon(t)"
+        v-bind="activityIcons.work[t.state]"
         :size="13"
-        :spin="running"
-        :class="methods.resolveColor(t)"
       />
       <span
         class="min-w-0 flex-1 truncate"

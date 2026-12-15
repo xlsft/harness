@@ -6,6 +6,7 @@ import TasksPane from '~/components/tasks/Pane.vue'
 import AgentsPane from '~/components/agents/Pane.vue'
 import { createSessionState } from '~/lib/session/reducer'
 import UiActivityPanel from '~~/modules/ui/components/data/activity-panel/ActivityPanel.vue'
+import UiIcon from '~~/modules/ui/components/element/icon/Icon.vue'
 import UiEmpty from '~~/modules/ui/components/feedback/empty/Empty.vue'
 
 vi.mock('~/composables/panes/usePanes', () => ({ usePanes: () => ({ openPane: vi.fn() }) }))
@@ -13,12 +14,11 @@ vi.mock('~/composables/panes/usePanes', () => ({ usePanes: () => ({ openPane: vi
 const store = { stopSubagent: vi.fn(), stopTask: vi.fn(), stopWorkflow: vi.fn() }
 const global = {
   mocks: { tt: (label: string) => label, formatDuration: String },
-  components: { UiEmpty, UiActivityPanel },
+  components: { UiEmpty, UiActivityPanel, UiIcon },
   stubs: {
     UiPanel: { template: '<div><slot name="actions" /><slot /></div>' },
     UiIconButton: { props: ['label'], template: '<button :aria-label="label" />' },
     AgentsHistory: { props: ['agent'], template: '<section>{{ agent.name }}</section>' },
-    UiIcon: true,
     UiButton: true
   }
 }
@@ -119,4 +119,20 @@ it('skips missing activity records and shows the first local port in the task su
   expect(wrapper.text()).toContain('· :3000')
   expect(wrapper.text()).toContain('Running 1')
   expect(wrapper.text()).toContain('Finished 1')
+})
+
+it('distinguishes active work from queued agents and keeps stopped work muted', () => {
+  const work = tasks('work')
+  work.tasks.two!.state = 'stopped'
+  const pane = mount(TasksPane, { global, props: { session: work } })
+  expect(pane.findAll('svg.text-accent .h-spin')).toHaveLength(1)
+  expect(pane.find('svg.text-ok').exists()).toBe(true)
+  const stopped = pane.findAllComponents(UiIcon).find(icon => icon.props('name') === 'x')
+  expect(stopped?.classes()).toContain('text-muted')
+  const session = agents('agents', false)
+  session.subagents.second!.state = 'stopped'
+  const agentPane = mount(AgentsPane, { global, props: { session } })
+  expect(agentPane.find('svg.text-accent').exists()).toBe(true)
+  expect(agentPane.find('.h-spin').exists()).toBe(false)
+  expect(agentPane.find('svg.text-bad').exists()).toBe(true)
 })

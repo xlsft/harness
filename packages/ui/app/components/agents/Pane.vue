@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { activityIcons } from '~/lib/panes/activity'
 import { sessionActivity } from '~/lib/session/activity'
 import type { PanelControls } from '~~/modules/ui/types'
 // Agents pane (docs/design/ui/AgentsPane.dc.html): the session's subagents, from the client's SubagentUpdated events.
@@ -17,17 +18,6 @@ const STEP: Record<SubagentStep['status'], { icon: IconName, color: string, fg: 
   running: { icon: 'loading', color: 'text-accent', fg: 'text-strong' },
   waiting: { icon: 'dot', color: 'text-line-strong', fg: 'text-muted' },
   failed: { icon: 'x', color: 'text-bad', fg: 'text-toned' }
-}
-
-const methods = {
-  resolveIcon(agent: SubagentVM, running: boolean): IconName {
-    if (running) return 'ai'
-    return agent.state === 'finished' ? 'check' : 'x'
-  },
-  resolveColor(agent: SubagentVM, running: boolean) {
-    if (running) return 'text-accent'
-    return agent.state === 'finished' ? 'text-ok' : 'text-bad'
-  }
 }
 
 const agents = computed<SubagentVM[]>(() => sessionActivity.resolveAgents(props.session))
@@ -54,9 +44,8 @@ const canStop = computed<boolean>(() => !props.session.meta.remote || !!props.se
   >
     <template #summary="{ item: a, running }">
       <UiIcon
-        :name="methods.resolveIcon(a, running)"
+        v-bind="activityIcons.agent[a.state]"
         :size="13"
-        :class="methods.resolveColor(a, running)"
       />
       <span
         class="min-w-0 truncate"
