@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Yours > Connectors: one table of every server, with who manages it as a badge. The client has folded what plugins share into one row.
 // Reading this list connects to nothing: "connects in sessions" says so.
-import type { RowMenuItem } from '~/components/page/RowMenu.vue'
+import type { RowMenuItem } from '~/lib/menu'
 import type { ExtensionConnector } from '~/lib/extensions/types'
 import { connectorStatus, providedBy, TONE_CLASS } from '~/lib/extensions/view'
 

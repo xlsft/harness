@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Yours > Skills: rows under their sources. A skill's switch follows the user across machines; one stored from search also waits for this
 // device's approval, which is in its detail.
-import type { RowMenuItem } from '~/components/page/RowMenu.vue'
+import type { RowMenuItem } from '~/lib/menu'
 import { isDesktop, revealInFolder } from '~~/modules/platform/desktop'
 import type { ExtensionSkill, ExtensionSkillGroup } from '~/lib/extensions/types'
 import { auditSummary, shortDate, skillTags, type StatusView } from '~/lib/extensions/view'

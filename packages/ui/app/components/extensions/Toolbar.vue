@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The pinned row: type tabs, Yours or Discover, search, filter, sort and Add.
-import type { RowMenuItem } from '~/components/page/RowMenu.vue'
+import type { RowMenuItem } from '~/lib/menu'
 import type { ExtensionType, ExtensionView } from '~/lib/extensions/types'
 
 export interface FilterMenu {

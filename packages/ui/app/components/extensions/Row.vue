@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One row of Yours: icon, name with tag badges, source and description on one line, a date and a "..." menu. Opening it opens the detail.
-import type { RowMenuItem } from '~/components/page/RowMenu.vue'
+import type { RowMenuItem } from '~/lib/menu'
 import { compactTags, TONE_CLASS, type StatusView } from '~/lib/extensions/view'
 import type { IconName } from '~~/modules/ui/utils/icons'
 

@@ -6,7 +6,7 @@ import { useConnectionStore } from '~/stores/connection.store'
 import type { SessionState, ToolItem } from '~/lib/session/types'
 import { isDesktop, openExternal, pickFolder, revealInFolder } from '~~/modules/platform/desktop'
 import { sessionWebUrl, type FolderInfo } from '~/lib/environment/types'
-import type { RowMenuItem } from '~/components/page/RowMenu.vue'
+import type { RowMenuItem } from '~/lib/menu'
 import type { RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
 
 const props = defineProps<{ session: SessionState }>()

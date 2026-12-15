@@ -1,11 +1,7 @@
 <script setup lang="ts">
 // A row (or button) that opens a small menu of actions under it: the folder, branch and relay menus of session
 // details. Items run on click and close the menu; `null` items are separators; failures show a toast.
-export interface RowMenuItem {
-  label: string
-  run: () => unknown
-  disabled?: boolean
-}
+import type { RowMenuItem } from '~/lib/menu'
 
 const props = defineProps<{ items: (RowMenuItem | null)[], label: string, align?: 'start' | 'end' }>()
 const open = ref(false)
