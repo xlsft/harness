@@ -60,4 +60,8 @@ The [provider store](../../../../../../packages/ui/app/stores/providers.store.ts
 
 A completed price change refreshes the list and closes only the editor instance associated with that request. Switching models or reopening an editor while a save is pending preserves the new draft.
 
+## Model tuning
+
 [Tuning](../../../../../../packages/ui/app/components/settings/models/Tuning.vue) renders speed, cache and advisor from one field list. The [preference coordinator](../../../../../../packages/ui/app/composables/settings/usePreferenceFields.ts) owns the complete modelTuning update, lock and rollback.
+
+A failed initial preference read keeps the section title and error visible. Try again reads the active connection’s preferences through the same coordinator. Controls appear only after a successful read. A rejected update restores the previous values and leaves the controls available for editing. The [tuning tests](../../../../../../packages/ui/test/settings/session.test.ts) verify both paths and that retrying a read sends no update.

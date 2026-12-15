@@ -9,7 +9,7 @@ type PreferenceField = ScalarField | 'sandbox' | 'modelTuning'
 
 /**
  * @param initial Values displayed while a section waits for the shared preference read.
- * @returns Editable fields (replace nested values as a whole), independent pending flags and a notice per settings group.
+ * @returns Editable fields (replace nested values as a whole), independent pending flags, group errors and a retry for failed reads.
  */
 export function usePreferenceFields<K extends PreferenceField>(initial: Pick<UserPreferences, K>) {
   const preferences = usePreferencesStore()
@@ -26,7 +26,7 @@ export function usePreferenceFields<K extends PreferenceField>(initial: Pick<Use
     active = false
   })
 
-  watch(() => connection.version, async (version) => {
+  async function load(version: number) {
     loaded.value = false
     failure.value = ''
     policy.value = undefined
@@ -43,7 +43,13 @@ export function usePreferenceFields<K extends PreferenceField>(initial: Pick<Use
     } catch (cause) {
       if (active && connection.version === version) failure.value = errorText(cause)
     }
-  }, { immediate: true })
+  }
+
+  watch(() => connection.version, load, { immediate: true })
+
+  function retry() {
+    if (failure.value) return load(connection.version)
+  }
 
   async function save<Field extends K>(key: Field, value: UserPreferences[Field], group = 0) {
     const version = connection.version
@@ -65,5 +71,5 @@ export function usePreferenceFields<K extends PreferenceField>(initial: Pick<Use
     }
   }
 
-  return { form, loaded, pending, save, policy, error, errors, failure }
+  return { form, loaded, pending, save, retry, policy, error, errors, failure }
 }

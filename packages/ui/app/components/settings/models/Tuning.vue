@@ -10,7 +10,7 @@ import type { ModelTuningPreferences } from '~~/modules/rpc/runtime/types'
 const props = defineProps<{ providers: ProviderView[] }>()
 const store = useSessionStore()
 
-const { form, loaded, pending, save, error } = usePreferenceFields({
+const { form, loaded, pending, save, retry, error } = usePreferenceFields({
   modelTuning: { speedTier: '', cacheTtl: '', advisorModel: '' }
 })
 
@@ -43,14 +43,17 @@ function update(key: keyof ModelTuningPreferences, value: string) {
 
 <template>
   <section
-    v-if="loaded"
+    v-if="loaded || error"
     class="flex flex-col gap-3"
     :aria-label="tt('How requests run')"
   >
     <h3 class="text-[12.5px] font-medium text-strong">
       {{ tt('How requests run') }}
     </h3>
-    <div class="grid gap-3 sm:grid-cols-3">
+    <div
+      v-if="loaded"
+      class="grid gap-3 sm:grid-cols-3"
+    >
       <label
         v-for="field in fields"
         :key="field.key"
@@ -66,15 +69,26 @@ function update(key: keyof ModelTuningPreferences, value: string) {
         />
       </label>
     </div>
-    <p class="text-[11.5px] text-muted">
+    <p
+      v-if="loaded"
+      class="text-[11.5px] text-muted"
+    >
       {{ tt('New sessions use these. Speed and cache apply only where the model has them. The advisor is a second model the agent can consult: it reads the conversation and costs what that model costs.') }}
     </p>
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="text-[11.5px] text-bad"
+      variant="error"
+      appearance="outline"
     >
       {{ error }}
-    </p>
+      <template
+        v-if="!loaded"
+        #actions
+      >
+        <UiButton @click="retry">
+          {{ tt('Try again') }}
+        </UiButton>
+      </template>
+    </UiNotice>
   </section>
 </template>

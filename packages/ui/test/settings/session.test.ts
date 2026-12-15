@@ -12,6 +12,8 @@ import { usePreferencesStore } from '~/stores/preferences.store'
 import { useSessionStore } from '~/stores/session.store'
 import { tt } from '~~/modules/locales/runtime'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import UiButton from '../../modules/ui/components/element/button/Button.vue'
+import UiNotice from '../../modules/ui/components/feedback/notice/Notice.vue'
 import UiSettingsRow from '../../modules/ui/components/layout/settings-row/SettingsRow.vue'
 import UiSettingsSection from '../../modules/ui/components/layout/settings-section/SettingsSection.vue'
 import UiSettingsToggle from '../../modules/ui/components/layout/settings-toggle/SettingsToggle.vue'
@@ -123,18 +125,39 @@ it('retires sandbox restrictions from the previous machine after reconnecting', 
   expect(control.element.disabled).toBe(false)
 })
 
+function mountTuning() {
+  return mount(Tuning, {
+    props: { providers: [] },
+    global: {
+      mocks: { tt },
+      components: { UiNotice, UiButton },
+      stubs: { UiIconButton: true, UiSelect: { props: ['modelValue'], template: '<button @click="$emit(\'update:modelValue\', \'1h\')">{{ modelValue }}</button>' } }
+    }
+  })
+}
+
+it('shows a failed initial tuning read and retries before offering editable fields', async () => {
+  const preferences = usePreferencesStore()
+  const read = vi.spyOn(preferences, 'read').mockRejectedValueOnce(new Error('[unavailable] Try later'))
+  const write = vi.spyOn(preferences, 'update')
+  wrapper = mountTuning()
+  await flushPromises()
+  expect(wrapper.get('[role="alert"]').text()).toContain('Try later')
+  expect(wrapper.find('[aria-label="Speed tier"]').exists()).toBe(false)
+  await wrapper.get('[role="alert"] button').trigger('click')
+  await flushPromises()
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(write).not.toHaveBeenCalled()
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  expect(wrapper.find('[aria-label="Speed tier"]').exists()).toBe(true)
+})
+
 it('sends tuning as one preference and locks the other choices until rollback', async () => {
   const preferences = usePreferencesStore()
   const { modelTuning } = await preferences.read()
   const deferred = Promise.withResolvers<never>()
   const update = vi.spyOn(preferences, 'update').mockReturnValueOnce(deferred.promise)
-  wrapper = mount(Tuning, {
-    props: { providers: [] },
-    global: {
-      mocks: { tt },
-      stubs: { UiSelect: { props: ['modelValue'], template: '<button @click="$emit(\'update:modelValue\', \'1h\')">{{ modelValue }}</button>' } }
-    }
-  })
+  wrapper = mountTuning()
   await flushPromises()
   const ttl = wrapper.get('[aria-label="Prompt cache lifetime"]')
   await ttl.trigger('click')
@@ -144,4 +167,5 @@ it('sends tuning as one preference and locks the other choices until rollback', 
   await flushPromises()
   expect(ttl.text()).toBe(modelTuning.cacheTtl)
   expect(wrapper.get('[role="alert"]').text()).toBe('Unsupported')
+  expect(wrapper.find('[role="alert"] button').exists()).toBe(false)
 })
