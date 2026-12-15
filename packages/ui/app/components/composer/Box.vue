@@ -6,7 +6,7 @@
 import { matchSlash } from '~/lib/session/slashCommands'
 import type { ComposerFile, ComposerMode, ComposerPreset, MenuOption } from '~/utils/composer'
 import { isDesktop, pickFolder } from '~~/modules/platform/desktop'
-import { clipboardFiles } from '~/lib/session/attachments'
+import { useComposerAttachments } from '~/composables/composer/useComposerAttachments'
 
 const props = withDefaults(defineProps<{
   commands: MenuOption[]
@@ -32,6 +32,7 @@ const mode = defineModel<ComposerMode>('mode', { default: 'normal' })
 const files = defineModel<ComposerFile[]>('files', { required: true })
 const suggestion = defineModel<string>('suggestion', { default: '' })
 const now = useNow()
+const { dragging, previewing, uploading, rejected, ...attachments } = useComposerAttachments(files, mode, focusEnd, props.preset?.drop)
 
 // The "+" menu: attach files, mention a folder, start a slash command, or a shell command.
 const plusOpen = ref(false)
@@ -69,7 +70,6 @@ async function plus(action: 'files' | 'folder' | 'slash' | 'shell') {
 }
 defineShortcuts({ meta_u: () => previewing.value || plus('files') })
 const focused = ref(!!props.preset?.focused)
-const dragging = ref(props.preset?.drop ?? 0)
 const recording = ref(!!props.preset?.recording)
 const recordStart = ref(Date.now())
 const menuIndex = ref(0)
@@ -81,9 +81,6 @@ const multiline = computed(() => text.value.includes('\n'))
 const hasText = computed(() => text.value.trim().length > 0)
 // A message of files alone goes too; shell and memory are text.
 const hasContent = computed(() => hasText.value || (mode.value === 'normal' && files.value.length > 0))
-const uploading = computed(() => files.value.filter(f => f.progress !== undefined && f.progress < 100).length)
-// A file that cannot go holds the message back rather than leaving it out.
-const rejected = computed(() => files.value.some(f => f.error))
 
 // The token being typed at the cursor decides which menu is open.
 const token = computed(() => {
@@ -243,61 +240,6 @@ function onInput(e: Event) {
   text.value = v
 }
 
-function addFiles(list: ArrayLike<File> | null | undefined) {
-  if (!list) return
-  files.value = [...files.value, ...Array.from(list, composerFile)]
-}
-
-function onPicked(e: Event) {
-  const el = e.target as HTMLInputElement
-  addFiles(el.files)
-  // The same file can be picked again after removing it.
-  el.value = ''
-}
-
-// A paste with files attaches them; everything else stays the field's own paste.
-function onPaste(e: ClipboardEvent) {
-  if (mode.value !== 'normal' || !e.clipboardData) return
-  const pasted = clipboardFiles(e.clipboardData)
-  if (!pasted.length) return
-  e.preventDefault()
-  addFiles(pasted)
-}
-
-// The thumbnails: one object URL per attached file, for as long as it is attached.
-const thumbs = shallowRef(new Map<File, string>())
-watch(files, (now) => {
-  const held = new Set(now.flatMap(f => f.file ? [f.file] : []))
-  const next = new Map<File, string>()
-  for (const [f, url] of thumbs.value) {
-    if (held.has(f)) next.set(f, url)
-    else URL.revokeObjectURL(url)
-  }
-  for (const f of held) {
-    if (!next.has(f)) next.set(f, URL.createObjectURL(f))
-  }
-  thumbs.value = next
-}, { immediate: true })
-onBeforeUnmount(() => thumbs.value.forEach(url => URL.revokeObjectURL(url)))
-
-// The image open over the window; saving its edit replaces the file.
-const previewing = shallowRef<ComposerFile | null>(null)
-function saveEdit(file: File) {
-  const open = previewing.value
-  previewing.value = null
-  if (open) files.value = files.value.map(f => f === open ? composerFile(file) : f)
-  focusEnd()
-}
-function closePreview() {
-  previewing.value = null
-  focusEnd()
-}
-
-function onDrop(e: DragEvent) {
-  dragging.value = 0
-  addFiles(e.dataTransfer?.files)
-}
-
 const wave = [4, 8, 14, 10, 18, 22, 16, 9, 6, 12, 20, 24, 18, 11, 7, 5, 9, 15, 21, 17, 12, 8, 6, 10, 16, 22, 19, 13, 8, 5, 7, 12, 18, 23, 20, 14, 9, 6, 4, 8, 13, 19, 24, 18, 12, 7, 5, 9, 14, 20, 16, 10, 6, 4, 7, 11, 15, 10, 6, 4]
 function mmss(ms: number) {
   const sec = Math.max(0, Math.floor(ms / 1000))
@@ -358,7 +300,7 @@ async function stopRecording(keep: boolean, thenSend = false) {
       v-else-if="dragging"
       class="flex min-h-[88px] flex-col items-center justify-center gap-1.5 border border-dashed border-accent bg-accent/8 text-[12.5px] text-strong"
       @dragleave.prevent="dragging = 0"
-      @drop.prevent="onDrop"
+      @drop.prevent="attachments.drop"
     >
       <UiIcon
         name="upload"
@@ -412,7 +354,7 @@ async function stopRecording(keep: boolean, thenSend = false) {
       v-else
       class="border bg-surface"
       :class="frame"
-      @drop.prevent="onDrop"
+      @drop.prevent="attachments.drop"
     >
       <div
         v-if="files.length"
@@ -422,10 +364,10 @@ async function stopRecording(keep: boolean, thenSend = false) {
           v-for="(f, i) in files"
           :key="i"
           :file="f"
-          :url="f.file ? thumbs.get(f.file) : undefined"
+          :url="attachments.thumbnail(f)"
           :covered="!!previewing"
           @open="previewing = f"
-          @remove="files = files.filter((_, at) => at !== i)"
+          @remove="attachments.remove(i)"
         />
       </div>
       <div
@@ -498,7 +440,7 @@ async function stopRecording(keep: boolean, thenSend = false) {
           type="file"
           multiple
           class="hidden"
-          @change="onPicked"
+          @change="attachments.pick"
         >
         <div class="relative grid max-h-[167px] min-w-0 flex-1 overflow-y-auto">
           <!-- What the field shows when it has quotes: quote lines dimmed with a rule, under the transparent text -->
@@ -544,7 +486,7 @@ async function stopRecording(keep: boolean, thenSend = false) {
             :class="[hasQuotes ? 'text-transparent caret-(--color-strong) selection:bg-accent/40 selection:text-strong' : menu === 'slash' ? 'text-accent' : 'text-strong']"
             @input="onInput"
             @keydown="onKeydown"
-            @paste="onPaste"
+            @paste="attachments.paste"
             @focus="focused = true"
             @blur="focused = false"
           />
@@ -590,7 +532,7 @@ async function stopRecording(keep: boolean, thenSend = false) {
             :label="mode === 'shell' ? tt('Run') : sendLabel"
             variant="primary"
             :class="{ 'enabled:bg-orange! enabled:text-black!': mode === 'shell', 'enabled:bg-pink!': mode === 'memory' }"
-            :disabled="!hasContent || uploading > 0 || rejected || sending"
+            :disabled="!hasContent || uploading || rejected || sending"
             :spin="sending"
             @click="send"
           />
@@ -609,9 +551,9 @@ async function stopRecording(keep: boolean, thenSend = false) {
     <ComposerAttachmentPreview
       v-if="previewing?.file"
       :file="previewing.file"
-      :url="thumbs.get(previewing.file) ?? ''"
-      @close="closePreview"
-      @save="saveEdit"
+      :url="attachments.thumbnail(previewing) ?? ''"
+      @close="attachments.closePreview()"
+      @save="attachments.closePreview"
     />
   </div>
 </template>
