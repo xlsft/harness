@@ -275,6 +275,7 @@ defineShortcuts({ meta_k: () => (open.value = !open.value) })
     :open="open"
     :label="tt('Search')"
     placement="top"
+    initial-focus="first"
     class="max-h-[70vh] w-[min(640px,100%)] overflow-hidden bg-default"
     @dismiss="close"
     @keydown.capture="onKey"

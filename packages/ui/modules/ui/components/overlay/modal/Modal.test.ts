@@ -11,7 +11,7 @@ it('contains keyboard focus and restores the opener on close', async () => {
   opener.focus()
   const wrapper = mount(UiModal, {
     attachTo: document.body,
-    props: { label: 'Tools', open: true },
+    props: { label: 'Tools', open: true, initialFocus: 'first' },
     slots: { default: '<button>First</button><button>Last</button>' },
     global: { stubs: { teleport: true } }
   })
@@ -40,6 +40,7 @@ it('lets nested popovers consume Escape and distinguishes backdrop dismissal', a
   })
   try {
     await flushPromises()
+    expect(document.activeElement).toBe(wrapper.get('[role=dialog]').element)
     const button = wrapper.get('button')
     const popup = document.createElement('div')
     popup.setAttribute('data-reka-popper-content-wrapper', '')

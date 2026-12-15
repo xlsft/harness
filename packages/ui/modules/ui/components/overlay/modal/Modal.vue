@@ -2,17 +2,25 @@
 import { FocusScope } from 'reka-ui'
 
 defineOptions({ inheritAttrs: false })
-defineProps<{
+const props = defineProps<{
   open: boolean
   label: string
   as?: 'form' | 'div'
   placement?: 'center' | 'top' | 'window'
+  initialFocus?: 'dialog' | 'first'
   appear?: boolean
 }>()
 const emit = defineEmits<{
   dismiss: [source: 'backdrop' | 'escape']
   afterLeave: []
 }>()
+
+// Focusing the first action can open its tooltip or preselect a destructive command.
+function focus(event: Event) {
+  if (props.initialFocus === 'first' || !(event.target instanceof HTMLElement)) return
+  event.preventDefault()
+  event.target.focus({ preventScroll: true })
+}
 
 function escape(event: KeyboardEvent) {
   if (event.defaultPrevented || event.isComposing) return
@@ -51,6 +59,7 @@ function escape(event: KeyboardEvent) {
           :aria-label="label"
           class="flex flex-col rounded-panel border border-line-strong"
           v-bind="$attrs"
+          @mount-auto-focus="focus"
           @keydown.esc="escape"
         >
           <slot />
