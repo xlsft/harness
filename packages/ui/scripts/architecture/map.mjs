@@ -330,7 +330,10 @@ function interactions(c) {
     ['Usage · select Everyone', 'Select the 90-day range', 'Usage report', 'Join the account picker read', 'Usage store', 'Fetch one report with account rows', 'Account picker', 'Prefer a later range including empty rows'],
     ['Inbox · load more', 'Request the next page of a group', 'Inbox store', 'Buffer changes during a pending page', 'Live stream', 'Apply changes as they arrive', 'Page completion', 'Replay changes over the received rows'],
     ['Side chat · ask again', 'A final answer releases the composer', 'Question stream', 'Keep one handle for this question', 'Delayed stop response', 'Compare the original and current handle', 'New question', 'Preserve its answer and cancellation'],
-    ['Global search · change servers', 'Search modal keeps the query', 'useSearchResults', 'Retire each previous result group', 'Search store', 'Read files now and debounce other hits', 'Results', 'Bind files to the selected local session']
+    ['Global search · change servers', 'Search modal keeps the query', 'useSearchResults', 'Retire each previous result group', 'Search store', 'Read files now and debounce other hits', 'Results', 'Bind files to the selected local session'],
+    ['Knowledge · import a file', 'Select text for a new document', 'useKnowledgeEditor', 'Bind the read to the current draft', 'Local file', 'Decode the last selection as UTF-8', 'Document save', 'Refresh without closing a newer draft'],
+    ['Profile · replace avatar', 'Select an image for the signed-in user', 'Submission lock', 'Serialize removal and upload', 'Avatar conversion', 'Check the original connection version', 'Account store', 'Update only the original account'],
+    ['Model defaults · edit a role', 'Choose a server model', 'Slots editor', 'Preserve the hidden plan role', 'Providers store', 'Write the selection once', 'Device store', 'Refresh models before unlocking']
   ]
   const start = 2362
   const step = 129
