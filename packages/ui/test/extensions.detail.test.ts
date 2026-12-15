@@ -55,7 +55,7 @@ function mountDetail(target: DetailTarget) {
     global: {
       mocks: { tt },
       stubs: {
-        ExtensionsSheet: { template: '<div><slot /><slot name="actions" /></div>' },
+        ExtensionsSheet: { props: ['footer'], template: '<div><slot /><footer v-if="footer"><slot name="actions" /></footer></div>' },
         ExtensionsAudits: true, ExtensionsContents: true, ExtensionsMcpForm: true, AppExternalLink: true,
         ExtensionsMcpServer: { props: ['inspecting', 'inspection'], template: '<span>{{ inspecting ? "pending" : "idle" }}</span>' },
         UiCard: true,
@@ -135,6 +135,36 @@ function pluginRow(approved: boolean): ExtensionPluginVM {
   const plugin = pluginFromProto(create(PluginSchema, { id: 'test', approved, status: PluginStatus.ACTIVE, contentHash: 'viewed' }))
   return { plugin, tags: ['local'], category: '', publisher: 'author', homepage: '', license: '', folder: '' }
 }
+
+it('replaces managed actions on selection and hides the footer when none are available', async () => {
+  const row = pluginRow(true)
+  row.plugin.managed = true
+  row.plugin.enabled = true
+  const sheet = mountDetail({ kind: 'plugin', row })
+  const buttons = sheet.get('footer').findAll('button')
+  expect(buttons.map(button => button.text())).toEqual(['Take back approval', 'Turn off', 'Update', 'Pin'])
+  expect(buttons[1]!.element.disabled).toBe(true)
+  await sheet.setProps({ target: { kind: 'marketplace', market: create(ExtensionMarketplaceSchema, { managed: true }) } })
+  expect(sheet.get('footer').text()).toBe('Update')
+  await sheet.setProps({ target: { kind: 'skill', row: create(ExtensionSkillSchema, { blockedByPolicy: true, command: { switchable: true } }) } })
+  expect(sheet.find('footer').exists()).toBe(false)
+})
+
+it('locks mutations during approval while keeping plugin navigation available', async () => {
+  const delayed = Promise.withResolvers<undefined>()
+  store.setExternalApproval.mockReturnValueOnce(delayed.promise)
+  const row = create(ExtensionSkillSchema, { external: { name: 'one', contentHash: 'shown' }, pluginId: 'test' })
+  const sheet = mountDetail({ kind: 'skill', row })
+  const buttons = sheet.get('footer').findAll('button')
+  expect(buttons.map(button => button.text())).toEqual(['Approve on this device', 'Open its plugin', 'Remove'])
+  await buttons[0]!.trigger('click')
+  expect(buttons.map(button => button.element.disabled)).toEqual([true, false, true])
+  await buttons[1]!.trigger('click')
+  expect(sheet.emitted('open-plugin')).toEqual([['test']])
+  delayed.resolve(undefined)
+  await flushPromises()
+  expect(buttons.every(button => !button.element.disabled)).toBe(true)
+})
 
 it('opens the installed listing for review without approving or reading the plugin list again', async () => {
   const item = create(DiscoverItemSchema, { pluginId: 'test' })

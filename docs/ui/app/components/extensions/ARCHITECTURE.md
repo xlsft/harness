@@ -67,3 +67,5 @@ The [extensions store](../../../../../packages/ui/app/stores/extensions.store.ts
 [useExtensionFilters](../../../../../packages/ui/app/composables/extensions/useExtensionFilters.ts) builds toolbar options and clears the previous selection on tab and view changes. Installed rows are filtered locally after merging pending skills into the external group. Discover receives a typed query for remote filtering.
 
 [useExtensionCatalog](../../../../../packages/ui/app/composables/extensions/useExtensionCatalog.ts) batches folder, tab and filter changes. Discover waits 250 ms for typing. An explicit refresh or filter change consumes pending text immediately. Reconnecting reloads recent folders and the current catalog. [Catalog tests](../../../../../packages/ui/test/extensions.catalog.test.ts) cover obsolete replies and duplicate refreshes.
+
+The detail sheet derives footer visibility and button state from one ordered list of available actions. A pending change locks mutations while plugin and folder navigation remain available. Policy and management flags determine which actions appear or stay disabled.

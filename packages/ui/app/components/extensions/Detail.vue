@@ -5,7 +5,8 @@ import ExtensionsFacts from './Facts.vue'
 import { useExtensionDetail } from '~/composables/extensions/useExtensionDetail'
 // The detail of an item: what it holds, what it may do, where it comes from, its version and approval, with what can be done about it.
 import { resolveExtensionFolderAction } from '~/composables/extensions/useExtensionFolder'
-import type { ConnectorOption, DetailTarget, DiscoverItem, InstalledExternalSkill } from '~/lib/extensions/types'
+import type { RowMenuItem } from '~/lib/menu'
+import { ExtensionKind, type ConnectorOption, type DetailTarget, type DiscoverItem, type InstalledExternalSkill } from '~/lib/extensions/types'
 import { connectorStatus, providedBy, TONE_CLASS } from '~/lib/extensions/view'
 import { capabilityLabel, runsPrograms, statusLabel } from '~/lib/plugins/types'
 import { useExtensionsStore } from '~/stores/extensions.store'
@@ -67,13 +68,79 @@ const skillActions = useSkillActions(run, {
   close: closeAfterRemoval
 })
 
-const folderAction = computed(() => props.target.kind === 'skill' ? resolveExtensionFolderAction(props.target.row.folder) : undefined)
-// A connector acts from its own block, and a built-in marketplace has nothing to do: no empty band under them.
-const hasActions = computed(() => {
-  const t = props.target
-  if (t.kind === 'skill' || t.kind === 'plugin') return true
-  if (t.kind === 'discover') return !!(t.item.externalId || t.item.pluginId)
-  return t.kind === 'marketplace' && !t.market.builtin
+type Action = RowMenuItem & { key: string, primary?: boolean, navigation?: boolean }
+
+function approval(approved: boolean, change: (value: boolean) => unknown, programs = false): Action {
+  const label = programs ? tt('Approve: let these run with my rights') : tt('Approve on this device')
+  return {
+    key: 'approval', primary: !approved, label: approved ? tt('Take back approval') : label,
+    run: () => change(!approved)
+  }
+}
+
+function toggle(enabled: boolean, disabled: boolean, run: Action['run']): Action {
+  return { key: 'toggle', label: enabled ? tt('Turn off') : tt('Turn on'), disabled, run }
+}
+
+function remove(run: Action['run']): Action {
+  return { key: 'remove', label: tt('Remove'), run }
+}
+
+const actions = computed<Action[]>(() => {
+  const target = props.target
+  const items: Action[] = []
+  if (target.kind === 'skill') {
+    const { row } = target
+    const { external, command } = row
+    if (external && (detail.value.approved || !external.changedOnDisk)) {
+      items.push(approval(!!detail.value.approved, value => skillActions.setApproval(external, value)))
+    }
+    if (command?.switchable && !row.blockedByPolicy) {
+      items.push(toggle(!!detail.value.enabled, !!command.shadowedBy, () => skillActions.toggleEnabled(row)))
+    }
+    if (row.pluginId) items.push({
+      key: 'plugin', navigation: true, label: tt('Open its plugin'), run: () => emit('open-plugin', row.pluginId)
+    })
+    const folder = resolveExtensionFolderAction(row.folder)
+    if (folder) items.push({ key: 'folder', navigation: true, ...folder })
+    if (external || row.canRemove) items.push(remove(() => skillActions.remove(row, props.cwd)))
+  }
+  if (target.kind === 'plugin') {
+    const { row } = target
+    const { plugin } = row
+    if (plugin.status === 'not_installed') {
+      return [{ key: 'install', label: tt('Install'), primary: true, run: () => pluginActions.install(row) }]
+    }
+    items.push(
+      approval(plugin.approved, value => pluginActions.setApproval(row, value), runsPrograms(plugin.contents)),
+      toggle(plugin.enabled, plugin.managed, () => pluginActions.toggleEnabled(row)),
+      { key: 'update', label: tt('Update'), run: () => pluginActions.update(row) },
+      { key: 'pin', label: plugin.pinned ? tt('Unpin') : tt('Pin'), run: () => pluginActions.togglePinned(row) }
+    )
+    if (!plugin.managed) items.push(remove(() => pluginActions.remove(row)))
+  }
+  if (target.kind === 'discover') {
+    const { item } = target
+    const { external } = detail.value
+    if (item.externalId) {
+      items.push({
+        key: 'store', primary: true, label: external?.installed ? tt('Stored') : tt('Store, pinned to this hash'),
+        disabled: !external?.hash || external.installed, run: () => skillActions.install(item.externalId)
+      })
+    } else if (item.pluginId) {
+      const label = item.kind === ExtensionKind.SKILL ? tt('Install the plugin that holds it') : tt('Install')
+      items.push({
+        key: 'install', primary: true, label: item.installed ? tt('Installed') : label,
+        disabled: item.installed || !!item.refusal, run: () => installListing(item)
+      })
+    }
+  }
+  if (target.kind === 'marketplace' && !target.market.builtin) {
+    const { market } = target
+    items.push({ key: 'update', label: tt('Update'), run: () => run(() => store.updateMarketplace(market.name), 'Up to date.') })
+    if (!market.managed) items.push(remove(() => pluginActions.removeMarketplace(market)))
+  }
+  return items
 })
 </script>
 
@@ -81,7 +148,7 @@ const hasActions = computed(() => {
   <ExtensionsSheet
     ref="sheet"
     :label="title"
-    :footer="hasActions"
+    :footer="!!actions.length"
     @close="emit('close')"
   >
     <template #header>
@@ -439,163 +506,18 @@ const hasActions = computed(() => {
     </div>
 
     <template #actions>
-      <template v-if="target.kind === 'skill'">
-        <template v-if="stored">
-          <UiButton
-            v-if="!detail.approved && !stored.changedOnDisk"
-            variant="primary"
-            size="md"
-            :disabled="busy"
-            @click="skillActions.setApproval(stored, true)"
-          >
-            {{ tt('Approve on this device') }}
-          </UiButton>
-          <UiButton
-            v-else-if="detail.approved"
-            size="md"
-            :disabled="busy"
-            @click="skillActions.setApproval(stored, false)"
-          >
-            {{ tt('Take back approval') }}
-          </UiButton>
-        </template>
-        <UiButton
-          v-if="target.row.command?.switchable && !target.row.blockedByPolicy"
-          size="md"
-          :disabled="busy || !!target.row.command.shadowedBy"
-          @click="skillActions.toggleEnabled(target.row)"
-        >
-          {{ detail.enabled ? tt('Turn off') : tt('Turn on') }}
-        </UiButton>
-        <UiButton
-          v-if="target.row.pluginId"
-          size="md"
-          @click="emit('open-plugin', target.row.pluginId)"
-        >
-          {{ tt('Open its plugin') }}
-        </UiButton>
-        <UiButton
-          v-if="folderAction"
-          size="md"
-          @click="folderAction.run()"
-        >
-          {{ folderAction.label }}
-        </UiButton>
-        <span class="flex-1" />
-        <UiButton
-          v-if="stored || target.row.canRemove"
-          size="md"
-          tone="danger"
-          :disabled="busy"
-          @click="skillActions.remove(target.row, cwd)"
-        >
-          {{ tt('Remove') }}
-        </UiButton>
-      </template>
-
-      <template v-else-if="target.kind === 'plugin'">
-        <UiButton
-          v-if="target.row.plugin.status === 'not_installed'"
-          variant="primary"
-          size="md"
-          :disabled="busy"
-          @click="pluginActions.install(target.row)"
-        >
-          {{ tt('Install') }}
-        </UiButton>
-        <template v-else>
-          <UiButton
-            v-if="!target.row.plugin.approved"
-            variant="primary"
-            size="md"
-            :disabled="busy"
-            @click="pluginActions.setApproval(target.row, true)"
-          >
-            {{ runsPrograms(target.row.plugin.contents) ? tt('Approve: let these run with my rights') : tt('Approve on this device') }}
-          </UiButton>
-          <UiButton
-            v-else
-            size="md"
-            :disabled="busy"
-            @click="pluginActions.setApproval(target.row, false)"
-          >
-            {{ tt('Take back approval') }}
-          </UiButton>
-          <UiButton
-            size="md"
-            :disabled="busy || target.row.plugin.managed"
-            @click="pluginActions.toggleEnabled(target.row)"
-          >
-            {{ target.row.plugin.enabled ? tt('Turn off') : tt('Turn on') }}
-          </UiButton>
-          <UiButton
-            size="md"
-            :disabled="busy"
-            @click="pluginActions.update(target.row)"
-          >
-            {{ tt('Update') }}
-          </UiButton>
-          <UiButton
-            size="md"
-            :disabled="busy"
-            @click="pluginActions.togglePinned(target.row)"
-          >
-            {{ target.row.plugin.pinned ? tt('Unpin') : tt('Pin') }}
-          </UiButton>
-          <span class="flex-1" />
-          <UiButton
-            v-if="!target.row.plugin.managed"
-            size="md"
-            tone="danger"
-            :disabled="busy"
-            @click="pluginActions.remove(target.row)"
-          >
-            {{ tt('Remove') }}
-          </UiButton>
-        </template>
-      </template>
-
-      <template v-else-if="target.kind === 'discover'">
-        <UiButton
-          v-if="target.item.externalId"
-          variant="primary"
-          size="md"
-          :disabled="busy || !detail.external || !detail.external.hash || detail.external.installed"
-          @click="skillActions.install(target.item.externalId)"
-        >
-          {{ detail.external?.installed ? tt('Stored') : tt('Store, pinned to this hash') }}
-        </UiButton>
-        <UiButton
-          v-else-if="target.item.pluginId"
-          variant="primary"
-          size="md"
-          :disabled="busy || target.item.installed || !!target.item.refusal"
-          @click="installListing(target.item)"
-        >
-          {{ target.item.installed ? tt('Installed') : target.item.kind === 1 ? tt('Install the plugin that holds it') : tt('Install') }}
-        </UiButton>
-      </template>
-
-      <template v-else-if="target.kind === 'marketplace'">
-        <UiButton
-          v-if="!target.market.builtin"
-          size="md"
-          :disabled="busy"
-          @click="run(() => store.updateMarketplace(target.kind === 'marketplace' ? target.market.name : ''), 'Up to date.')"
-        >
-          {{ tt('Update') }}
-        </UiButton>
-        <span class="flex-1" />
-        <UiButton
-          v-if="!target.market.managed && !target.market.builtin"
-          size="md"
-          tone="danger"
-          :disabled="busy"
-          @click="pluginActions.removeMarketplace(target.market)"
-        >
-          {{ tt('Remove') }}
-        </UiButton>
-      </template>
+      <UiButton
+        v-for="action in actions"
+        :key="action.key"
+        size="md"
+        :variant="action.primary ? 'primary' : 'outline'"
+        :tone="action.key === 'remove' ? 'danger' : 'default'"
+        :class="action.key === 'remove' && 'ml-auto'"
+        :disabled="action.disabled || (busy && !action.navigation)"
+        @click="action.run()"
+      >
+        {{ action.label }}
+      </UiButton>
     </template>
   </ExtensionsSheet>
 </template>
