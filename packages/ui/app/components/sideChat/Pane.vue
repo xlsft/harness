@@ -114,19 +114,9 @@ const modelOpen = ref(false)
 const effortOpen = ref(false)
 const BTN = 'flex shrink-0 items-center gap-[5px] border px-1.5 py-0.5 text-[11px] whitespace-nowrap text-muted hover:text-toned'
 
-async function pickModel(id: string) {
+function pickModel(id: string) {
   modelOpen.value = false
-  const c = ctl.value
-  if (!c) return
-  if (!c.selected && !(await c.newChat())) return
-  await c.setModel(id)
-}
-
-async function pickEffort(e: EffortName) {
-  const c = ctl.value
-  if (!c) return
-  if (!c.selected && !(await c.newChat())) return
-  await c.setEffort(e)
+  return ctl.value?.setModel(id)
 }
 
 function meta(m: SideChatMessage) {
@@ -385,7 +375,7 @@ const workspaceTabs = computed(() => (ctl.value?.chats ?? []).map(chat => ({
                 :model-value="effort"
                 :levels="harnessEffortLevels(efforts)"
                 :recommended="model?.defaultEffort"
-                @update:model-value="pickEffort($event as EffortName)"
+                @update:model-value="ctl?.setEffort($event as EffortName)"
               />
             </div>
           </template>

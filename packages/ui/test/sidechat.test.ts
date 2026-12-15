@@ -60,6 +60,18 @@ describe('SideChatController', () => {
     expect(again.ctl.selectedId).toBe(b!.info.id)
   })
 
+  it('creates the first tab from either footer choice and reuses it for later changes', async () => {
+    const { ctl } = setup()
+    await ctl.setModel('small-model')
+    expect(ctl.selected?.info).toMatchObject({ model: 'small-model', effort: 'medium' })
+    await ctl.setEffort('low')
+    expect(ctl.chats).toHaveLength(1)
+    expect(ctl.selected?.info.effort).toBe('low')
+    await ctl.close(ctl.selectedId)
+    await ctl.setEffort('medium')
+    expect(ctl.selected?.info).toMatchObject({ model: 'main-model', effort: 'medium' })
+  })
+
   it('asks with the quote and streams the answer into the chat', async () => {
     const { ctl } = setup({ chunkDelay: 1 })
     await ctl.load()

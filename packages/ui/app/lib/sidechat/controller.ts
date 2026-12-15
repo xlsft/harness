@@ -123,11 +123,8 @@ export class SideChatController {
 
   // Sends the selected chat's draft (with its quote); creates a chat first when there is none.
   async ask() {
-    let c = this.selected
-    if (!c) {
-      c = await this.newChat()
-      if (!c) return
-    }
+    const c = this.selected ?? await this.newChat()
+    if (!c) return
     const text = c.draft.trim()
     if (!text || c.streamingId) return
     const id = c.info.id
@@ -203,7 +200,7 @@ export class SideChatController {
 
   // Changes the selected chat's model (effort refitted to its levels); remembered for this chat only.
   async setModel(model: string) {
-    const c = this.selected
+    const c = this.selected ?? await this.newChat()
     if (!c || model === c.info.model) return
     const m = this.models().find(x => x.id === model)
     const effort = fitEffort(c.info.effort ?? this.defaults().effort ?? 'medium', modelEfforts(m))
@@ -211,7 +208,7 @@ export class SideChatController {
   }
 
   async setEffort(effort: EffortName) {
-    const c = this.selected
+    const c = this.selected ?? await this.newChat()
     if (!c || effort === c.info.effort) return
     await this.patch(c, { effort })
   }
