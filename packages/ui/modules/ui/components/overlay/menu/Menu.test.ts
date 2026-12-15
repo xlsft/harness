@@ -1,0 +1,34 @@
+// @vitest-environment happy-dom
+import { mount } from '@vue/test-utils'
+import { expect, it } from 'vitest'
+import UiMenu from './Menu.vue'
+
+const global = {
+  stubs: {
+    UPopover: { name: 'UPopover', props: ['reference'], template: '<div><slot /><slot name="content" /></div>' },
+    UiIconButton: true
+  }
+}
+
+it('navigates commands in both directions and skips disabled items', async () => {
+  const wrapper = mount(UiMenu, {
+    attachTo: document.body,
+    props: { label: 'Actions' },
+    global,
+    slots: { default: '<button role="menuitem">One</button><button disabled role="menuitem">Two</button><button role="menuitemradio">Three</button>' }
+  })
+  const buttons = wrapper.findAll('button')
+  await buttons[0]!.trigger('keydown', { key: 'ArrowDown' })
+  expect(document.activeElement).toBe(buttons[2]!.element)
+  await buttons[2]!.trigger('keydown', { key: 'ArrowDown' })
+  expect(document.activeElement).toBe(buttons[0]!.element)
+  wrapper.unmount()
+})
+
+it('reanchors a context menu when the user targets another row', async () => {
+  const wrapper = mount(UiMenu, { global, props: { label: 'Actions', point: { x: 24, y: 48 } } })
+  const anchor = () => wrapper.getComponent({ name: 'UPopover' }).props('reference').getBoundingClientRect()
+  expect(anchor().left).toBe(24)
+  await wrapper.setProps({ point: { x: 72, y: 96 } })
+  expect(anchor().top).toBe(96)
+})
