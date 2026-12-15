@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { useSessionNavigation } from '~/composables/session/useSessionNavigation'
-import { storeToRefs } from 'pinia'
-import { SCHEDULE_REFRESH, useScheduleStore } from '~/stores/schedule.store'
-import { errorText } from '~/lib/library/types'
+import { useScheduleList } from '~/composables/schedule/useScheduleList'
 import {
   emptyScheduleDraft,
   formatWhen,
@@ -14,33 +12,23 @@ import {
   scheduleDraftOf,
   ScheduleTriggerKind,
   cronText,
-  sortSchedules,
   stateText,
   triggerText,
-  type Schedule,
   type ScheduleDraft
 } from '~/lib/schedule/types'
 import { draftOfTemplate, SCHEDULE_TEMPLATES, type ScheduleTemplate } from '~/lib/schedule/templates'
 
 const store = useSessionStore()
 const { openSession } = useSessionNavigation()
-const schedules = useScheduleStore()
-const { data, folders, hosts, runs, openRuns } = storeToRefs(schedules)
+const { connection, data, folders, hosts, runs, openRuns, list, actions, ready } = useScheduleList()
 const draft = ref<ScheduleDraft>()
-const state = ref<{
-  tab: 'yours' | 'templates'
-  error?: string
-  notice?: string
-  busy?: string
-  loading?: boolean
-}>({ tab: 'yours' })
+const tab = ref<'yours' | 'templates'>('yours')
 const TABS = [{ value: 'yours', label: tt('Yours') }, { value: 'templates', label: tt('Templates') }] as const
 
 const hostChoices = computed<{ value: string, label: string }[]>(() => [
   { value: '', label: tt('Wait for it') },
   ...hosts.value.map(h => ({ value: h.id, label: tt('Run on {0}', [h.name]) }))
 ])
-const list = computed<Schedule[]>(() => sortSchedules(data.value?.schedules ?? []))
 
 const folderOptions = computed<{ value: string, label: string }[]>(() => {
   const paths = new Set(folders.value.map(f => f.path))
@@ -58,81 +46,23 @@ const modeOptions = [
   { value: 'bypassPermissions', label: tt('Skip permission checks') }
 ]
 
-const methods = {
-  currentFolder() {
-    return store.current?.meta.noFolder ? '' : store.current?.meta.cwd ?? ''
-  },
-  startNew() {
-    draft.value = emptyScheduleDraft(methods.currentFolder())
-  },
-  fromTemplate(t: ScheduleTemplate) {
-    draft.value = draftOfTemplate(t, methods.currentFolder())
-  },
-  async load(options?: { force: boolean }) {
-    try {
-      await schedules.load(options)
-      state.value.error = undefined
-    } catch (error) {
-      state.value.error = errorText(error)
-    }
-  },
-  async act(id: string, action: () => Promise<unknown>) {
-    if (state.value.busy) return
-    state.value.busy = id
-    state.value.notice = undefined
-    try {
-      await action()
-      await methods.load({ force: true })
-    } catch (error) {
-      state.value.error = errorText(error)
-    } finally {
-      state.value.busy = undefined
-    }
-  },
-  async runNow(schedule: Schedule) {
-    await methods.act(schedule.id, async () => {
-      const result = await schedules.runNow(schedule.id)
-      if (result.queued) {
-        state.value.notice = tt('Asked {0} to run it. It starts when that machine is up.', [schedule.deviceName || tt('its machine')])
-      }
-    })
-  },
-  async toggleRuns(id: string) {
-    state.value.loading = true
-    try {
-      await schedules.loadRuns(openRuns.value === id ? undefined : id)
-    } catch (error) {
-      state.value.error = errorText(error)
-    } finally {
-      state.value.loading = undefined
-    }
-  },
-  async initialize() {
-    draft.value = undefined
-    state.value.notice = undefined
-    await Promise.all([methods.load(), schedules.loadChoices()])
-  }
+function startNew(template?: ScheduleTemplate) {
+  const session = store.current?.meta
+  const cwd = session?.noFolder ? '' : session?.cwd ?? ''
+  draft.value = template ? draftOfTemplate(template, cwd) : emptyScheduleDraft(cwd)
 }
 
-let timer: ReturnType<typeof setInterval> | undefined
-watch(() => schedules.connection, methods.initialize)
-onMounted(() => {
-  timer = setInterval(() => {
-    if (!state.value.busy && !state.value.loading) void methods.load()
-  }, SCHEDULE_REFRESH)
+watch(connection, () => {
+  draft.value = undefined
 })
-onUnmounted(() => {
-  clearInterval(timer)
-  void schedules.loadRuns()
-})
-await methods.initialize()
+await ready
 </script>
 
 <template>
   <PageShell :title="tt('Scheduled tasks')">
     <div class="flex flex-wrap items-center gap-2">
       <UiTabs
-        v-model="state.tab"
+        v-model="tab"
         :tabs="TABS"
         :label="tt('View')"
       />
@@ -140,7 +70,7 @@ await methods.initialize()
       <UiButton
         variant="primary"
         size="md"
-        @click="methods.startNew"
+        @click="startNew()"
       >
         <UiIcon
           name="plus"
@@ -157,19 +87,19 @@ await methods.initialize()
     </p>
 
     <UiNotice
-      v-if="state.error"
+      v-if="actions.error"
       variant="error"
     >
-      {{ state.error }}
+      {{ actions.error }}
     </UiNotice>
     <UiNotice
-      v-if="state.notice"
+      v-if="actions.notice"
       variant="info"
     >
-      {{ state.notice }}
+      {{ actions.notice }}
     </UiNotice>
 
-    <template v-if="state.tab === 'yours'">
+    <template v-if="tab === 'yours'">
       <UiEmpty
         v-if="data && !list.length"
         icon="clock"
@@ -178,7 +108,7 @@ await methods.initialize()
       >
         <UiButton
           size="md"
-          @click="methods.startNew"
+          @click="startNew()"
         >
           {{ tt('Set up manually') }}
         </UiButton>
@@ -227,8 +157,8 @@ await methods.initialize()
               <UiButton
                 v-if="s.needsTrust"
                 variant="primary"
-                :disabled="!!state.busy"
-                @click="methods.act(s.id, () => schedules.trust(s.id))"
+                :disabled="actions.busy"
+                @click="actions.trust(s.id)"
               >
                 {{ tt('Allow on this machine') }}
               </UiButton>
@@ -236,43 +166,38 @@ await methods.initialize()
                 icon="play"
                 :size="26"
                 :label="tt('Run now')"
-                :tooltip="tt('Run now')"
-                :disabled="!!state.busy"
-                @click="methods.runNow(s)"
+                :disabled="actions.busy"
+                @click="actions.runNow(s)"
               />
               <UiIconButton
                 v-if="!s.done"
                 :icon="s.paused ? 'reload' : 'stop'"
                 :size="26"
                 :label="s.paused ? tt('Resume') : tt('Pause')"
-                :tooltip="s.paused ? tt('Resume') : tt('Pause')"
-                :disabled="!!state.busy"
-                @click="methods.act(s.id, () => schedules.setPaused(s.id, !s.paused))"
+                :disabled="actions.busy"
+                @click="actions.togglePaused(s)"
               />
               <UiIconButton
                 v-if="!s.sessionId"
                 icon="edit"
                 :size="26"
                 :label="tt('Edit')"
-                :tooltip="tt('Edit')"
                 @click="draft = scheduleDraftOf(s)"
               />
               <UiIconButton
                 icon="history"
                 :size="26"
                 :label="tt('History')"
-                :tooltip="tt('History')"
                 :pressed="openRuns === s.id"
-                :disabled="state.loading"
-                @click="methods.toggleRuns(s.id)"
+                :disabled="actions.loading"
+                @click="actions.toggleRuns(s.id)"
               />
               <UiIconButton
                 icon="trash"
                 :size="26"
                 :label="tt('Delete')"
-                :tooltip="tt('Delete')"
-                :disabled="!!state.busy"
-                @click="methods.act(s.id, () => schedules.remove(s.id))"
+                :disabled="actions.busy"
+                @click="actions.remove(s.id)"
               />
             </div>
           </div>
@@ -282,8 +207,8 @@ await methods.initialize()
           >
             <code class="min-w-0 flex-1 truncate">{{ s.trigger.webhookUrl }}</code>
             <UiButton
-              :disabled="!!state.busy"
-              @click="methods.act(s.id, () => schedules.rotateWebhook(s.id))"
+              :disabled="actions.busy"
+              @click="actions.rotateWebhook(s.id)"
             >
               {{ tt('New address') }}
             </UiButton>
@@ -293,8 +218,8 @@ await methods.initialize()
             class="pr-3 pb-2.5 pl-[52px]"
           >
             <UiButton
-              :disabled="!!state.busy"
-              @click="methods.act(s.id, () => schedules.moveHere(s.id))"
+              :disabled="actions.busy"
+              @click="actions.moveHere(s.id)"
             >
               {{ tt('Run here instead') }}
             </UiButton>
@@ -304,7 +229,7 @@ await methods.initialize()
             class="flex flex-col pr-3 pb-2.5 pl-[52px]"
           >
             <UiLoader
-              v-if="state.loading"
+              v-if="actions.loading"
               variant="inline"
             />
             <UiEmpty
@@ -342,14 +267,14 @@ await methods.initialize()
       </div>
     </template>
 
-    <template v-if="state.tab === 'templates' || (data && !list.length)">
+    <template v-if="tab === 'templates' || (data && !list.length)">
       <div class="grid grid-cols-2 gap-x-8 gap-y-6 max-sm:grid-cols-1">
         <button
           v-for="t in SCHEDULE_TEMPLATES"
           :key="t.id"
           type="button"
           class="-m-2 flex items-start gap-3 rounded-control p-2 text-left hover:bg-hover"
-          @click="methods.fromTemplate(t)"
+          @click="startNew(t)"
         >
           <span class="flex size-9 shrink-0 items-center justify-center rounded-control border border-line bg-raised text-toned">
             <UiIcon
@@ -377,7 +302,7 @@ await methods.initialize()
       :folders="folderOptions"
       :modes="modeOptions"
       :hosts="hostChoices"
-      @saved="state.tab = 'yours'; methods.load({ force: true })"
+      @saved="tab = 'yours'; actions.refresh()"
       @close="draft = undefined"
     />
   </PageShell>

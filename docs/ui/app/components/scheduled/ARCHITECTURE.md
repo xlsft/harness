@@ -4,10 +4,12 @@
 
 ![A connection change retires list, history and choice requests together.](architecture.svg)
 
-The [page](../../../../../packages/ui/app/components/scheduled/Page.vue) owns the selected tab, draft and feedback. It loads choices and schedules together. The five-second poll skips edits and explicit history loads. Leaving the page stops polling and releases the open history.
+The [page](../../../../../packages/ui/app/components/scheduled/Page.vue) owns the selected tab and editor draft. The list controller loads choices and schedules together. Its five-second poll skips writes and explicit history loads. Leaving the page stops polling and releases the open history.
 
 The [schedule store](../../../../../packages/ui/app/stores/schedule.store.ts) joins list requests and replaces them after a write. The list, history and machine choices have separate request counters. A history response belongs to the schedule selected when the request began. Personal hosts and folders settle independently so an unavailable history service leaves machine selection usable.
 
 Opening the page when scheduling is disabled currently enables it once per connection. This [pending product decision](../../../inactive-actions.md) is unchanged. The write goes through the [preferences store](../../../../../packages/ui/app/stores/preferences.store.ts) so a later settings read cannot join a pre-activation request. [Schedule tests](../../../../../packages/ui/test/schedule.store.test.ts) cover shared reads, activation, reconnect and selection changes.
 
 The shared connection version identifies the owner of each list and history read. Stateless operations resolve the active scheduling client when invoked. Moving a schedule and saving a draft stay in the store because they require the current device or conversion to the wire format.
+
+[useScheduleList](../../../../../packages/ui/app/composables/schedule/useScheduleList.ts) binds commands, a separate history lock and inline feedback to each connection. Accepted writes force a fresh list including open history. Reconnecting releases the previous locks. A late completion cannot refresh another server. [Page tests](../../../../../packages/ui/test/scheduledPage.test.ts) exercise the polling and command lifetimes.
