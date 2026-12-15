@@ -1,19 +1,23 @@
 // @vitest-environment happy-dom
-import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import DiffView from '~/components/diff/View.vue'
 import TranscriptToolOutput from '~/components/transcript/tool/Output.vue'
 import TranscriptToolOutputToggle from '~/components/transcript/tool/OutputToggle.vue'
 import Shell from '~/components/transcript/tool/Shell.vue'
+import Row from '~/components/transcript/tool/Row.vue'
+import { useToolCall } from '~/composables/transcript/useToolCall'
+import { isIde } from '~~/modules/platform/ide'
 import Call from '~/components/transcript/tool/Call.vue'
 import type { ToolItem } from '~/lib/session/types'
-import { bashCwdNote, bashLabel, bashSandboxDenied, isEditTool, mcpParts, patchOf, toolTarget, ranOutsideSandbox, toolMeta, withoutCwdNote } from '~/utils/tools'
+import { bashCwdNote, bashSandboxDenied, patchOf, toolIcon, toolTarget, ranOutsideSandbox, withoutCwdNote } from '~/utils/tools'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
 import { highlightCode, highlightOutput, stripTerminalCodes } from '~/utils/highlight'
 import { tt } from '~~/modules/locales/runtime'
 import UiIconButton from '~~/modules/ui/components/element/icon-button/IconButton.vue'
 
+vi.mock('~~/modules/platform/ide', () => ({ isIde: vi.fn(() => false) }))
 enableAutoUnmount(afterEach)
 afterEach(() => vi.unstubAllGlobals())
 beforeEach(() => {
@@ -63,7 +67,7 @@ it('keeps Bash disclosure, background and stop as separate focusable buttons', a
   const backgroundTool = vi.fn()
   const meta = reactive({ remote: false })
   for (const [key, value] of Object.entries({
-    reactive, highlightCode, bashCwdNote, bashLabel, bashSandboxDenied, isEditTool, mcpParts, ranOutsideSandbox, toolMeta, withoutCwdNote,
+    reactive, highlightCode, bashCwdNote, bashSandboxDenied, ranOutsideSandbox, withoutCwdNote,
     useSessionStore: () => ({ sessions: { session: { meta } }, interrupt }),
     useTasksStore: () => ({ backgroundTool }),
     useToast: vi.fn(), useShow: () => ({}), useSessionLinks: vi.fn(), useImageViewer: () => ({})
@@ -98,7 +102,7 @@ it('keeps Bash disclosure, background and stop as separate focusable buttons', a
 
 it('uses the shared patch view for transcript edits without review controls', async () => {
   for (const [key, value] of Object.entries({
-    reactive, watch, isEditTool, patchOf, toolTarget,
+    reactive, watch, patchOf, toolTarget,
     useTasksStore: () => ({}), useToast: vi.fn(), useShow: () => ({}), useSessionLinks: vi.fn(), useImageViewer: () => ({})
   })) vi.stubGlobal(key, value)
   const tool: ToolItem = {
@@ -119,4 +123,60 @@ it('uses the shared patch view for transcript edits without review controls', as
   expect(view.find('[aria-label^="Comment on line"]').exists()).toBe(false)
   await view.get('[aria-label="Diff view"] button:last-child').trigger('click')
   expect(view.get('.grid-cols-2').text()).toContain('after')
+})
+
+function createTool(name: string, input: ToolItem['input'] = {}): ToolItem {
+  return {
+    kind: 'tool', id: 'task', name, input, status: 'ok', summary: '', output: '', result: null,
+    resultSummary: '', durationMs: 5, startedAt: 0, messageId: 'message', grouped: true
+  }
+}
+
+it('keeps the group disclosure independent of background submission and unlocks after failure', async () => {
+  const pending = Promise.withResolvers<undefined>()
+  const backgroundTool = vi.fn().mockReturnValueOnce(pending.promise)
+  const add = vi.fn()
+  vi.stubGlobal('useTasksStore', () => ({ backgroundTool }))
+  vi.stubGlobal('useSessionStore', () => ({ sessions: { session: { meta: { remote: false } } } }))
+  vi.stubGlobal('useToast', () => ({ add }))
+  const row = mount(Row, {
+    props: { tool: { ...createTool('Bash', { command: 'example' }), status: 'running' }, sessionId: 'session' },
+    global: { mocks: { tt, toolIcon }, components: { UiButton }, stubs: { UiIcon: true, TranscriptToolCall: true } }
+  })
+  expect(row.find('button button').exists()).toBe(false)
+  const action = row.get('button[title]')
+  await Promise.all([action.trigger('click'), action.trigger('click')])
+  expect(backgroundTool).toHaveBeenCalledExactlyOnceWith('session', 'task')
+  expect(row.get('button[aria-expanded]').attributes('aria-expanded')).toBe('false')
+  pending.reject(new Error('[unavailable] Retry'))
+  await flushPromises()
+  expect(add).toHaveBeenCalledWith(expect.objectContaining({ description: 'Retry' }))
+  await action.trigger('click')
+  expect(backgroundTool).toHaveBeenCalledTimes(2)
+})
+
+it('routes successful calls to the host and only renders grouped targets with content', () => {
+  vi.stubGlobal('useTasksStore', () => ({}))
+  vi.stubGlobal('useSessionStore', () => ({ sessions: { session: { meta: { cwd: '/work' } } } }))
+  vi.stubGlobal('useToast', vi.fn())
+  vi.stubGlobal('useShow', () => ({}))
+  const props = reactive({ tool: createTool('Read', { file_path: 'a.ts', offset: 2 }), sessionId: 'session', headless: true })
+  expect(useToolCall(props).showTarget.value).toBeNull()
+  vi.mocked(isIde).mockReturnValueOnce(true)
+  const view = useToolCall(props)
+  expect(view.showTarget.value).toEqual({ kind: 'file', path: 'a.ts', lineStart: 2, lineEnd: 0 })
+  expect(view.hasBody.value).toBe(false)
+  props.tool = createTool('Show', { target: 'file', path: 'b.ts' })
+  expect(view.showTarget.value?.kind).toBe('file')
+  expect(view.showTarget.value).toMatchObject({ path: '/work/b.ts' })
+  expect(view.body.value).toBe('show')
+  props.headless = false
+  expect(view.hasBody.value).toBe(false)
+  props.tool = { ...createTool('TerminalOpen'), result: { tab_id: 'tab' } }
+  expect(view.showTarget.value).toEqual({ kind: 'terminal', terminalId: 'tab' })
+  props.tool.status = 'error'
+  props.tool.output = '<tool_use_error>failed</tool_use_error>'
+  expect(view.showTarget.value).toBeNull()
+  expect(view.body.value).toBe('error')
+  expect(view.errorText.value).toBe('failed')
 })

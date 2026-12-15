@@ -1,47 +1,19 @@
 <script setup lang="ts">
-import { isIde } from '~~/modules/platform/ide'
-// Tool call card (Tool.dc.html): bash and TaskOutput (output, running, error), read / glob / Wait rows, grep matches, web results,
-// MCP input / output, edits as diffs (DiffView) and subagents (AgentCard). Output bodies scroll past 320px.
+import { useToolCall } from '~/composables/transcript/useToolCall'
 import { imageSrc } from '~/lib/session/objects'
 import type { ToolItem } from '~/lib/session/types'
 
 // `headless`: just the body, under a row drawn by the parent (an expanded item of a ToolGroup).
 const props = withDefaults(defineProps<{ tool: ToolItem, sessionId: string, headless?: boolean }>(), { headless: false })
-const store = useSessionStore()
-const tasks = useTasksStore()
-const { show } = useShow()
+const {
+  kind, open, label, meta, mcp, body, hasBody, concrete, errorText, output, outputLines, webResults, webText,
+  editor, showIn, showTarget, show, isBash, canBackground, pending, toBackground, stop
+} = useToolCall(props)
 const openLink = useSessionLinks()
-const now = useNow()
 const t = computed(() => props.tool)
-// Bash: open while the command runs, folded once it is done, unless the user toggled it.
-const toggled = ref<boolean | null>(null)
-const open = computed({
-  // Headless, the parent's row already did the opening.
-  get: () => toggled.value ?? (props.headless || t.value.name !== 'Bash' || t.value.status === 'running'),
-  set: (v: boolean) => (toggled.value = v)
-})
-const meta = computed(() => toolMeta(t.value, now.value))
-const mcp = computed(() => mcpParts(t.value.name))
-const kind = computed(() => {
-  if (t.value.name === 'Task' || t.value.name === 'Agent') return 'agent'
-  if (isEditTool(t.value.name) && t.value.status === 'ok') return 'diff'
-  if (t.value.name === 'Grep') return 'grep'
-  if (t.value.name === 'WebSearch' || t.value.name === 'WebFetch') return 'web'
-  if (mcp.value) return 'mcp'
-  if (t.value.name === 'Show') return 'show'
-  if (['Read', 'Glob', 'LS', 'LSP', 'Wait', 'EnterWorktree', 'ExitWorktree', 'ChangeDirectory', 'RequestDirectory', 'ProposeBranch', 'SyncWithBase', 'Monitor', 'SessionSend', 'SessionDismiss', 'SessionArchive', 'PushNotification'].includes(t.value.name)) return 'row'
-  return 'bash'
-})
-
-// Bash's row says what the command does: "Run …" while it runs, "Ran …", "Failed to run …" (the title model's
-// label, tool.title); until the label arrives, the model's own description, else the command.
-const isBash = computed(() => t.value.name === 'Bash')
 const command = computed(() => String(t.value.input.command ?? ''))
 const commandLines = computed(() => highlightCode(command.value, 'bash'))
-const label = computed(() => bashLabel(t.value))
-
 // Bash moved to (or started in) the background: the note the agent got, shown under the command.
-const remote = computed(() => !!store.sessions[props.sessionId]?.meta.remote)
 const backgroundNote = computed(() => {
   const b = t.value.background
   if (!b) return ''
@@ -59,18 +31,6 @@ const bashOutput = computed(() => {
   const s = withoutCwdNote(withoutCwdNote(text, sandboxDenied.value.note), cwdNote.value)
   return backgroundNote.value && s.trim() === backgroundNote.value ? '' : s
 })
-const toast = useToast()
-async function toBackground() {
-  try {
-    await tasks.backgroundTool(props.sessionId, t.value.id)
-  } catch (e) {
-    toast.add({ title: tt('Could not move it to the background'), description: e instanceof Error ? e.message : String(e), color: 'error' })
-  }
-}
-
-const output = computed(() => String(t.value.result?.stdout ?? t.value.output ?? ''))
-const outputLines = computed(() => highlightOutput(t.value.status === 'error' ? [t.value.result?.stdout, t.value.result?.stderr, t.value.output].filter(Boolean).join('\n') || t.value.output : output.value))
-
 const grep = computed(() => {
   const text = String(t.value.result?.content ?? t.value.output ?? '')
   const files: { file: string, lines: { n: string, text: string }[] }[] = []
@@ -96,46 +56,6 @@ function marks(text: string) {
   if (!p) return [{ t: text, m: false }]
   return text.split(new RegExp(`(${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`)).map((s, i) => ({ t: s, m: i % 2 === 1 }))
 }
-
-const webResults = computed(() => {
-  const r = t.value.result?.results
-  return Array.isArray(r) ? r as { title: string, url: string }[] : []
-})
-
-const FILE_TOOLS = new Set(['Read', 'Edit', 'Write', 'NotebookEdit'])
-
-// Show: what the call opened, to open it again. The terminal tools link to their tab the same way.
-const showTarget = computed(() => {
-  if (t.value.status !== 'ok') return null
-  if (t.value.name.startsWith('Terminal')) return terminalTargetOf(t.value.result)
-  // In an editor, the file a file tool worked on opens there, at the line it read from.
-  if (isIde() && FILE_TOOLS.has(t.value.name)) {
-    const input = (t.value.input ?? {}) as { file_path?: unknown, offset?: unknown }
-    if (typeof input.file_path === 'string') return { kind: 'file' as const, path: input.file_path, lineStart: typeof input.offset === 'number' ? input.offset : 0, lineEnd: 0 }
-  }
-  return kind.value === 'show' ? showTargetOf(t.value.input, t.value.result, store.sessions[props.sessionId]?.meta.cwd ?? '') : null
-})
-const showIn = computed(() => showTarget.value ? showPaneTitle(showTarget.value.kind) : '')
-
-// Text of a failed call: the tool_result content (results of other kinds are JSON).
-// (Tool errors come wrapped in a <tool_use_error> tag for the model; the card shows the message alone.)
-const errorText = computed(() => String(t.value.output || t.value.result?.error || t.value.result?.message || '').replace(/<\/?tool_use_error>/g, '').trim())
-
-const webText = computed(() => String(t.value.result?.result ?? t.value.output ?? '').trim())
-
-// Headless under a labelled row: what the call really did (Bash shows its command, diffs their path).
-const concrete = computed(() => props.headless && !isBash.value && kind.value !== 'diff' && String(t.value.input.description ?? '').trim() ? toolTarget(t.value) : '')
-
-const hasBody = computed(() => !!concrete.value || !!t.value.images?.length || (open.value && (
-  t.value.status === 'error' && !isBash.value
-    ? !!errorText.value
-    : kind.value === 'bash'
-      ? isBash.value || outputLines.value.some(l => l.length)
-      : kind.value === 'web'
-        ? webResults.value.length > 0 || !!webText.value
-        // Show has a body only under a group's row, which cannot hold the Open button.
-        : kind.value === 'show' ? props.headless && !!showTarget.value : kind.value !== 'row'
-)))
 
 // Favicons load straight from each site (no third-party icon service); a host without one shows its letter.
 const noIcon = reactive<Record<string, boolean>>({})
@@ -207,7 +127,8 @@ const { open: openImage } = useImageViewer()
       </button>
       <template v-if="tool.status === 'running'">
         <UiButton
-          v-if="!remote"
+          v-if="canBackground"
+          :disabled="pending"
           :title="tt('Keep it running as a background task and let the agent go on')"
           @click.stop="toBackground"
         >
@@ -215,7 +136,7 @@ const { open: openImage } = useImageViewer()
         </UiButton>
         <UiButton
           class="mr-3"
-          @click.stop="store.interrupt(sessionId)"
+          @click.stop="stop"
         >
           {{ tt('Stop') }}
         </UiButton>
@@ -247,19 +168,19 @@ const { open: openImage } = useImageViewer()
       >{{ meta.text }}</span>
       <UiButton
         v-if="tool.status === 'running'"
-        @click="store.interrupt(sessionId)"
+        @click="stop"
       >
         {{ tt('Stop') }}
       </UiButton>
       <UiButton
         v-else-if="showTarget"
-        :title="isIde() ? tt('Open in the editor') : tt('Open in the {0} pane', [showIn])"
+        :title="editor ? tt('Open in the editor') : tt('Open in the {0} pane', [showIn])"
         @click="show(showTarget)"
       >
         {{ tt('Open') }}
       </UiButton>
       <TranscriptToolOutputToggle
-        v-else-if="kind === 'bash' && output"
+        v-else-if="kind === 'output' && output"
         v-model="open"
       />
     </div>
@@ -275,7 +196,7 @@ const { open: openImage } = useImageViewer()
 
     <!-- Show under a group's row: the Open button -->
     <div
-      v-if="kind === 'show' && headless && showTarget"
+      v-if="body === 'show' && showTarget"
       class="flex items-center gap-2 px-3 py-[7px] text-[12px] text-muted"
     >
       <span class="min-w-0 flex-1 truncate">{{ tt('{0} pane', [showIn]) }}</span>
@@ -286,7 +207,7 @@ const { open: openImage } = useImageViewer()
 
     <!-- error of a tool other than Bash (Bash shows its errors in its own output): the message, readable -->
     <p
-      v-else-if="tool.status === 'error' && !isBash && open && errorText"
+      v-else-if="body === 'error'"
       class="m-0 flex max-h-80 items-start gap-2 overflow-auto bg-surface px-3 py-2 text-[12.5px] leading-[1.6] text-bad"
     >
       <UiIcon
@@ -299,7 +220,7 @@ const { open: openImage } = useImageViewer()
 
     <!-- Bash: the whole command, then its output, dimmed -->
     <pre
-      v-else-if="isBash && open"
+      v-else-if="body === 'bash'"
       class="m-0 max-h-80 overflow-auto bg-surface px-3 py-[9px] text-[12px] leading-[1.6] whitespace-pre-wrap"
     ><span class="text-muted select-none">$ </span><template
 v-for="(line, i) in commandLines"
@@ -315,14 +236,14 @@ v-for="(tk, j) in line"
 
     <!-- bash output -->
     <TranscriptToolOutput
-      v-else-if="kind === 'bash' && open && outputLines.some(l => l.length)"
+      v-else-if="body === 'output'"
       :lines="outputLines"
       :running="tool.status === 'running'"
     />
 
     <!-- grep matches -->
     <div
-      v-else-if="kind === 'grep' && open"
+      v-else-if="body === 'grep'"
       class="max-h-80 overflow-y-auto bg-surface py-1.5 text-[12px] leading-[1.65]"
     >
       <template
@@ -370,7 +291,7 @@ v-for="(tk, j) in line"
 
     <!-- web results -->
     <div
-      v-else-if="kind === 'web' && open"
+      v-else-if="body === 'web'"
       class="flex max-h-80 flex-col gap-px overflow-y-auto bg-surface px-1.5 py-1 text-[12px]"
     >
       <!-- WebFetch: the answer from the page (no result list) -->
@@ -410,25 +331,20 @@ v-for="(tk, j) in line"
 
     <!-- MCP input / output -->
     <div
-      v-else-if="kind === 'mcp' && open"
+      v-else-if="body === 'mcp'"
       class="grid max-h-80 grid-cols-2 overflow-y-auto bg-surface text-[11.5px] leading-[1.6]"
     >
-      <div class="min-w-0 border-r border-default px-3 py-2">
+      <div
+        v-for="side in (['input', 'output'] as const)"
+        :key="side"
+        class="min-w-0 px-3 py-2"
+        :class="side === 'input' && 'border-r border-default'"
+      >
         <div class="pb-1 text-muted">
-          {{ tt('Input') }}
-        </div>
-        <pre class="m-0 whitespace-pre-wrap text-toned"><span
-v-for="(tk, j) in highlightJson(tool.input)"
-                                                              :key="j"
-:style="{ color: tk.c }"
-        >{{ tk.t }}</span></pre>
-      </div>
-      <div class="min-w-0 px-3 py-2">
-        <div class="pb-1 text-muted">
-          {{ tt('Output') }}
+          {{ side === 'input' ? tt('Input') : tt('Output') }}
         </div>
         <div
-          v-if="tool.progress"
+          v-if="side === 'output' && tool.progress"
           class="flex items-center gap-2 pb-1 text-muted"
           role="status"
         >
@@ -439,9 +355,9 @@ v-for="(tk, j) in highlightJson(tool.input)"
           >{{ Math.round((tool.progress.progress / tool.progress.total) * 100) }}%</span>
         </div>
         <pre class="m-0 whitespace-pre-wrap text-toned"><span
-v-for="(tk, j) in highlightJson(tool.result ?? tool.output)"
-                                                              :key="j"
-:style="{ color: tk.c }"
+          v-for="(tk, j) in highlightJson(side === 'input' ? tool.input : tool.result ?? tool.output)"
+          :key="j"
+          :style="{ color: tk.c }"
         >{{ tk.t }}</span></pre>
       </div>
     </div>

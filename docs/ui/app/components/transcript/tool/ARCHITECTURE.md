@@ -13,3 +13,5 @@
 ## Keyboard and actions
 
 Bash places its disclosure, background action and Stop in sibling buttons. The disclosure owns the expanded state and focus outline. Remote sessions omit the background action. Activating Stop keeps the current view open. The [interaction tests](../../../../../../packages/ui/test/transcriptOutput.test.ts) check action boundaries, terminal whitespace, folding, status and remote behavior.
+
+[useToolHeader](../../../../../../packages/ui/app/composables/transcript/useToolHeader.ts) supplies grouped rows and standalone cards with labels, timing, background eligibility and the command lock. Run in background sits beside disclosure so activating one cannot activate the other. [useToolCall](../../../../../../packages/ui/app/composables/transcript/useToolCall.ts) selects one body and resolves terminal, Show and IDE read targets. A grouped Show keeps its Open button inside the body. MCP input and output share one rendering loop.
