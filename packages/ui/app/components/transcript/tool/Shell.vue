@@ -70,46 +70,32 @@ async function stop() {
       >
         {{ tt('Stop') }}
       </UiButton>
-      <button
+      <TranscriptToolOutputToggle
         v-else-if="hasBody"
-        type="button"
-        :aria-label="open ? tt('Collapse output') : tt('Expand output')"
-        class="text-muted hover:text-highlighted"
-        @click="open = !open"
-      >
-        <UiIcon
-          name="down"
-          :size="14"
-          :class="open ? '' : '-rotate-90'"
-        />
-      </button>
+        v-model="open"
+      />
     </div>
 
-    <pre
+    <TranscriptToolOutput
       v-if="open && hasBody"
-      class="m-0 max-h-80 overflow-auto bg-surface px-3 py-[9px] text-[12px] leading-[1.6]"
-      :class="running ? 'text-muted' : 'text-toned'"
-    ><template
-      v-for="(line, i) in stdoutLines"
-      :key="'o' + i"
-    ><span
-      v-for="(tk, j) in line"
-      :key="j"
-      :style="{ color: running ? undefined : tk.c }"
-    >{{ tk.t }}</span>{{ '\n' }}</template><span
-      v-for="(line, i) in stderrLines"
-      :key="'e' + i"
-      class="text-bad"
-    >{{ line }}{{ '\n' }}</span><span
-      v-if="item.error"
-      class="text-bad"
-    >{{ item.error }}{{ '\n' }}</span><span
-      v-if="item.truncated"
-      class="text-dimmed"
-    >[long output: the middle was cut]{{ '\n' }}</span><span
-      v-if="running"
-      class="h-caret ml-0.5 bg-graphite-200"
-    /></pre>
+      :lines="stdoutLines"
+      :running="running"
+      trailing-break
+    >
+      <span
+        v-for="(line, i) in stderrLines"
+        :key="i"
+        class="text-bad"
+      >{{ line }}{{ '\n' }}</span>
+      <span
+        v-if="item.error"
+        class="text-bad"
+      >{{ item.error }}{{ '\n' }}</span>
+      <span
+        v-if="item.truncated"
+        class="text-dimmed"
+      >[long output: the middle was cut]{{ '\n' }}</span>
+    </TranscriptToolOutput>
     <div
       v-if="open && item.cwd && !running"
       class="border-t border-default px-3 py-1 text-[11px] text-dimmed"

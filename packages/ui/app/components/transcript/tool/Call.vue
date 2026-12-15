@@ -251,19 +251,10 @@ const { open: openImage } = useImageViewer()
       >
         {{ tt('Open') }}
       </UiButton>
-      <button
+      <TranscriptToolOutputToggle
         v-else-if="kind === 'bash' && output"
-        type="button"
-        :aria-label="open ? tt('Collapse output') : tt('Expand output')"
-        class="text-muted hover:text-highlighted"
-        @click="open = !open"
-      >
-        <UiIcon
-          name="down"
-          :size="14"
-          :class="open ? '' : '-rotate-90'"
-        />
-      </button>
+        v-model="open"
+      />
     </div>
 
     <!-- Under a row that shows the model's label: the call itself -->
@@ -316,21 +307,11 @@ v-for="(tk, j) in line"
     /></pre>
 
     <!-- bash output -->
-    <pre
+    <TranscriptToolOutput
       v-else-if="kind === 'bash' && open && outputLines.some(l => l.length)"
-      class="m-0 max-h-80 overflow-auto bg-surface px-3 py-[9px] text-[12px] leading-[1.6]"
-      :class="tool.status === 'running' ? 'text-muted' : 'text-toned'"
-    ><template
-v-for="(line, i) in outputLines"
-               :key="i"
-><span
-                 v-for="(tk, j) in line"
-                 :key="j"
-                 :style="{ color: tool.status === 'running' ? undefined : tk.c }"
-               >{{ tk.t }}</span><template v-if="i < outputLines.length - 1">{{ '\n' }}</template></template><span
-      v-if="tool.status === 'running'"
-      class="h-caret ml-0.5 bg-graphite-200"
-    /></pre>
+      :lines="outputLines"
+      :running="tool.status === 'running'"
+    />
 
     <!-- grep matches -->
     <div
