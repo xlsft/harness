@@ -24,12 +24,12 @@ defineProps<{ groups: ExtensionFact[][] }>()
           v-if="'slot' in row"
           :name="row.slot"
         />
-        <SettingsLink
+        <AppExternalLink
           v-else-if="row.format === 'link'"
           :href="row.value"
         >
           {{ row.value }}
-        </SettingsLink>
+        </AppExternalLink>
         <code v-else-if="row.format === 'code'">{{ row.value }}</code>
         <span
           v-else-if="row.format === 'muted'"

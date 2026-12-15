@@ -197,9 +197,9 @@ onBeforeUnmount(() => lifetime.abort())
     >
       <span class="text-toned">{{ tt('Confirm this code to sign the client on that machine in:') }}</span>
       <code class="font-mono text-[14px] text-strong">{{ code.userCode }}</code>
-      <SettingsLink :href="code.verificationUri">
+      <AppExternalLink :href="code.verificationUri">
         {{ tt('Open the sign-in page') }}
-      </SettingsLink>
+      </AppExternalLink>
     </div>
 
     <p

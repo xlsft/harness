@@ -15,7 +15,7 @@ function render(target: DetailTarget) {
   const groups = useExtensionFacts(() => target, () => null).value
   return mount(Facts, {
     props: { groups },
-    global: { stubs: { SettingsLink: { template: '<a><slot /></a>' } } }
+    global: { stubs: { AppExternalLink: { template: '<a><slot /></a>' } } }
   })
 }
 

@@ -299,13 +299,13 @@ async function clearKey(p: SpeechProviderView) {
               class="text-[11.5px] text-muted"
             >{{ p.unavailableReason }}</span>
           </span>
-          <SettingsLink
+          <AppExternalLink
             v-if="p.docsUrl"
             :href="p.docsUrl"
             class="max-sm:hidden"
           >
             {{ tt('Docs') }}
-          </SettingsLink>
+          </AppExternalLink>
           <template v-if="p.location === 'global' && canManageGlobal">
             <UiButton
               v-if="p.keySet"

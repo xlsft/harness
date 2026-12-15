@@ -2,7 +2,7 @@
 import { mount } from '@vue/test-utils'
 import { computed } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
-import SettingsLink from '~/components/settings/Link.vue'
+import AppExternalLink from '~/components/app/ExternalLink.vue'
 import SettingsMonogram from '~/components/settings/Monogram.vue'
 import Preset from '~/components/settings/provider/Preset.vue'
 import { tt } from '~~/modules/locales/runtime'
@@ -12,7 +12,7 @@ function setup() {
   vi.stubGlobal('computed', computed)
   return mount(Preset, {
     props: { monogram: 'DM', name: 'Demo', description: 'Team search', connected: false, canConnect: true },
-    global: { mocks: { tt }, components: { SettingsLink, SettingsMonogram, UiButton }, stubs: { UiIcon: true } }
+    global: { mocks: { tt }, components: { AppExternalLink, SettingsMonogram, UiButton }, stubs: { UiIcon: true } }
   })
 }
 

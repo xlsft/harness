@@ -23,3 +23,7 @@ When extending a group action, keep the menu's selected folder and the badge's r
 4. A closed group skips tree construction. Folding a parent hides its descendants. Show more lifts the five-root limit for that group until the sidebar unmounts. Closing and reopening a group preserves both choices.
 
 Run `pnpm exec vitest run test/sidebarSections.test.ts test/sessionTree.test.ts test/folderProjects.test.ts test/sidebarHeader.test.ts test/settings/pinnedKeys.test.ts` from the UI package.
+
+## External destinations
+
+[AppExternalLink](../../../../../packages/ui/app/components/app/ExternalLink.vue) is shared by settings, [SSH sign-in](../../../../../packages/ui/app/components/ssh/ConnectModal.vue) and [extension facts](../../../../../packages/ui/app/components/extensions/Facts.vue). On the web the browser handles the anchor, including modifier keys. On desktop the [platform opener](../../../../../packages/ui/modules/platform/desktop.ts) handles the click in the system browser. [Session links](../../../../../packages/ui/app/composables/session/useSessionLinks.ts) have a separate choice of embedded or external browsing. Check both paths in [the link tests](../../../../../packages/ui/test/appExternalLink.test.ts).

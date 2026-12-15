@@ -27,13 +27,13 @@ const emit = defineEmits<{ connect: [] }>()
       </span>
       <span class="truncate text-[11.5px] text-muted">{{ description }}</span>
     </span>
-    <SettingsLink
+    <AppExternalLink
       v-if="docsUrl"
       :href="docsUrl"
       class="max-sm:hidden"
     >
       {{ tt('Docs') }}
-    </SettingsLink>
+    </AppExternalLink>
     <span
       v-if="adminOnly"
       class="text-[11px] text-dimmed"

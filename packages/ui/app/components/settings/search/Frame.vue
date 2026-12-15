@@ -89,13 +89,13 @@ async function testBuiltin() {
                 :class="builtinTest.ok ? 'text-ok' : 'text-bad'"
               >{{ builtinTest.message }}</span>
             </span>
-            <SettingsLink
+            <AppExternalLink
               v-if="builtin.docsUrl"
               :href="builtin.docsUrl"
               class="max-sm:hidden"
             >
               {{ tt('Docs') }}
-            </SettingsLink>
+            </AppExternalLink>
             <UiButton
               size="sm"
               :disabled="testingBuiltin"

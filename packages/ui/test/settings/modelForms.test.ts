@@ -20,7 +20,7 @@ const global = {
   stubs: {
     UiSettingsSection: { template: '<section><slot /></section>' },
     UiSettingsRow: true, UiIcon: true, UiIconButton: true, UiToggle: true, UiSelect: true, UiNotice: true,
-    SettingsLink: true, SettingsMonogram: true
+    AppExternalLink: true, SettingsMonogram: true
   }
 }
 enableAutoUnmount(afterEach)

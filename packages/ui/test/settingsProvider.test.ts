@@ -18,7 +18,7 @@ import UiToggle from '../modules/ui/components/form/toggle/Toggle.vue'
 const global = {
   mocks: { tt },
   components: { SettingsAddRow, SettingsProviderField, SettingsProviderForm, UiButton, UiInput, UiToggle },
-  stubs: { UiSelect: true, SettingsLink: true, UiIcon: true }
+  stubs: { UiSelect: true, AppExternalLink: true, UiIcon: true }
 }
 const preset: PresetView = {
   id: 'example', group: 'llm', type: 'model', name: 'Example', description: '', icon: '',
@@ -79,7 +79,7 @@ describe('provider settings forms', () => {
   it('guards invalid and pending submissions and keeps local presets global', async () => {
     const wrapper = mount(ProviderConnect, { global, props: { preset: { ...preset, local: true }, canManageGlobal: true, busy: false } })
     expect(wrapper.find('[role=switch]').exists()).toBe(false)
-    expect(wrapper.get('settings-link-stub').attributes('href')).toBe(preset.keyUrl)
+    expect(wrapper.get('app-external-link-stub').attributes('href')).toBe(preset.keyUrl)
     const key = wrapper.get('input[type=password]')
     await key.setValue('  ')
     await wrapper.get('form').trigger('submit')

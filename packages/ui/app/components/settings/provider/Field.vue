@@ -16,10 +16,10 @@ const type = computed<'password' | 'url' | 'text'>(() => {
     <span class="flex items-center gap-2">
       {{ field.label }}
       <span class="flex-1" />
-      <SettingsLink
+      <AppExternalLink
         v-if="field.name === 'api_key' && keyUrl"
         :href="keyUrl"
-      >{{ tt('Get a key') }}</SettingsLink>
+      >{{ tt('Get a key') }}</AppExternalLink>
     </span>
     <textarea
       v-if="field.multiline"

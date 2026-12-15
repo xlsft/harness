@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// External link of the settings screens: the system browser on the desktop app, a new tab on the web.
+// Native anchors preserve browser modifiers. Desktop links always leave the webview.
 import { isDesktop, openExternal } from '~~/modules/platform/desktop'
 
 const props = defineProps<{ href: string }>()

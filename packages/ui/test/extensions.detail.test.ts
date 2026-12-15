@@ -54,7 +54,7 @@ function mountDetail(target: DetailTarget) {
       mocks: { tt },
       stubs: {
         ExtensionsSheet: { template: '<div><slot /><slot name="actions" /></div>' },
-        ExtensionsAudits: true, ExtensionsContents: true, ExtensionsMcpForm: true, SettingsLink: true,
+        ExtensionsAudits: true, ExtensionsContents: true, ExtensionsMcpForm: true, AppExternalLink: true,
         ExtensionsMcpServer: { props: ['inspecting', 'inspection'], template: '<span>{{ inspecting ? "pending" : "idle" }}</span>' },
         UiCard: true,
         UiButton: { template: '<button><slot /></button>' },

@@ -22,7 +22,7 @@ function setup() {
       stubs: {
         UiModal: { template: '<div><slot /></div>' },
         UiButton: { template: '<button><slot /></button>' },
-        SettingsLink: true
+        AppExternalLink: true
       }
     }
   })

@@ -56,7 +56,7 @@ function setup(actions: object) {
     mocks: { tt },
     components: { SettingsConnectionsGroup, SettingsConnectionsRow, SettingsConnectionsForm, SettingsConnectionsSignIn, SettingsProviderPreset, UiButton, UiInput, UiSettingsSection },
     stubs: {
-      SettingsMonogram: true, SettingsLink: true, UiIcon: true, UiToggle: true,
+      SettingsMonogram: true, AppExternalLink: true, UiIcon: true, UiToggle: true,
       UiNotice: { template: '<div role="alert"><slot /></div>' },
       UiSelect: {
         props: ['modelValue', 'options'],
