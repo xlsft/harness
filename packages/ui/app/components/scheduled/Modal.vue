@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Creating or editing a scheduled task in a dialog. The common schedules are plain choices (hourly, daily, weekdays,
-// weekly at a time) that become a cron line; anything else is typed as one. The client checks what is saved.
+import { useScheduleStore } from '~/stores/schedule.store'
+import { errorText } from '~/lib/library/types'
 import {
   cronOfSimple,
   FREQUENCY_OPTIONS,
@@ -18,43 +18,50 @@ const props = defineProps<{
   folders: Option[]
   modes: Option[]
   hosts: Option[]
-  // What the client said about the last save.
-  error?: string
-  // Saves the draft; true closes the dialog.
-  save: (d: ScheduleDraft) => Promise<boolean>
 }>()
-const emit = defineEmits<{ close: [] }>()
-
-// False plays the closing animation; the parent hears close once it has finished.
-const shown = ref(true)
-const d = reactive<ScheduleDraft>({ ...props.draft })
-const saving = ref(false)
-const advanced = ref(false)
-
-const simple = simpleOfCron(d.cron)
-const frequency = ref<Frequency>(simple.frequency)
-const time = ref(simple.time)
-const minute = ref(simple.time.slice(3))
-const weekday = ref(String(simple.weekday))
-
-watch([frequency, time, minute, weekday], () => {
-  if (frequency.value === 'custom') return
-  const t = frequency.value === 'hourly' ? `00:${minute.value.padStart(2, '0')}` : time.value
-  d.cron = cronOfSimple({ frequency: frequency.value, time: t, weekday: Number(weekday.value) }, d.cron)
+const emit = defineEmits<{ close: [], saved: [] }>()
+const schedules = useScheduleStore()
+const d = ref<ScheduleDraft>({ ...props.draft })
+const simple = simpleOfCron(d.value.cron)
+const state = ref<{
+  shown: boolean
+  saving?: boolean
+  advanced?: boolean
+  error?: string
+  frequency: Frequency
+  time: string
+  minute: string
+  weekday: string
+}>({
+  shown: true,
+  frequency: simple.frequency,
+  time: simple.time,
+  minute: simple.time.slice(3),
+  weekday: String(simple.weekday)
 })
 
-const title = computed(() => (d.id ? tt('Edit scheduled task') : tt('New scheduled task')))
-const canSave = computed(() => d.prompt.trim().length > 0 && !saving.value)
+const title = computed<string>(() => d.value.id ? tt('Edit scheduled task') : tt('New scheduled task'))
+const canSave = computed<boolean>(() => d.value.prompt.trim().length > 0 && !state.value.saving)
 
 async function submit() {
   if (!canSave.value) return
-  saving.value = true
+  state.value.saving = true
   try {
-    if (await props.save({ ...d })) shown.value = false
+    await schedules.save(d.value)
+    state.value.shown = false
+    emit('saved')
+  } catch (error) {
+    state.value.error = errorText(error)
   } finally {
-    saving.value = false
+    state.value.saving = undefined
   }
 }
+
+watch(() => [state.value.frequency, state.value.time, state.value.minute, state.value.weekday], () => {
+  if (state.value.frequency === 'custom') return
+  const time = state.value.frequency === 'hourly' ? `00:${state.value.minute.padStart(2, '0')}` : state.value.time
+  d.value.cron = cronOfSimple({ frequency: state.value.frequency, time, weekday: Number(state.value.weekday) }, d.value.cron)
+})
 
 const field = 'h-9 w-full border border-accented bg-default px-3 text-[13px] text-strong outline-none focus:border-accent'
 const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text-[13px] leading-[1.6] text-strong outline-none placeholder:text-dimmed focus:border-accent'
@@ -68,10 +75,10 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
       @after-leave="emit('close')"
     >
       <div
-        v-if="shown"
+        v-if="state.shown"
         class="fixed inset-0 z-40 flex items-center justify-center bg-ground/60 p-6"
-        @pointerdown.self="shown = false"
-        @keydown.esc="shown = false"
+        @pointerdown.self="state.shown = false"
+        @keydown.esc="state.shown = false"
       >
         <form
           role="dialog"
@@ -87,7 +94,7 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
             <UiIconButton
               icon="close"
               :label="tt('Close')"
-              @click="shown = false"
+              @click="state.shown = false"
             />
           </div>
 
@@ -124,28 +131,28 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
                 <template v-if="d.trigger === 'cron'">
                   <div class="min-w-0 flex-1">
                     <UiSelect
-                      v-model="frequency"
+                      v-model="state.frequency"
                       :options="FREQUENCY_OPTIONS"
                       :aria-label="tt('How often')"
                     />
                   </div>
                   <div
-                    v-if="frequency === 'weekly'"
+                    v-if="state.frequency === 'weekly'"
                     class="min-w-0 flex-1"
                   >
                     <UiSelect
-                      v-model="weekday"
+                      v-model="state.weekday"
                       :options="WEEKDAY_OPTIONS"
                       :aria-label="tt('Day')"
                     />
                   </div>
                   <label
-                    v-if="frequency === 'hourly'"
+                    v-if="state.frequency === 'hourly'"
                     class="flex shrink-0 items-center gap-1.5 text-muted"
                   >
                     {{ tt('at minute') }}
                     <input
-                      v-model="minute"
+                      v-model="state.minute"
                       inputmode="numeric"
                       maxlength="2"
                       :class="[field, '!w-16']"
@@ -153,8 +160,8 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
                     >
                   </label>
                   <input
-                    v-else-if="frequency !== 'custom'"
-                    v-model="time"
+                    v-else-if="state.frequency !== 'custom'"
+                    v-model="state.time"
                     type="time"
                     :class="[field, '!w-[120px] shrink-0']"
                     :aria-label="tt('Time')"
@@ -227,18 +234,18 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
               <button
                 type="button"
                 class="flex items-center text-left text-strong"
-                :aria-expanded="advanced"
-                @click="advanced = !advanced"
+                :aria-expanded="state.advanced"
+                @click="state.advanced = !state.advanced"
               >
                 <span class="flex-1">{{ tt('Advanced settings') }}</span>
                 <UiIcon
                   name="down"
                   :size="12"
                   class="text-muted transition-transform duration-150"
-                  :class="advanced && 'rotate-180'"
+                  :class="state.advanced && 'rotate-180'"
                 />
               </button>
-              <template v-if="advanced">
+              <template v-if="state.advanced">
                 <div class="flex items-center justify-between gap-3">
                   <span class="text-toned">{{ tt('Permissions') }}</span>
                   <div class="w-[240px] shrink-0">
@@ -289,16 +296,16 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
           </div>
 
           <p
-            v-if="error"
+            v-if="state.error"
             role="alert"
             class="m-0 shrink-0 px-5 pb-3 text-bad"
           >
-            {{ error }}
+            {{ state.error }}
           </p>
           <div class="flex shrink-0 justify-end gap-2 border-t border-line px-5 py-3">
             <UiButton
               size="md"
-              @click="shown = false"
+              @click="state.shown = false"
             >
               {{ tt('Cancel') }}
             </UiButton>

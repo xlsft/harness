@@ -1,8 +1,7 @@
 <script setup lang="ts">
-// Scheduled: list, create, edit, pause, run now and history. The client decides what is due and what is allowed; this
-// shows what it reports and sends what the user chose. The list is asked again every few seconds, as runs start by
-// themselves.
-import type { RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
+import { storeToRefs } from 'pinia'
+import { SCHEDULE_REFRESH, useScheduleStore } from '~/stores/schedule.store'
+import { errorText } from '~/lib/library/types'
 import {
   emptyScheduleDraft,
   formatWhen,
@@ -12,34 +11,36 @@ import {
   runStatusText,
   runStatusTone,
   scheduleDraftOf,
-  scheduleOfDraft,
   ScheduleTriggerKind,
   cronText,
   sortSchedules,
   stateText,
   triggerText,
   type Schedule,
-  type ScheduleDraft,
-  type ScheduleList,
-  type ScheduleRun
+  type ScheduleDraft
 } from '~/lib/schedule/types'
 import { draftOfTemplate, SCHEDULE_TEMPLATES, type ScheduleTemplate } from '~/lib/schedule/templates'
 
 const store = useSessionStore()
-const api = computed(() => store.transport?.schedules())
-const data = ref<ScheduleList | null>(null)
-const error = ref('')
-const notice = ref('')
-const folders = ref<RecentFolder[]>([])
-const draft = ref<ScheduleDraft | null>(null)
-const tab = ref<'yours' | 'templates'>('yours')
+const schedules = useScheduleStore()
+const { data, folders, hosts, runs, openRuns } = storeToRefs(schedules)
+const draft = ref<ScheduleDraft>()
+const state = ref<{
+  tab: 'yours' | 'templates'
+  error?: string
+  notice?: string
+  busy?: string
+  loading?: boolean
+}>({ tab: 'yours' })
 const TABS = [{ value: 'yours', label: tt('Yours') }, { value: 'templates', label: tt('Templates') }] as const
-const openRuns = ref('')
-const runs = ref<ScheduleRun[]>([])
 
-const list = computed(() => sortSchedules(data.value?.schedules ?? []))
+const hostChoices = computed<{ value: string, label: string }[]>(() => [
+  { value: '', label: tt('Wait for it') },
+  ...hosts.value.map(h => ({ value: h.id, label: tt('Run on {0}', [h.name]) }))
+])
+const list = computed<Schedule[]>(() => sortSchedules(data.value?.schedules ?? []))
 
-const folderOptions = computed(() => {
+const folderOptions = computed<{ value: string, label: string }[]>(() => {
   const paths = new Set(folders.value.map(f => f.path))
   if (draft.value?.cwd) paths.add(draft.value.cwd)
   return [{ value: '', label: tt('No folder') }, ...[...paths].map(p => ({ value: p, label: p }))]
@@ -55,124 +56,92 @@ const modeOptions = [
   { value: 'bypassPermissions', label: tt('Skip permission checks') }
 ]
 
-const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
-
-let turnedOn = false
-
-async function load() {
-  if (!api.value) return
-  try {
-    data.value = await api.value.list()
-    error.value = ''
-    // Schedules always run on their own; an older switch left off is turned back on once.
-    if (!data.value.enabled && !turnedOn) {
-      turnedOn = true
-      await store.transport?.updateUserPreferences({ schedulesEnabled: true })
+const methods = {
+  currentFolder() {
+    return store.current?.meta.noFolder ? '' : store.current?.meta.cwd ?? ''
+  },
+  startNew() {
+    draft.value = emptyScheduleDraft(methods.currentFolder())
+  },
+  fromTemplate(t: ScheduleTemplate) {
+    draft.value = draftOfTemplate(t, methods.currentFolder())
+  },
+  async load() {
+    try {
+      await schedules.load()
+      state.value.error = undefined
+    } catch (error) {
+      state.value.error = errorText(error)
     }
-    if (openRuns.value) runs.value = await api.value.runs(openRuns.value)
-  } catch (err) {
-    error.value = message(err)
+  },
+  async act(id: string, action: () => Promise<unknown>) {
+    if (state.value.busy) return
+    state.value.busy = id
+    state.value.notice = undefined
+    try {
+      await action()
+      await methods.load()
+    } catch (error) {
+      state.value.error = errorText(error)
+    } finally {
+      state.value.busy = undefined
+    }
+  },
+  async runNow(schedule: Schedule) {
+    await methods.act(schedule.id, async () => {
+      const result = await schedules.runNow(schedule.id)
+      if (result.queued) {
+        state.value.notice = tt('Asked {0} to run it. It starts when that machine is up.', [schedule.deviceName || tt('its machine')])
+      }
+    })
+  },
+  async toggleRuns(id: string) {
+    state.value.loading = true
+    try {
+      await schedules.loadRuns(openRuns.value === id ? undefined : id)
+    } catch (error) {
+      state.value.error = errorText(error)
+    } finally {
+      state.value.loading = undefined
+    }
+  },
+  openSession(id: string) {
+    store.open(id)
+    navigateTo({ path: '/' })
+  },
+  async initialize() {
+    draft.value = undefined
+    state.value.notice = undefined
+    await Promise.all([methods.load(), schedules.loadChoices()])
   }
 }
-
-// What may run a schedule while its machine is away: an always-on host, with a checkout of its own.
-const hostChoices = ref<{ value: string, label: string }[]>([])
 
 let timer: ReturnType<typeof setInterval> | undefined
-onMounted(async () => {
-  await load()
-  timer = setInterval(load, 5000)
-  try {
-    const hosts = (await store.transport?.hosts().list()) ?? []
-    hostChoices.value = [{ value: '', label: tt('Wait for it') }, ...hosts.map(h => ({ value: h.id, label: tt('Run on {0}', [h.name]) }))]
-  } catch { /* no hosts to offer */ }
-  try {
-    folders.value = (await store.transport?.listRecentFolders()) ?? []
-  } catch { /* a folder can still be kept as it is */ }
+watch(() => schedules.connection, methods.initialize)
+onMounted(() => {
+  timer = setInterval(() => {
+    if (!state.value.busy && !state.value.loading) void methods.load()
+  }, SCHEDULE_REFRESH)
 })
-onUnmounted(() => clearInterval(timer))
-
-async function act(fn: () => Promise<unknown>) {
-  try {
-    await fn()
-    error.value = ''
-    await load()
-  } catch (err) {
-    error.value = message(err)
-  }
-}
-
-const currentFolder = () => (store.current?.meta.noFolder ? '' : store.current?.meta.cwd ?? '')
-
-function startNew() {
-  draft.value = emptyScheduleDraft(currentFolder())
-}
-
-function fromTemplate(t: ScheduleTemplate) {
-  draft.value = draftOfTemplate(t, currentFolder())
-}
-
-function edit(s: Schedule) {
-  saveError.value = ''
-  draft.value = scheduleDraftOf(s)
-}
-
-// The dialog's save: true closes it; a refusal shows on the page under the dialog's backdrop and in the dialog.
-const saveError = ref('')
-async function save(d: ScheduleDraft): Promise<boolean> {
-  if (!api.value) return false
-  try {
-    const out = scheduleOfDraft(d)
-    await (d.id ? api.value.update(out) : api.value.create(out))
-    saveError.value = ''
-    tab.value = 'yours'
-    await load()
-    return true
-  } catch (err) {
-    saveError.value = message(err)
-    return false
-  }
-}
-
-async function runNow(s: Schedule) {
-  await act(async () => {
-    const res = await api.value?.runNow(s.id)
-    notice.value = res?.queued ? `Asked ${s.deviceName || 'its machine'} to run it. It starts when that machine is up.` : ''
-  })
-}
-
-async function toggleRuns(s: Schedule) {
-  if (openRuns.value === s.id) {
-    openRuns.value = ''
-    return
-  }
-  openRuns.value = s.id
-  runs.value = []
-  await act(async () => {
-    runs.value = (await api.value?.runs(s.id)) ?? []
-  })
-}
-
-function openSession(id: string) {
-  store.open(id)
-  navigateTo({ path: '/' })
-}
-
-const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHOOK
+onUnmounted(() => {
+  clearInterval(timer)
+  void schedules.loadRuns()
+})
+await methods.initialize()
 </script>
 
 <template>
   <PageShell :title="tt('Scheduled tasks')">
     <div class="flex flex-wrap items-center gap-2">
       <PageTabs
-        v-model="tab"
+        v-model="state.tab"
         :tabs="TABS"
       />
       <span class="flex-1" />
       <UiButton
         variant="primary"
         size="md"
-        @click="startNew"
+        @click="methods.startNew"
       >
         <UiIcon
           name="plus"
@@ -189,21 +158,21 @@ const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHO
     </p>
 
     <p
-      v-if="error"
+      v-if="state.error"
       role="alert"
       class="m-0 border border-l-2 border-default border-l-bad px-2.5 py-1.5 text-[12.5px] text-toned"
     >
-      {{ error }}
+      {{ state.error }}
     </p>
     <p
-      v-if="notice"
+      v-if="state.notice"
       role="status"
       class="m-0 border border-l-2 border-default border-l-accent px-2.5 py-1.5 text-[12.5px] text-toned"
     >
-      {{ notice }}
+      {{ state.notice }}
     </p>
 
-    <template v-if="tab === 'yours'">
+    <template v-if="state.tab === 'yours'">
       <!-- Nothing yet: a way to start from scratch, and the templates right under it. -->
       <div
         v-if="data && !list.length"
@@ -223,7 +192,7 @@ const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHO
         </p>
         <UiButton
           size="md"
-          @click="startNew"
+          @click="methods.startNew"
         >
           {{ tt('Set up manually') }}
         </UiButton>
@@ -244,7 +213,7 @@ const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHO
             class="flex items-start gap-3 px-3 py-2.5"
             :class="(s.paused || s.done) && 'opacity-70'"
           >
-            <SettingsMonogram :icon="isWebhook(s) ? 'hook' : 'clock'" />
+            <SettingsMonogram :icon="s.trigger?.kind === ScheduleTriggerKind.WEBHOOK ? 'hook' : 'clock'" />
             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
               <span class="flex flex-wrap items-center gap-1.5 text-[12.5px] text-strong">
                 <span class="truncate">{{ s.name || s.prompt.slice(0, 60) }}</span>
@@ -272,7 +241,8 @@ const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHO
               <UiButton
                 v-if="s.needsTrust"
                 variant="primary"
-                @click="act(() => api!.trust(s.id))"
+                :disabled="!!state.busy"
+                @click="methods.act(s.id, () => schedules.trust(s.id))"
               >
                 {{ tt('Allow on this machine') }}
               </UiButton>
@@ -281,7 +251,8 @@ const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHO
                 :size="26"
                 :label="tt('Run now')"
                 :tooltip="tt('Run now')"
-                @click="runNow(s)"
+                :disabled="!!state.busy"
+                @click="methods.runNow(s)"
               />
               <UiIconButton
                 v-if="!s.done"
@@ -289,7 +260,8 @@ const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHO
                 :size="26"
                 :label="s.paused ? tt('Resume') : tt('Pause')"
                 :tooltip="s.paused ? tt('Resume') : tt('Pause')"
-                @click="act(() => api!.setPaused(s.id, !s.paused))"
+                :disabled="!!state.busy"
+                @click="methods.act(s.id, () => schedules.setPaused(s.id, !s.paused))"
               />
               <UiIconButton
                 v-if="!s.sessionId"
@@ -297,7 +269,7 @@ const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHO
                 :size="26"
                 :label="tt('Edit')"
                 :tooltip="tt('Edit')"
-                @click="edit(s)"
+                @click="draft = scheduleDraftOf(s)"
               />
               <UiIconButton
                 icon="history"
@@ -305,23 +277,28 @@ const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHO
                 :label="tt('History')"
                 :tooltip="tt('History')"
                 :pressed="openRuns === s.id"
-                @click="toggleRuns(s)"
+                :disabled="state.loading"
+                @click="methods.toggleRuns(s.id)"
               />
               <UiIconButton
                 icon="trash"
                 :size="26"
                 :label="tt('Delete')"
                 :tooltip="tt('Delete')"
-                @click="act(() => api!.remove(s.id))"
+                :disabled="!!state.busy"
+                @click="methods.act(s.id, () => schedules.remove(s.id))"
               />
             </div>
           </div>
           <div
-            v-if="isWebhook(s) && s.trigger?.webhookUrl"
+            v-if="s.trigger?.kind === ScheduleTriggerKind.WEBHOOK && s.trigger?.webhookUrl"
             class="flex items-center gap-2 pr-3 pb-2.5 pl-[52px] text-[11.5px] text-muted"
           >
             <code class="min-w-0 flex-1 truncate">{{ s.trigger.webhookUrl }}</code>
-            <UiButton @click="act(() => api!.rotateWebhook(s.id))">
+            <UiButton
+              :disabled="!!state.busy"
+              @click="methods.act(s.id, () => schedules.rotateWebhook(s.id))"
+            >
               {{ tt('New address') }}
             </UiButton>
           </div>
@@ -329,7 +306,10 @@ const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHO
             v-if="!s.thisDevice && data?.deviceId && !s.deviceLocal"
             class="pr-3 pb-2.5 pl-[52px]"
           >
-            <UiButton @click="act(() => api!.update({ ...s, deviceId: data!.deviceId }))">
+            <UiButton
+              :disabled="!!state.busy"
+              @click="methods.act(s.id, () => schedules.moveHere(s.id))"
+            >
               {{ tt('Run here instead') }}
             </UiButton>
           </div>
@@ -338,7 +318,10 @@ const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHO
             class="flex flex-col pr-3 pb-2.5 pl-[52px]"
           >
             <span
-              v-if="!runs.length"
+              v-if="state.loading"
+            ><UiLoader /></span>
+            <span
+              v-else-if="!runs.length"
               class="py-1 text-[11.5px] text-muted"
             >{{ tt('It hasn\'t run yet.') }}</span>
             <div
@@ -352,7 +335,7 @@ const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHO
                 <UiButton
                   v-if="r.sessionId"
                   variant="ghost"
-                  @click="openSession(r.sessionId)"
+                  @click="methods.openSession(r.sessionId)"
                 >
                   {{ tt('Open session') }}
                 </UiButton>
@@ -371,14 +354,14 @@ const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHO
       </div>
     </template>
 
-    <template v-if="tab === 'templates' || (data && !list.length)">
+    <template v-if="state.tab === 'templates' || (data && !list.length)">
       <div class="grid grid-cols-2 gap-x-8 gap-y-6 max-sm:grid-cols-1">
         <button
           v-for="t in SCHEDULE_TEMPLATES"
           :key="t.id"
           type="button"
           class="-m-2 flex items-start gap-3 rounded-control p-2 text-left hover:bg-hover"
-          @click="fromTemplate(t)"
+          @click="methods.fromTemplate(t)"
         >
           <span class="flex size-9 shrink-0 items-center justify-center rounded-control border border-line bg-raised text-toned">
             <UiIcon
@@ -406,9 +389,8 @@ const isWebhook = (s: Schedule) => s.trigger?.kind === ScheduleTriggerKind.WEBHO
       :folders="folderOptions"
       :modes="modeOptions"
       :hosts="hostChoices"
-      :save="save"
-      :error="saveError"
-      @close="draft = null"
+      @saved="state.tab = 'yours'; methods.load()"
+      @close="draft = undefined"
     />
   </PageShell>
 </template>
