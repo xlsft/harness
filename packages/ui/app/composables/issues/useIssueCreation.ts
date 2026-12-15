@@ -1,5 +1,5 @@
-import { onScopeDispose, proxyRefs, ref, watch } from 'vue'
-import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
+import { watch } from 'vue'
+import { useIssueDrafts } from './useIssueDrafts'
 import { useIssuesStore } from '~/stores/issues.store'
 import { BoardScope, type CardFilterInit } from '~/lib/issues/types'
 
@@ -17,32 +17,7 @@ export function useIssueCreation(context: {
   refreshCards: () => Promise<void>
 }) {
   const issues = useIssuesStore()
-  let mounted = true
-  onScopeDispose(() => {
-    mounted = false
-  })
-
-  function createDraft<T>(save: (name: string) => Promise<T> | undefined, refresh: (result: T) => Promise<void> | undefined) {
-    const text = ref<string>('')
-    const { pending, run } = useSubmissionLock()
-
-    function submit() {
-      return run(() => context.act(async () => {
-        const draft = text.value
-        const name = draft.trim()
-        if (!name) return
-        const connection = issues.connection
-        const request = save(name)
-        if (!request) return
-        const result = await request
-        if (!mounted || connection !== issues.connection) return
-        if (text.value === draft) text.value = ''
-        await refresh(result)
-      }))
-    }
-
-    return proxyRefs({ text, pending, submit })
-  }
+  const createDraft = useIssueDrafts(context.act)
 
   const board = createDraft((name) => {
     const projectId = context.projectId()

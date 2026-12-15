@@ -6,7 +6,9 @@
 
 [The store](../../../../../packages/ui/app/stores/issues.store.ts) owns workspace reads and their results. [Card selection](../../../../../packages/ui/app/lib/issues/selection.ts) owns the detail snapshot and its related reads. Opening a card can load data from both a server and the current device. Keep the same selection identity through those reads.
 
-[Detail](../../../../../packages/ui/app/components/issues/Detail.vue) submits an edit and refreshes the selected card. Before asking the store to reload, verify the view is still mounted, the workspace connection is current and the card still matches. Reloading an earlier ID selects it again.
+[Detail](../../../../../packages/ui/app/components/issues/Detail.vue) delegates edits, stage moves, navigation and deletion to [useIssueDetail](../../../../../packages/ui/app/composables/issues/useIssueDetail.ts). The controller checks the mounted card and connection after each mutation and refresh. Reloading a previous ID would select it again.
+
+[useIssueDrafts](../../../../../packages/ui/app/composables/issues/useIssueDrafts.ts) provides independent locks for board, stage, saved view, comment and relation inputs. Comments preserve original whitespace. Successful requests clear only unchanged inputs. See [detail tests](../../../../../packages/ui/test/issues.detail.test.ts).
 
 ## Project and filter changes
 

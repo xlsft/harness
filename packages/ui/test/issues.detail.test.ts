@@ -24,10 +24,11 @@ function mountDetail() {
   const issues = useIssuesStore()
   const selected = ref<string>('crd_1')
   const changed = vi.fn()
+  const close = vi.fn()
   const wrapper = mount({
     render: () => h(Suspense, null, {
       default: () => h(IssuesDetail, {
-        key: selected.value, id: selected.value, projectScope: ProjectScope.GLOBAL, onChanged: changed
+        key: selected.value, id: selected.value, projectScope: ProjectScope.GLOBAL, onChanged: changed, onClose: close
       })
     })
   }, {
@@ -35,10 +36,10 @@ function mountDetail() {
       plugins: [pinia],
       components: { UiTextarea },
       mocks: { tt },
-      stubs: { AppExternalLink: true, UiButton: true, UiNotice: true, UiSelect: true, UiInput: true }
+      stubs: { AppExternalLink: true, UiButton: { template: '<button><slot /></button>' }, UiNotice: { template: '<div role="alert"><slot /></div>' }, UiSelect: true, UiInput: true }
     }
   })
-  return { api, issues, selected, changed, wrapper }
+  return { api, issues, selected, changed, close, wrapper }
 }
 
 it('does not reopen the previous card after a delayed save', async () => {
@@ -104,6 +105,70 @@ it('refreshes the open card and notifies its owner after a successful edit', asy
     expect(read).toHaveBeenCalledExactlyOnceWith('crd_1')
     expect(issues.detail?.card.description).toBe('Revised')
     expect(changed).toHaveBeenCalledOnce()
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('submits a comment once and preserves text entered during the request', async () => {
+  const { api, changed, wrapper } = mountDetail()
+  try {
+    await flushPromises()
+    const pending = Promise.withResolvers<undefined>()
+    const comment = vi.spyOn(api, 'comment').mockReturnValueOnce(pending.promise)
+    const field = wrapper.get<HTMLTextAreaElement>('textarea[aria-label="Add a comment"]')
+    const form = wrapper.findAll('form').at(-1)!
+    await field.setValue('  first  ')
+    await Promise.all([form.trigger('submit'), form.trigger('submit')])
+    expect(comment).toHaveBeenCalledExactlyOnceWith('crd_1', '  first  ')
+    await field.setValue('next')
+    pending.resolve(undefined)
+    await flushPromises()
+    expect(field.element.value).toBe('next')
+    expect(changed).toHaveBeenCalledOnce()
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('does not close the next card when a confirmed deletion finishes late', async () => {
+  const { api, selected, changed, close, wrapper } = mountDetail()
+  try {
+    await flushPromises()
+    const pending = Promise.withResolvers<undefined>()
+    const remove = vi.spyOn(api, 'deleteCard').mockReturnValueOnce(pending.promise)
+    const button = wrapper.findAll('button').find(row => row.text() === 'Delete')!
+    await button.trigger('click')
+    expect(remove).not.toHaveBeenCalled()
+    await Promise.all([button.trigger('click'), button.trigger('click')])
+    expect(remove).toHaveBeenCalledExactlyOnceWith('crd_1')
+    selected.value = 'crd_2'
+    await flushPromises()
+    pending.resolve(undefined)
+    await flushPromises()
+    expect(close).not.toHaveBeenCalled()
+    expect(changed).not.toHaveBeenCalled()
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('retires an old edit during the detail refresh before notifying the workspace', async () => {
+  const { api, issues, selected, changed, wrapper } = mountDetail()
+  try {
+    await flushPromises()
+    const pending = Promise.withResolvers<Awaited<ReturnType<typeof api.getCard>>>()
+    const original = issues.detail!
+    const read = vi.spyOn(api, 'getCard').mockReturnValueOnce(pending.promise)
+    await wrapper.get('textarea').setValue('Updated')
+    await flushPromises()
+    expect(read).toHaveBeenCalledOnce()
+    selected.value = 'crd_2'
+    await flushPromises()
+    pending.resolve(original)
+    await flushPromises()
+    expect(changed).not.toHaveBeenCalled()
+    expect(issues.detail?.card.id).toBe('crd_2')
   } finally {
     wrapper.unmount()
   }

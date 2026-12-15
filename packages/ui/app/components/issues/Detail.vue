@@ -1,96 +1,19 @@
 <script setup lang="ts">
-import { useSessionNavigation } from '~/composables/session/useSessionNavigation'
-import { useIssuesStore } from '~/stores/issues.store'
-import { storeToRefs } from 'pinia'
-import { getCurrentScope } from 'vue'
-import { errorText, timeAgo } from '~/lib/library/types'
-import { CardOutputStatus, CardRelationKind, externalNote, outputNote, PRIORITIES, relationLabel, RELATIONS, type CardPatch, type ProjectScope } from '~/lib/issues/types'
+import { useIssueDetail } from '~/composables/issues/useIssueDetail'
+import { timeAgo } from '~/lib/library/types'
+import { CardOutputStatus, externalNote, outputNote, PRIORITIES, relationLabel, RELATIONS, type ProjectScope } from '~/lib/issues/types'
 
 const props = defineProps<{ id: string, projectScope: ProjectScope }>()
 const emit = defineEmits<{ close: [], changed: [] }>()
+const {
+  ready, state, board, detail, members, card, canEdit, comment, relation, relKind, actions, deleting, linkedSessions
+} = useIssueDetail(props.id, { changed: () => emit('changed'), close: () => emit('close') })
 
-const issues = useIssuesStore()
-const scope = getCurrentScope()
-const state = ref<{
-  error?: string
-  confirming?: boolean
-}>({})
-const store = useSessionStore()
-const { detail, detailBoard: board, members } = storeToRefs(issues)
-const comment = ref<string>('')
-const relKind = ref<string>(String(CardRelationKind.BLOCKED_BY))
-const relOther = ref<string>('')
-
-async function load() {
-  try {
-    await issues.loadDetail(props.id)
-    state.value.error = undefined
-  } catch (e) {
-    state.value.error = errorText(e)
-  }
-}
-
-async function act(fn: () => Promise<unknown>) {
-  const connection = issues.connection
-  const id = card.value?.id
-  try {
-    await fn()
-    // A late refresh would select this card again in the shared workspace.
-    if (!scope?.active || connection !== issues.connection || id !== card.value?.id) return
-    await load()
-    emit('changed')
-  } catch (e) {
-    state.value.error = errorText(e)
-  }
-}
-
-const card = computed(() => detail.value?.card)
-const canEdit = computed(() => !!board.value?.canEdit)
-const save = (patch: CardPatch) => act(() => issues.updateCard(card.value!.id, patch))
-const dueDate = computed(() => card.value?.dueAt ? card.value.dueAt.slice(0, 10) : '')
-const nameOf = (id: string) => members.value.find(m => m.userId === id)?.name || id
-
-function toggleAssignee(id: string) {
-  const cur = card.value?.assigneeIds ?? []
-  save({ assigneeIds: cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id] })
-}
-
-const addComment = () => act(async () => {
-  if (!comment.value.trim()) return
-  await issues.comment(card.value!.id, comment.value)
-  comment.value = ''
-})
-
-const addRelation = () => act(async () => {
-  if (!relOther.value.trim()) return
-  await issues.relate(card.value!.id, Number(relKind.value), relOther.value.trim())
-  relOther.value = ''
-})
-
-async function remove() {
-  if (!state.value.confirming) {
-    state.value.confirming = true
-    return
-  }
-  try {
-    await issues.deleteCard(card.value!.id)
-    emit('changed')
-    emit('close')
-  } catch (e) {
-    state.value.error = errorText(e)
-  }
-}
-
-function startSession() {
-  navigateTo({ path: '/', query: { new: '1', issue: card.value!.id } })
-}
-
-const { openSession } = useSessionNavigation('link')
-
+const dueDate = computed(() => card.value?.dueAt.slice(0, 10) ?? '')
 const stageOptions = computed(() => (board.value?.stages ?? []).map(s => ({ value: s.id, label: s.name })))
 const priorityOptions = PRIORITIES.map(p => ({ value: String(p.value), label: p.label }))
 const relationOptions = RELATIONS.map(r => ({ value: String(r.value), label: r.label }))
-await load()
+await ready
 </script>
 
 <template>
@@ -130,7 +53,7 @@ await load()
         :readonly="!canEdit"
         size="md"
         class="font-medium"
-        @change="save({ title: ($event.target as HTMLInputElement).value })"
+        @change="actions.save({ title: ($event.target as HTMLInputElement).value })"
       />
       <p
         v-if="externalNote(card)"
@@ -148,7 +71,7 @@ await load()
         <UiButton
           v-if="card.output?.status === CardOutputStatus.FAILED"
           size="sm"
-          @click="act(() => issues.retryOutput(card!.id))"
+          @click="actions.retryOutput"
         >
           {{ tt('Retry') }}
         </UiButton>
@@ -160,7 +83,7 @@ await load()
             :options="stageOptions"
             :aria-label="tt('Stage')"
             :disabled="!canEdit"
-            @update:model-value="act(() => issues.moveCard(card!.id, { stageId: String($event), expectedVersion: card!.version }))"
+            @update:model-value="actions.move(String($event))"
           />
         </div>
         <div class="w-[110px] shrink-0">
@@ -169,7 +92,7 @@ await load()
             :options="priorityOptions"
             :aria-label="tt('Priority')"
             :disabled="!canEdit"
-            @update:model-value="save({ priority: Number($event) })"
+            @update:model-value="actions.save({ priority: Number($event) })"
           />
         </div>
         <label class="flex items-center gap-1.5">
@@ -178,7 +101,7 @@ await load()
             type="date"
             :model-value="dueDate"
             :readonly="!canEdit"
-            @change="save({ dueAt: ($event.target as HTMLInputElement).value ? new Date(($event.target as HTMLInputElement).value).toISOString() : '' })"
+            @change="actions.save({ dueAt: ($event.target as HTMLInputElement).value ? new Date(($event.target as HTMLInputElement).value).toISOString() : '' })"
           />
         </label>
       </div>
@@ -187,7 +110,7 @@ await load()
         :placeholder="tt('Labels, separated by commas')"
         :aria-label="tt('Labels')"
         :readonly="!canEdit"
-        @change="save({ labels: ($event.target as HTMLInputElement).value.split(',').map(s => s.trim()).filter(Boolean) })"
+        @change="actions.save({ labels: ($event.target as HTMLInputElement).value.split(',').map(s => s.trim()).filter(Boolean) })"
       />
       <div class="flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
         <span>{{ tt('Assignees:') }}</span>
@@ -199,11 +122,11 @@ await load()
           :class="card.assigneeIds.includes(m.userId) ? 'border-accent text-strong' : 'border-line text-toned'"
           :aria-pressed="card.assigneeIds.includes(m.userId)"
           :disabled="!canEdit"
-          @click="toggleAssignee(m.userId)"
+          @click="actions.toggleAssignee(m.userId)"
         >
           {{ m.name || m.email }}
         </button>
-        <span v-if="!members.length">{{ card.assigneeIds.map(nameOf).join(', ') || tt('nobody yet') }}</span>
+        <span v-if="!members.length">{{ card.assigneeIds.join(', ') || tt('nobody yet') }}</span>
       </div>
       <UiTextarea
         :model-value="card.description"
@@ -212,7 +135,7 @@ await load()
         :readonly="!canEdit"
         rows="5"
         variant="plain"
-        @change="save({ description: ($event.target as HTMLTextAreaElement).value })"
+        @change="actions.save({ description: ($event.target as HTMLTextAreaElement).value })"
       />
 
       <div
@@ -254,19 +177,19 @@ await load()
         <UiButton
           size="sm"
           variant="primary"
-          @click="startSession"
+          @click="actions.startSession"
         >
           {{ tt('Start a session') }}
         </UiButton>
         <span v-if="card.branch">{{ tt('Branch {0}', [card.branch]) }}</span>
         <button
-          v-for="(s, i) in card.sessionIds"
-          :key="s"
+          v-for="session in linkedSessions"
+          :key="session.id"
           type="button"
           class="text-accent hover:underline"
-          @click="openSession(s)"
+          @click="actions.openSession(session.id)"
         >
-          {{ store.sessions[s]?.meta.title || `session ${i + 1}` }}
+          {{ session.title }}
         </button>
         <AppExternalLink
           v-for="u in card.prUrls"
@@ -295,7 +218,7 @@ await load()
             type="button"
             class="text-muted hover:text-strong"
             :aria-label="tt('Remove {0}', [r.key])"
-            @click="act(() => issues.relate(card!.id, r.kind, r.cardId, true))"
+            @click="actions.unlink(r)"
           >
             ×
           </button>
@@ -303,7 +226,7 @@ await load()
         <form
           v-if="canEdit"
           class="flex items-center gap-2"
-          @submit.prevent="addRelation"
+          @submit.prevent="relation.submit"
         >
           <div class="w-[120px] shrink-0">
             <UiSelect
@@ -313,7 +236,7 @@ await load()
             />
           </div>
           <UiInput
-            v-model="relOther"
+            v-model="relation.text"
             :placeholder="tt('Another issue, such as ABC-12')"
             :aria-label="tt('Other issue')"
             class="min-w-0 flex-1"
@@ -321,6 +244,7 @@ await load()
           <UiButton
             size="sm"
             type="submit"
+            :disabled="relation.pending || !relation.text.trim()"
           >
             {{ tt('Add') }}
           </UiButton>
@@ -342,7 +266,7 @@ await load()
               type="button"
               class="hover:text-strong"
               :aria-label="tt('Remove this comment')"
-              @click="act(() => issues.deleteComment(c.id))"
+              @click="actions.deleteComment(c.id)"
             >×</button>
           </span>
           <p class="m-0 whitespace-pre-wrap text-[12.5px] text-toned">
@@ -352,10 +276,10 @@ await load()
         <form
           v-if="canEdit"
           class="flex flex-col gap-1.5"
-          @submit.prevent="addComment"
+          @submit.prevent="comment.submit"
         >
           <UiTextarea
-            v-model="comment"
+            v-model="comment.text"
             :placeholder="tt('Add a comment')"
             :aria-label="tt('Add a comment')"
             rows="2"
@@ -365,7 +289,7 @@ await load()
             size="sm"
             type="submit"
             class="self-start"
-            :disabled="!comment.trim()"
+            :disabled="comment.pending || !comment.text.trim()"
           >
             {{ tt('Comment') }}
           </UiButton>
@@ -390,7 +314,8 @@ await load()
         size="sm"
         tone="danger"
         class="self-start"
-        @click="remove"
+        :disabled="deleting"
+        @click="actions.remove"
       >
         {{ state.confirming ? tt('Delete for good') : tt('Delete') }}
       </UiButton>
