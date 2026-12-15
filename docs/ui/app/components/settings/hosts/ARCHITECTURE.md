@@ -11,3 +11,7 @@
 [Secret](../../../../../../packages/ui/app/components/settings/Secret.vue) displays the token returned after creation. Each creator keeps its own instructions and clears its own value on Done. Keep the token out of the persisted configuration.
 
 Run `pnpm exec vitest run test/settings/runnerConfig.test.ts test/cloudSessions.test.ts test/hosts.test.ts test/settings/clipboard.test.ts`. Check group visibility, the audience for a new runner, empty limits and the shared-cache warning.
+
+## Apply machine changes
+
+Each mounted section calls [useHostSettings](../../../../../../packages/ui/app/composables/hosts/useHostSettings.ts) with its own refresh callback. A successful change reloads the host directory or emits a runner change. A failure leaves the form open and avoids a redundant directory read. The sections keep separate notices, tokens and removal confirmations. Creation payloads and reset rules belong to each form. Run `pnpm exec vitest run test/settings/hostSettings.test.ts`.

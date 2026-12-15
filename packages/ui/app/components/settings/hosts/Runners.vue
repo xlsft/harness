@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
-import { useSettingsAction } from '~/composables/settings/useSettingsAction'
+import { useHostSettings } from '~/composables/hosts/useHostSettings'
 // Settings > Hosts > Cloud runners (docs/design/cloud-sessions.md): runner nodes that start a container per session. Admins
 // add them and set their image, runtime, limits and timeouts; everyone sees the runners there for them and their own cloud
 // sessions. Every rule is the server's; this screen only edits and shows.
@@ -10,22 +9,15 @@ import type { UiSelectOption } from '~~/modules/ui/types'
 const hostsStore = useHostsStore()
 const props = defineProps<{ runners: HostView[], groups: UiSelectOption[] }>()
 const emit = defineEmits<{ changed: [] }>()
-const access = useAccess()
 const toast = useToast()
 
 const audiences = computed<UiSelectOption[]>(() => [{ value: '', label: tt('Everyone') }, ...props.groups])
-const canWrite = computed(() => access.can('hosts.write'))
-const canAll = computed(() => access.can('hosts.read'))
-const { error, run } = useSettingsAction()
-const token = ref('')
+const { error, run, confirming, token, canAll, canWrite, create, update, setLimit, remove } = useHostSettings(() => emit('changed'))
 const adding = ref(false)
-const { confirming, confirmAction } = useActionConfirmation()
 const sessions = ref<Record<string, CloudSessionView[]>>({})
 const mine = ref<CloudSessionView[]>([])
 const draft = reactive({ name: '', groupId: '', maxSessions: '8' })
-
 const forms = reactive<Record<string, RunnerConfigForm>>({})
-
 const newConfig = reactive<RunnerConfigForm>(runnerForm(null))
 
 watch(() => props.runners, (rs) => {
@@ -44,30 +36,22 @@ async function loadSessions() {
 }
 watch(() => props.runners.map(r => r.id).join(), loadSessions, { immediate: true })
 
-async function create() {
-  await run(async () => {
-    const res = await hostsStore.create({ name: draft.name, team: false, groupId: draft.groupId, maxSessions: Number(draft.maxSessions) || 0, maxSessionsPerUser: 0, allowedRepositories: [], runner: runnerConfigFromForm(newConfig) })
-    token.value = res.deviceToken
+function addMachine() {
+  return create({
+    ...draft,
+    team: false,
+    maxSessions: Number(draft.maxSessions) || 0,
+    maxSessionsPerUser: 0,
+    allowedRepositories: [],
+    runner: runnerConfigFromForm(newConfig)
+  }, () => {
     draft.name = ''
     adding.value = false
-    emit('changed')
   })
 }
 
-async function save(r: HostView) {
-  if (await run(() => hostsStore.update(r.id, { runner: runnerConfigFromForm(forms[r.id]!) }))) {
-    toast.add({ title: tt('Saved') })
-    emit('changed')
-  }
-}
-
-async function update(r: HostView, changes: Parameters<typeof hostsStore.update>[1]) {
-  if (await run(() => hostsStore.update(r.id, changes))) emit('changed')
-}
-
-async function remove(r: HostView) {
-  if (!confirmAction(r.id)) return
-  if (await run(() => hostsStore.remove(r.id))) emit('changed')
+function save(id: string) {
+  return update(id, { runner: runnerConfigFromForm(forms[id]!) }, () => toast.add({ title: tt('Saved') }))
 }
 
 async function stop(c: CloudSessionView, end: boolean) {
@@ -88,12 +72,13 @@ const live = (c: CloudSessionView) => c.state === 'starting' || c.state === 'run
       </p>
     </div>
 
-    <p
+    <UiNotice
       v-if="error"
-      class="m-0 border border-bad px-2.5 py-1.5 text-bad"
+      variant="error"
+      appearance="outline"
     >
       {{ error }}
-    </p>
+    </UiNotice>
 
     <SettingsSecret
       v-if="token"
@@ -146,7 +131,7 @@ const live = (c: CloudSessionView) => c.state === 'starting' || c.state === 'run
               min="1"
               size="regular"
               class="w-16"
-              @change="update(r, { maxSessions: Number(($event.target as HTMLInputElement).value) || 0 })"
+              @change="setLimit(r.id, 'maxSessions', ($event.target as HTMLInputElement).value)"
             />
           </label>
           <label class="flex items-center gap-1.5 text-muted">
@@ -154,14 +139,14 @@ const live = (c: CloudSessionView) => c.state === 'starting' || c.state === 'run
             <UiSelect
               :model-value="r.groupId"
               :options="audiences"
-              @update:model-value="update(r, { groupId: $event })"
+              @update:model-value="update(r.id, { groupId: $event })"
             />
           </label>
           <span class="flex items-center gap-1.5 text-muted">
             <UiToggle
               :model-value="r.draining"
               :label="tt('Takes no new sessions')"
-              @update:model-value="update(r, { draining: $event })"
+              @update:model-value="update(r.id, { draining: $event })"
             />
             {{ tt('Takes no new sessions') }}
           </span>
@@ -171,14 +156,14 @@ const live = (c: CloudSessionView) => c.state === 'starting' || c.state === 'run
           <UiButton
             size="sm"
             variant="primary"
-            @click="save(r)"
+            @click="save(r.id)"
           >
             {{ tt('Save') }}
           </UiButton>
           <span class="flex-1" />
           <UiButton
             size="sm"
-            @click="remove(r)"
+            @click="remove(r.id)"
           >
             {{ confirming === r.id ? tt('Remove: sure?') : tt('Remove') }}
           </UiButton>
@@ -258,7 +243,7 @@ const live = (c: CloudSessionView) => c.state === 'starting' || c.state === 'run
           variant="primary"
           size="sm"
           :disabled="!draft.name.trim()"
-          @click="create"
+          @click="addMachine"
         >
           {{ tt('Add machine') }}
         </UiButton>

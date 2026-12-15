@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
-import { useSettingsAction } from '~/composables/settings/useSettingsAction'
+import { useHostSettings } from '~/composables/hosts/useHostSettings'
 
 // Settings > Hosts: always-on hosts (docs/design/hosts.md). Everyone sees and registers their own; roles that read hosts see
 // all of them with load and workers, and admins register team hosts and set their limits. The server decides all of it.
@@ -9,7 +8,6 @@ import type { UiSelectOption } from '~~/modules/ui/types'
 
 const hostsStore = useHostsStore()
 const enterpriseStore = useEnterpriseStore()
-const access = useAccess()
 
 const all = ref<HostView[]>([])
 // Runners of cloud sessions have their own section (SettingsHostsRunners).
@@ -17,18 +15,13 @@ const hosts = computed(() => all.value.filter(h => h.scope !== 'cloud'))
 const runners = computed(() => all.value.filter(h => h.scope === 'cloud'))
 const work = ref<HostWorkView[]>([])
 const groups = ref<UiSelectOption[]>([])
-const { error, run } = useSettingsAction()
+const { error, run, confirming, token, canAll, canWrite, create, update, setLimit, remove, setAway, cancel, loadAccess } = useHostSettings(load)
 const adding = ref(false)
-const token = ref('')
-const { confirming, confirmAction } = useActionConfirmation()
 const draft = reactive({ name: '', team: false, groupId: '', maxSessions: '4', maxSessionsPerUser: '0', allowedRepositories: '' })
-
-const canAll = computed(() => access.can('hosts.read'))
-const canWrite = computed(() => access.can('hosts.write'))
 
 async function load() {
   await run(async () => {
-    await access.load()
+    await loadAccess()
     const [h, w] = await Promise.all([hostsStore.list(canAll.value), hostsStore.listWork()])
     all.value = h
     work.value = w
@@ -45,39 +38,16 @@ onBeforeUnmount(() => clearInterval(timer))
 
 const lines = (s: string) => s.split('\n').map(x => x.trim()).filter(Boolean)
 
-async function create() {
-  await run(async () => {
-    const res = await hostsStore.create({ name: draft.name, team: draft.team, groupId: draft.groupId, maxSessions: Number(draft.maxSessions) || 0, maxSessionsPerUser: Number(draft.maxSessionsPerUser) || 0, allowedRepositories: lines(draft.allowedRepositories) })
-    token.value = res.deviceToken
+function addMachine() {
+  return create({
+    ...draft,
+    maxSessions: Number(draft.maxSessions) || 0,
+    maxSessionsPerUser: Number(draft.maxSessionsPerUser) || 0,
+    allowedRepositories: lines(draft.allowedRepositories)
+  }, () => {
     draft.name = ''
     draft.allowedRepositories = ''
-    await load()
   })
-}
-
-async function setLimit(h: HostView, key: 'maxSessions' | 'maxSessionsPerUser', value: string) {
-  if (await run(() => hostsStore.update(h.id, { [key]: Number(value) || 0 }))) await load()
-}
-
-async function setRepositories(h: HostView, value: string) {
-  if (await run(() => hostsStore.update(h.id, { allowedRepositories: lines(value) }))) await load()
-}
-
-async function setDraining(h: HostView, draining: boolean) {
-  if (await run(() => hostsStore.update(h.id, { draining }))) await load()
-}
-
-async function setAway(h: HostView, on: boolean) {
-  if (await run(() => hostsStore.setAway(on ? h.id : ''))) await load()
-}
-
-async function remove(h: HostView) {
-  if (!confirmAction(h.id)) return
-  if (await run(() => hostsStore.remove(h.id))) await load()
-}
-
-async function cancel(w: HostWorkView) {
-  if (await run(() => hostsStore.cancel(w.id))) await load()
 }
 
 const liveStates: HostWorkView['state'][] = ['queued', 'preparing', 'running']
@@ -150,7 +120,7 @@ const liveStates: HostWorkView['state'][] = ['queued', 'preparing', 'running']
               size="sm"
               tone="danger"
               :aria-label="tt('Remove {0}', [h.name])"
-              @click="remove(h)"
+              @click="remove(h.id)"
             >
               {{ confirming === h.id ? tt('Remove: sure?') : tt('Remove') }}
             </UiButton>
@@ -181,7 +151,7 @@ const liveStates: HostWorkView['state'][] = ['queued', 'preparing', 'running']
                   min="1"
                   size="regular"
                   class="w-16"
-                  @change="setLimit(h, 'maxSessions', ($event.target as HTMLInputElement).value)"
+                  @change="setLimit(h.id, 'maxSessions', ($event.target as HTMLInputElement).value)"
                 />
               </label>
               <label
@@ -196,14 +166,14 @@ const liveStates: HostWorkView['state'][] = ['queued', 'preparing', 'running']
                   min="0"
                   size="regular"
                   class="w-16"
-                  @change="setLimit(h, 'maxSessionsPerUser', ($event.target as HTMLInputElement).value)"
+                  @change="setLimit(h.id, 'maxSessionsPerUser', ($event.target as HTMLInputElement).value)"
                 />
               </label>
               <span class="flex items-center gap-1.5 text-muted">
                 <UiToggle
                   :model-value="h.awayHost"
                   :label="tt('Takes my work while my machines are away')"
-                  @update:model-value="setAway(h, $event)"
+                  @update:model-value="setAway($event ? h.id : '')"
                 />
                 {{ tt('Takes my work while my machines are away') }}
               </span>
@@ -211,7 +181,7 @@ const liveStates: HostWorkView['state'][] = ['queued', 'preparing', 'running']
                 <UiToggle
                   :model-value="h.draining"
                   :label="tt('Takes no new work')"
-                  @update:model-value="setDraining(h, $event)"
+                  @update:model-value="update(h.id, { draining: $event })"
                 />
                 {{ tt('Takes no new work') }}
               </span>
@@ -225,7 +195,7 @@ const liveStates: HostWorkView['state'][] = ['queued', 'preparing', 'running']
                 :model-value="h.allowedRepositories.join('\n')"
                 rows="2"
                 variant="plain"
-                @change="setRepositories(h, ($event.target as HTMLTextAreaElement).value)"
+                @change="update(h.id, { allowedRepositories: lines(($event.target as HTMLTextAreaElement).value) })"
               />
             </label>
           </div>
@@ -310,7 +280,7 @@ const liveStates: HostWorkView['state'][] = ['queued', 'preparing', 'running']
                 variant="primary"
                 size="sm"
                 :disabled="!draft.name.trim() || (draft.team && !draft.groupId)"
-                @click="create"
+                @click="addMachine"
               >
                 {{ tt('Add machine') }}
               </UiButton>
@@ -361,7 +331,7 @@ const liveStates: HostWorkView['state'][] = ['queued', 'preparing', 'running']
           <UiButton
             v-if="liveStates.includes(w.state)"
             size="sm"
-            @click="cancel(w)"
+            @click="cancel(w.id)"
           >
             {{ tt('Cancel') }}
           </UiButton>
