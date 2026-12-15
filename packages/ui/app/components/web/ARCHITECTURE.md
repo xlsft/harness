@@ -1,5 +1,7 @@
 # Browser console
 
+![Console.vue coordinates useWebConsole, Client draft, App startup. A server identity can exist before the browser connects to a local client.](architecture.svg)
+
 [Console](Console.vue) renders two independent concerns. The user can have a server session and still need a client endpoint for local work.
 
 [useWebConsole](../../composables/platform/useWebConsole.ts) checks the cookie session on mount. It connects the server origin and loads access only for a live response. Closing the page aborts the check. The client form keeps its own URL and token draft.
