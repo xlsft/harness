@@ -5,6 +5,7 @@
 // the folder resolves to; a binding of a parent folder counts (the device walks up).
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { isDesktop, revealInFolder } from '~~/modules/platform/desktop'
+import { resolveFolderLink } from '~/lib/issues/folder'
 import type { FolderProject, Project } from '~/lib/issues/types'
 
 const props = defineProps<{
@@ -22,15 +23,7 @@ const desktop = isDesktop()
 const toast = useToast()
 const copyText = useCopyText()
 
-const linked = computed(() => {
-  let best: FolderProject | undefined
-  for (const l of props.links) {
-    if (props.folder === l.folder || props.folder.startsWith(l.folder + '/')) {
-      if (!best || l.folder.length > best.folder.length) best = l
-    }
-  }
-  return best
-})
+const linked = computed(() => resolveFolderLink(props.links, props.folder))
 const linkedId = computed(() => linked.value?.projectId ?? '')
 const linkedHere = computed(() => linked.value?.folder === props.folder)
 
