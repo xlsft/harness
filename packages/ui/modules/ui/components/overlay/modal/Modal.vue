@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { FocusScope } from 'reka-ui'
+
 defineOptions({ inheritAttrs: false })
 defineProps<{
   open: boolean
@@ -11,6 +13,14 @@ const emit = defineEmits<{
   dismiss: [source: 'backdrop' | 'escape']
   afterLeave: []
 }>()
+
+function escape(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.isComposing) return
+  if (document.querySelector('[data-reka-popper-content-wrapper]')) return
+  event.preventDefault()
+  event.stopPropagation()
+  emit('dismiss', 'escape')
+}
 </script>
 
 <template>
@@ -31,16 +41,20 @@ const emit = defineEmits<{
         @pointerdown.self="emit('dismiss', 'backdrop')"
       >
         <slot name="backdrop" />
-        <component
-          :is="as ?? 'div'"
+        <FocusScope
+          :as="as"
+          trapped
+          loop
+          data-state="open"
           role="dialog"
           aria-modal="true"
           :aria-label="label"
           class="flex flex-col rounded-panel border border-line-strong"
           v-bind="$attrs"
+          @keydown.esc="escape"
         >
           <slot />
-        </component>
+        </FocusScope>
       </div>
     </Transition>
   </Teleport>

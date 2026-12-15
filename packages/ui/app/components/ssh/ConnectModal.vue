@@ -92,7 +92,6 @@ onBeforeUnmount(() => abort?.abort())
     class="max-h-full w-[min(520px,100%)] gap-3 overflow-auto bg-raised p-5 text-[12.5px]"
     appear
     @after-leave="emit('close')"
-    @keydown.esc="cancel"
     @dismiss="cancel"
   >
     <h2 class="m-0 text-[14px] font-semibold text-strong">

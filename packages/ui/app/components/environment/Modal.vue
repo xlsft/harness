@@ -118,16 +118,10 @@ async function save() {
   }
 }
 
-function onKey(e: KeyboardEvent) {
-  if (e.key !== 'Escape' || document.querySelector('[data-reka-popper-content-wrapper]')) return
-  if (screen.value === 'env') screen.value = 'main'
+function dismiss(source: 'backdrop' | 'escape') {
+  if (source === 'escape' && screen.value === 'env') screen.value = 'main'
   else open.value = false
 }
-watch(open, (v) => {
-  if (v) document.addEventListener('keydown', onKey)
-  else document.removeEventListener('keydown', onKey)
-}, { immediate: true })
-onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 
 const PLACEHOLDER = 'NODE_ENV=production\nGIT_AUTHOR_NAME=Your Name\n\n# Multiline values: wrap in quotes\nCONFIG="key1=val1\nkey2=val2"'
 const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] text-strong outline-none focus:border-accent'
@@ -138,7 +132,7 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
     :open="open"
     :label="screen === 'env' ? tt('Environment variables') : tt('Edit environment')"
     class="max-h-full w-[min(540px,100%)] overflow-hidden bg-default"
-    @dismiss="open = false"
+    @dismiss="dismiss"
   >
     <div class="flex h-12 shrink-0 items-center gap-2 pr-2 pl-5">
       <UiIconButton

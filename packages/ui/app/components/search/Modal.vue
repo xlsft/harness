@@ -44,7 +44,6 @@ watch(open, (v) => {
   prefill.value = ''
   kind.value = 'all'
   active.value = 0
-  nextTick(() => field.value?.focus())
 })
 
 // Picking a tab leaves a typed context behind (its text stays, the prefix does not).
@@ -254,10 +253,7 @@ watch(flat, () => (active.value = 0))
 
 function onKey(e: KeyboardEvent) {
   if (!open.value) return
-  if (e.key === 'Escape') {
-    e.preventDefault()
-    close()
-  } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault()
     const n = flat.value.length
     if (n) active.value = (active.value + (e.key === 'ArrowDown' ? 1 : n - 1)) % n
@@ -271,11 +267,6 @@ function onKey(e: KeyboardEvent) {
     flat.value[active.value]?.run()
   }
 }
-watch(open, (v) => {
-  if (v) document.addEventListener('keydown', onKey, true)
-  else document.removeEventListener('keydown', onKey, true)
-})
-onBeforeUnmount(() => document.removeEventListener('keydown', onKey, true))
 defineShortcuts({ meta_k: () => (open.value = !open.value) })
 </script>
 
@@ -286,6 +277,7 @@ defineShortcuts({ meta_k: () => (open.value = !open.value) })
     placement="top"
     class="max-h-[70vh] w-[min(640px,100%)] overflow-hidden bg-default"
     @dismiss="close"
+    @keydown.capture="onKey"
   >
     <div class="flex items-center gap-2 px-5 pt-4">
       <UiInput

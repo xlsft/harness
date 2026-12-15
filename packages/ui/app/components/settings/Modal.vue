@@ -1,18 +1,5 @@
 <script setup lang="ts">
-// Settings as a modal over the current page (useSettingsModal: ?settings=<section>). Esc, the close button or a
-// press on the backdrop closes it; the strip over the window's top bar and the modal's own header still drag the
-// desktop window.
 const modal = useSettingsModal()
-
-function onKey(e: KeyboardEvent) {
-  // A popup inside (a select, a menu) closes first on its own Esc.
-  if (e.key === 'Escape' && !document.querySelector('[data-reka-popper-content-wrapper]')) modal.close()
-}
-watch(modal.isOpen, (v) => {
-  if (v) document.addEventListener('keydown', onKey)
-  else document.removeEventListener('keydown', onKey)
-}, { immediate: true })
-onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 </script>
 
 <template>

@@ -74,7 +74,6 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
     class="max-h-full w-[min(560px,100%)] overflow-hidden bg-default text-[12.5px]"
     appear
     @after-leave="emit('close')"
-    @keydown.esc="state.shown = false"
     @dismiss="state.shown = false"
     @submit.prevent="submit"
   >
