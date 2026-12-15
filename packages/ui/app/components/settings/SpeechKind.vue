@@ -3,7 +3,7 @@
 // providers, synced) and for this device (an engine on this computer or the browser's own; it wins here), the
 // model and language or voice and speed of the provider in effect, then the providers: engines on this computer
 // with their models to download, the server's with their key (admins).
-import type { UiSelectOption } from '~~/modules/ui/components/form/Select.vue'
+import type { UiSelectOption } from '~~/modules/ui/components/form/select/Select.vue'
 import { BROWSER_SPEECH_PROVIDER, type LocalSpeechModelView, type SpeechKindName, type SpeechProviderView, type SpeechSettings, type SpeechSettingsPatch, type SttChoice, type TtsChoice } from '~/lib/speech/types'
 
 const speechStore = useSpeechStore()

@@ -3,7 +3,7 @@
 // the client of this machine and never synced, so each device of the user decides for itself. Off and Strict by default;
 // the client enforces all of it, and the agent has no tool to change it. The status is only read, which never makes the
 // system prompt; the user grants permissions in the system's settings.
-import type { UiSelectOption } from '~~/modules/ui/components/form/Select.vue'
+import type { UiSelectOption } from '~~/modules/ui/components/form/select/Select.vue'
 import { TIER_LABELS } from '~/lib/session/computer'
 import { isDesktop, openExternal, revealInFolder } from '~~/modules/platform/desktop'
 import type { ComputerProfileVM, ComputerTierName } from '~/lib/session/types'
