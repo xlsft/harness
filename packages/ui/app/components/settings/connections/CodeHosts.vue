@@ -4,7 +4,7 @@ import { errorText } from '~/lib/error'
 // Settings > VCS: what this machine and this account can reach GitHub and GitLab with. The local CLIs (device-local),
 // the user's accounts on the server's connections, and for admins the connections themselves. Secrets are write-only: they
 // go to the server and never come back here.
-import { openExternal } from '~~/modules/platform/desktop'
+import { useCodeHostAuthorization } from '~/composables/settings/useConnectionAuthorization'
 import type { CliView, ConnectionView, UserConnectionView } from '~/lib/vcs/types'
 
 const vcsStore = useVcsStore()
@@ -14,7 +14,7 @@ const accounts = ref<UserConnectionView[]>([])
 const connections = ref<ConnectionView[]>([])
 const isAdmin = ref(false)
 const error = ref('')
-const busy = ref('')
+const authorization = useCodeHostAuthorization(refresh, error)
 
 const gitlab = reactive({ open: false, name: '', baseUrl: 'https://gitlab.com', clientId: '', clientSecret: '', webhookSecret: '', accessToken: '', allowPrivateNetwork: false })
 const github = reactive({ open: false, baseUrl: 'https://github.com', organization: '', appName: '' })
@@ -54,67 +54,8 @@ async function refresh() {
 }
 onMounted(refresh)
 
-let polling = true
-onBeforeUnmount(() => {
-  polling = false
-})
-
-// The user finishes signing in in the browser; this waits for the server to say how it went.
-async function connect(a: UserConnectionView) {
-  busy.value = a.id
-  error.value = ''
-  try {
-    const start = await vcsStore.startAuth(a.id)
-    await openExternal(start.authorizationUrl)
-    const deadline = Date.now() + 5 * 60_000
-    while (polling && Date.now() < deadline) {
-      const s = await vcsStore.authStatus(a.id, start.flowId)
-      if (s.state === 'connected') break
-      if (s.state === 'error') throw new Error(s.error || 'The authorization failed')
-      await new Promise(r => setTimeout(r, 1500))
-    }
-    await refresh()
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    busy.value = ''
-  }
-}
-
-async function disconnect(a: UserConnectionView) {
-  busy.value = a.id
-  try {
-    await vcsStore.revokeAuth(a.id)
-    await refresh()
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    busy.value = ''
-  }
-}
-
-// GitHub takes the app manifest as a form the admin's browser posts; it then comes back to the server's callback, which
-// stores the connection. Refresh shows it.
 async function registerGitHubApp() {
-  error.value = ''
-  try {
-    const m = await vcsStore.gitHubManifest({ baseUrl: github.baseUrl.trim(), organization: github.organization.trim(), appName: github.appName.trim() })
-    const form = document.createElement('form')
-    form.method = 'POST'
-    form.action = m.postUrl
-    form.target = '_blank'
-    const field = document.createElement('input')
-    field.type = 'hidden'
-    field.name = 'manifest'
-    field.value = m.manifest
-    form.append(field)
-    document.body.append(form)
-    form.submit()
-    form.remove()
-    github.open = false
-  } catch (e) {
-    error.value = errorText(e)
-  }
+  if (await authorization.registerGitHubApp(github)) github.open = false
 }
 
 async function saveGitLab() {
@@ -212,18 +153,18 @@ const GITLAB_OAUTH_DOCS = 'https://docs.gitlab.com/integration/oauth_provider/'
             v-if="a.state === 'connected'"
             size="sm"
             tone="muted"
-            :disabled="busy === a.id"
-            @click="disconnect(a)"
+            :disabled="authorization.busy(a.id)"
+            @click="authorization.disconnect(a)"
           >
             {{ tt('Disconnect') }}
           </UiButton>
           <UiButton
             v-else
             size="sm"
-            :disabled="busy === a.id"
-            @click="connect(a)"
+            :disabled="authorization.busy(a.id)"
+            @click="authorization.connect(a)"
           >
-            {{ busy === a.id ? tt('Waiting for the browser') : tt('Connect') }}
+            {{ authorization.busy(a.id) ? tt('Waiting for the browser') : tt('Connect') }}
           </UiButton>
         </div>
       </div>
@@ -338,7 +279,7 @@ const GITLAB_OAUTH_DOCS = 'https://docs.gitlab.com/integration/oauth_provider/'
           <UiButton
             v-if="c.installUrl"
             size="sm"
-            @click="openExternal(c.installUrl)"
+            @click="authorization.install(c)"
           >
             {{ tt('Install') }}
           </UiButton>

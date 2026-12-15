@@ -3,7 +3,7 @@
 // trackers: personal connections on this device (keychain, requests from here, never synced), company ones on the server for admins.
 // A source may use the sign-in of a tracker connection of the same scope whose provider it can borrow from, so nobody signs in twice.
 // Everything comes from the providers' capabilities; adding a provider touches no Vue file (docs/design/tracker.md).
-import { openExternal } from '~~/modules/platform/desktop'
+import { useTrackerAuthorization } from '~/composables/settings/useConnectionAuthorization'
 import { PROVIDER_LOGOS } from '~/utils/providerLogos'
 import { errorText } from '~/lib/error'
 import {
@@ -25,7 +25,7 @@ const trackers = ref<TrackerConnection[]>([])
 const trackerProviders = ref<TrackerCapabilities[]>([])
 const isAdmin = ref(false)
 const error = ref('')
-const notes = ref<Record<string, string>>({})
+const { notes, authorize, test } = useTrackerAuthorization('knowledge', refresh)
 const confirming = ref('')
 
 const editor = ref<{ scope: TrackerConnectionScope, provider: string, connection?: KnowledgeConnection }>()
@@ -76,17 +76,6 @@ function about(k: { capabilities?: KnowledgeCapabilities }) {
   return [p.description, signIn].filter(Boolean).join(' · ')
 }
 
-async function test(c: KnowledgeConnection) {
-  notes.value[c.id] = tt('Testing…')
-  try {
-    const r = await trackersStore.testKnowledgeConnection(c.scope, { id: c.id })
-    notes.value[c.id] = r.ok ? tt('Signed in as {0}', [r.displayName || r.login]) : r.error
-    await refresh()
-  } catch (e) {
-    notes.value[c.id] = errorText(e)
-  }
-}
-
 async function setEnabled(c: KnowledgeConnection, enabled: boolean) {
   try {
     await trackersStore.saveKnowledgeConnection(c.scope, {
@@ -110,30 +99,6 @@ async function remove(c: KnowledgeConnection) {
     await refresh()
   } catch (e) {
     error.value = errorText(e)
-  }
-}
-
-let timer: ReturnType<typeof setTimeout> | undefined
-onBeforeUnmount(() => clearTimeout(timer))
-
-async function authorize(c: KnowledgeConnection) {
-  try {
-    const { url, flowId } = await trackersStore.startKnowledgeOAuth(c.scope, c.id)
-    await openExternal(url)
-    notes.value[c.id] = tt('Waiting for the browser…')
-    if (!flowId) return
-    const poll = async () => {
-      const r = await trackersStore.oauthStatus(flowId)
-      if (!r.done) {
-        timer = setTimeout(poll, 1500)
-        return
-      }
-      notes.value[c.id] = r.error || tt('Authorized')
-      await refresh()
-    }
-    await poll()
-  } catch (e) {
-    notes.value[c.id] = errorText(e)
   }
 }
 

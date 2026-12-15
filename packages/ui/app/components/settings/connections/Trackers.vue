@@ -2,7 +2,7 @@
 // Settings > Issue trackers: external trackers as providers. Personal connections stay on this device, with their credentials in the
 // system keychain; company ones are the server's, for admins to manage. Secrets are write-only and never come back here. Everything a
 // provider needs in the form comes from its capabilities, so adding a provider touches no Vue file (docs/design/tracker.md).
-import { openExternal } from '~~/modules/platform/desktop'
+import { useTrackerAuthorization } from '~/composables/settings/useConnectionAuthorization'
 import { PROVIDER_LOGOS } from '~/utils/providerLogos'
 import { errorText } from '~/lib/error'
 import { AUTH_LABELS, TrackerConnectionScope, providerTile, type TrackerCapabilities, type TrackerConnection } from '~/lib/issues/types'
@@ -13,7 +13,7 @@ const connections = ref<TrackerConnection[]>([])
 const providers = ref<TrackerCapabilities[]>([])
 const isAdmin = ref(false)
 const error = ref('')
-const notes = ref<Record<string, string>>({})
+const { notes, authorize, test } = useTrackerAuthorization('tracker', refresh)
 const confirming = ref('')
 
 const editor = ref<{ scope: TrackerConnectionScope, provider: string, connection?: TrackerConnection }>()
@@ -58,17 +58,6 @@ function about(k: { capabilities?: TrackerCapabilities }) {
   return tt('Issues for boards; sign-in: {0}.', [ways])
 }
 
-async function test(c: TrackerConnection) {
-  notes.value[c.id] = tt('Testing…')
-  try {
-    const r = await trackersStore.testConnection(c.scope, { id: c.id })
-    notes.value[c.id] = r.ok ? tt('Signed in as {0}', [r.displayName || r.login]) : r.error
-    await refresh()
-  } catch (e) {
-    notes.value[c.id] = errorText(e)
-  }
-}
-
 async function setEnabled(c: TrackerConnection, enabled: boolean) {
   try {
     await trackersStore.saveConnection(c.scope, { id: c.id, provider: c.provider, name: c.name, baseUrl: c.baseUrl, auth: c.auth, login: c.login, oauthClientId: c.oauthClientId, enabled, allowPrivateNetwork: c.allowPrivateNetwork, options: { ...c.options } })
@@ -89,30 +78,6 @@ async function remove(c: TrackerConnection) {
     await refresh()
   } catch (e) {
     error.value = errorText(e)
-  }
-}
-
-let timer: ReturnType<typeof setTimeout> | undefined
-onBeforeUnmount(() => clearTimeout(timer))
-
-async function authorize(c: TrackerConnection) {
-  try {
-    const { url, flowId } = await trackersStore.startOAuth(c.scope, c.id)
-    await openExternal(url)
-    notes.value[c.id] = tt('Waiting for the browser…')
-    if (!flowId) return
-    const poll = async () => {
-      const r = await trackersStore.oauthStatus(flowId)
-      if (!r.done) {
-        timer = setTimeout(poll, 1500)
-        return
-      }
-      notes.value[c.id] = r.error || tt('Authorized')
-      await refresh()
-    }
-    await poll()
-  } catch (e) {
-    notes.value[c.id] = errorText(e)
   }
 }
 

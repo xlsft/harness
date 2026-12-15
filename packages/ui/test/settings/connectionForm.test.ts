@@ -16,6 +16,9 @@ import { tt } from '~~/modules/locales/runtime'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 
+const trackers = vi.hoisted(() => vi.fn())
+vi.mock('~/stores/trackers.store', () => ({ useTrackersStore: trackers }))
+
 enableAutoUnmount(afterEach)
 afterEach(() => vi.unstubAllGlobals())
 
@@ -39,9 +42,10 @@ function setup(actions: object) {
     })),
     ...actions
   }
+  trackers.mockReturnValue(store)
   for (const [name, value] of Object.entries({
     tt, ref, computed, watch, onBeforeUnmount, onMounted,
-    useTrackersStore: () => store,
+    useTrackersStore: trackers,
     useUsersStore: () => ({ isAdmin: async () => false }),
     useVcsChoices: () => computed(() => ({}))
   })) vi.stubGlobal(name, value)
