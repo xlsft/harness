@@ -35,3 +35,5 @@ The [shared action scope](../../../../../packages/ui/app/composables/connections
 ## Embedded plugin panels
 
 [Plugin pane](../../../../../packages/ui/app/components/plugin/Pane.vue) renders the sandbox and host permission controls. [usePluginFrame](../../../../../packages/ui/app/composables/extensions/usePluginFrame.ts) owns the message listener, source and nonce checks, subscriptions and document load. Calls waiting for one capability share a single decision bound to the displayed content hash. A network grant reloads the page. File results use [useOpenFile](../../../../../packages/ui/app/composables/files/useFileCommands.ts). See the [frame tests](../../../../../packages/ui/test/pluginFrame.test.ts).
+
+Reloading a document, stopping navigation or closing the panel retires its pending requests before settling queued prompts. Each frame restarts its request IDs, so the host checks the document revision again after asynchronous work. A late response can neither replace the displayed page nor send a result or session event into the next frame. A pending grant belongs to the original prompt even when a replacement asks for the same capability.

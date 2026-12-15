@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { ref } from 'vue'
+import { reactive, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import { usePluginFrame } from '~/composables/extensions/usePluginFrame'
 import { MockPluginsApi } from '~/lib/plugins/mock'
@@ -16,7 +16,7 @@ afterEach(() => {
 async function setup() {
   const api = Object.assign(new MockPluginsApi(), { connected: true })
   const pane = (await api.listUi()).panes[0]!
-  const session = createSessionState('s1')
+  const session = reactive(createSessionState('s1'))
   const open = ref({ s1: { pluginId: pane.pluginId, paneId: pane.id, title: pane.title } })
   const refresh = vi.fn()
   const openPane = vi.fn()
@@ -42,7 +42,7 @@ async function setup() {
     const data = { id, method, v: PLUGIN_UI_VERSION, harnessPlugin: bridge.page.value!.nonce, ...fields }
     window.dispatchEvent(new MessageEvent('message', { data, source }))
   }
-  return { api, bridge, send, post, refresh, openPane, path }
+  return { api, bridge, send, post, refresh, openPane, path, session }
 }
 
 it('checks the frame and nonce, then answers concurrent calls through one host decision', async () => {
@@ -78,4 +78,68 @@ it('keeps refusal local to this load and stops a second document navigation', as
   expect(bridge.stopped.value).toBe(false)
   bridge.onLoad()
   expect(bridge.stopped.value).toBe(true)
+})
+
+it('retains only the latest document when two reloads finish in reverse order', async () => {
+  const { api, bridge } = await setup()
+  const delayed = Promise.withResolvers<Awaited<ReturnType<typeof api.getPane>>>()
+  vi.spyOn(api, 'getPane').mockReturnValueOnce(delayed.promise)
+  const stale = bridge.load()
+  await bridge.load()
+  const active = bridge.page.value!
+  delayed.resolve({ ...active.doc, pluginName: 'Retired document' })
+  await stale
+  expect(bridge.page.value?.nonce).toBe(active.nonce)
+})
+
+it('retires in-flight method results and pending prompts when the frame reloads', async () => {
+  const { api, bridge, send, post } = await setup()
+  const delayed = Promise.withResolvers<Awaited<ReturnType<typeof api.callUi>>>()
+  vi.spyOn(api, 'callUi').mockReturnValueOnce(delayed.promise)
+  send(1, 'session.read')
+  send(2, 'theme.read')
+  await flushPromises()
+  expect(bridge.capability.value).toBe('theme.read')
+  await bridge.load()
+  delayed.resolve({ resultJson: '{"id":"earlier"}', needsApproval: '', openFile: '', theme: false })
+  await flushPromises()
+  expect(post).not.toHaveBeenCalled()
+  send(1, 'theme.read')
+  await flushPromises()
+  expect(bridge.capability.value).toBe('theme.read')
+})
+
+it('keeps the new prompt independent of a decision made before reload', async () => {
+  const { api, bridge, send, post } = await setup()
+  const delayed = Promise.withResolvers<undefined>()
+  vi.spyOn(api, 'setUiGrant').mockReturnValueOnce(delayed.promise)
+  send(1, 'session.read')
+  await flushPromises()
+  const previous = bridge.decide(true)
+  await bridge.load()
+  send(1, 'session.read')
+  await flushPromises()
+  delayed.resolve(undefined)
+  await previous
+  expect(bridge.capability.value).toBe('session.read')
+  expect(post).not.toHaveBeenCalled()
+})
+
+it('drops a late subscription event from the previous document', async () => {
+  const { api, bridge, session, send, post } = await setup()
+  send(1, 'session.read')
+  await flushPromises()
+  await bridge.decide(true)
+  await flushPromises()
+  post.mockClear()
+  send(2, 'session.read', { subscribe: 'session' })
+  const delayed = Promise.withResolvers<Awaited<ReturnType<typeof api.callUi>>>()
+  const read = vi.spyOn(api, 'callUi').mockReturnValueOnce(delayed.promise)
+  session.meta.title = 'Renamed'
+  await flushPromises()
+  expect(read).toHaveBeenCalledOnce()
+  await bridge.load()
+  delayed.resolve({ resultJson: '{"id":"earlier"}', needsApproval: '', openFile: '', theme: false })
+  await flushPromises()
+  expect(post).not.toHaveBeenCalled()
 })
