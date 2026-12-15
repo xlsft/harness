@@ -86,7 +86,7 @@ async function create(draft: ProviderDraft) {
           :can-connect="canConnect(preset) && connecting !== preset.id"
           @connect="connecting = preset.id"
         />
-        <SettingsModelsConnect
+        <SettingsProviderConnect
           v-if="connecting === preset.id"
           :preset="preset"
           :can-manage-global="canManageGlobal"

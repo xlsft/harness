@@ -2,9 +2,8 @@
 import { mount } from '@vue/test-utils'
 import { computed, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import ModelsConnect from '~/components/settings/models/Connect.vue'
+import ProviderConnect from '~/components/settings/provider/Connect.vue'
 import ModelsCustom from '~/components/settings/models/Custom.vue'
-import SearchConnect from '~/components/settings/search/Connect.vue'
 import SettingsProviderField from '~/components/settings/provider/Field.vue'
 import SettingsProviderForm from '~/components/settings/provider/Form.vue'
 import type { PresetView } from '~/lib/providers/types'
@@ -31,7 +30,7 @@ describe('provider settings forms', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('guards invalid and pending submissions and keeps local presets global', async () => {
-    const wrapper = mount(ModelsConnect, { global, props: { preset: { ...preset, local: true }, canManageGlobal: true, busy: false } })
+    const wrapper = mount(ProviderConnect, { global, props: { preset: { ...preset, local: true }, canManageGlobal: true, busy: false } })
     expect(wrapper.find('[role=switch]').exists()).toBe(false)
     expect(wrapper.get('settings-link-stub').attributes('href')).toBe(preset.keyUrl)
     const key = wrapper.get('input[type=password]')
@@ -46,8 +45,41 @@ describe('provider settings forms', () => {
     expect(wrapper.emitted('submit')).toEqual([[{ presetId: 'example', scope: 'global', apiKey: 'test' }]])
   })
 
+  it('keeps search preset URLs empty and local search connections personal by default', async () => {
+    const local: PresetView = {
+      ...preset, group: 'search', local: true, baseUrl: 'https://default.example.org',
+      fields: [{ name: 'base_url', required: true, label: 'Instance', placeholder: '' }]
+    }
+    const wrapper = mount(ProviderConnect, { global, props: { preset: local, canManageGlobal: true, busy: false } })
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.emitted('submit')).toBeUndefined()
+    await wrapper.get('input[type=url]').setValue('https://example.org')
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.emitted('submit')).toEqual([[{ presetId: local.id, scope: 'personal', baseUrl: 'https://example.org', allowPrivateNetwork: false }]])
+  })
+
+  it('drops server-only cloud identity when switching to a personal scope', async () => {
+    const cloud: PresetView = {
+      ...preset, cloud: 'aws', fields: [{ ...preset.fields[0]!, modes: ['key'] }],
+      options: [{
+        name: 'credential_mode', label: 'Credentials', kind: 'select', defaultValue: 'key', min: 0, max: 0, placeholder: '',
+        choices: [{ value: 'key', label: 'API key' }, { value: 'identity', label: 'Server', globalOnly: true }]
+      }]
+    }
+    const wrapper = mount(ProviderConnect, { global, props: { preset: cloud, canManageGlobal: true, busy: false } })
+    const share = wrapper.get('[role=switch]')
+    await share.trigger('click')
+    wrapper.getComponent({ name: 'UiSelect' }).vm.$emit('update:modelValue', 'identity')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('input[type=password]').exists()).toBe(false)
+    await share.trigger('click')
+    await wrapper.get('input[type=password]').setValue('secret')
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.emitted('submit')).toEqual([[{ presetId: cloud.id, scope: 'personal', apiKey: 'secret', options: { credential_mode: 'key' } }]])
+  })
+
   it('only enables private addresses while a custom search provider is shared', async () => {
-    const wrapper = mount(SearchConnect, { global, props: { canManageGlobal: true, busy: false } })
+    const wrapper = mount(ProviderConnect, { global, props: { canManageGlobal: true, busy: false } })
     await wrapper.get('input[type=text]').setValue('Team')
     await wrapper.get('input[type=url]').setValue('https://example.org')
     const share = wrapper.get('[role=switch]')

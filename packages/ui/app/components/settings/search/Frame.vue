@@ -170,7 +170,7 @@ async function testBuiltin() {
           :can-connect="canConnect(preset) && connecting !== preset.id"
           @connect="connecting = preset.id"
         />
-        <SettingsSearchConnect
+        <SettingsProviderConnect
           v-if="connecting === preset.id"
           :preset="preset"
           :can-manage-global="list.canManageGlobal"
@@ -212,7 +212,7 @@ async function testBuiltin() {
             />{{ tt('Add custom') }}
           </UiButton>
         </div>
-        <SettingsSearchConnect
+        <SettingsProviderConnect
           v-if="addingCustom"
           :can-manage-global="list.canManageGlobal"
           :busy="busy"

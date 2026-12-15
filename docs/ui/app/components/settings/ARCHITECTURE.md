@@ -36,3 +36,7 @@ Policy, LDAP and SSO bind multiline configuration to [UiTextarea](../../../modul
 3. The switch writes only `allowRemoteStarts`. The store owns the result and the form reports a failure. Chat destinations and account identities retain their own loading and editing state.
 
 Run `pnpm exec vitest run test/settings/deviceSnapshot.test.ts test/settings/remoteFolders.test.ts test/settings/session.test.ts` from the UI package. Check snapshot replacement, policy masking and field presence.
+
+## Provider connection forms
+
+[Connect](../../../../../packages/ui/app/components/settings/provider/Connect.vue) translates presets and custom SearXNG fields into a provider draft. [Form](../../../../../packages/ui/app/components/settings/provider/Form.vue) owns the shared controls and blocks invalid or repeated submissions. Local model servers and classifiers require global scope. Local search may be personal. Cloud credential choices depend on scope. Keep protocol editing and write-only secrets in the [custom model editor](../../../../../packages/ui/app/components/settings/models/Custom.vue). Exercise these distinctions in `test/settingsProvider.test.ts`.
