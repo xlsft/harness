@@ -72,3 +72,26 @@ it('refreshes the menu across a direct server switch and leaves the editor mount
   expect(wrapper.get('[aria-label="Account menu"]').text()).toContain('Next account')
   expect(wrapper.get<HTMLInputElement>('input[aria-label="Display name"]').element.value).toBe('Local draft')
 })
+
+it('does not send an avatar prepared for a previous connection to the next account', async () => {
+  const { wrapper, api } = await mountProfile()
+  const image = Promise.withResolvers<string>()
+  const convert = vi.fn(() => image.promise)
+  vi.stubGlobal('avatarDataUrl', convert)
+  const previous = vi.spyOn(api, 'update')
+  const picker = wrapper.get<HTMLInputElement>('input[type=file]')
+  Object.defineProperty(picker.element, 'files', { value: [new File(['image'], 'avatar.png')] })
+  await picker.trigger('change')
+  const next = markRaw(new MockTransport())
+  const update = vi.spyOn(next.account(), 'update')
+  useSessionStore().transport = next
+  const url = 'data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA'
+  image.resolve(url)
+  await flushPromises()
+  expect(convert).toHaveBeenCalledOnce()
+  expect(previous).not.toHaveBeenCalled()
+  expect(update).not.toHaveBeenCalled()
+  await picker.trigger('change')
+  await flushPromises()
+  expect(update).toHaveBeenCalledExactlyOnceWith({ image: url })
+})

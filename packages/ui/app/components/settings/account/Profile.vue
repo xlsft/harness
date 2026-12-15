@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
+import { useConnectionStore } from '~/stores/connection.store'
 import { errorText } from '~/lib/error'
 
 import { storeToRefs } from 'pinia'
@@ -55,29 +57,28 @@ function ago(iso: string) {
 
 // Avatar
 const picker = ref<HTMLInputElement | null>(null)
-const busy = ref(false)
-async function onPick(e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0]
-  ;(e.target as HTMLInputElement).value = ''
-  if (!file) return
-  busy.value = true
-  try {
-    await accountStore.update({ image: await avatarDataUrl(file, AVATAR_MAX_SIDE, AVATAR_MAX_BYTES) })
-  } catch (err) {
-    toast.add({ title: tt('Could not set the picture'), description: errorText(err), color: 'error' })
-  } finally {
-    busy.value = false
-  }
+const connection = useConnectionStore()
+const { pending: busy, run: submitAvatar } = useSubmissionLock()
+
+function onPick(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (file) return changeAvatar(file)
 }
-async function removeAvatar() {
-  busy.value = true
-  try {
-    await accountStore.update({ image: '' })
-  } catch (err) {
-    toast.add({ title: tt('Could not remove the picture'), description: errorText(err), color: 'error' })
-  } finally {
-    busy.value = false
-  }
+
+function changeAvatar(file?: File) {
+  return submitAvatar(async () => {
+    const version = connection.version
+    try {
+      const image = file ? await avatarDataUrl(file, AVATAR_MAX_SIDE, AVATAR_MAX_BYTES) : ''
+      if (version === connection.version) await accountStore.update({ image })
+    } catch (err) {
+      if (version !== connection.version) return
+      const title = file ? tt('Could not set the picture') : tt('Could not remove the picture')
+      toast.add({ title, description: errorText(err), color: 'error' })
+    }
+  })
 }
 
 // Name
@@ -244,7 +245,7 @@ const danger = 'h-8 shrink-0 border border-bad px-3 text-[12.5px] text-bad hover
       size="md"
       tone="muted"
       :disabled="busy"
-      @click="removeAvatar"
+      @click="changeAvatar()"
     >
       {{ tt('Remove picture') }}
     </UiButton>
