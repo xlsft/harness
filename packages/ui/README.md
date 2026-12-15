@@ -11,7 +11,7 @@ pnpm install
 pnpm dev --port 3210   # http://localhost:3210 (pick a free port)
 pnpm lint
 pnpm typecheck
-pnpm test              # Vitest: the session reducer
+pnpm test              # Vitest covers domain logic and component interactions
 pnpm build
 ```
 
@@ -19,7 +19,7 @@ Transport, from runtime config:
 
 | Variable | Default | |
 |---|---|---|
-| `NUXT_PUBLIC_TRANSPORT` | `mock` | `mock` replays scripted `harness.agent.v1` events; `connect` talks to a client; `web` is the build the server image serves: the user connects a client from the page, and what needs none talks to the server with the session cookie (`components/WebConsole.vue`, [deploy/README.md](../../deploy/README.md#web-ui)) |
+| `NUXT_PUBLIC_TRANSPORT` | `mock` | `mock` replays scripted `harness.agent.v1` events; `connect` talks to a client; `web` is the build the server image serves: the user connects a client from the page, and what needs none talks to the server with the session cookie (`app/components/web/Console.vue`, [deploy/README.md](../../deploy/README.md#web-ui)) |
 | `NUXT_PUBLIC_AGENT_URL` | — | AgentService base URL for `connect` |
 | `NUXT_PUBLIC_AGENT_TOKEN` | — | Bearer token of the client; an `?agentToken=` query parameter overrides it for the tab |
 
@@ -68,24 +68,37 @@ The URL holds the layout, so every screen of the design is linkable:
 | MainTerminal | `/?pane=terminal&menu=settings` |
 | MainBrowser | `/?pane=browser&menu=settings` |
 | MainFiles | `/?pane=files` |
-| MainArtifact | `/?pane=artifact&menu=title` |
+| MainArtifact | `/?pane=artifact` |
 | MainSideChat | `/?pane=sidechat` |
 | MainTasks | `/?pane=tasks&menu=tools` |
 | MainAgents | `/?pane=agents` |
 | MainArtifactsGrid / List | `/artifacts`, `/artifacts?view=list` |
 
-Other sessions: `?session=<id>`; `?pane=diff` opens the diff pane, `?pane=none` closes the right pane. Pane menus take `menu=` values (`agent`, `exited`, `page`, `viewport`, `approval`, `markdown`, `folder`, `search`, `comments`, `updating`, `empty`, `quote`, `streaming`) to reach the other artboard states.
+Open a specific session with `?session=<id>`. Use `?pane=none` to close all right panels or `?panes=terminal,files,browser` to inspect narrow splits. The page consumes the query once and remembers each session's open panels and layout separately.
 
 With the mock, a message sent to an idle session starts a live turn: text containing "plan" proposes a plan, "ask" or "question" asks a question, anything else runs a Bash command that asks for permission. Messages typed during a turn queue up. Reference screenshots (1440×900, plus a few at phone width) are in `testdata/screens`.
 
-## Layout of the code
+## Where to change the UI
 
-- `app/assets/css/main.css`, `app/app.config.ts`: design tokens mapped to Nuxt UI (radius 0, primary blue, graphite neutral scale).
-- `modules/ui/utils/icons.ts` + `UiIcon`: the artboards' SVG paths (`scripts/design-icons.py` regenerates them).
-- `modules/rpc/runtime`: `SessionTransport`, the mock (`mock.ts`, `scenario.ts`) and Connect (`connect.ts`) implementations.
-- `app/lib/session`: the view model and the reducer from `SessionEvent`s; `app/stores/session.store.ts` keeps one state per session.
-- `app/components`: shell (`AppSidebar`, `SessionHeader`, `PaneHost`), `transcript/`, `composer/`, the panes, `prose/` (markdown elements for MDC).
-- `app/lib/fixtures`: demo data for panes the contract does not cover yet (terminal, browser, files, artifacts, side chat).
+| Change | Owner | Example |
+|---|---|---|
+| Shared appearance or keyboard behavior | [UI kit](modules/ui/components) | [Tabs](modules/ui/components/navigation/tabs/Tabs.vue) owns selection, overflow and keyboard focus. |
+| Workspace tools, shortcuts and starting widths | [Panel registry](app/lib/panes/registry.ts) | A panel can appear in the session header, the tools menu or both. |
+| Split geometry, saved layouts and drag gestures | [Layout](app/lib/panes/layout.ts), [storage](app/lib/panes/storage.ts) and [drag](app/composables/usePaneDrag.ts) | [PaneHost](app/components/pane/Host.vue) connects panel controls to the active session. |
+| Session-specific workflows | Feature composables and [stores](app/stores) | [File navigation](app/composables/useFileNavigation.ts) resolves links. [File actions](app/composables/useFileActions.ts) supplies commands to the tree and viewer. |
+| Protocol and platform integration | [RPC adapters](modules/rpc/runtime) and [platform bridges](modules/platform) | The [scenario](modules/rpc/runtime/scenario.ts) supplies scripted events to the mock client. |
+| Colors, typography and icons | [Theme](app/assets/css/main.css), [Nuxt UI defaults](app/app.config.ts) and [icons](modules/ui/utils/icons.ts) | Regenerate icon paths with `scripts/design-icons.py`. |
+
+### Add a workspace panel
+
+1. Start with a feature view under `app/components/<entity>/Pane.vue`. Register its lazy import, translated title, dimensions and available actions in the [registry](app/lib/panes/registry.ts). The registry key is persisted in links and saved layouts.
+2. Use `UiPanel` with the host's `controls`. Put workspace `UiTabs` in the `tabs` slot and menus in `actions`. The header handles narrow splits and provides the drag handle. [Terminal](app/components/terminal/Pane.vue) and [Browser](app/components/browser/Pane.vue) use the same shell.
+3. Keep loading, cancellation and cleanup with the feature that starts the work. [Browser session](app/composables/useSessionBrowser.ts) owns its connection. [Browser surface](app/composables/useBrowserSurface.ts) owns rendering and input. Test a session switch while a request is pending.
+4. Check the panel at full width and beside two other panels. Open a menu, press Escape and verify focus returns. Enter fullscreen, return and check the active tab and content.
+
+### Extend the shared kit
+
+Nuxt registers each primitive as `Ui<Filename>`. Import public types such as `PanelControls` from [the kit's type entry point](modules/ui/types.ts). Group each primitive with its examples and interaction tests under `modules/ui/components/<role>/<kebab-name>/`. The [architecture tests](test/uiArchitecture.test.ts) check for duplicate names and missing stories. Use [Panel stories](modules/ui/components/layout/panel/Panel.stories.ts) as a starting point for narrow layouts.
 
 ## Feature boundaries
 
