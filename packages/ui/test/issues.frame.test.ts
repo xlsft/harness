@@ -15,7 +15,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function setup() {
+async function setup(mode: 'list' | 'board' = 'list') {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   const pinia = createPinia()
   setActivePinia(pinia)
@@ -32,7 +32,7 @@ async function setup() {
         PageShell: { template: '<div><slot /></div>' },
         UiTabs: { template: `<button @click="$emit('update:modelValue', 'list')">List</button>` },
         UiSelect: { template: `<button @click="$emit('update:modelValue', '${project.id}')" />` },
-        UiInput: { template: `<input @input="$emit('update:modelValue', $event.target.value)">` },
+        UiInput: { props: ['modelValue'], template: `<input :value="modelValue" @input="$emit('update:modelValue', $event.target.value)">` },
         UiButton: true, UiToggle: true, UiEmpty: true, UiNotice: { template: '<div role="alert"><slot /></div>' },
         IssuesDetail: true, IssuesProjectForm: true, IssuesBoardForm: true
       }
@@ -40,6 +40,7 @@ async function setup() {
   })
   await flushPromises()
   const list = vi.spyOn(api, 'listCards')
+  if (mode === 'board') return { wrapper, api, project, list }
   await wrapper.get('button').trigger('click')
   await vi.advanceTimersByTimeAsync(200)
   expect(list).toHaveBeenCalledOnce()
@@ -137,4 +138,57 @@ it('does not continue loading a project after its workspace has unmounted', asyn
   delayed.resolve(rows)
   await flushPromises()
   expect(board).not.toHaveBeenCalled()
+})
+
+it('creates one board and preserves the next name typed during creation', async () => {
+  const { wrapper, api } = await setup('board')
+  const delayed = Promise.withResolvers<Awaited<ReturnType<typeof api.createBoard>>>()
+  const create = vi.spyOn(api, 'createBoard').mockReturnValueOnce(delayed.promise)
+  const field = wrapper.get<HTMLInputElement>('input[aria-label="New board"]')
+  await field.setValue(' Board one ')
+  const form = wrapper.get('form')
+  await form.trigger('submit')
+  await form.trigger('submit')
+  await field.setValue('Board two')
+  delayed.resolve((await api.getBoard('brd_flow')).board)
+  await flushPromises()
+  expect(create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: 'Board one' }))
+  expect(field.element.value).toBe('Board two')
+})
+
+it('locks only the submitting stage and keeps its next issue draft', async () => {
+  const { wrapper, api } = await setup('board')
+  const delayed = Promise.withResolvers<Awaited<ReturnType<typeof api.createCard>>>()
+  const create = vi.spyOn(api, 'createCard').mockReturnValueOnce(delayed.promise)
+  const forms = wrapper.findAll('form').slice(1)
+  const first = forms[0]!.get<HTMLInputElement>('input')
+  await first.setValue('First')
+  await forms[0]!.trigger('submit')
+  await forms[0]!.trigger('submit')
+  await first.setValue('Next')
+  await forms[1]!.get('input').setValue('Second')
+  await forms[1]!.trigger('submit')
+  delayed.resolve((await api.getBoard('brd_flow')).cards[0]!)
+  await flushPromises()
+  expect(create.mock.calls.map(([draft]) => draft.title)).toEqual(['First', 'Second'])
+  expect(first.element.value).toBe('Next')
+})
+
+it('retains the saved view draft on failure and retries without overlapping writes', async () => {
+  const { wrapper, api } = await setup()
+  const delayed = Promise.withResolvers<never>()
+  const save = vi.spyOn(api, 'saveView').mockReturnValueOnce(delayed.promise)
+  const field = wrapper.get<HTMLInputElement>('input[aria-label="Name of the view"]')
+  await field.setValue(' Filter ')
+  const form = wrapper.get('form')
+  await form.trigger('submit')
+  await form.trigger('submit')
+  delayed.reject(new Error('Retry'))
+  await flushPromises()
+  expect(save).toHaveBeenCalledOnce()
+  expect(field.element.value).toBe(' Filter ')
+  await form.trigger('submit')
+  await flushPromises()
+  expect(save).toHaveBeenCalledTimes(2)
+  expect(field.element.value).toBe('')
 })

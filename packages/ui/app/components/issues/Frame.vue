@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useIssueCreation } from '~/composables/issues/useIssueCreation'
 import { useIssueWorkspace } from '~/composables/issues/useIssueWorkspace'
 import { useIssuesStore } from '~/stores/issues.store'
 import { storeToRefs } from 'pinia'
@@ -39,8 +40,6 @@ const query = ref<string>('')
 const priority = ref<string>('')
 const label = ref<string>('')
 const sort = ref<string>('updated')
-
-const columns = computed(() => cardsByStage(board.value?.stages ?? [], cards.value))
 
 async function act(fn: () => Promise<unknown>) {
   // Board and list reads can finish independently. A success must not clear the other's failure.
@@ -86,22 +85,25 @@ watch([filter, () => state.value.mode, loaded], ([next, mode, loaded], [previous
   cleanup(() => clearTimeout(timer))
 })
 
-const newTitle = ref<Record<string, string>>({})
-const addCard = (stageId: string) => act(async () => {
-  const title = (newTitle.value[stageId] ?? '').trim()
-  if (!title || !board.value) return
-  await issues.createCard({ boardId: board.value.id, stageId, title })
-  newTitle.value[stageId] = ''
-  await refreshCards()
+const canManage = computed(() => project.value?.level === ProjectLevel.MANAGE)
+const drafts = useIssueCreation({
+  act,
+  projectId: () => projectId.value,
+  shared: () => state.value.newBoardShared,
+  filter: () => filter.value,
+  loadBoards,
+  refreshCards
 })
 
-const newBoardName = ref<string>('')
-const canManage = computed(() => project.value?.level === ProjectLevel.MANAGE)
-const addBoard = () => act(async () => {
-  if (!newBoardName.value.trim() || !projectId.value) return
-  const b = await issues.createBoard({ projectId: projectId.value, scope: state.value.newBoardShared ? BoardScope.SHARED : BoardScope.PERSONAL, name: newBoardName.value.trim() })
-  newBoardName.value = ''
-  if (b.projectId === projectId.value) await loadBoards(b.id)
+const columns = computed(() => {
+  const current = board.value
+  if (!current) return []
+  const grouped = cardsByStage(current.stages, cards.value)
+  return current.stages.map(stage => ({
+    stage,
+    rows: grouped[stage.id] ?? [],
+    draft: drafts.card(current.id, stage.id)
+  }))
 })
 
 function onDragStart(e: DragEvent, c: Card) {
@@ -127,14 +129,6 @@ function onDrop(stageId: string, beforeCardId = '') {
   state.value.over = undefined
   if (c) void moveTo(c, stageId, beforeCardId)
 }
-
-const viewName = ref<string>('')
-const saveView = () => act(async () => {
-  if (!viewName.value.trim()) return
-  await issues.saveView(viewName.value.trim(), filter.value)
-  viewName.value = ''
-  await issues.loadViews()
-})
 
 function applyView(v: SavedView) {
   const f = v.filter
@@ -287,10 +281,10 @@ await loadProjects()
         <span class="flex-1" />
         <form
           class="flex items-center gap-2"
-          @submit.prevent="addBoard"
+          @submit.prevent="drafts.board.submit"
         >
           <UiInput
-            v-model="newBoardName"
+            v-model="drafts.board.text"
             :placeholder="tt('New board')"
             :aria-label="tt('New board')"
             class="w-38"
@@ -308,7 +302,7 @@ await loadProjects()
           <UiButton
             size="sm"
             type="submit"
-            :disabled="!newBoardName.trim()"
+            :disabled="drafts.board.pending || !drafts.board.text.trim()"
           >
             {{ tt('Add') }}
           </UiButton>
@@ -357,10 +351,10 @@ await loadProjects()
         <span class="flex-1" />
         <form
           class="flex items-center gap-2"
-          @submit.prevent="saveView"
+          @submit.prevent="drafts.view.submit"
         >
           <UiInput
-            v-model="viewName"
+            v-model="drafts.view.text"
             :placeholder="tt('Save this view as')"
             :aria-label="tt('Name of the view')"
             class="w-32"
@@ -368,7 +362,7 @@ await loadProjects()
           <UiButton
             size="sm"
             type="submit"
-            :disabled="!viewName.trim()"
+            :disabled="drafts.view.pending || !drafts.view.text.trim()"
           >
             {{ tt('Save') }}
           </UiButton>
@@ -416,7 +410,7 @@ await loadProjects()
         :title="tt('This project has no board you can see yet. Add one above.')"
       />
       <div
-        v-for="s in board?.stages ?? []"
+        v-for="{ stage: s, rows, draft } in columns"
         :key="s.id"
         class="flex w-[280px] shrink-0 flex-col border bg-raised/40"
         :class="state.over === s.id ? 'border-accent' : 'border-line'"
@@ -426,7 +420,7 @@ await loadProjects()
       >
         <div class="flex flex-col gap-0.5 border-b border-line px-2.5 py-2">
           <h2 class="m-0 text-[12.5px] font-medium text-strong">
-            {{ s.name }} <span class="text-muted">· {{ columns[s.id]?.length ?? 0 }}</span>
+            {{ s.name }} <span class="text-muted">· {{ rows.length }}</span>
           </h2>
           <span
             v-for="i in s.inputs"
@@ -443,7 +437,7 @@ await loadProjects()
         </div>
         <div class="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-1.5">
           <article
-            v-for="c in columns[s.id]"
+            v-for="c in rows"
             :key="c.id"
             :draggable="board?.canEdit"
             class="relative flex cursor-pointer flex-col gap-1 border border-line bg-default p-2 hover:border-line-strong"
@@ -506,10 +500,11 @@ await loadProjects()
         <form
           v-if="board?.canEdit"
           class="border-t border-line p-1.5"
-          @submit.prevent="addCard(s.id)"
+          :aria-busy="draft.pending"
+          @submit.prevent="draft.submit()"
         >
           <UiInput
-            v-model="newTitle[s.id]"
+            v-model="draft.text"
             :placeholder="tt('Add an issue')"
             :aria-label="tt('Add an issue to {0}', [s.name])"
             variant="plain"
