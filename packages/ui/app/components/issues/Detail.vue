@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useIssuesStore } from '~/stores/issues.store'
 import { storeToRefs } from 'pinia'
+import { getCurrentScope } from 'vue'
 import { openExternal } from '~~/modules/platform/desktop'
 import { errorText, timeAgo } from '~/lib/library/types'
 import { CardOutputStatus, CardRelationKind, externalNote, outputNote, PRIORITIES, relationLabel, RELATIONS, type CardPatch, type ProjectScope } from '~/lib/issues/types'
@@ -9,6 +10,7 @@ const props = defineProps<{ id: string, projectScope: ProjectScope }>()
 const emit = defineEmits<{ close: [], changed: [] }>()
 
 const issues = useIssuesStore()
+const scope = getCurrentScope()
 const state = ref<{
   error?: string
   confirming?: boolean
@@ -29,8 +31,12 @@ async function load() {
 }
 
 async function act(fn: () => Promise<unknown>) {
+  const connection = issues.connection
+  const id = card.value?.id
   try {
     await fn()
+    // A late refresh would select this card again in the shared workspace.
+    if (!scope?.active || connection !== issues.connection || id !== card.value?.id) return
     await load()
     emit('changed')
   } catch (e) {
