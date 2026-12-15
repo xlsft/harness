@@ -37,3 +37,5 @@ Run `pnpm exec vitest run test/webConsole.test.ts test/sidecarMonitor.test.ts te
 ## Folder dialogs
 
 [useFolderPicker](../../../../packages/ui/app/composables/platform/useFolderPicker.ts) gives each caller one active native dialog. A path change, cancellation or disposal invalidates the dialog before it can update the draft. Only current errors propagate. A desktop cancellation never opens a fallback. Other hosts open the in-app browser for session creation and mentions, or the manual path form for extensions. The caller decides how to apply a path.
+
+The [desktop login adapter](../../../../packages/ui/modules/platform/desktop.ts) subscribes before invoking login so it can deliver early events. A rejected command releases the listener in the adapter. Once accepted, cleanup belongs to the active sign-in attempt. [Listener tests](../../../../packages/ui/test/platformLogin.test.ts) cover the ownership transfer.

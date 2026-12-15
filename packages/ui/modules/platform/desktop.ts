@@ -44,12 +44,22 @@ export const agentEndpoint = () => invoke<Endpoint>('agent_endpoint')
 export const logout = () => invoke<null>('logout')
 export const cancelLogin = () => invoke<null>('cancel_login')
 
-/** Starts the device-flow sign-in; events arrive until signed_in or error. Returns a stop function. */
+/**
+ * Listen before starting device sign-in so early shell events reach the form.
+ * @param server Selected sign-in server.
+ * @param onEvent Receive verification codes and the final result.
+ * @returns Listener cleanup once the shell accepts the command.
+ */
 export async function login(server: string, onEvent: (e: LoginEvent) => void): Promise<() => void> {
   const { listen } = await import('@tauri-apps/api/event')
   const unlisten = await listen<LoginEvent>('login-event', e => onEvent(e.payload))
-  await invoke('login', { server })
-  return unlisten
+  try {
+    await invoke('login', { server })
+    return unlisten
+  } catch (cause) {
+    unlisten()
+    throw cause
+  }
 }
 
 /** Native folder picker; null when cancelled. */
