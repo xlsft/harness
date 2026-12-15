@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { resolveListIndex } from '~~/modules/ui/utils/navigation'
 // The message box of both the session composer and the new-session screen (Composer.dc.html): the field, "+" menu,
 // attachments, drop target, voice, `/` and `@` menus and the send button. What the text means is the parent's: it owns
 // the draft (text, mode, files), gets `submit` and says what the screen has. `busy` is a running turn (queue and stop),
 // `sending` a send under way; the #top, #instead (in place of the field) and #bottom slots sit in the same column.
-import { matchSlash } from '~/lib/session/slashCommands'
+import { useComposerSuggestions } from '~/composables/composer/useComposerSuggestions'
 import type { ComposerFile, ComposerMode, ComposerPreset, MenuOption } from '~/utils/composer'
 import { useFolderMention } from '~/composables/composer/useFolderMention'
 import { useComposerAttachments } from '~/composables/composer/useComposerAttachments'
@@ -64,48 +63,15 @@ defineShortcuts({ meta_u: () => previewing.value || plus('files') })
 const focused = ref(!!props.preset?.focused)
 const recording = ref(!!props.preset?.recording)
 const recordStart = ref(Date.now())
-const menuIndex = ref(0)
-const mentionOptions = ref<MenuOption[]>([])
 const input = ref<HTMLTextAreaElement | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
 
+const { hasText, showSuggestion, menu, menuIndex, options, pick, acceptSuggestion, handleKey } = useComposerSuggestions(
+  props, { text, mode, suggestion, input, focusEnd }
+)
 const multiline = computed(() => text.value.includes('\n'))
-const hasText = computed(() => text.value.trim().length > 0)
 // A message of files alone goes too; shell and memory are text.
 const hasContent = computed(() => hasText.value || (mode.value === 'normal' && files.value.length > 0))
-
-// The token being typed at the cursor decides which menu is open.
-const token = computed(() => {
-  const m = text.value.match(/(^|\s)([/@][^\s]*)$/)
-  return m ? m[2]! : ''
-})
-const forcedMenu = ref(props.preset?.menu === 'slash' || props.preset?.menu === 'mention' ? props.preset.menu : '')
-const menu = computed<'slash' | 'mention' | ''>(() => {
-  if (mode.value !== 'normal') return ''
-  if (forcedMenu.value) return forcedMenu.value as 'slash' | 'mention'
-  if (token.value.startsWith('/') && text.value.trimStart() === token.value) return 'slash'
-  if (token.value.startsWith('@')) return 'mention'
-  return ''
-})
-const slashOptions = computed(() => matchSlash(props.commands, token.value).slice(0, 8))
-const options = computed(() => menu.value === 'slash' ? slashOptions.value : mentionOptions.value)
-
-watch(options, (rows) => {
-  if (menuIndex.value >= rows.length) menuIndex.value = 0
-})
-watch([menu, token, () => props.suggest], async ([kind, query, suggest], _, cleanup) => {
-  menuIndex.value = 0
-  mentionOptions.value = []
-  if (kind !== 'mention') return
-  let active = true
-  cleanup(() => {
-    active = false
-  })
-  const found = await suggest(query.slice(1))
-  if (active) mentionOptions.value = found
-}, { immediate: true })
-
-const showSuggestion = computed(() => !!suggestion.value.trim() && !hasText.value && mode.value === 'normal')
 
 const fieldPlaceholder = computed(() => {
   if (showSuggestion.value) return ''
@@ -151,67 +117,14 @@ function send() {
   if (!rejected.value) emit('submit')
 }
 
-function pick(o: MenuOption) {
-  forcedMenu.value = ''
-  if (o.run) return o.run()
-  if (menu.value === 'slash') text.value = o.label + ' '
-  else text.value = text.value.replace(/@[^\s]*$/, `@${o.key.startsWith('agent:') || o.key.startsWith('mcp:') ? o.label : o.key} `)
-  input.value?.focus()
-}
-
-function caretAtEnd() {
-  const el = input.value
-  return !el || (el.selectionStart === el.value.length && el.selectionEnd === el.value.length)
-}
-
-function acceptSuggestion() {
-  if (!showSuggestion.value || !caretAtEnd()) return
-  text.value = suggestion.value
-  suggestion.value = ''
-  nextTick(focusEnd)
-}
-
 function onKeydown(e: KeyboardEvent) {
-  if (showSuggestion.value && (e.key === 'Tab' || e.key === 'ArrowRight') && caretAtEnd()) {
-    e.preventDefault()
-    acceptSuggestion()
-    return
+  if (!handleKey(e)) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) send()
+    else if (mode.value !== 'normal' && (e.key === 'Escape' || (e.key === 'Backspace' && !text.value))) mode.value = 'normal'
+    else return
   }
-  if (showSuggestion.value && e.key === 'Escape') {
-    suggestion.value = ''
-    e.preventDefault()
-    e.stopPropagation()
-    return
-  }
-  if (menu.value && options.value.length) {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      menuIndex.value = resolveListIndex(e.key, menuIndex.value, options.value.length)!
-      e.preventDefault()
-      return
-    }
-    if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') {
-      pick(options.value[menuIndex.value]!)
-      e.preventDefault()
-      return
-    }
-  }
-  if (e.key === 'Escape' && (menu.value || mode.value !== 'normal')) {
-    forcedMenu.value = ''
-    if (menu.value) text.value = text.value.replace(/[/@][^\s]*$/, '')
-    else mode.value = 'normal'
-    e.preventDefault()
-    e.stopPropagation()
-    return
-  }
-  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-    e.preventDefault()
-    send()
-    return
-  }
-  if (e.key === 'Backspace' && !text.value && mode.value !== 'normal') {
-    mode.value = 'normal'
-    e.preventDefault()
-  }
+  e.preventDefault()
+  if (e.key === 'Escape') e.stopPropagation()
 }
 
 // Quote lines of the text ("> …"), drawn under the field.

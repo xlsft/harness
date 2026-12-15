@@ -63,3 +63,5 @@ The gallery and attachment editor share [UiModal](../../../../../packages/ui/mod
 ## Menu selection
 
 A change to the mention token or its source retires the previous lookup and clears selectable results immediately. If the command list shrinks past the current index, selection returns to the first row. The [keyboard tests](../../../../../packages/ui/test/composerSuggestion.test.ts) verify both transitions.
+
+[useComposerSuggestions](../../../../../packages/ui/app/composables/composer/useComposerSuggestions.ts) detects the trailing token, matches commands, loads mentions and owns selection and completion. Keyboard and pointer choices share the same insertion path. Box owns the textarea, mode changes, submission and native event handling.
