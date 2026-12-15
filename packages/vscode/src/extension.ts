@@ -40,7 +40,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
   const log = (line: string) => output.appendLine(line)
   const home = harnessHome()
   const diffs = new DiffController()
-  const terminals = new TerminalWatcher()
+  const terminals = new TerminalWatcher(vscode.window)
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 50)
   context.subscriptions.push(output, diffs, terminals, status)
 
