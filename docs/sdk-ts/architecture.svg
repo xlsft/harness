@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="660" viewBox="0 0 1080 660" role="img" aria-labelledby="title desc">
+  <title id="title">Headless session delivery</title>
+  <desc id="desc">Session coordinates buildArgs, Line reader, next and iteration, Process close. Concurrent readers share a single ordered stream. A message goes to the oldest waiting reader.</desc>
+  <style>
+    text { font-family: Arial, Helvetica, sans-serif; fill: #172c42 }
+    .label { font-size: 14px; letter-spacing: 1.7px; font-weight: bold; fill: #45617b }
+    .name { font-size: 19px; font-weight: bold }
+    .note { font-size: 16px; fill: #415973 }
+    .light { fill: white }
+    .wire { fill: none; stroke: #608199; stroke-width: 2.2; stroke-linejoin: round }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L7 4L0 8Z" fill="#608199"/></marker>
+  </defs>
+  <rect width="1080" height="660" rx="18" fill="#f4f8fc"/>
+  <path d="M0 18Q0 0 18 0H1062Q1080 0 1080 18V74H0Z" fill="#142d44"/>
+  <path d="M32 24H39V50H32ZM45 32H52V50H45ZM58 18H65V50H58Z" fill="#59d7bd"/>
+  <text x="84" y="47" class="light" font-size="26" font-weight="bold">Headless session delivery</text>
+  <text x="1048" y="43" text-anchor="end" class="label light">HARNESS  /  SDK</text>
+  <text x="32" y="111" class="label">ENTRY POINT</text>
+  <text x="376" y="111" class="label">RESPONSIBILITY</text>
+  <text x="756" y="111" class="label">RESULT</text>
+  <g transform="translate(32 298)">
+    <rect width="274" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#386ac4"/>
+    <text x="18" y="34" class="name">Session</text>
+    <text x="18" y="60" class="note">One child process</text>
+  </g>
+  <path class="wire" d="M306 340H336M336 172V508"/>
+  <path class="wire" marker-end="url(#arrow)" d="M336 172H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 172H751"/>
+  <g transform="translate(376 130)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">buildArgs</text>
+    <text x="18" y="60" class="note">Serialize launch options</text>
+  </g>
+  <g transform="translate(756 130)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">harness-client</text>
+    <text x="18" y="60" class="note">Read JSON lines from stdin</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 284H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 284H751"/>
+  <g transform="translate(376 242)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">Line reader</text>
+    <text x="18" y="60" class="note">Parse complete stdout lines</text>
+  </g>
+  <g transform="translate(756 242)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">MessageQueue</text>
+    <text x="18" y="60" class="note">Match one message to one reader</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 396H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 396H751"/>
+  <g transform="translate(376 354)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">next and iteration</text>
+    <text x="18" y="60" class="note">Consume buffered messages</text>
+  </g>
+  <g transform="translate(756 354)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">FIFO</text>
+    <text x="18" y="60" class="note">Release each consumed entry</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 508H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 508H751"/>
+  <g transform="translate(376 466)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">Process close</text>
+    <text x="18" y="60" class="note">Wait for the line reader</text>
+  </g>
+  <g transform="translate(756 466)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">End of stream</text>
+    <text x="18" y="60" class="note">Drain before EOF or failure</text>
+  </g>
+  <path d="M32 600H1048" stroke="#c6d7e5"/>
+  <circle cx="42" cy="630" r="5" fill="#107e77"/>
+  <text x="60" y="636" font-size="17" font-weight="bold">Concurrent readers share a single ordered stream. A message goes to the oldest waiting reader.</text>
+</svg>

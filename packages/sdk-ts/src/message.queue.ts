@@ -1,9 +1,28 @@
 import type { Message } from './protocol.ts'
 
+// Reverse each batch once so removing its oldest entry never shifts the remaining backlog.
+class Fifo<T> {
+  private incoming: T[] = []
+  private outgoing: T[] = []
+
+  push(entry: T): void {
+    this.incoming.push(entry)
+  }
+
+  shift(): T | undefined {
+    if (!this.outgoing.length) {
+      if (this.incoming.length < 2) return this.incoming.pop()
+      this.outgoing = this.incoming.reverse()
+      this.incoming = []
+    }
+    return this.outgoing.pop()
+  }
+}
+
 /** Delivers each message to one reader, in the order reads were requested. */
 export class MessageQueue {
-  private buffered: Message[] = []
-  private readers: PromiseWithResolvers<Message | undefined>[] = []
+  private readonly buffered = new Fifo<Message>()
+  private readonly readers = new Fifo<PromiseWithResolvers<Message | undefined>>()
   private terminal?: { error: Error | undefined }
 
   /** Whether the producer has stopped, even if unread messages remain. */
@@ -34,10 +53,9 @@ export class MessageQueue {
   close(error?: Error): void {
     if (this.closed) return
     this.terminal = { error }
-    for (const reader of this.readers) {
+    for (let reader = this.readers.shift(); reader; reader = this.readers.shift()) {
       if (error) reader.reject(error)
       else reader.resolve(undefined)
     }
-    this.readers = []
   }
 }
