@@ -2,6 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { markRaw } from 'vue'
+import { useConnectionStore } from '~/stores/connection.store'
 import { useSessionStore } from '~/stores/session.store'
 import { useIssuesStore } from '~/stores/issues.store'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
@@ -51,6 +52,26 @@ describe('issue workspace', () => {
     expect(issues.projects).toEqual([])
     expect(issues.board).toBeUndefined()
     expect(issues.cards).toEqual([])
+  })
+
+  it('follows the shared connection version even when two transports share the issues service', async () => {
+    const session = useSessionStore()
+    const connection = useConnectionStore()
+    const first = markRaw(new MockTransport())
+    session.transport = first
+    const issues = useIssuesStore()
+    await issues.loadBoard('brd_flow')
+    const previous = issues.connection
+    const next = markRaw(new MockTransport())
+    vi.spyOn(next, 'issues').mockReturnValue(first.issues())
+    session.transport = next
+    expect(issues.connection).toBe(connection.version)
+    expect(issues.connection).not.toBe(previous)
+    expect(issues.board).toBeUndefined()
+    expect(issues.cards).toEqual([])
+    await issues.loadBoard('brd_flow')
+    expect(next.issues).toHaveBeenCalledOnce()
+    expect(issues.board?.id).toBe('brd_flow')
   })
 
   it('keeps the selected card when a device tracker answers after a switch', async () => {

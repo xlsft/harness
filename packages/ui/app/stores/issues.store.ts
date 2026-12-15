@@ -2,16 +2,16 @@ import { bindOperations } from '~/lib/operations'
 import { defineStore } from 'pinia'
 import { computed, shallowRef, watch } from 'vue'
 import { useTrackersStore } from '~/stores/trackers.store'
-import { useSessionStore } from '~/stores/session.store'
+import { useConnectionStore } from '~/stores/connection.store'
+import { useSessionClient } from '~/lib/session/client'
 import { createCardSelection } from '~/lib/issues/selection'
-import type { Board, Card, CardFilterInit, IssuesApi, Project, SavedView } from '~/lib/issues/types'
+import type { Board, Card, CardFilterInit, Project, SavedView } from '~/lib/issues/types'
 
 /** Owns the active issue workspace and invalidates outstanding reads on reconnect. */
 export const useIssuesStore = defineStore('issues', () => {
-  const session = useSessionStore()
-  const api = computed<IssuesApi | undefined>(() => session.transport?.issues())
-  const connection = shallowRef<number>(api.value ? 1 : 0)
-  let version = connection.value
+  const { client } = useSessionClient()
+  const connection = useConnectionStore()
+  const api = () => client().issues()
   const state = { projects: 0, boards: 0, board: 0, list: 0, views: 0 }
   const projects = shallowRef<Project[]>([])
   const boards = shallowRef<Board[]>([])
@@ -19,12 +19,7 @@ export const useIssuesStore = defineStore('issues', () => {
   const cards = shallowRef<Card[]>([])
   const list = shallowRef<Card[]>([])
   const views = shallowRef<SavedView[]>([])
-  const { reset: resetSelection, ...selection } = createCardSelection(client)
-
-  function client() {
-    if (!api.value) throw new Error('Not connected')
-    return api.value
-  }
+  const { reset: resetSelection, ...selection } = createCardSelection(api)
 
   async function readCards<T>(view: 'board' | 'list', load: () => Promise<T> | undefined, apply: (result?: T) => void) {
     const id = ++state[view]
@@ -40,7 +35,7 @@ export const useIssuesStore = defineStore('issues', () => {
   }
 
   const methods = {
-    ...bindOperations(client, [
+    ...bindOperations(api, [
       'listProjects', 'createProject', 'updateProject', 'deleteProject', 'setShares',
       'listProviderProjects', 'searchConnection', 'listFolderLinks', 'setFolderLink',
       'createBoard', 'updateBoard', 'deleteBoard', 'syncBoard', 'listFields',
@@ -50,7 +45,7 @@ export const useIssuesStore = defineStore('issues', () => {
     listConnections: useTrackersStore().listConnections,
     async loadProjects() {
       const id = ++state.projects
-      const source = client()
+      const source = api()
       const result = await source.listProjects()
       if (id !== state.projects) return
       const next = result.length ? result : [await source.ensureDefaultProject()]
@@ -58,7 +53,7 @@ export const useIssuesStore = defineStore('issues', () => {
     },
     async loadBoards(projectId: string) {
       const id = ++state.boards
-      const next = projectId ? await client().listBoards(projectId) : []
+      const next = projectId ? await api().listBoards(projectId) : []
       if (id === state.boards) boards.value = next
     },
     loadBoard(boardId: string) {
@@ -66,31 +61,31 @@ export const useIssuesStore = defineStore('issues', () => {
         board.value = undefined
         cards.value = []
       }
-      return readCards('board', () => boardId ? client().getBoard(boardId) : undefined, (result) => {
+      return readCards('board', () => boardId ? api().getBoard(boardId) : undefined, (result) => {
         board.value = result?.board
         cards.value = result?.cards ?? []
       })
     },
     loadList(filter?: CardFilterInit) {
-      return readCards('list', () => filter ? client().listCards(filter) : undefined, (next) => {
+      return readCards('list', () => filter ? api().listCards(filter) : undefined, (next) => {
         list.value = next ?? []
       })
     },
     async loadViews() {
       const id = ++state.views
-      const next = await client().listViews()
+      const next = await api().listViews()
       if (id === state.views) views.value = next
     },
     async isAdmin() {
       try {
-        return await session.transport?.users().isAdmin() ?? false
+        return await client().users().isAdmin()
       } catch {
         return false
       }
     }
   }
 
-  watch(api, () => {
+  watch(() => connection.version, () => {
     for (const key of Object.keys(state) as (keyof typeof state)[]) state[key]++
     projects.value = []
     boards.value = []
@@ -99,11 +94,10 @@ export const useIssuesStore = defineStore('issues', () => {
     list.value = []
     views.value = []
     resetSelection()
-    connection.value = api.value ? ++version : 0
   }, { flush: 'sync' })
 
   return {
-    connection: connection as Readonly<typeof connection>,
+    connection: computed(() => connection.version),
     projects: projects as Readonly<typeof projects>,
     boards: boards as Readonly<typeof boards>,
     board: board as Readonly<typeof board>,
