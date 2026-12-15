@@ -50,9 +50,8 @@ export const useDeviceStore = defineStore('device', () => {
     setComputerUseProfile: (...args: Parameters<SessionTransport['setComputerUseProfile']>) => client().setComputerUseProfile(...args),
     setHooksTrust: (...args: Parameters<SessionTransport['setHooksTrust']>) => client().setHooksTrust(...args),
     async refreshModels() {
-      const source = client()
-      const models = await source.listModels()
-      if (source === session.transport) session.models = models
+      if (!session.transport) throw new Error('Not connected')
+      await session.refreshModels({ reconcile: false })
     }
   }
 

@@ -15,3 +15,9 @@
 5. A provider or connection change replaces the keyed editor. Its predecessor cannot populate the replacement's draft.
 
 Run `pnpm exec vitest run test/settings/providerBalance.test.ts test/settings/providerKeys.test.ts` from the UI package. Check permission loss, changing connections, saving zero, clearing and retrying after a failed save.
+
+## Catalog after a provider change
+
+[Providers](../../../../../../packages/ui/app/components/settings/models/Providers.vue), [Local](../../../../../../packages/ui/app/components/settings/models/Local.vue) and [Slots](../../../../../../packages/ui/app/components/settings/models/Slots.vue) refresh the effective catalog through the [device store](../../../../../../packages/ui/app/stores/device.store.ts). The device operation selects a catalog-only refresh. It never writes to another store's state.
+
+[Session options](../../../../../../packages/ui/app/lib/session/options.ts) owns the model list and accepts snapshots in the same order for startup, settings and focus events. Only a refresh that requests reconciliation may switch an unavailable model in a running session. See `test/modelCatalog.test.ts` for overlapping reads in both directions.

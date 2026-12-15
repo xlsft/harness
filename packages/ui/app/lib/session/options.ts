@@ -77,14 +77,15 @@ function selectAcpOption(session: SessionState | undefined, field: 'currentModeI
 
 /** Model catalog, ACP choices and permission policy composed into each session store. */
 export const sessionOptions = defineOptions({
-  async refreshModels() {
+  // Startup and provider edits update the catalog without changing the selected session's model.
+  async refreshModels({ reconcile = true }: { reconcile?: boolean } = {}) {
     if (!this.transport) return
     const transport = this.transport
     const accept = getLifecycle(this).beginRead('models')
     const models = await transport.listModels()
     if (transport !== this.transport || !accept()) return
     this.models = models
-    if (this.currentId) await this.reconcileModel(this.currentId)
+    if (reconcile && this.currentId) await this.reconcileModel(this.currentId)
   },
 
   // A Harness session cannot keep a model that disappeared or went offline. ACP model ids belong to their own

@@ -1,7 +1,7 @@
 import { markRaw, shallowRef, watch } from 'vue'
 import type { InitializeResponse } from '~/gen/harness/agent/v1/agent_pb'
 import { useSshStore } from '~/stores/ssh.store'
-import { browserAgentToken, ConnectTransport, createTransport, type ModelInfo, type SessionTransport } from '~~/modules/rpc/runtime'
+import { browserAgentToken, ConnectTransport, createTransport, type SessionTransport } from '~~/modules/rpc/runtime'
 import { getLifecycle, type SessionOwner } from './lifecycle'
 import { setObjectTicketSource } from './objects'
 
@@ -26,13 +26,12 @@ export function createConnectionState() {
 
 type Owner = SessionOwner & ReturnType<typeof createConnectionState> & {
   defaultModel: string
-  models: ModelInfo[]
   init(transport?: SessionTransport): Promise<void>
   applyModes(init: InitializeResponse): void
   refreshList(): Promise<void>
   refreshDeviceSettings(): Promise<void>
   refreshAcpAgents(): Promise<unknown>
-  refreshModels(): Promise<void>
+  refreshModels(options?: { reconcile?: boolean }): Promise<void>
   refreshModes(): Promise<void>
   quietly(request: Promise<unknown>): void
 }
@@ -78,9 +77,8 @@ export const connectionActions = {
       this.serverVersion = init.serverVersion
       this.defaultModel = init.defaultModel
       this.applyModes(init)
-      const models = await client.listModels()
+      await this.refreshModels({ reconcile: false })
       if (!active()) return
-      this.models = models
       await this.refreshList()
       if (!active()) return
       this.ready = true
