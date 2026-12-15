@@ -12,6 +12,7 @@
 // ticket and reconnects with backoff. It stops for good when the browser closes, on close(), or after too many
 // failed attempts in a row.
 
+import { createSocketRetry, type SocketRetryOptions } from '~~/modules/rpc/runtime/socket.retry'
 import { createAgentSocketOpener, createSocketEvent, resolveAgentSocketUrl, type AgentSocketHandlers } from '~~/modules/rpc/runtime/socket'
 import { fromJson, type JsonValue } from '@bufbuild/protobuf'
 import { BrowserActionSchema, BrowserStateSchema } from '~/gen/harness/agent/v1/browser_pb'
@@ -24,15 +25,8 @@ export { TICKET_PROTOCOL_PREFIX as BROWSER_TICKET_PREFIX } from '~~/modules/rpc/
 
 export type BrowserConnectionState = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'closed'
 
-export interface BrowserConnectionOptions {
-  // Reconnect after the socket drops (default true).
-  reconnect?: boolean
-  // Failed attempts in a row before giving up (default 8).
-  maxAttempts?: number
-  // Backoff: baseDelayMs * 2^attempt, at most maxDelayMs (defaults 250 and 5000).
-  baseDelayMs?: number
-  maxDelayMs?: number
-}
+/** Reconnect limits for a browser connection. */
+export type BrowserConnectionOptions = SocketRetryOptions
 
 /** Callbacks supplied by the browser connection for each socket. */
 export type BrowserSocketHandlers = AgentSocketHandlers
@@ -101,12 +95,10 @@ export class BrowserConnection {
   error?: unknown
 
   private link: BrowserLink
-  private opts: Required<BrowserConnectionOptions>
+  private readonly retries: ReturnType<typeof createSocketRetry>
   private socket?: BrowserSocket
-  private attempts = 0
   private everOpen = false
   private opened = false
-  private timer?: ReturnType<typeof setTimeout>
   private queue: string[] = []
   private ready?: Promise<void>
   private settle?: { resolve: () => void, reject: (err: unknown) => void }
@@ -120,7 +112,7 @@ export class BrowserConnection {
   constructor(link: BrowserLink, sessionId: string, opts: BrowserConnectionOptions = {}) {
     this.link = link
     this.sessionId = sessionId
-    this.opts = { reconnect: true, maxAttempts: 8, baseDelayMs: 250, maxDelayMs: 5000, ...opts }
+    this.retries = createSocketRetry(() => this.dial(), opts)
   }
 
   /** A screencast frame of the active tab. Returns an unsubscribe function. */
@@ -235,7 +227,7 @@ export class BrowserConnection {
   }
 
   private stop_(reason: string, err?: unknown) {
-    clearTimeout(this.timer)
+    this.retries.reset()
     const sock = this.socket
     this.socket = undefined
     this.queue = []
@@ -265,7 +257,7 @@ export class BrowserConnection {
     const sock: BrowserSocket = this.link.socket(ticket, {
       onOpen: () => {
         if (this.socket !== sock) return
-        this.attempts = 0
+        this.retries.reset()
         this.everOpen = true
         this.setState('open')
         for (const m of this.queue) sock.send(m)
@@ -292,15 +284,12 @@ export class BrowserConnection {
   }
 
   private retry(err: unknown) {
-    if (!this.opts.reconnect || this.attempts >= this.opts.maxAttempts) {
+    if (!this.retries.schedule()) {
       this.error = err
       this.stop_(err instanceof Error ? err.message : String(err), err)
       return
     }
-    const delay = Math.min(this.opts.maxDelayMs, this.opts.baseDelayMs * 2 ** this.attempts)
-    this.attempts++
     this.setState(this.everOpen ? 'reconnecting' : 'connecting')
-    this.timer = setTimeout(() => void this.dial(), delay)
   }
 
   private setBrowser(s: BrowserStateVM) {

@@ -14,6 +14,7 @@
 // pane can clear its screen first. It stops for good on the shell's exit, on close(), when the terminal is gone,
 // or after too many failed attempts in a row.
 
+import { createSocketRetry, type SocketRetryOptions } from '~~/modules/rpc/runtime/socket.retry'
 import { createAgentSocketOpener, createSocketEvent, resolveAgentSocketUrl, type AgentSocketHandlers } from '~~/modules/rpc/runtime/socket'
 
 export const TERMINAL_SOCKET_PATH = '/harness.agent.v1.Terminal/socket'
@@ -23,15 +24,8 @@ export { TICKET_PROTOCOL_PREFIX } from '~~/modules/rpc/runtime/socket'
 
 export type TerminalConnectionState = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'exited' | 'closed'
 
-export interface TerminalConnectionOptions {
-  // Reconnect after the socket drops (default true).
-  reconnect?: boolean
-  // Failed attempts in a row before giving up (default 8).
-  maxAttempts?: number
-  // Backoff: baseDelayMs * 2^attempt, at most maxDelayMs (defaults 250 and 5000).
-  baseDelayMs?: number
-  maxDelayMs?: number
-}
+/** Reconnect limits for a terminal connection. */
+export type TerminalConnectionOptions = SocketRetryOptions
 
 /** Callbacks supplied by the terminal connection for each socket. */
 export type TerminalSocketHandlers = AgentSocketHandlers
@@ -77,12 +71,10 @@ export class TerminalConnection {
   error?: unknown
 
   private link: TerminalLink
-  private opts: Required<TerminalConnectionOptions>
+  private readonly retries: ReturnType<typeof createSocketRetry>
   private ticket?: string
   private socket?: TerminalSocket
-  private attempts = 0
   private everOpen = false
-  private timer?: ReturnType<typeof setTimeout>
   private size?: { cols: number, rows: number }
   private queue: Uint8Array<ArrayBuffer>[] = []
   private queued = 0
@@ -101,7 +93,7 @@ export class TerminalConnection {
     this.link = link
     this.terminalId = terminalId
     this.ticket = ticket
-    this.opts = { reconnect: true, maxAttempts: 8, baseDelayMs: 250, maxDelayMs: 5000, ...opts }
+    this.retries = createSocketRetry(() => this.dial(), opts)
   }
 
   /** Output bytes (the replay after each attach, then live output). Returns an unsubscribe function. */
@@ -175,7 +167,7 @@ export class TerminalConnection {
   }
 
   private stop(state: 'closed' | 'exited', err?: unknown) {
-    clearTimeout(this.timer)
+    this.retries.reset()
     const sock = this.socket
     this.socket = undefined
     this.queue = []
@@ -210,7 +202,7 @@ export class TerminalConnection {
     const sock: TerminalSocket = this.link.open(this.terminalId, ticket, {
       onOpen: () => {
         if (this.socket !== sock) return
-        this.attempts = 0
+        this.retries.reset()
         this.everOpen = true
         this.setState('open')
         this.attachEvent.emit()
@@ -236,15 +228,12 @@ export class TerminalConnection {
   }
 
   private retry(err: unknown) {
-    if (!this.opts.reconnect || this.attempts >= this.opts.maxAttempts) {
+    if (!this.retries.schedule()) {
       this.error = err
       this.stop('closed', err)
       return
     }
-    const delay = Math.min(this.opts.maxDelayMs, this.opts.baseDelayMs * 2 ** this.attempts)
-    this.attempts++
     this.setState(this.everOpen ? 'reconnecting' : 'connecting')
-    this.timer = setTimeout(() => void this.dial(), delay)
   }
 
   private control(text: string) {
