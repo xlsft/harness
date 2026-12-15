@@ -8,6 +8,7 @@ it('announces errors immediately and keeps the retry action interactive', async 
   const retry = vi.fn()
   const wrapper = mount(UiNotice, {
     props: { variant: 'error', appearance: 'outline' },
+    global: { stubs: { UiIconButton: true } },
     slots: { default: () => ['Offline', h('button', { onClick: retry }, 'Retry')] }
   })
   expect(wrapper.get('[role=alert]').text()).toContain('Offline')
@@ -17,4 +18,24 @@ it('announces errors immediately and keeps the retry action interactive', async 
   await wrapper.setProps({ variant: 'info' })
   expect(wrapper.attributes('role')).toBe('status')
   expect(wrapper.classes()).not.toContain('border-bad')
+})
+
+it('offers a labeled dismiss action only on request and waits for its owner to close', async () => {
+  const wrapper = mount(UiNotice, {
+    props: { variant: 'error' },
+    slots: { default: 'Connection failed' },
+    global: {
+      stubs: {
+        UiIconButton: {
+          props: ['label'],
+          template: '<button :aria-label="label" type="button" />'
+        }
+      }
+    }
+  })
+  expect(wrapper.find('button').exists()).toBe(false)
+  await wrapper.setProps({ dismissLabel: 'Dismiss' })
+  await wrapper.get('button[aria-label="Dismiss"]').trigger('click')
+  expect(wrapper.emitted('dismiss')).toEqual([[]])
+  expect(wrapper.get('[role=alert]').text()).toBe('Connection failed')
 })
