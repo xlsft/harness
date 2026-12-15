@@ -2,6 +2,11 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { create } from '@bufbuild/protobuf'
+import { AcpModeSchema } from '~/gen/harness/agent/v1/acp_pb'
+import { MODES } from '~/utils/composer'
+import ComposerPicker from '~/components/composer/Picker.vue'
+import UiOption from '../modules/ui/components/form/option/Option.vue'
 import ComposerFrame from '~/components/composer/Frame.vue'
 import ComposerSessionControls from '~/components/composer/SessionControls.vue'
 import { createSessionState, sessionMeta } from '~/lib/session/reducer'
@@ -146,7 +151,7 @@ describe('model selector availability', () => {
         scope: { kind: 'session', engine: 'harness', acp: null }
       },
       global: {
-        components: { UPopover: PopoverStub },
+        components: { UPopover: PopoverStub, ComposerPicker },
         mocks: { tt },
         stubs: { ComposerModels: true, ComposerEffort: true }
       }
@@ -162,4 +167,39 @@ describe('model selector availability', () => {
     await wrapper.setProps({ scope: { kind: 'session', engine: 'acp:codex-acp', acp: null } })
     expect(button.attributes('disabled')).toBeUndefined()
   })
+})
+
+it('uses the active engine’s mode list and closes the picker after a selection', async () => {
+  vi.stubGlobal('useSessionStore', () => ({ ...makeStore([]), availableModes: MODES }))
+  wrapper = mount(ComposerSessionControls, {
+    props: { model: 'm', label: 'Model', efforts: [], mode: 'auto' },
+    global: {
+      components: { ComposerPicker, UiOption },
+      mocks: { tt },
+      stubs: {
+        ComposerModels: true,
+        ComposerEffort: true,
+        UiIcon: true,
+        UPopover: {
+          props: ['open'],
+          emits: ['update:open'],
+          template: `<div><div @click="$emit('update:open', !open)"><slot /></div><slot v-if="open" name="content" /></div>`
+        }
+      }
+    }
+  })
+  await wrapper.get('button[aria-label="Permission mode"]').trigger('click')
+  expect(wrapper.get('[aria-selected="true"]').text()).toContain('Auto')
+  await wrapper.get('[role="option"]').trigger('click')
+  expect(wrapper.emitted('update:mode')).toEqual([['default']])
+  expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
+
+  await wrapper.setProps({ acpModes: { current: 'auto', modes: [create(AcpModeSchema, { id: 'auto', name: 'Agent auto' })] } })
+  await wrapper.get('button[aria-label="Agent mode"]').trigger('click')
+  expect(wrapper.findAll('[role="option"]')).toHaveLength(1)
+  await wrapper.get('[aria-selected="true"]').trigger('click')
+  expect(wrapper.emitted('update:acpMode')).toEqual([['auto']])
+  expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
+  await wrapper.setProps({ acpModes: { current: '', modes: [] } })
+  expect(wrapper.find('button[aria-label$="mode"]').exists()).toBe(false)
 })

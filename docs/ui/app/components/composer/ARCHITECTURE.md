@@ -35,3 +35,7 @@ In an existing session the same input consumes quote replies and editor appends.
 [Turn state](../../../../../packages/ui/app/lib/session/turnState.ts) treats both `working` and `needs_input` as busy. [Frame](../../../../../packages/ui/app/components/composer/Frame.vue) passes that decision to the message box for Stop and queue controls. [Transcript](../../../../../packages/ui/app/components/transcript/Frame.vue) uses the same decision for message actions such as rewind. A Stop event targets the displayed session ID. The store owns interruption and recovery.
 
 The [Escape shortcut](../../../../../packages/ui/app/composables/accessibility/useShortcuts.ts) interrupts only while working, after menus and dialogs have had a chance to handle the key. A pending request can therefore keep Stop available without capturing Escape. Check both paths in `test/nextPromptComposer.test.ts` and `test/shortcuts.test.ts`.
+
+## Choose a model, effort or mode
+
+[Picker](../../../../../packages/ui/app/components/composer/Picker.vue) positions each popover, labels the trigger and renders the current value. [SessionControls](../../../../../packages/ui/app/components/composer/SessionControls.vue) owns the single open menu and maps agent or policy modes to the same option list. An agent with no modes hides that choice. The effort slider keeps its popover open during edits. Run `pnpm exec vitest run test/modelAvailability.test.ts test/sessionOptions.test.ts test/composerFooter.test.ts`.
