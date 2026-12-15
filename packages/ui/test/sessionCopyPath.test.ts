@@ -4,13 +4,23 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import GroupMenu from '~/components/session/GroupMenu.vue'
 import SessionMenu from '~/components/session/Menu.vue'
+import { useSessionTargets, useSidebarMenu } from '~/composables/session/useSidebarMenu'
+import { ExportFormat } from '~/lib/library/types'
 import { createSessionState } from '~/lib/session/reducer'
 import { tt } from '~~/modules/locales/runtime'
 import UiMenuItem from '~~/modules/ui/components/overlay/menu-item/MenuItem.vue'
 
-vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: () => false }))
+const host = vi.hoisted(() => ({
+  isDesktop: vi.fn(() => false), openExternal: vi.fn(), revealInFolder: vi.fn()
+}))
+const saveFile = vi.hoisted(() => vi.fn())
+vi.mock('~~/modules/platform/desktop', () => host)
+vi.mock('~/lib/download', () => ({ saveFile }))
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.resetAllMocks()
+})
 
 it.each(['group', 'session'])('closes the %s menu and only reports a clipboard error once', async (source) => {
   const session = createSessionState('s')
@@ -49,4 +59,45 @@ it.each(['group', 'session'])('closes the %s menu and only reports a clipboard e
     title: 'Could not copy', description: 'The clipboard is not available here.', color: 'error'
   })
   wrapper.unmount()
+})
+
+it.each(['group', 'session'] as const)('reveals the current desktop path and reports a failed %s action', async (kind) => {
+  const add = vi.fn()
+  vi.stubGlobal('useToast', () => ({ add }))
+  host.isDesktop.mockReturnValue(true)
+  host.revealInFolder.mockRejectedValueOnce(new Error('[unavailable] Folder unavailable'))
+  const open = ref(true)
+  const folder = ref('/old')
+  const { run, folderActions } = useSidebarMenu(open, kind, () => folder.value)
+  expect(folderActions.value.map(item => item.icon)).toEqual(['folder', 'copy'])
+  folder.value = '/new'
+  const action = run(folderActions.value[0]!.run)
+  expect(open.value).toBe(false)
+  await action
+  expect(host.revealInFolder).toHaveBeenCalledWith('/new')
+  expect(add).toHaveBeenCalledExactlyOnceWith({
+    title: 'Could not update the ' + kind, description: 'Folder unavailable', color: 'error'
+  })
+})
+
+it('opens a clean session link only in the browser and uses the current row for export', async () => {
+  const toast = { add: vi.fn() }
+  const file = { name: 'session.jsonl', content: new Uint8Array([1, 2]) }
+  const exportSession = vi.fn().mockResolvedValue(file)
+  vi.stubGlobal('useToast', () => toast)
+  vi.stubGlobal('useLibraryStore', () => ({ exportSession }))
+  vi.stubGlobal('window', { location: { href: 'https://app.test/sub/?new=1#preview' } })
+  const id = ref('old')
+  const openHere = vi.fn()
+  const { openTargets, exportTargets } = useSessionTargets(id, openHere)
+  expect(openTargets.value.map(t => t.label)).toEqual(['This window', 'New tab'])
+  id.value = 'a&b'
+  await openTargets.value[1]!.run()
+  expect(host.openExternal).toHaveBeenCalledWith('https://app.test/sub/?session=a%26b')
+  await exportTargets.value[1]!.run()
+  expect(exportSession).toHaveBeenCalledWith('a&b', ExportFormat.JSONL)
+  expect(saveFile).toHaveBeenCalledWith(file.name, expect.any(Function), toast)
+  await expect(saveFile.mock.calls[0]![1]()).resolves.toBe(file.content)
+  host.isDesktop.mockReturnValue(true)
+  expect(useSessionTargets(id, openHere).openTargets.value).toEqual([{ label: 'This window', run: openHere }])
 })

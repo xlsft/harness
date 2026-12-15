@@ -1,10 +1,5 @@
 <script setup lang="ts">
-// Menu of a sidebar group (the "…" on its header, like a session row's): pin, the folder in Finder and on the
-// clipboard, and the issues project the folder is linked to — sessions opened there know their project, and the
-// agent's Issues tool defaults to it. "+" stays a button of its own on the header. The check marks the project
-// the folder resolves to; a binding of a parent folder counts (the device walks up).
-import { useCopyText } from '~/composables/platform/useCopyText'
-import { isDesktop, revealInFolder } from '~~/modules/platform/desktop'
+import { useSidebarMenu } from '~/composables/session/useSidebarMenu'
 import { resolveFolderLink } from '~/lib/issues/folder'
 import type { FolderProject, Project } from '~/lib/issues/types'
 
@@ -19,24 +14,10 @@ const props = defineProps<{
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ togglePin: [], bind: [projectId: string] }>()
 
-const desktop = isDesktop()
-const toast = useToast()
-const copyText = useCopyText()
-
+const { run, folderActions } = useSidebarMenu(open, 'group', () => props.folder)
 const linked = computed(() => resolveFolderLink(props.links, props.folder))
 const linkedId = computed(() => linked.value?.projectId ?? '')
 const linkedHere = computed(() => linked.value?.folder === props.folder)
-
-// Runs a menu action; a failure (the server unreachable, say) is shown, not swallowed.
-async function run(action: () => unknown) {
-  open.value = false
-  try {
-    await action()
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
-    toast.add({ title: tt('Could not update the group'), description: msg.replace(/^\[\w+\]\s*/, ''), color: 'error' })
-  }
-}
 
 const pick = (projectId: string) => run(() => emit('bind', projectId))
 </script>
@@ -69,17 +50,12 @@ const pick = (projectId: string) => run(() => emit('bind', projectId))
     </UiMenuItem>
     <template v-if="folder">
       <UiMenuItem
-        v-if="desktop"
-        icon="folder"
-        @click="run(() => revealInFolder(folder))"
+        v-for="item in folderActions"
+        :key="item.icon"
+        :icon="item.icon"
+        @click="run(item.run)"
       >
-        {{ tt('Show in Finder') }}
-      </UiMenuItem>
-      <UiMenuItem
-        icon="copy"
-        @click="run(() => copyText(folder))"
-      >
-        {{ tt('Copy path') }}
+        {{ item.label }}
       </UiMenuItem>
       <div class="my-1 h-px bg-line-strong" />
       <UPopover

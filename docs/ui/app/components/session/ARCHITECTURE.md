@@ -27,3 +27,9 @@ Run `pnpm exec vitest run test/sessionOptions.test.ts test/sessionCreateMenus.te
 ## Remote prompt fields
 
 [Move](../../../../../packages/ui/app/components/session/Move.vue) and [RemoteStart](../../../../../packages/ui/app/components/session/create/RemoteStart.vue) bind their prompt to the plain [multiline control](../../../modules/ui/ARCHITECTURE.md). Each owner still decides when to send and which session or destination receives the text. Verify prompt submission in `test/remoteStart.test.ts`.
+
+## Sidebar menus
+
+[Menu](../../../../../packages/ui/app/components/session/Menu.vue) and [GroupMenu](../../../../../packages/ui/app/components/session/GroupMenu.vue) share [useSidebarMenu](../../../../../packages/ui/app/composables/session/useSidebarMenu.ts). Each view decides whether its row has local folder actions. The composable resolves the current path on click, closes the menu before dispatch and routes failures to the relevant row. Clipboard errors stay with [useCopyText](../../../../../packages/ui/app/composables/platform/useCopyText.ts).
+
+For a sub-session, `useSessionTargets` offers the current window on every host. A browser can also open the current path with only the selected session ID in the query. Exports use the library store and [download helper](../../../../../packages/ui/app/lib/download.ts) on both hosts. Verify host choices, path changes and download contents in `test/sessionCopyPath.test.ts`.

@@ -1,15 +1,6 @@
 <script setup lang="ts">
-// Menu of one session (the "…" on a sidebar row, or a right click on it): show in Finder, copy path, pin,
-// mark as unread, rename, fork, archive, delete. While it is open the letter keys pick an item. Delete asks
-// first: the first click (or D) turns the row into a confirmation, the second deletes. A session of another
-// machine has no local folder (no Finder / path), and "Continue here" forks it into a folder of this machine.
-// A sub-session row (`sub`) has its own menu: Open in ▸, pin, unread, rename, fork, Detach to top level, archive,
-// delete. "Move to a host…" opens the confirmation of a move to an always-on host. Archiving takes the sub-sessions along; deleting detaches them first (they stay as top-level sessions).
-import { useCopyText } from '~/composables/platform/useCopyText'
+import { useSessionTargets, useSidebarMenu } from '~/composables/session/useSidebarMenu'
 import type { SessionState } from '~/lib/session/types'
-import { isDesktop, openExternal, revealInFolder } from '~~/modules/platform/desktop'
-import { ExportFormat } from '~/lib/library/types'
-import { saveFile } from '~/lib/download'
 
 const props = withDefaults(defineProps<{
   session: SessionState
@@ -30,52 +21,19 @@ const shown = computed({
 })
 
 const store = useSessionStore()
-const library = useLibraryStore()
 const route = useRoute()
-const desktop = isDesktop()
 const id = computed(() => props.session.meta.id)
 const pinned = computed(() => props.session.meta.pinned)
 const unread = computed(() => props.session.meta.unread)
 const remote = computed(() => props.session.meta.remote)
 const confirmDelete = ref(false)
 
-const toast = useToast()
-const copyText = useCopyText()
+const { run, folderActions } = useSidebarMenu(open, 'session', () => props.session.meta.cwd)
+const { openTargets, exportTargets } = useSessionTargets(id, openHere)
 
-// Runs a menu action; a failure (the server unreachable, say) is shown, not swallowed.
-async function run(action: () => unknown) {
-  open.value = false
-  try {
-    await action()
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
-    toast.add({ title: tt('Could not update the session'), description: msg.replace(/^\[\w+\]\s*/, ''), color: 'error' })
-  }
-}
-
-// The client renders the file; a session of another machine is read from the server.
-async function exportAs(format: ExportFormat) {
-  const file = await library.exportSession(id.value, format)
-  await saveFile(file.name, async () => file.content, toast)
-}
-const exportMarkdown = () => exportAs(ExportFormat.MARKDOWN)
-const exportJsonl = () => exportAs(ExportFormat.JSONL)
-
-// "Open in" targets: this window, or a new browser tab (the UI opens ?session=<id>; not in the desktop app).
-const openTargets = computed(() => [
-  { label: tt('This window'), run: openHere },
-  ...(desktop ? [] : [{ label: tt('New tab'), run: openInTab }])
-])
 function openHere() {
   store.open(id.value)
   if (route.path !== '/' || route.query.new) return navigateTo({ path: '/' })
-}
-function openInTab() {
-  const url = new URL(window.location.href)
-  url.search = ''
-  url.hash = ''
-  url.searchParams.set('session', id.value)
-  void openExternal(url.href)
 }
 
 const canFork = computed(() => !store.sessions[id.value]?.meta.unsupported.includes('fork'))
@@ -177,33 +135,24 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
         </div>
       </template>
     </UPopover>
-    <UiMenuItem
-      v-if="desktop && !remote && !sub"
-      icon="folder"
-      @click="run(() => revealInFolder(session.meta.cwd))"
-    >
-      {{ tt('Show in Finder') }}
-    </UiMenuItem>
     <template v-if="!remote && !sub">
       <UiMenuItem
-        icon="copy"
-        @click="run(() => copyText(session.meta.cwd))"
+        v-for="item in folderActions"
+        :key="item.icon"
+        :icon="item.icon"
+        @click="run(item.run)"
       >
-        {{ tt('Copy path') }}
+        {{ item.label }}
       </UiMenuItem>
       <div class="my-1 h-px bg-line-strong" />
     </template>
     <UiMenuItem
+      v-for="item in exportTargets"
+      :key="item.label"
       icon="download"
-      @click="run(exportMarkdown)"
+      @click="run(item.run)"
     >
-      {{ tt('Export as Markdown') }}
-    </UiMenuItem>
-    <UiMenuItem
-      icon="download"
-      @click="run(exportJsonl)"
-    >
-      {{ tt('Export as JSONL') }}
+      {{ item.label }}
     </UiMenuItem>
     <div class="my-1 h-px bg-line-strong" />
     <UiMenuItem
