@@ -51,6 +51,12 @@ it('keeps search connection edits separate from shared actions and resets the te
   expect(wrapper.get('[role=status]').text()).toBe('Unavailable')
   await click('Edit')
   await wrapper.get('input[type=url]').setValue('https://search.example.com')
+  store.update.mockRejectedValueOnce(new Error('[unavailable] Not saved'))
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(wrapper.emitted('changed')).toBeUndefined()
+  expect(wrapper.get('[role=status]').text()).toBe('Unavailable')
+  expect(wrapper.get<HTMLInputElement>('input[type=url]').element.value).toBe('https://search.example.com')
   await wrapper.get('form').trigger('submit')
   await flushPromises()
   expect(store.update).toHaveBeenCalledWith('search', { baseUrl: 'https://search.example.com' })
@@ -58,10 +64,31 @@ it('keeps search connection edits separate from shared actions and resets the te
   store.update.mockRejectedValueOnce(new Error('[unavailable] Retry'))
   await click('Disable')
   await flushPromises()
-  expect(wrapper.emitted('error')).toEqual([['Retry']])
+  expect(wrapper.emitted('error')).toEqual([['Not saved'], ['Retry']])
   expect(wrapper.emitted('changed')).toHaveLength(1)
   wrapper.unmount()
   model.unmount()
+})
+
+it('refreshes open model discovery only after a primary key change', async () => {
+  const { wrapper, store, click } = mountProviderCard()
+  store.discover.mockResolvedValue([])
+  store.test.mockResolvedValueOnce({ ok: true, message: 'Ready' })
+  await click('Models')
+  await flushPromises()
+  await click('Test')
+  await flushPromises()
+  for (const action of ['Add key', 'Replace key']) {
+    await click(action)
+    await wrapper.get('input[type=password]').setValue('new-key')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    const primary = action === 'Replace key'
+    expect(store.discover).toHaveBeenCalledTimes(primary ? 2 : 1)
+    expect(wrapper.find('[role=status]').exists()).toBe(!primary)
+  }
+  expect(wrapper.emitted('changed')).toHaveLength(2)
+  wrapper.unmount()
 })
 
 it('keeps unlisted models switchable without repeating filtered or capped discoveries', async () => {

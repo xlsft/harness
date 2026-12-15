@@ -9,7 +9,7 @@ import { useProviderCard } from '~/composables/settings/useProviderCard'
 // caller may take. LLM providers list the models they offer (asked from the service, or the preset's curated
 // list) with a switch each: on adds the model to the catalog, off removes it. Classifier providers show
 // their decision models. Global providers are read-only for non-admins.
-import type { ModelCandidateView, ModelPriceView, NewModel, PresetView, PriceSourceName, ProtocolView, ProviderModelView, ProviderPatch, ProviderView } from '~/lib/providers/types'
+import type { ModelCandidateView, ModelPriceView, NewModel, PresetView, PriceSourceName, ProtocolView, ProviderModelView, ProviderView } from '~/lib/providers/types'
 import { contextLabel } from '~/lib/providers/types'
 import type { EffortName } from '~/lib/session/types'
 
@@ -31,7 +31,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ changed: [], error: [message: string] }>()
 
-const { provider: p, providersStore, actions, busy, run, test } = useProviderCard(props, emit)
+const { provider: p, providersStore, actions, busy, run, mutate, editing, save, commit } = useProviderCard(props, emit, refreshDiscovery)
 const needsKey = computed<boolean>(() => !!props.preset?.fields.some(field =>
   field.name === 'api_key' && field.required && (!field.modes?.length || field.modes.includes(p.value.options?.credential_mode ?? ''))
 ))
@@ -90,11 +90,10 @@ const shown = computed<(ProviderModelView | ModelCandidateView)[]>(() => {
 
 async function setModel(c: NewModel, on: boolean) {
   const id = enabledIds.value.get(c.upstream)
-  const ok = await run(`m:${c.upstream}`, async () => {
+  await mutate(`m:${c.upstream}`, async () => {
     if (on && !id) await providersStore.addModel(p.value.id, { upstream: c.upstream, name: c.name && c.name !== c.upstream ? c.name : undefined, contextWindow: c.contextWindow || undefined })
     else if (!on && id) await providersStore.removeModel(id)
   })
-  if (ok) emit('changed')
 }
 
 async function addManual() {
@@ -113,10 +112,10 @@ function toggleLevel(model: ProviderModelView, level: EffortName) {
 
 // Omitting the recommendation keeps it. An empty string explicitly clears it.
 async function saveLevels(id: string, levels: EffortName[], recommendation?: EffortName | '') {
-  if (await run(`levels:${id}`, () => providersStore.setModelEfforts(id, levels, recommendation))) emit('changed')
+  await mutate(`levels:${id}`, () => providersStore.setModelEfforts(id, levels, recommendation))
 }
 
-const { priceDraft, priceFields, priceValid, prices } = useModelPricing(run, () => emit('changed'))
+const { priceDraft, priceFields, priceValid, prices } = useModelPricing(mutate)
 const priceLabel = (price?: ModelPriceView) => price ? `$${price.input} / $${price.output}` : 'price'
 const PRICE_SOURCE: Record<PriceSourceName, string> = { hand: 'set by hand', list: 'from the provider\'s list', catalog: 'from the catalog', preset: 'from the preset' }
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
@@ -130,28 +129,12 @@ const decisionModels = computed(() => props.preset?.defaultModels ?? [])
 
 // --- Edit / key / disconnect -----------------------------------------------------------------------
 
-const editing = ref(false)
 const balance = useTemplateRef<InstanceType<typeof Balance>>('balance')
 const credentials = useTemplateRef<InstanceType<typeof Credentials>>('credentials')
 
-// Editing the connection or changing its primary key invalidates the last test and model discovery.
-async function commit(request: () => Promise<ProviderView>, target: 'primary' | 'credential'): Promise<boolean> {
-  if (!await run(target === 'primary' ? 'save' : 'credential', request)) return false
-  if (target === 'primary') {
-    editing.value = false
-    test.value = undefined
-    candidates.value = null
-  }
-  emit('changed')
-  if (target === 'primary' && open.value && !classifier.value) {
-    // Release the completed key form without waiting for model discovery.
-    void discover()
-  }
-  return true
-}
-
-function save(patch: ProviderPatch) {
-  return commit(() => providersStore.update(p.value.id, patch), 'primary')
+function refreshDiscovery() {
+  candidates.value = null
+  if (open.value && !classifier.value) void discover()
 }
 
 const meta = computed(() => {

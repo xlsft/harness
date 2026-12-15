@@ -1,6 +1,6 @@
 import { computed, onScopeDispose, reactive, ref } from 'vue'
 import { useActionConfirmation } from './useActionConfirmation'
-import type { ProviderView, TestResult } from '~/lib/providers/types'
+import type { ProviderPatch, ProviderView, TestResult } from '~/lib/providers/types'
 import { errorText } from '~/lib/error'
 
 const PROVIDER_CONFIRM_MS = 4000
@@ -9,15 +9,17 @@ const PROVIDER_CONFIRM_MS = 4000
  * Keep test results and disconnect confirmation local to one connected provider.
  * @param props The displayed connection, including its current enabled state.
  * @param emit Notify the owning section after mutations and failures.
+ * @param saved Refresh any connection-specific data after a primary edit.
  * @returns Shared header controls and the action runner for provider-specific editors.
  */
 export function useProviderCard(props: { provider: ProviderView }, emit: {
   (event: 'error', message: string): void
   (event: 'changed'): void
-}) {
+}, saved?: () => void) {
   const providersStore = useProvidersStore()
   const provider = computed<ProviderView>(() => props.provider)
   const busy = ref<string>()
+  const editing = ref<boolean>(false)
   const test = ref<TestResult>()
   const { confirming, confirmAction } = useActionConfirmation()
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -36,6 +38,27 @@ export function useProviderCard(props: { provider: ProviderView }, emit: {
     }
   }
 
+  async function mutate(key: string, operation: () => Promise<unknown>, applied?: () => void) {
+    if (!await run(key, operation)) return false
+    applied?.()
+    emit('changed')
+    return true
+  }
+
+  async function commit(request: () => Promise<ProviderView>, target: 'primary' | 'credential') {
+    if (target === 'credential') return mutate('credential', request)
+    const ok = await mutate('save', request, () => {
+      editing.value = false
+      test.value = undefined
+    })
+    if (ok) saved?.()
+    return ok
+  }
+
+  function save(patch: ProviderPatch) {
+    return commit(() => providersStore.update(provider.value.id, patch), 'primary')
+  }
+
   const actions = reactive({
     testing: computed(() => busy.value === 'test'),
     confirming: computed(() => confirming.value === provider.value.id),
@@ -47,7 +70,7 @@ export function useProviderCard(props: { provider: ProviderView }, emit: {
     },
     async toggle() {
       const { id, enabled } = provider.value
-      if (await run('toggle', () => providersStore.update(id, { enabled: !enabled }))) emit('changed')
+      await mutate('toggle', () => providersStore.update(id, { enabled: !enabled }))
     },
     async disconnect() {
       const { id } = provider.value
@@ -56,8 +79,8 @@ export function useProviderCard(props: { provider: ProviderView }, emit: {
         timer = setTimeout(() => (confirming.value = ''), PROVIDER_CONFIRM_MS)
         return
       }
-      if (await run('remove', () => providersStore.remove(id))) emit('changed')
+      await mutate('remove', () => providersStore.remove(id))
     }
   })
-  return { provider, providersStore, actions, run, busy, test }
+  return { provider, providersStore, actions, run, mutate, busy, editing, save, commit }
 }

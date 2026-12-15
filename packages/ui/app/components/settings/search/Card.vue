@@ -16,13 +16,12 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ changed: [], error: [message: string] }>()
 
-const { provider: p, providersStore, actions, busy, run, test } = useProviderCard(props, emit)
+const { provider: p, providersStore, actions, busy, mutate, editing, save } = useProviderCard(props, emit)
 const showOptions = ref(!!props.autoOpen && props.specs.length > 0)
 
 // Key (presets with one) or URL and name (SearXNG instances).
 const hasKey = computed(() => !!props.preset?.fields.some(f => f.name === 'api_key'))
 const hasUrl = computed(() => !props.preset || props.preset.fields.some(f => f.name === 'base_url'))
-const editing = ref(false)
 const newKey = ref('')
 const newUrl = ref('')
 const newName = ref('')
@@ -31,14 +30,6 @@ function startEdit() {
   newKey.value = ''
   newUrl.value = p.value.baseUrl
   newName.value = props.preset ? '' : p.value.name
-}
-
-async function save(patch: ProviderPatch) {
-  if (await run('save', () => providersStore.update(p.value.id, patch))) {
-    editing.value = false
-    test.value = undefined
-    emit('changed')
-  }
 }
 
 function saveEdit() {
@@ -53,8 +44,7 @@ function saveEdit() {
 // A refused change redraws the fields from the stored options.
 const optionsKey = ref(0)
 async function saveOptions(options: Record<string, string>) {
-  if (await run('options', () => providersStore.update(p.value.id, { options }))) emit('changed')
-  else optionsKey.value++
+  if (!await mutate('options', () => providersStore.update(p.value.id, { options }))) optionsKey.value++
 }
 
 const meta = computed(() => {

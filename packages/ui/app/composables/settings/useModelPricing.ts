@@ -5,11 +5,10 @@ import type { useProviderCard } from './useProviderCard'
 type PriceDraft = { id: string } & Record<keyof ModelPriceView, string>
 
 /**
- * @param run Share the provider card's pending key and error reporting.
- * @param changed Refresh the provider list after the server accepts a price change.
+ * @param mutate Run price changes with the card's pending state, errors and catalog refresh.
  * @returns One editable price per provider and actions to save, clear or accept a held price.
  */
-export function useModelPricing(run: ReturnType<typeof useProviderCard>['run'], changed: () => void) {
+export function useModelPricing(mutate: ReturnType<typeof useProviderCard>['mutate']) {
   const providers = useProvidersStore()
   const draft = ref<PriceDraft>()
   const fields = [
@@ -47,12 +46,11 @@ export function useModelPricing(run: ReturnType<typeof useProviderCard>['run'], 
       const editor = draft.value
       const value = patch.value
       if (action === 'save' && (editor?.id !== id || value === undefined)) return
-      const ok = await run(`price:${id}`, () => action === 'accept'
+      await mutate(`price:${id}`, () => action === 'accept'
         ? providers.acceptModelPriceChange(id)
-        : providers.setModelPricing(id, value ?? null))
-      if (!ok) return
-      if (editor?.id === id && editor === draft.value) draft.value = undefined
-      changed()
+        : providers.setModelPricing(id, value ?? null), () => {
+        if (editor?.id === id && editor === draft.value) draft.value = undefined
+      })
     }
   }
   return { priceDraft: draft, priceFields: fields, priceValid: computed<boolean>(() => patch.value !== undefined), prices: methods }
