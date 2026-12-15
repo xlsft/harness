@@ -8,6 +8,7 @@ import type { ComputerAccessItem } from '~/lib/session/types'
 
 const props = defineProps<{ item: ComputerAccessItem, sessionId: string }>()
 const store = useSessionStore()
+const device = useDeviceStore()
 
 const pending = computed(() => props.item.state === 'pending')
 const remote = computed(() => !!store.sessions[props.sessionId]?.meta.remote)
@@ -27,7 +28,7 @@ async function answer(ids: string[]) {
   sending.value = true
   error.value = ''
   try {
-    await store.respondToComputerAccess(props.sessionId, props.item.id, ids)
+    await device.respondToComputerAccess(props.sessionId, props.item.id, ids)
   } catch (e) {
     error.value = e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
   } finally {

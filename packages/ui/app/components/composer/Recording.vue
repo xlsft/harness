@@ -10,7 +10,7 @@ import type { SessionState } from '~/lib/session/types'
 import type { DemoRecordingAppVM } from '~~/modules/rpc/runtime/types'
 
 const props = defineProps<{ session: SessionState }>()
-const store = useSessionStore()
+const store = useDeviceStore()
 const toast = useToast()
 const picker = useDemoRecordingPicker()
 

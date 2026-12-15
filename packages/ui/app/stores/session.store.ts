@@ -156,9 +156,6 @@ export const useSessionStore = defineStore('sessions', {
     defaultSessionId(state): string | undefined {
       return state.currentId || (state.sessions[MAIN_SESSION] ? MAIN_SESSION : state.order[0])
     },
-    canRecord(state): boolean {
-      return !!state.transport?.startDemoRecording
-    },
     current(state): SessionState | undefined {
       return state.sessions[state.currentId]
     },
@@ -177,9 +174,6 @@ export const useSessionStore = defineStore('sessions', {
     },
     async connect(url: string, token: string) {
       await this.init(new ConnectTransport(url, token))
-    },
-    async listRecordingApps() {
-      return this.transport?.listDemoRecordingApps?.()
     },
     async init(transport?: SessionTransport) {
       const lifecycle = getLifecycle(this)
@@ -841,23 +835,6 @@ export const useSessionStore = defineStore('sessions', {
         ? RespondToPermissionRequest_Decision.ALLOW
         : decision === 'always' ? RespondToPermissionRequest_Decision.ALLOW_ALWAYS : RespondToPermissionRequest_Decision.DENY
       await this.transport?.respondToPermission(id, requestId, d, rule, comment)
-    },
-
-    async respondToComputerAccess(id: string, requestId: string, approvedAppIds: string[]) {
-      await this.transport?.respondToComputerAccess(id, requestId, approvedAppIds)
-    },
-
-    async stopComputerUse(id: string) {
-      await this.transport?.stopComputerUse(id)
-    },
-    async startDemoRecording(id: string, appIds: string[]) {
-      await this.transport?.startDemoRecording?.(id, appIds)
-    },
-    async stopDemoRecording(id: string, discard = false) {
-      await this.transport?.stopDemoRecording?.(id, discard)
-    },
-    async respondToDemoSkillReview(id: string, requestId: string, answer: { save: boolean, content: string, scope: 'project' | 'personal', note: string }) {
-      await this.transport?.respondToDemoSkillReview?.(id, requestId, answer)
     },
 
     async answerQuestion(id: string, requestId: string, answers: QuestionAnswerVM[]) {

@@ -6,7 +6,7 @@
 import type { SessionState } from '~/lib/session/types'
 
 const props = defineProps<{ session: SessionState }>()
-const store = useSessionStore()
+const store = useDeviceStore()
 const toast = useToast()
 
 const state = computed(() => props.session.computerUse)

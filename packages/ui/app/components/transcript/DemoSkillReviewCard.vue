@@ -7,6 +7,7 @@ import type { DemoSkillReviewItem } from '~/lib/session/types'
 
 const props = defineProps<{ item: DemoSkillReviewItem, sessionId: string }>()
 const store = useSessionStore()
+const device = useDeviceStore()
 
 const pending = computed(() => props.item.state === 'pending')
 const remote = computed(() => !!store.sessions[props.sessionId]?.meta.remote)
@@ -26,7 +27,7 @@ async function answer(save: boolean) {
   sending.value = true
   error.value = ''
   try {
-    await store.respondToDemoSkillReview(props.sessionId, props.item.id, { save, content: content.value, scope: scope.value === 'personal' ? 'personal' : 'project', note: note.value })
+    await device.respondToDemoSkillReview(props.sessionId, props.item.id, { save, content: content.value, scope: scope.value === 'personal' ? 'personal' : 'project', note: note.value })
   } catch (e) {
     error.value = e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
   } finally {
