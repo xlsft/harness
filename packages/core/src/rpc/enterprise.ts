@@ -7,12 +7,10 @@ import { create } from "@bufbuild/protobuf";
 import type { ConnectRouter, HandlerContext } from "@connectrpc/connect";
 import { auditCsv, listAudit, type AuditRow } from "../audit/log.ts";
 import { confirmEnrollment, disableMfa, getMfaPolicy, mfaStatus, regenerateRecoveryCodes, resetUserMfa, setMfaPolicy, startEnrollment } from "../auth/mfa.ts";
-import { assertMayGrant, capabilitiesOf, can, isBuiltin, need, normalizeRole, type Capability } from "../auth/roles.ts";
+import { assertMayGrant, capabilitiesOf, can, isBuiltin, need, type Capability } from "../auth/roles.ts";
 import { createScimToken, getScimSettings, listScimTokens, revokeScimToken, scimBaseUrl, setScimSettings } from "../scim/tokens.ts";
 import { deleteSsoProvider, getSsoSettings, listSsoProviders, resolveSso, saveSsoProvider, setSsoSettings, ssoUrls, type SsoInput, type SsoProviderView } from "../auth/sso-config.ts";
 import { testSsoConfig } from "../auth/sso-test.ts";
-import { eq } from "drizzle-orm";
-import { ensureDb, getDb, schema } from "../db/index.ts";
 import { AuditService } from "../gen/harness/auth/v1/audit_pb.ts";
 import { DecisionLogService } from "../gen/harness/auth/v1/decision_log_pb.ts";
 import { listDecisionLog } from "../decision/service.ts";
@@ -23,12 +21,11 @@ import { PolicyService, type ManagedPolicy as ManagedPolicyPb } from "../gen/har
 import { SsoProtocol, SsoService, type SsoProvider } from "../gen/harness/auth/v1/sso_pb.ts";
 import { listAllMcpNames } from "../mcp/registry.ts";
 import { ApiError } from "../lib/errors.ts";
-import type { Principal } from "../services/devices.ts";
-import { toPublicUser } from "../services/devices.ts";
-import { createGroup, deleteGroup, groupsOfUser, listGroups, renameGroup, setGroupMembers, type GroupView } from "../services/groups.ts";
+import { findPublicUser, type Principal, type PublicUser } from "../services/devices.ts";
+import { createGroup, deleteGroup, listGroups, renameGroup, setGroupMembers, type GroupView } from "../services/groups.ts";
 import { getManagedPolicy, setManagedPolicy, type ManagedPolicy } from "../services/managed-policy.ts";
 import { listProviders } from "../services/providers.ts";
-import { effectiveLimits, getQuotaConfig, limitSource, patchQuotaConfig, spendStatus, type SpendLimits } from "../services/quotas.ts";
+import { getQuotaConfig, getQuotaStatus, patchQuotaConfig, type SpendLimits } from "../services/quotas.ts";
 import { usageCsv } from "../services/usage-export.ts";
 import { mappingFromProto, mappingToProto, roleFields, roleFromProto, roleToProto } from "./roles.ts";
 import { userRole } from "../services/admin-users.ts";
@@ -74,16 +71,12 @@ function limitsFromProto(l: QuotaLimits | undefined): SpendLimits | null {
   return Object.keys(out).length ? out : null;
 }
 
-async function quotaStatus(user: { id: string; role: string; email: string; name: string }) {
-  const u = toPublicUser(user);
-  const [cfg, groups, spend] = await Promise.all([getQuotaConfig(), groupsOfUser(u.id), spendStatus(u)]);
+async function quotaStatus(user: PublicUser) {
+  const status = await getQuotaStatus(user);
   return create(UserQuotaStatusSchema, {
-    own: limitsToProto(cfg.users[u.id]),
-    effective: limitsToProto(effectiveLimits(cfg, u, groups.map((g) => g.id))),
-    dailySource: limitSource(cfg, u, groups, "daily_usd"),
-    monthlySource: limitSource(cfg, u, groups, "monthly_usd"),
-    dailySpentUsd: spend.daily_usd,
-    monthlySpentUsd: spend.monthly_usd,
+    ...status,
+    own: limitsToProto(status.own),
+    effective: limitsToProto(status.effective),
   });
 }
 
@@ -313,10 +306,9 @@ export function registerEnterpriseServices(router: ConnectRouter): void {
     }),
     getUserQuota: guard(async (req, ctx: HandlerContext) => {
       await allowed(ctx, "quotas.read");
-      await ensureDb();
-      const u = await getDb().query.user.findFirst({ where: eq(schema.user.id, req.userId) });
+      const u = await findPublicUser(req.userId);
       if (!u) throw new ApiError("not_found", "User not found");
-      return { status: await quotaStatus({ ...u, role: normalizeRole(u.role) }) };
+      return { status: await quotaStatus(u) };
     }),
     getMyQuota: guard(async (_req, ctx: HandlerContext) => {
       const p = await requirePrincipal(ctx);

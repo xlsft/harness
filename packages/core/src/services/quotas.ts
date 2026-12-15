@@ -197,15 +197,40 @@ export interface SpendStatus {
   limits: SpendLimits;
 }
 
-export async function spendStatus(user: PublicUser, now = new Date()): Promise<SpendStatus> {
+async function getSpend(user: PublicUser, now: Date) {
   await ensureDb();
   const { day, month } = periodStarts(now);
-  const [daily, monthly] = await Promise.all([
+  const [daily_usd, monthly_usd] = await Promise.all([
     sumCost(eq(schema.usageRecord.userId, user.id), gte(schema.usageRecord.createdAt, day)),
     sumCost(eq(schema.usageRecord.userId, user.id), gte(schema.usageRecord.createdAt, month)),
   ]);
-  const cfg = await getQuotaConfig();
-  return { daily_usd: daily, monthly_usd: monthly, limits: effectiveLimits(cfg, user, await quotaGroupIds(cfg, user.id)) };
+  return { daily_usd, monthly_usd };
+}
+
+/**
+ * @param user Account whose organization spend to total.
+ * @param options UTC period reference and quotas already loaded by the caller.
+ * @returns Totals and effective limits from the same configuration as the caller.
+ */
+export async function spendStatus(user: PublicUser, options: { now?: Date; config?: QuotaConfig } = {}): Promise<SpendStatus> {
+  const [spend, cfg] = await Promise.all([getSpend(user, options.now ?? new Date()), options.config ?? getQuotaConfig()]);
+  return { ...spend, limits: effectiveLimits(cfg, user, await quotaGroupIds(cfg, user.id)) };
+}
+
+/**
+ * @param user Account whose quota to explain.
+ * @returns Spend, limits and their sources using one configuration and group lookup.
+ */
+export async function getQuotaStatus(user: PublicUser) {
+  const [cfg, groups, spend] = await Promise.all([getQuotaConfig(), groupsOfUser(user.id), getSpend(user, new Date())]);
+  return {
+    own: cfg.users[user.id],
+    effective: effectiveLimits(cfg, user, groups.map((group) => group.id)),
+    dailySource: limitSource(cfg, user, groups, "daily_usd"),
+    monthlySource: limitSource(cfg, user, groups, "monthly_usd"),
+    dailySpentUsd: spend.daily_usd,
+    monthlySpentUsd: spend.monthly_usd,
+  };
 }
 
 const fmt = (n: number) => `$${n.toFixed(2)}`;

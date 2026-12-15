@@ -34,6 +34,17 @@ export function toPublicUser(u: { id: string; email: string; name: string; role:
   return { id: u.id, email: u.email, name: u.name, role: normalizeRole(u.role) };
 }
 
+/**
+ * Look up the public identity used by administrative queries.
+ * @param id Account identifier.
+ * @returns The normalized user, or undefined for a missing account.
+ */
+export async function findPublicUser(id: string): Promise<PublicUser | undefined> {
+  await ensureDb();
+  const user = await getDb().query.user.findFirst({ where: eq(schema.user.id, id) });
+  return user ? toPublicUser(user) : undefined;
+}
+
 export type PollStatus = "pending" | "slow_down" | "approved" | "denied" | "expired";
 
 export interface DeviceCredentials {

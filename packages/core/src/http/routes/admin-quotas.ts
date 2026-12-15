@@ -1,7 +1,5 @@
-import { eq } from "drizzle-orm";
-import { ensureDb, getDb, schema } from "../../db/index.ts";
 import { ApiError } from "../../lib/errors.ts";
-import { toPublicUser } from "../../services/devices.ts";
+import { findPublicUser } from "../../services/devices.ts";
 import { getQuotaConfig, patchQuotaConfig, setQuotaConfig, spendStatus } from "../../services/quotas.ts";
 import { api, readJson, requireCapability } from "../util.ts";
 
@@ -17,10 +15,9 @@ export default api(async (event) => {
       const quotas = await getQuotaConfig();
       const userId = event.url.searchParams.get("user_id");
       if (!userId) return { quotas };
-      await ensureDb();
-      const u = await getDb().query.user.findFirst({ where: eq(schema.user.id, userId) });
+      const u = await findPublicUser(userId);
       if (!u) throw new ApiError("not_found", `User ${userId} not found`);
-      return { quotas, user: { id: u.id, ...(await spendStatus(toPublicUser(u))) } };
+      return { quotas, user: { id: u.id, ...(await spendStatus(u, { config: quotas })) } };
     }
     case "PUT":
       return { quotas: await setQuotaConfig(await readJson(event)) };
