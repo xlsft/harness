@@ -20,7 +20,7 @@ import { can, need } from "../auth/roles.ts";
 import { ApiError } from "../lib/errors.ts";
 import type { PublicUser } from "../services/devices.ts";
 import { discoverModelsForUser, invalidateProviderDiscovery, listedCapabilitiesOf, listedLimitsOf, listedPriceOf, testLlmProvider } from "../services/discovery.ts";
-import { refreshModelPrices } from "../services/model-prices.ts";
+import { refreshModelPrices } from "../services/price-refresh.ts";
 import { catalogStatus } from "../services/price-catalog.ts";
 import {
   ROLE_SLOT_NAMES,
