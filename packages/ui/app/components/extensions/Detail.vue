@@ -4,7 +4,7 @@ import ExtensionsFacts from './Facts.vue'
 import { useExtensionDetail } from '~/composables/extensions/useExtensionDetail'
 import { errorText } from '~/lib/error'
 // The detail of an item: what it holds, what it may do, where it comes from, its version and approval, with what can be done about it.
-import { isDesktop, revealInFolder } from '~~/modules/platform/desktop'
+import { resolveExtensionFolderAction } from '~/composables/extensions/useExtensionFolder'
 import type { ConnectorOption, DetailTarget, DiscoverItem, ExtensionMarketplace, ExtensionSkill, InstalledExternalSkill } from '~/lib/extensions/types'
 import { connectorStatus, providedBy, TONE_CLASS } from '~/lib/extensions/view'
 import { capabilityLabel, runsPrograms, statusLabel } from '~/lib/plugins/types'
@@ -116,10 +116,7 @@ function removeMarket(m: ExtensionMarketplace) {
   })
 }
 
-function reveal(p: string) {
-  return revealInFolder(p)
-}
-const desktop = isDesktop()
+const folderAction = computed(() => props.target.kind === 'skill' ? resolveExtensionFolderAction(props.target.row.folder) : undefined)
 // A connector acts from its own block, and a built-in marketplace has nothing to do: no empty band under them.
 const hasActions = computed(() => {
   const t = props.target
@@ -527,11 +524,11 @@ const hasActions = computed(() => {
           {{ tt('Open its plugin') }}
         </UiButton>
         <UiButton
-          v-if="target.row.folder && desktop"
+          v-if="folderAction"
           size="md"
-          @click="reveal(target.row.folder)"
+          @click="folderAction.run()"
         >
-          {{ tt('Show in folder') }}
+          {{ folderAction.label }}
         </UiButton>
         <span class="flex-1" />
         <UiButton

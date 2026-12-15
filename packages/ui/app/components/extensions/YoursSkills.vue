@@ -2,7 +2,7 @@
 // Yours > Skills: rows under their sources. A skill's switch follows the user across machines; one stored from search also waits for this
 // device's approval, which is in its detail.
 import type { RowMenuItem } from '~/lib/menu'
-import { isDesktop, revealInFolder } from '~~/modules/platform/desktop'
+import { resolveExtensionFolderAction } from '~/composables/extensions/useExtensionFolder'
 import type { ExtensionSkill, ExtensionSkillGroup } from '~/lib/extensions/types'
 import { auditSummary, shortDate, skillTags, type StatusView } from '~/lib/extensions/view'
 
@@ -29,7 +29,8 @@ function menu(s: ExtensionSkill): (RowMenuItem | null)[] {
     items.push({ label: c.enabled ? tt('Turn off') : tt('Turn on'), disabled: !!c.shadowedBy, run: () => props.act(() => store.setSkillEnabled(c.name, !c.enabled)) })
   }
   if (s.pluginId) items.push({ label: tt('Open its plugin'), run: () => emit('open-plugin', s.pluginId) })
-  if (s.folder && isDesktop()) items.push({ label: tt('Show in folder'), run: () => revealInFolder(s.folder) })
+  const folder = resolveExtensionFolderAction(s.folder)
+  if (folder) items.push(folder)
   if (s.external) {
     items.push(null, { label: tt('Remove'), run: () => confirmRemove(s.external!.name, () => store.removeExternal(s.external!.name)) })
   } else if (s.canRemove && c) {

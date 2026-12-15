@@ -4,7 +4,7 @@ import { errorText } from '~/lib/error'
 // client joins and decides (ExtensionsService); this page keeps what is being looked at, in the URL so Back and links work, and sends
 // intent. Plugins and connectors change through PluginsApi and McpApi, with their approvals.
 import { storeToRefs } from 'pinia'
-import { isDesktop, pickFolder } from '~~/modules/platform/desktop'
+import { useExtensionFolder } from '~/composables/extensions/useExtensionFolder'
 import { ExtensionKind, type AddMode, type ConnectorOption, type DetailTarget, type DiscoverItem, type ExtensionConnector, type ExtensionMarketplace, type ExtensionPluginVM, type ExtensionSkill, type ExtensionType, type ExtensionView, type FilterMenu } from '~/lib/extensions/types'
 import { narrowConnectors, narrowPlugins, narrowSkills, parseType, parseView } from '~/lib/extensions/view'
 
@@ -20,7 +20,6 @@ function go(next: { type?: ExtensionType, view?: ExtensionView }) {
   void router.replace({ query: { type: next.type ?? type.value, view: next.view ?? view.value, ...(settings ? { settings } : {}) } })
 }
 
-const cwd = ref<string>(store.cwd)
 const query = ref('')
 const sort = ref('')
 const error = ref('')
@@ -30,6 +29,9 @@ const detail = ref<DetailTarget | null>(null)
 const addMode = ref<AddMode | null>(null)
 const addOption = ref<ConnectorOption | null>(null)
 const folders = ref<string[]>([])
+const { cwd, openFolder } = useExtensionFolder(store.cwd, () => {
+  addMode.value = 'folder'
+})
 
 const { skills, plugins, connectors, discover } = storeToRefs(store)
 
@@ -112,14 +114,6 @@ async function quietly(f: () => Promise<unknown>, done = '') {
   await load({ quiet: true })
 }
 
-async function openFolder() {
-  if (isDesktop()) {
-    const picked = await pickFolder(cwd.value)
-    if (picked) cwd.value = picked
-    return
-  }
-  addMode.value = 'folder'
-}
 function trustFolder() {
   return quietly(() => store.setTrust(cwd.value, true), 'This folder is trusted now.')
 }

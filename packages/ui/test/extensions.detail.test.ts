@@ -11,6 +11,9 @@ import { InspectMcpServerResponseSchema, McpServerState, type InspectMcpServerRe
 import { PluginSchema, PluginStatus } from '~/gen/harness/agent/v1/plugins_pb'
 import { pluginFromProto } from '~/lib/plugins/connect'
 import { tt } from '~~/modules/locales/runtime'
+import { isDesktop, revealInFolder } from '~~/modules/platform/desktop'
+
+vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: vi.fn(), revealInFolder: vi.fn() }))
 
 const connection = reactive({ version: 1 })
 const store = {
@@ -186,4 +189,14 @@ it('keeps skill files and instructions scoped to the latest selected command', a
   await nextTick()
   expect(sheet.text()).not.toContain('Current instructions')
   expect(store.getSkill).toHaveBeenCalledTimes(2)
+})
+
+it('reveals the selected skill installation only when a folder is known', async () => {
+  vi.mocked(isDesktop).mockReturnValue(true)
+  const skill = (folder: string): DetailTarget => ({ kind: 'skill', row: create(ExtensionSkillSchema, { folder }) })
+  const sheet = mountDetail(skill('/skills/one'))
+  await sheet.findAll('button').find(button => button.text() === 'Show in folder')!.trigger('click')
+  expect(revealInFolder).toHaveBeenCalledWith('/skills/one')
+  await sheet.setProps({ target: skill('') })
+  expect(sheet.text()).not.toContain('Show in folder')
 })

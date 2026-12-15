@@ -3,7 +3,7 @@ import { usePluginActions } from '~/composables/extensions/usePluginActions'
 // Yours > Plugins: installed plugins under their sources, then the marketplaces they come from. Plugins are this device's, and the client
 // says what may run; a plugin waiting for approval says so on its row and is approved in its detail, where what it holds is shown.
 import type { RowMenuItem } from '~/lib/menu'
-import { isDesktop, revealInFolder } from '~~/modules/platform/desktop'
+import { resolveExtensionFolderAction } from '~/composables/extensions/useExtensionFolder'
 import type { ExtensionMarketplace, ExtensionPluginGroupVM, ExtensionPluginVM } from '~/lib/extensions/types'
 import { shortDate, type StatusView } from '~/lib/extensions/view'
 import { statusLabel, type PluginVM } from '~/lib/plugins/types'
@@ -44,7 +44,8 @@ function menu(row: ExtensionPluginVM): (RowMenuItem | null)[] {
     { label: tt('Update'), run: () => pluginActions.update(row) },
     { label: p.pinned ? tt('Unpin') : tt('Pin this version'), run: () => pluginActions.togglePinned(row) }
   ]
-  if (row.folder && isDesktop()) items.push({ label: tt('Show in folder'), run: () => revealInFolder(row.folder) })
+  const folder = resolveExtensionFolderAction(row.folder)
+  if (folder) items.push(folder)
   if (!p.managed) items.push(null, { label: tt('Remove'), run: () => pluginActions.remove(row) })
   return items
 }
