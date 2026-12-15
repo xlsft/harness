@@ -25,3 +25,16 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {}
 /** Anchor to a dedicated settings action. */
 export const Settings: Story = { args: { icon: 'settings', align: 'start' } }
+
+/** Position a compact menu above a custom trigger in a dialog. */
+export const CustomTrigger: Story = {
+  args: { side: 'top', align: 'center', size: 'sm', portal: false },
+  render: args => ({
+    components: { UiMenu, UiMenuItem },
+    setup: () => ({ args, open: ref(false) }),
+    template: `<UiMenu v-bind="args" v-model:open="open">
+      <template #trigger><button>Options</button></template>
+      <UiMenuItem @click="open = false">Done</UiMenuItem>
+    </UiMenu>`
+  })
+}

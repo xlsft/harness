@@ -5,10 +5,16 @@ import type { IconName } from '../../../utils/icons'
 const props = withDefaults(defineProps<{
   label: string
   icon?: IconName
-  align?: 'start' | 'end'
+  side?: 'top' | 'right' | 'bottom' | 'left'
+  align?: 'start' | 'center' | 'end'
+  portal?: boolean
+  size?: 'sm' | 'md' | 'lg'
   point?: { x: number, y: number }
 }>(), {
   icon: 'more',
+  side: 'bottom',
+  portal: true,
+  size: 'md',
   align: 'end'
 })
 const open = defineModel<boolean>('open', { default: false })
@@ -22,6 +28,7 @@ const anchor = computed(() => {
 
 function navigate(event: KeyboardEvent) {
   if (!(event.currentTarget instanceof HTMLElement)) return
+  if ((event.target as HTMLElement).closest('input, textarea, [contenteditable]')) return
   const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button[role^="menuitem"]:not([disabled])'))
   if (!items.length) return
   const index = items.indexOf(event.target as HTMLElement)
@@ -44,7 +51,8 @@ function navigate(event: KeyboardEvent) {
   <UPopover
     v-model:open="open"
     :reference="anchor"
-    :content="{ side: 'bottom', align, sideOffset: 4, collisionPadding: 8 }"
+    :portal="portal"
+    :content="{ side, align, sideOffset: 4, collisionPadding: 8 }"
   >
     <template
       v-if="!point"
@@ -67,7 +75,8 @@ function navigate(event: KeyboardEvent) {
       <div
         role="menu"
         :aria-label="label"
-        class="menu-panel w-56 max-w-full overflow-y-auto text-left"
+        class="menu-panel max-w-full overflow-y-auto text-left"
+        :class="{ sm: 'w-44', md: 'w-56', lg: 'w-64' }[size]"
         @keydown="navigate"
       >
         <slot />
