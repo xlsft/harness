@@ -93,3 +93,7 @@ Run `pnpm exec vitest run test/delivery.test.ts test/session.options.test.ts tes
 3. Start a settings read, save the switch and complete the old read last. Check the switch and the settings form agree.
 
 From `packages/ui`, run `pnpm exec vitest run test/session.{creation,list,metadata,turn,preferences}.test.ts test/turnState.test.ts test/settings/deviceSnapshot.test.ts`. For host cancellation and URL cleanup, follow [session entry](../components/session/ARCHITECTURE.md).
+
+## Resolve a domain client
+
+[useSessionClient](../../../../packages/ui/app/lib/session/client.ts) binds a domain store to its Pinia window during setup. Each call to `client()` resolves the currently selected transport and fails when disconnected. `connected` is reactive. Optional operations retain their own fallback policy. For a multi-step operation capture the source before awaiting and verify its identity before publishing results. SSH keeps a local client during tunnel switches. Run `pnpm exec vitest run test/session.client.test.ts` to exercise two windows and a replacement client.

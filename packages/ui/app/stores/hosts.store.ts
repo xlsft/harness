@@ -1,17 +1,10 @@
 import { defineStore } from 'pinia'
-import { computed } from 'vue'
-import { useSessionStore } from './session.store'
+import { useSessionClient } from '~/lib/session/client'
 import type { HostsApi } from '~/lib/hosts/types'
 
 /** Provides hosts operations for the active session connection. */
 export const useHostsStore = defineStore('hosts', () => {
-  const session = useSessionStore()
-  const connected = computed<boolean>(() => !!session.transport)
-
-  function client() {
-    if (!session.transport) throw new Error('Not connected')
-    return session.transport
-  }
+  const { client, connected } = useSessionClient()
 
   const methods = {
     get: (...args: Parameters<HostsApi['get']>) => client().hosts().get(...args),

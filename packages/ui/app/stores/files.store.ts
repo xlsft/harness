@@ -1,15 +1,11 @@
 import { defineStore } from 'pinia'
-import { useSessionStore } from './session.store'
+import { useSessionClient } from '~/lib/session/client'
 import type { FilesApi } from '~/lib/files/types'
 import type { DiffBaseChoice } from '~/lib/files/sessionDiff'
 
 /** Reads session files, attachments and repository changes for the active workspace. */
 export const useFilesStore = defineStore('files', () => {
-  const session = useSessionStore()
-  function client() {
-    if (!session.transport) throw new Error('Not connected')
-    return session.transport
-  }
+  const { session, client } = useSessionClient()
   const methods = {
     roots(id: string) {
       const source = client()

@@ -1,14 +1,11 @@
 import { defineStore } from 'pinia'
-import { useSessionStore } from './session.store'
+import { useSessionClient } from '~/lib/session/client'
 import type { BrowserApi } from '~/lib/browser/types'
 
 /** Opens the session browser and manages local recordings and preview servers. */
 export const useBrowserStore = defineStore('browser', () => {
-  const session = useSessionStore()
-  function client() {
-    if (!session.transport) throw new Error('Not connected')
-    return session.transport.browser()
-  }
+  const { client: transport } = useSessionClient()
+  const client = () => transport().browser()
   const methods = {
     openUrl: (id: string, url: string) => client().openUrl(id, url),
     respondToSite: (...args: Parameters<BrowserApi['respondToSite']>) => client().respondToSite(...args),

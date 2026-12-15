@@ -1,17 +1,14 @@
 import { defineStore } from 'pinia'
-import { computed } from 'vue'
 import type { UserPreferences } from '~~/modules/rpc/runtime/types'
-import { useSessionStore } from './session.store'
+import { useSessionClient } from '~/lib/session/client'
 
 /** Shares concurrent preference reads until the connection changes or an edit begins. */
 export const usePreferencesStore = defineStore('preferences', () => {
-  const session = useSessionStore()
-  const connected = computed<boolean>(() => !!session.transport)
-  const state: { pending?: Promise<UserPreferences>, source?: typeof session.transport } = {}
+  const { client, connected } = useSessionClient()
+  const state: { pending?: Promise<UserPreferences>, source?: ReturnType<typeof client> } = {}
   const methods = {
     async read() {
-      const source = session.transport
-      if (!source) throw new Error('Not connected')
+      const source = client()
       if (state.pending && state.source === source) return state.pending
       const pending = source.getUserPreferences()
       state.source = source
@@ -28,8 +25,7 @@ export const usePreferencesStore = defineStore('preferences', () => {
     async update(patch: Partial<UserPreferences>) {
       state.pending = undefined
       state.source = undefined
-      if (!session.transport) throw new Error('Not connected')
-      return session.transport.updateUserPreferences(patch)
+      return client().updateUserPreferences(patch)
     }
   }
   return { connected, ...methods }

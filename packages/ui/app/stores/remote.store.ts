@@ -1,17 +1,10 @@
 import { defineStore } from 'pinia'
-import { computed } from 'vue'
-import { useSessionStore } from './session.store'
+import { useSessionClient } from '~/lib/session/client'
 import type { RemoteApi } from '~/lib/remote/types'
 
 /** Provides remote operations for the active session connection. */
 export const useRemoteStore = defineStore('remote', () => {
-  const session = useSessionStore()
-  const connected = computed<boolean>(() => !!session.transport)
-
-  function client() {
-    if (!session.transport) throw new Error('Not connected')
-    return session.transport
-  }
+  const { client, connected } = useSessionClient()
 
   const methods = {
     chatApp: (...args: Parameters<RemoteApi['chatApp']>) => client().remote().chatApp(...args),

@@ -1,17 +1,10 @@
 import { defineStore } from 'pinia'
-import { computed } from 'vue'
-import { useSessionStore } from './session.store'
+import { useSessionClient } from '~/lib/session/client'
 import type { ProvidersApi } from '~/lib/providers/types'
 
 /** Provides providers operations for the active session connection. */
 export const useProvidersStore = defineStore('providers', () => {
-  const session = useSessionStore()
-  const connected = computed<boolean>(() => !!session.transport)
-
-  function client() {
-    if (!session.transport) throw new Error('Not connected')
-    return session.transport
-  }
+  const { client, connected } = useSessionClient()
 
   const methods = {
     acceptModelPriceChange: (...args: Parameters<ProvidersApi['acceptModelPriceChange']>) => client().providers().acceptModelPriceChange(...args),

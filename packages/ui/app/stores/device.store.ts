@@ -1,19 +1,13 @@
 import { defineStore } from 'pinia'
 import { computed } from 'vue'
-import { useSessionStore } from './session.store'
+import { useSessionClient } from '~/lib/session/client'
 import type { BrowserApi } from '~/lib/browser/types'
 import type { SessionTransport } from '~~/modules/rpc/runtime/types'
 
 /** Provides device operations for the active session connection. */
 export const useDeviceStore = defineStore('device', () => {
-  const session = useSessionStore()
+  const { session, client, connected } = useSessionClient()
   const canRecord = computed<boolean>(() => !!session.transport?.startDemoRecording)
-  const connected = computed<boolean>(() => !!session.transport)
-
-  function client() {
-    if (!session.transport) throw new Error('Not connected')
-    return session.transport
-  }
 
   const methods = {
     async listRecordingApps() {
@@ -55,7 +49,7 @@ export const useDeviceStore = defineStore('device', () => {
     setComputerUseProfile: (...args: Parameters<SessionTransport['setComputerUseProfile']>) => client().setComputerUseProfile(...args),
     setHooksTrust: (...args: Parameters<SessionTransport['setHooksTrust']>) => client().setHooksTrust(...args),
     async refreshModels() {
-      if (!session.transport) throw new Error('Not connected')
+      client()
       await session.refreshModels({ reconcile: false })
     }
   }

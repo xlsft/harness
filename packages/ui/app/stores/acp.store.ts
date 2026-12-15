@@ -1,17 +1,10 @@
 import { defineStore } from 'pinia'
-import { computed } from 'vue'
-import { useSessionStore } from './session.store'
+import { useSessionClient } from '~/lib/session/client'
 import type { AcpApi } from '~/lib/acp/types'
 
 /** Provides acp operations for the active session connection. */
 export const useAcpStore = defineStore('acp', () => {
-  const session = useSessionStore()
-  const connected = computed<boolean>(() => !!session.transport)
-
-  function client() {
-    if (!session.transport) throw new Error('Not connected')
-    return session.transport
-  }
+  const { client, connected } = useSessionClient()
 
   const methods = {
     authenticate: (...args: Parameters<AcpApi['authenticate']>) => client().acp().authenticate(...args),

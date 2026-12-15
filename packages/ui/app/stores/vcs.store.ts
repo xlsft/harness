@@ -1,18 +1,11 @@
 import { defineStore } from 'pinia'
-import { computed } from 'vue'
-import { useSessionStore } from './session.store'
+import { useSessionClient } from '~/lib/session/client'
 import type { PullRequestInput } from '~~/modules/rpc/runtime/types'
 import type { VcsApi } from '~/lib/vcs/types'
 
 /** Provides vcs operations for the active session connection. */
 export const useVcsStore = defineStore('vcs', () => {
-  const session = useSessionStore()
-  const connected = computed<boolean>(() => !!session.transport)
-
-  function client() {
-    if (!session.transport) throw new Error('Not connected')
-    return session.transport
-  }
+  const { session, client, connected } = useSessionClient()
 
   const methods = {
     async setPrMonitor(id: string, on: boolean) {
@@ -20,13 +13,11 @@ export const useVcsStore = defineStore('vcs', () => {
     },
 
     async draftPullRequest(id: string) {
-      if (!session.transport) throw new Error('not connected to a client')
-      return session.transport.draftPullRequest(id)
+      return client('not connected to a client').draftPullRequest(id)
     },
 
     async createPullRequest(id: string, input: PullRequestInput) {
-      if (!session.transport) throw new Error('not connected to a client')
-      return session.transport.createPullRequest(id, input)
+      return client('not connected to a client').createPullRequest(id, input)
     },
     authStatus: (...args: Parameters<VcsApi['authStatus']>) => client().vcs().authStatus(...args),
     clis: (...args: Parameters<VcsApi['clis']>) => client().vcs().clis(...args),

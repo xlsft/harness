@@ -1,19 +1,12 @@
 import { defineStore } from 'pinia'
-import { computed } from 'vue'
-import { useSessionStore } from './session.store'
+import { useSessionClient } from '~/lib/session/client'
 import type { ClaudeImportApi } from '~/lib/import/claudeCode'
 import type { ImportSourcesApi } from '~/lib/import/sources'
 import type { ProjectImportApi } from '~/lib/import/project'
 
 /** Provides imports operations for the active session connection. */
 export const useImportsStore = defineStore('imports', () => {
-  const session = useSessionStore()
-  const connected = computed<boolean>(() => !!session.transport)
-
-  function client() {
-    if (!session.transport) throw new Error('Not connected')
-    return session.transport
-  }
+  const { client, connected } = useSessionClient()
 
   const methods = {
     dismiss: (...args: Parameters<ProjectImportApi['dismiss']>) => client().projectImport().dismiss(...args),

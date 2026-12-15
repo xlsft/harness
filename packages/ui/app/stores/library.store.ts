@@ -1,14 +1,11 @@
 import { defineStore } from 'pinia'
-import { useSessionStore } from './session.store'
+import { useSessionClient } from '~/lib/session/client'
 import type { LibraryApi } from '~/lib/library/types'
 
 /** Provides independent artifact and knowledge queries to concurrent panes. */
 export const useLibraryStore = defineStore('library', () => {
-  const session = useSessionStore()
-  function client() {
-    if (!session.transport) throw new Error('Not connected')
-    return session.transport.library()
-  }
+  const { session, client: transport } = useSessionClient()
+  const client = () => transport().library()
 
   const methods = {
     exportSession: (...args: Parameters<LibraryApi['exportSession']>) => client().exportSession(...args),

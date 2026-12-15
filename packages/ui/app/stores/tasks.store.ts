@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia'
-import { useSessionStore } from './session.store'
+import { useSessionClient } from '~/lib/session/client'
 
 /** Controls background work and retrieves the transcript of an individual agent. */
 export const useTasksStore = defineStore('tasks', () => {
-  const session = useSessionStore()
+  const { session, client } = useSessionClient()
   const methods = {
     async backgroundTool(id: string, tool: string) {
       await session.transport?.backgroundToolCall(id, tool, 'user')
@@ -21,8 +21,7 @@ export const useTasksStore = defineStore('tasks', () => {
     },
 
     async subagentTranscript(id: string, agentId: string) {
-      if (!session.transport) throw new Error('not connected')
-      return session.transport.subagentTranscript(id, agentId)
+      return client('not connected').subagentTranscript(id, agentId)
     }
   }
   return { ...methods }

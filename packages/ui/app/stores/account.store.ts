@@ -1,12 +1,11 @@
 import { defineStore } from 'pinia'
-import { computed, shallowRef, watch } from 'vue'
-import { useSessionStore } from './session.store'
+import { shallowRef, watch } from 'vue'
+import { useSessionClient } from '~/lib/session/client'
 import type { AccountApi, AccountPatch, AccountProfile } from '~/lib/account/types'
 
 /** Provides account operations for the active session connection. */
 export const useAccountStore = defineStore('account', () => {
-  const session = useSessionStore()
-  const connected = computed<boolean>(() => !!session.transport)
+  const { session, client, connected } = useSessionClient()
 
   const state = { version: 0 }
   const profile = shallowRef<AccountProfile>()
@@ -17,11 +16,6 @@ export const useAccountStore = defineStore('account', () => {
     profile.value = undefined
     error.value = undefined
   }, { flush: 'sync' })
-
-  function client() {
-    if (!session.transport) throw new Error('Not connected')
-    return session.transport
-  }
 
   const methods = {
     async load(options: { force?: boolean } = {}) {

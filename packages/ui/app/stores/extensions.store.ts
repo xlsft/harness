@@ -1,5 +1,6 @@
 import type { SlashTarget } from '~/lib/session/slashCommands'
 import { defineStore } from 'pinia'
+import { useSessionClient } from '~/lib/session/client'
 import { computed, shallowRef, watch } from 'vue'
 import type { DiscoverExtensionsResponse, DiscoverItem, DiscoverQuery, ExtensionPluginsVM, ExtensionsApi, ExtensionType, ListExtensionConnectorsResponse, ListExtensionSkillsResponse } from '~/lib/extensions/types'
 import { contentsFromProto } from '~/lib/plugins/connect'
@@ -8,19 +9,13 @@ import type { McpApi } from '~/lib/mcp/types'
 
 /** Owns the extension catalog, marketplace actions and connector permissions for the current client. */
 export const useExtensionsStore = defineStore('extensions', () => {
-  const session = useSessionStore()
+  const { session, client, connected } = useSessionClient()
   const state: { version: number, query?: DiscoverQuery } = { version: 0 }
   const skills = shallowRef<ListExtensionSkillsResponse>()
   const plugins = shallowRef<ExtensionPluginsVM>()
   const connectors = shallowRef<ListExtensionConnectorsResponse>()
   const discover = shallowRef<DiscoverExtensionsResponse>()
-  const connected = computed<boolean>(() => !!session.transport)
   const cwd = computed<string>(() => session.current?.meta.noFolder ? '' : session.current?.meta.cwd ?? '')
-
-  function client() {
-    if (!session.transport) throw new Error('Not connected')
-    return session.transport
-  }
 
   const methods = {
     getPane: (...args: Parameters<PluginsApi['getPane']>) => client().plugins().getPane(...args),

@@ -1,17 +1,14 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import { useSessionStore } from './session.store'
+import { useSessionClient } from '~/lib/session/client'
 import type { SearchSettings } from '~/lib/providers/types'
 import { BUILTIN_SEARCH_ID } from '~/lib/providers/types'
 
 /** Shares search defaults and per-user overrides across provider rows. */
 export const useSearchSettingsStore = defineStore('searchSettings', () => {
-  const store = useSessionStore()
+  const { session, client: transport } = useSessionClient()
   const error = ref<string>()
-  function api() {
-    if (!store.transport) throw new Error('Not connected')
-    return store.transport.providers()
-  }
+  const api = () => transport().providers()
   const settings = ref<SearchSettings | null>(null)
   const message = (e: unknown) => (e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e))
 
@@ -30,7 +27,7 @@ export const useSearchSettingsStore = defineStore('searchSettings', () => {
     }
   }
 
-  watch(() => store.transport, () => {
+  watch(() => session.transport, () => {
     error.value = undefined
     settings.value = null
   }, { flush: 'sync' })

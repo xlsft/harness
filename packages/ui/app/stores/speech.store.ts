@@ -1,17 +1,10 @@
 import { defineStore } from 'pinia'
-import { computed } from 'vue'
-import { useSessionStore } from './session.store'
+import { useSessionClient } from '~/lib/session/client'
 import type { SpeechApi } from '~/lib/speech/types'
 
 /** Provides speech operations for the active session connection. */
 export const useSpeechStore = defineStore('speech', () => {
-  const session = useSessionStore()
-  const connected = computed<boolean>(() => !!session.transport)
-
-  function client() {
-    if (!session.transport) throw new Error('Not connected')
-    return session.transport
-  }
+  const { client, connected } = useSessionClient()
 
   const methods = {
     transcribe: (...args: Parameters<SpeechApi['transcribe']>) => client().speech().transcribe(...args),

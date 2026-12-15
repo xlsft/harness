@@ -1,19 +1,13 @@
 import { defineStore } from 'pinia'
 import { computed } from 'vue'
 import { useConnectionStore } from './connection.store'
-import { useSessionStore } from './session.store'
+import { useSessionClient } from '~/lib/session/client'
 import type { IssuesApi } from '~/lib/issues/types'
 
 /** Provides trackers operations for the active session connection. */
 export const useTrackersStore = defineStore('trackers', () => {
-  const session = useSessionStore()
-  const connected = computed<boolean>(() => !!session.transport)
+  const { client, connected } = useSessionClient()
   const connection = useConnectionStore()
-
-  function client() {
-    if (!session.transport) throw new Error('Not connected')
-    return session.transport
-  }
 
   const methods = {
     deleteConnection: (...args: Parameters<IssuesApi['deleteConnection']>) => client().issues().deleteConnection(...args),

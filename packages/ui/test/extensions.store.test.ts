@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { DiscoverItemSchema } from '~/gen/harness/agent/v1/extensions_pb'
 import { createPinia, setActivePinia } from 'pinia'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { markRaw } from 'vue'
 import { useSessionStore } from '~/stores/session.store'
 import { useExtensionsStore } from '~/stores/extensions.store'
@@ -11,11 +11,8 @@ import { MockTransport } from '~~/modules/rpc/runtime/mock'
 describe('extension catalog', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    vi.stubGlobal('useSessionStore', useSessionStore)
     useSessionStore().transport = markRaw(new MockTransport())
   })
-
-  afterEach(() => vi.unstubAllGlobals())
 
   it('distinguishes an unavailable preview from a listing with inspectable contents', () => {
     const store = useExtensionsStore()

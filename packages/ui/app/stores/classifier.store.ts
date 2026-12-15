@@ -1,16 +1,13 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import { useSessionStore } from './session.store'
+import { useSessionClient } from '~/lib/session/client'
 import type { ClassifierOverride, ClassifierSettings, MyClassifier } from '~/lib/providers/types'
 
 /** Shares classifier defaults and per-user overrides across provider rows. */
 export const useClassifierStore = defineStore('classifier', () => {
-  const store = useSessionStore()
+  const { session, client: transport } = useSessionClient()
   const error = ref<string>()
-  function api() {
-    if (!store.transport) throw new Error('Not connected')
-    return store.transport.providers()
-  }
+  const api = () => transport().providers()
   const settings = ref<ClassifierSettings | null>(null)
   const my = ref<MyClassifier | null>(null)
   const message = (e: unknown) => (e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e))
@@ -68,7 +65,7 @@ export const useClassifierStore = defineStore('classifier', () => {
     return m.mine.choice === 'none' ? '' : m.defaultProviderId
   })
 
-  watch(() => store.transport, () => {
+  watch(() => session.transport, () => {
     error.value = undefined
     settings.value = null
     my.value = null

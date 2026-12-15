@@ -1,12 +1,10 @@
 import { defineStore } from 'pinia'
-import { computed } from 'vue'
-import { useSessionStore } from './session.store'
+import { useSessionClient } from '~/lib/session/client'
 import type { LibraryApi } from '~/lib/library/types'
 
 /** Provides memory operations for the active session connection. */
 export const useMemoryStore = defineStore('memory', () => {
-  const session = useSessionStore()
-  const connected = computed<boolean>(() => !!session.transport)
+  const { session, connected } = useSessionClient()
 
   const methods = {
     deleteMemory: (...args: Parameters<LibraryApi['deleteMemory']>) => session.transport?.library().deleteMemory(...args),

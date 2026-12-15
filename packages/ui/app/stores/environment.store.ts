@@ -1,14 +1,10 @@
 import { defineStore } from 'pinia'
-import { useSessionStore } from './session.store'
+import { useSessionClient } from '~/lib/session/client'
 import type { EnvironmentApi } from '~/lib/environment/types'
 
 /** Manages workspace and environment operations for open sessions. */
 export const useEnvironmentStore = defineStore('environment', () => {
-  const session = useSessionStore()
-  function client() {
-    if (!session.transport) throw new Error('Not connected')
-    return session.transport
-  }
+  const { session, client } = useSessionClient()
   const methods = {
     load(id: string) {
       const environment = client().environment()

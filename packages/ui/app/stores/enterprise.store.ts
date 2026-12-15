@@ -1,18 +1,11 @@
 import { defineStore } from 'pinia'
-import { computed } from 'vue'
-import { useSessionStore } from './session.store'
+import { useSessionClient } from '~/lib/session/client'
 import type { EnterpriseApi } from '~/lib/enterprise/types'
 import type { McpApi } from '~/lib/mcp/types'
 
 /** Provides enterprise operations for the active session connection. */
 export const useEnterpriseStore = defineStore('enterprise', () => {
-  const session = useSessionStore()
-  const connected = computed<boolean>(() => !!session.transport)
-
-  function client() {
-    if (!session.transport) throw new Error('Not connected')
-    return session.transport
-  }
+  const { client, connected } = useSessionClient()
 
   const methods = {
     confirmMfa: (...args: Parameters<EnterpriseApi['confirmMfa']>) => client().enterprise().confirmMfa(...args),

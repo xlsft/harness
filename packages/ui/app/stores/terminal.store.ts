@@ -1,15 +1,10 @@
 import { defineStore } from 'pinia'
-import { computed } from 'vue'
-import { useSessionStore } from './session.store'
+import { useSessionClient } from '~/lib/session/client'
 
 /** Opens terminal operations against the session that requested them, even during a tab switch. */
 export const useTerminalStore = defineStore('terminal', () => {
-  const session = useSessionStore()
-  const connected = computed<boolean>(() => !!session.transport)
-  function client() {
-    if (!session.transport) throw new Error('Not connected')
-    return session.transport.terminals()
-  }
+  const { session, client: transport, connected } = useSessionClient()
+  const client = () => transport().terminals()
   const methods = {
     create(sessionId: string, cwd?: string) {
       return session.whenOpen(sessionId, () => client().create({ sessionId, cwd }))
