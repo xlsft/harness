@@ -5,6 +5,7 @@ import type { ToolItem } from '~/lib/session/types'
 
 const props = defineProps<{ tool: ToolItem, sessionId: string }>()
 const store = useSessionStore()
+const tasks = useTasksStore()
 const { openPane } = usePanes()
 const now = useNow()
 
@@ -98,7 +99,7 @@ const footer = computed(() => {
       >{{ tt('Open transcript') }}</a>
       <UiButton
         v-if="running && agent && canStop"
-        @click="store.stopSubagent(sessionId, agent.id)"
+        @click="tasks.stopSubagent(sessionId, agent.id)"
       >
         {{ tt('Stop') }}
       </UiButton>

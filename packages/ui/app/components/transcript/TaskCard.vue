@@ -5,7 +5,7 @@ import type { TaskVM } from '~/lib/session/types'
 
 // end: the line where the task finished; the other one stays where it started ("started" once it is over).
 const props = defineProps<{ task: TaskVM, sessionId: string, end?: boolean }>()
-const store = useSessionStore()
+const store = useTasksStore()
 const { openPane } = usePanes()
 const now = useNow()
 

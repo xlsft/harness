@@ -6,12 +6,13 @@ const props = defineProps<{ tool: ToolItem, sessionId: string, first?: boolean }
 const now = useNow()
 const open = ref(false)
 const store = useSessionStore()
+const tasks = useTasksStore()
 const toast = useToast()
 // A running command can go on in the background (not one on another machine).
 const canBackground = computed(() => props.tool.name === 'Bash' && props.tool.status === 'running' && !store.sessions[props.sessionId]?.meta.remote)
 async function toBackground() {
   try {
-    await store.backgroundTool(props.sessionId, props.tool.id)
+    await tasks.backgroundTool(props.sessionId, props.tool.id)
   } catch (e) {
     toast.add({ title: tt('Could not move it to the background'), description: e instanceof Error ? e.message : String(e), color: 'error' })
   }

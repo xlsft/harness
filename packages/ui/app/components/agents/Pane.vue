@@ -10,7 +10,7 @@ import type { IconName } from '~~/modules/ui/utils/icons'
 const props = defineProps<{ pane?: PaneName, session: SessionState, menu: string }>()
 
 const { closePane } = usePanes()
-const store = useSessionStore()
+const store = useTasksStore()
 const now = useNow()
 
 const cleared = ref<string[]>([])

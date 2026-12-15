@@ -178,9 +178,6 @@ export const useSessionStore = defineStore('sessions', {
     async connect(url: string, token: string) {
       await this.init(new ConnectTransport(url, token))
     },
-    async backgroundTool(id: string, tool: string) {
-      await this.transport?.backgroundToolCall(id, tool, 'user')
-    },
     async listRecordingApps() {
       return this.transport?.listDemoRecordingApps?.()
     },
@@ -1102,23 +1099,6 @@ export const useSessionStore = defineStore('sessions', {
     async contextUsage(id: string) {
       if (!this.transport) throw new Error('not connected')
       return this.transport.getContextUsage(id)
-    },
-
-    async stopTask(id: string, taskId: string) {
-      await this.transport?.stopTask(id, taskId)
-    },
-
-    async stopSubagent(id: string, agentId: string) {
-      await this.transport?.stopSubagent(id, agentId)
-    },
-
-    async stopWorkflow(id: string, workflowId: string) {
-      await this.transport?.stopWorkflow(id, workflowId)
-    },
-
-    async subagentTranscript(id: string, agentId: string) {
-      if (!this.transport) throw new Error('not connected')
-      return this.transport.subagentTranscript(id, agentId)
     },
 
     // The composer's shell mode: the client runs the command at once (also while a turn runs, without queueing

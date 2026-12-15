@@ -29,9 +29,9 @@ beforeEach(() => {
   })
   vi.stubGlobal('useNow', () => ref(Date.now()))
   vi.stubGlobal('useSessionStore', () => ({
-    sessions: { s1: { subagents: { a1: { id: 'a1', state: 'running', startedAt: Date.now(), steps: [step], report: '', error: '' } } } },
-    stopSubagent: vi.fn()
+    sessions: { s1: { subagents: { a1: { id: 'a1', state: 'running', startedAt: Date.now(), steps: [step], report: '', error: '' } } } }
   }))
+  vi.stubGlobal('useTasksStore', () => ({ stopSubagent: vi.fn() }))
   vi.stubGlobal('usePanes', () => ({ openPane: vi.fn() }))
   vi.stubGlobal('useRoute', () => ({ query: {} }))
   vi.stubGlobal('useRouter', () => ({ push: vi.fn() }))

@@ -23,7 +23,7 @@ beforeEach(() => {
   for (const [name, fn] of Object.entries({ ref, computed, watch, onBeforeUnmount })) vi.stubGlobal(name, fn)
   vi.stubGlobal('tt', tt)
   vi.stubGlobal('useNow', () => ref(Date.now()))
-  vi.stubGlobal('useSessionStore', () => ({ stopTask: vi.fn() }))
+  vi.stubGlobal('useTasksStore', () => ({ stopTask: vi.fn() }))
   vi.stubGlobal('usePanes', () => ({ openPane: vi.fn() }))
   vi.stubGlobal('useRoute', () => ({ query: {} }))
   vi.stubGlobal('useRouter', () => ({ push: vi.fn() }))

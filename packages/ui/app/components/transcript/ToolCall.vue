@@ -8,6 +8,7 @@ import type { ToolItem } from '~/lib/session/types'
 // `headless`: just the body, under a row drawn by the parent (an expanded item of a ToolGroup).
 const props = withDefaults(defineProps<{ tool: ToolItem, sessionId: string, headless?: boolean }>(), { headless: false })
 const store = useSessionStore()
+const tasks = useTasksStore()
 const { show } = useShow()
 const openLink = useSessionLinks()
 const now = useNow()
@@ -61,7 +62,7 @@ const bashOutput = computed(() => {
 const toast = useToast()
 async function toBackground() {
   try {
-    await store.backgroundTool(props.sessionId, t.value.id)
+    await tasks.backgroundTool(props.sessionId, t.value.id)
   } catch (e) {
     toast.add({ title: tt('Could not move it to the background'), description: e instanceof Error ? e.message : String(e), color: 'error' })
   }
