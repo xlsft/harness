@@ -2,6 +2,8 @@
 // popover (a portal) and the router are stand-ins.
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
+import { useSessionStore } from '~/stores/session.store'
+import type { SessionTransport } from '~~/modules/rpc/runtime/types'
 import { useExtensionsStore } from '~/stores/extensions.store'
 import * as vue from 'vue'
 import { defineComponent, h, reactive, ref } from 'vue'
@@ -13,7 +15,8 @@ import { tt } from '~~/modules/locales/runtime'
 
 (globalThis as Record<string, unknown>).tt = tt
 
-export function stubNuxtGlobals(services: { transport: unknown, query: Record<string, string>, openSettings: (s: string) => void }) {
+/** Provide the page router and settings actions outside Nuxt. */
+export function stubNuxtGlobals(services: { query: Record<string, string>, openSettings: (s: string) => void }) {
   for (const name of ['ref', 'computed', 'reactive', 'watch', 'onMounted', 'onBeforeUnmount', 'defineModel', 'nextTick', 'toRef', 'watchEffect'] as const) {
     vi.stubGlobal(name, (vue as Record<string, unknown>)[name])
   }
@@ -28,7 +31,7 @@ export function stubNuxtGlobals(services: { transport: unknown, query: Record<st
     }
   }))
   vi.stubGlobal('useExtensionsStore', useExtensionsStore)
-  vi.stubGlobal('useSessionStore', () => ({ transport: services.transport, current: null }))
+  vi.stubGlobal('useSessionStore', useSessionStore)
   vi.stubGlobal('useSettingsModal', () => ({ open: services.openSettings }))
   vi.stubGlobal('useToast', () => ({ add: () => {} }))
   vi.stubGlobal('usePluginPane', () => ({ refresh: () => {} }))
@@ -55,7 +58,7 @@ const PopoverStub = defineComponent({
 })
 
 const components = import.meta.glob([
-  '../../app/components/{extensions/*,page/RowMenu,settings/Link}.vue',
+  '../../app/components/{extensions/*,page/Shell,page/RowMenu,settings/Link}.vue',
   '../../modules/ui/components/**/*.vue'
 ])
 let registered: Record<string, unknown> | undefined
@@ -72,12 +75,18 @@ export async function loadComponents() {
   return out
 }
 
-export async function mountExtensions() {
+/**
+ * @param transport Client backing the test window and all its domain stores.
+ * @returns The mounted page after the initial catalog load.
+ */
+export async function mountExtensions(transport: SessionTransport) {
+  const pinia = createPinia()
+  useSessionStore(pinia).transport = vue.markRaw(transport)
   const registered = await loadComponents()
   const page = registered.ExtensionsPage as never
   const wrapper = mount(page, {
     attachTo: document.body,
-    global: { plugins: [createPinia()], components: { ...registered, UPopover: PopoverStub } as never, stubs: { teleport: true }, mocks: { tt } }
+    global: { plugins: [pinia], components: { ...registered, UPopover: PopoverStub } as never, stubs: { teleport: true }, mocks: { tt } }
   })
   await settle()
   return wrapper
