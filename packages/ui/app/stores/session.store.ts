@@ -88,7 +88,7 @@ export function newUuid() {
   return (globalThis.crypto?.randomUUID?.() ?? `ui-${Date.now()}-${uid}`)
 }
 
-function selectAcpOption(session: SessionState | undefined, field: 'currentModeId' | 'currentEffortId', value: string) {
+function selectAcpOption(session: SessionState | undefined, field: 'currentModeId' | 'currentEffortId' | 'currentModelId', value: string) {
   const previous = session?.meta.acp?.[field]
   if (session?.meta.acp) session.meta.acp = { ...session.meta.acp, [field]: value }
 
@@ -837,18 +837,15 @@ export const useSessionStore = defineStore('sessions', {
     async setModel(id: string, model: string, engine?: string) {
       const s = this.sessions[id]
       const prev = s?.meta.model
-      const prevAcp = s?.meta.acp
-      if (s) {
-        s.meta.model = model
-        if (s.meta.acp) s.meta.acp = { ...s.meta.acp, currentModelId: model }
-      }
+      const rollback = selectAcpOption(s, 'currentModelId', model)
+      if (s) s.meta.model = model
       try {
         await this.transport?.setModel(id, model, engine)
       } catch (err) {
         // A later manual choice wins over this request's rollback.
         if (s && s.meta.model === model) {
           s.meta.model = prev ?? s.meta.model
-          s.meta.acp = prevAcp ?? null
+          rollback()
         }
         this.error = err instanceof Error ? err.message : String(err)
       }

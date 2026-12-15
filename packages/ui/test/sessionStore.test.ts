@@ -281,6 +281,23 @@ describe('the session store and ACP agents', () => {
     expect(store.error).toMatch(/no effort level "medium"/)
   })
 
+  it('retains the new effort if an earlier model switch fails', async () => {
+    const { store, transport } = await setup()
+    const id = await store.createSession({ cwd: '/tmp/p', engine: 'acp:codex-acp', acpEffortId: 'deep' })
+    const { model, acp } = store.sessions[id]!.meta
+    const request = Promise.withResolvers<never>()
+    vi.spyOn(transport, 'setModel').mockReturnValueOnce(request.promise)
+    vi.spyOn(transport, 'setEffort').mockResolvedValueOnce(undefined)
+
+    const pending = store.setModel(id, 'alternate')
+    await store.setAcpEffort(id, 'quick')
+    request.reject(new Error('Model refused'))
+    await pending
+
+    expect(store.sessions[id]!.meta.model).toBe(model)
+    expect(store.sessions[id]!.meta.acp).toMatchObject({ currentModelId: acp!.currentModelId, currentEffortId: 'quick' })
+  })
+
   it('keeps a confirmed effort change when an earlier mode change fails', async () => {
     const { store, transport } = await setup()
     const id = await store.createSession({ cwd: '/tmp/p', engine: 'acp:codex-acp', acpModeId: 'auto', acpEffortId: 'deep' })
