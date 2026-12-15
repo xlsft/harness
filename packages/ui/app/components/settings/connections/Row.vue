@@ -14,27 +14,32 @@ const emit = defineEmits<{ authorize: [], test: [], edit: [], toggle: [], remove
 
 <template>
   <div
-    class="flex items-center gap-3 border-t border-default py-2.5 pr-3 pl-[52px]"
+    class="flex flex-wrap items-center gap-3 border-t border-default px-3 py-2.5 sm:pl-[52px]"
   >
-    <SettingsMonogram
-      :text="monogram"
-      :dim="!connection.enabled"
-    />
-    <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-      <span class="flex items-center gap-2 text-[12.5px] text-strong">
-        {{ connection.name }}
+    <div class="flex min-w-0 grow basis-44 items-center gap-3">
+      <SettingsMonogram
+        :text="monogram"
+        :dim="!connection.enabled"
+      />
+      <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span class="flex flex-wrap items-center gap-2 text-[12.5px] text-strong">
+          <span class="truncate">{{ connection.name }}</span>
+          <span
+            v-if="!connection.enabled"
+            class="text-[11px] text-dimmed"
+          >{{ tt('disabled') }}</span>
+        </span>
+        <span class="truncate text-[11.5px] text-muted">{{ description }}</span>
         <span
-          v-if="!connection.enabled"
-          class="text-[11px] text-dimmed"
-        >{{ tt('disabled') }}</span>
+          class="truncate text-[11.5px]"
+          :class="connection.lastError ? 'text-bad' : 'text-muted'"
+        >{{ status }}</span>
       </span>
-      <span class="truncate text-[11.5px] text-muted">{{ description }}</span>
-      <span
-        class="truncate text-[11.5px]"
-        :class="connection.lastError ? 'text-bad' : 'text-muted'"
-      >{{ status }}</span>
-    </span>
-    <template v-if="editable">
+    </div>
+    <div
+      v-if="editable"
+      class="flex min-w-0 flex-wrap items-center gap-2"
+    >
       <UiButton
         v-if="connection.auth === TrackerAuthMethod.OAUTH && !('borrow' in connection && connection.borrow?.id)"
         size="sm"
@@ -68,6 +73,6 @@ const emit = defineEmits<{ authorize: [], test: [], edit: [], toggle: [], remove
       >
         {{ confirming ? tt('Remove for good') : tt('Remove') }}
       </UiButton>
-    </template>
+    </div>
   </div>
 </template>
