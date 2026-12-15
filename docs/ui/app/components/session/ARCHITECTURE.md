@@ -13,3 +13,7 @@
 After creation the [session store](../../stores/ARCHITECTURE.md) owns stream recovery. A component can disappear while a turn continues.
 
 Run `pnpm exec vitest run test/sessionOptions.test.ts test/sessionCreateMenus.test.ts test/sessionDestinations.test.ts test/sessionCopyPath.test.ts` from the UI package.
+
+## Before a session has an ID
+
+[useSessionPrompt](../../../../../packages/ui/app/composables/session/useSessionPrompt.ts) binds the [shared input](../composer/ARCHITECTURE.md) to a route draft and a pending deep link. A nonempty prompt distinct from the current draft starts a new paragraph. Taking a link clears the pending value and retains the folder warning locally. The create screen can take an earlier link once loading finishes. Neither path submits the message. Cover both entry orders in `test/composerInput.test.ts`.

@@ -15,3 +15,9 @@
 [useComposerAttachments](../../../../../packages/ui/app/composables/composer/useComposerAttachments.ts) owns file selection, rejected items and preview cleanup. Route new attachment entry points through this owner so preview resources follow the file list. [Models](../../../../../packages/ui/app/components/composer/Models.vue) delegates favorites to [usePinnedKeys](../../../../../packages/ui/app/composables/settings/usePinnedKeys.ts). Use the row key to distinguish models offered by separate engines.
 
 Run `pnpm exec vitest run test/composerDraft.test.ts test/composerAttachments.test.ts test/settings/pinnedKeys.test.ts` from the UI package. Exercise a session switch immediately after typing and remove a file with its preview open.
+
+## Input shared with new sessions
+
+[useComposerInput](../../../../../packages/ui/app/composables/composer/useComposerInput.ts) owns the box reference, text, files and caret placement. A pane publishes paths through `composer-attach`. The input formats mentions, clears the consumed paths and restores focus after render. Only a new prompt takes already queued paths on mount.
+
+In an existing session the same input consumes quote replies and editor appends. [Frame](../../../../../packages/ui/app/components/composer/Frame.vue) retains the session ID, reads the selected files and calls the [outbox](../../../../../packages/ui/app/lib/session/outbox.ts) through Pinia. Test the handoff with `test/composerInput.test.ts` and delivery with `test/delivery.test.ts`.
