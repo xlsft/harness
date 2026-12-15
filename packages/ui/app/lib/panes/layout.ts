@@ -7,6 +7,13 @@ export type LayoutNode = { kind: 'pane', pane: PaneName } | { kind: 'split', dir
 /** Dropping at the center swaps panels. An edge inserts a sibling. */
 export type DropRegion = 'left' | 'right' | 'top' | 'bottom' | 'center'
 
+/** The moving pane and the drop preview shared by all visible hosts. */
+export interface PaneDrag {
+  src: PaneName
+  target: PaneName | null
+  region: DropRegion | null
+}
+
 const leaf = (pane: PaneName): LayoutNode => ({ kind: 'pane', pane })
 
 /** List pane names in display order, including any nested splits. */

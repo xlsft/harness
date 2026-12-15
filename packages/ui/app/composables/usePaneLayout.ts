@@ -5,7 +5,7 @@ import { loadPaneLayouts, savePaneLayout } from '~/lib/panes/storage'
 import type { PaneName } from '~/lib/panes/registry'
 import { fitToWidth, movePane, panesOf, placeNew, reconcile, type DropRegion, type LayoutNode } from '~/lib/panes/layout'
 
-export type { PaneDrag } from './usePaneDrag'
+export type { PaneDrag } from '~/lib/panes/layout'
 
 function createPaneLayout(panes: ComputedRef<PaneName[]>) {
   const store = useSessionStore()

@@ -1,13 +1,6 @@
 import { computed, onScopeDispose, watch, type Ref } from 'vue'
-import { regionAt, type DropRegion } from '~/lib/panes/layout'
+import { regionAt, type DropRegion, type PaneDrag } from '~/lib/panes/layout'
 import { isPane, type PaneName } from '~/lib/panes/registry'
-
-/** The moving pane and the drop preview shared by all visible hosts. */
-export interface PaneDrag {
-  src: PaneName
-  target: PaneName | null
-  region: DropRegion | null
-}
 
 const DRAG_THRESHOLD_PX = 5
 const DRAG_STYLES = { 'cursor': 'grabbing', 'user-select': 'none', '-webkit-user-select': 'none' }
