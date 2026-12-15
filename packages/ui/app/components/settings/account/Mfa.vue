@@ -27,22 +27,28 @@ async function start() {
   })
 }
 
-async function confirm() {
-  if (await run(async () => {
-    recovery.value = await enterpriseStore.confirmMfa(code.value.trim())
-    enrollment.value = null
-    code.value = ''
-  })) await load()
-}
+const fields = computed(() => {
+  if (enrollment.value) return { label: tt('Code from the authenticator'), placeholder: '123456', submit: tt('Turn on') }
+  if (manage.value === 'disable') return { label: tt('A current code or a recovery code'), placeholder: tt('Code or recovery code'), submit: tt('Turn off') }
+  return { label: tt('A current code'), placeholder: tt('Current code'), submit: tt('Replace codes') }
+})
 
-async function act() {
-  const kind = manage.value
-  if (await run(async () => {
-    if (kind === 'disable') await enterpriseStore.disableMfa(code.value.trim())
-    else recovery.value = await enterpriseStore.regenerateRecoveryCodes(code.value.trim())
+async function submit() {
+  const kind = enrollment.value ? 'enroll' : manage.value
+  if (!kind) return
+  const value = code.value.trim()
+  const saved = await run(async () => {
+    if (kind === 'enroll') {
+      recovery.value = await enterpriseStore.confirmMfa(value)
+      enrollment.value = null
+    } else {
+      if (kind === 'disable') await enterpriseStore.disableMfa(value)
+      else recovery.value = await enterpriseStore.regenerateRecoveryCodes(value)
+      manage.value = ''
+    }
     code.value = ''
-    manage.value = ''
-  })) await load()
+  })
+  if (saved) await load()
 }
 </script>
 
@@ -98,40 +104,75 @@ async function act() {
       </div>
     </div>
 
-    <form
-      v-if="enrollment"
-      class="flex flex-col gap-3 border border-default p-3"
-      :aria-label="tt('Set up an authenticator')"
-      @submit.prevent="confirm"
+    <UiSettingsRow
+      v-if="status && !enrollment"
+      :label="status.enabled ? tt('On') : tt('Off')"
+      :description="status.enabled ? `${status.recoveryCodesLeft} recovery ${status.recoveryCodesLeft === 1 ? 'code' : 'codes'} left.` : tt('Only your password protects this account.')"
     >
-      <span class="text-[12px] text-toned">{{ tt('Scan this with your authenticator app, or type the key into it. Then enter the code it shows.') }}</span>
-      <div class="flex flex-wrap items-center gap-4">
-        <img
-          alt=""
-          class="size-[164px] bg-white p-2"
-          :src="`data:image/svg+xml,${encodeURIComponent(enrollment.qrSvg)}`"
+      <div class="flex gap-2">
+        <UiButton
+          v-if="!status.enabled"
+          size="sm"
+          @click="start"
         >
-        <code class="min-w-0 flex-1 font-mono text-[12.5px] break-all text-strong select-all">{{ enrollment.secret }}</code>
+          {{ tt('Turn on') }}
+        </UiButton>
+        <template v-else>
+          <UiButton
+            size="sm"
+            @click="manage = manage === 'regenerate' ? '' : 'regenerate'"
+          >
+            {{ tt('New recovery codes') }}
+          </UiButton>
+          <UiButton
+            v-if="!status.required"
+            size="sm"
+            tone="danger"
+            @click="manage = manage === 'disable' ? '' : 'disable'"
+          >
+            {{ tt('Turn off') }}
+          </UiButton>
+        </template>
       </div>
+    </UiSettingsRow>
+    <form
+      v-if="enrollment || (status && manage)"
+      :class="enrollment ? 'flex flex-col gap-3 border border-default p-3' : 'mt-2'"
+      :aria-label="enrollment ? tt('Set up an authenticator') : undefined"
+      @submit.prevent="submit"
+    >
+      <template v-if="enrollment">
+        <span class="text-[12px] text-toned">{{ tt('Scan this with your authenticator app, or type the key into it. Then enter the code it shows.') }}</span>
+        <div class="flex flex-wrap items-center gap-4">
+          <img
+            alt=""
+            class="size-[164px] bg-white p-2"
+            :src="`data:image/svg+xml,${encodeURIComponent(enrollment.qrSvg)}`"
+          >
+          <code class="min-w-0 flex-1 font-mono text-[12.5px] break-all text-strong select-all">{{ enrollment.secret }}</code>
+        </div>
+      </template>
       <div class="flex items-center gap-2">
         <UiInput
           v-model="code"
-          inputmode="numeric"
+          :inputmode="enrollment ? 'numeric' : undefined"
           autocomplete="one-time-code"
-          :aria-label="tt('Code from the authenticator')"
-          placeholder="123456"
+          :aria-label="fields.label"
+          :placeholder="fields.placeholder"
           required
           size="regular"
           class="w-[180px] bg-default"
         />
         <UiButton
           size="sm"
-          variant="primary"
           type="submit"
+          :variant="enrollment ? 'primary' : 'outline'"
+          :tone="manage === 'disable' ? 'danger' : 'default'"
         >
-          {{ tt('Turn on') }}
+          {{ fields.submit }}
         </UiButton>
         <UiButton
+          v-if="enrollment"
           size="sm"
           variant="ghost"
           tone="muted"
@@ -141,60 +182,5 @@ async function act() {
         </UiButton>
       </div>
     </form>
-
-    <template v-else-if="status">
-      <UiSettingsRow
-        :label="status.enabled ? tt('On') : tt('Off')"
-        :description="status.enabled ? `${status.recoveryCodesLeft} recovery ${status.recoveryCodesLeft === 1 ? 'code' : 'codes'} left.` : tt('Only your password protects this account.')"
-      >
-        <div class="flex gap-2">
-          <UiButton
-            v-if="!status.enabled"
-            size="sm"
-            @click="start"
-          >
-            {{ tt('Turn on') }}
-          </UiButton>
-          <template v-else>
-            <UiButton
-              size="sm"
-              @click="manage = manage === 'regenerate' ? '' : 'regenerate'"
-            >
-              {{ tt('New recovery codes') }}
-            </UiButton>
-            <UiButton
-              v-if="!status.required"
-              size="sm"
-              tone="danger"
-              @click="manage = manage === 'disable' ? '' : 'disable'"
-            >
-              {{ tt('Turn off') }}
-            </UiButton>
-          </template>
-        </div>
-      </UiSettingsRow>
-      <form
-        v-if="manage"
-        class="mt-2 flex items-center gap-2"
-        @submit.prevent="act"
-      >
-        <UiInput
-          v-model="code"
-          autocomplete="one-time-code"
-          :aria-label="manage === 'disable' ? tt('A current code or a recovery code') : tt('A current code')"
-          :placeholder="manage === 'disable' ? tt('Code or recovery code') : tt('Current code')"
-          required
-          size="regular"
-          class="w-[180px] bg-default"
-        />
-        <UiButton
-          size="sm"
-          :tone="manage === 'disable' ? 'danger' : 'default'"
-          type="submit"
-        >
-          {{ manage === 'disable' ? tt('Turn off') : tt('Replace codes') }}
-        </UiButton>
-      </form>
-    </template>
   </section>
 </template>

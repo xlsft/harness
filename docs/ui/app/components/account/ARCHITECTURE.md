@@ -29,3 +29,7 @@ Run `pnpm exec vitest run test/account.session.test.ts test/account.recent.test.
 The chart and both tables use [shared formatters](../../../../../packages/ui/app/lib/usage/format.ts). A plus sign means part of the total has no price. An unpriced model shows tokens only. Run `pnpm exec vitest run test/settings/usageTable.test.ts test/usage.test.ts`.
 
 Changing the report range or scope supersedes earlier report reads. Only the latest read can publish totals, rows, an error or completion. The [ordering test](../../../../../packages/ui/test/settings/usageReport.test.ts) resolves and rejects older reads after the current report has rendered.
+
+## Authenticator codes
+
+[Mfa](../../../../../packages/ui/app/components/settings/account/Mfa.vue) uses one code form for enrollment, replacing recovery codes and disabling two-factor sign-in. Enrollment alone displays the QR code and requests a numeric keyboard. Disabling also accepts recovery codes. The action captures the selected operation and trims the code on submit. A refusal keeps the form open for retry. A successful write clears the field and reloads status once. [The form test](../../../../../packages/ui/test/settings/accountMfa.test.ts) exercises each operation and a rejected enrollment.
