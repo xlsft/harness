@@ -3,6 +3,8 @@
 // client rebuilds a project's index from its files; nothing here writes the index.
 import { errorText, type AutoMemoryProject } from '~/lib/library/types'
 
+const memoryStore = useMemoryStore()
+const preferences = usePreferencesStore()
 const store = useSessionStore()
 const enabled = ref(true)
 const projects = ref<AutoMemoryProject[]>([])
@@ -10,7 +12,6 @@ const projectKey = ref('')
 const loaded = ref(false)
 const error = ref('')
 
-const api = () => store.transport?.library()
 const project = computed(() => projects.value.find(p => p.projectKey === projectKey.value) ?? null)
 const projectOptions = computed(() => projects.value.map(p => ({ value: p.projectKey, label: p.projectKey, hint: `${p.files.length} ${p.files.length === 1 ? 'note' : 'notes'}` })))
 
@@ -21,11 +22,11 @@ const confirming = ref(false)
 const NEW_NOTE = '---\nname: \ndescription: \ntype: project\n---\n\n'
 
 onMounted(async () => {
-  if (!store.transport) return
+  if (!preferences.connected) return
   try {
-    enabled.value = (await store.transport.getUserPreferences()).autoMemoryEnabled
+    enabled.value = (await preferences.read()).autoMemoryEnabled
     const cwd = store.current && !store.current.meta.remote && !store.current.meta.noFolder ? store.current.meta.cwd : ''
-    const list = await api()?.listMemory(cwd) ?? []
+    const list = await memoryStore.listMemory(cwd) ?? []
     projects.value = list
     projectKey.value = list.find(p => p.current)?.projectKey ?? list[0]?.projectKey ?? ''
   } catch (e) {
@@ -36,11 +37,11 @@ onMounted(async () => {
 })
 
 async function setEnabled(v: boolean) {
-  if (!store.transport) return
+  if (!preferences.connected) return
   const prev = enabled.value
   enabled.value = v
   try {
-    enabled.value = (await store.transport.updateUserPreferences({ autoMemoryEnabled: v })).autoMemoryEnabled
+    enabled.value = (await preferences.update({ autoMemoryEnabled: v })).autoMemoryEnabled
     error.value = ''
   } catch (e) {
     enabled.value = prev
@@ -62,7 +63,7 @@ async function save() {
   const e = editing.value
   if (!e || !project.value) return
   try {
-    apply(await api()?.saveMemory(project.value.projectKey, e.name, e.content))
+    apply(await memoryStore.saveMemory(project.value.projectKey, e.name, e.content))
     editing.value = null
     error.value = ''
   } catch (err) {
@@ -78,7 +79,7 @@ async function remove() {
     return
   }
   try {
-    apply(await api()?.deleteMemory(project.value.projectKey, e.name))
+    apply(await memoryStore.deleteMemory(project.value.projectKey, e.name))
     editing.value = null
     confirming.value = false
     error.value = ''
