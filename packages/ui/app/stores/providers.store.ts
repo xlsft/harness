@@ -1,12 +1,39 @@
+import { watch } from 'vue'
 import { defineStore } from 'pinia'
 import { useSessionClient } from '~/lib/session/client'
-import type { ProvidersApi } from '~/lib/providers/types'
+import type { PresetList, ProviderList, ProvidersApi } from '~/lib/providers/types'
 
-/** Provides providers operations for the active session connection. */
+/** Shares provider discovery and reference data for the active connection. */
 export const useProvidersStore = defineStore('providers', () => {
-  const { client, connected } = useSessionClient()
+  const { session, client, connected } = useSessionClient()
+  let presets: Promise<PresetList> | undefined
+  let pending: Promise<[ProviderList, PresetList]> | undefined
+
+  watch(() => session.transport, () => {
+    presets = undefined
+    pending = undefined
+  }, { flush: 'sync' })
 
   const methods = {
+    async readCatalog({ force = false } = {}) {
+      if (pending && !force) return pending
+      const api = client().providers()
+      // Mutations refresh the editable list. The preset catalog belongs to the connection.
+      if (!presets) {
+        const request = api.presets()
+        presets = request
+        request.catch(() => {
+          if (presets === request) presets = undefined
+        })
+      }
+      const current = Promise.all([api.list(), presets])
+      pending = current
+      try {
+        return await current
+      } finally {
+        if (pending === current) pending = undefined
+      }
+    },
     acceptModelPriceChange: (...args: Parameters<ProvidersApi['acceptModelPriceChange']>) => client().providers().acceptModelPriceChange(...args),
     addCredential: (...args: Parameters<ProvidersApi['addCredential']>) => client().providers().addCredential(...args),
     addModel: (...args: Parameters<ProvidersApi['addModel']>) => client().providers().addModel(...args),

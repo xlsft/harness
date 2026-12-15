@@ -35,3 +35,9 @@ Run `pnpm exec vitest run test/settings/providerBalance.test.ts test/settings/pr
 ## Local and image operations
 
 [Images](../../../../../../packages/ui/app/components/settings/models/Images.vue), [Local](../../../../../../packages/ui/app/components/settings/models/Local.vue) and [speech provider settings](../../../../../../packages/ui/app/components/settings/speech/Kind.vue) use [useFormSubmission](../../../../../../packages/ui/app/composables/forms/useFormSubmission.ts) to prevent duplicate mutations. An image removal and its reload share a single lock. Download progress remains independent of key and endpoint forms. Exercise repeated activation in `test/settings/modelForms.test.ts`.
+
+## Load a provider catalog
+
+The [provider store](../../../../../../packages/ui/app/stores/providers.store.ts) shares concurrent list reads. Each connection owns its preset lookup, including a valid empty catalog. A failed lookup is eligible for retry. A forced refresh bypasses a pre-mutation list read while retaining the preset lookup. [Images](../../../../../../packages/ui/app/components/settings/models/Images.vue) uses the same catalog to resolve provider icons.
+
+[useProviderCatalog](../../../../../../packages/ui/app/composables/settings/useProviderCatalog.ts) owns the mounted section's loading state, visible errors and latest result. Search choices load in parallel. Classifier defaults need the accepted list's administration flag. Replacing the connection, requesting a newer list or leaving the section retires old results. Run `pnpm exec vitest run test/settings/providerCatalog.test.ts test/providerSettings.test.ts`.

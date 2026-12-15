@@ -6,38 +6,19 @@ import { errorText } from '~/lib/error'
 // enabled model carries its default effort, under a Defaults block (the model per role). A connection is the user's own, or, for admins who choose so, everyone's; classifier
 // providers are server-wide (admins), and so is the default classifier, which each user may override for
 // themselves. Keys are write-only. Changes refresh the model catalog, so the Models section follows.
-import type { PresetList, ProviderGroupName, ProviderList } from '~/lib/providers/types'
+import { useProviderCatalog } from '~/composables/settings/useProviderCatalog'
+import type { ProviderGroupName, ProviderList } from '~/lib/providers/types'
 
 const providersStore = useProvidersStore()
 const deviceStore = useDeviceStore()
 const props = defineProps<{ group: Exclude<ProviderGroupName, 'search'> }>()
 const emit = defineEmits<{ changed: [list: ProviderList] }>()
 
-const list = ref<ProviderList>({ providers: [], types: [], canManageGlobal: false })
-const presets = ref<PresetList>({ presets: [], protocols: [] })
-const loading = ref(true)
-const error = ref('')
-
-async function load() {
-  try {
-    const [l, p] = await Promise.all([providersStore.list(), presets.value.presets.length ? Promise.resolve(presets.value) : providersStore.presets()])
-    list.value = l
-    presets.value = p
-    error.value = ''
-    emit('changed', l)
-    await classifier?.load(l.canManageGlobal)
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    loading.value = false
-  }
-}
-onMounted(load)
+const { list, presets, loading, error, refresh } = useProviderCatalog(props.group, value => emit('changed', value))
 
 // Reloads the providers and the model catalog after a change.
 async function changed() {
-  error.value = ''
-  await load()
+  await refresh()
   try {
     if (providersStore.connected) await deviceStore.refreshModels()
   } catch {
@@ -79,14 +60,6 @@ const PAGES = {
     sub: 'In auto mode, these decide whether a command or edit is safe to run without asking you. Admins connect them and choose the default for everyone; you can pick another one for yourself.'
   }
 } as const
-
-// The classifier in use and its fallback model: the server default (admins) and the caller's own choice.
-const classifier = props.group === 'classifier' ? useClassifierStore() : undefined
-if (classifier) {
-  watch(() => classifier.error, (message) => {
-    if (message) error.value = message
-  })
-}
 
 const page = computed(() => ({
   ...PAGES[props.group],

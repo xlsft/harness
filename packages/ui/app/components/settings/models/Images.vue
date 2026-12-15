@@ -47,7 +47,7 @@ onMounted(() => run(load))
 
 async function loadIcons() {
   try {
-    const [list, presets] = await Promise.all([providersStore.list(), providersStore.presets()])
+    const [list, presets] = await providersStore.readCatalog()
     const byPreset = Object.fromEntries(presets.presets.map(x => [x.id, x.icon]))
     icons.value = Object.fromEntries(list.providers.map(x => [x.id, byPreset[x.presetId] ?? '']))
   } catch {

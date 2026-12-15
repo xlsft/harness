@@ -6,38 +6,12 @@ import { errorText } from '~/lib/error'
 // SearXNG-compatible instances. A connection is the user's own or, for admins who choose so, everyone's.
 // Admins pick the default for everyone; each user may pick another provider for themselves. Keys are
 // write-only; every change saves at once.
-import type { PresetList, PresetView, ProviderList, ProviderView } from '~/lib/providers/types'
+import { useProviderCatalog } from '~/composables/settings/useProviderCatalog'
+import type { PresetView, ProviderView } from '~/lib/providers/types'
 import { BUILTIN_SEARCH_ID } from '~/lib/providers/types'
 
 const providersStore = useProvidersStore()
-const list = ref<ProviderList>({ providers: [], types: [], canManageGlobal: false })
-const presetList = ref<PresetList>({ presets: [], protocols: [] })
-const loading = ref(true)
-const error = ref('')
-
-const search = useSearchSettingsStore()
-watch(() => search.error, (message) => {
-  if (message) error.value = message
-})
-
-async function load() {
-  try {
-    const [l, p] = await Promise.all([providersStore.list(), presetList.value.presets.length ? Promise.resolve(presetList.value) : providersStore.presets(), search.load()])
-    list.value = l
-    presetList.value = p
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    loading.value = false
-  }
-}
-onMounted(load)
-
-// After a change: the providers, and the choice (a removed or disabled provider falls back to the default).
-async function changed() {
-  error.value = ''
-  await load()
-}
+const { list, presets: presetList, loading, error, refresh: changed } = useProviderCatalog('search')
 
 const presets = computed(() => presetList.value.presets.filter(p => p.group === 'search'))
 const builtin = computed(() => presets.value.find(p => p.builtin))
