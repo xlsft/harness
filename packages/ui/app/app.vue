@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The web UI connects as configured (mock or a client URL). In the desktop shell it first checks the sign-in
 // with the shell, then asks it for the sidecar's endpoint (modules/platform/desktop.ts).
+import { useSidecarMonitor } from '~/composables/platform/useSidecarMonitor'
 import { agentEndpoint, authStatus, guardQuit, isDesktop } from '~~/modules/platform/desktop'
 import { ideHost } from '~~/modules/platform/ide'
 import { primeSounds } from '~/lib/sound'
@@ -33,6 +34,7 @@ const { runningWork } = useRunningWork()
 if (desktop) guardQuit(() => runningWork('Quitting stops them.'))
 if (desktop) startAppUpdateChecks()
 const signInError = ref('')
+const monitor = desktop ? useSidecarMonitor(() => store.connectionLost) : undefined
 
 async function connectDesktop() {
   phase.value = 'checking'
@@ -45,7 +47,7 @@ async function connectDesktop() {
     store.account = { name: status.name ?? '', server: status.server ?? '', role: status.role ?? '' }
     const ep = await agentEndpoint()
     await store.connect(ep.url, ep.token)
-    endpointUrl = ep.url
+    monitor?.(ep.url)
     phase.value = 'ready'
     // harness:// links wait in the shell until here: signed in and connected.
     startDeepLinks()
@@ -55,30 +57,8 @@ async function connectDesktop() {
   }
 }
 
-// Desktop: the sidecar can go away (app restart in dev, crash). When the store sees a network error, or the
-// periodic ping finds the endpoint gone, reload: the shell starts a new sidecar and sessions resume from history.
-let endpointUrl = ''
-let reloading = false
-function reconnect() {
-  if (reloading) return
-  reloading = true
-  window.location.reload()
-}
-
 if (desktop) {
-  onMounted(async () => {
-    await connectDesktop()
-    const timer = setInterval(async () => {
-      if (!endpointUrl) return
-      try {
-        await fetch(endpointUrl, { mode: 'no-cors', cache: 'no-store' })
-      } catch {
-        reconnect()
-      }
-    }, 5000)
-    onBeforeUnmount(() => clearInterval(timer))
-  })
-  watch(() => store.connectionLost, lost => lost && reconnect())
+  onMounted(connectDesktop)
 } else if (web) {
   if (import.meta.client) {
     const endpoint = browserClientEndpoint()
