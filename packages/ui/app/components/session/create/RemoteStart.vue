@@ -62,21 +62,27 @@ onMounted(async () => {
   }
 })
 
-watch(hostId, async (id) => {
+watch(hostId, async (id, _, onCleanup) => {
   folders.value = []
   folder.value = ''
-  if (!id) return
-  loadingFolders.value = true
+  loadingFolders.value = !!id
   error.value = ''
+  if (!id) return
+  let active = true
+  onCleanup(() => {
+    active = false
+  })
   try {
-    folders.value = await remoteStore.folders(id)
-    folder.value = folders.value[0]?.path ?? ''
+    const listing = await remoteStore.folders(id)
+    if (!active) return
+    folders.value = listing
+    folder.value = listing[0]?.path ?? ''
   } catch (e) {
-    error.value = errorText(e)
+    if (active) error.value = errorText(e)
   } finally {
-    loadingFolders.value = false
+    if (active) loadingFolders.value = false
   }
-})
+}, { flush: 'sync' })
 
 async function start() {
   if (!canStart.value) return
