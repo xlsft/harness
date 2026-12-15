@@ -20,6 +20,13 @@ describe('reconcile', () => {
 describe('movePane', () => {
   const start = row(p('terminal'), p('browser'), p('details'))
 
+  it('ignores a drop when either pane closed during the gesture', () => {
+    expect(movePane(start, 'terminal', 'files', 'center')).toBe(start)
+    expect(movePane(start, 'files', 'terminal', 'left')).toBe(start)
+    const single = p('terminal')
+    expect(movePane(single, 'terminal', 'files', 'right')).toBe(single)
+  })
+
   it('stacks a pane under another (new column split)', () => {
     expect(movePane(start, 'browser', 'terminal', 'bottom')).toEqual(row(col(p('terminal'), p('browser')), p('details')))
   })

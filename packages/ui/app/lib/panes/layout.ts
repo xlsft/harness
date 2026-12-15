@@ -96,6 +96,8 @@ export function fitToWidth(tree: LayoutNode | null, width: number): LayoutNode |
 /** Moves pane `src` next to (or in place of) pane `target`. */
 export function movePane(tree: LayoutNode | null, src: PaneName, target: PaneName, region: DropRegion): LayoutNode | null {
   if (!tree || src === target) return tree
+  const open = panesOf(tree)
+  if (!open.includes(src) || !open.includes(target)) return tree
   if (region === 'center') return mapLeaves(tree, p => leaf(p === src ? target : p === target ? src : p))
   const dir: SplitDir = region === 'left' || region === 'right' ? 'row' : 'col'
   const before = region === 'left' || region === 'top'
