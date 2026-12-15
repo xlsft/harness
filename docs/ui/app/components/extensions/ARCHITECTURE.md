@@ -31,3 +31,7 @@ After a change in the sheet the action refreshes the plugin pane, reads the list
 [McpServer](../../../../../packages/ui/app/components/extensions/McpServer.vue) delegates sign-in to [useConnectorSignIn](../../../../../packages/ui/app/composables/extensions/useConnectorSignIn.ts). The extensions store starts a flow using the server ID. The platform opens the returned URL and the composable checks the flow ID every two seconds until it completes or fails.
 
 The [shared action scope](../../../../../packages/ui/app/composables/connections/useConnectionActions.ts) cancels waits when the connector ID or connection version changes, or when the sheet closes. Stale responses cannot launch a browser, publish errors or refresh a different server. Cancellation is local. It does not revoke authorization on the server. See `test/extensions.signIn.test.ts`.
+
+## Embedded plugin panels
+
+[Plugin pane](../../../../../packages/ui/app/components/plugin/Pane.vue) renders the sandbox and host permission controls. [usePluginFrame](../../../../../packages/ui/app/composables/extensions/usePluginFrame.ts) owns the message listener, source and nonce checks, subscriptions and document load. Calls waiting for one capability share a single decision bound to the displayed content hash. A network grant reloads the page. File results use [useOpenFile](../../../../../packages/ui/app/composables/files/useFileCommands.ts). See the [frame tests](../../../../../packages/ui/test/pluginFrame.test.ts).
