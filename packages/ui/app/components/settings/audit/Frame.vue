@@ -75,7 +75,6 @@ function details(e: AuditEventView) {
   }
 }
 
-const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent'
 const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
 </script>
 
@@ -100,34 +99,38 @@ const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
         />
       </label>
       <label :class="label">{{ tt('Who') }}
-        <input
+        <UiInput
           v-model="filter.actor"
           type="search"
           :placeholder="tt('Name, email or id')"
-          :class="input"
-        >
+          size="regular"
+          class="w-full bg-default"
+        />
       </label>
       <label :class="label">{{ tt('On what') }}
-        <input
+        <UiInput
           v-model="filter.target"
           type="search"
           :placeholder="tt('Email, id or name')"
-          :class="input"
-        >
+          size="regular"
+          class="w-full bg-default"
+        />
       </label>
       <label :class="label">{{ tt('From') }}
-        <input
+        <UiInput
           v-model="filter.from"
           type="datetime-local"
-          :class="input"
-        >
+          size="regular"
+          class="w-full bg-default"
+        />
       </label>
       <label :class="label">{{ tt('To') }}
-        <input
+        <UiInput
           v-model="filter.to"
           type="datetime-local"
-          :class="input"
-        >
+          size="regular"
+          class="w-full bg-default"
+        />
       </label>
     </div>
 

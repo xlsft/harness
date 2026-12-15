@@ -46,18 +46,15 @@ onMounted(async () => {
       :aria-label="tt('Settings sections')"
       class="flex w-[200px] shrink-0 flex-col gap-[2px] overflow-y-auto border-r border-line p-3 max-md:w-full max-md:flex-row max-md:flex-wrap max-md:border-r-0 max-md:border-b"
     >
-      <label class="mb-2 flex h-9 shrink-0 items-center gap-2 border border-line px-2.5 text-muted focus-within:border-accent max-md:w-full">
-        <UiIcon
-          name="search"
-          :size="13"
-        />
-        <input
-          v-model="query"
-          :placeholder="tt('Search')"
-          :aria-label="tt('Search settings')"
-          class="min-w-0 flex-1 bg-transparent text-[12.5px] text-strong outline-none placeholder:text-muted"
-        >
-      </label>
+      <UiInput
+        v-model="query"
+        icon="search"
+        size="md"
+        type="search"
+        :placeholder="tt('Search')"
+        :aria-label="tt('Search settings')"
+        class="mb-2 shrink-0 max-md:w-full"
+      />
       <template
         v-for="(s, i) in sections"
         :key="s.key"

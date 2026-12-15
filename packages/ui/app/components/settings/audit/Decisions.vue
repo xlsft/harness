@@ -62,14 +62,15 @@ watch(open, (now) => {
           :aria-label="tt('Decision')"
           :options="OUTCOMES"
         />
-        <input
+        <UiInput
           v-model="session"
           type="search"
           :aria-label="tt('Session id')"
           :placeholder="tt('Session id')"
-          class="h-8 w-full border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent"
+          size="regular"
+          class="w-full bg-default"
           @keydown.enter="load"
-        >
+        />
         <UiButton
           :disabled="loading"
           @click="load"
