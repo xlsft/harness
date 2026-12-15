@@ -143,3 +143,7 @@ The [environment store](../../../../packages/ui/app/stores/environment.store.ts)
 ## Inbox pagination and live changes
 
 The [inbox store](../../../../packages/ui/app/stores/inbox.store.ts) buffers live changes during both refresh and pagination. A late page cannot restore removed sessions or overwrite newer counts. Refresh replaces the pending read and its buffer. An obsolete request cannot report an error or release a newer page's lock. See [inbox tests](../../../../packages/ui/test/inbox.store.test.ts).
+
+## Permission modes
+
+[Session mode codes](../../../../packages/ui/app/lib/session/permissionMode.ts) define the correspondence between session names and generated protocol values. The options controller, user policy client and event reducer use the same table. Unknown wire codes resolve to the default. Host and remote launchers keep their own allowed subsets and external spellings. [Round-trip tests](../../../../packages/ui/test/session.permissionMode.test.ts) check each named mode and the compatibility fallback.

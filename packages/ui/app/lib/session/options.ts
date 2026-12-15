@@ -1,22 +1,13 @@
-import { PermissionMode, type InitializeResponse } from '~/gen/harness/agent/v1/agent_pb'
+import type { InitializeResponse } from '~/gen/harness/agent/v1/agent_pb'
 import { AcpModelsStatus, type AcpAgent } from '~/gen/harness/agent/v1/acp_pb'
 import { Effort } from '~/gen/harness/llm/v1/content_pb'
 import type { AcpApi } from '~/lib/acp/types'
 import { getLifecycle, type SessionOwner } from '~/lib/session/lifecycle'
-import { permissionModeName } from '~/lib/session/reducer'
+import { PERMISSION_MODE_CODES, permissionModeName } from './permissionMode'
 import type { EffortName, PermissionModeName, SessionState } from '~/lib/session/types'
 import { allowedModes, nextMode } from '~/utils/composer'
 import type { ModelInfo } from './catalog'
 import type { SessionTransport } from '~~/modules/rpc/runtime'
-
-const MODE_TO_PB: Record<PermissionModeName, PermissionMode> = {
-  default: PermissionMode.DEFAULT,
-  accept_edits: PermissionMode.ACCEPT_EDITS,
-  plan: PermissionMode.PLAN,
-  dont_ask: PermissionMode.DONT_ASK,
-  bypass: PermissionMode.BYPASS_PERMISSIONS,
-  auto: PermissionMode.AUTO
-}
 
 const EFFORT_TO_PB: Record<EffortName, Effort> = {
   low: Effort.LOW,
@@ -53,7 +44,7 @@ type OptionOwner = SessionOwner & ReturnType<typeof createOptionState> & {
 function defineOptions<Actions>(actions: Actions & ThisType<OptionOwner & Actions>) {
   return {
     state: createOptionState,
-    mode: MODE_TO_PB,
+    mode: PERMISSION_MODE_CODES,
     effort: EFFORT_TO_PB,
     getters: {
       availableModes(state: ReturnType<typeof createOptionState>) {
@@ -194,7 +185,7 @@ export const sessionOptions = defineOptions({
     const prev = s?.meta.permissionMode
     if (s) s.meta.permissionMode = mode
     try {
-      await this.transport?.setPermissionMode(id, MODE_TO_PB[mode])
+      await this.transport?.setPermissionMode(id, PERMISSION_MODE_CODES[mode])
     } catch (err) {
       // Refused (e.g. the mode was just disabled by the server's policy): show the mode the session is in.
       if (s && prev && s.meta.permissionMode === mode) s.meta.permissionMode = prev

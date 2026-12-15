@@ -15,6 +15,7 @@ import { SessionProposal_State } from '~/gen/harness/agent/v1/session_links_pb'
 import { EditorReview_State } from '~/gen/harness/agent/v1/ide_pb'
 import { HookRun_Status } from '~/gen/harness/agent/v1/hooks_pb'
 import { WorktreeSetup_State, WorktreeSetupStep_Status, type WorktreeSetup } from '~/gen/harness/agent/v1/worktree_setup_pb'
+import { permissionModeName } from './permissionMode'
 import { sessionNoteOf } from './links'
 import { hasPendingInput, isBusyStatus } from './turnState'
 import { blockAttachments, isFileBlock } from './attachments'
@@ -29,7 +30,6 @@ import {
   CloudEnvironmentState,
   Compacted_Trigger,
   Notice_Level,
-  PermissionMode,
   PullRequest_State,
   RespondToPermissionRequest_Decision,
   RespondToPlanRequest_Decision,
@@ -54,7 +54,6 @@ import type {
   AssistantItem,
   BackgroundReasonName,
   CompactItem,
-  PermissionModeName,
   SessionMeta,
   SessionState,
   ShowTarget,
@@ -171,27 +170,7 @@ export function createSessionState(id: string, meta?: Partial<SessionMeta>): Ses
 
 // ── conversions ──────────────────────────────────────────────────────────────
 
-export function permissionModeName(mode: PermissionMode): PermissionModeName {
-  switch (mode) {
-    case PermissionMode.ACCEPT_EDITS: return 'accept_edits'
-    case PermissionMode.PLAN: return 'plan'
-    case PermissionMode.DONT_ASK: return 'dont_ask'
-    case PermissionMode.BYPASS_PERMISSIONS: return 'bypass'
-    case PermissionMode.AUTO: return 'auto'
-    default: return 'default'
-  }
-}
-
-export function permissionModePb(mode: PermissionModeName): PermissionMode {
-  switch (mode) {
-    case 'accept_edits': return PermissionMode.ACCEPT_EDITS
-    case 'plan': return PermissionMode.PLAN
-    case 'dont_ask': return PermissionMode.DONT_ASK
-    case 'bypass': return PermissionMode.BYPASS_PERMISSIONS
-    case 'auto': return PermissionMode.AUTO
-    default: return PermissionMode.DEFAULT
-  }
-}
+export { permissionModeName, permissionModePb } from './permissionMode'
 
 // UNSPECIFIED comes from transcripts written before the reason was recorded; it reads as "runs in the background".
 export function backgroundReasonName(reason: BackgroundReason): BackgroundReasonName {
