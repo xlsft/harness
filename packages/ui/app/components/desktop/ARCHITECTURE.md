@@ -1,5 +1,7 @@
 # Desktop sign-in
 
+![SignIn.vue coordinates Server selection, Desktop bridge, App startup. Replacing the login listener or sidecar endpoint must release the previous resources.](architecture.svg)
+
 [SignIn](SignIn.vue) restores the server address through [signInServer](../../lib/account/recent.ts), reads machine configuration and consumes the one-time account switch request. The shell may enforce an address. An older shell can fall back to manual selection.
 
 The form owns the pending state, verification code and login listener. It stops the previous listener before another attempt and on unmount. After login, [app startup](../../app.vue) obtains the sidecar endpoint, connects the session store and starts [endpoint monitoring](../../../modules/platform/ARCHITECTURE.md).
