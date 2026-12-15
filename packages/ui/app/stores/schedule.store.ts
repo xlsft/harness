@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { createSharedRead } from '~/lib/sharedRead'
 import { computed, shallowRef, watch } from 'vue'
 import { useSessionStore } from '~/stores/session.store'
 import type { RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
@@ -13,7 +14,6 @@ export const useScheduleStore = defineStore('schedule', () => {
   const session = useSessionStore()
   const api = computed(() => session.transport?.schedules())
   const state = { list: 0, runs: 0, choices: 0, enabled: false }
-  let pending: Promise<void> | undefined
   const data = shallowRef<ScheduleList>()
   const folders = shallowRef<RecentFolder[]>([])
   const hosts = shallowRef<HostView[]>([])
@@ -26,7 +26,8 @@ export const useScheduleStore = defineStore('schedule', () => {
     return api.value
   }
 
-  async function refresh(id: number) {
+  const schedules = createSharedRead(async () => {
+    const id = ++state.list
     const next = await client().list()
     if (id !== state.list) return
     data.value = next
@@ -35,19 +36,11 @@ export const useScheduleStore = defineStore('schedule', () => {
       await session.transport?.updateUserPreferences({ schedulesEnabled: true })
     }
     if (id === state.list && openRuns.value) await methods.loadRuns(openRuns.value)
-  }
+  })
 
   const methods = {
-    async load({ force = false } = {}) {
-      if (!api.value) return
-      if (pending && !force) return pending
-      const current = refresh(++state.list)
-      pending = current
-      try {
-        await current
-      } finally {
-        if (pending === current) pending = undefined
-      }
+    async load(options: { force?: boolean } = {}) {
+      if (api.value) await schedules.read(options)
     },
     async loadRuns(schedule?: string) {
       const id = ++state.runs
@@ -86,7 +79,7 @@ export const useScheduleStore = defineStore('schedule', () => {
 
   watch(api, () => {
     state.list++
-    pending = undefined
+    schedules.invalidate()
     state.runs++
     state.choices++
     state.enabled = false

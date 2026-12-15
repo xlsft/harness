@@ -115,3 +115,13 @@ The [scheduled page](../../../../packages/ui/app/components/scheduled/Page.vue) 
 [bindOperations](../../../../packages/ui/app/lib/operations.ts) takes a service resolver and a list of method names. Each store explicitly selects the actions its consumers may call. The resolver runs when the action is invoked, so a component can keep the action across a reconnect. The original service remains the receiver. Synchronous cancellation handles stay synchronous. Adding a method to a transport does not publish it in Pinia.
 
 Use the [enterprise store](../../../../packages/ui/app/stores/enterprise.store.ts) for an example of grouping calls by responsibility. Keep operations with custom arguments, caching, rollback, optional client behavior or multiple requests in the store. The [client tests](../../../../packages/ui/test/session.client.test.ts) exercise window isolation, reconnects, argument forwarding and the exposed names.
+
+## Concurrent reads
+
+[createSharedRead](../../../../packages/ui/app/lib/sharedRead.ts) joins overlapping calls within one store instance. A forced read replaces the pending request. Invalidation releases it without cancelling work for its original callers. Completion only clears the matching request. Each store decides when to invalidate and whether it can still apply a response.
+
+- [Preferences](../../../../packages/ui/app/stores/preferences.store.ts) releases the pending read on edits and reconnects.
+- [Providers](../../../../packages/ui/app/stores/providers.store.ts) shares the list request but retains successful presets across edits.
+- [Schedules](../../../../packages/ui/app/stores/schedule.store.ts) shares polls and checks the list revision before updating the page.
+
+The [ordering test](../../../../packages/ui/test/sharedRead.test.ts) rejects a superseded request while another reader joins the replacement.
