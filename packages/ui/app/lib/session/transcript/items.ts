@@ -31,6 +31,13 @@ export const transcriptItems = {
     return state.items[position] as T
   },
 
+  /** Keep the original row and its position when a run publishes a fresh snapshot. */
+  upsertRun(state: Transcript, snapshot: Extract<TranscriptItem, { kind: 'hook' | 'worktreeSetup' }>) {
+    const row = transcriptItems.find(state, snapshot.kind, snapshot.id)
+    if (row) Object.assign(row, snapshot)
+    else transcriptItems.append(state, snapshot)
+  },
+
   /** Remove the latest match and restore any previous match for the same key. */
   remove(state: Transcript, kind: Kind, id: string) {
     const position = state.index[key(kind, id)]

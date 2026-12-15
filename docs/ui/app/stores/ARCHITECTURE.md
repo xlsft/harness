@@ -153,3 +153,7 @@ The [inbox store](../../../../packages/ui/app/stores/inbox.store.ts) buffers liv
 The reducer decides when a conversation rewind applies and when an abandoned reply can be cleared outside a turn. [Transcript items](../../../../packages/ui/app/lib/session/transcript/items.ts) owns the ordered rows and lookup table together. An append returns the stored row so delta and shell handlers mutate the Vue proxy. Lookup uses both kind and ID. Removing a duplicate exposes the earlier row. Rewinding removes the user checkpoint itself and every later row before the reducer adds the marker. A missing checkpoint leaves existing rows intact.
 
 [Position tests](../../../../packages/ui/test/transcriptItems.test.ts) cover reactive identity, shared IDs, cancellation and checkpoint boundaries.
+
+### Hook and worktree runs
+
+[Run projections](../../../../packages/ui/app/lib/session/transcript/runs.ts) translate each generated event into a complete card snapshot. A hook uses its run ID and a worktree uses its setup ID. Both go through `transcriptItems.upsertRun`. The first snapshot sets the position. Subsequent snapshots update the existing object, replacing the step list and output without moving the card. A missing setup has no effect. The [reducer tests](../../../../packages/ui/test/reducer.test.ts) check object identity across progress and completion.

@@ -13,8 +13,6 @@ import { tt } from '~~/modules/locales/runtime'
 import { goalVM, taskNodeVM } from './teamwork'
 import { SessionProposal_State } from '~/gen/harness/agent/v1/session_links_pb'
 import { EditorReview_State } from '~/gen/harness/agent/v1/ide_pb'
-import { HookRun_Status } from '~/gen/harness/agent/v1/hooks_pb'
-import { WorktreeSetup_State, WorktreeSetupStep_Status, type WorktreeSetup } from '~/gen/harness/agent/v1/worktree_setup_pb'
 import { cloudEnvironmentName, statusName } from './protocol/status'
 import { usageLimitVM } from './protocol/usageLimit'
 import { backgroundReasonName } from './protocol/backgroundReason'
@@ -43,7 +41,6 @@ import {
 import type {
   AttemptCheckVM,
   SessionMovedVM,
-  HookItem,
   SubagentStateName,
   SubagentStep,
   SubagentVM,
@@ -60,16 +57,18 @@ import type {
   TurnItem,
   Usage,
   UserShellItem,
-  SessionProposalVM,
-  WorktreeSetupItem,
-  WorktreeSetupStepVM
+  SessionProposalVM
 } from './types'
+import { hookRunVM, worktreeSetupVM } from './transcript/runs'
 import { transcriptItems } from './transcript/items'
 import { answerVM, questionItemVM, questionState } from './question'
 import { actionView } from '~/lib/browser/state'
 import { UserShellFinished_Reason } from '~/gen/harness/agent/v1/shell_pb'
 import { SessionFeature } from '~/gen/harness/agent/v1/acp_pb'
 import type { UserShellFinished } from '~/gen/harness/agent/v1/shell_pb'
+
+/** Retain the existing setup projection for consumers of the reducer module. */
+export { worktreeSetupVM }
 
 const COMPACT_TRIGGER: Partial<Record<Compacted_Trigger, CompactItem['trigger']>> = {
   [Compacted_Trigger.MANUAL]: 'manual',
@@ -297,49 +296,6 @@ function showTarget(r: ShowRequested): ShowTarget | null {
 
 function userItem(id: string, msg: UserMessage, at: number): TranscriptItem {
   return { kind: 'user' as const, id, text: typedText(msg.content), attachments: blockAttachments(msg.content), at, clientIds: [...msg.clientUuids] }
-}
-
-// ── item helpers ─────────────────────────────────────────────────────────────
-
-function hookState(st: HookRun_Status): HookItem['state'] {
-  switch (st) {
-    case HookRun_Status.OK: return 'ok'
-    case HookRun_Status.BLOCKED: return 'blocked'
-    case HookRun_Status.ERROR: return 'error'
-    case HookRun_Status.TIMED_OUT: return 'timed_out'
-    case HookRun_Status.CANCELED: return 'canceled'
-  }
-  return 'running'
-}
-
-function setupState(st: WorktreeSetup_State): WorktreeSetupItem['state'] {
-  switch (st) {
-    case WorktreeSetup_State.SUGGESTED: return 'suggested'
-    case WorktreeSetup_State.SUCCEEDED: return 'succeeded'
-    case WorktreeSetup_State.FAILED: return 'failed'
-    case WorktreeSetup_State.DISMISSED: return 'dismissed'
-  }
-  return 'running'
-}
-
-function setupStepStatus(st: WorktreeSetupStep_Status): WorktreeSetupStepVM['status'] {
-  switch (st) {
-    case WorktreeSetupStep_Status.RUNNING: return 'running'
-    case WorktreeSetupStep_Status.OK: return 'ok'
-    case WorktreeSetupStep_Status.FAILED: return 'failed'
-    case WorktreeSetupStep_Status.TIMED_OUT: return 'timed_out'
-    case WorktreeSetupStep_Status.CANCELED: return 'canceled'
-  }
-  return 'pending'
-}
-
-export function worktreeSetupVM(w: WorktreeSetup): WorktreeSetupItem {
-  return {
-    kind: 'worktreeSetup', id: w.id, state: setupState(w.state), worktreePath: w.worktreePath, configPath: w.configPath, agentId: w.agentId,
-    suggestedConfig: w.suggestedConfig, durationMs: Number(w.durationMs), error: w.error,
-    steps: w.steps.map(st => ({ command: st.command, dir: st.dir, status: setupStepStatus(st.status), exitCode: st.exitCode, output: st.output,
-      durationMs: Number(st.durationMs), error: st.error, manager: st.manager }))
-  }
 }
 
 function setStatus(s: SessionState, status: Status) {
@@ -795,25 +751,13 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
       break
     }
 
-    case 'hookRun': {
-      const r = e.value
-      const vm: HookItem = { kind: 'hook', id: r.runId, event: r.event, command: r.command, source: r.source, state: hookState(r.status), output: r.output,
-        decision: r.decision, durationMs: Number(r.durationMs), toolName: r.toolName, async: r.async }
-      const known = transcriptItems.find(s, 'hook', r.runId)
-      if (known) Object.assign(known, vm)
-      else transcriptItems.append(s, vm)
+    case 'hookRun':
+      transcriptItems.upsertRun(s, hookRunVM(e.value))
       break
-    }
 
-    case 'worktreeSetupUpdated': {
-      const w = e.value.setup
-      if (!w) break
-      const vm = worktreeSetupVM(w)
-      const known = transcriptItems.find(s, 'worktreeSetup', vm.id)
-      if (known) Object.assign(known, vm)
-      else transcriptItems.append(s, vm)
+    case 'worktreeSetupUpdated':
+      if (e.value.setup) transcriptItems.upsertRun(s, worktreeSetupVM(e.value.setup))
       break
-    }
 
     case 'goalUpdated': {
       s.goal = e.value.goal ? goalVM(e.value.goal) : null
