@@ -108,44 +108,38 @@ async function download() {
         :icon-size="13"
         @click="show(sessionId, opened)"
       />
-      <UPopover
+      <UiMenu
         v-model:open="menu"
-        :content="{ side: 'bottom', align: 'end', sideOffset: 4 }"
+        :label="title"
       >
-        <UiIconButton
-          icon="more"
-          :label="tt('More')"
-          :size="26"
-          :icon-size="13"
-          :pressed="menu"
-        />
-        <template #content>
-          <div
-            role="menu"
-            :aria-label="title"
-            class="w-[200px] border border-accented bg-hover py-1 text-[12.5px]"
-          >
-            <UiMenuItem
-              icon="code"
-              @click="source = !source; menu = false"
-            >
-              {{ source ? tt('Hide source') : tt('View source') }}
-            </UiMenuItem>
-            <UiMenuItem
-              icon="copy"
-              @click="copy"
-            >
-              {{ tt('Copy HTML') }}
-            </UiMenuItem>
-            <UiMenuItem
-              icon="download"
-              @click="download"
-            >
-              {{ tt('Download .html') }}
-            </UiMenuItem>
-          </div>
+        <template #trigger>
+          <UiIconButton
+            icon="more"
+            :label="tt('More')"
+            :size="26"
+            :icon-size="13"
+            :pressed="menu"
+          />
         </template>
-      </UPopover>
+        <UiMenuItem
+          icon="code"
+          @click="source = !source; menu = false"
+        >
+          {{ source ? tt('Hide source') : tt('View source') }}
+        </UiMenuItem>
+        <UiMenuItem
+          icon="copy"
+          @click="copy"
+        >
+          {{ tt('Copy HTML') }}
+        </UiMenuItem>
+        <UiMenuItem
+          icon="download"
+          @click="download"
+        >
+          {{ tt('Download .html') }}
+        </UiMenuItem>
+      </UiMenu>
     </div>
     <div
       v-if="drawing"

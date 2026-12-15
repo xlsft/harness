@@ -454,50 +454,46 @@ async function stopRecording(keep: boolean, thenSend = false) {
           v-else-if="planMode && !busy"
           class="border border-cyan px-[5px] text-[11px] text-cyan"
         >{{ tt('plan') }}</span>
-        <UPopover
+        <UiMenu
           v-else
           v-model:open="plusOpen"
-          :content="{ side: 'top', align: 'start', sideOffset: 6 }"
+          :label="tt('Add')"
+          side="top"
+          align="start"
         >
-          <UiIconButton
-            icon="plus"
-            :label="tt('Add')"
-          />
-          <template #content>
-            <div
-              role="menu"
-              :aria-label="tt('Add')"
-              class="w-[230px] border border-accented bg-hover py-1 text-[12.5px]"
-            >
-              <UiMenuItem
-                icon="attach"
-                kbd="meta+u"
-                @click="plus('files')"
-              >
-                {{ tt('Add files or photos') }}
-              </UiMenuItem>
-              <UiMenuItem
-                icon="folder"
-                @click="plus('folder')"
-              >
-                {{ tt('Add folder') }}
-              </UiMenuItem>
-              <UiMenuItem
-                icon="slash"
-                @click="plus('slash')"
-              >
-                {{ tt('Slash commands') }}
-              </UiMenuItem>
-              <UiMenuItem
-                v-if="hasShell"
-                icon="term"
-                @click="plus('shell')"
-              >
-                {{ tt('Execute shell') }}
-              </UiMenuItem>
-            </div>
+          <template #trigger>
+            <UiIconButton
+              icon="plus"
+              :label="tt('Add')"
+            />
           </template>
-        </UPopover>
+          <UiMenuItem
+            icon="attach"
+            kbd="meta+u"
+            @click="plus('files')"
+          >
+            {{ tt('Add files or photos') }}
+          </UiMenuItem>
+          <UiMenuItem
+            icon="folder"
+            @click="plus('folder')"
+          >
+            {{ tt('Add folder') }}
+          </UiMenuItem>
+          <UiMenuItem
+            icon="slash"
+            @click="plus('slash')"
+          >
+            {{ tt('Slash commands') }}
+          </UiMenuItem>
+          <UiMenuItem
+            v-if="hasShell"
+            icon="term"
+            @click="plus('shell')"
+          >
+            {{ tt('Execute shell') }}
+          </UiMenuItem>
+        </UiMenu>
         <input
           ref="fileInput"
           type="file"
