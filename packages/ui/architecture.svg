@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 720" width="1080" height="720" role="img" aria-labelledby="title desc">
+  <title id="title">Harness UI dependency map</title>
+  <desc id="desc">Pages compose feature views. Views render shared controls and invoke composables and domain stores. Platform adapters handle host operations. Domain stores use the session transport for RPC.</desc>
+  <style>
+    text { font-family: Arial, Helvetica, sans-serif; fill: #172c42 }
+    .label { font-size: 14px; letter-spacing: 1.7px; font-weight: bold; fill: #45617b }
+    .name { font-size: 21px; font-weight: bold }
+    .note { font-size: 17px; fill: #415973 }
+    .light { fill: white }
+    .link { fill: none; stroke: #608199; stroke-width: 2.5; marker-end: url(#arrow) }
+    .card { fill: white; stroke: #cfdeeb }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L7 4L0 8Z" fill="#608199"/></marker>
+  </defs>
+  <rect width="1080" height="720" rx="18" fill="#f4f8fc"/>
+  <path d="M0 18Q0 0 18 0H1062Q1080 0 1080 18V74H0Z" fill="#142d44"/>
+  <path d="M32 24H39V50H32ZM45 32H52V50H45ZM58 18H65V50H58Z" fill="#59d7bd"/>
+  <text x="84" y="47" class="light" font-size="26" font-weight="bold">UI dependency map</text>
+  <text x="1048" y="43" text-anchor="end" class="label light">HARNESS  /  NUXT</text>
+
+  <text x="32" y="116" class="label">PRESENTATION</text>
+  <text x="395" y="116" class="label">FEATURE LOGIC</text>
+  <text x="758" y="116" class="label">RUNTIME</text>
+  <g class="card">
+    <rect x="32" y="138" width="290" height="94" rx="12"/>
+    <rect x="32" y="315" width="290" height="94" rx="12"/>
+    <rect x="32" y="492" width="290" height="94" rx="12"/>
+    <rect x="395" y="315" width="290" height="94" rx="12"/>
+    <rect x="395" y="492" width="290" height="94" rx="12"/>
+    <rect x="758" y="138" width="290" height="94" rx="12"/>
+    <rect x="758" y="315" width="290" height="94" rx="12"/>
+    <rect x="758" y="492" width="290" height="94" rx="12"/>
+    <rect x="395" y="138" width="290" height="94" rx="12" fill="#142d44"/>
+  </g>
+  <path stroke="#386ac4" stroke-width="5" d="M32 151v68M32 328v68M32 505v68"/>
+  <path stroke="#107e77" stroke-width="5" d="M395 328v68M395 505v68"/>
+  <path stroke="#7d5cb7" stroke-width="5" d="M758 151v68M758 328v68M758 505v68"/>
+  <g class="name">
+    <text x="53" y="176">Pages and frames</text>
+    <text x="53" y="353">Feature views</text>
+    <text x="53" y="530">Shared UI kit</text>
+    <text x="416" y="176" class="light">app.vue</text>
+    <text x="416" y="353">Composables</text>
+    <text x="416" y="530">Domain stores</text>
+    <text x="779" y="176">Platform adapters</text>
+    <text x="779" y="353">Session store</text>
+    <text x="779" y="530">RPC transport</text>
+  </g>
+  <g class="note">
+    <text x="53" y="205">Routes and initial data</text>
+    <text x="53" y="382">Forms, panels and actions</text>
+    <text x="53" y="559">Controls, slots and focus</text>
+    <text x="416" y="205" class="light">Select host and boot the app</text>
+    <text x="416" y="382">Drafts and scoped resources</text>
+    <text x="416" y="559">Named reads and mutations</text>
+    <text x="779" y="205">Desktop, browser and IDE</text>
+    <text x="779" y="382">Connection and stream state</text>
+    <text x="779" y="559">Mock or connected client</text>
+  </g>
+  <path class="link" d="M395 185H327"/>
+  <path class="link" d="M685 185H753"/>
+  <path class="link" d="M177 232V310"/>
+  <path class="link" d="M177 409V487"/>
+  <path class="link" d="M322 362H390"/>
+  <path class="link" d="M288 409V450H430V487"/>
+  <path class="link" d="M540 409V487"/>
+  <path class="link" d="M685 539H720V362H753"/>
+  <path class="link" d="M903 409V487"/>
+  <path class="link" d="M540 232V258H817V310"/>
+  <path stroke="#f4f8fc" stroke-width="9" fill="none" d="M630 315V282H807C807 268 827 268 827 282H963V237"/>
+  <path class="link" d="M630 315V282H807C807 268 827 268 827 282H963V237"/>
+  <rect x="32" y="625" width="1016" height="64" rx="10" fill="#e1edf7"/>
+  <text x="54" y="665" font-size="18" font-weight="bold">A → B</text>
+  <text x="135" y="665" font-size="18">A depends on B. The kit receives data and actions from its callers.</text>
+</svg>

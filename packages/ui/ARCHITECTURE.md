@@ -2,19 +2,7 @@
 
 Start with the feature that owns the interaction. Its guide links the view to the composable, store and regression tests. The [development guide](README.md#development) covers running Nuxt and selecting a transport.
 
-```mermaid
-flowchart TD
-  App[app.vue] --> Host[Platform adapters]
-  App --> Session[Session store]
-  Page[Page or frame] --> View[Feature components]
-  View --> Kit[Shared Ui controls]
-  View --> Scope[Feature composables]
-  Scope --> Host
-  View --> Stores[Domain stores]
-  Scope --> Stores
-  Stores --> Session
-  Session --> RPC[Mock or connected transport]
-```
+![UI dependencies from pages and components through composables and stores to platform adapters and RPC](architecture.svg)
 
 The arrows show dependencies. A domain store gets its client from the active session. Generated contracts live in [app/gen](app/gen). Components submit named operations and receive data. The UI kit accepts typed inputs and emits intent.
 
