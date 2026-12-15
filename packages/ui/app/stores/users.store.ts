@@ -19,6 +19,11 @@ export const useUsersStore = defineStore('users', () => {
     isAdmin: (...args: Parameters<UsersApi['isAdmin']>) => client().users().isAdmin(...args),
     list: (...args: Parameters<UsersApi['list']>) => client().users().list(...args),
     providers: (...args: Parameters<UsersApi['providers']>) => client().users().providers(...args),
+    async readConnections(userId: string) {
+      const users = client().users()
+      const [sessions, providers] = await Promise.all([users.sessions(userId), users.providers(userId)])
+      return { sessions, providers }
+    },
     remove: (...args: Parameters<UsersApi['remove']>) => client().users().remove(...args),
     removeProvider: (...args: Parameters<UsersApi['removeProvider']>) => client().users().removeProvider(...args),
     resetPassword: (...args: Parameters<UsersApi['resetPassword']>) => client().users().resetPassword(...args),

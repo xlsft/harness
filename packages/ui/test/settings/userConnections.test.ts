@@ -1,10 +1,15 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, expect, it, vi } from 'vitest'
 import Connections from '~/components/settings/users/Connections.vue'
 import { tt } from '~~/modules/locales/runtime'
 
+const session = vi.hoisted(() => ({ transport: { users: vi.fn() } }))
+vi.mock('~/stores/session.store', () => ({ useSessionStore: () => session }))
+
 function setup(writable = true) {
+  setActivePinia(createPinia())
   const revoke = Promise.withResolvers<undefined>()
   const users = {
     sessions: vi.fn(async (id: string) => ({ devices: [{ id, name: 'Device ' + id }], webSessions: 0 })),
@@ -12,7 +17,7 @@ function setup(writable = true) {
     revokeSessions: vi.fn(() => revoke.promise),
     removeProvider: vi.fn()
   }
-  vi.stubGlobal('useUsersStore', () => users)
+  session.transport.users.mockReturnValue(users)
   const wrapper = mount(Connections, {
     props: { userId: 'first', disabled: false, writable, confirming: '' },
     global: {
@@ -28,7 +33,7 @@ function setup(writable = true) {
 }
 
 afterEach(() => {
-  vi.unstubAllGlobals()
+  vi.resetAllMocks()
 })
 
 it('never refreshes or shows the previous account after a delayed revocation', async () => {
@@ -67,4 +72,33 @@ it('does not expose stale failures on a newly opened account', async () => {
   await flushPromises()
   expect(wrapper.find('[role=alert]').exists()).toBe(false)
   wrapper.unmount()
+})
+
+it('reads both lists from one client and refreshes only providers after confirmed removal', async () => {
+  const { wrapper, users } = setup()
+  await flushPromises()
+  expect(session.transport.users).toHaveBeenCalledOnce()
+  const remove = wrapper.findAll('button').find(button => button.text() === tt('Remove'))!
+  await remove.trigger('click')
+  expect(users.removeProvider).not.toHaveBeenCalled()
+  await wrapper.setProps({ confirming: 'provider:first' })
+  users.providers.mockResolvedValueOnce([])
+  await remove.trigger('click')
+  await flushPromises()
+  expect(users.removeProvider).toHaveBeenCalledExactlyOnceWith('first', 'first')
+  expect(users.sessions).toHaveBeenCalledOnce()
+  expect(users.providers).toHaveBeenCalledTimes(2)
+  expect(wrapper.text()).not.toContain('Provider first')
+  expect(wrapper.text()).toContain('Device first')
+  wrapper.unmount()
+})
+
+it('does not start another read after the account details have closed', async () => {
+  const { wrapper, revoke, users } = setup()
+  await flushPromises()
+  await wrapper.get('[aria-label="Revoke Device first"]').trigger('click')
+  wrapper.unmount()
+  revoke.resolve(undefined)
+  await flushPromises()
+  expect(users.sessions).toHaveBeenCalledOnce()
 })

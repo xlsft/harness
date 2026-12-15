@@ -1,15 +1,13 @@
 <script setup lang="ts">
-import { onScopeDispose, ref, watch } from 'vue'
 import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
-import { useSettingsAction } from '~/composables/settings/useSettingsAction'
-import type { UserProviderView, UserSessions } from '~/lib/users/types'
+import { useUserConnections } from '~/composables/users/useUserConnections'
 import { formatAge } from '~/utils/format'
 
 const props = defineProps<{ userId: string, disabled: boolean, writable: boolean }>()
 const confirming = defineModel<string>('confirming', { required: true })
 
-const users = useUsersStore()
-const { error, run } = useSettingsAction()
+const connections = useUserConnections(props)
+const { sessions, providers, pending, error } = connections
 const { confirmAction } = useActionConfirmation(confirming)
 
 const PROTOCOL_LABEL: Record<string, string> = {
@@ -20,59 +18,17 @@ const PROTOCOL_LABEL: Record<string, string> = {
   'http': 'HTTP'
 }
 
-const sessions = ref<UserSessions>()
-const providers = ref<UserProviderView[]>([])
-const pending = ref<boolean>(false)
-let revision = 0
-
-async function update(action: (id: string, current: () => boolean) => Promise<void>) {
-  const request = ++revision
-  const current = () => request === revision
-  pending.value = true
-  error.value = ''
-  await run(() => action(props.userId, current))
-  if (current()) pending.value = false
-}
-
 const methods = {
-  load() {
-    return update(async (id, current) => {
-      const [active, personal] = await Promise.all([users.sessions(id), users.providers(id)])
-      if (!current()) return
-      sessions.value = active
-      providers.value = personal
-    })
-  },
   revoke(deviceId?: string) {
     if (!props.writable || pending.value) return
     if (!deviceId && !confirmAction(`revoke:${props.userId}`)) return
-    return update(async (id, current) => {
-      await users.revokeSessions(id, deviceId)
-      if (!current()) return
-      const active = await users.sessions(id)
-      if (current()) sessions.value = active
-    })
+    return connections.revoke(deviceId)
   },
   removeProvider(providerId: string) {
     if (!props.writable || pending.value || !confirmAction(`provider:${providerId}`)) return
-    return update(async (id, current) => {
-      await users.removeProvider(id, providerId)
-      if (!current()) return
-      const personal = await users.providers(id)
-      if (current()) providers.value = personal
-    })
+    return connections.removeProvider(providerId)
   }
 }
-
-// Disabling an account also changes its active sessions.
-watch([() => props.userId, () => props.disabled], () => {
-  sessions.value = undefined
-  providers.value = []
-  void methods.load()
-}, { immediate: true, flush: 'sync' })
-onScopeDispose(() => {
-  revision++
-})
 </script>
 
 <template>
@@ -85,7 +41,7 @@ onScopeDispose(() => {
     <template #actions>
       <UiButton
         :disabled="pending"
-        @click="methods.load"
+        @click="connections.load"
       >
         {{ tt('Try again') }}
       </UiButton>
