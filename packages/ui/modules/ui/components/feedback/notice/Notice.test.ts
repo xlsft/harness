@@ -39,3 +39,23 @@ it('offers a labeled dismiss action only on request and waits for its owner to c
   expect(wrapper.emitted('dismiss')).toEqual([[]])
   expect(wrapper.get('[role=alert]').text()).toBe('Connection failed')
 })
+
+it('keeps retry and dismiss independent in a panel bar', async () => {
+  const retry = vi.fn()
+  const wrapper = mount(UiNotice, {
+    props: { variant: 'error', appearance: 'bar', dismissLabel: 'Dismiss' },
+    slots: {
+      default: 'Connection failed',
+      actions: () => h('button', { onClick: retry }, 'Retry')
+    },
+    global: { stubs: { UiIconButton: true } }
+  })
+  expect(wrapper.get('[role=alert]').text()).toContain('Connection failed')
+  expect(wrapper.find('ui-icon-button-stub').exists()).toBe(true)
+  await wrapper.get('button').trigger('click')
+  expect(retry).toHaveBeenCalledOnce()
+  expect(wrapper.emitted('dismiss')).toBeUndefined()
+  await wrapper.setProps({ variant: 'warning', dismissLabel: undefined })
+  expect(wrapper.find('ui-icon-button-stub').exists()).toBe(false)
+  expect(wrapper.get('[role=status]').text()).toContain('Retry')
+})

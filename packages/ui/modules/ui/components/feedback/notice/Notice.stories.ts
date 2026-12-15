@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt'
 import { ref } from 'vue'
+import UiButton from '../../element/button/Button.vue'
 import UiNotice from './Notice.vue'
 
 const meta = {
@@ -47,6 +48,29 @@ export const Dismissible: Story = {
     template: `
       <UiNotice v-if="visible" v-bind="args" @dismiss="visible = false">Connection failed.</UiNotice>
       <button v-else type="button" @click="visible = true">Show notice</button>
+    `
+  })
+}
+
+/** Keep a retry action next to a panel status while its owner handles recovery. */
+export const PanelBar: Story = {
+  args: { variant: 'error', appearance: 'bar' },
+  render: args => ({
+    components: { UiNotice, UiButton },
+    setup: () => ({ args, connected: ref<boolean>(false) }),
+    template: `
+      <UiNotice v-if="!connected" v-bind="args">
+        Could not connect to the browser.
+        <template #actions>
+          <UiButton @click="connected = true">Try again</UiButton>
+        </template>
+      </UiNotice>
+      <UiNotice v-else appearance="bar">
+        Connected.
+        <template #actions>
+          <UiButton @click="connected = false">Disconnect</UiButton>
+        </template>
+      </UiNotice>
     `
   })
 }
