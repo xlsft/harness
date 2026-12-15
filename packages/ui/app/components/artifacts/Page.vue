@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { useArtifactList } from '~/composables/artifacts/useArtifactList'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useLibraryStore } from '~/stores/library.store'
 // Artifacts: what sessions published, in a grid or a list (`view`). A preset starts a session that builds a new one.
 // An artifact opens in the session's built-in browser beside this screen (the Artifacts pane), or in the viewer (?id=)
 // when there is no browser to drive. The server says what the user may see: their own, private until they share it,
 // and what others shared on this server.
-import { ArtifactFilter, ArtifactKind, ArtifactVisibility, ARTIFACT_VIEW, errorText, formatSize, timeAgo, type Artifact } from '~/lib/library/types'
+import { ArtifactFilter, ArtifactKind, ArtifactVisibility, ARTIFACT_VIEW, formatSize, timeAgo, type Artifact } from '~/lib/library/types'
 import { ARTIFACT_PRESETS, type ArtifactPreset } from '~/lib/library/presets'
 
 const props = defineProps<{ view: 'grid' | 'list' }>()
@@ -26,9 +27,7 @@ const FILTERS = [
   { label: tt('Shared'), value: ArtifactFilter.SHARED }
 ]
 const filter = ref(ArtifactFilter.ALL)
-const items = ref<Artifact[]>([])
-const loaded = ref(false)
-const error = ref('')
+const { items, loaded, error, load, reset } = useArtifactList(() => ({ filter: filter.value }), loadPreviews)
 const thumbs = ref<Record<string, string>>({})
 
 const openId = computed(() => (typeof route.query.id === 'string' ? route.query.id : ''))
@@ -50,34 +49,14 @@ function close() {
   router.replace({ query: { ...route.query, id: undefined } })
 }
 
-let seq = 0
-async function load() {
-  if (!connection.version) return
-  const n = ++seq
-  try {
-    const list = await library.listArtifacts({ filter: filter.value })
-    if (n !== seq) return
-    items.value = list
-    error.value = ''
-    void loadPreviews(list)
-  } catch (e) {
-    if (n === seq) error.value = errorText(e)
-  } finally {
-    if (n === seq) loaded.value = true
-  }
-}
 onMounted(load)
 watch(() => connection.version, () => {
-  seq++
   previewRun++
   previewTried.clear()
-  items.value = []
   thumbs.value = {}
-  loaded.value = false
-  void load()
+  void reset()
 })
 onBeforeUnmount(() => {
-  seq++
   previewRun++
 })
 watch(filter, load)

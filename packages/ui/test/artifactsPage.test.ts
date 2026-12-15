@@ -7,9 +7,11 @@ import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import UiEmpty from '~~/modules/ui/components/feedback/empty/Empty.vue'
 import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
+import ArtifactsPane from '~/components/artifacts/Pane.vue'
+import { createSessionState } from '~/lib/session/reducer'
 import ArtifactsPage from '~/components/artifacts/Page.vue'
 import { useArtifactOpen } from '~/composables/navigation/useArtifactOpen'
-import { ArtifactKind, ArtifactVisibility } from '~/lib/library/types'
+import { ArtifactFilter, ArtifactKind, ArtifactVisibility } from '~/lib/library/types'
 import { tt } from '~~/modules/locales/runtime'
 
 let wrapper: VueWrapper | undefined
@@ -183,4 +185,39 @@ describe('the artifacts catalog', () => {
     await flushPromises()
     expect(page.find('[data-artifact="art_page"] img').attributes('src')).toBe(thumbUrl)
   })
+})
+
+it('keeps server order, ignores late session results and opens a lone artifact only when unselected', async () => {
+  const late = Promise.withResolvers<typeof items>()
+  api.listArtifacts.mockReturnValueOnce(late.promise)
+  const ArtifactsViewer = defineComponent({ props: { id: String }, emits: ['changed'], template: '<article>{{ id }}</article>' })
+  const pane = mount(ArtifactsPane, {
+    props: { session: createSessionState('first') },
+    global: {
+      plugins: [createPinia()],
+      mocks: { tt },
+      stubs: {
+        UiPanel: { template: '<section><slot /></section>' },
+        UiIcon, UiNotice, ArtifactsViewer
+      }
+    }
+  })
+  wrapper = pane
+  expect(pane.text()).not.toContain('published nothing')
+  items = [artifact({ id: 'z', title: 'Zed' }), artifact({ id: 'a', title: 'Ada' })]
+  await pane.setProps({ session: createSessionState('current') })
+  await flushPromises()
+  expect(api.listArtifacts).toHaveBeenLastCalledWith({ filter: ArtifactFilter.MINE, sessionId: 'current' })
+  late.resolve([artifact({ id: 'stale' })])
+  await flushPromises()
+  const rows = pane.findAll('button')
+  expect(rows.map(row => row.text().slice(0, 3))).toEqual(['Zed', 'Ada'])
+  await rows[0]!.trigger('click')
+  items = [artifact({ id: 'only' })]
+  pane.getComponent(ArtifactsViewer).vm.$emit('changed')
+  await flushPromises()
+  expect(pane.get('article').text()).toBe('z')
+  await pane.setProps({ session: createSessionState('next') })
+  await flushPromises()
+  expect(pane.get('article').text()).toBe('only')
 })

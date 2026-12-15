@@ -1,41 +1,24 @@
 <script setup lang="ts">
 import type { PanelControls } from '~~/modules/ui/types'
+import { useArtifactList } from '~/composables/artifacts/useArtifactList'
 import { useConnectionStore } from '~/stores/connection.store'
-import { useLibraryStore } from '~/stores/library.store'
 // Artifact pane: what this session published, without leaving it. One opens in the same viewer as the Artifacts screen.
-import { ArtifactFilter, ARTIFACT_VIEW, errorText, timeAgo, type Artifact } from '~/lib/library/types'
+import { ArtifactFilter, ARTIFACT_VIEW, timeAgo } from '~/lib/library/types'
 import type { SessionState } from '~/lib/session/types'
 
 const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
 
 const connection = useConnectionStore()
-const library = useLibraryStore()
-const items = ref<Artifact[]>([])
-const selected = ref('')
-const loaded = ref(false)
-const error = ref('')
-
-let request = 0
-async function load() {
-  const id = ++request
-  if (!connection.version) return
-  try {
-    const next = await library.listArtifacts({ filter: ArtifactFilter.MINE, sessionId: props.session.meta.id })
-    if (id !== request) return
-    items.value = next
-    error.value = ''
-    if (items.value.length === 1 && !selected.value) selected.value = items.value[0]!.id
-  } catch (e) {
-    if (id === request) error.value = errorText(e)
-  } finally {
-    if (id === request) loaded.value = true
+const selected = ref<string>('')
+const { items, loaded, error, load, reset } = useArtifactList(
+  () => ({ filter: ArtifactFilter.MINE, sessionId: props.session.meta.id }),
+  (list) => {
+    if (list.length === 1 && !selected.value) selected.value = list[0]!.id
   }
-}
+)
 watch([() => props.session.meta.id, () => connection.version], () => {
-  items.value = []
-  loaded.value = false
   selected.value = ''
-  void load()
+  void reset()
 }, { immediate: true })
 </script>
 
