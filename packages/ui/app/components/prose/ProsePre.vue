@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCopyFeedback } from '~/composables/platform/useCopyText'
 import { errorText } from '~/lib/error'
 // Fenced code block (Md.dc.html "code"): language tag, file name, Copy, line numbers, design-palette highlighting.
 // Shell blocks also get Run: the command runs in the open session's shell (as the composer's shell mode does).
@@ -14,7 +15,8 @@ const props = withDefaults(defineProps<{
 const lang = computed(() => props.language || 'text')
 const shell = computed(() => ['bash', 'sh', 'zsh', 'shell', 'console'].includes(lang.value))
 const lines = computed(() => highlightCode(props.code, lang.value))
-const copied = ref(false)
+const COPY_FEEDBACK_MS = 1200
+const { copied, copy } = useCopyFeedback(COPY_FEEDBACK_MS)
 
 const store = useSessionStore()
 const toast = useToast()
@@ -38,12 +40,6 @@ async function run() {
   } catch (e) {
     toast.add({ title: tt('Could not run the command'), description: errorText(e), color: 'error' })
   }
-}
-
-async function copy() {
-  await navigator.clipboard?.writeText(props.code)
-  copied.value = true
-  setTimeout(() => (copied.value = false), 1200)
 }
 </script>
 
@@ -74,7 +70,7 @@ async function copy() {
         type="button"
         :aria-label="tt('Copy code')"
         class="flex items-center gap-1.5 px-1 py-0.5 text-muted hover:text-highlighted"
-        @click="copy"
+        @click="copy(code)"
       >
         <UiIcon
           name="clipboard"
