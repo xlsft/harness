@@ -388,16 +388,13 @@ function toggleMfaRole(r: UserRole) {
       <h3 class="mt-4 mb-1 text-[12.5px] font-semibold text-strong">
         {{ tt('Require SSO') }}
       </h3>
-      <UiSettingsRow
+      <UiSettingsToggle
+        v-model="settings.requireSso"
         :label="tt('Only through an identity provider')"
         :description="tt('Local passwords and LDAP are refused, except for the logins below, which keep working when the provider is down.')"
-      >
-        <UiToggle
-          v-model="settings.requireSso"
-          :disabled="!writable"
-          :label="tt('Require SSO')"
-        />
-      </UiSettingsRow>
+        :toggle-label="tt('Require SSO')"
+        :disabled="!writable"
+      />
       <UiSettingsRow
         :label="tt('Break-glass logins')"
         :description="tt('Usernames or emails, one per line.')"
@@ -430,16 +427,12 @@ function toggleMfaRole(r: UserRole) {
       <p class="set-sub">
         {{ tt('People set up an authenticator in Settings, Account. Requiring it asks everyone covered to enroll at their next sign-in, and their connected devices stop working until they did. Turn it on for your own account first.') }}
       </p>
-      <UiSettingsRow
+      <UiSettingsToggle
         :label="tt('Require a second factor')"
-      >
-        <UiToggle
-          :model-value="mfaPolicy.required"
-          :disabled="!writable"
-          :label="tt('Require a second factor')"
-          @update:model-value="saveMfa({ required: $event })"
-        />
-      </UiSettingsRow>
+        :model-value="mfaPolicy.required"
+        :disabled="!writable"
+        @update:model-value="saveMfa({ required: $event })"
+      />
       <UiSettingsRow
         :label="tt('For these roles')"
         :description="tt('None ticked: everyone.')"
@@ -459,17 +452,14 @@ function toggleMfaRole(r: UserRole) {
           </label>
         </div>
       </UiSettingsRow>
-      <UiSettingsRow
+      <UiSettingsToggle
         :label="tt('Trust the identity provider')"
         :description="tt('People signing in through SSO are not asked again.')"
-      >
-        <UiToggle
-          :model-value="mfaPolicy.exemptSso"
-          :disabled="!writable"
-          :label="tt('Do not ask people signing in through SSO')"
-          @update:model-value="saveMfa({ exemptSso: $event })"
-        />
-      </UiSettingsRow>
+        :toggle-label="tt('Do not ask people signing in through SSO')"
+        :model-value="mfaPolicy.exemptSso"
+        :disabled="!writable"
+        @update:model-value="saveMfa({ exemptSso: $event })"
+      />
     </template>
   </UiSettingsSection>
 </template>

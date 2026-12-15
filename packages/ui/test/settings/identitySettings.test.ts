@@ -11,6 +11,9 @@ import { tt } from '~~/modules/locales/runtime'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 import UiTextarea from '~~/modules/ui/components/form/textarea/Textarea.vue'
+import UiToggle from '~~/modules/ui/components/form/toggle/Toggle.vue'
+import UiSettingsRow from '~~/modules/ui/components/layout/settings-row/SettingsRow.vue'
+import UiSettingsToggle from '~~/modules/ui/components/layout/settings-toggle/SettingsToggle.vue'
 
 enableAutoUnmount(afterEach)
 afterEach(() => vi.unstubAllGlobals())
@@ -28,9 +31,9 @@ function setup(store: object, writable = true) {
   })) vi.stubGlobal(name, value)
   const global = {
     mocks: { tt },
-    components: { SettingsIdentityField, UiButton, UiInput, UiTextarea },
+    components: { SettingsIdentityField, UiButton, UiInput, UiTextarea, UiToggle, UiSettingsRow, UiSettingsToggle },
     stubs: {
-      UiSettingsSection: slot, UiSettingsRow: slot, UiNotice: slot, UiToggle: true, UiSelect: true,
+      UiSettingsSection: slot, UiNotice: slot, UiSelect: true,
       SettingsIdentityMappings: true, SettingsIdentityAttributes: true, UiIcon: true, SettingsSecret: true
     }
   }
@@ -46,6 +49,12 @@ it('keeps LDAP draft parsing and save independent of the two mutually exclusive 
   const wrapper = mount(Ldap, { global })
   await flushPromises()
   expect(load).toHaveBeenCalledOnce()
+  const switches = wrapper.findAll('[role="switch"]')
+  expect(switches.map(toggle => toggle.attributes('aria-label'))).toEqual([
+    'Enable LDAP sign-in', 'Use StartTLS', 'Skip certificate verification', 'Create accounts on first sign-in'
+  ])
+  await wrapper.get('[aria-label="Use StartTLS"]').trigger('click')
+  expect(setLdap).not.toHaveBeenCalled()
   await wrapper.get('textarea[aria-label="LDAP server URLs"]').setValue('ldap://one, ldap://two\nldap://three')
   const login = wrapper.get('input[aria-label="Login to look up"]')
   await login.setValue('  user  ')
@@ -56,7 +65,7 @@ it('keeps LDAP draft parsing and save independent of the two mutually exclusive 
   await wrapper.get('form').trigger('submit')
   await wrapper.get('form').trigger('submit')
   expect(setLdap).toHaveBeenCalledOnce()
-  expect(setLdap).toHaveBeenCalledWith(expect.objectContaining({ urls: ['ldap://one', 'ldap://two', 'ldap://three'] }))
+  expect(setLdap).toHaveBeenCalledWith(expect.objectContaining({ startTls: true, urls: ['ldap://one', 'ldap://two', 'ldap://three'] }))
   check.reject(new Error('[failed] Invalid login'))
   request.reject(new Error('[invalid] Bad config'))
   await flushPromises()
@@ -135,6 +144,8 @@ it('preserves a rejected sign-in requirement draft and its error until a success
   const wrapper = mount(Sso, { global })
   await flushPromises()
   const logins = wrapper.get('textarea[aria-label="Break-glass logins"]')
+  await wrapper.get('[aria-label="Require SSO"]').trigger('click')
+  expect(setSsoSettings).not.toHaveBeenCalled()
   await logins.setValue('new\nnew')
   const save = wrapper.findAll('button').find(button => button.text() === 'Save')!
   await save.trigger('click')
@@ -142,7 +153,7 @@ it('preserves a rejected sign-in requirement draft and its error until a success
   expect(wrapper.text()).toContain('Invalid recovery login')
   expect(logins.element).toMatchObject({ value: 'new\nnew' })
   expect(getSsoSettings).toHaveBeenCalledOnce()
-  const settings = { requireSso: false, breakGlassLogins: ['new'] }
+  const settings = { requireSso: true, breakGlassLogins: ['new'] }
   setSsoSettings.mockResolvedValueOnce(settings)
   getSsoSettings.mockResolvedValueOnce(settings)
   await save.trigger('click')
@@ -151,4 +162,27 @@ it('preserves a rejected sign-in requirement draft and its error until a success
   expect(getSsoSettings).toHaveBeenCalledTimes(2)
   expect(logins.element).toMatchObject({ value: 'new' })
   expect(wrapper.text()).not.toContain('Invalid recovery login')
+})
+
+it('updates MFA immediately and restores a refused switch independently of the SSO draft', async () => {
+  const policy = { required: true, roles: [], exemptSso: false }
+  const setMfaPolicy = vi.fn().mockResolvedValueOnce(policy).mockRejectedValueOnce(new Error('Denied'))
+  const { global } = setup({
+    listSso: async () => [],
+    getSsoSettings: async () => ({ requireSso: false, breakGlassLogins: [] }),
+    getMfaPolicy: async () => ({ ...policy, required: false }),
+    setMfaPolicy
+  })
+  const wrapper = mount(Sso, { global })
+  await flushPromises()
+  await wrapper.get('[aria-label="Require SSO"]').trigger('click')
+  await wrapper.get('[aria-label="Require a second factor"]').trigger('click')
+  await flushPromises()
+  expect(setMfaPolicy).toHaveBeenCalledWith(policy)
+  const trust = wrapper.get('[aria-label="Do not ask people signing in through SSO"]')
+  await trust.trigger('click')
+  await flushPromises()
+  expect(setMfaPolicy).toHaveBeenLastCalledWith({ ...policy, exemptSso: true })
+  expect(trust.attributes('aria-checked')).toBe('false')
+  expect(wrapper.get('[aria-label="Require SSO"]').attributes('aria-checked')).toBe('true')
 })

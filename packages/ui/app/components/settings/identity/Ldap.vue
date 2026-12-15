@@ -86,15 +86,12 @@ function testUser() {
         :disabled="!writable"
         class="m-0 flex flex-col border-0 p-0"
       >
-        <UiSettingsRow
+        <UiSettingsToggle
+          v-model="draft.enabled"
           :label="tt('LDAP sign-in')"
           :description="tt('Off: only local accounts sign in.')"
-        >
-          <UiToggle
-            v-model="draft.enabled"
-            :label="tt('Enable LDAP sign-in')"
-          />
-        </UiSettingsRow>
+          :toggle-label="tt('Enable LDAP sign-in')"
+        />
 
         <UiSettingsRow
           :label="tt('Servers')"
@@ -109,15 +106,12 @@ function testUser() {
             class="sm:w-75"
           />
         </UiSettingsRow>
-        <UiSettingsRow
+        <UiSettingsToggle
+          v-model="draft.startTls"
           :label="tt('StartTLS')"
           :description="tt('Upgrade ldap:// connections to TLS.')"
-        >
-          <UiToggle
-            v-model="draft.startTls"
-            :label="tt('Use StartTLS')"
-          />
-        </UiSettingsRow>
+          :toggle-label="tt('Use StartTLS')"
+        />
         <UiSettingsRow
           :label="tt('CA certificate')"
           :description="tt('PEM, for a private CA. Empty: the system roots.')"
@@ -131,15 +125,12 @@ function testUser() {
             class="sm:w-75"
           />
         </UiSettingsRow>
-        <UiSettingsRow
+        <UiSettingsToggle
+          v-model="draft.skipVerify"
           :label="tt('Skip certificate check')"
           :description="tt('Accepts any server certificate.')"
-        >
-          <UiToggle
-            v-model="draft.skipVerify"
-            :label="tt('Skip certificate verification')"
-          />
-        </UiSettingsRow>
+          :toggle-label="tt('Skip certificate verification')"
+        />
         <UiNotice
           v-if="draft.skipVerify"
           variant="error"
@@ -248,15 +239,12 @@ function testUser() {
             class="max-w-[420px]"
           />
         </UiSettingsRow>
-        <UiSettingsRow
+        <UiSettingsToggle
+          v-model="draft.autoCreateUsers"
           :label="tt('Create accounts')"
           :description="tt('On first sign-in. Off: add directory users under Users first.')"
-        >
-          <UiToggle
-            v-model="draft.autoCreateUsers"
-            :label="tt('Create accounts on first sign-in')"
-          />
-        </UiSettingsRow>
+          :toggle-label="tt('Create accounts on first sign-in')"
+        />
         <UiSettingsRow
           :label="tt('Local accounts')"
           :description="tt('Who may still sign in with a local password.')"
