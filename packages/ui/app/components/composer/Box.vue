@@ -118,8 +118,9 @@ function send() {
 }
 
 function onKeydown(e: KeyboardEvent) {
+  if (e.isComposing) return
   if (!handleKey(e)) {
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) send()
+    if (e.key === 'Enter' && !e.shiftKey) send()
     else if (mode.value !== 'normal' && (e.key === 'Escape' || (e.key === 'Backspace' && !text.value))) mode.value = 'normal'
     else return
   }

@@ -177,4 +177,18 @@ describe('composer menu navigation', () => {
     expect(box.emitted('update:text')?.at(-1)).toEqual(['see '])
     expect(box.emitted('submit')).toBeUndefined()
   })
+
+  it('leaves composition keys to the IME even when commands are selectable', async () => {
+    const box = mountBox('/', [{ key: 'help', label: '/help', detail: '' }])
+    const input = box.get('textarea')
+    for (const key of ['Enter', 'ArrowDown', 'Tab', 'Escape']) {
+      const event = new KeyboardEvent('keydown', { key, isComposing: true, cancelable: true })
+      input.element.dispatchEvent(event)
+      expect(event.defaultPrevented, key).toBe(false)
+    }
+    expect(box.emitted('update:text')).toBeUndefined()
+    expect(box.emitted('submit')).toBeUndefined()
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(box.emitted('update:text')?.at(-1)).toEqual(['/help '])
+  })
 })
