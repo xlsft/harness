@@ -4,7 +4,7 @@ import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 
 // Settings > Users, under the list: groups and the quotas per group and per role, and the budget of one session. Local groups
 // are edited here; those from SCIM, an identity provider or LDAP follow their source, but can carry a quota all the same.
-import type { GroupView, QuotaLimits, Quotas } from '~/lib/enterprise/types'
+import { limitText, parseLimit, type GroupView, type QuotaLimits, type Quotas } from '~/lib/enterprise/types'
 import type { UserRole, UserView } from '~/lib/users/types'
 
 const enterpriseStore = useEnterpriseStore()
@@ -28,7 +28,7 @@ async function load() {
     const [g, q] = await Promise.all([enterpriseStore.listGroups(), enterpriseStore.getQuotas()])
     groups.value = g
     quotas.value = q
-    sessionBudget.value = q.sessionUsd === undefined ? '' : String(q.sessionUsd)
+    sessionBudget.value = limitText(q.sessionUsd)
   })
 }
 onMounted(load)
@@ -63,13 +63,7 @@ async function saveRole(r: UserRole, l: QuotaLimits) {
 }
 
 async function saveBudget() {
-  const t = sessionBudget.value.trim()
-  const n = t ? Number(t) : undefined
-  if (n !== undefined && !Number.isFinite(n)) {
-    error.value = `Not an amount: ${t}`
-    return
-  }
-  if (await run(() => enterpriseStore.setSessionBudget(n))) await load()
+  if (await run(() => enterpriseStore.setSessionBudget(parseLimit(sessionBudget.value.trim())))) await load()
 }
 
 const SOURCE: Record<string, string> = { scim: 'SCIM', sso: 'identity provider', ldap: 'LDAP' }
@@ -117,14 +111,14 @@ const memberNames = (g: GroupView) => g.memberIds.map(id => props.users.find(u =
       >
         <span class="w-[70px] text-[12px] text-toned">{{ tt('Session') }}</span>
         <label class="flex items-center gap-1.5">{{ tt('One session $') }}
-          <input
+          <UiInput
             v-model="sessionBudget"
             inputmode="decimal"
             placeholder="no limit"
             :aria-label="tt('Budget of one session in USD')"
             :disabled="!canQuotas"
-            class="h-7 w-[92px] border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent disabled:opacity-60"
-          >
+            class="w-[92px] bg-default"
+          />
         </label>
         <UiButton
           v-if="canQuotas"

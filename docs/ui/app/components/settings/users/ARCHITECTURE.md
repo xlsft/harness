@@ -25,3 +25,7 @@ Run `pnpm exec vitest run test/settings/userConnections.test.ts test/settings/us
 - [Roles](../../../../../../packages/ui/app/components/settings/users/Roles.vue) copies permissions before editing. Collapsing the temporary new role removes it from the list.
 
 Run `pnpm exec vitest run modules/ui/components/layout/disclosure-row test/settings/userServer.test.ts test/settings/roleEditor.test.ts`.
+
+## Edit spend limits
+
+[Quota](../../../../../../packages/ui/app/components/settings/users/Quota.vue) defines the daily and monthly fields once for user, group and role editors. The same keys drive initial values, dirty checks and the update payload. [Groups](../../../../../../packages/ui/app/components/settings/users/Groups.vue) uses the same [amount parser and formatter](../../../../../../packages/ui/app/lib/enterprise/types.ts) for a session budget. A blank field clears the override. Zero remains an explicit limit. An invalid amount blocks the write and leaves the draft available for correction. See the [quota form test](../../../../../../packages/ui/test/settings/quota.test.ts).

@@ -5,23 +5,25 @@ import { limitText, parseLimit, type QuotaLimits } from '~/lib/enterprise/types'
 const props = defineProps<{ limits: QuotaLimits, name: string, readonly?: boolean, hint?: string }>()
 const emit = defineEmits<{ save: [QuotaLimits] }>()
 
-const daily = ref('')
-const monthly = ref('')
-const error = ref('')
-watch(() => props.limits, (l) => {
-  daily.value = limitText(l.dailyUsd)
-  monthly.value = limitText(l.monthlyUsd)
+const draft = ref<Record<keyof QuotaLimits, string>>({ dailyUsd: '', monthlyUsd: '' })
+const error = ref<string>('')
+const fields = computed(() => [
+  { key: 'dailyUsd', label: tt('Per day $'), description: tt('Daily limit of {0} in USD', [props.name]) },
+  { key: 'monthlyUsd', label: tt('Per month $'), description: tt('Monthly limit of {0} in USD', [props.name]) }
+] as const)
+watch(() => props.limits, (limits) => {
+  for (const { key } of fields.value) draft.value[key] = limitText(limits[key])
 }, { immediate: true })
 
-const dirty = computed(() => daily.value !== limitText(props.limits.dailyUsd) || monthly.value !== limitText(props.limits.monthlyUsd))
+const dirty = computed<boolean>(() => fields.value.some(({ key }) => draft.value[key] !== limitText(props.limits[key])))
 
 function save() {
   try {
     const next: QuotaLimits = {}
-    const d = parseLimit(daily.value)
-    const m = parseLimit(monthly.value)
-    if (d !== undefined) next.dailyUsd = d
-    if (m !== undefined) next.monthlyUsd = m
+    for (const { key } of fields.value) {
+      const amount = parseLimit(draft.value[key])
+      if (amount !== undefined) next[key] = amount
+    }
     error.value = ''
     emit('save', next)
   } catch (e) {
@@ -36,23 +38,18 @@ function save() {
     :aria-label="tt('Spend limits of {0}', [name])"
     @submit.prevent="save"
   >
-    <label class="flex items-center gap-1.5">{{ tt('Per day $') }}
+    <label
+      v-for="field in fields"
+      :key="field.key"
+      class="flex items-center gap-1.5"
+    >
+      {{ field.label }}
       <UiInput
-        v-model="daily"
+        v-model="draft[field.key]"
         inputmode="decimal"
         placeholder="no limit"
         :disabled="readonly"
-        :aria-label="tt('Daily limit of {0} in USD', [name])"
-        class="w-[92px] bg-default"
-      />
-    </label>
-    <label class="flex items-center gap-1.5">{{ tt('Per month $') }}
-      <UiInput
-        v-model="monthly"
-        inputmode="decimal"
-        placeholder="no limit"
-        :disabled="readonly"
-        :aria-label="tt('Monthly limit of {0} in USD', [name])"
+        :aria-label="field.description"
         class="w-[92px] bg-default"
       />
     </label>
