@@ -4,7 +4,7 @@ import { fitAcpChoice, newSessionAgentEffort, newSessionChoice, type ModelScope 
 import type { EffortName, PermissionModeName } from '~/lib/session/types'
 import { useSessionStore } from '~/stores/session.store'
 import { fitMode, harnessEffortLevels, modelEfforts, startEffort } from '~/utils/composer'
-import type { ModelInfo } from '~~/modules/rpc/runtime/types'
+import type { ModelInfo } from '~/lib/session/catalog'
 import { useSessionDefaults } from './useSessionDefaults'
 
 /**

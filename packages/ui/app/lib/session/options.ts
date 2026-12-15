@@ -6,7 +6,8 @@ import { getLifecycle, type SessionOwner } from '~/lib/session/lifecycle'
 import { permissionModeName } from '~/lib/session/reducer'
 import type { EffortName, PermissionModeName, SessionState } from '~/lib/session/types'
 import { allowedModes, nextMode } from '~/utils/composer'
-import type { ModelInfo, SessionTransport } from '~~/modules/rpc/runtime'
+import type { ModelInfo } from './catalog'
+import type { SessionTransport } from '~~/modules/rpc/runtime'
 
 const MODE_TO_PB: Record<PermissionModeName, PermissionMode> = {
   default: PermissionMode.DEFAULT,

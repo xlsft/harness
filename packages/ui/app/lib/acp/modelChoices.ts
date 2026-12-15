@@ -6,7 +6,7 @@
 import { tt } from '~~/modules/locales/runtime'
 import { AcpModelsStatus, SessionFeature, type AcpAgent, type AcpSessionState } from '~/gen/harness/agent/v1/acp_pb'
 import type { EffortName } from '~/lib/session/types'
-import type { ModelInfo } from '~~/modules/rpc/runtime/types'
+import type { ModelInfo } from '~/lib/session/catalog'
 import { fitEffort, harnessEffortLevels, type EffortLevel } from '~/utils/composer'
 
 // What the list is for.

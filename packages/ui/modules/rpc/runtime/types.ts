@@ -8,7 +8,7 @@ import type { VcsApi } from '~/lib/vcs/types'
 import type { RemoteApi } from '~/lib/remote/types'
 import type { OutgoingAttachment } from '~/lib/session/attachments'
 import type { ObjectTicket } from '~/lib/session/objects'
-import type { ComputerPermissionVM, ComputerProfileVM, ComputerTierName, EffortName, QuestionReply } from '~/lib/session/types'
+import type { ComputerPermissionVM, ComputerProfileVM, ComputerTierName, QuestionReply } from '~/lib/session/types'
 import type {
   InitializeResponse,
   ListBranchesResponse,
@@ -34,6 +34,7 @@ import type { UsageApi } from '~/lib/usage/types'
 import type { TerminalsApi } from '~/lib/terminal/types'
 import type { SideChatsApi } from '~/lib/sidechat/types'
 import type { EnvironmentApi } from '~/lib/environment/types'
+import type { ModelInfo } from '~/lib/session/catalog'
 import type { ContextUsageVM } from '~/lib/session/context'
 import type { FilesApi } from '~/lib/files/types'
 import type { DiffBaseChoice, DiffBases, SessionDiff, SessionFileDiff } from '~/lib/files/sessionDiff'
@@ -107,29 +108,7 @@ export interface ComputerUseAppVM {
   tier: ComputerTierName
 }
 
-export interface ModelInfo {
-  id: string
-  // Human name from the catalog; empty when the server has none (the id is shown then).
-  displayName?: string
-  provider: string
-  // For showing: the provider's name, and the id as a person reads it (`id` is what requests send).
-  providerName?: string
-  displayId?: string
-  contextWindow: number
-  // e.g. "$0.60/M"; empty when unknown.
-  price: string
-  offline?: boolean
-  // Effort levels the model supports, lowest first; empty when it has none.
-  efforts?: EffortName[]
-  // The level recommended for a new session, one of `efforts`.
-  defaultEffort?: EffortName
-  // Speed tiers and prompt cache lifetimes the provider has for it.
-  speedTiers?: string[]
-  cacheTtls?: string[]
-  thinking?: boolean
-  // A model of a local provider on the client's machine (id "local:<provider>/<name>"): free, per device.
-  local?: boolean
-}
+export type { ModelInfo } from '~/lib/session/catalog'
 
 // What a new session starts with (the new-session screen's chips).
 export interface NewSessionOptions {
