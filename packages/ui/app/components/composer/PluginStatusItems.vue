@@ -5,7 +5,7 @@ import type { SessionState } from '~/lib/session/types'
 import { capabilityLabel, type PluginStatusItemVM } from '~/lib/plugins/types'
 
 const props = defineProps<{ session: SessionState }>()
-const store = useSessionStore()
+const store = useExtensionsStore()
 const { lists, version, load, show } = usePluginPane()
 
 const sid = computed(() => props.session.meta.id)
@@ -20,9 +20,8 @@ const key = (it: PluginStatusItemVM) => `${it.pluginId}/${it.id}`
 async function send(it: PluginStatusItemVM, approved = false) {
   problem.value = ''
   try {
-    const api = store.transport!.plugins()
-    if (approved) await api.setUiGrant(it.pluginId, 'session.prompt', true, list.value?.contentHashes[it.pluginId] ?? '')
-    const r = await api.callUi(it.pluginId, sid.value, 'session.prompt', JSON.stringify({ text: it.prompt }))
+    if (approved) await store.setUiGrant(it.pluginId, 'session.prompt', true, list.value?.contentHashes[it.pluginId] ?? '')
+    const r = await store.callUi(it.pluginId, sid.value, 'session.prompt', JSON.stringify({ text: it.prompt }))
     asking.value = r.needsApproval && !approved ? it : null
   } catch (e) {
     problem.value = e instanceof Error ? e.message : String(e)

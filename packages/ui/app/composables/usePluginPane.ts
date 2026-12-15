@@ -1,3 +1,4 @@
+import { useExtensionsStore } from '~/stores/extensions.store'
 // Plugin UI (docs/design/plugin-ui.md): which plugin pane is open in each session's right pane, and the panes and status-bar
 // items the client says may show there. The list is asked again when the session or its folder changes, and when Extensions
 // changes a plugin (refresh()).
@@ -23,6 +24,7 @@ export function usePluginPane() {
   const version = useState('plugin-ui-version', () => 0)
   const { openPane } = usePanes()
   const store = useSessionStore()
+  const extensions = useExtensionsStore()
 
   function show(sessionId: string, pane: OpenPluginPane) {
     open.value = { ...open.value, [sessionId]: pane }
@@ -32,12 +34,13 @@ export function usePluginPane() {
   // The client answers only for sessions it runs; anything else shows no plugin UI.
   async function load(sessionId: string) {
     const s = store.sessions[sessionId]
-    if (!store.transport || !s || s.meta.remote) {
+    if (!extensions.connected || !s || s.meta.remote) {
       lists.value = { ...lists.value, [sessionId]: EMPTY }
       return
     }
     try {
-      lists.value = { ...lists.value, [sessionId]: await store.transport.plugins().listUi(sessionId) }
+      const list = await extensions.listUi(sessionId)
+      lists.value = { ...lists.value, [sessionId]: list }
     } catch {
       lists.value = { ...lists.value, [sessionId]: EMPTY }
     }

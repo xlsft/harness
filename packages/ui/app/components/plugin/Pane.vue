@@ -11,13 +11,12 @@ import { newUuid } from '~/stores/session.store'
 const props = defineProps<{ session: SessionState, menu: string }>()
 const { closePane, openPane } = usePanes()
 const { open, refresh } = usePluginPane()
-const store = useSessionStore()
+const store = useExtensionsStore()
 const { theme } = useAppearance()
 const filesOpen = useState<string>('files-open-path', () => '')
 
 const sid = computed(() => props.session.meta.id)
 const current = computed(() => open.value[sid.value] ?? null)
-const api = () => store.transport!.plugins()
 
 const doc = ref<PluginPaneDocVM | null>(null)
 const problem = ref('')
@@ -52,9 +51,9 @@ async function load() {
   for (const a of asks.value) a.resolve(false)
   asks.value = []
   const c = current.value
-  if (!c || !store.transport) return
+  if (!c || !store.connected) return
   try {
-    const d = await api().getPane(c.pluginId, c.paneId, sid.value)
+    const d = await store.getPane(c.pluginId, c.paneId, sid.value)
     nonce.value = newUuid()
     doc.value = d
     srcdoc.value = pluginPaneDocument(d.html, nonce.value)
@@ -91,7 +90,7 @@ async function decide(allow: boolean) {
   if (!a || !doc.value || !current.value) return
   if (allow) {
     try {
-      await api().setUiGrant(current.value.pluginId, a.capability, true, doc.value.contentHash)
+      await store.setUiGrant(current.value.pluginId, a.capability, true, doc.value.contentHash)
       refresh()
     } catch (e) {
       problem.value = e instanceof Error ? e.message : String(e)
@@ -110,7 +109,7 @@ async function call(method: string, params: unknown, active: boolean): Promise<u
   // The frame's own word that a person just acted: a speed bump against a page that sends on its own, not a proof.
   if (method === 'session.prompt' && !active) throw new CallError('needs_user_action', 'session.prompt works right after a click or a key press in the pane')
   for (let attempt = 0; attempt < 2; attempt++) {
-    const r = await api().callUi(c.pluginId, sid.value, method, JSON.stringify(params ?? {}))
+    const r = await store.callUi(c.pluginId, sid.value, method, JSON.stringify(params ?? {}))
     if (r.needsApproval) {
       const cap = r.needsApproval
       if (denied.has(cap) || attempt > 0) throw new CallError('denied', `${cap} was not allowed`)
@@ -166,7 +165,7 @@ watch(() => [props.session.meta.title, props.session.meta.model, props.session.m
   const c = current.value
   if (!sessionListener || !granted.has('session.read') || !c) return
   try {
-    const r = await api().callUi(c.pluginId, sid.value, 'session.read', '{}')
+    const r = await store.callUi(c.pluginId, sid.value, 'session.read', '{}')
     if (r.resultJson) post({ event: 'session', data: JSON.parse(r.resultJson) })
   } catch { /* the next change tries again */ }
 })
@@ -174,7 +173,7 @@ watch(() => [props.session.meta.title, props.session.meta.model, props.session.m
 async function allowNetwork() {
   if (!doc.value || !current.value) return
   try {
-    await api().setUiGrant(current.value.pluginId, 'network', true, doc.value.contentHash)
+    await store.setUiGrant(current.value.pluginId, 'network', true, doc.value.contentHash)
     refresh()
     await load()
   } catch (e) {

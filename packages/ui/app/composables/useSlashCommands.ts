@@ -1,3 +1,5 @@
+import { useExtensionsStore } from '~/stores/extensions.store'
+import { useConnectionStore } from '~/stores/connection.store'
 // The slash menu's rows, asked from the client each time the menu is about to open: files on disk change between uses.
 // `useSlashActions` (mounted once, by the session page) does what a command left to do: open a picker, a session, a page.
 import { SlashCommandResult_Action } from '~/gen/harness/agent/v1/slash_commands_pb'
@@ -5,18 +7,19 @@ import { slashMenuOptions, takeSlashAction, type SlashTarget } from '~/lib/sessi
 import type { MenuOption } from '~/utils/composer'
 
 export function useSlashMenu(target: () => SlashTarget | null, text: () => string) {
-  const store = useSessionStore()
+  const extensions = useExtensionsStore()
+  const connection = useConnectionStore()
   const options = ref<MenuOption[]>([])
   let asked = 0
   async function refresh() {
     const t = target()
     const n = ++asked
-    if (!t || !store.transport) {
+    if (!t || !connection.version) {
       options.value = []
       return
     }
     try {
-      const res = await store.transport.listSlashCommands(t)
+      const res = await extensions.listSlashCommands(t)
       if (n === asked) options.value = slashMenuOptions(res.commands, { hasSession: 'sessionId' in t })
     } catch {
       // The menu stays as it was: what's typed still goes to the client, which knows.
@@ -25,7 +28,8 @@ export function useSlashMenu(target: () => SlashTarget | null, text: () => strin
   watch(() => text().trimStart().startsWith('/'), (typing) => {
     if (typing) void refresh()
   }, { immediate: true })
-  watch(() => JSON.stringify(target()), () => {
+  watch([() => JSON.stringify(target()), () => connection.version], () => {
+    asked++
     options.value = []
     if (text().trimStart().startsWith('/')) void refresh()
   })
