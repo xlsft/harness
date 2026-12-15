@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Session view (Main.dc.html and the Main* screens): sidebar · header + transcript + composer · right panes (several can be open side by side).
 import { SplitterGroup, SplitterPanel } from 'reka-ui'
-import { PANE_REGISTRY } from '~/lib/panes/registry'
-import { panesOf, usePaneWorkspace } from '~/composables/usePaneLayout'
+import { layoutWidth } from '~/lib/panes/layout'
+import { usePaneWorkspace } from '~/composables/usePaneLayout'
 import { usePaneViewport } from '~/composables/usePaneViewport'
 
 const store = useSessionStore()
@@ -16,8 +16,7 @@ const covering = computed(() => panes.value.filter(p => p !== 'details').at(-1))
 // Initial share of the pane area: the natural width of the outer row's panes, within 12-70%.
 const paneShare = computed(() => {
   if (!tree.value || !import.meta.client) return 40
-  const row = tree.value.kind === 'split' && tree.value.dir === 'row' ? tree.value.children : [tree.value]
-  const px = row.reduce((s, n) => s + Math.max(...panesOf(n).map(p => PANE_REGISTRY[p].width)), 0)
+  const px = layoutWidth(tree.value)
   return Math.min(70, Math.max(12, (px / Math.max(window.innerWidth - 260, 1)) * 100))
 })
 

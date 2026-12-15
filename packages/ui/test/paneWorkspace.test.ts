@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { computed, effectScope, nextTick, reactive, ref, watch } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { panesOf, usePaneLayout, usePaneWorkspace } from '~/composables/usePaneLayout'
+import { panesOf } from '~/lib/panes/layout'
+import { usePaneLayout, usePaneWorkspace } from '~/composables/usePaneLayout'
 import { usePaneFullscreen } from '~/composables/usePaneFullscreen'
 import { usePanes } from '~/composables/usePanes'
 
