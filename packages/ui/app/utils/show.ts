@@ -1,7 +1,7 @@
 // Targets of the Show tool and the terminal tools (ShowRequested events and those tool calls): what to open, in which
 // pane, and its label.
 import type { ShowTarget } from '~/lib/session/types'
-import type { PaneName } from '~/composables/usePanes'
+import type { PaneName } from '~/composables/panes/usePanes'
 
 export function showPane(t: ShowTarget): PaneName {
   return t.kind === 'file' ? 'files' : t.kind === 'diff' ? 'diff' : t.kind === 'terminal' ? 'terminal' : 'browser'

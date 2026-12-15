@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useReadAloud } from '~/composables/useReadAloud'
+import { useReadAloud } from '~/composables/speech/useReadAloud'
 
 const speech = vi.hoisted(() => ({ connected: true, getSettings: vi.fn(), synthesize: vi.fn() }))
 vi.mock('~/stores/speech.store', () => ({ useSpeechStore: () => speech }))

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ExtensionFact } from '~/composables/useExtensionFacts'
+import type { ExtensionFact } from '~/composables/extensions/useExtensionFacts'
 
 defineOptions({ inheritAttrs: false })
 defineProps<{ groups: ExtensionFact[][] }>()

@@ -2,7 +2,7 @@ import { ref, shallowRef } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createSessionState } from '~/lib/session/reducer'
 import type { DiffComment } from '~/lib/review'
-import { useDiffReview } from '~/composables/useDiffReview'
+import { useDiffReview } from '~/composables/review/useDiffReview'
 
 afterEach(() => vi.unstubAllGlobals())
 

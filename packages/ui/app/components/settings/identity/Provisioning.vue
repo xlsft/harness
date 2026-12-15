@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { useActionConfirmation } from '~/composables/useActionConfirmation'
-import { useCopyText } from '~/composables/useCopyText'
-import { useSettingsAction } from '~/composables/useSettingsAction'
+import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
+import { useCopyText } from '~/composables/platform/useCopyText'
+import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 
 // Settings > Provisioning: SCIM 2.0, for an identity provider to create, update and remove users and groups. The base URL and
 // tokens to give it (a token shows once), and which groups give which role.

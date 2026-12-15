@@ -2,7 +2,7 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { usePaneViewport } from '~/composables/usePaneViewport'
+import { usePaneViewport } from '~/composables/panes/usePaneViewport'
 
 const desktop = vi.hoisted(() => vi.fn(() => false))
 vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: desktop }))

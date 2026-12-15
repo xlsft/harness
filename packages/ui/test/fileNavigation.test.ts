@@ -1,6 +1,6 @@
 import { computed, effectScope, nextTick, ref } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { useFileNavigation } from '~/composables/useFileNavigation'
+import { useFileNavigation } from '~/composables/files/useFileNavigation'
 import type { FileRoot } from '~/lib/files/types'
 import type { ShowTarget } from '~/lib/session/types'
 

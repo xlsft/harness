@@ -3,7 +3,7 @@ import pkg from './package.json'
 import { APPEARANCE_KEY, DEFAULT_THEME, THEME_CACHE_KEY, themeById, themeVars } from './app/themes'
 
 // Runs before the app: puts the theme the last load used (or the default one of the system's kind) on <html>,
-// so the page does not flash the other theme. composables/useAppearance.ts takes over once the app starts.
+// so the page does not flash the other theme. composables/settings/useAppearance.ts takes over once the app starts.
 const DEFAULT_VARS = { light: themeVars(themeById(DEFAULT_THEME.light, 'light')), dark: themeVars(themeById(DEFAULT_THEME.dark, 'dark')) }
 const THEME_SCRIPT = `(function(){try{var d=${JSON.stringify(DEFAULT_VARS)},a={},c=null;
 try{a=JSON.parse(localStorage.getItem(${JSON.stringify(APPEARANCE_KEY)})||'{}')}catch(e){}
@@ -38,6 +38,10 @@ export default defineNuxtConfig({
     { path: '~/components/prose', global: true, priority: 10 },
     { path: '~/components', ignore: ['prose/**'] }
   ],
+
+  imports: {
+    dirs: ['composables/*/*.ts']
+  },
 
   devtools: {
     enabled: false
@@ -87,7 +91,7 @@ export default defineNuxtConfig({
   ui: {
     // Fonts come from Google Fonts (see app.head); no build-time font resolution.
     fonts: false,
-    // Themes and the light / dark class are ours (composables/useAppearance.ts), not @nuxtjs/color-mode's.
+    // Themes and the light / dark class are ours (composables/settings/useAppearance.ts), not @nuxtjs/color-mode's.
     colorMode: false
   },
 

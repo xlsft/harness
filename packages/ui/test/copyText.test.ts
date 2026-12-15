@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { useCopyText } from '../app/composables/useCopyText'
+import { useCopyText } from '../app/composables/platform/useCopyText'
 
 const add = vi.fn()
 const writeText = vi.fn()

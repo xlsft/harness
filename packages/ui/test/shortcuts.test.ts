@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
-import { useShortcuts } from '~/composables/useShortcuts'
+import { useShortcuts } from '~/composables/accessibility/useShortcuts'
 
 afterEach(() => {
   vi.unstubAllGlobals()

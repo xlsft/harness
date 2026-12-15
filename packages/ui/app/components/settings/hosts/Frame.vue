@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { useActionConfirmation } from '~/composables/useActionConfirmation'
-import { useCopyText } from '~/composables/useCopyText'
-import { useSettingsAction } from '~/composables/useSettingsAction'
+import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
+import { useCopyText } from '~/composables/platform/useCopyText'
+import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 
 // Settings > Hosts: always-on hosts (docs/design/hosts.md). Everyone sees and registers their own; roles that read hosts see
 // all of them with load and workers, and admins register team hosts and set their limits. The server decides all of it.

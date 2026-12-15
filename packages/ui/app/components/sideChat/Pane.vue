@@ -6,7 +6,7 @@ import { useConnectionStore } from '~/stores/connection.store'
 // conversation that sees the main session but never changes it (lib/sidechat). Answers stream with a caret and
 // Stop; the footer picks the chat's model and effort like the main composer (a new chat starts with the main
 // session's); "Start a side chat" on a transcript selection opens a new chat quoting it.
-import { usePanes } from '~/composables/usePanes'
+import { usePanes } from '~/composables/panes/usePanes'
 import type { EffortName, SessionState } from '~/lib/session/types'
 import { sideChatDefaults } from '~/lib/sidechat/controller'
 import type { SideChatMessage } from '~/lib/sidechat/types'

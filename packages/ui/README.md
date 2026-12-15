@@ -84,8 +84,8 @@ With the mock, a message sent to an idle session starts a live turn: text contai
 |---|---|---|
 | Shared appearance or keyboard behavior | [UI kit](modules/ui/components) | [Tabs](modules/ui/components/navigation/tabs/Tabs.vue) owns selection, overflow and keyboard focus. |
 | Workspace tools, shortcuts and starting widths | [Panel registry](app/lib/panes/registry.ts) | A panel can appear in the session header, the tools menu or both. |
-| Split geometry, saved layouts and drag gestures | [Layout](app/lib/panes/layout.ts), [storage](app/lib/panes/storage.ts) and [drag](app/composables/usePaneDrag.ts) | [PaneHost](app/components/pane/Host.vue) connects panel controls to the active session. |
-| Session-specific workflows | Feature composables and [stores](app/stores) | [File navigation](app/composables/useFileNavigation.ts) resolves links. [File actions](app/composables/useFileActions.ts) supplies commands to the tree and viewer. |
+| Split geometry, saved layouts and drag gestures | [Layout](app/lib/panes/layout.ts), [storage](app/lib/panes/storage.ts) and [drag](app/composables/panes/usePaneDrag.ts) | [PaneHost](app/components/pane/Host.vue) connects panel controls to the active session. |
+| Session-specific workflows | Feature composables and [stores](app/stores) | [File navigation](app/composables/files/useFileNavigation.ts) resolves links. [File actions](app/composables/files/useFileActions.ts) supplies commands to the tree and viewer. |
 | Protocol and platform integration | [RPC adapters](modules/rpc/runtime) and [platform bridges](modules/platform) | The [scenario](modules/rpc/runtime/scenario.ts) supplies scripted events to the mock client. |
 | Colors, typography and icons | [Theme](app/assets/css/main.css), [Nuxt UI defaults](app/app.config.ts) and [icons](modules/ui/utils/icons.ts) | Regenerate icon paths with `scripts/design-icons.py`. |
 
@@ -93,7 +93,7 @@ With the mock, a message sent to an idle session starts a live turn: text contai
 
 1. Start with a feature view under `app/components/<entity>/Pane.vue`. Register its lazy import, translated title, dimensions and available actions in the [registry](app/lib/panes/registry.ts). The registry key is persisted in links and saved layouts.
 2. Use `UiPanel` with the host's `controls`. Put workspace `UiTabs` in the `tabs` slot and menus in `actions`. The header handles narrow splits and provides the drag handle. [Terminal](app/components/terminal/Pane.vue) and [Browser](app/components/browser/Pane.vue) use the same shell.
-3. Keep loading, cancellation and cleanup with the feature that starts the work. [Browser session](app/composables/useSessionBrowser.ts) owns its connection. [Browser surface](app/composables/useBrowserSurface.ts) owns rendering and input. Test a session switch while a request is pending.
+3. Keep loading, cancellation and cleanup with the feature that starts the work. [Browser session](app/composables/browser/useSessionBrowser.ts) owns its connection. [Browser surface](app/composables/browser/useBrowserSurface.ts) owns rendering and input. Test a session switch while a request is pending.
 4. Check the panel at full width and beside two other panels. Open a menu, press Escape and verify focus returns. Enter fullscreen, return and check the active tab and content.
 
 ### Extend the shared kit
@@ -103,6 +103,8 @@ Nuxt registers each primitive as `Ui<Filename>`. Import public types such as `Pa
 ## Feature boundaries
 
 Nuxt resolves component names from their paths. For example, `app/components/issues/Frame.vue` renders as `IssuesFrame`. Pages assemble frames. A frame owns route selection and composes the domain views. Shared presentation lives in `modules/ui`, with the `Ui` prefix reserved for local primitives and `U` for upstream Nuxt UI.
+
+Keep feature hooks under `app/composables/<domain>/useSubject.ts`. Nuxt scans one domain directory below `composables` and exposes the same names across the app. Use a unique hook name, even across directories. Explicit imports in tests and non-Nuxt code include the domain. Put pure calculations under `app/lib/<domain>`.
 
 Use the domain's Pinia store for reads and mutations. The stores module discovers `app/stores/**/*.store.ts`. Session streams and their recovery lifecycle belong to the session store. Use the connection store's version to invalidate a view when switching servers. Keep desktop and editor bridges under `modules/platform` and translation helpers under `modules/locales`.
 

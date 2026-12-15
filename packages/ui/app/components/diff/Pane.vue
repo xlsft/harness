@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { PanelControls } from '~~/modules/ui/types'
-import { useSessionDiff } from '~/composables/useSessionDiff'
+import { useSessionDiff } from '~/composables/review/useSessionDiff'
 import type { SessionState } from '~/lib/session/types'
-import { useDiffReview } from '~/composables/useDiffReview'
+import { useDiffReview } from '~/composables/review/useDiffReview'
 import { VList } from 'virtua/vue'
 
 const props = defineProps<{ session: SessionState, controls?: PanelControls }>()

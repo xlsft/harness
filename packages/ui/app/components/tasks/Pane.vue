@@ -4,7 +4,7 @@ import type { PanelControls } from '~~/modules/ui/types'
 // Background tasks pane (docs/design/ui/TasksPane.dc.html), on real session data: running tasks are
 // cards (the first one open, each toggles with its chevron), finished runs are rows with ✓ / ✕.
 import PaneActivity from '~/components/pane/Activity.vue'
-import { usePanes } from '~/composables/usePanes'
+import { usePanes } from '~/composables/panes/usePanes'
 import type { SessionState, TaskVM, WorkflowAgentVM, WorkflowVM } from '~/lib/session/types'
 import { taskPid } from '~/lib/fixtures/tasks'
 import { taskGraphCounts, taskNodeLine } from '~/lib/session/teamwork'

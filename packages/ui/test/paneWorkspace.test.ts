@@ -2,9 +2,9 @@
 import { computed, effectScope, nextTick, reactive, ref, watch } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { panesOf } from '~/lib/panes/layout'
-import { usePaneLayout, usePaneWorkspace } from '~/composables/usePaneLayout'
-import { usePaneFullscreen } from '~/composables/usePaneFullscreen'
-import { usePanes } from '~/composables/usePanes'
+import { usePaneLayout, usePaneWorkspace } from '~/composables/panes/usePaneLayout'
+import { usePaneFullscreen } from '~/composables/panes/usePaneFullscreen'
+import { usePanes } from '~/composables/panes/usePanes'
 
 function setup(query: Record<string, string>, ready = true) {
   const state = new Map<string, unknown>()

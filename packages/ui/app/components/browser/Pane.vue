@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { PanelControls } from '~~/modules/ui/types'
-import { useCopyText } from '~/composables/useCopyText'
-import { usePanes } from '~/composables/usePanes'
-import { useSessionBrowser } from '~/composables/useSessionBrowser'
+import { useCopyText } from '~/composables/platform/useCopyText'
+import { usePanes } from '~/composables/panes/usePanes'
+import { useSessionBrowser } from '~/composables/browser/useSessionBrowser'
 import type { ViewportPreset } from '~/lib/browser/types'
 import type { SessionState } from '~/lib/session/types'
 

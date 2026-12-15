@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useProviderLimits } from '~/composables/useProviderLimits'
+import { useProviderLimits } from '~/composables/settings/useProviderLimits'
 import { formatPercent, usageTone, type UsageTone } from '~/lib/limits/format'
 // Composer footer (Composer.dc.html): hint · model · effort · mode · usage ring, with the model and mode pickers.
 import { sessionEffort, type ModelScope } from '~/lib/acp/modelChoices'

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useCopyText } from '~/composables/useCopyText'
-import { useSettingsAction } from '~/composables/useSettingsAction'
+import { useCopyText } from '~/composables/platform/useCopyText'
+import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 
 // Settings > Account: two-factor sign-in with an authenticator app. Turning it on shows a QR code and the key, a code confirms it,
 // and the recovery codes show once. It is asked for on the sign-in page, which also covers approving new devices.

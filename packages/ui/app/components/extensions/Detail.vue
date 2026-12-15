@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import ExtensionsFacts from './Facts.vue'
-import { useExtensionFacts, type DetailTarget } from '~/composables/useExtensionFacts'
+import { useExtensionFacts, type DetailTarget } from '~/composables/extensions/useExtensionFacts'
 import { errorText } from '~/lib/error'
 // The detail of an item: what it holds, what it may do, where it comes from, its version and approval, with what can be done about it.
 import { isDesktop, revealInFolder } from '~~/modules/platform/desktop'
@@ -11,7 +11,7 @@ import { useConnectionStore } from '~/stores/connection.store'
 import { capabilityLabel, runsPrograms, statusLabel, type PluginContentsVM } from '~/lib/plugins/types'
 import { contentsFromProto } from '~/lib/plugins/connect'
 
-export type { DetailTarget } from '~/composables/useExtensionFacts'
+export type { DetailTarget } from '~/composables/extensions/useExtensionFacts'
 
 const props = defineProps<{ target: DetailTarget, cwd: string, canManageOrg: boolean }>()
 const emit = defineEmits<{ 'close': [], 'changed': [], 'open-plugin': [string], 'add-connector': [ConnectorOption], 'target': [DetailTarget] }>()

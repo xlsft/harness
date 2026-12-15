@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useRemoteFolders } from '~/composables/useRemoteFolders'
+import { useRemoteFolders } from '~/composables/hosts/useRemoteFolders'
 import { errorText } from '~/lib/error'
 
 // Settings > Remote: whether this machine takes sessions started elsewhere (device-local, never synced), the chat

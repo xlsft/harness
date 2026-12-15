@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { useSettingsAction } from '~/composables/useSettingsAction'
+import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 
 it('clears the local failure only when the next action succeeds', async () => {
   const { run, error } = useSettingsAction()

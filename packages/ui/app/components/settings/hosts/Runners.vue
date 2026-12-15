@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { useActionConfirmation } from '~/composables/useActionConfirmation'
-import { useSettingsAction } from '~/composables/useSettingsAction'
-import { useCopyText } from '~/composables/useCopyText'
+import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
+import { useSettingsAction } from '~/composables/settings/useSettingsAction'
+import { useCopyText } from '~/composables/platform/useCopyText'
 // Settings > Hosts > Cloud runners (docs/design/cloud-sessions.md): runner nodes that start a container per session. Admins
 // add them and set their image, runtime, limits and timeouts; everyone sees the runners there for them and their own cloud
 // sessions. Every rule is the server's; this screen only edits and shows.

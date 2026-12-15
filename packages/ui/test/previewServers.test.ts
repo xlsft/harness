@@ -2,7 +2,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, reactive, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { usePreviewServers } from '~/composables/usePreviewServers'
+import { usePreviewServers } from '~/composables/browser/usePreviewServers'
 import type { BrowserApi, PreviewServerVM } from '~/lib/browser/types'
 
 const browser = vi.hoisted(() => ({

@@ -7,8 +7,8 @@ import { createSessionState } from '~/lib/session/reducer'
 import { tt } from '~~/modules/locales/runtime'
 
 const url = 'https://example.org/private'
-vi.mock('~/composables/usePanes', () => ({ usePanes: () => ({ closePane: vi.fn() }) }))
-vi.mock('~/composables/useSessionBrowser', () => ({
+vi.mock('~/composables/panes/usePanes', () => ({ usePanes: () => ({ closePane: vi.fn() }) }))
+vi.mock('~/composables/browser/useSessionBrowser', () => ({
   useSessionBrowser: () => ({ view: {}, navigation: {}, tab: ref({ url }) })
 }))
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Subagent (Agent.dc.html): running with its recent tool calls, or done with its report.
-import { usePanes } from '~/composables/usePanes'
+import { usePanes } from '~/composables/panes/usePanes'
 import type { ToolItem } from '~/lib/session/types'
 
 const props = defineProps<{ tool: ToolItem, sessionId: string }>()

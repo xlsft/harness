@@ -1,15 +1,15 @@
 // @vitest-environment happy-dom
 import { computed, effectScope, ref } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { useFileActions } from '~/composables/useFileActions'
+import { useFileActions } from '~/composables/files/useFileActions'
 import type { GitStatus } from '~/lib/files/types'
 
 const openTerminal = vi.fn()
 const copyText = vi.fn()
 const show = vi.fn()
 const attach = ref<string[]>([])
-vi.mock('~/composables/useTerminalRequests', () => ({ useTerminalRequests: () => ({ openTerminal }) }))
-vi.mock('~/composables/useCopyText', () => ({ useCopyText: () => copyText }))
+vi.mock('~/composables/terminal/useTerminalRequests', () => ({ useTerminalRequests: () => ({ openTerminal }) }))
+vi.mock('~/composables/platform/useCopyText', () => ({ useCopyText: () => copyText }))
 vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: () => false, revealInFolder: vi.fn(), openWithDefaultApp: vi.fn() }))
 
 function createActions() {

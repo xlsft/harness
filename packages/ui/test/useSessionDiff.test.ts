@@ -2,7 +2,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref, shallowRef } from 'vue'
-import { useSessionDiff } from '~/composables/useSessionDiff'
+import { useSessionDiff } from '~/composables/review/useSessionDiff'
 import { createSessionState } from '~/lib/session/reducer'
 
 const files = vi.hoisted(() => ({ diff: vi.fn(), fileDiff: vi.fn() }))

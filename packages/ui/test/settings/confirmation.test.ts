@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { expect, it } from 'vitest'
-import { useActionConfirmation } from '~/composables/useActionConfirmation'
+import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
 
 it('confirms exactly one activation of the current target', () => {
   const { confirming, confirmAction } = useActionConfirmation()

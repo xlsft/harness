@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { useCopyText } from '~/composables/useCopyText'
+import { useCopyText } from '~/composables/platform/useCopyText'
 import type { PanelControls } from '~~/modules/ui/types'
-import { useTerminalTabs } from '~/composables/useTerminalTabs'
+import { useTerminalTabs } from '~/composables/terminal/useTerminalTabs'
 import type { SessionState } from '~/lib/session/types'
 import type { CursorStyle } from '~/lib/terminal/screen'
 

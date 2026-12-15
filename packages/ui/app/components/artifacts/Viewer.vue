@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useCopyText } from '~/composables/useCopyText'
+import { useCopyText } from '~/composables/platform/useCopyText'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useLibraryStore } from '~/stores/library.store'
 // One artifact: its title, versions, sharing, and the file itself. A page runs in a frame sandboxed with scripts only, so

@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { effectScope, reactive } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
-import { useSessionDestinations } from '~/composables/useSessionDestinations'
+import { useSessionDestinations } from '~/composables/session/useSessionDestinations'
 
 const connection = reactive({ version: 1 })
 const environment = { folderInfo: vi.fn(), listRecentFolders: vi.fn(), webUrl: vi.fn() }

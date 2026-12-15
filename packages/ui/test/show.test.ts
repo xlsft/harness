@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { takeShowRequest } from '~/composables/useShow'
+import { takeShowRequest } from '~/composables/panes/useShow'
 import { createSessionState, reduceAll } from '~/lib/session/reducer'
 import { EventBuilder } from '~~/modules/rpc/runtime/events'
 import { showLabel, showPane, showPaneTitle, showTargetOf, terminalTargetOf } from '~/utils/show'

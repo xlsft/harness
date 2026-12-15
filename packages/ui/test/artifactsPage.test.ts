@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import UiEmpty from '~~/modules/ui/components/feedback/empty/Empty.vue'
 import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
 import ArtifactsPage from '~/components/artifacts/Page.vue'
-import { useArtifactOpen } from '~/composables/useArtifactOpen'
+import { useArtifactOpen } from '~/composables/navigation/useArtifactOpen'
 import { ArtifactKind, ArtifactVisibility } from '~/lib/library/types'
 import { tt } from '~~/modules/locales/runtime'
 

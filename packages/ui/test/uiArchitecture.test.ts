@@ -30,3 +30,15 @@ it('groups each primitive and its Storybook examples by role and component', () 
     expect(story?.component, path).toBe(component)
   }
 })
+
+it('keeps composables in the domain directories scanned by Nuxt', () => {
+  const sources = Object.keys(import.meta.glob('../app/composables/**/*.ts'))
+  const subjects = new Map<string, string>()
+  expect(sources.length).toBeGreaterThan(0)
+  for (const path of sources) {
+    expect(path).toMatch(/^\.\.\/app\/composables\/[a-z-]+\/use[A-Z]\w*\.ts$/)
+    const subject = basename(path, '.ts')
+    expect(subjects.get(subject), path).toBeUndefined()
+    subjects.set(subject, path)
+  }
+})

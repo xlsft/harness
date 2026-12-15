@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { PanelControls } from '~~/modules/ui/types'
-import { useFileActions } from '~/composables/useFileActions'
-import { useFileNavigation } from '~/composables/useFileNavigation'
-import { useFileWorkspace } from '~/composables/useFileWorkspace'
-import { useWorkingFolder } from '~/composables/useWorkingFolder'
+import { useFileActions } from '~/composables/files/useFileActions'
+import { useFileNavigation } from '~/composables/files/useFileNavigation'
+import { useFileWorkspace } from '~/composables/files/useFileWorkspace'
+import { useWorkingFolder } from '~/composables/session/useWorkingFolder'
 import { Virtualizer } from 'virtua/vue'
 import type { SessionState } from '~/lib/session/types'
 import { baseName, relativePath } from '~/lib/files/tree'

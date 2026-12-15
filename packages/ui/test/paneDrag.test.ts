@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { effectScope, ref } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { usePaneDrag } from '~/composables/usePaneDrag'
+import { usePaneDrag } from '~/composables/panes/usePaneDrag'
 
 function createHost(sessionId = ref('one')) {
   const scope = effectScope()

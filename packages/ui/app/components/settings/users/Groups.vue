@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useActionConfirmation } from '~/composables/useActionConfirmation'
-import { useSettingsAction } from '~/composables/useSettingsAction'
+import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
+import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 
 // Settings > Users, under the list: groups and the quotas per group and per role, and the budget of one session. Local groups
 // are edited here; those from SCIM, an identity provider or LDAP follow their source, but can carry a quota all the same.

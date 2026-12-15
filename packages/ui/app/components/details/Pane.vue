@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { errorText } from '~/lib/error'
-import { useCopyText } from '~/composables/useCopyText'
-import { useWorkingFolder } from '~/composables/useWorkingFolder'
-import { useSessionDestinations } from '~/composables/useSessionDestinations'
+import { useCopyText } from '~/composables/platform/useCopyText'
+import { useWorkingFolder } from '~/composables/session/useWorkingFolder'
+import { useSessionDestinations } from '~/composables/session/useSessionDestinations'
 // Session details (the right panel of Main.dc.html): environment, context, outputs, changes,
 // agents and background tasks of the current session.
 import type { SessionState, ToolItem } from '~/lib/session/types'

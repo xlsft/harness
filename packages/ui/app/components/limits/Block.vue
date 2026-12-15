@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useProviderLimits } from '~/composables/useProviderLimits'
+import { useProviderLimits } from '~/composables/settings/useProviderLimits'
 // What the session's provider has left: its balance (credit read from the provider, or an estimate), this month's spend
 // against a budget, and its plan's usage windows (5h, weekly) — or, for a session an ACP agent runs, the
 // subscription limits the agent reports. The server leaves out what the user may not see; an ACP agent's limits

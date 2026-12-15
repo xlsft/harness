@@ -2,8 +2,8 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, ref } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { useFileWorkspace } from '~/composables/useFileWorkspace'
-import { useWorkingFolder } from '~/composables/useWorkingFolder'
+import { useFileWorkspace } from '~/composables/files/useFileWorkspace'
+import { useWorkingFolder } from '~/composables/session/useWorkingFolder'
 import type { FileRoot } from '~/lib/files/types'
 import { createSessionState } from '~/lib/session/reducer'
 

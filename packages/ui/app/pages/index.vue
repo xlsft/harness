@@ -2,8 +2,8 @@
 // Session view (Main.dc.html and the Main* screens): sidebar · header + transcript + composer · right panes (several can be open side by side).
 import { SplitterGroup, SplitterPanel } from 'reka-ui'
 import { layoutWidth } from '~/lib/panes/layout'
-import { usePaneWorkspace } from '~/composables/usePaneLayout'
-import { usePaneViewport } from '~/composables/usePaneViewport'
+import { usePaneWorkspace } from '~/composables/panes/usePaneLayout'
+import { usePaneViewport } from '~/composables/panes/usePaneViewport'
 
 const store = useSessionStore()
 const route = useRoute()

@@ -1,7 +1,7 @@
 import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { absolutePath, showTargetFile, type FilterHit, type TreeRow } from '~/lib/files/tree'
 import type { useFileWorkspace } from './useFileWorkspace'
-import type { useShow } from './useShow'
+import type { useShow } from '~/composables/panes/useShow'
 
 type Workspace = Pick<ReturnType<typeof useFileWorkspace>, 'sid' | 'remote' | 'roots' | 'vs' | 'query' | 'openFile' | 'expand' | 'reveal'>
 

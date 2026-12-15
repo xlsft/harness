@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useCopyText } from '~/composables/useCopyText'
+import { useCopyText } from '~/composables/platform/useCopyText'
 // Settings > About: the wordmark, the slogan, versions of this app, the client and the server it is
 // signed in to, whether newer ones exist, links, author and license.
 import { isDesktop, openExternal, openWithDefaultApp } from '~~/modules/platform/desktop'

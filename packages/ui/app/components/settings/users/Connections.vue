@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onScopeDispose, ref, watch } from 'vue'
-import { useActionConfirmation } from '~/composables/useActionConfirmation'
-import { useSettingsAction } from '~/composables/useSettingsAction'
+import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
+import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import type { UserProviderView, UserSessions } from '~/lib/users/types'
 import { formatAge } from '~/utils/format'
 

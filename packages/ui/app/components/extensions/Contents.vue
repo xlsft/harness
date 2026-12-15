@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import ExtensionsFacts from './Facts.vue'
-import type { ExtensionFact } from '~/composables/useExtensionFacts'
+import type { ExtensionFact } from '~/composables/extensions/useExtensionFacts'
 import { capabilityLabel, type PluginContentsVM } from '~/lib/plugins/types'
 
 const props = defineProps<{ contents: PluginContentsVM }>()

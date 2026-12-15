@@ -7,7 +7,7 @@ import AgentsPane from '~/components/agents/Pane.vue'
 import { createSessionState } from '~/lib/session/reducer'
 import UiEmpty from '~~/modules/ui/components/feedback/empty/Empty.vue'
 
-vi.mock('~/composables/usePanes', () => ({ usePanes: () => ({ openPane: vi.fn() }) }))
+vi.mock('~/composables/panes/usePanes', () => ({ usePanes: () => ({ openPane: vi.fn() }) }))
 
 const store = { stopSubagent: vi.fn(), stopTask: vi.fn(), stopWorkflow: vi.fn() }
 const global = {

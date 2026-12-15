@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useRemoteFolders } from '~/composables/useRemoteFolders'
+import { useRemoteFolders } from '~/composables/hosts/useRemoteFolders'
 import { errorText } from '~/lib/error'
 // Start on a machine (phone dispatch, docs/design/chat.md): a new session on one of the user's other machines that is
 // online and takes remote starts, in one of its recent folders, in a chosen mode. The server and that machine decide

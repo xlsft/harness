@@ -1,6 +1,6 @@
 import { effectScope, reactive } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { useWorkingFolder } from '~/composables/useWorkingFolder'
+import { useWorkingFolder } from '~/composables/session/useWorkingFolder'
 
 const environment = { changeFolder: vi.fn(), addDirectory: vi.fn() }
 const connection = reactive({ version: 1 })

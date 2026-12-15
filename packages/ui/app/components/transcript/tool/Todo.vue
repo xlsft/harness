@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Todo list (the "Plan" box of Main.dc.html): done items struck through, the active one spinning in accent, with a quiet
 // line under it while agents or background tasks run for it.
-import { usePanes } from '~/composables/usePanes'
+import { usePanes } from '~/composables/panes/usePanes'
 import { todoWork, todoWorkLabel, type TodoWork } from '~/lib/session/todoWork'
 import type { SubagentVM, TaskVM, TodoVM } from '~/lib/session/types'
 

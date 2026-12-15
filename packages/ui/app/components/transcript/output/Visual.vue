@@ -2,7 +2,7 @@
 // Visual tool card: the model's HTML in a sandboxed frame that fits its content (up to 80% of the window),
 // a bar with the title, versions (calls with the same id), replay, opening in the side pane and a menu (source, copy,
 // download). harness.send() inside the visual posts a "[from visual <id>]" message to the session.
-import { useCopyText } from '~/composables/useCopyText'
+import { useCopyText } from '~/composables/platform/useCopyText'
 import type { ToolItem } from '~/lib/session/types'
 import { saveFile } from '~/lib/download'
 import { visualDocument, type VisualMessage } from '~/lib/visual'

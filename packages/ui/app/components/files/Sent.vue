@@ -4,7 +4,7 @@ import type { PanelControls } from '~~/modules/ui/types'
 // frame sandboxed with scripts only (null origin) under the same CSP; an SVG is drawn as an image, so its scripts do not
 // run.
 import type { SessionState } from '~/lib/session/types'
-import { sentFileUrl, type SentFileBytes } from '~/composables/useSentFiles'
+import { sentFileUrl, type SentFileBytes } from '~/composables/files/useSentFiles'
 import { visualDocument } from '~/lib/visual'
 import { newUuid } from '~/stores/session.store'
 

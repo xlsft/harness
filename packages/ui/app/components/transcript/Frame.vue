@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Transcript (Main.dc.html): bottom-anchored column (column-reverse keeps it pinned to the newest item),
 // 790px max, 15px between items. Parallel tool calls of one message collapse into a ToolGroup.
-import { useCopyText } from '~/composables/useCopyText'
+import { useCopyText } from '~/composables/platform/useCopyText'
 import type { SessionState, UserItem } from '~/lib/session/types'
 import { hasActions, pendingMessages } from '~/lib/session/delivery'
 import { chaptersOf, linkedSessionIds, SESSION_CARD_TOOLS } from '~/lib/session/links'

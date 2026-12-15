@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useSessionSimulator } from '~/composables/useSessionSimulator'
+import { useSessionSimulator } from '~/composables/simulator/useSessionSimulator'
 import type { SessionState } from '~/lib/session/types'
 import type { PanelControls, UiSelectOption } from '~~/modules/ui/types'
 

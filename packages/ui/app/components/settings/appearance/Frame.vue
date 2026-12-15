@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Settings > General > Appearance: the mode (follow the system, always light, always dark) and the theme used
 // for each kind, picked from previews; VS Code colour themes can be imported. Kept in this browser
-// (composables/useAppearance.ts).
+// (composables/settings/useAppearance.ts).
 import { CODE_SIZE_DEFAULT, DEFAULT_FONTS, DEFAULT_MATH_FONT, MATH_FONTS, MATH_FONT_LABELS, UI_SIZE_DEFAULT, isMathFont, themeById, type AppearanceMode, type ThemeKind } from '~/themes'
 import { themeFromVsCode } from '~/themes/vscode'
 

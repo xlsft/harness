@@ -1,6 +1,6 @@
 // What a screen reader hears about a session. Text streaming into a live region is unusable: every token interrupts. So a session
 // is read as moments: the agent started, it needs an answer, it finished (with what it said), something failed. Pure, so it is
-// tested without a browser; composables/useScreenReader.ts feeds it the active session and puts the result in live regions.
+// tested without a browser; composables/accessibility/useScreenReader.ts feeds it the active session and puts the result in live regions.
 import type { AssistantBlock, SessionState } from '~/lib/session/types'
 import { tt } from '~~/modules/locales/runtime'
 

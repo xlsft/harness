@@ -3,10 +3,10 @@ import { errorText } from '~/lib/error'
 import { baseName, dirName, relativePath, statusOf, type TreeRow } from '~/lib/files/tree'
 import type { RowMenuItem } from '~/lib/menu'
 import { isDesktop, openWithDefaultApp, revealInFolder } from '~~/modules/platform/desktop'
-import { useCopyText } from '~/composables/useCopyText'
-import { useTerminalRequests } from './useTerminalRequests'
+import { useCopyText } from '~/composables/platform/useCopyText'
+import { useTerminalRequests } from '~/composables/terminal/useTerminalRequests'
 import type { useFileWorkspace } from './useFileWorkspace'
-import type { useShow } from './useShow'
+import type { useShow } from '~/composables/panes/useShow'
 
 type FileAction = RowMenuItem & { sep?: boolean }
 type FileTarget = Pick<TreeRow, 'path' | 'git' | 'name'> & { dir: boolean }

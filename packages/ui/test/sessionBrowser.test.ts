@@ -2,7 +2,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, reactive, shallowRef } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useSessionBrowser } from '~/composables/useSessionBrowser'
+import { useSessionBrowser } from '~/composables/browser/useSessionBrowser'
 import { createSessionState } from '~/lib/session/reducer'
 import { MockBrowserApi } from '~/lib/browser/mock'
 import type { BrowserApi, RealChromeVM } from '~/lib/browser/types'

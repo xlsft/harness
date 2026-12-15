@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { PreviewServerVM } from '~/lib/browser/types'
-import { usePreviewServers } from '~/composables/usePreviewServers'
+import { usePreviewServers } from '~/composables/browser/usePreviewServers'
 
 const props = defineProps<{ sessionId: string }>()
 const { shown, logsOf, errorsOnly, lines, failure, stops, toggleLogs, stop } = usePreviewServers(() => props.sessionId)

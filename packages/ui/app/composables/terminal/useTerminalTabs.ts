@@ -4,9 +4,9 @@ import type { TerminalConnectionState } from '~/lib/terminal/connection'
 import type { TerminalInfo } from '~/lib/terminal/types'
 import { errorText } from '~/lib/error'
 import { useTerminalStore } from '~/stores/terminal.store'
-import { usePanes } from './usePanes'
+import { usePanes } from '~/composables/panes/usePanes'
 import { useTerminalRequests } from './useTerminalRequests'
-import { useShow } from './useShow'
+import { useShow } from '~/composables/panes/useShow'
 
 interface TerminalTab {
   info: TerminalInfo

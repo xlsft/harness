@@ -2,7 +2,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { useTerminalTabs } from '~/composables/useTerminalTabs'
+import { useTerminalTabs } from '~/composables/terminal/useTerminalTabs'
 import type { TerminalInfo, TerminalTicket } from '~/lib/terminal/types'
 import type { ShowTarget } from '~/lib/session/types'
 
@@ -18,9 +18,9 @@ const store = {
 }
 
 vi.mock('~/stores/terminal.store', () => ({ useTerminalStore: () => store }))
-vi.mock('~/composables/useShow', () => ({ useShow: () => ({ target }) }))
-vi.mock('~/composables/useTerminalRequests', () => ({ useTerminalRequests: () => ({ request }) }))
-vi.mock('~/composables/usePanes', () => ({ usePanes: () => ({ closePane }) }))
+vi.mock('~/composables/panes/useShow', () => ({ useShow: () => ({ target }) }))
+vi.mock('~/composables/terminal/useTerminalRequests', () => ({ useTerminalRequests: () => ({ request }) }))
+vi.mock('~/composables/panes/usePanes', () => ({ usePanes: () => ({ closePane }) }))
 
 function terminal(id: string, sessionId = 'a'): TerminalInfo {
   return { id, sessionId, title: id, cwd: '/work/' + id, running: true, shell: 'sh', pid: 1, createdAt: '', cols: 80, rows: 24 }

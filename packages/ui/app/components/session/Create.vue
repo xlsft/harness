@@ -16,7 +16,7 @@ import { errorText } from '~/lib/error'
 // The text box is the session's (ComposerBox), less what needs a session: no shell or memory, the commands known
 // without one (none for an agent: it advertises them once started), and @ lists the folders of the chosen folder, for
 // ListDirectory shows folders and SuggestFiles needs a session; with no folder chosen @ offers the folder picker.
-import { useSessionFolder } from '~/composables/useSessionFolder'
+import { useSessionFolder } from '~/composables/session/useSessionFolder'
 import type { EffortName, PermissionModeName } from '~/lib/session/types'
 import { SessionFeature } from '~/gen/harness/agent/v1/acp_pb'
 import { fitAcpChoice, newSessionAgentEffort, newSessionChoice, type ModelScope } from '~/lib/acp/modelChoices'

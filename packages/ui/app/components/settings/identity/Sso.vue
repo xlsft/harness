@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { useActionConfirmation } from '~/composables/useActionConfirmation'
-import { useCopyText } from '~/composables/useCopyText'
-import { useSettingsAction } from '~/composables/useSettingsAction'
+import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
+import { useCopyText } from '~/composables/platform/useCopyText'
+import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 
 // Settings > SSO: OIDC and SAML identity providers, next to LDAP. Enabled ones become buttons on the sign-in page, the page the
 // desktop app and the CLI open to connect, so no client needs anything else. A Test runs on the form before it is saved, and a

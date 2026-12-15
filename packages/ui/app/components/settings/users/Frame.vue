@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { useActionConfirmation } from '~/composables/useActionConfirmation'
-import { useUserDirectory } from '~/composables/useUserDirectory'
-import { useCopyText } from '~/composables/useCopyText'
-import { useSettingsAction } from '~/composables/useSettingsAction'
+import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
+import { useUserDirectory } from '~/composables/users/useUserDirectory'
+import { useCopyText } from '~/composables/platform/useCopyText'
+import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 
 // Settings > Users (admins): the server's accounts. Search, add a user (password, generated once, or a
 // directory user), and per user: role, reset password, disable / enable, delete, their devices and web

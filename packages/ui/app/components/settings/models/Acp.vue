@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useCopyText } from '~/composables/useCopyText'
+import { useCopyText } from '~/composables/platform/useCopyText'
 import { errorText } from '~/lib/error'
 
 // Settings > Models, "Agents": external agent CLIs from the ACP registry (Claude Code, Codex, Gemini CLI, goose,
