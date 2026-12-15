@@ -76,3 +76,5 @@ Inside a transcript, selection lets [usePanes](../../../../../packages/ui/app/co
 ## New session draft
 
 [useSessionDraft](../../../../../packages/ui/app/composables/session/useSessionDraft.ts) combines folder, prompt, options, checkout and launch state. Local creation reads attachments, remembers accepted choices and schedules issue linking. Hosted work receives checkout, model and text directly. Create owns menus and the remote dialog. [Draft tests](../../../../../packages/ui/test/sessionDraft.test.ts) cover both destinations and retries.
+
+A submission aborted during attachment reads cannot create a session. Local navigation can unmount the form. The first message and failed-send recovery remain tied to the connection that opened the session, even when another server reuses its ID.

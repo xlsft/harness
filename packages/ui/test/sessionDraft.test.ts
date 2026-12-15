@@ -98,3 +98,20 @@ it('passes the chosen checkout and model to the host without creating a local se
   expect(create).not.toHaveBeenCalled()
   expect(send).not.toHaveBeenCalled()
 })
+
+it('abandons local creation when the connection changes while reading a file', async () => {
+  const { open, session, create, send } = setup()
+  const draft = open()
+  await flushPromises()
+  const read = Promise.withResolvers<ArrayBuffer>()
+  const file = new File(['note'], 'note.txt')
+  vi.spyOn(file, 'arrayBuffer').mockReturnValueOnce(read.promise)
+  draft.prompt.files.value = [composerFile(file)]
+  const pending = draft.start()
+  session.transport = markRaw(new MockTransport({ tick: 0 }))
+  read.resolve(new ArrayBuffer(4))
+  await pending
+  expect(create).not.toHaveBeenCalled()
+  expect(send).not.toHaveBeenCalled()
+  expect(draft.prompt.files.value).toHaveLength(1)
+})

@@ -78,9 +78,10 @@ export function useSessionDraft(closeMenu: () => void) {
     }
   }
 
-  async function startLocal(message: string) {
+  async function startLocal(message: string, signal: AbortSignal) {
     // Read files before creating a session so an unreadable file leaves no empty session behind.
     const attachments = await readAttachments(files.value)
+    if (signal.aborted) return
     const pullRequest = fromPr.value.trim()
     const branch = pullRequest ? { baseRef: '', fromPr: pullRequest } : { baseRef: baseRef.value, branch: issue.value?.branch }
     const id = await store.createSession({
@@ -100,9 +101,9 @@ export function useSessionDraft(closeMenu: () => void) {
   function start() {
     const message = text.value.trim()
     if (!message && !files.value.length) return
-    return launch.submit(() => {
+    return launch.submit((signal) => {
       folder.cancelPicker()
-      if (!destination.host.value) return startLocal(message)
+      if (!destination.host.value) return startLocal(message, signal)
       return launch.startHosted({
         ...destination.draft.value,
         prompt: message,

@@ -41,6 +41,7 @@ function setup() {
 
 it('opens a local session before sending and hands rejected text to its composer', async () => {
   const { launch } = setup()
+  replace.mockImplementationOnce(() => scope.stop())
   session.send.mockRejectedValueOnce(new Error('offline'))
   await launch.sendFirst('new', 'hello', [])
   expect(replace).toHaveBeenCalledWith({ query: { session: 'new', panes: 'files' } })
@@ -158,4 +159,30 @@ it('keeps the checkout draft when switching hosts and uses a branch for cloud-on
   hosts.list.mockRejectedValueOnce(new Error('Unavailable'))
   await load()
   expect(choices.value).toEqual([])
+})
+
+it('does not deliver a local prompt through the replacement connection after navigation', async () => {
+  const { launch } = setup()
+  const route = Promise.withResolvers<undefined>()
+  replace.mockReturnValueOnce(route.promise)
+  const sending = launch.sendFirst('same-id', 'private prompt', [])
+  connection.version++
+  route.resolve(undefined)
+  await sending
+  expect(session.send).not.toHaveBeenCalled()
+  expect(session.drafts).toEqual({})
+})
+
+it('keeps a replacement draft when an old first send fails', async () => {
+  const { launch } = setup()
+  const request = Promise.withResolvers<never>()
+  session.send.mockReturnValueOnce(request.promise)
+  const sending = launch.sendFirst('same-id', 'private prompt', [])
+  await vi.waitFor(() => expect(session.send).toHaveBeenCalledOnce())
+  connection.version++
+  session.drafts['same-id'] = 'new server'
+  request.reject(new Error('Disconnected'))
+  await sending
+  expect(session.drafts).toEqual({ 'same-id': 'new server' })
+  expect(add).not.toHaveBeenCalled()
 })

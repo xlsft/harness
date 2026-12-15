@@ -56,14 +56,14 @@ export function useSessionLaunch(text: Ref<string>) {
   }
 
   const methods = {
-    async submit(start: () => Promise<void>, usingWorktree: () => boolean) {
+    async submit(start: (signal: AbortSignal) => Promise<void>, usingWorktree: () => boolean) {
       if (busy.value) return
       const { signal } = lifetime
       busy.value = true
       error.value = ''
       worktreeFailed.value = false
       try {
-        await start()
+        await start(signal)
       } catch (cause) {
         if (signal.aborted) return
         error.value = cause instanceof Error ? cause.message : String(cause)
@@ -105,10 +105,14 @@ export function useSessionLaunch(text: Ref<string>) {
     },
 
     async sendFirst(id: string, message: string, attachments: OutgoingAttachment[]) {
+      // Navigation may unmount the form, but only its original connection owns this session ID.
+      const version = connection.version
       await openSession(id, 'local')
+      if (connection.version !== version) return
       try {
         await store.send(id, message, attachments)
       } catch (cause) {
+        if (connection.version !== version) return
         // The creation screen is gone. Return the prompt to the new session's composer.
         store.drafts[id] = message
         const reason = cause instanceof Error ? cause.message : String(cause)
