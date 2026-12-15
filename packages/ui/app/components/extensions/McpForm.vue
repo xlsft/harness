@@ -64,7 +64,6 @@ async function save() {
   }
 }
 
-const input = 'h-8 min-w-0 border border-accented bg-default px-2.5 text-[12.5px] text-strong outline-none focus:border-accent'
 const area = 'min-h-16 min-w-0 border border-accented bg-default px-2.5 py-1.5 font-mono text-[12px] text-strong outline-none focus:border-accent'
 </script>
 
@@ -74,22 +73,21 @@ const area = 'min-h-16 min-w-0 border border-accented bg-default px-2.5 py-1.5 f
     :aria-label="editing ? tt('Edit {0}', [entry?.server?.name]) : tt('Add an MCP server')"
     @submit.prevent="save"
   >
-    <p
+    <UiNotice
       v-if="error"
-      role="alert"
-      class="m-0 border border-bad px-3 py-2 text-bad"
+      variant="error"
+      appearance="outline"
     >
       {{ error }}
-    </p>
+    </UiNotice>
     <label class="flex flex-col gap-1">
       <span class="text-muted">{{ tt('Name') }}</span>
-      <input
+      <UiInput
         v-model="draft.name"
-        :class="input"
         required
         autocomplete="off"
         spellcheck="false"
-      >
+      />
     </label>
     <div class="flex flex-col gap-1">
       <span class="text-muted">{{ tt('How to reach it') }}</span>
@@ -119,13 +117,12 @@ const area = 'min-h-16 min-w-0 border border-accented bg-default px-2.5 py-1.5 f
     <template v-if="draft.transport === 'stdio'">
       <label class="flex flex-col gap-1">
         <span class="text-muted">{{ tt('Command') }}</span>
-        <input
+        <UiInput
           v-model="draft.command"
-          :class="input"
           required
           spellcheck="false"
           placeholder="npx"
-        >
+        />
       </label>
       <label class="flex flex-col gap-1">
         <span class="text-muted">{{ tt('Arguments, one per line') }}</span>
@@ -147,13 +144,12 @@ const area = 'min-h-16 min-w-0 border border-accented bg-default px-2.5 py-1.5 f
     <template v-else>
       <label class="flex flex-col gap-1">
         <span class="text-muted">{{ tt('URL') }}</span>
-        <input
+        <UiInput
           v-model="draft.url"
-          :class="input"
           required
           spellcheck="false"
           placeholder="https://example.com/mcp"
-        >
+        />
       </label>
       <label class="flex flex-col gap-1">
         <span class="text-muted">{{ tt('Headers, Name: value per line. Refer to secrets as ${secret:NAME}') }}</span>
@@ -168,11 +164,10 @@ const area = 'min-h-16 min-w-0 border border-accented bg-default px-2.5 py-1.5 f
         class="flex flex-col gap-1"
       >
         <span class="text-muted">{{ tt('Headers helper: a command on this device that prints a JSON object of headers') }}</span>
-        <input
+        <UiInput
           v-model="draft.headersHelper"
-          :class="input"
           spellcheck="false"
-        >
+        />
       </label>
     </template>
 
@@ -210,71 +205,63 @@ const area = 'min-h-16 min-w-0 border border-accented bg-default px-2.5 py-1.5 f
       {{ more ? tt('Fewer options') : tt('More options') }}
     </button>
     <template v-if="more">
-      <div class="flex items-center justify-between gap-3">
-        <span class="text-muted">{{ tt('Always load its tools instead of deferring them behind tool search') }}</span>
+      <UiSettingsRow :label="tt('Always load its tools instead of deferring them behind tool search')">
         <UiToggle
           v-model="draft.alwaysLoad"
           :label="tt('Always load its tools')"
         />
-      </div>
-      <div
+      </UiSettingsRow>
+      <UiSettingsRow
         v-if="draft.transport !== 'stdio'"
-        class="flex items-center justify-between gap-3"
+        :label="tt('Ask the user before every call, whatever the permission mode')"
       >
-        <span class="text-muted">{{ tt('Ask the user before every call, whatever the permission mode') }}</span>
         <UiToggle
           v-model="draft.requiresInteraction"
           :label="tt('Ask before every call')"
         />
-      </div>
+      </UiSettingsRow>
       <label class="flex flex-col gap-1">
         <span class="text-muted">{{ tt('Time limit of one tool call, in seconds (default 600)') }}</span>
-        <input
+        <UiInput
           v-model="draft.toolTimeout"
-          :class="input"
           inputmode="numeric"
-        >
+        />
       </label>
       <label class="flex flex-col gap-1">
         <span class="text-muted">{{ tt('Largest result given to the model, in characters (default 100000)') }}</span>
-        <input
+        <UiInput
           v-model="draft.maxOutputChars"
-          :class="input"
           inputmode="numeric"
-        >
+        />
       </label>
       <label class="flex flex-col gap-1">
         <span class="text-muted">{{ tt('Only these tools exist, names or patterns with * (empty: all)') }}</span>
-        <input
+        <UiInput
           v-model="draft.allowedTools"
-          :class="input"
           spellcheck="false"
-        >
+        />
       </label>
       <label class="flex flex-col gap-1">
         <span class="text-muted">{{ tt('These tools do not exist') }}</span>
-        <input
+        <UiInput
           v-model="draft.deniedTools"
-          :class="input"
           spellcheck="false"
-        >
+        />
       </label>
       <template v-if="draft.transport !== 'stdio' && !local">
         <label class="flex flex-col gap-1">
           <span class="text-muted">{{ tt('OAuth client id, when the provider has no dynamic registration') }}</span>
-          <input
+          <UiInput
             v-model="draft.oauthClientId"
-            :class="input"
             spellcheck="false"
-          >
+          />
         </label>
         <label class="flex flex-col gap-1">
           <span class="text-muted">{{ tt('OAuth scopes') }}</span>
-          <input
+          <UiInput
             v-model="draft.oauthScopes"
-            :class="input"
             spellcheck="false"
-          >
+          />
         </label>
       </template>
     </template>

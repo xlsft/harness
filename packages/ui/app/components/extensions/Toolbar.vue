@@ -70,21 +70,15 @@ const active = computed(() => props.filters.filter(f => props.filterValues[f.key
     </div>
 
     <div class="ml-auto flex min-w-0 items-center gap-1.5 max-md:ml-0 max-md:w-full">
-      <label class="flex h-7 w-[260px] min-w-0 items-center gap-1.5 border border-default px-2 focus-within:border-accent max-md:w-auto max-md:flex-1">
-        <UiIcon
-          name="search"
-          :size="13"
-          class="shrink-0 text-muted"
-        />
-        <input
-          v-model="query"
-          type="search"
-          :aria-label="tt('Search')"
-          :placeholder="tt('Search')"
-          spellcheck="false"
-          class="min-w-0 flex-1 border-0 bg-transparent text-[12.5px] text-strong outline-none"
-        >
-      </label>
+      <UiInput
+        v-model="query"
+        icon="search"
+        type="search"
+        :aria-label="tt('Search')"
+        :placeholder="tt('Search')"
+        spellcheck="false"
+        class="w-[260px] min-w-0 max-md:w-auto max-md:flex-1"
+      />
 
       <UPopover
         v-if="filters.length"

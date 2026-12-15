@@ -161,13 +161,13 @@ async function setRule(tool: string, value: string) {
     <div
       class="flex flex-col gap-3 border-t border-default px-3 py-3 text-[12px]"
     >
-      <p
+      <UiNotice
         v-if="failed"
-        role="alert"
-        class="m-0 text-bad"
+        variant="error"
+        appearance="plain"
       >
         {{ failed }}
-      </p>
+      </UiNotice>
       <p
         v-if="inspection?.serverName"
         class="m-0 text-muted"

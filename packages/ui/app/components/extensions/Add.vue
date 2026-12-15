@@ -22,7 +22,6 @@ const error = ref('')
 const busy = ref(false)
 
 const TITLES: Record<AddMode, string> = { skill: 'Create a skill', install: 'Install from a folder or URL', connector: 'Add a connector', marketplace: 'Add a marketplace', folder: 'Open a folder' }
-const field = 'h-8 w-full min-w-0 border border-accented bg-default px-2.5 text-[12.5px] text-strong outline-none focus:border-accent'
 const area = 'min-h-24 w-full min-w-0 border border-accented bg-default px-2.5 py-1.5 text-[12.5px] text-strong outline-none focus:border-accent'
 
 function message(e: unknown) {
@@ -86,30 +85,27 @@ const canSubmit = computed(() => {
       :aria-label="TITLES[mode]"
       @submit.prevent="submit"
     >
-      <p
+      <UiNotice
         v-if="error"
-        role="alert"
-        class="m-0 border border-l-2 border-default border-l-bad px-2.5 py-1.5 text-toned"
+        variant="error"
       >
         {{ error }}
-      </p>
+      </UiNotice>
 
       <template v-if="mode === 'skill'">
         <label class="flex flex-col gap-1">
           <span class="text-muted">{{ tt('Name') }}</span>
-          <input
+          <UiInput
             v-model="name"
-            :class="field"
             spellcheck="false"
             placeholder="tidy-imports"
-          >
+          />
         </label>
         <label class="flex flex-col gap-1">
           <span class="text-muted">{{ tt('What it\'s for, and when the agent should use it') }}</span>
-          <input
+          <UiInput
             v-model="description"
-            :class="field"
-          >
+          />
         </label>
         <label class="flex flex-col gap-1">
           <span class="text-muted">{{ tt('Instructions') }}</span>
@@ -136,12 +132,11 @@ const canSubmit = computed(() => {
       <template v-else-if="mode === 'install'">
         <label class="flex flex-col gap-1">
           <span class="text-muted">{{ tt('name@marketplace, a folder or a repository') }}</span>
-          <input
+          <UiInput
             v-model="spec"
-            :class="field"
             spellcheck="false"
             placeholder="owner/repo"
-          >
+          />
         </label>
         <p class="m-0 text-[12px] text-muted">
           {{ tt('It stays on this device. Nothing of it runs until you read what it holds and approve exactly that.') }}
@@ -151,12 +146,11 @@ const canSubmit = computed(() => {
       <template v-else-if="mode === 'marketplace'">
         <label class="flex flex-col gap-1">
           <span class="text-muted">{{ tt('owner/repo, a git URL, a URL of a marketplace.json, or a folder') }}</span>
-          <input
+          <UiInput
             v-model="source"
-            :class="field"
             spellcheck="false"
             placeholder="owner/repo"
-          >
+          />
         </label>
         <p class="m-0 text-[12px] text-muted">
           {{ tt('Adding one fetches its catalog. Nothing is installed.') }}
@@ -166,11 +160,10 @@ const canSubmit = computed(() => {
       <template v-else>
         <label class="flex flex-col gap-1">
           <span class="text-muted">{{ tt('Path on this device') }}</span>
-          <input
+          <UiInput
             v-model="path"
-            :class="field"
             spellcheck="false"
-          >
+          />
         </label>
         <div
           v-if="folders.length"
