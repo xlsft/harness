@@ -1,25 +1,7 @@
 <script setup lang="ts">
 import { errorText } from '~/lib/error'
-// New session screen (like Claude Code's): pick where the session runs, then type the first message.
-// Centre: No folder, recent folders, Choose folder…, environment, the worktree switch. Bottom: the composer with
-// chips for environment, folder (No folder / recent / Open folder… / branch), worktree, model, effort and mode.
-// The session is created on the client with the first message. Shown for ?new=1 (sidebar New session, ⌘N) and
-// on a client with no sessions. It always starts with no folder (a chat: the client gives the session a private
-// directory); ?cwd= (a sidebar group's "+") preselects a folder. Worktree and the folder's environment need a
-// folder, so they are hidden without one. Model, effort and mode are remembered; the folder is not.
-// Picking an ACP agent's model starts the session on that agent: the mode chip then lists the agent's modes, and what
-// the agent cannot do (effort, worktree) is hidden.
-// A harness:// link (useDeepLinks) can leave a draft: its prompt goes into the text box, its folder comes as ?cwd=, and a
-// notice says where they came from. Nothing is sent until the user sends it.
-// With ?fork=<id> ("Continue here" on a session of another machine) the new session starts from a copy of that
-// session's transcript, in the folder picked here.
-// The text box is the session's (ComposerBox), less what needs a session: no shell or memory, the commands known
-// without one (none for an agent: it advertises them once started), and @ lists the folders of the chosen folder, for
-// ListDirectory shows folders and SuggestFiles needs a session; with no folder chosen @ offers the folder picker.
 import { useSessionFolder } from '~/composables/session/useSessionFolder'
-import type { EffortName, PermissionModeName } from '~/lib/session/types'
-import { SessionFeature } from '~/gen/harness/agent/v1/acp_pb'
-import { fitAcpChoice, newSessionAgentEffort, newSessionChoice, type ModelScope } from '~/lib/acp/modelChoices'
+import { useSessionOptions } from '~/composables/session/useSessionOptions'
 import { readAttachments } from '~/lib/session/attachments'
 import type { ComposerFile } from '~/utils/composer'
 import { isDesktop } from '~~/modules/platform/desktop'
@@ -34,21 +16,11 @@ const collapsed = useState('sidebar-collapsed', () => false)
 const route = useRoute()
 const router = useRouter()
 
-const PREFS = 'harness-new-session'
-
 const folder = useSessionFolder(newSessionFolder(route.query) || (ideHost()?.folder ?? ''), browse)
 const { cwd, folders, branches, current, baseRef, fromPr, suggest, browsing } = folder
-const worktree = ref<boolean>(false)
-const model = ref('')
-// The engine of the chosen model when it is an ACP agent's ("acp:<id>"), and that agent's mode and effort to start on.
-const engine = ref('')
-const acpMode = ref('')
-const acpEffort = ref('')
-const effort = ref<EffortName>('medium')
-// The level last chosen by hand on any model: what a model without its own or a recommended level starts on. A level
-// that only followed a model's recommendation does not get here.
-const generalEffort = ref<EffortName>('medium')
-const mode = ref<PermissionModeName>('auto')
+const forkOf = computed(() => typeof route.query.fork === 'string' ? store.sessions[route.query.fork] : undefined)
+const options = useSessionOptions(() => !!forkOf.value)
+const { model, engine, mode, worktree, acpMode, serverEffort, noWorktree, controls } = options
 const text = ref('')
 // "Add to the agent" from an editor, before a session exists: the mention goes in this draft.
 const attach = useState<string[]>('composer-attach', () => [])
@@ -125,8 +97,6 @@ function pickHost(id: string) {
   if (id === CLOUD_HOST && landing.value === 'none') landing.value = 'branch'
 }
 
-const forkOf = computed(() => typeof route.query.fork === 'string' ? store.sessions[route.query.fork] : undefined)
-
 const environmentMenu = computed(() => ({
   agentHosts: hosts.value,
   current: host.value,
@@ -156,41 +126,11 @@ watch(() => [route.query.issue, issues.connection] as const, ([id, connection]) 
   if (connection && typeof id === 'string' && issueSession.value?.id !== id) void prepareIssueSession(id, connection)
 }, { immediate: true })
 
-function readJSON<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key)
-    return raw ? JSON.parse(raw) as T : fallback
-  } catch {
-    return fallback
-  }
-}
-function writeJSON(key: string, v: unknown) {
-  try {
-    localStorage.setItem(key, JSON.stringify(v))
-  } catch {
-    // Not remembered; harmless.
-  }
-}
-
 onMounted(async () => {
-  const prefs = readJSON<{ worktree?: boolean, model?: string, engine?: string, acpMode?: string, acpEffort?: string, effort?: EffortName, mode?: PermissionModeName }>(PREFS, {})
-  worktree.value = prefs.worktree ?? false
-  model.value = prefs.model ?? ''
-  engine.value = prefs.engine ?? ''
-  acpMode.value = prefs.acpMode ?? ''
-  acpEffort.value = prefs.acpEffort ?? ''
-  fitChoice()
-  generalEffort.value = prefs.effort ?? 'medium'
-  fitStartEffort()
-  mode.value = fitMode(prefs.mode ?? 'auto', store.disabledModes)
+  options.restore()
   await Promise.all([folder.load(), loadHosts()])
   box.value?.focusEnd()
   takeLinkDraft()
-})
-
-// The server's policy can disable the chosen mode while this screen is open.
-watch(() => store.disabledModes, (disabled) => {
-  mode.value = fitMode(mode.value, disabled)
 })
 
 // "+" next to a sidebar group, or the top New session (no cwd: back to no folder), while this screen is open.
@@ -218,68 +158,6 @@ function choose(path: string) {
 // What the client finds for the chosen folder. An agent's own commands are known once its session runs.
 const commands = useSlashMenu(() => engine.value ? null : { cwd: cwd.value }, () => text.value)
 
-// The chosen agent; a session continuing another machine's transcript cannot run on one.
-const agent = computed(() => engine.value ? store.acpAgents.find(a => a.engine === engine.value) : undefined)
-const scope = computed<ModelScope>(() => ({ kind: forkOf.value ? 'server' : 'new' }))
-const noWorktree = computed(() => !!agent.value?.unsupportedFeatures.includes(SessionFeature.WORKTREE))
-
-// A remembered agent may be gone, signed out or without that model: back to what still can run. Not before the agents
-// are known.
-function fitChoice() {
-  if (forkOf.value && engine.value) {
-    engine.value = ''
-    model.value = ''
-  }
-  if (!store.acpLoaded || !engine.value) return
-  const fit = fitAcpChoice({ engine: engine.value, model: model.value }, store.acpAgents)
-  engine.value = fit.engine
-  model.value = fit.model
-}
-watch(() => [store.acpLoaded, store.acpAgents, forkOf.value], fitChoice)
-watch(agent, (a) => {
-  if (a && !a.modes.some(m => m.id === acpMode.value)) acpMode.value = ''
-  if (a && !a.efforts.some(e => e.id === acpEffort.value)) acpEffort.value = ''
-})
-const acpModes = computed(() => agent.value ? { modes: agent.value.modes, current: acpMode.value || agent.value.currentModeId } : undefined)
-
-function pickModel(id: string, from: string) {
-  model.value = id
-  engine.value = from
-  acpMode.value = ''
-  acpEffort.value = ''
-}
-
-const modelLabel = computed(() => {
-  if (engine.value) return agent.value?.models.find(m => m.id === model.value)?.name || model.value || agent.value?.name || 'Agent'
-  const m = store.models.find(x => x.id === model.value) ?? (model.value ? undefined : store.models[0])
-  return m?.displayName || model.value || m?.id || 'default model'
-})
-const modelId = computed(() => model.value || store.models[0]?.id || '')
-const serverModel = computed(() => store.models.find(m => m.id === modelId.value))
-const efforts = computed(() => engine.value ? [] : modelEfforts(serverModel.value))
-const recommended = computed(() => engine.value ? undefined : serverModel.value?.defaultEffort)
-// The effort chip: the agent's own levels on an agent, from the cached catalog.
-const effortChoice = computed(() => engine.value
-  ? newSessionAgentEffort(agent.value, acpEffort.value)
-  : { levels: harnessEffortLevels(efforts.value), current: efforts.value.length ? effort.value : undefined, recommended: recommended.value })
-function pickEffort(level: string) {
-  if (engine.value) {
-    acpEffort.value = level
-    return
-  }
-  effort.value = generalEffort.value = level as EffortName
-  // The user's own for this model from now on; a level nobody picked stays unremembered, so it follows the recommendation.
-  const prefs = readJSON<{ effortByModel?: Record<string, EffortName> }>(PREFS, {})
-  writeJSON(PREFS, { ...prefs, effortByModel: { ...prefs.effortByModel, [modelId.value]: level as EffortName } })
-}
-// Each model starts at its own remembered effort (here or in Settings → Models), else its recommended one, else the last
-// chosen or the nearest level it offers.
-function fitStartEffort() {
-  const own = readJSON<{ effortByModel?: Record<string, EffortName> }>(PREFS, {}).effortByModel?.[modelId.value]
-  effort.value = startEffort({ own, recommended: recommended.value, fallback: generalEffort.value, levels: efforts.value }) ?? effort.value
-}
-watch([model, efforts, recommended], fitStartEffort)
-
 // Queues the session on the host and follows the work until the session exists, then opens it like any session of another
 // machine. It may wait for a while: the host may be offline or full, and this screen says so.
 async function startOnHost(msg: string) {
@@ -291,7 +169,7 @@ async function startOnHost(msg: string) {
     baseRef: hostBase.value.trim(),
     prompt: msg,
     model: model.value,
-    effort: efforts.value.length ? effort.value : undefined,
+    effort: serverEffort.value,
     permissionMode: mode.value,
     landing: landing.value,
     freshClone: freshClone.value,
@@ -352,22 +230,17 @@ async function start() {
     }
     // Before the session exists: a file that cannot be sent leaves no empty session behind.
     const attachments = await readAttachments(files.value)
+    const pullRequest = fromPr.value.trim()
+    const branch = pullRequest
+      ? { baseRef: '', fromPr: pullRequest }
+      : { baseRef: baseRef.value, branch: issueSession.value?.branch }
     const id = await store.createSession({
       cwd: cwd.value,
       model: model.value,
       forkOf: forkOf.value?.meta.id,
-      ...newSessionChoice({
-        engine: engine.value,
-        agent: agent.value,
-        acpMode: acpMode.value,
-        acpEffort: acpEffort.value,
-        effort: efforts.value.length ? effort.value : undefined,
-        mode: mode.value,
-        worktree: cwd.value && worktree.value ? (fromPr.value.trim() ? { baseRef: '', fromPr: fromPr.value.trim() } : { baseRef: baseRef.value, branch: issueSession.value?.branch }) : undefined
-      })
+      ...options.resolveChoice(cwd.value && worktree.value ? branch : undefined)
     })
-    const { cwd: _old, ...prefs } = readJSON<Record<string, unknown>>(PREFS, {})
-    writeJSON(PREFS, { ...prefs, model: model.value, engine: engine.value, acpMode: acpMode.value, acpEffort: acpEffort.value, effort: generalEffort.value, mode: mode.value, ...(cwd.value && !noWorktree.value && { worktree: worktree.value }) })
+    options.remember(!!cwd.value)
     folder.remember(cwd.value)
     if (issueSession.value && issues.connection) void issues.linkSession(issueSession.value.id, id, cwd.value && worktree.value ? issueSession.value.branch : '').catch(() => {})
     text.value = ''
@@ -729,17 +602,9 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
               <span class="flex-1" />
 
               <ComposerSessionControls
-                :model="engine ? model : model || store.models[0]?.id || ''"
-                :model-engine="engine"
-                :label="modelLabel"
-                :scope="scope"
-                :efforts="effortChoice.levels"
-                :effort="effortChoice.current"
-                :recommended="effortChoice.recommended"
-                :mode="mode"
-                :acp-modes="acpModes"
-                @update:model="pickModel"
-                @update:effort="pickEffort"
+                v-bind="controls"
+                @update:model="options.pickModel"
+                @update:effort="options.pickEffort"
                 @update:mode="mode = $event"
                 @update:acp-mode="acpMode = $event"
               />

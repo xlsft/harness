@@ -1,7 +1,7 @@
-// What new sessions start with (Settings > General, the Models page's per-model effort, the new-session
-// screen's remembered chips), kept in this browser under one key and shared by every caller.
 import type { EffortName, PermissionModeName } from '~/lib/session/types'
+import { modelEfforts, startEffort } from '~/utils/composer'
 
+/** Browser defaults shared by settings and the new-session screen. */
 export interface SessionDefaults {
   cwd?: string
   worktree?: boolean
@@ -16,36 +16,57 @@ export interface SessionDefaults {
   effortByModel?: Record<string, EffortName>
 }
 
-const KEY = 'harness-new-session'
+const SESSION_DEFAULTS_KEY = 'harness-new-session'
 
+/** @returns Shared preferences and operations for settings and completed session drafts. */
 export function useSessionDefaults() {
-  // Re-read on every use: the new-session screen also writes this key when it starts a session.
   const prefs = useState<SessionDefaults>('session-defaults', () => ({}))
-  if (import.meta.client) {
+
+  // A draft can stay open while another window updates its model preferences.
+  function read(): SessionDefaults {
+    if (typeof window === 'undefined') return prefs.value
     try {
-      prefs.value = JSON.parse(localStorage.getItem(KEY) ?? '{}') as SessionDefaults
+      return JSON.parse(localStorage.getItem(SESSION_DEFAULTS_KEY) ?? '{}') ?? {}
     } catch {
-      // Defaults.
+      // Continue with the current window's defaults when storage is unavailable.
+      return prefs.value
     }
   }
 
-  function save<K extends keyof SessionDefaults>(key: K, value: SessionDefaults[K]) {
-    // A default chosen in Settings is a server's model: it replaces a remembered agent's.
-    prefs.value = { ...prefs.value, ...(key === 'model' && { engine: '' }), [key]: value }
+  function write(next: SessionDefaults) {
+    prefs.value = next
     try {
-      localStorage.setItem(KEY, JSON.stringify(prefs.value))
+      localStorage.setItem(SESSION_DEFAULTS_KEY, JSON.stringify(next))
     } catch {
-      // Not remembered.
+      // Changes still apply to this window when persistence is disabled.
     }
   }
 
-  // A model's default effort, in the new-session screen's order: its own, else the recommended one, else the general one.
-  function effortOf(m: { id: string, efforts?: EffortName[], defaultEffort?: EffortName }) {
-    return startEffort({ own: prefs.value.effortByModel?.[m.id], recommended: m.defaultEffort, fallback: prefs.value.effort, levels: modelEfforts(m) })
-  }
-  function setEffort(id: string, e: EffortName) {
-    save('effortByModel', { ...prefs.value.effortByModel, [id]: e })
+  const methods = {
+    read,
+    save<K extends keyof SessionDefaults>(key: K, value: SessionDefaults[K]) {
+      // A server model chosen in Settings replaces any remembered agent.
+      write({ ...read(), ...(key === 'model' && { engine: '' }), [key]: value })
+    },
+    remember(draft: Omit<SessionDefaults, 'cwd' | 'effortByModel'>) {
+      // Folder selection comes from the route or editor, never a previous session.
+      const { cwd: _cwd, ...current } = read()
+      write({ ...current, ...draft })
+    },
+    effortOf(model: { id: string, efforts?: EffortName[], defaultEffort?: EffortName }) {
+      return startEffort({
+        own: prefs.value.effortByModel?.[model.id],
+        recommended: model.defaultEffort,
+        fallback: prefs.value.effort,
+        levels: modelEfforts(model)
+      })
+    },
+    setEffort(id: string, level: EffortName) {
+      const current = read()
+      write({ ...current, effortByModel: { ...current.effortByModel, [id]: level } })
+    }
   }
 
-  return { prefs, save, effortOf, setEffort }
+  prefs.value = read()
+  return { prefs, ...methods }
 }
