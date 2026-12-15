@@ -12,15 +12,13 @@
 import { and, asc, eq, isNull, or } from "drizzle-orm";
 import { serverPolicyFor, providerAllowed } from "./managed-policy.ts";
 import { ensureDb, getDb, schema } from "../db/index.ts";
+import { EFFORT_LEVELS, type Effort } from "../gateway/effort.ts";
 import { ApiError } from "../lib/errors.ts";
 import type { PublicUser } from "./devices.ts";
 import { modelTiers, type CacheTtl, type SpeedTier } from "./model-tiers.ts";
 import { catalogPriceOf, loadCatalogSnapshot } from "./price-catalog.ts";
 import { billingOf, presetOf, presetPriceOf } from "./presets.ts";
 import { PERSONAL_PREFIX, providerForUser } from "./providers.ts";
-
-export const EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"] as const;
-export type Effort = (typeof EFFORT_LEVELS)[number];
 
 export interface ModelCapabilities {
   thinking: boolean;
@@ -738,13 +736,4 @@ export async function listNegotiation(modelId: string) {
   await ensureDb();
   const rows = await getDb().select().from(schema.modelNegotiation).where(eq(schema.modelNegotiation.modelId, modelId));
   return rows.map((r) => ({ feature: r.feature, reason: r.reason, created_at: r.createdAt.toISOString() }));
-}
-
-/** Highest supported level <= requested; otherwise the lowest supported; undefined if none. */
-export function downgradeEffort(requested: string | undefined, supported: Effort[]): Effort | undefined {
-  if (!requested || supported.length === 0) return undefined;
-  const idx = EFFORT_LEVELS.indexOf(requested as Effort);
-  if (idx < 0) return undefined;
-  for (let i = idx; i >= 0; i--) if (supported.includes(EFFORT_LEVELS[i]!)) return EFFORT_LEVELS[i];
-  return supported[0];
 }
