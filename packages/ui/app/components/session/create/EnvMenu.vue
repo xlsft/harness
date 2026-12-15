@@ -75,8 +75,7 @@ function pickLocal() {
     v-if="remote"
     data-remote-start
     icon="phone"
-    :value="tt('one of yours, online')"
-    value-class="shrink-0 text-[11px] text-muted"
+    :description="tt('one of yours, online')"
     @click="startRemote"
   >
     {{ tt('Another machine…') }}
@@ -90,11 +89,10 @@ function pickLocal() {
       :disabled="!!cloudReason"
       :title="cloudReason || undefined"
       icon="globe"
-      :value="cloudReason ? tt('unavailable') : tt('a fresh machine for each session')"
-      value-class="shrink-0 text-[11px] text-muted"
+      :description="cloudReason ? tt('unavailable') : tt('a fresh machine for each session')"
       @click="!cloudReason && pickAgentHost(CLOUD_HOST)"
     >
-      <span class="min-w-0 truncate">{{ tt('Cloud') }}</span>
+      {{ tt('Cloud') }}
     </UiMenuItem>
   </template>
   <template v-if="shownAgentHosts.length">
@@ -111,8 +109,7 @@ function pickLocal() {
       :disabled="!!h.unavailableReason"
       :title="h.unavailableReason || undefined"
       icon="box"
-      :value="h.unavailableReason ? tt('unavailable') : hostLoadText(h)"
-      value-class="shrink-0 text-[11px] text-muted"
+      :description="h.unavailableReason ? tt('unavailable') : hostLoadText(h)"
       @click="!h.unavailableReason && pickAgentHost(h.id)"
     >
       <span class="min-w-0 truncate">{{ h.name }}<template v-if="h.groupName"> · {{ h.groupName }}</template></span>
