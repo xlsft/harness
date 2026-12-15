@@ -3,7 +3,6 @@ import { useSkillActions } from '~/composables/extensions/useSkillActions'
 import { usePluginActions } from '~/composables/extensions/usePluginActions'
 import ExtensionsFacts from './Facts.vue'
 import { useExtensionDetail } from '~/composables/extensions/useExtensionDetail'
-import { errorText } from '~/lib/error'
 // The detail of an item: what it holds, what it may do, where it comes from, its version and approval, with what can be done about it.
 import { resolveExtensionFolderAction } from '~/composables/extensions/useExtensionFolder'
 import type { ConnectorOption, DetailTarget, DiscoverItem, InstalledExternalSkill } from '~/lib/extensions/types'
@@ -16,34 +15,28 @@ export type { DetailTarget } from '~/lib/extensions/types'
 const props = defineProps<{ target: DetailTarget, cwd: string, canManageOrg: boolean }>()
 const emit = defineEmits<{ 'close': [], 'changed': [], 'open-plugin': [string], 'add-connector': [ConnectorOption], 'target': [DetailTarget] }>()
 const store = useExtensionsStore()
-const { detail, facts, discoverContents } = useExtensionDetail(() => props.target, () => props.cwd)
+const { detail, facts, discoverContents, run, busy, note, isCurrent } = useExtensionDetail(
+  () => props.target, () => props.cwd, () => emit('changed')
+)
 const sheet = ref<{ close: () => void } | null>(null)
-const note = ref<string>('')
-const busy = ref<boolean>(false)
+function closeAfterRemoval() {
+  if (isCurrent()) closeSheet()
+}
 
-// Closing goes through the sheet, which slides out first and then emits close.
-const closeSheet = () => sheet.value ? sheet.value.close() : emit('close')
+function closeSheet() {
+  if (sheet.value) sheet.value.close()
+  else emit('close')
+}
 
-async function run(action: () => Promise<unknown>, done = '') {
-  const current = detail.value
-  busy.value = true
-  note.value = ''
-  try {
-    await action()
-    current.error = undefined
-    if (done && current === detail.value) note.value = done
-    emit('changed')
-  } catch (e) {
-    current.error = errorText(e)
-  } finally {
-    busy.value = false
-  }
+function select(target: DetailTarget) {
+  if (isCurrent()) emit('target', target)
 }
 
 const pluginActions = usePluginActions(() => props.cwd, run, {
-  select: row => emit('target', { kind: 'plugin', row }),
-  notify: (message) => { note.value = message },
-  close: closeSheet
+  select: row => select({ kind: 'plugin', row }),
+  isCurrent,
+  notify: (message) => { if (isCurrent()) note.value = message },
+  close: closeAfterRemoval
 })
 
 const title = computed(() => {
@@ -64,14 +57,14 @@ const entry = computed(() => (props.target.kind === 'connector' ? props.target.r
 function installListing(item: DiscoverItem) {
   return run(async () => {
     const row = await store.installListing(item, props.cwd)
-    emit('target', { kind: 'plugin', row })
+    select({ kind: 'plugin', row })
   })
 }
 
 const skillActions = useSkillActions(run, {
   detail,
-  select: row => emit('target', { kind: 'skill', row }),
-  close: closeSheet
+  select: row => select({ kind: 'skill', row }),
+  close: closeAfterRemoval
 })
 
 const folderAction = computed(() => props.target.kind === 'skill' ? resolveExtensionFolderAction(props.target.row.folder) : undefined)

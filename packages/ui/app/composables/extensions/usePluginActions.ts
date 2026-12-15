@@ -14,6 +14,7 @@ export function usePluginActions(
   cwd: () => string,
   run: (action: () => Promise<unknown>, done?: string) => Promise<unknown>,
   sheet?: {
+    isCurrent: () => boolean
     select: (row: ExtensionPluginVM) => void
     notify: (message: string) => void
     close: () => void
@@ -27,6 +28,7 @@ export function usePluginActions(
     if (!sheet) return run(action, done)
     return run(async () => {
       await action()
+      if (!sheet.isCurrent()) return
       pane?.refresh()
       const { plugins } = await store.listPlugins(cwd())
       const plugin = plugins.find(item => item.id === row.plugin.id)

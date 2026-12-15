@@ -1,4 +1,4 @@
-import { computed, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { errorText } from '~/lib/error'
 import type { DetailTarget, GetExternalSkillResponse, GetSkillDetailResponse } from '~/lib/extensions/types'
 import { McpServerState, type InspectMcpServerResponse } from '~/lib/mcp/types'
@@ -11,9 +11,10 @@ import { useExtensionFacts } from './useExtensionFacts'
  * Scope the inspection and editor state to the current catalog selection.
  * @param target Item displayed by this sheet.
  * @param cwd Working folder for local skills and connectors.
- * @returns Local detail state, metadata and the available preview of plugin contents.
+ * @param changed Refresh the catalog after any successful mutation.
+ * @returns Inspection state and a command runner scoped to the displayed selection.
  */
-export function useExtensionDetail(target: () => DetailTarget, cwd: () => string) {
+export function useExtensionDetail(target: () => DetailTarget, cwd: () => string, changed?: () => void) {
   const store = useExtensionsStore()
   const connection = useConnectionStore()
   const detail = ref<{
@@ -26,6 +27,31 @@ export function useExtensionDetail(target: () => DetailTarget, cwd: () => string
     editing?: boolean
     error?: string
   }>({})
+
+  const pending = shallowRef<typeof detail.value>()
+  const busy = computed<boolean>(() => !!pending.value)
+  const note = ref<string>('')
+  const isCurrent = () => pending.value === detail.value
+  onScopeDispose(() => {
+    pending.value = undefined
+  })
+
+  async function run(action: () => Promise<unknown>, done = '') {
+    if (busy.value) return
+    const current = detail.value
+    pending.value = current
+    note.value = ''
+    try {
+      await action()
+      current.error = undefined
+      if (done && isCurrent()) note.value = done
+      changed?.()
+    } catch (cause) {
+      current.error = errorText(cause)
+    } finally {
+      pending.value = undefined
+    }
+  }
 
   const facts = useExtensionFacts(target, () => detail.value.external ?? null)
   const discoverContents = computed<PluginContentsVM | undefined>(() => {
@@ -68,5 +94,5 @@ export function useExtensionDetail(target: () => DetailTarget, cwd: () => string
     }
   }, { immediate: true })
 
-  return { detail, facts, discoverContents }
+  return { detail, facts, discoverContents, run, busy, note, isCurrent }
 }

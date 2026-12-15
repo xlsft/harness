@@ -20,7 +20,9 @@ Run `pnpm exec vitest run test/extensions.detail.test.ts test/extensions.store.t
 
 [YoursSkills](../../../../../packages/ui/app/components/extensions/YoursSkills.vue) and the sheet use [useSkillActions](../../../../../packages/ui/app/composables/extensions/useSkillActions.ts) for toggles and removal. The menu reads the catalog switch. The sheet uses its latest confirmed switch even while the catalog refreshes. External installation submits the inspected hash and constructs the next selection using the generated skill schema. Approval is a separate operation that uses the installed content hash. Revocation sends an empty hash.
 
-The sheet copies the command switch and external approval flags into its inspection state. Each action captures that state before awaiting the store. Success updates the captured flag and requests a catalog refresh. A rejected action leaves the selection unchanged. Switching skills while approval is pending keeps the incoming skill's flags and notices independent. The original catalog row stays untouched and toggling a flag does not refetch the skill files. See [detail tests](../../../../../packages/ui/test/extensions.detail.test.ts).
+The sheet copies the command switch and external approval flags into its inspection state. Each action captures that state before awaiting the store. Success updates the captured flag and requests a catalog refresh. A rejected action leaves the selection unchanged. Switching skills while approval is pending keeps the incoming skill's flags and notices independent. The runner locks the sheet during a write. A successful write still refreshes the catalog after the user moves on. Only the originating selection may navigate to the installed row, show completion feedback, close after removal or start a plugin refresh. The runner checks the inspection object by identity, so reopening the same name on another device cannot accept a pending result.
+
+The original catalog row stays untouched and toggling a flag does not refetch the skill files. See [detail tests](../../../../../packages/ui/test/extensions.detail.test.ts).
 
 ## Commands shared by two views
 
