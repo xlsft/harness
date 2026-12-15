@@ -14,6 +14,7 @@ const { open, prefill } = useSearch()
 const connection = useConnectionStore()
 const search = useSearchStore()
 const store = useSessionStore()
+const route = useRoute()
 const settings = useSettingsModal()
 const { show } = useShow()
 const { openArtifact } = useArtifactOpen()
@@ -59,7 +60,7 @@ function close() {
 function openSession(id: string) {
   close()
   store.open(id)
-  if (useRoute().path !== '/') navigateTo({ path: '/', query: { session: id } })
+  if (route.path !== '/' || route.query.new === '1') navigateTo({ path: '/', query: { session: id } })
 }
 const base = (p: string) => p.replace(/\/+$/, '').split('/').pop() || p
 const matches = (text: string, q: string) => {

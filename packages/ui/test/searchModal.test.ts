@@ -14,16 +14,20 @@ vi.mock('~/stores/search.store', () => ({ useSearchStore: () => ({}) }))
 
 afterEach(() => vi.unstubAllGlobals())
 
-it('focuses search on opening and changing scope, shows no matches and closes on Escape', async () => {
+function setup(context: string) {
+  const navigate = vi.fn()
+  const select = vi.fn()
   const open = ref<boolean>(false)
-  const prefill = ref<string>('@artifacts ')
+  const prefill = ref<string>(context)
   for (const [name, value] of Object.entries({
     computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch, tt,
     useSearch: () => ({ open, prefill }),
     useSettingsModal: () => ({}),
     useShow: () => ({}),
     useArtifactOpen: () => ({}),
-    useSessionStore: () => ({ orderedSessions: [], sessions: {} }),
+    useRoute: () => ({ path: '/', query: { new: '1' } }),
+    navigateTo: navigate,
+    useSessionStore: () => ({ open: select, orderedSessions: [{ meta: { id: 's', title: 'Existing', cwd: '/project' } }], sessions: {} }),
     defineShortcuts: vi.fn()
   })) vi.stubGlobal(name, value)
   const wrapper = mount(SearchModal, {
@@ -34,6 +38,26 @@ it('focuses search on opening and changing scope, shows no matches and closes on
       stubs: { teleport: true, UiIconButton: true, UiKeys: true, UiIcon: true }
     }
   })
+  return { wrapper, open, navigate, select }
+}
+
+it('leaves the new-session form when selecting a session in search', async () => {
+  const { wrapper, open, navigate, select } = setup('@sessions ')
+  try {
+    open.value = true
+    await flushPromises()
+    expect(wrapper.text()).toContain('Existing')
+    await wrapper.get('input[type=search]').trigger('keydown', { key: 'Enter' })
+    expect(select).toHaveBeenCalledWith('s')
+    expect(open.value).toBe(false)
+    expect(navigate).toHaveBeenCalledWith({ path: '/', query: { session: 's' } })
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('focuses search on opening and changing scope, shows no matches and closes on Escape', async () => {
+  const { wrapper, open } = setup('@artifacts ')
   try {
     open.value = true
     await flushPromises()
