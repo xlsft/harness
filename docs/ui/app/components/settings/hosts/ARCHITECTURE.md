@@ -17,3 +17,7 @@ Run `pnpm exec vitest run test/settings/runnerConfig.test.ts test/cloudSessions.
 ## Apply machine changes
 
 Each mounted section calls [useHostSettings](../../../../../../packages/ui/app/composables/hosts/useHostSettings.ts) with its own refresh callback. A successful change reloads the host directory or emits a runner change. A failure leaves the form open and avoids a redundant directory read. The sections keep separate notices, tokens and removal confirmations. Creation payloads and reset rules belong to each form. Run `pnpm exec vitest run test/settings/hostSettings.test.ts`.
+
+## Remote identities and bots
+
+[Remote](../../../../../../packages/ui/app/components/settings/hosts/Remote.vue) uses [useSettingsAction](../../../../../../packages/ui/app/composables/settings/useSettingsAction.ts) for a single notice owned by the latest request. Unlinking an identity and saving or deleting a personal bot refresh the directory only after success. [useFormSubmission](../../../../../../packages/ui/app/composables/forms/useFormSubmission.ts) locks the bot editor through refresh. A rejected token stays in the draft for retry. Exercise these paths in [remote settings tests](../../../../../../packages/ui/test/settings/remoteSettings.test.ts).

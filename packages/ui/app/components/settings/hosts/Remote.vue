@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useRemoteFolders } from '~/composables/hosts/useRemoteFolders'
-import { errorText } from '~/lib/error'
+import { useSettingsAction } from '~/composables/settings/useSettingsAction'
+import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 
 // Settings > Remote: whether this machine takes sessions started elsewhere (device-local, never synced), the chat
 // identities linked to this account and the user's own Telegram bot (only this account sees them), and where sessions a
@@ -25,13 +26,12 @@ const links = reactive<Partial<Record<ChatKind, ChatLink>>>({})
 const machines = ref<MachineView[]>([])
 const agentHosts = ref<HostView[]>([])
 const defaults = reactive<Required<ChatDefaults>>({ deviceId: '', folder: '', mode: '', agentHostId: '', repositoryKey: '' })
-const error = ref('')
+const { error, run } = useSettingsAction()
 const saved = ref(false)
 
 const bot = ref<ChatBotView | undefined>()
 const botAllowed = ref(false)
 const botForm = ref<Required<ChatBotInput>>({ botToken: '', enabled: true, delivery: 'auto' })
-const botBusy = ref(false)
 const botSaved = ref(false)
 
 const PROVIDER_NAMES: Record<ChatKind, string> = { slack: 'Slack', telegram: 'Telegram' }
@@ -53,7 +53,7 @@ function about(p: ChatKind) {
 async function refresh() {
   if (!remoteStore.connected) return
   error.value = ''
-  try {
+  await run(async () => {
     await store.refreshDeviceSettings()
     const prefs = await preferences.read().catch(() => undefined)
     policyOff.value = prefs?.managedPolicy?.remoteStartsDisabled ?? false
@@ -70,66 +70,50 @@ async function refresh() {
     if (mine.bot) Object.assign(botForm.value, { enabled: mine.bot.enabled, delivery: mine.bot.delivery })
     machines.value = await remoteStore.machines().catch(() => [])
     agentHosts.value = await hostsStore.list().catch(() => [])
-  } catch (e) {
-    error.value = errorText(e)
-  }
-}
-onMounted(refresh)
-
-async function setAllow(v: boolean) {
-  error.value = ''
-  try {
-    await store.updateDeviceSettings({ allowRemoteStarts: v })
-  } catch (e) {
-    error.value = errorText(e)
-  }
+  })
 }
 
-async function newLink(provider: ChatKind, personalBot = false) {
+async function changeChat(action: () => Promise<void>) {
   error.value = ''
-  try {
-    links[provider] = await remoteStore.startLink(provider, personalBot)
-  } catch (e) {
-    error.value = errorText(e)
-  }
+  if (await run(action)) await refresh()
 }
 
-async function unlink(id: ChatIdentityView) {
-  error.value = ''
-  try {
-    await remoteStore.unlink(id)
-    await refresh()
-  } catch (e) {
-    error.value = errorText(e)
-  }
-}
-
-async function saveBot() {
-  if (botBusy.value) return
-  error.value = ''
+const { pending: botBusy, submit: saveBot } = useFormSubmission(async () => {
   botSaved.value = false
-  botBusy.value = true
-  try {
-    bot.value = await remoteStore.putMyBot({ botToken: botForm.value.botToken.trim() || undefined, enabled: botForm.value.enabled, delivery: botForm.value.delivery })
+  await changeChat(async () => {
+    const { botToken, enabled, delivery } = botForm.value
+    bot.value = await remoteStore.putMyBot({ botToken: botToken.trim() || undefined, enabled, delivery })
     botForm.value.botToken = ''
     botSaved.value = true
     botOpen.value = false
-    await refresh()
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    botBusy.value = false
-  }
-}
+  })
+})
 
-async function removeBot() {
-  error.value = ''
-  try {
-    await remoteStore.deleteMyBot()
-    bot.value = undefined
-    await refresh()
-  } catch (e) {
-    error.value = errorText(e)
+const methods = {
+  setAllow(allowRemoteStarts: boolean) {
+    error.value = ''
+    return run(() => store.updateDeviceSettings({ allowRemoteStarts }))
+  },
+  newLink(provider: ChatKind, personalBot = false) {
+    error.value = ''
+    return run(async () => {
+      links[provider] = await remoteStore.startLink(provider, personalBot)
+    })
+  },
+  unlink(identity: ChatIdentityView) {
+    return changeChat(() => remoteStore.unlink(identity))
+  },
+  removeBot() {
+    return changeChat(async () => {
+      await remoteStore.deleteMyBot()
+      bot.value = undefined
+    })
+  },
+  async saveDefaults() {
+    error.value = ''
+    saved.value = false
+    const repositoryKey = defaults.agentHostId ? defaults.repositoryKey.trim() : ''
+    saved.value = await run(() => preferences.update({ chatDefaults: { ...defaults, repositoryKey } }))
   }
 }
 
@@ -145,16 +129,7 @@ const folderOptions = computed(() => {
 })
 const modeOptions = [{ value: '', label: tt('Default') }, ...REMOTE_MODES.filter(m => m !== 'default').map(m => ({ value: m, label: m }))]
 
-async function saveDefaults() {
-  error.value = ''
-  saved.value = false
-  try {
-    await preferences.update({ chatDefaults: { ...defaults, repositoryKey: defaults.agentHostId ? defaults.repositoryKey.trim() : '' } })
-    saved.value = true
-  } catch (e) {
-    error.value = errorText(e)
-  }
-}
+onMounted(refresh)
 </script>
 
 <template>
@@ -179,7 +154,7 @@ async function saveDefaults() {
         :model-value="store.deviceSettings.allowRemoteStarts && !policyOff"
         :disabled="policyOff"
         :label="tt('Allow remote starts')"
-        @update:model-value="setAllow"
+        @update:model-value="methods.setAllow"
       />
     </UiSettingsRow>
 
@@ -217,7 +192,7 @@ async function saveDefaults() {
           <UiButton
             v-if="providers.includes(p)"
             size="sm"
-            @click="newLink(p, p === 'telegram' && !telegramBot)"
+            @click="methods.newLink(p, p === 'telegram' && !telegramBot)"
           >
             {{ links[p] ? tt('New code') : tt('Link account') }}
           </UiButton>
@@ -261,7 +236,7 @@ async function saveDefaults() {
           <UiButton
             size="sm"
             tone="danger"
-            @click="unlink(i)"
+            @click="methods.unlink(i)"
           >
             {{ tt('Unlink') }}
           </UiButton>
@@ -289,7 +264,7 @@ async function saveDefaults() {
             <UiButton
               v-if="bot"
               size="sm"
-              @click="newLink('telegram', true)"
+              @click="methods.newLink('telegram', true)"
             >
               {{ tt('Create link') }}
             </UiButton>
@@ -304,7 +279,7 @@ async function saveDefaults() {
               v-if="bot"
               size="sm"
               tone="danger"
-              @click="removeBot"
+              @click="methods.removeBot"
             >
               {{ tt('Remove') }}
             </UiButton>
@@ -345,7 +320,7 @@ async function saveDefaults() {
         </h3>
         <form
           class="flex flex-col gap-2"
-          @submit.prevent="saveDefaults"
+          @submit.prevent="methods.saveDefaults"
         >
           <label
             v-if="agentHosts.length"
