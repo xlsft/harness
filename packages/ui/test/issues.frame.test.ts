@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { computed, h, markRaw, ref, Suspense, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import Frame from '~/components/issues/Frame.vue'
-import { BoardScope, ProjectScope } from '~/lib/issues/types'
+import { BoardScope, CardPriority, ProjectScope } from '~/lib/issues/types'
 import { useSessionStore } from '~/stores/session.store'
 import { tt } from '~~/modules/locales/runtime'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
@@ -22,7 +22,9 @@ async function setup(mode: 'list' | 'board' = 'list') {
   useSessionStore().transport = markRaw(new MockTransport())
   const api = useSessionStore().transport!.issues()
   const project = await api.createProject({ scope: ProjectScope.PERSONAL, metadata: { name: 'Second', ticker: 'NEXT' } })
-  await api.saveView('Second view', { projectId: project.id, query: 'new', labels: ['bug'], sort: 'created' })
+  await api.saveView('Second view', {
+    projectId: project.id, query: 'new', labels: ['bug'], sort: 'created', assigneeIds: ['me'], priorities: [CardPriority.HIGH]
+  })
   for (const [key, value] of Object.entries({ computed, ref, watch, tt, useRoute: () => ({ query: {} }) })) vi.stubGlobal(key, value)
   const wrapper = mount({ render: () => h(Suspense, null, { default: () => h(Frame) }) }, {
     global: {
@@ -74,6 +76,22 @@ it('applies a saved view once even when its boards arrive after the debounce int
   boards.resolve([])
   await flushPromises()
   expect(list).toHaveBeenCalledOnce()
+})
+
+it('saves the same filter that the list reads after applying and editing a view', async () => {
+  const { wrapper, api, project, list } = await setup()
+  const save = vi.spyOn(api, 'saveView')
+  await wrapper.findAll('button').find(button => button.text() === 'Second view')!.trigger('click')
+  list.mockClear()
+  await wrapper.get('input[aria-label="Label"]').setValue(' ui ')
+  await wrapper.get('input[aria-label="Name of the view"]').setValue('UI issues')
+  await wrapper.get('form').trigger('submit')
+  await vi.advanceTimersByTimeAsync(200)
+  const filter = {
+    projectId: project.id, query: 'new', labels: ['ui'], sort: 'created', assigneeIds: ['me'], priorities: [CardPriority.HIGH]
+  }
+  expect(save).toHaveBeenCalledExactlyOnceWith('UI issues', filter)
+  expect(list).toHaveBeenCalledExactlyOnceWith(filter)
 })
 
 it('keeps a rejected list visible when board loading finishes and retries the same project', async () => {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useIssueCreation } from '~/composables/issues/useIssueCreation'
+import { useIssueList } from '~/composables/issues/useIssueList'
 import { useIssueWorkspace } from '~/composables/issues/useIssueWorkspace'
 import { useIssuesStore } from '~/stores/issues.store'
 import { storeToRefs } from 'pinia'
@@ -15,9 +16,7 @@ import {
   PRIORITIES,
   ProjectLevel,
   ProjectScope,
-  type Card,
-  type CardFilterInit,
-  type SavedView
+  type Card
 } from '~/lib/issues/types'
 
 const issues = useIssuesStore()
@@ -27,18 +26,18 @@ const state = ref<{
   editing?: 'board' | 'newProject' | 'project'
   over?: string
   dragging?: Card
-  mode: 'board' | 'list'
-  mine: boolean
   newBoardShared: boolean
-}>({ mode: 'board', mine: false, newBoardShared: false })
+}>({ newBoardShared: false })
 const route = useRoute()
 const { projects, boards, board, cards, list, views } = storeToRefs(issues)
 const { projectId, boardId, project, loaded, loadProjects, loadBoards } = useIssueWorkspace(act)
 
-const query = ref<string>('')
-const priority = ref<string>('')
-const label = ref<string>('')
-const sort = ref<string>('updated')
+const { mode, fields, filter, loadList, applyView, removeView } = useIssueList({ projectId, loaded, selectProject, act })
+
+function selectProject(id: string) {
+  projectId.value = id
+  void act(() => loadBoards())
+}
 
 async function act(fn: () => Promise<unknown>) {
   // Board and list reads can finish independently. A success must not clear the other's failure.
@@ -54,34 +53,9 @@ async function refreshCards() {
   await Promise.all([issues.loadBoard(boardId.value), loadList()])
 }
 
-const filter = computed((): CardFilterInit => ({
-  projectId: projectId.value,
-  query: query.value,
-  assigneeIds: state.value.mine ? ['me'] : [],
-  priorities: priority.value ? [Number(priority.value) as CardPriority] : [],
-  labels: label.value.trim() ? [label.value.trim()] : [],
-  sort: sort.value
-}))
-
-function loadList() {
-  return issues.loadList(state.value.mode === 'list' ? filter.value : undefined)
-}
-
 watch(() => issues.connection, () => {
   state.value.openId = undefined
   state.value.editing = undefined
-})
-const ISSUE_FILTER_DELAY_MS = 200
-watch([filter, () => state.value.mode, loaded], ([next, mode, loaded], [previous, , wasLoaded], cleanup) => {
-  void issues.loadList()
-  if (!issues.connection || !loaded || mode !== 'list') return
-  // Project switches and retries refresh immediately. Delay only edits and entering list mode.
-  if (!wasLoaded || next.projectId !== previous.projectId) {
-    void act(loadList)
-    return
-  }
-  const timer = setTimeout(() => act(loadList), ISSUE_FILTER_DELAY_MS)
-  cleanup(() => clearTimeout(timer))
 })
 
 const canManage = computed(() => project.value?.level === ProjectLevel.MANAGE)
@@ -129,25 +103,6 @@ function onDrop(stageId: string, beforeCardId = '') {
   if (c) void moveTo(c, stageId, beforeCardId)
 }
 
-function applyView(v: SavedView) {
-  const f = v.filter
-  state.value.mode = 'list'
-  if (f?.projectId && projectId.value !== f.projectId) {
-    projectId.value = f.projectId
-    void act(() => loadBoards())
-  }
-  query.value = f?.query ?? ''
-  state.value.mine = (f?.assigneeIds ?? []).includes('me')
-  priority.value = f?.priorities?.[0] ? String(f.priorities[0]) : ''
-  label.value = f?.labels?.[0] ?? ''
-  sort.value = f?.sort || 'updated'
-}
-
-const removeView = (v: SavedView) => act(async () => {
-  await issues.deleteView(v.id)
-  await issues.loadViews()
-})
-
 const priorityOptions = [{ value: '', label: tt('Any priority') }, ...PRIORITIES.map(p => ({ value: String(p.value), label: p.label }))]
 const sortOptions = [
   { value: 'updated', label: tt('Recently updated') },
@@ -171,7 +126,7 @@ await loadProjects()
     <div class="flex flex-col gap-3">
       <div class="flex flex-wrap items-center gap-2">
         <UiTabs
-          v-model="state.mode"
+          v-model="mode"
           :tabs="MODES"
           :label="tt('View')"
         />
@@ -200,7 +155,7 @@ await loadProjects()
             :model-value="projectId"
             :options="projectOptions"
             :aria-label="tt('Project')"
-            @update:model-value="(id: string) => { projectId = id; act(() => loadBoards()) }"
+            @update:model-value="selectProject"
           />
         </div>
         <UiButton
@@ -247,7 +202,7 @@ await loadProjects()
       />
 
       <div
-        v-if="state.mode === 'board'"
+        v-if="mode === 'board'"
         class="flex flex-wrap items-center gap-2"
       >
         <div
@@ -313,7 +268,7 @@ await loadProjects()
         class="flex flex-wrap items-center gap-2"
       >
         <UiInput
-          v-model="query"
+          v-model="fields.query"
           type="search"
           icon="search"
           :placeholder="tt('Search issues')"
@@ -322,27 +277,27 @@ await loadProjects()
         />
         <div class="w-[130px] shrink-0">
           <UiSelect
-            v-model="priority"
+            v-model="fields.priority"
             :options="priorityOptions"
             :aria-label="tt('Priority')"
           />
         </div>
         <UiInput
-          v-model="label"
+          v-model="fields.label"
           :placeholder="tt('Label')"
           :aria-label="tt('Label')"
           class="w-28"
         />
         <label class="flex items-center gap-1.5 text-[12px] text-toned">
           <UiToggle
-            v-model="state.mine"
+            v-model="fields.mine"
             :label="tt('Assigned to me')"
           />
           {{ tt('Mine') }}
         </label>
         <div class="w-[150px] shrink-0">
           <UiSelect
-            v-model="sort"
+            v-model="fields.sort"
             :options="sortOptions"
             :aria-label="tt('Sort')"
           />
@@ -368,7 +323,7 @@ await loadProjects()
         </form>
       </div>
       <div
-        v-if="state.mode === 'list' && views.length"
+        v-if="mode === 'list' && views.length"
         class="flex flex-wrap items-center gap-1.5"
       >
         <span
@@ -401,7 +356,7 @@ await loadProjects()
     </div>
 
     <div
-      v-if="state.mode === 'board'"
+      v-if="mode === 'board'"
       class="flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2"
     >
       <UiEmpty
