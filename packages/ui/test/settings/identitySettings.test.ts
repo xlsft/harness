@@ -6,6 +6,7 @@ import SettingsIdentityField from '~/components/settings/identity/Field.vue'
 import Ldap from '~/components/settings/identity/Ldap.vue'
 import Provisioning from '~/components/settings/identity/Provisioning.vue'
 import Sso from '~/components/settings/identity/Sso.vue'
+import { emptySsoProvider } from '~/lib/enterprise/types'
 import { emptyLdapSettings, type LdapSettings } from '~/lib/users/types'
 import { tt } from '~~/modules/locales/runtime'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
@@ -185,4 +186,58 @@ it('updates MFA immediately and restores a refused switch independently of the S
   expect(setMfaPolicy).toHaveBeenLastCalledWith({ ...policy, exemptSso: true })
   expect(trust.attributes('aria-checked')).toBe('false')
   expect(wrapper.get('[aria-label="Require SSO"]').attributes('aria-checked')).toBe('true')
+})
+
+it('preserves unsaved recovery settings while changing providers without editing the server snapshot', async () => {
+  const snapshot = { requireSso: false, breakGlassLogins: ['root'] }
+  const provider = { ...emptySsoProvider(), name: 'Corp', id: 'corp' }
+  const getSsoSettings = vi.fn(async () => snapshot)
+  const getMfaPolicy = vi.fn(async () => ({ required: false, roles: [], exemptSso: false }))
+  const listSso = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([provider]).mockResolvedValueOnce([])
+  const { global } = setup({ listSso, getSsoSettings, getMfaPolicy, saveSso: async () => provider, deleteSso: vi.fn() })
+  const wrapper = mount(Sso, { global })
+  await flushPromises()
+  const click = async (label: string) => {
+    await wrapper.findAll('button').find(button => button.text() === label)!.trigger('click')
+    await flushPromises()
+  }
+  await click('Add OIDC provider')
+  await wrapper.get('[aria-label="Name on the sign-in button"]').setValue(provider.name)
+  const logins = wrapper.get<HTMLTextAreaElement>('[aria-label="Break-glass logins"]')
+  await logins.setValue('new admin')
+  await wrapper.get('[aria-label="Require SSO"]').trigger('click')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(logins.element.value).toBe('new admin')
+  await click('Delete')
+  await click('Confirm delete')
+  expect(logins.element.value).toBe('new admin')
+  expect(wrapper.get('[aria-label="Require SSO"]').attributes('aria-checked')).toBe('true')
+  expect(snapshot.requireSso).toBe(false)
+  expect(listSso).toHaveBeenCalledTimes(3)
+  expect(getSsoSettings).toHaveBeenCalledOnce()
+  expect(getMfaPolicy).toHaveBeenCalledOnce()
+})
+
+it('ignores an older policy refresh when a newer recovery draft has been entered', async () => {
+  const snapshot = { requireSso: false, breakGlassLogins: ['old'] }
+  const saved = { requireSso: false, breakGlassLogins: ['saved'] }
+  const pending = Promise.withResolvers<typeof snapshot>()
+  const getSsoSettings = vi.fn().mockResolvedValueOnce(snapshot).mockReturnValueOnce(pending.promise)
+  const listSso = vi.fn(async () => [])
+  const getMfaPolicy = vi.fn(async () => ({ required: false, roles: [], exemptSso: false }))
+  const { global } = setup({ listSso, getSsoSettings, getMfaPolicy, setSsoSettings: async () => saved })
+  const wrapper = mount(Sso, { global })
+  await flushPromises()
+  const logins = wrapper.get<HTMLTextAreaElement>('[aria-label="Break-glass logins"]')
+  await logins.setValue('saved')
+  await wrapper.findAll('button').find(button => button.text() === 'Save')!.trigger('click')
+  await flushPromises()
+  expect(getSsoSettings).toHaveBeenCalledTimes(2)
+  await logins.setValue('newer')
+  pending.resolve(saved)
+  await flushPromises()
+  expect(logins.element.value).toBe('newer')
+  expect(listSso).toHaveBeenCalledOnce()
+  expect(getMfaPolicy).toHaveBeenCalledOnce()
 })

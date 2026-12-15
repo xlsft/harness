@@ -14,8 +14,8 @@ const enterpriseStore = useEnterpriseStore()
 const copyText = useCopyText()
 
 const providers = ref<SsoProviderView[]>([])
-const settings = ref<SsoSettings>({ requireSso: false, breakGlassLogins: [] })
-const breakGlass = ref('')
+const settings = ref({ requireSso: false, breakGlass: '' })
+let accepted = { ...settings.value }
 const mfaPolicy = ref<MfaPolicy>({ required: false, roles: [], exemptSso: false })
 const form = ref<SsoProviderView>(emptySsoProvider())
 const editing = ref<boolean>(false)
@@ -24,15 +24,29 @@ const domains = ref('')
 const allowedGroups = ref('')
 const result = ref<SsoTestResult | null>(null)
 const { confirming, confirmAction } = useActionConfirmation()
-const { roles, writable, loading, error, run, useSubmission } = useIdentitySettings(load)
+const { roles, writable, loading, error, run, useSubmission } = useIdentitySettings(() => load('initial'))
 const ROLES = computed(() => roles.roles.value.map(r => r.id))
 
-async function load() {
-  const [p, s, m] = await Promise.all([enterpriseStore.listSso(), enterpriseStore.getSsoSettings(), enterpriseStore.getMfaPolicy()])
-  providers.value = p
-  settings.value = s
-  breakGlass.value = s.breakGlassLogins.join('\n')
-  mfaPolicy.value = m
+function matchesSettings(snapshot: typeof accepted) {
+  return settings.value.requireSso === snapshot.requireSso && settings.value.breakGlass === snapshot.breakGlass
+}
+
+function showSettings(value: SsoSettings, before = accepted) {
+  accepted = { requireSso: value.requireSso, breakGlass: value.breakGlassLogins.join('\n') }
+  if (matchesSettings(before)) settings.value = { ...accepted }
+}
+
+async function load(scope: 'initial' | 'providers') {
+  // Requiring SSO depends on enabled providers. Recheck only a clean policy.
+  const before = accepted
+  const [list, requirements, mfa] = await Promise.all([
+    enterpriseStore.listSso(),
+    !savingSettings.value && matchesSettings(before) ? enterpriseStore.getSsoSettings() : undefined,
+    scope === 'initial' ? enterpriseStore.getMfaPolicy() : undefined
+  ])
+  providers.value = list
+  if (requirements && before === accepted && !savingSettings.value) showSettings(requirements)
+  if (mfa) mfaPolicy.value = mfa
 }
 
 function edit(p: SsoProviderView) {
@@ -61,7 +75,7 @@ function current(): SsoProviderView {
 const { submit: save, pending: saving } = useSubmission(async () => {
   // Keep the saved provider open with its new registration URLs.
   edit(await enterpriseStore.saveSso(current()))
-  await load()
+  await load('providers')
 })
 
 const { submit: test, pending: testing } = useSubmission(async () => {
@@ -73,14 +87,15 @@ async function remove(p: SsoProviderView) {
   if (!confirmAction(p.id)) return
   if (await run(() => enterpriseStore.deleteSso(p.id))) {
     closeEditor()
-    await run(load)
+    await run(() => load('providers'))
   }
 }
 
 const { submit: saveSettings, pending: savingSettings } = useSubmission(async () => {
-  settings.value = await enterpriseStore.setSsoSettings({ requireSso: settings.value.requireSso, breakGlassLogins: lines(breakGlass.value) })
-  breakGlass.value = settings.value.breakGlassLogins.join('\n')
-  await load()
+  const draft = { ...settings.value }
+  const saved = await enterpriseStore.setSsoSettings({ requireSso: draft.requireSso, breakGlassLogins: lines(draft.breakGlass) })
+  showSettings(saved, draft)
+  if (matchesSettings(accepted)) showSettings(await enterpriseStore.getSsoSettings())
 })
 
 async function saveMfa(patch: Partial<MfaPolicy>) {
@@ -400,7 +415,7 @@ function toggleMfaRole(r: UserRole) {
         :description="tt('Usernames or emails, one per line.')"
       >
         <UiTextarea
-          v-model="breakGlass"
+          v-model="settings.breakGlass"
           :aria-label="tt('Break-glass logins')"
           :disabled="!writable"
           spellcheck="false"
