@@ -66,6 +66,26 @@ describe('MockTerminalsApi', () => {
     expect((await api.list())[0]).toMatchObject({ running: false, exitCode: 3 })
   })
 
+  it('delivers each change to the original listener snapshot in registration order', async () => {
+    const api = new MockTerminalsApi()
+    const { terminal, ticket } = await api.create({})
+    const conn = api.connect(terminal.id, ticket)
+    const seen: string[] = []
+    const late = (state: string) => seen.push('late ' + state)
+    const first = conn.onStateChange((state) => {
+      seen.push('first ' + state)
+      second()
+      conn.onStateChange(late)
+    })
+    const second = conn.onStateChange(state => seen.push('second ' + state))
+    await conn.connect()
+    conn.onStateChange(late)
+    first()
+    first()
+    conn.close()
+    expect(seen).toEqual(['first open', 'second open', 'late closed'])
+  })
+
   it('replays the output on reconnect and keeps the shell running while disconnected', async () => {
     const api = new MockTerminalsApi()
     const { terminal, ticket } = await api.create({})

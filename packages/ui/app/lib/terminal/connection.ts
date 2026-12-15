@@ -14,7 +14,7 @@
 // pane can clear its screen first. It stops for good on the shell's exit, on close(), when the terminal is gone,
 // or after too many failed attempts in a row.
 
-import { createAgentSocketOpener, resolveAgentSocketUrl, type AgentSocketHandlers } from '~~/modules/rpc/runtime/socket'
+import { createAgentSocketOpener, createSocketEvent, resolveAgentSocketUrl, type AgentSocketHandlers } from '~~/modules/rpc/runtime/socket'
 
 export const TERMINAL_SOCKET_PATH = '/harness.agent.v1.Terminal/socket'
 export const TERMINAL_SUBPROTOCOL = 'harness-terminal.v1'
@@ -60,20 +60,6 @@ export class TerminalGoneError extends Error {
 // Input typed while (re)connecting is sent once open, up to this many bytes.
 const MAX_QUEUED_INPUT = 64 * 1024
 
-type Listener<A extends unknown[]> = (...args: A) => void
-
-class Emitter<A extends unknown[]> {
-  private set = new Set<Listener<A>>()
-  on(cb: Listener<A>) {
-    this.set.add(cb)
-    return () => void this.set.delete(cb)
-  }
-
-  emit(...args: A) {
-    for (const cb of [...this.set]) cb(...args)
-  }
-}
-
 interface Control {
   type: string
   cols?: number
@@ -104,12 +90,12 @@ export class TerminalConnection {
   private settle?: { resolve: () => void, reject: (err: unknown) => void }
   private encoder = new TextEncoder()
 
-  private dataEv = new Emitter<[Uint8Array]>()
-  private exitEv = new Emitter<[number]>()
-  private attachEv = new Emitter<[]>()
-  private resizeEv = new Emitter<[number, number]>()
-  private skippedEv = new Emitter<[number]>()
-  private stateEv = new Emitter<[TerminalConnectionState]>()
+  private readonly dataEvent = createSocketEvent<[data: Uint8Array]>()
+  private readonly exitEvent = createSocketEvent<[code: number]>()
+  private readonly attachEvent = createSocketEvent<[]>()
+  private readonly resizeEvent = createSocketEvent<[cols: number, rows: number]>()
+  private readonly skippedEvent = createSocketEvent<[bytes: number]>()
+  private readonly stateEvent = createSocketEvent<[state: TerminalConnectionState]>()
 
   constructor(link: TerminalLink, terminalId: string, ticket?: string, opts: TerminalConnectionOptions = {}) {
     this.link = link
@@ -119,33 +105,22 @@ export class TerminalConnection {
   }
 
   /** Output bytes (the replay after each attach, then live output). Returns an unsubscribe function. */
-  onData(cb: (data: Uint8Array) => void) {
-    return this.dataEv.on(cb)
-  }
+  readonly onData = this.dataEvent.subscribe
 
   /** The shell exited; the connection is over. */
-  onExit(cb: (code: number) => void) {
-    return this.exitEv.on(cb)
-  }
+  readonly onExit = this.exitEvent.subscribe
 
   /** A (re)connect: the recent output is replayed next, so clear the screen (xterm reset) first. */
-  onAttach(cb: () => void) {
-    return this.attachEv.on(cb)
-  }
+  readonly onAttach = this.attachEvent.subscribe
 
   /** Another viewer resized the terminal. */
-  onResize(cb: (cols: number, rows: number) => void) {
-    return this.resizeEv.on(cb)
-  }
+  readonly onResize = this.resizeEvent.subscribe
 
   /** This viewer fell behind and the client skipped this many bytes of output. */
-  onSkipped(cb: (bytes: number) => void) {
-    return this.skippedEv.on(cb)
-  }
+  readonly onSkipped = this.skippedEvent.subscribe
 
-  onStateChange(cb: (state: TerminalConnectionState) => void) {
-    return this.stateEv.on(cb)
-  }
+  /** Subscribe to changes in connection state. */
+  readonly onStateChange = this.stateEvent.subscribe
 
   /** Connects (once; later calls return the same promise). Resolves when the socket is first open. */
   connect(): Promise<void> {
@@ -196,7 +171,7 @@ export class TerminalConnection {
   private setState(s: TerminalConnectionState) {
     if (this.state === s) return
     this.state = s
-    this.stateEv.emit(s)
+    this.stateEvent.emit(s)
   }
 
   private stop(state: 'closed' | 'exited', err?: unknown) {
@@ -235,7 +210,7 @@ export class TerminalConnection {
         this.attempts = 0
         this.everOpen = true
         this.setState('open')
-        this.attachEv.emit()
+        this.attachEvent.emit()
         if (this.size) this.sendResize()
         for (const b of this.queue) sock.send(b)
         this.queue = []
@@ -245,7 +220,7 @@ export class TerminalConnection {
       onMessage: (data) => {
         if (this.socket !== sock) return
         if (typeof data === 'string') this.control(data)
-        else this.dataEv.emit(data instanceof Uint8Array ? data : new Uint8Array(data))
+        else this.dataEvent.emit(data instanceof Uint8Array ? data : new Uint8Array(data))
       },
       onClose: (code, reason) => {
         if (this.socket !== sock) return
@@ -280,16 +255,16 @@ export class TerminalConnection {
       case 'exit':
         this.exitCode = msg.code ?? 0
         this.stop('exited')
-        this.exitEv.emit(this.exitCode)
+        this.exitEvent.emit(this.exitCode)
         break
       case 'resize':
         if (msg.cols && msg.rows) {
           this.size = { cols: msg.cols, rows: msg.rows }
-          this.resizeEv.emit(msg.cols, msg.rows)
+          this.resizeEvent.emit(msg.cols, msg.rows)
         }
         break
       case 'skipped':
-        this.skippedEv.emit(msg.bytes ?? 0)
+        this.skippedEvent.emit(msg.bytes ?? 0)
         break
     }
   }

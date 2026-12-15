@@ -9,6 +9,23 @@ export interface AgentSocketHandlers {
 }
 
 /**
+ * @returns A per-connection event with an unsubscribe callback for each subscription.
+ * Listeners added or removed during dispatch affect the next emission.
+ */
+export function createSocketEvent<Args extends unknown[]>() {
+  const listeners = new Set<(...args: Args) => void>()
+  return {
+    subscribe(listener: (...args: Args) => void) {
+      listeners.add(listener)
+      return () => void listeners.delete(listener)
+    },
+    emit(...args: Args) {
+      for (const listener of [...listeners]) listener(...args)
+    }
+  }
+}
+
+/**
  * @param agentUrl HTTP base URL, optionally mounted under a path prefix.
  * @param path Service path beginning with a slash.
  * @returns WebSocket endpoint without query parameters or a fragment.

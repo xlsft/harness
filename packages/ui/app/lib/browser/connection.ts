@@ -12,7 +12,7 @@
 // ticket and reconnects with backoff. It stops for good when the browser closes, on close(), or after too many
 // failed attempts in a row.
 
-import { createAgentSocketOpener, resolveAgentSocketUrl, type AgentSocketHandlers } from '~~/modules/rpc/runtime/socket'
+import { createAgentSocketOpener, createSocketEvent, resolveAgentSocketUrl, type AgentSocketHandlers } from '~~/modules/rpc/runtime/socket'
 import { fromJson, type JsonValue } from '@bufbuild/protobuf'
 import { BrowserActionSchema, BrowserStateSchema } from '~/gen/harness/agent/v1/browser_pb'
 import { actionView, stateView, type BrowserActionVM, type BrowserFrame, type BrowserKeyInput, type BrowserMouseInput, type BrowserStateVM, type ViewportPreset } from './types'
@@ -88,20 +88,6 @@ export function encodeFrame(f: Omit<BrowserFrame, 'data'>, data: Uint8Array) {
   return out
 }
 
-type Listener<A extends unknown[]> = (...args: A) => void
-
-class Emitter<A extends unknown[]> {
-  private set = new Set<Listener<A>>()
-  on(cb: Listener<A>) {
-    this.set.add(cb)
-    return () => void this.set.delete(cb)
-  }
-
-  emit(...args: A) {
-    for (const cb of [...this.set]) cb(...args)
-  }
-}
-
 // Commands sent while (re)connecting wait here (navigation and viewport changes, not mouse moves).
 const MAX_QUEUED_COMMANDS = 32
 
@@ -125,11 +111,11 @@ export class BrowserConnection {
   private ready?: Promise<void>
   private settle?: { resolve: () => void, reject: (err: unknown) => void }
 
-  private frameEv = new Emitter<[BrowserFrame]>()
-  private stateEv = new Emitter<[BrowserStateVM]>()
-  private actionEv = new Emitter<[BrowserActionVM]>()
-  private errorEv = new Emitter<[string]>()
-  private connEv = new Emitter<[BrowserConnectionState]>()
+  private readonly frameEvent = createSocketEvent<[frame: BrowserFrame]>()
+  private readonly stateEvent = createSocketEvent<[state: BrowserStateVM]>()
+  private readonly actionEvent = createSocketEvent<[action: BrowserActionVM]>()
+  private readonly errorEvent = createSocketEvent<[message: string]>()
+  private readonly connectionEvent = createSocketEvent<[state: BrowserConnectionState]>()
 
   constructor(link: BrowserLink, sessionId: string, opts: BrowserConnectionOptions = {}) {
     this.link = link
@@ -138,28 +124,19 @@ export class BrowserConnection {
   }
 
   /** A screencast frame of the active tab. Returns an unsubscribe function. */
-  onFrame(cb: (frame: BrowserFrame) => void) {
-    return this.frameEv.on(cb)
-  }
+  readonly onFrame = this.frameEvent.subscribe
 
   /** Tabs, URLs, titles, loading, viewport, console errors: on connect and on every change. */
-  onState(cb: (state: BrowserStateVM) => void) {
-    return this.stateEv.on(cb)
-  }
+  readonly onState = this.stateEvent.subscribe
 
   /** The agent acts in the browser (the overlay). The same actions come as BrowserAction session events. */
-  onAction(cb: (action: BrowserActionVM) => void) {
-    return this.actionEv.on(cb)
-  }
+  readonly onAction = this.actionEvent.subscribe
 
   /** A command failed (a bad URL, a closed tab). */
-  onError(cb: (message: string) => void) {
-    return this.errorEv.on(cb)
-  }
+  readonly onError = this.errorEvent.subscribe
 
-  onConnectionChange(cb: (state: BrowserConnectionState) => void) {
-    return this.connEv.on(cb)
-  }
+  /** Subscribe to changes in connection state. */
+  readonly onConnectionChange = this.connectionEvent.subscribe
 
   /** Connects (once; later calls return the same promise). Resolves when the socket is first open. */
   connect(): Promise<void> {
@@ -250,7 +227,7 @@ export class BrowserConnection {
   private setState(s: BrowserConnectionState) {
     if (this.state === s) return
     this.state = s
-    this.connEv.emit(s)
+    this.connectionEvent.emit(s)
   }
 
   private over() {
@@ -298,7 +275,7 @@ export class BrowserConnection {
           this.message(data)
         } else {
           const f = parseFrame(data)
-          if (f) this.frameEv.emit(f)
+          if (f) this.frameEvent.emit(f)
         }
       },
       onClose: (code, reason) => {
@@ -325,7 +302,7 @@ export class BrowserConnection {
 
   private setBrowser(s: BrowserStateVM) {
     this.browser = s
-    this.stateEv.emit(s)
+    this.stateEvent.emit(s)
   }
 
   private message(text: string) {
@@ -340,10 +317,10 @@ export class BrowserConnection {
         if (msg.state !== undefined) this.setBrowser(stateView(fromJson(BrowserStateSchema, msg.state, { ignoreUnknownFields: true })))
         break
       case 'action':
-        if (msg.action !== undefined) this.actionEv.emit(actionView(fromJson(BrowserActionSchema, msg.action, { ignoreUnknownFields: true })))
+        if (msg.action !== undefined) this.actionEvent.emit(actionView(fromJson(BrowserActionSchema, msg.action, { ignoreUnknownFields: true })))
         break
       case 'error':
-        this.errorEv.emit(msg.message ?? '')
+        this.errorEvent.emit(msg.message ?? '')
         break
       case 'closed':
         this.stop_(msg.reason ?? 'closed')
