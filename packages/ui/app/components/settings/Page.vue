@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { UiSelectOption } from '~~/modules/ui/types'
 import { createSettings } from '~/lib/settings'
 import type { ManagedPolicyView } from '~~/modules/rpc/runtime/types'
 
@@ -23,10 +24,12 @@ const allowed = computed<Section[]>(() => catalog.allowed({
   can: access.can
 }))
 const sections = computed<readonly Section[]>(() => catalog.search(allowed.value, query.value))
-const section = computed<Section['key']>({
-  get: () => allowed.value.find(item => item.key === modal.section.value)?.key ?? (props.serverOnly ? 'account' : 'appearance'),
-  set: modal.setSection
-})
+const options = computed<UiSelectOption[]>(() => allowed.value.map(({ key, label, keywords }) => ({
+  value: key, label, keywords
+})))
+const section = computed<Section['key']>(() =>
+  allowed.value.find(item => item.key === modal.section.value)?.key ?? (props.serverOnly ? 'account' : 'appearance')
+)
 
 onMounted(async () => {
   await access.load()
@@ -44,7 +47,18 @@ onMounted(async () => {
   <div class="flex min-h-0 flex-1 max-md:flex-col">
     <nav
       :aria-label="tt('Settings sections')"
-      class="flex w-[200px] shrink-0 flex-col gap-[2px] overflow-y-auto border-r border-line p-3 max-md:w-full max-md:flex-row max-md:flex-wrap max-md:border-r-0 max-md:border-b"
+      class="shrink-0 border-b border-line p-3 md:hidden"
+    >
+      <UiSelect
+        :model-value="section"
+        :options="options"
+        :aria-label="tt('Settings sections')"
+        @update:model-value="modal.setSection"
+      />
+    </nav>
+    <nav
+      :aria-label="tt('Settings sections')"
+      class="flex w-[200px] shrink-0 flex-col gap-[2px] overflow-y-auto border-r border-line p-3 max-md:hidden"
     >
       <UiInput
         v-model="query"
@@ -53,7 +67,7 @@ onMounted(async () => {
         type="search"
         :placeholder="tt('Search')"
         :aria-label="tt('Search settings')"
-        class="mb-2 shrink-0 max-md:w-full"
+        class="mb-2 shrink-0"
       />
       <template
         v-for="(s, i) in sections"
@@ -61,14 +75,14 @@ onMounted(async () => {
       >
         <div
           v-if="i > 0 && sections[i - 1]!.group !== s.group"
-          class="-mx-3 my-1.5 h-px shrink-0 bg-line max-md:hidden"
+          class="-mx-3 my-1.5 h-px shrink-0 bg-line"
         />
         <button
           type="button"
           class="nav-row px-[9px] hover:bg-hover"
           :class="section === s.key ? 'nav-row-current' : ''"
           :aria-current="section === s.key ? 'page' : undefined"
-          @click="section = s.key"
+          @click="modal.setSection(s.key)"
         >
           <UiIcon :name="s.icon" />{{ s.label }}
         </button>
