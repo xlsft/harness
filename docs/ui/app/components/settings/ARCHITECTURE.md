@@ -58,3 +58,7 @@ Run `pnpm exec vitest run test/settings/deviceSnapshot.test.ts test/settings/rem
 ## Permission lifetime
 
 The [access store](../../../../../packages/ui/app/stores/access.store.ts) shares one permission read and its cleanup among concurrent consumers. Disconnecting retires pending permission and role reads together, even if the next connection reuses the client. A late reply cannot restore old grants or start the legacy admin lookup. See the [reconnect test](../../../../../packages/ui/test/access.store.test.ts).
+
+## Speech choices
+
+[Speech choices](../../../../../packages/ui/app/components/settings/speech/Kind.vue) share one row for synced and device providers, model, language and voice. Provider changes reset model and voice in the selected scope. Other edits replace the active choice while keeping its remaining values. Speed stays beside the preview. See [the form tests](../../../../../packages/ui/test/settings/modelForms.test.ts).

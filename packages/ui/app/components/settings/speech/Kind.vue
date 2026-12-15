@@ -83,6 +83,50 @@ watch(() => [provider.value?.id, effective.value.model], async () => {
   } catch { /* the built-in list stays */ }
 }, { immediate: true })
 
+type ChoiceField = {
+  key: 'synced' | 'device' | 'model' | 'language' | 'voice'
+  label: string
+  description?: string
+  ariaLabel?: string
+  value: string
+  options: UiSelectOption[]
+  disabled?: boolean
+}
+
+const fields = computed<ChoiceField[]>(() => {
+  const rows: ChoiceField[] = [
+    {
+      key: 'synced', label: tt('All devices'), ariaLabel: tt('Provider for all devices'),
+      description: props.settings.syncedAvailable ? tt('One of the server\'s providers, the same on every device.') : tt('Needs a connection to the server.'),
+      value: synced.value.providerId, options: syncedOptions.value, disabled: !props.settings.syncedAvailable
+    },
+    {
+      key: 'device', label: tt('This device'), ariaLabel: tt('Provider on this device'),
+      description: tt('Runs on this computer and wins over the choice for all devices here. Never synced.'),
+      value: device.value.providerId, options: deviceOptions.value
+    }
+  ]
+  const active = provider.value
+  if (!active) return rows
+  if (active.models.length) rows.push({
+    key: 'model', label: tt('Model'), description: tt('Of {0}.', [active.name]),
+    value: effective.value.model, options: modelOptions.value
+  })
+  if (stt.value && active.supportsLanguage) rows.push({
+    key: 'language', label: tt('Language'), description: tt('A hint for recognition; Detect works it out from the audio.'),
+    value: effective.value.language, options: LANGUAGES
+  })
+  if (!stt.value && voices.value.length > 1) rows.push({
+    key: 'voice', label: tt('Voice'), value: effective.value.voice, options: voices.value
+  })
+  return rows
+})
+
+function select(key: ChoiceField['key'], value: string) {
+  if (key === 'device' || key === 'synced') return pick(key, value)
+  patch(owner.value, { [key]: value })
+}
+
 // Preview: a sentence in the voice in effect.
 const previewing = ref(false)
 let player: HTMLAudioElement | null = null
@@ -167,103 +211,47 @@ async function clearKey(p: SpeechProviderView) {
     :description="stt ? tt('Turns what you say into a message in the composer.') : tt('Reads answers aloud from the speaker button under them.')"
   >
     <UiSettingsRow
-      :label="tt('All devices')"
-      :description="settings.syncedAvailable ? tt('One of the server\'s providers, the same on every device.') : tt('Needs a connection to the server.')"
+      v-for="field in fields"
+      :key="field.key"
+      :label="field.label"
+      :description="field.description"
     >
       <div class="w-[240px] shrink-0 max-sm:w-full">
         <UiSelect
-          :model-value="synced.providerId"
-          :options="syncedOptions"
-          :disabled="!settings.syncedAvailable"
-          :aria-label="tt('Provider for all devices')"
-          @update:model-value="pick('synced', $event)"
+          :model-value="field.value"
+          :options="field.options"
+          :disabled="field.disabled"
+          :aria-label="field.ariaLabel ?? field.label"
+          @update:model-value="select(field.key, $event)"
         />
       </div>
     </UiSettingsRow>
     <UiSettingsRow
-      :label="tt('This device')"
-      :description="tt('Runs on this computer and wins over the choice for all devices here. Never synced.')"
+      v-if="provider && !stt"
+      :label="tt('Speed')"
     >
-      <div class="w-[240px] shrink-0 max-sm:w-full">
-        <UiSelect
-          :model-value="device.providerId"
-          :options="deviceOptions"
-          :aria-label="tt('Provider on this device')"
-          @update:model-value="pick('device', $event)"
-        />
+      <div class="flex w-[240px] shrink-0 items-center gap-2 max-sm:w-full">
+        <div class="min-w-0 flex-1">
+          <UiSelect
+            :model-value="String(effective.speed || 1)"
+            :options="SPEEDS"
+            :disabled="!provider.supportsSpeed"
+            :aria-label="tt('Speed')"
+            @update:model-value="patch(owner, { speed: Number($event) })"
+          />
+        </div>
+        <UiButton
+          size="md"
+          :disabled="!provider.available"
+          @click="preview"
+        >
+          <UiIcon
+            :name="previewing ? 'stop' : 'speaker'"
+            :size="13"
+          />{{ previewing ? tt('Stop') : tt('Preview') }}
+        </UiButton>
       </div>
     </UiSettingsRow>
-
-    <template v-if="provider">
-      <UiSettingsRow
-        v-if="provider.models.length"
-        :label="tt('Model')"
-        :description="tt('Of {0}.', [provider.name])"
-      >
-        <div class="w-[240px] shrink-0 max-sm:w-full">
-          <UiSelect
-            :model-value="effective.model"
-            :options="modelOptions"
-            :aria-label="tt('Model')"
-            @update:model-value="patch(owner, { model: $event })"
-          />
-        </div>
-      </UiSettingsRow>
-      <UiSettingsRow
-        v-if="stt && provider.supportsLanguage"
-        :label="tt('Language')"
-        :description="tt('A hint for recognition; Detect works it out from the audio.')"
-      >
-        <div class="w-[240px] shrink-0 max-sm:w-full">
-          <UiSelect
-            :model-value="effective.language"
-            :options="LANGUAGES"
-            :aria-label="tt('Language')"
-            @update:model-value="patch(owner, { language: $event })"
-          />
-        </div>
-      </UiSettingsRow>
-      <template v-if="!stt">
-        <UiSettingsRow
-          v-if="voices.length > 1"
-          :label="tt('Voice')"
-        >
-          <div class="w-[240px] shrink-0 max-sm:w-full">
-            <UiSelect
-              :model-value="effective.voice"
-              :options="voices"
-              :aria-label="tt('Voice')"
-              @update:model-value="patch(owner, { voice: $event })"
-            />
-          </div>
-        </UiSettingsRow>
-        <UiSettingsRow
-          :label="tt('Speed')"
-        >
-          <div class="flex w-[240px] shrink-0 items-center gap-2 max-sm:w-full">
-            <div class="min-w-0 flex-1">
-              <UiSelect
-                :model-value="String(effective.speed || 1)"
-                :options="SPEEDS"
-                :disabled="!provider.supportsSpeed"
-                :aria-label="tt('Speed')"
-                @update:model-value="patch(owner, { speed: Number($event) })"
-              />
-            </div>
-            <UiButton
-              size="md"
-              :disabled="!provider.available"
-              @click="preview"
-            >
-              <UiIcon
-                :name="previewing ? 'stop' : 'speaker'"
-                :size="13"
-              />{{ previewing ? tt('Stop') : tt('Preview') }}
-            </UiButton>
-          </div>
-        </UiSettingsRow>
-      </template>
-    </template>
 
     <UiSettingsRow
       v-if="!stt"

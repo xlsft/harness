@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { type ComponentPublicInstance, computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import SettingsModelsImageRoles from '~/components/settings/models/ImageRoles.vue'
 import Images from '~/components/settings/models/Images.vue'
@@ -122,4 +122,33 @@ it('submits a speech provider key once and reloads after success', async () => {
   pending.resolve(undefined)
   await flushPromises()
   expect(wrapper.emitted('reload')).toEqual([[]])
+})
+
+it('targets the active speech scope while provider selection resets only the selected scope', async () => {
+  const speech = new MockSpeechApi()
+  vi.stubGlobal('useSpeechStore', () => speech)
+  const { providers } = await speech.listProviders('tts')
+  const settings = await speech.getSettings()
+  const wrapper = mount(Kind, {
+    props: { providers, kind: 'tts', settings, models: [], canManageGlobal: false },
+    global: {
+      ...global,
+      stubs: {
+        ...global.stubs,
+        UiSettingsRow: { template: '<div><slot /></div>' },
+        UiSelect: { name: 'UiSelect', template: '<button />' }
+      }
+    }
+  })
+  const choose = (label: string, value: string) => wrapper.getComponent<ComponentPublicInstance>(`[aria-label="${label}"]`).vm.$emit('update:modelValue', value)
+  choose('Voice', 'ash')
+  choose('Provider on this device', 'macos-say')
+  const device = { providerId: 'macos-say', model: '', voice: 'Samantha', speed: 1.5 }
+  await wrapper.setProps({ settings: { ...settings, device: { ...settings.device, tts: device }, tts: device } })
+  choose('Voice', 'Daniel')
+  expect(wrapper.emitted('update')).toEqual([
+    [{ syncedTts: { ...settings.synced.tts, voice: 'ash' } }],
+    [{ deviceTts: { ...settings.device.tts, providerId: 'macos-say', model: '', voice: '' } }],
+    [{ deviceTts: { ...device, voice: 'Daniel' } }]
+  ])
 })
