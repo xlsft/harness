@@ -1,33 +1,21 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
+import { usePolicyForm } from '~/composables/settings/usePolicyForm'
 
-// Settings > Managed policy: the layer an administrator sets and clients obey, above every user, project and local setting.
-// Admins edit it, auditors read it, and everyone else sees what applies to them as the client merged it (UserPreferences).
-import { emptyManagedPolicy, lines, type ManagedPolicy, type ManagedPolicyState } from '~/lib/enterprise/types'
-import type { ManagedPolicyView } from '~~/modules/rpc/runtime/types'
-
-const enterpriseStore = useEnterpriseStore()
-const preferences = usePreferencesStore()
-const access = useAccess()
-const canRead = computed(() => access.can('policy.read'))
-const writable = computed(() => access.can('policy.write'))
-
-const state = ref<ManagedPolicyState | null>(null)
-const policy = ref<ManagedPolicy>(emptyManagedPolicy())
-const allow = ref('')
-const ask = ref('')
-const deny = ref('')
-const providers = ref('')
-const servers = ref('')
-const pluginAllowed = ref('')
-const pluginBlocked = ref('')
-const pluginMarkets = ref('')
-const pluginsOn = ref('')
-const pluginsOff = ref('')
-const skillsAllowed = ref('')
-const skillsBlocked = ref('')
-const cloudEgress = ref('')
-const view = ref<ManagedPolicyView | null>(null)
+const { policy, choices, view, writable, saved, pending, error, submit } = usePolicyForm()
+const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
+const CLOUD_LIMITS = [
+  { key: 'cloudMaxSessionsPerUser', label: tt('Per user') },
+  { key: 'cloudMaxSessionsPerGroup', label: tt('Per group') }
+] as const
+const VERSION_BOUNDS = [
+  { key: 'minClientVersion', label: tt('Minimum'), placeholder: '0.2.0' },
+  { key: 'maxClientVersion', label: tt('Maximum'), placeholder: '0.4.9' }
+] as const
+const RULES = [
+  { key: 'denyRules', label: tt('Deny') },
+  { key: 'askRules', label: tt('Ask') },
+  { key: 'allowRules', label: tt('Allow') }
+] as const
 // Tool deferral: forced on, forced off, or each user's choice.
 const DEFER_CHOICES = [
   { value: '', label: tt('Each user chooses') },
@@ -42,75 +30,32 @@ const RELEASE_CHANNELS = [
   { value: 'stable', label: tt('Stable') },
   { value: 'prerelease', label: tt('Prerelease') }
 ]
-const error = ref('')
-const saved = ref(false)
-
-function show(s: ManagedPolicyState) {
-  state.value = s
-  policy.value = { ...s.policy }
-  allow.value = s.policy.allowRules.join('\n')
-  ask.value = s.policy.askRules.join('\n')
-  deny.value = s.policy.denyRules.join('\n')
-  providers.value = s.policy.allowedProviders.join('\n')
-  servers.value = s.policy.allowedMcpServers.join('\n')
-  pluginAllowed.value = s.policy.allowedPluginSources.join('\n')
-  pluginBlocked.value = s.policy.blockedPluginSources.join('\n')
-  pluginMarkets.value = s.policy.distributedMarketplaces.join('\n')
-  pluginsOn.value = s.policy.distributedPlugins.join('\n')
-  pluginsOff.value = s.policy.blockedPlugins.join('\n')
-  skillsAllowed.value = s.policy.allowedSkills.join('\n')
-  skillsBlocked.value = s.policy.blockedSkills.join('\n')
-  cloudEgress.value = s.policy.cloudEgressAllow.join('\n')
-}
-
-onMounted(async () => {
-  await access.load()
-  try {
-    if (canRead.value) show(await enterpriseStore.getManagedPolicy())
-    else view.value = (await preferences.read()).managedPolicy ?? null
-  } catch (e) {
-    error.value = errorText(e)
+const RESTRICTIONS = [
+  {
+    key: 'externalSkillSearchDisabled', label: tt('Turn off external skill search'),
+    description: tt('No search of public skill directories, on the server or on clients. Skills already installed from it stay until you block them.')
+  },
+  {
+    key: 'pluginUiDisabled', label: tt('Turn off plugin panes'),
+    description: tt('Plugins show no panes or status-bar items on any device. The rest of a plugin still runs as approved.')
+  },
+  {
+    key: 'remoteStartsDisabled', label: tt('Turn off remote starts'),
+    description: tt('No session starts on a machine from the phone, a chat app or another device, even where its owner allows it. Sessions already running stay.')
+  },
+  {
+    key: 'chatAppsDisabled', label: tt('Turn off chat apps'),
+    description: tt('Mentions and messages to the Slack app or the Telegram bots start and steer nothing; people get a short notice.')
+  },
+  {
+    key: 'personalChatBotsDisabled', label: tt('Turn off personal chat bots'),
+    description: tt('Nobody connects a Telegram bot of their own; the organization\'s bot still works.')
+  },
+  {
+    key: 'pluginUiNetworkDisabled', label: tt('Keep plugin panes offline'),
+    description: tt('Plugin panes reach no network, whatever their manifest declares and devices allowed.')
   }
-})
-
-async function save() {
-  saved.value = false
-  try {
-    show(await enterpriseStore.setManagedPolicy({
-      ...policy.value,
-      allowRules: lines(allow.value),
-      askRules: lines(ask.value),
-      denyRules: lines(deny.value),
-      allowedProviders: lines(providers.value),
-      allowedMcpServers: lines(servers.value),
-      allowedPluginSources: lines(pluginAllowed.value),
-      blockedPluginSources: lines(pluginBlocked.value),
-      distributedMarketplaces: lines(pluginMarkets.value),
-      distributedPlugins: lines(pluginsOn.value),
-      blockedPlugins: lines(pluginsOff.value),
-      allowedSkills: lines(skillsAllowed.value),
-      blockedSkills: lines(skillsBlocked.value),
-      cloudEgressAllow: lines(cloudEgress.value),
-      cloudMaxSessionsPerUser: Math.max(0, Math.round(Number(policy.value.cloudMaxSessionsPerUser) || 0)),
-      cloudMaxSessionsPerGroup: Math.max(0, Math.round(Number(policy.value.cloudMaxSessionsPerGroup) || 0))
-    }))
-    error.value = ''
-    saved.value = true
-  } catch (e) {
-    error.value = errorText(e)
-  }
-}
-
-function addProvider(id: string) {
-  if (!lines(providers.value).includes(id)) providers.value = [...lines(providers.value), id].join('\n')
-}
-
-function addServer(id: string) {
-  if (!lines(servers.value).includes(id)) servers.value = [...lines(servers.value), id].join('\n')
-}
-
-const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
-const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-[12px] text-strong outline-none focus:border-accent disabled:opacity-60'
+] as const
 </script>
 
 <template>
@@ -128,10 +73,10 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
     </UiNotice>
 
     <form
-      v-if="state"
+      v-if="choices"
       class="flex flex-col gap-3"
       :aria-label="tt('Organization rules')"
-      @submit.prevent="save"
+      @submit.prevent="submit"
     >
       <h3 class="m-0 mt-2 text-[12.5px] font-semibold text-strong">
         {{ tt('Permission rules') }}
@@ -140,23 +85,14 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
         {{ tt('One per line, in the settings syntax:') }} <code>Bash(rm:*)</code>, <code>Read</code>, <code>WebFetch(domain:example.com)</code>{{ tt('. Deny beats ask beats allow.') }}
       </p>
       <div class="grid grid-cols-3 gap-3 max-md:grid-cols-1">
-        <label :class="label">{{ tt('Deny') }}
+        <label
+          v-for="rule in RULES"
+          :key="rule.key"
+          :class="label"
+        >
+          {{ rule.label }}
           <UiTextarea
-            v-model="deny"
-            :disabled="!writable"
-            spellcheck="false"
-          />
-        </label>
-        <label :class="label">{{ tt('Ask') }}
-          <UiTextarea
-            v-model="ask"
-            :disabled="!writable"
-            spellcheck="false"
-          />
-        </label>
-        <label :class="label">{{ tt('Allow') }}
-          <UiTextarea
-            v-model="allow"
+            v-model="policy[rule.key]"
             :disabled="!writable"
             spellcheck="false"
           />
@@ -212,27 +148,13 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           :label="tt('Only allowed providers')"
         />
       </UiSettingsRow>
-      <template v-if="policy.restrictProviders">
-        <UiTextarea
-          v-model="providers"
-          :aria-label="tt('Allowed providers')"
-          :disabled="!writable"
-          spellcheck="false"
-        />
-        <div
-          v-if="writable && state.providers.length"
-          class="flex flex-wrap gap-1"
-        >
-          <UiButton
-            v-for="c in state.providers"
-            :key="c.id"
-            size="xs"
-            @click="addProvider(c.id)"
-          >
-            + {{ c.label }}
-          </UiButton>
-        </div>
-      </template>
+      <SettingsPolicyEntries
+        v-if="policy.restrictProviders"
+        v-model="policy.allowedProviders"
+        :label="tt('Allowed providers')"
+        :choices="choices.providers"
+        :disabled="!writable"
+      />
       <UiSettingsRow
         :label="tt('No personal providers')"
         :description="tt('People cannot add or use their own.')"
@@ -286,28 +208,23 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
         :description="tt('How many cloud sessions can be running at once, per user and per group. 0: no limit.')"
       >
         <div class="flex gap-2">
-          <input
-            v-model.number="policy.cloudMaxSessionsPerUser"
+          <UiInput
+            v-for="limit in CLOUD_LIMITS"
+            :key="limit.key"
+            v-model="policy[limit.key]"
             type="number"
             min="0"
             :disabled="!writable"
-            :aria-label="tt('Per user')"
-            class="h-8 w-16 border border-accented bg-default px-2 text-[12px] text-strong outline-none focus:border-accent"
-          >
-          <input
-            v-model.number="policy.cloudMaxSessionsPerGroup"
-            type="number"
-            min="0"
-            :disabled="!writable"
-            :aria-label="tt('Per group')"
-            class="h-8 w-16 border border-accented bg-default px-2 text-[12px] text-strong outline-none focus:border-accent"
-          >
+            :aria-label="limit.label"
+            size="regular"
+            class="w-16"
+          />
         </div>
       </UiSettingsRow>
       <label :class="label">
         {{ tt('Hosts a cloud session may reach, one per line (example.com, *.example.com, example.com:8443). Empty: the package registries and your code hosts. Your server is always reachable.') }}
         <UiTextarea
-          v-model="cloudEgress"
+          v-model="policy.cloudEgressAllow"
           :disabled="!writable"
         />
       </label>
@@ -327,27 +244,13 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           :label="tt('Only allowed MCP servers')"
         />
       </UiSettingsRow>
-      <template v-if="policy.restrictMcpServers">
-        <UiTextarea
-          v-model="servers"
-          :aria-label="tt('Allowed MCP servers')"
-          :disabled="!writable"
-          spellcheck="false"
-        />
-        <div
-          v-if="writable && state.mcpServers.length"
-          class="flex flex-wrap gap-1"
-        >
-          <UiButton
-            v-for="c in state.mcpServers"
-            :key="c.id"
-            size="xs"
-            @click="addServer(c.id)"
-          >
-            + {{ c.label }}
-          </UiButton>
-        </div>
-      </template>
+      <SettingsPolicyEntries
+        v-if="policy.restrictMcpServers"
+        v-model="policy.allowedMcpServers"
+        :label="tt('Allowed MCP servers')"
+        :choices="choices.mcpServers"
+        :disabled="!writable"
+      />
       <UiSettingsRow
         :label="tt('Plugins only from allowed sources')"
       >
@@ -360,148 +263,76 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           :label="tt('Plugins only from allowed sources')"
         />
       </UiSettingsRow>
-      <UiTextarea
+      <SettingsPolicyEntries
         v-if="policy.restrictPluginSources"
-        v-model="pluginAllowed"
-        :aria-label="tt('Allowed plugin sources')"
+        v-model="policy.allowedPluginSources"
+        :label="tt('Allowed plugin sources')"
         :disabled="!writable"
-        spellcheck="false"
       />
-      <div class="set-label mt-2">
-        <span>{{ tt('Blocked plugin sources') }}</span>
-        <span class="set-desc">{{ tt('The same forms, checked first.') }}</span>
-      </div>
-      <UiTextarea
-        v-model="pluginBlocked"
-        :aria-label="tt('Blocked plugin sources')"
+      <SettingsPolicyEntries
+        v-model="policy.blockedPluginSources"
+        :label="tt('Blocked plugin sources')"
         :disabled="!writable"
-        spellcheck="false"
-      />
-      <div class="set-label mt-2">
-        <span>{{ tt('Distributed marketplaces') }}</span>
-        <span class="set-desc"><code>name=source</code>{{ tt(', one per line: registered on every device.') }}</span>
-      </div>
-      <UiTextarea
-        v-model="pluginMarkets"
-        :aria-label="tt('Distributed marketplaces')"
+      >
+        {{ tt('The same forms, checked first.') }}
+      </SettingsPolicyEntries>
+      <SettingsPolicyEntries
+        v-model="policy.distributedMarketplaces"
+        :label="tt('Distributed marketplaces')"
         :disabled="!writable"
-        spellcheck="false"
-      />
-      <div class="set-label mt-2">
-        <span>{{ tt('Distributed plugins') }}</span>
-        <span class="set-desc"><code>name@marketplace</code>{{ tt(', one per line: fetched on every device and kept on. Each device still approves what runs on it.') }}</span>
-      </div>
-      <UiTextarea
-        v-model="pluginsOn"
-        :aria-label="tt('Distributed plugins')"
+      >
+        <code>name=source</code>{{ tt(', one per line: registered on every device.') }}
+      </SettingsPolicyEntries>
+      <SettingsPolicyEntries
+        v-model="policy.distributedPlugins"
+        :label="tt('Distributed plugins')"
         :disabled="!writable"
-        spellcheck="false"
-      />
-      <div class="set-label mt-2">
-        <span>{{ tt('Blocked plugins') }}</span>
-        <span class="set-desc"><code>name@marketplace</code>{{ tt(', one per line.') }}</span>
-      </div>
-      <UiTextarea
-        v-model="pluginsOff"
-        :aria-label="tt('Blocked plugins')"
+      >
+        <code>name@marketplace</code>{{ tt(', one per line: fetched on every device and kept on. Each device still approves what runs on it.') }}
+      </SettingsPolicyEntries>
+      <SettingsPolicyEntries
+        v-model="policy.blockedPlugins"
+        :label="tt('Blocked plugins')"
         :disabled="!writable"
-        spellcheck="false"
-      />
+      >
+        <code>name@marketplace</code>{{ tt(', one per line.') }}
+      </SettingsPolicyEntries>
 
-      <div class="flex items-center justify-between gap-4">
-        <div class="set-label">
-          <span>{{ tt('Only these skills') }}</span>
+      <UiSettingsRow :label="tt('Only these skills')">
+        <template #description>
           <span class="set-desc">{{ tt('One name per line;') }} <code>kit:*</code> {{ tt('names all of a plugin. An empty list allows none. Built-in commands aren\'t skills. Clients enforce it and show it as set by you.') }}</span>
-        </div>
+        </template>
         <UiToggle
           v-model="policy.restrictSkills"
           :disabled="!writable"
           :label="tt('Only these skills')"
         />
-      </div>
-      <UiTextarea
+      </UiSettingsRow>
+      <SettingsPolicyEntries
         v-if="policy.restrictSkills"
-        v-model="skillsAllowed"
-        :aria-label="tt('Allowed skills')"
+        v-model="policy.allowedSkills"
+        :label="tt('Allowed skills')"
         :disabled="!writable"
-        spellcheck="false"
       />
-      <div class="set-label mt-2">
-        <span>{{ tt('Blocked skills') }}</span>
-        <span class="set-desc">{{ tt('The same forms, checked first.') }}</span>
-      </div>
-      <UiTextarea
-        v-model="skillsBlocked"
-        :aria-label="tt('Blocked skills')"
+      <SettingsPolicyEntries
+        v-model="policy.blockedSkills"
+        :label="tt('Blocked skills')"
         :disabled="!writable"
-        spellcheck="false"
-      />
-      <div class="flex items-center justify-between gap-4">
-        <div class="set-label">
-          <span>{{ tt('Turn off external skill search') }}</span>
-          <span class="set-desc">{{ tt('No search of public skill directories, on the server or on clients. Skills already installed from it stay until you block them.') }}</span>
-        </div>
+      >
+        {{ tt('The same forms, checked first.') }}
+      </SettingsPolicyEntries>
+      <UiSettingsRow
+        v-for="option in RESTRICTIONS"
+        :key="option.key"
+        :label="option.label"
+        :description="option.description"
+      >
         <UiToggle
-          v-model="policy.externalSkillSearchDisabled"
+          v-model="policy[option.key]"
           :disabled="!writable"
-          :label="tt('Turn off external skill search')"
+          :label="option.label"
         />
-      </div>
-      <div class="flex items-center justify-between gap-4">
-        <div class="set-label">
-          <span>{{ tt('Turn off plugin panes') }}</span>
-          <span class="set-desc">{{ tt('Plugins show no panes or status-bar items on any device. The rest of a plugin still runs as approved.') }}</span>
-        </div>
-        <UiToggle
-          v-model="policy.pluginUiDisabled"
-          :disabled="!writable"
-          :label="tt('Turn off plugin panes')"
-        />
-      </div>
-      <div class="flex items-center justify-between gap-4">
-        <div class="set-label">
-          <span>{{ tt('Turn off remote starts') }}</span>
-          <span class="set-desc">{{ tt('No session starts on a machine from the phone, a chat app or another device, even where its owner allows it. Sessions already running stay.') }}</span>
-        </div>
-        <UiToggle
-          v-model="policy.remoteStartsDisabled"
-          :disabled="!writable"
-          :label="tt('Turn off remote starts')"
-        />
-      </div>
-      <div class="flex items-center justify-between gap-4">
-        <div class="set-label">
-          <span>{{ tt('Turn off chat apps') }}</span>
-          <span class="set-desc">{{ tt('Mentions and messages to the Slack app or the Telegram bots start and steer nothing; people get a short notice.') }}</span>
-        </div>
-        <UiToggle
-          v-model="policy.chatAppsDisabled"
-          :disabled="!writable"
-          :label="tt('Turn off chat apps')"
-        />
-      </div>
-      <div class="flex items-center justify-between gap-4">
-        <div class="set-label">
-          <span>{{ tt('Turn off personal chat bots') }}</span>
-          <span class="set-desc">{{ tt('Nobody connects a Telegram bot of their own; the organization\'s bot still works.') }}</span>
-        </div>
-        <UiToggle
-          v-model="policy.personalChatBotsDisabled"
-          :disabled="!writable"
-          :label="tt('Turn off personal chat bots')"
-        />
-      </div>
-      <div class="flex items-center justify-between gap-4">
-        <div class="set-label">
-          <span>{{ tt('Keep plugin panes offline') }}</span>
-          <span class="set-desc">{{ tt('Plugin panes reach no network, whatever their manifest declares and devices allowed.') }}</span>
-        </div>
-        <UiToggle
-          v-model="policy.pluginUiNetworkDisabled"
-          :disabled="!writable"
-          :label="tt('Keep plugin panes offline')"
-        />
-      </div>
+      </UiSettingsRow>
 
       <h3 class="m-0 mt-2 text-[12.5px] font-semibold text-strong">
         {{ tt('Tool definitions') }}
@@ -525,25 +356,20 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
         {{ tt('The versions of the app and harness-client people may run, as X.Y.Z. Outside them clients warn and keep working, and their updates go no further than the maximum. Empty: no bound.') }}
       </p>
       <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-        <label :class="label">
-          {{ tt('Minimum') }}
-          <input
-            v-model.trim="policy.minClientVersion"
+        <label
+          v-for="bound in VERSION_BOUNDS"
+          :key="bound.key"
+          :class="label"
+        >
+          {{ bound.label }}
+          <UiInput
+            v-model.trim="policy[bound.key]"
             :disabled="!writable"
-            placeholder="0.2.0"
+            :placeholder="bound.placeholder"
             spellcheck="false"
-            :class="input"
-          >
-        </label>
-        <label :class="label">
-          {{ tt('Maximum') }}
-          <input
-            v-model.trim="policy.maxClientVersion"
-            :disabled="!writable"
-            placeholder="0.4.9"
-            spellcheck="false"
-            :class="input"
-          >
+            size="regular"
+            class="w-full bg-default font-mono"
+          />
         </label>
       </div>
 
@@ -572,6 +398,7 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           size="md"
           variant="primary"
           type="submit"
+          :disabled="pending"
         >
           {{ tt('Save') }}
         </UiButton>

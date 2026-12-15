@@ -1,0 +1,85 @@
+// @vitest-environment happy-dom
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { computed } from 'vue'
+import { afterEach, expect, it, vi } from 'vitest'
+import SettingsPolicyEntries from '~/components/settings/policy/Entries.vue'
+import Frame from '~/components/settings/policy/Frame.vue'
+import { emptyManagedPolicy, type ManagedPolicy, type ManagedPolicyState } from '~/lib/enterprise/types'
+import { tt } from '~~/modules/locales/runtime'
+import UiButton from '~~/modules/ui/components/element/button/Button.vue'
+import UiInput from '~~/modules/ui/components/form/input/Input.vue'
+import UiTextarea from '~~/modules/ui/components/form/textarea/Textarea.vue'
+import UiToggle from '~~/modules/ui/components/form/toggle/Toggle.vue'
+import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
+import UiSettingsRow from '~~/modules/ui/components/layout/settings-row/SettingsRow.vue'
+import UiSettingsSection from '~~/modules/ui/components/layout/settings-section/SettingsSection.vue'
+
+enableAutoUnmount(afterEach)
+afterEach(() => vi.unstubAllGlobals())
+
+async function setup(writable = true) {
+  const policy = {
+    ...emptyManagedPolicy(),
+    restrictProviders: true, allowedProviders: ['existing'],
+    restrictMcpServers: true, allowedMcpServers: ['one'],
+    blockedPlugins: ['preserved'], cloudMaxSessionsPerUser: 4
+  }
+  const state = { policy, updatedAt: '', providers: [{ id: 'new', label: 'New' }], mcpServers: [{ id: 'two', label: 'Two' }] }
+  const save = vi.fn(async (draft: ManagedPolicy): Promise<ManagedPolicyState> => ({ ...state, policy: draft }))
+  vi.stubGlobal('tt', tt)
+  vi.stubGlobal('computed', computed)
+  vi.stubGlobal('useAccess', () => ({ load: vi.fn(), can: (key: string) => writable || key === 'policy.read' }))
+  vi.stubGlobal('useEnterpriseStore', () => ({ getManagedPolicy: async () => state, setManagedPolicy: save }))
+  vi.stubGlobal('usePreferencesStore', () => ({}))
+  const wrapper = mount(Frame, {
+    global: {
+      components: { UiSettingsSection, UiSettingsRow, UiTextarea, UiInput, UiButton, UiToggle, UiNotice, SettingsPolicyEntries },
+      stubs: { SettingsPolicyNotice: true, UiIcon: true, UiSelect: true, UiIconButton: true },
+      mocks: { tt }
+    }
+  })
+  await flushPromises()
+  return { wrapper, save, policy }
+}
+
+it('normalizes one policy snapshot while preserving the draft through a refused save', async () => {
+  const { wrapper, save, policy } = await setup()
+  const pending = Promise.withResolvers<ManagedPolicyState>()
+  save.mockReturnValueOnce(pending.promise)
+  const providers = wrapper.get('textarea[aria-label="Allowed providers"]')
+  await providers.setValue(' existing \n\nexisting ')
+  for (const button of wrapper.findAll('button').filter(button => button.text().startsWith('+'))) {
+    await button.trigger('click')
+    await button.trigger('click')
+  }
+  await wrapper.get('input[aria-label="Per user"]').setValue('')
+  await wrapper.get('input[placeholder="0.2.0"]').setValue(' 0.3.2 ')
+  await wrapper.get('button[aria-label="Turn off external skill search"]').trigger('click')
+  await wrapper.get('textarea[aria-label="Blocked skills"]').setValue(' foo \nfoo\nbar')
+  await wrapper.get('form').trigger('submit')
+  await wrapper.get('form').trigger('submit')
+  expect(save).toHaveBeenCalledTimes(1)
+  expect(save).toHaveBeenCalledWith({
+    ...policy, allowedProviders: ['existing', 'new'], allowedMcpServers: ['one', 'two'],
+    blockedSkills: ['foo', 'bar'], cloudMaxSessionsPerUser: 0, minClientVersion: '0.3.2', externalSkillSearchDisabled: true
+  })
+  expect(policy.allowedProviders).toEqual(['existing'])
+  expect(wrapper.get('[type="submit"]').attributes('disabled')).toBeDefined()
+  pending.reject(new Error('[invalid_argument] Try again'))
+  await flushPromises()
+  expect(wrapper.get('[role="alert"]').text()).toBe('Try again')
+  expect((providers.element as HTMLTextAreaElement).value).toBe('existing\nnew')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(save).toHaveBeenCalledTimes(2)
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  expect(wrapper.get('[role="status"]').text()).toContain('Saved')
+})
+
+it('keeps policy fields read-only for auditors, including implicit submits', async () => {
+  const { wrapper, save } = await setup(false)
+  expect(wrapper.find('[type="submit"]').exists()).toBe(false)
+  expect(wrapper.find('textarea:enabled').exists()).toBe(false)
+  await wrapper.get('form').trigger('submit')
+  expect(save).not.toHaveBeenCalled()
+})
