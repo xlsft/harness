@@ -22,7 +22,7 @@ import { SessionFeature } from '~/gen/harness/agent/v1/acp_pb'
 import { fitAcpChoice, newSessionAgentEffort, newSessionChoice, type ModelScope } from '~/lib/acp/modelChoices'
 import { readAttachments } from '~/lib/session/attachments'
 import type { ComposerFile } from '~/utils/composer'
-import { isDesktop, pickFolder } from '~~/modules/platform/desktop'
+import { isDesktop } from '~~/modules/platform/desktop'
 import { ideHost } from '~~/modules/platform/ide'
 
 import { CLOUD_HOST, repositoryKeyOf, workStateText, type HostView, type HostWorkView, type WorkLanding } from '~/lib/hosts/types'
@@ -37,7 +37,7 @@ const router = useRouter()
 const PREFS = 'harness-new-session'
 
 const folder = useSessionFolder(newSessionFolder(route.query) || (ideHost()?.folder ?? ''), browse)
-const { cwd, folders, branches, current, baseRef, fromPr, suggest } = folder
+const { cwd, folders, branches, current, baseRef, fromPr, suggest, browsing } = folder
 const worktree = ref<boolean>(false)
 const model = ref('')
 // The engine of the chosen model when it is an ACP agent's ("acp:<id>"), and that agent's mode and effort to start on.
@@ -66,7 +66,6 @@ const error = ref('')
 const worktreeFailed = ref(false)
 // One open menu at a time; the environment menu has two triggers (centre card and footer chip).
 const menu = ref<'' | 'env' | 'env-centre' | 'folder' | 'model' | 'effort' | 'mode'>('')
-const browsing = ref(false)
 const box = ref<{ focusEnd: () => void } | null>(null)
 const toast = useToast()
 const linkDraft = useLinkDraft()
@@ -120,6 +119,7 @@ async function loadHosts() {
   }
 }
 function pickHost(id: string) {
+  folder.cancelPicker()
   host.value = id
   error.value = ''
   if (id === CLOUD_HOST && landing.value === 'none') landing.value = 'branch'
@@ -190,12 +190,11 @@ watch(() => route.query.cwd, (asked) => {
 // "Open folder…": the native picker in the desktop app, the client's directory browser on the web.
 async function browse() {
   menu.value = ''
-  if (!isDesktop()) {
-    browsing.value = true
-    return
+  try {
+    if (await folder.pick()) box.value?.focusEnd()
+  } catch {
+    toast.add({ title: tt('Could not open this folder'), color: 'error' })
   }
-  const path = await pickFolder(cwd.value)
-  if (path) choose(path)
 }
 
 // '' is No folder.
@@ -331,6 +330,7 @@ async function startedRemote(id: string) {
 async function start() {
   const msg = text.value.trim()
   if ((!msg && !files.value.length) || busy.value) return
+  folder.cancelPicker()
   busy.value = true
   error.value = ''
   worktreeFailed.value = false
@@ -758,7 +758,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
     <EnvironmentDirectoryPicker
       v-model:open="browsing"
       :start="cwd"
-      @pick="choose"
+      @pick="browsing && choose($event)"
     />
   </div>
 </template>
