@@ -277,7 +277,14 @@ function interactions(c) {
     ['Settings · change a role', 'Roles saves a directory change', 'Directory refresh', 'Read the updated roles once', 'Role editor', 'Display the returned list', 'Role selectors', 'Reuse the result for picker choices.'],
     ['Settings · view policy', 'Page loads the effective policy', 'Policy frame', 'Receive the snapshot from Page', 'Read-only view', 'Render the supplied values', 'Policy summary', 'No second effective-policy request.'],
     ['Settings · run an import', 'Source or Claude creates the request', 'useImportRun', 'Track one active handle and progress', 'Run.vue', 'Show the report and retry action', 'Claude session refresh', 'Include partial work after cancellation.'],
-    ['Settings · change password', 'Local accounts open Password.vue', 'useFormSubmission', 'Protect the password request', 'Profile.vue', 'Handle successful completion', 'Device list', 'Refresh devices after the change.']
+    ['Settings · change password', 'Local accounts open Password.vue', 'useFormSubmission', 'Protect the password request', 'Profile.vue', 'Handle successful completion', 'Device list', 'Refresh devices after the change.'],
+    ['Store · call a named operation', 'The feature calls an allowed method', 'bindOperations', 'Resolve the service at the time of use', 'Service method', 'Preserve arguments and receiver', 'Caller', 'Return the original result or stream handle.'],
+    ['Settings · read permissions', 'Several sections request access', 'Access store', 'Share one read for this connection', 'Reconnect', 'Retire outstanding reads together', 'Permission controls', 'Ignore grants from a previous connection.'],
+    ['Directory · expand a row', 'User, group or role summary', 'UiDisclosureRow', 'Emit a toggle from a native button', 'Directory editor', 'Select a row and prepare its draft', 'Details slot', 'Closing the row unmounts its contents.'],
+    ['Settings · change image roles', 'Select an image model role', 'ImageRoles.vue', 'Emit an updated list of role IDs', 'Images.vue', 'Update a draft or save an existing model', 'Model settings', 'Saved roles follow the accepted response.'],
+    ['Usage · change filters', 'Choose another range or account', 'Usage.vue', 'Start a new report revision', 'Usage store', 'Read personal or administrative totals', 'UsageTable.vue', 'Only the latest report supplies rows.'],
+    ['Schedule · poll tasks', 'Refresh every five seconds', 'Schedule store', 'Reuse a pending list and history read', 'Task mutation', 'Force a fresh read after a change', 'Scheduled page', 'Discard obsolete replies.'],
+    ['Extensions · follow plugin link', 'Open a plugin by ID and folder', 'Extensions store', 'Check the matching catalog first', 'Missing entry', 'Query without replacing the visible list', 'Plugin details', 'Open only while the request is current.']
   ]
   const start = 2362
   const step = 129

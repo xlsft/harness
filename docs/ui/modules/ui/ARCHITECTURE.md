@@ -45,3 +45,7 @@ The [application guide](../../../../packages/ui/README.md#where-to-change-the-ui
 ## Numeric drafts
 
 Use `UiInput type="number"` for a text draft with native numeric validation. The input forwards `min`, `max`, `step` and native change events. Its model stays a string, including the empty string and `"0"`. The owner converts draft units and resolves server defaults at submission. The Numeric story and [input tests](../../../../packages/ui/modules/ui/components/form/input/Input.test.ts) exercise this contract.
+
+## Expandable rows
+
+[UiDisclosureRow](../../../../packages/ui/modules/ui/components/layout/disclosure-row/DisclosureRow.vue) keeps the toggle, indicator and expanded details together. Render plain summary content in the named slot and interactive controls in the details slot. A native button exposes the expanded state. Closing the row unmounts the details. The parent owns selection and decides when to reset a draft. See the [directory consumers](../../app/components/settings/users/ARCHITECTURE.md) and [interactive examples](../../../../packages/ui/modules/ui/components/layout/disclosure-row/DisclosureRow.stories.ts).
