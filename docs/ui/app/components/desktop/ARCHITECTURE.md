@@ -19,3 +19,7 @@ Disposing the root stops [update checks](../../../../../packages/ui/app/composab
 ## External commands
 
 The sign-in screen can reopen the current verification page without starting a new login. Its footer uses the same command for project links. See [external destinations](../app/ARCHITECTURE.md#external-destinations) for the host behavior.
+
+## Device login
+
+[useDesktopSignIn](../../../../../packages/ui/app/composables/account/useDesktopSignIn.ts) restores the server, reads machine policy and consumes one-time account switching requests. Only the active attempt may display a verification code or resume startup. Cancellation, failure, completion and disposal retire the listener. If the shell supplies the unsubscribe handle later, the retired attempt releases it immediately. [Sign-in tests](../../../../../packages/ui/test/desktopSignIn.test.ts) cover those orderings.

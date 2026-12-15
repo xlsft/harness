@@ -1,9 +1,5 @@
 <script setup lang="ts">
-// Desktop sign-in: the server URL, then the device-flow code. The shell opens the verification page in the
-// browser; this screen shows the code to confirm and waits. The last server is remembered, unless the machine's
-// administrator set one (serverUrl, deploy/mdm): then that one is the only choice.
-import { cancelLogin, login, machineConfig, type LoginEvent } from '~~/modules/platform/desktop'
-import { signInServer, takeAutoSignIn } from '~/lib/account/recent'
+import { useDesktopSignIn } from '~/composables/account/useDesktopSignIn'
 
 const props = defineProps<{ error?: string }>()
 const emit = defineEmits<{ signedIn: [] }>()
@@ -13,69 +9,8 @@ const LINKS = [
   { label: 'GitHub', url: 'https://github.com/xlsft/harness' },
   { label: tt('Self-host the server'), url: 'https://github.com/xlsft/harness/tree/main/deploy' }
 ]
-const server = ref('')
-const managed = ref(false)
-const code = ref<{ uri: string, code: string } | null>(null)
-const busy = ref(false)
-const error = ref(props.error ?? '')
-// A failure after the code screen (the sidecar did not come up, say) arrives as a prop: show it and
-// drop any spinner it interrupted.
-watch(() => props.error, (v) => {
-  if (!v) return
-  error.value = v
-  busy.value = false
-  code.value = null
-})
-let stop: (() => void) | undefined
 
-onMounted(async () => {
-  server.value = signInServer.read()
-  try {
-    const machine = await machineConfig()
-    if (machine.serverUrl) {
-      server.value = machine.serverUrl
-      managed.value = true
-    }
-  } catch {
-    // An older shell, or none: the user picks.
-  }
-  // Choosing another account in the account menu signed out to come here: go on with the chosen server.
-  if (takeAutoSignIn()) void start()
-})
-onBeforeUnmount(() => stop?.())
-
-async function start() {
-  const url = server.value.trim().replace(/\/+$/, '')
-  if (!url || busy.value) return
-  busy.value = true
-  error.value = ''
-  code.value = null
-  signInServer.remember(url)
-  try {
-    stop?.()
-    stop = await login(url, (e: LoginEvent) => {
-      if (e.event === 'code') code.value = { uri: e.verification_uri, code: e.user_code }
-      else if (e.event === 'error') {
-        error.value = e.message
-        busy.value = false
-        code.value = null
-      } else if (e.event === 'signed_in') {
-        busy.value = false
-        emit('signedIn')
-      }
-    })
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : String(err)
-    busy.value = false
-  }
-}
-
-async function cancel() {
-  await cancelLogin()
-  stop?.()
-  busy.value = false
-  code.value = null
-}
+const { server, managed, state, start, cancel } = useDesktopSignIn(() => props.error, () => emit('signedIn'))
 </script>
 
 <template>
@@ -95,7 +30,7 @@ async function cancel() {
         </div>
 
         <form
-          v-if="!code"
+          v-if="!state.code"
           class="flex flex-col gap-3"
           @submit.prevent="start"
         >
@@ -118,10 +53,10 @@ async function cancel() {
           </label>
           <button
             type="submit"
-            :disabled="busy || !server.trim()"
+            :disabled="state.busy || !server.trim()"
             class="h-9 bg-accent text-[12.5px] text-on-accent disabled:opacity-50"
           >
-            {{ busy ? tt('Connecting…') : tt('Sign in') }}
+            {{ state.busy ? tt('Connecting…') : tt('Sign in') }}
           </button>
         </form>
 
@@ -130,7 +65,7 @@ async function cancel() {
           class="flex flex-col gap-3 border border-accented bg-surface p-4"
         >
           <span class="text-[12px] text-muted">{{ tt('Confirm this code in your browser') }}</span>
-          <span class="text-center text-[24px] tracking-[0.2em] text-strong">{{ code.code }}</span>
+          <span class="text-center text-[24px] tracking-[0.2em] text-strong">{{ state.code.value }}</span>
           <span class="inline-flex items-center gap-2 text-[12px] text-muted">
             <UiIcon
               name="loading"
@@ -143,7 +78,7 @@ async function cancel() {
             <AppExternalLink
               as="button"
               class="h-8 flex-1 border border-default text-[12px] text-toned hover:text-strong"
-              :href="code.uri"
+              :href="state.code.uri"
             >
               {{ tt('Open the page again') }}
             </AppExternalLink>
@@ -158,10 +93,10 @@ async function cancel() {
         </div>
 
         <p
-          v-if="error"
+          v-if="state.error"
           class="m-0 border border-bad px-2.5 py-1.5 text-[12px] text-bad"
         >
-          {{ error }}
+          {{ state.error }}
         </p>
       </div>
     </div>
