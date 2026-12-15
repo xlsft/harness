@@ -25,3 +25,7 @@ In an existing session the same input consumes quote replies and editor appends.
 ## Folder mentions
 
 [useFolderMention](../../../../../packages/ui/app/composables/composer/useFolderMention.ts) chooses the native dialog on desktop and exposes the in-app directory picker elsewhere. Both selections use the same relative path formatter, preserve trailing whitespace and restore focus after insertion. Cancelling a native selection leaves the draft untouched. Cover these paths in `test/composerFolder.test.ts` and the path formatter in `test/composerBox.test.ts`.
+
+## Session tools
+
+[Tools](../../../../../packages/ui/app/components/composer/Tools.vue) renders menu items from [useComposerTools](../../../../../packages/ui/app/composables/composer/useComposerTools.ts). The composable filters [registered panes](../../../../../packages/ui/app/lib/panes/registry.ts) by session capabilities, checks device recording support and evaluates [keep-awake availability](../../../../../packages/ui/app/utils/keepAwake.ts) against the host and relay state. Opening a pane or recording picker dismisses the menu. The keep-awake action keeps the menu open and reflects the confirmed session state. Check host, relay and keyboard behavior in `test/composerTools.test.ts`.

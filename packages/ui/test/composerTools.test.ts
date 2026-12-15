@@ -5,15 +5,18 @@ import { afterEach, expect, it, vi } from 'vitest'
 import Header from '~/components/session/Header.vue'
 import ComposerTools from '~/components/composer/Tools.vue'
 import { createSessionState } from '~/lib/session/reducer'
-import { keepAwakeAvailable } from '~/utils/keepAwake'
 import { tt } from '~~/modules/locales/runtime'
 import UiMenu from '~~/modules/ui/components/overlay/menu/Menu.vue'
 import UiMenuItem from '~~/modules/ui/components/overlay/menu-item/MenuItem.vue'
 
-vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: () => true }))
+const desktop = vi.hoisted(() => vi.fn(() => true))
+vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: desktop }))
 
 enableAutoUnmount(afterEach)
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  desktop.mockReset()
+  vi.unstubAllGlobals()
+})
 
 function mountTools(remote = false) {
   const session = reactive(createSessionState('one'))
@@ -24,7 +27,6 @@ function mountTools(remote = false) {
   vi.stubGlobal('computed', computed)
   vi.stubGlobal('ref', ref)
   vi.stubGlobal('useState', (_key: string, init: () => unknown) => ref(init()))
-  vi.stubGlobal('keepAwakeAvailable', keepAwakeAvailable)
   vi.stubGlobal('useSessionStore', () => ({
     sessions: { one: session }, currentId: 'one', remoteControl: {}, setKeepAwake, quietly: vi.fn()
   }))
@@ -101,4 +103,15 @@ it('navigates the single tools menu from the keyboard', async () => {
   expect(document.activeElement).toBe(item('Keep computer awake').element)
   await item('Keep computer awake').trigger('keydown', { key: 'ArrowDown' })
   expect(document.activeElement).toBe(wrapper.get('[role=menuitemcheckbox]').element)
+})
+
+it('shows the browser awake control only when relay is enabled for the local session', async () => {
+  desktop.mockReturnValue(false)
+  const { wrapper, session, item } = mountTools()
+  session.meta.relayEnabled = false
+  await nextTick()
+  expect(wrapper.text()).not.toContain('Keep computer awake')
+  session.meta.relayEnabled = true
+  await nextTick()
+  expect(item('Keep computer awake').attributes('aria-checked')).toBe('false')
 })

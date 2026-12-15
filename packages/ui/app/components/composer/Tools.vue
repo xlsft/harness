@@ -1,37 +1,8 @@
 <script setup lang="ts">
-import { paneActions, type PaneName } from '~/lib/panes/registry'
-import type { SessionState } from '~/lib/session/types'
-import { isDesktop } from '~~/modules/platform/desktop'
+import { useComposerTools } from '~/composables/composer/useComposerTools'
 
 const emit = defineEmits<{ select: [] }>()
-const { isOpen, togglePane } = usePanes()
-const store = useSessionStore()
-const device = useDeviceStore()
-const picker = useDemoRecordingPicker()
-
-const methods = {
-  choose(pane: PaneName) {
-    togglePane(pane)
-    emit('select')
-  },
-  recordDemo() {
-    if (store.currentId) picker.open(store.currentId)
-    emit('select')
-  },
-  toggleAwake() {
-    // Wait for the client's update before changing the check mark.
-    if (store.currentId) store.quietly(store.setKeepAwake(store.currentId, !current.value?.meta.keepAwake))
-  }
-}
-
-const current = computed<SessionState | undefined>(() => store.sessions[store.currentId])
-const local = computed<boolean>(() => !!current.value && !current.value.meta.remote)
-const items = computed<ReturnType<typeof paneActions>>(() => paneActions('tool', local.value, current.value?.meta.unsupported))
-const canRecord = computed<boolean>(() => local.value && device.canRecord && !current.value?.demoRecording?.recording)
-const showAwake = computed<boolean>(() => !!current.value && keepAwakeAvailable(current.value.meta, {
-  desktop: isDesktop(),
-  controlling: !!store.remoteControl[store.currentId]
-}))
+const { items, canRecord, showAwake, awake, isOpen, methods } = useComposerTools(() => emit('select'))
 </script>
 
 <template>
@@ -62,7 +33,7 @@ const showAwake = computed<boolean>(() => !!current.value && keepAwakeAvailable(
     <div class="h-px bg-line-strong" />
     <UiMenuItem
       role="menuitemcheckbox"
-      :checked="current?.meta.keepAwake"
+      :checked="awake"
       icon="sun"
       :description="tt('While this session works')"
       gap="gap-2.5"
