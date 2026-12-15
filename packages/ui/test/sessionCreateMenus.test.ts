@@ -7,13 +7,14 @@ import EnvMenu from '~/components/session/create/EnvMenu.vue'
 import FolderMenu from '~/components/session/create/FolderMenu.vue'
 import { BranchSchema, RecentFolderSchema } from '~/gen/harness/agent/v1/agent_pb'
 import { tt } from '~~/modules/locales/runtime'
+import UiMenu from '~~/modules/ui/components/overlay/menu/Menu.vue'
 import UiMenuItem from '~~/modules/ui/components/overlay/menu-item/MenuItem.vue'
 
 const global = {
   mocks: { tt },
   components: { UiMenuItem },
   stubs: {
-    UiIcon: true, UiKeys: true, SshConnectModal: true,
+    UiIcon: true, UiKeys: true, UiIconButton: true, SshConnectModal: true,
     UPopover: { template: '<div><slot /><slot name="content" /></div>' }
   }
 }
@@ -32,6 +33,24 @@ describe('session creation menus', () => {
     expect(wrapper.emitted('remote')).toHaveLength(1)
     expect(wrapper.emitted('close')).toHaveLength(1)
     expect(wrapper.emitted('pick')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('uses one keyboard menu and leaves remote starts out of forked sessions', async () => {
+    vi.stubGlobal('useSessionStore', () => ({}))
+    const wrapper = mount({
+      components: { UiMenu, EnvMenu },
+      template: `
+        <UiMenu label="Environment">
+          <template #trigger><button type="button">Environment</button></template>
+          <EnvMenu :remote="false" />
+        </UiMenu>
+      `
+    }, { global, attachTo: document.body })
+    expect(wrapper.findAll('[role=menu]')).toHaveLength(1)
+    expect(wrapper.find('[data-remote-start]').exists()).toBe(false)
+    await wrapper.get('[role=menuitemradio]').trigger('keydown', { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(wrapper.get('[role=menuitem]').element)
     wrapper.unmount()
   })
 

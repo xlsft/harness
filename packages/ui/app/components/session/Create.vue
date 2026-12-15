@@ -65,7 +65,7 @@ const error = ref('')
 // Creating the worktree failed (git, or a WorktreeCreate hook): starting in the folder itself is offered, never done.
 const worktreeFailed = ref(false)
 // One open menu at a time; the environment menu has two triggers (centre card and footer chip).
-const menu = ref<'' | 'env' | 'env-centre' | 'folder' | 'model' | 'effort' | 'mode'>('')
+const menu = ref<'' | 'env' | 'env-centre' | 'folder'>('')
 const box = ref<{ focusEnd: () => void } | null>(null)
 const toast = useToast()
 const linkDraft = useLinkDraft()
@@ -126,6 +126,17 @@ function pickHost(id: string) {
 }
 
 const forkOf = computed(() => typeof route.query.fork === 'string' ? store.sessions[route.query.fork] : undefined)
+
+const environmentMenu = computed(() => ({
+  agentHosts: hosts.value,
+  current: host.value,
+  remote: !forkOf.value,
+  onPick: pickHost,
+  onRemote: openRemote,
+  onClose() {
+    menu.value = ''
+  }
+}))
 
 // Started from an issue: the client says which folder, branch and first message, and the issue is linked once the session exists.
 const issueSession = ref<{ id: string, branch: string } | null>(null)
@@ -521,32 +532,30 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
               class="shrink-0 text-muted"
             />{{ tt('Choose folder…') }}
           </button>
-          <UPopover
+          <UiMenu
             v-if="cwd"
             :open="menu === 'env-centre'"
-            :content="{ side: 'bottom', align: 'start', sideOffset: 4 }"
+            :label="tt('Environment')"
+            align="start"
+            size="lg"
+            side="bottom"
             @update:open="menu = $event ? 'env-centre' : ''"
           >
-            <button
-              type="button"
-              class="flex w-full items-center gap-1.5 border-t border-default px-3 py-2 text-left text-toned hover:text-strong"
-            >
-              {{ tt('Choose environment') }}<UiIcon
-                name="down"
-                :size="11"
-              />
-            </button>
-            <template #content>
-              <SessionCreateEnvMenu
-                :agent-hosts="hosts"
-                :current="host"
-                :remote="!forkOf"
-                @pick="pickHost"
-                @remote="openRemote"
-                @close="menu = ''"
-              />
+            <template #trigger="{ open }">
+              <button
+                type="button"
+                aria-haspopup="menu"
+                :aria-expanded="open"
+                class="flex w-full items-center gap-1.5 border-t border-default px-3 py-2 text-left text-toned hover:text-strong"
+              >
+                {{ tt('Choose environment') }}<UiIcon
+                  name="down"
+                  :size="11"
+                />
+              </button>
             </template>
-          </UPopover>
+            <SessionCreateEnvMenu v-bind="environmentMenu" />
+          </UiMenu>
         </div>
       </div>
 
@@ -647,31 +656,29 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
           </template>
           <template #bottom>
             <div class="flex min-w-0 items-center gap-1 overflow-hidden text-muted">
-              <UPopover
+              <UiMenu
                 :open="menu === 'env'"
-                :content="{ side: 'top', align: 'start', sideOffset: 6 }"
+                :label="tt('Environment')"
+                align="start"
+                size="lg"
+                side="top"
                 @update:open="menu = $event ? 'env' : ''"
               >
-                <button
-                  type="button"
-                  :class="[CHIP, menu === 'env' && 'bg-hover']"
-                >
-                  <UiIcon
-                    :name="cloud ? 'globe' : host ? 'box' : 'monitor'"
-                    :size="12"
-                  />{{ host ? hostName : tt('This computer') }}
-                </button>
-                <template #content>
-                  <SessionCreateEnvMenu
-                    :agent-hosts="hosts"
-                    :current="host"
-                    :remote="!forkOf"
-                    @pick="pickHost"
-                    @remote="openRemote"
-                    @close="menu = ''"
-                  />
+                <template #trigger="{ open }">
+                  <button
+                    type="button"
+                    aria-haspopup="menu"
+                    :aria-expanded="open"
+                    :class="[CHIP, open && 'bg-hover']"
+                  >
+                    <UiIcon
+                      :name="cloud ? 'globe' : host ? 'box' : 'monitor'"
+                      :size="12"
+                    />{{ host ? hostName : tt('This computer') }}
+                  </button>
                 </template>
-              </UPopover>
+                <SessionCreateEnvMenu v-bind="environmentMenu" />
+              </UiMenu>
 
               <UPopover
                 v-if="!host"
