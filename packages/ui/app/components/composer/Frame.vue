@@ -5,6 +5,7 @@
 // the model sees it next), `#` saves to memory; `+` opens a menu for these. Status line, store drafts (rewind, fork,
 // edit a queued message), attachments, drop, voice, context warning, permission waiting, offline and ended states.
 // The field itself is ComposerBox, shared with the new-session screen; this is what it means in a session.
+import { useComposerDraft } from '~/composables/composer/useComposerDraft'
 import type { Hint } from '~/components/composer/Footer.vue'
 import { readAttachments } from '~/lib/session/attachments'
 import type { SessionState } from '~/lib/session/types'
@@ -14,7 +15,7 @@ const props = defineProps<{ session: SessionState, preset?: ComposerPreset }>()
 const store = useSessionStore()
 
 const box = ref<{ focusEnd: () => void } | null>(null)
-const text = ref(props.preset?.text ?? '')
+const text = ref<string>(props.preset?.text ?? '')
 const focusEnd = () => box.value?.focusEnd()
 
 // "Attach as context" from other panes: each path becomes an @mention at the end of the draft.
@@ -54,41 +55,9 @@ const failedShell = ref(false)
 const files = ref<ComposerFile[]>(props.preset?.files ?? [])
 const memoryTarget = ref('AGENTS.md')
 
-const id = computed(() => props.session.meta.id)
+const id = computed<string>(() => props.session.meta.id)
+useComposerDraft(id, { text, mode }, () => !!props.preset)
 
-// The unsent draft of each session (text and mode) is kept in this browser: switching sessions, reloading or
-// quitting the app keeps it; sending (an empty composer) clears it.
-const draftKey = (sid: string) => `harness-draft:${sid}`
-function loadDraft(sid: string) {
-  try {
-    const v = JSON.parse(localStorage.getItem(draftKey(sid)) ?? 'null') as { text?: string, mode?: ComposerMode } | null
-    if (v && typeof v.text === 'string') return v
-  } catch { /* storage unavailable */ }
-  return null
-}
-function saveDraft(sid: string, t: string, m: ComposerMode) {
-  try {
-    if (!t && m === 'normal') localStorage.removeItem(draftKey(sid))
-    else localStorage.setItem(draftKey(sid), JSON.stringify({ text: t, mode: m }))
-  } catch { /* storage unavailable */ }
-}
-if (!props.preset) {
-  const d = loadDraft(id.value)
-  if (d) {
-    text.value = d.text ?? ''
-    if (d.mode) mode.value = d.mode
-  }
-}
-watch(id, (now, before) => {
-  if (props.preset) return
-  if (before) saveDraft(before, text.value, mode.value)
-  const d = loadDraft(now)
-  text.value = d?.text ?? ''
-  mode.value = d?.mode ?? 'normal'
-})
-watch([text, mode], ([t, m]) => {
-  if (!props.preset) saveDraft(id.value, t, m)
-})
 const status = computed(() => props.session.meta.status)
 const busy = computed(() => status.value === 'working' || status.value === 'needs_input')
 const offline = computed(() => status.value === 'waiting_for_connection')
