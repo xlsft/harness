@@ -25,3 +25,11 @@ The [application guide](../../../../packages/ui/README.md#where-to-change-the-ui
 [UiTabs](../../../../packages/ui/modules/ui/components/navigation/tabs/Tabs.vue) renders the label, preview emphasis, count and optional status from `UiTab`. Browser, file and terminal panes translate their own state into these fields. Use the leading slot for a feature icon. Keep selection, closing and resource cleanup in the pane. Preserve the default tab body when only the icon changes so truncation and status remain consistent.
 
 [UiTextarea](../../../../packages/ui/modules/ui/components/form/textarea/Textarea.vue) binds a string model and forwards attributes to its native control. Choose a size for the minimum height. Policy and identity forms own parsing, validation and persistence. Exercise both controls with the adjacent stories and tests.
+
+## Panel header actions
+
+[UiPanel](../../../../packages/ui/modules/ui/components/layout/panel/Panel.vue) puts refresh before custom actions, then expand and close. The action group keeps its width as the title truncates. On narrow tabbed panes the tab list moves below the controls. A refresh emits a single event without passing the DOM click into the feature. Changing availability leaves the panel body mounted.
+
+- Files disables refresh on a remote session. Changes omits it remotely and marks the button busy during a local read.
+- Simulator disables refresh while pending or unavailable. Plugin reloads its document. Visual replaces its frame nonce to replay the current document.
+- Keep menus and feature toggles in the actions slot. The host supplies expand and close separately. Use the Refresh and NarrowSplit stories to check long titles and constrained widths.

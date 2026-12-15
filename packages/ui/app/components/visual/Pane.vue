@@ -31,15 +31,9 @@ onBeforeUnmount(() => window.removeEventListener('message', onMessage))
     :label="tt('Visual')"
     :controls="controls"
     :title="visual?.title ?? tt('Visual')"
+    :refresh="{ label: tt('Replay') }"
+    @refresh="nonce = newUuid()"
   >
-    <template #actions>
-      <UiIconButton
-        :size="30"
-        icon="reload"
-        :label="tt('Replay')"
-        @click="nonce = newUuid()"
-      />
-    </template>
     <iframe
       v-if="srcdoc"
       ref="frame"

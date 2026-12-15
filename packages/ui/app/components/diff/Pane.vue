@@ -40,6 +40,8 @@ watch(showTarget, async (t) => {
   <UiPanel
     :label="tt('Changes')"
     :controls="controls"
+    :refresh="remote ? undefined : { label: tt('Refresh'), pending: refreshing }"
+    @refresh="refresh"
   >
     <template #title>
       <span
@@ -61,14 +63,6 @@ watch(showTarget, async (t) => {
       >{{ tt('Large diff') }}</span>
     </template>
     <template #actions>
-      <UiIconButton
-        v-if="!remote"
-        icon="refresh"
-        :label="tt('Refresh')"
-        :size="30"
-        :class="refreshing && 'text-muted'"
-        @click="refresh"
-      />
       <UiMenu
         v-model:open="viewMenu"
         :label="tt('Diff view')"

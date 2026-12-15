@@ -187,6 +187,8 @@ async function allowNetwork() {
   <UiPanel
     :label="current?.title ?? tt('Plugin')"
     :controls="controls"
+    :refresh="{ label: tt('Reload') }"
+    @refresh="load"
   >
     <template #title>
       <span class="min-w-0 flex-1 truncate font-display text-[13px] text-strong">
@@ -195,14 +197,6 @@ async function allowNetwork() {
           class="ml-2 text-[11.5px] text-muted"
         >{{ doc.pluginName }}</span>
       </span>
-    </template>
-    <template #actions>
-      <UiIconButton
-        :size="30"
-        icon="reload"
-        :label="tt('Reload')"
-        @click="load"
-      />
     </template>
 
     <div

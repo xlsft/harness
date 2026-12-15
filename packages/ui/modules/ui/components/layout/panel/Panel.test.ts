@@ -49,3 +49,26 @@ it('places toolbar controls outside the drag handle before panel content', () =>
   expect(header.nextElementSibling).toBe(wrapper.get('input').element.parentElement)
   expect(header.nextElementSibling?.nextElementSibling).toBe(wrapper.get('main').element)
 })
+
+it('keeps refresh before custom actions and host controls as availability changes', async () => {
+  const wrapper = mount(UiPanel, {
+    global,
+    props: { label: 'Preview', refresh: { label: 'Replay' }, controls: { close: vi.fn() } },
+    slots: { actions: '<button>History</button>', default: '<iframe />' }
+  })
+  const frame = wrapper.get('iframe').element
+  const buttons = () => wrapper.findAll('button').map(button => button.text())
+  expect(buttons()).toEqual(['Replay', 'History', 'Close'])
+  await wrapper.get('button').trigger('click')
+  expect(wrapper.emitted('refresh')).toEqual([[]])
+
+  await wrapper.setProps({ refresh: { label: 'Replay', pending: true, disabled: true } })
+  expect(wrapper.get('button').attributes('aria-busy')).toBe('true')
+  expect(wrapper.get('button').element.disabled).toBe(true)
+  await wrapper.get('button').trigger('click')
+  expect(wrapper.emitted('refresh')).toHaveLength(1)
+
+  await wrapper.setProps({ refresh: undefined })
+  expect(buttons()).toEqual(['History', 'Close'])
+  expect(wrapper.get('iframe').element).toBe(frame)
+})

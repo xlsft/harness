@@ -93,16 +93,9 @@ function onKey(e: KeyboardEvent) {
     :label="tt('iOS Simulator')"
     :controls="controls"
     :title="tt('iOS Simulator')"
+    :refresh="{ label: tt('Refresh'), disabled: pending || !available }"
+    @refresh="refresh"
   >
-    <template #actions>
-      <UiIconButton
-        :size="30"
-        icon="reload"
-        :label="tt('Refresh')"
-        :disabled="pending || !available"
-        @click="refresh"
-      />
-    </template>
     <template
       v-if="!state.unavailable && devices.length"
       #toolbar

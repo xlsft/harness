@@ -67,6 +67,8 @@ const workspaceTabs = computed<FileTab[]>(() => vs.value.tabs.map(item => ({
     :controls="controls"
     :close-label="tt('Close files')"
     :title="tt('Files')"
+    :refresh="{ label: tt('Refresh'), disabled: remote }"
+    @refresh="refresh"
   >
     <template #tabs>
       <UiTabs
@@ -81,13 +83,6 @@ const workspaceTabs = computed<FileTab[]>(() => vs.value.tabs.map(item => ({
       />
     </template>
     <template #actions>
-      <UiIconButton
-        :size="30"
-        icon="refresh"
-        :label="tt('Refresh')"
-        :disabled="remote"
-        @click="refresh()"
-      />
       <UiIconButton
         :size="30"
         icon="list"

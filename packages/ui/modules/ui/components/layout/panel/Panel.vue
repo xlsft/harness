@@ -9,10 +9,11 @@ defineProps<{
   controls?: PanelControls
   closeLabel?: string
   addLabel?: string
+  refresh?: { label: string, disabled?: boolean, pending?: boolean }
   toolbarSize?: 'sm' | 'md'
 }>()
 
-const emit = defineEmits<{ add: [] }>()
+const emit = defineEmits<{ add: [], refresh: [] }>()
 </script>
 
 <template>
@@ -56,6 +57,16 @@ const emit = defineEmits<{ add: [] }>()
         </button>
       </div>
       <div class="ml-auto flex shrink-0 items-center gap-0.5 @max-xs/panel:min-h-10 @max-xs/panel:gap-0">
+        <UiIconButton
+          v-if="refresh"
+          :size="30"
+          icon="refresh"
+          :label="refresh.label"
+          :disabled="refresh.disabled"
+          :aria-busy="refresh.pending"
+          :class="refresh.pending && 'text-muted'"
+          @click="emit('refresh')"
+        />
         <slot name="actions" />
         <UiIconButton
           v-if="controls?.expand"

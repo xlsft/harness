@@ -84,3 +84,36 @@ export const Toolbar: Story = {
     </div>`
   })
 }
+
+/** Exercise refresh and host controls alongside a long title in a narrow pane. */
+export const Refresh: Story = {
+  render: () => ({
+    components: { UiPanel },
+    setup() {
+      const pending = ref(false)
+      const revision = ref(0)
+      const closed = ref(false)
+      function close() {
+        closed.value = true
+      }
+      function refresh() {
+        pending.value = true
+      }
+      function finish() {
+        revision.value++
+        pending.value = false
+      }
+      return { pending, revision, closed, close, refresh, finish }
+    },
+    template: `<div class="w-52 h-56 border border-line">
+      <button v-if="closed" @click="closed = false">Reopen</button>
+      <UiPanel v-else label="Preview" title="Project workspace preview" :controls="{ close }"
+        :refresh="{ label: 'Reload preview', pending, disabled: pending }" @refresh="refresh">
+        <div class="p-3">
+          Revision {{ revision }}
+          <button v-if="pending" @click="finish">Finish loading</button>
+        </div>
+      </UiPanel>
+    </div>`
+  })
+}
