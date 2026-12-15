@@ -1,6 +1,7 @@
 import { bindOperations } from '~/lib/operations'
 import { defineStore } from 'pinia'
 import { computed, shallowRef, watch } from 'vue'
+import { useTrackersStore } from '~/stores/trackers.store'
 import { useSessionStore } from '~/stores/session.store'
 import { createCardSelection } from '~/lib/issues/selection'
 import type { Board, Card, CardFilterInit, IssuesApi, Project, SavedView } from '~/lib/issues/types'
@@ -28,11 +29,12 @@ export const useIssuesStore = defineStore('issues', () => {
   const methods = {
     ...bindOperations(client, [
       'listProjects', 'createProject', 'updateProject', 'deleteProject', 'setShares',
-      'listConnections', 'listProviderProjects', 'searchConnection', 'listFolderLinks', 'setFolderLink',
+      'listProviderProjects', 'searchConnection', 'listFolderLinks', 'setFolderLink',
       'createBoard', 'updateBoard', 'deleteBoard', 'syncBoard', 'listFields',
       'createCard', 'updateCard', 'deleteCard', 'moveCard', 'relate', 'comment', 'deleteComment',
       'prepareSession', 'linkSession', 'retryOutput', 'saveView', 'deleteView'
     ]),
+    listConnections: useTrackersStore().listConnections,
     async loadProjects() {
       const id = ++state.projects
       const source = client()

@@ -33,7 +33,9 @@ export function useConnectionCatalog(variant: 'tracker' | 'knowledge') {
   const knowledge = variant === 'knowledge'
   let revision = 0
 
-  async function refresh() {
+  const refresh = () => load(true)
+
+  async function load(force: boolean) {
     const request = ++revision
     if (!store.connected) return
     await run(async () => {
@@ -42,7 +44,7 @@ export function useConnectionCatalog(variant: 'tracker' | 'knowledge') {
         if (request !== revision) return
         sources.value = result
       }
-      const list = store.listConnections()
+      const list = store.listConnections({ force })
       // A missing tracker catalog only disables borrowed sign-in for knowledge sources.
       const result = await (knowledge ? list.catch(() => ({ connections: [], providers: [] })) : list)
       if (request !== revision) return
@@ -85,7 +87,7 @@ export function useConnectionCatalog(variant: 'tracker' | 'knowledge') {
     return result
   })
 
-  onMounted(refresh)
-  watch(() => store.connection, refresh, { flush: 'sync' })
+  onMounted(() => load(false))
+  watch(() => store.connection, () => load(false), { flush: 'sync' })
   return { groups, trackers, confirming, error, refresh, toggle, remove }
 }

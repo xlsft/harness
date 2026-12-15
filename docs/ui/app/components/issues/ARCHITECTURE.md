@@ -18,6 +18,10 @@ Card mutations still refresh the board and active list together. Completing a bo
 
 [UiTextarea](../../../../../packages/ui/modules/ui/components/form/textarea/Textarea.vue) uses the plain variant and native row counts for issue descriptions, comments and project notes. Detail passes the current description as a value and saves only on the native change event. Typing a comment or editing a project updates a local draft until the form submits. The control forwards read-only access and leaves the save decision to the caller.
 
+## Tracker connections
+
+The [tracker store](../../../../../packages/ui/app/stores/trackers.store.ts) shares a pending connection list with issue editors through the [issues store](../../../../../packages/ui/app/stores/issues.store.ts). A completed or failed read releases the request. Changing servers immediately retires it. [Connection settings](../../../../../packages/ui/app/composables/settings/useConnectionCatalog.ts) can join this read on mount. A save, removal, connection test or completed sign-in forces a fresh request. An earlier result cannot replace the settings list. See the [tracker tests](../../../../../packages/ui/test/trackers.store.test.ts).
+
 ## Folder bindings
 
 [ProjectForm](../../../../../packages/ui/app/components/issues/ProjectForm.vue) edits the project's direct binding. [useFolderProjects](../../../../../packages/ui/app/composables/issues/useFolderProjects.ts) loads the sidebar's own list and links together. It clears both on a connection change and ignores superseded reads. [resolveFolderLink](../../../../../packages/ui/app/lib/issues/folder.ts) matches a whole path or the longest matching parent. Both the menu and badge use that choice.
