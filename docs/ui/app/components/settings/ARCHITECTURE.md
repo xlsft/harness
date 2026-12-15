@@ -2,9 +2,19 @@
 
 [UI architecture](../../../ARCHITECTURE.md) · [Source directory](../../../../../packages/ui/app/components/settings)
 
-![Page.vue coordinates Access check, Managed policy, Directory lifetime. The directory belongs to one server. Other mounted settings forms can keep their drafts.](architecture.svg)
+![Settings delegates policy, access, role refresh and preference updates to their owners.](architecture.svg)
 
 [Page](../../../../../packages/ui/app/components/settings/Page.vue) resolves the selected section against the caller's access. When the connection version changes, it clears the managed policy and reloads access. Only the [user directory](users/ARCHITECTURE.md) is keyed by that version. Remounting the whole page would also discard unrelated form drafts.
+
+## Choose the update boundary
+
+| Owner | What changes together | What stays independent |
+| --- | --- | --- |
+| [Identity](identity/ARCHITECTURE.md) | Each sign-in form checks access and initial loading before submission. | Testing, provisioning and saving have separate locks. |
+| [Managed policy](policy/ARCHITECTURE.md) | Page supplies the effective policy. The editor copies rule lists before editing. | Editing a draft leaves the displayed policy intact. |
+| [Sessions](sessions/ARCHITECTURE.md) | Concurrent sections share one read. Five agent limits form a single patch. | Each scalar preference can fail without rolling back another field. |
+| [Providers](models/ARCHITECTURE.md) | Model and search views reuse connection reads. | Refreshing connections leaves the preset list available. |
+| [Imports](import/ARCHITECTURE.md) | A run owns one handle and its progress. | Each source builds its own payload and decides what to refresh. |
 
 ## Adding a setting
 

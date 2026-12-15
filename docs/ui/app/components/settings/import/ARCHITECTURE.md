@@ -2,7 +2,7 @@
 
 [UI architecture](../../../../ARCHITECTURE.md) · [Source directory](../../../../../../packages/ui/app/components/settings/import)
 
-![Folder.vue coordinates useImportScan, Project.vue, Source.vue. Changing the target invalidates the preview, including a return to the original path.](architecture.svg)
+![Import scans own previews. Source and Claude share progress and retry presentation.](architecture.svg)
 
 [Folder](../../../../../../packages/ui/app/components/settings/import/Folder.vue) accepts typed paths, recent folders and a desktop picker. It updates the model before requesting a scan. The parent owns the trimmed target. A computer-wide source uses an absent path.
 

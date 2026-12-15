@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1080" height="548" viewBox="0 0 1080 548" role="img" aria-labelledby="title desc">
-  <title id="title">Provider cards and estimates</title>
-  <desc id="desc">Card.vue coordinates Credentials.vue, Balance.vue, Balance.vue. Changing provider or connection replaces the estimate editor and its local draft.</desc>
+  <title id="title">Provider actions and catalog</title>
+  <desc id="desc">Group.vue coordinates Header.vue, useProviderCatalog, Card.vue. Refresh connections after a change. Presets belong to the active client.</desc>
   <style>
     text { font-family: Arial, Helvetica, sans-serif; fill: #172c42 }
     .label { font-size: 14px; letter-spacing: 1.7px; font-weight: bold; fill: #45617b }
@@ -15,7 +15,7 @@
   <rect width="1080" height="548" rx="18" fill="#f4f8fc"/>
   <path d="M0 18Q0 0 18 0H1062Q1080 0 1080 18V74H0Z" fill="#142d44"/>
   <path d="M32 24H39V50H32ZM45 32H52V50H45ZM58 18H65V50H58Z" fill="#59d7bd"/>
-  <text x="84" y="47" class="light" font-size="26" font-weight="bold">Provider cards and estimates</text>
+  <text x="84" y="47" class="light" font-size="26" font-weight="bold">Provider actions and catalog</text>
   <text x="1048" y="43" text-anchor="end" class="label light">HARNESS  /  UI</text>
   <text x="32" y="111" class="label">ENTRY POINT</text>
   <text x="376" y="111" class="label">RESPONSIBILITY</text>
@@ -23,8 +23,8 @@
   <g transform="translate(32 242)">
     <rect width="274" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#386ac4"/>
-    <text x="18" y="34" class="name">Card.vue</text>
-    <text x="18" y="60" class="note">Provider and connection</text>
+    <text x="18" y="34" class="name">Group.vue</text>
+    <text x="18" y="60" class="note">Model and search providers</text>
   </g>
   <path class="wire" d="M306 284H336M336 172V396"/>
   <path class="wire" marker-end="url(#arrow)" d="M336 172H371"/>
@@ -32,44 +32,44 @@
   <g transform="translate(376 130)">
     <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
-    <text x="18" y="34" class="name">Credentials.vue</text>
-    <text x="18" y="60" class="note">Edit a key locally</text>
+    <text x="18" y="34" class="name">Header.vue</text>
+    <text x="18" y="60" class="note">Status and available actions</text>
   </g>
   <g transform="translate(756 130)">
     <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
-    <text x="18" y="34" class="name">Provider credentials</text>
-    <text x="18" y="60" class="note">Save independently of limits</text>
+    <text x="18" y="34" class="name">useProviderCard</text>
+    <text x="18" y="60" class="note">Test and confirm removal</text>
   </g>
   <path class="wire" marker-end="url(#arrow)" d="M336 284H371"/>
   <path class="wire" marker-end="url(#arrow)" d="M684 284H751"/>
   <g transform="translate(376 242)">
     <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
-    <text x="18" y="34" class="name">Balance.vue</text>
-    <text x="18" y="60" class="note">Read provider limits</text>
+    <text x="18" y="34" class="name">useProviderCatalog</text>
+    <text x="18" y="60" class="note">Read presets and connections</text>
   </g>
   <g transform="translate(756 242)">
     <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
-    <text x="18" y="34" class="name">Estimate action</text>
-    <text x="18" y="60" class="note">Requires balanceEntry</text>
+    <text x="18" y="34" class="name">providers.store</text>
+    <text x="18" y="60" class="note">Share concurrent reads</text>
   </g>
   <path class="wire" marker-end="url(#arrow)" d="M336 396H371"/>
   <path class="wire" marker-end="url(#arrow)" d="M684 396H751"/>
   <g transform="translate(376 354)">
     <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
-    <text x="18" y="34" class="name">Balance.vue</text>
-    <text x="18" y="60" class="note">Save or clear a draft</text>
+    <text x="18" y="34" class="name">Card.vue</text>
+    <text x="18" y="60" class="note">Model provider details</text>
   </g>
   <g transform="translate(756 354)">
     <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
-    <text x="18" y="34" class="name">Updated limits</text>
-    <text x="18" y="60" class="note">Keep the draft on failure</text>
+    <text x="18" y="34" class="name">Balance.vue</text>
+    <text x="18" y="60" class="note">Edit a provider estimate</text>
   </g>
   <path d="M32 488H1048" stroke="#c6d7e5"/>
   <circle cx="42" cy="518" r="5" fill="#107e77"/>
-  <text x="60" y="524" font-size="17" font-weight="bold">Changing provider or connection replaces the estimate editor and its local draft.</text>
+  <text x="60" y="524" font-size="17" font-weight="bold">Refresh connections after a change. Presets belong to the active client.</text>
 </svg>

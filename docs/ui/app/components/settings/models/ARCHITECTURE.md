@@ -1,6 +1,6 @@
 # Provider cards and estimates
 
-![Card.vue coordinates Credentials.vue, Balance.vue, Balance.vue. Changing provider or connection replaces the estimate editor and its local draft.](architecture.svg)
+![Connected providers share actions and reads. Model cards own the estimate editor.](architecture.svg)
 
 [UI architecture](../../../../ARCHITECTURE.md) · [Source directory](../../../../../../packages/ui/app/components/settings/models)
 
