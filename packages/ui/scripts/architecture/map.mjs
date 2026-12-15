@@ -60,7 +60,7 @@ ${svg.join('\n')}
 function startup(c) {
   c.section(220, '01', 'Startup and host selection', 'app/app.vue   •   initialization paths   •   one active session transport')
   const hosts = [
-    ['Desktop shell', 'authStatus → agentEndpoint', 'connect(url, token)', 'Login and sidecar monitoring'],
+    ['Desktop · useDesktopStartup', 'authStatus → agentEndpoint', 'connect(url, token)', 'Login and sidecar monitoring'],
     ['Browser', 'browserClientEndpoint', 'useWebConsole or connect', 'Server identity and client draft'],
     ['Editor', 'ideHost → injected endpoint', 'connect → useIdeHost', 'VS Code bridge and hash routes'],
     ['Standalone', 'Runtime config → init', 'createTransport', 'Connect with URL, otherwise mock']
@@ -72,7 +72,7 @@ function startup(c) {
     c.node(x, 460, 840, action, after, TEAL)
   }
   c.rect(60, 600, 3480, 68, INK, 10)
-  c.text(1800, 644, 'Connected client     →     initialize     →     load models     →     refresh sessions     →     ready     •     Server-only web access can start before client initialization.', 29, WHITE, true, 'middle')
+  c.text(1800, 644, 'Connected client     →     initialize     →     listModels     →     refresh sessions     →     ready     •     Server-only web access can start before client initialization.', 29, WHITE, true, 'middle')
 }
 
 function channels(c) {
@@ -228,7 +228,7 @@ function interactions(c) {
   })
   const flows = [
     ['Sidebar · open settings', 'useSettingsModal.open(section)', 'Vue Router', 'Push ?settings=section, replace on section change', 'SettingsModal → SettingsPage', 'Read isOpen and section from the route', 'Section appears over the current page', 'Close removes the query key. Back restores the route.'],
-    ['Transcript selection · reply', 'Selection.vue calls replyWith(text)', 'useQuoteRequests', 'Write text to the quote-reply state', 'composer/Frame.vue', 'Observe the reply and insert quoted text', 'The composer owns the edited draft', 'Clear the consumed quote request.'],
+    ['Transcript selection · reply', 'Selection.vue calls replyWith(text)', 'useQuoteRequests', 'Write text to the quote-reply state', 'useComposerInput', 'Consume the reply in the active session', 'The composer owns the edited draft', 'Clear the consumed quote request.'],
     ['Transcript selection · side chat', 'Selection.vue calls startSideChat(text)', 'useQuoteRequests + usePanes', 'Write quote-side-chat and open the sidechat pane', 'sideChat/Pane.vue', 'Consume the quote for the new chat', 'An independent conversation opens', 'Clear the handoff after the pane receives it.'],
     ['Overview · open terminal', 'details/Pane.vue calls openTerminal(cwd)', 'useTerminalRequests', 'Set terminal-open-request with cwd and counter n', 'useTerminalTabs → terminal store', 'Consume the request and start a tab', 'Terminal opens in the selected folder', 'A consumed request is reset to null.'],
     ['Agent · show a target', 'Session stream carries ShowRequested', 'useShowRequests → useShow', 'Check current session and previously applied IDs', 'usePanes → browser, file or diff pane', 'Publish show-target and open the matching pane', 'Pane focuses the requested content', 'The IDE can handle a file or diff through host.post.'],
@@ -250,7 +250,7 @@ function interactions(c) {
 
 function sequence(c) {
   c.section(3820, '05', 'One message through the session stream', 'Normal composer mode   •   Connect transport   •   time flows downward')
-  const lanes = ['composer/Frame.vue', 'session.store.ts', 'subscription.ts', 'ConnectTransport', 'AgentService', 'reducer.ts + transcript']
+  const lanes = ['composer/Frame.vue', 'Session store → outbox.ts', 'subscription.ts', 'ConnectTransport', 'AgentService', 'reducer.ts + transcript']
   const mid = i => 350 + 580 * i
   c.rect(60, 3900, 3480, 1065, WHITE, 16)
   for (const [i, lane] of lanes.entries()) {
