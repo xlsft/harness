@@ -158,7 +158,7 @@ node scripts/architecture/generate.mjs --check
 
 ## Full dependency tree
 
-**765 source files · 3470 internal edges · 436 edges to packages and assets.**
+**766 source files · 3473 internal edges · 437 edges to packages and assets.**
 
 Paths start at `packages/ui`. Expand a branch to follow its dependencies. Every source expands once, on its first shortest path from a root. A ↪ marks another edge to a source already expanded elsewhere, including cycles. A ◆ ends at an external import or asset. The count in parentheses is the number of source files that reference that target.
 
@@ -184,7 +184,7 @@ The inventory covers Vue and TypeScript in `app` and `modules`, generated contra
 | [modules/ui/components/element/icon/Icon.vue](../../packages/ui/modules/ui/components/element/icon/Icon.vue) | 112 |
 | [app/stores/session.store.ts](../../packages/ui/app/stores/session.store.ts) | 89 |
 | [modules/ui/components/feedback/notice/Notice.vue](../../packages/ui/modules/ui/components/feedback/notice/Notice.vue) | 63 |
-| [app/lib/error.ts](../../packages/ui/app/lib/error.ts) | 61 |
+| [app/lib/error.ts](../../packages/ui/app/lib/error.ts) | 60 |
 | [modules/ui/components/form/input/Input.vue](../../packages/ui/modules/ui/components/form/input/Input.vue) | 56 |
 | [app/gen/harness/agent/v1/agent_pb.ts](../../packages/ui/app/gen/harness/agent/v1/agent_pb.ts) | 48 |
 | [app/stores/connection.store.ts](../../packages/ui/app/stores/connection.store.ts) | 47 |
@@ -372,21 +372,21 @@ app/components/search/Modal.vue
 ├─ app/composables/settings/useSettingsModal.ts (8) · auto
 ├─ app/lib/library/types.ts (22) · import
 │  ├─ app/gen/harness/agent/v1/library_pb.ts (3) · import+type
-│  │  ├─ ◆ @bufbuild/protobuf (105) · type
+│  │  ├─ ◆ @bufbuild/protobuf (106) · type
 │  │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  ├─ app/gen/harness/common/v1/scope_pb.ts (4) · import
 │  │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  ├─ app/gen/harness/library/v1/artifacts_pb.ts (3) · import+type
-│  │  ├─ ◆ @bufbuild/protobuf (105) · type
+│  │  ├─ ◆ @bufbuild/protobuf (106) · type
 │  │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  │  └─ app/gen/harness/common/v1/object_pb.ts (6) · import+type
-│  │     ├─ ◆ @bufbuild/protobuf (105) · type
+│  │     ├─ ◆ @bufbuild/protobuf (106) · type
 │  │     └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  ├─ app/gen/harness/library/v1/knowledge_pb.ts (4) · import+type
-│  │  ├─ ◆ @bufbuild/protobuf (105) · type
+│  │  ├─ ◆ @bufbuild/protobuf (106) · type
 │  │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  │  └─ ↪ app/gen/harness/common/v1/scope_pb.ts (4) · import+type
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  ├─ ↪ modules/locales/runtime.ts (263) · import
 │  └─ ↪ modules/ui/utils/icons.ts (28) · type
 ├─ app/lib/search.ts (2) · import
@@ -423,7 +423,7 @@ app/components/search/Modal.vue
 ```text
 app/components/session/Move.vue
 ├─ app/composables/hosts/useHostWork.ts (5) · auto
-├─ ↪ app/lib/error.ts (61) · import
+├─ ↪ app/lib/error.ts (60) · import
 ├─ app/lib/hosts/types.ts (17) · type
 │  ├─ ↪ app/lib/session/types.ts (143) · type
 │  └─ ↪ modules/locales/runtime.ts (263) · import
@@ -546,7 +546,7 @@ app/components/settings/about/Frame.vue
 ├─ ↪ app/components/markdown/Block.vue (11) · view
 ├─ app/components/settings/about/Doctor.vue (1) · view
 │  ├─ ↪ app/lib/doctor.ts (4) · type
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  ├─ ↪ app/stores/device.store.ts (14) · auto
 │  ├─ ↪ modules/locales/runtime.ts (263) · auto
 │  └─ ↪ modules/ui/components/feedback/notice/Notice.vue (63) · view
@@ -599,7 +599,7 @@ app/components/settings/account/Profile.vue
 ├─ app/lib/account/time.ts (4) · import
 │  └─ ↪ app/utils/format.ts (18) · import
 ├─ ↪ app/lib/account/types.ts (6) · import
-├─ ↪ app/lib/error.ts (61) · import
+├─ ↪ app/lib/error.ts (60) · import
 ├─ ↪ app/stores/account.store.ts (5) · auto
 ├─ ↪ app/stores/connection.store.ts (47) · import
 ├─ ↪ app/stores/session.store.ts (89) · auto
@@ -627,7 +627,7 @@ app/components/settings/account/Usage.vue
 │  ├─ ↪ app/lib/usage/types.ts (6) · type
 │  └─ ↪ modules/locales/runtime.ts (263) · auto
 ├─ ↪ app/composables/users/useAccess.ts (10) · auto
-├─ ↪ app/lib/error.ts (61) · import
+├─ ↪ app/lib/error.ts (60) · import
 ├─ ↪ app/lib/sharedRead.ts (7) · import
 ├─ app/lib/usage/format.ts (2) · import
 │  └─ ↪ app/lib/usage/types.ts (6) · type
@@ -704,7 +704,7 @@ app/components/settings/audit/Frame.vue
 │  └─ ↪ modules/ui/components/form/select/Select.vue (40) · view
 ├─ ↪ app/composables/forms/useFormSubmission.ts (29) · import
 ├─ app/composables/settings/useAuditLog.ts (3) · import
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  ├─ ↪ app/stores/connection.store.ts (47) · import
 │  └─ ◆ vue (118) · import
 ├─ app/lib/enterprise/types.ts (17) · type
@@ -730,7 +730,7 @@ app/components/settings/audit/Frame.vue
 app/components/settings/chat/Frame.vue
 ├─ app/components/settings/chat/Editor.vue (1) · view
 │  ├─ ↪ app/components/settings/chat/BotForm.vue (2) · view
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  ├─ ↪ app/lib/remote/types.ts (8) · type
 │  ├─ ↪ app/stores/remote.store.ts (4) · auto
 │  ├─ ↪ modules/locales/runtime.ts (263) · auto
@@ -749,14 +749,14 @@ app/components/settings/chat/Frame.vue
 ```text
 app/components/settings/computer/Frame.vue
 ├─ app/components/settings/computer/Chrome.vue (1) · view
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  ├─ ↪ app/stores/device.store.ts (14) · auto
 │  ├─ ↪ modules/locales/runtime.ts (263) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (118) · view
 │  └─ ↪ modules/ui/components/layout/settings-section/SettingsSection.vue (30) · view
 ├─ ↪ app/composables/forms/useFormSubmission.ts (29) · import
 ├─ app/composables/settings/useSettingsAction.ts (13) · import
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  └─ ◆ vue (118) · import
 ├─ ↪ app/lib/session/computer.ts (6) · import
 ├─ ↪ app/lib/session/types.ts (143) · type
@@ -856,7 +856,7 @@ app/components/settings/connections/CodeHosts.vue
 ├─ ↪ app/components/settings/provider/Preset.vue (3) · view
 ├─ ↪ app/composables/forms/useFormSubmission.ts (29) · import
 ├─ ↪ app/composables/settings/useConnectionAuthorization.ts (2) · import
-├─ ↪ app/lib/error.ts (61) · import
+├─ ↪ app/lib/error.ts (60) · import
 ├─ app/lib/vcs/types.ts (7) · type
 ├─ ↪ app/stores/users.store.ts (8) · auto
 ├─ app/stores/vcs.store.ts (5) · auto
@@ -983,7 +983,7 @@ app/components/settings/hosts/Remote.vue
 app/components/settings/hosts/Ssh.vue
 ├─ ↪ app/components/settings/AddRow.vue (4) · view
 ├─ ↪ app/components/ssh/ConnectModal.vue (2) · view
-├─ ↪ app/lib/error.ts (61) · import
+├─ ↪ app/lib/error.ts (60) · import
 ├─ ↪ app/lib/ssh/index.ts (7) · type
 ├─ ↪ app/stores/ssh.store.ts (5) · auto
 ├─ ↪ modules/locales/runtime.ts (263) · auto
@@ -1021,7 +1021,7 @@ app/components/settings/identity/Ldap.vue
 │  ├─ ↪ app/composables/users/useAccess.ts (10) · auto
 │  ├─ ↪ app/composables/users/useRoles.ts (5) · auto
 │  └─ ◆ vue (118) · import
-├─ ↪ app/lib/error.ts (61) · import
+├─ ↪ app/lib/error.ts (60) · import
 ├─ app/lib/users/types.ts (14) · import
 │  └─ ↪ app/lib/session/types.ts (143) · type
 ├─ ↪ app/stores/users.store.ts (8) · auto
@@ -1111,10 +1111,10 @@ app/components/settings/import/Frame.vue
 │  │  ├─ ↪ modules/locales/runtime.ts (263) · auto
 │  │  └─ ↪ modules/ui/components/element/button/Button.vue (118) · view
 │  ├─ app/composables/forms/useImportRun.ts (2) · import
-│  │  ├─ ↪ app/lib/error.ts (61) · import
+│  │  ├─ ↪ app/lib/error.ts (60) · import
 │  │  ├─ ↪ app/lib/import/types.ts (8) · import
 │  │  └─ ◆ vue (118) · import
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  ├─ ↪ app/lib/import/claudeCode.ts (6) · import
 │  ├─ ↪ app/stores/imports.store.ts (5) · auto
 │  ├─ ↪ app/stores/session.store.ts (89) · auto
@@ -1133,7 +1133,7 @@ app/components/settings/import/Frame.vue
 │  │  └─ ↪ modules/ui/components/form/input/Input.vue (56) · view
 │  ├─ ↪ app/components/settings/import/Header.vue (3) · view
 │  ├─ app/composables/forms/useImportScan.ts (2) · import
-│  │  ├─ ↪ app/lib/error.ts (61) · import
+│  │  ├─ ↪ app/lib/error.ts (60) · import
 │  │  ├─ ↪ app/stores/connection.store.ts (47) · import
 │  │  └─ ◆ vue (118) · import
 │  ├─ ↪ app/lib/import/project.ts (6) · import
@@ -1154,7 +1154,7 @@ app/components/settings/import/Frame.vue
 │  ├─ ↪ app/stores/imports.store.ts (5) · auto
 │  ├─ ↪ modules/locales/runtime.ts (263) · auto
 │  └─ ↪ modules/ui/components/navigation/tabs/Tabs.vue (11) · view
-├─ ↪ app/lib/error.ts (61) · import
+├─ ↪ app/lib/error.ts (60) · import
 ├─ app/lib/import/sources.ts (5) · type
 │  ├─ ◆ @connectrpc/connect (29) · import
 │  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (48) · import
@@ -1178,7 +1178,7 @@ app/components/settings/import/Frame.vue
 app/components/settings/models/Acp.vue
 ├─ ↪ app/composables/platform/useCopyText.ts (17) · import
 ├─ ↪ app/lib/acp/types.ts (5) · import
-├─ ↪ app/lib/error.ts (61) · import
+├─ ↪ app/lib/error.ts (60) · import
 ├─ ↪ app/lib/limits/format.ts (4) · import
 ├─ app/stores/acp.store.ts (1) · auto
 │  ├─ ↪ app/lib/operations.ts (22) · import
@@ -1254,7 +1254,7 @@ app/components/settings/models/Local.vue
 │  └─ ↪ modules/ui/components/form/toggle/Toggle.vue (27) · view
 ├─ ↪ app/composables/forms/useFormSubmission.ts (29) · import
 ├─ ↪ app/composables/settings/useSettingsAction.ts (13) · import
-├─ ↪ app/lib/error.ts (61) · import
+├─ ↪ app/lib/error.ts (60) · import
 ├─ ↪ app/stores/device.store.ts (14) · auto
 ├─ ↪ app/stores/models.store.ts (2) · auto
 ├─ ↪ modules/locales/runtime.ts (263) · auto
@@ -1304,7 +1304,7 @@ app/components/settings/models/Providers.vue
 │  └─ ↪ modules/ui/components/form/select/Select.vue (40) · view
 ├─ app/components/settings/provider/Group.vue (2) · view ↓
 ├─ app/composables/settings/useProviderCatalog.ts (2) · import ↓
-├─ ↪ app/lib/error.ts (61) · import
+├─ ↪ app/lib/error.ts (60) · import
 ├─ app/lib/providers/types.ts (27) · type
 │  └─ ↪ app/lib/session/types.ts (143) · type
 ├─ ↪ app/stores/device.store.ts (14) · auto
@@ -1324,7 +1324,7 @@ app/components/settings/models/Providers.vue
 app/components/settings/models/Card.vue
 ├─ ↪ app/components/settings/CheckSwitch.vue (4) · view
 ├─ app/components/settings/models/Balance.vue (1) · type+view
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  ├─ ↪ app/lib/limits/types.ts (6) · type
 │  ├─ ↪ app/lib/providers/types.ts (27) · type
 │  ├─ ↪ app/stores/limits.store.ts (2) · auto
@@ -1356,7 +1356,7 @@ app/components/settings/models/Card.vue
 │  └─ ◆ vue (118) · import
 ├─ app/composables/settings/useProviderCard.ts (4) · import
 │  ├─ ↪ app/composables/settings/useActionConfirmation.ts (7) · import
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  ├─ ↪ app/lib/providers/types.ts (27) · type
 │  ├─ ↪ app/stores/providers.store.ts (9) · auto
 │  └─ ◆ vue (118) · import
@@ -1382,7 +1382,7 @@ app/components/settings/models/Classifier.vue
 ├─ ↪ app/lib/providers/types.ts (27) · type
 ├─ app/stores/classifier.store.ts (3) · auto
 │  ├─ app/lib/providers/settings.ts (2) · import
-│  │  ├─ ↪ app/lib/error.ts (61) · import
+│  │  ├─ ↪ app/lib/error.ts (60) · import
 │  │  ├─ ↪ app/lib/providers/types.ts (27) · type
 │  │  ├─ ↪ app/lib/session/client.ts (29) · import
 │  │  └─ ◆ vue (118) · import
@@ -1416,7 +1416,7 @@ app/components/settings/provider/Group.vue
 │  ├─ ↪ modules/ui/components/form/select/Select.vue (40) · view
 │  └─ ↪ modules/ui/components/form/toggle/Toggle.vue (27) · view
 ├─ ↪ app/components/settings/provider/Preset.vue (3) · view
-├─ ↪ app/lib/error.ts (61) · import
+├─ ↪ app/lib/error.ts (60) · import
 ├─ ↪ app/lib/providers/types.ts (27) · import
 ├─ ↪ app/stores/providers.store.ts (9) · auto
 └─ ↪ modules/locales/runtime.ts (263) · auto
@@ -1429,7 +1429,7 @@ app/components/settings/provider/Group.vue
 
 ```text
 app/composables/settings/useProviderCatalog.ts
-├─ ↪ app/lib/error.ts (61) · import
+├─ ↪ app/lib/error.ts (60) · import
 ├─ ↪ app/lib/providers/types.ts (27) · type
 ├─ ↪ app/stores/classifier.store.ts (3) · import
 ├─ ↪ app/stores/connection.store.ts (47) · import
@@ -1505,7 +1505,7 @@ app/components/settings/search/Frame.vue
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (118) · view
 │  └─ ↪ modules/ui/components/form/input/Input.vue (56) · view
 ├─ ↪ app/composables/settings/useProviderCatalog.ts (2) · import
-├─ ↪ app/lib/error.ts (61) · import
+├─ ↪ app/lib/error.ts (60) · import
 ├─ ↪ app/lib/providers/types.ts (27) · import+type
 ├─ ↪ app/stores/providers.store.ts (9) · auto
 ├─ ↪ modules/locales/runtime.ts (263) · auto
@@ -1584,7 +1584,7 @@ app/components/settings/sessions/Frame.vue
 app/components/settings/sessions/Hooks.vue
 ├─ app/composables/settings/usePreferenceFields.ts (7) · import
 │  ├─ ↪ app/composables/settings/useSettingsAction.ts (13) · import
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  ├─ ↪ app/stores/connection.store.ts (47) · import
 │  ├─ ↪ app/stores/preferences.store.ts (8) · import
 │  ├─ ↪ modules/rpc/runtime/types.ts (31) · type
@@ -1630,7 +1630,7 @@ app/components/settings/sessions/Memory.vue
 ```text
 app/components/settings/sessions/Sandbox.vue
 ├─ ↪ app/composables/settings/usePreferenceFields.ts (7) · import
-├─ ↪ app/lib/error.ts (61) · import
+├─ ↪ app/lib/error.ts (60) · import
 ├─ ↪ app/stores/connection.store.ts (47) · import
 ├─ ↪ app/stores/device.store.ts (14) · auto
 ├─ ↪ modules/locales/runtime.ts (263) · auto
@@ -1665,7 +1665,7 @@ app/components/settings/speech/Frame.vue
 │  ├─ ↪ modules/ui/components/layout/settings-select/SettingsSelect.vue (5) · view
 │  ├─ ↪ modules/ui/components/layout/settings-toggle/SettingsToggle.vue (16) · view
 │  └─ ↪ modules/ui/types.ts (28) · type
-├─ ↪ app/lib/error.ts (61) · import
+├─ ↪ app/lib/error.ts (60) · import
 ├─ ↪ app/lib/speech/types.ts (8) · type
 ├─ ↪ app/stores/speech.store.ts (4) · auto
 ├─ ↪ modules/locales/runtime.ts (263) · auto
@@ -1715,7 +1715,7 @@ app/components/settings/users/Frame.vue
 ├─ app/components/settings/users/Limits.vue (1) · view
 │  ├─ ↪ app/components/settings/users/Quota.vue (2) · view
 │  ├─ ↪ app/lib/enterprise/types.ts (17) · type
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  ├─ ↪ app/stores/enterprise.store.ts (13) · auto
 │  └─ ↪ modules/locales/runtime.ts (263) · auto
 ├─ ↪ app/composables/forms/useFormSubmission.ts (29) · import
@@ -1727,7 +1727,7 @@ app/components/settings/users/Frame.vue
 │  ├─ ↪ app/stores/access.store.ts (2) · import
 │  └─ ◆ pinia (47) · import
 ├─ app/composables/users/useUserDirectory.ts (1) · import
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  ├─ ↪ app/lib/users/types.ts (14) · type
 │  ├─ ↪ app/stores/users.store.ts (8) · auto
 │  └─ ◆ vue (118) · import
@@ -1787,7 +1787,7 @@ modules/rpc/runtime/types.ts
 ├─ ↪ app/lib/enterprise/types.ts (17) · type
 ├─ app/lib/environment/types.ts (7) · type
 │  └─ ↪ app/gen/harness/agent/v1/agent_pb.ts (48) · type
-├─ ↪ app/lib/extensions/types.ts (20) · type
+├─ ↪ app/lib/extensions/types.ts (21) · type
 ├─ ↪ app/lib/files/sessionDiff.ts (9) · type
 ├─ app/lib/files/types.ts (8) · type
 ├─ ↪ app/lib/hosts/types.ts (17) · type
@@ -1839,7 +1839,7 @@ app/components/ssh/HostBar.vue
 │  ├─ app/lib/ssh/index.ts (7) · import
 │  │  ├─ ◆ @connectrpc/connect (29) · import
 │  │  └─ app/gen/harness/agent/v1/ssh_hosts_pb.ts (1) · import
-│  │     ├─ ◆ @bufbuild/protobuf (105) · type
+│  │     ├─ ◆ @bufbuild/protobuf (106) · type
 │  │     └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  ├─ ◆ pinia (47) · import
 │  └─ ◆ vue (118) · import
@@ -1967,130 +1967,130 @@ app/stores/session.store.ts
 
 ```text
 app/gen/harness/agent/v1/agent_pb.ts
-├─ ◆ @bufbuild/protobuf (105) · type
+├─ ◆ @bufbuild/protobuf (106) · type
 ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ ↪ app/gen/harness/agent/v1/acp_pb.ts (10) · import+type
 ├─ app/gen/harness/agent/v1/browser_pb.ts (6) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/computer_use_pb.ts (6) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/demo_recording_pb.ts (2) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ ↪ app/gen/harness/agent/v1/computer_use_pb.ts (6) · import+type
 ├─ app/gen/harness/agent/v1/device_settings_pb.ts (2) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/diagnostics_pb.ts (1) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/doctor_pb.ts (2) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/files_pb.ts (2) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/hooks_pb.ts (5) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/ide_pb.ts (2) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/import_pb.ts (5) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/import_sources_pb.ts (3) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ ↪ app/gen/harness/agent/v1/import_pb.ts (5) · import+type
 ├─ app/gen/harness/agent/v1/inbox_pb.ts (4) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  ├─ ↪ app/gen/harness/agent/v1/project_runs_pb.ts (8) · import+type
 │  └─ ↪ app/gen/harness/agent/v1/subagents_pb.ts (12) · import+type
 ├─ app/gen/harness/agent/v1/limits_pb.ts (1) · import+type ↓
 ├─ app/gen/harness/agent/v1/localmodels_pb.ts (2) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/managed_policy_pb.ts (1) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/mcp_pb.ts (5) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ app/gen/harness/mcp/v1/mcp_pb.ts (7) · import+type
-│     ├─ ◆ @bufbuild/protobuf (105) · type
+│     ├─ ◆ @bufbuild/protobuf (106) · type
 │     ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │     └─ ↪ app/gen/harness/common/v1/scope_pb.ts (4) · import+type
 ├─ app/gen/harness/agent/v1/pr_create_pb.ts (1) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/pr_pb.ts (1) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/preview_pb.ts (2) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/project_import_pb.ts (2) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ ↪ app/gen/harness/agent/v1/import_pb.ts (5) · import+type
 ├─ ↪ app/gen/harness/agent/v1/project_runs_pb.ts (8) · import+type
 ├─ app/gen/harness/agent/v1/real_browser_pb.ts (3) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/sandbox_pb.ts (1) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/schedules_pb.ts (3) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/session_diff_pb.ts (3) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/session_links_pb.ts (4) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/shell_pb.ts (3) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/sidechat_pb.ts (2) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ ↪ app/gen/harness/llm/v1/content_pb.ts (16) · import+type
 ├─ app/gen/harness/agent/v1/simulator_pb.ts (1) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ ↪ app/gen/harness/agent/v1/slash_commands_pb.ts (9) · import+type
 ├─ app/gen/harness/agent/v1/speech_pb.ts (2) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ app/gen/harness/speech/v1/speech_pb.ts (2) · import+type
-│     ├─ ◆ @bufbuild/protobuf (105) · type
+│     ├─ ◆ @bufbuild/protobuf (106) · type
 │     └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/subagents_pb.ts (12) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/teamwork_pb.ts (4) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/terminal_pb.ts (4) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/user_tools_pb.ts (1) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/workflows_pb.ts (4) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ ↪ app/gen/harness/agent/v1/subagents_pb.ts (12) · import+type
 ├─ app/gen/harness/agent/v1/worktree_setup_pb.ts (4) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 └─ app/gen/harness/llm/v1/content_pb.ts (16) · import+type
-   ├─ ◆ @bufbuild/protobuf (105) · type
+   ├─ ◆ @bufbuild/protobuf (106) · type
    ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
    └─ ↪ app/gen/harness/common/v1/object_pb.ts (6) · import+type
 ```
@@ -2102,20 +2102,20 @@ app/gen/harness/agent/v1/agent_pb.ts
 
 ```text
 app/gen/harness/agent/v1/limits_pb.ts
-├─ ◆ @bufbuild/protobuf (105) · type
+├─ ◆ @bufbuild/protobuf (106) · type
 ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 └─ app/gen/harness/llm/v1/limits_pb.ts (3) · import+type
-   ├─ ◆ @bufbuild/protobuf (105) · type
+   ├─ ◆ @bufbuild/protobuf (106) · type
    ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
    └─ app/gen/harness/llm/v1/providers_pb.ts (5) · import+type
-      ├─ ◆ @bufbuild/protobuf (105) · type
+      ├─ ◆ @bufbuild/protobuf (106) · type
       ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
       ├─ ↪ app/gen/harness/llm/v1/content_pb.ts (16) · import+type
       └─ app/gen/harness/llm/v1/gateway_pb.ts (2) · import+type
-         ├─ ◆ @bufbuild/protobuf (105) · type
+         ├─ ◆ @bufbuild/protobuf (106) · type
          ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
          ├─ app/gen/harness/common/v1/errors_pb.ts (2) · import+type
-         │  ├─ ◆ @bufbuild/protobuf (105) · type
+         │  ├─ ◆ @bufbuild/protobuf (106) · type
          │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
          └─ ↪ app/gen/harness/llm/v1/content_pb.ts (16) · import+type
 ```
@@ -2166,7 +2166,7 @@ modules/rpc/runtime/connect.ts
 ├─ app/lib/account/connect.ts (1) · import
 │  ├─ ◆ @connectrpc/connect (29) · import
 │  ├─ app/gen/harness/auth/v1/auth_pb.ts (7) · import
-│  │  ├─ ◆ @bufbuild/protobuf (105) · type
+│  │  ├─ ◆ @bufbuild/protobuf (106) · type
 │  │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  │  └─ ↪ app/gen/harness/common/v1/object_pb.ts (6) · import+type
 │  └─ ↪ app/lib/account/types.ts (6) · type
@@ -2176,7 +2176,7 @@ modules/rpc/runtime/connect.ts
 │  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (48) · import
 │  └─ ↪ app/lib/acp/types.ts (5) · type
 ├─ app/lib/browser/connect.ts (2) · import
-│  ├─ ◆ @bufbuild/protobuf (105) · import
+│  ├─ ◆ @bufbuild/protobuf (106) · import
 │  ├─ ◆ @connectrpc/connect (29) · import
 │  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (48) · import
 │  ├─ ↪ app/gen/harness/agent/v1/browser_pb.ts (6) · import
@@ -2191,11 +2191,11 @@ modules/rpc/runtime/connect.ts
 │  └─ ↪ app/lib/environment/types.ts (7) · import
 ├─ app/lib/extensions/connect.ts (1) · import
 │  ├─ ◆ @connectrpc/connect (29) · import
-│  ├─ ↪ app/gen/harness/agent/v1/extensions_pb.ts (3) · import
-│  ├─ ↪ app/lib/extensions/types.ts (20) · type
+│  ├─ ↪ app/gen/harness/agent/v1/extensions_pb.ts (4) · import
+│  ├─ ↪ app/lib/extensions/types.ts (21) · type
 │  └─ ↪ app/lib/plugins/connect.ts (3) · import
 ├─ app/lib/files/connect.ts (2) · import
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  ├─ ◆ @connectrpc/connect (29) · import
 │  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (48) · import
 │  ├─ ↪ app/gen/harness/agent/v1/files_pb.ts (2) · import
@@ -2207,7 +2207,7 @@ modules/rpc/runtime/connect.ts
 ├─ app/lib/images/connect.ts (1) · import
 │  ├─ ◆ @connectrpc/connect (29) · import
 │  ├─ app/gen/harness/llm/v1/images_pb.ts (1) · import
-│  │  ├─ ◆ @bufbuild/protobuf (105) · type
+│  │  ├─ ◆ @bufbuild/protobuf (106) · type
 │  │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  │  └─ ↪ app/gen/harness/llm/v1/providers_pb.ts (5) · import+type
 │  ├─ ↪ app/gen/harness/llm/v1/providers_pb.ts (5) · import
@@ -2289,7 +2289,7 @@ modules/rpc/runtime/connect.ts
 ├─ app/lib/usage/connect.ts (1) · import
 │  ├─ ◆ @connectrpc/connect (29) · import
 │  ├─ app/gen/harness/llm/v1/usage_pb.ts (1) · import
-│  │  ├─ ◆ @bufbuild/protobuf (105) · type
+│  │  ├─ ◆ @bufbuild/protobuf (106) · type
 │  │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ ↪ app/lib/usage/types.ts (6) · import+type
 ├─ app/lib/users/connect.ts (2) · import
@@ -2303,7 +2303,7 @@ modules/rpc/runtime/connect.ts
 │  ├─ ◆ @connectrpc/connect (29) · import
 │  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (48) · import
 │  ├─ app/gen/harness/vcs/v1/vcs_pb.ts (1) · import
-│  │  ├─ ◆ @bufbuild/protobuf (105) · type
+│  │  ├─ ◆ @bufbuild/protobuf (106) · type
 │  │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  │  └─ ↪ app/gen/harness/agent/v1/agent_pb.ts (48) · import+type
 │  └─ ↪ app/lib/vcs/types.ts (7) · type
@@ -2320,42 +2320,42 @@ modules/rpc/runtime/connect.ts
 app/lib/enterprise/connect.ts
 ├─ ◆ @connectrpc/connect (29) · import
 ├─ app/gen/harness/auth/v1/admin_pb.ts (5) · type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (48) · import+type
 │  ├─ ↪ app/gen/harness/auth/v1/auth_pb.ts (7) · import+type
 │  └─ app/gen/harness/auth/v1/limits_policy_pb.ts (1) · import+type
-│     ├─ ◆ @bufbuild/protobuf (105) · type
+│     ├─ ◆ @bufbuild/protobuf (106) · type
 │     ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │     └─ ↪ app/gen/harness/llm/v1/limits_pb.ts (3) · import+type
 ├─ app/gen/harness/auth/v1/audit_pb.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ ↪ app/gen/harness/auth/v1/auth_pb.ts (7) · import
 ├─ app/gen/harness/auth/v1/billing_pb.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ ↪ app/gen/harness/auth/v1/auth_pb.ts (7) · import+type
 ├─ app/gen/harness/auth/v1/decision_log_pb.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/auth/v1/directory_pb.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  ├─ ↪ app/gen/harness/auth/v1/admin_pb.ts (5) · import+type
 │  └─ ↪ app/gen/harness/auth/v1/auth_pb.ts (7) · import+type
 ├─ app/gen/harness/auth/v1/managed_policy_pb.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/auth/v1/mfa_pb.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ ↪ app/gen/harness/auth/v1/auth_pb.ts (7) · import+type
 ├─ app/gen/harness/auth/v1/roles_pb.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/auth/v1/sso_pb.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ ↪ app/gen/harness/auth/v1/admin_pb.ts (5) · import+type
 ├─ ↪ app/lib/enterprise/types.ts (17) · type
@@ -2374,11 +2374,11 @@ app/lib/hosts/connect.ts
 ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (48) · import
 ├─ ↪ app/gen/harness/llm/v1/content_pb.ts (16) · import
 ├─ app/gen/harness/relay/v1/hosts_pb.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (48) · import+type
 │  ├─ app/gen/harness/agent/v1/auto_fix_pb.ts (2) · import+type
-│  │  ├─ ◆ @bufbuild/protobuf (105) · type
+│  │  ├─ ◆ @bufbuild/protobuf (106) · type
 │  │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ ↪ app/gen/harness/llm/v1/content_pb.ts (16) · import+type
 ├─ ↪ app/lib/hosts/types.ts (17) · import
@@ -2397,10 +2397,10 @@ app/lib/remote/connect.ts
 ├─ ◆ @connectrpc/connect (29) · import
 ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (48) · import
 ├─ app/gen/harness/chat/v1/chat_pb.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/relay/v1/relay_pb.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (48) · import+type
 │  ├─ ↪ app/gen/harness/agent/v1/auto_fix_pb.ts (2) · import+type
@@ -2413,12 +2413,12 @@ app/lib/remote/connect.ts
 │  ├─ ↪ app/gen/harness/agent/v1/workflows_pb.ts (4) · import+type
 │  ├─ ↪ app/gen/harness/common/v1/errors_pb.ts (2) · import+type
 │  ├─ app/gen/harness/relay/v1/inbox_pb.ts (1) · import+type
-│  │  ├─ ◆ @bufbuild/protobuf (105) · type
+│  │  ├─ ◆ @bufbuild/protobuf (106) · type
 │  │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  │  ├─ ↪ app/gen/harness/agent/v1/inbox_pb.ts (4) · import+type
 │  │  └─ ↪ app/gen/harness/agent/v1/project_runs_pb.ts (8) · import+type
 │  └─ app/gen/harness/relay/v1/workflows_pb.ts (1) · import+type
-│     ├─ ◆ @bufbuild/protobuf (105) · type
+│     ├─ ◆ @bufbuild/protobuf (106) · type
 │     ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │     └─ ↪ app/gen/harness/agent/v1/workflows_pb.ts (4) · import+type
 └─ ↪ app/lib/remote/types.ts (8) · type
@@ -2431,7 +2431,7 @@ app/lib/remote/connect.ts
 
 ```text
 modules/rpc/runtime/mock.ts
-├─ ◆ @bufbuild/protobuf (105) · import
+├─ ◆ @bufbuild/protobuf (106) · import
 ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (48) · import
 ├─ ↪ app/gen/harness/agent/v1/computer_use_pb.ts (6) · import
 ├─ ↪ app/gen/harness/agent/v1/slash_commands_pb.ts (9) · import
@@ -2440,11 +2440,11 @@ modules/rpc/runtime/mock.ts
 ├─ app/lib/account/mock.ts (1) · import
 │  └─ ↪ app/lib/account/types.ts (6) · import+type
 ├─ app/lib/acp/mock.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (105) · import
+│  ├─ ◆ @bufbuild/protobuf (106) · import
 │  ├─ ↪ app/gen/harness/agent/v1/acp_pb.ts (10) · import
 │  └─ ↪ app/lib/acp/types.ts (5) · type
 ├─ app/lib/browser/mock.ts (2) · import
-│  ├─ ◆ @bufbuild/protobuf (105) · import
+│  ├─ ◆ @bufbuild/protobuf (106) · import
 │  ├─ ↪ app/gen/harness/agent/v1/browser_pb.ts (6) · import
 │  ├─ ↪ app/lib/browser/connection.ts (6) · import
 │  └─ ↪ app/lib/browser/types.ts (9) · import
@@ -2477,13 +2477,13 @@ modules/rpc/runtime/mock.ts
 │  ├─ ↪ app/lib/import/types.ts (8) · type
 │  └─ ↪ modules/locales/runtime.ts (263) · import
 ├─ app/lib/inbox/mock.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (105) · import
+│  ├─ ◆ @bufbuild/protobuf (106) · import
 │  ├─ ↪ app/gen/harness/agent/v1/inbox_pb.ts (4) · import
 │  ├─ ↪ app/gen/harness/agent/v1/project_runs_pb.ts (8) · import
 │  ├─ ↪ app/gen/harness/agent/v1/subagents_pb.ts (12) · import
 │  └─ ↪ app/lib/inbox/types.ts (6) · import
 ├─ app/lib/issues/mock.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (105) · import
+│  ├─ ◆ @bufbuild/protobuf (106) · import
 │  ├─ ↪ app/gen/harness/agent/v1/trackers_pb.ts (4) · import
 │  ├─ ↪ app/gen/harness/library/v1/boards_pb.ts (3) · import
 │  ├─ ↪ app/gen/harness/library/v1/knowledge_connections_pb.ts (4) · import
@@ -2491,7 +2491,7 @@ modules/rpc/runtime/mock.ts
 │  ├─ ↪ app/gen/harness/library/v1/tracker_connections_pb.ts (7) · import
 │  └─ ↪ app/lib/issues/types.ts (21) · import
 ├─ app/lib/library/mock.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (105) · import
+│  ├─ ◆ @bufbuild/protobuf (106) · import
 │  ├─ ↪ app/gen/harness/agent/v1/library_pb.ts (3) · import
 │  ├─ ↪ app/gen/harness/common/v1/object_pb.ts (6) · import
 │  ├─ ↪ app/gen/harness/library/v1/artifacts_pb.ts (3) · import
@@ -2501,7 +2501,7 @@ modules/rpc/runtime/mock.ts
 ├─ app/lib/limits/mock.ts (1) · import
 │  └─ ↪ app/lib/limits/types.ts (6) · import+type
 ├─ app/lib/mcp/mock.ts (2) · import
-│  ├─ ◆ @bufbuild/protobuf (105) · import
+│  ├─ ◆ @bufbuild/protobuf (106) · import
 │  ├─ ↪ app/gen/harness/agent/v1/mcp_pb.ts (5) · import
 │  ├─ ↪ app/gen/harness/mcp/v1/mcp_pb.ts (7) · import
 │  └─ ↪ app/lib/mcp/types.ts (10) · import
@@ -2514,7 +2514,7 @@ modules/rpc/runtime/mock.ts
 ├─ app/lib/remote/mock.ts (1) · import
 │  └─ ↪ app/lib/remote/types.ts (8) · type
 ├─ app/lib/schedule/mock.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (105) · import
+│  ├─ ◆ @bufbuild/protobuf (106) · import
 │  ├─ ↪ app/gen/harness/agent/v1/schedules_pb.ts (3) · import
 │  └─ ↪ app/lib/schedule/types.ts (7) · import
 ├─ ↪ app/lib/session/attachments.ts (14) · type
@@ -2545,7 +2545,7 @@ modules/rpc/runtime/mock.ts
 ├─ ↪ modules/rpc/runtime/localModels.ts (6) · type
 ├─ modules/rpc/runtime/mockShell.ts (1) · import
 ├─ modules/rpc/runtime/mockSlash.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (105) · import
+│  ├─ ◆ @bufbuild/protobuf (106) · import
 │  ├─ ↪ app/gen/harness/agent/v1/slash_commands_pb.ts (9) · import
 │  └─ ↪ app/lib/session/slashCommands.ts (10) · type
 ├─ ↪ modules/rpc/runtime/scenario.ts (2) · import
@@ -2559,14 +2559,14 @@ modules/rpc/runtime/mock.ts
 
 ```text
 app/lib/extensions/mock.ts
-├─ ◆ @bufbuild/protobuf (105) · import
-├─ ↪ app/gen/harness/agent/v1/extensions_pb.ts (3) · import
+├─ ◆ @bufbuild/protobuf (106) · import
+├─ ↪ app/gen/harness/agent/v1/extensions_pb.ts (4) · import
 ├─ ↪ app/gen/harness/agent/v1/mcp_pb.ts (5) · import
 ├─ ↪ app/gen/harness/agent/v1/plugins_pb.ts (3) · import
 ├─ ↪ app/gen/harness/agent/v1/slash_commands_pb.ts (9) · import
 ├─ ↪ app/gen/harness/mcp/v1/mcp_pb.ts (7) · import
 ├─ ↪ app/gen/harness/skills/v1/search_pb.ts (4) · type
-├─ ↪ app/lib/extensions/types.ts (20) · type
+├─ ↪ app/lib/extensions/types.ts (21) · type
 ├─ ↪ app/lib/mcp/mock.ts (2) · type
 ├─ ↪ app/lib/plugins/mock.ts (2) · type
 ├─ ↪ app/lib/plugins/types.ts (14) · type
@@ -2592,7 +2592,7 @@ app/lib/session/list.ts
 │  ├─ ↪ app/gen/harness/agent/v1/hooks_pb.ts (5) · import
 │  ├─ ↪ app/gen/harness/agent/v1/subagents_pb.ts (12) · import
 │  ├─ modules/rpc/runtime/events.ts (2) · import
-│  │  ├─ ◆ @bufbuild/protobuf (105) · import
+│  │  ├─ ◆ @bufbuild/protobuf (106) · import
 │  │  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (48) · import+type
 │  │  ├─ ↪ app/gen/harness/agent/v1/computer_use_pb.ts (6) · type
 │  │  ├─ ↪ app/gen/harness/agent/v1/hooks_pb.ts (5) · type
@@ -2770,14 +2770,14 @@ app/components/prose/ProsePre.vue
 │  ├─ ◆ @nuxt/ui (2) · type
 │  ├─ ↪ modules/locales/runtime.ts (263) · auto
 │  └─ ◆ vue (118) · import
-├─ app/lib/error.ts (61) · import
+├─ app/lib/error.ts (60) · import
 ├─ app/lib/session/types.ts (143) · type
 │  ├─ app/gen/harness/agent/v1/acp_pb.ts (10) · type
-│  │  ├─ ◆ @bufbuild/protobuf (105) · type
+│  │  ├─ ◆ @bufbuild/protobuf (106) · type
 │  │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  │  └─ ↪ app/gen/harness/agent/v1/terminal_pb.ts (4) · import+type
 │  ├─ app/gen/harness/agent/v1/project_runs_pb.ts (8) · type
-│  │  ├─ ◆ @bufbuild/protobuf (105) · type
+│  │  ├─ ◆ @bufbuild/protobuf (106) · type
 │  │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  │  └─ ↪ app/gen/harness/agent/v1/teamwork_pb.ts (4) · import+type
 │  ├─ app/lib/browser/state.ts (6) · type
@@ -2895,7 +2895,7 @@ app/components/browser/Pane.vue
 ├─ app/components/browser/PreviewBar.vue (1) · view
 │  ├─ app/composables/browser/usePreviewServers.ts (1) · import
 │  │  ├─ ↪ app/lib/browser/types.ts (9) · type
-│  │  ├─ ↪ app/lib/error.ts (61) · import
+│  │  ├─ ↪ app/lib/error.ts (60) · import
 │  │  ├─ ↪ app/stores/browser.store.ts (5) · import
 │  │  ├─ ↪ app/stores/connection.store.ts (47) · import
 │  │  └─ ◆ vue (118) · import
@@ -2909,13 +2909,13 @@ app/components/browser/Pane.vue
 │  │  ├─ ↪ app/lib/browser/state.ts (6) · import
 │  │  └─ ◆ vue (118) · import
 │  ├─ app/lib/browser/connection.ts (6) · type
-│  │  ├─ ◆ @bufbuild/protobuf (105) · import
+│  │  ├─ ◆ @bufbuild/protobuf (106) · import
 │  │  ├─ ↪ app/gen/harness/agent/v1/browser_pb.ts (6) · import
 │  │  ├─ ↪ app/lib/browser/state.ts (6) · import
 │  │  ├─ modules/rpc/runtime/socket.retry.ts (2) · import
 │  │  └─ modules/rpc/runtime/socket.ts (2) · import
 │  ├─ ↪ app/lib/browser/types.ts (9) · type
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  ├─ ↪ app/lib/session/types.ts (143) · type
 │  ├─ ↪ app/stores/browser.store.ts (5) · import
 │  ├─ ↪ app/stores/connection.store.ts (47) · import
@@ -3021,7 +3021,7 @@ app/pages/attempts.vue
    │  ├─ ↪ modules/ui/types.ts (28) · type
    │  └─ ◆ virtua/vue (7) · import
    ├─ ↪ app/composables/hosts/useHostWork.ts (5) · auto
-   ├─ ↪ app/lib/error.ts (61) · import
+   ├─ ↪ app/lib/error.ts (60) · import
    ├─ ↪ app/lib/hosts/types.ts (17) · import+type
    ├─ ↪ app/stores/hosts.store.ts (10) · auto
    ├─ ↪ app/stores/session.store.ts (89) · auto
@@ -3044,7 +3044,7 @@ app/pages/extensions.vue
 </details>
 
 <details>
-<summary>app/components/extensions/Page.vue · 42 edges</summary>
+<summary>app/components/extensions/Page.vue · 41 edges</summary>
 
 ```text
 app/components/extensions/Page.vue
@@ -3053,7 +3053,7 @@ app/components/extensions/Page.vue
 ├─ app/components/extensions/Detail.vue (1) · view ↓
 ├─ app/components/extensions/Discover.vue (1) · view ↓
 ├─ app/components/extensions/ProjectRow.vue (1) · view
-│  ├─ ↪ app/lib/extensions/types.ts (20) · type
+│  ├─ ↪ app/lib/extensions/types.ts (21) · type
 │  ├─ ↪ modules/locales/runtime.ts (263) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (118) · view
 │  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
@@ -3063,11 +3063,10 @@ app/components/extensions/Page.vue
 │  ├─ ↪ app/components/extensions/Group.vue (2) · view
 │  ├─ ↪ app/components/extensions/Row.vue (2) · view
 │  ├─ ↪ app/composables/extensions/useExtensionFolder.ts (4) · import
-│  ├─ ↪ app/composables/extensions/useExtensionRemoval.ts (3) · import
-│  ├─ ↪ app/lib/extensions/types.ts (20) · type
+│  ├─ ↪ app/composables/extensions/useSkillActions.ts (2) · import
+│  ├─ ↪ app/lib/extensions/types.ts (21) · type
 │  ├─ ↪ app/lib/extensions/view.ts (12) · import
 │  ├─ ↪ app/lib/menu.ts (13) · type
-│  ├─ ↪ app/stores/extensions.store.ts (17) · auto
 │  └─ ↪ modules/locales/runtime.ts (263) · auto
 ├─ ↪ app/components/page/Shell.vue (6) · view
 ├─ app/composables/extensions/useExtensionFolder.ts (4) · import
@@ -3076,14 +3075,14 @@ app/components/extensions/Page.vue
 │  ├─ ↪ modules/platform/desktop.ts (36) · import
 │  └─ ◆ vue (118) · import
 ├─ ↪ app/composables/settings/useSettingsModal.ts (8) · auto
-├─ ↪ app/lib/error.ts (61) · import
-├─ app/lib/extensions/types.ts (20) · import ↓
+├─ ↪ app/lib/error.ts (60) · import
+├─ app/lib/extensions/types.ts (21) · import ↓
 ├─ app/lib/extensions/view.ts (12) · import
 │  ├─ ↪ app/gen/harness/agent/v1/slash_commands_pb.ts (9) · import
 │  ├─ app/gen/harness/skills/v1/search_pb.ts (4) · type
-│  │  ├─ ◆ @bufbuild/protobuf (105) · type
+│  │  ├─ ◆ @bufbuild/protobuf (106) · type
 │  │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
-│  ├─ ↪ app/lib/extensions/types.ts (20) · import
+│  ├─ ↪ app/lib/extensions/types.ts (21) · import
 │  └─ ↪ modules/locales/runtime.ts (263) · import
 ├─ app/stores/extensions.store.ts (17) · auto ↓
 ├─ ↪ modules/locales/runtime.ts (263) · auto
@@ -3101,7 +3100,7 @@ app/components/extensions/Page.vue
 app/components/extensions/Add.vue
 ├─ app/components/extensions/McpForm.vue (2) · view
 │  ├─ ↪ app/composables/forms/useFormSubmission.ts (29) · import
-│  ├─ ↪ app/lib/extensions/types.ts (20) · type
+│  ├─ ↪ app/lib/extensions/types.ts (21) · type
 │  ├─ ↪ app/lib/mcp/types.ts (10) · import
 │  ├─ ↪ app/stores/extensions.store.ts (17) · auto
 │  ├─ ↪ modules/locales/runtime.ts (263) · auto
@@ -3115,9 +3114,9 @@ app/components/extensions/Add.vue
 │  ├─ ↪ modules/locales/runtime.ts (263) · auto
 │  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ app/composables/forms/useFormSubmission.ts (29) · import
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  └─ ◆ vue (118) · import
-├─ ↪ app/lib/extensions/types.ts (20) · type
+├─ ↪ app/lib/extensions/types.ts (21) · type
 ├─ ↪ app/lib/extensions/view.ts (12) · import
 ├─ ↪ app/stores/extensions.store.ts (17) · auto
 ├─ ↪ modules/locales/runtime.ts (263) · auto
@@ -3135,14 +3134,14 @@ app/components/extensions/Add.vue
 app/components/extensions/ConnectorTable.vue
 ├─ app/components/page/RowMenu.vue (4) · view
 │  ├─ app/composables/navigation/useRowMenuAction.ts (2) · import
-│  │  ├─ ↪ app/lib/error.ts (61) · import
+│  │  ├─ ↪ app/lib/error.ts (60) · import
 │  │  ├─ ↪ app/lib/menu.ts (13) · type
 │  │  ├─ ↪ modules/locales/runtime.ts (263) · import
 │  │  └─ ◆ vue (118) · type
 │  ├─ ↪ app/lib/menu.ts (13) · type
 │  ├─ ↪ modules/ui/components/overlay/menu-item/MenuItem.vue (18) · view
 │  └─ ↪ modules/ui/components/overlay/menu/Menu.vue (18) · view
-├─ ↪ app/lib/extensions/types.ts (20) · type
+├─ ↪ app/lib/extensions/types.ts (21) · type
 ├─ ↪ app/lib/extensions/view.ts (12) · import
 ├─ ↪ app/lib/menu.ts (13) · type
 ├─ ↪ app/stores/extensions.store.ts (17) · auto
@@ -3153,7 +3152,7 @@ app/components/extensions/ConnectorTable.vue
 </details>
 
 <details>
-<summary>app/components/extensions/Detail.vue · 69 edges</summary>
+<summary>app/components/extensions/Detail.vue · 74 edges</summary>
 
 ```text
 app/components/extensions/Detail.vue
@@ -3165,7 +3164,7 @@ app/components/extensions/Detail.vue
 ├─ app/components/extensions/Contents.vue (1) · view
 │  ├─ ↪ app/components/extensions/Facts.vue (2) · import
 │  ├─ app/composables/extensions/useExtensionFacts.ts (3) · type
-│  │  ├─ ↪ app/lib/extensions/types.ts (20) · type
+│  │  ├─ ↪ app/lib/extensions/types.ts (21) · type
 │  │  ├─ ↪ app/lib/extensions/view.ts (12) · import
 │  │  ├─ ↪ app/lib/session/slashCommands.ts (10) · import
 │  │  ├─ ↪ modules/locales/runtime.ts (263) · import
@@ -3185,7 +3184,7 @@ app/components/extensions/Detail.vue
 │  │  ├─ ↪ modules/platform/desktop.ts (36) · import
 │  │  └─ ◆ vue (118) · import
 │  ├─ ↪ app/gen/harness/mcp/v1/mcp_pb.ts (7) · import
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  ├─ ↪ app/lib/mcp/types.ts (10) · import
 │  ├─ ↪ app/stores/extensions.store.ts (17) · auto
 │  ├─ ↪ modules/locales/runtime.ts (263) · auto
@@ -3194,28 +3193,33 @@ app/components/extensions/Detail.vue
 │  ├─ ↪ modules/ui/components/form/select/Select.vue (40) · view
 │  └─ ↪ modules/ui/components/form/toggle/Toggle.vue (27) · view
 ├─ ↪ app/components/extensions/Sheet.vue (2) · view
-├─ app/composables/extensions/useExtensionDetail.ts (1) · import
+├─ app/composables/extensions/useExtensionDetail.ts (2) · import
 │  ├─ ↪ app/composables/extensions/useExtensionFacts.ts (3) · import
-│  ├─ ↪ app/lib/error.ts (61) · import
-│  ├─ ↪ app/lib/extensions/types.ts (20) · type
+│  ├─ ↪ app/lib/error.ts (60) · import
+│  ├─ ↪ app/lib/extensions/types.ts (21) · type
 │  ├─ ↪ app/lib/mcp/types.ts (10) · import
 │  ├─ ↪ app/lib/plugins/types.ts (14) · type
 │  ├─ ↪ app/stores/connection.store.ts (47) · import
 │  ├─ ↪ app/stores/extensions.store.ts (17) · import
 │  └─ ◆ vue (118) · import
 ├─ ↪ app/composables/extensions/useExtensionFolder.ts (4) · import
-├─ app/composables/extensions/useExtensionRemoval.ts (3) · import
-│  ├─ ↪ app/lib/extensions/types.ts (20) · type
-│  ├─ ↪ app/stores/extensions.store.ts (17) · import
-│  └─ ↪ modules/locales/runtime.ts (263) · auto
 ├─ app/composables/extensions/usePluginActions.ts (2) · import
-│  ├─ ↪ app/composables/extensions/useExtensionRemoval.ts (3) · import
+│  ├─ app/composables/extensions/useExtensionRemoval.ts (2) · import
+│  │  ├─ ↪ app/lib/extensions/types.ts (21) · type
+│  │  ├─ ↪ app/stores/extensions.store.ts (17) · import
+│  │  └─ ↪ modules/locales/runtime.ts (263) · auto
 │  ├─ ↪ app/composables/extensions/usePluginPane.ts (4) · auto
-│  ├─ ↪ app/lib/extensions/types.ts (20) · type
+│  ├─ ↪ app/lib/extensions/types.ts (21) · type
 │  ├─ ↪ app/lib/extensions/view.ts (12) · import
 │  └─ ↪ app/stores/extensions.store.ts (17) · import
-├─ ↪ app/lib/error.ts (61) · import
-├─ ↪ app/lib/extensions/types.ts (20) · type
+├─ app/composables/extensions/useSkillActions.ts (2) · import
+│  ├─ ◆ @bufbuild/protobuf (106) · import
+│  ├─ ↪ app/composables/extensions/useExtensionDetail.ts (2) · type
+│  ├─ ↪ app/composables/extensions/useExtensionRemoval.ts (2) · import
+│  ├─ ↪ app/gen/harness/agent/v1/extensions_pb.ts (4) · import
+│  ├─ ↪ app/lib/extensions/types.ts (21) · type
+│  └─ ↪ app/stores/extensions.store.ts (17) · import
+├─ ↪ app/lib/extensions/types.ts (21) · type
 ├─ ↪ app/lib/extensions/view.ts (12) · import
 ├─ app/lib/plugins/types.ts (14) · import
 │  └─ ↪ modules/locales/runtime.ts (263) · import
@@ -3236,12 +3240,12 @@ app/components/extensions/Detail.vue
 ```text
 app/components/extensions/Discover.vue
 ├─ app/components/extensions/Card.vue (1) · view
-│  ├─ ↪ app/lib/extensions/types.ts (20) · import+type
+│  ├─ ↪ app/lib/extensions/types.ts (21) · import+type
 │  ├─ ↪ app/lib/extensions/view.ts (12) · import
 │  ├─ ↪ modules/locales/runtime.ts (263) · auto
 │  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  └─ ↪ modules/ui/utils/icons.ts (28) · type
-├─ ↪ app/lib/extensions/types.ts (20) · type
+├─ ↪ app/lib/extensions/types.ts (21) · type
 ├─ ↪ app/lib/extensions/view.ts (12) · import
 ├─ ↪ app/stores/extensions.store.ts (17) · auto
 ├─ ↪ modules/locales/runtime.ts (263) · auto
@@ -3260,7 +3264,7 @@ app/components/extensions/Discover.vue
 ```text
 app/components/extensions/Toolbar.vue
 ├─ ↪ app/components/page/RowMenu.vue (4) · view
-├─ ↪ app/lib/extensions/types.ts (20) · type
+├─ ↪ app/lib/extensions/types.ts (21) · type
 ├─ ↪ app/lib/menu.ts (13) · type
 ├─ ↪ modules/locales/runtime.ts (263) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (118) · view
@@ -3288,7 +3292,7 @@ app/components/extensions/YoursPlugins.vue
 │  └─ ↪ modules/ui/utils/icons.ts (28) · type
 ├─ ↪ app/composables/extensions/useExtensionFolder.ts (4) · import
 ├─ ↪ app/composables/extensions/usePluginActions.ts (2) · import
-├─ ↪ app/lib/extensions/types.ts (20) · type
+├─ ↪ app/lib/extensions/types.ts (21) · type
 ├─ ↪ app/lib/extensions/view.ts (12) · import
 ├─ ↪ app/lib/menu.ts (13) · type
 ├─ ↪ app/lib/plugins/types.ts (14) · import
@@ -3303,12 +3307,12 @@ app/components/extensions/YoursPlugins.vue
 
 ```text
 app/lib/extensions/types.ts
-├─ app/gen/harness/agent/v1/extensions_pb.ts (3) · import+type
-│  ├─ ◆ @bufbuild/protobuf (105) · type
+├─ app/gen/harness/agent/v1/extensions_pb.ts (4) · import+type
+│  ├─ ◆ @bufbuild/protobuf (106) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  ├─ ↪ app/gen/harness/agent/v1/mcp_pb.ts (5) · import+type
 │  ├─ app/gen/harness/agent/v1/plugins_pb.ts (3) · import+type
-│  │  ├─ ◆ @bufbuild/protobuf (105) · type
+│  │  ├─ ◆ @bufbuild/protobuf (106) · type
 │  │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  ├─ ↪ app/gen/harness/agent/v1/slash_commands_pb.ts (9) · import+type
 │  ├─ ↪ app/gen/harness/mcp/v1/mcp_pb.ts (7) · import+type
@@ -3323,9 +3327,9 @@ app/lib/extensions/types.ts
 
 ```text
 app/stores/extensions.store.ts
-├─ ↪ app/lib/extensions/types.ts (20) · type
+├─ ↪ app/lib/extensions/types.ts (21) · type
 ├─ app/lib/mcp/types.ts (10) · type
-│  ├─ ◆ @bufbuild/protobuf (105) · import
+│  ├─ ◆ @bufbuild/protobuf (106) · import
 │  ├─ ↪ app/gen/harness/agent/v1/mcp_pb.ts (5) · import+type
 │  ├─ ↪ app/gen/harness/mcp/v1/mcp_pb.ts (7) · import
 │  └─ ↪ modules/locales/runtime.ts (263) · import
@@ -3356,7 +3360,7 @@ app/pages/inbox.vue
 │  ├─ ↪ app/components/page/Shell.vue (6) · view
 │  ├─ ↪ app/composables/session/useSessionNavigation.ts (7) · import
 │  ├─ app/lib/inbox/types.ts (6) · import
-│  │  ├─ ◆ @bufbuild/protobuf (105) · type
+│  │  ├─ ◆ @bufbuild/protobuf (106) · type
 │  │  ├─ ↪ app/gen/harness/agent/v1/inbox_pb.ts (4) · import
 │  │  ├─ ↪ app/gen/harness/agent/v1/project_runs_pb.ts (8) · import
 │  │  ├─ ↪ app/gen/harness/agent/v1/subagents_pb.ts (12) · import
@@ -3422,7 +3426,7 @@ app/pages/index.vue
 ├─ app/composables/composer/useSlashCommands.ts (4) · auto
 │  ├─ ↪ app/composables/hosts/useHostWork.ts (5) · auto
 │  ├─ app/gen/harness/agent/v1/slash_commands_pb.ts (9) · import
-│  │  ├─ ◆ @bufbuild/protobuf (105) · type
+│  │  ├─ ◆ @bufbuild/protobuf (106) · type
 │  │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  ├─ ↪ app/lib/session/slashCommands.ts (10) · import
 │  ├─ ↪ app/stores/connection.store.ts (47) · import
@@ -3461,7 +3465,7 @@ app/components/app/Sidebar.vue
 ├─ app/components/account/Menu.vue (1) · view
 │  ├─ app/composables/account/useAccountSession.ts (2) · import
 │  │  ├─ ↪ app/lib/account/recent.ts (2) · import
-│  │  ├─ ↪ app/lib/error.ts (61) · import
+│  │  ├─ ↪ app/lib/error.ts (60) · import
 │  │  ├─ ↪ app/stores/account.store.ts (5) · import
 │  │  ├─ ↪ app/stores/session.store.ts (89) · import
 │  │  ├─ ↪ modules/platform/desktop.ts (36) · import
@@ -3469,10 +3473,10 @@ app/components/app/Sidebar.vue
 │  ├─ ↪ app/composables/settings/useSettingsModal.ts (8) · auto
 │  ├─ app/lib/account/types.ts (6) · import
 │  │  └─ ↪ app/lib/session/objects.ts (10) · import
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  ├─ app/stores/account.store.ts (5) · auto
 │  │  ├─ ↪ app/lib/account/types.ts (6) · type
-│  │  ├─ ↪ app/lib/error.ts (61) · import
+│  │  ├─ ↪ app/lib/error.ts (60) · import
 │  │  ├─ ↪ app/lib/operations.ts (22) · import
 │  │  ├─ ↪ app/lib/session/client.ts (29) · import
 │  │  ├─ ↪ app/lib/sharedRead.ts (7) · import
@@ -3493,7 +3497,7 @@ app/components/app/Sidebar.vue
 │  ├─ app/composables/session/useSidebarMenu.ts (2) · import
 │  │  ├─ ↪ app/composables/platform/useCopyText.ts (17) · import
 │  │  ├─ ↪ app/lib/download.ts (4) · import
-│  │  ├─ ↪ app/lib/error.ts (61) · import
+│  │  ├─ ↪ app/lib/error.ts (60) · import
 │  │  ├─ ↪ app/lib/library/types.ts (22) · import
 │  │  ├─ ↪ app/lib/menu.ts (13) · type
 │  │  ├─ ↪ app/stores/library.store.ts (8) · auto
@@ -3585,7 +3589,7 @@ app/components/composer/Frame.vue
 │  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ app/components/session/Goal.vue (1) · view
 │  ├─ ↪ app/composables/hosts/useHostWork.ts (5) · auto
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  ├─ ↪ app/lib/hosts/types.ts (17) · import
 │  ├─ ↪ app/lib/session/teamwork.ts (4) · import
 │  ├─ ↪ app/lib/session/types.ts (143) · type
@@ -3603,7 +3607,7 @@ app/components/composer/Frame.vue
 │  └─ ◆ vue (118) · import
 ├─ ↪ app/composables/composer/useSlashCommands.ts (4) · auto
 ├─ app/lib/session/attachments.ts (14) · import
-│  ├─ ◆ @bufbuild/protobuf (105) · import
+│  ├─ ◆ @bufbuild/protobuf (106) · import
 │  ├─ ↪ app/gen/harness/llm/v1/content_pb.ts (16) · import
 │  └─ ↪ app/lib/session/types.ts (143) · type
 ├─ app/lib/session/context.ts (7) · import
@@ -3711,7 +3715,7 @@ app/components/composer/Footer.vue
 │  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ app/components/composer/SessionControls.vue (2) · view
 ├─ app/components/context/Breakdown.vue (2) · view
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  ├─ ↪ app/lib/session/context.ts (7) · import
 │  ├─ ↪ app/lib/session/types.ts (143) · type
 │  ├─ ↪ app/stores/session.store.ts (89) · auto
@@ -3755,7 +3759,7 @@ app/components/composer/Footer.vue
 ```text
 app/components/composer/Recording.vue
 ├─ app/composables/composer/useDemoRecordingPicker.ts (2) · auto
-├─ ↪ app/lib/error.ts (61) · import
+├─ ↪ app/lib/error.ts (60) · import
 ├─ ↪ app/lib/session/computer.ts (6) · import
 ├─ ↪ app/lib/session/demo.ts (2) · import
 ├─ ↪ app/lib/session/types.ts (143) · type
@@ -3840,7 +3844,7 @@ app/components/agents/Pane.vue
 │  │  ├─ ↪ app/gen/harness/agent/v1/subagents_pb.ts (12) · import
 │  │  └─ ↪ modules/locales/runtime.ts (263) · auto
 │  ├─ ↪ app/gen/harness/agent/v1/subagents_pb.ts (12) · type
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  ├─ ↪ app/lib/session/types.ts (143) · type
 │  ├─ ↪ app/stores/tasks.store.ts (7) · auto
 │  └─ ◆ vue (118) · import
@@ -3901,7 +3905,7 @@ app/components/details/Pane.vue
 │  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ app/components/diff/PullRequest.vue (1) · view
 │  ├─ app/composables/review/usePullRequest.ts (1) · import
-│  │  ├─ ↪ app/lib/error.ts (61) · import
+│  │  ├─ ↪ app/lib/error.ts (60) · import
 │  │  ├─ ↪ app/stores/vcs.store.ts (5) · import
 │  │  ├─ ↪ modules/locales/runtime.ts (263) · auto
 │  │  ├─ ↪ modules/platform/desktop.ts (36) · import
@@ -3917,7 +3921,7 @@ app/components/details/Pane.vue
 │  ├─ app/lib/environment/dotenv.ts (2) · import
 │  │  └─ ↪ app/lib/environment/types.ts (7) · type
 │  ├─ ↪ app/lib/environment/types.ts (7) · import
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  ├─ ↪ app/lib/session/types.ts (143) · type
 │  ├─ ↪ app/stores/connection.store.ts (47) · import
 │  ├─ ↪ app/stores/environment.store.ts (9) · import
@@ -3949,7 +3953,7 @@ app/components/details/Pane.vue
 │  ├─ ↪ modules/locales/runtime.ts (263) · import
 │  ├─ ↪ modules/platform/desktop.ts (36) · import
 │  └─ ◆ vue (118) · import
-├─ ↪ app/lib/error.ts (61) · import
+├─ ↪ app/lib/error.ts (60) · import
 ├─ ↪ app/lib/session/activity.ts (4) · import
 ├─ ↪ app/lib/session/types.ts (143) · type
 ├─ ↪ app/stores/session.store.ts (89) · auto
@@ -4015,7 +4019,7 @@ app/components/files/Pane.vue
 │  │  ├─ ↪ app/stores/connection.store.ts (47) · import
 │  │  ├─ ↪ app/stores/files.store.ts (6) · import
 │  │  └─ ◆ vue (118) · import
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  ├─ ↪ app/lib/files/tree.ts (9) · import
 │  ├─ ↪ app/lib/files/types.ts (8) · type
 │  ├─ ↪ app/lib/session/types.ts (143) · type
@@ -4025,7 +4029,7 @@ app/components/files/Pane.vue
 │  └─ ◆ vue (118) · import
 ├─ ↪ app/composables/panes/useShow.ts (9) · auto
 ├─ app/composables/session/useWorkingFolder.ts (2) · import
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  ├─ ↪ app/lib/session/types.ts (143) · type
 │  ├─ ↪ app/stores/connection.store.ts (47) · import
 │  ├─ ↪ app/stores/environment.store.ts (9) · import
@@ -4141,7 +4145,7 @@ app/components/sideChat/Pane.vue
 app/components/simulator/Pane.vue
 ├─ ↪ app/composables/platform/useNow.ts (14) · import
 ├─ app/composables/simulator/useSessionSimulator.ts (1) · import
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  ├─ ↪ app/lib/session/types.ts (143) · type
 │  ├─ ↪ app/stores/connection.store.ts (47) · import
 │  ├─ app/stores/simulator.store.ts (1) · import
@@ -4217,7 +4221,7 @@ app/components/terminal/Pane.vue
 │  ├─ ↪ app/composables/panes/usePanes.ts (25) · import
 │  ├─ ↪ app/composables/panes/useShow.ts (9) · import
 │  ├─ ↪ app/composables/terminal/useTerminalRequests.ts (3) · import
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  ├─ ↪ app/lib/session/types.ts (143) · type
 │  ├─ ↪ app/lib/terminal/connection.ts (6) · type
 │  ├─ ↪ app/lib/terminal/types.ts (6) · type
@@ -4272,7 +4276,7 @@ app/components/session/Create.vue
 ├─ app/components/session/create/RemoteStart.vue (1) · view ↓
 ├─ ↪ app/composables/composer/useSlashCommands.ts (4) · auto
 ├─ app/composables/session/useSessionFolder.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (105) · import
+│  ├─ ◆ @bufbuild/protobuf (106) · import
 │  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (48) · import
 │  ├─ ↪ app/stores/connection.store.ts (47) · import
 │  ├─ ↪ app/stores/environment.store.ts (9) · import
@@ -4293,7 +4297,7 @@ app/components/session/Create.vue
 │  ├─ ↪ app/composables/navigation/useDeepLinks.ts (2) · auto
 │  ├─ ↪ app/lib/deeplink.ts (3) · type
 │  └─ ◆ vue (118) · import
-├─ ↪ app/lib/error.ts (61) · import
+├─ ↪ app/lib/error.ts (60) · import
 ├─ ↪ app/lib/hosts/types.ts (17) · import
 ├─ ↪ app/lib/session/attachments.ts (14) · import
 ├─ app/stores/issues.store.ts (6) · auto ↓
@@ -4405,11 +4409,11 @@ app/components/session/create/ProjectImport.vue
 ```text
 app/components/session/create/RemoteStart.vue
 ├─ app/composables/hosts/useRemoteFolders.ts (2) · import
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  ├─ ↪ app/lib/remote/types.ts (8) · type
 │  ├─ ↪ app/stores/remote.store.ts (4) · auto
 │  └─ ◆ vue (118) · import
-├─ ↪ app/lib/error.ts (61) · import
+├─ ↪ app/lib/error.ts (60) · import
 ├─ app/lib/remote/types.ts (8) · import
 ├─ ↪ app/stores/preferences.store.ts (8) · auto
 ├─ app/stores/remote.store.ts (4) · auto
@@ -4433,7 +4437,7 @@ app/components/session/create/RemoteStart.vue
 ```text
 app/composables/session/useSessionLaunch.ts
 ├─ app/composables/connections/useConnectionActions.ts (3) · import
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  └─ ◆ vue (118) · import
 ├─ ↪ app/lib/hosts/types.ts (17) · import
 ├─ ↪ app/lib/session/attachments.ts (14) · type
@@ -4471,7 +4475,7 @@ app/composables/session/useSessionOptions.ts
 ```text
 app/stores/issues.store.ts
 ├─ app/lib/issues/selection.ts (1) · import
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  ├─ ↪ app/lib/issues/types.ts (21) · import
 │  └─ ◆ vue (118) · import
 ├─ ↪ app/lib/issues/types.ts (21) · type
@@ -4640,7 +4644,7 @@ app/components/transcript/Frame.vue
 ├─ app/composables/platform/useNow.ts (14) · auto
 │  └─ ◆ vue (118) · import
 ├─ app/composables/speech/useReadAloud.ts (2) · auto
-│  ├─ ↪ app/lib/error.ts (61) · import
+│  ├─ ↪ app/lib/error.ts (60) · import
 │  ├─ app/lib/speech/player.ts (2) · import
 │  │  └─ ↪ app/lib/speech/types.ts (8) · type
 │  ├─ app/lib/speech/speakable.ts (1) · import
@@ -5022,26 +5026,26 @@ app/pages/issues.vue
 │  ├─ ↪ app/components/page/Shell.vue (6) · view
 │  ├─ app/lib/issues/types.ts (21) · import
 │  │  ├─ app/gen/harness/agent/v1/trackers_pb.ts (4) · type
-│  │  │  ├─ ◆ @bufbuild/protobuf (105) · type
+│  │  │  ├─ ◆ @bufbuild/protobuf (106) · type
 │  │  │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  │  │  ├─ ↪ app/gen/harness/library/v1/knowledge_connections_pb.ts (4) · import+type
 │  │  │  ├─ ↪ app/gen/harness/library/v1/knowledge_pb.ts (4) · import+type
 │  │  │  ├─ ↪ app/gen/harness/library/v1/projects_pb.ts (4) · import+type
 │  │  │  └─ ↪ app/gen/harness/library/v1/tracker_connections_pb.ts (7) · import+type
 │  │  ├─ app/gen/harness/library/v1/boards_pb.ts (3) · import+type
-│  │  │  ├─ ◆ @bufbuild/protobuf (105) · type
+│  │  │  ├─ ◆ @bufbuild/protobuf (106) · type
 │  │  │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  │  │  └─ ↪ app/gen/harness/library/v1/tracker_connections_pb.ts (7) · import+type
 │  │  ├─ app/gen/harness/library/v1/knowledge_connections_pb.ts (4) · type
-│  │  │  ├─ ◆ @bufbuild/protobuf (105) · type
+│  │  │  ├─ ◆ @bufbuild/protobuf (106) · type
 │  │  │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  │  │  └─ ↪ app/gen/harness/library/v1/tracker_connections_pb.ts (7) · import+type
 │  │  ├─ app/gen/harness/library/v1/projects_pb.ts (4) · import+type
-│  │  │  ├─ ◆ @bufbuild/protobuf (105) · type
+│  │  │  ├─ ◆ @bufbuild/protobuf (106) · type
 │  │  │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  │  │  └─ ↪ app/gen/harness/library/v1/tracker_connections_pb.ts (7) · import+type
 │  │  ├─ app/gen/harness/library/v1/tracker_connections_pb.ts (7) · import+type
-│  │  │  ├─ ◆ @bufbuild/protobuf (105) · type
+│  │  │  ├─ ◆ @bufbuild/protobuf (106) · type
 │  │  │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  │  └─ ↪ modules/locales/runtime.ts (263) · import
 │  ├─ ↪ app/lib/library/types.ts (22) · import
@@ -5123,7 +5127,7 @@ app/pages/scheduled.vue
    │  ├─ ↪ modules/locales/runtime.ts (263) · import
    │  └─ ↪ modules/ui/utils/icons.ts (28) · type
    ├─ app/lib/schedule/types.ts (7) · import
-   │  ├─ ◆ @bufbuild/protobuf (105) · import
+   │  ├─ ◆ @bufbuild/protobuf (106) · import
    │  ├─ ↪ app/gen/harness/agent/v1/schedules_pb.ts (3) · import
    │  └─ ↪ modules/locales/runtime.ts (263) · import
    ├─ app/stores/schedule.store.ts (2) · import
@@ -5210,7 +5214,7 @@ app/components/transcript/message/Reference.vue
 
 ```text
 app/gen/harness/decision/v1/decision_pb.ts
-├─ ◆ @bufbuild/protobuf (105) · type
+├─ ◆ @bufbuild/protobuf (106) · type
 └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ```
 
@@ -5221,7 +5225,7 @@ app/gen/harness/decision/v1/decision_pb.ts
 
 ```text
 app/gen/harness/ide/v1/bridge_pb.ts
-├─ ◆ @bufbuild/protobuf (105) · type
+├─ ◆ @bufbuild/protobuf (106) · type
 └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ```
 
@@ -5232,7 +5236,7 @@ app/gen/harness/ide/v1/bridge_pb.ts
 
 ```text
 app/gen/harness/library/v1/transcripts_pb.ts
-├─ ◆ @bufbuild/protobuf (105) · type
+├─ ◆ @bufbuild/protobuf (106) · type
 └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ```
 
@@ -5243,7 +5247,7 @@ app/gen/harness/library/v1/transcripts_pb.ts
 
 ```text
 app/gen/harness/objects/v1/objects_pb.ts
-├─ ◆ @bufbuild/protobuf (105) · type
+├─ ◆ @bufbuild/protobuf (106) · type
 ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 └─ ↪ app/gen/harness/common/v1/object_pb.ts (6) · import+type
 ```
@@ -5255,7 +5259,7 @@ app/gen/harness/objects/v1/objects_pb.ts
 
 ```text
 app/gen/harness/prompts/v1/prompts_pb.ts
-├─ ◆ @bufbuild/protobuf (105) · type
+├─ ◆ @bufbuild/protobuf (106) · type
 └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ```
 
@@ -5266,7 +5270,7 @@ app/gen/harness/prompts/v1/prompts_pb.ts
 
 ```text
 app/gen/harness/search/v1/search_pb.ts
-├─ ◆ @bufbuild/protobuf (105) · type
+├─ ◆ @bufbuild/protobuf (106) · type
 └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ```
 
@@ -5277,7 +5281,7 @@ app/gen/harness/search/v1/search_pb.ts
 
 ```text
 app/gen/harness/sync/v1/sync_pb.ts
-├─ ◆ @bufbuild/protobuf (105) · type
+├─ ◆ @bufbuild/protobuf (106) · type
 ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (48) · import+type
 └─ ↪ app/gen/harness/common/v1/scope_pb.ts (4) · import+type
