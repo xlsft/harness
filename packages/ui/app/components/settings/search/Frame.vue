@@ -161,36 +161,15 @@ async function testBuiltin() {
         :key="preset.id"
         class="flex flex-col border-t border-default"
       >
-        <div class="flex items-center gap-3 px-3 py-2.5">
-          <SettingsMonogram
-            :text="preset.icon"
-            :dim="!connectionsOf(preset.id).length"
-          />
-          <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span class="flex items-center gap-2 text-[12.5px] text-strong">
-              {{ preset.name }}
-              <span
-                v-if="connectionsOf(preset.id).length"
-                class="text-[11px] text-ok"
-              >{{ tt('connected') }}</span>
-            </span>
-            <span class="truncate text-[11.5px] text-muted">{{ preset.description }}</span>
-          </span>
-          <SettingsLink
-            v-if="preset.docsUrl"
-            :href="preset.docsUrl"
-            class="max-sm:hidden"
-          >
-            {{ tt('Docs') }}
-          </SettingsLink>
-          <UiButton
-            v-if="canConnect(preset) && connecting !== preset.id"
-            size="sm"
-            @click="connecting = preset.id"
-          >
-            {{ tt('Connect') }}
-          </UiButton>
-        </div>
+        <SettingsProviderPreset
+          :monogram="preset.icon"
+          :name="preset.name"
+          :description="preset.description"
+          :docs-url="preset.docsUrl"
+          :connected="connectionsOf(preset.id).length > 0"
+          :can-connect="canConnect(preset) && connecting !== preset.id"
+          @connect="connecting = preset.id"
+        />
         <SettingsSearchConnect
           v-if="connecting === preset.id"
           :preset="preset"

@@ -261,40 +261,16 @@ const status = (c: KnowledgeConnection) => !c.enabled ? tt('Disabled') : c.lastE
             class="flex flex-col"
             :class="{ 'border-t border-default': ki > 0 }"
           >
-            <div class="flex items-center gap-3 px-3 py-2.5">
-              <SettingsMonogram
-                :text="monogram(group.scope, k.provider)"
-                :dim="!group.list.some(c => c.provider === k.provider)"
-              />
-              <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span class="flex items-center gap-2 text-[12.5px] text-strong">
-                  {{ k.displayName }}
-                  <span
-                    v-if="group.list.some(c => c.provider === k.provider)"
-                    class="text-[11px] text-ok"
-                  >{{ tt('connected') }}</span>
-                </span>
-                <span class="truncate text-[11.5px] text-muted">{{ about(k) }}</span>
-              </span>
-              <SettingsLink
-                v-if="k.capabilities?.docsUrl"
-                :href="k.capabilities.docsUrl"
-                class="max-sm:hidden"
-              >
-                {{ tt('Docs') }}
-              </SettingsLink>
-              <UiButton
-                v-if="k.capabilities && (group.scope === TrackerConnectionScope.DEVICE || isAdmin) && !(form.open && form.scope === group.scope && form.provider === k.provider && !form.signIn.id)"
-                size="sm"
-                @click="add(group.scope, k.provider)"
-              >
-                {{ tt('Connect') }}
-              </UiButton>
-              <span
-                v-else-if="group.scope !== TrackerConnectionScope.DEVICE && !isAdmin"
-                class="text-[11px] text-dimmed"
-              >{{ tt('admins connect it') }}</span>
-            </div>
+            <SettingsProviderPreset
+              :monogram="monogram(group.scope, k.provider)"
+              :name="k.displayName"
+              :description="about(k)"
+              :docs-url="k.capabilities?.docsUrl"
+              :connected="group.list.some(c => c.provider === k.provider)"
+              :admin-only="group.scope !== TrackerConnectionScope.DEVICE && !isAdmin"
+              :can-connect="!!k.capabilities && !(form.open && form.scope === group.scope && form.provider === k.provider && !form.signIn.id)"
+              @connect="add(group.scope, k.provider)"
+            />
             <div
               v-for="c in group.list.filter(x => x.provider === k.provider)"
               :key="c.id"
