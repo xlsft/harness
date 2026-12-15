@@ -2,28 +2,14 @@
 // One right pane inside the pane layout. Its 44px header is a drag handle (pointer events): drop it on another pane's edge
 // to place it beside (left / right) or under / above (top / bottom) that pane, or on its middle to swap.
 import type { SessionState } from '~/lib/session/types'
-import type { PaneName } from '~/composables/usePanes'
+import { PANE_REGISTRY, type PaneName } from '~/lib/panes/registry'
 import { isDesktop } from '~~/modules/platform/desktop'
 
 const props = defineProps<{ pane: PaneName, session: SessionState }>()
 const { menu } = usePanes()
 const { drag, startDrag } = usePaneLayout()
 
-const component = computed(() => ({
-  details: resolveComponent('DetailsPane'),
-  terminal: resolveComponent('TerminalPane'),
-  diff: resolveComponent('DiffPane'),
-  browser: resolveComponent('BrowserPane'),
-  files: resolveComponent('FilesPane'),
-  artifact: resolveComponent('ArtifactsPane'),
-  sidechat: resolveComponent('SideChatPane'),
-  tasks: resolveComponent('TasksPane'),
-  agents: resolveComponent('AgentsPane'),
-  sentfile: resolveComponent('FilesSent'),
-  visual: resolveComponent('VisualPane'),
-  plugin: resolveComponent('PluginPane'),
-  simulator: resolveComponent('SimulatorPane')
-}[props.pane]))
+const definition = computed(() => PANE_REGISTRY[props.pane])
 
 const { isFull, leave } = usePaneFullscreen()
 const full = computed(() => props.pane !== 'details' && isFull(props.session.meta.id, props.pane))
@@ -31,11 +17,6 @@ const desktop = isDesktop()
 // A plugin pane is titled by what it shows.
 const { open: pluginOpen } = usePluginPane()
 const pluginTitle = computed(() => pluginOpen.value[props.session.meta.id]?.title ?? '')
-const TITLES: Record<PaneName, string> = {
-  details: tt('Overview'), terminal: tt('Terminal'), diff: tt('Changes'), browser: tt('Browser'), files: tt('Files'),
-  artifact: tt('Artifacts'), sidechat: tt('Side chat'), tasks: tt('Tasks'), agents: tt('Agents'), sentfile: tt('File'), visual: tt('Visual'),
-  plugin: tt('Plugin'), simulator: tt('iOS Simulator')
-}
 function onFullKey(e: KeyboardEvent) {
   if (e.key === 'Escape') leave(props.session.meta.id)
 }
@@ -92,11 +73,11 @@ const highlight = computed(() => ({
         data-tauri-drag-region
         class="m-0 min-w-0 flex-1 self-stretch truncate font-display text-[13.5px] leading-[44px] font-semibold text-strong"
       >
-        {{ pane === 'plugin' ? pluginTitle || TITLES[pane] : TITLES[pane] }}
+        {{ pane === 'plugin' ? pluginTitle || definition.title() : definition.title() }}
       </h2>
     </header>
     <component
-      :is="component"
+      :is="definition.component"
       :class="full && 'min-h-0 flex-1'"
       :pane="pane === 'details' ? undefined : pane"
       :session="session"

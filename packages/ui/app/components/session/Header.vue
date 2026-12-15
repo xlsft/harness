@@ -2,8 +2,7 @@
 // Session header (Main.dc.html): title, pane toggles and the tools menu (HeaderMenu.dc.html).
 import { isDesktop } from '~~/modules/platform/desktop'
 import type { SessionState } from '~/lib/session/types'
-import type { IconName } from '~~/modules/ui/utils/icons'
-import type { PaneName } from '~/composables/usePanes'
+import { paneActions } from '~/lib/panes/registry'
 
 defineProps<{ session: SessionState }>()
 
@@ -14,13 +13,7 @@ const desktop = isDesktop()
 const sidebarOpen = useState('sidebar-open', () => false)
 const toolsOpen = ref(menu.value === 'tools')
 
-const buttons: { pane: PaneName, icon: IconName, label: string, kbd?: string }[] = [
-  { pane: 'details', icon: 'tasks', label: tt('Tasks') },
-  { pane: 'terminal', icon: 'terminal', label: tt('Terminal'), kbd: 'meta+j' },
-  { pane: 'diff', icon: 'diff', label: tt('Changes') },
-  { pane: 'browser', icon: 'globe', label: tt('Browser') },
-  { pane: 'files', icon: 'folder', label: tt('Files') }
-]
+const buttons = computed(() => paneActions('header'))
 </script>
 
 <template>

@@ -3,7 +3,7 @@
 // with a resize handle between children; a leaf is a RightPane. Sizes are saved per group by Reka.
 import { SplitterGroup, SplitterPanel } from 'reka-ui'
 import type { SessionState } from '~/lib/session/types'
-import { PANE_WIDTH } from '~/composables/usePanes'
+import { PANE_REGISTRY } from '~/lib/panes/registry'
 import { nodeKey, panesOf, type LayoutNode } from '~/composables/usePaneLayout'
 
 const props = defineProps<{ node: LayoutNode, session: SessionState }>()
@@ -12,7 +12,7 @@ const props = defineProps<{ node: LayoutNode, session: SessionState }>()
 function share(n: LayoutNode): number {
   if (props.node.kind !== 'split') return 100
   const weight = (c: LayoutNode) => props.node.kind === 'split' && props.node.dir === 'row'
-    ? Math.max(...panesOf(c).map(p => PANE_WIDTH[p]))
+    ? Math.max(...panesOf(c).map(p => PANE_REGISTRY[p].width))
     : 1
   const total = props.node.children.reduce((s, c) => s + weight(c), 0)
   return (weight(n) / total) * 100

@@ -2,8 +2,7 @@
 // Tools menu (HeaderMenu.dc.html): opens or closes a right pane; the check marks the panes open now. Keep
 // computer awake holds off sleep while this session works: the client does it, the switch shows what it reports, and
 // keepAwakeAvailable says who gets the switch.
-import type { IconName } from '~~/modules/ui/utils/icons'
-import type { PaneName } from '~/composables/usePanes'
+import { paneActions, type PaneName } from '~/lib/panes/registry'
 import { isDesktop } from '~~/modules/platform/desktop'
 
 const emit = defineEmits<{ select: [] }>()
@@ -19,23 +18,10 @@ const awake = computed({
   }
 })
 
-// Panes of features the session's engine has not got are not offered.
-const FEATURE_OF: Partial<Record<PaneName, string>> = { sidechat: 'side_chat', tasks: 'background_tasks', agents: 'sub_sessions' }
-const allItems: { pane: PaneName, label: string, icon: IconName, kbd?: string }[] = [
-  { pane: 'terminal', label: tt('Terminal'), icon: 'term', kbd: 'meta+j' },
-  { pane: 'browser', label: tt('Browser'), icon: 'globe-stand', kbd: 'meta+shift+b' },
-  { pane: 'files', label: tt('Files'), icon: 'folder', kbd: 'meta+shift+e' },
-  { pane: 'diff', label: tt('Changes'), icon: 'diff' },
-  { pane: 'sidechat', label: tt('Side chat'), icon: 'chat', kbd: 'meta+;' },
-  { pane: 'tasks', label: tt('Background tasks'), icon: 'diamond' },
-  { pane: 'agents', label: tt('Agents'), icon: 'ai' },
-  { pane: 'simulator', label: tt('iOS Simulator'), icon: 'phone' }
-]
 // Device-local tools (the iOS Simulator, recording a demo) only for a session of this machine; the client says when
 // they are not available here (no Xcode, not a Mac, computer use off).
 const local = computed(() => !!current.value && !current.value.meta.remote)
-const LOCAL_ONLY: PaneName[] = ['simulator']
-const items = computed(() => allItems.filter(i => !current.value?.meta.unsupported.includes(FEATURE_OF[i.pane] ?? '') && (local.value || !LOCAL_ONLY.includes(i.pane))))
+const items = computed(() => paneActions('tool', local.value, current.value?.meta.unsupported))
 const picker = useDemoRecordingPicker()
 const canRecord = computed(() => local.value && device.canRecord && !current.value?.demoRecording?.recording)
 

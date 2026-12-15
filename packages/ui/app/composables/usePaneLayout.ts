@@ -1,7 +1,7 @@
 // Arrangement of the open right panes: a tree of rows and columns, rendered with Reka UI's Splitter.
 // Which panes are open (usePanes) and how they are arranged are kept per session in localStorage. The tree is reconciled with the open set on every change: closed panes drop out,
 // newly opened ones join the outer row on the right.
-import type { PaneName } from '~/composables/usePanes'
+import { PANE_REGISTRY, type PaneName } from '~/lib/panes/registry'
 
 export type SplitDir = 'row' | 'col'
 export type LayoutNode = { kind: 'pane', pane: PaneName } | { kind: 'split', dir: SplitDir, children: LayoutNode[] }
@@ -55,9 +55,8 @@ export function reconcile(tree: LayoutNode | null, open: PaneName[]): LayoutNode
 }
 
 // Narrowest a pane can usefully be; the layout adapts to the pane area's width with these.
-export const PANE_MIN: Partial<Record<PaneName, number>> = { details: 240 }
 const DEFAULT_MIN = 320
-const minOf = (p: PaneName) => PANE_MIN[p] ?? DEFAULT_MIN
+const minOf = (p: PaneName) => PANE_REGISTRY[p].minWidth ?? DEFAULT_MIN
 
 /** Width a node needs: side by side the minimums add up, stacked the widest one counts. */
 export function minWidth(n: LayoutNode | null): number {
