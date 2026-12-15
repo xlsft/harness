@@ -22,7 +22,7 @@ The [application guide](../../../../packages/ui/README.md#where-to-change-the-ui
 
 ## Shared workspaces and multiline fields
 
-[UiTabs](../../../../packages/ui/modules/ui/components/navigation/tabs/Tabs.vue) renders the label, preview emphasis, count and optional status from `UiTab`. Browser, file and terminal panes translate their own state into these fields. Use the leading slot for a feature icon. Keep selection, closing and resource cleanup in the pane. Preserve the default tab body when only the icon changes so truncation and status remain consistent.
+[UiTabs](../../../../packages/ui/modules/ui/components/navigation/tabs/Tabs.vue) renders the label, preview emphasis, count and optional status from `UiTab`. Browser, file, side chat and terminal panes translate their own state into these fields. Use the leading slot for a feature icon. Keep selection, closing and resource cleanup in the pane. Preserve the default tab body when only the icon changes so truncation and status remain consistent.
 
 [UiTextarea](../../../../packages/ui/modules/ui/components/form/textarea/Textarea.vue) binds a string model and forwards attributes to its native control. The code variant uses a minimum height. Plain text uses native rows and the small size reduces vertical padding. For a save-on-change field, pass the current model value and handle the native change event. See the [issue form](../../app/components/issues/ARCHITECTURE.md). Policy and identity forms own parsing, validation and persistence. Exercise both controls with the adjacent stories and tests.
 
