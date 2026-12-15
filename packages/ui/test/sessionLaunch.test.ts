@@ -1,7 +1,9 @@
-import { effectScope, ref } from 'vue'
+import { effectScope, reactive, ref } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useSessionLaunch } from '~/composables/session/useSessionLaunch'
 
+const connection = reactive({ version: 1 })
+vi.mock('~/stores/connection.store', () => ({ useConnectionStore: () => connection }))
 const session = { send: vi.fn(), refreshList: vi.fn(), drafts: {} as Record<string, string> }
 const hosts = { start: vi.fn(), get: vi.fn(), cancel: vi.fn() }
 vi.mock('~/stores/session.store', () => ({ useSessionStore: () => session }))
@@ -83,4 +85,51 @@ it('reports a hosted refresh failure on the creation form and prevents double su
   expect(replace).not.toHaveBeenCalled()
   expect(launch.error.value).toBe('offline')
   expect(launch.busy.value).toBe(false)
+})
+
+it('cancels scheduled checks on leaving the form without cancelling host work', async () => {
+  vi.useFakeTimers()
+  const { launch } = setup()
+  hosts.start.mockResolvedValueOnce({ id: 'work', state: 'queued' })
+  const pending = launch.submit(() => launch.startHosted(request), () => false)
+  await vi.advanceTimersByTimeAsync(0)
+  scope.stop()
+  expect(vi.getTimerCount()).toBe(0)
+  await pending
+  expect(hosts.get).not.toHaveBeenCalled()
+  expect(hosts.cancel).not.toHaveBeenCalled()
+  expect(replace).not.toHaveBeenCalled()
+})
+
+it('keeps the next attempt locked and visible after a cancelled host poll returns', async () => {
+  vi.useFakeTimers()
+  const { launch } = setup()
+  const stale = Promise.withResolvers<{ id: string, sessionId: string }>()
+  hosts.start.mockResolvedValueOnce({ id: 'first', state: 'queued' }).mockResolvedValueOnce({ id: 'second', state: 'queued' })
+  hosts.get.mockReturnValueOnce(stale.promise)
+  const submit = () => launch.submit(() => launch.startHosted(request), () => false)
+  const first = submit()
+  await vi.advanceTimersByTimeAsync(1000)
+  await launch.cancelWaiting()
+  expect(hosts.cancel).toHaveBeenCalledWith('first')
+  const second = submit()
+  await vi.advanceTimersByTimeAsync(0)
+  stale.resolve({ id: 'first', sessionId: 'late' })
+  await first
+  expect(launch.busy.value).toBe(true)
+  expect(launch.waitingWork.value?.id).toBe('second')
+  expect(replace).not.toHaveBeenCalled()
+  await launch.cancelWaiting()
+  await second
+})
+
+it('does not navigate on a previous client after its list refresh resolves', async () => {
+  const { launch } = setup()
+  const list = Promise.withResolvers<undefined>()
+  session.refreshList.mockReturnValueOnce(list.promise)
+  const pending = launch.openRemote('previous')
+  connection.version++
+  list.resolve(undefined)
+  await pending
+  expect(replace).not.toHaveBeenCalled()
 })

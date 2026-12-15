@@ -1,4 +1,6 @@
-import { ref, type Ref } from 'vue'
+import { onScopeDispose, ref, watch, type Ref } from 'vue'
+import { waitForPoll } from '~/composables/connections/useConnectionActions'
+import { useConnectionStore } from '~/stores/connection.store'
 import { repositoryKeyOf, type HostWorkView, type StartWork } from '~/lib/hosts/types'
 import type { OutgoingAttachment } from '~/lib/session/attachments'
 import { useHostsStore } from '~/stores/hosts.store'
@@ -24,7 +26,22 @@ export function useSessionLaunch(text: Ref<string>) {
   const error = ref<string>('')
   const worktreeFailed = ref<boolean>(false)
 
+  const connection = useConnectionStore()
+  let lifetime = new AbortController()
+
+  function stopWaiting() {
+    lifetime.abort()
+    lifetime = new AbortController()
+    waiting.value = ''
+    waitingWork.value = null
+    busy.value = false
+  }
+
+  watch(() => connection.version, stopWaiting, { flush: 'sync' })
+  onScopeDispose(() => lifetime.abort())
+
   async function openSession(id: string, source: 'local' | 'host' | 'remote') {
+    const { signal } = lifetime
     if (source === 'host') await store.refreshList()
     if (source === 'remote') {
       try {
@@ -33,6 +50,8 @@ export function useSessionLaunch(text: Ref<string>) {
         // The machine already returned an ID. A subsequent session poll can populate the sidebar.
       }
     }
+    // Local creation can itself replace the empty session screen before the first send.
+    if (source !== 'local' && signal.aborted) return
     const { new: _new, cwd: _cwd, fork: _fork, draft: _draft, ...query } = route.query
     if (source === 'local') delete query.issue
     await router.replace({ query: { ...query, session: id } })
@@ -41,29 +60,35 @@ export function useSessionLaunch(text: Ref<string>) {
   const methods = {
     async submit(start: () => Promise<void>, usingWorktree: () => boolean) {
       if (busy.value) return
+      const { signal } = lifetime
       busy.value = true
       error.value = ''
       worktreeFailed.value = false
       try {
         await start()
       } catch (cause) {
+        if (signal.aborted) return
         error.value = cause instanceof Error ? cause.message : String(cause)
         worktreeFailed.value = usingWorktree()
       } finally {
-        busy.value = false
+        if (!signal.aborted) busy.value = false
       }
     },
 
     async startHosted(input: Omit<StartWork, 'idempotencyKey'>) {
+      const { signal } = lifetime
       const repositoryKey = repositoryKeyOf(input.repositoryKey)
       if (!repositoryKey) throw new Error('Name the repository, as host/owner/name.')
       let work = await hosts.start({ ...input, repositoryKey, idempotencyKey: crypto.randomUUID() })
+      if (signal.aborted) return
       text.value = ''
       waiting.value = work.id
       waitingWork.value = work
       while (waiting.value === work.id && !work.sessionId && (work.state === 'queued' || work.state === 'preparing')) {
-        await new Promise(resolve => setTimeout(resolve, HOST_POLL_MS))
+        await waitForPoll(signal, HOST_POLL_MS)
+        if (signal.aborted) return
         work = await hosts.get(work.id)
+        if (signal.aborted) return
         waitingWork.value = work
       }
       waitingWork.value = null
@@ -75,8 +100,7 @@ export function useSessionLaunch(text: Ref<string>) {
 
     async cancelWaiting() {
       const id = waiting.value
-      waiting.value = ''
-      busy.value = false
+      stopWaiting()
       try {
         await hosts.cancel(id)
       } catch {

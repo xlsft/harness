@@ -45,3 +45,5 @@ For a sub-session, `useSessionTargets` offers the current window on every host. 
 | Another machine | [RemoteStart](../../../../../packages/ui/app/components/session/create/RemoteStart.vue) supplies the started ID. A failed list refresh can recover on the next poll. | The remote start request already carries the message. |
 
 Exercise the ordering, query cleanup and different list failure policies in `test/sessionLaunch.test.ts`.
+
+A host poll belongs to the mounted draft and connection. Closing the form stops local checks. Only an explicit Cancel asks the host to cancel work. Late checks cannot clear a newer submission lock or navigate after a connection change. A local first message can still be sent after the session has replaced an initially empty screen.
