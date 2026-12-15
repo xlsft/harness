@@ -3,9 +3,7 @@ import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.
 import { useSessionDiff } from '~/composables/useSessionDiff'
 import type { SessionState } from '~/lib/session/types'
 import { useDiffReview } from '~/composables/useDiffReview'
-import { isDesktop, openWithDefaultApp, revealInFolder } from '~~/modules/platform/desktop'
 import { VList } from 'virtua/vue'
-import { diff } from '~/lib/files/diff'
 
 const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
 const { comments, onReply, threadOf } = useDiffReview(() => props.session)
@@ -37,19 +35,6 @@ function setView(v: 'unified' | 'split') {
   }
 }
 
-const fileMenu = ref('')
-const desktop = isDesktop()
-const copyMenu = ref(false)
-const { openPane } = usePanes()
-const filesOpen = useState<string>('files-open-path', () => '')
-const attach = useState<string[]>('composer-attach', () => [])
-
-function openFile(path: string) {
-  filesOpen.value = path
-  openPane('files')
-  fileMenu.value = ''
-}
-
 // Show: scroll to one file's changes (expanded), or to the top for the whole diff.
 const list = ref<InstanceType<typeof VList> | null>(null)
 const { target: showTarget } = useShow()
@@ -61,16 +46,6 @@ watch(showTarget, async (t) => {
   const at = t.path ? rows.value.findIndex(r => r.kind === 'file' && r.group.path === t.path) : -1
   list.value?.scrollToIndex(Math.max(at, 0))
 }, { immediate: true })
-
-async function copy(text: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-  } catch {
-    // Clipboard unavailable (insecure context): nothing to do.
-  }
-  copyMenu.value = false
-  fileMenu.value = ''
-}
 </script>
 
 <template>
@@ -163,114 +138,15 @@ async function copy(text: string) {
         :key="row.group.path"
         class="border-b border-default"
       >
-        <div
-          :title="row.group.oldPath ? `${row.group.oldPath} → ${row.group.path}` : row.group.path"
-          class="sticky top-0 z-10 flex cursor-pointer items-center gap-2 border-b border-default bg-surface py-[3px] pr-1.5 pl-2 text-[12px] text-toned"
-          @click="review.collapsed[row.group.path] = !isCollapsed(row.group.path)"
-        >
-          <UiIcon
-            name="down"
-            :size="12"
-            class="shrink-0 text-muted transition-transform"
-            :class="isCollapsed(row.group.path) && '-rotate-90'"
-          />
-          <span
-            class="w-3 shrink-0"
-            :class="row.group.kind === 'A' ? 'text-ok' : row.group.kind === 'D' ? 'text-bad' : 'text-warn'"
-          >{{ row.group.kind }}</span>
-          <span
-            class="min-w-0 flex-1 truncate"
-            :class="review.viewed[row.group.path] && 'text-muted'"
-          >{{ row.group.label }}</span>
-          <span class="text-ok">+{{ row.group.stats.add }}</span><span class="text-bad">−{{ row.group.stats.del }}</span>
-          <div
-            class="flex items-center"
-            @click.stop
-          >
-            <UiIconButton
-              icon="check"
-              :label="review.viewed[row.group.path] ? tt('Mark as not viewed') : tt('Mark as viewed')"
-              :size="26"
-              :icon-size="13"
-              :pressed="review.viewed[row.group.path]"
-              :class="review.viewed[row.group.path] && 'text-accent'"
-              @click="toggleViewed(row.group.path)"
-            />
-            <UiIconButton
-              icon="arrow-up-right"
-              :label="tt('Open file')"
-              :size="26"
-              :icon-size="13"
-              @click="openFile(row.group.path)"
-            />
-            <UiMenu
-              :open="fileMenu === row.group.path"
-              :label="tt('File actions')"
-              size="lg"
-              @update:open="fileMenu = $event ? row.group.path : ''"
-            >
-              <template #trigger>
-                <UiIconButton
-                  icon="more"
-                  :label="tt('File actions')"
-                  :size="26"
-                  :icon-size="13"
-                  :pressed="fileMenu === row.group.path"
-                />
-              </template>
-              <UiMenuItem @click="attach = [...attach, diff.relative(row.group.path, session.meta.cwd)]; fileMenu = ''">
-                {{ tt('Attach as context') }}
-              </UiMenuItem>
-              <UiMenu
-                v-model:open="copyMenu"
-                :label="tt('Copy')"
-                side="left"
-                align="start"
-                size="sm"
-              >
-                <template #trigger>
-                  <UiMenuItem sub>
-                    {{ tt('Copy') }}
-                  </UiMenuItem>
-                </template>
-                <UiMenuItem @click="copy(diff.relative(row.group.path, session.meta.cwd))">
-                  {{ tt('Relative path') }}
-                </UiMenuItem>
-                <UiMenuItem @click="copy(row.group.path)">
-                  {{ tt('Absolute path') }}
-                </UiMenuItem>
-                <UiMenuItem @click="copy(diff.format(row.group.label, hunksOf(row.group)))">
-                  {{ tt('Diff') }}
-                </UiMenuItem>
-              </UiMenu>
-              <div class="my-1 h-px bg-line-strong" />
-              <UiMenuItem @click="openFile(row.group.path)">
-                {{ tt('Show whole file') }}
-              </UiMenuItem>
-              <UiMenuItem @click="toggleViewed(row.group.path); fileMenu = ''">
-                {{ review.viewed[row.group.path] ? tt('Mark as not viewed') : tt('Mark as viewed') }}
-              </UiMenuItem>
-              <div class="my-1 h-px bg-line-strong" />
-              <UiMenuItem @click="openFile(row.group.path)">
-                {{ tt('Open file') }}
-              </UiMenuItem>
-              <UiMenuItem
-                :disabled="!desktop"
-                :value="desktop ? '' : 'desktop'"
-                @click="desktop && (openWithDefaultApp(row.group.path), fileMenu = '')"
-              >
-                {{ tt('Open in default app') }}
-              </UiMenuItem>
-              <UiMenuItem
-                :disabled="!desktop"
-                :value="desktop ? '' : 'desktop'"
-                @click="desktop && (revealInFolder(row.group.path), fileMenu = '')"
-              >
-                {{ tt('Show in Finder') }}
-              </UiMenuItem>
-            </UiMenu>
-          </div>
-        </div>
+        <DiffFileHeader
+          :group="row.group"
+          :hunks="hunksOf(row.group)"
+          :cwd="session.meta.cwd"
+          :viewed="!!review.viewed[row.group.path]"
+          :collapsed="isCollapsed(row.group.path)"
+          @toggle="review.collapsed[row.group.path] = !isCollapsed(row.group.path)"
+          @viewed="toggleViewed(row.group.path)"
+        />
         <div
           v-if="!isCollapsed(row.group.path) && noHunks(row.group)"
           class="px-3 py-2 text-[12px] text-muted"
