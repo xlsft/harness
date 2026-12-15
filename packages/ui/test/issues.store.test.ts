@@ -1,10 +1,12 @@
+import { create } from '@bufbuild/protobuf'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { markRaw } from 'vue'
 import { useSessionStore } from '~/stores/session.store'
 import { useIssuesStore } from '~/stores/issues.store'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
-import type { Card } from '~/lib/issues/types'
+import { CardSchema } from '~/gen/harness/library/v1/boards_pb'
+import { TrackerConnectionScope, type Card, type ProjectMember, type TrackerIssue } from '~/lib/issues/types'
 
 describe('issue workspace', () => {
   beforeEach(() => {
@@ -35,5 +37,69 @@ describe('issue workspace', () => {
     expect(issues.projects).toEqual([])
     expect(issues.board).toBeUndefined()
     expect(issues.cards).toEqual([])
+  })
+
+  it('keeps the selected card when a device tracker answers after a switch', async () => {
+    const issues = useIssuesStore()
+    const api = useSessionStore().transport!.issues()
+    const detail = await api.getCard('crd_1')
+    const card = create(CardSchema, {
+      id: detail.card.id, boardId: detail.card.boardId, projectId: detail.card.projectId,
+      external: { connection: { scope: TrackerConnectionScope.DEVICE, id: 'local' }, externalId: 'LOCAL-1' }
+    })
+    vi.spyOn(api, 'getCard').mockResolvedValueOnce({ ...detail, card, issue: undefined })
+    const tracker = Promise.withResolvers<TrackerIssue | undefined>()
+    const started = Promise.withResolvers<undefined>()
+    const device = vi.spyOn(api, 'deviceIssue').mockImplementationOnce(() => {
+      started.resolve(undefined)
+      return tracker.promise
+    })
+    const board = vi.spyOn(api, 'getBoard')
+
+    const first = issues.loadDetail(card.id)
+    await started.promise
+    expect(device).toHaveBeenCalledWith('local', 'LOCAL-1')
+    await issues.loadDetail('crd_2')
+    tracker.resolve(undefined)
+    await first
+
+    expect(issues.detail?.card.id).toBe('crd_2')
+    expect(issues.detailBoard?.id).toBe('brd_flow')
+    expect(board).toHaveBeenCalledOnce()
+  })
+
+  it('resets the entire selection and discards late project members on reconnect', async () => {
+    const issues = useIssuesStore()
+    const api = useSessionStore().transport!.issues()
+    const users = await api.listMembers('prj_core')
+    const delayed = Promise.withResolvers<ProjectMember[]>()
+    const started = Promise.withResolvers<undefined>()
+    vi.spyOn(api, 'listMembers').mockImplementationOnce(() => {
+      started.resolve(undefined)
+      return delayed.promise
+    })
+    const pending = issues.loadDetail('crd_1')
+    await started.promise
+    expect(issues.detail?.card.id).toBe('crd_1')
+    expect(issues.detailBoard?.id).toBe('brd_flow')
+
+    useSessionStore().transport = markRaw(new MockTransport())
+    delayed.resolve(users)
+    await pending
+    expect(issues.detail).toBeUndefined()
+    expect(issues.detailBoard).toBeUndefined()
+    expect(issues.members).toEqual([])
+  })
+
+  it('retains the card and its board if project members become unavailable', async () => {
+    const issues = useIssuesStore()
+    const api = useSessionStore().transport!.issues()
+    await issues.loadDetail('crd_1')
+    expect(issues.members).toHaveLength(1)
+    vi.spyOn(api, 'listMembers').mockRejectedValueOnce(new Error('Not allowed'))
+    await issues.loadDetail('crd_1')
+    expect(issues.detail?.card.id).toBe('crd_1')
+    expect(issues.detailBoard?.id).toBe('brd_flow')
+    expect(issues.members).toEqual([])
   })
 })

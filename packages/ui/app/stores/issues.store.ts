@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia'
 import { computed, shallowRef, watch } from 'vue'
 import { useSessionStore } from '~/stores/session.store'
-import { errorText } from '~/lib/library/types'
-import { TrackerConnectionScope, type Board, type Card, type CardDetail, type CardFilterInit, type IssuesApi, type Project, type ProjectMember, type SavedView } from '~/lib/issues/types'
+import { createCardSelection } from '~/lib/issues/selection'
+import type { Board, Card, CardFilterInit, IssuesApi, Project, SavedView } from '~/lib/issues/types'
 
 /** Owns the active issue workspace and invalidates outstanding reads on reconnect. */
 export const useIssuesStore = defineStore('issues', () => {
@@ -10,16 +10,14 @@ export const useIssuesStore = defineStore('issues', () => {
   const api = computed<IssuesApi | undefined>(() => session.transport?.issues())
   const connection = shallowRef<number>(api.value ? 1 : 0)
   let version = connection.value
-  const state = { projects: 0, boards: 0, board: 0, list: 0, detail: 0, views: 0 }
+  const state = { projects: 0, boards: 0, board: 0, list: 0, views: 0 }
   const projects = shallowRef<Project[]>([])
   const boards = shallowRef<Board[]>([])
   const board = shallowRef<Board>()
   const cards = shallowRef<Card[]>([])
   const list = shallowRef<Card[]>([])
   const views = shallowRef<SavedView[]>([])
-  const detail = shallowRef<CardDetail>()
-  const detailBoard = shallowRef<Board>()
-  const members = shallowRef<ProjectMember[]>([])
+  const { reset: resetSelection, ...selection } = createCardSelection(client)
 
   function client() {
     if (!api.value) throw new Error('Not connected')
@@ -65,37 +63,6 @@ export const useIssuesStore = defineStore('issues', () => {
       const next = await client().listViews()
       if (id === state.views) views.value = next
     },
-    async loadDetail(cardId: string) {
-      const id = ++state.detail
-      if (cardId !== detail.value?.card.id) {
-        detail.value = undefined
-        detailBoard.value = undefined
-        members.value = []
-      }
-      const source = client()
-      const result = await source.getCard(cardId)
-      if (id !== state.detail) return
-      const external = result.card.external
-      let next = result
-      if (!result.issue && external?.connection?.scope === TrackerConnectionScope.DEVICE) {
-        try {
-          next = { ...result, issue: await source.deviceIssue(external.connection.id, external.externalId) }
-        } catch (error) {
-          next = { ...result, issueError: errorText(error) }
-        }
-      }
-      if (id !== state.detail) return
-      detail.value = next
-      const response = await source.getBoard(result.card.boardId)
-      if (id !== state.detail) return
-      detailBoard.value = response.board
-      try {
-        const users = await source.listMembers(result.card.projectId)
-        if (id === state.detail) members.value = users
-      } catch {
-        if (id === state.detail) members.value = []
-      }
-    },
     async isAdmin() {
       try {
         return await session.transport?.users().isAdmin() ?? false
@@ -137,9 +104,7 @@ export const useIssuesStore = defineStore('issues', () => {
     cards.value = []
     list.value = []
     views.value = []
-    detail.value = undefined
-    detailBoard.value = undefined
-    members.value = []
+    resetSelection()
     connection.value = api.value ? ++version : 0
   }, { flush: 'sync' })
 
@@ -151,9 +116,7 @@ export const useIssuesStore = defineStore('issues', () => {
     cards: cards as Readonly<typeof cards>,
     list: list as Readonly<typeof list>,
     views: views as Readonly<typeof views>,
-    detail: detail as Readonly<typeof detail>,
-    detailBoard: detailBoard as Readonly<typeof detailBoard>,
-    members: members as Readonly<typeof members>,
+    ...selection,
     ...methods
   }
 })
