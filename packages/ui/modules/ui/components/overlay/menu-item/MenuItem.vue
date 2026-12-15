@@ -37,11 +37,13 @@ withDefaults(defineProps<{
 </script>
 
 <template>
-  <div
+  <button
+    type="button"
+    :disabled="disabled"
     :role="role"
     :aria-checked="role === 'menuitem' ? undefined : checked"
     :aria-disabled="disabled || undefined"
-    class="flex cursor-pointer items-center border-l-2 px-[9px] py-1.5"
+    class="flex w-full items-center border-l-2 px-2.5 py-1.5 text-left focus-visible:outline focus-visible:-outline-offset-1 focus-visible:outline-accent enabled:cursor-pointer disabled:cursor-default"
     :class="[
       gap,
       highlight ? 'border-accent bg-raised text-strong' : 'border-transparent',
@@ -79,5 +81,5 @@ withDefaults(defineProps<{
       v-else-if="reserve"
       class="size-3.5 shrink-0"
     />
-  </div>
+  </button>
 </template>
