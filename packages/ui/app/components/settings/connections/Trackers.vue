@@ -179,7 +179,6 @@ async function authorize(c: TrackerConnection) {
 
 const describe = (c: TrackerConnection) => [c.capabilities?.displayName, c.baseUrl, c.auth ? AUTH_LABELS[c.auth] : ''].filter(Boolean).join(' · ')
 const status = (c: TrackerConnection) => !c.enabled ? tt('Disabled') : c.lastError || (c.healthy ? tt('Working') : tt('Not tested yet'))
-const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] text-strong outline-none focus:border-accent'
 </script>
 
 <template>
@@ -320,12 +319,12 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
               class="flex flex-col gap-2 border-t border-default px-3 py-3 pl-[52px]"
               @submit.prevent="save"
             >
-              <input
+              <UiInput
                 v-model="form.name"
                 :placeholder="tt('Name')"
                 :aria-label="tt('Name')"
-                :class="[inputClass, 'w-[220px]']"
-              >
+                class="w-[220px]"
+              />
               <SettingsConnectionsSignIn
                 v-model="form.signIn"
                 :spec="spec"

@@ -220,7 +220,6 @@ async function authorize(c: KnowledgeConnection) {
 const describe = (c: KnowledgeConnection) =>
   [c.capabilities?.displayName, c.borrow?.id ? tt('signs in as {0}', [c.borrowName || c.borrow.id]) : [c.baseUrl, c.auth ? AUTH_LABELS[c.auth] : ''].filter(Boolean).join(' · '), c.query].filter(Boolean).join(' · ')
 const status = (c: KnowledgeConnection) => !c.enabled ? tt('Disabled') : c.lastError || (c.healthy ? tt('Working') : tt('Not tested yet'))
-const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] text-strong outline-none focus:border-accent'
 </script>
 
 <template>
@@ -361,12 +360,12 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
               class="flex flex-col gap-2 border-t border-default px-3 py-3 pl-[52px]"
               @submit.prevent="save"
             >
-              <input
+              <UiInput
                 v-model="form.name"
                 :placeholder="tt('Name')"
                 :aria-label="tt('Name')"
-                :class="[inputClass, 'w-[220px]']"
-              >
+                class="w-[220px]"
+              />
               <div
                 v-if="signInOptions.length > 1 || form.borrow"
                 class="flex flex-wrap items-center gap-2 text-[12.5px] text-toned"
@@ -407,13 +406,13 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
               >
                 {{ tt('The tracker\'s sign-in is sent to this address: use it only for a host of the same service.') }}
               </p>
-              <input
+              <UiInput
                 v-if="capability?.queryLanguage"
                 v-model="form.query"
                 :placeholder="tt('Narrow them, in {0}: {1}', [capability.queryLanguage, capability.queryExample])"
                 :aria-label="tt('Which documents')"
-                :class="[inputClass, 'w-[320px]']"
-              >
+                class="w-[320px]"
+              />
               <label
                 v-if="form.scope === TrackerConnectionScope.ADMIN && !form.borrow"
                 class="flex items-center gap-1.5 text-[12.5px] text-toned"

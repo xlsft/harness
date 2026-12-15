@@ -24,18 +24,17 @@ const pageChoices = (key: string, required: boolean) => {
 const setOption = (key: string, value: string) => {
   form.value.options = { ...form.value.options, [key]: value }
 }
-const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] text-strong outline-none focus:border-accent'
 </script>
 
 <template>
   <div class="flex flex-col gap-2">
-    <input
+    <UiInput
       v-if="address"
       v-model="form.baseUrl"
       :placeholder="addressPlaceholder || spec.defaultBaseUrl || spec.baseUrlPlaceholder || tt('https://example.com')"
       :aria-label="tt('Address')"
-      :class="[inputClass, 'min-w-[240px]']"
-    >
+      class="min-w-[240px]"
+    />
     <div
       v-if="spec.authMethods.length"
       class="flex flex-wrap items-center gap-2 text-[12.5px] text-toned"
@@ -49,38 +48,38 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
           @update:model-value="form.auth = Number($event)"
         />
       </div>
-      <input
+      <UiInput
         v-if="takesLogin(form.auth)"
         v-model="form.login"
         :placeholder="loginLabel"
         :aria-label="loginLabel"
         autocomplete="off"
-        :class="[inputClass, 'w-[200px]']"
-      >
-      <input
+        class="w-[200px]"
+      />
+      <UiInput
         v-if="takesSecret(form.auth)"
         v-model="form.secret"
         type="password"
         autocomplete="new-password"
         :placeholder="form.id ? tt('Leave empty to keep the stored one') : secretLabel"
         :aria-label="secretLabel"
-        :class="[inputClass, 'min-w-[200px] flex-1']"
-      >
+        class="min-w-[200px] flex-1"
+      />
       <template v-if="form.auth === TrackerAuthMethod.OAUTH">
-        <input
+        <UiInput
           v-model="form.oauthClientId"
           :placeholder="tt('OAuth client id')"
           :aria-label="tt('OAuth client id')"
-          :class="[inputClass, 'w-[190px]']"
-        >
-        <input
+          class="w-[190px]"
+        />
+        <UiInput
           v-model="form.oauthClientSecret"
           type="password"
           autocomplete="new-password"
           :placeholder="tt('Client secret, for a confidential client')"
           :aria-label="tt('Client secret')"
-          :class="[inputClass, 'w-[240px]']"
-        >
+          class="w-[240px]"
+        />
       </template>
     </div>
     <p
@@ -117,14 +116,14 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
           @update:model-value="setOption(f.key, String($event))"
         />
       </div>
-      <input
+      <UiInput
         v-else
-        :value="form.options[f.key] ?? ''"
+        :model-value="form.options[f.key] ?? ''"
         :placeholder="f.placeholder || f.defaultValue"
         :aria-label="f.label"
-        :class="[inputClass, 'min-w-[200px] flex-1']"
-        @input="setOption(f.key, ($event.target as HTMLInputElement).value)"
-      >
+        class="min-w-[200px] flex-1"
+        @update:model-value="setOption(f.key, $event ?? '')"
+      />
       <span
         v-if="f.help"
         class="w-full text-[11.5px] text-muted"

@@ -146,8 +146,6 @@ const signedIn = (c: CliView) => c.hosts.some(h => h.login && !h.problem)
 const mono = (k: string) => MONO[k] ?? k.slice(0, 2).toUpperCase()
 const GITHUB_APP_DOCS = 'https://docs.github.com/en/apps/creating-github-apps'
 const GITLAB_OAUTH_DOCS = 'https://docs.gitlab.com/integration/oauth_provider/'
-
-const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] text-strong outline-none focus:border-accent'
 </script>
 
 <template>
@@ -384,24 +382,21 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             class="flex flex-col gap-2 px-3 pb-3 pl-[52px]"
             @submit.prevent="registerGitHubApp"
           >
-            <input
+            <UiInput
               v-model="github.baseUrl"
               aria-label="GitHub URL"
               placeholder="https://github.com"
-              :class="inputClass"
-            >
-            <input
+            />
+            <UiInput
               v-model="github.organization"
               :aria-label="tt('Organization')"
               :placeholder="tt('Organization (empty: your own account)')"
-              :class="inputClass"
-            >
-            <input
+            />
+            <UiInput
               v-model="github.appName"
               :aria-label="tt('App name')"
               :placeholder="tt('App name')"
-              :class="inputClass"
-            >
+            />
             <p class="m-0 text-[12px] text-muted">
               {{ tt('GitHub opens in a new tab to create the app; then install it, and Refresh here.') }}
             </p>
@@ -454,49 +449,43 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             class="flex flex-col gap-2 px-3 pb-3 pl-[52px]"
             @submit.prevent="saveGitLab"
           >
-            <input
+            <UiInput
               v-model="gitlab.name"
               :aria-label="tt('Name')"
               :placeholder="tt('Name')"
-              :class="inputClass"
-            >
-            <input
+            />
+            <UiInput
               v-model="gitlab.baseUrl"
               aria-label="GitLab URL"
               placeholder="https://gitlab.com"
-              :class="inputClass"
-            >
-            <input
+            />
+            <UiInput
               v-model="gitlab.clientId"
               :aria-label="tt('OAuth application id')"
               :placeholder="tt('OAuth application id')"
               autocomplete="off"
-              :class="inputClass"
-            >
-            <input
+            />
+            <UiInput
               v-model="gitlab.clientSecret"
               :aria-label="tt('OAuth application secret')"
               type="password"
               :placeholder="tt('OAuth application secret')"
               autocomplete="off"
-              :class="inputClass"
-            >
-            <input
+            />
+            <UiInput
               v-model="gitlab.accessToken"
               :aria-label="tt('Group or project access token')"
               type="password"
               :placeholder="tt('Group or project access token (optional)')"
               autocomplete="off"
-              :class="inputClass"
-            >
-            <input
+            />
+            <UiInput
               v-model="gitlab.webhookSecret"
               :aria-label="tt('Webhook secret')"
               type="password"
               :placeholder="tt('Webhook secret (optional)')"
               autocomplete="off"
-              :class="inputClass"
-            >
+            />
             <div class="flex items-center gap-2 text-[12px] text-muted">
               <UiToggle
                 v-model="gitlab.allowPrivateNetwork"
