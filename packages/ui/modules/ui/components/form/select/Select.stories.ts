@@ -31,3 +31,11 @@ export const Filter: Story = { args: { options: Array.from({ length: 12 }, (_, i
   label: `Option ${index + 1}`,
   group: index < 6 ? 'Pinned' : 'More'
 })) } }
+
+/** Search by a synonym without adding it to the option label. */
+export const Keywords: Story = {
+  args: { options: [
+    { value: 'en', label: 'English', keywords: 'anglais' },
+    { value: 'fr', label: 'French', keywords: 'français' }
+  ] }
+}

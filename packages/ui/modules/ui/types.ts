@@ -10,4 +10,6 @@ export interface UiSelectOption {
   label: string
   hint?: string
   group?: string
+  /** Additional search terms that stay out of the visible label. */
+  keywords?: string
 }

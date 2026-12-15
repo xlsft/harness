@@ -2,18 +2,17 @@
 import { mount } from '@vue/test-utils'
 import { computed, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import type { UiSelectOption } from '../../../types'
 import UiInput from '../input/Input.vue'
 import UiSelect from './Select.vue'
 
 afterEach(() => vi.unstubAllGlobals())
 
-it('clears a dismissed search before reopening the select', async () => {
+function mountSelect(options: UiSelectOption[]) {
   const tt = (message: string) => message
   for (const [name, value] of Object.entries({ computed, ref, watch, tt })) vi.stubGlobal(name, value)
-  const wrapper = mount(UiSelect, {
-    props: {
-      options: Array.from({ length: 10 }, (_, index) => ({ value: String(index), label: String(index) }))
-    },
+  return mount(UiSelect, {
+    props: { options },
     global: {
       mocks: { tt },
       components: { UiInput },
@@ -27,6 +26,21 @@ it('clears a dismissed search before reopening the select', async () => {
       }
     }
   })
+}
+
+it('matches hidden keywords even in a small list of permitted options', async () => {
+  const wrapper = mountSelect([
+    { value: 'appearance', label: 'Appearance', keywords: 'theme colours' },
+    { value: 'usage', label: 'Usage', keywords: 'cost' }
+  ])
+  await wrapper.get('button').trigger('click')
+  await wrapper.get('input').setValue(' THEME ')
+  expect(wrapper.findAll('[role=option]').map(option => option.text())).toEqual(['Appearance'])
+  wrapper.unmount()
+})
+
+it('clears a dismissed search before reopening the select', async () => {
+  const wrapper = mountSelect(Array.from({ length: 10 }, (_, index) => ({ value: String(index), label: String(index) })))
   const trigger = wrapper.get('button')
   await trigger.trigger('click')
   await wrapper.get('input').setValue('7')

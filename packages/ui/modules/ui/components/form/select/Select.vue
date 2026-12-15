@@ -20,11 +20,12 @@ function pick(value: string) {
 }
 
 const current = computed<UiSelectOption | undefined>(() => props.options.find(option => option.value === model.value))
+const searchable = computed<boolean>(() => props.options.length >= SELECT_FILTER_THRESHOLD || props.options.some(option => option.keywords))
 const groups = computed<{ title: string, options: UiSelectOption[] }[]>(() => {
   const query = state.value.query?.trim().toLowerCase()
   const groups = new Map<string, UiSelectOption[]>()
   for (const option of props.options) {
-    if (query && !`${option.label} ${option.hint ?? ''} ${option.group ?? ''}`.toLowerCase().includes(query)) continue
+    if (query && !`${option.label} ${option.hint ?? ''} ${option.group ?? ''} ${option.keywords ?? ''}`.toLowerCase().includes(query)) continue
     const title = option.group ?? ''
     const options = groups.get(title)
     if (options) options.push(option)
@@ -73,7 +74,7 @@ watch(() => state.value.open, (open) => {
         class="w-(--reka-popover-trigger-width) min-w-[220px] overflow-hidden border border-accented bg-hover text-[12.5px]"
       >
         <UiInput
-          v-if="options.length >= SELECT_FILTER_THRESHOLD"
+          v-if="searchable"
           v-model="state.query"
           icon="search"
           variant="menu"
