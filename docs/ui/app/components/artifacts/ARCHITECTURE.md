@@ -26,6 +26,8 @@ A refresh keeps existing rows until the latest request succeeds. Changing the co
 
 [Viewer](../../../../../packages/ui/app/components/artifacts/Viewer.vue) places navigation and the title editor in the title slot of [UiPanel](../../../../../packages/ui/modules/ui/components/layout/panel/Panel.vue). Version, sharing, download and owner actions use the actions slot. The panel's `wrapActions` option allows this header to occupy extra rows in a narrow split. A failed rename keeps the draft and renders a notice above the same preview.
 
+Rename, access and deletion responses belong to the selection that started them. Leaving that selection, reconnecting or unmounting retires its callbacks. Even a return to the same ID starts a new selection. Late responses cannot replace a newer draft, display an old error or dismiss the new viewer. The server can still finish the original operation.
+
 A version change requests the selected content from the library store. Page previews run in a sandboxed frame. PDFs use temporary blob URLs that the viewer revokes on reload and unmount. Markdown, plain text and images each have their own rendering path.
 
 Run `pnpm exec vitest run test/artifactsPage.test.ts test/artifactsViewer.test.ts modules/ui/components/layout/panel/Panel.test.ts` from the UI package. Check wrapped owner actions and a long title in the [panel stories](../../../../../packages/ui/modules/ui/components/layout/panel/Panel.stories.ts).

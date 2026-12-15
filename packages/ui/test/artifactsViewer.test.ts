@@ -16,9 +16,11 @@ import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
 const artifact = { id: 'a', title: 'Report', mine: true, kind: ArtifactKind.PAGE, visibility: ArtifactVisibility.PRIVATE }
 const api = {
   listArtifacts: async () => [artifact],
-  getArtifact: async () => ({ artifact, versions: [], text: '' }),
+  getArtifact: async (id: string) => ({ artifact: { ...artifact, id, title: id === 'a' ? 'Report' : 'Other' }, versions: [], text: '' }),
   artifactUrl: async () => 'about:blank',
-  renameArtifact: vi.fn()
+  renameArtifact: vi.fn(),
+  setArtifactAccess: vi.fn(),
+  deleteArtifact: vi.fn()
 }
 vi.mock('~/stores/session.store', () => ({ useSessionStore: () => ({ transport: { library: () => api } }) }))
 
@@ -85,5 +87,58 @@ it('routes host actions to the pane while Back returns to the session list', asy
   expect(wrapper.findComponent(Viewer).exists()).toBe(false)
   expect(wrapper.get('header').text()).toContain('Artifacts of this session')
   expect(controls.close).toHaveBeenCalledOnce()
+  wrapper.unmount()
+})
+
+it('keeps a new draft when an earlier rename finishes after leaving and returning', async () => {
+  const wrapper = mount(Viewer, { props: { id: 'a' }, global: setup() })
+  await flushPromises()
+  const rename = Promise.withResolvers<typeof artifact>()
+  api.renameArtifact.mockReturnValueOnce(rename.promise)
+  await click(wrapper, 'Rename')
+  await wrapper.get('form').trigger('submit')
+  await wrapper.setProps({ id: 'b' })
+  await flushPromises()
+  await wrapper.setProps({ id: 'a' })
+  await flushPromises()
+  await click(wrapper, 'Rename')
+  await wrapper.get('input').setValue('Fresh draft')
+  rename.resolve({ ...artifact, title: 'Old rename' })
+  await flushPromises()
+  expect(wrapper.get('input').element.value).toBe('Fresh draft')
+  expect(wrapper.emitted('changed')).toBeUndefined()
+  wrapper.unmount()
+})
+
+it.each(['success', 'failure'])('ignores an old sharing %s after navigation', async (outcome) => {
+  const wrapper = mount(Viewer, { props: { id: 'a' }, global: setup() })
+  await flushPromises()
+  const access = Promise.withResolvers<typeof artifact>()
+  api.setArtifactAccess.mockReturnValueOnce(access.promise)
+  wrapper.getComponent({ name: 'UiSelect' }).vm.$emit('update:modelValue', String(ArtifactVisibility.SHARED))
+  expect(api.setArtifactAccess).toHaveBeenLastCalledWith('a', ArtifactVisibility.SHARED, false)
+  await wrapper.setProps({ id: 'b' })
+  await flushPromises()
+  if (outcome === 'success') access.resolve(artifact)
+  else access.reject(new Error('Old sharing failure'))
+  await flushPromises()
+  expect(wrapper.get('header').text()).toContain('Other')
+  expect(wrapper.find('[role=alert]').exists()).toBe(false)
+  expect(wrapper.emitted('changed')).toBeUndefined()
+  wrapper.unmount()
+})
+
+it('does not dismiss the next artifact when deletion completes', async () => {
+  const wrapper = mount(Viewer, { props: { id: 'a' }, global: setup() })
+  await flushPromises()
+  const deletion = Promise.withResolvers<undefined>()
+  api.deleteArtifact.mockReturnValueOnce(deletion.promise)
+  await click(wrapper, 'Delete')
+  await click(wrapper, 'Delete for good')
+  expect(api.deleteArtifact).toHaveBeenCalledWith('a')
+  await wrapper.setProps({ id: 'b' })
+  deletion.resolve(undefined)
+  await flushPromises()
+  expect(wrapper.emitted('deleted')).toBeUndefined()
   wrapper.unmount()
 })

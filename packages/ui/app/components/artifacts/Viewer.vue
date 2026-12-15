@@ -17,6 +17,8 @@ const library = useLibraryStore()
 const toast = useToast()
 const copyText = useCopyText({ color: 'neutral' })
 let request = 0
+// Version reads change more often than the artifact that owns a rename or access change.
+let selection = 0
 
 const artifact = ref<Artifact | null>(null)
 const versions = ref<ArtifactVersion[]>([])
@@ -47,6 +49,7 @@ function clearBlob() {
   blobUrl.value = ''
 }
 onBeforeUnmount(() => {
+  selection++
   request++
   clearBlob()
 })
@@ -80,6 +83,7 @@ async function load() {
   }
 }
 watch([() => props.id, () => connection.version], () => {
+  selection++
   confirming.value = false
   renaming.value = false
   clearBlob()
@@ -96,19 +100,25 @@ const shownVersion = computed({
   }
 })
 
-async function act(fn: () => Promise<unknown>) {
+async function act<T>(operation: () => Promise<T>, accept?: (result: T) => void) {
+  const owner = selection
+  const version = connection.version
+  const current = () => owner === selection && version === connection.version
   error.value = ''
   try {
-    await fn()
+    const result = await operation()
+    if (current()) accept?.(result)
   } catch (e) {
-    error.value = errorText(e)
+    if (current()) error.value = errorText(e)
   }
 }
 
-const setAccess = (visibility: ArtifactVisibility, indexable = artifact.value?.indexable ?? false) => act(async () => {
-  artifact.value = await library.setArtifactAccess(props.id, visibility, indexable)
-  emit('changed')
-})
+function setAccess(visibility: ArtifactVisibility, indexable = artifact.value?.indexable ?? false) {
+  return act(() => library.setArtifactAccess(props.id, visibility, indexable), (updated) => {
+    artifact.value = updated
+    emit('changed')
+  })
+}
 const toggleIndexable = (on: boolean) => setAccess(ArtifactVisibility.PUBLIC, on)
 async function copyShareLink() {
   const url = artifact.value?.shareUrl
@@ -119,8 +129,8 @@ function startRename() {
   draftTitle.value = artifact.value?.title ?? ''
   renaming.value = true
 }
-const saveTitle = () => act(async () => {
-  artifact.value = await library.renameArtifact(props.id, draftTitle.value)
+const saveTitle = () => act(() => library.renameArtifact(props.id, draftTitle.value), (updated) => {
+  artifact.value = updated
   renaming.value = false
   emit('changed')
 })
@@ -134,14 +144,14 @@ const download = () => act(async () => {
   }, toast)
 })
 
-const remove = () => act(async () => {
+function remove() {
   if (!confirming.value) {
+    error.value = ''
     confirming.value = true
     return
   }
-  await library.deleteArtifact(props.id)
-  emit('deleted')
-})
+  return act(() => library.deleteArtifact(props.id), () => emit('deleted'))
+}
 </script>
 
 <template>
