@@ -140,17 +140,36 @@ const page = computed(() => ({
           {{ tt('Refresh prices') }}
         </UiButton>
       </div>
-      <SettingsModelsGroup
+      <SettingsProviderGroup
         :group="group"
-        title=""
-        sub=""
         :presets="page.presets"
-        :protocols="page.protocols"
         :providers="page.providers"
         :can-manage-global="list.canManageGlobal"
-        @changed="changed"
+        :custom-description="group === 'llm' ? tt('Any compatible API: you set the protocol, URL, key and headers.') : tt('A decision model or policy webhook of your own.')"
+        :refresh="() => void changed()"
         @error="error = $event"
       >
+        <template #card="{ provider, preset, fresh }">
+          <SettingsModelsCard
+            :provider="provider"
+            :preset="preset"
+            :protocols="page.protocols"
+            :can-manage-global="list.canManageGlobal"
+            :auto-open="fresh"
+            @changed="changed"
+            @error="error = $event"
+          />
+        </template>
+        <template #custom="{ busy, create, cancel }">
+          <SettingsModelsCustom
+            :group="group"
+            :protocols="page.protocols"
+            :can-manage-global="list.canManageGlobal"
+            :busy="busy"
+            @create="create"
+            @cancel="cancel"
+          />
+        </template>
         <!-- Classifiers: the chat model that decides when no classifier is in use or it is unsure. -->
         <template
           v-if="group === 'classifier'"
@@ -161,7 +180,7 @@ const page = computed(() => ({
             :can-manage-global="list.canManageGlobal"
           />
         </template>
-      </SettingsModelsGroup>
+      </SettingsProviderGroup>
     </template>
   </UiSettingsSection>
 </template>

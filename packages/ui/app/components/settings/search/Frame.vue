@@ -6,7 +6,7 @@ import { errorText } from '~/lib/error'
 // SearXNG-compatible instances. A connection is the user's own or, for admins who choose so, everyone's.
 // Admins pick the default for everyone; each user may pick another provider for themselves. Keys are
 // write-only; every change saves at once.
-import type { PresetList, PresetView, ProviderDraft, ProviderList, ProviderView } from '~/lib/providers/types'
+import type { PresetList, PresetView, ProviderList, ProviderView } from '~/lib/providers/types'
 import { BUILTIN_SEARCH_ID } from '~/lib/providers/types'
 
 const providersStore = useProvidersStore()
@@ -43,37 +43,9 @@ const presets = computed(() => presetList.value.presets.filter(p => p.group === 
 const builtin = computed(() => presets.value.find(p => p.builtin))
 const connectable = computed(() => presets.value.filter(p => !p.builtin))
 const providers = computed(() => list.value.providers.filter(p => p.group === 'search'))
-const presetIds = computed(() => new Set(connectable.value.map(p => p.id)))
-const connectionsOf = (id: string) => providers.value.filter(p => p.presetId === id)
-const custom = computed(() => providers.value.filter(p => !p.presetId || !presetIds.value.has(p.presetId)))
 // A custom provider speaks SearXNG: it takes the SearXNG preset's options.
 const searxngOptions = computed(() => presets.value.find(p => p.id === 'searxng-url')?.options ?? [])
 const specsOf = (p: ProviderView, preset?: PresetView) => preset?.options ?? (p.type === 'searxng' ? searxngOptions.value : [])
-
-// One connection per scope: one of the user's own, and one for everyone (admins).
-function canConnect(p: PresetView) {
-  return connectionsOf(p.id).filter(c => c.editable).length < (list.value.canManageGlobal ? 2 : 1)
-}
-
-const connecting = ref('')
-const addingCustom = ref(false)
-const busy = ref(false)
-const fresh = ref('')
-
-async function create(draft: ProviderDraft) {
-  busy.value = true
-  try {
-    const p = await providersStore.create(draft)
-    fresh.value = p.id
-    connecting.value = ''
-    addingCustom.value = false
-    await changed()
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    busy.value = false
-  }
-}
 
 // The built-in's own Test.
 const builtinTest = ref<{ ok: boolean, message: string } | null>(null)
@@ -112,123 +84,65 @@ async function testBuiltin() {
       {{ tt('Loading…') }}
     </p>
 
-    <section
+    <SettingsProviderGroup
       v-else
+      group="search"
       :aria-label="tt('Search providers')"
-      class="mb-8 overflow-hidden border border-default"
+      :presets="connectable"
+      :providers="providers"
+      :can-manage-global="list.canManageGlobal"
+      :custom-description="tt('Any SearXNG-compatible instance: you set the name and URL.')"
+      :refresh="changed"
+      @error="error = $event"
     >
-      <!-- Built in -->
-      <div
+      <template
         v-if="builtin"
-        class="flex flex-col"
+        #before
       >
-        <div class="flex items-center gap-3 px-3 py-2.5">
-          <SettingsMonogram :text="builtin.icon" />
-          <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span class="flex items-center gap-2 text-[12.5px] text-strong">
-              {{ builtin.name }}
-              <span class="text-[11px] text-ok">{{ tt('ready') }}</span>
+        <div class="flex flex-col">
+          <div class="flex items-center gap-3 px-3 py-2.5">
+            <SettingsMonogram :text="builtin.icon" />
+            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span class="flex items-center gap-2 text-[12.5px] text-strong">
+                {{ builtin.name }}
+                <span class="text-[11px] text-ok">{{ tt('ready') }}</span>
+              </span>
+              <span class="truncate text-[11.5px] text-muted">{{ builtin.description }}</span>
+              <span
+                v-if="builtinTest"
+                role="status"
+                class="text-[11.5px]"
+                :class="builtinTest.ok ? 'text-ok' : 'text-bad'"
+              >{{ builtinTest.message }}</span>
             </span>
-            <span class="truncate text-[11.5px] text-muted">{{ builtin.description }}</span>
-            <span
-              v-if="builtinTest"
-              role="status"
-              class="text-[11.5px]"
-              :class="builtinTest.ok ? 'text-ok' : 'text-bad'"
-            >{{ builtinTest.message }}</span>
-          </span>
-          <SettingsLink
-            v-if="builtin.docsUrl"
-            :href="builtin.docsUrl"
-            class="max-sm:hidden"
-          >
-            {{ tt('Docs') }}
-          </SettingsLink>
-          <UiButton
-            size="sm"
-            :disabled="testingBuiltin"
-            @click="testBuiltin"
-          >
-            {{ testingBuiltin ? tt('Testing…') : tt('Test') }}
-          </UiButton>
+            <SettingsLink
+              v-if="builtin.docsUrl"
+              :href="builtin.docsUrl"
+              class="max-sm:hidden"
+            >
+              {{ tt('Docs') }}
+            </SettingsLink>
+            <UiButton
+              size="sm"
+              :disabled="testingBuiltin"
+              @click="testBuiltin"
+            >
+              {{ testingBuiltin ? tt('Testing…') : tt('Test') }}
+            </UiButton>
+          </div>
+          <SettingsProviderChoice :provider="builtin" />
         </div>
-        <SettingsProviderChoice :provider="builtin" />
-      </div>
-
-      <!-- Presets -->
-      <div
-        v-for="preset in connectable"
-        :key="preset.id"
-        class="flex flex-col border-t border-default"
-      >
-        <SettingsProviderPreset
-          :monogram="preset.icon"
-          :name="preset.name"
-          :description="preset.description"
-          :docs-url="preset.docsUrl"
-          :connected="connectionsOf(preset.id).length > 0"
-          :can-connect="canConnect(preset) && connecting !== preset.id"
-          @connect="connecting = preset.id"
-        />
-        <SettingsProviderConnect
-          v-if="connecting === preset.id"
-          :preset="preset"
-          :can-manage-global="list.canManageGlobal"
-          :busy="busy"
-          @submit="create"
-          @cancel="connecting = ''"
-        />
+      </template>
+      <template #card="{ provider, preset, fresh }">
         <SettingsSearchCard
-          v-for="c in connectionsOf(preset.id)"
-          :key="c.id"
-          :provider="c"
+          :provider="provider"
           :preset="preset"
-          :specs="specsOf(c, preset)"
-          :auto-open="fresh === c.id"
+          :specs="specsOf(provider, preset)"
+          :auto-open="fresh"
           @changed="changed"
           @error="error = $event"
         />
-      </div>
-
-      <!-- Custom -->
-      <div class="flex flex-col border-t border-default">
-        <div class="flex items-center gap-3 px-3 py-2.5">
-          <SettingsMonogram
-            icon="plus"
-            :dim="!custom.length"
-          />
-          <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span class="text-[12.5px] text-strong">{{ tt('Custom') }}</span>
-            <span class="truncate text-[11.5px] text-muted">{{ tt('Any SearXNG-compatible instance: you set the name and URL.') }}</span>
-          </span>
-          <UiButton
-            v-if="!addingCustom"
-            size="sm"
-            @click="addingCustom = true"
-          >
-            <UiIcon
-              name="plus"
-              :size="12"
-            />{{ tt('Add custom') }}
-          </UiButton>
-        </div>
-        <SettingsProviderConnect
-          v-if="addingCustom"
-          :can-manage-global="list.canManageGlobal"
-          :busy="busy"
-          @submit="create"
-          @cancel="addingCustom = false"
-        />
-        <SettingsSearchCard
-          v-for="c in custom"
-          :key="c.id"
-          :provider="c"
-          :specs="specsOf(c)"
-          :auto-open="fresh === c.id"
-          @changed="changed"
-          @error="error = $event"
-        />
-      </div>
-    </section>
+      </template>
+    </SettingsProviderGroup>
   </UiSettingsSection>
 </template>

@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
-import { mount } from '@vue/test-utils'
-import { computed, ref, watch } from 'vue'
+import { flushPromises, mount } from '@vue/test-utils'
+import { computed, h, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ProviderConnect from '~/components/settings/provider/Connect.vue'
 import ModelsCustom from '~/components/settings/models/Custom.vue'
 import SettingsProviderField from '~/components/settings/provider/Field.vue'
 import SettingsProviderForm from '~/components/settings/provider/Form.vue'
-import type { PresetView } from '~/lib/providers/types'
+import Group from '~/components/settings/provider/Group.vue'
+import SettingsProviderPreset from '~/components/settings/provider/Preset.vue'
+import type { PresetView, ProviderView } from '~/lib/providers/types'
 import { tt } from '~~/modules/locales/runtime'
 import UiButton from '../modules/ui/components/element/button/Button.vue'
 import UiInput from '../modules/ui/components/form/input/Input.vue'
@@ -28,6 +30,48 @@ describe('provider settings forms', () => {
     for (const [name, value] of Object.entries({ tt, computed, ref, watch })) vi.stubGlobal(name, value)
   })
   afterEach(() => vi.unstubAllGlobals())
+
+  it('keeps drafts separate and opens the newly connected card after refreshing the list', async () => {
+    const connection: ProviderView = {
+      id: 'one', name: 'One', group: 'search', presetId: preset.id, type: 'demo', scope: 'personal',
+      baseUrl: '', keySet: true, keyHint: '', headerNames: [], enabled: true, allowPrivateNetwork: false, editable: true, models: []
+    }
+    const create = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(connection)
+    const refresh = vi.fn()
+    vi.stubGlobal('useProvidersStore', () => ({ create }))
+    const wrapper = mount(Group, {
+      props: {
+        group: 'search', presets: [{ ...preset, group: 'search', local: true }], providers: [],
+        refresh, canManageGlobal: false, customDescription: 'Add a search endpoint'
+      },
+      global: {
+        ...global, components: { ...global.components, SettingsProviderConnect: ProviderConnect, SettingsProviderPreset },
+        stubs: { ...global.stubs, SettingsMonogram: true }
+      },
+      slots: { card: ({ provider, preset, fresh }) => h('output', [provider.id, preset?.id, String(fresh)].join('/')) }
+    })
+    const row = wrapper.getComponent(SettingsProviderPreset)
+    await row.get('button').trigger('click')
+    await wrapper.get('input[type=password]').setValue('secret')
+    await wrapper.findAll('button').find(button => button.text() === 'Add custom')!.trigger('click')
+    expect(wrapper.findAll('form')).toHaveLength(2)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.emitted('error')).toHaveLength(1)
+    expect(wrapper.get<HTMLInputElement>('input[type=password]').element.value).toBe('secret')
+    expect(refresh).not.toHaveBeenCalled()
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(refresh).toHaveBeenCalledOnce()
+    expect(wrapper.find('form').exists()).toBe(false)
+    await wrapper.setProps({ providers: [{ ...connection, id: 'custom', presetId: 'removed' }, connection] })
+    expect(wrapper.findAll('output').map(card => card.text())).toEqual(['one/example/true', 'custom//false'])
+    expect(row.find('button').exists()).toBe(false)
+    await wrapper.setProps({ canManageGlobal: true })
+    expect(row.find('button').exists()).toBe(true)
+    await wrapper.setProps({ group: 'llm', presets: [{ ...preset, local: true }] })
+    expect(row.find('button').exists()).toBe(false)
+  })
 
   it('guards invalid and pending submissions and keeps local presets global', async () => {
     const wrapper = mount(ProviderConnect, { global, props: { preset: { ...preset, local: true }, canManageGlobal: true, busy: false } })
