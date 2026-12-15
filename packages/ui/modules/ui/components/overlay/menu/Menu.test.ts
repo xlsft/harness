@@ -32,3 +32,22 @@ it('reanchors a context menu when the user targets another row', async () => {
   await wrapper.setProps({ point: { x: 72, y: 96 } })
   expect(anchor().top).toBe(96)
 })
+
+it('enters at the last command on ArrowUp and leaves horizontal arrows alone', async () => {
+  const wrapper = mount(UiMenu, {
+    attachTo: document.body,
+    props: { label: 'Actions' },
+    global,
+    slots: { default: '<button role="menuitem">First</button><button role="menuitem">Last</button>' }
+  })
+  await wrapper.get('[role=menu]').trigger('keydown', { key: 'ArrowUp' })
+  const [first, last] = wrapper.findAll('button')
+  expect(document.activeElement).toBe(last!.element)
+  await last!.trigger('keydown', { key: 'ArrowLeft' })
+  expect(document.activeElement).toBe(last!.element)
+  await last!.trigger('keydown', { key: 'Home' })
+  expect(document.activeElement).toBe(first!.element)
+  await first!.trigger('keydown', { key: 'End' })
+  expect(document.activeElement).toBe(last!.element)
+  wrapper.unmount()
+})

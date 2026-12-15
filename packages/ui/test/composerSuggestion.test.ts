@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import UiIconButton from '../modules/ui/components/element/icon-button/IconButton.vue'
+import type { MenuOption } from '~/utils/composer'
 import ComposerBox from '~/components/composer/Box.vue'
 import { tt } from '~~/modules/locales/runtime'
 
@@ -34,14 +35,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function mountBox() {
+function mountBox(text = '', commands: MenuOption[] = []) {
   wrapper = mount(ComposerBox, {
     props: {
-      commands: [],
+      commands,
       suggest: async () => [],
       placeholder: 'Message agent',
       cwd: '/tmp',
-      text: '',
+      text,
       files: [],
       suggestion: 'Run the focused tests'
     },
@@ -88,5 +89,23 @@ describe('next-prompt ghost text', () => {
     await box.get('textarea').setValue('another prompt')
     expect(box.emitted('update:suggestion')?.at(-1)).toEqual([''])
     expect(box.emitted('update:text')?.at(-1)).toEqual(['another prompt'])
+  })
+})
+
+describe('composer menu navigation', () => {
+  it.each([
+    ['ArrowUp', 'Tab', '/last '],
+    ['ArrowDown', 'Enter', '/second '],
+    ['Home', 'Enter', '/first '],
+    ['End', 'Tab', '/first ']
+  ])('handles %s then %s while keeping text editing keys native', async (key, select, expected) => {
+    const box = mountBox('/', ['first', 'second', 'last'].map(name => ({ key: name, label: '/' + name, detail: '' })))
+    const input = box.get('textarea')
+    const event = new KeyboardEvent('keydown', { key, cancelable: true })
+    input.element.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(key.startsWith('Arrow'))
+    await input.trigger('keydown', { key: select })
+    expect(box.emitted('update:text')?.at(-1)).toEqual([expected])
+    expect(box.emitted('submit')).toBeUndefined()
   })
 })

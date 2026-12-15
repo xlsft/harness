@@ -61,3 +61,7 @@ Use `UiInput type="number"` for a text draft with native numeric validation. The
 [UiPanel](../../../../packages/ui/modules/ui/components/layout/panel/Panel.vue) keeps actions on one line by default. Set `wrapActions` for variable groups such as artifact versions and access controls. The title and actions can then take separate rows.
 
 [UiPicker](../../../../packages/ui/modules/ui/components/overlay/picker/Picker.vue) owns the trigger and popover. The composer and side chat supply the accessible label, selected value and choices. Use the compact trigger for narrow panels and the custom layout for controls with their own semantics, such as effort sliders.
+
+## Keyboard navigation
+
+[resolveListIndex](../../../../packages/ui/modules/ui/utils/navigation.ts) maps arrows, Home and End to an index in the available rows. Each caller decides which keys it accepts and whether to move focus. [UiMenu](../../../../packages/ui/modules/ui/components/overlay/menu/Menu.vue) skips disabled commands and leaves horizontal arrows alone. [UiOption](../../../../packages/ui/modules/ui/components/form/option/Option.vue) also handles horizontal arrows and selects the focused row for radio groups. See [composer and search keyboard selection](../../app/components/composer/ARCHITECTURE.md#keyboard-selection) for editors that keep focus in a text field.

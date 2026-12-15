@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { resolveListIndex } from '../../../utils/navigation'
 import { computed } from 'vue'
 import type { IconName } from '../../../utils/icons'
 
@@ -30,16 +31,8 @@ function navigate(event: KeyboardEvent) {
   if (!(event.currentTarget instanceof HTMLElement)) return
   if ((event.target as HTMLElement).closest('input, textarea, [contenteditable]')) return
   const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button[role^="menuitem"]:not([disabled])'))
-  if (!items.length) return
-  const index = items.indexOf(event.target as HTMLElement)
-  const last = items.length - 1
-  const positions: Record<string, number> = {
-    ArrowDown: index === last ? 0 : index + 1,
-    ArrowUp: index <= 0 ? last : index - 1,
-    Home: 0,
-    End: last
-  }
-  const next = positions[event.key]
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') return
+  const next = resolveListIndex(event.key, items.indexOf(event.target as HTMLElement), items.length)
   if (next === undefined) return
   event.preventDefault()
   event.stopPropagation()

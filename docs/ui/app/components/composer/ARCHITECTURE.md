@@ -39,3 +39,9 @@ The [Escape shortcut](../../../../../packages/ui/app/composables/accessibility/u
 ## Choose a model, effort or mode
 
 [UiPicker](../../../../../packages/ui/modules/ui/components/overlay/picker/Picker.vue) positions popovers, labels the trigger and renders the current value. The [side chat](../../../../../packages/ui/app/components/sideChat/Pane.vue) uses compact triggers with inline provider details. Both footers use the wide list for models and custom content for the effort slider, which owns its own accessible role. [SessionControls](../../../../../packages/ui/app/components/composer/SessionControls.vue) owns the single open menu and maps agent or policy modes to the same option list. An agent with no modes hides that choice. The effort slider keeps its popover open during edits. Run `pnpm exec vitest run test/modelAvailability.test.ts test/sessionOptions.test.ts test/composerFooter.test.ts`.
+
+## Keyboard selection
+
+[Box](../../../../../packages/ui/app/components/composer/Box.vue) keeps focus in the textarea while arrow keys move the active command or mention. The [list index helper](../../../../../packages/ui/modules/ui/utils/navigation.ts) handles wrapping across available rows. Only Up and Down move the composer menu. Home and End remain text editing keys. A visible suggestion takes priority for Tab and Right at the end of the field. Enter and Tab select a menu row before the ordinary send path runs. Shift+Enter still inserts a line break.
+
+[Search](../../../../../packages/ui/app/components/search/Modal.vue) uses the same index calculation for results and scopes. It accepts horizontal arrows for scope changes only in an empty query or with Alt. Check these boundaries in `test/composerSuggestion.test.ts` and `test/searchModal.test.ts`.

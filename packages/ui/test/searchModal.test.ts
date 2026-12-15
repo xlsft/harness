@@ -78,3 +78,22 @@ it('focuses search on opening and changing scope, shows no matches and closes on
     wrapper.unmount()
   }
 })
+
+it('wraps scopes with horizontal arrows and keeps caret movement in a nonempty query', async () => {
+  const { wrapper, open } = setup('')
+  try {
+    open.value = true
+    await flushPromises()
+    const input = wrapper.get('input[type=search]')
+    const scope = () => wrapper.get('[role=tab][aria-selected=true]').text()
+    await input.trigger('keydown', { key: 'ArrowLeft' })
+    expect(scope()).toBe(tt('Artifacts'))
+    await input.setValue('report')
+    await input.trigger('keydown', { key: 'ArrowRight' })
+    expect(scope()).toBe(tt('Artifacts'))
+    await input.trigger('keydown', { key: 'ArrowRight', altKey: true })
+    expect(scope()).toBe(tt('All'))
+  } finally {
+    wrapper.unmount()
+  }
+})

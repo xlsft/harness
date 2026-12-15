@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { resolveListIndex } from '~~/modules/ui/utils/navigation'
 // The message box of both the session composer and the new-session screen (Composer.dc.html): the field, "+" menu,
 // attachments, drop target, voice, `/` and `@` menus and the send button. What the text means is the parent's: it owns
 // the draft (text, mode, files), gets `submit` and says what the screen has. `busy` is a running turn (queue and stop),
@@ -177,13 +178,8 @@ function onKeydown(e: KeyboardEvent) {
     return
   }
   if (menu.value && options.value.length) {
-    if (e.key === 'ArrowDown') {
-      menuIndex.value = (menuIndex.value + 1) % options.value.length
-      e.preventDefault()
-      return
-    }
-    if (e.key === 'ArrowUp') {
-      menuIndex.value = (menuIndex.value - 1 + options.value.length) % options.value.length
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      menuIndex.value = resolveListIndex(e.key, menuIndex.value, options.value.length)!
       e.preventDefault()
       return
     }

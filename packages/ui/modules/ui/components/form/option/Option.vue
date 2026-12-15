@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { resolveListIndex } from '../../../utils/navigation'
 import type { IconName } from '../../../utils/icons'
 
 const props = withDefaults(defineProps<{
@@ -20,24 +21,8 @@ function navigate(event: KeyboardEvent) {
   const options = Array.from(group.querySelectorAll<HTMLButtonElement>(`button[role=${props.role}]:not([disabled])`))
   const current = options.indexOf(trigger)
   if (current < 0) return
-  let index: number
-  switch (event.key) {
-    case 'Home':
-      index = 0
-      break
-    case 'End':
-      index = options.length - 1
-      break
-    case 'ArrowDown':
-    case 'ArrowRight':
-      index = (current + 1) % options.length
-      break
-    case 'ArrowUp':
-    case 'ArrowLeft':
-      index = (current + options.length - 1) % options.length
-      break
-    default: return
-  }
+  const index = resolveListIndex(event.key, current, options.length)
+  if (index === undefined) return
   event.preventDefault()
   const next = options[index]!
   next.focus()

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { resolveListIndex } from '~~/modules/ui/utils/navigation'
 import { useSessionNavigation } from '~/composables/session/useSessionNavigation'
 import { useConnectionStore } from '~/stores/connection.store'
 // Search (⌘K): sessions, files of the open session, projects (folders), artifacts and actions in one list. A screen can
@@ -255,13 +256,13 @@ function onKey(e: KeyboardEvent) {
   if (!open.value) return
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault()
-    const n = flat.value.length
-    if (n) active.value = (active.value + (e.key === 'ArrowDown' ? 1 : n - 1)) % n
+    active.value = resolveListIndex(e.key, active.value, flat.value.length) ?? active.value
     nextTick(() => document.querySelector('[data-search-active="true"]')?.scrollIntoView({ block: 'nearest' }))
   } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && (!query.value || e.altKey)) {
     e.preventDefault()
     const i = KINDS.findIndex(k => k.value === effectiveKind.value)
-    chooseKind(KINDS[(i + (e.key === 'ArrowRight' ? 1 : KINDS.length - 1)) % KINDS.length]!.value)
+    const next = resolveListIndex(e.key, i, KINDS.length)
+    if (next !== undefined) chooseKind(KINDS[next]!.value)
   } else if (e.key === 'Enter') {
     e.preventDefault()
     flat.value[active.value]?.run()
