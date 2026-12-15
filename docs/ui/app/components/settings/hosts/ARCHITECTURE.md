@@ -21,3 +21,5 @@ Each mounted section calls [useHostSettings](../../../../../../packages/ui/app/c
 ## Remote identities and bots
 
 [Remote](../../../../../../packages/ui/app/components/settings/hosts/Remote.vue) uses [useSettingsAction](../../../../../../packages/ui/app/composables/settings/useSettingsAction.ts) for a single notice owned by the latest request. Unlinking an identity and saving or deleting a personal bot refresh the directory only after success. [useFormSubmission](../../../../../../packages/ui/app/composables/forms/useFormSubmission.ts) locks the bot editor through refresh. A rejected token stays in the draft for retry. Exercise these paths in [remote settings tests](../../../../../../packages/ui/test/settings/remoteSettings.test.ts).
+
+Each section owns one [submission lock](../../../../../../packages/ui/app/composables/forms/useFormSubmission.ts) for registration. It ignores duplicate clicks through token delivery, draft reset and refresh. The section keeps its existing error notice. Test with [hostSettings](../../../../../../packages/ui/test/settings/hostSettings.test.ts).

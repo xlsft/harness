@@ -15,7 +15,7 @@ const hosts = computed(() => all.value.filter(h => h.scope !== 'cloud'))
 const runners = computed(() => all.value.filter(h => h.scope === 'cloud'))
 const work = ref<HostWorkView[]>([])
 const groups = ref<UiSelectOption[]>([])
-const { error, run, confirming, token, canAll, canWrite, create, update, setLimit, remove, setAway, cancel, loadAccess } = useHostSettings(load)
+const { error, run, confirming, token, canAll, canWrite, creating, create, update, setLimit, remove, setAway, cancel, loadAccess } = useHostSettings(load)
 const adding = ref(false)
 const draft = reactive({ name: '', team: false, groupId: '', maxSessions: '4', maxSessionsPerUser: '0', allowedRepositories: '' })
 
@@ -229,7 +229,7 @@ const liveStates: HostWorkView['state'][] = ['queued', 'preparing', 'running']
             class="border-t border-default py-3 pr-3 pl-[52px] text-[12px]"
             placeholder="build-box"
             :limit-label="tt('Sessions at once')"
-            :disabled="draft.team && !draft.groupId"
+            :disabled="creating || (draft.team && !draft.groupId)"
             @add="addMachine"
             @close="adding = false"
           >

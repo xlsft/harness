@@ -12,7 +12,7 @@ const emit = defineEmits<{ changed: [] }>()
 const toast = useToast()
 
 const audiences = computed<UiSelectOption[]>(() => [{ value: '', label: tt('Everyone') }, ...props.groups])
-const { error, run, confirming, token, canAll, canWrite, create, update, setLimit, remove } = useHostSettings(() => emit('changed'))
+const { error, run, confirming, token, canAll, canWrite, creating, create, update, setLimit, remove } = useHostSettings(() => emit('changed'))
 const adding = ref(false)
 const sessions = ref<Record<string, CloudSessionView[]>>({})
 const mine = ref<CloudSessionView[]>([])
@@ -214,6 +214,7 @@ const live = (c: CloudSessionView) => c.state === 'starting' || c.state === 'run
       v-model:max-sessions="draft.maxSessions"
       class="border border-line p-3"
       placeholder="runner-1"
+      :disabled="creating"
       :limit-label="tt('Containers at once')"
       @add="addMachine"
       @close="adding = false"

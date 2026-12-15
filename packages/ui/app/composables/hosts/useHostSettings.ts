@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue'
+import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import { useAccess } from '~/composables/users/useAccess'
@@ -14,6 +15,7 @@ export function useHostSettings(refresh: () => void | Promise<void>) {
   const access = useAccess()
   const { error, run } = useSettingsAction()
   const { confirming, confirmAction } = useActionConfirmation()
+  const registration = useSubmissionLock()
   const token = ref<string>('')
 
   async function change(action: () => Promise<unknown>, saved?: () => void) {
@@ -25,10 +27,10 @@ export function useHostSettings(refresh: () => void | Promise<void>) {
   const methods = {
     loadAccess: access.load,
     create(input: NewHost, reset: () => void) {
-      return change(async () => {
+      return registration.run(() => change(async () => {
         token.value = (await hosts.create(input)).deviceToken
         reset()
-      })
+      }))
     },
     update: (id: string, changes: HostChanges, saved?: () => void) => change(() => hosts.update(id, changes), saved),
     setLimit(id: string, key: 'maxSessions' | 'maxSessionsPerUser', value: string) {
@@ -42,5 +44,5 @@ export function useHostSettings(refresh: () => void | Promise<void>) {
   }
   const canAll = computed<boolean>(() => access.can('hosts.read'))
   const canWrite = computed<boolean>(() => access.can('hosts.write'))
-  return { error, run, confirming, token, canAll, canWrite, ...methods }
+  return { error, run, creating: registration.pending, confirming, token, canAll, canWrite, ...methods }
 }

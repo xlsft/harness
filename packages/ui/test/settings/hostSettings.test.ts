@@ -45,3 +45,21 @@ it('keeps removal confirmation and update failures scoped to the initiating sect
   expect(runners.error.value).toBe('')
   expect(refresh).toHaveBeenCalledOnce()
 })
+
+it('registers only one machine while the token is outstanding and releases the lock afterwards', async () => {
+  const { hosts, section, refresh } = setup()
+  const input = { name: 'builder', team: false, groupId: '', maxSessions: 4, maxSessionsPerUser: 0, allowedRepositories: [] }
+  const result = await new MockHostsApi().create(input)
+  const token = Promise.withResolvers<typeof result>()
+  const create = vi.spyOn(hosts, 'create').mockReturnValueOnce(token.promise).mockResolvedValue(result)
+  const reset = vi.fn()
+  const first = section.create(input, reset)
+  await section.create(input, reset)
+  expect(create).toHaveBeenCalledOnce()
+  token.resolve(result)
+  await first
+  expect(reset).toHaveBeenCalledOnce()
+  expect(refresh).toHaveBeenCalledOnce()
+  await section.create(input, reset)
+  expect(create).toHaveBeenCalledTimes(2)
+})
