@@ -7,7 +7,7 @@ import { useExtensionRemoval } from '~/composables/extensions/useExtensionRemova
 import YoursPlugins from '~/components/extensions/YoursPlugins.vue'
 import type { ExtensionPluginVM } from '~/lib/extensions/types'
 import Detail, { type DetailTarget } from '~/components/extensions/Detail.vue'
-import { DiscoverItemSchema, ExtensionConnectorSchema, ExtensionMarketplaceSchema, ExtensionSkillSchema, GetExternalSkillResponseSchema, GetSkillDetailResponseSchema, type GetExternalSkillResponse, type GetSkillDetailResponse } from '~/gen/harness/agent/v1/extensions_pb'
+import { DiscoverItemSchema, ExtensionConnectorSchema, ExtensionMarketplaceSchema, ExtensionSkillSchema, GetExternalSkillResponseSchema, GetSkillDetailResponseSchema, InstalledExternalSkillSchema, type GetExternalSkillResponse, type GetSkillDetailResponse } from '~/gen/harness/agent/v1/extensions_pb'
 import { InspectMcpServerResponseSchema, McpServerState, type InspectMcpServerResponse } from '~/gen/harness/agent/v1/mcp_pb'
 import { PluginSchema, PluginStatus } from '~/gen/harness/agent/v1/plugins_pb'
 import { pluginFromProto } from '~/lib/plugins/connect'
@@ -23,6 +23,7 @@ const store = {
   getExternal: vi.fn(),
   resolveListingContents: vi.fn(),
   installListing: vi.fn(),
+  installExternal: vi.fn(),
   setPluginApproval: vi.fn(),
   setSkillEnabled: vi.fn(),
   setExternalApproval: vi.fn(),
@@ -68,6 +69,20 @@ function mountDetail(target: DetailTarget) {
 function listing(): DetailTarget {
   return { kind: 'discover', item: create(DiscoverItemSchema, { name: 'one', externalId: 'one' }) }
 }
+
+it('stores the inspected hash and selects the returned skill without approving it', async () => {
+  const external = create(InstalledExternalSkillSchema, { name: 'one', folder: '/skills/one', contentHash: 'stored' })
+  store.getExternal.mockResolvedValueOnce(create(GetExternalSkillResponseSchema, { hash: 'shown' }))
+  store.installExternal.mockResolvedValueOnce(external)
+  const sheet = mountDetail(listing())
+  await flushPromises()
+  await sheet.get('button').trigger('click')
+  await flushPromises()
+  expect(store.installExternal).toHaveBeenCalledWith('one', 'shown')
+  expect(sheet.emitted('target')).toEqual([[{ kind: 'skill', row: create(ExtensionSkillSchema, { external, folder: external.folder }) }]])
+  expect(store.setExternalApproval).not.toHaveBeenCalled()
+  expect(sheet.emitted('changed')).toHaveLength(1)
+})
 
 it('invalidates an inspected hash immediately on disconnect and fetches it from the next device', async () => {
   store.getExternal

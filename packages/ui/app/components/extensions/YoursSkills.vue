@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useExtensionRemoval } from '~/composables/extensions/useExtensionRemoval'
+import { useSkillActions } from '~/composables/extensions/useSkillActions'
 // Yours > Skills: rows under their sources. A skill's switch follows the user across machines; one stored from search also waits for this
 // device's approval, which is in its detail.
 import type { RowMenuItem } from '~/lib/menu'
@@ -9,8 +9,7 @@ import { auditSummary, shortDate, skillTags, type StatusView } from '~/lib/exten
 
 const props = defineProps<{ groups: ExtensionSkillGroup[], cwd: string, act: (f: () => Promise<unknown>, done?: string) => Promise<unknown> }>()
 const emit = defineEmits<{ 'open': [ExtensionSkill], 'open-plugin': [string] }>()
-const store = useExtensionsStore()
-const removal = useExtensionRemoval(props.act)
+const skillActions = useSkillActions(props.act)
 
 function rowName(s: ExtensionSkill) {
   return s.command?.name ?? s.external?.name ?? ''
@@ -28,13 +27,13 @@ function menu(s: ExtensionSkill): (RowMenuItem | null)[] {
   const items: (RowMenuItem | null)[] = [{ label: tt('Open'), run: () => emit('open', s) }]
   const c = s.command
   if (c?.switchable && !s.blockedByPolicy) {
-    items.push({ label: c.enabled ? tt('Turn off') : tt('Turn on'), disabled: !!c.shadowedBy, run: () => props.act(() => store.setSkillEnabled(c.name, !c.enabled)) })
+    items.push({ label: c.enabled ? tt('Turn off') : tt('Turn on'), disabled: !!c.shadowedBy, run: () => skillActions.toggleEnabled(s) })
   }
   if (s.pluginId) items.push({ label: tt('Open its plugin'), run: () => emit('open-plugin', s.pluginId) })
   const folder = resolveExtensionFolderAction(s.folder)
   if (folder) items.push(folder)
   if (s.external || (s.canRemove && c)) {
-    items.push(null, { label: tt('Remove'), run: () => removal.skill(s, props.cwd) })
+    items.push(null, { label: tt('Remove'), run: () => skillActions.remove(s, props.cwd) })
   }
   return items
 }

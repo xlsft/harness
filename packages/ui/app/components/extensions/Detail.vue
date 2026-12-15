@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { useExtensionRemoval } from '~/composables/extensions/useExtensionRemoval'
+import { useSkillActions } from '~/composables/extensions/useSkillActions'
 import { usePluginActions } from '~/composables/extensions/usePluginActions'
 import ExtensionsFacts from './Facts.vue'
 import { useExtensionDetail } from '~/composables/extensions/useExtensionDetail'
 import { errorText } from '~/lib/error'
 // The detail of an item: what it holds, what it may do, where it comes from, its version and approval, with what can be done about it.
 import { resolveExtensionFolderAction } from '~/composables/extensions/useExtensionFolder'
-import type { ConnectorOption, DetailTarget, DiscoverItem, ExtensionSkill, InstalledExternalSkill } from '~/lib/extensions/types'
+import type { ConnectorOption, DetailTarget, DiscoverItem, InstalledExternalSkill } from '~/lib/extensions/types'
 import { connectorStatus, providedBy, TONE_CLASS } from '~/lib/extensions/view'
 import { capabilityLabel, runsPrograms, statusLabel } from '~/lib/plugins/types'
 import { useExtensionsStore } from '~/stores/extensions.store'
@@ -24,12 +24,12 @@ const busy = ref<boolean>(false)
 // Closing goes through the sheet, which slides out first and then emits close.
 const closeSheet = () => sheet.value ? sheet.value.close() : emit('close')
 
-async function run(action: (current: typeof detail.value) => Promise<unknown>, done = '') {
+async function run(action: () => Promise<unknown>, done = '') {
   const current = detail.value
   busy.value = true
   note.value = ''
   try {
-    await action(current)
+    await action()
     current.error = undefined
     if (done && current === detail.value) note.value = done
     emit('changed')
@@ -68,33 +68,11 @@ function installListing(item: DiscoverItem) {
   })
 }
 
-// ---- skills ----
-function toggleSkill(row: ExtensionSkill) {
-  const command = row.command
-  if (!command) return
-  return run(async (current) => {
-    const enabled = !current.enabled
-    await store.setSkillEnabled(command.name, enabled)
-    current.enabled = enabled
-  })
-}
-const removal = useExtensionRemoval(run, closeSheet)
-
-// ---- external skills ----
-function installExternal(it: DiscoverItem) {
-  const shown = detail.value.external
-  if (!shown) return
-  return run(async () => {
-    const skill = await store.installExternal(it.externalId, shown.hash)
-    if (skill) emit('target', { kind: 'skill', row: { $typeName: 'harness.agent.v1.ExtensionSkill', pluginId: '', updatedAt: '', canRemove: false, folder: skill.folder, blockedByPolicy: false, external: skill } })
-  }, 'Stored. It doesn\'t load until you approve it below.')
-}
-function approveExternal(skill: InstalledExternalSkill, approved: boolean) {
-  return run(async (current) => {
-    await store.setExternalApproval(skill.name, approved, approved ? skill.contentHash : '')
-    current.approved = approved
-  }, approved ? 'Approved on this device.' : 'It no longer loads here.')
-}
+const skillActions = useSkillActions(run, {
+  detail,
+  select: row => emit('target', { kind: 'skill', row }),
+  close: closeSheet
+})
 
 const folderAction = computed(() => props.target.kind === 'skill' ? resolveExtensionFolderAction(props.target.row.folder) : undefined)
 // A connector acts from its own block, and a built-in marketplace has nothing to do: no empty band under them.
@@ -475,7 +453,7 @@ const hasActions = computed(() => {
             variant="primary"
             size="md"
             :disabled="busy"
-            @click="approveExternal(stored, true)"
+            @click="skillActions.setApproval(stored, true)"
           >
             {{ tt('Approve on this device') }}
           </UiButton>
@@ -483,7 +461,7 @@ const hasActions = computed(() => {
             v-else-if="detail.approved"
             size="md"
             :disabled="busy"
-            @click="approveExternal(stored, false)"
+            @click="skillActions.setApproval(stored, false)"
           >
             {{ tt('Take back approval') }}
           </UiButton>
@@ -492,7 +470,7 @@ const hasActions = computed(() => {
           v-if="target.row.command?.switchable && !target.row.blockedByPolicy"
           size="md"
           :disabled="busy || !!target.row.command.shadowedBy"
-          @click="toggleSkill(target.row)"
+          @click="skillActions.toggleEnabled(target.row)"
         >
           {{ detail.enabled ? tt('Turn off') : tt('Turn on') }}
         </UiButton>
@@ -516,7 +494,7 @@ const hasActions = computed(() => {
           size="md"
           tone="danger"
           :disabled="busy"
-          @click="removal.skill(target.row, cwd)"
+          @click="skillActions.remove(target.row, cwd)"
         >
           {{ tt('Remove') }}
         </UiButton>
@@ -590,7 +568,7 @@ const hasActions = computed(() => {
           variant="primary"
           size="md"
           :disabled="busy || !detail.external || !detail.external.hash || detail.external.installed"
-          @click="installExternal(target.item)"
+          @click="skillActions.install(target.item.externalId)"
         >
           {{ detail.external?.installed ? tt('Stored') : tt('Store, pinned to this hash') }}
         </UiButton>
