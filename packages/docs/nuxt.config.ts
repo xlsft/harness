@@ -1,10 +1,12 @@
-// https://nuxt.com/docs/api/configuration/nuxt-config
+import { THEME_SCRIPT } from './app/themes/head'
+
 export default defineNuxtConfig({
   modules: ['@nuxt/ui', '@nuxt/eslint'],
   ssr: true,
   devtools: { enabled: false },
   app: {
     head: {
+      script: [{ innerHTML: THEME_SCRIPT, tagPriority: 'critical' }],
       htmlAttrs: { lang: 'en' },
       title: "xlsft's harness — your workflow, unbounded",
       meta: [
