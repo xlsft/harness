@@ -20,7 +20,6 @@ export function useSessionLaunch(text: Ref<string>) {
   const route = useRoute()
   const router = useRouter()
   const toast = useToast()
-  const waiting = ref<string>('')
   const waitingWork = ref<HostWorkView | null>(null)
   const busy = ref<boolean>(false)
   const error = ref<string>('')
@@ -32,7 +31,6 @@ export function useSessionLaunch(text: Ref<string>) {
   function stopWaiting() {
     lifetime.abort()
     lifetime = new AbortController()
-    waiting.value = ''
     waitingWork.value = null
     busy.value = false
   }
@@ -82,9 +80,8 @@ export function useSessionLaunch(text: Ref<string>) {
       let work = await hosts.start({ ...input, repositoryKey, idempotencyKey: crypto.randomUUID() })
       if (signal.aborted) return
       text.value = ''
-      waiting.value = work.id
       waitingWork.value = work
-      while (waiting.value === work.id && !work.sessionId && (work.state === 'queued' || work.state === 'preparing')) {
+      while (!work.sessionId && (work.state === 'queued' || work.state === 'preparing')) {
         await waitForPoll(signal, HOST_POLL_MS)
         if (signal.aborted) return
         work = await hosts.get(work.id)
@@ -92,14 +89,13 @@ export function useSessionLaunch(text: Ref<string>) {
         waitingWork.value = work
       }
       waitingWork.value = null
-      if (waiting.value !== work.id) return
-      waiting.value = ''
       if (!work.sessionId) throw new Error(work.error || `The host did not start it (${work.state}).`)
       await openSession(work.sessionId, 'host')
     },
 
     async cancelWaiting() {
-      const id = waiting.value
+      const id = waitingWork.value?.id
+      if (!id) return
       stopWaiting()
       try {
         await hosts.cancel(id)
@@ -121,5 +117,5 @@ export function useSessionLaunch(text: Ref<string>) {
     }
   }
 
-  return { busy, error, worktreeFailed, waiting, waitingWork, ...methods, openRemote: (id: string) => openSession(id, 'remote') }
+  return { busy, error, worktreeFailed, waitingWork, ...methods, openRemote: (id: string) => openSession(id, 'remote') }
 }

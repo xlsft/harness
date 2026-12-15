@@ -65,7 +65,7 @@ it('follows queued host work and keeps the issue parameter after refreshing the 
   await vi.advanceTimersByTimeAsync(0)
   expect(text.value).toBe('')
   expect(launch.busy.value).toBe(true)
-  expect(launch.waiting.value).toBe('work')
+  expect(launch.waitingWork.value?.id).toBe('work')
   await vi.advanceTimersByTimeAsync(1000)
   await start
   expect(hosts.start).toHaveBeenCalledWith({ ...request, repositoryKey: 'github.com/team/app', idempotencyKey: expect.any(String) })

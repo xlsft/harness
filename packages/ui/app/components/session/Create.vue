@@ -23,7 +23,7 @@ const options = useSessionOptions(() => !!forkOf.value)
 const { model, engine, mode, worktree, acpMode, serverEffort, noWorktree, controls } = options
 const { box, text, files, focusEnd, fromLink, takeLinkDraft } = useSessionPrompt(() => route.query.draft)
 const launch = useSessionLaunch(text)
-const { busy, error, worktreeFailed, waiting, waitingWork, cancelWaiting } = launch
+const { busy, error, worktreeFailed, waitingWork, cancelWaiting } = launch
 // One open menu at a time; the environment menu has two triggers (centre card and footer chip).
 const menu = ref<'' | 'env' | 'env-centre' | 'folder'>('')
 const toast = useToast()
@@ -246,10 +246,10 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
           {{ tt('A full copy of the repository (slower, fully separate)') }}
         </span>
         <div
-          v-if="waiting"
+          v-if="waitingWork"
           class="flex items-center gap-2 text-toned"
         >
-          <span class="flex-1">{{ cloud && waitingWork ? workStateText(waitingWork) : tt('Waiting for {0} to start it…', [hostName]) }}</span>
+          <span class="flex-1">{{ cloud ? workStateText(waitingWork) : tt('Waiting for {0} to start it…', [hostName]) }}</span>
           <UiButton
             size="sm"
             @click="cancelWaiting"
