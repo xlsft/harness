@@ -1,5 +1,7 @@
 # Platform adapters
 
+![app.vue coordinates desktop.ts, web.ts and endpoint.ts, ide.ts. Host operations live in adapters. Vue scopes own their listeners, timers and cancellation.](architecture.svg)
+
 [App startup](../../app/app.vue) selects the host. Keep host APIs, addresses and browser side effects here. Let a composable own the Vue scope that starts and stops an operation.
 
 | Environment | Entry | Responsibility |
