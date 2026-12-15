@@ -115,6 +115,6 @@ export function useComputerSettings() {
 
   return {
     desktop: isDesktop(), status, active, custom, editing, availableApps, saving, error,
-    setEnabled, selectProfile, saveCustom, toggleLifted, setAppTier, appName, allow, revealApp
+    load, setEnabled, selectProfile, saveCustom, toggleLifted, setAppTier, appName, allow, revealApp
   }
 }

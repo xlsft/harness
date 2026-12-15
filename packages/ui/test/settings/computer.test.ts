@@ -27,7 +27,7 @@ async function setup() {
       components: { UiSettingsToggle },
       stubs: {
         SettingsComputerChrome: true, UiSettingsSection: { template: '<section><slot /></section>' },
-        UiSettingsSelect: true, UiSettingsRow: { template: '<div><slot /></div>' }, UiSelect: true, UiButton: true, UiIcon: true, UiMonogram: true
+        UiSettingsSelect: true, UiSettingsRow: { template: '<div><slot /></div>' }, UiSelect: true, UiButton: { template: '<button><slot /></button>' }, UiIcon: true, UiMonogram: true
       }
     }
   })
@@ -83,4 +83,18 @@ it('keeps a failed save visible when a previous focus read succeeds late', async
   await flushPromises()
   expect(wrapper.get('[role="alert"]').text()).toBe('Try again')
   expect(toggle.attributes('aria-checked')).toBe('false')
+})
+
+it('refreshes permissions on Check again without a window focus event', async () => {
+  const { wrapper, read } = await setup()
+  const permission = { id: 'screen_recording', name: 'Screen recording', granted: false, description: '', howToGrant: '', settingsUrl: '' }
+  read.mockResolvedValueOnce({ ...status, permissions: [permission] })
+  focus()
+  await flushPromises()
+  expect(wrapper.text()).toContain('not allowed')
+  read.mockResolvedValueOnce({ ...status, permissions: [{ ...permission, granted: true }] })
+  await wrapper.findAll('button').find(button => button.text() === 'Check again')!.trigger('click')
+  await flushPromises()
+  expect(read).toHaveBeenCalledTimes(3)
+  expect(wrapper.text()).not.toContain('not allowed')
 })

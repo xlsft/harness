@@ -6,7 +6,7 @@ import type { ComputerTierName } from '~/lib/session/types'
 
 const {
   desktop, status, active, custom, editing, availableApps, saving, error,
-  setEnabled, selectProfile, saveCustom, toggleLifted, setAppTier, appName, allow, revealApp
+  load, setEnabled, selectProfile, saveCustom, toggleLifted, setAppTier, appName, allow, revealApp
 } = useComputerSettings()
 
 const PROFILE_NOTES: Record<string, string> = {
