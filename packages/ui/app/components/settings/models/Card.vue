@@ -2,6 +2,7 @@
 import { useTemplateRef } from 'vue'
 import type Balance from './Balance.vue'
 import type Credentials from './Credentials.vue'
+import { useModelPricing } from '~/composables/settings/useModelPricing'
 import { useProviderCard } from '~/composables/settings/useProviderCard'
 
 // One connected provider (Settings > Providers): status (key, last test), its models and the actions the
@@ -116,41 +117,15 @@ async function setRecommended(m: { id: string, efforts: EffortName[] }, level: E
   if (await run(`levels:${m.id}`, () => providersStore.setModelEfforts(m.id, [...m.efforts], level))) emit('changed')
 }
 
-// The price of a model, set by hand: kept from then on, also when emptied (no price).
-const editingPrice = ref('')
-const priceDraft = reactive({ input: '', output: '', cacheRead: '', cacheWrite: '' })
-function togglePrice(m: { id: string, pricing?: ModelPriceView }) {
-  editingPrice.value = editingPrice.value === m.id ? '' : m.id
-  const text = (n: number | undefined) => n === undefined ? '' : String(n)
-  Object.assign(priceDraft, { input: text(m.pricing?.input), output: text(m.pricing?.output), cacheRead: text(m.pricing?.cacheRead), cacheWrite: text(m.pricing?.cacheWrite) })
-}
-const priceEmpty = computed(() => Object.values(priceDraft).every(v => !v.trim()))
-// Input and output go together; the cache prices are optional (they follow input).
-const priceValid = computed(() => priceEmpty.value || (!!priceDraft.input.trim() && !!priceDraft.output.trim()))
-async function savePrice(m: { id: string }) {
-  const n = (v: string) => v.trim() ? Number(v) : undefined
-  const pricing = priceEmpty.value ? null : { input: Number(priceDraft.input), output: Number(priceDraft.output), cacheRead: n(priceDraft.cacheRead), cacheWrite: n(priceDraft.cacheWrite) }
-  if (await run(`price:${m.id}`, () => providersStore.setModelPricing(m.id, pricing))) {
-    editingPrice.value = ''
-    emit('changed')
-  }
-}
-const priceLabel = (m: { pricing?: ModelPriceView }) => m.pricing ? `$${m.pricing.input} / $${m.pricing.output}` : 'price'
+const { priceDraft, priceFields, priceValid, prices } = useModelPricing(run, () => emit('changed'))
+const priceLabel = (price?: ModelPriceView) => price ? `$${price.input} / $${price.output}` : 'price'
 const PRICE_SOURCE: Record<PriceSourceName, string> = { hand: 'set by hand', list: 'from the provider\'s list', catalog: 'from the catalog', preset: 'from the preset' }
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 // Where a price came from and since when; empty for one from before sources were recorded.
-function priceOrigin(m: { pricing?: ModelPriceView, pricingSource?: PriceSourceName, pricingUpdatedAt?: string }) {
+function priceOrigin(m: ProviderModelView) {
   if (!m.pricingSource) return ''
   return m.pricingUpdatedAt ? `${PRICE_SOURCE[m.pricingSource]}, ${day(m.pricingUpdatedAt)}` : PRICE_SOURCE[m.pricingSource]
 }
-async function acceptPrice(m: { id: string }) {
-  if (await run(`price:${m.id}`, () => providersStore.acceptModelPriceChange(m.id))) {
-    // An open form holds the old numbers.
-    if (editingPrice.value === m.id) editingPrice.value = ''
-    emit('changed')
-  }
-}
-
 // Decision models of a classifier provider (the preset's list; a custom one is set in the classifier).
 const decisionModels = computed(() => props.preset?.defaultModels ?? [])
 
@@ -188,13 +163,6 @@ const meta = computed(() => {
   if (p.value.headerNames.length) parts.push(`${p.value.headerNames.length} header${p.value.headerNames.length > 1 ? 's' : ''}`)
   return parts.join(' · ')
 })
-
-const PRICE_FIELDS = [
-  { key: 'input', label: tt('Input'), placeholder: '' },
-  { key: 'output', label: tt('Output'), placeholder: '' },
-  { key: 'cacheRead', label: tt('Cache read'), placeholder: 'as input' },
-  { key: 'cacheWrite', label: tt('Cache write'), placeholder: 'as input' }
-] as const
 </script>
 
 <template>
@@ -368,14 +336,14 @@ const PRICE_FIELDS = [
               <button
                 v-if="p.editable && p.billing !== 'plan'"
                 type="button"
-                :aria-expanded="editingPrice === m.id"
+                :aria-expanded="priceDraft?.id === m.id"
                 :aria-label="tt('Price of {0}', [m.name])"
                 :title="['Per 1M tokens, input / output', priceOrigin(m)].filter(Boolean).join('; ')"
                 class="shrink-0 text-[11px] tabular-nums"
-                :class="editingPrice === m.id ? 'text-strong' : 'text-muted hover:text-strong'"
-                @click="togglePrice(m)"
+                :class="priceDraft?.id === m.id ? 'text-strong' : 'text-muted hover:text-strong'"
+                @click="prices.toggle(m)"
               >
-                {{ priceLabel(m) }}
+                {{ priceLabel(m.pricing) }}
               </button>
               <button
                 v-if="p.editable"
@@ -390,14 +358,14 @@ const PRICE_FIELDS = [
               </button>
             </div>
             <form
-              v-if="editingPrice === m.id"
+              v-if="priceDraft?.id === m.id"
               :aria-label="tt('Price of {0}', [m.name])"
               class="flex flex-wrap items-center gap-2 border-b border-default px-2.5 py-1.5 text-[11px] text-muted last:border-b-0"
-              @submit.prevent="savePrice(m)"
+              @submit.prevent="prices.commit(m.id, 'save')"
             >
               <span>{{ tt('USD per 1M tokens') }}</span>
               <label
-                v-for="f in PRICE_FIELDS"
+                v-for="f in priceFields"
                 :key="f.key"
                 class="flex items-center gap-1 whitespace-nowrap"
               >
@@ -426,12 +394,12 @@ const PRICE_FIELDS = [
               class="flex flex-wrap items-center gap-2 border-b border-default px-2.5 py-1.5 text-[11px] text-muted last:border-b-0"
             >
               <span class="flex-1">
-                {{ tt('Price change held, too large to apply by itself: {0} {1}, {2}. Still billed at {3}.', [PRICE_SOURCE[m.priceChangeHeld.source], priceLabel({ pricing: m.priceChangeHeld.proposed }), day(m.priceChangeHeld.heldAt), priceLabel(m)]) }}
+                {{ tt('Price change held, too large to apply by itself: {0} {1}, {2}. Still billed at {3}.', [PRICE_SOURCE[m.priceChangeHeld.source], priceLabel(m.priceChangeHeld.proposed), day(m.priceChangeHeld.heldAt), priceLabel(m.pricing)]) }}
               </span>
               <UiButton
                 size="sm"
                 :disabled="busy === `price:${m.id}`"
-                @click="acceptPrice(m)"
+                @click="prices.commit(m.id, 'accept')"
               >
                 {{ tt('Accept') }}
               </UiButton>

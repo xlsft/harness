@@ -53,3 +53,7 @@ The [provider store](../../../../../../packages/ui/app/stores/providers.store.ts
 ## ACP agent registry
 
 [Acp](../../../../../../packages/ui/app/components/settings/models/Acp.vue) derives installed and available agents from the session registry. [Session options](../../../../../../packages/ui/app/lib/session/options.ts) owns model probe polling and replaces each returned agent once. Sign-in and terminal verification share one result handler. The terminal command, progress and filter stay local. See the [registry tests](../../../../../../packages/ui/test/settings/acpRegistry.test.ts).
+
+## Model token prices
+
+[useModelPricing](../../../../../../packages/ui/app/composables/settings/useModelPricing.ts) owns one draft per provider card. Its field list drives initial values, inputs and the all-blank check. An empty draft explicitly sets no price. Otherwise both input and output are required. Zero is a value, and blank cache rates remain unspecified. Saving a manual price and accepting a held proposal share the card's pending and error state. Acceptance uses the provider's proposal and discards an open draft for that model. A refused save keeps the draft for retry. Run `pnpm exec vitest run test/settings/providerPricing.test.ts`.

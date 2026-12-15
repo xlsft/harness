@@ -1,0 +1,61 @@
+// @vitest-environment happy-dom
+import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
+import { afterEach, expect, it, vi } from 'vitest'
+import type { ProviderModelView } from '~/lib/providers/types'
+import { mountProviderCard } from './providerCard'
+
+enableAutoUnmount(afterEach)
+afterEach(() => vi.unstubAllGlobals())
+
+async function setup() {
+  const card = mountProviderCard()
+  const model: ProviderModelView = {
+    id: 'a', name: 'Alpha', upstream: 'alpha', contextWindow: 1024, efforts: [],
+    pricing: { input: 0, output: 1.5, cacheRead: 0.1 },
+    priceChangeHeld: { source: 'catalog', proposed: { input: 3, output: 7 }, heldAt: '2026-11-06T09:00:00Z' }
+  }
+  await card.wrapper.setProps({ provider: { ...card.provider, models: [model] } })
+  await card.wrapper.get('button[aria-label="Price of Alpha"]').trigger('click')
+  return { ...card, model, form: card.wrapper.get('form[aria-label="Price of Alpha"]') }
+}
+
+it('keeps rejected edits local and distinguishes omitted cache prices from zero', async () => {
+  const { form, wrapper, store, model } = await setup()
+  const inputs = form.findAll('input')
+  expect(inputs.map(input => input.element.value)).toEqual(['0', '1.5', '0.1', ''])
+  await inputs[2]!.setValue('')
+  await inputs[3]!.setValue('0')
+  store.setModelPricing.mockRejectedValueOnce(new Error('denied'))
+  await form.trigger('submit')
+  await flushPromises()
+  expect(model.pricing).toEqual({ input: 0, output: 1.5, cacheRead: 0.1 })
+  expect(wrapper.emitted('changed')).toBeUndefined()
+  expect(inputs[3]!.element.value).toBe('0')
+  await form.trigger('submit')
+  await flushPromises()
+  expect(store.setModelPricing).toHaveBeenLastCalledWith('a', { input: 0, output: 1.5, cacheRead: undefined, cacheWrite: 0 })
+  expect(wrapper.find('form').exists()).toBe(false)
+  expect(wrapper.emitted('changed')).toHaveLength(1)
+})
+
+it('requires a price pair unless clearing every field', async () => {
+  const { form, store } = await setup()
+  const inputs = form.findAll('input')
+  await inputs[0]!.setValue('')
+  await inputs[1]!.setValue('')
+  expect(form.get('button').attributes('disabled')).toBeDefined()
+  await inputs[2]!.setValue('')
+  expect(form.get('button').attributes('disabled')).toBeUndefined()
+  await form.trigger('submit')
+  expect(store.setModelPricing).toHaveBeenCalledWith('a', null)
+})
+
+it('accepts a held price without saving stale draft values', async () => {
+  const { wrapper, click, store } = await setup()
+  await click('Accept')
+  await flushPromises()
+  expect(store.acceptModelPriceChange).toHaveBeenCalledWith('a')
+  expect(store.setModelPricing).not.toHaveBeenCalled()
+  expect(wrapper.find('form').exists()).toBe(false)
+  expect(wrapper.emitted('changed')).toHaveLength(1)
+})

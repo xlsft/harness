@@ -29,7 +29,11 @@ const preset: PresetView = {
 export function mountProviderCard(readProvider = vi.fn()) {
   const connection = reactive({ version: 1 })
   const limitsStore = { readProvider, saveEstimate: vi.fn() }
-  const store = { discover: vi.fn(), addModel: vi.fn(), removeModel: vi.fn(), test: vi.fn(), remove: vi.fn(), addCredential: vi.fn(), updateCredential: vi.fn(), deleteCredential: vi.fn(), update: vi.fn() }
+  const store = {
+    discover: vi.fn(), addModel: vi.fn(), removeModel: vi.fn(), test: vi.fn(), remove: vi.fn(),
+    addCredential: vi.fn(), updateCredential: vi.fn(), deleteCredential: vi.fn(), update: vi.fn(),
+    setModelPricing: vi.fn(), acceptModelPriceChange: vi.fn()
+  }
   const dependencies = {
     tt, computed, ref, reactive, watch, onMounted,
     useProvidersStore: () => store,
