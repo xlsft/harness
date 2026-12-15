@@ -1,0 +1,15 @@
+# Session creation and navigation
+
+[UI architecture](../../../ARCHITECTURE.md) · [Source directory](../../../../../packages/ui/app/components/session)
+
+![Create.vue coordinates useSessionOptions, useSessionDefaults, Destination selection. The creator owns the request. Subscription recovery stays with the session store.](architecture.svg)
+
+[Create](../../../../../packages/ui/app/components/session/Create.vue) owns the submission. It combines the destination, prompt, attachments and resolved options, starts the session and navigates to it. Follow the local, remote host and fork branches separately when extending the request. They accept different inputs.
+
+- [useSessionOptions](../../../../../packages/ui/app/composables/session/useSessionOptions.ts) reconciles the model and engine against available agents, policy, effort choices and fork state. Add constraints here so the controls and submitted choice agree.
+- [useSessionDefaults](../../../../../packages/ui/app/composables/session/useSessionDefaults.ts) reads and writes remembered choices. Keep fallback and storage compatibility here.
+- [GroupMenu](../../../../../packages/ui/app/components/session/GroupMenu.vue) reports a folder or pin action to the sidebar. Its checkmark and the sidebar ticker use the same [ancestor lookup](../../../../../packages/ui/app/lib/issues/folder.ts). A binding inherited from a parent has a different label from a direct binding.
+
+After creation the [session store](../../stores/ARCHITECTURE.md) owns stream recovery. A component can disappear while a turn continues.
+
+Run `pnpm exec vitest run test/sessionOptions.test.ts test/sessionCreateMenus.test.ts test/sessionDestinations.test.ts test/sessionCopyPath.test.ts` from the UI package.

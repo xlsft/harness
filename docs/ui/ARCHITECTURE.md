@@ -1,10 +1,10 @@
 # Harness UI architecture
 
-Start with the feature that owns the interaction. Its guide links the view to the composable, store and regression tests. The [development guide](README.md#development) covers running Nuxt and selecting a transport.
+Start with the feature that owns the interaction. Its guide links the view to the composable, store and regression tests. The [development guide](../../packages/ui/README.md#development) covers running Nuxt and selecting a transport.
 
 ![UI dependencies from pages and components through composables and stores to platform adapters and RPC](architecture.svg)
 
-The arrows show dependencies. A domain store gets its client from the active session. Generated contracts live in [app/gen](app/gen). Components submit named operations and receive data. The UI kit accepts typed inputs and emits intent.
+The arrows show dependencies. A domain store gets its client from the active session. Generated contracts live in [app/gen](../../packages/ui/app/gen). Components submit named operations and receive data. The UI kit accepts typed inputs and emits intent.
 
 ## Find the owner
 
@@ -27,4 +27,4 @@ The arrows show dependencies. A domain store gets its client from the active ses
 
 A form owns its editable draft. A composable owns resources tied to a mounted feature. A store owns shared snapshots that survive navigation. A platform adapter owns host-specific I/O. For a delayed response, identify everything that can change while it is in flight. A card ID can survive a server switch, and a folder can be edited and changed back. Test both stale success and stale failure.
 
-[Nuxt](nuxt.config.ts) discovers composables one directory below `app/composables`. Keep pure calculations and domain logic under `app/lib`. Follow the [package rules](AGENTS.md) and the [kit rules](modules/ui/AGENTS.md). When moving an operation, update the owning module's guide and its test links. Unresolved behavior belongs in the [review list](../../docs/ui-inactive-actions.md).
+[Nuxt](../../packages/ui/nuxt.config.ts) discovers composables one directory below `app/composables`. Keep pure calculations and domain logic under `app/lib`. Follow the [package rules](../../packages/ui/AGENTS.md) and the [kit rules](../../packages/ui/modules/ui/AGENTS.md). When moving an operation, update the owning module's guide and its test links. Unresolved behavior belongs in the [review list](../ui-inactive-actions.md).
