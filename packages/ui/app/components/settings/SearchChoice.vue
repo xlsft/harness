@@ -11,11 +11,11 @@ const props = defineProps<{
   builtin?: boolean
 }>()
 
-const state = inject(SEARCH)!
-const s = computed(() => state.settings.value)
+const state = useSearchSettingsStore()
+const s = computed(() => state.settings)
 const isDefault = computed(() => s.value?.defaultProviderId === props.providerId)
 const mine = computed(() => s.value?.myProviderId === props.providerId)
-const searching = computed(() => state.effectiveProviderId.value === props.providerId)
+const searching = computed(() => state.effectiveProviderId === props.providerId)
 
 function toggleDefault() {
   // Off goes back to the built-in, which cannot be switched off itself.

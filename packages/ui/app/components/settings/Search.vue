@@ -4,33 +4,27 @@
 // SearXNG-compatible instances. A connection is the user's own or, for admins who choose so, everyone's.
 // Admins pick the default for everyone; each user may pick another provider for themselves. Keys are
 // write-only; every change saves at once.
-import type { PresetList, PresetView, ProviderDraft, ProviderList, ProviderView, ProvidersApi } from '~/lib/providers/types'
+import type { PresetList, PresetView, ProviderDraft, ProviderList, ProviderView } from '~/lib/providers/types'
 import { BUILTIN_SEARCH_ID } from '~/lib/providers/types'
 
-const store = useSessionStore()
-
+const providersStore = useProvidersStore()
 const list = ref<ProviderList>({ providers: [], types: [], canManageGlobal: false })
 const presetList = ref<PresetList>({ presets: [], protocols: [] })
 const loading = ref(true)
 const error = ref('')
 
-function api(): ProvidersApi {
-  if (!store.transport) throw new Error('not connected to the client')
-  return store.transport.providers()
-}
-
 function message(e: unknown) {
   return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
 }
 
-const search = createSearchState(api, (msg) => {
-  error.value = msg
+const search = useSearchSettingsStore()
+watch(() => search.error, (message) => {
+  if (message) error.value = message
 })
-provide(SEARCH, search)
 
 async function load() {
   try {
-    const [l, p] = await Promise.all([api().list(), presetList.value.presets.length ? Promise.resolve(presetList.value) : api().presets(), search.load()])
+    const [l, p] = await Promise.all([providersStore.list(), presetList.value.presets.length ? Promise.resolve(presetList.value) : providersStore.presets(), search.load()])
     list.value = l
     presetList.value = p
   } catch (e) {
@@ -71,7 +65,7 @@ const fresh = ref('')
 async function create(draft: ProviderDraft) {
   busy.value = true
   try {
-    const p = await api().create(draft)
+    const p = await providersStore.create(draft)
     fresh.value = p.id
     connecting.value = ''
     addingCustom.value = false
@@ -89,7 +83,7 @@ const testingBuiltin = ref(false)
 async function testBuiltin() {
   testingBuiltin.value = true
   try {
-    builtinTest.value = await api().test(BUILTIN_SEARCH_ID)
+    builtinTest.value = await providersStore.test(BUILTIN_SEARCH_ID)
   } catch (e) {
     error.value = message(e)
   } finally {
@@ -227,7 +221,6 @@ async function testBuiltin() {
           :provider="c"
           :preset="preset"
           :specs="specsOf(c, preset)"
-          :api="api()"
           :auto-open="fresh === c.id"
           @changed="changed"
           @error="error = $event"
@@ -268,7 +261,6 @@ async function testBuiltin() {
           :key="c.id"
           :provider="c"
           :specs="specsOf(c)"
-          :api="api()"
           :auto-open="fresh === c.id"
           @changed="changed"
           @error="error = $event"

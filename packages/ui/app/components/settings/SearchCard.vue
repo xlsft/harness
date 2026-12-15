@@ -2,14 +2,14 @@
 // One connected search provider (Settings > Search): status (key, last test), Test / options / key or URL /
 // enable / disconnect for whoever may change it, and which provider is in use (the default for everyone,
 // the caller's own choice). Global providers are read-only for non-admins, but anyone may use them.
-import type { PresetOptionView, PresetView, ProviderPatch, ProviderView, ProvidersApi, TestResult } from '~/lib/providers/types'
+import type { PresetOptionView, PresetView, ProviderPatch, ProviderView, TestResult } from '~/lib/providers/types'
 
+const providersStore = useProvidersStore()
 const props = defineProps<{
   provider: ProviderView
   preset?: PresetView
   // The options it may set (its preset's; a custom SearXNG takes the SearXNG preset's).
   specs: PresetOptionView[]
-  api: ProvidersApi
   // Open the options right away (just connected).
   autoOpen?: boolean
 }>()
@@ -39,7 +39,7 @@ async function run(what: string, fn: () => Promise<unknown>) {
 
 async function runTest() {
   await run('test', async () => {
-    test.value = await props.api.test(p.value.id)
+    test.value = await providersStore.test(p.value.id)
   })
 }
 
@@ -58,7 +58,7 @@ function startEdit() {
 }
 
 async function save(patch: ProviderPatch) {
-  if (await run('save', () => props.api.update(p.value.id, patch))) {
+  if (await run('save', () => providersStore.update(p.value.id, patch))) {
     editing.value = false
     test.value = null
     emit('changed')
@@ -77,12 +77,12 @@ function saveEdit() {
 // A refused change redraws the fields from the stored options.
 const optionsKey = ref(0)
 async function saveOptions(options: Record<string, string>) {
-  if (await run('options', () => props.api.update(p.value.id, { options }))) emit('changed')
+  if (await run('options', () => providersStore.update(p.value.id, { options }))) emit('changed')
   else optionsKey.value++
 }
 
 async function toggleEnabled() {
-  if (await run('toggle', () => props.api.update(p.value.id, { enabled: !p.value.enabled }))) emit('changed')
+  if (await run('toggle', () => providersStore.update(p.value.id, { enabled: !p.value.enabled }))) emit('changed')
 }
 
 const confirming = ref(false)
@@ -93,7 +93,7 @@ async function disconnect() {
     return
   }
   confirming.value = false
-  if (await run('remove', () => props.api.remove(p.value.id))) emit('changed')
+  if (await run('remove', () => providersStore.remove(p.value.id))) emit('changed')
 }
 
 const scopeLabel = computed(() => (p.value.scope === 'global' ? 'Everyone' : 'Only you'))
