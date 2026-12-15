@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatAccountDate, formatDirectoryAge } from '~/lib/account/time'
 import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
 import { useUserDirectory } from '~/composables/users/useUserDirectory'
@@ -34,14 +35,6 @@ onMounted(async () => {
   void roles.load()
   await load()
 })
-
-function ago(iso: string) {
-  return iso ? formatAge(Date.now() - new Date(iso).getTime()) : 'never'
-}
-
-function day(iso: string) {
-  return iso ? new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'
-}
 
 // --- Add -----------------------------------------------------------------------------------------------
 
@@ -313,23 +306,23 @@ async function exportUsage(u: UserView) {
               {{ [u.username ? `@${u.username}` : '', u.email].filter(Boolean).join(' · ') }}
             </span>
           </span>
-          <span class="text-[11.5px] text-dimmed">{{ tt('signed in {0}', [ago(u.lastSignInAt)]) }}</span>
+          <span class="text-[11.5px] text-dimmed">{{ tt('signed in {0}', [formatDirectoryAge(u.lastSignInAt)]) }}</span>
         </template>
         <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[11.5px]">
           <dt class="text-muted">
             {{ tt('Created') }}
           </dt><dd class="m-0 text-toned">
-            {{ day(u.createdAt) }}
+            {{ formatAccountDate(u.createdAt, 'en-US') }}
           </dd>
           <dt class="text-muted">
             {{ tt('Last sign-in') }}
           </dt><dd class="m-0 text-toned">
-            {{ u.lastSignInAt ? day(u.lastSignInAt) : 'never' }}
+            {{ u.lastSignInAt ? formatAccountDate(u.lastSignInAt, 'en-US') : 'never' }}
           </dd>
           <dt class="text-muted">
             {{ tt('Last seen') }}
           </dt><dd class="m-0 text-toned">
-            {{ u.lastSeenAt ? ago(u.lastSeenAt) : 'never' }}
+            {{ formatDirectoryAge(u.lastSeenAt) }}
           </dd>
           <dt class="text-muted">
             {{ tt('Sign-in') }}

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatAccountActivity } from '~/lib/account/time'
 import type { UsageModel, UsageUser } from '~/lib/usage/types'
 import { tokens, cost } from '~/lib/usage/format'
 
@@ -18,14 +19,6 @@ function resolvePriceHint(row: UsageModel | UsageUser) {
   if (!('priced' in row)) return
   if (!row.priced) return tt('No price, or a subscription: tokens only')
   return row.totals.unpricedTokens ? tt('Part of these tokens has no price') : ''
-}
-
-function ago(iso: string) {
-  if (!iso) return '—'
-  const s = (Date.now() - new Date(iso).getTime()) / 1000
-  if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min ago`
-  if (s < 86400) return `${Math.round(s / 3600)} h ago`
-  return `${Math.round(s / 86400)} d ago`
 }
 </script>
 
@@ -90,7 +83,7 @@ function ago(iso: string) {
           v-if="'userId' in row"
           class="py-2 text-right text-muted"
         >
-          {{ ago(row.lastActiveAt) }}
+          {{ formatAccountActivity(row.lastActiveAt, 'usage') }}
         </td>
       </tr>
     </tbody>

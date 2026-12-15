@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatAccountActivity, formatAccountDate } from '~/lib/account/time'
 import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { useConnectionStore } from '~/stores/connection.store'
 import { errorText } from '~/lib/error'
@@ -41,19 +42,6 @@ const ldap = computed(() => profile.value?.source === 'ldap')
 // Who manages the name and password when it is not this server.
 const signInLabel = computed(() => ({ ldap: 'LDAP', sso: 'SSO', scim: 'SSO' } as Record<string, string>)[profile.value?.source ?? ''] ?? 'Password')
 const managedBy = computed(() => ({ ldap: 'The directory (LDAP)', sso: 'Your identity provider' } as Record<string, string>)[profile.value?.source ?? ''] ?? '')
-
-function date(iso: string) {
-  return iso ? new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '—'
-}
-function ago(iso: string) {
-  if (!iso) return 'never'
-  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000)
-  if (s < 90) return 'just now'
-  if (s < 3600) return `${Math.round(s / 60)} min ago`
-  if (s < 86400) return `${Math.round(s / 3600)} h ago`
-  if (s < 86400 * 30) return `${Math.round(s / 86400)} d ago`
-  return date(iso)
-}
 
 // Avatar
 const picker = ref<HTMLInputElement | null>(null)
@@ -259,12 +247,12 @@ const danger = 'h-8 shrink-0 border border-bad px-3 text-[12.5px] text-bad hover
   <UiSettingsRow
     :label="tt('Member since')"
   >
-    <span class="text-[12.5px] text-strong">{{ date(profile?.createdAt ?? '') }}</span>
+    <span class="text-[12.5px] text-strong">{{ formatAccountDate(profile?.createdAt ?? '') }}</span>
   </UiSettingsRow>
   <UiSettingsRow
     :label="tt('Last sign-in')"
   >
-    <span class="text-[12.5px] text-strong">{{ ago(profile?.lastSignInAt ?? '') }}</span>
+    <span class="text-[12.5px] text-strong">{{ formatAccountActivity(profile?.lastSignInAt ?? '', 'profile') }}</span>
   </UiSettingsRow>
 
   <SettingsAccountMfa v-if="profile" />
@@ -304,7 +292,7 @@ const danger = 'h-8 shrink-0 border border-bad px-3 text-[12.5px] text-bad hover
           class="border border-accent px-1.5 text-[11px] text-accent"
         >{{ tt('this device') }}</span>
       </span>
-      <span class="set-desc">{{ tt('{0} · signed in {1} · seen {2}', [[d.os && `${d.os}/${d.arch}`, d.clientName].filter(Boolean).join(' · ') || tt('Unknown client'), date(d.createdAt), ago(d.lastSeenAt)]) }}</span>
+      <span class="set-desc">{{ tt('{0} · signed in {1} · seen {2}', [[d.os && `${d.os}/${d.arch}`, d.clientName].filter(Boolean).join(' · ') || tt('Unknown client'), formatAccountDate(d.createdAt), formatAccountActivity(d.lastSeenAt, 'profile')]) }}</span>
     </div>
     <button
       v-if="!d.current"

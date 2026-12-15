@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
 import { useUserConnections } from '~/composables/users/useUserConnections'
-import { formatAge } from '~/utils/format'
+import { formatDirectoryAge } from '~/lib/account/time'
 
 const props = defineProps<{ userId: string, disabled: boolean, writable: boolean }>()
 const confirming = defineModel<string>('confirming', { required: true })
@@ -74,7 +74,7 @@ const methods = {
         class="flex items-center gap-2 text-[11.5px]"
       >
         <span class="truncate text-toned">{{ d.name }}</span>
-        <span class="truncate text-dimmed">{{ tt('{0} · seen {1}', [[d.os, d.arch].filter(Boolean).join('/'), d.lastSeenAt ? formatAge(Date.now() - new Date(d.lastSeenAt).getTime()) : 'never']) }}</span>
+        <span class="truncate text-dimmed">{{ tt('{0} · seen {1}', [[d.os, d.arch].filter(Boolean).join('/'), formatDirectoryAge(d.lastSeenAt)]) }}</span>
         <span class="flex-1" />
         <UiIconButton
           v-if="writable"
