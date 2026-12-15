@@ -9,6 +9,7 @@ import UiEmpty from '~~/modules/ui/components/feedback/empty/Empty.vue'
 import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
 import ArtifactsPane from '~/components/artifacts/Pane.vue'
 import { createSessionState } from '~/lib/session/reducer'
+import ArtifactsPreset from '~/components/artifacts/Preset.vue'
 import ArtifactsPage from '~/components/artifacts/Page.vue'
 import { useArtifactOpen } from '~/composables/navigation/useArtifactOpen'
 import { ArtifactFilter, ArtifactKind, ArtifactVisibility } from '~/lib/library/types'
@@ -89,7 +90,7 @@ function mountPage() {
         UiTabs: true,
         UiIcon,
         UiIconButton,
-        ScheduledPreset: true,
+        ArtifactsPreset,
         ArtifactsViewer: true,
         BrowserPane
       },
@@ -134,6 +135,8 @@ describe('the artifacts catalog', () => {
     const page = mountPage()
     const presets = page.findAll('[data-preset]')
     expect(presets.map(p => p.attributes('data-preset'))).toEqual(['page', 'docs', 'sheets', 'slides', 'design', 'dashboard'])
+    for (const preset of presets) expect(preset.get('svg').attributes('aria-hidden')).toBe('true')
+    expect(page.findAll('[data-preset="sheets"] rect').length).toBeGreaterThan(1)
     expect(presets[0]!.attributes('disabled')).toBeUndefined()
     for (const p of presets.slice(1)) expect(p.attributes('disabled')).toBeDefined()
     expect(page.find('[data-preset="docs"]').text()).toContain(tt('soon'))

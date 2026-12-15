@@ -147,37 +147,12 @@ function onDeleted() {
           {{ tt('Make something new') }}
         </h2>
         <div class="grid grid-cols-3 gap-[22px] max-lg:grid-cols-2 max-sm:gap-3.5">
-          <button
-            v-for="p in ARTIFACT_PRESETS"
-            :key="p.key"
-            type="button"
-            :data-preset="p.key"
-            :disabled="!!p.soon"
-            class="group flex min-w-0 flex-col text-left disabled:cursor-default"
-            :title="p.hint"
-            @click="make(p)"
-          >
-            <span
-              class="relative flex aspect-[16/8.7] w-full items-center justify-center overflow-hidden rounded-2xl transition-transform"
-              :class="p.soon ? 'grayscale brightness-[.88]' : 'group-hover:scale-[1.015]'"
-              :style="{ background: p.tint }"
-            >
-              <ScheduledPreset :kind="p.key" />
-              <UiIcon
-                :name="p.icon"
-                :size="'clamp(34px, 8vw, 54px)'"
-                class="relative text-white/90"
-              />
-              <span
-                v-if="p.soon"
-                class="absolute top-2.5 right-2.5 rounded-md border border-white/20 bg-black/20 px-1.5 py-[2px] text-[10px] tracking-wide text-white/80"
-              >{{ tt('soon') }}</span>
-            </span>
-            <span
-              class="mt-2.5 truncate px-0.5 text-[15px] tracking-[-.01em]"
-              :class="p.soon ? 'text-muted' : 'text-strong'"
-            >{{ p.label }}</span>
-          </button>
+          <ArtifactsPreset
+            v-for="preset in ARTIFACT_PRESETS"
+            :key="preset.key"
+            :preset="preset"
+            @click="make(preset)"
+          />
         </div>
       </div>
 

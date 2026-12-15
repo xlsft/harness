@@ -4,6 +4,10 @@
 
 ![Each catalog or pane owns a list. The viewer reports edits and deletion to that list.](architecture.svg)
 
+## Creating an artifact
+
+[Preset](../../../../../packages/ui/app/components/artifacts/Preset.vue) draws a tile from the [artifact definitions](../../../../../packages/ui/app/lib/library/presets.ts). The illustration is decorative. The button carries the visible label and disabled state. Page accepts only available presets with a prompt and opens a new session with that draft. [Catalog tests](../../../../../packages/ui/test/artifactsPage.test.ts) cover artwork, availability and the initial prompt.
+
 ## From list to viewer
 
 [Page](../../../../../packages/ui/app/components/artifacts/Page.vue) owns the catalog filter, grid and list layouts. [Pane](../../../../../packages/ui/app/components/artifacts/Pane.vue) asks for the current session's artifacts with the Mine filter. They each create an independent [useArtifactList](../../../../../packages/ui/app/composables/artifacts/useArtifactList.ts) reader backed by the [library store](../../../../../packages/ui/app/stores/library.store.ts).
