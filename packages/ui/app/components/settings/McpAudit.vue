@@ -1,10 +1,9 @@
 <script setup lang="ts">
 // The MCP audit log, for admins (the server refuses everyone else): who used which server when, and how it went. It
 // holds no secret values and no tool arguments.
-import { AUDIT_ACTIONS, type AuditEntry, type McpApi } from '~/lib/mcp/types'
+import { AUDIT_ACTIONS, type AuditEntry } from '~/lib/mcp/types'
 
-const props = defineProps<{ api: McpApi }>()
-
+const enterpriseStore = useEnterpriseStore()
 const entries = ref<AuditEntry[]>([])
 const cursor = ref('')
 const action = ref('all')
@@ -21,7 +20,7 @@ function message(e: unknown) {
 async function load(more = false) {
   loading.value = true
   try {
-    const r = await props.api.audit({ action: action.value === 'all' ? '' : action.value, cursor: more ? cursor.value : '', limit: 50 })
+    const r = await enterpriseStore.listMcpAudit({ action: action.value === 'all' ? '' : action.value, cursor: more ? cursor.value : '', limit: 50 })
     entries.value = more ? [...entries.value, ...r.entries] : r.entries
     cursor.value = r.nextCursor
     error.value = ''

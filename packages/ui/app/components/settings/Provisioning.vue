@@ -3,7 +3,7 @@
 // tokens to give it (a token shows once), and which groups give which role.
 import type { RoleMapping, ScimState } from '~/lib/enterprise/types'
 
-const store = useSessionStore()
+const enterpriseStore = useEnterpriseStore()
 const access = useAccess()
 const writable = computed(() => access.can('sign_in.write'))
 
@@ -13,10 +13,6 @@ const name = ref('')
 const revealed = ref<{ name: string, value: string } | null>(null)
 const error = ref('')
 const confirming = ref('')
-
-function api() {
-  return store.transport!.enterprise()
-}
 
 function message(e: unknown) {
   return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
@@ -35,7 +31,7 @@ async function run(fn: () => Promise<unknown>) {
 
 async function load() {
   await run(async () => {
-    state.value = await api().getScim()
+    state.value = await enterpriseStore.getScim()
     mappings.value = [...state.value.roleMappings]
   })
 }
@@ -43,7 +39,7 @@ onMounted(load)
 
 async function create() {
   if (await run(async () => {
-    const r = await api().createScimToken(name.value)
+    const r = await enterpriseStore.createScimToken(name.value)
     revealed.value = { name: r.token.name, value: r.value }
     name.value = ''
   })) await load()
@@ -55,12 +51,12 @@ async function revoke(id: string) {
     return
   }
   confirming.value = ''
-  if (await run(() => api().revokeScimToken(id))) await load()
+  if (await run(() => enterpriseStore.revokeScimToken(id))) await load()
 }
 
 async function saveMappings() {
   await run(async () => {
-    mappings.value = await api().setScimMappings(mappings.value)
+    mappings.value = await enterpriseStore.setScimMappings(mappings.value)
   })
 }
 

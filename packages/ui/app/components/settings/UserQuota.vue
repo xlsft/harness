@@ -3,9 +3,9 @@
 // These are the limits the organization sets. A user's own providers and their limits are not here: those stay theirs.
 import type { QuotaLimits, UserQuotaStatus } from '~/lib/enterprise/types'
 
+const enterpriseStore = useEnterpriseStore()
 const props = defineProps<{ userId: string, name: string, readonly?: boolean }>()
 const emit = defineEmits<{ error: [string] }>()
-const store = useSessionStore()
 
 const status = ref<UserQuotaStatus | null>(null)
 
@@ -15,7 +15,7 @@ function message(e: unknown) {
 
 async function load() {
   try {
-    status.value = await store.transport!.enterprise().getUserQuota(props.userId)
+    status.value = await enterpriseStore.getUserQuota(props.userId)
   } catch (e) {
     emit('error', message(e))
   }
@@ -24,7 +24,7 @@ watch(() => props.userId, load, { immediate: true })
 
 async function save(l: QuotaLimits) {
   try {
-    await store.transport!.enterprise().setUserQuota(props.userId, l)
+    await enterpriseStore.setUserQuota(props.userId, l)
     await load()
   } catch (e) {
     emit('error', message(e))

@@ -7,7 +7,7 @@ import { emptySsoProvider, type MfaPolicy, type SsoProtocol, type SsoProviderVie
 import type { UserRole } from '~/lib/users/types'
 import { lines } from '~/lib/enterprise/types'
 
-const store = useSessionStore()
+const enterpriseStore = useEnterpriseStore()
 const access = useAccess()
 const writable = computed(() => access.can('sign_in.write'))
 
@@ -26,10 +26,6 @@ const error = ref('')
 const confirming = ref('')
 const loading = ref(true)
 
-function api() {
-  return store.transport!.enterprise()
-}
-
 function message(e: unknown) {
   return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
 }
@@ -47,7 +43,7 @@ async function run(fn: () => Promise<unknown>) {
 
 async function load() {
   await run(async () => {
-    const [p, s, m] = await Promise.all([api().listSso(), api().getSsoSettings(), api().getMfaPolicy()])
+    const [p, s, m] = await Promise.all([enterpriseStore.listSso(), enterpriseStore.getSsoSettings(), enterpriseStore.getMfaPolicy()])
     providers.value = p
     settings.value = s
     breakGlass.value = s.breakGlassLogins.join('\n')
@@ -77,7 +73,7 @@ function current(): SsoProviderView {
 async function save() {
   saving.value = true
   const ok = await run(async () => {
-    const saved = await api().saveSso(current())
+    const saved = await enterpriseStore.saveSso(current())
     // Stays open: now it has the URLs to register at the provider, and can be tried.
     edit(saved)
   })
@@ -89,7 +85,7 @@ async function test() {
   testing.value = true
   result.value = null
   await run(async () => {
-    result.value = await api().testSso(current())
+    result.value = await enterpriseStore.testSso(current())
   })
   testing.value = false
 }
@@ -100,7 +96,7 @@ async function remove(p: SsoProviderView) {
     return
   }
   confirming.value = ''
-  if (await run(() => api().deleteSso(p.id))) {
+  if (await run(() => enterpriseStore.deleteSso(p.id))) {
     form.value = null
     await load()
   }
@@ -108,7 +104,7 @@ async function remove(p: SsoProviderView) {
 
 async function saveSettings() {
   await run(async () => {
-    settings.value = await api().setSsoSettings({ requireSso: settings.value.requireSso, breakGlassLogins: lines(breakGlass.value) })
+    settings.value = await enterpriseStore.setSsoSettings({ requireSso: settings.value.requireSso, breakGlassLogins: lines(breakGlass.value) })
     breakGlass.value = settings.value.breakGlassLogins.join('\n')
   })
   await load()
@@ -118,7 +114,7 @@ async function saveMfa(patch: Partial<MfaPolicy>) {
   const before = mfaPolicy.value
   mfaPolicy.value = { ...before, ...patch }
   const ok = await run(async () => {
-    mfaPolicy.value = await api().setMfaPolicy(mfaPolicy.value)
+    mfaPolicy.value = await enterpriseStore.setMfaPolicy(mfaPolicy.value)
   })
   if (!ok) mfaPolicy.value = before
 }

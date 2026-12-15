@@ -4,10 +4,9 @@
 // every permission it grants. The server enforces all of it; this only offers what it would accept.
 import type { PermissionView, RoleView } from '~/lib/enterprise/types'
 
-const store = useSessionStore()
+const enterpriseStore = useEnterpriseStore()
 const access = useAccess()
 const shared = useRoles()
-const api = computed(() => store.transport?.enterprise())
 
 const roles = ref<RoleView[]>([])
 const permissions = ref<PermissionView[]>([])
@@ -33,10 +32,9 @@ const areas = computed(() => {
 })
 
 async function load() {
-  const a = api.value
-  if (!a) return
+  if (!enterpriseStore.connected) return
   try {
-    const [r, p] = await Promise.all([a.listRoles(), a.listPermissions()])
+    const [r, p] = await Promise.all([enterpriseStore.listRoles(), enterpriseStore.listPermissions()])
     roles.value = r
     permissions.value = p
     error.value = ''
@@ -89,7 +87,7 @@ async function run(fn: () => Promise<unknown>) {
 function save() {
   const input = { name: draft.name, description: draft.description, permissions: draft.permissions }
   void run(async () => {
-    const saved = draft.id ? await api.value!.updateRole(draft.id, input) : await api.value!.createRole(input)
+    const saved = draft.id ? await enterpriseStore.updateRole(draft.id, input) : await enterpriseStore.createRole(input)
     open.value = saved.id
     draft.id = saved.id
   })
@@ -101,7 +99,7 @@ function remove(r: RoleView) {
     return
   }
   void run(async () => {
-    await api.value!.deleteRole(r.id, true)
+    await enterpriseStore.deleteRole(r.id, true)
     open.value = ''
     confirming.value = ''
   })

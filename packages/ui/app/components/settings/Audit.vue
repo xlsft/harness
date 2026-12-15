@@ -3,8 +3,7 @@
 // changed, never a secret's value.
 import { downloadCsv, type AuditEventView, type AuditFilter } from '~/lib/enterprise/types'
 
-const store = useSessionStore()
-
+const enterpriseStore = useEnterpriseStore()
 const CATEGORIES = [
   { value: '', label: tt('Everything') },
   { value: 'auth', label: tt('Sign-ins') },
@@ -31,10 +30,6 @@ const error = ref('')
 const open = ref('')
 const note = ref('')
 
-function api() {
-  return store.transport!.enterprise()
-}
-
 function message(e: unknown) {
   return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
 }
@@ -42,7 +37,7 @@ function message(e: unknown) {
 async function load(more = false) {
   loading.value = true
   try {
-    const r = await api().listAudit(filter.value, more ? next.value : '')
+    const r = await enterpriseStore.listAudit(filter.value, more ? next.value : '')
     events.value = more ? [...events.value, ...r.events] : r.events
     next.value = r.nextPageToken
     error.value = ''
@@ -63,7 +58,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 async function exportCsv() {
   exporting.value = true
   try {
-    const r = await api().exportAudit(filter.value)
+    const r = await enterpriseStore.exportAudit(filter.value)
     downloadCsv('harness-audit.csv', r.csv)
     note.value = r.truncated ? `Exported the newest ${r.rows} events: the export is limited. Narrow the dates for the rest.` : `Exported ${r.rows} events.`
     error.value = ''
@@ -237,8 +232,7 @@ const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
     </div>
     <SettingsDecisionLog />
     <SettingsMcpAudit
-      v-if="store.transport"
-      :api="store.transport.mcp()"
+      v-if="enterpriseStore.connected"
       class="mt-6"
     />
   </div>

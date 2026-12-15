@@ -4,7 +4,8 @@
 import { emptyManagedPolicy, lines, type ManagedPolicy, type ManagedPolicyState } from '~/lib/enterprise/types'
 import type { ManagedPolicyView } from '~~/modules/rpc/runtime/types'
 
-const store = useSessionStore()
+const enterpriseStore = useEnterpriseStore()
+const preferences = usePreferencesStore()
 const access = useAccess()
 const canRead = computed(() => access.can('policy.read'))
 const writable = computed(() => access.can('policy.write'))
@@ -67,8 +68,8 @@ function show(s: ManagedPolicyState) {
 onMounted(async () => {
   await access.load()
   try {
-    if (canRead.value) show(await store.transport!.enterprise().getManagedPolicy())
-    else view.value = (await store.transport!.getUserPreferences()).managedPolicy ?? null
+    if (canRead.value) show(await enterpriseStore.getManagedPolicy())
+    else view.value = (await preferences.read()).managedPolicy ?? null
   } catch (e) {
     error.value = message(e)
   }
@@ -77,7 +78,7 @@ onMounted(async () => {
 async function save() {
   saved.value = false
   try {
-    show(await store.transport!.enterprise().setManagedPolicy({
+    show(await enterpriseStore.setManagedPolicy({
       ...policy.value,
       allowRules: lines(allow.value),
       askRules: lines(ask.value),

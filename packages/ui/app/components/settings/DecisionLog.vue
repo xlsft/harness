@@ -3,8 +3,7 @@
 // auditors; the server refuses everyone else.
 import type { DecisionRecordView } from '~/lib/enterprise/types'
 
-const store = useSessionStore()
-
+const enterpriseStore = useEnterpriseStore()
 const OUTCOMES = [
   { value: '', label: tt('Every decision') },
   { value: 'deny', label: tt('Refused') },
@@ -24,7 +23,7 @@ const rows = computed(() => shown.value ? decisions.value.filter(d => d.decision
 async function load() {
   loading.value = true
   try {
-    decisions.value = (await store.transport!.enterprise().listDecisions({ sessionId: session.value.trim() })).decisions
+    decisions.value = (await enterpriseStore.listDecisions({ sessionId: session.value.trim() })).decisions
     error.value = ''
   } catch (e) {
     error.value = e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)

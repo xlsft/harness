@@ -3,10 +3,12 @@
 // directory user), and per user: role, reset password, disable / enable, delete, their devices and web
 // sessions, and their personal providers (key set or not; keys are never shown). The server enforces the
 // rules (admin only, the last admin stays, nobody disables or deletes themselves); errors show inline.
-import type { NewUser, UserProviderView, UserRole, UserSessions, UsersApi, UserView } from '~/lib/users/types'
+import type { NewUser, UserProviderView, UserRole, UserSessions, UserView } from '~/lib/users/types'
 import { downloadCsv } from '~/lib/enterprise/types'
 
 // Upstream protocol of a user's provider, as shown in the list.
+const usersStore = useUsersStore()
+const enterpriseStore = useEnterpriseStore()
 const PROTOCOL_LABEL: Record<string, string> = {
   'anthropic': 'Anthropic Messages',
   'openai-chat': 'OpenAI Chat Completions',
@@ -19,7 +21,6 @@ const roles = useRoles()
 const roleOptions = roles.options
 const SOURCE_LABEL: Record<UserView['source'], string> = { local: 'Local password', ldap: 'LDAP directory', sso: 'Identity provider', scim: 'Provisioned, signs in through SSO' }
 
-const store = useSessionStore()
 const access = useAccess()
 // Auditors and billing see this list too; what they may not change, the screen does not offer.
 const writable = computed(() => access.can('users.write'))
@@ -33,11 +34,6 @@ const loading = ref(true)
 const error = ref('')
 // A password shown once after it was generated: for whom and the value.
 const revealed = ref<{ email: string, password: string } | null>(null)
-
-function api(): UsersApi {
-  if (!store.transport) throw new Error('not connected to the client')
-  return store.transport.users()
-}
 
 function message(e: unknown) {
   return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
@@ -56,7 +52,7 @@ async function run(fn: () => Promise<unknown>) {
 
 async function load() {
   await run(async () => {
-    users.value = await api().list(query.value)
+    users.value = await usersStore.list(query.value)
   })
   loading.value = false
 }
@@ -95,7 +91,7 @@ async function create() {
   if (!f) return
   saving.value = true
   const ok = await run(async () => {
-    const r = await api().create(f)
+    const r = await usersStore.create(f)
     if (r.generatedPassword) revealed.value = { email: r.user.email, password: r.generatedPassword }
   })
   saving.value = false
@@ -125,7 +121,7 @@ async function toggle(u: UserView) {
   providers.value = []
   if (!canSeeSessions.value) return
   await run(async () => {
-    const [s, p] = await Promise.all([api().sessions(u.id), api().providers(u.id)])
+    const [s, p] = await Promise.all([usersStore.sessions(u.id), usersStore.providers(u.id)])
     if (open.value !== u.id) return
     sessions.value = s
     providers.value = p
@@ -143,20 +139,20 @@ function armed(key: string) {
 }
 
 async function setRole(u: UserView, role: UserRole) {
-  await run(async () => replace(await api().setRole(u.id, role)))
+  await run(async () => replace(await usersStore.setRole(u.id, role)))
 }
 
 async function setDisabled(u: UserView) {
   if (!u.disabled && !armed(`disable:${u.id}`)) return
   await run(async () => {
-    replace(await api().setDisabled(u.id, !u.disabled))
-    if (open.value === u.id) sessions.value = await api().sessions(u.id)
+    replace(await usersStore.setDisabled(u.id, !u.disabled))
+    if (open.value === u.id) sessions.value = await usersStore.sessions(u.id)
   })
 }
 
 async function resetPassword(u: UserView, generate: boolean) {
   await run(async () => {
-    const p = await api().resetPassword(u.id, generate ? { generate: true } : { password: newPassword.value })
+    const p = await usersStore.resetPassword(u.id, generate ? { generate: true } : { password: newPassword.value })
     newPassword.value = ''
     revealed.value = generate ? { email: u.email, password: p } : null
   })
@@ -164,7 +160,7 @@ async function resetPassword(u: UserView, generate: boolean) {
 
 async function remove(u: UserView) {
   if (!armed(`delete:${u.id}`)) return
-  if (await run(() => api().remove(u.id))) {
+  if (await run(() => usersStore.remove(u.id))) {
     open.value = ''
     await load()
   }
@@ -173,30 +169,30 @@ async function remove(u: UserView) {
 async function revoke(u: UserView, deviceId?: string) {
   if (!deviceId && !armed(`revoke:${u.id}`)) return
   await run(async () => {
-    await api().revokeSessions(u.id, deviceId)
-    sessions.value = await api().sessions(u.id)
+    await usersStore.revokeSessions(u.id, deviceId)
+    sessions.value = await usersStore.sessions(u.id)
   })
 }
 
 async function removeProvider(u: UserView, p: UserProviderView) {
   if (!armed(`provider:${p.id}`)) return
   await run(async () => {
-    await api().removeProvider(u.id, p.id)
-    providers.value = await api().providers(u.id)
+    await usersStore.removeProvider(u.id, p.id)
+    providers.value = await usersStore.providers(u.id)
   })
 }
 
 async function resetMfa(u: UserView) {
   if (!armed(`mfa:${u.id}`)) return
   await run(async () => {
-    await store.transport!.enterprise().resetUserMfa(u.id)
+    await enterpriseStore.resetUserMfa(u.id)
     await load()
   })
 }
 
 async function exportUsage(u: UserView) {
   await run(async () => {
-    const r = await store.transport!.enterprise().exportUsage({ userId: u.id })
+    const r = await enterpriseStore.exportUsage({ userId: u.id })
     downloadCsv(`harness-usage-${u.username || u.id}.csv`, r.csv)
   })
 }

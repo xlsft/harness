@@ -4,7 +4,8 @@
 import { formatBytes, hostLoadText, isolationText, workStateText, type HostView, type HostWorkView } from '~/lib/hosts/types'
 import type { GroupView } from '~/lib/enterprise/types'
 
-const store = useSessionStore()
+const hostsStore = useHostsStore()
+const enterpriseStore = useEnterpriseStore()
 const access = useAccess()
 const toast = useToast()
 
@@ -22,10 +23,6 @@ const draft = reactive({ name: '', team: false, groupId: '', maxSessions: '4', m
 
 const canAll = computed(() => access.can('hosts.read'))
 const canWrite = computed(() => access.can('hosts.write'))
-
-function api() {
-  return store.transport!.hosts()
-}
 
 function message(e: unknown) {
   return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
@@ -45,10 +42,10 @@ async function run(fn: () => Promise<unknown>) {
 async function load() {
   await run(async () => {
     await access.load()
-    const [h, w] = await Promise.all([api().list(canAll.value), api().listWork()])
+    const [h, w] = await Promise.all([hostsStore.list(canAll.value), hostsStore.listWork()])
     all.value = h
     work.value = w
-    if (canWrite.value && !groups.value.length) groups.value = await store.transport!.enterprise().listGroups()
+    if (canWrite.value && !groups.value.length) groups.value = await enterpriseStore.listGroups()
   })
 }
 
@@ -63,7 +60,7 @@ const lines = (s: string) => s.split('\n').map(x => x.trim()).filter(Boolean)
 
 async function create() {
   await run(async () => {
-    const res = await api().create({ name: draft.name, team: draft.team, groupId: draft.groupId, maxSessions: Number(draft.maxSessions) || 0, maxSessionsPerUser: Number(draft.maxSessionsPerUser) || 0, allowedRepositories: lines(draft.allowedRepositories) })
+    const res = await hostsStore.create({ name: draft.name, team: draft.team, groupId: draft.groupId, maxSessions: Number(draft.maxSessions) || 0, maxSessionsPerUser: Number(draft.maxSessionsPerUser) || 0, allowedRepositories: lines(draft.allowedRepositories) })
     token.value = res.deviceToken
     draft.name = ''
     draft.allowedRepositories = ''
@@ -77,19 +74,19 @@ async function copyToken() {
 }
 
 async function setLimit(h: HostView, key: 'maxSessions' | 'maxSessionsPerUser', value: string) {
-  if (await run(() => api().update(h.id, { [key]: Number(value) || 0 }))) await load()
+  if (await run(() => hostsStore.update(h.id, { [key]: Number(value) || 0 }))) await load()
 }
 
 async function setRepositories(h: HostView, value: string) {
-  if (await run(() => api().update(h.id, { allowedRepositories: lines(value) }))) await load()
+  if (await run(() => hostsStore.update(h.id, { allowedRepositories: lines(value) }))) await load()
 }
 
 async function setDraining(h: HostView, draining: boolean) {
-  if (await run(() => api().update(h.id, { draining }))) await load()
+  if (await run(() => hostsStore.update(h.id, { draining }))) await load()
 }
 
 async function setAway(h: HostView, on: boolean) {
-  if (await run(() => api().setAway(on ? h.id : ''))) await load()
+  if (await run(() => hostsStore.setAway(on ? h.id : ''))) await load()
 }
 
 async function remove(h: HostView) {
@@ -98,11 +95,11 @@ async function remove(h: HostView) {
     return
   }
   confirming.value = ''
-  if (await run(() => api().remove(h.id))) await load()
+  if (await run(() => hostsStore.remove(h.id))) await load()
 }
 
 async function cancel(w: HostWorkView) {
-  if (await run(() => api().cancel(w.id))) await load()
+  if (await run(() => hostsStore.cancel(w.id))) await load()
 }
 
 const liveStates: HostWorkView['state'][] = ['queued', 'preparing', 'running']

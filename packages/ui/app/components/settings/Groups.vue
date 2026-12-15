@@ -4,9 +4,9 @@
 import type { GroupView, QuotaLimits, Quotas } from '~/lib/enterprise/types'
 import type { UserRole, UserView } from '~/lib/users/types'
 
+const enterpriseStore = useEnterpriseStore()
 const props = defineProps<{ users: UserView[] }>()
 const emit = defineEmits<{ changed: [] }>()
-const store = useSessionStore()
 const access = useAccess()
 
 const groups = ref<GroupView[]>([])
@@ -19,10 +19,6 @@ const sessionBudget = ref('')
 
 const canGroups = computed(() => access.can('directory.write'))
 const canQuotas = computed(() => access.can('quotas.write'))
-
-function api() {
-  return store.transport!.enterprise()
-}
 
 function message(e: unknown) {
   return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
@@ -41,7 +37,7 @@ async function run(fn: () => Promise<unknown>) {
 
 async function load() {
   await run(async () => {
-    const [g, q] = await Promise.all([api().listGroups(), api().getQuotas()])
+    const [g, q] = await Promise.all([enterpriseStore.listGroups(), enterpriseStore.getQuotas()])
     groups.value = g
     quotas.value = q
     sessionBudget.value = q.sessionUsd === undefined ? '' : String(q.sessionUsd)
@@ -51,7 +47,7 @@ onMounted(load)
 
 async function create() {
   if (!newName.value.trim()) return
-  if (await run(() => api().createGroup(newName.value))) {
+  if (await run(() => enterpriseStore.createGroup(newName.value))) {
     newName.value = ''
     await load()
   }
@@ -63,23 +59,23 @@ async function remove(g: GroupView) {
     return
   }
   confirming.value = ''
-  if (await run(() => api().deleteGroup(g.id))) await load()
+  if (await run(() => enterpriseStore.deleteGroup(g.id))) await load()
 }
 
 async function toggleMember(g: GroupView, id: string) {
   const next = g.memberIds.includes(id) ? g.memberIds.filter(x => x !== id) : [...g.memberIds, id]
-  if (await run(() => api().setGroupMembers(g.id, next))) {
+  if (await run(() => enterpriseStore.setGroupMembers(g.id, next))) {
     await load()
     emit('changed')
   }
 }
 
 async function saveGroup(g: GroupView, l: QuotaLimits) {
-  if (await run(() => api().setGroupQuota(g.id, l))) await load()
+  if (await run(() => enterpriseStore.setGroupQuota(g.id, l))) await load()
 }
 
 async function saveRole(r: UserRole, l: QuotaLimits) {
-  if (await run(() => api().setRoleQuota(r, l))) await load()
+  if (await run(() => enterpriseStore.setRoleQuota(r, l))) await load()
 }
 
 async function saveBudget() {
@@ -89,7 +85,7 @@ async function saveBudget() {
     error.value = `Not an amount: ${t}`
     return
   }
-  if (await run(() => api().setSessionBudget(n))) await load()
+  if (await run(() => enterpriseStore.setSessionBudget(n))) await load()
 }
 
 const SOURCE: Record<string, string> = { scim: 'SCIM', sso: 'identity provider', ldap: 'LDAP' }
