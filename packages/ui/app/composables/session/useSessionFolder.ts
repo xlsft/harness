@@ -1,11 +1,11 @@
 import { create } from '@bufbuild/protobuf'
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RecentFolderSchema, type Branch, type RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
 import { useEnvironmentStore } from '~/stores/environment.store'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useSessionStore } from '~/stores/session.store'
 import { fileMentionOptions, folderLookup, type MenuOption } from '~/utils/composer'
-import { isDesktop, pickFolder } from '~~/modules/platform/desktop'
+import { useFolderPicker } from '~/composables/platform/useFolderPicker'
 import { tt } from '~~/modules/locales/runtime'
 
 const FOLDER_HISTORY = 'harness-recent-cwds'
@@ -26,8 +26,7 @@ export function useSessionFolder(initial: string, browse: () => void) {
   const current = ref<string>('')
   const baseRef = ref<string>('')
   const fromPr = ref<string>('')
-  const browsing = ref<boolean>(false)
-  let picker: symbol | undefined
+  const { browsing, pick, cancel: cancelPicker } = useFolderPicker(() => cwd.value, path => methods.select(path))
 
   const methods = {
     name(path: string) {
@@ -40,34 +39,9 @@ export function useSessionFolder(initial: string, browse: () => void) {
       if (path && !folders.value.some(folder => folder.path === path)) folders.value.unshift(methods.create(path))
     },
     select(path: string) {
-      methods.cancelPicker()
+      cancelPicker()
       cwd.value = path
       methods.include(path)
-    },
-    cancelPicker() {
-      picker = undefined
-      browsing.value = false
-    },
-    async pick(): Promise<boolean> {
-      if (picker || browsing.value) return false
-      if (!isDesktop()) {
-        browsing.value = true
-        return false
-      }
-      // A native dialog can outlive the draft or a subsequent explicit selection.
-      const request = Symbol()
-      picker = request
-      try {
-        const path = await pickFolder(cwd.value)
-        if (picker !== request || !path) return false
-        methods.select(path)
-        return true
-      } catch (error) {
-        if (picker !== request) return false
-        throw error
-      } finally {
-        if (picker === request) picker = undefined
-      }
     },
     history(): string[] {
       try {
@@ -117,7 +91,7 @@ export function useSessionFolder(initial: string, browse: () => void) {
   })
 
   watch([cwd, () => connection.version], async ([path, version], _, cleanup) => {
-    methods.cancelPicker()
+    cancelPicker()
     branches.value = []
     current.value = ''
     baseRef.value = ''
@@ -137,11 +111,9 @@ export function useSessionFolder(initial: string, browse: () => void) {
     }
   }, { immediate: true, flush: 'sync' })
 
-  onScopeDispose(methods.cancelPicker, true)
-
   return {
     cwd, folders, branches, current, baseRef, fromPr, suggest, browsing,
-    select: methods.select, pick: methods.pick, cancelPicker: methods.cancelPicker,
+    select: methods.select, pick, cancelPicker,
     load: methods.load, remember: methods.remember, name: methods.name
   }
 }

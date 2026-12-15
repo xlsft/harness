@@ -33,3 +33,7 @@ Run `pnpm exec vitest run test/webConsole.test.ts test/sidecarMonitor.test.ts te
 ## External navigation
 
 [AppExternalLink](../../../../packages/ui/modules/platform/components/AppExternalLink.vue) is registered by [Nuxt](../../../../packages/ui/nuxt.config.ts) at the host boundary. Its default anchor delegates browser modifiers to the browser. Desktop activation opens the system browser. Button mode delegates to the platform on both hosts and lets the caller supply its contents and presentation. [Component tests](../../../../packages/ui/test/appExternalLink.test.ts) check both modes. [Browser tests](../../../../packages/ui/test/platformLinks.test.ts) cover destination validation and tab isolation.
+
+## Folder dialogs
+
+[useFolderPicker](../../../../packages/ui/app/composables/platform/useFolderPicker.ts) gives each caller one active native dialog. A path change, cancellation or disposal invalidates the dialog before it can update the draft. Only current errors propagate. A desktop cancellation never opens a fallback. Other hosts open the in-app browser for session creation and mentions, or the manual path form for extensions. The caller decides how to apply a path.
