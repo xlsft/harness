@@ -4,7 +4,7 @@ import { useEnvironmentStore } from '~/stores/environment.store'
 import { bindOperations } from '~/lib/operations'
 import { useSessionClient } from '~/lib/session/client'
 import { computed, shallowRef, watch } from 'vue'
-import type { DiscoverExtensionsResponse, DiscoverItem, DiscoverQuery, ExtensionPluginsVM, ExtensionsApi, ExtensionType, ListExtensionConnectorsResponse, ListExtensionSkillsResponse } from '~/lib/extensions/types'
+import type { DiscoverExtensionsResponse, DiscoverItem, DiscoverQuery, ExtensionPluginVM, ExtensionPluginsVM, ExtensionsApi, ExtensionType, ListExtensionConnectorsResponse, ListExtensionSkillsResponse } from '~/lib/extensions/types'
 import { contentsFromProto } from '~/lib/plugins/connect'
 import type { PluginsApi } from '~/lib/plugins/types'
 import type { McpApi } from '~/lib/mcp/types'
@@ -81,6 +81,11 @@ export const useExtensionsStore = defineStore('extensions', () => {
     },
     async listFolders() {
       return (await environment.listRecentFolders()).map(folder => folder.path)
+    },
+    async installListing(item: DiscoverItem, folder: string): Promise<ExtensionPluginVM> {
+      const plugin = await methods.installPlugin(item.pluginId, folder)
+      const { category, tags, publisher, homepage, license } = item
+      return { plugin, category, tags, publisher, homepage, license, folder: '' }
     },
     resolveListingContents(item: DiscoverItem) {
       if (item.contents) return contentsFromProto(item.contents)

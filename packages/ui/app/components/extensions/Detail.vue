@@ -61,13 +61,13 @@ const title = computed(() => {
 const stored = computed<InstalledExternalSkill | undefined>(() => (props.target.kind === 'skill' ? props.target.row.external : undefined))
 const entry = computed(() => (props.target.kind === 'connector' ? props.target.row.entry : undefined))
 
-// ---- plugins ----
-function installListing(it: DiscoverItem) {
+function installListing(item: DiscoverItem) {
   return run(async () => {
-    const p = await store.installPlugin(it.pluginId, props.cwd)
-    emit('target', { kind: 'plugin', row: { plugin: p, category: it.category, tags: it.tags, publisher: it.publisher, homepage: it.homepage, license: it.license, folder: '' } })
+    const row = await store.installListing(item, props.cwd)
+    emit('target', { kind: 'plugin', row })
   })
 }
+
 // ---- skills ----
 function toggleSkill(row: ExtensionSkill) {
   const command = row.command

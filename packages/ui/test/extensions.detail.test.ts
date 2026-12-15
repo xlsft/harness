@@ -22,6 +22,7 @@ const store = {
   getSkill: vi.fn(),
   getExternal: vi.fn(),
   resolveListingContents: vi.fn(),
+  installListing: vi.fn(),
   setPluginApproval: vi.fn(),
   setSkillEnabled: vi.fn(),
   setExternalApproval: vi.fn(),
@@ -119,6 +120,20 @@ function pluginRow(approved: boolean): ExtensionPluginVM {
   const plugin = pluginFromProto(create(PluginSchema, { id: 'test', approved, status: PluginStatus.ACTIVE, contentHash: 'viewed' }))
   return { plugin, tags: ['local'], category: '', publisher: 'author', homepage: '', license: '', folder: '' }
 }
+
+it('opens the installed listing for review without approving or reading the plugin list again', async () => {
+  const item = create(DiscoverItemSchema, { pluginId: 'test' })
+  const row = pluginRow(false)
+  store.installListing.mockResolvedValueOnce(row)
+  const sheet = mountDetail({ kind: 'discover', item })
+  await sheet.findAll('button').find(button => button.text() === 'Install')!.trigger('click')
+  await flushPromises()
+  expect(store.installListing).toHaveBeenCalledExactlyOnceWith(item, '/project')
+  expect(sheet.emitted('target')).toEqual([[{ kind: 'plugin', row }]])
+  expect(sheet.emitted('changed')).toHaveLength(1)
+  expect(store.setPluginApproval).not.toHaveBeenCalled()
+  expect(store.listPlugins).not.toHaveBeenCalled()
+})
 
 it.each([
   { label: 'Approve on this device', approved: true, hash: 'viewed' },

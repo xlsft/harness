@@ -5,6 +5,14 @@ import type { SkillAudit } from '~/gen/harness/skills/v1/search_pb'
 import { SlashCommandKind } from '~/gen/harness/agent/v1/slash_commands_pb'
 import { ConnectorStatus, type ExtensionConnector, type ExtensionPluginGroupVM, type ExtensionPluginVM, type ExtensionSkill, type ExtensionSkillGroup, type ExtensionType, type ExtensionView } from './types'
 
+/**
+ * @param id Installed plugin awaiting device approval.
+ * @returns The installation confirmation shared by the catalog and source form.
+ */
+export function resolveInstallNotice(id: string): string {
+  return tt('Installed {0}. Nothing of it runs until you approve it.', [id])
+}
+
 export type Tone = 'ok' | 'warn' | 'bad' | 'muted'
 
 export interface StatusView {

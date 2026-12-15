@@ -6,7 +6,7 @@ import { errorText } from '~/lib/error'
 import { storeToRefs } from 'pinia'
 import { useExtensionFolder } from '~/composables/extensions/useExtensionFolder'
 import { ExtensionKind, type AddMode, type ConnectorOption, type DetailTarget, type DiscoverItem, type ExtensionConnector, type ExtensionMarketplace, type ExtensionPluginVM, type ExtensionSkill, type ExtensionType, type ExtensionView, type FilterMenu } from '~/lib/extensions/types'
-import { narrowConnectors, narrowPlugins, narrowSkills, parseType, parseView } from '~/lib/extensions/view'
+import { narrowConnectors, narrowPlugins, narrowSkills, parseType, parseView, resolveInstallNotice } from '~/lib/extensions/view'
 
 const route = useRoute()
 const router = useRouter()
@@ -197,9 +197,9 @@ async function addFromDiscover(it: DiscoverItem) {
     return
   }
   await quietly(async () => {
-    const p = await store.installPlugin(it.pluginId, cwd.value)
-    detail.value = { kind: 'plugin', row: { plugin: p, category: it.category, tags: it.tags, publisher: it.publisher, homepage: it.homepage, license: it.license, folder: '' } }
-    return tt('Installed {0}. Nothing of it runs until you approve it.', [p.id])
+    const row = await store.installListing(it, cwd.value)
+    openPluginRow(row)
+    return resolveInstallNotice(row.plugin.id)
   })
 }
 

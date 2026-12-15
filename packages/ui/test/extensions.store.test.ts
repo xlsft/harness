@@ -23,6 +23,18 @@ describe('extension catalog', () => {
     expect(preview?.panes).toEqual([{ title: 'Report', pluginId: '', id: '', icon: '', page: '' }])
   })
 
+  it('installs a listing in the requested project and keeps catalog metadata for approval', async () => {
+    const store = useExtensionsStore()
+    const api = useSessionStore().transport!.plugins()
+    const install = vi.spyOn(api, 'install')
+    const metadata = { category: 'Writing', publisher: 'Acme', tags: ['releases'], homepage: 'https://example.com', license: 'MIT' }
+    const pluginId = 'release-notes@acme'
+    const listing = create(DiscoverItemSchema, { ...metadata, pluginId })
+    const row = await store.installListing(listing, '/project')
+    expect(install).toHaveBeenCalledExactlyOnceWith(pluginId, '/project')
+    expect(row).toMatchObject({ ...metadata, folder: '', plugin: { id: pluginId, approved: false } })
+  })
+
   it('reuses plugin rows only for matching IDs and folders without replacing the visible list', async () => {
     const store = useExtensionsStore()
     const read = vi.spyOn(useSessionStore().transport!.extensions(), 'plugins')

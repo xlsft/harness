@@ -1,4 +1,5 @@
 import { useExtensionRemoval } from '~/composables/extensions/useExtensionRemoval'
+import { resolveInstallNotice } from '~/lib/extensions/view'
 import type { ExtensionPluginVM } from '~/lib/extensions/types'
 import { useExtensionsStore } from '~/stores/extensions.store'
 
@@ -36,7 +37,7 @@ export function usePluginActions(
   return {
     install(row: ExtensionPluginVM) {
       const { id } = row.plugin
-      const done = sheet ? undefined : tt('Installed {0}. Nothing of it runs until you approve it.', [id])
+      const done = sheet ? undefined : resolveInstallNotice(id)
       return change(row, () => store.installPlugin(id, cwd()), done)
     },
     setApproval(row: ExtensionPluginVM, approved: boolean) {
