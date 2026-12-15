@@ -16,7 +16,9 @@ Run `pnpm exec vitest run test/diffPane.test.ts test/useSessionDiff.test.ts test
 
 [View](../../../../../packages/ui/app/components/diff/View.vue) renders one patch in unified or split mode. A [transcript edit](../../../../../packages/ui/app/components/transcript/tool/Call.vue) supplies the path, tool verb and hunks. The inline view owns its layout toggle and caps the output height. The review pane supplies the saved layout and the comment model instead. It draws one header per file and delegates line editing to [Draft](../../../../../packages/ui/app/components/diff/Draft.vue) through View. [Attempt comparison](../../../../../packages/ui/app/components/transcript/Attempts.vue) composes the complete pane for each available session. The diff components have no dependency on transcript components.
 
-Run `test/diffDraft.test.ts`, `test/transcriptOutput.test.ts` and `test/attemptsInline.test.ts` to exercise keyboard shortcuts, tool output and comparisons.
+[Patch rows](../../../../../packages/ui/app/lib/files/patch.ts) number old and new lines once. Split mode pairs consecutive removals and additions within the same hunk and resets pairing at context lines. Unified mode uses the same coordinates for comments. Deleted lines anchor to the old side, while added and context lines anchor to the new side. View resolves each comment once against the closest matching text and groups comments by the matched row. An unmatched draft stays above the patch.
+
+Run `test/diffView.test.ts`, `test/diffDraft.test.ts`, `test/transcriptOutput.test.ts` and `test/attemptsInline.test.ts` to exercise keyboard shortcuts, tool output and comparisons.
 
 ## File commands
 

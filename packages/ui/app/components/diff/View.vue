@@ -3,6 +3,7 @@
 // `flush` drops the outer frame (diff pane sections); `commentable` lets the user attach review comments
 // to lines of the unified view (v-model:comments, shared by every diff of the pane).
 import { patchStats, type PatchHunk } from '~/utils/tools'
+import { resolvePatchRows, resolveSplitRows, type PatchLine } from '~/lib/files/patch'
 import { locateAnchor, type LineAnchor } from '~/utils/diffAnchor'
 import type { DiffComment, ThreadEntry } from '~/lib/review'
 
@@ -46,42 +47,47 @@ const stats = computed(() => patchStats(props.hunks))
 // A file written from nothing has no old side to show next to the new one.
 const createsFile = computed(() => props.hunks.every(h => h.oldLines === 0))
 
-const ADD = { bg: 'color-mix(in srgb, var(--color-ok) 12%, transparent)', sc: 'var(--color-ok)', tc: 'var(--color-strong)', s: '+' }
-const DEL = { bg: 'color-mix(in srgb, var(--color-bad) 12%, transparent)', sc: 'var(--color-bad)', tc: 'var(--color-strong)', s: '−' }
-const CTX = { bg: 'transparent', sc: 'var(--color-muted)', tc: 'var(--color-text)', s: ' ' }
+const PATCH_STYLE = {
+  '+': { background: 'color-mix(in srgb, var(--color-ok) 12%, transparent)', marker: 'var(--color-ok)', color: 'var(--color-strong)' },
+  '-': { background: 'color-mix(in srgb, var(--color-bad) 12%, transparent)', marker: 'var(--color-bad)', color: 'var(--color-strong)' },
+  ' ': { background: 'transparent', marker: 'var(--color-muted)', color: 'var(--color-text)' }
+}
 
-interface URow { kind: 'hunk', first: boolean }
-interface LRow { kind: 'line', h: number, a: string, b: string, t: string, bg: string, sc: string, tc: string, s: string }
+const unified = computed(() => resolvePatchRows(props.hunks))
+const split = computed(() => resolveSplitRows(unified.value))
+const lines = computed(() => unified.value.filter(row => row.kind === 'line'))
 
-// Line comments. A comment or draft is anchored to its line's side, number and text, not to a row: when the
-// diff changes under it (the agent edits the file again) it follows its text to the nearest matching line,
-// and a draft whose line is gone stays open above the diff instead of being lost.
-interface Anchor { side: 'new' | 'old', line: number, code: string, sign: DiffComment['sign'] }
+type Anchor = Pick<DiffComment, 'side' | 'line' | 'code' | 'sign'>
 const draft = ref<{ anchor: Anchor, text: string, id?: string } | null>(null)
-const rowKey = (r: LRow) => `${r.h}:${r.b ? `new:${r.b}` : `old:${r.a}`}`
-const anchorOf = (r: LRow): Anchor => {
-  const side = r.b ? 'new' : 'old'
-  return { side, line: Number(side === 'new' ? r.b : r.a), code: r.t, sign: r.s === '+' ? '+' : r.s === ' ' ? ' ' : '-' }
+
+function rowFor(anchor: LineAnchor) {
+  return lines.value[locateAnchor(lines.value, anchor)]
 }
-const lineRows = computed(() => unified.value.filter((r): r is LRow => r.kind === 'line'))
-const lineAnchors = computed(() => lineRows.value.map(anchorOf))
-// The row an anchor sits on now (see locateAnchor), as a row key.
-function rowFor(a: LineAnchor): string | null {
-  const i = locateAnchor(lineAnchors.value, a)
-  return i < 0 ? null : rowKey(lineRows.value[i]!)
-}
+
 const draftRow = computed(() => draft.value && rowFor(draft.value.anchor))
-const commentsAt = (r: LRow) => comments.value.filter(c => c.path === props.path && rowFor(c) === rowKey(r))
+const commentsByLine = computed(() => {
+  const byLine = new Map<PatchLine, DiffComment[]>()
+  for (const comment of comments.value) {
+    if (comment.path !== props.path) continue
+    const row = rowFor(comment)
+    if (!row) continue
+    const entries = byLine.get(row)
+    if (entries) entries.push(comment)
+    else byLine.set(row, [comment])
+  }
+  return byLine
+})
 
 const root = ref<HTMLElement | null>(null)
 
-function startComment(r: LRow, c?: DiffComment) {
+function startComment(row: PatchLine, c?: DiffComment) {
   // A second click on the same line closes an empty box.
-  if (!c && draftRow.value === rowKey(r) && !draft.value?.text.trim()) {
+  if (!c && draftRow.value === row && !draft.value?.text.trim()) {
     draft.value = null
     return
   }
-  draft.value = { anchor: c ? { side: c.side, line: c.line, code: c.code, sign: c.sign } : anchorOf(r), text: c?.text ?? '', id: c?.id }
+  const { side, line, code, sign } = c ?? row
+  draft.value = { anchor: { side, line, code, sign }, text: c?.text ?? '', id: c?.id }
   // autofocus does not fire on a field inserted later.
   nextTick(() => root.value?.querySelector<HTMLTextAreaElement>('textarea[data-draft]')?.focus())
 }
@@ -96,59 +102,12 @@ function saveComment() {
       ? comments.value.map(c => c.id === d.id ? { ...c, text } : c)
       : comments.value.filter(c => c.id !== d.id)
   } else if (text) {
-    const row = lineRows.value.find(r => rowKey(r) === draftRow.value)
-    const a = row ? anchorOf(row) : d.anchor
-    comments.value = [...comments.value, { id: `${props.path}:${a.side}:${a.line}:${Date.now()}`, path: props.path, line: a.line, side: a.side, hunk: row?.h ?? 0, sign: a.sign, code: a.code, text }]
+    const row = draftRow.value
+    const a = row ?? d.anchor
+    comments.value = [...comments.value, { id: `${props.path}:${a.side}:${a.line}:${Date.now()}`, path: props.path, line: a.line, side: a.side, hunk: row?.hunk ?? 0, sign: a.sign, code: a.code, text }]
   }
   draft.value = null
 }
-
-const unified = computed(() => {
-  const rows: (URow | LRow)[] = []
-  for (const [hi, h] of props.hunks.entries()) {
-    rows.push({ kind: 'hunk', first: hi === 0 })
-    let a = h.oldStart
-    let b = h.newStart
-    for (const l of h.lines) {
-      const t = l.slice(1)
-      if (l.startsWith('+')) rows.push({ kind: 'line', h: hi, a: '', b: String(b++), t, ...ADD })
-      else if (l.startsWith('-')) rows.push({ kind: 'line', h: hi, a: String(a++), b: '', t, ...DEL })
-      else rows.push({ kind: 'line', h: hi, a: String(a++), b: String(b++), t, ...CTX })
-    }
-  }
-  return rows
-})
-
-interface Side { n: string, t: string, bg: string, c: string }
-const EMPTY: Side = { n: '', t: '', bg: 'var(--color-hover)', c: 'var(--color-text)' }
-
-const split = computed(() => {
-  const rows: { l: Side, r: Side, sep?: boolean }[] = []
-  for (const [hi, h] of props.hunks.entries()) {
-    const start = rows.length
-    let a = h.oldStart
-    let b = h.newStart
-    let dels: Side[] = []
-    let adds: Side[] = []
-    const flush = () => {
-      for (let i = 0; i < Math.max(dels.length, adds.length); i++) rows.push({ l: dels[i] ?? EMPTY, r: adds[i] ?? EMPTY })
-      dels = []
-      adds = []
-    }
-    for (const line of h.lines) {
-      const t = line.slice(1)
-      if (line.startsWith('-')) dels.push({ n: String(a++), t, bg: 'color-mix(in srgb, var(--color-bad) 12%, transparent)', c: 'var(--color-strong)' })
-      else if (line.startsWith('+')) adds.push({ n: String(b++), t, bg: 'color-mix(in srgb, var(--color-ok) 12%, transparent)', c: 'var(--color-strong)' })
-      else {
-        flush()
-        rows.push({ l: { n: String(a++), t, bg: 'transparent', c: 'var(--color-text)' }, r: { n: String(b++), t, bg: 'transparent', c: 'var(--color-text)' } })
-      }
-    }
-    flush()
-    if (hi > 0 && rows[start]) rows[start]!.sep = true
-  }
-  return rows
-})
 </script>
 
 <template>
@@ -226,12 +185,12 @@ const split = computed(() => {
           <template v-else>
             <div
               class="group/line relative flex font-mono whitespace-pre"
-              :style="{ background: r.bg }"
+              :style="{ background: PATCH_STYLE[r.sign].background }"
             >
               <button
                 v-if="commentable"
                 type="button"
-                :aria-label="tt('Comment on line {0}', [r.b || r.a])"
+                :aria-label="tt('Comment on line {0}', [r.line])"
                 class="absolute top-1/2 left-0.5 hidden size-4 -translate-y-1/2 items-center justify-center bg-accent text-on-accent group-hover/line:flex"
                 @click="startComment(r)"
               >
@@ -240,17 +199,17 @@ const split = computed(() => {
                   :size="11"
                 />
               </button>
-              <span class="w-[38px] shrink-0 pr-1.5 text-right text-dimmed">{{ r.a }}</span>
-              <span class="w-[38px] shrink-0 pr-2.5 text-right text-dimmed">{{ r.b }}</span>
+              <span class="w-[38px] shrink-0 pr-1.5 text-right text-dimmed">{{ r.oldLine }}</span>
+              <span class="w-[38px] shrink-0 pr-2.5 text-right text-dimmed">{{ r.newLine }}</span>
               <span
                 class="w-3.5 shrink-0"
-                :style="{ color: r.sc }"
-              >{{ r.s }}</span>
-              <span :style="{ color: r.tc }">{{ r.t }}</span>
+                :style="{ color: PATCH_STYLE[r.sign].marker }"
+              >{{ r.sign === '-' ? '−' : r.sign }}</span>
+              <span :style="{ color: PATCH_STYLE[r.sign].color }">{{ r.code }}</span>
             </div>
             <template v-if="commentable">
               <div
-                v-for="c in commentsAt(r)"
+                v-for="c in commentsByLine.get(r)"
                 v-show="draft?.id !== c.id"
                 :key="c.id"
                 class="sticky left-0 flex w-[100cqw] flex-col gap-1.5 border-y border-l-2 border-default border-l-accent bg-raised px-3 py-1.5 whitespace-pre-wrap text-toned"
@@ -320,7 +279,7 @@ const split = computed(() => {
                 </div>
               </div>
               <DiffDraft
-                v-if="draft && draftRow === rowKey(r)"
+                v-if="draft && draftRow === r"
                 v-model="draft.text"
                 :editing="!!draft.id"
                 @save="saveComment"
@@ -346,19 +305,19 @@ const split = computed(() => {
         v-for="(r, i) in split"
         :key="i"
         class="grid grid-cols-2 font-mono whitespace-pre"
-        :class="r.sep && 'border-t border-line'"
+        :class="r.separator && 'border-t border-line'"
       >
         <div
-          class="flex overflow-hidden border-r border-default"
-          :style="{ background: r.l.bg }"
+          v-for="(cell, column) in r.cells"
+          :key="column"
+          class="flex overflow-hidden first:border-r first:border-default"
+          :style="cell ? { background: PATCH_STYLE[cell.sign].background } : { background: 'var(--color-hover)' }"
         >
-          <span class="w-9 shrink-0 pr-2.5 text-right text-dimmed">{{ r.l.n }}</span><span :style="{ color: r.l.c }">{{ r.l.t }}</span>
-        </div>
-        <div
-          class="flex overflow-hidden"
-          :style="{ background: r.r.bg }"
-        >
-          <span class="w-9 shrink-0 pr-2.5 text-right text-dimmed">{{ r.r.n }}</span><span :style="{ color: r.r.c }">{{ r.r.t }}</span>
+          <span class="w-9 shrink-0 pr-2.5 text-right text-dimmed">{{ column === 0 ? cell?.oldLine : cell?.newLine }}</span>
+          <span
+            v-if="cell"
+            :style="{ color: PATCH_STYLE[cell.sign].color }"
+          >{{ cell.code }}</span>
         </div>
       </div>
     </div>
