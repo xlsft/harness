@@ -13,3 +13,17 @@ export interface UiSelectOption {
   /** Additional search terms that stay out of the visible label. */
   keywords?: string
 }
+
+/** Shared tab presentation. The parent owns the value and any associated domain data. */
+export interface UiTab<Value extends string | number | undefined = string | number | undefined> {
+  value: Value
+  label: string
+  title?: string
+  count?: number
+  preview?: boolean
+  status?: {
+    text: string | number
+    title?: string
+    tone?: 'danger' | 'warning'
+  }
+}

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PanelControls } from '~~/modules/ui/types'
+import type { PanelControls, UiTab } from '~~/modules/ui/types'
 import { useFileActions } from '~/composables/files/useFileActions'
 import { useFileNavigation } from '~/composables/files/useFileNavigation'
 import { useFileWorkspace } from '~/composables/files/useFileWorkspace'
@@ -51,10 +51,12 @@ const remoteText = computed(() => {
   return `This session runs on ${device}. Its files can only be browsed on that machine.`
 })
 
-const workspaceTabs = computed(() => vs.value.tabs.map(item => ({
+type FileTab = UiTab<string> & { item: typeof vs.value.tabs[number] }
+const workspaceTabs = computed<FileTab[]>(() => vs.value.tabs.map(item => ({
   value: item.path,
   title: item.path,
   label: baseName(item.path),
+  preview: !item.pinned,
   item
 })))
 </script>
@@ -68,7 +70,6 @@ const workspaceTabs = computed(() => vs.value.tabs.map(item => ({
   >
     <template #tabs>
       <UiTabs
-        v-slot="{ tab: entry }"
         :model-value="vs.selected"
         :label="tt('Open files')"
         :tabs="workspaceTabs"
@@ -77,12 +78,7 @@ const workspaceTabs = computed(() => vs.value.tabs.map(item => ({
         @close="closeTab"
         @double-click="entry => entry.item.pinned = true"
         @context="(entry, event) => openTab(entry.value, event)"
-      >
-        <span
-          class="truncate"
-          :class="{ italic: !entry.item.pinned }"
-        >{{ entry.label }}</span>
-      </UiTabs>
+      />
     </template>
     <template #actions>
       <UiIconButton

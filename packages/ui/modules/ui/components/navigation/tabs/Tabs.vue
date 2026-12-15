@@ -1,4 +1,5 @@
-<script setup lang="ts" generic="T extends { value: string | number | undefined, label: string, title?: string, count?: number }">
+<script setup lang="ts" generic="T extends UiTab">
+import type { UiTab } from '../../../types'
 import { computed, nextTick, useTemplateRef, watch } from 'vue'
 
 const props = defineProps<{
@@ -107,11 +108,28 @@ watch([list, workspace], ([element, enabled], _, cleanup) => {
         @keydown="methods.navigate($event, index)"
       >
         <slot :tab="tab">
-          <span class="truncate">{{ tab.label }}</span>
+          <slot
+            name="leading"
+            :tab="tab"
+          />
+          <span
+            class="truncate"
+            :class="{ italic: tab.preview }"
+          >{{ tab.label }}</span>
           <span
             v-if="tab.count !== undefined"
             class="text-muted"
           >{{ tab.count }}</span>
+          <span
+            v-if="tab.status"
+            :title="tab.status.title"
+            class="shrink-0 text-[11px]"
+            :class="{
+              'text-muted': !tab.status.tone,
+              'text-warn': tab.status.tone === 'warning',
+              'text-bad': tab.status.tone === 'danger'
+            }"
+          >{{ tab.status.text }}</span>
         </slot>
       </button>
       <button

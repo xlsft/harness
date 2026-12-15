@@ -28,3 +28,16 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {}
 /** Close documents from the keyboard or the close action. */
 export const Workspace: Story = { args: { variant: 'workspace' } }
+
+/** Preview and status text stay distinct from long, truncated labels. */
+export const Status: Story = {
+  args: {
+    variant: 'workspace',
+    tabs: [
+      { value: 1, label: 'Preview of a document with a long title', preview: true },
+      { value: 2, label: 'Build', status: { text: 0 } },
+      { value: 3, label: 'Sync', status: { text: '●', tone: 'warning', title: 'Reconnecting' } },
+      { value: 4, label: 'Checks', status: { text: 3, tone: 'danger', title: '3 errors' } }
+    ]
+  }
+}

@@ -57,3 +57,29 @@ it('keeps the selected tab and its close action in view after a split resize', a
     vi.unstubAllGlobals()
   }
 })
+
+it('keeps leading content, preview labels and zero statuses inside the selectable tab', async () => {
+  const wrapper = mount(UiTabs, {
+    props: {
+      label: 'Documents',
+      variant: 'workspace',
+      tabs: [
+        { value: 0, label: 'Preview', preview: true },
+        { value: 1, label: 'Build', status: { text: 0 } },
+        { value: 2, label: 'Checks', status: { text: 3, tone: 'danger', title: '3 errors' } }
+      ]
+    },
+    slots: { leading: '<template #leading="{ tab }"><b>{{ tab.value }}</b></template>' },
+    global: { mocks: { tt: (key: string) => key }, stubs: { UiIcon: true } }
+  })
+  const [preview, build, checks] = wrapper.findAll('[role=tab]')
+  expect(preview!.get('.truncate.italic').text()).toBe('Preview')
+  expect(build!.get('b').text()).toBe('1')
+  expect(build!.get('.truncate').classes()).not.toContain('italic')
+  expect(build!.get('.text-muted').text()).toBe('0')
+  await checks!.get('[title="3 errors"].text-bad').trigger('click')
+  expect(wrapper.emitted('update:modelValue')).toEqual([[2]])
+  await preview!.get('.truncate').trigger('dblclick')
+  expect(wrapper.emitted('doubleClick')).toEqual([[{ value: 0, label: 'Preview', preview: true }]])
+  wrapper.unmount()
+})

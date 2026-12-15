@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useCopyText } from '~/composables/platform/useCopyText'
-import type { PanelControls } from '~~/modules/ui/types'
+import type { PanelControls, UiTab } from '~~/modules/ui/types'
 import { useTerminalTabs } from '~/composables/terminal/useTerminalTabs'
 import type { SessionState } from '~/lib/session/types'
 import type { CursorStyle } from '~/lib/terminal/screen'
@@ -34,11 +34,16 @@ const cursorLabels = computed<Record<CursorStyle, string>>(() => ({
 const cursorStyle = ref<CursorStyle>('block')
 const blink = ref(true)
 
-const workspaceTabs = computed<{ value: string, label: string, title: string, item: typeof state.value.tabs[number] }[]>(() => state.value.tabs.map(item => ({
+function resolveTabStatus(item: typeof state.value.tabs[number]): UiTab['status'] {
+  if (item.exitCode !== undefined) return { text: item.exitCode, tone: item.exitCode ? 'danger' : undefined }
+  if (item.state === 'reconnecting') return { text: '●', tone: 'warning' }
+}
+
+const workspaceTabs = computed<UiTab<string>[]>(() => state.value.tabs.map(item => ({
   value: item.info.id,
   title: item.info.cwd,
   label: item.info.title || item.info.cwd.split('/').pop() || 'shell',
-  item
+  status: resolveTabStatus(item)
 })))
 </script>
 
@@ -53,24 +58,18 @@ const workspaceTabs = computed<{ value: string, label: string, title: string, it
   >
     <template #tabs>
       <UiTabs
-        v-slot="{ tab: entry }"
         v-model="selected"
         :label="tt('Terminal tabs')"
         :tabs="workspaceTabs"
         variant="workspace"
         @close="closeTab"
       >
-        <UiIcon
-          name="term"
-          :size="13"
-        /><span class="truncate">{{ entry.label }}</span><span
-          v-if="entry.item.exitCode !== undefined"
-          class="text-[11px]"
-          :class="entry.item.exitCode ? 'text-bad' : 'text-muted'"
-        >{{ entry.item.exitCode }}</span><span
-          v-else-if="entry.item.state === 'reconnecting'"
-          class="text-[11px] text-warn"
-        >●</span>
+        <template #leading>
+          <UiIcon
+            name="term"
+            :size="13"
+          />
+        </template>
       </UiTabs>
     </template>
     <template #actions>

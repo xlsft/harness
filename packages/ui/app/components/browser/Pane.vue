@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PanelControls } from '~~/modules/ui/types'
+import type { PanelControls, UiTab } from '~~/modules/ui/types'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { usePanes } from '~/composables/panes/usePanes'
 import { useSessionBrowser } from '~/composables/browser/useSessionBrowser'
@@ -51,10 +51,14 @@ async function copyUrl() {
   if (tab.value?.url) await copyText(tab.value.url)
 }
 
-const workspaceTabs = computed(() => tabs.value.map(item => ({
+type BrowserTab = UiTab<string> & { item: typeof tabs.value[number] }
+const workspaceTabs = computed<BrowserTab[]>(() => tabs.value.map<BrowserTab>(item => ({
   value: item.id,
   title: item.url,
   label: item.title || item.url || tt('New tab'),
+  status: item.consoleErrors
+    ? { text: item.consoleErrors, tone: 'danger', title: `${item.consoleErrors} console errors` }
+    : undefined,
   item
 })))
 </script>
@@ -70,7 +74,6 @@ const workspaceTabs = computed(() => tabs.value.map(item => ({
   >
     <template #tabs>
       <UiTabs
-        v-slot="{ tab: entry }"
         :model-value="tab?.id"
         :label="tt('Browser tabs')"
         :tabs="workspaceTabs"
@@ -78,23 +81,19 @@ const workspaceTabs = computed(() => tabs.value.map(item => ({
         @update:model-value="navigation.switchTab($event)"
         @close="navigation.closeTab($event)"
       >
-        <UiIcon
-          v-if="entry.item.loading"
-          name="loading"
-          spin
-          :size="13"
-          class="text-accent"
-        />
-        <span
-          v-else
-          class="flex size-3.5 shrink-0 items-center justify-center bg-raised text-[9px] text-strong not-italic"
-        >{{ tabLetter(entry.item) }}</span>
-        <span class="truncate">{{ entry.label }}</span>
-        <span
-          v-if="entry.item.consoleErrors"
-          class="shrink-0 text-[10.5px] text-bad"
-          :title="`${entry.item.consoleErrors} console errors`"
-        >{{ entry.item.consoleErrors }}</span>
+        <template #leading="{ tab: entry }">
+          <UiIcon
+            v-if="entry.item.loading"
+            name="loading"
+            spin
+            :size="13"
+            class="text-accent"
+          />
+          <span
+            v-else
+            class="flex size-3.5 shrink-0 items-center justify-center bg-raised text-[9px] text-strong not-italic"
+          >{{ tabLetter(entry.item) }}</span>
+        </template>
       </UiTabs>
     </template>
     <template #actions>
