@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useFormSubmission } from '~/composables/forms/useFormSubmission'
-import type { ImageModelView, ImagePricingView, ImageProviderView, ImagesApi, ImageSettingsView } from '~/lib/images/types'
+import { useImageModelEditors } from '~/composables/settings/useImageModelEditors'
+import type { ImageModelView, ImagePricingView, ImageProviderView } from '~/lib/images/types'
 import { providerTile } from '~/lib/issues/types'
 import { PROVIDER_LOGOS } from '~/utils/providerLogos'
 import { imageApiLabel } from '~/lib/images/types'
@@ -13,18 +13,20 @@ const props = defineProps<{ serverOnly?: boolean }>()
 const preferences = usePreferencesStore()
 const store = useSessionStore()
 
-const view = ref<ImageSettingsView | null>(null)
+const {
+  view, loadModels, draft, provider: draftProvider, pricing, priceFields, editors,
+  submit, run, pending: busy, error
+} = useImageModelEditors()
 const mine = ref('')
 const localProviders = ref<LocalProvider[]>([])
 const localOff = ref(false)
 const deviceProvider = ref('')
 const deviceModel = ref('')
-const { submit, run, pending: busy, error } = useFormSubmission(add)
 // Provider id → logo key in providerLogos, from the preset each Models provider was connected from.
 const icons = ref<Record<string, string>>({})
 
 async function load() {
-  view.value = await imagesStore.settings()
+  await loadModels()
   void loadIcons()
   if (props.serverOnly || !imagesStore.connected) return
   mine.value = (await preferences.read()).imageModel
@@ -122,12 +124,6 @@ function rolesText(m: ImageModelView) {
   return m.roles.length ? tt('Only {0}', [m.roles.join(', ')]) : tt('Everyone')
 }
 
-async function patchModel(m: ImageModelView, patch: Parameters<ImagesApi['update']>[1]) {
-  await run(async () => {
-    const next = await imagesStore.update(m.id, patch)
-    if (view.value) view.value.models = view.value.models.map(x => x.id === m.id ? next : x)
-  })
-}
 async function remove(m: ImageModelView) {
   await run(async () => {
     await imagesStore.remove(m.id)
@@ -135,53 +131,11 @@ async function remove(m: ImageModelView) {
   })
 }
 
-const IMAGE_PRICE_FIELDS = [
-  { key: 'perImage', label: tt('Per image, USD') },
-  { key: 'input', label: tt('Input per 1M tokens') },
-  { key: 'output', label: tt('Output per 1M tokens') }
-] as const
-type ImagePriceDraft = { id: string } & Record<keyof ImagePricingView, string>
-const pricing = ref<ImagePriceDraft | null>(null)
-
-function editPrice(model: ImageModelView) {
-  const next = { id: model.id, perImage: '', input: '', output: '' }
-  for (const { key } of IMAGE_PRICE_FIELDS) next[key] = String(model.pricing?.[key] ?? 0)
-  pricing.value = next
-}
-
-async function savePrice(model: ImageModelView) {
-  if (!pricing.value) return
-  const next: ImagePricingView = { perImage: 0, input: 0, output: 0 }
-  for (const { key } of IMAGE_PRICE_FIELDS) next[key] = Number(pricing.value[key]) || 0
-  await patchModel(model, { pricing: next })
-  if (!error.value) pricing.value = null
-}
-
-// Adding a model, under the provider whose "Add model" was pressed.
-function createDraft(providerId = '') {
-  return { providerId, upstreamModel: '', name: '', perImage: '', roles: [] as string[] }
-}
-const draft = ref<ReturnType<typeof createDraft>>(createDraft())
-const draftProvider = computed(() => view.value?.providers.find(p => p.id === draft.value.providerId))
 const addFields = computed(() => [
   { key: 'upstreamModel', label: tt('Model id at the provider'), placeholder: resolveImageApi(draftProvider.value?.api).example },
   { key: 'name', label: tt('Name'), placeholder: tt('Shown in pickers (optional)') },
   { key: 'perImage', label: tt('Price per image, USD'), placeholder: tt('Approximate default when empty') }
 ] as const)
-
-async function add() {
-  const { providerId, upstreamModel, name, perImage, roles } = draft.value
-  const amount = Number(perImage)
-  await imagesStore.add({
-    providerId,
-    upstreamModel: upstreamModel.trim(),
-    name: name.trim() || undefined,
-    roles: draftProvider.value?.personal ? undefined : roles,
-    pricing: perImage.trim() && Number.isFinite(amount) ? { perImage: amount, input: 0, output: 0 } : undefined
-  })
-  draft.value = createDraft()
-  view.value = await imagesStore.settings()
-}
 </script>
 
 <template>
@@ -326,7 +280,7 @@ async function add() {
               v-if="g.provider && draft.providerId !== g.provider.id"
               size="sm"
               :disabled="busy"
-              @click="draft = createDraft(g.provider.id)"
+              @click="editors.start(g.provider.id)"
             >
               <UiIcon
                 name="plus"
@@ -341,21 +295,15 @@ async function add() {
             @submit.prevent="submit"
           >
             <div class="grid gap-2 sm:grid-cols-2">
-              <label
+              <UiField
                 v-for="field in addFields"
                 :key="field.key"
-                class="flex flex-col gap-1 text-[11.5px] text-muted"
-              >
-                {{ field.label }}
-                <UiInput
-                  v-model="draft[field.key]"
-                  size="regular"
-                  class="w-full bg-default"
-                  :placeholder="field.placeholder"
-                  :required="field.key === 'upstreamModel'"
-                  :inputmode="field.key === 'perImage' ? 'decimal' : undefined"
-                />
-              </label>
+                v-model="draft[field.key]"
+                :label="field.label"
+                :placeholder="field.placeholder"
+                :required="field.key === 'upstreamModel'"
+                :inputmode="field.key === 'perImage' ? 'decimal' : undefined"
+              />
             </div>
             <SettingsModelsImageRoles
               v-if="draftProvider && !draftProvider.personal"
@@ -366,7 +314,7 @@ async function add() {
             <div class="flex justify-end gap-2">
               <UiButton
                 size="md"
-                @click="draft.providerId = ''"
+                @click="editors.start()"
               >
                 {{ tt('Cancel') }}
               </UiButton>
@@ -403,32 +351,26 @@ async function add() {
                 v-if="pricing?.id === m.id"
                 class="mt-2 grid grid-cols-3 gap-2"
               >
-                <label
-                  v-for="field in IMAGE_PRICE_FIELDS"
+                <UiField
+                  v-for="field in priceFields"
                   :key="field.key"
-                  class="flex flex-col gap-1 text-[11px] text-muted"
-                >
-                  {{ field.label }}
-                  <UiInput
-                    v-model="pricing[field.key]"
-                    size="regular"
-                    class="w-full bg-default"
-                    inputmode="decimal"
-                  />
-                </label>
+                  v-model="pricing[field.key]"
+                  :label="field.label"
+                  inputmode="decimal"
+                />
                 <div class="col-span-3 flex gap-2">
                   <UiButton
                     size="sm"
                     variant="primary"
                     :disabled="busy"
-                    @click="savePrice(m)"
+                    @click="editors.savePrice"
                   >
                     {{ tt('Save price') }}
                   </UiButton>
                   <UiButton
                     size="sm"
                     tone="muted"
-                    @click="pricing = null"
+                    @click="pricing = undefined"
                   >
                     {{ tt('Cancel') }}
                   </UiButton>
@@ -442,7 +384,7 @@ async function add() {
                 :aria-label="tt('Who may use it')"
                 :model-value="m.roles"
                 :disabled="busy"
-                @update:model-value="patchModel(m, { roles: $event })"
+                @update:model-value="editors.patch(m.id, { roles: $event })"
               />
             </div>
             <div
@@ -453,7 +395,7 @@ async function add() {
                 size="sm"
                 tone="muted"
                 :disabled="busy"
-                @click="editPrice(m)"
+                @click="editors.editPrice(m)"
               >
                 {{ tt('Price') }}
               </UiButton>
@@ -461,7 +403,7 @@ async function add() {
                 :model-value="m.enabled"
                 :label="tt('Enabled')"
                 :disabled="busy"
-                @update:model-value="patchModel(m, { enabled: $event })"
+                @update:model-value="editors.patch(m.id, { enabled: $event })"
               />
               <UiIconButton
                 icon="x"
