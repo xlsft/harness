@@ -14,7 +14,7 @@ const { closePane } = usePanes()
 const {
   remote, connected, availability, installing, state, link, error,
   address, editing, tabs, tab, blank, takenOver, realChrome, recording, chromeAvailable,
-  view, navigation, switchChrome, toggleRecording, start, install, go, clearData, stopBrowser
+  view, navigation, stopPhase, switchChrome, toggleRecording, start, install, go, clearData, stopBrowser
 } = useSessionBrowser(() => props.session)
 const { canvas, stage, frame, drawn, preset, pickViewport, mouse, onMove, onWheel, onKey, onPaste } = view
 const viewportBar = ref<boolean>(false)
@@ -113,6 +113,7 @@ const workspaceTabs = computed(() => tabs.value.map(item => ({
         <div class="my-1 h-px bg-line-strong" />
         <UiMenuItem
           danger
+          :disabled="stopPhase === 'pending'"
           @click="stop"
         >
           {{ tt('Stop browser') }}
@@ -272,7 +273,7 @@ const workspaceTabs = computed(() => tabs.value.map(item => ({
       class="m-0 flex shrink-0 items-center gap-2 border-b border-line px-3 py-1.5 text-[12px] text-bad"
     >
       <span class="min-w-0 flex-1 truncate">{{ error }}</span>
-      <UiButton @click="start">
+      <UiButton @click="stopPhase === 'failed' ? stop() : start()">
         {{ tt('Try again') }}
       </UiButton>
     </p>

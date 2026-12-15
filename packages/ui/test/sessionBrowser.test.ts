@@ -41,6 +41,23 @@ afterEach(() => {
 })
 
 describe('session browser', () => {
+  it('keeps a failed stop visible and allows one retry without reopening', async () => {
+    const open = vi.spyOn(browser, 'open')
+    const close = vi.spyOn(browser, 'close').mockRejectedValueOnce(new Error('Busy'))
+    const { wrapper, pane } = openPane()
+    await flushPromises()
+    const stopped = pane.stopBrowser()
+    expect(await pane.stopBrowser()).toBe(false)
+    expect(await stopped).toBe(false)
+    expect(pane.stopPhase.value).toBe('failed')
+    expect(pane.error.value).toBe('Busy')
+    expect(await pane.stopBrowser()).toBe(true)
+    expect(close).toHaveBeenCalledTimes(2)
+    expect(open).toHaveBeenCalledOnce()
+    expect(pane.error.value).toBe('')
+    wrapper.unmount()
+  })
+
   it('opens a browser, forwards navigation and releases the connection when unmounted', async () => {
     const open = vi.spyOn(browser, 'open')
     const { wrapper, pane } = openPane()

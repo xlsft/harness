@@ -21,6 +21,7 @@ export function useSessionBrowser(session: () => SessionState) {
   const state = ref<BrowserStateVM | null>(null)
   const link = ref<BrowserConnectionState>('idle')
   const error = ref('')
+  const stopPhase = ref<'pending' | 'failed'>()
   const address = ref('')
   const editing = ref(false)
   let request = 0
@@ -130,6 +131,7 @@ export function useSessionBrowser(session: () => SessionState) {
   }
 
   function reset() {
+    stopPhase.value = undefined
     invalidateRequests()
     availability.value = null
     chromeAvailable.value = false
@@ -193,10 +195,14 @@ export function useSessionBrowser(session: () => SessionState) {
   }
 
   async function stopBrowser() {
+    if (stopPhase.value === 'pending') return false
     reset()
+    stopPhase.value = 'pending'
     const id = request
-    await run(sessionId => browser.close(sessionId))
-    return id === request
+    const closed = await run(sessionId => browser.close(sessionId))
+    if (id !== request) return false
+    stopPhase.value = closed ? undefined : 'failed'
+    return closed
   }
 
   const navigation = {
@@ -212,6 +218,6 @@ export function useSessionBrowser(session: () => SessionState) {
   return {
     remote, connected: computed(() => !!connection.version), availability, installing, state, link, error,
     address, editing, tabs, tab, blank, takenOver, realChrome, recording, chromeAvailable,
-    view: surface.view, navigation, switchChrome, toggleRecording, start, install, go, clearData, stopBrowser
+    view: surface.view, navigation, stopPhase, switchChrome, toggleRecording, start, install, go, clearData, stopBrowser
   }
 }
