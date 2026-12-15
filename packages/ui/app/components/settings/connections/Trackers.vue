@@ -5,7 +5,7 @@
 import { openExternal } from '~~/modules/platform/desktop'
 import { PROVIDER_LOGOS } from '~/utils/providerLogos'
 import { errorText } from '~/lib/error'
-import { AUTH_LABELS, TrackerAuthMethod, TrackerConnectionScope, providerTile, type SignInForm, type SignInSpec, type TrackerCapabilities, type TrackerConnection, VCS_OPTION_KEYS } from '~/lib/issues/types'
+import { AUTH_LABELS, TrackerAuthMethod, TrackerConnectionScope, providerTile, type TrackerCapabilities, type TrackerConnection } from '~/lib/issues/types'
 
 const trackersStore = useTrackersStore()
 const usersStore = useUsersStore()
@@ -16,10 +16,7 @@ const error = ref('')
 const notes = ref<Record<string, string>>({})
 const confirming = ref('')
 
-const blankSignIn = (): SignInForm => ({ id: '', baseUrl: '', auth: TrackerAuthMethod.TOKEN, login: '', secret: '', oauthClientId: '', oauthClientSecret: '', options: {} })
-// Company forms choose the code host connection a "vcs" sign-in goes through; on a device gh or glab signs in.
-const vcsChoices = useVcsChoices()
-const form = reactive({ open: false, scope: TrackerConnectionScope.DEVICE, provider: '', name: '', enabled: true, allowPrivateNetwork: false, signIn: blankSignIn() })
+const editor = ref<{ scope: TrackerConnectionScope, provider: string, connection?: TrackerConnection }>()
 
 async function refresh() {
   if (!trackersStore.connected) return
@@ -38,21 +35,10 @@ watch(() => trackersStore.connection, refresh)
 
 const device = computed(() => connections.value.filter(c => c.scope === TrackerConnectionScope.DEVICE))
 const company = computed(() => connections.value.filter(c => c.scope === TrackerConnectionScope.ADMIN))
-const capability = computed(() => providers.value.find(p => p.provider === form.provider))
-const spec = computed((): SignInSpec => {
-  const c = capability.value
-  return { authMethods: c?.authMethods ?? [], optionFields: c?.optionFields ?? [], authHints: c?.authHints ?? [], baseUrlPlaceholder: c?.baseUrlPlaceholder ?? '', defaultBaseUrl: c?.defaultBaseUrl ?? '' }
-})
 const capabilityOf = (provider: string) => providers.value.find(p => p.provider === provider)
 const monogram = (provider: string) => {
   const c = capabilityOf(provider)
   return providerTile(c?.logo ?? '', c?.displayName ?? provider, PROVIDER_LOGOS)
-}
-
-function add(scope: TrackerConnectionScope, provider: string) {
-  const first = capabilityOf(provider)?.authMethods[0] ?? TrackerAuthMethod.TOKEN
-  Object.assign(form, { open: true, scope, provider, name: '', enabled: true, allowPrivateNetwork: false, signIn: { ...blankSignIn(), auth: first } })
-  draftNote.value = ''
 }
 
 // One row per tracker the server supports, plus any a connection uses that it no longer lists; the connections of each
@@ -70,53 +56,6 @@ function about(k: { capabilities?: TrackerCapabilities }) {
   if (!p) return tt('No longer offered by this server')
   const ways = p.authMethods.map(m => AUTH_LABELS[m]).filter(Boolean).join(', ')
   return tt('Issues for boards; sign-in: {0}.', [ways])
-}
-
-function edit(c: TrackerConnection) {
-  Object.assign(form, {
-    open: true, scope: c.scope, provider: c.provider, name: c.name, enabled: c.enabled, allowPrivateNetwork: c.allowPrivateNetwork,
-    signIn: { ...blankSignIn(), id: c.id, baseUrl: c.baseUrl, auth: c.auth, login: c.login, oauthClientId: c.oauthClientId, options: { ...c.options } }
-  })
-  draftNote.value = ''
-}
-
-function input() {
-  const s = form.signIn
-  return {
-    id: s.id,
-    provider: form.provider,
-    name: form.name.trim(),
-    baseUrl: s.baseUrl.trim(),
-    auth: s.auth,
-    login: s.login.trim(),
-    oauthClientId: s.oauthClientId.trim(),
-    secret: s.secret || undefined,
-    oauthClientSecret: s.oauthClientSecret || undefined,
-    enabled: form.enabled,
-    allowPrivateNetwork: form.allowPrivateNetwork,
-    options: { ...s.options }
-  }
-}
-
-async function save() {
-  try {
-    await trackersStore.saveConnection(form.scope, input())
-    form.open = false
-    await refresh()
-  } catch (e) {
-    error.value = errorText(e)
-  }
-}
-
-const draftNote = ref('')
-async function testDraft() {
-  draftNote.value = tt('Testing…')
-  try {
-    const r = form.signIn.id && !form.signIn.secret ? await trackersStore.testConnection(form.scope, { id: form.signIn.id }) : await trackersStore.testConnection(form.scope, { draft: input() })
-    draftNote.value = r.ok ? tt('Signed in as {0}', [r.displayName || r.login]) : r.error
-  } catch (e) {
-    draftNote.value = errorText(e)
-  }
 }
 
 async function test(c: TrackerConnection) {
@@ -227,8 +166,8 @@ const status = (c: TrackerConnection) => !c.enabled ? tt('Disabled') : c.lastErr
               :docs-url="k.capabilities?.docsUrl"
               :connected="group.list.some(c => c.provider === k.provider)"
               :admin-only="group.scope !== TrackerConnectionScope.DEVICE && !isAdmin"
-              :can-connect="!!k.capabilities && !(form.open && form.scope === group.scope && form.provider === k.provider && !form.signIn.id)"
-              @connect="add(group.scope, k.provider)"
+              :can-connect="!!k.capabilities && !(editor?.scope === group.scope && editor.provider === k.provider && !editor.connection)"
+              @connect="editor = { scope: group.scope, provider: k.provider }"
             />
             <div
               v-for="c in group.list.filter(x => x.provider === k.provider)"
@@ -269,7 +208,7 @@ const status = (c: TrackerConnection) => !c.enabled ? tt('Disabled') : c.lastErr
                 </UiButton>
                 <UiButton
                   size="sm"
-                  @click="edit(c)"
+                  @click="editor = { scope: c.scope, provider: c.provider, connection: c }"
                 >
                   {{ tt('Change') }}
                 </UiButton>
@@ -289,59 +228,15 @@ const status = (c: TrackerConnection) => !c.enabled ? tt('Disabled') : c.lastErr
                 </UiButton>
               </template>
             </div>
-            <form
-              v-if="form.open && form.scope === group.scope && form.provider === k.provider"
-              :aria-label="form.signIn.id ? tt('Change {0}', [form.name]) : tt('Connect a tracker')"
-              class="flex flex-col gap-2 border-t border-default px-3 py-3 pl-[52px]"
-              @submit.prevent="save"
-            >
-              <UiInput
-                v-model="form.name"
-                :placeholder="tt('Name')"
-                :aria-label="tt('Name')"
-                class="w-[220px]"
-              />
-              <SettingsConnectionsSignIn
-                v-model="form.signIn"
-                :spec="spec"
-                :choices-for="form.scope === TrackerConnectionScope.ADMIN ? vcsChoices : {}"
-                :hide-options="form.scope === TrackerConnectionScope.DEVICE ? VCS_OPTION_KEYS : []"
-              />
-              <label
-                v-if="form.scope === TrackerConnectionScope.ADMIN"
-                class="flex items-center gap-1.5 text-[12.5px] text-toned"
-              >
-                <UiToggle
-                  v-model="form.allowPrivateNetwork"
-                  :label="tt('Allow a private network address')"
-                />
-                {{ tt('Allow a private network address') }}
-              </label>
-              <div class="flex items-center gap-2">
-                <UiButton
-                  size="sm"
-                  variant="primary"
-                  type="submit"
-                >
-                  {{ tt('Save') }}
-                </UiButton>
-                <UiButton
-                  size="sm"
-                  :disabled="form.signIn.auth === TrackerAuthMethod.OAUTH"
-                  @click="testDraft"
-                >
-                  {{ tt('Test') }}
-                </UiButton>
-                <UiButton
-                  size="sm"
-                  variant="ghost"
-                  @click="form.open = false"
-                >
-                  {{ tt('Cancel') }}
-                </UiButton>
-                <span class="text-[12px] text-muted">{{ draftNote }}</span>
-              </div>
-            </form>
+            <SettingsConnectionsForm
+              v-if="editor?.scope === group.scope && editor.provider === k.provider"
+              :key="editor.connection?.id"
+              v-bind="editor"
+              variant="tracker"
+              :capability="k.capabilities"
+              :refresh="refresh"
+              @close="editor = undefined"
+            />
           </div>
         </div>
       </section>

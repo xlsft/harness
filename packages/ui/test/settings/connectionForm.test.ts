@@ -1,0 +1,114 @@
+// @vitest-environment happy-dom
+import { create } from '@bufbuild/protobuf'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { afterEach, expect, it, vi } from 'vitest'
+import SettingsConnectionsForm from '~/components/settings/connections/Form.vue'
+import Knowledge from '~/components/settings/connections/Knowledge.vue'
+import SettingsConnectionsSignIn from '~/components/settings/connections/SignIn.vue'
+import Trackers from '~/components/settings/connections/Trackers.vue'
+import SettingsProviderPreset from '~/components/settings/provider/Preset.vue'
+import { KnowledgeCapabilitiesSchema } from '~/gen/harness/library/v1/knowledge_connections_pb'
+import { TrackerCapabilitiesSchema, TrackerConnectionSchema } from '~/gen/harness/library/v1/tracker_connections_pb'
+import { TrackerAuthMethod, TrackerConnectionScope } from '~/lib/issues/types'
+import { tt } from '~~/modules/locales/runtime'
+import UiButton from '~~/modules/ui/components/element/button/Button.vue'
+import UiInput from '~~/modules/ui/components/form/input/Input.vue'
+
+enableAutoUnmount(afterEach)
+afterEach(() => vi.unstubAllGlobals())
+
+const scope = TrackerConnectionScope.DEVICE
+const provider = create(TrackerCapabilitiesSchema, { provider: 'tracker', displayName: 'Tracker', authMethods: [TrackerAuthMethod.TOKEN] })
+const tracker = create(TrackerConnectionSchema, {
+  id: 'device', name: 'My tracker', provider: provider.provider, scope, enabled: true, auth: TrackerAuthMethod.TOKEN, baseUrl: 'https://example.org'
+})
+
+function setup(actions: object) {
+  const store = {
+    connected: true,
+    listConnections: vi.fn(async () => ({
+      connections: [tracker, { ...tracker, scope: TrackerConnectionScope.ADMIN, id: 'company' }], providers: [provider]
+    })),
+    listKnowledgeConnections: vi.fn(async () => ({
+      connections: [], companyProviders: [],
+      deviceProviders: [create(KnowledgeCapabilitiesSchema, {
+        provider: 'docs', displayName: 'Wiki', authMethods: [TrackerAuthMethod.TOKEN], borrowFrom: ['tracker'], queryLanguage: 'CQL'
+      })]
+    })),
+    ...actions
+  }
+  for (const [name, value] of Object.entries({
+    tt, ref, computed, watch, onBeforeUnmount, onMounted,
+    useTrackersStore: () => store,
+    useUsersStore: () => ({ isAdmin: async () => false }),
+    useVcsChoices: () => computed(() => ({}))
+  })) vi.stubGlobal(name, value)
+  return {
+    mocks: { tt },
+    components: { SettingsConnectionsForm, SettingsConnectionsSignIn, SettingsProviderPreset, UiButton, UiInput },
+    stubs: {
+      SettingsMonogram: true, SettingsLink: true, UiIcon: true, UiToggle: true,
+      UiNotice: { template: '<div role="alert"><slot /></div>' },
+      UiSelect: {
+        props: ['modelValue', 'options'],
+        emits: ['update:modelValue'],
+        template: `<select :value="modelValue" @change="$emit('update:modelValue', $event.target.value)">
+          <option v-for="item in options" :key="item.value" :value="item.value">{{ item.label }}</option>
+        </select>`
+      }
+    }
+  }
+}
+
+it('isolates tracker drafts, keeps stored secrets and permits a retry after one pending save', async () => {
+  const request = Promise.withResolvers<never>()
+  const saveConnection = vi.fn().mockReturnValueOnce(request.promise).mockResolvedValueOnce(tracker)
+  const testConnection = vi.fn().mockResolvedValue({ ok: true, login: 'alice' })
+  const wrapper = mount(Trackers, { global: setup({ saveConnection, testConnection }) })
+  await flushPromises()
+  await wrapper.findAll('button').find(button => button.text() === 'Change')!.trigger('click')
+  const form = wrapper.get('form')
+  await form.get('input[aria-label=Name]').setValue(' Renamed ')
+  expect(tracker.name).toBe('My tracker')
+  await form.findAll('button').find(button => button.text() === 'Test')!.trigger('click')
+  await flushPromises()
+  expect(testConnection).toHaveBeenCalledWith(scope, { id: 'device' })
+  expect(form.get('[role=status]').text()).toContain('alice')
+  await form.trigger('submit')
+  await form.trigger('submit')
+  expect(saveConnection).toHaveBeenCalledExactlyOnceWith(scope, expect.objectContaining({
+    name: 'Renamed', id: 'device', secret: undefined, oauthClientSecret: undefined
+  }))
+  expect(saveConnection.mock.calls[0]![1]).not.toHaveProperty('borrowConnectionId')
+  request.reject(new Error('[unavailable] Offline'))
+  await flushPromises()
+  expect(form.get('[role=alert]').text()).toBe('Offline')
+  await form.trigger('submit')
+  await flushPromises()
+  expect(saveConnection).toHaveBeenCalledTimes(2)
+  expect(wrapper.find('form').exists()).toBe(false)
+})
+
+it('offers only same-scope lenders and excludes personal credentials when borrowing', async () => {
+  const saveKnowledgeConnection = vi.fn().mockResolvedValue({})
+  const wrapper = mount(Knowledge, { global: setup({ saveKnowledgeConnection }) })
+  await flushPromises()
+  await wrapper.findAll('button').find(button => button.text() === 'Connect')!.trigger('click')
+  const form = wrapper.get('form')
+  const choices = form.get('select[aria-label=Sign-in]')
+  expect(choices.findAll('option').map(option => option.attributes('value'))).toEqual(['device', ''])
+  expect(form.find('[type=password]').exists()).toBe(false)
+  await choices.setValue('')
+  await form.get('[type=password]').setValue('private')
+  await choices.setValue('device')
+  await form.get('input[aria-label=Address]').setValue(' https://wiki.example.org ')
+  await form.get('input[aria-label="Which documents"]').setValue(' space = ENG ')
+  await form.trigger('submit')
+  await flushPromises()
+  expect(saveKnowledgeConnection).toHaveBeenCalledExactlyOnceWith(scope, expect.objectContaining({
+    provider: 'docs', borrowConnectionId: 'device', auth: TrackerAuthMethod.UNSPECIFIED,
+    secret: undefined, oauthClientSecret: undefined, baseUrl: 'https://wiki.example.org', query: 'space = ENG'
+  }))
+  expect(wrapper.find('form').exists()).toBe(false)
+})
