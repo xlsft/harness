@@ -2,6 +2,9 @@
 // ⌘J terminal · ⌘⇧B browser · ⌘⇧E files · ⌘; side chat · ⌘B sidebar · ⌘N new session · ⌘, settings ·
 // Esc interrupts the running turn (when no card or menu takes it) · ⇧Tab cycles the permission mode · Ctrl+O verbose transcript.
 
+import { onBeforeUnmount, onMounted } from 'vue'
+
+/** Bind workspace shortcuts for the lifetime of the current page. */
 export function useShortcuts() {
   const store = useSessionStore()
   const route = useRoute()
@@ -26,23 +29,24 @@ export function useShortcuts() {
     },
     'ctrl_o': () => {
       verbose.value = !verbose.value
-    },
-    'shift_tab': {
-      usingInput: true,
-      handler: () => {
-        const s = store.current
-        if (!s) return
-        store.cycleMode(s.meta.id)
-      }
-    },
-    'escape': {
-      usingInput: true,
-      handler: () => {
-        // Esc closes the settings modal instead (SettingsModal).
-        if (settings.isOpen.value) return
-        const s = store.current
-        if (s && s.meta.status === 'working') store.interrupt(s.meta.id)
-      }
     }
   })
+
+  // defineShortcuts prevents default before invoking a handler, which also cancels
+  // nested menus' Escape handling and the browser's backward focus traversal.
+  function onSessionKey(event: KeyboardEvent) {
+    if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return
+    const cycle = event.key === 'Tab' && event.shiftKey
+    const interrupt = event.key === 'Escape' && !event.shiftKey
+    if (!cycle && !interrupt) return
+    if (settings.isOpen.value || document.querySelector('[aria-modal="true"], [data-reka-popper-content-wrapper]')) return
+    const session = store.current
+    if (!session || (interrupt && session.meta.status !== 'working')) return
+    event.preventDefault()
+    if (cycle) store.cycleMode(session.meta.id)
+    else store.interrupt(session.meta.id)
+  }
+
+  onMounted(() => window.addEventListener('keydown', onSessionKey))
+  onBeforeUnmount(() => window.removeEventListener('keydown', onSessionKey))
 }
