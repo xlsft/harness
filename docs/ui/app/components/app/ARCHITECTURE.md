@@ -26,7 +26,9 @@ Run `pnpm exec vitest run test/sidebarSections.test.ts test/sessionTree.test.ts 
 
 ## External destinations
 
-[AppExternalLink](../../../../../packages/ui/app/components/app/ExternalLink.vue) is shared by settings, [SSH sign-in](../../../../../packages/ui/app/components/ssh/ConnectModal.vue) and [extension facts](../../../../../packages/ui/app/components/extensions/Facts.vue). On the web the browser handles the anchor, including modifier keys. On desktop the [platform opener](../../../../../packages/ui/modules/platform/desktop.ts) handles the click in the system browser. [Session links](../../../../../packages/ui/app/composables/session/useSessionLinks.ts) have a separate choice of embedded or external browsing. Check both paths in [the link tests](../../../../../packages/ui/test/appExternalLink.test.ts).
+[AppExternalLink](../../../../../packages/ui/modules/platform/components/AppExternalLink.vue) is shared by settings, [SSH sign-in](../../../../../packages/ui/app/components/ssh/ConnectModal.vue) and [extension facts](../../../../../packages/ui/app/components/extensions/Facts.vue). On the web the browser handles the anchor, including modifier keys. On desktop the [platform opener](../../../../../packages/ui/modules/platform/desktop.ts) handles the click in the system browser. [Session links](../../../../../packages/ui/app/composables/session/useSessionLinks.ts) have a separate choice of embedded or external browsing. Check both paths in [the link tests](../../../../../packages/ui/test/appExternalLink.test.ts).
+
+Use the default anchor for browser navigation. Use `as="button"` for commands that already open a destination through the host. The button retains the calling view's slot, classes and accessible name. It has no form submission behavior. Both hosts route the command to the platform opener. The [browser path](../../../../../packages/ui/test/platformLinks.test.ts) accepts absolute HTTP and HTTPS URLs and isolates the new tab. Desktop also supports native settings destinations.
 
 ## Global search
 

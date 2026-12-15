@@ -2,7 +2,7 @@
 import { mount } from '@vue/test-utils'
 import { computed } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
-import AppExternalLink from '~/components/app/ExternalLink.vue'
+import AppExternalLink from '~~/modules/platform/components/AppExternalLink.vue'
 import UiMonogram from '~~/modules/ui/components/brand/monogram/Monogram.vue'
 import Preset from '~/components/settings/provider/Preset.vue'
 import { tt } from '~~/modules/locales/runtime'

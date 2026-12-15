@@ -3,6 +3,7 @@
 
 @source "../../../app";
 @source "../../../modules/ui";
+@source "../../../modules/platform/components";
 
 /* Terminal fonts with Nerd Fonts glyphs, bundled so the terminal works offline (public/fonts/LICENSE.md). */
 @font-face {

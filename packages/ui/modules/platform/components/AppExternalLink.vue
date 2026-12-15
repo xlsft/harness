@@ -2,7 +2,7 @@
 // Native anchors preserve browser modifiers. Desktop links always leave the webview.
 import { isDesktop, openExternal } from '~~/modules/platform/desktop'
 
-const props = defineProps<{ href: string }>()
+const props = defineProps<{ href: string, as?: 'a' | 'button' }>()
 
 function open(e: MouseEvent) {
   if (!isDesktop()) return
@@ -12,7 +12,15 @@ function open(e: MouseEvent) {
 </script>
 
 <template>
+  <button
+    v-if="as === 'button'"
+    type="button"
+    @click="openExternal(href)"
+  >
+    <slot />
+  </button>
   <a
+    v-else
     :href="href"
     target="_blank"
     rel="noopener noreferrer"

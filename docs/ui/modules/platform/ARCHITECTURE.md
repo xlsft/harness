@@ -29,3 +29,7 @@ Run `pnpm exec vitest run test/webConsole.test.ts test/sidecarMonitor.test.ts te
 ## Operation identity
 
 [Identity](../../../../packages/ui/modules/platform/identity.ts) provides IDs for message delivery, inline commands, notification presence and frame instances. Shell and outbox actions receive the allocator from the session store. Independent frame owners import it directly. Hosts without randomUUID use a timestamp and a per-page counter. This fallback distinguishes operations within one page and cannot serve as an authentication credential. See [identity tests](../../../../packages/ui/test/platformIdentity.test.ts).
+
+## External navigation
+
+[AppExternalLink](../../../../packages/ui/modules/platform/components/AppExternalLink.vue) is registered by [Nuxt](../../../../packages/ui/nuxt.config.ts) at the host boundary. Its default anchor delegates browser modifiers to the browser. Desktop activation opens the system browser. Button mode delegates to the platform on both hosts and lets the caller supply its contents and presentation. [Component tests](../../../../packages/ui/test/appExternalLink.test.ts) check both modes. [Browser tests](../../../../packages/ui/test/platformLinks.test.ts) cover destination validation and tab isolation.

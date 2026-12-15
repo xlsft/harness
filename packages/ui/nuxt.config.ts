@@ -35,6 +35,7 @@ export default defineNuxtConfig({
 
   // MDC requires global Prose components. Application components derive names from their paths.
   components: [
+    { path: '~~/modules/platform/components' },
     { path: '~/components/prose', global: true, priority: 10 },
     { path: '~/components', ignore: ['prose/**'] }
   ],

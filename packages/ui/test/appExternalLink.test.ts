@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
-import AppExternalLink from '~/components/app/ExternalLink.vue'
+import AppExternalLink from '~~/modules/platform/components/AppExternalLink.vue'
 
 const platform = vi.hoisted(() => ({ isDesktop: vi.fn(), openExternal: vi.fn() }))
 vi.mock('~~/modules/platform/desktop', () => platform)
@@ -31,5 +31,21 @@ it.each([{}, { ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey:
   platform.isDesktop.mockReturnValue(true)
   click()
   expect(handled).toHaveBeenLastCalledWith(true)
+  expect(platform.openExternal).toHaveBeenCalledExactlyOnceWith(href)
+})
+
+it.each([true, false])('routes button activation through the platform opener on desktop=%s', async (desktop) => {
+  platform.isDesktop.mockReturnValue(desktop)
+  const wrapper = mount(AppExternalLink, {
+    props: { href, as: 'button' },
+    attrs: { class: 'tracker', title: 'Open tracker' },
+    slots: { default: 'Issue 42' },
+    global: { stubs: { UiIcon: true } }
+  })
+  const button = wrapper.get('button')
+  expect(button.attributes()).toMatchObject({ type: 'button', class: 'tracker', title: 'Open tracker' })
+  expect(button.text()).toBe('Issue 42')
+  expect(wrapper.find('a').exists()).toBe(false)
+  await button.trigger('click')
   expect(platform.openExternal).toHaveBeenCalledExactlyOnceWith(href)
 })
