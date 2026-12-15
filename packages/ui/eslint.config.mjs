@@ -14,6 +14,17 @@ export default withNuxt(
     }
   },
   {
+    files: ['app/**/*.{vue,ts}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          group: ['**/modules/ui/components/**'],
+          message: 'Render Ui components by their Nuxt names and import shared types from ~~/modules/ui/types.'
+        }]
+      }]
+    }
+  },
+  {
     files: ['modules/ui/**/*.{vue,ts}'],
     rules: {
       'no-restricted-imports': ['error', { patterns: ['~/*', '~~/app/**', '~~/modules/rpc/**', '~~/modules/platform/**', 'pinia'] }],
