@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BackgroundReason, SendUserMessageRequest_Delivery, type SessionEvent } from '~/gen/harness/agent/v1/agent_pb'
-import { backgroundReasonName, backgroundReasonPb, createSessionState, reduceAll } from '~/lib/session/reducer'
+import { backgroundReasonName, backgroundReasonPb } from '~/lib/session/backgroundReason'
+import { createSessionState, reduceAll } from '~/lib/session/reducer'
 import type { ToolItem, UserItem } from '~/lib/session/types'
 import { EventBuilder } from '~~/modules/rpc/runtime/events'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'

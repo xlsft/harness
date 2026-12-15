@@ -29,7 +29,7 @@ import {
 } from '~/gen/harness/agent/v1/agent_pb'
 import { Effort } from '~/gen/harness/llm/v1/content_pb'
 import { contextUsageFromProto } from '~/lib/session/context'
-import { backgroundReasonPb } from '~/lib/session/reducer'
+import { backgroundReasonPb } from '~/lib/session/backgroundReason'
 import { ConnectProvidersApi } from '~/lib/providers/connect'
 import { ConnectImagesApi } from '~/lib/images/connect'
 import { ConnectUsersApi } from '~/lib/users/connect'

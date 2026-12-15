@@ -15,6 +15,7 @@ import { SessionProposal_State } from '~/gen/harness/agent/v1/session_links_pb'
 import { EditorReview_State } from '~/gen/harness/agent/v1/ide_pb'
 import { HookRun_Status } from '~/gen/harness/agent/v1/hooks_pb'
 import { WorktreeSetup_State, WorktreeSetupStep_Status, type WorktreeSetup } from '~/gen/harness/agent/v1/worktree_setup_pb'
+import { backgroundReasonName } from './backgroundReason'
 import { permissionModeName } from './permissionMode'
 import { sessionNoteOf } from './links'
 import { hasPendingInput, isBusyStatus } from './turnState'
@@ -26,7 +27,6 @@ import { SubagentState, SubagentStepStatus, type SubagentInfo } from '~/gen/harn
 import { WorkflowState, type WorkflowInfo } from '~/gen/harness/agent/v1/workflows_pb'
 import type { AssistantDelta, AttemptCheck, SessionEvent, SessionInfo, SessionMoved, ShowRequested, UsageLimit, UserMessage } from '~/gen/harness/agent/v1/agent_pb'
 import {
-  BackgroundReason,
   CloudEnvironmentState,
   Compacted_Trigger,
   Notice_Level,
@@ -52,7 +52,6 @@ import type {
   WorkflowStateName,
   WorkflowVM,
   AssistantItem,
-  BackgroundReasonName,
   CompactItem,
   SessionMeta,
   SessionState,
@@ -172,24 +171,7 @@ export function createSessionState(id: string, meta?: Partial<SessionMeta>): Ses
 
 export { permissionModeName, permissionModePb } from './permissionMode'
 
-// UNSPECIFIED comes from transcripts written before the reason was recorded; it reads as "runs in the background".
-export function backgroundReasonName(reason: BackgroundReason): BackgroundReasonName {
-  switch (reason) {
-    case BackgroundReason.USER: return 'user'
-    case BackgroundReason.QUEUED_MESSAGE: return 'queued_message'
-    case BackgroundReason.AUTO: return 'auto'
-    default: return 'agent'
-  }
-}
-
-export function backgroundReasonPb(reason: BackgroundReasonName): BackgroundReason {
-  switch (reason) {
-    case 'user': return BackgroundReason.USER
-    case 'queued_message': return BackgroundReason.QUEUED_MESSAGE
-    case 'agent': return BackgroundReason.AGENT
-    case 'auto': return BackgroundReason.AUTO
-  }
-}
+export { backgroundReasonName, backgroundReasonPb } from './backgroundReason'
 
 export function statusName(status: SessionStatus): Status {
   switch (status) {
