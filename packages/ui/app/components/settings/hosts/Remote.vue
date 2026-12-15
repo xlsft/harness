@@ -11,11 +11,9 @@ import type { ChatDefaults } from '~~/modules/rpc/runtime/types'
 
 const remoteStore = useRemoteStore()
 const hostsStore = useHostsStore()
-const deviceStore = useDeviceStore()
 const preferences = usePreferencesStore()
 const store = useSessionStore()
 
-const allow = ref(false)
 const policyOff = ref(false)
 const chatPolicyOff = ref(false)
 const identities = ref<ChatIdentityView[]>([])
@@ -56,7 +54,7 @@ async function refresh() {
   if (!remoteStore.connected) return
   error.value = ''
   try {
-    allow.value = (await deviceStore.getDeviceSettings()).allowRemoteStarts
+    await store.refreshDeviceSettings()
     const prefs = await preferences.read().catch(() => undefined)
     policyOff.value = prefs?.managedPolicy?.remoteStartsDisabled ?? false
     chatPolicyOff.value = prefs?.managedPolicy?.chatAppsDisabled ?? false
@@ -82,10 +80,8 @@ async function setAllow(v: boolean) {
   error.value = ''
   try {
     await store.updateDeviceSettings({ allowRemoteStarts: v })
-    allow.value = store.deviceSettings.allowRemoteStarts
   } catch (e) {
     error.value = errorText(e)
-    allow.value = !v
   }
 }
 
@@ -180,7 +176,7 @@ async function saveDefaults() {
       :description="policyOff ? tt('Your organization\'s policy turned remote starts off.') : tt('This machine only: the setting stays here and is never synced. Sessions start in one of its recent folders.')"
     >
       <UiToggle
-        :model-value="allow && !policyOff"
+        :model-value="store.deviceSettings.allowRemoteStarts && !policyOff"
         :disabled="policyOff"
         :label="tt('Allow remote starts')"
         @update:model-value="setAllow"

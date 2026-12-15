@@ -36,7 +36,12 @@ export const useDeviceStore = defineStore('device', () => {
       await session.transport?.respondToDemoSkillReview?.(id, requestId, answer)
     },
     getComputerUseStatus: (...args: Parameters<SessionTransport['getComputerUseStatus']>) => client().getComputerUseStatus(...args),
-    getDeviceSettings: (...args: Parameters<SessionTransport['getDeviceSettings']>) => client().getDeviceSettings(...args),
+    async getDeviceSettings() {
+      const source = client()
+      await session.refreshDeviceSettings()
+      if (source !== session.transport) throw new Error('Not connected')
+      return { ...session.deviceSettings }
+    },
     getDiagnostics: (...args: Parameters<SessionTransport['getDiagnostics']>) => client().getDiagnostics(...args),
     getSandboxStatus: (...args: Parameters<SessionTransport['getSandboxStatus']>) => client().getSandboxStatus(...args),
     listComputerUseApps: (...args: Parameters<SessionTransport['listComputerUseApps']>) => client().listComputerUseApps(...args),

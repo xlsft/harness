@@ -26,3 +26,13 @@ Policy, LDAP and SSO bind multiline configuration to [UiTextarea](../../../modul
 [Session settings](../../../../../packages/ui/app/components/settings/sessions/Frame.vue) groups the managed policy and new-session defaults in separate named sections. The policy section appears only when active. Worktree changes go to [browser defaults](../../../../../packages/ui/app/composables/session/useSessionDefaults.ts). Notifications go to the session store's device settings.
 
 [Hooks](../../../../../packages/ui/app/components/settings/sessions/Hooks.vue) keeps the configured hooks in a semantic list. Each item uses a wide settings row with command and source details in the description slot. Changing the account preference affects all machines. Trusting a hook updates this device and refreshes the list. Verify these boundaries in `test/settings/session.test.ts`.
+
+## Device settings
+
+[Remote starts](../../../../../packages/ui/app/components/settings/hosts/Remote.vue), [notifications](../../../../../packages/ui/app/components/settings/sessions/Frame.vue), [local image selection](../../../../../packages/ui/app/components/settings/models/Images.vue) and [appearance](../../../../../packages/ui/app/composables/settings/useDeviceSettings.ts) share the [session store](../../../../../packages/ui/app/stores/session.store.ts) snapshot. The [device store](../../../../../packages/ui/app/stores/device.store.ts) preserves its read API by refreshing this snapshot and returning a separate copy. A read spanning a client replacement rejects.
+
+1. Opening Remote starts requests a refresh. Later device events update the mounted switch through the same snapshot.
+2. Managed policy can disable the switch while preserving the machine's stored choice.
+3. The switch writes only `allowRemoteStarts`. The store owns the result and the form reports a failure. Chat destinations and account identities retain their own loading and editing state.
+
+Run `pnpm exec vitest run test/settings/deviceSnapshot.test.ts test/settings/remoteFolders.test.ts test/settings/session.test.ts` from the UI package. Check snapshot replacement, policy masking and field presence.
