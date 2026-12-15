@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCopyText } from '~/composables/useCopyText'
 import { errorText } from '~/lib/error'
 
 // Settings > Provisioning: SCIM 2.0, for an identity provider to create, update and remove users and groups. The base URL and
@@ -6,6 +7,7 @@ import { errorText } from '~/lib/error'
 import type { RoleMapping, ScimState } from '~/lib/enterprise/types'
 
 const enterpriseStore = useEnterpriseStore()
+const copyText = useCopyText()
 const access = useAccess()
 const writable = computed(() => access.can('sign_in.write'))
 
@@ -58,14 +60,6 @@ async function saveMappings() {
   })
 }
 
-async function copy(text: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-  } catch {
-    // Select and copy by hand.
-  }
-}
-
 const when = (iso: string) => iso ? new Date(iso).toLocaleString() : 'never'
 </script>
 
@@ -89,7 +83,7 @@ const when = (iso: string) => iso ? new Date(iso).toLocaleString() : 'never'
         <code class="min-w-0 flex-1 truncate border border-default bg-raised px-2 py-1 text-[12px] text-strong select-all">{{ state.baseUrl }}</code>
         <UiButton
           size="xs"
-          @click="copy(state.baseUrl)"
+          @click="copyText(state.baseUrl)"
         >
           {{ tt('Copy') }}
         </UiButton>
@@ -106,7 +100,7 @@ const when = (iso: string) => iso ? new Date(iso).toLocaleString() : 'never'
           <code class="flex-1 truncate border border-default bg-raised px-2 py-1 font-mono text-[12.5px] text-strong select-all">{{ revealed.value }}</code>
           <UiButton
             size="sm"
-            @click="copy(revealed.value)"
+            @click="copyText(revealed.value)"
           >
             {{ tt('Copy') }}
           </UiButton>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCopyText } from '~/composables/useCopyText'
 import { errorText } from '~/lib/error'
 
 // Settings > Users (admins): the server's accounts. Search, add a user (password, generated once, or a
@@ -11,6 +12,7 @@ import { downloadCsv } from '~/lib/enterprise/types'
 // Upstream protocol of a user's provider, as shown in the list.
 const usersStore = useUsersStore()
 const enterpriseStore = useEnterpriseStore()
+const copyText = useCopyText()
 const PROTOCOL_LABEL: Record<string, string> = {
   'anthropic': 'Anthropic Messages',
   'openai-chat': 'OpenAI Chat Completions',
@@ -194,14 +196,6 @@ async function exportUsage(u: UserView) {
     downloadCsv(`harness-usage-${u.username || u.id}.csv`, r.csv)
   })
 }
-
-async function copy(text: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-  } catch {
-    // Select and copy by hand.
-  }
-}
 </script>
 
 <template>
@@ -229,7 +223,7 @@ async function copy(text: string) {
         <code class="flex-1 truncate border border-default bg-raised px-2 py-1 font-mono text-[12.5px] text-strong select-all">{{ revealed.password }}</code>
         <UiButton
           size="sm"
-          @click="copy(revealed.password)"
+          @click="copyText(revealed.password)"
         >
           {{ tt('Copy') }}
         </UiButton>

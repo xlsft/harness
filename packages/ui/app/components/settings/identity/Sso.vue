@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCopyText } from '~/composables/useCopyText'
 import { errorText } from '~/lib/error'
 
 // Settings > SSO: OIDC and SAML identity providers, next to LDAP. Enabled ones become buttons on the sign-in page, the page the
@@ -10,6 +11,7 @@ import type { UserRole } from '~/lib/users/types'
 import { lines } from '~/lib/enterprise/types'
 
 const enterpriseStore = useEnterpriseStore()
+const copyText = useCopyText()
 const access = useAccess()
 const writable = computed(() => access.can('sign_in.write'))
 
@@ -127,14 +129,6 @@ async function saveMfa(patch: Partial<MfaPolicy>) {
 function toggleMfaRole(r: UserRole) {
   const roles = mfaPolicy.value.roles.includes(r) ? mfaPolicy.value.roles.filter(x => x !== r) : [...mfaPolicy.value.roles, r]
   saveMfa({ roles })
-}
-
-async function copy(text: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-  } catch {
-    // Select and copy by hand.
-  }
 }
 
 const area = 'min-h-[64px] w-full resize-y border border-accented bg-default px-2 py-1.5 font-mono text-[12px] text-strong outline-none focus:border-accent disabled:opacity-60'
@@ -286,7 +280,7 @@ onMounted(() => roles.load())
             <code class="min-w-0 flex-1 truncate border border-default bg-raised px-2 py-1 text-[11.5px] text-strong select-all">{{ form.redirectUri }}</code>
             <UiButton
               size="xs"
-              @click="copy(form.redirectUri)"
+              @click="copyText(form.redirectUri)"
             >
               {{ tt('Copy') }}
             </UiButton>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCopyText } from '~/composables/useCopyText'
 import { errorText } from '~/lib/error'
 
 // Settings > Hosts: always-on hosts (docs/design/hosts.md). Everyone sees and registers their own; roles that read hosts see
@@ -9,7 +10,7 @@ import type { GroupView } from '~/lib/enterprise/types'
 const hostsStore = useHostsStore()
 const enterpriseStore = useEnterpriseStore()
 const access = useAccess()
-const toast = useToast()
+const copyText = useCopyText()
 
 const all = ref<HostView[]>([])
 // Runners of cloud sessions have their own section (SettingsHostsRunners).
@@ -64,11 +65,6 @@ async function create() {
     draft.allowedRepositories = ''
     await load()
   })
-}
-
-async function copyToken() {
-  await navigator.clipboard.writeText(token.value)
-  toast.add({ title: tt('Copied') })
 }
 
 async function setLimit(h: HostView, key: 'maxSessions' | 'maxSessionsPerUser', value: string) {
@@ -130,7 +126,7 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
       <div class="flex gap-2">
         <UiButton
           size="sm"
-          @click="copyToken"
+          @click="copyText(token, tt('Copied'))"
         >
           {{ tt('Copy') }}
         </UiButton>

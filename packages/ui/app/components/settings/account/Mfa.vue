@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCopyText } from '~/composables/useCopyText'
 import { errorText } from '~/lib/error'
 
 // Settings > Account: two-factor sign-in with an authenticator app. Turning it on shows a QR code and the key, a code confirms it,
@@ -6,6 +7,7 @@ import { errorText } from '~/lib/error'
 import type { MfaEnrollment, MfaStatus } from '~/lib/enterprise/types'
 
 const enterpriseStore = useEnterpriseStore()
+const copyText = useCopyText()
 const status = ref<MfaStatus | null>(null)
 const enrollment = ref<MfaEnrollment | null>(null)
 const recovery = ref<string[]>([])
@@ -53,14 +55,6 @@ async function act() {
     manage.value = ''
   })) await load()
 }
-
-async function copy() {
-  try {
-    await navigator.clipboard.writeText(recovery.value.join('\n'))
-  } catch {
-    // Select and copy by hand.
-  }
-}
 </script>
 
 <template>
@@ -100,7 +94,7 @@ async function copy() {
       <div class="flex gap-2">
         <UiButton
           size="sm"
-          @click="copy"
+          @click="copyText(recovery.join('\n'))"
         >
           {{ tt('Copy') }}
         </UiButton>

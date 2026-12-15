@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCopyText } from '~/composables/useCopyText'
 import { errorText } from '~/lib/error'
 
 // Settings > Models, "Agents": external agent CLIs from the ACP registry (Claude Code, Codex, Gemini CLI, goose,
@@ -11,6 +12,7 @@ import { formatPercent, formatResetIn } from '~/lib/limits/format'
 const acpStore = useAcpStore()
 const store = useSessionStore()
 const toast = useToast()
+const copyText = useCopyText()
 const list = ref<AcpAgentList>({ agents: [], registryFetchedAt: '', registryError: '', runtimes: [], sessionSwitchRefusal: '' })
 const loading = ref(true)
 const error = ref('')
@@ -97,7 +99,7 @@ async function verify(a: AcpAgent) {
   }
 }
 async function copy(text: string) {
-  await navigator.clipboard.writeText(text)
+  if (!await copyText(text)) return
   toast.add({ title: tt('Command copied'), color: 'neutral' })
 }
 

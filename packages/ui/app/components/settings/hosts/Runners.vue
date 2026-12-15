@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCopyText } from '~/composables/useCopyText'
 // Settings > Hosts > Cloud runners (docs/design/cloud-sessions.md): runner nodes that start a container per session. Admins
 // add them and set their image, runtime, limits and timeouts; everyone sees the runners there for them and their own cloud
 // sessions. Every rule is the server's; this screen only edits and shows.
@@ -9,6 +10,7 @@ const hostsStore = useHostsStore()
 const props = defineProps<{ runners: HostView[], groups: GroupView[] }>()
 const emit = defineEmits<{ changed: [] }>()
 const access = useAccess()
+const copyText = useCopyText()
 const toast = useToast()
 
 const canWrite = computed(() => access.can('hosts.write'))
@@ -86,11 +88,6 @@ async function stop(c: CloudSessionView, end: boolean) {
   if (await run(() => hostsStore.stopCloudSession(c.id, end))) await loadSessions()
 }
 
-async function copyToken() {
-  await navigator.clipboard.writeText(token.value)
-  toast.add({ title: tt('Copied') })
-}
-
 const live = (c: CloudSessionView) => c.state === 'starting' || c.state === 'running' || c.state === 'idle'
 const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] text-strong outline-none focus:border-accent'
 </script>
@@ -122,7 +119,7 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
       <div class="flex gap-2">
         <UiButton
           size="sm"
-          @click="copyToken"
+          @click="copyText(token, tt('Copied'))"
         >
           {{ tt('Copy') }}
         </UiButton>
