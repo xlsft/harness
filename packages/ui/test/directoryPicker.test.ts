@@ -77,3 +77,48 @@ it('does not expose a raw error and preserves manual selection on older clients'
   await picker.findAll('button').at(-1)!.trigger('click')
   expect(picker.emitted('pick')).toEqual([['/typed']])
 })
+
+it('resolves an edited path on selection instead of choosing the previous listing', async () => {
+  listDirectory
+    .mockResolvedValueOnce(create(ListDirectoryResponseSchema, { path: '/' }))
+    .mockResolvedValueOnce(create(ListDirectoryResponseSchema, { path: '/real' }))
+  const picker = mountPicker()
+  await flushPromises()
+  await picker.get('input').setValue('/link')
+  await picker.findAll('button').at(-1)!.trigger('click')
+  await flushPromises()
+  expect(listDirectory).toHaveBeenLastCalledWith('/link')
+  expect(picker.emitted('pick')).toEqual([['/real']])
+})
+
+it('does not silently select the old directory when listing a new one fails', async () => {
+  listDirectory
+    .mockResolvedValueOnce(create(ListDirectoryResponseSchema, { path: '/', entries: [{ name: 'private' }] }))
+    .mockRejectedValue(new Error('access denied'))
+  const picker = mountPicker()
+  await flushPromises()
+  await picker.get('button').trigger('click')
+  await flushPromises()
+  await picker.findAll('button').at(-1)!.trigger('click')
+  await flushPromises()
+  expect(picker.emitted('pick')).toBeUndefined()
+  expect(picker.emitted('update:open')).toBeUndefined()
+  expect(picker.get('input').element.value).toBe('/private')
+  expect(picker.get('[role="alert"]').text()).toBe('Could not open this folder')
+})
+
+it('keeps newer edits when an earlier typed selection is still resolving', async () => {
+  const delayed = Promise.withResolvers<ListDirectoryResponse>()
+  listDirectory
+    .mockResolvedValueOnce(create(ListDirectoryResponseSchema, { path: '/' }))
+    .mockReturnValueOnce(delayed.promise)
+  const picker = mountPicker()
+  await flushPromises()
+  await picker.get('input').setValue('/one')
+  await picker.findAll('button').at(-1)!.trigger('click')
+  await picker.get('input').setValue('/two')
+  delayed.resolve(create(ListDirectoryResponseSchema, { path: '/one' }))
+  await flushPromises()
+  expect(picker.emitted('pick')).toBeUndefined()
+  expect(picker.get('input').element.value).toBe('/two')
+})

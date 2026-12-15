@@ -9,11 +9,12 @@ const open = defineModel<boolean>('open', { required: true })
 const environment = useEnvironmentStore()
 
 const typed = ref<string>('')
-const state = ref<{ listing?: ListDirectoryResponse, loading?: boolean, error?: string }>({})
+const state = ref<{ listing?: ListDirectoryResponse, loading?: boolean, manual?: boolean, error?: string }>({})
 let revision = 0
 
 const methods = {
-  async browse(path: string) {
+  async browse(path: string, select = false) {
+    typed.value = path
     const request = ++revision
     state.value = { listing: state.value.listing, loading: true }
     try {
@@ -21,12 +22,15 @@ const methods = {
       if (request !== revision) return
       state.value = { listing }
       typed.value = listing.path
+      if (select) methods.confirm(listing.path)
     } catch (error) {
       if (request !== revision) return
       const message = error instanceof Error ? error.message : String(error)
+      const manual = /unimplemented/i.test(message)
       state.value = {
+        manual,
         listing: state.value.listing,
-        error: /unimplemented/i.test(message)
+        error: manual
           ? tt('This harness-client cannot browse folders yet. Update it, or type a path above.')
           : tt('Could not open this folder')
       }
@@ -34,18 +38,29 @@ const methods = {
   },
   select() {
     if (!selection.value || state.value.loading) return
-    emit('pick', selection.value)
+    const listed = !state.value.error && selection.value === state.value.listing?.path
+    if (state.value.manual || listed) return methods.confirm(selection.value)
+    return methods.browse(selection.value, true)
+  },
+  confirm(path: string) {
+    emit('pick', path)
     open.value = false
   }
 }
 
-const selection = computed<string>(() => state.value.listing?.path ?? typed.value.trim())
+const selection = computed<string>(() => typed.value === state.value.listing?.path ? typed.value : typed.value.trim())
 const entries = computed(() => {
   const listing = state.value.listing
   if (!listing) return []
   const prefix = listing.path.endsWith('/') ? listing.path : `${listing.path}/`
   return listing.entries.map(entry => ({ ...entry, path: prefix + entry.name }))
 })
+
+watch(typed, () => {
+  if (!state.value.loading) return
+  revision++
+  state.value = { listing: state.value.listing }
+}, { flush: 'sync' })
 
 watch(open, (visible, _, cleanup) => {
   if (!visible) return
@@ -125,7 +140,7 @@ watch(open, (visible, _, cleanup) => {
           </UiNotice>
         </div>
         <div class="flex flex-wrap items-center gap-2 border-t border-default px-2.5 py-2">
-          <span class="min-w-0 flex-1 truncate text-muted">{{ state.listing?.path }}</span>
+          <span class="min-w-0 flex-1 truncate text-muted">{{ selection }}</span>
           <UiButton
             size="md"
             @click="open = false"
