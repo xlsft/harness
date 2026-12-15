@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useImportScan } from '~/composables/forms/useImportScan'
 // Settings > Import > A folder. The same import as the offer on opening a folder, for any folder and at any time, also after
 // the offer was dismissed. Scanning writes nothing; what is brought stays in the folder.
 import { comingOver, kindLabel, type ProjectImportItem, type ProjectImportReport, type ProjectImportScan } from '~/lib/import/project'
@@ -7,11 +8,10 @@ defineEmits<{ back: [] }>()
 
 const importsStore = useImportsStore()
 const path = ref('')
-const scan = ref<ProjectImportScan | null>(null)
-const report = ref<ProjectImportReport | null>(null)
 const force = ref(false)
-const busy = ref(false)
-const error = ref('')
+const { scan, report, busy, error, refresh } = useImportScan<string, ProjectImportScan, ProjectImportReport>(
+  () => path.value.trim(), folder => importsStore.scanProject(folder)
+)
 
 const rows = computed<ProjectImportItem[]>(() => report.value?.items ?? scan.value?.items ?? [])
 const toBring = computed(() => comingOver(scan.value?.items ?? []).length)
@@ -19,31 +19,8 @@ const canRun = computed(() => !!scan.value && rows.value.length > 0 && (toBring.
 
 const STATUS_WORD: Record<ProjectImportItem['status'], string> = { new: 'new', exists: 'already there', skipped: 'left out', imported: 'imported', error: 'failed' }
 
-async function look(folder: string) {
-  scan.value = null
-  report.value = null
-  error.value = ''
-  busy.value = true
-  try {
-    scan.value = await importsStore.scanProject(folder)
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
-  } finally {
-    busy.value = false
-  }
-}
-
-async function run() {
-  busy.value = true
-  error.value = ''
-  try {
-    report.value = await importsStore.runProject(path.value.trim(), force.value)
-    scan.value = await importsStore.scanProject(path.value.trim())
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
-  } finally {
-    busy.value = false
-  }
+function run() {
+  if (canRun.value) void refresh(folder => importsStore.runProject(folder, force.value))
 }
 </script>
 
@@ -69,7 +46,7 @@ async function run() {
     v-model="path"
     :busy="busy"
     :show-recent="!scan"
-    @look="look"
+    @look="refresh()"
   />
   <p
     v-if="error"

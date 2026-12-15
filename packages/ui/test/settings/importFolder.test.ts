@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import SettingsImportFolder from '~/components/settings/import/Folder.vue'
 import SettingsImportProject from '~/components/settings/import/Project.vue'
@@ -47,4 +47,44 @@ it('passes the chosen folder directly to the scanner before the model round trip
   await wrapper.get('input').setValue('  /typed  ')
   await wrapper.get('form').trigger('submit')
   expect(imports.scanProject).toHaveBeenLastCalledWith('/typed')
+})
+
+const connection = reactive({ version: 1 })
+vi.mock('~/stores/connection.store', () => ({ useConnectionStore: () => connection }))
+
+it('discards an old preview even after typing the original folder again', async () => {
+  const pending = Promise.withResolvers<{ root: string, items: never[] }>()
+  imports.scanProject.mockReturnValueOnce(pending.promise)
+  const wrapper = mount(SettingsImportProject, { global })
+  const input = wrapper.get('input')
+  await input.setValue('/old')
+  await wrapper.get('form').trigger('submit')
+  await input.setValue('/other')
+  await input.setValue('/old')
+  pending.resolve({ root: '/old', items: [] })
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('/old')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(wrapper.text()).toContain('/old')
+  connection.version++
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('/old')
+})
+
+it('never rescans an edited path when a previous import completes', async () => {
+  const pending = Promise.withResolvers<object>()
+  imports.runProject.mockReturnValueOnce(pending.promise)
+  imports.scanProject.mockResolvedValueOnce({ root: '/a', items: [{ source: '/a/CLAUDE.md', status: 'new' }] })
+  const wrapper = mount(SettingsImportProject, { global })
+  await wrapper.get('input').setValue('/a')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  await wrapper.findAll('button').findLast(b => b.text() === tt('Import'))!.trigger('click')
+  expect(imports.runProject).toHaveBeenCalledWith('/a', false)
+  await wrapper.get('input').setValue('/b')
+  expect(wrapper.text()).not.toContain('/a/CLAUDE.md')
+  pending.resolve({ items: [] })
+  await flushPromises()
+  expect(imports.scanProject).toHaveBeenCalledExactlyOnceWith('/a')
 })

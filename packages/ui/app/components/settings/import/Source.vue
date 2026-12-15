@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useImportScan } from '~/composables/forms/useImportScan'
 import { errorText } from '~/lib/error'
 
 // Settings > Import > a tool: the one screen for every source of the client's import engine. Scan (on opening, or once
@@ -13,7 +14,6 @@ import {
   toggleSection,
   type ImportSourceInfo,
   type SourceItem,
-  type SourceScan,
   type SourceSection
 } from '~/lib/import/sources'
 import { IDLE_RUN, importCounts, importErrors, reduceImportRun, type ImportHandle, type ImportRunEvent } from '~/lib/import/types'
@@ -29,28 +29,20 @@ const levels = [
 ] as const
 const level = ref<'user' | 'folder'>(props.source.userLevel ? 'user' : 'folder')
 const folder = ref('')
-const scan = ref<SourceScan | null>(null)
-const scanning = ref(false)
-const error = ref('')
+const target = () => level.value === 'folder' ? folder.value.trim() : undefined
+const { scan, busy: scanning, error, refresh: load } = useImportScan(target, (path) => {
+  if (!importsStore.connected) throw new Error('not connected to the client')
+  return importsStore.scan(props.source.id, path)
+})
 const picked = ref<Set<string>>(new Set())
 const force = ref(false)
 const secrets = ref(false)
 const run = ref(IDLE_RUN)
 let handle: ImportHandle | null = null
 
-async function load(path?: string) {
-  scanning.value = true
-  error.value = ''
-  scan.value = null
-  try {
-    if (!importsStore.connected) throw new Error('not connected to the client')
-    scan.value = await importsStore.scan(props.source.id, path)
-    picked.value = defaultChoice(scan.value.items)
-  } catch (e) {
-    error.value = errorText(e)
-  }
-  scanning.value = false
-}
+watch(scan, (preview) => {
+  picked.value = defaultChoice(preview?.items ?? [])
+}, { flush: 'sync' })
 
 onMounted(() => {
   if (level.value === 'user') void load()
@@ -59,8 +51,6 @@ onBeforeUnmount(() => handle?.cancel())
 
 function setLevel(l: 'user' | 'folder') {
   level.value = l
-  scan.value = null
-  error.value = ''
   if (l === 'user') void load()
 }
 
@@ -94,10 +84,10 @@ function allPicked(s: SourceSection) {
 const dispatch = (e: ImportRunEvent) => (run.value = reduceImportRun(run.value, e))
 
 function start() {
-  if (!importsStore.connected || !scan.value || !ids.value.length) return
+  if (handle || !importsStore.connected || !scan.value || !ids.value.length) return
   dispatch({ type: 'start' })
   handle = importsStore.run(
-    { sourceId: props.source.id, folder: level.value === 'folder' ? folder.value.trim() : undefined, itemIds: ids.value, includeSecrets: secrets.value, force: force.value },
+    { sourceId: props.source.id, folder: target(), itemIds: ids.value, includeSecrets: secrets.value, force: force.value },
     { onProgress: progress => dispatch({ type: 'progress', progress }) }
   )
   handle.done
@@ -110,7 +100,7 @@ function again() {
   run.value = IDLE_RUN
   force.value = false
   secrets.value = false
-  void load(level.value === 'folder' ? folder.value.trim() : undefined)
+  void load()
 }
 
 const percent = computed(() => (run.value.total ? Math.round((run.value.done / run.value.total) * 100) : 0))
@@ -164,7 +154,7 @@ const summary = computed(() => {
     v-model="folder"
     :busy="scanning"
     :show-recent="!scan"
-    @look="load"
+    @look="load()"
   />
 
   <p
