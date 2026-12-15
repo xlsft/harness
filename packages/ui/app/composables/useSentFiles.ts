@@ -1,3 +1,5 @@
+import { useFilesStore } from '~/stores/files.store'
+import { useConnectionStore } from '~/stores/connection.store'
 // SendUserFile: opening a file in the side pane and getting its bytes. On the session's machine they come from the file
 // (ReadSentFile); on another device, or when the file is gone, from the object store, or from the copy in the call's
 // result when it has one (sent while the server had no store).
@@ -20,6 +22,8 @@ export function sentFileUrl(file: SentFile, bytes: Uint8Array<ArrayBuffer>): str
 
 export function useSentFiles() {
   const store = useSessionStore()
+  const files = useFilesStore()
+  const connection = useConnectionStore()
   const { openPane } = usePanes()
   // The file open in the side pane, per session.
   const open = useState<Record<string, SentFile>>('sent-file', () => ({}))
@@ -30,11 +34,10 @@ export function useSentFiles() {
   }
 
   async function load(sessionId: string, file: SentFile): Promise<SentFileBytes> {
-    const t = store.transport
     let failure: unknown = new Error('The file is not available here')
-    if (t && !store.sessions[sessionId]?.meta.remote) {
+    if (connection.version && !store.sessions[sessionId]?.meta.remote) {
       try {
-        const r = await store.whenOpen(sessionId, () => t.readSentFile(sessionId, file.path))
+        const r = await files.readSentFile(sessionId, file.path)
         return { bytes: r.bytes, changed: !!file.sha256 && r.sha256 !== file.sha256 }
       } catch (e) {
         failure = e
