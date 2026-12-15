@@ -7,21 +7,12 @@ import { useSettingsAction } from '~/composables/useSettingsAction'
 // directory user), and per user: role, reset password, disable / enable, delete, their devices and web
 // sessions, and their personal providers (key set or not; keys are never shown). The server enforces the
 // rules (admin only, the last admin stays, nobody disables or deletes themselves); errors show inline.
-import type { NewUser, UserProviderView, UserRole, UserSessions, UserView } from '~/lib/users/types'
+import type { NewUser, UserRole, UserView } from '~/lib/users/types'
 import { downloadCsv } from '~/lib/enterprise/types'
 
-// Upstream protocol of a user's provider, as shown in the list.
 const usersStore = useUsersStore()
 const enterpriseStore = useEnterpriseStore()
 const copyText = useCopyText()
-const PROTOCOL_LABEL: Record<string, string> = {
-  'anthropic': 'Anthropic Messages',
-  'openai-chat': 'OpenAI Chat Completions',
-  'openai-responses': 'OpenAI Responses',
-  'decision-model': 'Decision model',
-  'http': 'HTTP'
-}
-
 const roles = useRoles()
 const roleOptions = roles.options
 const SOURCE_LABEL: Record<UserView['source'], string> = { local: 'Local password', ldap: 'LDAP directory', sso: 'Identity provider', scim: 'Provisioned, signs in through SSO' }
@@ -94,28 +85,13 @@ async function create() {
 // --- One user ------------------------------------------------------------------------------------------
 
 const open = ref('')
-const sessions = ref<UserSessions | null>(null)
-const providers = ref<UserProviderView[]>([])
 const newPassword = ref('')
 const { confirming, confirmAction } = useActionConfirmation()
 
-async function toggle(u: UserView) {
+function toggle(u: UserView) {
   confirming.value = ''
   newPassword.value = ''
-  if (open.value === u.id) {
-    open.value = ''
-    return
-  }
-  open.value = u.id
-  sessions.value = null
-  providers.value = []
-  if (!canSeeSessions.value) return
-  await run(async () => {
-    const [s, p] = await Promise.all([usersStore.sessions(u.id), usersStore.providers(u.id)])
-    if (open.value !== u.id) return
-    sessions.value = s
-    providers.value = p
-  })
+  open.value = open.value === u.id ? '' : u.id
 }
 
 async function setRole(u: UserView, role: UserRole) {
@@ -126,7 +102,6 @@ async function setDisabled(u: UserView) {
   if (!u.disabled && !confirmAction(`disable:${u.id}`)) return
   await run(async () => {
     replace(await usersStore.setDisabled(u.id, !u.disabled))
-    if (open.value === u.id) sessions.value = await usersStore.sessions(u.id)
   })
 }
 
@@ -144,22 +119,6 @@ async function remove(u: UserView) {
     open.value = ''
     await load()
   }
-}
-
-async function revoke(u: UserView, deviceId?: string) {
-  if (!deviceId && !confirmAction(`revoke:${u.id}`)) return
-  await run(async () => {
-    await usersStore.revokeSessions(u.id, deviceId)
-    sessions.value = await usersStore.sessions(u.id)
-  })
-}
-
-async function removeProvider(u: UserView, p: UserProviderView) {
-  if (!confirmAction(`provider:${p.id}`)) return
-  await run(async () => {
-    await usersStore.removeProvider(u.id, p.id)
-    providers.value = await usersStore.providers(u.id)
-  })
 }
 
 async function resetMfa(u: UserView) {
@@ -538,79 +497,14 @@ async function exportUsage(u: UserView) {
             {{ tt('The password is managed in {0}.', [u.source === 'ldap' ? 'the directory' : 'the identity provider']) }}
           </p>
 
-          <div
+          <SettingsUsersConnections
             v-if="canSeeSessions"
-            class="flex flex-col gap-1.5"
-          >
-            <div class="flex items-center gap-2 text-[11.5px] text-muted">
-              <span>{{ tt('Devices and sessions') }}</span>
-              <span class="flex-1" />
-              <UiButton
-                v-if="writable && sessions && (sessions.devices.length || sessions.webSessions)"
-                size="xs"
-                tone="danger"
-                @click="revoke(u)"
-              >
-                {{ confirming === `revoke:${u.id}` ? tt('Confirm sign out everywhere') : tt('Sign out everywhere') }}
-              </UiButton>
-            </div>
-            <span
-              v-if="!sessions"
-              class="text-[11.5px] text-dimmed"
-            >{{ tt('Loading…') }}</span>
-            <template v-else>
-              <div
-                v-for="d in sessions.devices"
-                :key="d.id"
-                class="flex items-center gap-2 text-[11.5px]"
-              >
-                <span class="truncate text-toned">{{ d.name }}</span>
-                <span class="truncate text-dimmed">{{ tt('{0} · seen {1}', [[d.os, d.arch].filter(Boolean).join('/'), ago(d.lastSeenAt)]) }}</span>
-                <span class="flex-1" />
-                <UiIconButton
-                  v-if="writable"
-                  icon="x"
-                  :size="26"
-                  :icon-size="12"
-                  :label="tt('Revoke {0}', [d.name])"
-                  @click="revoke(u, d.id)"
-                />
-              </div>
-              <span class="text-[11.5px] text-dimmed">
-                {{ tt('{0}{1} web {2}.', [sessions.devices.length ? '' : tt('No connected devices. '), sessions.webSessions, sessions.webSessions === 1 ? 'session' : 'sessions']) }}
-              </span>
-            </template>
-          </div>
-
-          <div
-            v-if="canSeeSessions"
-            class="flex flex-col gap-1.5"
-          >
-            <span class="text-[11.5px] text-muted">{{ tt('Personal providers') }}</span>
-            <div
-              v-for="p in providers"
-              :key="p.id"
-              class="flex items-center gap-2 text-[11.5px]"
-            >
-              <span class="truncate text-toned">{{ p.name }}</span>
-              <span class="truncate text-dimmed">
-                {{ [PROTOCOL_LABEL[p.type] ?? p.type, p.keySet ? 'key set' : 'no key', `${p.modelCount} ${p.modelCount === 1 ? 'model' : 'models'}`, p.enabled ? '' : 'off'].filter(Boolean).join(' · ') }}
-              </span>
-              <span class="flex-1" />
-              <UiButton
-                v-if="writable"
-                size="xs"
-                tone="danger"
-                @click="removeProvider(u, p)"
-              >
-                {{ confirming === `provider:${p.id}` ? tt('Confirm remove') : tt('Remove') }}
-              </UiButton>
-            </div>
-            <span
-              v-if="sessions && !providers.length"
-              class="text-[11.5px] text-dimmed"
-            >{{ tt('None.') }}</span>
-          </div>
+            :key="u.id"
+            v-model:confirming="confirming"
+            :user-id="u.id"
+            :disabled="u.disabled"
+            :writable="writable"
+          />
         </div>
       </div>
     </div>
