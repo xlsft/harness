@@ -10,7 +10,11 @@ import { PROVIDER_LOGOS } from '~/utils/providerLogos'
 import { imageApiLabel } from '~/lib/images/types'
 import type { LocalProvider } from '~~/modules/rpc/runtime/localModels'
 
+const imagesStore = useImagesStore()
+const modelsStore = useModelsStore()
+const providersStore = useProvidersStore()
 const props = defineProps<{ serverOnly?: boolean }>()
+const preferences = usePreferencesStore()
 const store = useSessionStore()
 
 const view = ref<ImageSettingsView | null>(null)
@@ -26,10 +30,6 @@ const icons = ref<Record<string, string>>({})
 
 const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent'
 
-function api(): ImagesApi {
-  if (!store.transport) throw new Error('not connected to the client')
-  return store.transport.images()
-}
 function message(e: unknown) {
   return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
 }
@@ -48,12 +48,12 @@ async function run(f: () => Promise<void>) {
 
 async function load() {
   await run(async () => {
-    view.value = await api().settings()
+    view.value = await imagesStore.settings()
     void loadIcons()
-    if (props.serverOnly || !store.transport) return
-    mine.value = (await store.transport.getUserPreferences()).imageModel
+    if (props.serverOnly || !imagesStore.connected) return
+    mine.value = (await preferences.read()).imageModel
     await store.refreshDeviceSettings()
-    const local = await store.transport.localModels().list().catch(() => ({ providers: [], disabledByPolicy: true }))
+    const local = await modelsStore.list().catch(() => ({ providers: [], disabledByPolicy: true }))
     localOff.value = local.disabledByPolicy
     // Ollama has no image API.
     localProviders.value = local.providers.filter(p => p.enabled && p.kind !== 'ollama')
@@ -66,8 +66,7 @@ onMounted(load)
 
 async function loadIcons() {
   try {
-    const p = store.transport!.providers()
-    const [list, presets] = await Promise.all([p.list(), p.presets()])
+    const [list, presets] = await Promise.all([providersStore.list(), providersStore.presets()])
     const byPreset = Object.fromEntries(presets.presets.map(x => [x.id, x.icon]))
     icons.value = Object.fromEntries(list.providers.map(x => [x.id, byPreset[x.presetId] ?? '']))
   } catch {
@@ -109,7 +108,7 @@ const deviceProviderOptions = computed(() => [
 
 async function setMine(id: string) {
   await run(async () => {
-    mine.value = (await store.transport!.updateUserPreferences({ imageModel: id })).imageModel
+    mine.value = (await preferences.update({ imageModel: id })).imageModel
   })
 }
 
@@ -126,7 +125,7 @@ async function setDevice(clear = false) {
 
 async function setDefault(id: string) {
   await run(async () => {
-    const d = await api().setDefault(id)
+    const d = await imagesStore.setDefault(id)
     if (view.value) view.value.defaultModel = d
   })
 }
@@ -144,7 +143,7 @@ function rolesText(m: ImageModelView) {
 
 async function patchModel(m: ImageModelView, patch: Parameters<ImagesApi['update']>[1]) {
   await run(async () => {
-    const next = await api().update(m.id, patch)
+    const next = await imagesStore.update(m.id, patch)
     if (view.value) view.value.models = view.value.models.map(x => x.id === m.id ? next : x)
   })
 }
@@ -154,7 +153,7 @@ function toggleRole(m: ImageModelView, role: string) {
 }
 async function remove(m: ImageModelView) {
   await run(async () => {
-    await api().remove(m.id)
+    await imagesStore.remove(m.id)
     await load()
   })
 }
@@ -181,7 +180,7 @@ const placeholderOf = (p?: ImageProviderView) => p?.api === 'gemini' ? 'gemini-2
 async function add() {
   await run(async () => {
     const perImage = Number(draft.perImage)
-    await api().add({
+    await imagesStore.add({
       providerId: draft.providerId,
       upstreamModel: draft.upstreamModel.trim(),
       name: draft.name.trim() || undefined,
@@ -189,7 +188,7 @@ async function add() {
       pricing: draft.perImage.trim() && Number.isFinite(perImage) ? { perImage, input: 0, output: 0 } : undefined
     })
     Object.assign(draft, { providerId: '', upstreamModel: '', name: '', perImage: '', roles: [] })
-    view.value = await api().settings()
+    view.value = await imagesStore.settings()
   })
 }
 </script>
