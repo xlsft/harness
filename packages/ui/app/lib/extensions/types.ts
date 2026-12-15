@@ -38,6 +38,24 @@ export type {
   ListExtensionSkillsResponse
 }
 
+/** Form selected by the catalog’s Add menu. */
+export type AddMode = 'skill' | 'install' | 'connector' | 'marketplace' | 'folder'
+
+/** One catalog filter with its available choices. */
+export interface FilterMenu {
+  key: string
+  title: string
+  options: { value: string, label: string }[]
+}
+
+/** The catalog item selected in the extension sheet. */
+export type DetailTarget
+  = | { kind: 'skill', row: ExtensionSkill }
+    | { kind: 'plugin', row: ExtensionPluginVM }
+    | { kind: 'connector', row: ExtensionConnector }
+    | { kind: 'discover', item: DiscoverItem }
+    | { kind: 'marketplace', market: ExtensionMarketplace }
+
 export type ExtensionType = 'skills' | 'connectors' | 'plugins'
 export type ExtensionView = 'yours' | 'discover'
 

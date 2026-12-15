@@ -1,16 +1,10 @@
 import { computed } from 'vue'
-import type { DiscoverItem, ExtensionConnector, ExtensionMarketplace, ExtensionPluginVM, ExtensionSkill, GetExternalSkillResponse, InstalledExternalSkill } from '~/lib/extensions/types'
+import type { DetailTarget, DiscoverItem, ExtensionConnector, ExtensionMarketplace, ExtensionPluginVM, ExtensionSkill, GetExternalSkillResponse, InstalledExternalSkill } from '~/lib/extensions/types'
 import { installsLabel, shortDate } from '~/lib/extensions/view'
 import { commandFacts, sourceLabel } from '~/lib/session/slashCommands'
 import { tt } from '~~/modules/locales/runtime'
 
-/** The catalog item selected in the extension sheet. */
-export type DetailTarget
-  = | { kind: 'skill', row: ExtensionSkill }
-    | { kind: 'plugin', row: ExtensionPluginVM }
-    | { kind: 'connector', row: ExtensionConnector }
-    | { kind: 'discover', item: DiscoverItem }
-    | { kind: 'marketplace', market: ExtensionMarketplace }
+export type { DetailTarget } from '~/lib/extensions/types'
 
 /** One labelled value or a slot for a structured plugin capability. */
 export type ExtensionFact = { label: string } & (

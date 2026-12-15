@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { errorText } from '~/lib/error'
 // The forms behind Add, and the folder chooser on the web, where there's no system dialog.
-import type { ConnectorOption } from '~/lib/extensions/types'
+import type { AddMode, ConnectorOption } from '~/lib/extensions/types'
 
-export type AddMode = 'skill' | 'install' | 'connector' | 'marketplace' | 'folder'
+export type { AddMode } from '~/lib/extensions/types'
 
 const props = defineProps<{ mode: AddMode, cwd: string, trusted: boolean, folders: string[], option: ConnectorOption | null, canManageOrg: boolean }>()
 const emit = defineEmits<{ close: [], done: [string], folder: [string] }>()

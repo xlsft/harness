@@ -1,13 +1,9 @@
 <script setup lang="ts">
 // The pinned row: type tabs, Yours or Discover, search, filter, sort and Add.
 import type { RowMenuItem } from '~/lib/menu'
-import type { ExtensionType, ExtensionView } from '~/lib/extensions/types'
+import type { FilterMenu, ExtensionType, ExtensionView } from '~/lib/extensions/types'
 
-export interface FilterMenu {
-  key: string
-  title: string
-  options: { value: string, label: string }[]
-}
+export type { FilterMenu } from '~/lib/extensions/types'
 
 const props = defineProps<{
   type: ExtensionType

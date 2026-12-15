@@ -5,11 +5,8 @@ import { errorText } from '~/lib/error'
 // intent. Plugins and connectors change through PluginsApi and McpApi, with their approvals.
 import { storeToRefs } from 'pinia'
 import { isDesktop, pickFolder } from '~~/modules/platform/desktop'
-import { ExtensionKind, type ConnectorOption, type DiscoverItem, type ExtensionConnector, type ExtensionMarketplace, type ExtensionPluginVM, type ExtensionSkill, type ExtensionType, type ExtensionView } from '~/lib/extensions/types'
+import { ExtensionKind, type AddMode, type ConnectorOption, type DetailTarget, type DiscoverItem, type ExtensionConnector, type ExtensionMarketplace, type ExtensionPluginVM, type ExtensionSkill, type ExtensionType, type ExtensionView, type FilterMenu } from '~/lib/extensions/types'
 import { narrowConnectors, narrowPlugins, narrowSkills, parseType, parseView } from '~/lib/extensions/view'
-import type { FilterMenu } from '~/components/extensions/Toolbar.vue'
-import type { AddMode } from '~/components/extensions/Add.vue'
-import type { DetailTarget } from '~/components/extensions/Detail.vue'
 
 const route = useRoute()
 const router = useRouter()
