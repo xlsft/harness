@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { useRemoteFolders } from '~/composables/useRemoteFolders'
 import { errorText } from '~/lib/error'
 
 // Settings > Remote: whether this machine takes sessions started elsewhere (device-local, never synced), the chat
 // identities linked to this account and the user's own Telegram bot (only this account sees them), and where sessions a
 // chat app starts run (synced).
 import type { HostView } from '~/lib/hosts/types'
-import { REMOTE_MODES, type ChatBotView, type ChatIdentityView, type ChatKind, type ChatLink, type ChatBotInput, type FolderView, type MachineView } from '~/lib/remote/types'
+import { REMOTE_MODES, type ChatBotView, type ChatIdentityView, type ChatKind, type ChatLink, type ChatBotInput, type MachineView } from '~/lib/remote/types'
 import type { ChatDefaults } from '~~/modules/rpc/runtime/types'
 
 const remoteStore = useRemoteStore()
@@ -25,7 +26,6 @@ const telegramBot = ref('')
 const links = reactive<Partial<Record<ChatKind, ChatLink>>>({})
 const machines = ref<MachineView[]>([])
 const agentHosts = ref<HostView[]>([])
-const folders = ref<FolderView[]>([])
 const defaults = reactive<Required<ChatDefaults>>({ deviceId: '', folder: '', mode: '', agentHostId: '', repositoryKey: '' })
 const error = ref('')
 const saved = ref(false)
@@ -138,20 +138,16 @@ async function removeBot() {
 }
 
 const machine = computed(() => machines.value.find(m => m.deviceId === defaults.deviceId))
+const listing = useRemoteFolders(() => machine.value?.online && machine.value.remoteStarts ? machine.value.hostId : undefined)
 const machineOptions = computed(() => [{ value: '', label: tt('The most recently seen machine that takes remote starts') }, ...machines.value.filter(m => m.remoteStarts || m.daemon).map(m => ({ value: m.deviceId, label: m.name || tt('Unnamed machine'), hint: m.online ? '' : tt('offline') }))])
 const hostOptions = computed(() => [{ value: '', label: tt('None: one of my machines') }, ...agentHosts.value.map(h => ({ value: h.id, label: h.name, hint: h.unavailableReason || (h.online ? '' : tt('offline')) }))])
 const folderOptions = computed(() => {
-  const opts = [{ value: '', label: tt('Its most recent folder') }, ...folders.value.map(f => ({ value: f.path, label: f.name || f.path, hint: f.path }))]
-  if (defaults.folder && !folders.value.some(f => f.path === defaults.folder)) opts.push({ value: defaults.folder, label: defaults.folder, hint: '' })
+  const { folders } = listing.value
+  const opts = [{ value: '', label: tt('Its most recent folder') }, ...folders.map(f => ({ value: f.path, label: f.name || f.path, hint: f.path }))]
+  if (defaults.folder && !folders.some(f => f.path === defaults.folder)) opts.push({ value: defaults.folder, label: defaults.folder, hint: '' })
   return opts
 })
 const modeOptions = [{ value: '', label: tt('Default') }, ...REMOTE_MODES.filter(m => m !== 'default').map(m => ({ value: m, label: m }))]
-
-watch(() => machine.value?.hostId, async (hostId) => {
-  folders.value = []
-  if (!hostId || !machine.value?.online || !machine.value.remoteStarts) return
-  folders.value = await remoteStore.folders(hostId).catch(() => [])
-}, { immediate: true })
 
 async function saveDefaults() {
   error.value = ''
