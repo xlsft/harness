@@ -4,7 +4,7 @@ import { createCommandState, defineCommandActions } from '~/lib/session/commands
 import { createOutboxState, defineOutboxActions } from '~/lib/session/outbox'
 import { defineStore } from 'pinia'
 import { getLifecycle } from '~/lib/session/lifecycle'
-import { subscribeSession } from '~/lib/session/subscription'
+import { isNetworkError, streamActions } from '~/lib/session/streams'
 import { MAIN_SESSION } from '~~/modules/rpc/runtime/scenario'
 import { RewindRequest_Mode } from '~/gen/harness/agent/v1/agent_pb'
 import type { SessionInfo } from '~/gen/harness/agent/v1/agent_pb'
@@ -18,18 +18,10 @@ import { sessionOptions } from '~/lib/session/options'
 
 export { RAN_PREFIX } from '~/lib/session/commands'
 export { STALL_MS } from '~/lib/session/subscription'
+export { isNetworkError, RECONCILE_MS } from '~/lib/session/streams'
 
-// Event streams kept open at once (see trimStreams).
-const MAX_STREAMS = 4
-const RETRY_MIN_MS = 1000
-const RETRY_MAX_MS = 15_000
-/** How long a busy stream may disagree with an idle session listing. */
-export const RECONCILE_MS = 6000
 /** Time allowed for a stopped turn to settle before requesting its live status. */
 export const INTERRUPT_SETTLE_MS = 4000
-
-// Errors that mean the client is unreachable rather than that a call was refused.
-export const isNetworkError = (msg: string) => /unavailable|failed to fetch|load failed|networkerror|network error|connection (refused|reset|lost)/i.test(msg)
 
 let uid = 0
 
@@ -120,66 +112,7 @@ export const useSessionStore = defineStore('sessions', {
       this.order = list.map(i => i.id)
     },
 
-    // A streamed session shows a running turn the client lists as not running: tolerated for a moment (the list
-    // and the stream race), then the stream is opened again to catch up.
-    reconcile(id: string, listed: string) {
-      const { listedIdleSince } = getLifecycle(this)
-      const s = this.sessions[id]
-      const listedBusy = listed === 'working' || listed === 'needs_input'
-      if (!s || s.meta.remote || !this.isBusy(id) || listedBusy) {
-        listedIdleSince.delete(id)
-        return
-      }
-      const since = listedIdleSince.get(id)
-      if (since === undefined) {
-        listedIdleSince.set(id, Date.now())
-        return
-      }
-      if (Date.now() - since < RECONCILE_MS) return
-      listedIdleSince.delete(id)
-      this.restartStream(id)
-    },
-
-    // Opens the session's stream again (after lastSeq, or from the start with `reset`, for another event log).
-    restartStream(id: string, reset = false) {
-      const stop = this.unsubscribers[id]
-      if (stop) {
-        stop(true)
-        const rest = { ...this.unsubscribers }
-        Reflect.deleteProperty(rest, id)
-        this.unsubscribers = rest
-      }
-      const s = this.sessions[id]
-      if (!s) return
-      if (reset) this.sessions[id] = createSessionState(id, s.meta)
-      this.subscribe(id)
-    },
-
-    // A broken stream of a session that still needs one is opened again, with backoff.
-    retryStream(id: string) {
-      getLifecycle(this).retry(id, RETRY_MIN_MS, RETRY_MAX_MS, () => {
-        const needed = id === this.currentId || this.isBusy(id)
-        if (needed && this.sessions[id] && !this.unsubscribers[id]) this.subscribe(id)
-      })
-    },
-
-    // Browsers allow about six HTTP/1.1 connections per host, and every event stream holds one; with a stream
-    // per opened session, calls to the client would queue behind them. So only the open session and busy ones keep
-    // a stream (at most MAX_STREAMS); the list poll covers the rest.
-    trimStreams() {
-      const needed = (id: string) => id === this.currentId || this.isBusy(id)
-      const ids = Object.keys(this.unsubscribers)
-      const drop = ids.filter(id => !needed(id))
-      const kept = ids.filter(id => needed(id) && id !== this.currentId)
-      while (kept.length + (this.unsubscribers[this.currentId] ? 1 : 0) > MAX_STREAMS) drop.push(kept.shift()!)
-      if (!drop.length) return
-      const rest = { ...this.unsubscribers }
-      for (const id of drop) {
-        rest[id]?.()
-        Reflect.deleteProperty(rest, id)
-      }
-      this.unsubscribers = rest
-    },
+    ...streamActions,
 
     open(id: string, resumed = false) {
       const s = this.sessions[id]
@@ -202,47 +135,6 @@ export const useSessionStore = defineStore('sessions', {
       this.sessions[id] = createSessionState(id, sessionMeta(info))
       this.subscribe(id)
       this.quietly(this.reconcileModel(id))
-    },
-
-    // Opens the session's event stream (no-op while one is open).
-    subscribe(id: string, resumed = false) {
-      subscribeSession(this, id, {
-        restart: reset => this.restartStream(id, reset),
-        onIdle: () => {
-          if (this.currentId !== id) this.trimStreams()
-        },
-        onEvent: (event, state) => {
-          if (event.event.case === 'deviceSettingsChanged') this.quietly(this.refreshDeviceSettings())
-          this.pruneOutbox(id, event)
-          if (event.event.case === 'turnFinished' && this.currentId !== id && !state.meta.unread && !state.meta.remote) {
-            this.quietly(this.updateSession(id, { unread: true }))
-          }
-        },
-        onError: (err) => {
-          const msg = err instanceof Error ? err.message : String(err)
-          if (this.sessions[id]?.meta.remote) {
-            this.error = msg
-            if (isNetworkError(msg)) this.connectionLost = true
-            return
-          }
-          // A listed session that is not live on the client (closed, or the client restarted): resume it
-          // from its transcript, then subscribe again. Tried once per open.
-          if (!resumed && /not open|not_found|not found/i.test(msg)) {
-            this.resume(id).catch((e) => {
-              if (getLifecycle(this).disposed || !this.sessions[id]) return
-              this.sessions[id].meta.status = 'waiting_for_connection'
-              this.error = e instanceof Error ? e.message : String(e)
-              this.retryStream(id)
-            })
-            return
-          }
-          // Any other break (the client went away, a proxy cut the stream): try again, after lastSeq.
-          this.sessions[id]!.meta.status = 'waiting_for_connection'
-          this.error = msg
-          if (isNetworkError(msg)) this.connectionLost = true
-          this.retryStream(id)
-        }
-      })
     },
 
     // Drives a remote session from here through the relay: the composer replaces the notice, and a snapshot read

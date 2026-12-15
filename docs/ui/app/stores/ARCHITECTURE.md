@@ -35,7 +35,7 @@ Use a stateless method when the caller owns the result. For example, [readConnec
 Run these tests from the UI package after changing connection lifetime.
 
 ```sh
-pnpm exec vitest run test/session.connection.test.ts test/sessionLifecycle.test.ts test/streamRecovery.test.ts test/issues.store.test.ts test/extensions.store.test.ts test/settings/userServer.test.ts
+pnpm exec vitest run test/session.connection.test.ts test/sessionLifecycle.test.ts test/session.streams.test.ts test/streamRecovery.test.ts test/issues.store.test.ts test/extensions.store.test.ts test/settings/userServer.test.ts
 ```
 
 ## Concurrent reads
@@ -52,6 +52,7 @@ The Pinia store coordinates connection changes, subscriptions and session identi
 | Choose model, agent mode, effort or permissions | [Options](../../../../packages/ui/app/lib/session/options.ts) | The model catalog and session settings drive pickers. An agent with a pending model probe schedules a cached refresh through the store lifecycle. |
 | Answer a permission, question or plan request | [Request actions](../../../../packages/ui/app/lib/session/requests.ts) | A [transcript card](../../../../packages/ui/app/components/transcript/request) submits the session and request IDs. The [reducer](../../../../packages/ui/app/lib/session/reducer.ts) clears a matching pending ID when its resolution event arrives. |
 | File and MCP suggestions, context compaction and shell execution | [Composer commands](../../../../packages/ui/app/lib/session/commands.ts) | Compaction runs once per session at a time. Code blocks register the command ID before dispatch so a fast stream event cannot duplicate the shell card. [Inline history](../../../../packages/ui/app/lib/session/inlineShells.ts) remembers the latest 200 IDs across reloads. |
+| Keep or restart a session stream | [Stream actions](../../../../packages/ui/app/lib/session/streams.ts) | Retain the selected session and busy streams within the connection budget. Retry a broken stream only while needed. A persistent idle listing for a busy local stream triggers a restart after the last reduced sequence. |
 | Receive the authoritative history | [Subscription](../../../../packages/ui/app/lib/session/subscription.ts) | Incoming events can arrive before the delivery promise resolves. Keep delivery bookkeeping separate from reducing the stream. |
 
 Run `pnpm exec vitest run test/delivery.test.ts test/session.options.test.ts test/session.commands.test.ts test/session.requests.test.ts test/question.test.ts`. For a new operation, check which instance owns its state, how a late response is identified and what a second caller can observe.
