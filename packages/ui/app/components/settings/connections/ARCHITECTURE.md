@@ -1,5 +1,7 @@
 # Tracker and knowledge connections
 
+![Trackers or Knowledge coordinates Row.vue, Form.vue, Form.vue and SignIn.vue. The list owns authorization and refresh. A borrowed sign-in omits personal secrets.](architecture.svg)
+
 [Trackers](Trackers.vue) and [Knowledge](Knowledge.vue) group providers by scope. Each list owns authorization, testing saved connections, enablement, removal confirmation and refresh. They pass presentation data and the permission decision to [Row](Row.vue). A row emits user intent and has no client of its own.
 
 ## Editing
