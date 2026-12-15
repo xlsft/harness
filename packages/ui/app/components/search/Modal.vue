@@ -1,14 +1,18 @@
 <script setup lang="ts">
+import { useLibraryStore } from '~/stores/library.store'
 // Search (⌘K): sessions, files of the open session, projects (folders), artifacts and actions in one list. A screen can
 // open it on a context (`@artifacts ` from the catalog), and typing `@sessions`, `@code`, `@projects` or `@artifacts`
 // does the same. Empty, it shows what needs attention, recent sessions and actions; typing filters every group, and
 // looks through the transcripts of every session (the client's search, on this machine and the server). ←/→ switch the
 // type, ↑/↓ move, Enter opens, Esc closes.
 import type { IconName } from '~~/modules/ui/utils/icons'
-import { ARTIFACT_VIEW, ArtifactFilter, type Artifact, type TranscriptHit } from '~/lib/library/types'
+import { useSearchStore } from '~/stores/search.store'
+import { ARTIFACT_VIEW, type Artifact, type TranscriptHit } from '~/lib/library/types'
 import { parseSearchQuery, type SearchKind } from '~/lib/search'
 
 const { open, prefill } = useSearch()
+const library = useLibraryStore()
+const search = useSearchStore()
 const store = useSessionStore()
 const settings = useSettingsModal()
 const { show } = useShow()
@@ -88,16 +92,16 @@ const projects = computed(() => {
 // Files of the open session (the client's file suggestions), fetched as you type.
 const files = ref<string[]>([])
 let seq = 0
-watch([q, effectiveKind, open], async () => {
+watch([q, effectiveKind, open, () => library.connection, () => store.current?.meta.id], async () => {
   const text = q.value.trim()
+  const n = ++seq
   const current = store.current
-  if (!open.value || !text || !current || current.meta.remote || (effectiveKind.value !== 'all' && effectiveKind.value !== 'code') || !store.transport) {
+  if (!open.value || !text || !current || current.meta.remote || (effectiveKind.value !== 'all' && effectiveKind.value !== 'code') || !library.connection) {
     files.value = []
     return
   }
-  const n = ++seq
   try {
-    const res = await store.whenOpen(current.meta.id, () => store.transport!.files().search(current.meta.id, text, effectiveKind.value === 'code' ? 50 : 6))
+    const res = await search.findFiles(current.meta.id, text, effectiveKind.value === 'code' ? 50 : 6)
     if (n === seq) files.value = res
   } catch {
     if (n === seq) files.value = []
@@ -108,17 +112,17 @@ watch([q, effectiveKind, open], async () => {
 const transcripts = ref<TranscriptHit[]>([])
 let transcriptSeq = 0
 let transcriptTimer: ReturnType<typeof setTimeout> | undefined
-watch([q, effectiveKind, open], () => {
+watch([q, effectiveKind, open, () => library.connection], () => {
   clearTimeout(transcriptTimer)
   const text = q.value.trim()
   const n = ++transcriptSeq
-  if (!open.value || text.length < 2 || (effectiveKind.value !== 'all' && effectiveKind.value !== 'sessions') || !store.transport) {
+  if (!open.value || text.length < 2 || (effectiveKind.value !== 'all' && effectiveKind.value !== 'sessions') || !library.connection) {
     transcripts.value = []
     return
   }
   transcriptTimer = setTimeout(async () => {
     try {
-      const res = await store.transport!.library().searchTranscripts(text, effectiveKind.value === 'sessions' ? 50 : 8)
+      const res = await search.findTranscripts(text, effectiveKind.value === 'sessions' ? 50 : 8)
       if (n === transcriptSeq) transcripts.value = res
     } catch {
       if (n === transcriptSeq) transcripts.value = []
@@ -131,19 +135,19 @@ onBeforeUnmount(() => clearTimeout(transcriptTimer))
 const artifacts = ref<Artifact[]>([])
 let artifactSeq = 0
 let artifactTimer: ReturnType<typeof setTimeout> | undefined
-watch([q, effectiveKind, open], () => {
+watch([q, effectiveKind, open, () => library.connection], () => {
   clearTimeout(artifactTimer)
   const text = q.value.trim()
   const n = ++artifactSeq
   const wanted = effectiveKind.value === 'artifacts' || (effectiveKind.value === 'all' && text.length >= 2)
-  if (!open.value || !wanted || !store.transport) {
+  if (!open.value || !wanted || !library.connection) {
     artifacts.value = []
     return
   }
   artifactTimer = setTimeout(async () => {
     try {
-      const list = await store.transport!.library().listArtifacts({ filter: ArtifactFilter.ALL, query: text })
-      if (n === artifactSeq) artifacts.value = list.slice(0, effectiveKind.value === 'artifacts' ? 50 : 4)
+      const list = await search.findArtifacts(text, effectiveKind.value === 'artifacts' ? 50 : 4)
+      if (n === artifactSeq) artifacts.value = list
     } catch {
       if (n === artifactSeq) artifacts.value = []
     }
