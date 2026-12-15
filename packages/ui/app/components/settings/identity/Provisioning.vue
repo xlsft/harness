@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useActionConfirmation } from '~/composables/useActionConfirmation'
 import { useCopyText } from '~/composables/useCopyText'
 import { useSettingsAction } from '~/composables/useSettingsAction'
 
@@ -16,7 +17,7 @@ const mappings = ref<RoleMapping[]>([])
 const name = ref('')
 const revealed = ref<{ name: string, value: string } | null>(null)
 const { error, run } = useSettingsAction()
-const confirming = ref('')
+const { confirming, confirmAction } = useActionConfirmation()
 
 async function load() {
   await run(async () => {
@@ -35,11 +36,7 @@ async function create() {
 }
 
 async function revoke(id: string) {
-  if (confirming.value !== id) {
-    confirming.value = id
-    return
-  }
-  confirming.value = ''
+  if (!confirmAction(id)) return
   if (await run(() => enterpriseStore.revokeScimToken(id))) await load()
 }
 

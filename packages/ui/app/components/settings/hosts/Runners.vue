@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useActionConfirmation } from '~/composables/useActionConfirmation'
 import { useSettingsAction } from '~/composables/useSettingsAction'
 import { useCopyText } from '~/composables/useCopyText'
 // Settings > Hosts > Cloud runners (docs/design/cloud-sessions.md): runner nodes that start a container per session. Admins
@@ -19,7 +20,7 @@ const canAll = computed(() => access.can('hosts.read'))
 const { error, run } = useSettingsAction()
 const token = ref('')
 const adding = ref(false)
-const confirming = ref('')
+const { confirming, confirmAction } = useActionConfirmation()
 const sessions = ref<Record<string, CloudSessionView[]>>({})
 const mine = ref<CloudSessionView[]>([])
 const draft = reactive({ name: '', groupId: '', maxSessions: '8' })
@@ -66,11 +67,7 @@ async function update(r: HostView, changes: Parameters<typeof hostsStore.update>
 }
 
 async function remove(r: HostView) {
-  if (confirming.value !== r.id) {
-    confirming.value = r.id
-    return
-  }
-  confirming.value = ''
+  if (!confirmAction(r.id)) return
   if (await run(() => hostsStore.remove(r.id))) emit('changed')
 }
 

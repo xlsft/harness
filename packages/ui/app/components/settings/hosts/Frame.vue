@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useActionConfirmation } from '~/composables/useActionConfirmation'
 import { useCopyText } from '~/composables/useCopyText'
 import { useSettingsAction } from '~/composables/useSettingsAction'
 
@@ -21,7 +22,7 @@ const groups = ref<GroupView[]>([])
 const { error, run } = useSettingsAction()
 const adding = ref(false)
 const token = ref('')
-const confirming = ref('')
+const { confirming, confirmAction } = useActionConfirmation()
 const draft = reactive({ name: '', team: false, groupId: '', maxSessions: '4', maxSessionsPerUser: '0', allowedRepositories: '' })
 
 const canAll = computed(() => access.can('hosts.read'))
@@ -73,11 +74,7 @@ async function setAway(h: HostView, on: boolean) {
 }
 
 async function remove(h: HostView) {
-  if (confirming.value !== h.id) {
-    confirming.value = h.id
-    return
-  }
-  confirming.value = ''
+  if (!confirmAction(h.id)) return
   if (await run(() => hostsStore.remove(h.id))) await load()
 }
 

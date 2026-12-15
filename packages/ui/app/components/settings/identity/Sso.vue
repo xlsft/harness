@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useActionConfirmation } from '~/composables/useActionConfirmation'
 import { useCopyText } from '~/composables/useCopyText'
 import { useSettingsAction } from '~/composables/useSettingsAction'
 
@@ -28,7 +29,7 @@ const result = ref<SsoTestResult | null>(null)
 const testing = ref(false)
 const saving = ref(false)
 const { error, run } = useSettingsAction()
-const confirming = ref('')
+const { confirming, confirmAction } = useActionConfirmation()
 const loading = ref(true)
 
 async function load() {
@@ -87,11 +88,7 @@ async function test() {
 }
 
 async function remove(p: SsoProviderView) {
-  if (confirming.value !== p.id) {
-    confirming.value = p.id
-    return
-  }
-  confirming.value = ''
+  if (!confirmAction(p.id)) return
   if (await run(() => enterpriseStore.deleteSso(p.id))) {
     closeEditor()
     await load()

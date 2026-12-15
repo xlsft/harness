@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useActionConfirmation } from '~/composables/useActionConfirmation'
 import { useSettingsAction } from '~/composables/useSettingsAction'
 
 // Settings > Users, under the list: groups and the quotas per group and per role, and the budget of one session. Local groups
@@ -16,7 +17,7 @@ const quotas = ref<Quotas>({ users: {}, groups: {}, roles: {} })
 const { error, run } = useSettingsAction()
 const newName = ref('')
 const open = ref('')
-const confirming = ref('')
+const { confirming, confirmAction } = useActionConfirmation()
 const sessionBudget = ref('')
 
 const canGroups = computed(() => access.can('directory.write'))
@@ -41,11 +42,7 @@ async function create() {
 }
 
 async function remove(g: GroupView) {
-  if (confirming.value !== g.id) {
-    confirming.value = g.id
-    return
-  }
-  confirming.value = ''
+  if (!confirmAction(g.id)) return
   if (await run(() => enterpriseStore.deleteGroup(g.id))) await load()
 }
 

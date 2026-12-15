@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useActionConfirmation } from '~/composables/useActionConfirmation'
 import { useCopyText } from '~/composables/useCopyText'
 import { useSettingsAction } from '~/composables/useSettingsAction'
 
@@ -96,7 +97,7 @@ const open = ref('')
 const sessions = ref<UserSessions | null>(null)
 const providers = ref<UserProviderView[]>([])
 const newPassword = ref('')
-const confirming = ref('')
+const { confirming, confirmAction } = useActionConfirmation()
 
 async function toggle(u: UserView) {
   confirming.value = ''
@@ -117,22 +118,12 @@ async function toggle(u: UserView) {
   })
 }
 
-// Destructive actions ask once more: the first click arms, the second runs.
-function armed(key: string) {
-  if (confirming.value === key) {
-    confirming.value = ''
-    return true
-  }
-  confirming.value = key
-  return false
-}
-
 async function setRole(u: UserView, role: UserRole) {
   await run(async () => replace(await usersStore.setRole(u.id, role)))
 }
 
 async function setDisabled(u: UserView) {
-  if (!u.disabled && !armed(`disable:${u.id}`)) return
+  if (!u.disabled && !confirmAction(`disable:${u.id}`)) return
   await run(async () => {
     replace(await usersStore.setDisabled(u.id, !u.disabled))
     if (open.value === u.id) sessions.value = await usersStore.sessions(u.id)
@@ -148,7 +139,7 @@ async function resetPassword(u: UserView, generate: boolean) {
 }
 
 async function remove(u: UserView) {
-  if (!armed(`delete:${u.id}`)) return
+  if (!confirmAction(`delete:${u.id}`)) return
   if (await run(() => usersStore.remove(u.id))) {
     open.value = ''
     await load()
@@ -156,7 +147,7 @@ async function remove(u: UserView) {
 }
 
 async function revoke(u: UserView, deviceId?: string) {
-  if (!deviceId && !armed(`revoke:${u.id}`)) return
+  if (!deviceId && !confirmAction(`revoke:${u.id}`)) return
   await run(async () => {
     await usersStore.revokeSessions(u.id, deviceId)
     sessions.value = await usersStore.sessions(u.id)
@@ -164,7 +155,7 @@ async function revoke(u: UserView, deviceId?: string) {
 }
 
 async function removeProvider(u: UserView, p: UserProviderView) {
-  if (!armed(`provider:${p.id}`)) return
+  if (!confirmAction(`provider:${p.id}`)) return
   await run(async () => {
     await usersStore.removeProvider(u.id, p.id)
     providers.value = await usersStore.providers(u.id)
@@ -172,7 +163,7 @@ async function removeProvider(u: UserView, p: UserProviderView) {
 }
 
 async function resetMfa(u: UserView) {
-  if (!armed(`mfa:${u.id}`)) return
+  if (!confirmAction(`mfa:${u.id}`)) return
   await run(async () => {
     await enterpriseStore.resetUserMfa(u.id)
     await load()
