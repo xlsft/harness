@@ -1,10 +1,7 @@
 <script setup lang="ts">
-import { useAuditLog } from '~/composables/settings/useAuditLog'
-import { useFormSubmission } from '~/composables/forms/useFormSubmission'
-import { downloadCsv } from '~~/modules/platform/download'
-import type { AuditEventView, AuditFilter } from '~/lib/enterprise/types'
+import { useAuditEvents } from '~/composables/settings/useAuditLog'
+import type { AuditEventView } from '~/lib/enterprise/types'
 
-const enterpriseStore = useEnterpriseStore()
 const CATEGORIES = [
   { value: '', label: tt('Everything') },
   { value: 'auth', label: tt('Sign-ins') },
@@ -22,20 +19,10 @@ const CATEGORIES = [
 ]
 const OUTCOMES = [{ value: '', label: tt('Any result') }, { value: 'success', label: tt('Succeeded') }, { value: 'failure', label: tt('Failed') }]
 
-const filter = ref<AuditFilter>({ action: '', actor: '', target: '', outcome: '', from: '', to: '' })
+const {
+  rows: events, next, loading, error, more, filter, connected, note, exporting, exportCsv, exportError
+} = useAuditEvents()
 const open = ref<string>('')
-const note = ref<string>('')
-const { rows: events, next, loading, error, refresh, more } = useAuditLog(async (cursor) => {
-  const page = await enterpriseStore.listAudit({ ...filter.value }, cursor)
-  return { rows: page.events, next: page.nextPageToken }
-})
-watch(filter, () => refresh(true), { deep: true, flush: 'sync' })
-
-const { pending: exporting, submit: exportCsv, error: exportError } = useFormSubmission(async () => {
-  const r = await enterpriseStore.exportAudit({ ...filter.value })
-  downloadCsv('harness-audit.csv', r.csv)
-  note.value = r.truncated ? `Exported the newest ${r.rows} events: the export is limited. Narrow the dates for the rest.` : `Exported ${r.rows} events.`
-})
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' })
 function details(e: AuditEventView) {
@@ -201,7 +188,7 @@ const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
     </div>
     <SettingsAuditDecisions />
     <SettingsAuditMcp
-      v-if="enterpriseStore.connected"
+      v-if="connected"
       class="mt-6"
     />
   </UiSettingsSection>

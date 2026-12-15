@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { useAuditLog } from '~/composables/settings/useAuditLog'
+import { useAuditDecisions } from '~/composables/settings/useAuditLog'
 
-const enterpriseStore = useEnterpriseStore()
 const OUTCOMES = [
   { value: '', label: tt('Every decision') },
   { value: 'deny', label: tt('Refused') },
@@ -9,14 +8,7 @@ const OUTCOMES = [
   { value: 'allow', label: tt('Allowed') }
 ]
 
-const shown = ref<string>('')
-const session = ref<string>('')
-const open = ref<boolean>(false)
-const { rows: decisions, loading, error, refresh } = useAuditLog(async () => {
-  const result = await enterpriseStore.listDecisions({ sessionId: session.value.trim() })
-  return { rows: result.decisions }
-}, () => open.value)
-const rows = computed(() => shown.value ? decisions.value.filter(d => d.decision === shown.value) : decisions.value)
+const { rows, loading, error, refresh, shown, session, open } = useAuditDecisions()
 </script>
 
 <template>

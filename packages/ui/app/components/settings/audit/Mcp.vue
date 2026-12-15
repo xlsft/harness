@@ -1,16 +1,8 @@
 <script setup lang="ts">
-import { useAuditLog } from '~/composables/settings/useAuditLog'
+import { useMcpAudit } from '~/composables/settings/useAuditLog'
 import { AUDIT_ACTIONS } from '~/lib/mcp/types'
 
-const enterpriseStore = useEnterpriseStore()
-const action = ref<string>('all')
-const open = ref<boolean>(false)
-const { rows: entries, next: cursor, error, loading, refresh, more } = useAuditLog(async (cursor) => {
-  const page = await enterpriseStore.listMcpAudit({ action: action.value === 'all' ? '' : action.value, cursor, limit: 50 })
-  return { rows: page.entries, next: page.nextCursor }
-}, () => open.value)
-watch(action, () => refresh(), { flush: 'sync' })
-
+const { rows: entries, next: cursor, error, loading, more, action, open } = useMcpAudit()
 const actions = computed(() => [{ value: 'all', label: tt('Everything') }, ...Object.entries(AUDIT_ACTIONS).map(([value, label]) => ({ value, label }))])
 
 const when = (at: string) => new Date(at).toLocaleString()

@@ -1,8 +1,14 @@
-import { onScopeDispose, shallowRef, watch } from 'vue'
+import { storeToRefs } from 'pinia'
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { useFormSubmission } from '~/composables/forms/useFormSubmission'
+import type { AuditFilter } from '~/lib/enterprise/types'
+import { useEnterpriseStore } from '~/stores/enterprise.store'
+import { downloadCsv } from '~~/modules/platform/download'
 import { errorText } from '~/lib/error'
 import { useConnectionStore } from '~/stores/connection.store'
 
 const AUDIT_FILTER_DELAY_MS = 250
+const AUDIT_MCP_PAGE_SIZE = 50
 
 /**
  * Keep each audit list and its pagination cursor scoped to one query and connection.
@@ -61,4 +67,58 @@ export function useAuditLog<Row>(
   })
 
   return { rows, next, error, loading, refresh, more }
+}
+
+/** @returns Debounced event pages and a separate CSV submission using the same filter snapshot rules. */
+export function useAuditEvents() {
+  const enterprise = useEnterpriseStore()
+  const { connected } = storeToRefs(enterprise)
+  const filter = ref<AuditFilter>({ action: '', actor: '', target: '', outcome: '', from: '', to: '' })
+  const note = ref<string>()
+  const snapshot = () => ({ ...filter.value })
+
+  const log = useAuditLog(async (cursor) => {
+    const page = await enterprise.listAudit(snapshot(), cursor)
+    return { rows: page.events, next: page.nextPageToken }
+  })
+  watch(filter, () => log.refresh(true), { deep: true, flush: 'sync' })
+
+  const { pending: exporting, submit: exportCsv, error: exportError } = useFormSubmission(async () => {
+    const result = await enterprise.exportAudit(snapshot())
+    downloadCsv('harness-audit.csv', result.csv)
+    note.value = result.truncated ? `Exported the newest ${result.rows} events: the export is limited. Narrow the dates for the rest.` : `Exported ${result.rows} events.`
+  })
+
+  return { ...log, filter, connected, note, exporting, exportCsv, exportError }
+}
+
+/** @returns MCP audit pages for the selected action while the section is open. */
+export function useMcpAudit() {
+  const enterprise = useEnterpriseStore()
+  const action = ref<string>('all')
+  const open = ref<boolean>(false)
+  const log = useAuditLog(async (cursor) => {
+    const page = await enterprise.listMcpAudit({
+      action: action.value === 'all' ? '' : action.value,
+      cursor,
+      limit: AUDIT_MCP_PAGE_SIZE
+    })
+    return { rows: page.entries, next: page.nextCursor }
+  }, () => open.value)
+  watch(action, () => log.refresh(), { flush: 'sync' })
+  return { ...log, action, open }
+}
+
+/** @returns Decisions queried by session on demand and narrowed locally by outcome. */
+export function useAuditDecisions() {
+  const enterprise = useEnterpriseStore()
+  const shown = ref<string>('')
+  const session = ref<string>('')
+  const open = ref<boolean>(false)
+  const { rows: decisions, loading, error, refresh } = useAuditLog(async () => {
+    const result = await enterprise.listDecisions({ sessionId: session.value.trim() })
+    return { rows: result.decisions }
+  }, () => open.value)
+  const rows = computed(() => shown.value ? decisions.value.filter(d => d.decision === shown.value) : decisions.value)
+  return { rows, loading, error, refresh, shown, session, open }
 }

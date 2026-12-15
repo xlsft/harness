@@ -4,7 +4,7 @@
 
 ![A filter edit retires old pages immediately. A server change reloads visible lists.](architecture.svg)
 
-[Frame](../../../../../../packages/ui/app/components/settings/audit/Frame.vue) captures a copy of its filters for each query. [Mcp](../../../../../../packages/ui/app/components/settings/audit/Mcp.vue) translates the all-actions option into an empty filter. [Decisions](../../../../../../packages/ui/app/components/settings/audit/Decisions.vue) submits a session ID on demand and filters outcomes locally. Each section provides a reader to [useAuditLog](../../../../../../packages/ui/app/composables/settings/useAuditLog.ts).
+[Frame](../../../../../../packages/ui/app/components/settings/audit/Frame.vue), [Mcp](../../../../../../packages/ui/app/components/settings/audit/Mcp.vue) and [Decisions](../../../../../../packages/ui/app/components/settings/audit/Decisions.vue) render rows, labels and disclosure controls. In [useAuditLog](../../../../../../packages/ui/app/composables/settings/useAuditLog.ts), useAuditEvents takes independent filter snapshots for paging and CSV export. useMcpAudit converts the all-actions option into an empty filter and requests 50 rows per page. useAuditDecisions submits a trimmed session ID on demand and narrows the result locally. All three share visibility, connection and cursor handling.
 
 | Trigger | Effect |
 | --- | --- |
