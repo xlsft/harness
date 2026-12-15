@@ -1,5 +1,7 @@
 # Import previews
 
+![Folder.vue coordinates useImportScan, Project.vue, Source.vue. Changing the target invalidates the preview, including a return to the original path.](architecture.svg)
+
 [Folder](Folder.vue) accepts typed paths, recent folders and a desktop picker. It updates the model before requesting a scan. The parent owns the trimmed target. A computer-wide source uses an absent path.
 
 [useImportScan](../../../composables/forms/useImportScan.ts) tracks a revision for the target and connection version. Changing either clears the preview, error and report synchronously. Returning to the same folder cannot revive an earlier request.
