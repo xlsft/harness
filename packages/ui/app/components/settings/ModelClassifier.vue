@@ -6,7 +6,7 @@
 import type { ClassifierChoiceName, ProviderView } from '~/lib/providers/types'
 
 const props = defineProps<{ providers: ProviderView[], canManageGlobal: boolean }>()
-const state = inject(CLASSIFIER)!
+const state = useClassifierStore()
 const open = ref(false)
 
 const models = computed(() => props.providers.filter(p => p.scope === 'global' && p.group === 'llm').flatMap(p => p.models.map(m => ({ value: m.id, label: m.name, group: p.name }))))
@@ -17,7 +17,7 @@ const SLOT_LABEL = 'Same as background tasks'
 const modelLabel = (id: string) => (id ? models.value.find(m => m.value === id)?.label ?? id : SLOT_LABEL)
 const classifierLabel = (id: string) => (id ? props.providers.find(p => p.id === id)?.name ?? id : 'None')
 
-const my = computed(() => state.my.value)
+const my = computed(() => state.my)
 const defaultModel = computed(() => my.value?.defaultLlmModel ?? '')
 
 // The caller's classifier as one select value: '' follows the default, '-' is none, else a provider id.
@@ -76,11 +76,11 @@ const label = 'w-[110px] shrink-0 text-[11.5px] text-muted max-sm:w-full'
         <div class="flex items-center gap-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-1">
           <span :class="label">{{ tt('Server default') }}</span>
           <div
-            v-if="canManageGlobal && state.settings.value"
+            v-if="canManageGlobal && state.settings"
             class="w-[260px] max-sm:w-full"
           >
             <UiSelect
-              :model-value="state.settings.value.llmModel"
+              :model-value="state.settings.llmModel"
               :aria-label="tt('Server default classifier model')"
               :options="[{ value: '', label: SLOT_LABEL }, ...models]"
               @update:model-value="state.setDefaultModel"

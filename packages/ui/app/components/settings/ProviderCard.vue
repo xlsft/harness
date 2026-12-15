@@ -4,11 +4,13 @@
 // list) with a switch each: on adds the model to the catalog, off removes it. Classifier providers show
 // their decision models. Global providers are read-only for non-admins.
 import type { ProviderLimitsView } from '~/lib/limits/types'
-import type { ModelCandidateView, ModelPriceView, PresetView, PriceSourceName, ProtocolView, ProviderCredentialView, ProviderPatch, ProviderView, ProvidersApi, TestResult } from '~/lib/providers/types'
+import type { ModelCandidateView, ModelPriceView, PresetView, PriceSourceName, ProtocolView, ProviderCredentialView, ProviderPatch, ProviderView, TestResult } from '~/lib/providers/types'
 import { contextLabel } from '~/lib/providers/types'
 import type { EffortName } from '~/lib/session/types'
 
+const providersStore = useProvidersStore()
 const sessions = useSessionStore()
+const limitsStore = useLimitsStore()
 const { prefs, save: saveDefault, effortOf, setEffort } = useSessionDefaults()
 // The model new sessions start with: the one chosen here, else the server's default.
 const isDefault = (id: string) => ((!prefs.value.engine && prefs.value.model) || sessions.defaultModel || sessions.models[0]?.id) === id
@@ -27,7 +29,6 @@ const props = defineProps<{
   preset?: PresetView
   protocols: ProtocolView[]
   canManageGlobal: boolean
-  api: ProvidersApi
   // Open the model list right away (just connected).
   autoOpen?: boolean
 }>()
@@ -37,12 +38,12 @@ const p = computed(() => props.provider)
 const classifier = computed(() => p.value.group === 'classifier')
 // Classifiers page: whether this provider is the default for everyone (admins set it) and whether the
 // caller uses it for themselves (off follows the default); one at a time each.
-const classifierState = inject(CLASSIFIER, null)
-const defaultForAll = computed(() => classifierState?.my.value?.defaultProviderId === p.value.id)
-const mine = computed(() => classifierState?.my.value?.mine.choice === 'provider' && classifierState.my.value.mine.providerId === p.value.id)
-const decidesForMe = computed(() => classifierState?.effectiveProviderId.value === p.value.id)
+const classifierState = useClassifierStore()
+const defaultForAll = computed(() => classifierState.my?.defaultProviderId === p.value.id)
+const mine = computed(() => classifierState.my?.mine.choice === 'provider' && classifierState.my.mine.providerId === p.value.id)
+const decidesForMe = computed(() => classifierState.effectiveProviderId === p.value.id)
 function toggleMine() {
-  void classifierState?.setMine(mine.value ? { choice: 'default' } : { choice: 'provider', providerId: p.value.id })
+  void classifierState.setMine(mine.value ? { choice: 'default' } : { choice: 'provider', providerId: p.value.id })
 }
 const busy = ref('')
 const test = ref<TestResult | null>(null)
@@ -66,7 +67,7 @@ async function run(what: string, fn: () => Promise<unknown>) {
 
 async function runTest() {
   await run('test', async () => {
-    test.value = await props.api.test(p.value.id)
+    test.value = await providersStore.test(p.value.id)
   })
 }
 
@@ -81,7 +82,7 @@ async function openModels() {
   open.value = !open.value
   if (open.value && !candidates.value) {
     const ok = await run('models', async () => {
-      candidates.value = await props.api.discover(p.value.id)
+      candidates.value = await providersStore.discover(p.value.id)
     })
     // The service's list may have told more about the models already on (efforts, images).
     if (ok && p.value.models.length) emit('changed')
@@ -104,8 +105,8 @@ function enabledId(upstream: string) {
 async function setModel(c: { upstream: string, name?: string, contextWindow?: number }, on: boolean) {
   const id = enabledId(c.upstream)
   const ok = await run(`m:${c.upstream}`, async () => {
-    if (on && !id) await props.api.addModel(p.value.id, { upstream: c.upstream, name: c.name && c.name !== c.upstream ? c.name : undefined, contextWindow: c.contextWindow || undefined })
-    else if (!on && id) await props.api.removeModel(id)
+    if (on && !id) await providersStore.addModel(p.value.id, { upstream: c.upstream, name: c.name && c.name !== c.upstream ? c.name : undefined, contextWindow: c.contextWindow || undefined })
+    else if (!on && id) await providersStore.removeModel(id)
   })
   if (ok) emit('changed')
 }
@@ -121,11 +122,11 @@ async function addManual() {
 const editingLevels = ref('')
 async function toggleLevel(m: { id: string, efforts: EffortName[] }, level: EffortName) {
   const next = ALL_EFFORTS.filter(e => e === level ? !m.efforts.includes(e) : m.efforts.includes(e))
-  if (await run(`levels:${m.id}`, () => props.api.setModelEfforts(m.id, next))) emit('changed')
+  if (await run(`levels:${m.id}`, () => providersStore.setModelEfforts(m.id, next))) emit('changed')
 }
 // The level recommended for new sessions, or none ('').
 async function setRecommended(m: { id: string, efforts: EffortName[] }, level: EffortName | '') {
-  if (await run(`levels:${m.id}`, () => props.api.setModelEfforts(m.id, [...m.efforts], level))) emit('changed')
+  if (await run(`levels:${m.id}`, () => providersStore.setModelEfforts(m.id, [...m.efforts], level))) emit('changed')
 }
 
 // The price of a model, set by hand: kept from then on, also when emptied (no price).
@@ -142,7 +143,7 @@ const priceValid = computed(() => priceEmpty.value || (!!priceDraft.input.trim()
 async function savePrice(m: { id: string }) {
   const n = (v: string) => v.trim() ? Number(v) : undefined
   const pricing = priceEmpty.value ? null : { input: Number(priceDraft.input), output: Number(priceDraft.output), cacheRead: n(priceDraft.cacheRead), cacheWrite: n(priceDraft.cacheWrite) }
-  if (await run(`price:${m.id}`, () => props.api.setModelPricing(m.id, pricing))) {
+  if (await run(`price:${m.id}`, () => providersStore.setModelPricing(m.id, pricing))) {
     editingPrice.value = ''
     emit('changed')
   }
@@ -156,7 +157,7 @@ function priceOrigin(m: { pricing?: ModelPriceView, pricingSource?: PriceSourceN
   return m.pricingUpdatedAt ? `${PRICE_SOURCE[m.pricingSource]}, ${day(m.pricingUpdatedAt)}` : PRICE_SOURCE[m.pricingSource]
 }
 async function acceptPrice(m: { id: string }) {
-  if (await run(`price:${m.id}`, () => props.api.acceptModelPriceChange(m.id))) {
+  if (await run(`price:${m.id}`, () => providersStore.acceptModelPriceChange(m.id))) {
     // An open form holds the old numbers.
     if (editingPrice.value === m.id) editingPrice.value = ''
     emit('changed')
@@ -169,9 +170,9 @@ async function acceptPrice(m: { id: string }) {
 // may is the server's call (balanceEntry).
 const limits = ref<ProviderLimitsView | null>(null)
 async function loadLimits() {
-  if (p.value.group !== 'llm' || !p.value.editable || !sessions.transport) return
+  if (p.value.group !== 'llm' || !p.value.editable) return
   try {
-    limits.value = (await sessions.transport.limits().getProviderLimits({ providerIds: [p.value.id] })).providers[0] ?? null
+    limits.value = await limitsStore.readProvider(p.value.id) ?? null
   } catch { /* no server: no entry */ }
 }
 onMounted(loadLimits)
@@ -192,7 +193,7 @@ async function saveBalance(amount: number | undefined) {
   // The start of the chosen day here; no date: right now.
   const asOf = amount !== undefined && balanceDate.value ? new Date(`${balanceDate.value}T00:00:00`).toISOString() : undefined
   const ok = await run('balance', async () => {
-    limits.value = await sessions.transport!.limits().setBalanceEstimate(p.value.id, amount, asOf)
+    limits.value = await limitsStore.saveEstimate(p.value.id, amount, asOf)
   })
   if (ok) editingBalance.value = false
 }
@@ -210,7 +211,7 @@ const editingCredential = ref('')
 const keyLabel = ref('')
 
 async function addCredential() {
-  if (await run('credential', () => props.api.addCredential(p.value.id, newKey.value.trim(), keyLabel.value.trim()))) {
+  if (await run('credential', () => providersStore.addCredential(p.value.id, newKey.value.trim(), keyLabel.value.trim()))) {
     addingKey.value = false
     newKey.value = ''
     keyLabel.value = ''
@@ -218,21 +219,21 @@ async function addCredential() {
   }
 }
 async function replaceCredential() {
-  if (await run('credential', () => props.api.updateCredential(p.value.id, editingCredential.value, { apiKey: newKey.value.trim() }))) {
+  if (await run('credential', () => providersStore.updateCredential(p.value.id, editingCredential.value, { apiKey: newKey.value.trim() }))) {
     editingCredential.value = ''
     newKey.value = ''
     emit('changed')
   }
 }
 async function toggleCredential(c: ProviderCredentialView) {
-  if (await run(`credential:${c.id}`, () => props.api.updateCredential(p.value.id, c.id, { enabled: !c.enabled }))) emit('changed')
+  if (await run(`credential:${c.id}`, () => providersStore.updateCredential(p.value.id, c.id, { enabled: !c.enabled }))) emit('changed')
 }
 async function deleteCredential(c: ProviderCredentialView) {
-  if (await run(`credential:${c.id}`, () => props.api.deleteCredential(p.value.id, c.id))) emit('changed')
+  if (await run(`credential:${c.id}`, () => providersStore.deleteCredential(p.value.id, c.id))) emit('changed')
 }
 
 async function save(patch: ProviderPatch) {
-  if (await run('save', () => props.api.update(p.value.id, patch))) {
+  if (await run('save', () => providersStore.update(p.value.id, patch))) {
     editing.value = false
     replacingKey.value = false
     newKey.value = ''
@@ -241,14 +242,14 @@ async function save(patch: ProviderPatch) {
     emit('changed')
     if (open.value && !classifier.value) {
       await run('models', async () => {
-        candidates.value = await props.api.discover(p.value.id)
+        candidates.value = await providersStore.discover(p.value.id)
       })
     }
   }
 }
 
 async function toggleEnabled() {
-  if (await run('toggle', () => props.api.update(p.value.id, { enabled: !p.value.enabled }))) emit('changed')
+  if (await run('toggle', () => providersStore.update(p.value.id, { enabled: !p.value.enabled }))) emit('changed')
 }
 
 const confirming = ref(false)
@@ -259,7 +260,7 @@ async function disconnect() {
     return
   }
   confirming.value = false
-  if (await run('remove', () => props.api.remove(p.value.id))) emit('changed')
+  if (await run('remove', () => providersStore.remove(p.value.id))) emit('changed')
 }
 
 const meta = computed(() => {
@@ -546,11 +547,11 @@ const PRICE_FIELDS = [
       <!-- Classifier: the default for everyone (admins; one at a time, none means rules, then the model)
            and the caller's own choice (off follows the default). -->
       <div
-        v-if="classifier && classifierState?.my.value && p.scope === 'global'"
+        v-if="classifier && classifierState.my && p.scope === 'global'"
         class="flex flex-wrap items-center gap-x-4 gap-y-1.5 pr-3 pb-2 pl-[52px] text-[11.5px] max-sm:pl-3"
       >
         <button
-          v-if="classifierState.settings.value"
+          v-if="classifierState.settings"
           type="button"
           role="switch"
           :aria-checked="defaultForAll"

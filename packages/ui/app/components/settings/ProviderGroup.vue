@@ -2,8 +2,9 @@
 // One provider source of Settings > Providers ("LLM models" or "Classifiers"): the presets first, each with
 // its connections underneath (one for everyone and/or one of the user's own), then any number of custom
 // providers. Connecting a preset asks only for what the service needs.
-import type { PresetView, ProtocolView, ProviderDraft, ProviderGroupName, ProviderView, ProvidersApi } from '~/lib/providers/types'
+import type { PresetView, ProtocolView, ProviderDraft, ProviderGroupName, ProviderView } from '~/lib/providers/types'
 
+const providersStore = useProvidersStore()
 const props = defineProps<{
   group: ProviderGroupName
   title: string
@@ -12,7 +13,6 @@ const props = defineProps<{
   protocols: ProtocolView[]
   providers: ProviderView[]
   canManageGlobal: boolean
-  api: ProvidersApi
 }>()
 const emit = defineEmits<{ changed: [], error: [message: string] }>()
 
@@ -41,7 +41,7 @@ const fresh = ref('')
 async function create(draft: ProviderDraft) {
   busy.value = true
   try {
-    const p = await props.api.create(draft)
+    const p = await providersStore.create(draft)
     fresh.value = p.id
     connecting.value = ''
     addingCustom.value = false
@@ -124,7 +124,6 @@ async function create(draft: ProviderDraft) {
           :preset="preset"
           :protocols="protocols"
           :can-manage-global="canManageGlobal"
-          :api="api"
           :auto-open="fresh === c.id"
           @changed="emit('changed')"
           @error="emit('error', $event)"
@@ -176,7 +175,6 @@ async function create(draft: ProviderDraft) {
           :provider="c"
           :protocols="protocols"
           :can-manage-global="canManageGlobal"
-          :api="api"
           :auto-open="fresh === c.id"
           @changed="emit('changed')"
           @error="emit('error', $event)"

@@ -4,21 +4,17 @@
 // enabled model carries its default effort, under a Defaults block (the model per role). A connection is the user's own, or, for admins who choose so, everyone's; classifier
 // providers are server-wide (admins), and so is the default classifier, which each user may override for
 // themselves. Keys are write-only. Changes refresh the model catalog, so the Models section follows.
-import type { PresetList, ProviderGroupName, ProviderList, ProvidersApi } from '~/lib/providers/types'
+import type { PresetList, ProviderGroupName, ProviderList } from '~/lib/providers/types'
 
+const providersStore = useProvidersStore()
+const deviceStore = useDeviceStore()
 const props = defineProps<{ group: Exclude<ProviderGroupName, 'search'> }>()
 const emit = defineEmits<{ changed: [list: ProviderList] }>()
-const store = useSessionStore()
 
 const list = ref<ProviderList>({ providers: [], types: [], canManageGlobal: false })
 const presets = ref<PresetList>({ presets: [], protocols: [] })
 const loading = ref(true)
 const error = ref('')
-
-function api(): ProvidersApi {
-  if (!store.transport) throw new Error('not connected to the client')
-  return store.transport.providers()
-}
 
 function message(e: unknown) {
   return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
@@ -26,7 +22,7 @@ function message(e: unknown) {
 
 async function load() {
   try {
-    const [l, p] = await Promise.all([api().list(), presets.value.presets.length ? Promise.resolve(presets.value) : api().presets()])
+    const [l, p] = await Promise.all([providersStore.list(), presets.value.presets.length ? Promise.resolve(presets.value) : providersStore.presets()])
     list.value = l
     presets.value = p
     error.value = ''
@@ -45,7 +41,7 @@ async function changed() {
   error.value = ''
   await load()
   try {
-    if (store.transport) store.models = await store.transport.listModels()
+    if (providersStore.connected) await deviceStore.refreshModels()
   } catch {
     // The catalog refreshes on the next start.
   }
@@ -58,7 +54,7 @@ async function refreshPrices() {
   pricesBusy.value = true
   pricesResult.value = ''
   try {
-    const r = await api().refreshModelPrices()
+    const r = await providersStore.refreshModelPrices()
     const held = r.held ? `, ${r.held} held for review` : ''
     pricesResult.value = r.ok ? `${r.message}: ${r.updated} updated${held}` : r.message
     await changed()
@@ -87,12 +83,12 @@ const PAGES = {
 } as const
 
 // The classifier in use and its fallback model: the server default (admins) and the caller's own choice.
-const classifier = props.group === 'classifier'
-  ? createClassifierState((msg) => {
-      error.value = msg
-    })
-  : null
-if (classifier) provide(CLASSIFIER, classifier)
+const classifier = props.group === 'classifier' ? useClassifierStore() : undefined
+if (classifier) {
+  watch(() => classifier.error, (message) => {
+    if (message) error.value = message
+  })
+}
 
 const page = computed(() => ({
   ...PAGES[props.group],
@@ -140,7 +136,6 @@ const page = computed(() => ({
       <SettingsSlots
         v-if="group === 'llm'"
         :providers="list.providers"
-        :api="api()"
       />
       <div
         v-if="group === 'llm' && list.canManageGlobal"
@@ -163,7 +158,6 @@ const page = computed(() => ({
         :protocols="page.protocols"
         :providers="page.providers"
         :can-manage-global="list.canManageGlobal"
-        :api="api()"
         @changed="changed"
         @error="error = $event"
       >

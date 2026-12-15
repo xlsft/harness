@@ -2,11 +2,12 @@
 // Settings > Models > Defaults: the server-wide default model per role (slots). Admins pick a global model
 // or "Server default" for each row and the change is saved at once; everyone else sees the choices read-only.
 // The plan slot has no row here and is kept as it is.
-import type { ModelSlots, ProviderView, ProvidersApi } from '~/lib/providers/types'
+import type { ModelSlots, ProviderView } from '~/lib/providers/types'
 import { emptySlots, slotModelOptions } from '~/lib/providers/types'
 
-const props = defineProps<{ providers: ProviderView[], api: ProvidersApi }>()
-const store = useSessionStore()
+const providersStore = useProvidersStore()
+const deviceStore = useDeviceStore()
+const props = defineProps<{ providers: ProviderView[] }>()
 
 const ROWS: { key: keyof ModelSlots, label: string, desc: string }[] = [
   { key: 'main', label: tt('Default model'), desc: tt('New sessions start with it.') },
@@ -41,7 +42,7 @@ function label(id: string, key: keyof ModelSlots) {
 
 onMounted(async () => {
   try {
-    const r = await props.api.getSlots()
+    const r = await providersStore.getSlots()
     slots.value = r.slots
     defaults.value = r.defaults
     editable.value = r.editable
@@ -56,10 +57,10 @@ async function set(key: keyof ModelSlots, id: string) {
   slots.value = { ...prev, [key]: id }
   saving.value = true
   try {
-    slots.value = await props.api.setSlots(slots.value)
+    slots.value = await providersStore.setSlots(slots.value)
     error.value = ''
     // The catalog carries the effective slots (new sessions, titles).
-    if (store.transport) store.models = await store.transport.listModels()
+    if (providersStore.connected) await deviceStore.refreshModels()
   } catch (e) {
     slots.value = prev
     error.value = message(e)
