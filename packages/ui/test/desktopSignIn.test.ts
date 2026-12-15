@@ -4,6 +4,8 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { openExternal } from '~~/modules/platform/desktop'
+import AppExternalLink from '~~/modules/platform/components/AppExternalLink.vue'
 import DesktopSignIn from '~/components/desktop/SignIn.vue'
 import { tt } from '~~/modules/locales/runtime'
 
@@ -40,7 +42,7 @@ afterEach(() => {
 function mountSignIn(props: { error?: string } = {}) {
   wrapper = mount(DesktopSignIn, {
     props,
-    global: { stubs: { UiWordmark: true, UiIcon: true }, mocks: { tt } }
+    global: { components: { AppExternalLink }, stubs: { UiWordmark: true, UiIcon: true }, mocks: { tt } }
   })
   return wrapper
 }
@@ -82,6 +84,9 @@ describe('desktop sign-in', () => {
     onLoginEvent!({ event: 'code', verification_uri: 'https://server/verify', user_code: 'ABCD-1234' })
     await flushPromises()
     expect(form.text()).toContain('ABCD-1234')
+    await form.findAll('button').find(button => button.text() === 'Open the page again')!.trigger('click')
+    expect(openExternal).toHaveBeenCalledExactlyOnceWith('https://server/verify')
+    expect(login).toHaveBeenCalledOnce()
     await form.setProps({ error: 'the sidecar did not start' })
     expect(form.text()).not.toContain('ABCD-1234')
     expect(form.text()).toContain('the sidecar did not start')

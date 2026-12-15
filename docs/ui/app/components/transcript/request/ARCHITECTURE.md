@@ -11,3 +11,7 @@ Run `pnpm exec vitest run test/transcriptDevice.test.ts test/computerUse.test.ts
 ## Alternate replies
 
 [Site](../../../../../../packages/ui/app/components/transcript/request/Site.vue) checks the active connection before granting or denying browser access. [Question](../../../../../../packages/ui/app/components/transcript/request/Question.vue) collects answers and handles skipping or using a queued message. Each card gives all its choices one submission lock. A failure uses [errorText](../../../../../../packages/ui/app/lib/error.ts) to remove the RPC prefix and leaves the current draft in place. Test simultaneous choices in `test/transcriptReplies.test.ts`.
+
+## External commands
+
+Computer access cards show the settings command only on desktop when the permission includes a settings URL. See [external destinations](../../app/ARCHITECTURE.md#external-destinations) for the host behavior.

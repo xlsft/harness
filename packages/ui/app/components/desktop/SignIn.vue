@@ -2,7 +2,7 @@
 // Desktop sign-in: the server URL, then the device-flow code. The shell opens the verification page in the
 // browser; this screen shows the code to confirm and waits. The last server is remembered, unless the machine's
 // administrator set one (serverUrl, deploy/mdm): then that one is the only choice.
-import { cancelLogin, login, machineConfig, openExternal, type LoginEvent } from '~~/modules/platform/desktop'
+import { cancelLogin, login, machineConfig, type LoginEvent } from '~~/modules/platform/desktop'
 import { signInServer, takeAutoSignIn } from '~/lib/account/recent'
 
 const props = defineProps<{ error?: string }>()
@@ -140,13 +140,13 @@ async function cancel() {
             />{{ tt('Waiting…') }}
           </span>
           <div class="flex gap-2">
-            <button
-              type="button"
+            <AppExternalLink
+              as="button"
               class="h-8 flex-1 border border-default text-[12px] text-toned hover:text-strong"
-              @click="openExternal(code.uri)"
+              :href="code.uri"
             >
               {{ tt('Open the page again') }}
-            </button>
+            </AppExternalLink>
             <button
               type="button"
               class="h-8 flex-1 border border-default text-[12px] text-toned hover:text-strong"
@@ -167,18 +167,18 @@ async function cancel() {
     </div>
 
     <footer class="flex items-center justify-center gap-4 py-4 text-[11.5px] text-muted">
-      <button
+      <AppExternalLink
         v-for="l in LINKS"
         :key="l.url"
-        type="button"
+        as="button"
         class="inline-flex items-center gap-1 hover:text-strong"
-        @click="openExternal(l.url)"
+        :href="l.url"
       >
         {{ l.label }}<UiIcon
           name="arrow-up-right"
           :size="11"
         />
-      </button>
+      </AppExternalLink>
     </footer>
   </div>
 </template>

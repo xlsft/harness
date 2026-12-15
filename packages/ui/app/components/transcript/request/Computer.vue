@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { isDesktop, openExternal } from '~~/modules/platform/desktop'
+import { isDesktop } from '~~/modules/platform/desktop'
 import { TIER_LABELS } from '~/lib/session/computer'
 import type { ComputerAccessItem } from '~/lib/session/types'
 
@@ -64,14 +64,14 @@ const desktop = isDesktop()
       class="border border-l-2 border-default border-l-warn px-2.5 py-1.5 text-[12px] text-toned"
     >
       <span class="text-strong">{{ tt('{0} is not allowed yet.', [p.name]) }}</span> {{ p.howToGrant }}
-      <button
+      <AppExternalLink
         v-if="desktop && p.settingsUrl"
-        type="button"
+        as="button"
         class="ml-1 cursor-pointer text-accent hover:underline"
-        @click="openExternal(p.settingsUrl)"
+        :href="p.settingsUrl"
       >
         {{ tt('Open System Settings') }}
-      </button>
+      </AppExternalLink>
     </div>
     <span class="text-[11.5px] text-muted">{{ tt('Lasts for this session. You can stop it at any time. Tiers come from your {0} profile, in Settings > Computer use.', [item.profileName || 'security']) }}</span>
   </TranscriptRequestDevice>

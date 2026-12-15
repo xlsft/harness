@@ -4,7 +4,7 @@ import { RELEASES_URL, isDevVersion, isNewer, latestReleaseTag, serverUpgradeCom
 
 const usersStore = useUsersStore()
 const store = useSessionStore()
-const { desktop, openExternal, copied, diagCopied, diagError, copyCommands, diagnostics } = useAboutActions()
+const { desktop, copied, diagCopied, diagError, copyCommands, diagnostics } = useAboutActions()
 const update = useAppUpdate()
 const config = useRuntimeConfig()
 
@@ -150,13 +150,13 @@ const LINKS = [
         <span class="min-w-0 flex-1 truncate text-[12.5px] text-strong">
           {{ tt('Server {0} · {1} is available', [store.serverVersion, latestTag]) }}
         </span>
-        <button
-          type="button"
+        <AppExternalLink
+          as="button"
           class="text-[11.5px] text-muted hover:text-strong"
-          @click="openExternal(`${RELEASES_URL}/tag/${latestTag}`)"
+          :href="`${RELEASES_URL}/tag/${latestTag}`"
         >
           {{ tt('What\'s new') }}
-        </button>
+        </AppExternalLink>
       </div>
       <template v-if="isAdmin">
         <p class="m-0 text-[11.5px] text-muted">
@@ -215,12 +215,12 @@ const LINKS = [
         {{ tt('Links') }}
       </h3>
       <div class="flex flex-col overflow-hidden border border-default">
-        <button
+        <AppExternalLink
           v-for="l in LINKS"
           :key="l.url"
-          type="button"
+          as="button"
           class="group flex min-h-11 items-center gap-3 border-b border-default px-4 text-left last:border-b-0 hover:bg-hover"
-          @click="openExternal(l.url)"
+          :href="l.url"
         >
           <UiIcon
             :name="l.icon"
@@ -233,19 +233,19 @@ const LINKS = [
             :size="13"
             class="text-muted group-hover:text-strong"
           />
-        </button>
+        </AppExternalLink>
       </div>
     </div>
 
     <p class="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted">
       <span>{{ tt('Made by') }}</span>
-      <button
-        type="button"
+      <AppExternalLink
+        as="button"
         class="text-strong hover:text-accent"
-        @click="openExternal('https://github.com/xlsft')"
+        href="https://github.com/xlsft"
       >
         {{ tt('xlsft') }}
-      </button>
+      </AppExternalLink>
       <span>·</span>
       <span>{{ tt('MIT License') }}</span>
       <span>·</span>

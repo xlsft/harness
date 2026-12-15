@@ -82,3 +82,7 @@ Changing the speech provider or model retires pending voice discovery. The selec
 ## Device theme
 
 An existing device theme takes precedence on first load. An unset device inherits the current browser selection. [Theme synchronization](../../../../../packages/ui/app/composables/settings/useDeviceSettings.ts) publishes later browser changes through the same write path and applies external changes without echoing them to the client. The [device theme tests](../../../../../packages/ui/test/settings/deviceTheme.test.ts) cover initialization, disposal and both directions.
+
+## External commands
+
+About supplies release, project and author destinations. The panel keeps release selection and row layout local. See [external destinations](../app/ARCHITECTURE.md#external-destinations) for the host behavior.
