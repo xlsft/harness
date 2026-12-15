@@ -87,7 +87,7 @@ Steps run in order. A failed or timed-out step stops nothing: the next steps run
 
 ## What the user sees
 
-`WorktreeSetupUpdated` (`proto/harness/agent/v1/worktree_setup.proto`, SessionEvent 430): one `WorktreeSetup` per worktree, published again with the same id as it changes. A change of a step's status is durable (kept for `Subscribe` replays); output in between is ephemeral and throttled to one update a second. A step keeps the last 16 KB of its output. The UI draws one card in the transcript (`components/transcript/WorktreeSetupCard.vue`): the steps with their status and time, the output of a running or failed step open.
+`WorktreeSetupUpdated` (`proto/harness/agent/v1/worktree_setup.proto`, SessionEvent 430): one `WorktreeSetup` per worktree, published again with the same id as it changes. A change of a step's status is durable (kept for `Subscribe` replays); output in between is ephemeral and throttled to one update a second. A step keeps the last 16 KB of its output. The UI draws one card in the transcript (`components/transcript/tool/Worktree.vue`): the steps with their status and time, the output of a running or failed step open.
 
 ## The suggestion
 
