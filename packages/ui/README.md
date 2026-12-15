@@ -80,6 +80,8 @@ With the mock, a message sent to an idle session starts a live turn: text contai
 
 ## Where to change the UI
 
+Follow the [architecture map](ARCHITECTURE.md) for module boundaries, state lifetimes and focused tests.
+
 | Change | Owner | Example |
 |---|---|---|
 | Shared appearance or keyboard behavior | [UI kit](modules/ui/components) | [Tabs](modules/ui/components/navigation/tabs/Tabs.vue) owns selection, overflow and keyboard focus. |
