@@ -39,6 +39,7 @@ const type = computed<'password' | 'url' | 'text'>(() => {
       :autofocus="autofocus"
       :required="field.required"
       :placeholder="field.placeholder || (field.name === 'api_key' ? tt('Stored encrypted, never shown again') : '')"
+      size="regular"
       class="w-full bg-default"
     />
   </label>

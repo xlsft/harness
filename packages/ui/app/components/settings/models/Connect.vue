@@ -72,6 +72,7 @@ function submit() {
         spellcheck="false"
         :required="o.required"
         :placeholder="o.placeholder"
+        size="regular"
         class="w-full bg-default"
       />
     </label>

@@ -107,8 +107,6 @@ const dot = computed(() => {
   if (test.value) return test.value.ok ? 'bg-ok' : 'bg-bad'
   return !hasKey.value || p.value.keySet ? 'bg-ok' : 'bg-warn'
 })
-
-const input = 'h-7 w-full border border-accented bg-default px-2 text-[12px] text-strong outline-none focus:border-accent'
 </script>
 
 <template>
@@ -196,31 +194,31 @@ const input = 'h-7 w-full border border-accented bg-default px-2 text-[12px] tex
       class="flex flex-wrap gap-2 pr-3 pb-2.5 pl-[52px] max-sm:pl-3"
       @submit.prevent="saveEdit"
     >
-      <input
+      <UiInput
         v-if="!preset"
         v-model="newName"
         type="text"
         :aria-label="tt('Name of {0}', [p.name])"
         :placeholder="tt('Name')"
-        :class="[input, 'max-w-[180px]']"
-      >
-      <input
+        class="w-full bg-default max-w-[180px]"
+      />
+      <UiInput
         v-if="hasUrl"
         v-model="newUrl"
         type="url"
         :aria-label="tt('Instance URL of {0}', [p.name])"
         placeholder="https://searx.example.com"
-        :class="[input, 'min-w-[220px] flex-1']"
-      >
-      <input
+        class="w-full bg-default min-w-[220px] flex-1"
+      />
+      <UiInput
         v-if="hasKey"
         v-model="newKey"
         type="password"
         autocomplete="off"
         :aria-label="tt('New API key for {0}', [p.name])"
         :placeholder="tt('New API key')"
-        :class="[input, 'min-w-[220px] flex-1']"
-      >
+        class="w-full bg-default min-w-[220px] flex-1"
+      />
       <UiButton
         size="sm"
         type="submit"

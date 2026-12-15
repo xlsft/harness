@@ -100,6 +100,7 @@ function submit() {
           v-model="form.name"
           required
           placeholder="e.g. Team gateway"
+          size="regular"
           class="w-full bg-default"
         />
       </label>
@@ -110,6 +111,7 @@ function submit() {
           type="url"
           required
           :placeholder="protocol?.baseUrlHint ?? 'https://api.example.com/v1'"
+          size="regular"
           class="w-full bg-default"
         />
       </label>
@@ -121,6 +123,7 @@ function submit() {
           autocomplete="off"
           :disabled="form.clearKey"
           :placeholder="provider?.keySet ? tt('Set ({0}); leave empty to keep it', [provider.keyHint]) : tt('Optional; stored encrypted, never shown again')"
+          size="regular"
           class="w-full bg-default"
         />
       </label>

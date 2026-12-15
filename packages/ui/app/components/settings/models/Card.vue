@@ -270,7 +270,6 @@ const meta = computed(() => {
   return parts.join(' · ')
 })
 
-const input = 'h-7 w-full border border-accented bg-default px-2 text-[12px] text-strong outline-none focus:border-accent'
 const PRICE_FIELDS = [
   { key: 'input', label: tt('Input'), placeholder: '' },
   { key: 'output', label: tt('Output'), placeholder: '' },
@@ -431,20 +430,20 @@ const PRICE_FIELDS = [
         class="flex flex-wrap gap-2 pr-3 pb-2.5 pl-[52px] max-sm:pl-3"
         @submit.prevent="addCredential"
       >
-        <input
+        <UiInput
           v-model="keyLabel"
           :aria-label="tt('Key label')"
           :placeholder="tt('Label (optional)')"
-          :class="input"
-        >
-        <input
+          class="w-full bg-default"
+        />
+        <UiInput
           v-model="newKey"
           type="password"
           autocomplete="off"
           :aria-label="tt('Additional API key')"
           :placeholder="tt('New API key')"
-          :class="input"
-        >
+          class="w-full bg-default"
+        />
         <UiButton
           size="sm"
           type="submit"
@@ -460,14 +459,14 @@ const PRICE_FIELDS = [
         class="flex gap-2 pr-3 pb-2.5 pl-[52px] max-sm:pl-3"
         @submit.prevent="replaceCredential"
       >
-        <input
+        <UiInput
           v-model="newKey"
           type="password"
           autocomplete="off"
           :aria-label="tt('Replacement API key')"
           :placeholder="tt('New API key')"
-          :class="input"
-        >
+          class="w-full bg-default"
+        />
         <UiButton
           size="sm"
           type="submit"
@@ -483,14 +482,14 @@ const PRICE_FIELDS = [
         class="flex gap-2 pr-3 pb-2.5 pl-[52px] max-sm:pl-3"
         @submit.prevent="save({ apiKey: newKey.trim() })"
       >
-        <input
+        <UiInput
           v-model="newKey"
           type="password"
           autocomplete="off"
           :aria-label="tt('New API key for {0}', [p.name])"
           :placeholder="tt('New API key')"
-          :class="input"
-        >
+          class="w-full bg-default"
+        />
         <UiButton
           size="sm"
           type="submit"
@@ -506,23 +505,21 @@ const PRICE_FIELDS = [
         class="flex flex-wrap items-center gap-2 pr-3 pb-2.5 pl-[52px] text-[11.5px] text-muted max-sm:pl-3"
         @submit.prevent="saveBalance(Number(balanceAmount))"
       >
-        <input
+        <UiInput
           v-model="balanceAmount"
           inputmode="decimal"
           :aria-label="tt('Balance of {0} in USD', [p.name])"
           :placeholder="tt('Balance, USD')"
-          :class="input"
-          class="max-w-[120px]"
-        >
-        <input
+          class="w-full bg-default max-w-[120px]"
+        />
+        <UiInput
           v-model="balanceDate"
           type="date"
           :max="today()"
           :aria-label="tt('Date of that balance; empty means now')"
           :title="tt('The balance at the start of this day; empty means right now')"
-          :class="input"
-          class="max-w-[140px]"
-        >
+          class="w-full bg-default max-w-[140px]"
+        />
         <UiButton
           size="sm"
           type="submit"
@@ -713,13 +710,12 @@ const PRICE_FIELDS = [
                 class="flex items-center gap-1 whitespace-nowrap"
               >
                 {{ f.label }}
-                <input
+                <UiInput
                   v-model="priceDraft[f.key]"
                   inputmode="decimal"
                   :placeholder="f.placeholder"
-                  :class="input"
-                  class="max-w-[76px]"
-                >
+                  class="w-full bg-default max-w-[76px]"
+                />
               </label>
               <UiButton
                 size="sm"
@@ -812,14 +808,13 @@ const PRICE_FIELDS = [
             <span v-if="busy === 'models'">{{ tt('Asking the service for its models…') }}</span>
             <span v-else-if="candidates">{{ tt('{0} {1} · {2} on', [candidates.length, preset && !preset.discoversModels ? 'models in the preset' : 'models offered', p.models.length]) }}</span>
             <span class="flex-1" />
-            <input
+            <UiInput
               v-if="(candidates?.length ?? 0) > 10"
               v-model="filter"
               :aria-label="tt('Filter models')"
               :placeholder="tt('Filter')"
-              :class="input"
-              class="max-w-[200px]"
-            >
+              class="w-full bg-default max-w-[200px]"
+            />
           </div>
           <div class="max-h-[260px] overflow-y-auto">
             <label
@@ -859,12 +854,12 @@ const PRICE_FIELDS = [
             class="flex gap-2"
             @submit.prevent="addManual"
           >
-            <input
+            <UiInput
               v-model="manual"
               :aria-label="tt('Model id for {0}', [p.name])"
               :placeholder="tt('Another model by its id')"
-              :class="input"
-            >
+              class="w-full bg-default"
+            />
             <UiButton
               size="sm"
               type="submit"

@@ -30,8 +30,6 @@ const busy = ref(false)
 // Provider id → logo key in providerLogos, from the preset each Models provider was connected from.
 const icons = ref<Record<string, string>>({})
 
-const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent'
-
 async function run(f: () => Promise<void>) {
   busy.value = true
   error.value = ''
@@ -235,13 +233,14 @@ async function add() {
             :aria-label="tt('Local provider')"
             :disabled="busy"
           />
-          <input
+          <UiInput
             v-if="deviceProvider"
             v-model="deviceModel"
-            :class="input"
+            size="regular"
+            class="w-full bg-default"
             :placeholder="tt('Model name on that server')"
             :aria-label="tt('Local image model')"
-          >
+          />
           <div class="flex gap-2">
             <UiButton
               size="sm"
@@ -347,27 +346,30 @@ async function add() {
           >
             <div class="grid gap-2 sm:grid-cols-2">
               <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Model id at the provider') }}
-                <input
+                <UiInput
                   v-model="draft.upstreamModel"
-                  :class="input"
+                  size="regular"
+                  class="w-full bg-default"
                   :placeholder="placeholderOf(draftProvider)"
                   required
-                >
+                />
               </label>
               <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Name') }}
-                <input
+                <UiInput
                   v-model="draft.name"
-                  :class="input"
+                  size="regular"
+                  class="w-full bg-default"
                   :placeholder="tt('Shown in pickers (optional)')"
-                >
+                />
               </label>
               <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Price per image, USD') }}
-                <input
+                <UiInput
                   v-model="draft.perImage"
-                  :class="input"
+                  size="regular"
+                  class="w-full bg-default"
                   inputmode="decimal"
                   :placeholder="tt('Approximate default when empty')"
-                >
+                />
               </label>
             </div>
             <div
@@ -426,21 +428,24 @@ async function add() {
                 v-if="pricing?.id === m.id"
                 class="mt-2 grid grid-cols-3 gap-2"
               >
-                <label class="flex flex-col gap-1 text-[11px] text-muted">{{ tt('Per image, USD') }}<input
+                <label class="flex flex-col gap-1 text-[11px] text-muted">{{ tt('Per image, USD') }}<UiInput
                   v-model="pricing.perImage"
-                  :class="input"
+                  size="regular"
+                  class="w-full bg-default"
                   inputmode="decimal"
-                ></label>
-                <label class="flex flex-col gap-1 text-[11px] text-muted">{{ tt('Input per 1M tokens') }}<input
+                /></label>
+                <label class="flex flex-col gap-1 text-[11px] text-muted">{{ tt('Input per 1M tokens') }}<UiInput
                   v-model="pricing.input"
-                  :class="input"
+                  size="regular"
+                  class="w-full bg-default"
                   inputmode="decimal"
-                ></label>
-                <label class="flex flex-col gap-1 text-[11px] text-muted">{{ tt('Output per 1M tokens') }}<input
+                /></label>
+                <label class="flex flex-col gap-1 text-[11px] text-muted">{{ tt('Output per 1M tokens') }}<UiInput
                   v-model="pricing.output"
-                  :class="input"
+                  size="regular"
+                  class="w-full bg-default"
                   inputmode="decimal"
-                ></label>
+                /></label>
                 <div class="col-span-3 flex gap-2">
                   <UiButton
                     size="sm"

@@ -92,7 +92,6 @@ const ctx = (n: number) => n >= 1000 ? `${Math.round(n / 1000)}k context` : ''
 function details(m: LocalModel) {
   return [m.parameterSize, m.quantization, m.sizeBytes ? gb(m.sizeBytes) : '', ctx(m.contextWindow), m.tools === false ? 'no tools' : '', m.vision ? 'vision' : '', m.thinking ? 'thinking' : ''].filter(Boolean).join(' · ')
 }
-const input = 'h-8 min-w-0 border border-accented bg-default px-2.5 text-[12.5px] text-strong outline-none focus:border-accent'
 </script>
 
 <template>
@@ -226,15 +225,16 @@ const input = 'h-8 min-w-0 border border-accented bg-default px-2.5 text-[12.5px
             </span>
           </template>
           <template v-else>
-            <input
+            <UiInput
               v-model="pullName"
               :placeholder="tt('Model to pull, e.g. qwen3:8b')"
               :aria-label="tt('Ollama model to pull')"
               autocapitalize="off"
               autocorrect="off"
               spellcheck="false"
-              :class="[input, 'flex-1']"
-            >
+              size="regular"
+              class="min-w-0 bg-default flex-1"
+            />
             <UiButton
               size="md"
               type="submit"
@@ -277,29 +277,32 @@ const input = 'h-8 min-w-0 border border-accented bg-default px-2.5 text-[12.5px
           @submit.prevent="add"
         >
           <div class="flex gap-2 max-sm:flex-col">
-            <input
+            <UiInput
               v-model="draft.name"
               :placeholder="tt('Name')"
               :aria-label="tt('Name')"
-              :class="[input, 'w-[160px] max-sm:w-full']"
-            >
-            <input
+              size="regular"
+              class="min-w-0 bg-default w-[160px] max-sm:w-full"
+            />
+            <UiInput
               v-model="draft.baseUrl"
               placeholder="http://192.168.1.10:8000/v1"
               :aria-label="tt('Base URL')"
               autocapitalize="off"
               spellcheck="false"
-              :class="[input, 'flex-1']"
-            >
+              size="regular"
+              class="min-w-0 bg-default flex-1"
+            />
           </div>
-          <input
+          <UiInput
             v-model="draft.apiKey"
             type="password"
             autocomplete="off"
             :placeholder="tt('API key (optional, kept on this computer)')"
             :aria-label="tt('API key')"
-            :class="input"
-          >
+            size="regular"
+            class="min-w-0 bg-default"
+          />
           <div class="flex justify-end gap-2">
             <UiButton
               size="md"
