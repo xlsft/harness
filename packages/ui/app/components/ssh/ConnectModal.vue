@@ -17,19 +17,23 @@ const code = ref<SshStage | null>(null)
 const error = ref('')
 const busy = ref(false)
 const confirmForget = ref(false)
-let abort: AbortController | null = null
+const lifetime = new AbortController()
 
 const api = () => store.sshApi!
 const title = computed(() => props.host.name || props.host.destination)
 
 async function verify() {
+  if (lifetime.signal.aborted) return
   error.value = ''
   check.value = null
   busy.value = true
   try {
-    check.value = await api().checkKey(props.host.id)
+    const result = await api().checkKey(props.host.id)
+    if (lifetime.signal.aborted) return
+    check.value = result
     if (check.value.status === 'verified') await connect()
   } catch (e) {
+    if (lifetime.signal.aborted) return
     error.value = errorText(e)
   } finally {
     busy.value = false
@@ -44,6 +48,7 @@ async function trust() {
     await api().trustKey(props.host.id, check.value.fingerprint)
     await connect()
   } catch (e) {
+    if (lifetime.signal.aborted) return
     error.value = errorText(e)
     await verify()
   } finally {
@@ -59,30 +64,33 @@ async function forgetAndCheck() {
     await api().forgetKey(props.host.id)
     await verify()
   } catch (e) {
+    if (lifetime.signal.aborted) return
     error.value = errorText(e)
     busy.value = false
   }
 }
 
 async function connect() {
+  if (lifetime.signal.aborted) return
   stages.value = []
   code.value = null
-  abort = new AbortController()
   const conn = await api().connect(props.host.id, window.location.origin, (s) => {
+    if (lifetime.signal.aborted) return
     stages.value = [...stages.value, s]
     if (s.userCode) code.value = s
     else if (s.stage !== 'sign_in') code.value = null
-  }, abort.signal)
+  }, lifetime.signal)
+  if (lifetime.signal.aborted) return
   store.enterSshHost({ hostId: conn.hostId, name: title.value })
 }
 
 function cancel() {
-  abort?.abort()
+  lifetime.abort()
   shown.value = false
 }
 
 onMounted(verify)
-onBeforeUnmount(() => abort?.abort())
+onBeforeUnmount(() => lifetime.abort())
 </script>
 
 <template>
