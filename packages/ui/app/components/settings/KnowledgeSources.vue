@@ -20,8 +20,8 @@ import {
   VCS_OPTION_KEYS
 } from '~/lib/issues/types'
 
-const store = useSessionStore()
-const api = () => store.transport!.issues()
+const trackersStore = useTrackersStore()
+const usersStore = useUsersStore()
 const connections = ref<KnowledgeConnection[]>([])
 const deviceProviders = ref<KnowledgeCapabilities[]>([])
 const companyProviders = ref<KnowledgeCapabilities[]>([])
@@ -39,23 +39,23 @@ const vcsChoices = useVcsChoices()
 const form = reactive({ open: false, scope: TrackerConnectionScope.DEVICE, provider: '', name: '', enabled: true, allowPrivateNetwork: false, query: '', borrow: '', signIn: blankSignIn() })
 
 async function refresh() {
-  if (!store.transport) return
+  if (!trackersStore.connected) return
   try {
-    const r = await api().listKnowledgeConnections()
+    const r = await trackersStore.listKnowledgeConnections()
     connections.value = r.connections
     deviceProviders.value = r.deviceProviders
     companyProviders.value = r.companyProviders
-    const t = await api().listConnections().catch(() => ({ connections: [], providers: [] }))
+    const t = await trackersStore.listConnections().catch(() => ({ connections: [], providers: [] }))
     trackers.value = t.connections
     trackerProviders.value = t.providers
-    isAdmin.value = await store.transport.users().isAdmin().catch(() => false)
+    isAdmin.value = await usersStore.isAdmin().catch(() => false)
     error.value = ''
   } catch (e) {
     error.value = errorText(e)
   }
 }
 onMounted(refresh)
-watch(() => store.transport, refresh)
+watch(() => trackersStore.connection, refresh)
 
 const device = computed(() => connections.value.filter(c => c.scope === TrackerConnectionScope.DEVICE))
 const company = computed(() => connections.value.filter(c => c.scope === TrackerConnectionScope.ADMIN))
@@ -137,7 +137,7 @@ function input() {
 
 async function save() {
   try {
-    await api().saveKnowledgeConnection(form.scope, input())
+    await trackersStore.saveKnowledgeConnection(form.scope, input())
     form.open = false
     await refresh()
   } catch (e) {
@@ -149,7 +149,7 @@ const draftNote = ref('')
 async function testDraft() {
   draftNote.value = tt('Testing…')
   try {
-    const r = form.signIn.id && !form.signIn.secret ? await api().testKnowledgeConnection(form.scope, { id: form.signIn.id }) : await api().testKnowledgeConnection(form.scope, { draft: input() })
+    const r = form.signIn.id && !form.signIn.secret ? await trackersStore.testKnowledgeConnection(form.scope, { id: form.signIn.id }) : await trackersStore.testKnowledgeConnection(form.scope, { draft: input() })
     draftNote.value = r.ok ? tt('Signed in as {0}', [r.displayName || r.login]) : r.error
   } catch (e) {
     draftNote.value = errorText(e)
@@ -159,7 +159,7 @@ async function testDraft() {
 async function test(c: KnowledgeConnection) {
   notes.value[c.id] = tt('Testing…')
   try {
-    const r = await api().testKnowledgeConnection(c.scope, { id: c.id })
+    const r = await trackersStore.testKnowledgeConnection(c.scope, { id: c.id })
     notes.value[c.id] = r.ok ? tt('Signed in as {0}', [r.displayName || r.login]) : r.error
     await refresh()
   } catch (e) {
@@ -169,7 +169,7 @@ async function test(c: KnowledgeConnection) {
 
 async function setEnabled(c: KnowledgeConnection, enabled: boolean) {
   try {
-    await api().saveKnowledgeConnection(c.scope, {
+    await trackersStore.saveKnowledgeConnection(c.scope, {
       id: c.id, provider: c.provider, name: c.name, baseUrl: c.baseUrl, auth: c.auth, login: c.login, oauthClientId: c.oauthClientId, enabled, allowPrivateNetwork: c.allowPrivateNetwork,
       query: c.query, options: { ...c.options }, borrowConnectionId: c.borrow?.id ?? ''
     })
@@ -185,7 +185,7 @@ async function remove(c: KnowledgeConnection) {
     return
   }
   try {
-    await api().deleteKnowledgeConnection(c.scope, c.id)
+    await trackersStore.deleteKnowledgeConnection(c.scope, c.id)
     confirming.value = ''
     await refresh()
   } catch (e) {
@@ -198,12 +198,12 @@ onBeforeUnmount(() => clearTimeout(timer))
 
 async function authorize(c: KnowledgeConnection) {
   try {
-    const { url, flowId } = await api().startKnowledgeOAuth(c.scope, c.id)
+    const { url, flowId } = await trackersStore.startKnowledgeOAuth(c.scope, c.id)
     await openExternal(url)
     notes.value[c.id] = tt('Waiting for the browser…')
     if (!flowId) return
     const poll = async () => {
-      const r = await api().oauthStatus(flowId)
+      const r = await trackersStore.oauthStatus(flowId)
       if (!r.done) {
         timer = setTimeout(poll, 1500)
         return

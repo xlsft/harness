@@ -7,8 +7,8 @@ import { PROVIDER_LOGOS } from '~/utils/providerLogos'
 import { errorText } from '~/lib/library/types'
 import { AUTH_LABELS, TrackerAuthMethod, TrackerConnectionScope, providerTile, type SignInForm, type SignInSpec, type TrackerCapabilities, type TrackerConnection, VCS_OPTION_KEYS } from '~/lib/issues/types'
 
-const store = useSessionStore()
-const api = () => store.transport!.issues()
+const trackersStore = useTrackersStore()
+const usersStore = useUsersStore()
 const connections = ref<TrackerConnection[]>([])
 const providers = ref<TrackerCapabilities[]>([])
 const isAdmin = ref(false)
@@ -22,19 +22,19 @@ const vcsChoices = useVcsChoices()
 const form = reactive({ open: false, scope: TrackerConnectionScope.DEVICE, provider: '', name: '', enabled: true, allowPrivateNetwork: false, signIn: blankSignIn() })
 
 async function refresh() {
-  if (!store.transport) return
+  if (!trackersStore.connected) return
   try {
-    const r = await api().listConnections()
+    const r = await trackersStore.listConnections()
     connections.value = r.connections
     providers.value = r.providers
-    isAdmin.value = await store.transport.users().isAdmin().catch(() => false)
+    isAdmin.value = await usersStore.isAdmin().catch(() => false)
     error.value = ''
   } catch (e) {
     error.value = errorText(e)
   }
 }
 onMounted(refresh)
-watch(() => store.transport, refresh)
+watch(() => trackersStore.connection, refresh)
 
 const device = computed(() => connections.value.filter(c => c.scope === TrackerConnectionScope.DEVICE))
 const company = computed(() => connections.value.filter(c => c.scope === TrackerConnectionScope.ADMIN))
@@ -100,7 +100,7 @@ function input() {
 
 async function save() {
   try {
-    await api().saveConnection(form.scope, input())
+    await trackersStore.saveConnection(form.scope, input())
     form.open = false
     await refresh()
   } catch (e) {
@@ -112,7 +112,7 @@ const draftNote = ref('')
 async function testDraft() {
   draftNote.value = tt('Testing…')
   try {
-    const r = form.signIn.id && !form.signIn.secret ? await api().testConnection(form.scope, { id: form.signIn.id }) : await api().testConnection(form.scope, { draft: input() })
+    const r = form.signIn.id && !form.signIn.secret ? await trackersStore.testConnection(form.scope, { id: form.signIn.id }) : await trackersStore.testConnection(form.scope, { draft: input() })
     draftNote.value = r.ok ? tt('Signed in as {0}', [r.displayName || r.login]) : r.error
   } catch (e) {
     draftNote.value = errorText(e)
@@ -122,7 +122,7 @@ async function testDraft() {
 async function test(c: TrackerConnection) {
   notes.value[c.id] = tt('Testing…')
   try {
-    const r = await api().testConnection(c.scope, { id: c.id })
+    const r = await trackersStore.testConnection(c.scope, { id: c.id })
     notes.value[c.id] = r.ok ? tt('Signed in as {0}', [r.displayName || r.login]) : r.error
     await refresh()
   } catch (e) {
@@ -132,7 +132,7 @@ async function test(c: TrackerConnection) {
 
 async function setEnabled(c: TrackerConnection, enabled: boolean) {
   try {
-    await api().saveConnection(c.scope, { id: c.id, provider: c.provider, name: c.name, baseUrl: c.baseUrl, auth: c.auth, login: c.login, oauthClientId: c.oauthClientId, enabled, allowPrivateNetwork: c.allowPrivateNetwork, options: { ...c.options } })
+    await trackersStore.saveConnection(c.scope, { id: c.id, provider: c.provider, name: c.name, baseUrl: c.baseUrl, auth: c.auth, login: c.login, oauthClientId: c.oauthClientId, enabled, allowPrivateNetwork: c.allowPrivateNetwork, options: { ...c.options } })
     await refresh()
   } catch (e) {
     error.value = errorText(e)
@@ -145,7 +145,7 @@ async function remove(c: TrackerConnection) {
     return
   }
   try {
-    await api().deleteConnection(c.scope, c.id)
+    await trackersStore.deleteConnection(c.scope, c.id)
     confirming.value = ''
     await refresh()
   } catch (e) {
@@ -158,12 +158,12 @@ onBeforeUnmount(() => clearTimeout(timer))
 
 async function authorize(c: TrackerConnection) {
   try {
-    const { url, flowId } = await api().startOAuth(c.scope, c.id)
+    const { url, flowId } = await trackersStore.startOAuth(c.scope, c.id)
     await openExternal(url)
     notes.value[c.id] = tt('Waiting for the browser…')
     if (!flowId) return
     const poll = async () => {
-      const r = await api().oauthStatus(flowId)
+      const r = await trackersStore.oauthStatus(flowId)
       if (!r.done) {
         timer = setTimeout(poll, 1500)
         return
