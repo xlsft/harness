@@ -42,12 +42,24 @@ function renew() {
   return pending
 }
 
-/** Set by the session store with its transport. */
+/**
+ * Bind object URLs to one client.
+ * @param s Ticket provider for the selected client, or null to disconnect.
+ * @param cell Reactive ticket holder unique to this binding.
+ * @returns A cleanup action that cannot invalidate a newer binding.
+ */
 export function setObjectTicketSource(s: ObjectTicketSource | null, cell: { value: ObjectTicket | null } = { value: null }) {
   source = s
   ticket = cell
   pending = undefined
   renew()
+  return () => {
+    if (ticket !== cell) return
+    source = null
+    pending = undefined
+    ticket = { value: null }
+    cell.value = null
+  }
 }
 
 /**

@@ -16,6 +16,7 @@ function createLifecycle(owner: SessionOwner) {
   const resuming = new Map<string, Promise<void>>()
   const listedIdleSince = new Map<string, number>()
   const deferred = new Set<Timer>()
+  let stopTickets: (() => void) | undefined
   let stopPolling: (() => void) | undefined
   let probing = false
   let disposed = false
@@ -82,6 +83,10 @@ function createLifecycle(owner: SessionOwner) {
         run()
       })
     },
+    bindTickets(stop: () => void) {
+      stopTickets?.()
+      stopTickets = stop
+    },
     poll(options: { focus(): void, list(): void, modes(): void, listMs: number, modesMs: number }) {
       if (disposed || stopPolling) return
       window.addEventListener('focus', options.focus)
@@ -96,6 +101,7 @@ function createLifecycle(owner: SessionOwner) {
     dispose() {
       if (disposed) return
       disposed = true
+      stopTickets?.()
       stopPolling?.()
       for (const stop of Object.values(owner.unsubscribers)) stop(true)
       owner.unsubscribers = {}

@@ -1,4 +1,4 @@
-import { markRaw, shallowRef } from 'vue'
+import { markRaw, shallowRef, watch } from 'vue'
 import type { InitializeResponse } from '~/gen/harness/agent/v1/agent_pb'
 import { useSshStore } from '~/stores/ssh.store'
 import { browserAgentToken, ConnectTransport, createTransport, type ModelInfo, type SessionTransport } from '~~/modules/rpc/runtime'
@@ -64,7 +64,12 @@ export const connectionActions = {
     }
     const client = this.transport
     const active = () => !lifecycle.disposed && this.transport === client
-    setObjectTicketSource(() => client.createObjectTicket(), shallowRef(null))
+    const release = setObjectTicketSource(() => client.createObjectTicket(), shallowRef(null))
+    const stop = watch(() => this.transport, release, { flush: 'sync', once: true })
+    lifecycle.bindTickets(() => {
+      stop()
+      release()
+    })
     try {
       const init = await client.initialize()
       if (!active()) return

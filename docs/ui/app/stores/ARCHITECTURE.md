@@ -30,6 +30,8 @@ Use a stateless method when the caller owns the result. For example, [readConnec
 
 Each awaited startup step checks that the store still owns the selected client. A replaced client cannot publish a late result or launch background work.
 
+[Object reads](../../../../packages/ui/app/lib/session/objects.ts) share a pending ticket request for the selected client. Switching transports or disposing the store clears its URL binding. A late ticket or download cannot populate the replacement client. Verify concurrent readers, retry and cleanup with `test/objects.test.ts` and `test/session.connection.test.ts`.
+
 ## Session events
 
 [Subscription](../../../../packages/ui/app/lib/session/subscription.ts) coordinates replay, pacing, the watchdog and unsubscribe for one session. [Lifecycle](../../../../packages/ui/app/lib/session/lifecycle.ts) owns resources shared across subscriptions. Drain queued deltas before applying a barrier such as a permission prompt. A trimmed subscription may finish work for its own snapshot. Once the log is replaced, both arriving and queued events must leave the replacement untouched.

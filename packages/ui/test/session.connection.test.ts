@@ -1,6 +1,6 @@
 import { createPinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { setObjectTicketSource } from '~/lib/session/objects'
+import { objectUrl, setObjectTicketSource } from '~/lib/session/objects'
 import { useSessionStore } from '~/stores/session.store'
 import { useSshStore } from '~/stores/ssh.store'
 import { ConnectTransport } from '~~/modules/rpc/runtime'
@@ -138,4 +138,31 @@ it('does not start background work if the client changes during the first sessio
   expect(device).not.toHaveBeenCalled()
   expect(agents).not.toHaveBeenCalled()
   store.$dispose()
+})
+
+it.each(['replace', 'dispose'])('retires object URLs when the owning client leaves (%s)', async (action) => {
+  const { store, transport } = setup()
+  vi.spyOn(transport, 'createObjectTicket').mockResolvedValue({
+    available: true, ticket: 'local', expiresAt: '2099-01-01T00:00:00Z', baseUrl: 'https://client.test'
+  })
+  await store.init(transport)
+  const image = { sha256: 'ab'.repeat(32) }
+  expect(objectUrl(image)).toContain('ticket=local')
+  if (action === 'replace') store.connectWeb('https://console.example.test')
+  else store.$dispose()
+  expect(objectUrl(image)).toBe('')
+  if (action === 'replace') store.$dispose()
+})
+
+it('does not retire a newer window’s ticket when disposing a previous store', async () => {
+  const first = setup()
+  await first.store.init(first.transport)
+  const next = setup()
+  vi.spyOn(next.transport, 'createObjectTicket').mockResolvedValue({
+    available: true, ticket: 'next', expiresAt: '2099-01-01T00:00:00Z', baseUrl: 'https://next.test'
+  })
+  await next.store.init(next.transport)
+  first.store.$dispose()
+  expect(objectUrl({ sha256: 'ab'.repeat(32) })).toContain('ticket=next')
+  next.store.$dispose()
 })
