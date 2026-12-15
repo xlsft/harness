@@ -4,6 +4,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import SettingsImportFolder from '~/components/settings/import/Folder.vue'
 import SettingsImportProject from '~/components/settings/import/Project.vue'
+import UiSettingsToggle from '~~/modules/ui/components/layout/settings-toggle/SettingsToggle.vue'
 import UiInput from '../../modules/ui/components/form/input/Input.vue'
 import { tt } from '~~/modules/locales/runtime'
 
@@ -12,11 +13,11 @@ vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: () => true, pickFolde
 
 const imports = { scanProject: vi.fn(), runProject: vi.fn() }
 const global = {
-  components: { SettingsImportFolder, UiInput },
+  components: { SettingsImportFolder, UiInput, UiSettingsToggle },
   mocks: { tt },
   stubs: {
     UiButton: { template: '<button><slot /></button>' },
-    UiIcon: true, UiToggle: true, UiSettingsRow: true
+    UiIcon: true
   }
 }
 
@@ -72,7 +73,7 @@ it('discards an old preview even after typing the original folder again', async 
   expect(wrapper.text()).not.toContain('/old')
 })
 
-it('never rescans an edited path when a previous import completes', async () => {
+it.each([false, true])('never rescans an edited path after importing with force=%s', async (force) => {
   const pending = Promise.withResolvers<object>()
   imports.runProject.mockReturnValueOnce(pending.promise)
   imports.scanProject.mockResolvedValueOnce({ root: '/a', items: [{ source: '/a/CLAUDE.md', status: 'new' }] })
@@ -80,8 +81,11 @@ it('never rescans an edited path when a previous import completes', async () => 
   await wrapper.get('input').setValue('/a')
   await wrapper.get('form').trigger('submit')
   await flushPromises()
+  const replace = wrapper.get('[role="switch"][aria-label="Replace what differs"]')
+  expect(replace.attributes('aria-checked')).toBe('false')
+  if (force) await replace.trigger('click')
   await wrapper.findAll('button').findLast(b => b.text() === tt('Import'))!.trigger('click')
-  expect(imports.runProject).toHaveBeenCalledWith('/a', false)
+  expect(imports.runProject).toHaveBeenCalledWith('/a', force)
   await wrapper.get('input').setValue('/b')
   expect(wrapper.text()).not.toContain('/a/CLAUDE.md')
   pending.resolve({ items: [] })

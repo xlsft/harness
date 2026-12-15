@@ -244,31 +244,17 @@ function itemsLine(r: { fresh: number, exists: number, items: unknown[] }) {
       {{ tt('No sessions found.') }}
     </p>
 
-    <UiSettingsRow
+    <UiSettingsToggle
+      v-model="force"
       class="mt-4"
       :label="tt('Overwrite existing')"
       :description="tt('Replace config already on your server. Sessions are never duplicated either way.')"
-    >
-      <UiToggle
-        v-model="force"
-        :label="tt('Overwrite existing')"
-      />
-    </UiSettingsRow>
-    <UiSettingsRow
-      :label="tt('Include secrets')"
-    >
-      <template #description>
-        <span
-          class="set-desc"
-          :class="secrets ? 'text-error' : ''"
-        >{{ tt('Uploads env values in settings that look like API keys or tokens to your server, and stores MCP server secrets on this device. Off keeps them out.') }}</span>
-      </template>
-      <UiToggle
-        v-model="secrets"
-        :label="tt('Include secrets')"
-        :disabled="!secretsMatter"
-      />
-    </UiSettingsRow>
+    />
+    <SettingsImportSecrets
+      v-model="secrets"
+      :description="tt('Uploads env values in settings that look like API keys or tokens to your server, and stores MCP server secrets on this device. Off keeps them out.')"
+      :disabled="!secretsMatter"
+    />
     <div class="set-row items-center">
       <span class="text-[12.5px] text-muted">{{ totalLine }}</span>
       <UiButton

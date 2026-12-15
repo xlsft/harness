@@ -85,16 +85,12 @@ function run() {
           {{ i.note }}
         </p>
       </div>
-      <UiSettingsRow
+      <UiSettingsToggle
+        v-model="force"
         class="mt-4"
         :label="tt('Replace what differs')"
         :description="tt('An earlier import, or a file already in .harness. Off, those stay as they are.')"
-      >
-        <UiToggle
-          v-model="force"
-          :label="tt('Replace what differs')"
-        />
-      </UiSettingsRow>
+      />
       <UiButton
         variant="primary"
         size="sm"

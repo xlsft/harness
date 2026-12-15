@@ -224,31 +224,17 @@ function again() {
         </div>
       </section>
 
-      <UiSettingsRow
+      <UiSettingsToggle
+        v-model="force"
         :label="tt('Overwrite existing')"
         :description="tt('Replace what is already there with the same name. Off, it stays as it is.')"
-      >
-        <UiToggle
-          v-model="force"
-          :label="tt('Overwrite existing')"
-        />
-      </UiSettingsRow>
-      <UiSettingsRow
+      />
+      <SettingsImportSecrets
         v-if="anySecrets"
-        :label="tt('Include secrets')"
-      >
-        <template #description>
-          <span
-            class="set-desc"
-            :class="secrets ? 'text-error' : ''"
-          >{{ tt('Brings values that look like API keys or tokens. Off leaves them empty, to fill in later.') }}</span>
-        </template>
-        <UiToggle
-          v-model="secrets"
-          :label="tt('Include secrets')"
-          :disabled="!secretsChosen"
-        />
-      </UiSettingsRow>
+        v-model="secrets"
+        :description="tt('Brings values that look like API keys or tokens. Off leaves them empty, to fill in later.')"
+        :disabled="!secretsChosen"
+      />
       <div class="set-row items-center">
         <span class="text-[12.5px] text-muted">{{ ids.length ? tt('{0} chosen', [ids.length]) : tt('Nothing chosen yet') }}</span>
         <UiButton

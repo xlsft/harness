@@ -17,6 +17,17 @@ Keep read-only scans separate from writes. Invalidating a preview prevents stale
 
 Run `pnpm exec vitest run test/settings/importFolder.test.ts` from the UI package. Check typing a different path during a write, then switching connections during a scan.
 
+## Overwrite and secret choices
+
+[UiSettingsToggle](../../../../../../packages/ui/modules/ui/components/layout/settings-toggle/SettingsToggle.vue) binds the replacement choice on all three screens. Only Source and Claude offer [Include secrets](../../../../../../packages/ui/app/components/settings/import/Secrets.vue). Its description uses the warning color while enabled. Each screen describes where its values go and controls availability.
+
+| Screen | When the switch appears | When the user can change it |
+| --- | --- | --- |
+| Source | The scan reports an item with secrets. | A selected item has secrets. |
+| Claude | The preview is open. | Settings or MCP servers are selected. |
+
+The source builds its own request from the two independent choices. Exercise the actual switches with `pnpm exec vitest run test/settings/importOptions.test.ts test/settings/importFolder.test.ts`.
+
 ## Run and retry
 
 [useImportRun](../../../../../../packages/ui/app/composables/forms/useImportRun.ts) serializes starts, reduces progress events and cancels the handle on disposal. [Run](../../../../../../packages/ui/app/components/settings/import/Run.vue) presents progress, failure, retry and results. Source shows the full itemized report. [Claude](../../../../../../packages/ui/app/components/settings/import/Claude.vue) shows errors and queued uploads and asks the session store to refresh even after cancellation or partial completion. Each screen builds its own request. Exercise the run independently in `test/settings/importRun.test.ts`.
