@@ -92,6 +92,44 @@ it('keeps both code host editors independent and exposes them only to administra
   expect(group.get('form').attributes('aria-label')).toBe('Connect GitLab')
 })
 
+it('keeps GitLab drafts on failure and clears credentials after saving even when CLI discovery fails', async () => {
+  const global = { ...setup({}), plugins: [createPinia()] }
+  const cli = Promise.withResolvers<never[]>()
+  const clis = vi.fn().mockReturnValueOnce(cli.promise).mockRejectedValueOnce(new Error('[internal] CLI offline'))
+  const putGitLab = vi.fn().mockRejectedValueOnce(new Error('[invalid_argument] Check token')).mockResolvedValueOnce({})
+  const userConnections = vi.fn(async () => [])
+  vi.stubGlobal('reactive', reactive)
+  vi.stubGlobal('useUsersStore', () => ({ isAdmin: async () => true }))
+  vi.stubGlobal('useVcsStore', () => ({ connected: true, clis, userConnections, putGitLab, connections: async () => [] }))
+  const wrapper = mount(CodeHosts, { global })
+  await flushPromises()
+  const gitlab = wrapper.findAllComponents(SettingsProviderPreset)[1]!
+  await gitlab.get('button').trigger('click')
+  const form = wrapper.get('form')
+  const url = 'https://gitlab.example.org'
+  await form.get('[aria-label="GitLab URL"]').setValue(url)
+  await form.get('[aria-label="OAuth application secret"]').setValue(' secret ')
+  await form.trigger('submit')
+  await flushPromises()
+  expect(wrapper.get('[role=alert]').text()).toBe('Check token')
+  expect(userConnections).toHaveBeenCalledOnce()
+  cli.resolve([])
+  await flushPromises()
+  expect(wrapper.get('[role=alert]').text()).toBe('Check token')
+  await form.trigger('submit')
+  await flushPromises()
+  expect(putGitLab).toHaveBeenLastCalledWith({
+    baseUrl: url, name: '', clientId: undefined, clientSecret: 'secret', webhookSecret: undefined,
+    accessToken: undefined, allowPrivateNetwork: false
+  })
+  expect(userConnections).toHaveBeenCalledTimes(2)
+  expect(wrapper.get('[role=alert]').text()).toBe('CLI offline')
+  expect(wrapper.find('form').exists()).toBe(false)
+  await gitlab.get('button').trigger('click')
+  expect(wrapper.get<HTMLInputElement>('[aria-label="GitLab URL"]').element.value).toBe(url)
+  expect(wrapper.get<HTMLInputElement>('[aria-label="OAuth application secret"]').element.value).toBe('')
+})
+
 it('isolates tracker drafts, keeps stored secrets and permits a retry after one pending save', async () => {
   const request = Promise.withResolvers<never>()
   const saveConnection = vi.fn().mockReturnValueOnce(request.promise).mockResolvedValueOnce(tracker)

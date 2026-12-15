@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { errorText } from '~/lib/error'
-
-// Settings > VCS: what this machine and this account can reach GitHub and GitLab with. The local CLIs (device-local),
-// the user's accounts on the server's connections, and for admins the connections themselves. Secrets are write-only: they
-// go to the server and never come back here.
 import { useCodeHostAuthorization } from '~/composables/settings/useConnectionAuthorization'
 import type { CliView, ConnectionView, UserConnectionView } from '~/lib/vcs/types'
+
+type Group = 'clis' | 'accounts'
 
 const vcsStore = useVcsStore()
 const usersStore = useUsersStore()
@@ -16,77 +14,75 @@ const isAdmin = ref(false)
 const error = ref('')
 const authorization = useCodeHostAuthorization(refresh, error)
 
-const gitlab = reactive({ open: false, name: '', baseUrl: 'https://gitlab.com', clientId: '', clientSecret: '', webhookSecret: '', accessToken: '', allowPrivateNetwork: false })
+const GITLAB_EMPTY_DRAFT = { open: false, name: '', clientId: '', clientSecret: '', webhookSecret: '', accessToken: '', allowPrivateNetwork: false }
+const gitlab = reactive({ baseUrl: 'https://gitlab.com', ...GITLAB_EMPTY_DRAFT })
 const github = reactive({ open: false, baseUrl: 'https://github.com', organization: '', appName: '' })
 
-// Each part loads on its own and shows up as soon as it has: the local CLIs can take seconds (glab asks every GitLab host
-// it knows), and the server's accounts never wait for them.
-const clisLoaded = ref(false)
-const accountsLoaded = ref(false)
+const loaded = ref<Partial<Record<Group, boolean>>>({})
 
-async function loadClis() {
+// CLI and account requests settle independently. A successful sibling must retain the other's error.
+async function load(group: Group, read: () => Promise<void>) {
   try {
-    clis.value = await vcsStore.clis()
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    clisLoaded.value = true
+    await read()
+  } catch (cause) {
+    error.value = errorText(cause)
   }
-}
-
-async function loadAccounts() {
-  try {
-    const [a, admin] = await Promise.all([vcsStore.userConnections(), usersStore.isAdmin().catch(() => false)])
-    accounts.value = a
-    isAdmin.value = admin
-    connections.value = admin ? await vcsStore.connections() : []
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    accountsLoaded.value = true
-  }
+  loaded.value[group] = true
 }
 
 async function refresh() {
   if (!vcsStore.connected) return
   error.value = ''
-  await Promise.all([loadClis(), loadAccounts()])
+  await Promise.all([
+    load('clis', async () => {
+      clis.value = await vcsStore.clis()
+    }),
+    load('accounts', async () => {
+      const [rows, admin] = await Promise.all([vcsStore.userConnections(), usersStore.isAdmin().catch(() => false)])
+      accounts.value = rows
+      isAdmin.value = admin
+      connections.value = admin ? await vcsStore.connections() : []
+    })
+  ])
 }
-onMounted(refresh)
 
-async function registerGitHubApp() {
-  if (await authorization.registerGitHubApp(github)) github.open = false
-}
-
-async function saveGitLab() {
+async function change(action: () => Promise<void>) {
   error.value = ''
   try {
-    const opt = (s: string) => s.trim() || undefined
-    await vcsStore.putGitLab({ name: gitlab.name.trim(), baseUrl: gitlab.baseUrl.trim(), clientId: opt(gitlab.clientId), clientSecret: opt(gitlab.clientSecret), webhookSecret: opt(gitlab.webhookSecret), accessToken: opt(gitlab.accessToken), allowPrivateNetwork: gitlab.allowPrivateNetwork })
-    Object.assign(gitlab, { open: false, name: '', clientId: '', clientSecret: '', webhookSecret: '', accessToken: '', allowPrivateNetwork: false })
+    await action()
     await refresh()
-  } catch (e) {
-    error.value = errorText(e)
+  } catch (cause) {
+    error.value = errorText(cause)
   }
 }
 
-async function removeConnection(c: ConnectionView) {
-  error.value = ''
-  try {
-    await vcsStore.deleteConnection(c.id)
-    await refresh()
-  } catch (e) {
-    error.value = errorText(e)
+const methods = {
+  async registerGitHubApp() {
+    if (await authorization.registerGitHubApp(github)) github.open = false
+  },
+  saveGitLab() {
+    return change(async () => {
+      const optional = (value: string) => value.trim() || undefined
+      await vcsStore.putGitLab({
+        name: gitlab.name.trim(), baseUrl: gitlab.baseUrl.trim(), allowPrivateNetwork: gitlab.allowPrivateNetwork,
+        clientId: optional(gitlab.clientId), clientSecret: optional(gitlab.clientSecret),
+        webhookSecret: optional(gitlab.webhookSecret), accessToken: optional(gitlab.accessToken)
+      })
+      Object.assign(gitlab, GITLAB_EMPTY_DRAFT)
+    })
+  },
+  removeConnection(id: string) {
+    return change(() => vcsStore.deleteConnection(id))
   }
 }
 
-// Tile of a code host or CLI, like the provider tiles in Settings > Models: its logo (utils/providerLogos.ts).
 const MONO: Record<string, string> = { github: 'github', gitlab: 'gitlab', gh: 'github', glab: 'gitlab' }
-// Signed in somewhere: at least one host answered with a login.
 const signedIn = (c: CliView) => c.hosts.some(h => h.login && !h.problem)
 const mono = (k: string) => MONO[k] ?? k.slice(0, 2).toUpperCase()
 const GITHUB_APP_DOCS = 'https://docs.github.com/en/apps/creating-github-apps'
 const GITLAB_OAUTH_DOCS = 'https://docs.gitlab.com/integration/oauth_provider/'
+
+onMounted(refresh)
 </script>
 
 <template>
@@ -108,10 +104,10 @@ const GITLAB_OAUTH_DOCS = 'https://docs.gitlab.com/integration/oauth_provider/'
       :description="tt('You on the code hosts this server is connected to. Pull requests, comments and reviews go out under your name.')"
     >
       <div
-        v-if="!accountsLoaded || !accounts.length"
+        v-if="!loaded.accounts || !accounts.length"
         class="px-3 py-2.5 text-[12px] text-muted"
       >
-        <template v-if="!accountsLoaded">
+        <template v-if="!loaded.accounts">
           {{ tt('Loading…') }}
         </template>
         <template v-else>
@@ -167,7 +163,7 @@ const GITLAB_OAUTH_DOCS = 'https://docs.gitlab.com/integration/oauth_provider/'
       :description="tt('The gh and glab command-line tools here and the accounts they are signed in to. Used for hosts the server has no connection to.')"
     >
       <div
-        v-if="!clisLoaded"
+        v-if="!loaded.clis"
         class="px-3 py-2.5 text-[12px] text-muted"
       >
         {{ tt('Checking gh and glab…') }}
@@ -176,7 +172,7 @@ const GITLAB_OAUTH_DOCS = 'https://docs.gitlab.com/integration/oauth_provider/'
         v-for="(c, i) in clis"
         :key="c.name"
         class="flex flex-col"
-        :class="{ 'border-t border-default': i > 0 || !clisLoaded }"
+        :class="{ 'border-t border-default': i > 0 || !loaded.clis }"
       >
         <div class="flex items-center gap-3 px-3 py-2.5">
           <SettingsMonogram
@@ -264,7 +260,7 @@ const GITLAB_OAUTH_DOCS = 'https://docs.gitlab.com/integration/oauth_provider/'
           size="sm"
           tone="danger"
           :aria-label="tt('Remove {0}', [c.name || c.baseUrl])"
-          @click="removeConnection(c)"
+          @click="methods.removeConnection(c.id)"
         >
           {{ tt('Remove') }}
         </UiButton>
@@ -284,7 +280,7 @@ const GITLAB_OAUTH_DOCS = 'https://docs.gitlab.com/integration/oauth_provider/'
           v-if="github.open"
           :aria-label="tt('Register a GitHub App')"
           class="flex flex-col gap-2 px-3 pb-3 pl-[52px]"
-          @submit.prevent="registerGitHubApp"
+          @submit.prevent="methods.registerGitHubApp"
         >
           <UiInput
             v-model="github.baseUrl"
@@ -337,7 +333,7 @@ const GITLAB_OAUTH_DOCS = 'https://docs.gitlab.com/integration/oauth_provider/'
           v-if="gitlab.open"
           :aria-label="tt('Connect GitLab')"
           class="flex flex-col gap-2 px-3 pb-3 pl-[52px]"
-          @submit.prevent="saveGitLab"
+          @submit.prevent="methods.saveGitLab"
         >
           <UiInput
             v-model="gitlab.name"

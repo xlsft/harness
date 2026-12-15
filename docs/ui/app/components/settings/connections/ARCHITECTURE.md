@@ -12,6 +12,12 @@
 
 [Preset](../../../../../../packages/ui/app/components/settings/provider/Preset.vue) displays the logo, documentation link and Connect action. Code hosting uses separate presets for GitHub App and GitLab. Opening one leaves the other available. The screen keeps each draft and handles submission. The [connection form tests](../../../../../../packages/ui/test/settings/connectionForm.test.ts) exercise both editors together and verify visibility for non-administrators.
 
+## Code host refresh
+
+Local CLI discovery and server accounts load independently. The account branch checks administrator access before listing global connections. Each branch marks its own initial load complete and leaves failures from the other branch visible.
+
+Saving GitLab and deleting a connection share one refresh path. A failed mutation leaves the directory intact. A rejected GitLab draft stays editable. Success clears its credentials, closes the form and retains the selected server URL, even if the subsequent CLI check fails. GitHub registration opens a separate browser workflow.
+
 ## Browser authorization
 
 [Connection authorization](../../../../../../packages/ui/app/composables/settings/useConnectionAuthorization.ts) scopes browser sign-in and status checks to each mounted settings page. Changing the active connection or closing the page cancels every scheduled check. A late start response cannot open the old account's URL. A new attempt replaces the previous poll for that row without interrupting other rows.
