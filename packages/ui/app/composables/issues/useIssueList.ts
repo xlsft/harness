@@ -1,4 +1,4 @@
-import { computed, ref, watch, type Ref } from 'vue'
+import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 import type { CardFilterInit, CardPriority, SavedView } from '~/lib/issues/types'
 import { useIssuesStore } from '~/stores/issues.store'
 
@@ -28,6 +28,7 @@ export function useIssueList(context: {
   const issues = useIssuesStore()
   let timer: ReturnType<typeof setTimeout> | undefined
   const mode = ref<'board' | 'list'>('board')
+  const removing = ref<Set<string>>(new Set())
   const fields = ref<ReturnType<typeof resolveFields>>(resolveFields())
   const filter = computed<CardFilterInit>(() => {
     const { query, mine, priority, label, sort } = fields.value
@@ -59,13 +60,28 @@ export function useIssueList(context: {
     Object.assign(fields.value, resolveFields(view.filter))
   }
 
-  function removeView(view: SavedView) {
+  function retireRemovals() {
+    removing.value = new Set()
+  }
+
+  function removeView({ id }: SavedView) {
+    const pending = removing.value
+    if (pending.has(id)) return
+    pending.add(id)
     return context.act(async () => {
-      await issues.deleteView(view.id)
-      await issues.loadViews()
+      try {
+        await issues.deleteView(id)
+        if (pending === removing.value) await issues.loadViews()
+      } catch (error) {
+        if (pending === removing.value) throw error
+      } finally {
+        pending.delete(id)
+      }
     })
   }
 
+  onScopeDispose(retireRemovals)
+  watch(() => issues.connection, retireRemovals, { flush: 'sync' })
   watch([filter, mode, context.loaded], ([next, currentMode, loaded], [previous, , wasLoaded], cleanup) => {
     void issues.loadList()
     if (!issues.connection || !loaded || currentMode !== 'list') return
@@ -78,5 +94,5 @@ export function useIssueList(context: {
     cleanup(cancelSearch)
   })
 
-  return { mode, fields, filter, loadList, applyView, removeView }
+  return { mode, fields, filter, loadList, applyView, removeView, removing }
 }

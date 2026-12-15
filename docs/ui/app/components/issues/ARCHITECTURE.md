@@ -59,3 +59,5 @@ The command trims the submitted snapshot. On success it clears only an unchanged
 Board keys, tracker actions and pull request buttons use the shared opener. Keys without a tracker URL remain text. See [external destinations](../app/ARCHITECTURE.md#external-destinations) for the host behavior.
 
 An immediate refresh after a card edit consumes the pending filter change and cancels its timer. The next search edit schedules a fresh delay. Closing the workspace also cancels the timer.
+
+Saved view removal locks only the selected ID. Failure releases it for retry. Switching connections or unmounting the frame retires the pending removals so their completions cannot refresh a different workspace or display an obsolete error.

@@ -32,7 +32,7 @@ const route = useRoute()
 const { projects, boards, board, cards, list, views } = storeToRefs(issues)
 const { projectId, boardId, project, loaded, loadProjects, loadBoards } = useIssueWorkspace(act)
 
-const { mode, fields, filter, loadList, applyView, removeView } = useIssueList({ projectId, loaded, selectProject, act })
+const { mode, fields, filter, loadList, applyView, removeView, removing } = useIssueList({ projectId, loaded, selectProject, act })
 
 function selectProject(id: string) {
   projectId.value = id
@@ -340,6 +340,7 @@ await loadProjects()
             type="button"
             class="text-muted hover:text-strong"
             :aria-label="tt('Remove {0}', [v.name])"
+            :disabled="removing.has(v.id)"
             @click="removeView(v)"
           >×</button>
         </span>
