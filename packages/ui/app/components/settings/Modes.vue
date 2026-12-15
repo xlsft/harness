@@ -6,6 +6,7 @@
 import type { IconName } from '~~/modules/ui/utils/icons'
 import type { PermissionModeName } from '~/lib/session/types'
 
+const usersStore = useUsersStore()
 const store = useSessionStore()
 const { prefs, save } = useSessionDefaults()
 
@@ -33,9 +34,9 @@ function message(e: unknown) {
 }
 
 onMounted(async () => {
-  if (!store.transport) return
+  if (!usersStore.connected) return
   try {
-    store.disabledModes = await store.transport.users().getModePolicy()
+    await usersStore.loadModePolicy()
     admin.value = true
   } catch {
     // Not an admin (or a client too old to forward the call): the list from Initialize stays.
@@ -43,16 +44,14 @@ onMounted(async () => {
 })
 
 async function setAllowed(k: PermissionModeName, on: boolean) {
-  if (!store.transport || k === 'default') return
+  if (!usersStore.connected || k === 'default') return
   const prev = store.disabledModes
   const next = on ? prev.filter(m => m !== k) : [...prev, k]
-  store.disabledModes = next
   saving.value = true
   try {
-    store.disabledModes = await store.transport.users().setModePolicy(next)
+    await usersStore.saveModePolicy(next)
     error.value = ''
   } catch (e) {
-    store.disabledModes = prev
     error.value = message(e)
   } finally {
     saving.value = false

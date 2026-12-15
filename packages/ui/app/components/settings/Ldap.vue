@@ -3,13 +3,13 @@
 // checks the directory (and local accounts per the chosen order); a successful bind creates or updates the
 // local account. The search account's password is write-only. "Test connection" and "Test user lookup" run
 // against the form as it is, before saving.
-import type { LdapSettings, LdapUserLookup, UsersApi } from '~/lib/users/types'
+import type { LdapSettings, LdapUserLookup } from '~/lib/users/types'
 import { DEFAULT_LDAP_FILTER } from '~/lib/users/types'
 
+const usersStore = useUsersStore()
 const access = useAccess()
 // Auditors read this; the fieldset below locks every control for them.
 const writable = computed(() => access.can('sign_in.write'))
-const store = useSessionStore()
 
 const s = ref<LdapSettings | null>(null)
 const urls = ref('')
@@ -21,11 +21,6 @@ const testing = ref(false)
 const test = ref<{ ok: boolean, message: string } | null>(null)
 const login = ref('')
 const lookup = ref<LdapUserLookup | null>(null)
-
-function api(): UsersApi {
-  if (!store.transport) throw new Error('not connected to the client')
-  return store.transport.users()
-}
 
 function message(e: unknown) {
   return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
@@ -41,7 +36,7 @@ const roles = useRoles()
 onMounted(async () => {
   void roles.load()
   try {
-    show(await api().getLdap())
+    show(await usersStore.getLdap())
   } catch (e) {
     error.value = message(e)
   }
@@ -59,7 +54,7 @@ async function save() {
   saving.value = true
   saved.value = false
   try {
-    show(await api().setLdap(current()))
+    show(await usersStore.setLdap(current()))
     error.value = ''
     saved.value = true
   } catch (e) {
@@ -72,7 +67,7 @@ async function save() {
 async function testConnection() {
   testing.value = true
   try {
-    test.value = await api().testLdap(current())
+    test.value = await usersStore.testLdap(current())
   } catch (e) {
     test.value = { ok: false, message: message(e) }
   } finally {
@@ -84,7 +79,7 @@ async function testUser() {
   if (!login.value.trim()) return
   testing.value = true
   try {
-    lookup.value = await api().testLdapUser(current(), login.value.trim())
+    lookup.value = await usersStore.testLdapUser(current(), login.value.trim())
   } catch (e) {
     lookup.value = { found: false, message: message(e), dn: '', username: '', email: '', name: '', groups: [], allowed: false, admin: false, role: 'user', userId: '' }
   } finally {

@@ -4,6 +4,8 @@
 import { isDesktop, openExternal, openWithDefaultApp } from '~~/modules/platform/desktop'
 import { RELEASES_URL, isDevVersion, isNewer, latestReleaseTag, serverUpgradeCommands } from '~/lib/releases'
 
+const usersStore = useUsersStore()
+const deviceStore = useDeviceStore()
 const store = useSessionStore()
 const desktop = isDesktop()
 const update = useAppUpdate()
@@ -16,7 +18,7 @@ const copied = ref(false)
 onMounted(async () => {
   void update.check()
   try {
-    if (store.transport) isAdmin.value = await store.transport.users().isAdmin()
+    if (usersStore.connected) isAdmin.value = await usersStore.isAdmin()
   } catch {
     // Keep what the shell said.
   }
@@ -71,7 +73,7 @@ const diagError = ref('')
 async function copyDiagnostics() {
   diagError.value = ''
   try {
-    const d = await store.transport!.getDiagnostics()
+    const d = await deviceStore.getDiagnostics()
     await navigator.clipboard.writeText(d.text)
     diagCopied.value = true
     setTimeout(() => (diagCopied.value = false), 1500)
@@ -82,7 +84,7 @@ async function copyDiagnostics() {
 async function openLogs() {
   diagError.value = ''
   try {
-    const d = await store.transport!.getDiagnostics()
+    const d = await deviceStore.getDiagnostics()
     await openWithDefaultApp(d.logsDir)
   } catch (e) {
     diagError.value = e instanceof Error ? e.message : String(e)
@@ -214,7 +216,7 @@ async function openLogs() {
     </div>
 
     <div
-      v-if="store.transport"
+      v-if="usersStore.connected"
       class="flex flex-col"
     >
       <h3 class="m-0 mb-2 text-[11px] font-normal text-muted">
