@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useAuditLog } from '~/composables/settings/useAuditLog'
 import { useFormSubmission } from '~/composables/forms/useFormSubmission'
-import { downloadCsv, type AuditEventView, type AuditFilter } from '~/lib/enterprise/types'
+import { downloadCsv } from '~~/modules/platform/download'
+import type { AuditEventView, AuditFilter } from '~/lib/enterprise/types'
 
 const enterpriseStore = useEnterpriseStore()
 const CATEGORIES = [

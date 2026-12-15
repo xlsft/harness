@@ -8,7 +8,7 @@ import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 // sessions, and their personal providers (key set or not; keys are never shown). The server enforces the
 // rules (admin only, the last admin stays, nobody disables or deletes themselves); errors show inline.
 import type { NewUser, UserRole, UserView } from '~/lib/users/types'
-import { downloadCsv } from '~/lib/enterprise/types'
+import { downloadCsv } from '~~/modules/platform/download'
 
 const usersStore = useUsersStore()
 const enterpriseStore = useEnterpriseStore()

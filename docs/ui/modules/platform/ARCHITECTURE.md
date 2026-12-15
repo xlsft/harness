@@ -21,3 +21,7 @@ Run `pnpm exec vitest run test/webConsole.test.ts test/sidecarMonitor.test.ts te
 ## Clipboard access
 
 [useCopyText](../../../../packages/ui/app/composables/platform/useCopyText.ts) performs the browser write and reports failures without echoing the content. Callers that show an inline confirmation use `useCopyFeedback` from the same module. Each control owns a timer. A new attempt clears its previous indicator and only the latest result can restore it. Vue disposes the timer with the control. [Code blocks](../../../../packages/ui/app/components/prose/ProsePre.vue) show success for 1.2 seconds. Commands and diagnostics in [About](../../../../packages/ui/app/composables/settings/useAboutActions.ts) each use 1.5 seconds. See [copy tests](../../../../packages/ui/test/proseCopy.test.ts).
+
+## Browser downloads
+
+[Download helpers](../../../../packages/ui/modules/platform/download.ts) own temporary anchors and object URLs. A click starts a download. Delayed revocation gives the browser time to consume the bytes, and each download releases its own URL even if another starts. The audit, usage and user reports keep their UTF-8 CSV content type and filename. [File saving](../../../../packages/ui/app/lib/download.ts) still chooses between browser download and the desktop save dialog, where cancellation avoids reading bytes. Verify both paths in [download tests](../../../../packages/ui/test/download.test.ts).

@@ -338,15 +338,8 @@ export function lines(text: string): string[] {
   return [...new Set(text.split('\n').map(l => l.trim()).filter(Boolean))]
 }
 
-/** Saves bytes as a file in the browser. */
-export function downloadCsv(name: string, csv: Uint8Array) {
-  const url = URL.createObjectURL(new Blob([csv as BlobPart], { type: 'text/csv;charset=utf-8' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  a.click()
-  URL.revokeObjectURL(url)
-}
+/** Browser CSV export retained for existing consumers. */
+export { downloadCsv } from '~~/modules/platform/download'
 
 // One decision of the auto mode classifier.
 export interface DecisionRecordView {

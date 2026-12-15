@@ -6,7 +6,7 @@ import { errorText } from '~/lib/error'
 // model and request kind. Admins can switch to everyone (with a per-user table) or one user. Money only counts
 // for pay-as-you-go providers' priced models; the rest shows tokens only (lib/usage/types.ts).
 import type { AdminUsageReport, UsageBucketPoint, UsageReport, UsageTotals } from '~/lib/usage/types'
-import { downloadCsv } from '~/lib/enterprise/types'
+import { downloadCsv } from '~~/modules/platform/download'
 
 const enterpriseStore = useEnterpriseStore()
 const accountStore = useAccountStore()
