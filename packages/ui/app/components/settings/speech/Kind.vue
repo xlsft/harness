@@ -3,6 +3,7 @@
 // providers, synced) and for this device (an engine on this computer or the browser's own; it wins here), the
 // model and language or voice and speed of the provider in effect, then the providers: engines on this computer
 // with their models to download, the server's with their key (admins).
+import { createSpeechPlayer } from '~/lib/speech/player'
 import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 import type { UiSelectOption } from '~~/modules/ui/types'
 import { BROWSER_SPEECH_PROVIDER, type LocalSpeechModelView, type SpeechKindName, type SpeechProviderView, type SpeechSettings, type SpeechSettingsPatch, type SttChoice, type TtsChoice } from '~/lib/speech/types'
@@ -138,32 +139,32 @@ function select(key: ChoiceField['key'], value: string) {
   patch(owner.value, { [key]: value })
 }
 
-// Preview: a sentence in the voice in effect.
-const previewing = ref(false)
-let player: HTMLAudioElement | null = null
+const SPEECH_PREVIEW_TEXT = 'This is how answers will sound when read aloud.'
+const previewing = ref<boolean>(false)
+const player = createSpeechPlayer()
 async function preview() {
   if (previewing.value) {
-    player?.pause()
+    player.stop()
     previewing.value = false
     return
   }
   previewing.value = true
   try {
     if (effective.value.providerId === BROWSER_SPEECH_PROVIDER) {
-      useReadAloud().toggle('speech-preview', 'This is how answers will sound when read aloud.')
+      void useReadAloud().toggle('speech-preview', SPEECH_PREVIEW_TEXT)
       previewing.value = false
       return
     }
-    const { audio } = await speechStore.synthesize('This is how answers will sound when read aloud.', { plainText: true }).done
-    player = new Audio(URL.createObjectURL(audio))
-    player.onended = player.onerror = () => (previewing.value = false)
-    await player.play()
+    const handle = speechStore.synthesize(SPEECH_PREVIEW_TEXT, { plainText: true })
+    await player.play(handle, () => {
+      previewing.value = false
+    })
   } catch (e) {
     previewing.value = false
     emit('error', e instanceof Error ? e.message : String(e))
   }
 }
-onBeforeUnmount(() => player?.pause())
+onBeforeUnmount(player.stop)
 
 // Local models: download with progress, delete.
 const progress = reactive<Record<string, number>>({})

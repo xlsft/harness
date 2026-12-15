@@ -185,3 +185,60 @@ it('targets the active speech scope while provider selection resets only the sel
     [{ deviceTts: { ...device, voice: 'Daniel' } }]
   ])
 })
+
+async function setupPreview() {
+  const speech = new MockSpeechApi()
+  const pending = Promise.withResolvers<Awaited<ReturnType<typeof speech.synthesize>['done']>>()
+  const cancel = vi.fn()
+  vi.spyOn(speech, 'synthesize').mockReturnValue({ done: pending.promise, cancel })
+  const play = vi.fn()
+  const pause = vi.fn()
+  const players: { onended?: () => void, onerror?: () => void }[] = []
+  vi.stubGlobal('Audio', class {
+    play = play
+    pause = pause
+    onended?: () => void
+    onerror?: () => void
+
+    constructor() {
+      players.push(this)
+    }
+  })
+  const create = vi.fn(() => 'blob:preview')
+  const revoke = vi.fn()
+  vi.stubGlobal('URL', { createObjectURL: create, revokeObjectURL: revoke })
+  const { wrapper } = await mountVoiceSettings(speech)
+  const click = (label: string) => wrapper.findAll('button').find(button => button.text() === label)!.trigger('click')
+  await click('Preview')
+  async function finish() {
+    pending.resolve({ audio: new Blob(), mimeType: 'audio/wav', characters: 1 })
+    await flushPromises()
+  }
+  return { wrapper, click, play, pause, create, revoke, players, cancel, finish }
+}
+
+it.each(['stop', 'unmount'])('discards a late voice preview after %s', async (action) => {
+  const { wrapper, click, play, create, cancel, finish } = await setupPreview()
+  if (action === 'stop') await click('Stop')
+  else wrapper.unmount()
+  await finish()
+  expect(play).not.toHaveBeenCalled()
+  expect(create).not.toHaveBeenCalled()
+  expect(cancel).toHaveBeenCalledOnce()
+  expect(wrapper.emitted('error')).toBeUndefined()
+})
+
+it.each(['stop', 'unmount', 'ended', 'error', 'rejected'])('releases the voice preview URL once on %s', async (action) => {
+  const { wrapper, click, play, pause, revoke, players, finish } = await setupPreview()
+  if (action === 'rejected') play.mockRejectedValueOnce(new Error('blocked'))
+  await finish()
+  if (action === 'stop') await click('Stop')
+  if (action === 'unmount') wrapper.unmount()
+  if (action === 'ended') players[0]!.onended!()
+  if (action === 'error') players[0]!.onerror!()
+  expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:preview')
+  expect(pause).toHaveBeenCalledOnce()
+  if (action === 'rejected') expect(wrapper.emitted('error')).toEqual([['blocked']])
+  players[0]!.onended!()
+  expect(revoke).toHaveBeenCalledOnce()
+})
