@@ -51,17 +51,14 @@ function pickLocal() {
 </script>
 
 <template>
-  <label class="flex items-center gap-2 border-b border-default px-2.5 py-1.5 text-muted">
-    <UiIcon
-      name="search"
-      :size="13"
-    />
-    <input
-      v-model="query"
-      :placeholder="tt('Search environments')"
-      class="min-w-0 flex-1 bg-transparent text-strong outline-none placeholder:text-muted"
-    >
-  </label>
+  <UiInput
+    v-model="query"
+    variant="menu"
+    icon="search"
+    size="regular"
+    :placeholder="tt('Search environments')"
+    :aria-label="tt('Search environments')"
+  />
   <div class="px-2.5 pt-[5px] pb-0.5 text-[11px] text-muted">
     {{ tt('Local') }}
   </div>

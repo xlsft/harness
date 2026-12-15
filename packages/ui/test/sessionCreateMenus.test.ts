@@ -7,12 +7,13 @@ import EnvMenu from '~/components/session/create/EnvMenu.vue'
 import FolderMenu from '~/components/environment/FolderMenu.vue'
 import { BranchSchema, RecentFolderSchema } from '~/gen/harness/agent/v1/agent_pb'
 import { tt } from '~~/modules/locales/runtime'
+import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 import UiMenu from '~~/modules/ui/components/overlay/menu/Menu.vue'
 import UiMenuItem from '~~/modules/ui/components/overlay/menu-item/MenuItem.vue'
 
 const global = {
   mocks: { tt },
-  components: { UiMenu, UiMenuItem },
+  components: { UiInput, UiMenu, UiMenuItem },
   stubs: {
     UiIcon: true, UiKeys: true, UiIconButton: true, SshConnectModal: true,
     UPopover: { template: '<div><slot /><slot name="content" /></div>' }
@@ -60,6 +61,7 @@ describe('session creation menus', () => {
       props: { open: true, folders: [create(RecentFolderSchema, { name: 'repo', path: '/repo', exists: true })] },
       slots: { default: '<button type="button">Choose…</button>' }
     })
+    expect(wrapper.get('input').attributes('aria-label')).toBe('Search folders')
     await wrapper.get('input').setValue('missing')
     expect(wrapper.find('button[title="/repo"]').exists()).toBe(false)
     await wrapper.setProps({ open: false })

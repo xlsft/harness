@@ -12,7 +12,7 @@ const emit = defineEmits<{ pick: [id: string, engine: string] }>()
 
 const store = useSessionStore()
 const query = ref('')
-const input = ref<HTMLInputElement | null>(null)
+const input = ref<{ focus: () => void } | null>(null)
 onMounted(() => {
   input.value?.focus()
   // What the agents offer now; a probe it starts shows when it finishes.
@@ -56,20 +56,16 @@ function pickFirst() {
 
 <template>
   <div>
-    <label class="flex h-9 items-center gap-2.5 border-b border-default px-3 text-muted">
-      <UiIcon
-        name="search"
-        :size="13"
-      />
-      <input
-        ref="input"
-        v-model="query"
-        :placeholder="tt('Search models')"
-        :aria-label="tt('Search models')"
-        class="min-w-0 flex-1 bg-transparent text-strong outline-none placeholder:text-muted"
-        @keydown.enter.prevent="pickFirst"
-      >
-    </label>
+    <UiInput
+      ref="input"
+      v-model="query"
+      variant="menu"
+      icon="search"
+      size="regular"
+      :placeholder="tt('Search models')"
+      :aria-label="tt('Search models')"
+      @keydown.enter.prevent="pickFirst"
+    />
     <div class="max-h-[340px] overflow-y-auto py-1">
       <template
         v-for="sec in sections"

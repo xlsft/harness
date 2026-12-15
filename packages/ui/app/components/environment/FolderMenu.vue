@@ -39,18 +39,15 @@ watch(open, (visible) => {
     <template #trigger>
       <slot :open="open" />
     </template>
-    <label class="flex items-center gap-2 border-b border-default px-2.5 py-1.5 text-muted">
-      <UiIcon
-        name="search"
-        :size="13"
-      />
-      <input
-        v-model="query"
-        :placeholder="tt('Search folders')"
-        class="min-w-0 flex-1 bg-transparent text-strong outline-none placeholder:text-muted"
-        autofocus
-      >
-    </label>
+    <UiInput
+      v-model="query"
+      variant="menu"
+      icon="search"
+      size="regular"
+      :placeholder="tt('Search folders')"
+      :aria-label="tt('Search folders')"
+      autofocus
+    />
     <UiMenuItem
       v-if="!query"
       role="menuitemradio"
