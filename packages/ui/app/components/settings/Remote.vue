@@ -6,8 +6,11 @@ import type { HostView } from '~/lib/hosts/types'
 import { REMOTE_MODES, type ChatBotView, type ChatIdentityView, type ChatKind, type ChatLink, type DeliveryKind, type FolderView, type MachineView } from '~/lib/remote/types'
 import type { ChatDefaults } from '~~/modules/rpc/runtime/types'
 
+const remoteStore = useRemoteStore()
+const hostsStore = useHostsStore()
+const deviceStore = useDeviceStore()
+const preferences = usePreferencesStore()
 const store = useSessionStore()
-const api = () => store.transport!.remote()
 
 const allow = ref(false)
 const policyOff = ref(false)
@@ -52,25 +55,25 @@ function message(e: unknown) {
 }
 
 async function refresh() {
-  if (!store.transport) return
+  if (!remoteStore.connected) return
   error.value = ''
   try {
-    allow.value = (await store.transport.getDeviceSettings()).allowRemoteStarts
-    const prefs = await store.transport.getUserPreferences().catch(() => undefined)
+    allow.value = (await deviceStore.getDeviceSettings()).allowRemoteStarts
+    const prefs = await preferences.read().catch(() => undefined)
     policyOff.value = prefs?.managedPolicy?.remoteStartsDisabled ?? false
     chatPolicyOff.value = prefs?.managedPolicy?.chatAppsDisabled ?? false
     if (prefs?.chatDefaults) Object.assign(defaults, { agentHostId: '', repositoryKey: '', ...prefs.chatDefaults })
-    const ids = await api().identities()
+    const ids = await remoteStore.identities()
     identities.value = ids.identities
     chatAvailable.value = ids.available
     providers.value = ids.providers
     telegramBot.value = ids.telegramBot
-    const mine = await api().myBot().catch(() => ({ bot: undefined, allowed: false }))
+    const mine = await remoteStore.myBot().catch(() => ({ bot: undefined, allowed: false }))
     bot.value = mine.bot
     botAllowed.value = mine.allowed
     if (mine.bot) Object.assign(botForm, { enabled: mine.bot.enabled, delivery: mine.bot.delivery })
-    machines.value = await api().machines().catch(() => [])
-    agentHosts.value = await store.transport.hosts().list().catch(() => [])
+    machines.value = await remoteStore.machines().catch(() => [])
+    agentHosts.value = await hostsStore.list().catch(() => [])
   } catch (e) {
     error.value = message(e)
   }
@@ -91,7 +94,7 @@ async function setAllow(v: boolean) {
 async function newLink(provider: ChatKind, personalBot = false) {
   error.value = ''
   try {
-    links[provider] = await api().startLink(provider, personalBot)
+    links[provider] = await remoteStore.startLink(provider, personalBot)
   } catch (e) {
     error.value = message(e)
   }
@@ -100,7 +103,7 @@ async function newLink(provider: ChatKind, personalBot = false) {
 async function unlink(id: ChatIdentityView) {
   error.value = ''
   try {
-    await api().unlink(id)
+    await remoteStore.unlink(id)
     await refresh()
   } catch (e) {
     error.value = message(e)
@@ -112,7 +115,7 @@ async function saveBot() {
   botSaved.value = false
   botBusy.value = true
   try {
-    bot.value = await api().putMyBot({ botToken: botForm.botToken.trim() || undefined, enabled: botForm.enabled, delivery: botForm.delivery })
+    bot.value = await remoteStore.putMyBot({ botToken: botForm.botToken.trim() || undefined, enabled: botForm.enabled, delivery: botForm.delivery })
     botForm.botToken = ''
     botSaved.value = true
     botOpen.value = false
@@ -127,7 +130,7 @@ async function saveBot() {
 async function removeBot() {
   error.value = ''
   try {
-    await api().deleteMyBot()
+    await remoteStore.deleteMyBot()
     bot.value = undefined
     await refresh()
   } catch (e) {
@@ -153,14 +156,14 @@ const deliveryOptions = computed(() => [
 watch(() => machine.value?.hostId, async (hostId) => {
   folders.value = []
   if (!hostId || !machine.value?.online || !machine.value.remoteStarts) return
-  folders.value = await api().folders(hostId).catch(() => [])
+  folders.value = await remoteStore.folders(hostId).catch(() => [])
 }, { immediate: true })
 
 async function saveDefaults() {
   error.value = ''
   saved.value = false
   try {
-    await store.transport!.updateUserPreferences({ chatDefaults: { ...defaults, repositoryKey: defaults.agentHostId ? defaults.repositoryKey.trim() : '' } })
+    await preferences.update({ chatDefaults: { ...defaults, repositoryKey: defaults.agentHostId ? defaults.repositoryKey.trim() : '' } })
     saved.value = true
   } catch (e) {
     error.value = message(e)

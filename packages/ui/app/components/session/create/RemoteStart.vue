@@ -4,9 +4,10 @@
 // whether it may start; this only collects the choice and opens the session once it exists.
 import { REMOTE_MODES, type FolderView, type MachineView } from '~/lib/remote/types'
 
+const remoteStore = useRemoteStore()
 const emit = defineEmits<{ close: [], started: [id: string] }>()
+const preferences = usePreferencesStore()
 const store = useSessionStore()
-const api = () => store.transport!.remote()
 
 const machines = ref<MachineView[]>([])
 const folders = ref<FolderView[]>([])
@@ -54,8 +55,8 @@ const canStart = computed(() => !!hostId.value && !!folder.value && !!message.va
 
 onMounted(async () => {
   try {
-    policyOff.value = (await store.transport?.getUserPreferences().catch(() => undefined))?.managedPolicy?.remoteStartsDisabled ?? false
-    machines.value = await api().machines()
+    policyOff.value = (await preferences.read().catch(() => undefined))?.managedPolicy?.remoteStartsDisabled ?? false
+    machines.value = await remoteStore.machines()
     hostId.value = usable.value[0]?.hostId ?? ''
   } catch (e) {
     error.value = messageOf(e)
@@ -71,7 +72,7 @@ watch(hostId, async (id) => {
   loadingFolders.value = true
   error.value = ''
   try {
-    folders.value = await api().folders(id)
+    folders.value = await remoteStore.folders(id)
     folder.value = folders.value[0]?.path ?? ''
   } catch (e) {
     error.value = messageOf(e)
@@ -85,7 +86,7 @@ async function start() {
   busy.value = true
   error.value = ''
   try {
-    const id = await api().start({ hostId: hostId.value, folder: folder.value, mode: mode.value, message: message.value })
+    const id = await remoteStore.start({ hostId: hostId.value, folder: folder.value, mode: mode.value, message: message.value })
     message.value = ''
     emit('started', id)
   } catch (e) {

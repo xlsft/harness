@@ -4,9 +4,7 @@
 // encrypted and never sends them back.
 import type { ChatAppView } from '~/lib/remote/types'
 
-const store = useSessionStore()
-const api = () => store.transport!.remote()
-
+const remoteStore = useRemoteStore()
 const app = ref<ChatAppView | null>(null)
 const form = reactive({ botToken: '', signingSecret: '', enabled: true, matchByEmail: true })
 const error = ref('')
@@ -20,7 +18,7 @@ function message(e: unknown) {
 async function refresh() {
   error.value = ''
   try {
-    app.value = await api().chatApp('slack')
+    app.value = await remoteStore.chatApp('slack')
     form.enabled = app.value.configured ? app.value.enabled : true
     form.matchByEmail = app.value.matchByEmail
   } catch (e) {
@@ -35,7 +33,7 @@ async function save() {
   busy.value = true
   try {
     const opt = (s: string) => s.trim() || undefined
-    app.value = await api().putChatApp({ provider: 'slack', botToken: opt(form.botToken), signingSecret: opt(form.signingSecret), enabled: form.enabled, matchByEmail: form.matchByEmail })
+    app.value = await remoteStore.putChatApp({ provider: 'slack', botToken: opt(form.botToken), signingSecret: opt(form.signingSecret), enabled: form.enabled, matchByEmail: form.matchByEmail })
     form.botToken = ''
     form.signingSecret = ''
     saved.value = true
@@ -49,7 +47,7 @@ async function save() {
 async function remove() {
   error.value = ''
   try {
-    await api().deleteChatApp('slack')
+    await remoteStore.deleteChatApp('slack')
     await refresh()
   } catch (e) {
     error.value = message(e)

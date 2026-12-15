@@ -3,9 +3,7 @@
 // Telegram, stores it encrypted and never sends it back; the server also makes the webhook's secret token itself.
 import type { ChatAppView, DeliveryKind } from '~/lib/remote/types'
 
-const store = useSessionStore()
-const api = () => store.transport!.remote()
-
+const remoteStore = useRemoteStore()
 const app = ref<ChatAppView | null>(null)
 const form = reactive<{ botToken: string, enabled: boolean, delivery: DeliveryKind }>({ botToken: '', enabled: true, delivery: 'auto' })
 const error = ref('')
@@ -19,7 +17,7 @@ function message(e: unknown) {
 async function refresh() {
   error.value = ''
   try {
-    app.value = await api().chatApp('telegram')
+    app.value = await remoteStore.chatApp('telegram')
     form.enabled = app.value.configured ? app.value.enabled : true
     form.delivery = app.value.delivery
   } catch (e) {
@@ -33,7 +31,7 @@ async function save() {
   saved.value = false
   busy.value = true
   try {
-    app.value = await api().putChatApp({ provider: 'telegram', botToken: form.botToken.trim() || undefined, enabled: form.enabled, matchByEmail: false, delivery: form.delivery })
+    app.value = await remoteStore.putChatApp({ provider: 'telegram', botToken: form.botToken.trim() || undefined, enabled: form.enabled, matchByEmail: false, delivery: form.delivery })
     form.botToken = ''
     saved.value = true
   } catch (e) {
@@ -46,7 +44,7 @@ async function save() {
 async function remove() {
   error.value = ''
   try {
-    await api().deleteChatApp('telegram')
+    await remoteStore.deleteChatApp('telegram')
     await refresh()
   } catch (e) {
     error.value = message(e)
