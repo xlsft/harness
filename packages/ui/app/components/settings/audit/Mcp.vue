@@ -1,38 +1,17 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
-
-// The MCP audit log, for admins (the server refuses everyone else): who used which server when, and how it went. It
-// holds no secret values and no tool arguments.
-import { AUDIT_ACTIONS, type AuditEntry } from '~/lib/mcp/types'
+import { useAuditLog } from '~/composables/settings/useAuditLog'
+import { AUDIT_ACTIONS } from '~/lib/mcp/types'
 
 const enterpriseStore = useEnterpriseStore()
-const entries = ref<AuditEntry[]>([])
-const cursor = ref('')
-const action = ref('all')
-const error = ref('')
-const loading = ref(false)
-const open = ref(false)
+const action = ref<string>('all')
+const open = ref<boolean>(false)
+const { rows: entries, next: cursor, error, loading, refresh, more } = useAuditLog(async (cursor) => {
+  const page = await enterpriseStore.listMcpAudit({ action: action.value === 'all' ? '' : action.value, cursor, limit: 50 })
+  return { rows: page.entries, next: page.nextCursor }
+}, () => open.value)
+watch(action, () => refresh(), { flush: 'sync' })
 
 const actions = computed(() => [{ value: 'all', label: tt('Everything') }, ...Object.entries(AUDIT_ACTIONS).map(([value, label]) => ({ value, label }))])
-
-async function load(more = false) {
-  loading.value = true
-  try {
-    const r = await enterpriseStore.listMcpAudit({ action: action.value === 'all' ? '' : action.value, cursor: more ? cursor.value : '', limit: 50 })
-    entries.value = more ? [...entries.value, ...r.entries] : r.entries
-    cursor.value = r.nextCursor
-    error.value = ''
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    loading.value = false
-  }
-}
-
-watch(action, () => load())
-watch(open, (v) => {
-  if (v) void load()
-})
 
 const when = (at: string) => new Date(at).toLocaleString()
 </script>
@@ -142,7 +121,7 @@ const when = (at: string) => new Date(at).toLocaleString()
         size="sm"
         class="mt-2 self-start"
         :disabled="loading"
-        @click="load(true)"
+        @click="more"
       >
         {{ tt('More') }}
       </UiButton>

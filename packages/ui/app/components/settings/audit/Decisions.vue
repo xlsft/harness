@@ -1,8 +1,5 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
-// The classifier's decisions, under the audit log: what auto mode allowed or refused, what decided it and why. For admins and
-// auditors; the server refuses everyone else.
-import type { DecisionRecordView } from '~/lib/enterprise/types'
+import { useAuditLog } from '~/composables/settings/useAuditLog'
 
 const enterpriseStore = useEnterpriseStore()
 const OUTCOMES = [
@@ -12,30 +9,14 @@ const OUTCOMES = [
   { value: 'allow', label: tt('Allowed') }
 ]
 
-const decisions = ref<DecisionRecordView[]>([])
-const shown = ref('')
-const session = ref('')
-const loading = ref(false)
-const error = ref('')
-const open = ref(false)
-
+const shown = ref<string>('')
+const session = ref<string>('')
+const open = ref<boolean>(false)
+const { rows: decisions, loading, error, refresh } = useAuditLog(async () => {
+  const result = await enterpriseStore.listDecisions({ sessionId: session.value.trim() })
+  return { rows: result.decisions }
+}, () => open.value)
 const rows = computed(() => shown.value ? decisions.value.filter(d => d.decision === shown.value) : decisions.value)
-
-async function load() {
-  loading.value = true
-  try {
-    decisions.value = (await enterpriseStore.listDecisions({ sessionId: session.value.trim() })).decisions
-    error.value = ''
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    loading.value = false
-  }
-}
-
-watch(open, (now) => {
-  if (now) void load()
-})
 </script>
 
 <template>
@@ -70,11 +51,11 @@ watch(open, (now) => {
           :placeholder="tt('Session id')"
           size="regular"
           class="w-full bg-default"
-          @keydown.enter="load"
+          @keydown.enter="refresh()"
         />
         <UiButton
           :disabled="loading"
-          @click="load"
+          @click="refresh()"
         >
           {{ tt('Refresh') }}
         </UiButton>

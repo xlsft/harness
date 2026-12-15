@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
-
-// Settings > Audit log: who did what on this server, with filters and CSV. For admins and auditors. Events say that something
-// changed, never a secret's value.
+import { useAuditLog } from '~/composables/settings/useAuditLog'
+import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 import { downloadCsv, type AuditEventView, type AuditFilter } from '~/lib/enterprise/types'
 
 const enterpriseStore = useEnterpriseStore()
@@ -24,47 +22,19 @@ const CATEGORIES = [
 const OUTCOMES = [{ value: '', label: tt('Any result') }, { value: 'success', label: tt('Succeeded') }, { value: 'failure', label: tt('Failed') }]
 
 const filter = ref<AuditFilter>({ action: '', actor: '', target: '', outcome: '', from: '', to: '' })
-const events = ref<AuditEventView[]>([])
-const next = ref('')
-const loading = ref(true)
-const exporting = ref(false)
-const error = ref('')
-const open = ref('')
-const note = ref('')
+const open = ref<string>('')
+const note = ref<string>('')
+const { rows: events, next, loading, error, refresh, more } = useAuditLog(async (cursor) => {
+  const page = await enterpriseStore.listAudit({ ...filter.value }, cursor)
+  return { rows: page.events, next: page.nextPageToken }
+})
+watch(filter, () => refresh(true), { deep: true, flush: 'sync' })
 
-async function load(more = false) {
-  loading.value = true
-  try {
-    const r = await enterpriseStore.listAudit(filter.value, more ? next.value : '')
-    events.value = more ? [...events.value, ...r.events] : r.events
-    next.value = r.nextPageToken
-    error.value = ''
-  } catch (e) {
-    error.value = errorText(e)
-  }
-  loading.value = false
-}
-onMounted(() => load())
-
-let timer: ReturnType<typeof setTimeout> | undefined
-watch(filter, () => {
-  clearTimeout(timer)
-  timer = setTimeout(() => load(), 250)
-}, { deep: true })
-onBeforeUnmount(() => clearTimeout(timer))
-
-async function exportCsv() {
-  exporting.value = true
-  try {
-    const r = await enterpriseStore.exportAudit(filter.value)
-    downloadCsv('harness-audit.csv', r.csv)
-    note.value = r.truncated ? `Exported the newest ${r.rows} events: the export is limited. Narrow the dates for the rest.` : `Exported ${r.rows} events.`
-    error.value = ''
-  } catch (e) {
-    error.value = errorText(e)
-  }
-  exporting.value = false
-}
+const { pending: exporting, submit: exportCsv, error: exportError } = useFormSubmission(async () => {
+  const r = await enterpriseStore.exportAudit({ ...filter.value })
+  downloadCsv('harness-audit.csv', r.csv)
+  note.value = r.truncated ? `Exported the newest ${r.rows} events: the export is limited. Narrow the dates for the rest.` : `Exported ${r.rows} events.`
+})
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' })
 function details(e: AuditEventView) {
@@ -153,12 +123,12 @@ const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
     </div>
 
     <UiNotice
-      v-if="error"
+      v-if="error || exportError"
       variant="error"
       appearance="outline"
       class="mb-3"
     >
-      {{ error }}
+      {{ error || exportError }}
     </UiNotice>
 
     <div
@@ -223,7 +193,7 @@ const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
       <UiButton
         size="sm"
         :disabled="loading"
-        @click="load(true)"
+        @click="more"
       >
         {{ tt('Older') }}
       </UiButton>
