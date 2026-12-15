@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Session header (Main.dc.html): title, pane toggles and the tools menu (HeaderMenu.dc.html).
-import { isDesktop } from '~/lib/desktop'
+import { isDesktop } from '~~/modules/platform/desktop'
 import type { SessionState } from '~/lib/session/types'
 import type { IconName } from '~/utils/icons'
 import type { PaneName } from '~/composables/usePanes'

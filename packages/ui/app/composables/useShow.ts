@@ -7,7 +7,7 @@
 // user opens it. Requests already applied in this browser are remembered, so a reload does not reopen them.
 import type { ShowRequest, ShowTarget } from '~/lib/session/types'
 import { showPane } from '~/utils/show'
-import { ideHost } from '~/lib/ide'
+import { ideHost } from '~~/modules/platform/ide'
 
 const STORAGE_KEY = 'harness-shown'
 // Applied request ids kept (oldest dropped first).

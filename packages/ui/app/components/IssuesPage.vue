@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Issues: projects, their boards as columns you drag between, and a list with filters and saved views. The server decides what the
 // caller sees and may do; `canEdit` and `canConfigure` only hide what it would refuse.
-import { openExternal } from '~/lib/desktop'
+import { openExternal } from '~~/modules/platform/desktop'
 import { errorText } from '~/lib/library/types'
 import {
   BoardScope,

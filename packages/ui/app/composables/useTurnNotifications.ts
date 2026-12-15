@@ -2,7 +2,7 @@
 // with an error, or the agent waits for input (a permission, a question, a plan). Nothing is sent while the
 // window has focus, and a session notifies at most once per COOLDOWN_MS. Each notification carries its own
 // sound (lib/session/notificationSound.ts); a provider limit that turns serious gets one without a banner.
-import { notify } from '~/lib/desktop'
+import { notify } from '~~/modules/platform/desktop'
 import { limitSound, turnSound } from '~/lib/session/notificationSound'
 import { playSound } from '~/lib/sound'
 import type { SessionState } from '~/lib/session/types'

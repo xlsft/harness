@@ -3,7 +3,7 @@
 // to place it beside (left / right) or under / above (top / bottom) that pane, or on its middle to swap.
 import type { SessionState } from '~/lib/session/types'
 import type { PaneName } from '~/composables/usePanes'
-import { isDesktop } from '~/lib/desktop'
+import { isDesktop } from '~~/modules/platform/desktop'
 
 const props = defineProps<{ pane: PaneName, session: SessionState }>()
 const { menu } = usePanes()

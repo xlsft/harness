@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { isIde } from '~/lib/ide'
+import { isIde } from '~~/modules/platform/ide'
 // Tool call card (Tool.dc.html): bash and TaskOutput (output, running, error), read / glob / Wait rows, grep matches, web results,
 // MCP input / output, edits as diffs (DiffView) and subagents (AgentCard). Output bodies scroll past 320px.
 import { imageSrc } from '~/lib/session/objects'

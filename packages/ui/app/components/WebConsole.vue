@@ -2,7 +2,7 @@
 // The web UI as the server serves it (transport "web"), before a client is connected. Agent work runs on a client the user runs:
 // the server never executes anything, so this page says so and connects to one with its address and token. What needs no client
 // works from here with the browser's session: the account and, by role, the server's administration.
-import { saveClientEndpoint } from '~/lib/web/endpoint'
+import { saveClientEndpoint } from '~~/modules/platform/endpoint'
 import { ConnectTransport } from '~~/modules/rpc/runtime'
 
 const props = defineProps<{ error?: string }>()

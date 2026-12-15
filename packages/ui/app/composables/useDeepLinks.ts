@@ -2,7 +2,7 @@
 // the UI is ready and goes where they say. A `new` link leaves its prompt as a draft in the new-session composer, where
 // the user reads it and sends it, or not: a link never starts anything by itself.
 import { deepLinkRoute, linkDraft, type LinkDraft } from '~/lib/deeplink'
-import { isDesktop, onDeepLinks, takeDeepLinks } from '~/lib/desktop'
+import { isDesktop, onDeepLinks, takeDeepLinks } from '~~/modules/platform/desktop'
 
 /** The draft the last `new` link left, until the new-session screen takes it. */
 export const useLinkDraft = () => useState<LinkDraft | null>('link-draft', () => null)

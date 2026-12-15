@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // External link of the settings screens: the system browser on the desktop app, a new tab on the web.
-import { isDesktop, openExternal } from '~/lib/desktop'
+import { isDesktop, openExternal } from '~~/modules/platform/desktop'
 
 const props = defineProps<{ href: string }>()
 

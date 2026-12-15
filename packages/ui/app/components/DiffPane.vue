@@ -9,7 +9,7 @@
 import type { SessionState, ToolItem } from '~/lib/session/types'
 import type { DiffComment, ThreadEntry } from '~/components/transcript/DiffView.vue'
 import type { FileChange, PatchHunk } from '~/utils/tools'
-import { isDesktop, openWithDefaultApp, revealInFolder } from '~/lib/desktop'
+import { isDesktop, openWithDefaultApp, revealInFolder } from '~~/modules/platform/desktop'
 import { Virtualizer, VList } from 'virtua/vue'
 import { SessionDiffLoader, type DiffBaseChoice, type DiffBases, type SessionDiff } from '~/lib/files/sessionDiff'
 

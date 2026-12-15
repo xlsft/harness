@@ -2,7 +2,7 @@
 // Sessions sidebar (Main.dc.html): window row, wordmark, primary nav, sessions grouped by project (sessions
 // without a folder under Chats, first), account footer.
 // Sub-sessions (forks) are listed under their parent with an └ connector; a parent row folds them (▾/▸).
-import { isDesktop } from '~/lib/desktop'
+import { isDesktop } from '~~/modules/platform/desktop'
 import type { FolderProject, Project } from '~/lib/issues/types'
 import type { SessionState } from '~/lib/session/types'
 import { sessionMark } from '~/lib/session/statusMark'

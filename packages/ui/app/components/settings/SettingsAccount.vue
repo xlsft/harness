@@ -2,7 +2,7 @@
 // Settings > Account: who you are (avatar, name, handle, role, how you sign in), your password (local accounts),
 // the devices signed in to your account, and signing out of this computer (desktop).
 import { AVATAR_MAX_BYTES, AVATAR_MAX_SIDE, AVATAR_TYPES, avatarUrl, type AccountDevice } from '~/lib/account/types'
-import { isDesktop, logout as desktopLogout } from '~/lib/desktop'
+import { isDesktop, logout as desktopLogout } from '~~/modules/platform/desktop'
 
 const ROLE_NAME: Record<string, string> = { admin: 'Admin', auditor: 'Auditor', billing: 'Billing' }
 

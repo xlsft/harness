@@ -3,7 +3,7 @@
 // resources and the error if connecting failed. Approval and sign-in live here.
 import { ApprovalState, canSignIn, GetOAuthFlowResponse_State, McpServerSource, McpServerState, needsDecision, stateView, TRANSPORT_LABELS, transportName, type InspectMcpServerResponse, type McpApi, type McpRule, type McpServerEntry } from '~/lib/mcp/types'
 import { AuthState } from '~/gen/harness/mcp/v1/mcp_pb'
-import { isDesktop, openExternal } from '~/lib/desktop'
+import { isDesktop, openExternal } from '~~/modules/platform/desktop'
 
 const props = defineProps<{
   entry: McpServerEntry

@@ -10,7 +10,7 @@ import { tt } from '~/utils/i18n'
 let desktop = false
 let collapsedValue = false
 
-vi.mock('~/lib/desktop', () => ({ isDesktop: () => desktop }))
+vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: () => desktop }))
 
 const HIconBtn = defineComponent({
   props: { label: String, icon: String },

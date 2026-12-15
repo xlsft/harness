@@ -4,7 +4,7 @@
 // keepAwakeAvailable says who gets the switch.
 import type { IconName } from '~/utils/icons'
 import type { PaneName } from '~/composables/usePanes'
-import { isDesktop } from '~/lib/desktop'
+import { isDesktop } from '~~/modules/platform/desktop'
 
 const emit = defineEmits<{ select: [] }>()
 const { isOpen, togglePane } = usePanes()

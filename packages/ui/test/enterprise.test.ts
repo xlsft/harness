@@ -10,7 +10,7 @@ import { auditEventView, limitsView, mappingsPb, mappingsView, policyView, ssoPb
 import { MockEnterpriseApi } from '~/lib/enterprise/mock'
 import { emptySsoProvider, lines, limitText, parseLimit } from '~/lib/enterprise/types'
 import { roleName, rolePb, userView } from '~/lib/users/connect'
-import { resolveClientEndpoint, AGENT_URL_STORAGE_KEY } from '~/lib/web/endpoint'
+import { resolveClientEndpoint, AGENT_URL_STORAGE_KEY } from '~~/modules/platform/endpoint'
 import { AGENT_TOKEN_STORAGE_KEY } from '~~/modules/rpc/runtime/token'
 
 describe('roles and sources', () => {

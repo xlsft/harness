@@ -1,7 +1,7 @@
 // The desktop app's own updates: looks at start and every few hours, stays quiet unless there is one, and only touches
 // anything when the user says so. The update is downloaded and verified by the shell (src-tauri/src/update.rs); restarting
 // stops whatever runs here, so it warns first and the user can keep working and restart later.
-import { askConfirm, isDesktop, updateCheck, updateInstall, updateRestart } from '~/lib/desktop'
+import { askConfirm, isDesktop, updateCheck, updateInstall, updateRestart } from '~~/modules/platform/desktop'
 import { releaseNotes } from '~/lib/releases'
 
 const CHECK_EVERY_MS = 4 * 60 * 60 * 1000

@@ -8,7 +8,7 @@ const dialog = { path: null as string | null }
 const written: { path: string, bytes: number[] }[] = []
 const revealed: string[] = []
 
-vi.mock('~/lib/desktop', () => ({
+vi.mock('~~/modules/platform/desktop', () => ({
   isDesktop: () => desktop.value,
   saveFileDialog: async () => dialog.path,
   writeDownload: async (path: string, bytes: Uint8Array) => {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The folder an import reads: typed, chosen with the desktop's picker, or one of the recent folders.
 import type { RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
-import { isDesktop, pickFolder } from '~/lib/desktop'
+import { isDesktop, pickFolder } from '~~/modules/platform/desktop'
 
 const props = defineProps<{ busy?: boolean, showRecent?: boolean }>()
 const emit = defineEmits<{ look: [path: string] }>()

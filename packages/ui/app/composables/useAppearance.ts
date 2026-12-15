@@ -1,7 +1,7 @@
 // Appearance: the mode (system, light, dark) and the theme picked for each kind, kept in this browser. The
 // active theme's tokens go on <html> as --color-* variables with a `light` / `dark` class; the resolved
 // variables are cached for the head script (nuxt.config.ts) so the next load starts in the right theme.
-import { setWindowGround } from '~/lib/desktop'
+import { setWindowGround } from '~~/modules/platform/desktop'
 import {
   APPEARANCE_KEY, CUSTOM_THEMES_KEY, DEFAULT_MATH_FONT, DEFAULT_THEME, THEME_CACHE_KEY, THEMES, UI_SIZE_DEFAULT, isMathFont, themeById, themeVars,
   type Appearance, type AppearanceMode, type MathFont, type Theme, type ThemeKind

@@ -2,7 +2,7 @@
 // Session details (the right panel of Main.dc.html): environment, context, outputs, changes,
 // agents and background tasks of the current session.
 import type { SessionState, ToolItem } from '~/lib/session/types'
-import { isDesktop, openExternal, pickFolder, revealInFolder } from '~/lib/desktop'
+import { isDesktop, openExternal, pickFolder, revealInFolder } from '~~/modules/platform/desktop'
 import { sessionWebUrl, type FolderInfo } from '~/lib/environment/types'
 import type { RowMenuItem } from '~/components/RowMenu.vue'
 import type { RecentFolder } from '~/gen/harness/agent/v1/agent_pb'

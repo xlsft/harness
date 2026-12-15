@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Top bar of the pages beside sessions (Settings, Artifacts): drags the window in the desktop app and, with
 // the sidebar collapsed (or on a narrow screen), brings it back, so a page never leaves you without it.
-import { isDesktop } from '~/lib/desktop'
+import { isDesktop } from '~~/modules/platform/desktop'
 
 defineProps<{ title?: string }>()
 const collapsed = useState('sidebar-collapsed', () => false)

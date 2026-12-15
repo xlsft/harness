@@ -15,7 +15,7 @@ const login = vi.fn(async (_server: string, cb: (e: unknown) => void) => {
   }
 })
 
-vi.mock('~/lib/desktop', () => ({
+vi.mock('~~/modules/platform/desktop', () => ({
   login: (server: string, cb: (e: unknown) => void) => login(server, cb),
   cancelLogin: vi.fn(async () => {}),
   machineConfig: vi.fn(async () => ({ serverUrl: '', disableUpdates: false, updateMirrorUrl: '' })),

@@ -5,7 +5,7 @@
 // `sending` a send under way; the #top, #instead (in place of the field) and #bottom slots sit in the same column.
 import { matchSlash } from '~/lib/session/slashCommands'
 import type { ComposerFile, ComposerMode, ComposerPreset, MenuOption } from '~/utils/composer'
-import { isDesktop, pickFolder } from '~/lib/desktop'
+import { isDesktop, pickFolder } from '~~/modules/platform/desktop'
 import { clipboardFiles } from '~/lib/session/attachments'
 
 const props = withDefaults(defineProps<{

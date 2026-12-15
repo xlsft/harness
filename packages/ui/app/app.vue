@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // The web UI connects as configured (mock or a client URL). In the desktop shell it first checks the sign-in
 // with the shell, then asks it for the sidecar's endpoint (lib/desktop.ts).
-import { agentEndpoint, authStatus, guardQuit, isDesktop } from '~/lib/desktop'
-import { ideHost } from '~/lib/ide'
+import { agentEndpoint, authStatus, guardQuit, isDesktop } from '~~/modules/platform/desktop'
+import { ideHost } from '~~/modules/platform/ide'
 import { primeSounds } from '~/lib/sound'
 import { ConnectTransport } from '~~/modules/rpc/runtime'
-import { browserClientEndpoint, forgetClientEndpoint } from '~/lib/web/endpoint'
+import { browserClientEndpoint, forgetClientEndpoint } from '~~/modules/platform/endpoint'
 
 useSeoMeta({
   title: 'xlsft`s harness',

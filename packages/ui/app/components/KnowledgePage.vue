@@ -2,7 +2,7 @@
 // Knowledge: every source this user can read. Internal documents live on the server; documents of connected trackers are read live.
 // Agents search them all with KnowledgeSearch. The server and the client enforce who sees what: `writable` and `editable` are their
 // answers, and writing only appears where they would accept it.
-import { openExternal } from '~/lib/desktop'
+import { openExternal } from '~~/modules/platform/desktop'
 import { errorText, formatSize, KnowledgeSourceKind, Scope, timeAgo, type KnowledgeDocument, type KnowledgeHit, type KnowledgeSource, type KnowledgeWarning } from '~/lib/library/types'
 
 const store = useSessionStore()

@@ -2,7 +2,7 @@
 // Desktop sign-in: the server URL, then the device-flow code. The shell opens the verification page in the
 // browser; this screen shows the code to confirm and waits. The last server is remembered, unless the machine's
 // administrator set one (serverUrl, deploy/mdm): then that one is the only choice.
-import { cancelLogin, login, machineConfig, openExternal, type LoginEvent } from '~/lib/desktop'
+import { cancelLogin, login, machineConfig, openExternal, type LoginEvent } from '~~/modules/platform/desktop'
 import { LAST_SERVER, takeAutoSignIn } from '~/lib/account/recent'
 
 const props = defineProps<{ error?: string }>()

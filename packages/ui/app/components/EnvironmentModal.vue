@@ -3,7 +3,7 @@
 // and additional working directories, each with the branch a worktree starts from and the Worktree default),
 // and environment variables in .env form on a second screen. Save applies it to the open sessions in the folder
 // from their next tool call; new sessions there start with it.
-import { isDesktop, pickFolder } from '~/lib/desktop'
+import { isDesktop, pickFolder } from '~~/modules/platform/desktop'
 import { parseEnv } from '~/lib/environment/dotenv'
 import { EnvironmentParseError, type EnvironmentView } from '~/lib/environment/types'
 import type { SessionState } from '~/lib/session/types'

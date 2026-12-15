@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The detail of an item: what it holds, what it may do, where it comes from, its version and approval, with what can be done about it.
-import { isDesktop, revealInFolder } from '~/lib/desktop'
+import { isDesktop, revealInFolder } from '~~/modules/platform/desktop'
 import type { ConnectorOption, DiscoverItem, ExtensionConnector, ExtensionMarketplace, ExtensionPluginVM, ExtensionSkill, GetExternalSkillResponse, GetSkillDetailResponse, InstalledExternalSkill } from '~/lib/extensions/types'
 import { connectorStatus, installsLabel, providedBy, shortDate, TONE_CLASS } from '~/lib/extensions/view'
 import type { InspectMcpServerResponse } from '~/lib/mcp/types'

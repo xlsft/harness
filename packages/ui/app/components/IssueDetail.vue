@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One issue: its text and fields, the linked external issue read live, comments, relations and history, and starting a session from it.
-import { openExternal } from '~/lib/desktop'
+import { openExternal } from '~~/modules/platform/desktop'
 import { errorText, timeAgo } from '~/lib/library/types'
 import { CardOutputStatus, CardRelationKind, externalNote, outputNote, PRIORITIES, relationLabel, RELATIONS, TrackerConnectionScope, type CardDetail, type Board, type ProjectMember, type ProjectScope } from '~/lib/issues/types'
 

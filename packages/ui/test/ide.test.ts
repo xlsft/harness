@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ideMention, parseFileRef } from '../app/lib/ide'
+import { ideMention, parseFileRef } from '../modules/platform/ide'
 
 describe('ideMention', () => {
   it('is relative inside the session folder', () => {

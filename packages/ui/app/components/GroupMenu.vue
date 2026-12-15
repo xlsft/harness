@@ -3,7 +3,7 @@
 // clipboard, and the issues project the folder is linked to — sessions opened there know their project, and the
 // agent's Issues tool defaults to it. "+" stays a button of its own on the header. The check marks the project
 // the folder resolves to; a binding of a parent folder counts (the device walks up).
-import { isDesktop, revealInFolder } from '~/lib/desktop'
+import { isDesktop, revealInFolder } from '~~/modules/platform/desktop'
 import type { FolderProject, Project } from '~/lib/issues/types'
 
 const props = defineProps<{

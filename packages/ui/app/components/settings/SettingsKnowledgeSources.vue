@@ -3,7 +3,7 @@
 // trackers: personal connections on this device (keychain, requests from here, never synced), company ones on the server for admins.
 // A source may use the sign-in of a tracker connection of the same scope whose provider it can borrow from, so nobody signs in twice.
 // Everything comes from the providers' capabilities; adding a provider touches no Vue file (docs/design/tracker.md).
-import { openExternal } from '~/lib/desktop'
+import { openExternal } from '~~/modules/platform/desktop'
 import { PROVIDER_LOGOS } from '~/utils/providerLogos'
 import { errorText } from '~/lib/library/types'
 import {

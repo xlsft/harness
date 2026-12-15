@@ -1,4 +1,4 @@
-import { isDesktop, openExternal as desktopOpenExternal } from '~/lib/desktop'
+import { isDesktop, openExternal as desktopOpenExternal } from '~~/modules/platform/desktop'
 
 export type SessionLinkEvent = { metaKey?: boolean, ctrlKey?: boolean, preventDefault: () => void }
 export type SessionLinkOutcome = 'internal' | 'blocked' | 'external' | 'embedded'

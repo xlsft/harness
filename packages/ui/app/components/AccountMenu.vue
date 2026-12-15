@@ -5,7 +5,7 @@
 // signs out here and starts the sign-in on that server at once. Signing out asks first: the first click turns the row
 // into a confirmation, the second signs out.
 import { avatarUrl } from '~/lib/account/types'
-import { isDesktop, logout as desktopLogout, machineConfig, openExternal } from '~/lib/desktop'
+import { isDesktop, logout as desktopLogout, machineConfig, openExternal } from '~~/modules/platform/desktop'
 import { AUTO_SIGN_IN, LAST_SERVER, recentAccounts, rememberAccount, type RecentAccount } from '~/lib/account/recent'
 
 const emit = defineEmits<{ navigate: [] }>()

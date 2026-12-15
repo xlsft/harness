@@ -4,7 +4,7 @@ import { SplitterGroup, SplitterPanel } from 'reka-ui'
 import { MAIN_SESSION } from '~~/modules/rpc/runtime/scenario'
 import { PANE_WIDTH } from '~/composables/usePanes'
 import { panesOf } from '~/composables/usePaneLayout'
-import { isDesktop } from '~/lib/desktop'
+import { isDesktop } from '~~/modules/platform/desktop'
 
 const store = useSessionStore()
 const route = useRoute()

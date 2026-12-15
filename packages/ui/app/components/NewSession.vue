@@ -21,8 +21,8 @@ import { SessionFeature } from '~/gen/harness/agent/v1/acp_pb'
 import { fitAcpChoice, newSessionAgentEffort, newSessionChoice, type ModelScope } from '~/lib/acp/modelChoices'
 import { readAttachments } from '~/lib/session/attachments'
 import type { ComposerFile, MenuOption } from '~/utils/composer'
-import { isDesktop, pickFolder } from '~/lib/desktop'
-import { ideHost } from '~/lib/ide'
+import { isDesktop, pickFolder } from '~~/modules/platform/desktop'
+import { ideHost } from '~~/modules/platform/ide'
 
 import { CLOUD_HOST, repositoryKeyOf, workStateText, type HostView, type HostWorkView, type WorkLanding } from '~/lib/hosts/types'
 

@@ -2,7 +2,7 @@
 // ComputerAccess: the model asks to use apps of this machine. Each app comes with the tier the client gave it, and the
 // user approves them one by one. Grants last for the session. Resolved by ComputerAccessResolved; once resolved it
 // collapses to one muted line.
-import { isDesktop, openExternal } from '~/lib/desktop'
+import { isDesktop, openExternal } from '~~/modules/platform/desktop'
 import { TIER_LABELS } from '~/lib/session/computer'
 import type { ComputerAccessItem } from '~/lib/session/types'
 

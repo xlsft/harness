@@ -13,7 +13,7 @@ import {
   absolutePath, ancestorsToExpand, baseName, buildRows, dirName, filterPaths, isWithin, relativePath, showTargetFile,
   statusOf, writtenPaths, type TreeRow
 } from '~/lib/files/tree'
-import { isDesktop, openWithDefaultApp, pickFolder, revealInFolder } from '~/lib/desktop'
+import { isDesktop, openWithDefaultApp, pickFolder, revealInFolder } from '~~/modules/platform/desktop'
 
 const props = defineProps<{ session: SessionState, menu?: string }>()
 

@@ -2,7 +2,7 @@
 // Settings > Import > A folder. The same import as the offer on opening a folder, for any folder and at any time, also after
 // the offer was dismissed. Scanning writes nothing; what is brought stays in the folder.
 import type { RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
-import { isDesktop, pickFolder } from '~/lib/desktop'
+import { isDesktop, pickFolder } from '~~/modules/platform/desktop'
 import { comingOver, kindLabel, type ProjectImportItem, type ProjectImportReport, type ProjectImportScan } from '~/lib/import/project'
 
 defineEmits<{ back: [] }>()

@@ -1,7 +1,7 @@
 // The PushNotification tool in this frontend. It tells the client whether the user is looking at a session (the client
 // decides what goes out), and shows the notifications that reach it as system notifications, once each. A viewer on
 // another device gets them too while it follows the session; there is no push to a device that is not connected.
-import { notify } from '~/lib/desktop'
+import { notify } from '~~/modules/platform/desktop'
 import { takeUserNotification } from '~/lib/session/userTools'
 import { newUuid } from '~/stores/sessions'
 

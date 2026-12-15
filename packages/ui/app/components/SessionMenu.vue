@@ -6,7 +6,7 @@
 // A sub-session row (`sub`) has its own menu: Open in ▸, pin, unread, rename, fork, Detach to top level, archive,
 // delete. "Move to a host…" opens the confirmation of a move to an always-on host. Archiving takes the sub-sessions along; deleting detaches them first (they stay as top-level sessions).
 import type { SessionState } from '~/lib/session/types'
-import { isDesktop, revealInFolder } from '~/lib/desktop'
+import { isDesktop, revealInFolder } from '~~/modules/platform/desktop'
 import { ExportFormat } from '~/lib/library/types'
 import { saveFile } from '~/lib/download'
 

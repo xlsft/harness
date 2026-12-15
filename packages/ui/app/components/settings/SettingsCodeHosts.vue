@@ -2,7 +2,7 @@
 // Settings > VCS: what this machine and this account can reach GitHub and GitLab with. The local CLIs (device-local),
 // the user's accounts on the server's connections, and for admins the connections themselves. Secrets are write-only: they
 // go to the server and never come back here.
-import { openExternal } from '~/lib/desktop'
+import { openExternal } from '~~/modules/platform/desktop'
 import type { CliView, ConnectionView, UserConnectionView } from '~/lib/vcs/types'
 
 const store = useSessionStore()

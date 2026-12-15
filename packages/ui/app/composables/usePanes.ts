@@ -2,7 +2,7 @@
 // Several panes can be open at once; session details is always the first column. An old ?panes= / ?pane=
 // link is applied once to the session it opens.
 // `?menu=<name>` opens a pane's menu on load (used to reach the menu states of the artboards).
-import { isDesktop } from '~/lib/desktop'
+import { isDesktop } from '~~/modules/platform/desktop'
 
 export const PANES = ['details', 'terminal', 'diff', 'browser', 'files', 'artifact', 'sidechat', 'tasks', 'agents', 'sentfile', 'visual', 'plugin', 'simulator'] as const
 export type PaneName = typeof PANES[number]

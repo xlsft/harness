@@ -2,7 +2,7 @@
 // Extensions: type tabs, Yours or Discover, and a row of search, filter, sort and Add. The
 // client joins and decides (ExtensionsService); this page keeps what is being looked at, in the URL so Back and links work, and sends
 // intent. Plugins and connectors change through PluginsApi and McpApi, with their approvals.
-import { isDesktop, pickFolder } from '~/lib/desktop'
+import { isDesktop, pickFolder } from '~~/modules/platform/desktop'
 import { ExtensionKind, type ConnectorOption, type DiscoverExtensionsResponse, type DiscoverItem, type ExtensionConnector, type ExtensionMarketplace, type ExtensionPluginsVM, type ExtensionPluginVM, type ExtensionSkill, type ExtensionType, type ExtensionView, type ListExtensionConnectorsResponse, type ListExtensionSkillsResponse } from '~/lib/extensions/types'
 import { narrowConnectors, narrowPlugins, narrowSkills, parseType, parseView } from '~/lib/extensions/view'
 import type { FilterMenu } from '~/components/extensions/ExtensionsToolbar.vue'
