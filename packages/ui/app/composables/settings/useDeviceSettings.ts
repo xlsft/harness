@@ -1,19 +1,19 @@
-// Keeps the appearance of this browser and the client's device settings in step: the client holds the theme mode (the
-// model can change it with SettingsSet), the picker tells it about the user's choice. Called once, from app.vue.
+import { watch } from 'vue'
 import type { AppearanceMode } from '~/themes'
 
+/** Synchronize the browser appearance with this device while the app is mounted. */
 export function useDeviceSettings() {
   const store = useSessionStore()
   const { appearance, setMode } = useAppearance()
 
-  // A client with no choice yet learns this browser's.
-  watch(() => store.deviceSettingsLoaded, (loaded) => {
-    if (loaded && !store.deviceSettings.theme) store.quietly(store.updateDeviceSettings({ theme: appearance.value.mode }))
-  }, { immediate: true })
   watch(() => store.deviceSettings.theme, (theme) => {
     if (theme && theme !== appearance.value.mode) setMode(theme as AppearanceMode)
   }, { immediate: true })
-  watch(() => appearance.value.mode, (mode) => {
-    if (store.deviceSettingsLoaded && mode !== store.deviceSettings.theme) store.quietly(store.updateDeviceSettings({ theme: mode }))
-  })
+
+  // The device's first snapshot wins unless it has no theme yet.
+  watch(() => store.deviceSettingsLoaded ? appearance.value.mode : undefined, (mode, previous) => {
+    const theme = store.deviceSettings.theme
+    if (!mode || mode === theme || (!previous && theme)) return
+    store.quietly(store.updateDeviceSettings({ theme: mode }))
+  }, { immediate: true })
 }
