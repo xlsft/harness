@@ -1,21 +1,24 @@
 <script setup lang="ts">
+import { useBrowserStore } from '~/stores/browser.store'
+import { useConnectionStore } from '~/stores/connection.store'
 // The session's browser runs in the user's own Chrome and the agent wants a site it has no grant for. Pages stay out of reach
 // until this is answered; once resolved it collapses to one muted line.
 import type { BrowserSiteItem } from '~/lib/session/types'
 import type { BrowserSiteAnswer } from '~/lib/browser/types'
 
 const props = defineProps<{ item: BrowserSiteItem, sessionId: string }>()
-const store = useSessionStore()
+const browser = useBrowserStore()
+const connection = useConnectionStore()
 
 const sending = ref(false)
 const error = ref('')
 
 async function answer(a: BrowserSiteAnswer) {
-  if (props.item.state !== 'pending' || sending.value || !store.transport) return
+  if (props.item.state !== 'pending' || sending.value || !connection.version) return
   sending.value = true
   error.value = ''
   try {
-    await store.transport.browser().respondToSite(props.sessionId, props.item.id, a)
+    await browser.respondToSite(props.sessionId, props.item.id, a)
   } catch (e) {
     error.value = e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
   } finally {

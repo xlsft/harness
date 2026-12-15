@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useBrowserStore } from '~/stores/browser.store'
+import { useConnectionStore } from '~/stores/connection.store'
 // Browser pane: the session's real browser (a Chromium on the client's machine, ~/lib/browser), shared with the
 // agent's Browser* tools. Frames of the active tab are drawn on a canvas; mouse, wheel, keys and paste go back to the
 // page. Tabs, address, back/forward/reload and the viewport (fits the pane, or a tablet or phone size) are the
@@ -13,11 +15,12 @@ import type { SessionState } from '~/lib/session/types'
 const props = defineProps<{ session: SessionState, menu: string }>()
 
 const store = useSessionStore()
+const browser = useBrowserStore()
+const connection = useConnectionStore()
 const toast = useToast()
 const { closePane } = usePanes()
 
 const remote = computed(() => !!props.session.meta.remote)
-const api = () => store.transport!.browser()
 
 const availability = ref<BrowserAvailabilityVM | null>(null)
 const installing = ref<number | null>(null)
@@ -38,7 +41,7 @@ const chromeAvailable = ref(false)
 
 async function refreshChrome() {
   try {
-    chromeAvailable.value = (await api().realChrome(props.session.meta.id)).available
+    chromeAvailable.value = (await browser.realChrome(props.session.meta.id)).available
   } catch { chromeAvailable.value = false }
 }
 
@@ -46,7 +49,7 @@ async function refreshChrome() {
 async function switchChrome(on: boolean) {
   error.value = ''
   try {
-    await api().useRealChrome(props.session.meta.id, on)
+    await browser.useRealChrome(props.session.meta.id, on)
     disconnect()
     connect()
     void refreshChrome()
@@ -58,7 +61,7 @@ async function switchChrome(on: boolean) {
 async function toggleRecording() {
   error.value = ''
   try {
-    await api().record(props.session.meta.id, !recording.value)
+    await browser.record(props.session.meta.id, !recording.value)
   } catch (e) {
     error.value = message(e)
   }
@@ -109,11 +112,11 @@ const drawn = computed(() => {
 })
 
 // ── connection ──
-function connect(retryOpen = true) {
+async function connect(retryOpen = true) {
   disconnect()
   error.value = ''
-  if (remote.value || !store.transport || !availability.value?.available) return
-  const c = api().open(props.session.meta.id, viewportOption())
+  if (remote.value || !connection.version || !availability.value?.available) return
+  const c = browser.open(props.session.meta.id, viewportOption())
   conn = c
   c.onFrame((f) => {
     latest = f
@@ -125,12 +128,21 @@ function connect(retryOpen = true) {
   })
   c.onError(m => (error.value = m))
   c.onConnectionChange(s => (link.value = s))
-  c.connect().catch(async (e) => {
-    // The client restarted: reopen the session, then connect again.
-    if (retryOpen && /not open/i.test(message(e))) {
-      await store.resume(props.session.meta.id).then(() => connect(false)).catch(err => (error.value = message(err)))
-    } else error.value = message(e)
-  })
+  try {
+    await c.connect()
+  } catch (e) {
+    if (conn !== c) return
+    if (!retryOpen || !/not open/i.test(message(e))) {
+      error.value = message(e)
+      return
+    }
+    try {
+      await store.resume(props.session.meta.id)
+      if (conn === c) await connect(false)
+    } catch (err) {
+      if (conn === c) error.value = message(err)
+    }
+  }
 }
 function disconnect() {
   conn?.close()
@@ -140,27 +152,42 @@ function disconnect() {
   latest = null
 }
 
+let request = 0
 async function start() {
-  if (remote.value || !store.transport) return
+  const id = ++request
+  disconnect()
+  if (remote.value || !connection.version) return
   try {
-    availability.value = await api().availability()
-    connect()
+    const available = await browser.availability()
+    if (id !== request) return
+    availability.value = available
+    void connect()
     void refreshChrome()
   } catch (e) {
     error.value = message(e)
   }
 }
 onMounted(start)
-onBeforeUnmount(disconnect)
-watch(() => props.session.meta.id, start)
+onBeforeUnmount(() => {
+  request++
+  disconnect()
+})
+watch([() => props.session.meta.id, () => connection.version], start)
 
-function install() {
+async function install() {
   installing.value = 0
-  const h = api().install((got, total) => (installing.value = total ? got / total : 0))
-  h.done.then((a) => {
-    if (a) availability.value = a
-    connect()
-  }).catch(e => (error.value = message(e))).finally(() => (installing.value = null))
+  const id = request
+  try {
+    const handle = browser.install((got, total) => (installing.value = total ? got / total : 0))
+    const available = await handle.done
+    if (id !== request) return
+    if (available) availability.value = available
+    await connect()
+  } catch (e) {
+    if (id === request) error.value = message(e)
+  } finally {
+    installing.value = null
+  }
 }
 
 // ── viewport ──
@@ -291,7 +318,7 @@ const menuOpen = ref(props.menu === 'settings')
 async function clearData() {
   menuOpen.value = false
   try {
-    await api().clearData(props.session.meta.id)
+    await browser.clearData(props.session.meta.id)
     toast.add({ title: tt('Browsing data cleared'), color: 'neutral' })
   } catch (e) {
     error.value = message(e)
@@ -301,7 +328,7 @@ async function stopBrowser() {
   menuOpen.value = false
   disconnect()
   try {
-    await api().close(props.session.meta.id)
+    await browser.close(props.session.meta.id)
   } catch (e) {
     error.value = message(e)
   }
@@ -438,9 +465,8 @@ async function copyUrl() {
     </div>
 
     <BrowserPreviewBar
-      v-if="!remote && store.transport"
+      v-if="!remote && connection.version"
       :session-id="session.meta.id"
-      :api="api()"
     />
 
     <div

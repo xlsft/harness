@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { useBrowserStore } from '~/stores/browser.store'
 // The session's dev servers (the agent's Preview* tools) above the page: name, port, status, their logs and a stop
 // control. The client owns the processes and nothing here is synced, so the bar asks it every few seconds while the
 // pane is open.
-import type { BrowserApi, PreviewServerVM } from '~/lib/browser/types'
+import type { PreviewServerVM } from '~/lib/browser/types'
 
-const props = defineProps<{ sessionId: string, api: BrowserApi }>()
+const browser = useBrowserStore()
+const props = defineProps<{ sessionId: string }>()
 
 const POLL_MS = 3000
 const servers = ref<PreviewServerVM[]>([])
@@ -21,7 +23,7 @@ function message(e: unknown) {
 
 async function refresh() {
   try {
-    servers.value = await props.api.previewServers(props.sessionId)
+    servers.value = await browser.previewServers(props.sessionId)
   } catch {
     // Keeps the last list until the client answers again.
   }
@@ -31,7 +33,7 @@ async function refresh() {
 async function readLogs() {
   const id = logsOf.value
   try {
-    const got = await props.api.previewLogs(props.sessionId, id, { errorsOnly: errorsOnly.value })
+    const got = await browser.previewLogs(props.sessionId, id, { errorsOnly: errorsOnly.value })
     if (logsOf.value !== id) return
     const el = output.value
     const atEnd = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 8
@@ -52,7 +54,7 @@ function toggleLogs(id: string) {
 
 async function stop(s: PreviewServerVM) {
   try {
-    await props.api.stopPreview(props.sessionId, s.id)
+    await browser.stopPreview(props.sessionId, s.id)
   } catch (e) {
     failure.value = message(e)
   }
