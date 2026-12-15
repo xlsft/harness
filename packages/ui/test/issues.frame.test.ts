@@ -90,3 +90,18 @@ it('keeps a rejected list visible when board loading finishes and retries the sa
   expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ projectId: project.id }))
   expect(wrapper.find('[role=alert]').exists()).toBe(false)
 })
+
+it('discards a late failure after a new filter has loaded', async () => {
+  const { wrapper, list } = await setup()
+  const delayed = Promise.withResolvers<Awaited<ReturnType<typeof list>>>()
+  list.mockReturnValueOnce(delayed.promise)
+  const input = wrapper.get('input[aria-label="Search issues"]')
+  await input.setValue('old')
+  await vi.advanceTimersByTimeAsync(200)
+  await input.setValue('new')
+  await vi.advanceTimersByTimeAsync(200)
+  expect(list).toHaveBeenCalledTimes(2)
+  delayed.reject(new Error('Old search failed'))
+  await flushPromises()
+  expect(wrapper.find('[role=alert]').exists()).toBe(false)
+})

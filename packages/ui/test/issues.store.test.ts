@@ -27,6 +27,20 @@ describe('issue workspace', () => {
     expect(issues.list).toEqual(cards)
   })
 
+  it('ignores an obsolete board error but reports a failed current refresh', async () => {
+    const issues = useIssuesStore()
+    const api = useSessionStore().transport!.issues()
+    const delayed = Promise.withResolvers<Awaited<ReturnType<typeof api.getBoard>>>()
+    const board = vi.spyOn(api, 'getBoard').mockReturnValueOnce(delayed.promise)
+    const pending = issues.loadBoard('previous')
+    await issues.loadBoard('brd_flow')
+    delayed.reject(new Error('Old board failed'))
+    await pending
+    expect(issues.board?.id).toBe('brd_flow')
+    board.mockRejectedValueOnce(new Error('Refresh failed'))
+    await expect(issues.loadBoard('brd_flow')).rejects.toThrow('Refresh failed')
+  })
+
   it('clears data and ignores a board response from a disconnected workspace', async () => {
     const issues = useIssuesStore()
     await issues.loadProjects()

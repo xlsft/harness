@@ -26,6 +26,19 @@ export const useIssuesStore = defineStore('issues', () => {
     return api.value
   }
 
+  async function readCards<T>(view: 'board' | 'list', load: () => Promise<T> | undefined, apply: (result?: T) => void) {
+    const id = ++state[view]
+    const request = load()
+    let result: T | undefined
+    try {
+      result = request ? await request : undefined
+    } catch (error) {
+      if (id === state[view]) throw error
+      return
+    }
+    if (id === state[view]) apply(result)
+  }
+
   const methods = {
     ...bindOperations(client, [
       'listProjects', 'createProject', 'updateProject', 'deleteProject', 'setShares',
@@ -48,22 +61,20 @@ export const useIssuesStore = defineStore('issues', () => {
       const next = projectId ? await client().listBoards(projectId) : []
       if (id === state.boards) boards.value = next
     },
-    async loadBoard(boardId: string) {
-      const id = ++state.board
-      if (boardId !== board.value?.id) {
+    loadBoard(boardId: string) {
+      if (boardId && boardId !== board.value?.id) {
         board.value = undefined
         cards.value = []
       }
-      if (!boardId) return
-      const result = await client().getBoard(boardId)
-      if (id !== state.board) return
-      board.value = result.board
-      cards.value = result.cards
+      return readCards('board', () => boardId ? client().getBoard(boardId) : undefined, (result) => {
+        board.value = result?.board
+        cards.value = result?.cards ?? []
+      })
     },
-    async loadList(filter?: CardFilterInit) {
-      const id = ++state.list
-      const next = filter ? await client().listCards(filter) : []
-      if (id === state.list) list.value = next
+    loadList(filter?: CardFilterInit) {
+      return readCards('list', () => filter ? client().listCards(filter) : undefined, (next) => {
+        list.value = next ?? []
+      })
     },
     async loadViews() {
       const id = ++state.views
