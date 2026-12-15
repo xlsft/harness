@@ -151,7 +151,7 @@ const { open: openImage } = useImageViewer()
     :session-id="sessionId"
   />
 
-  <TranscriptDiffView
+  <DiffView
     v-else-if="kind === 'diff'"
     :path="tool.name === 'NotebookEdit' ? `${toolTarget(tool)} · ${notebookCellLabel(tool)}` : toolTarget(tool)"
     :hunks="patchOf(tool)"

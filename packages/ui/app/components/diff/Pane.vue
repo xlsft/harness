@@ -138,7 +138,7 @@ watch(showTarget, async (t) => {
           {{ noHunks(row.group) }}
         </div>
         <template v-else-if="!isCollapsed(row.group.path)">
-          <TranscriptDiffView
+          <DiffView
             v-model:comments="comments"
             :path="row.group.path"
             :hunks="visibleLines(row.group)"

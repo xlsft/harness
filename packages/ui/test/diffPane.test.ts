@@ -33,7 +33,7 @@ it('reopens a cached large diff with collapsed files before fetching any hunks',
     global: {
       mocks: { tt },
       stubs: {
-        DiffComparison: true, DiffFileHeader: true, UiIconButton: true, UiIcon: true, UiMenu: true, UiEmpty: true, UiMenuItem: true, TranscriptDiffView: true,
+        DiffComparison: true, DiffFileHeader: true, UiIconButton: true, UiIcon: true, UiMenu: true, UiEmpty: true, UiMenuItem: true, DiffView: true,
         UiPanel: { template: '<section><slot name="title" /><slot name="actions" /><slot /></section>' }
       }
     }

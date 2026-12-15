@@ -1,13 +1,9 @@
-<script lang="ts">
-</script>
-
 <script setup lang="ts">
 // Edit diff (Diff.dc.html): unified or split, with the Unified / Split toggle in the header.
 // `flush` drops the outer frame (diff pane sections); `commentable` lets the user attach review comments
 // to lines of the unified view (v-model:comments, shared by every diff of the pane).
-import type { PatchHunk } from '~/utils/tools'
+import { patchStats, type PatchHunk } from '~/utils/tools'
 import { locateAnchor, type LineAnchor } from '~/utils/diffAnchor'
-
 import type { DiffComment, ThreadEntry } from '~/lib/review'
 
 const props = withDefaults(defineProps<{
@@ -206,7 +202,7 @@ const split = computed(() => {
       :class="capped && 'max-h-80 overflow-y-auto'"
     >
       <!-- A draft whose line left the diff (the file changed under it): kept open here with its text. -->
-      <TranscriptDiffDraft
+      <DiffDraft
         v-if="commentable && draft && !draftRow"
         v-model="draft.text"
         :editing="!!draft.id"
@@ -214,7 +210,7 @@ const split = computed(() => {
         @cancel="draft = null"
       >
         <span class="text-[11px] text-muted">{{ tt('Line {0} changed:', [draft.anchor.line]) }} <span class="text-toned">{{ draft.anchor.code.trim() }}</span></span>
-      </TranscriptDiffDraft>
+      </DiffDraft>
       <!-- Rows are as wide as the longest line, so backgrounds span the whole scroll width. -->
       <div class="w-max min-w-full">
         <template
@@ -323,7 +319,7 @@ const split = computed(() => {
                   </template>
                 </div>
               </div>
-              <TranscriptDiffDraft
+              <DiffDraft
                 v-if="draft && draftRow === rowKey(r)"
                 v-model="draft.text"
                 :editing="!!draft.id"

@@ -12,6 +12,12 @@
 
 Run `pnpm exec vitest run test/diffPane.test.ts test/useSessionDiff.test.ts test/settings/viewChoice.test.ts` from the UI package. Switch layout while a file is collapsed and follow a file jump after switching sessions.
 
+## Patch ownership
+
+[View](../../../../../packages/ui/app/components/diff/View.vue) renders one patch in unified or split mode. A [transcript edit](../../../../../packages/ui/app/components/transcript/tool/Call.vue) supplies the path, tool verb and hunks. The inline view owns its layout toggle and caps the output height. The review pane supplies the saved layout and the comment model instead. It draws one header per file and delegates line editing to [Draft](../../../../../packages/ui/app/components/diff/Draft.vue) through View. [Attempt comparison](../../../../../packages/ui/app/components/transcript/Attempts.vue) composes the complete pane for each available session. The diff components have no dependency on transcript components.
+
+Run `test/diffDraft.test.ts`, `test/transcriptOutput.test.ts` and `test/attemptsInline.test.ts` to exercise keyboard shortcuts, tool output and comparisons.
+
 ## File commands
 
 [FileHeader](../../../../../packages/ui/app/components/diff/FileHeader.vue) owns disclosure, menu visibility and viewed state. It passes an absolute path to Files and the native host, and a working-directory-relative mention to the composer. [File commands](../../../../../packages/ui/app/composables/files/useFileCommands.ts) share the attachment queue and native capabilities with [file menus](../../../../../packages/ui/app/composables/files/useFileActions.ts). The Files pane consumes the requested path through [file navigation](../../../../../packages/ui/app/composables/files/useFileNavigation.ts).

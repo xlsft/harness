@@ -2,7 +2,7 @@
 import { mount } from '@vue/test-utils'
 import { computed } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import Draft from '~/components/transcript/diff/Draft.vue'
+import Draft from '~/components/diff/Draft.vue'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
 import { tt } from '~~/modules/locales/runtime'
 

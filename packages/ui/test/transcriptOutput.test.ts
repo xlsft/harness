@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
 import { enableAutoUnmount, mount } from '@vue/test-utils'
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import DiffView from '~/components/diff/View.vue'
 import TranscriptToolOutput from '~/components/transcript/tool/Output.vue'
 import TranscriptToolOutputToggle from '~/components/transcript/tool/OutputToggle.vue'
 import Shell from '~/components/transcript/tool/Shell.vue'
 import Call from '~/components/transcript/tool/Call.vue'
 import type { ToolItem } from '~/lib/session/types'
-import { bashCwdNote, bashLabel, bashSandboxDenied, isEditTool, mcpParts, ranOutsideSandbox, toolMeta, withoutCwdNote } from '~/utils/tools'
+import { bashCwdNote, bashLabel, bashSandboxDenied, isEditTool, mcpParts, patchOf, toolTarget, ranOutsideSandbox, toolMeta, withoutCwdNote } from '~/utils/tools'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
 import { highlightCode, highlightOutput, stripTerminalCodes } from '~/utils/highlight'
 import { tt } from '~~/modules/locales/runtime'
@@ -73,7 +74,7 @@ it('keeps Bash disclosure, background and stop as separate focusable buttons', a
   }
   const call = mount(Call, {
     props: { tool, sessionId: 'session' },
-    global: { mocks: { tt }, components: { UiButton }, stubs: { UiIcon: true, TranscriptToolAgent: true, TranscriptDiffView: true, TranscriptToolOutput: true, TranscriptToolOutputToggle: true } }
+    global: { mocks: { tt }, components: { UiButton }, stubs: { UiIcon: true, TranscriptToolAgent: true, DiffView: true, TranscriptToolOutput: true, TranscriptToolOutputToggle: true } }
   })
   expect(call.find('button button').exists()).toBe(false)
   const disclosure = call.get('button[aria-expanded]')
@@ -93,4 +94,29 @@ it('keeps Bash disclosure, background and stop as separate focusable buttons', a
   expect(call.findAll('button')).toHaveLength(1)
   await disclosure.trigger('click')
   expect(call.get('pre').text()).toContain('first line')
+})
+
+it('uses the shared patch view for transcript edits without review controls', async () => {
+  for (const [key, value] of Object.entries({
+    reactive, watch, isEditTool, patchOf, toolTarget,
+    useTasksStore: () => ({}), useToast: vi.fn(), useShow: () => ({}), useSessionLinks: vi.fn(), useImageViewer: () => ({})
+  })) vi.stubGlobal(key, value)
+  const tool: ToolItem = {
+    kind: 'tool', id: 'edit', name: 'Edit', input: { file_path: 'example.ts' }, status: 'ok',
+    summary: '', output: '', resultSummary: '', durationMs: 5, startedAt: 0, messageId: 'message', grouped: false,
+    result: { structuredPatch: [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 1, lines: ['-before', '+after'] }] }
+  }
+  const call = mount(Call, {
+    props: { tool, sessionId: 'session' },
+    global: {
+      mocks: { tt, toolTarget, patchOf }, components: { DiffView },
+      stubs: { UiButton: true, UiIcon: true, DiffDraft: true, TranscriptToolAgent: true, TranscriptToolOutput: true, TranscriptToolOutputToggle: true }
+    }
+  })
+  const view = call.getComponent(DiffView)
+  expect(view.props('capped')).toBe(true)
+  expect(view.text()).toContain('example.ts')
+  expect(view.find('[aria-label^="Comment on line"]').exists()).toBe(false)
+  await view.get('[aria-label="Diff view"] button:last-child').trigger('click')
+  expect(view.get('.grid-cols-2').text()).toContain('after')
 })
