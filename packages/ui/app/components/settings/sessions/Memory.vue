@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Settings > Memory: what the agent keeps per project, to read, change and delete, and the switch that turns it off. The
 // client rebuilds a project's index from its files; nothing here writes the index.
-import { errorText } from '~/lib/error'
+import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import type { AutoMemoryProject } from '~/lib/library/types'
 
 const memoryStore = useMemoryStore()
@@ -11,7 +11,7 @@ const enabled = ref(true)
 const projects = ref<AutoMemoryProject[]>([])
 const projectKey = ref('')
 const loaded = ref(false)
-const error = ref('')
+const { error, run } = useSettingsAction()
 
 const project = computed(() => projects.value.find(p => p.projectKey === projectKey.value) ?? null)
 const projectOptions = computed(() => projects.value.map(p => ({ value: p.projectKey, label: p.projectKey, hint: `${p.files.length} ${p.files.length === 1 ? 'note' : 'notes'}` })))
@@ -24,35 +24,24 @@ const NEW_NOTE = '---\nname: \ndescription: \ntype: project\n---\n\n'
 
 onMounted(async () => {
   if (!preferences.connected) return
-  try {
+  await run(async () => {
     enabled.value = (await preferences.read()).autoMemoryEnabled
     const cwd = store.current && !store.current.meta.remote && !store.current.meta.noFolder ? store.current.meta.cwd : ''
     const list = await memoryStore.listMemory(cwd) ?? []
     projects.value = list
     projectKey.value = list.find(p => p.current)?.projectKey ?? list[0]?.projectKey ?? ''
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    loaded.value = true
-  }
+  })
+  loaded.value = true
 })
 
-async function setEnabled(v: boolean) {
+async function setEnabled(autoMemoryEnabled: boolean) {
   if (!preferences.connected) return
-  const prev = enabled.value
-  enabled.value = v
-  try {
-    enabled.value = (await preferences.update({ autoMemoryEnabled: v })).autoMemoryEnabled
-    error.value = ''
-  } catch (e) {
-    enabled.value = prev
-    error.value = errorText(e)
-  }
-}
-
-function apply(p: AutoMemoryProject | undefined) {
-  if (!p) return
-  projects.value = projects.value.map(x => (x.projectKey === p.projectKey ? { ...p, current: x.current } : x))
+  const previous = enabled.value
+  enabled.value = autoMemoryEnabled
+  const saved = await run(async () => {
+    enabled.value = (await preferences.update({ autoMemoryEnabled })).autoMemoryEnabled
+  })
+  if (!saved) enabled.value = previous
 }
 
 function edit(name: string, content: string) {
@@ -60,33 +49,23 @@ function edit(name: string, content: string) {
   editing.value = { name, isNew: false, content }
 }
 
-async function save() {
-  const e = editing.value
-  if (!e || !project.value) return
-  try {
-    apply(await memoryStore.saveMemory(project.value.projectKey, e.name, e.content))
-    editing.value = null
-    error.value = ''
-  } catch (err) {
-    error.value = errorText(err)
-  }
-}
-
-async function remove() {
-  const e = editing.value
-  if (!e || !project.value) return
-  if (!confirming.value) {
+function commit(action: 'save' | 'delete') {
+  const draft = editing.value
+  if (!draft || !project.value) return
+  const key = project.value.projectKey
+  if (action === 'delete' && !confirming.value) {
     confirming.value = true
     return
   }
-  try {
-    apply(await memoryStore.deleteMemory(project.value.projectKey, e.name))
+
+  return run(async () => {
+    const updated = action === 'save'
+      ? await memoryStore.saveMemory(key, draft.name, draft.content)
+      : await memoryStore.deleteMemory(key, draft.name)
+    if (updated) projects.value = projects.value.map(p => p.projectKey === updated.projectKey ? { ...updated, current: p.current } : p)
     editing.value = null
     confirming.value = false
-    error.value = ''
-  } catch (err) {
-    error.value = errorText(err)
-  }
+  })
 }
 </script>
 
@@ -162,7 +141,7 @@ async function remove() {
       <form
         v-if="editing"
         class="mt-3 flex flex-col gap-2 border border-line p-3"
-        @submit.prevent="save"
+        @submit.prevent="commit('save')"
       >
         <input
           v-if="editing.isNew"
@@ -201,7 +180,7 @@ async function remove() {
             v-if="!editing.isNew"
             size="md"
             tone="danger"
-            @click="remove"
+            @click="commit('delete')"
           >
             {{ confirming ? tt('Delete for good') : tt('Delete') }}
           </UiButton>

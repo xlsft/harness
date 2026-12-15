@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
+import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 
 // Settings > Hooks: the switch that turns hooks off (a user preference, synced) and a read-only list of what is configured for
 // the open session or the levels that do not depend on a folder. The client works out whether each runs; trusting what the
@@ -13,7 +13,7 @@ const store = useSessionStore()
 const hooks = ref<ConfiguredHookVM[]>([])
 const enabled = ref(true)
 const loaded = ref(false)
-const error = ref('')
+const { error, run } = useSettingsAction()
 const trusting = ref('')
 
 // Sessions of an external agent run no hooks of ours: their folder's list says what a session of this client would run.
@@ -22,48 +22,36 @@ const scope = computed(() => session.value?.cwd
   ? `What runs in ${session.value.cwd}. Files changed since the session opened apply from its next start.`
   : 'What runs whatever the folder. Open a session to see the hooks of its project too.')
 
-async function refresh() {
-  if (!deviceStore.connected) return
-  hooks.value = await deviceStore.listHooks({ sessionId: session.value?.id, cwd: session.value?.cwd })
+function runAndRefresh(action: () => Promise<unknown>) {
+  return run(async () => {
+    await action()
+    if (!deviceStore.connected) return
+    hooks.value = await deviceStore.listHooks({ sessionId: session.value?.id, cwd: session.value?.cwd })
+  })
 }
 
 onMounted(async () => {
   if (!deviceStore.connected) return
-  try {
+  loaded.value = await runAndRefresh(async () => {
     enabled.value = (await preferences.read()).hooksEnabled
-    await refresh()
-    loaded.value = true
-  } catch (e) {
-    error.value = errorText(e)
-  }
+  })
 })
 
-async function save(v: boolean) {
+async function save(hooksEnabled: boolean) {
   if (!deviceStore.connected) return
-  const prev = enabled.value
-  enabled.value = v
-  try {
-    enabled.value = (await preferences.update({ hooksEnabled: v })).hooksEnabled
-    error.value = ''
-    await refresh()
-  } catch (e) {
-    enabled.value = prev
-    error.value = errorText(e)
-  }
+  const previous = enabled.value
+  enabled.value = hooksEnabled
+  const saved = await runAndRefresh(async () => {
+    enabled.value = (await preferences.update({ hooksEnabled })).hooksEnabled
+  })
+  if (!saved) enabled.value = previous
 }
 
-async function trust(h: ConfiguredHookVM) {
+async function trust({ trustHash }: ConfiguredHookVM) {
   if (!deviceStore.connected) return
-  trusting.value = h.trustHash
-  try {
-    await deviceStore.setHooksTrust(h.trustHash, true)
-    error.value = ''
-    await refresh()
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    trusting.value = ''
-  }
+  trusting.value = trustHash
+  await runAndRefresh(() => deviceStore.setHooksTrust(trustHash, true))
+  trusting.value = ''
 }
 
 const STATUS_LABEL: Record<ConfiguredHookVM['status'], string> = {

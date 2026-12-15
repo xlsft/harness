@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
+import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
+import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 
 // Settings > General > Permission modes: one row per mode in the client's order. Everyone picks the mode new
 // sessions start with ("default", kept in this browser with the other new-session defaults); admins also switch
@@ -28,8 +29,8 @@ const defaultMode = computed(() => fitMode(prefs.value.mode ?? 'auto', store.dis
 
 // Admins can read the policy; anyone else is refused, which is how this screen knows.
 const admin = ref(false)
-const saving = ref(false)
-const error = ref('')
+const { pending: saving, run: submit } = useSubmissionLock()
+const { error, run } = useSettingsAction()
 
 onMounted(async () => {
   if (!usersStore.connected) return
@@ -45,15 +46,7 @@ async function setAllowed(k: PermissionModeName, on: boolean) {
   if (!usersStore.connected || k === 'default') return
   const prev = store.disabledModes
   const next = on ? prev.filter(m => m !== k) : [...prev, k]
-  saving.value = true
-  try {
-    await usersStore.saveModePolicy(next)
-    error.value = ''
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    saving.value = false
-  }
+  await submit(() => run(() => usersStore.saveModePolicy(next)))
 }
 </script>
 

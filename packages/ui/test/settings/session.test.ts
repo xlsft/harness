@@ -6,7 +6,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import Tuning from '~/components/settings/models/Tuning.vue'
 import Frame from '~/components/settings/sessions/Frame.vue'
 import Sandbox from '~/components/settings/sessions/Sandbox.vue'
+import Memory from '~/components/settings/sessions/Memory.vue'
+import Modes from '~/components/settings/sessions/Modes.vue'
 import Hooks from '~/components/settings/sessions/Hooks.vue'
+import { useMemoryStore } from '~/stores/memory.store'
+import { useUsersStore } from '~/stores/users.store'
+import { DONT_ASK_MODE, fitMode, MODE_ORDER, MODES } from '~/utils/composer'
 import { useDeviceStore } from '~/stores/device.store'
 import { usePreferencesStore } from '~/stores/preferences.store'
 import { useSessionStore } from '~/stores/session.store'
@@ -14,6 +19,7 @@ import { tt } from '~~/modules/locales/runtime'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import UiButton from '../../modules/ui/components/element/button/Button.vue'
 import UiNotice from '../../modules/ui/components/feedback/notice/Notice.vue'
+import UiToggle from '../../modules/ui/components/form/toggle/Toggle.vue'
 import UiSettingsRow from '../../modules/ui/components/layout/settings-row/SettingsRow.vue'
 import UiSettingsSection from '../../modules/ui/components/layout/settings-section/SettingsSection.vue'
 import UiSettingsToggle from '../../modules/ui/components/layout/settings-toggle/SettingsToggle.vue'
@@ -168,4 +174,72 @@ it('sends tuning as one preference and locks the other choices until rollback', 
   expect(ttl.text()).toBe(modelTuning.cacheTtl)
   expect(wrapper.get('[role="alert"]').text()).toBe('Unsupported')
   expect(wrapper.find('[role="alert"] button').exists()).toBe(false)
+})
+
+it('keeps a rejected note draft open and applies a confirmed deletion to its project', async () => {
+  vi.stubGlobal('useMemoryStore', useMemoryStore)
+  const memory = useMemoryStore()
+  const remove = vi.spyOn(memory, 'deleteMemory')
+  const view = mount(Memory, {
+    global: { components: { ...components, UiButton, UiNotice, UiToggle }, mocks: { tt }, stubs: { UiSelect: true, UiIconButton: true } }
+  })
+  wrapper = view
+  await flushPromises()
+  const click = (name: string) => view.findAll('button').find(item => item.text() === name)!.trigger('click')
+  await click('New note')
+  const name = view.get('[aria-label="Note name"]')
+  await name.setValue('invalid/name')
+  await view.get('form').trigger('submit')
+  await flushPromises()
+  expect(view.get('[role="alert"]').text()).toContain('lowercase')
+  await name.setValue('review')
+  await view.get('form').trigger('submit')
+  await flushPromises()
+  expect(view.find('[role="alert"]').exists()).toBe(false)
+  expect(view.find('form').exists()).toBe(false)
+  await view.findAll('button').find(item => item.text().includes('review.md'))!.trigger('click')
+  await click('Delete')
+  expect(remove).not.toHaveBeenCalled()
+  await click('Delete for good')
+  await flushPromises()
+  expect(remove).toHaveBeenCalledExactlyOnceWith(expect.any(String), 'review.md')
+  expect(view.text()).not.toContain('review.md')
+})
+
+it('rolls back refused hook changes without refreshing the device list', async () => {
+  const read = vi.spyOn(useDeviceStore(), 'listHooks')
+  vi.spyOn(usePreferencesStore(), 'update').mockRejectedValueOnce(new Error('[invalid_argument] Refused'))
+  wrapper = mount(Hooks, { global: { components: { ...components, UiButton, UiNotice }, mocks: { tt }, stubs: { UiIconButton: true } } })
+  await flushPromises()
+  const toggle = wrapper.get('[aria-label="Run hooks"]')
+  await toggle.trigger('click')
+  await flushPromises()
+  expect(toggle.attributes('aria-checked')).toBe('true')
+  expect(wrapper.get('[role="alert"]').text()).toBe('Refused')
+  expect(read).toHaveBeenCalledOnce()
+  await toggle.trigger('click')
+  await flushPromises()
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+})
+
+it('locks policy changes through failure and lets the administrator retry', async () => {
+  for (const [key, value] of Object.entries({ DONT_ASK_MODE, fitMode, MODE_ORDER, MODES, useUsersStore })) vi.stubGlobal(key, value)
+  vi.stubGlobal('useSessionDefaults', () => ({ prefs: ref({}), save: vi.fn() }))
+  const deferred = Promise.withResolvers<never>()
+  const save = vi.spyOn(useUsersStore(), 'saveModePolicy').mockReturnValueOnce(deferred.promise)
+  wrapper = mount(Modes, { global: { components: { ...components, UiToggle, UiNotice }, mocks: { tt }, stubs: { UiIcon: true, UiIconButton: true } } })
+  await flushPromises()
+  const toggle = wrapper.get<HTMLButtonElement>('[aria-label="Allow Plan mode for everyone"]')
+  await toggle.trigger('click')
+  expect(toggle.element.disabled).toBe(true)
+  deferred.reject(new Error('[permission_denied] Permission denied'))
+  await flushPromises()
+  expect(toggle.element.disabled).toBe(false)
+  expect(wrapper.get('[role="alert"]').text()).toBe('Permission denied')
+  await toggle.trigger('click')
+  await flushPromises()
+  expect(save).toHaveBeenLastCalledWith(['plan'])
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  expect(wrapper.get<HTMLButtonElement>('[aria-label="Allow Ask mode for everyone"]').element.disabled).toBe(true)
 })
