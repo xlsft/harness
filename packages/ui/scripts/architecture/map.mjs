@@ -324,7 +324,10 @@ function interactions(c) {
     ['Account · switch servers', 'The menu stays open during a switch', 'Connection version', 'Retire the previous profile read', 'Account store', 'Read the new server profile', 'Account menu', 'Apply only the current result'],
     ['Preview · inspect or edit', 'Gallery and attachment editor', 'UiModal · fullscreen', 'Keep focus inside the preview', 'Local key handlers', 'Navigate, undo or cancel nested input', 'Dismissal', 'Restore focus to the opener'],
     ['SSO · update provider', 'Keep a separate recovery login draft', 'Directory refresh', 'Reload available providers', 'Requirement check', 'Read only when the draft is clean', 'Policy editor', 'Preserve edits made during the read'],
-    ['Schedule · first visit', 'List reports scheduling disabled', 'Schedule store', 'Enable once on this connection', 'Preferences store', 'Invalidate the earlier preference read', 'Next settings reader', 'Request the updated preference']
+    ['Schedule · first visit', 'List reports scheduling disabled', 'Schedule store', 'Enable once on this connection', 'Preferences store', 'Invalidate the earlier preference read', 'Next settings reader', 'Request the updated preference'],
+    ['Account · create user', 'UiField labels shared inputs', 'User editor', 'Keep validation and local constraints', 'Submission lock', 'Send the captured draft once', 'Directory refresh', 'Close only the submitted editor'],
+    ['Policy · update restrictions', 'Four sections reuse Entries', 'Policy form', 'Snapshot editable fields on submit', 'Enterprise store', 'Save normalized lists and limits', 'Accepted draft', 'Retain fields edited during the request'],
+    ['Usage · select Everyone', 'Select the 90-day range', 'Usage report', 'Join the account picker read', 'Usage store', 'Fetch one report with account rows', 'Account picker', 'Prefer a later range including empty rows']
   ]
   const start = 2362
   const step = 129
