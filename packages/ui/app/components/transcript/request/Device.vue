@@ -1,32 +1,21 @@
 <script setup lang="ts">
-import { useFormSubmission } from '~/composables/forms/useFormSubmission'
+import type { DeviceDecision } from '~/composables/transcript/useDeviceRequest'
 import type { IconName } from '~~/modules/ui/utils/icons'
 
-const props = defineProps<{
-  sessionId: string
-  pending: boolean
+defineProps<{
+  decision: DeviceDecision
   icon: IconName
   title: string
   summary: string
   summaryClass: string
   confirmLabel: string
   declineLabel: string
-  disabled: boolean
-  answer: (confirm: boolean) => Promise<void>
 }>()
-const store = useSessionStore()
-const remote = computed<boolean>(() => !!store.sessions[props.sessionId]?.meta.remote)
-const { submit, run, pending: sending, error } = useFormSubmission(() => props.answer(true))
-
-function respond(confirm: boolean) {
-  if (!props.pending || remote.value || (confirm && props.disabled)) return
-  return confirm ? submit() : run(() => props.answer(false))
-}
 </script>
 
 <template>
   <UiCard
-    v-if="pending"
+    v-if="decision.pending"
     tone="accent"
     :icon="icon"
     :title="title"
@@ -35,16 +24,16 @@ function respond(confirm: boolean) {
     <template #header>
       <slot name="header" />
     </template>
-    <slot :disabled="remote || sending" />
+    <slot :disabled="decision.remote || decision.sending" />
     <UiNotice
-      v-if="error"
+      v-if="decision.error"
       variant="error"
       appearance="plain"
     >
-      {{ error }}
+      {{ decision.error }}
     </UiNotice>
     <span
-      v-if="remote"
+      v-if="decision.remote"
       class="text-xs text-muted"
     >{{ tt('Only someone at the machine running this session can answer.') }}</span>
     <div
@@ -54,15 +43,15 @@ function respond(confirm: boolean) {
       <UiButton
         variant="primary"
         size="lg"
-        :disabled="sending || disabled"
-        @click="respond(true)"
+        :disabled="decision.sending || decision.disabled"
+        @click="decision.respond(true)"
       >
         {{ confirmLabel }}
       </UiButton>
       <UiButton
         size="lg"
-        :disabled="sending"
-        @click="respond(false)"
+        :disabled="decision.sending"
+        @click="decision.respond(false)"
       >
         {{ declineLabel }}
       </UiButton>

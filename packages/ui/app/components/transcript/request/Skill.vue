@@ -1,23 +1,9 @@
 <script setup lang="ts">
+import { useSkillReview } from '~/composables/transcript/useDeviceRequest'
 import type { DemoSkillReviewItem } from '~/lib/session/types'
 
 const props = defineProps<{ item: DemoSkillReviewItem, sessionId: string }>()
-const device = useDeviceStore()
-
-const form = ref<{ content: string, scope: string, note: string }>({
-  content: props.item.content,
-  scope: props.item.paths[props.item.scope] ? props.item.scope : props.item.scope === 'project' ? 'personal' : 'project',
-  note: ''
-})
-const scope = computed<DemoSkillReviewItem['scope']>(() => form.value.scope === 'personal' ? 'personal' : 'project')
-const scopes = computed(() => (['project', 'personal'] as const).filter(s => props.item.paths[s]).map(s => ({
-  value: s,
-  label: s === 'project' ? tt('This project') : tt('My skills')
-})))
-
-function answer(save: boolean) {
-  return device.respondToDemoSkillReview(props.sessionId, props.item.id, { ...form.value, scope: scope.value, save })
-}
+const { form, scope, scopes, decision } = useSkillReview(props)
 
 const summary = computed<string>(() => {
   switch (props.item.state) {
@@ -30,16 +16,13 @@ const summary = computed<string>(() => {
 
 <template>
   <TranscriptRequestDevice
-    :session-id="sessionId"
-    :pending="item.state === 'pending'"
+    :decision="decision"
     icon="page"
     :title="tt('Save this skill from your demo?')"
     :summary="summary"
     :summary-class="item.state === 'saved' ? 'text-ok' : 'text-muted'"
     :confirm-label="tt('Save skill')"
     :decline-label="tt('Discard')"
-    :disabled="!form.content.trim() || !scopes.length"
-    :answer="answer"
   >
     <template #header>
       <span class="truncate text-muted">{{ item.name }}</span>

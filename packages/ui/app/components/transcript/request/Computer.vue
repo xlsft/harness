@@ -1,12 +1,10 @@
 <script setup lang="ts">
-import { isDesktop } from '~~/modules/platform/desktop'
+import { useComputerAccess } from '~/composables/transcript/useDeviceRequest'
 import { TIER_LABELS } from '~/lib/session/computer'
 import type { ComputerAccessItem } from '~/lib/session/types'
 
 const props = defineProps<{ item: ComputerAccessItem, sessionId: string }>()
-const device = useDeviceStore()
-
-const chosen = ref<Set<string>>(new Set(props.item.apps.map(a => a.id)))
+const { chosen, desktop, decision } = useComputerAccess(props)
 
 const names = computed<string>(() => props.item.apps.map(a => a.name).join(', '))
 const summary = computed<string>(() => {
@@ -14,26 +12,18 @@ const summary = computed<string>(() => {
   const approved = props.item.apps.filter(a => props.item.approved.includes(a.id)).map(a => a.name)
   return approved.length ? `Access granted to ${approved.join(', ')}` : `Access to ${names.value} denied`
 })
-
-function answer(allow: boolean) {
-  return device.respondToComputerAccess(props.sessionId, props.item.id, allow ? [...chosen.value] : [])
-}
-
-const desktop = isDesktop()
 </script>
 
 <template>
   <TranscriptRequestDevice
-    :session-id="sessionId"
-    :pending="item.state === 'pending'"
+    v-slot="{ disabled }"
+    :decision="decision"
     icon="monitor"
     :title="tt('Let the agent use these apps on this machine?')"
     :summary="summary"
     :summary-class="item.approved.length ? 'text-ok' : 'text-bad'"
     :confirm-label="tt('Allow {0}', [chosen.size === item.apps.length ? '' : 'selected'])"
     :decline-label="tt('Deny')"
-    :disabled="chosen.size === 0"
-    :answer="answer"
   >
     <span
       v-if="item.reason"
@@ -47,6 +37,7 @@ const desktop = isDesktop()
       <input
         v-model="chosen"
         type="checkbox"
+        :disabled="disabled"
         class="mt-[3px] accent-(--color-accent)"
         :value="a.id"
       >

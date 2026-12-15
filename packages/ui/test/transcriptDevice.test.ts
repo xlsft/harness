@@ -68,3 +68,51 @@ it('keeps skill drafts local and prevents remote approval', async () => {
   expect(respondToDemoSkillReview).toHaveBeenCalledExactlyOnceWith('s', 'r', { save: true, content: 'edited', note: 'note', scope: 'personal' })
   local.unmount()
 })
+
+it('isolates app choices and pending replies across requests', async () => {
+  const item: ComputerAccessItem = {
+    kind: 'computerAccess', state: 'pending', id: 'first', toolUseId: 't', profileName: '', reason: '', approved: [], missing: [],
+    apps: [{ id: 'notes', name: 'Notes', tier: 'read', note: '' }]
+  }
+  const pending = Promise.withResolvers<undefined>()
+  const respondToComputerAccess = vi.fn().mockReturnValueOnce(pending.promise)
+  const card = mount(Computer, { props: { item, sessionId: 's' }, global: setup({ respondToComputerAccess }) })
+  await card.get('button').trigger('click')
+  expect(card.get('input').element.disabled).toBe(true)
+  await card.setProps({ item: { ...item, id: 'second', apps: [{ ...item.apps[0]!, id: 'calendar', name: 'Calendar' }] } })
+  expect(card.get('input').element.checked).toBe(true)
+  expect(card.get('button').element.disabled).toBe(false)
+  pending.reject(new Error('Old request'))
+  await flushPromises()
+  expect(card.find('[role="alert"]').exists()).toBe(false)
+  await card.get('button').trigger('click')
+  expect(respondToComputerAccess).toHaveBeenLastCalledWith('s', 'second', ['calendar'])
+  card.unmount()
+})
+
+it('keeps remote app choices read-only', () => {
+  const item: ComputerAccessItem = {
+    kind: 'computerAccess', state: 'pending', id: 'first', toolUseId: 't', profileName: '', reason: '', approved: [], missing: [],
+    apps: [{ id: 'notes', name: 'Notes', tier: 'read', note: '' }]
+  }
+  const card = mount(Computer, { props: { item, sessionId: 's' }, global: setup({}, true) })
+  expect(card.get('input').element.disabled).toBe(true)
+  expect(card.find('button').exists()).toBe(false)
+  card.unmount()
+})
+
+it('keeps edits on replay but starts a clean review for another session with the same request id', async () => {
+  const item: DemoSkillReviewItem = {
+    kind: 'demoSkillReview', state: 'pending', id: 'r', toolUseId: 't', recordingId: 'rec', name: 'demo',
+    content: 'initial', scope: 'project', paths: { project: '/project', personal: '/personal' }
+  }
+  const card = mount(Skill, { props: { item, sessionId: 's' }, global: setup({}) })
+  await card.get('textarea').setValue('edited')
+  await card.get('input').setValue('private note')
+  await card.setProps({ item: { ...item } })
+  expect(card.get('textarea').element.value).toBe('edited')
+  await card.setProps({ item: { ...item, content: 'new' }, sessionId: 'other' })
+  expect(card.get('textarea').element.value).toBe('new')
+  expect(card.get('input').element.value).toBe('')
+  card.unmount()
+})
