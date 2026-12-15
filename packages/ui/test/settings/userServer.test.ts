@@ -7,12 +7,14 @@ import SettingsPage from '~/components/settings/Page.vue'
 import SettingsUsersFrame from '~/components/settings/users/Frame.vue'
 import { useAccess } from '~/composables/users/useAccess'
 import { useRoles } from '~/composables/users/useRoles'
-import type { UserView } from '~/lib/users/types'
+import type { UsersApi, UserView } from '~/lib/users/types'
 import { useConnectionStore } from '~/stores/connection.store'
 import { usePreferencesStore } from '~/stores/preferences.store'
 import { useSessionStore } from '~/stores/session.store'
 import { useUsersStore } from '~/stores/users.store'
 import { tt } from '~~/modules/locales/runtime'
+import UiButton from '~~/modules/ui/components/element/button/Button.vue'
+import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 import UiDisclosureRow from '~~/modules/ui/components/layout/disclosure-row/DisclosureRow.vue'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
 
@@ -41,12 +43,11 @@ function setup(transport: MockTransport) {
   })) vi.stubGlobal(name, value)
   const wrapper = mount(SettingsPage, {
     global: {
-      components: { UiDisclosureRow, SettingsUsersFrame },
+      components: { UiButton, UiDisclosureRow, UiInput, SettingsUsersFrame },
       mocks: { tt },
       stubs: {
         UiSettingsSection: { template: '<section><slot /></section>' },
-        UiButton: { template: '<button><slot /></button>' },
-        UiIcon: true, UiAvatar: true, UiInput: true, UiToggle: true, UiSelect: true, UiNotice: true,
+        UiIcon: true, UiAvatar: true, UiToggle: true, UiSelect: true, UiNotice: true,
         SettingsSecret: true, SettingsUsersLimits: true, SettingsUsersGroups: true, SettingsUsersConnections: true,
         SettingsAppearanceFrame: true, SettingsAccountUsage: true, SettingsSessionsSandbox: true, SettingsSessionsHooks: true,
         SettingsConnectionsCodeHosts: true, SettingsHostsFrame: true, SettingsConnectionsCatalog: true,
@@ -108,4 +109,46 @@ it('keeps the directory closed when a replacement server denies access', async (
   expect(restricted.enterprise().access).toHaveBeenCalledOnce()
   expect(wrapper.findComponent(SettingsUsersFrame).exists()).toBe(false)
   expect(list).not.toHaveBeenCalled()
+})
+
+it('serializes user creation and keeps the draft available after a refusal', async () => {
+  const transport = server()
+  const request = Promise.withResolvers<never>()
+  const create = vi.spyOn(transport.users(), 'create').mockReturnValueOnce(request.promise)
+  const { wrapper } = setup(transport)
+  await flushPromises()
+  await wrapper.findAll('button').find(button => button.text() === tt('Add user'))!.trigger('click')
+  const form = wrapper.get('form')
+  await form.get('input').setValue('Taylor')
+  const email = form.get('input[type="email"]')
+  await email.setValue('taylor@example.com')
+  await form.trigger('submit')
+  await form.trigger('submit')
+  expect(create).toHaveBeenCalledOnce()
+  expect(form.get<HTMLButtonElement>('button[type="submit"]').element.disabled).toBe(true)
+  request.reject(new Error('Try again'))
+  await flushPromises()
+  expect(form.get<HTMLButtonElement>('button[type="submit"]').element.disabled).toBe(false)
+  await form.trigger('submit')
+  await flushPromises()
+  expect(create).toHaveBeenCalledTimes(2)
+  expect(wrapper.find('form').exists()).toBe(false)
+  expect(wrapper.text()).toContain('taylor@example.com')
+})
+
+it('keeps a replacement draft when the canceled submission finishes', async () => {
+  const transport = server()
+  const request = Promise.withResolvers<Awaited<ReturnType<UsersApi['create']>>>()
+  vi.spyOn(transport.users(), 'create').mockReturnValueOnce(request.promise)
+  const { wrapper } = setup(transport)
+  await flushPromises()
+  const click = (label: string) => wrapper.findAll('button').find(button => button.text() === label)!.trigger('click')
+  await click(tt('Add user'))
+  await wrapper.get('form').trigger('submit')
+  await click(tt('Cancel'))
+  await click(tt('Add user'))
+  await wrapper.get('form input').setValue('Another user')
+  request.resolve({ user: (await transport.users().list())[0]!, generatedPassword: '' })
+  await flushPromises()
+  expect(wrapper.get<HTMLInputElement>('form input').element.value).toBe('Another user')
 })

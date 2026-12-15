@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
 import { useUserDirectory } from '~/composables/users/useUserDirectory'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
@@ -46,21 +47,18 @@ function day(iso: string) {
 
 const emptyForm = (): NewUser => ({ name: '', username: '', email: '', password: '', generatePassword: true, role: 'user', ldap: false })
 const form = ref<NewUser | null>(null)
-const saving = ref(false)
+const { pending: saving, run: submit } = useSubmissionLock()
 
 async function create() {
-  const f = form.value
-  if (!f) return
-  saving.value = true
-  const ok = await run(async () => {
-    const r = await usersStore.create(f)
-    if (r.generatedPassword) revealed.value = { email: r.user.email, password: r.generatedPassword }
+  const draft = form.value
+  if (!draft) return
+  const created = await run(async () => {
+    const { user, generatedPassword } = await usersStore.create(draft)
+    if (generatedPassword) revealed.value = { email: user.email, password: generatedPassword }
   })
-  saving.value = false
-  if (ok) {
-    form.value = null
-    await load()
-  }
+  if (!created) return
+  if (form.value === draft) form.value = null
+  await load()
 }
 
 // --- One user ------------------------------------------------------------------------------------------
@@ -182,7 +180,7 @@ async function exportUsage(u: UserView) {
       v-if="form"
       class="mb-2 flex flex-col gap-3 border border-default p-3"
       :aria-label="tt('New user')"
-      @submit.prevent="create"
+      @submit.prevent="submit(create)"
     >
       <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
         <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Name') }}
