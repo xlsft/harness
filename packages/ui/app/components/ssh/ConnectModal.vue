@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
+import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 // Connecting this window to a saved SSH host. First the host's key: a new one is shown and must be accepted, a changed one stops
 // everything until the user deliberately forgets the old one. Then the client's stages, with the code to confirm when the
 // host's client has to sign in. All the work is in the local client; ready reloads the window onto the host.
@@ -14,59 +14,38 @@ const ssh = useSshStore()
 const check = ref<SshKeyCheck | null>(null)
 const stages = ref<SshStage[]>([])
 const code = ref<SshStage | null>(null)
-const error = ref('')
-const busy = ref(false)
 const confirmForget = ref(false)
 const lifetime = new AbortController()
 
 const title = computed(() => props.host.name || props.host.destination)
 
+const { submit, run, pending: busy, error } = useFormSubmission(verify)
+
 async function verify() {
   if (lifetime.signal.aborted) return
-  error.value = ''
   check.value = null
-  busy.value = true
-  try {
-    const result = await ssh.checkKey(props.host.id)
-    if (lifetime.signal.aborted) return
-    check.value = result
-    if (check.value.status === 'verified') await connect()
-  } catch (e) {
-    if (lifetime.signal.aborted) return
-    error.value = errorText(e)
-  } finally {
-    busy.value = false
-  }
+  const result = await ssh.checkKey(props.host.id)
+  if (lifetime.signal.aborted) return
+  check.value = result
+  if (result.status === 'verified') await connect()
 }
 
 async function trust() {
-  if (!check.value) return
-  busy.value = true
-  error.value = ''
+  if (!check.value || lifetime.signal.aborted) return
   try {
     await ssh.trustKey(props.host.id, check.value.fingerprint)
     await connect()
-  } catch (e) {
-    if (lifetime.signal.aborted) return
-    error.value = errorText(e)
+  } catch {
+    // The key may have changed during confirmation. Recheck before any retry.
     await verify()
-  } finally {
-    busy.value = false
   }
 }
 
 async function forgetAndCheck() {
-  busy.value = true
-  error.value = ''
+  if (lifetime.signal.aborted) return
   confirmForget.value = false
-  try {
-    await ssh.forgetKey(props.host.id)
-    await verify()
-  } catch (e) {
-    if (lifetime.signal.aborted) return
-    error.value = errorText(e)
-    busy.value = false
-  }
+  await ssh.forgetKey(props.host.id)
+  await verify()
 }
 
 async function connect() {
@@ -88,7 +67,7 @@ function cancel() {
   shown.value = false
 }
 
-onMounted(verify)
+onMounted(submit)
 onBeforeUnmount(() => lifetime.abort())
 </script>
 
@@ -123,7 +102,7 @@ onBeforeUnmount(() => lifetime.abort())
         <UiButton
           variant="primary"
           :disabled="busy"
-          @click="trust"
+          @click="run(trust)"
         >
           {{ tt('The key is right, connect') }}
         </UiButton>
@@ -159,7 +138,7 @@ onBeforeUnmount(() => lifetime.abort())
           v-else
           tone="danger"
           :disabled="busy"
-          @click="forgetAndCheck"
+          @click="run(forgetAndCheck)"
         >
           {{ tt('Yes, forget it and check again') }}
         </UiButton>
@@ -203,7 +182,7 @@ onBeforeUnmount(() => lifetime.abort())
     </div>
 
     <p
-      v-if="error"
+      v-if="shown && error"
       class="m-0 text-bad"
       role="alert"
     >
