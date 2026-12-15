@@ -2,6 +2,7 @@
 // Sessions sidebar (Main.dc.html): window row, wordmark, primary nav, sessions grouped by project (sessions
 // without a folder under Chats, first), account footer.
 // Sub-sessions (forks) are listed under their parent with an └ connector; a parent row folds them (▾/▸).
+import { useViewChoice } from '~/composables/settings/useViewChoice'
 import { usePinnedKeys } from '~/composables/settings/usePinnedKeys'
 import { isDesktop } from '~~/modules/platform/desktop'
 import type { FolderProject, Project } from '~/lib/issues/types'
@@ -16,13 +17,7 @@ const route = useRoute()
 const collapsed = useState('sidebar-collapsed', () => false)
 const open = useState('sidebar-open', () => false)
 const expanded = ref<Record<string, boolean>>({})
-const GROUPING_KEY = 'harness.historyGrouping.v1'
-const grouping = ref<HistoryGrouping>('directory')
-if (import.meta.client) {
-  const saved = localStorage.getItem(GROUPING_KEY)
-  if (saved === 'directory' || saved === 'project' || saved === 'none') grouping.value = saved
-}
-watch(grouping, v => localStorage.setItem(GROUPING_KEY, v))
+const grouping = useViewChoice('history')
 const GROUPING_OPTIONS: { value: HistoryGrouping, label: string, icon: IconName }[] = [
   { value: 'directory', label: tt('Directory'), icon: 'folder' },
   { value: 'project', label: tt('Project'), icon: 'box' },

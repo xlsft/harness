@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useViewChoice } from '~/composables/settings/useViewChoice'
 import type { PanelControls } from '~~/modules/ui/types'
 import { useSessionDiff } from '~/composables/review/useSessionDiff'
 import type { SessionState } from '~/lib/session/types'
@@ -15,24 +16,11 @@ const remote = computed<boolean>(() => !!props.session.meta.remote)
 
 const baseTitle = computed(() => live.value?.baseLabel ? `${live.value.baseLabel} → ${live.value.headLabel || 'working tree'}` : '')
 
-const VIEW_KEY = 'harness-diff-view'
-const view = ref<'unified' | 'split'>('unified')
+const view = useViewChoice('diff')
 const viewMenu = ref(false)
-onMounted(() => {
-  try {
-    if (localStorage.getItem(VIEW_KEY) === 'split') view.value = 'split'
-  } catch {
-    // Storage unavailable: unified.
-  }
-})
 function setView(v: 'unified' | 'split') {
   view.value = v
   viewMenu.value = false
-  try {
-    localStorage.setItem(VIEW_KEY, v)
-  } catch {
-    // Not remembered.
-  }
 }
 
 // Show: scroll to one file's changes (expanded), or to the top for the whole diff.
