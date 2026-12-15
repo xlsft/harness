@@ -51,13 +51,11 @@ const showAwake = computed<boolean>(() => !!current.value && keepAwakeAvailable(
     <div class="h-px bg-line" />
     <UiMenuItem
       icon="monitor"
+      :description="tt('Show a workflow once; the agent turns it into a skill')"
       gap="gap-2.5"
       @click="methods.recordDemo"
     >
-      <span class="flex min-w-0 flex-col gap-px">
-        <span class="text-strong">{{ tt('Record a demo') }}</span>
-        <span class="text-[11px] text-muted">{{ tt('Show a workflow once; the agent turns it into a skill') }}</span>
-      </span>
+      {{ tt('Record a demo') }}
     </UiMenuItem>
   </template>
   <template v-if="showAwake">
@@ -66,14 +64,12 @@ const showAwake = computed<boolean>(() => !!current.value && keepAwakeAvailable(
       role="menuitemcheckbox"
       :checked="current?.meta.keepAwake"
       icon="sun"
+      :description="tt('While this session works')"
       gap="gap-2.5"
       reserve
       @click="methods.toggleAwake"
     >
-      <span class="flex min-w-0 flex-col gap-px">
-        <span class="text-strong">{{ tt('Keep computer awake') }}</span>
-        <span class="text-[11px] text-muted">{{ tt('While this session works') }}</span>
-      </span>
+      {{ tt('Keep computer awake') }}
     </UiMenuItem>
   </template>
 </template>
