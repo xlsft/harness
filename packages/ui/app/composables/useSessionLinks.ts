@@ -1,3 +1,5 @@
+import { useConnectionStore } from '~/stores/connection.store'
+import { useBrowserStore } from '~/stores/browser.store'
 import { isDesktop, openExternal as desktopOpenExternal } from '~~/modules/platform/desktop'
 
 export type SessionLinkEvent = { metaKey?: boolean, ctrlKey?: boolean, preventDefault: () => void }
@@ -51,15 +53,17 @@ export async function followSessionLink(event: SessionLinkEvent, raw: string | u
 
 export function useSessionLinks() {
   const store = useSessionStore()
+  const connection = useConnectionStore()
+  const browser = useBrowserStore()
   const { openPane } = usePanes()
 
   return (event: MouseEvent, href?: string) => {
     const session = store.current
-    const embedded = !!session && !session.meta.remote && session.meta.engine === 'harness' && !!store.transport
+    const embedded = !!session && !session.meta.remote && session.meta.engine === 'harness' && !!connection.version
     return followSessionLink(event, href, {
       embedded,
       platform: navigator.platform,
-      openEmbedded: () => store.transport!.browser().openUrl(session!.meta.id, httpLink(href)),
+      openEmbedded: () => browser.openUrl(session!.meta.id, httpLink(href)),
       openExternal: async () => {
         const url = httpLink(href)
         if (isDesktop()) await desktopOpenExternal(url)
