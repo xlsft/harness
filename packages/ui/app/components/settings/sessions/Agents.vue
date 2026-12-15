@@ -1,52 +1,70 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
+import { useFormSubmission } from '~/composables/forms/useFormSubmission'
+import type { UserPreferences } from '~~/modules/rpc/runtime/types'
 
-// Settings > Sessions > Agents: the limits on subagents and on best-of-N attempts (UserPreferences, kept in the user's synced
-// settings). The client validates and reads them when an agent starts; a refused value puts the field back and says why. The
-// managed policy may cap the attempts lower; the server applies that.
 const preferences = usePreferencesStore()
+const limits = [
+  {
+    key: 'subagentMaxDepth', id: 'subagent-max-depth', min: 1, max: 5, step: 1,
+    label: tt('Nesting depth'),
+    description: tt('How many levels of agents a session may start, from 1 to 5. At 2, its agents may start agents of their own, and those may not.')
+  },
+  {
+    key: 'subagentMaxRunning', id: 'subagent-max-running', min: 1, max: 32, step: 1,
+    label: tt('Agents running at once'),
+    description: tt('How many agents of a session work at the same time, from 1 to 32. The others wait for a free slot.')
+  },
+  {
+    key: 'workflowMaxAgents', id: 'workflow-max-agents', min: 1, max: 200, step: 1,
+    label: tt('Agents per workflow'),
+    description: tt('The most agents one run of a workflow may call, from 1 to 200. Past it, the script gets an error.')
+  },
+  {
+    key: 'bestOfNParallel', id: 'best-of-n-parallel', min: 1, max: 5, step: 1,
+    label: tt('Attempts working at once'),
+    description: tt('Best of N: how many attempts of a group work at the same time, from 1 to 5. The others wait.')
+  },
+  {
+    key: 'bestOfNBudgetUsd', id: 'best-of-n-budget', min: 0, max: 1000, step: 0.5,
+    label: tt('Budget per attempt'),
+    description: tt('Best of N: what one attempt may spend, in USD; 0 for no limit of your own. An attempt that reaches it stops.')
+  }
+] as const
 
-const saved = ref({ subagentMaxDepth: 2, subagentMaxRunning: 8, workflowMaxAgents: 30, bestOfNParallel: 5, bestOfNBudgetUsd: 0 })
-const depth = ref(2)
-const running = ref(8)
-const perWorkflow = ref(30)
-const attemptsAtOnce = ref(5)
-const attemptBudget = ref(0)
-const loaded = ref(false)
-const error = ref('')
+type Limits = Pick<UserPreferences, typeof limits[number]['key']>
+const saved = ref<Limits>()
+const FALLBACK_PARALLEL = 5
 
-function apply(p: { subagentMaxDepth: number, subagentMaxRunning: number, workflowMaxAgents: number, bestOfNParallel: number, bestOfNBudgetUsd: number }) {
-  saved.value = { subagentMaxDepth: p.subagentMaxDepth, subagentMaxRunning: p.subagentMaxRunning, workflowMaxAgents: p.workflowMaxAgents, bestOfNParallel: p.bestOfNParallel || 5, bestOfNBudgetUsd: p.bestOfNBudgetUsd }
-  attemptsAtOnce.value = p.bestOfNParallel || 5
-  attemptBudget.value = p.bestOfNBudgetUsd
-  depth.value = p.subagentMaxDepth
-  running.value = p.subagentMaxRunning
-  perWorkflow.value = p.workflowMaxAgents
+function resolveLimits(values: Limits): Limits {
+  const next = { ...draft.value }
+  for (const { key } of limits) next[key] = values[key]
+  next.bestOfNParallel ||= FALLBACK_PARALLEL
+  return next
 }
 
-onMounted(async () => {
-  if (!preferences.connected) return
+// The server accepts the five limits as one patch. Keep the last accepted batch for rollback.
+const draft = ref<Limits>({ subagentMaxDepth: 2, subagentMaxRunning: 8, workflowMaxAgents: 30, bestOfNParallel: FALLBACK_PARALLEL, bestOfNBudgetUsd: 0 })
+const { submit, run, pending, error } = useFormSubmission(async () => {
+  if (!preferences.connected || !saved.value) return
   try {
-    apply(await preferences.read())
-    loaded.value = true
-  } catch (e) {
-    error.value = errorText(e)
+    saved.value = resolveLimits(await preferences.update({ ...draft.value }))
+  } finally {
+    draft.value = { ...saved.value }
   }
 })
 
-async function save() {
-  if (!preferences.connected) return
-  const patch = { subagentMaxDepth: Number(depth.value), subagentMaxRunning: Number(running.value), workflowMaxAgents: Number(perWorkflow.value), bestOfNParallel: Number(attemptsAtOnce.value), bestOfNBudgetUsd: Number(attemptBudget.value) }
-  const before = saved.value
-  if (patch.subagentMaxDepth === before.subagentMaxDepth && patch.subagentMaxRunning === before.subagentMaxRunning && patch.workflowMaxAgents === before.workflowMaxAgents && patch.bestOfNParallel === before.bestOfNParallel && patch.bestOfNBudgetUsd === before.bestOfNBudgetUsd) return
-  try {
-    apply(await preferences.update(patch))
-    error.value = ''
-  } catch (e) {
-    apply({ ...saved.value })
-    error.value = errorText(e)
-  }
+function change(key: keyof Limits, event: Event) {
+  const value = Number((event.target as HTMLInputElement).value)
+  if (pending.value || !saved.value || value === saved.value[key]) return
+  draft.value[key] = value
+  return submit()
 }
+
+onMounted(() => run(async () => {
+  if (!preferences.connected) return
+  saved.value = resolveLimits(await preferences.read())
+  draft.value = { ...saved.value }
+}))
 </script>
 
 <template>
@@ -63,89 +81,23 @@ async function save() {
       {{ error }}
     </UiNotice>
     <UiSettingsRow
-      for="subagent-max-depth"
-      :label="tt('Nesting depth')"
-      :description="tt('How many levels of agents a session may start, from 1 to 5. At 2, its agents may start agents of their own, and those may not.')"
+      v-for="limit in limits"
+      :key="limit.key"
+      :for="limit.id"
+      :label="limit.label"
+      :description="limit.description"
     >
-      <input
-        id="subagent-max-depth"
-        v-model.number="depth"
+      <UiInput
+        :id="limit.id"
+        :model-value="String(draft[limit.key])"
         type="number"
-        min="1"
-        max="5"
-        step="1"
-        class="w-20 border border-default bg-transparent px-2 py-1 text-[12.5px] text-strong"
-        :disabled="!loaded"
-        @change="save"
-      >
-    </UiSettingsRow>
-    <UiSettingsRow
-      for="subagent-max-running"
-      :label="tt('Agents running at once')"
-      :description="tt('How many agents of a session work at the same time, from 1 to 32. The others wait for a free slot.')"
-    >
-      <input
-        id="subagent-max-running"
-        v-model.number="running"
-        type="number"
-        min="1"
-        max="32"
-        step="1"
-        class="w-20 border border-default bg-transparent px-2 py-1 text-[12.5px] text-strong"
-        :disabled="!loaded"
-        @change="save"
-      >
-    </UiSettingsRow>
-    <UiSettingsRow
-      for="workflow-max-agents"
-      :label="tt('Agents per workflow')"
-      :description="tt('The most agents one run of a workflow may call, from 1 to 200. Past it, the script gets an error.')"
-    >
-      <input
-        id="workflow-max-agents"
-        v-model.number="perWorkflow"
-        type="number"
-        min="1"
-        max="200"
-        step="1"
-        class="w-20 border border-default bg-transparent px-2 py-1 text-[12.5px] text-strong"
-        :disabled="!loaded"
-        @change="save"
-      >
-    </UiSettingsRow>
-    <UiSettingsRow
-      for="best-of-n-parallel"
-      :label="tt('Attempts working at once')"
-      :description="tt('Best of N: how many attempts of a group work at the same time, from 1 to 5. The others wait.')"
-    >
-      <input
-        id="best-of-n-parallel"
-        v-model.number="attemptsAtOnce"
-        type="number"
-        min="1"
-        max="5"
-        step="1"
-        class="w-20 border border-default bg-transparent px-2 py-1 text-[12.5px] text-strong"
-        :disabled="!loaded"
-        @change="save"
-      >
-    </UiSettingsRow>
-    <UiSettingsRow
-      for="best-of-n-budget"
-      :label="tt('Budget per attempt')"
-      :description="tt('Best of N: what one attempt may spend, in USD; 0 for no limit of your own. An attempt that reaches it stops.')"
-    >
-      <input
-        id="best-of-n-budget"
-        v-model.number="attemptBudget"
-        type="number"
-        min="0"
-        max="1000"
-        step="0.5"
-        class="w-20 border border-default bg-transparent px-2 py-1 text-[12.5px] text-strong"
-        :disabled="!loaded"
-        @change="save"
-      >
+        :min="limit.min"
+        :max="limit.max"
+        :step="limit.step"
+        class="w-20"
+        :disabled="!saved || pending"
+        @change="change(limit.key, $event)"
+      />
     </UiSettingsRow>
   </UiSettingsSection>
 </template>
