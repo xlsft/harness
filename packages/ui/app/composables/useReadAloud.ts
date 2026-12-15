@@ -5,12 +5,14 @@ import { useSpeechStore } from '~/stores/speech.store'
 import { guessLang, speakable } from '~/lib/speech/speakable'
 import { BROWSER_SPEECH_PROVIDER } from '~/lib/speech/types'
 
+// Transcript playback and settings previews share one player. Turn IDs can recur after a stop.
+let playbackVersion = 0
 let player: HTMLAudioElement | null = null
 let synthesis: { cancel(): void } | null = null
 
 const AUTO_KEY = 'harness-read-aloud-auto'
 
-// Read each new answer aloud as it finishes (Settings › Speech); this device only.
+/** @returns The device preference for reading new answers aloud. */
 export function useAutoReadAloud() {
   const on = useState<boolean>('read-aloud-auto', () => {
     try {
@@ -27,31 +29,40 @@ export function useAutoReadAloud() {
   return on
 }
 
+/** @returns Shared playback state and controls for transcript answers and voice previews. */
 export function useReadAloud() {
   const speech = useSpeechStore()
   const toast = useToast()
   const speaking = useState<string>('read-aloud', () => '')
   // The key being synthesized (before any sound).
   const loading = useState<string>('read-aloud-loading', () => '')
-  const supported = import.meta.client
+  const supported = typeof window !== 'undefined'
+
+  function releasePlayer() {
+    if (!player) return
+    player.pause()
+    URL.revokeObjectURL(player.src)
+    player = null
+  }
 
   function stop() {
-    if (import.meta.client && 'speechSynthesis' in window) window.speechSynthesis.cancel()
+    playbackVersion++
+    if (supported && 'speechSynthesis' in window) window.speechSynthesis.cancel()
     synthesis?.cancel()
     synthesis = null
-    player?.pause()
-    player = null
+    releasePlayer()
     speaking.value = ''
     loading.value = ''
   }
 
   function browser(key: string, text: string) {
     if (!('speechSynthesis' in window)) return
+    const version = playbackVersion
     const u = new SpeechSynthesisUtterance(text)
     const lang = guessLang(text)
     if (lang) u.lang = lang
     u.onend = u.onerror = () => {
-      if (speaking.value === key) speaking.value = ''
+      if (version === playbackVersion) speaking.value = ''
     }
     speaking.value = key
     window.speechSynthesis.speak(u)
@@ -63,10 +74,12 @@ export function useReadAloud() {
     stop()
     const text = speakable(markdown)
     if (!text) return
+    const version = playbackVersion
     let providerId = ''
     try {
       providerId = (await speech.getSettings())?.tts.providerId ?? ''
     } catch { /* no settings: the browser's voice */ }
+    if (version !== playbackVersion) return
     if (!speech.connected || !providerId || providerId === BROWSER_SPEECH_PROVIDER) return browser(key, text)
 
     loading.value = key
@@ -75,17 +88,19 @@ export function useReadAloud() {
       const handle = speech.synthesize(text, { plainText: true })
       synthesis = handle
       const { audio } = await handle.done
-      if (speaking.value !== key) return
-      const url = URL.createObjectURL(audio)
-      player = new Audio(url)
+      if (version !== playbackVersion) return
+      synthesis = null
+      player = new Audio()
+      player.src = URL.createObjectURL(audio)
       player.onended = player.onerror = () => {
-        URL.revokeObjectURL(url)
-        if (speaking.value === key) speaking.value = ''
+        if (version !== playbackVersion) return
+        releasePlayer()
+        speaking.value = ''
       }
       loading.value = ''
       await player.play()
     } catch (e) {
-      if (speaking.value !== key) return
+      if (version !== playbackVersion) return
       stop()
       toast.add({ title: 'Could not read aloud', description: e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e), color: 'error' })
     }

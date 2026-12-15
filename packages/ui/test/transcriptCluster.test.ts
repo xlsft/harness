@@ -2,11 +2,11 @@
 // XH-30: answer text between tool calls renders as full Markdown blocks at transcript level;
 // only thinking folds into the tool cluster as notes.
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { computed, defineComponent, h, onBeforeUnmount, provide, ref, watch } from 'vue'
+import { computed, defineComponent, h, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import TranscriptFrame from '~/components/transcript/Frame.vue'
 import { createSessionState } from '~/lib/session/reducer'
-import type { AssistantItem, SessionState, ToolItem } from '~/lib/session/types'
+import type { AssistantItem, SessionState, ToolItem, TurnItem } from '~/lib/session/types'
 import { tt } from '~~/modules/locales/runtime'
 
 const ToolClusterStub = defineComponent({
@@ -28,7 +28,7 @@ const ThinkingBlockStub = defineComponent({
 let wrapper: VueWrapper | undefined
 
 beforeEach(() => {
-  for (const [name, fn] of Object.entries({ ref, computed, watch, onBeforeUnmount, provide })) vi.stubGlobal(name, fn)
+  for (const [name, fn] of Object.entries({ ref, computed, watch, onBeforeUnmount, provide, nextTick })) vi.stubGlobal(name, fn)
   vi.stubGlobal('tt', tt)
   vi.stubGlobal('useNow', () => ref(Date.now()))
   vi.stubGlobal('useState', (key: string, init: () => unknown) => ref(init()))
@@ -137,5 +137,33 @@ describe('answer text around tool calls', () => {
     const md = w.findAllComponents(MarkdownBlockStub)
     expect(md).toHaveLength(1)
     expect(md[0]!.props('streaming')).toBe(true)
+  })
+})
+
+describe('automatic speech in the transcript', () => {
+  it('stops on session changes and only reads subsequent answers in the same session', async () => {
+    const stop = vi.fn()
+    const toggle = vi.fn()
+    vi.stubGlobal('useAutoReadAloud', () => ref(true))
+    vi.stubGlobal('useReadAloud', () => ({ speaking: ref(''), loading: ref(''), toggle, stop }))
+    const turn: TurnItem = {
+      kind: 'turn', id: 't1', model: 'm', result: 'success', durationMs: 1, costUsd: 0, errorMessage: '',
+      usage: { inputTokens: 1, outputTokens: 2, cacheReadTokens: 0, cacheCreationTokens: 0 }
+    }
+    const w = mountTranscript(sessionWith([turn]))
+    const next = createSessionState('s2')
+    next.items.push(assistant('a2', [{ type: 'text', text: 'Previous answer' }]), { ...turn, id: 't2' })
+    await w.setProps({ session: next })
+    expect(stop).toHaveBeenCalledOnce()
+    expect(toggle).not.toHaveBeenCalled()
+
+    await w.setProps({ session: {
+      ...next,
+      items: [
+        ...next.items, { kind: 'user', id: 'u3', text: 'Continue', attachments: [] },
+        assistant('a3', [{ type: 'text', text: 'New answer' }]), { ...turn, id: 't3' }
+      ]
+    } })
+    expect(toggle).toHaveBeenCalledExactlyOnceWith('t3', 'New answer')
   })
 })

@@ -98,13 +98,13 @@ onBeforeUnmount(readAloud.stop)
 // Read aloud automatically: a turn that finishes while the session is open (not ones loaded with it).
 const autoRead = useAutoReadAloud()
 const lastTurn = computed(() => props.session.items.findLast(i => i.kind === 'turn'))
-watch(lastTurn, (turn, before) => {
+watch([sid, lastTurn], ([id, turn], [previousId, before]) => {
+  if (id !== previousId) return readAloud.stop()
   if (!autoRead.value || !turn || turn.kind !== 'turn' || turn.result !== 'success') return
-  if (!before || before.id === turn.id || props.session.meta.id !== sid.value) return
+  if (!before || before.id === turn.id) return
   const text = resolveTurn(props.session.items, turn.id).answer
   if (text.trim()) void readAloud.toggle(turn.id, text)
 })
-watch(sid, () => readAloud.stop())
 const edit = (id: string) => act('Could not edit the message', () => store.editQueued(sid.value, id))
 // A long history mounts from the newest end, more as the view nears the top; column-reverse keeps the position.
 const BLOCKS_STEP = 120
