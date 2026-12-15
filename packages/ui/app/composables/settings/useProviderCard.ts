@@ -1,4 +1,5 @@
 import { computed, onScopeDispose, reactive, ref } from 'vue'
+import { useConnectionActions } from '~/composables/connections/useConnectionActions'
 import { useActionConfirmation } from './useActionConfirmation'
 import type { ProviderPatch, ProviderView, TestResult } from '~/lib/providers/types'
 import { errorText } from '~/lib/error'
@@ -21,6 +22,7 @@ export function useProviderCard(props: { provider: ProviderView }, emit: {
   const busy = reactive(new Set<string>())
   const editing = ref<boolean>(false)
   const test = ref<TestResult>()
+  const checks = useConnectionActions(() => provider.value.id, (_, message) => emit('error', message))
   const { confirming, confirmAction } = useActionConfirmation()
   let timer: ReturnType<typeof setTimeout> | undefined
   let disposed = false
@@ -55,6 +57,7 @@ export function useProviderCard(props: { provider: ProviderView }, emit: {
     if (target === 'credential') return mutate(undefined, request)
     const ok = await mutate('save', request, () => {
       editing.value = false
+      checks.cancel()
       test.value = undefined
     })
     if (ok) saved?.()
@@ -66,13 +69,16 @@ export function useProviderCard(props: { provider: ProviderView }, emit: {
   }
 
   const actions = reactive({
-    testing: computed(() => busy.has('test')),
+    testing: computed(() => checks.busy(provider.value.id, 'test')),
     confirming: computed(() => confirming.value === provider.value.id),
     test,
     async check() {
-      await run('test', async () => {
-        test.value = await providersStore.test(provider.value.id)
-      })
+      const { id } = provider.value
+      if (disposed || checks.busy(id, 'test')) return
+      await checks.run(id, async (signal) => {
+        const result = await providersStore.test(id)
+        if (!signal.aborted) test.value = result
+      }, 'test')
     },
     async toggle() {
       const { id, enabled } = provider.value

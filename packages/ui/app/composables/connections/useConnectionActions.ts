@@ -22,11 +22,13 @@ export function waitForPoll(signal: AbortSignal, delay: number) {
   })
 }
 
+type Operation = 'authorize' | 'test' | 'manifest'
+
 /**
  * Scope independent sign-in, test and registration requests to their active connection.
  * @param identity Reactive connection or selection identity.
  * @param report Present a failure only while the originating action is current.
- * @returns An action runner and a per-account authorization state.
+ * @returns A scoped action runner, per-operation pending state and cancellation for replaced credentials.
  */
 export function useConnectionActions(identity: () => unknown, report: (id: string, message: string) => void) {
   const pending = shallowReactive(new Map<string, AbortController>())
@@ -38,7 +40,7 @@ export function useConnectionActions(identity: () => unknown, report: (id: strin
   watch(identity, cancel, { flush: 'sync' })
   onScopeDispose(cancel)
 
-  async function run(id: string, action: (signal: AbortSignal) => Promise<void>, operation: 'authorize' | 'test' | 'manifest' = 'authorize') {
+  async function run(id: string, action: (signal: AbortSignal) => Promise<void>, operation: Operation = 'authorize') {
     const key = operation + ':' + id
     if (operation === 'manifest' && pending.has(key)) return false
     pending.get(key)?.abort()
@@ -55,5 +57,9 @@ export function useConnectionActions(identity: () => unknown, report: (id: strin
     }
   }
 
-  return { run, busy: (id: string) => pending.has('authorize:' + id) }
+  function busy(id: string, operation: Operation = 'authorize') {
+    return pending.has(operation + ':' + id)
+  }
+
+  return { run, busy, cancel }
 }
