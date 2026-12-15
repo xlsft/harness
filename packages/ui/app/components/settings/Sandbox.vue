@@ -3,7 +3,8 @@
 // what this machine can do comes from the client (SandboxStatus). Saves at once; a failed save puts the values back.
 import type { SandboxPreferences, SandboxStatus } from '~~/modules/rpc/runtime/types'
 
-const store = useSessionStore()
+const deviceStore = useDeviceStore()
+const preferences = usePreferencesStore()
 
 const prefs = ref<SandboxPreferences>({ enabled: true, allowedWritePaths: [], allowedHosts: [], allowLocalhost: true, autoAllowBash: false, outsideWithoutPrompt: false })
 const status = ref<SandboxStatus | null>(null)
@@ -23,10 +24,10 @@ function show(p: SandboxPreferences) {
 }
 
 onMounted(async () => {
-  if (!store.transport) return
+  if (!deviceStore.connected) return
   try {
-    status.value = await store.transport.getSandboxStatus()
-    show((await store.transport.getUserPreferences()).sandbox)
+    status.value = await deviceStore.getSandboxStatus()
+    show((await preferences.read()).sandbox)
     loaded.value = true
   } catch (e) {
     error.value = message(e)
@@ -34,11 +35,11 @@ onMounted(async () => {
 })
 
 async function save(patch: Partial<SandboxPreferences>) {
-  if (!store.transport) return
+  if (!deviceStore.connected) return
   const prev = prefs.value
   prefs.value = { ...prev, ...patch }
   try {
-    show((await store.transport.updateUserPreferences({ sandbox: prefs.value })).sandbox)
+    show((await preferences.update({ sandbox: prefs.value })).sandbox)
     error.value = ''
   } catch (e) {
     show(prev)

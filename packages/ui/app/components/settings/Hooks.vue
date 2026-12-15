@@ -4,6 +4,8 @@
 // server delivered is a choice of this device and never syncs.
 import type { ConfiguredHookVM } from '~~/modules/rpc/runtime/types'
 
+const deviceStore = useDeviceStore()
+const preferences = usePreferencesStore()
 const store = useSessionStore()
 
 const hooks = ref<ConfiguredHookVM[]>([])
@@ -23,14 +25,14 @@ const scope = computed(() => session.value?.cwd
   : 'What runs whatever the folder. Open a session to see the hooks of its project too.')
 
 async function refresh() {
-  if (!store.transport) return
-  hooks.value = await store.transport.listHooks({ sessionId: session.value?.id, cwd: session.value?.cwd })
+  if (!deviceStore.connected) return
+  hooks.value = await deviceStore.listHooks({ sessionId: session.value?.id, cwd: session.value?.cwd })
 }
 
 onMounted(async () => {
-  if (!store.transport) return
+  if (!deviceStore.connected) return
   try {
-    enabled.value = (await store.transport.getUserPreferences()).hooksEnabled
+    enabled.value = (await preferences.read()).hooksEnabled
     await refresh()
     loaded.value = true
   } catch (e) {
@@ -44,11 +46,11 @@ const value = computed({
 })
 
 async function save(v: boolean) {
-  if (!store.transport) return
+  if (!deviceStore.connected) return
   const prev = enabled.value
   enabled.value = v
   try {
-    enabled.value = (await store.transport.updateUserPreferences({ hooksEnabled: v })).hooksEnabled
+    enabled.value = (await preferences.update({ hooksEnabled: v })).hooksEnabled
     error.value = ''
     await refresh()
   } catch (e) {
@@ -58,10 +60,10 @@ async function save(v: boolean) {
 }
 
 async function trust(h: ConfiguredHookVM) {
-  if (!store.transport) return
+  if (!deviceStore.connected) return
   trusting.value = h.trustHash
   try {
-    await store.transport.setHooksTrust(h.trustHash, true)
+    await deviceStore.setHooksTrust(h.trustHash, true)
     error.value = ''
     await refresh()
   } catch (e) {

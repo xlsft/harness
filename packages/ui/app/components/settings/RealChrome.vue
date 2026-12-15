@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Settings > Computer use: the sites the agent may use in the user's own Chrome without asking, on this device. They come from
 // the session's question ("Always on this device"); here they can only be taken back. Device-local, never synced.
-const store = useSessionStore()
+const deviceStore = useDeviceStore()
 const available = ref(false)
 const sites = ref<string[]>([])
 const error = ref('')
@@ -10,7 +10,7 @@ const message = (e: unknown) => e instanceof Error ? e.message.replace(/^\[\w+\]
 
 onMounted(async () => {
   try {
-    const r = await store.transport?.browser().realChrome()
+    const r = await deviceStore.realChrome()
     available.value = r?.available ?? false
     sites.value = r?.allowedSites ?? []
   } catch (e) {
@@ -20,7 +20,7 @@ onMounted(async () => {
 
 async function revoke(site: string) {
   try {
-    sites.value = await store.transport?.browser().revokeSite(site) ?? []
+    sites.value = await deviceStore.revokeSite(site) ?? []
   } catch (e) {
     error.value = message(e)
   }

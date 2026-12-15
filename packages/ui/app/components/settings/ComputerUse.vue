@@ -9,7 +9,7 @@ import { isDesktop, openExternal, revealInFolder } from '~~/modules/platform/des
 import type { ComputerProfileVM, ComputerTierName } from '~/lib/session/types'
 import type { ComputerUseAppVM, ComputerUseStatusVM } from '~~/modules/rpc/runtime/types'
 
-const store = useSessionStore()
+const deviceStore = useDeviceStore()
 const status = ref<ComputerUseStatusVM | null>(null)
 const error = ref('')
 const saving = ref(false)
@@ -21,9 +21,9 @@ function message(e: unknown) {
 }
 
 async function load() {
-  if (!store.transport) return
+  if (!deviceStore.connected) return
   try {
-    status.value = await store.transport.getComputerUseStatus()
+    status.value = await deviceStore.getComputerUseStatus()
     error.value = ''
   } catch (e) {
     error.value = message(e)
@@ -40,7 +40,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', reload))
 // Asking the system first puts the app in the permission's list (switched off), so the user only turns it on.
 async function allow(p: { id: string, settingsUrl: string }) {
   try {
-    const s = await store.transport?.requestComputerUsePermission(p.id)
+    const s = await deviceStore.requestComputerUsePermission(p.id)
     if (s) status.value = s
   } catch {
     // Opening the pane still lets the user add the app by hand.
@@ -64,7 +64,7 @@ async function run(f: () => Promise<ComputerUseStatusVM> | undefined) {
 
 const enabled = computed({
   get: () => status.value?.enabled ?? false,
-  set: v => void run(() => store.transport?.setComputerUseEnabled(v))
+  set: v => void run(() => deviceStore.setComputerUseEnabled(v))
 })
 
 const PROFILE_NOTES: Record<string, string> = {
@@ -78,7 +78,7 @@ const active = computed(() => status.value?.activeProfileId ?? 'strict')
 const profileOptions = computed<UiSelectOption[]>(() => (status.value?.profiles ?? []).map(p => ({ value: p.id, label: p.name })))
 const profileChoice = computed({
   get: () => active.value,
-  set: v => void run(() => store.transport?.setComputerUseProfile(v))
+  set: v => void run(() => deviceStore.setComputerUseProfile(v))
 })
 const custom = computed(() => status.value?.profiles.find(p => p.id === 'custom') ?? null)
 const editing = computed(() => active.value === 'custom' && custom.value)
@@ -101,7 +101,7 @@ const SWITCHES = [
 function saveCustom(patch: Partial<ComputerProfileVM>) {
   const c = custom.value
   if (!c) return
-  void run(() => store.transport?.setComputerUseProfile('custom', { ...c, ...patch }))
+  void run(() => deviceStore.setComputerUseProfile('custom', { ...c, ...patch }))
 }
 
 function toggleLifted(id: string, on: boolean) {
@@ -119,9 +119,9 @@ function appName(id: string) {
 }
 
 watch(editing, async (on) => {
-  if (!on || apps.value.length || !store.transport) return
+  if (!on || apps.value.length || !deviceStore.connected) return
   try {
-    apps.value = await store.transport.listComputerUseApps()
+    apps.value = await deviceStore.listComputerUseApps()
   } catch (e) {
     error.value = message(e)
   }

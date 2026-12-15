@@ -3,18 +3,18 @@
 // (AgentService.RunDoctor); opening the page runs the quick ones, and the button also starts the MCP servers.
 import type { DoctorCheckVM, DoctorReport, DoctorState } from '~/lib/doctor'
 
-const store = useSessionStore()
+const deviceStore = useDeviceStore()
 const report = ref<DoctorReport | null>(null)
 const running = ref(false)
 const error = ref('')
 const withMcp = ref(false)
 
 async function run(mcp: boolean) {
-  if (!store.transport || running.value) return
+  if (!deviceStore.connected || running.value) return
   running.value = true
   error.value = ''
   try {
-    report.value = await store.transport.runDoctor({ skipMcp: !mcp })
+    report.value = await deviceStore.runDoctor({ skipMcp: !mcp })
     withMcp.value = mcp
   } catch (e) {
     error.value = e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
@@ -63,7 +63,7 @@ const problems = computed(() => report.value?.checks.filter(c => c.status === 'w
       <button
         type="button"
         class="text-[11.5px] text-muted hover:text-strong disabled:opacity-60"
-        :disabled="running || !store.transport"
+        :disabled="running || !deviceStore.connected"
         @click="run(true)"
       >
         {{ running ? tt('Checking…') : withMcp ? tt('Check again') : tt('Also start MCP servers') }}
@@ -103,7 +103,7 @@ const problems = computed(() => report.value?.checks.filter(c => c.status === 'w
       v-else
       class="m-0 border border-default px-4 py-3 text-[11.5px] text-muted"
     >
-      {{ store.transport ? tt('Checking…') : tt('Connect a client to check its machine.') }}
+      {{ deviceStore.connected ? tt('Checking…') : tt('Connect a client to check its machine.') }}
     </p>
   </section>
 </template>
