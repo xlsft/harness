@@ -2,8 +2,8 @@
 import { errorText } from '~/lib/error'
 import { useSessionFolder } from '~/composables/session/useSessionFolder'
 import { useSessionOptions } from '~/composables/session/useSessionOptions'
+import { useSessionPrompt } from '~/composables/session/useSessionPrompt'
 import { readAttachments } from '~/lib/session/attachments'
-import type { ComposerFile } from '~/utils/composer'
 import { isDesktop } from '~~/modules/platform/desktop'
 import { ideHost } from '~~/modules/platform/ide'
 
@@ -21,51 +21,14 @@ const { cwd, folders, branches, current, baseRef, fromPr, suggest, browsing } = 
 const forkOf = computed(() => typeof route.query.fork === 'string' ? store.sessions[route.query.fork] : undefined)
 const options = useSessionOptions(() => !!forkOf.value)
 const { model, engine, mode, worktree, acpMode, serverEffort, noWorktree, controls } = options
-const text = ref('')
-// "Add to the agent" from an editor, before a session exists: the mention goes in this draft.
-const attach = useState<string[]>('composer-attach', () => [])
-watch(attach, (paths) => {
-  if (!paths.length) return
-  const mentions = paths.map(p => `@${p}`).join(' ')
-  text.value = text.value && !text.value.endsWith(' ') ? `${text.value} ${mentions} ` : `${text.value}${mentions} `
-  attach.value = []
-  nextTick(() => box.value?.focusEnd())
-}, { deep: true, immediate: true })
-const files = ref<ComposerFile[]>([])
+const { box, text, files, focusEnd, fromLink, takeLinkDraft } = useSessionPrompt(() => route.query.draft)
 const busy = ref(false)
 const error = ref('')
 // Creating the worktree failed (git, or a WorktreeCreate hook): starting in the folder itself is offered, never done.
 const worktreeFailed = ref(false)
 // One open menu at a time; the environment menu has two triggers (centre card and footer chip).
 const menu = ref<'' | 'env' | 'env-centre' | 'folder'>('')
-const box = ref<{ focusEnd: () => void } | null>(null)
 const toast = useToast()
-const linkDraft = useLinkDraft()
-// Set while the text box holds a prompt from a link: what the notice above it says.
-const fromLink = ref<{ folderDropped: boolean } | null>(null)
-
-/** Puts a link's draft into the text box, replacing nothing the user typed without asking. */
-function takeLinkDraft() {
-  const d = linkDraft.value
-  if (!d) return
-  linkDraft.value = null
-  if (text.value.trim() && d.prompt && text.value !== d.prompt) {
-    text.value = `${text.value}\n\n${d.prompt}`
-  } else if (d.prompt) {
-    text.value = d.prompt
-  }
-  fromLink.value = { folderDropped: d.folderDropped }
-  box.value?.focusEnd()
-}
-watch(linkDraft, d => d && takeLinkDraft())
-
-/** ?draft= (the Artifacts presets): a prompt already in the box, nothing sent. */
-function takeDraft(d: unknown) {
-  if (typeof d !== 'string' || !d) return
-  text.value = text.value.trim() && text.value !== d ? `${text.value}\n\n${d}` : d
-  nextTick(() => box.value?.focusEnd())
-}
-watch(() => route.query.draft, takeDraft, { immediate: true })
 
 // An always-on host instead of this computer (docs/design/hosts.md): the session then runs in a checkout the host makes
 // of the repository, and its work lands as a pull request, a branch, or stays there.
@@ -129,7 +92,7 @@ watch(() => [route.query.issue, issues.connection] as const, ([id, connection]) 
 onMounted(async () => {
   options.restore()
   await Promise.all([folder.load(), loadHosts()])
-  box.value?.focusEnd()
+  focusEnd()
   takeLinkDraft()
 })
 
@@ -142,7 +105,7 @@ watch(() => route.query.cwd, (asked) => {
 async function browse() {
   menu.value = ''
   try {
-    if (await folder.pick()) box.value?.focusEnd()
+    if (await folder.pick()) focusEnd()
   } catch {
     toast.add({ title: tt('Could not open this folder'), color: 'error' })
   }
@@ -152,7 +115,7 @@ async function browse() {
 function choose(path: string) {
   folder.select(path)
   menu.value = ''
-  box.value?.focusEnd()
+  focusEnd()
 }
 
 // What the client finds for the chosen folder. An agent's own commands are known once its session runs.

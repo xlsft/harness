@@ -5,6 +5,7 @@
 // the model sees it next), `#` saves to memory; `+` opens a menu for these. Status line, store drafts (rewind, fork,
 // edit a queued message), attachments, drop, voice, context warning, permission waiting, offline and ended states.
 // The field itself is ComposerBox, shared with the new-session screen; this is what it means in a session.
+import { useComposerInput } from '~/composables/composer/useComposerInput'
 import { useComposerDraft } from '~/composables/composer/useComposerDraft'
 import type { Hint } from '~/components/composer/Footer.vue'
 import { readAttachments } from '~/lib/session/attachments'
@@ -14,37 +15,7 @@ import type { ComposerFile, ComposerMode, ComposerPreset, MenuOption } from '~/u
 const props = defineProps<{ session: SessionState, preset?: ComposerPreset }>()
 const store = useSessionStore()
 
-const box = ref<{ focusEnd: () => void } | null>(null)
-const text = ref<string>(props.preset?.text ?? '')
-const focusEnd = () => box.value?.focusEnd()
-
-// "Attach as context" from other panes: each path becomes an @mention at the end of the draft.
-const attach = useState<string[]>('composer-attach', () => [])
-watch(attach, (paths) => {
-  if (!paths.length) return
-  const mentions = paths.map(p => `@${p}`).join(' ')
-  text.value = text.value && !text.value.endsWith(' ') ? `${text.value} ${mentions} ` : `${text.value}${mentions} `
-  attach.value = []
-  nextTick(focusEnd)
-}, { deep: true })
-// "Reply" on text picked in the transcript: a Markdown quote ("> …" and a blank line) at the end of the text, so
-// quotes and answers can alternate; the field shows quote lines as quotes.
-const { reply } = useQuoteRequests()
-watch(reply, (q) => {
-  if (!q) return
-  const before = text.value.replace(/\s*$/, '')
-  text.value = `${before ? `${before}\n\n` : ''}> ${quoteLine(q)}\n\n`
-  reply.value = ''
-  nextTick(focusEnd)
-})
-// Text an editor sends on (a terminal command and its output): the end of the draft, as it is.
-const appended = useState<string>('composer-append', () => '')
-watch(appended, (t) => {
-  if (!t) return
-  text.value = text.value.trim() ? `${text.value.replace(/\s*$/, '')}\n\n${t}` : t
-  appended.value = ''
-  nextTick(focusEnd)
-}, { immediate: true })
+const { box, text, files, focusEnd } = useComposerInput('session', props.preset)
 const mode = ref<ComposerMode>('normal')
 
 const error = ref(props.preset?.error ?? '')
@@ -52,7 +23,6 @@ const failedText = ref('')
 // The failed submission's files, and whether it was a shell command (Retry runs it again).
 const failedFiles = ref<ComposerFile[]>([])
 const failedShell = ref(false)
-const files = ref<ComposerFile[]>(props.preset?.files ?? [])
 const memoryTarget = ref('AGENTS.md')
 
 const id = computed<string>(() => props.session.meta.id)
