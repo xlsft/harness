@@ -1,8 +1,8 @@
-# Inactive UI actions
+# UI actions and related product decisions
 
-Reviewed on 15 December 2026. This is a follow-up list for the Nuxt UI. The review traced controls in `packages/ui/app/components` and `packages/ui/app/pages` through their callers, events and handlers. The steps below are reproduction instructions based on source inspection. They have not been run in a browser.
+Reviewed on 15 December 2026. This list tracks open questions from the Nuxt UI and TypeScript review. The review traced controls in `packages/ui/app/components` and `packages/ui/app/pages` through their callers, events and handlers. The steps below are reproduction instructions based on source inspection. They have not been run in a browser.
 
-Each entry covers an enabled control reachable through the application. Disabled previews, already selected choices and unused component variants are excluded. Check off each entry after verifying the affected path.
+The UI entries cover enabled controls reachable through the application. Disabled previews, already selected choices and unused component variants are excluded. Check off each entry after verifying the affected path.
 
 ## Missing handlers
 
@@ -37,3 +37,13 @@ Open a transcript with an [error-level notice](../packages/ui/app/lib/session/re
 ## Destructive actions without confirmation
 
 - [ ] **One-click deletion of an additional API key** — In provider settings, open an editable provider with a disposable additional key. Click **Delete** beside that key. The [credentials editor](../packages/ui/app/components/settings/models/Credentials.vue#L61) immediately requests deletion without asking the user to confirm the selected key. Keep the current behavior pending product review.
+
+- [ ] **Remove a shared code hosting connection** — As an administrator, open **Settings → Code hosting** on a test server. The [Remove action](../packages/ui/app/components/settings/connections/CodeHosts.vue) requests deletion of a global connection on the first click. Decide whether to require its name before removal.
+- [ ] **Remove a global speech provider key** — In **Settings → Speech**, an administrator can [clear a configured provider key](../packages/ui/app/components/settings/speech/Kind.vue) in one click. Decide whether to confirm the provider name first.
+- [ ] **Delete a local speech model** — In **Settings → Speech**, the [Delete action](../packages/ui/app/components/settings/speech/Kind.vue) removes an installed model without confirmation. Decide whether this local operation should require a second step.
+
+## Related behavior across clients and services
+
+- [ ] **Stale VS Code review count** — Select a session with changes and switch to another while its diff request fails. The [review status](../packages/vscode/src/editor/session.status.ts) can retain the previous count while the command targets the new session. Decide whether to hide the count or indicate that changes are unavailable.
+- [ ] **Unknown SDK messages** — The [headless protocol](protocol/headless.md) tells readers to skip unknown message types. The [TypeScript session](../packages/sdk-ts/src/session.ts) forwards any object with a string type. Decide how to expose new message types to existing SDK consumers before changing delivery.
+- [ ] **Merged board stages** — Remove two stages with one card each in a single board edit. The [board service](../packages/core/src/services/boards.ts) can assign both cards the same position in the first remaining stage. Decide how to order cards from different source stages before changing persisted ordering.
