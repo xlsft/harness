@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // One connected search provider (Settings > Search): status (key, last test), Test / options / key or URL /
 // enable / disconnect for whoever may change it, and which provider is in use (the default for everyone,
 // the caller's own choice). Global providers are read-only for non-admins, but anyone may use them.
@@ -20,17 +22,13 @@ const busy = ref('')
 const test = ref<TestResult | null>(null)
 const showOptions = ref(!!props.autoOpen && props.specs.length > 0)
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function run(what: string, fn: () => Promise<unknown>) {
   busy.value = what
   try {
     await fn()
     return true
   } catch (e) {
-    emit('error', message(e))
+    emit('error', errorText(e))
     return false
   } finally {
     busy.value = ''

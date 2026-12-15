@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Import > a tool: the one screen for every source of the client's import engine. Scan (on opening, or once
 // a folder is chosen), choose, run with progress and Cancel, then the report. What each item is, where it goes and
 // whether it is already there comes from the client; overwriting and secrets are explicit switches.
@@ -32,10 +34,6 @@ const secrets = ref(false)
 const run = ref(IDLE_RUN)
 let handle: ImportHandle | null = null
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function load(path?: string) {
   scanning.value = true
   error.value = ''
@@ -45,7 +43,7 @@ async function load(path?: string) {
     scan.value = await importsStore.scan(props.source.id, path)
     picked.value = defaultChoice(scan.value.items)
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
   scanning.value = false
 }
@@ -100,7 +98,7 @@ function start() {
   )
   handle.done
     .then(report => dispatch(report ? { type: 'report', report } : { type: 'cancelled' }))
-    .catch(e => dispatch({ type: 'failed', error: message(e) }))
+    .catch(e => dispatch({ type: 'failed', error: errorText(e) }))
     .finally(() => (handle = null))
 }
 

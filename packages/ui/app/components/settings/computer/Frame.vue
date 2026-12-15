@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Computer use: the switch, the security profile and what the operating system allows. Device-local: kept by
 // the client of this machine and never synced, so each device of the user decides for itself. Off and Strict by default;
 // the client enforces all of it, and the agent has no tool to change it. The status is only read, which never makes the
@@ -16,17 +18,13 @@ const saving = ref(false)
 const apps = ref<ComputerUseAppVM[]>([])
 const addApp = ref('')
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function load() {
   if (!deviceStore.connected) return
   try {
     status.value = await deviceStore.getComputerUseStatus()
     error.value = ''
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 // Back from System Settings, the switches may have changed.
@@ -56,7 +54,7 @@ async function run(f: () => Promise<ComputerUseStatusVM> | undefined) {
     if (s) status.value = s
     error.value = ''
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     saving.value = false
   }
@@ -123,7 +121,7 @@ watch(editing, async (on) => {
   try {
     apps.value = await deviceStore.listComputerUseApps()
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }, { immediate: true })
 

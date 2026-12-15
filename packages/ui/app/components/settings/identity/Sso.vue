@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > SSO: OIDC and SAML identity providers, next to LDAP. Enabled ones become buttons on the sign-in page, the page the
 // desktop app and the CLI open to connect, so no client needs anything else. A Test runs on the form before it is saved, and a
 // saved provider offers a real sign-in that shows what came back and creates nothing. The client secret is write-only. Below,
@@ -26,17 +28,13 @@ const error = ref('')
 const confirming = ref('')
 const loading = ref(true)
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function run(fn: () => Promise<unknown>) {
   try {
     await fn()
     error.value = ''
     return true
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
     return false
   }
 }

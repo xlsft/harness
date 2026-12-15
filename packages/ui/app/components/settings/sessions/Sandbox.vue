@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Sandbox: the OS sandbox of the commands the model runs. The choice is the user's and synced (UserPreferences);
 // what this machine can do comes from the client (SandboxStatus). Saves at once; a failed save puts the values back.
 import type { SandboxPreferences, SandboxStatus } from '~~/modules/rpc/runtime/types'
@@ -13,10 +15,6 @@ const error = ref('')
 const paths = ref('')
 const hosts = ref('')
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 function show(p: SandboxPreferences) {
   prefs.value = p
   paths.value = p.allowedWritePaths.join('\n')
@@ -30,7 +28,7 @@ onMounted(async () => {
     show((await preferences.read()).sandbox)
     loaded.value = true
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 })
 
@@ -43,7 +41,7 @@ async function save(patch: Partial<SandboxPreferences>) {
     error.value = ''
   } catch (e) {
     show(prev)
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Account: two-factor sign-in with an authenticator app. Turning it on shows a QR code and the key, a code confirms it,
 // and the recovery codes show once. It is asked for on the sign-in page, which also covers approving new devices.
 import type { MfaEnrollment, MfaStatus } from '~/lib/enterprise/types'
@@ -11,17 +13,13 @@ const code = ref('')
 const manage = ref<'' | 'disable' | 'regenerate'>('')
 const error = ref('')
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function run(fn: () => Promise<unknown>) {
   try {
     await fn()
     error.value = ''
     return true
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
     return false
   }
 }

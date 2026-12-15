@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // The MCP audit log, for admins (the server refuses everyone else): who used which server when, and how it went. It
 // holds no secret values and no tool arguments.
 import { AUDIT_ACTIONS, type AuditEntry } from '~/lib/mcp/types'
@@ -13,10 +15,6 @@ const open = ref(false)
 
 const actions = computed(() => [{ value: 'all', label: tt('Everything') }, ...Object.entries(AUDIT_ACTIONS).map(([value, label]) => ({ value, label }))])
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function load(more = false) {
   loading.value = true
   try {
@@ -25,7 +23,7 @@ async function load(more = false) {
     cursor.value = r.nextCursor
     error.value = ''
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     loading.value = false
   }

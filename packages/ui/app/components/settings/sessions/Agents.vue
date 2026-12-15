@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Sessions > Agents: the limits on subagents and on best-of-N attempts (UserPreferences, kept in the user's synced
 // settings). The client validates and reads them when an agent starts; a refused value puts the field back and says why. The
 // managed policy may cap the attempts lower; the server applies that.
@@ -12,10 +14,6 @@ const attemptsAtOnce = ref(5)
 const attemptBudget = ref(0)
 const loaded = ref(false)
 const error = ref('')
-
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
 
 function apply(p: { subagentMaxDepth: number, subagentMaxRunning: number, workflowMaxAgents: number, bestOfNParallel: number, bestOfNBudgetUsd: number }) {
   saved.value = { subagentMaxDepth: p.subagentMaxDepth, subagentMaxRunning: p.subagentMaxRunning, workflowMaxAgents: p.workflowMaxAgents, bestOfNParallel: p.bestOfNParallel || 5, bestOfNBudgetUsd: p.bestOfNBudgetUsd }
@@ -32,7 +30,7 @@ onMounted(async () => {
     apply(await preferences.read())
     loaded.value = true
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 })
 
@@ -46,7 +44,7 @@ async function save() {
     error.value = ''
   } catch (e) {
     apply({ ...saved.value })
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 </script>

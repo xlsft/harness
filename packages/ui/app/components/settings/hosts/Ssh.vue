@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > SSH hosts: the machines a window can run on. Addresses only: ssh authenticates with the user's own agent and
 // config, and this app never sees a key or a password. Kept on this device, never synced.
 import type { SshHostVM } from '~/lib/ssh'
@@ -13,13 +15,11 @@ const identityFile = ref('')
 const error = ref('')
 const connecting = ref<SshHostVM | null>(null)
 
-const message = (e: unknown) => e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-
 async function load() {
   try {
     hosts.value = await store.sshApi?.list() ?? []
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 onMounted(load)
@@ -32,7 +32,7 @@ async function add() {
     adding.value = false
     await load()
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 
@@ -42,7 +42,7 @@ async function remove(id: string) {
     await store.sshApi?.remove(id)
     await load()
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 

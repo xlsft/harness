@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Users, under the list: groups and the quotas per group and per role, and the budget of one session. Local groups
 // are edited here; those from SCIM, an identity provider or LDAP follow their source, but can carry a quota all the same.
 import type { GroupView, QuotaLimits, Quotas } from '~/lib/enterprise/types'
@@ -20,17 +22,13 @@ const sessionBudget = ref('')
 const canGroups = computed(() => access.can('directory.write'))
 const canQuotas = computed(() => access.can('quotas.write'))
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function run(fn: () => Promise<unknown>) {
   try {
     await fn()
     error.value = ''
     return true
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
     return false
   }
 }

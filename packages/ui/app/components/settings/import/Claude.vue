@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Import > Claude Code. Opening it only scans: what to bring is a choice, with overwriting and secrets as
 // explicit switches. Importing shows progress with Cancel, then a summary. Leaving the screen cancels a run; importing
 // again goes on from where it stopped, which the client works out. Imported sessions reach the sidebar by the session
@@ -35,10 +37,6 @@ const query = ref('')
 const run = ref(IDLE_RUN)
 let handle: ImportHandle | null = null
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function load() {
   scanning.value = true
   error.value = ''
@@ -46,7 +44,7 @@ async function load() {
     if (!importsStore.connected) throw new Error('not connected to the client')
     scan.value = await importsStore.scanClaude()
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
   scanning.value = false
 }
@@ -87,7 +85,7 @@ function start() {
   handle = importsStore.runClaude(importRequest(selection.value), { onProgress: progress => dispatch({ type: 'progress', progress }) })
   handle.done
     .then(report => dispatch(report ? { type: 'report', report } : { type: 'cancelled' }))
-    .catch(e => dispatch({ type: 'failed', error: message(e) }))
+    .catch(e => dispatch({ type: 'failed', error: errorText(e) }))
     .finally(() => {
       handle = null
       store.quietly(store.refreshList())

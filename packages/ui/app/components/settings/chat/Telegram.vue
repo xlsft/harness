@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Chat apps, Telegram (admins): the organization's bot. The token goes to the server, which checks it with
 // Telegram, stores it encrypted and never sends it back; the server also makes the webhook's secret token itself.
 import type { ChatAppView, DeliveryKind } from '~/lib/remote/types'
@@ -10,10 +12,6 @@ const error = ref('')
 const saved = ref(false)
 const busy = ref(false)
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function refresh() {
   error.value = ''
   try {
@@ -21,7 +19,7 @@ async function refresh() {
     form.enabled = app.value.configured ? app.value.enabled : true
     form.delivery = app.value.delivery
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 onMounted(refresh)
@@ -35,7 +33,7 @@ async function save() {
     form.botToken = ''
     saved.value = true
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     busy.value = false
   }
@@ -47,7 +45,7 @@ async function remove() {
     await remoteStore.deleteChatApp('telegram')
     await refresh()
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 

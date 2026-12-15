@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Images (docs/design/images.md): the image model of the ImageGenerate tool. Each user picks one for all
 // their devices (synced) or follows the server default; a device may use a model of a local OpenAI-compatible server
 // instead (never synced, wins there). Below: the providers of Settings > Models that can make images, each with its logo
@@ -30,17 +32,13 @@ const icons = ref<Record<string, string>>({})
 
 const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent'
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function run(f: () => Promise<void>) {
   busy.value = true
   error.value = ''
   try {
     await f()
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     busy.value = false
   }

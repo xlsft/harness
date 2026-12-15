@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // A user's quota in Settings > Users: what is set for them, what applies and where it comes from, and the spend against it.
 // These are the limits the organization sets. A user's own providers and their limits are not here: those stay theirs.
 import type { QuotaLimits, UserQuotaStatus } from '~/lib/enterprise/types'
@@ -9,15 +11,11 @@ const emit = defineEmits<{ error: [string] }>()
 
 const status = ref<UserQuotaStatus | null>(null)
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function load() {
   try {
     status.value = await enterpriseStore.getUserQuota(props.userId)
   } catch (e) {
-    emit('error', message(e))
+    emit('error', errorText(e))
   }
 }
 watch(() => props.userId, load, { immediate: true })
@@ -27,7 +25,7 @@ async function save(l: QuotaLimits) {
     await enterpriseStore.setUserQuota(props.userId, l)
     await load()
   } catch (e) {
-    emit('error', message(e))
+    emit('error', errorText(e))
   }
 }
 

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > VCS: what this machine and this account can reach GitHub and GitLab with. The local CLIs (device-local),
 // the user's accounts on the server's connections, and for admins the connections themselves. Secrets are write-only: they
 // go to the server and never come back here.
@@ -17,10 +19,6 @@ const busy = ref('')
 const gitlab = reactive({ open: false, name: '', baseUrl: 'https://gitlab.com', clientId: '', clientSecret: '', webhookSecret: '', accessToken: '', allowPrivateNetwork: false })
 const github = reactive({ open: false, baseUrl: 'https://github.com', organization: '', appName: '' })
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 // Each part loads on its own and shows up as soon as it has: the local CLIs can take seconds (glab asks every GitLab host
 // it knows), and the server's accounts never wait for them.
 const clisLoaded = ref(false)
@@ -30,7 +28,7 @@ async function loadClis() {
   try {
     clis.value = await vcsStore.clis()
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     clisLoaded.value = true
   }
@@ -43,7 +41,7 @@ async function loadAccounts() {
     isAdmin.value = admin
     connections.value = admin ? await vcsStore.connections() : []
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     accountsLoaded.value = true
   }
@@ -77,7 +75,7 @@ async function connect(a: UserConnectionView) {
     }
     await refresh()
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     busy.value = ''
   }
@@ -89,7 +87,7 @@ async function disconnect(a: UserConnectionView) {
     await vcsStore.revokeAuth(a.id)
     await refresh()
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     busy.value = ''
   }
@@ -115,7 +113,7 @@ async function registerGitHubApp() {
     form.remove()
     github.open = false
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 
@@ -127,7 +125,7 @@ async function saveGitLab() {
     Object.assign(gitlab, { open: false, name: '', clientId: '', clientSecret: '', webhookSecret: '', accessToken: '', allowPrivateNetwork: false })
     await refresh()
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 
@@ -137,7 +135,7 @@ async function removeConnection(c: ConnectionView) {
     await vcsStore.deleteConnection(c.id)
     await refresh()
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 

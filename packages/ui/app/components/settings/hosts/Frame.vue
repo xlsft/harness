@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Hosts: always-on hosts (docs/design/hosts.md). Everyone sees and registers their own; roles that read hosts see
 // all of them with load and workers, and admins register team hosts and set their limits. The server decides all of it.
 import { formatBytes, hostLoadText, isolationText, workStateText, type HostView, type HostWorkView } from '~/lib/hosts/types'
@@ -24,17 +26,13 @@ const draft = reactive({ name: '', team: false, groupId: '', maxSessions: '4', m
 const canAll = computed(() => access.can('hosts.read'))
 const canWrite = computed(() => access.can('hosts.write'))
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function run(fn: () => Promise<unknown>) {
   try {
     await fn()
     error.value = ''
     return true
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
     return false
   }
 }

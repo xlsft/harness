@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Provisioning: SCIM 2.0, for an identity provider to create, update and remove users and groups. The base URL and
 // tokens to give it (a token shows once), and which groups give which role.
 import type { RoleMapping, ScimState } from '~/lib/enterprise/types'
@@ -14,17 +16,13 @@ const revealed = ref<{ name: string, value: string } | null>(null)
 const error = ref('')
 const confirming = ref('')
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function run(fn: () => Promise<unknown>) {
   try {
     await fn()
     error.value = ''
     return true
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
     return false
   }
 }

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Search: where the WebSearch tool's results come from. The built-in SearXNG first (nothing to
 // connect), then the search APIs the server offers as presets (connect with a key), then custom
 // SearXNG-compatible instances. A connection is the user's own or, for admins who choose so, everyone's.
@@ -13,10 +15,6 @@ const presetList = ref<PresetList>({ presets: [], protocols: [] })
 const loading = ref(true)
 const error = ref('')
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 const search = useSearchSettingsStore()
 watch(() => search.error, (message) => {
   if (message) error.value = message
@@ -28,7 +26,7 @@ async function load() {
     list.value = l
     presetList.value = p
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     loading.value = false
   }
@@ -71,7 +69,7 @@ async function create(draft: ProviderDraft) {
     addingCustom.value = false
     await changed()
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     busy.value = false
   }
@@ -85,7 +83,7 @@ async function testBuiltin() {
   try {
     builtinTest.value = await providersStore.test(BUILTIN_SEARCH_ID)
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     testingBuiltin.value = false
   }

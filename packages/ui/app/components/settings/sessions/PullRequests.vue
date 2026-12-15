@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Sessions > Pull requests: how often a watched pull request may wake a session (UserPreferences, kept in
 // the user's synced settings). The client validates; a refused value puts the field back and says why.
 const preferences = usePreferencesStore()
@@ -9,10 +11,6 @@ const draft = ref(30)
 const loaded = ref(false)
 const error = ref('')
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 onMounted(async () => {
   if (!preferences.connected) return
   try {
@@ -21,7 +19,7 @@ onMounted(async () => {
     contribution.value = p.contribution
     loaded.value = true
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 })
 
@@ -34,7 +32,7 @@ async function saveContribution(v: boolean) {
     error.value = ''
   } catch (e) {
     contribution.value = prev
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 
@@ -45,7 +43,7 @@ async function save() {
     error.value = ''
   } catch (e) {
     draft.value = wakes.value
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 </script>

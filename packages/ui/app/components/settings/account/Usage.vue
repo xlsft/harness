@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Usage: your tokens, requests and spend over a range, as tiles, stacked bars by model, and tables by
 // model and request kind. Admins can switch to everyone (with a per-user table) or one user. Money only counts
 // for pay-as-you-go providers' priced models; the rest shows tokens only (lib/usage/types.ts).
@@ -27,10 +29,6 @@ const knownUsers = ref<AdminUsageReport['users']>([])
 const loading = ref(false)
 const error = ref('')
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 const exporting = ref(false)
 
 /** The records behind this view. Someone else's records on their personal providers come without model or cost. */
@@ -44,7 +42,7 @@ async function exportCsv() {
     downloadCsv('harness-usage.csv', r.csv)
     error.value = r.truncated ? `Exported the newest ${r.rows} records: the export is limited. Pick a shorter range for the rest.` : ''
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     exporting.value = false
   }
@@ -76,7 +74,7 @@ async function load() {
     }
     error.value = ''
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     loading.value = false
   }

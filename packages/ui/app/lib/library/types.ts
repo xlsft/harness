@@ -85,6 +85,4 @@ export function timeAgo(iso: string, now = Date.now()): string {
   return new Date(t).toLocaleDateString()
 }
 
-export function errorText(e: unknown): string {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
+export { errorText } from '../error'

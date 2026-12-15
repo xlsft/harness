@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Models, "On this computer": model servers running on this machine (Ollama, LM Studio, llama.cpp,
 // MLX, vLLM, Jan, custom OpenAI-compatible endpoints) that the client calls directly. Found on their default
 // ports; custom endpoints are added here. Everything stays on this computer: nothing is synced. Ollama models can
@@ -12,15 +14,12 @@ const loading = ref(true)
 const refreshing = ref(false)
 const error = ref('')
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
 async function run(fn: () => Promise<unknown>) {
   error.value = ''
   try {
     await fn()
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 
@@ -76,7 +75,7 @@ function pull(p: LocalProvider) {
     pullName.value = ''
     return load(true)
   }).catch((e) => {
-    error.value = message(e)
+    error.value = errorText(e)
   }).finally(() => {
     pulling.value = null
     pullHandle = null

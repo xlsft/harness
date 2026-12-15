@@ -4,7 +4,7 @@
 // provider needs in the form comes from its capabilities, so adding a provider touches no Vue file (docs/design/tracker.md).
 import { openExternal } from '~~/modules/platform/desktop'
 import { PROVIDER_LOGOS } from '~/utils/providerLogos'
-import { errorText } from '~/lib/library/types'
+import { errorText } from '~/lib/error'
 import { AUTH_LABELS, TrackerAuthMethod, TrackerConnectionScope, providerTile, type SignInForm, type SignInSpec, type TrackerCapabilities, type TrackerConnection, VCS_OPTION_KEYS } from '~/lib/issues/types'
 
 const trackersStore = useTrackersStore()

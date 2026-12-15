@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > General > Permission modes: one row per mode in the client's order. Everyone picks the mode new
 // sessions start with ("default", kept in this browser with the other new-session defaults); admins also switch
 // modes on or off for everyone on the server (AdminService permission mode policy, enforced by every client).
@@ -29,10 +31,6 @@ const admin = ref(false)
 const saving = ref(false)
 const error = ref('')
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 onMounted(async () => {
   if (!usersStore.connected) return
   try {
@@ -52,7 +50,7 @@ async function setAllowed(k: PermissionModeName, on: boolean) {
     await usersStore.saveModePolicy(next)
     error.value = ''
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     saving.value = false
   }

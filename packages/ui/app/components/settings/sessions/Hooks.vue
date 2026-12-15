@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Hooks: the switch that turns hooks off (a user preference, synced) and a read-only list of what is configured for
 // the open session or the levels that do not depend on a folder. The client works out whether each runs; trusting what the
 // server delivered is a choice of this device and never syncs.
@@ -13,10 +15,6 @@ const enabled = ref(true)
 const loaded = ref(false)
 const error = ref('')
 const trusting = ref('')
-
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
 
 // Sessions of an external agent run no hooks of ours: their folder's list says what a session of this client would run.
 const session = computed(() => store.current?.meta)
@@ -36,7 +34,7 @@ onMounted(async () => {
     await refresh()
     loaded.value = true
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 })
 
@@ -55,7 +53,7 @@ async function save(v: boolean) {
     await refresh()
   } catch (e) {
     enabled.value = prev
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 
@@ -67,7 +65,7 @@ async function trust(h: ConfiguredHookVM) {
     error.value = ''
     await refresh()
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     trusting.value = ''
   }

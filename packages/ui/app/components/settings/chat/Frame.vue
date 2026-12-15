@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Chat apps (admins): the Slack app people mention to start sessions on their machines, then the Telegram bot
 // (SettingsChatTelegram). The bot token and signing secret go to the server, which checks the token, stores both
 // encrypted and never sends them back.
@@ -11,10 +13,6 @@ const error = ref('')
 const saved = ref(false)
 const busy = ref(false)
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function refresh() {
   error.value = ''
   try {
@@ -22,7 +20,7 @@ async function refresh() {
     form.enabled = app.value.configured ? app.value.enabled : true
     form.matchByEmail = app.value.matchByEmail
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 onMounted(refresh)
@@ -38,7 +36,7 @@ async function save() {
     form.signingSecret = ''
     saved.value = true
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     busy.value = false
   }
@@ -50,7 +48,7 @@ async function remove() {
     await remoteStore.deleteChatApp('slack')
     await refresh()
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 

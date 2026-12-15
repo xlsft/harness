@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Remote: whether this machine takes sessions started elsewhere (device-local, never synced), the chat
 // identities linked to this account and the user's own Telegram bot (only this account sees them), and where sessions a
 // chat app starts run (synced).
@@ -50,10 +52,6 @@ function about(p: ChatKind) {
   return canSetUp.value ? tt('Not connected on this server yet') : tt('Not connected on this server. An admin connects it under Chat apps.')
 }
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function refresh() {
   if (!remoteStore.connected) return
   error.value = ''
@@ -75,7 +73,7 @@ async function refresh() {
     machines.value = await remoteStore.machines().catch(() => [])
     agentHosts.value = await hostsStore.list().catch(() => [])
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 onMounted(refresh)
@@ -86,7 +84,7 @@ async function setAllow(v: boolean) {
     await store.updateDeviceSettings({ allowRemoteStarts: v })
     allow.value = store.deviceSettings.allowRemoteStarts
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
     allow.value = !v
   }
 }
@@ -96,7 +94,7 @@ async function newLink(provider: ChatKind, personalBot = false) {
   try {
     links[provider] = await remoteStore.startLink(provider, personalBot)
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 
@@ -106,7 +104,7 @@ async function unlink(id: ChatIdentityView) {
     await remoteStore.unlink(id)
     await refresh()
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 
@@ -121,7 +119,7 @@ async function saveBot() {
     botOpen.value = false
     await refresh()
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     botBusy.value = false
   }
@@ -134,7 +132,7 @@ async function removeBot() {
     bot.value = undefined
     await refresh()
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 
@@ -166,7 +164,7 @@ async function saveDefaults() {
     await preferences.update({ chatDefaults: { ...defaults, repositoryKey: defaults.agentHostId ? defaults.repositoryKey.trim() : '' } })
     saved.value = true
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 

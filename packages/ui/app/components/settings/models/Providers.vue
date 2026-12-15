@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Models or Settings > Classifiers (`group`): where models, or auto-mode decisions, come from.
 // Lists the presets the server offers (connect with just a key) and then custom providers; on Models each
 // enabled model carries its default effort, under a Defaults block (the model per role). A connection is the user's own, or, for admins who choose so, everyone's; classifier
@@ -16,10 +18,6 @@ const presets = ref<PresetList>({ presets: [], protocols: [] })
 const loading = ref(true)
 const error = ref('')
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function load() {
   try {
     const [l, p] = await Promise.all([providersStore.list(), presets.value.presets.length ? Promise.resolve(presets.value) : providersStore.presets()])
@@ -29,7 +27,7 @@ async function load() {
     emit('changed', l)
     await classifier?.load(l.canManageGlobal)
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     loading.value = false
   }
@@ -59,7 +57,7 @@ async function refreshPrices() {
     pricesResult.value = r.ok ? `${r.message}: ${r.updated} updated${held}` : r.message
     await changed()
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     pricesBusy.value = false
   }

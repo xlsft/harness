@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Sessions > Language servers: the per-user switches of the LSP tool and of the errors reported after edits
 // (UserPreferences, kept in the user's synced settings on the harness server). Saves at once; a failed save puts the
 // toggle back.
@@ -10,10 +12,6 @@ const state = ref<Record<Keys, boolean>>({ lspEnabled: true, lspDiagnostics: tru
 const loaded = ref(false)
 const error = ref('')
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 function apply(p: Record<Keys, boolean>) {
   state.value = { lspEnabled: p.lspEnabled, lspDiagnostics: p.lspDiagnostics, lspDiagnosticsStartServer: p.lspDiagnosticsStartServer }
 }
@@ -24,7 +22,7 @@ onMounted(async () => {
     apply(await preferences.read())
     loaded.value = true
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 })
 
@@ -37,7 +35,7 @@ async function save(key: Keys, v: boolean) {
     error.value = ''
   } catch (e) {
     state.value[key] = prev
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 

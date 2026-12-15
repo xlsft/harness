@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Sessions > Context: per-user preferences about what fills a session's context (UserPreferences, kept in
 // the user's synced settings on the harness server, so they follow them to every machine): automatic and idle compaction,
 // and the deferral of rarely used built-in tool definitions, which the organization's policy may force. Saves at once; a
@@ -14,10 +16,6 @@ const deferForced = ref<boolean | null>(null)
 const loaded = ref(false)
 const error = ref('')
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 onMounted(async () => {
   if (!preferences.connected) return
   try {
@@ -28,7 +26,7 @@ onMounted(async () => {
     deferForced.value = p.managedPolicy?.deferBuiltinTools ?? null
     loaded.value = true
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 })
 
@@ -56,7 +54,7 @@ async function save(v: boolean) {
     error.value = ''
   } catch (e) {
     compactIdle.value = prev
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 
@@ -69,7 +67,7 @@ async function saveAutoCompact(v: string) {
     error.value = ''
   } catch (e) {
     autoCompact.value = prev
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 
@@ -82,7 +80,7 @@ async function saveDefer(v: boolean) {
     error.value = ''
   } catch (e) {
     deferTools.value = prev
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 </script>

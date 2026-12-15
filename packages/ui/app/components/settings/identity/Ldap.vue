@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Users > LDAP (admins): sign-in against an LDAP / Active Directory directory. The sign-in page then
 // checks the directory (and local accounts per the chosen order); a successful bind creates or updates the
 // local account. The search account's password is write-only. "Test connection" and "Test user lookup" run
@@ -22,10 +24,6 @@ const test = ref<{ ok: boolean, message: string } | null>(null)
 const login = ref('')
 const lookup = ref<LdapUserLookup | null>(null)
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 function show(v: LdapSettings) {
   s.value = v
   urls.value = v.urls.join('\n')
@@ -38,7 +36,7 @@ onMounted(async () => {
   try {
     show(await usersStore.getLdap())
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 })
 
@@ -58,7 +56,7 @@ async function save() {
     error.value = ''
     saved.value = true
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     saving.value = false
   }
@@ -69,7 +67,7 @@ async function testConnection() {
   try {
     test.value = await usersStore.testLdap(current())
   } catch (e) {
-    test.value = { ok: false, message: message(e) }
+    test.value = { ok: false, message: errorText(e) }
   } finally {
     testing.value = false
   }
@@ -81,7 +79,7 @@ async function testUser() {
   try {
     lookup.value = await usersStore.testLdapUser(current(), login.value.trim())
   } catch (e) {
-    lookup.value = { found: false, message: message(e), dn: '', username: '', email: '', name: '', groups: [], allowed: false, admin: false, role: 'user', userId: '' }
+    lookup.value = { found: false, message: errorText(e), dn: '', username: '', email: '', name: '', groups: [], allowed: false, admin: false, role: 'user', userId: '' }
   } finally {
     testing.value = false
   }

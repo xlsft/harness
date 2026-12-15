@@ -5,7 +5,7 @@
 // Everything comes from the providers' capabilities; adding a provider touches no Vue file (docs/design/tracker.md).
 import { openExternal } from '~~/modules/platform/desktop'
 import { PROVIDER_LOGOS } from '~/utils/providerLogos'
-import { errorText } from '~/lib/library/types'
+import { errorText } from '~/lib/error'
 import {
   AUTH_LABELS,
   TrackerAuthMethod,

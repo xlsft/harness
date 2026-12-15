@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Settings > Memory: what the agent keeps per project, to read, change and delete, and the switch that turns it off. The
 // client rebuilds a project's index from its files; nothing here writes the index.
-import { errorText, type AutoMemoryProject } from '~/lib/library/types'
+import { errorText } from '~/lib/error'
+import type { AutoMemoryProject } from '~/lib/library/types'
 
 const memoryStore = useMemoryStore()
 const preferences = usePreferencesStore()

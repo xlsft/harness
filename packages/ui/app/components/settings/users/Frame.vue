@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Users (admins): the server's accounts. Search, add a user (password, generated once, or a
 // directory user), and per user: role, reset password, disable / enable, delete, their devices and web
 // sessions, and their personal providers (key set or not; keys are never shown). The server enforces the
@@ -35,17 +37,13 @@ const error = ref('')
 // A password shown once after it was generated: for whom and the value.
 const revealed = ref<{ email: string, password: string } | null>(null)
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function run(fn: () => Promise<unknown>) {
   try {
     await fn()
     error.value = ''
     return true
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
     return false
   }
 }

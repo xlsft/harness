@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Managed policy: the layer an administrator sets and clients obey, above every user, project and local setting.
 // Admins edit it, auditors read it, and everyone else sees what applies to them as the client merged it (UserPreferences).
 import { emptyManagedPolicy, lines, type ManagedPolicy, type ManagedPolicyState } from '~/lib/enterprise/types'
@@ -43,10 +45,6 @@ const RELEASE_CHANNELS = [
 const error = ref('')
 const saved = ref(false)
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 function show(s: ManagedPolicyState) {
   state.value = s
   policy.value = { ...s.policy }
@@ -71,7 +69,7 @@ onMounted(async () => {
     if (canRead.value) show(await enterpriseStore.getManagedPolicy())
     else view.value = (await preferences.read()).managedPolicy ?? null
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 })
 
@@ -99,7 +97,7 @@ async function save() {
     error.value = ''
     saved.value = true
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 

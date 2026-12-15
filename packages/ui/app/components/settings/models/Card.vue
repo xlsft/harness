@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // One connected provider (Settings > Providers): status (key, last test), its models and the actions the
 // caller may take. LLM providers list the models they offer (asked from the service, or the preset's curated
 // list) with a switch each: on adds the model to the catalog, off removes it. Classifier providers show
@@ -48,17 +50,13 @@ function toggleMine() {
 const busy = ref('')
 const test = ref<TestResult | null>(null)
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function run(what: string, fn: () => Promise<unknown>) {
   busy.value = what
   try {
     await fn()
     return true
   } catch (e) {
-    emit('error', message(e))
+    emit('error', errorText(e))
     return false
   } finally {
     busy.value = ''

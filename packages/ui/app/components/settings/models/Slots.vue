@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Models > Defaults: the server-wide default model per role (slots). Admins pick a global model
 // or "Server default" for each row and the change is saved at once; everyone else sees the choices read-only.
 // The plan slot has no row here and is kept as it is.
@@ -26,10 +28,6 @@ const models = computed(() => slotModelOptions(props.providers))
 const defaults = ref<ModelSlots>(emptySlots())
 const optionsFor = (key: keyof ModelSlots) => [{ value: '', label: tt('Server default'), hint: name(defaults.value[key]) }, ...models.value]
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 // A slot's model by name; an id the catalog no longer has is shown as it is.
 function name(id: string) {
   return id ? models.value.find(m => m.value === id)?.label ?? id : ''
@@ -48,7 +46,7 @@ onMounted(async () => {
     editable.value = r.editable
     loaded.value = true
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 })
 
@@ -63,7 +61,7 @@ async function set(key: keyof ModelSlots, id: string) {
     if (providersStore.connected) await deviceStore.refreshModels()
   } catch (e) {
     slots.value = prev
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     saving.value = false
   }

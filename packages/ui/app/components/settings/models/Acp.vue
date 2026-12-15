@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Models, "Agents": external agent CLIs from the ACP registry (Claude Code, Codex, Gemini CLI, goose,
 // ...) that run a whole session on your own subscription. Installed agents first, with their sign-in, version and
 // the subscription limits they report; the rest of the registry below, filtered. Installs, sign-ins and limits
@@ -15,16 +17,13 @@ const error = ref('')
 const filter = ref('')
 const browsing = ref(false)
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
 async function load(refresh = false) {
   try {
     const next = await store.refreshAcpAgents({ refresh })
     if (next) list.value = next
     error.value = ''
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     loading.value = false
   }
@@ -57,7 +56,7 @@ async function install(a: AcpAgent, update = false) {
     })
     replace(next)
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     Reflect.deleteProperty(progress, a.id)
   }
@@ -66,7 +65,7 @@ async function uninstall(a: AcpAgent) {
   try {
     replace(await acpStore.uninstallAgent(a.id))
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 
@@ -84,7 +83,7 @@ async function signIn(a: AcpAgent, m: AcpAuthMethod) {
       pendingLogin.value = { agentId: a.id, line: r.terminal?.shellLine ?? '', env: r.envVars }
     }
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 async function verify(a: AcpAgent) {
@@ -94,7 +93,7 @@ async function verify(a: AcpAgent) {
     if (r.authenticated) pendingLogin.value = null
     else toast.add({ title: tt('Not signed in yet'), description: tt('Finish the login, then check again.'), color: 'neutral' })
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 async function copy(text: string) {

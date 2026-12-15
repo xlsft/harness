@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Speech: dictation (speech to text) and "Read aloud" (text to speech), one block each
 // (SettingsSpeechKind). A block picks the provider for all devices (the server's providers, synced) and for this
 // device (an engine on this computer or the browser's own, never synced; it wins here), then its model, language
@@ -13,10 +15,6 @@ const models = ref<LocalSpeechModelView[]>([])
 const loading = ref(true)
 const error = ref('')
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function load() {
   try {
     const [l, s, m] = await Promise.all([speechStore.listProviders(), speechStore.getSettings(), speechStore.listLocalModels()])
@@ -24,7 +22,7 @@ async function load() {
     settings.value = s
     models.value = m.models
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   } finally {
     loading.value = false
   }
@@ -36,7 +34,7 @@ async function update(patch: SpeechSettingsPatch) {
   try {
     settings.value = await speechStore.updateSettings(patch)
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
 }
 </script>

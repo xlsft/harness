@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 // Settings > Audit log: who did what on this server, with filters and CSV. For admins and auditors. Events say that something
 // changed, never a secret's value.
 import { downloadCsv, type AuditEventView, type AuditFilter } from '~/lib/enterprise/types'
@@ -30,10 +32,6 @@ const error = ref('')
 const open = ref('')
 const note = ref('')
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function load(more = false) {
   loading.value = true
   try {
@@ -42,7 +40,7 @@ async function load(more = false) {
     next.value = r.nextPageToken
     error.value = ''
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
   loading.value = false
 }
@@ -63,7 +61,7 @@ async function exportCsv() {
     note.value = r.truncated ? `Exported the newest ${r.rows} events: the export is limited. Narrow the dates for the rest.` : `Exported ${r.rows} events.`
     error.value = ''
   } catch (e) {
-    error.value = message(e)
+    error.value = errorText(e)
   }
   exporting.value = false
 }

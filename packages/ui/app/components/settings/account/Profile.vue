@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { errorText } from '~/lib/error'
+
 import { storeToRefs } from 'pinia'
 import { avatarColor } from '~~/modules/ui/utils/avatarColor'
 
@@ -18,17 +20,13 @@ const { profile, error } = storeToRefs(accountStore)
 const devices = ref<AccountDevice[]>([])
 const devicesError = ref('')
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
 async function loadDevices() {
   if (!accountStore.connected) return
   try {
     devices.value = await accountStore.devices()
     devicesError.value = ''
   } catch (e) {
-    devicesError.value = message(e)
+    devicesError.value = errorText(e)
   }
 }
 onMounted(() => {
@@ -73,7 +71,7 @@ async function onPick(e: Event) {
   try {
     await accountStore.update({ image: await avatarDataUrl(file, AVATAR_MAX_SIDE, AVATAR_MAX_BYTES) })
   } catch (err) {
-    toast.add({ title: tt('Could not set the picture'), description: message(err), color: 'error' })
+    toast.add({ title: tt('Could not set the picture'), description: errorText(err), color: 'error' })
   } finally {
     busy.value = false
   }
@@ -83,7 +81,7 @@ async function removeAvatar() {
   try {
     await accountStore.update({ image: '' })
   } catch (err) {
-    toast.add({ title: tt('Could not remove the picture'), description: message(err), color: 'error' })
+    toast.add({ title: tt('Could not remove the picture'), description: errorText(err), color: 'error' })
   } finally {
     busy.value = false
   }
@@ -106,7 +104,7 @@ async function saveName() {
     await accountStore.update({ name: v })
     editing.value = false
   } catch (err) {
-    toast.add({ title: tt('Could not rename'), description: message(err), color: 'error' })
+    toast.add({ title: tt('Could not rename'), description: errorText(err), color: 'error' })
   }
 }
 
@@ -125,7 +123,7 @@ async function changePassword() {
     toast.add({ title: tt('Password changed'), color: 'neutral' })
     loadDevices()
   } catch (err) {
-    pwError.value = message(err)
+    pwError.value = errorText(err)
   } finally {
     pwBusy.value = false
   }
@@ -145,7 +143,7 @@ async function revoke(d: AccountDevice) {
     await accountStore.revokeDevice(d.id)
     devices.value = devices.value.filter(x => x.id !== d.id)
   } catch (err) {
-    toast.add({ title: tt('Could not sign the device out'), description: message(err), color: 'error' })
+    toast.add({ title: tt('Could not sign the device out'), description: errorText(err), color: 'error' })
   }
 }
 
