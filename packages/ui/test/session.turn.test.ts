@@ -100,3 +100,28 @@ it.each(['client', 'snapshot', 'disposal'])('ignores a stop failure after %s inv
   expect(store.connectionLost).toBe(false)
   if (change !== 'disposal') store.$dispose()
 })
+
+it('never retries a conversation rewind against a replacement client', async () => {
+  const { store, transport } = setup()
+  const first = vi.spyOn(transport, 'rewind').mockRejectedValue(new Error('No file history'))
+  const replacement = new MockTransport({ tick: 0 })
+  const second = vi.spyOn(replacement, 'rewind').mockResolvedValue({ restoredPrompt: 'Other session', filesRestored: 0 })
+  const pending = store.rewind(ID, 'checkpoint')
+  store.transport = replacement
+  await pending
+  expect(first).toHaveBeenCalledOnce()
+  expect(second).not.toHaveBeenCalled()
+  expect(store.drafts[ID]).toBeUndefined()
+  store.$dispose()
+})
+
+it.each(['snapshot', 'disposal'])('discards a late restored prompt after %s invalidation', async (change) => {
+  const { store, transport } = setup()
+  vi.spyOn(transport, 'rewind').mockResolvedValue({ restoredPrompt: 'Old draft', filesRestored: 0 })
+  const pending = store.rewind(ID, 'checkpoint')
+  if (change === 'snapshot') store.sessions[ID] = createSessionState(ID)
+  else store.$dispose()
+  await pending
+  expect(store.drafts[ID]).toBeUndefined()
+  if (change !== 'disposal') store.$dispose()
+})

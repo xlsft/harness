@@ -18,6 +18,15 @@ type Owner = SessionOwner & {
   restartStream(id: string): void
 }
 
+function captureSession(owner: Owner, id: string) {
+  const client = owner.transport
+  if (!client) return
+  const lifecycle = getLifecycle(owner)
+  const session = owner.sessions[id]
+  const current = () => !lifecycle.disposed && owner.transport === client && owner.sessions[id] === session
+  return { client, lifecycle, session, current }
+}
+
 /** Control the active turn and recover a stopped turn whose stream missed completion. */
 export const turnActions = {
   isBusy(id: string) {
@@ -25,28 +34,28 @@ export const turnActions = {
   },
 
   async rewind(id: string, messageId: string) {
-    if (!this.transport) return
+    const scope = captureSession(this, id)
+    if (!scope) return
     let result: Awaited<ReturnType<SessionTransport['rewind']>>
     try {
-      result = await this.transport.rewind(id, messageId, RewindMode.CODE_AND_CONVERSATION)
+      result = await scope.client.rewind(id, messageId, RewindMode.CODE_AND_CONVERSATION)
     } catch (cause) {
+      if (!scope.current()) return
       const message = cause instanceof Error ? cause.message : String(cause)
       if (/in progress|busy|not open|not found/i.test(message)) throw cause
       // Injected messages and sessions without file history can lack a code checkpoint.
-      result = await this.transport.rewind(id, messageId, RewindMode.CONVERSATION)
+      result = await scope.client.rewind(id, messageId, RewindMode.CONVERSATION)
     }
-    if (result.restoredPrompt) this.drafts[id] = result.restoredPrompt
+    if (scope.current() && result.restoredPrompt) this.drafts[id] = result.restoredPrompt
   },
 
   async interrupt(id: string) {
-    const client = this.transport
-    if (!client) return
-    const lifecycle = getLifecycle(this)
-    const session = this.sessions[id]
+    const scope = captureSession(this, id)
+    if (!scope) return
+    const { session, client, lifecycle } = scope
     const started = session?.turnStartedAt
     // A queued prompt can start the next turn before either the reply or the recovery timer arrives.
-    const current = () => !lifecycle.disposed && this.transport === client
-      && this.sessions[id] === session && session?.turnStartedAt === started
+    const current = () => scope.current() && session?.turnStartedAt === started
     try {
       const result = await client.interrupt(id)
       if (!session || !current()) return
