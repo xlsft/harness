@@ -48,93 +48,88 @@ const pick = (projectId: string) => run(() => emit('bind', projectId))
 </script>
 
 <template>
-  <UPopover
+  <UiMenu
     v-model:open="open"
-    :content="{ side: 'bottom', align: 'start', sideOffset: 4 }"
+    :label="name"
+    align="start"
   >
-    <button
-      type="button"
-      :aria-label="tt('More for {0}', [name])"
-      class="flex size-5 shrink-0 items-center justify-center text-muted hover:bg-hover hover:text-strong"
-      :class="open ? 'flex bg-hover text-strong' : 'hidden group-hover/head:flex'"
-      @click.stop.prevent
+    <template #trigger>
+      <button
+        type="button"
+        :aria-label="tt('More for {0}', [name])"
+        class="flex size-5 shrink-0 items-center justify-center text-muted hover:bg-hover hover:text-strong"
+        :class="open ? 'flex bg-hover text-strong' : 'hidden group-hover/head:flex'"
+        @click.stop.prevent
+      >
+        <UiIcon
+          name="more"
+          :size="13"
+        />
+      </button>
+    </template>
+    <UiMenuItem
+      icon="pin"
+      @click="run(() => emit('togglePin'))"
     >
-      <UiIcon
-        name="more"
-        :size="13"
-      />
-    </button>
-    <template #content>
-      <div
-        role="menu"
-        :aria-label="name"
-        class="w-[220px] border border-accented bg-hover py-1 text-[12.5px]"
+      {{ pinned ? tt('Unpin') : tt('Pin') }}
+    </UiMenuItem>
+    <template v-if="folder">
+      <UiMenuItem
+        v-if="desktop"
+        icon="folder"
+        @click="run(() => revealInFolder(folder))"
+      >
+        {{ tt('Show in Finder') }}
+      </UiMenuItem>
+      <UiMenuItem
+        icon="copy"
+        @click="run(copyPath)"
+      >
+        {{ tt('Copy path') }}
+      </UiMenuItem>
+      <div class="my-1 h-px bg-line-strong" />
+      <UPopover
+        mode="hover"
+        :open-delay="0"
+        :content="{ side: 'right', align: 'start', sideOffset: 2 }"
       >
         <UiMenuItem
-          icon="pin"
-          @click="run(() => emit('togglePin'))"
+          icon="link"
+          sub
         >
-          {{ pinned ? tt('Unpin') : tt('Pin') }}
+          {{ tt('Issues project') }}
         </UiMenuItem>
-        <template v-if="folder">
-          <UiMenuItem
-            v-if="desktop"
-            icon="folder"
-            @click="run(() => revealInFolder(folder))"
+        <template #content>
+          <div
+            role="menu"
+            :aria-label="tt('Issues project')"
+            class="max-h-[320px] min-w-[200px] overflow-y-auto border border-accented bg-hover py-1 text-[12.5px]"
           >
-            {{ tt('Show in Finder') }}
-          </UiMenuItem>
-          <UiMenuItem
-            icon="copy"
-            @click="run(copyPath)"
-          >
-            {{ tt('Copy path') }}
-          </UiMenuItem>
-          <div class="my-1 h-px bg-line-strong" />
-          <UPopover
-            mode="hover"
-            :open-delay="0"
-            :content="{ side: 'right', align: 'start', sideOffset: 2 }"
-          >
-            <UiMenuItem
-              icon="link"
-              sub
+            <p
+              v-if="!projects.length"
+              class="m-0 px-[9px] py-1.5 text-muted"
             >
-              {{ tt('Issues project') }}
+              {{ tt('No issues projects yet.') }}
+            </p>
+            <UiMenuItem
+              v-for="p in projects"
+              :key="p.id"
+              role="menuitemradio"
+              :checked="p.id === linkedId"
+              :title="linked && p.id === linkedId && !linkedHere ? tt('Linked to the parent folder {0}', [linked.folder]) : undefined"
+              @click="pick(p.id)"
+            >
+              <span class="truncate">{{ p.local?.ticker }}<span class="text-muted"> · {{ p.local?.name }}</span></span>
             </UiMenuItem>
-            <template #content>
-              <div
-                role="menu"
-                :aria-label="tt('Issues project')"
-                class="max-h-[320px] min-w-[200px] overflow-y-auto border border-accented bg-hover py-1 text-[12.5px]"
-              >
-                <p
-                  v-if="!projects.length"
-                  class="m-0 px-[9px] py-1.5 text-muted"
-                >
-                  {{ tt('No issues projects yet.') }}
-                </p>
-                <UiMenuItem
-                  v-for="p in projects"
-                  :key="p.id"
-                  role="menuitemradio"
-                  :checked="p.id === linkedId"
-                  :title="linked && p.id === linkedId && !linkedHere ? tt('Linked to the parent folder {0}', [linked.folder]) : undefined"
-                  @click="pick(p.id)"
-                >
-                  <span class="truncate">{{ p.local?.ticker }}<span class="text-muted"> · {{ p.local?.name }}</span></span>
-                </UiMenuItem>
-                <template v-if="linkedId">
-                  <div class="my-1 h-px bg-line-strong" />
-                  <UiMenuItem @click="pick('')">
-                    {{ tt('Unlink') }}
-                  </UiMenuItem>
-                </template>
-              </div>
+            <template v-if="linkedId">
+              <div class="my-1 h-px bg-line-strong" />
+              <UiMenuItem @click="pick('')">
+                {{ tt('Unlink') }}
+              </UiMenuItem>
             </template>
-          </UPopover>
+          </div>
         </template>
-      </div>
+      </UPopover>
     </template>
-  </UPopover>
+  </UiMenu>
 </template>

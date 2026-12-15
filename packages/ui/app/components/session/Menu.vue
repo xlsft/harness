@@ -129,150 +129,145 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 </script>
 
 <template>
-  <UPopover
+  <UiMenu
     v-model:open="shown"
-    :content="{ side: 'bottom', align: 'start', sideOffset: 4 }"
+    :label="session.meta.title"
+    align="start"
   >
-    <button
-      ref="trigger"
-      type="button"
-      :aria-label="tt('More for {0}', [session.meta.title])"
-      class="flex size-5 shrink-0 items-center justify-center text-muted hover:bg-hover hover:text-strong"
-      :class="open ? 'flex bg-hover text-strong' : 'hidden group-hover/row:flex'"
-      @click.stop.prevent
-    >
-      <UiIcon
-        name="more"
-        :size="13"
-      />
-    </button>
-    <template #content>
-      <div
-        role="menu"
-        :aria-label="session.meta.title"
-        class="w-[220px] border border-accented bg-hover py-1 text-[12.5px]"
+    <template #trigger>
+      <button
+        ref="trigger"
+        type="button"
+        :aria-label="tt('More for {0}', [session.meta.title])"
+        class="flex size-5 shrink-0 items-center justify-center text-muted hover:bg-hover hover:text-strong"
+        :class="open ? 'flex bg-hover text-strong' : 'hidden group-hover/row:flex'"
+        @click.stop.prevent
       >
-        <UPopover
-          v-if="sub"
-          mode="hover"
-          :open-delay="0"
-          :content="{ side: 'right', align: 'start', sideOffset: 2 }"
-        >
-          <UiMenuItem
-            icon="external"
-            sub
-          >
-            {{ tt('Open in') }}
-          </UiMenuItem>
-          <template #content>
-            <div
-              role="menu"
-              :aria-label="tt('Open in')"
-              class="min-w-[160px] border border-accented bg-hover py-1 text-[12.5px]"
-            >
-              <UiMenuItem
-                v-for="t in openTargets"
-                :key="t.label"
-                @click="run(t.run)"
-              >
-                {{ t.label }}
-              </UiMenuItem>
-            </div>
-          </template>
-        </UPopover>
-        <UiMenuItem
-          v-if="desktop && !remote && !sub"
-          icon="folder"
-          @click="run(() => revealInFolder(session.meta.cwd))"
-        >
-          {{ tt('Show in Finder') }}
-        </UiMenuItem>
-        <template v-if="!remote && !sub">
-          <UiMenuItem
-            icon="copy"
-            @click="run(copyPath)"
-          >
-            {{ tt('Copy path') }}
-          </UiMenuItem>
-          <div class="my-1 h-px bg-line-strong" />
-        </template>
-        <UiMenuItem
-          icon="download"
-          @click="run(exportMarkdown)"
-        >
-          {{ tt('Export as Markdown') }}
-        </UiMenuItem>
-        <UiMenuItem
-          icon="download"
-          @click="run(exportJsonl)"
-        >
-          {{ tt('Export as JSONL') }}
-        </UiMenuItem>
-        <div class="my-1 h-px bg-line-strong" />
-        <UiMenuItem
-          icon="pin"
-          value="P"
-          @click="run(actions.p!)"
-        >
-          {{ pinned ? tt('Unpin') : tt('Pin') }}
-        </UiMenuItem>
-        <UiMenuItem
-          icon="dot"
-          value="U"
-          @click="run(actions.u!)"
-        >
-          {{ unread ? tt('Mark as read') : tt('Mark as unread') }}
-        </UiMenuItem>
-        <UiMenuItem
-          icon="edit"
-          value="R"
-          @click="run(actions.r!)"
-        >
-          {{ tt('Rename') }}
-        </UiMenuItem>
-        <UiMenuItem
-          v-if="canFork"
-          icon="branch"
-          value="F"
-          @click="run(actions.f!)"
-        >
-          {{ remote ? tt('Continue here…') : tt('Fork') }}
-        </UiMenuItem>
-        <UiMenuItem
-          v-if="canMove"
-          icon="arrow-up-right"
-          @click="run(openMove)"
-        >
-          {{ tt('Move to an always-on machine…') }}
-        </UiMenuItem>
-        <template v-if="sub">
-          <div class="my-1 h-px bg-line-strong" />
-          <UiMenuItem
-            icon="arrow-up-right"
-            @click="run(detach)"
-          >
-            {{ tt('Detach to top level') }}
-          </UiMenuItem>
-        </template>
-        <div class="my-1 h-px bg-line-strong" />
-        <UiMenuItem
-          icon="archive"
-          value="A"
-          :title="children ? tt('Its {0} sub-session{1} are archived too', [children, children === 1 ? '' : 's']) : undefined"
-          @click="run(actions.a!)"
-        >
-          {{ tt('Archive') }}
-        </UiMenuItem>
-        <UiMenuItem
-          icon="trash"
-          value="D"
-          danger
-          :title="children ? tt('Sub-sessions stay, moved to the top level') : undefined"
-          @click="remove"
-        >
-          {{ confirmDelete ? (children ? tt('Delete? Sub-sessions stay') : tt('Delete for good?')) : tt('Delete') }}
-        </UiMenuItem>
-      </div>
+        <UiIcon
+          name="more"
+          :size="13"
+        />
+      </button>
     </template>
-  </UPopover>
+    <UPopover
+      v-if="sub"
+      mode="hover"
+      :open-delay="0"
+      :content="{ side: 'right', align: 'start', sideOffset: 2 }"
+    >
+      <UiMenuItem
+        icon="external"
+        sub
+      >
+        {{ tt('Open in') }}
+      </UiMenuItem>
+      <template #content>
+        <div
+          role="menu"
+          :aria-label="tt('Open in')"
+          class="min-w-[160px] border border-accented bg-hover py-1 text-[12.5px]"
+        >
+          <UiMenuItem
+            v-for="t in openTargets"
+            :key="t.label"
+            @click="run(t.run)"
+          >
+            {{ t.label }}
+          </UiMenuItem>
+        </div>
+      </template>
+    </UPopover>
+    <UiMenuItem
+      v-if="desktop && !remote && !sub"
+      icon="folder"
+      @click="run(() => revealInFolder(session.meta.cwd))"
+    >
+      {{ tt('Show in Finder') }}
+    </UiMenuItem>
+    <template v-if="!remote && !sub">
+      <UiMenuItem
+        icon="copy"
+        @click="run(copyPath)"
+      >
+        {{ tt('Copy path') }}
+      </UiMenuItem>
+      <div class="my-1 h-px bg-line-strong" />
+    </template>
+    <UiMenuItem
+      icon="download"
+      @click="run(exportMarkdown)"
+    >
+      {{ tt('Export as Markdown') }}
+    </UiMenuItem>
+    <UiMenuItem
+      icon="download"
+      @click="run(exportJsonl)"
+    >
+      {{ tt('Export as JSONL') }}
+    </UiMenuItem>
+    <div class="my-1 h-px bg-line-strong" />
+    <UiMenuItem
+      icon="pin"
+      value="P"
+      @click="run(actions.p!)"
+    >
+      {{ pinned ? tt('Unpin') : tt('Pin') }}
+    </UiMenuItem>
+    <UiMenuItem
+      icon="dot"
+      value="U"
+      @click="run(actions.u!)"
+    >
+      {{ unread ? tt('Mark as read') : tt('Mark as unread') }}
+    </UiMenuItem>
+    <UiMenuItem
+      icon="edit"
+      value="R"
+      @click="run(actions.r!)"
+    >
+      {{ tt('Rename') }}
+    </UiMenuItem>
+    <UiMenuItem
+      v-if="canFork"
+      icon="branch"
+      value="F"
+      @click="run(actions.f!)"
+    >
+      {{ remote ? tt('Continue here…') : tt('Fork') }}
+    </UiMenuItem>
+    <UiMenuItem
+      v-if="canMove"
+      icon="arrow-up-right"
+      @click="run(openMove)"
+    >
+      {{ tt('Move to an always-on machine…') }}
+    </UiMenuItem>
+    <template v-if="sub">
+      <div class="my-1 h-px bg-line-strong" />
+      <UiMenuItem
+        icon="arrow-up-right"
+        @click="run(detach)"
+      >
+        {{ tt('Detach to top level') }}
+      </UiMenuItem>
+    </template>
+    <div class="my-1 h-px bg-line-strong" />
+    <UiMenuItem
+      icon="archive"
+      value="A"
+      :title="children ? tt('Its {0} sub-session{1} are archived too', [children, children === 1 ? '' : 's']) : undefined"
+      @click="run(actions.a!)"
+    >
+      {{ tt('Archive') }}
+    </UiMenuItem>
+    <UiMenuItem
+      icon="trash"
+      value="D"
+      danger
+      :title="children ? tt('Sub-sessions stay, moved to the top level') : undefined"
+      @click="remove"
+    >
+      {{ confirmDelete ? (children ? tt('Delete? Sub-sessions stay') : tt('Delete for good?')) : tt('Delete') }}
+    </UiMenuItem>
+  </UiMenu>
 </template>
