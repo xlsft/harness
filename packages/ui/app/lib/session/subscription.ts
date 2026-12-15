@@ -32,8 +32,13 @@ export function subscribeSession(owner: SessionOwner & {
   const replay = createSessionReplay(owner.sessions, id)
   const pacing = new EventPacer<SessionEvent>(event => apply(event, true))
   // Trimming allows events already in flight to finish. Replacing a log discards them.
-  let phase: 'open' | 'trimmed' | 'closed' = 'open'
+  let phase: 'open' | 'closed' | { trimmed: SessionState } = 'open'
   let heartbeats = false
+
+  function canApply() {
+    if (phase === 'closed' || lifecycle.disposed) return false
+    return phase === 'open' || phase.trimmed === owner.sessions[id]
+  }
 
   function watchStream() {
     if (!heartbeats || phase !== 'open') return
@@ -43,7 +48,7 @@ export function subscribeSession(owner: SessionOwner & {
   }
 
   function apply(event: SessionEvent, paced = false) {
-    if (phase === 'closed') return
+    if (!canApply()) return
     const target = replay.state
     reduce(target, event)
     actions.onEvent(event, target)
@@ -66,8 +71,10 @@ export function subscribeSession(owner: SessionOwner & {
   }
 
   function unsubscribe(replaced?: boolean) {
-    phase = replaced ? 'closed' : 'trimmed'
+    if (replaced) phase = 'closed'
     drain()
+    // Publishing a replay can replace the snapshot, so capture its identity after draining.
+    if (!replaced) phase = { trimmed: replay.state }
     lifecycle.clearWatchdog(id)
     stop()
   }
@@ -84,7 +91,7 @@ export function subscribeSession(owner: SessionOwner & {
       if (replay.state.meta.status === 'idle') actions.onIdle()
     },
     onEvent(event) {
-      if (phase === 'closed') return
+      if (!canApply()) return
       watchStream()
       if (replay.caughtUp && isPacedEvent(event)) return pacing.push(event)
       // Permission prompts, turn completion and other barriers must see every earlier delta.

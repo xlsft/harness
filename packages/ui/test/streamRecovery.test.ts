@@ -247,6 +247,36 @@ describe('subscription boundaries', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
+  it('accepts in-flight events only while the trimmed stream still owns its snapshot', () => {
+    const { store, client } = setup()
+    store.open(ID)
+    const old = client.last
+    client.serve(old, 'log_a', [], SessionStatus.IDLE)
+    store.currentId = 'other'
+    store.trimStreams()
+    expect(old.closed).toBe(true)
+
+    const history = new EventBuilder(ID, T0)
+    history.user('accepted', 'Original log')
+    old.h.onEvent(history.events[0]!)
+    expect(s(store).items).toMatchObject([{ id: 'accepted' }])
+
+    // This paced event is still queued when the client starts another log.
+    history.toolStarted('pending', 'Bash', { command: 'pwd' }, 'Bash pwd')
+    old.h.onEvent(history.events[1]!)
+    store.open(ID)
+    client.last.h.onControl?.({ logId: 'log_b' })
+    client.serve(client.last, 'log_b', [])
+    vi.advanceTimersByTime(1000)
+    expect(s(store)).toMatchObject({ logId: 'log_b', items: [], lastSeq: 0 })
+
+    history.user('late', 'Late event')
+    old.h.onEvent(history.events[2]!)
+    expect(s(store)).toMatchObject({ logId: 'log_b', items: [], lastSeq: 0 })
+    store.$dispose()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('discards paced and late events when replacing the stream', () => {
     const { store, client } = setup()
     store.open(ID)
