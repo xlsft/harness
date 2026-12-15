@@ -3,32 +3,13 @@
 import { SplitterGroup, SplitterPanel } from 'reka-ui'
 import { PANE_REGISTRY } from '~/lib/panes/registry'
 import { panesOf, usePaneWorkspace } from '~/composables/usePaneLayout'
-import { isDesktop } from '~~/modules/platform/desktop'
+import { usePaneViewport } from '~/composables/usePaneViewport'
 
 const store = useSessionStore()
 const route = useRoute()
 const { panes, tree, width: paneAreaWidth } = usePaneWorkspace()
+const { paneArea, wide } = usePaneViewport(paneAreaWidth)
 
-// The pane area reports its width so the layout can hide session details or stack new panes when tight.
-const paneArea = ref<HTMLElement | null>(null)
-let paneObserver: ResizeObserver | undefined
-watch(paneArea, (el) => {
-  paneObserver?.disconnect()
-  if (!el) return
-  paneObserver = new ResizeObserver(([e]) => paneAreaWidth.value = Math.round(e!.contentRect.width))
-  paneObserver.observe(el)
-})
-onBeforeUnmount(() => paneObserver?.disconnect())
-
-// Panes sit beside the transcript; in a narrow browser tab (a phone) the last opened pane covers the screen
-// instead. The desktop app keeps them side by side at any window size (half a screen is still a desktop).
-const wide = ref(true)
-onMounted(() => {
-  if (isDesktop()) return
-  const mq = window.matchMedia('(min-width: 1024px)')
-  wide.value = mq.matches
-  mq.addEventListener('change', e => wide.value = e.matches)
-})
 // Session details is a summary column, not something to cover the transcript with.
 const covering = computed(() => panes.value.filter(p => p !== 'details').at(-1))
 
