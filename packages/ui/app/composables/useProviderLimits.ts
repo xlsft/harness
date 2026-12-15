@@ -17,7 +17,9 @@ export function useProviderLimits(session: () => SessionState, skip: () => boole
     return { id, model, remote, status, skip: skip() }
   }, async ({ model, remote, skip }, _, invalidate) => {
     let active = true
-    invalidate(() => { active = false })
+    invalidate(() => {
+      active = false
+    })
     view.value = undefined
     if (skip || remote || !model) return
     try {
