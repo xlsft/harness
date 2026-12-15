@@ -146,25 +146,80 @@ it('refreshes local providers once after a custom endpoint is added', async () =
   expect(list.mock.calls).toEqual([[{ refresh: false }], [{ refresh: true }]])
 })
 
-it('submits a speech provider key once and reloads after success', async () => {
-  const speech = new MockSpeechApi()
-  const pending = Promise.withResolvers<undefined>()
-  const setProviderKey = vi.fn(() => pending.promise)
-  vi.stubGlobal('useSpeechStore', () => ({ setProviderKey }))
+async function mountDictationSettings(speech: MockSpeechApi) {
+  vi.stubGlobal('useSpeechStore', () => speech)
   const { providers } = await speech.listProviders('stt')
-  const wrapper = mount(Kind, {
-    props: { providers, kind: 'stt', settings: await speech.getSettings(), models: [], canManageGlobal: true },
+  const { models } = await speech.listLocalModels()
+  return mount(Kind, {
+    props: { providers, kind: 'stt', settings: await speech.getSettings(), models, canManageGlobal: true },
     global
   })
+}
+
+it('submits a speech provider key once and reloads after success', async () => {
+  const speech = new MockSpeechApi()
+  const pending = Promise.withResolvers<Awaited<ReturnType<typeof speech.setProviderKey>>>()
+  const setProviderKey = vi.spyOn(speech, 'setProviderKey').mockReturnValueOnce(pending.promise)
+  const wrapper = await mountDictationSettings(speech)
   const form = await open(wrapper, 'Set key')
   await form.get('input').setValue('token')
   await form.trigger('submit')
   await form.trigger('submit')
   expect(setProviderKey).toHaveBeenCalledOnce()
   expect(wrapper.emitted('reload')).toBeUndefined()
-  pending.resolve(undefined)
+  pending.resolve([])
   await flushPromises()
   expect(wrapper.emitted('reload')).toEqual([[]])
+})
+
+it('keeps speech credentials on failure and discards the draft when editing rights disappear', async () => {
+  const speech = new MockSpeechApi()
+  const save = vi.spyOn(speech, 'setProviderKey').mockRejectedValueOnce(new Error('[invalid_argument] Invalid key'))
+  const wrapper = await mountDictationSettings(speech)
+  const form = await open(wrapper, 'Set key')
+  await form.get('input').setValue('  ')
+  await form.trigger('submit')
+  expect(save).not.toHaveBeenCalled()
+  await form.get('input').setValue('  draft  ')
+  await form.trigger('submit')
+  await flushPromises()
+  expect(save).toHaveBeenCalledExactlyOnceWith('groq', 'draft')
+  expect(wrapper.emitted('error')).toEqual([['Invalid key']])
+  expect(wrapper.emitted('reload')).toBeUndefined()
+  expect(form.get('input').element.value).toBe('  draft  ')
+  await wrapper.setProps({ canManageGlobal: false })
+  expect(wrapper.find('form').exists()).toBe(false)
+  await wrapper.setProps({ canManageGlobal: true })
+  expect((await open(wrapper, 'Set key')).get('input').element.value).toBe('')
+})
+
+it('locks each speech model independently and clears progress after a failed download', async () => {
+  const speech = new MockSpeechApi()
+  const removal = Promise.withResolvers<Awaited<ReturnType<typeof speech.deleteModel>>>()
+  const download = Promise.withResolvers<undefined>()
+  const remove = vi.spyOn(speech, 'deleteModel').mockReturnValueOnce(removal.promise)
+  vi.spyOn(speech, 'downloadModel').mockImplementationOnce((_id, progress) => {
+    progress?.(1, 4)
+    return { done: download.promise, cancel: vi.fn() }
+  })
+  const wrapper = await mountDictationSettings(speech)
+  const button = (label: string) => wrapper.findAll('button').find(item => item.text() === label)!
+  expect(wrapper.text()).not.toContain('Lessac')
+  const deleteButton = button('Delete')
+  await Promise.all([deleteButton.trigger('click'), deleteButton.trigger('click')])
+  expect(remove).toHaveBeenCalledOnce()
+  expect(deleteButton.element.disabled).toBe(true)
+  await button('Download').trigger('click')
+  expect(wrapper.text()).toContain('25%')
+  download.reject(new Error('Offline'))
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('25%')
+  expect(wrapper.emitted('error')).toEqual([['Offline']])
+  expect(wrapper.emitted('reload')).toBeUndefined()
+  removal.resolve({ cancelledDownload: false })
+  await flushPromises()
+  expect(wrapper.emitted('reload')).toEqual([[]])
+  expect(deleteButton.element.disabled).toBe(false)
 })
 
 async function mountVoiceSettings(speech: MockSpeechApi) {

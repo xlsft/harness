@@ -4,7 +4,8 @@
 // model and language or voice and speed of the provider in effect, then the providers: engines on this computer
 // with their models to download, the server's with their key (admins).
 import { createSpeechPlayer } from '~/lib/speech/player'
-import { useFormSubmission } from '~/composables/forms/useFormSubmission'
+import { useSpeechProviders } from '~/composables/settings/useSpeechProviders'
+import { errorText } from '~/lib/error'
 import type { UiSelectOption } from '~~/modules/ui/types'
 import { BROWSER_SPEECH_PROVIDER, type LocalSpeechModelView, type SpeechKindName, type SpeechProviderView, type SpeechSettings, type SpeechSettingsPatch, type SttChoice, type TtsChoice } from '~/lib/speech/types'
 
@@ -20,8 +21,7 @@ const emit = defineEmits<{ update: [patch: SpeechSettingsPatch], reload: [], err
 
 const stt = computed(() => props.kind === 'stt')
 const autoRead = useAutoReadAloud()
-const local = computed(() => props.providers.filter(p => p.location === 'local'))
-const global = computed(() => props.providers.filter(p => p.location === 'global'))
+const { local, global, providerRows, draft, keys, models: modelActions, pending, progress } = useSpeechProviders(props, emit)
 // The browser's own speech: synthesis everywhere, recognition only where the WebView has it (not WebKit).
 const browserOk = computed(() => import.meta.client && (stt.value
   ? 'SpeechRecognition' in window || 'webkitSpeechRecognition' in window
@@ -165,59 +165,12 @@ async function preview() {
     })
   } catch (e) {
     previewing.value = false
-    emit('error', e instanceof Error ? e.message : String(e))
+    emit('error', errorText(e))
   }
 }
 onBeforeUnmount(player.stop)
 
-// Local models: download with progress, delete.
-const progress = reactive<Record<string, number>>({})
-const modelsOf = (p: SpeechProviderView) => props.models.filter(m => m.providerId === p.id && m.kind === props.kind)
-async function download(m: LocalSpeechModelView) {
-  progress[m.id] = 0
-  try {
-    await speechStore.downloadModel(m.id, (got, total) => (progress[m.id] = total ? got / total : 0)).done
-    emit('reload')
-  } catch (e) {
-    emit('error', e instanceof Error ? e.message : String(e))
-  } finally {
-    Reflect.deleteProperty(progress, m.id)
-  }
-}
-async function remove(m: LocalSpeechModelView) {
-  try {
-    await speechStore.deleteModel(m.id)
-    emit('reload')
-  } catch (e) {
-    emit('error', e instanceof Error ? e.message : String(e))
-  }
-}
 const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`
-
-// Global providers: the admins' key.
-const keying = ref('')
-const keyValue = ref('')
-const { submit: saveKey, pending: saving, error: failure } = useFormSubmission(async () => {
-  const id = keying.value
-  await speechStore.setProviderKey(id, keyValue.value.trim())
-  if (keying.value === id) {
-    keying.value = ''
-    keyValue.value = ''
-  }
-  emit('reload')
-})
-watch(failure, (message) => {
-  if (message) emit('error', message)
-})
-
-async function clearKey(p: SpeechProviderView) {
-  try {
-    await speechStore.clearProviderKey(p.id)
-    emit('reload')
-  } catch (e) {
-    emit('error', e instanceof Error ? e.message : String(e))
-  }
-}
 </script>
 
 <template>
@@ -264,10 +217,9 @@ async function clearKey(p: SpeechProviderView) {
 
     <div class="mt-3 overflow-hidden border border-default">
       <div
-        v-for="(p, i) in [...local, ...global]"
+        v-for="{ provider: p, models: localModels } in providerRows"
         :key="p.id"
-        class="flex flex-col"
-        :class="i > 0 && 'border-t border-default'"
+        class="flex flex-col border-t border-default first:border-t-0"
       >
         <div class="flex items-center gap-3 px-3 py-2.5">
           <UiMonogram
@@ -301,49 +253,40 @@ async function clearKey(p: SpeechProviderView) {
               v-if="p.keySet"
               size="sm"
               tone="danger"
-              @click="clearKey(p)"
+              :disabled="pending.keys.has(p.id)"
+              @click="keys.clear(p.id)"
             >
               {{ tt('Remove key') }}
             </UiButton>
             <UiButton
-              v-else-if="keying !== p.id"
+              v-else-if="draft?.id !== p.id"
               size="sm"
-              @click="keying = p.id; keyValue = ''"
+              @click="draft = { id: p.id, key: '' }"
             >
               {{ tt('Set key') }}
             </UiButton>
           </template>
         </div>
 
-        <form
-          v-if="keying === p.id"
-          class="flex items-center gap-2 border-t border-default px-3 py-2.5"
-          @submit.prevent="saveKey"
+        <SettingsProviderForm
+          v-if="draft && draft.id === p.id && canManageGlobal && !p.keySet"
+          :shared="false"
+          :can-share="false"
+          :busy="pending.keys.has(p.id)"
+          :ready="!!draft.key.trim()"
+          :action="tt('Save')"
+          @submit="keys.save"
+          @cancel="draft = undefined"
         >
-          <UiInput
-            v-model="keyValue"
+          <UiField
+            v-model="draft.key"
             type="password"
             autocomplete="off"
-            :placeholder="`${p.name} API key`"
-            :aria-label="`${p.name} API key`"
-            size="regular"
-            class="min-w-0 flex-1 bg-default"
+            :label="tt('New API key for {0}', [p.name])"
+            :placeholder="tt('New API key')"
+            :disabled="pending.keys.has(p.id)"
           />
-          <UiButton
-            size="md"
-            @click="keying = ''"
-          >
-            {{ tt('Cancel') }}
-          </UiButton>
-          <UiButton
-            size="md"
-            variant="primary"
-            type="submit"
-            :disabled="saving || !keyValue.trim()"
-          >
-            {{ tt('Save') }}
-          </UiButton>
-        </form>
+        </SettingsProviderForm>
         <p
           v-if="p.location === 'global' && p.keySet && p.keyHint"
           class="m-0 px-3 pb-2.5 pl-[52px] text-[11.5px] text-muted"
@@ -352,11 +295,11 @@ async function clearKey(p: SpeechProviderView) {
         </p>
 
         <ul
-          v-if="p.location === 'local' && modelsOf(p).length"
+          v-if="localModels.length"
           class="m-0 flex list-none flex-col border-t border-default p-0"
         >
           <li
-            v-for="m in modelsOf(p)"
+            v-for="m in localModels"
             :key="m.id"
             class="flex items-center gap-3 py-2 pr-3 pl-[52px] text-[12px]"
           >
@@ -371,30 +314,31 @@ async function clearKey(p: SpeechProviderView) {
               <span class="truncate text-[11.5px] text-muted">{{ [mb(m.sizeBytes), m.languages.slice(0, 4).join(', '), m.description].filter(Boolean).join(' · ') }}</span>
             </span>
             <span
-              v-if="progress[m.id] !== undefined || m.downloading"
+              v-if="progress.has(m.id) || m.downloading"
               class="flex w-[110px] shrink-0 items-center gap-2 text-[11px] text-muted tabular-nums"
             >
               <span class="h-1 flex-1 bg-raised">
                 <span
                   class="block h-full bg-accent"
-                  :style="{ width: `${Math.round((progress[m.id] ?? 0) * 100)}%` }"
+                  :style="{ width: `${progress.get(m.id) ?? 0}%` }"
                 />
-              </span>{{ Math.round((progress[m.id] ?? 0) * 100) }}%
+              </span>{{ progress.get(m.id) ?? 0 }}%
             </span>
             <UiButton
               v-else-if="m.installed"
               size="sm"
               tone="danger"
-              @click="remove(m)"
+              :disabled="pending.models.has(m.id)"
+              @click="modelActions.remove(m.id)"
             >
               {{ tt('Delete') }}
             </UiButton>
             <UiButton
               v-else
               size="sm"
-              :disabled="m.unsupported"
+              :disabled="m.unsupported || pending.models.has(m.id)"
               :title="m.unsupported ? tt('Not available for this computer') : undefined"
-              @click="download(m)"
+              @click="modelActions.download(m.id)"
             >
               {{ tt('Download') }}
             </UiButton>
@@ -402,7 +346,7 @@ async function clearKey(p: SpeechProviderView) {
         </ul>
       </div>
       <p
-        v-if="!local.length && !global.length"
+        v-if="!providerRows.length"
         class="m-0 px-3 py-3 text-[12px] text-muted"
       >
         {{ tt('No providers.') }}

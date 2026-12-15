@@ -15,3 +15,7 @@ A provider's bundled voices are available before discovery completes. Each provi
 [Speech settings](../../../../../../packages/ui/app/components/settings/speech/Kind.vue) creates its own player for provider previews. Stopping a preview or closing the form cancels the request and discards late audio before allocating a URL. An active preview releases its URL on either action. Transcript playback remains independent. Browser voice previews still use Read aloud and its Web Speech controls. The [preview tests](../../../../../../packages/ui/test/settings/modelForms.test.ts) cover both stages, end and error events, and rejected playback.
 
 All six speech choices use the wide UiSettingsSelect layout. Its actions slot keeps preview available if the provider supports playback without a speed control. The form converts only the speed value to a number and writes it to the active scope.
+
+## Provider mutations
+
+[useSpeechProviders](../../../../../../packages/ui/app/composables/settings/useSpeechProviders.ts) groups models by provider and tracks progress per model. Each section locks mutations per provider key or local model. Independent changes can finish concurrently. Each successful change requests a catalog refresh. SettingsProviderForm and UiField keep failed key drafts editable. Losing permission clears the draft. Closing the section suppresses notifications while downloads continue.
