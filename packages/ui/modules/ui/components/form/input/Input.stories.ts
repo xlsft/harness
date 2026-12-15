@@ -47,3 +47,13 @@ export const MenuFilter: Story = {
   ...Search,
   args: { ...Search.args, variant: 'menu', size: 'regular' }
 }
+
+/** Allow empty numeric drafts and forward native range and step constraints. */
+export const Numeric: Story = {
+  args: { type: 'number', size: 'regular' },
+  render: args => ({
+    components: { UiInput },
+    setup: () => ({ args, amount: ref<string>('') }),
+    template: '<label class="flex flex-col gap-2">Capacity<UiInput v-bind="args" v-model="amount" min="0" step="0.5" placeholder="2" /></label>'
+  })
+}

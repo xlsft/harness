@@ -46,3 +46,15 @@ it('keeps regular form field sizing on the wrapper and password attributes on th
   expect(wrapper.classes()).toEqual(expect.arrayContaining(['h-8', 'w-full']))
   expect(wrapper.get('input').element).toMatchObject({ type: 'password', autocomplete: 'new-password', required: true })
 })
+
+it('keeps native numeric constraints and reports decimals, zero and empty drafts as strings', async () => {
+  const wrapper = mount(UiInput, {
+    props: { type: 'number', modelValue: '2' },
+    attrs: { min: '0', step: '0.5' },
+    global: { stubs: { UiIcon: true } }
+  })
+  const field = wrapper.get('input')
+  expect(field.attributes()).toMatchObject({ type: 'number', min: '0', step: '0.5' })
+  for (const value of ['1.5', '0', '']) await field.setValue(value)
+  expect(wrapper.emitted('update:modelValue')).toEqual([['1.5'], ['0'], ['']])
+})

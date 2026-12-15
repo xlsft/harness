@@ -7,7 +7,7 @@ defineOptions({ inheritAttrs: false })
 const props = withDefaults(defineProps<{
   class?: HTMLAttributes['class']
   icon?: IconName
-  type?: 'text' | 'search' | 'url' | 'email' | 'password' | 'date' | 'time' | 'datetime-local'
+  type?: 'text' | 'number' | 'search' | 'url' | 'email' | 'password' | 'date' | 'time' | 'datetime-local'
   size?: 'sm' | 'regular' | 'md'
   variant?: 'outline' | 'plain' | 'menu'
 }>(), {
@@ -20,7 +20,8 @@ const sizes = {
   regular: 'h-8 text-[12.5px]',
   md: 'h-9 text-sm'
 }
-const model = defineModel<string>()
+// Vue coerces native number edits. Keep the draft a string so clearing a field differs from zero.
+const model = defineModel<string>({ set: value => typeof value === 'number' ? String(value) : value })
 const input = useTemplateRef<HTMLInputElement>('input')
 
 function focus(options?: FocusOptions) {

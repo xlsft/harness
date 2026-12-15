@@ -41,3 +41,7 @@ The [application guide](../../../../packages/ui/README.md#where-to-change-the-ui
 [UiEmpty](../../../../packages/ui/modules/ui/components/feedback/empty/Empty.vue) with `variant="panel"` centers content and keeps it scrollable when a split shrinks. Leave the tone unset for a heading with details. Use `tone="muted"` for a short explanation such as a remote browser, a missing visual or a simulator awaiting boot. Use `tone="error"` for a failure that should be announced.
 
 [Terminal](../../../../packages/ui/app/components/terminal/Pane.vue) and [Plugin](../../../../packages/ui/app/components/plugin/Pane.vue) supply their own recovery buttons in the default slot. The alert contains only the failure text. Keep the conditions, button labels and recovery operations in the pane. Verify a short split in the PanelError story and device transitions in `test/simulatorPane.test.ts`.
+
+## Numeric drafts
+
+Use `UiInput type="number"` for a text draft with native numeric validation. The input forwards `min`, `max`, `step` and native change events. Its model stays a string, including the empty string and `"0"`. The owner converts draft units and resolves server defaults at submission. The Numeric story and [input tests](../../../../packages/ui/modules/ui/components/form/input/Input.test.ts) exercise this contract.
