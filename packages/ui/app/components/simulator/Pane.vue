@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useNow } from '~/composables/platform/useNow'
 import { useSessionSimulator } from '~/composables/simulator/useSessionSimulator'
 import type { SessionState } from '~/lib/session/types'
 import type { PanelControls, UiSelectOption } from '~~/modules/ui/types'
@@ -26,13 +27,11 @@ const options = computed<UiSelectOption[]>(() => devices.value.map(device => ({
   hint: `${device.runtimeName} · ${device.state}`
 })))
 
-// The agent's latest action on this device, shown for a few seconds.
-const now = ref(Date.now())
-const tick = setInterval(() => (now.value = Date.now()), 1000)
-onBeforeUnmount(() => clearInterval(tick))
-const activity = computed(() => {
-  const a = props.session.simulatorActivity
-  return a && a.udid === udid.value && now.value - a.at < 4000 ? a.action : ''
+const SIMULATOR_ACTIVITY_MS = 4000
+const now = useNow()
+const activity = computed<string>(() => {
+  const latest = props.session.simulatorActivity
+  return latest?.udid === udid.value && now.value - latest.at < SIMULATOR_ACTIVITY_MS ? latest.action : ''
 })
 
 // Pointer → tap, long press or swipe, as fractions of the frame.
