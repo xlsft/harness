@@ -1,31 +1,31 @@
 <script setup lang="ts">
 import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
+import { useFileActions } from '~/composables/useFileActions'
 import { useFileWorkspace } from '~/composables/useFileWorkspace'
 import { useEnvironmentStore } from '~/stores/environment.store'
 import { useConnectionStore } from '~/stores/connection.store'
 import { Virtualizer } from 'virtua/vue'
 import type { SessionState } from '~/lib/session/types'
-import type { GitStatus } from '~/lib/files/types'
 import {
-  absolutePath, baseName, dirName, relativePath, showTargetFile,
-  statusOf, type TreeRow
+  absolutePath, baseName, relativePath, showTargetFile, type TreeRow
 } from '~/lib/files/tree'
-import { isDesktop, openWithDefaultApp, pickFolder, revealInFolder } from '~~/modules/platform/desktop'
+import { pickFolder } from '~~/modules/platform/desktop'
 
 const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
 
 const environment = useEnvironmentStore()
 const connection = useConnectionStore()
 const toast = useToast()
-const { show } = useShow()
-const { openTerminal } = useTerminalRequests()
-const desktop = isDesktop()
-const attach = useState<string[]>('composer-attach', () => [])
+const { show, target: showTarget } = useShow()
+const workspace = useFileWorkspace(() => props.session)
+const {
+  menu, open: menuOpen, actions, desktop, openWithDefaultApp, openRow, openTab, copyPath, run
+} = useFileActions(workspace, () => props.session.meta.cwd, show)
 
 const {
-  sid, remote, settings, vs, roots, rootsError, rows, status, reading, readErrors, selectedContent,
+  sid, remote, settings, vs, roots, rootsError, rows, reading, readErrors, selectedContent,
   query, searching, hits, loadRoots, refresh, expand, toggle, reveal, openFile, selectTab, closeTab
-} = useFileWorkspace(() => props.session)
+} = workspace
 
 function message(e: unknown) {
   return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
@@ -35,7 +35,7 @@ function message(e: unknown) {
 const folderGone = computed(() => !!roots.value.find(r => r.path === props.session.meta.cwd)?.missing)
 const browsing = ref(false)
 async function chooseFolder() {
-  if (isDesktop()) await folderChosen(await pickFolder(props.session.meta.cwd))
+  if (desktop) await folderChosen(await pickFolder(props.session.meta.cwd))
   else browsing.value = true
 }
 async function folderChosen(path: string | null) {
@@ -91,7 +91,6 @@ function cwd() {
 }
 
 // Show: open the file (kept, not a preview), then scroll to its lines, highlighted.
-const { target: showTarget } = useShow()
 watch(showTarget, (t) => {
   if (t?.kind !== 'file' || remote.value) return
   showTarget.value = null
@@ -130,77 +129,6 @@ async function openHit(hit: { path: string, dir: boolean }) {
   await revealInTree(hit.path)
 }
 
-// --- Actions ---
-interface Action { label: string, run: () => unknown, sep?: boolean }
-const menuAt = ref<{ x: number, y: number } | null>(null)
-const menuRow = ref<{ path: string, dir: boolean, git: GitStatus, name: string } | null>(null)
-const menuOpen = computed({
-  get: () => !!menuRow.value,
-  set: (v: boolean) => {
-    if (!v) menuRow.value = null
-  }
-})
-function openMenu(target: { path: string, dir: boolean, git: GitStatus, name: string }, at: { x: number, y: number }) {
-  menuAt.value = at
-  menuRow.value = target
-}
-
-function onRowMenu(r: TreeRow, at: { x: number, y: number }) {
-  openMenu({ path: r.path, dir: r.kind === 'dir', git: r.git, name: r.name }, at)
-}
-
-function onTabMenu(path: string, e: MouseEvent) {
-  e.preventDefault()
-  openMenu({ path, dir: false, git: statusOf(path, status.value), name: baseName(path) }, { x: e.clientX, y: e.clientY })
-}
-
-async function copy(text: string, what: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-    toast.add({ title: tt('Copied {0}', [what]), color: 'neutral' })
-  } catch {
-    toast.add({ title: tt('Could not copy'), description: tt('The clipboard is not available here.'), color: 'error' })
-  }
-}
-
-// An @mention for the composer: relative to the session's cwd when inside it.
-function mention(path: string) {
-  const c = props.session.meta.cwd.replace(/\/+$/, '')
-  const root = cwd().replace(/\/+$/, '')
-  for (const base of [root, c]) {
-    if (base && path.startsWith(`${base}/`)) return path.slice(base.length + 1)
-  }
-  return path
-}
-
-const actions = computed<Action[]>(() => {
-  const t = menuRow.value
-  if (!t) return []
-  const out: Action[] = []
-  if (!t.dir) out.push({ label: tt('Open'), run: () => openFile(t.path, true) })
-  if (!t.dir && t.git) out.push({ label: tt('Open in diff'), run: () => show({ kind: 'diff', path: t.path }) })
-  out.push(
-    { label: tt('Attach as context'), run: () => (attach.value = [...attach.value, mention(t.path)]), sep: true },
-    { label: tt('Copy path'), run: () => copy(t.path, 'path'), sep: true },
-    { label: tt('Copy relative path'), run: () => copy(relativePath(t.path, roots.value), 'relative path') }
-  )
-  if (desktop) {
-    out.push({ label: tt('Reveal in Finder'), run: () => revealInFolder(t.path), sep: true })
-    if (!t.dir) out.push({ label: tt('Open in default app'), run: () => openWithDefaultApp(t.path) })
-  }
-  out.push({ label: tt('Open in terminal'), run: () => openTerminal(t.dir ? t.path : dirName(t.path)), sep: !desktop })
-  return out
-})
-
-async function runAction(a: Action) {
-  menuRow.value = null
-  try {
-    await a.run()
-  } catch (e) {
-    toast.add({ title: tt('Could not {0}', [a.label.toLowerCase()]), description: message(e), color: 'error' })
-  }
-}
-
 // --- Settings menu ---
 const settingsOpen = ref(false)
 const TAB_SIZES = [2, 4, 8]
@@ -235,7 +163,7 @@ const workspaceTabs = computed(() => vs.value.tabs.map(item => ({
         @update:model-value="selectTab"
         @close="closeTab"
         @double-click="entry => entry.item.pinned = true"
-        @context="(entry, event) => onTabMenu(entry.value, event)"
+        @context="(entry, event) => openTab(entry.value, event)"
       >
         <span
           class="truncate"
@@ -338,34 +266,25 @@ const workspaceTabs = computed(() => vs.value.tabs.map(item => ({
               <span :class="i === crumbs.length - 1 && 'text-toned'">{{ c }}</span>
             </template>
           </span>
-          <button
+          <UiIconButton
             v-if="canToggleSource"
-            type="button"
-            :aria-label="source ? tt('Show preview') : tt('Show source')"
-            :title="source ? tt('Show preview') : tt('Show source')"
-            :aria-pressed="source"
-            class="flex size-[26px] items-center justify-center border border-line text-strong"
-            :class="source ? 'bg-raised' : 'hover:bg-hover'"
+            icon="code"
+            :size="26"
+            :icon-size="14"
+            variant="outline"
+            :label="source ? tt('Show preview') : tt('Show source')"
+            :pressed="source"
             @click="source = !source"
-          >
-            <UiIcon
-              name="code"
-              :size="14"
-            />
-          </button>
-          <button
+          />
+          <UiIconButton
             v-if="vs.selected"
-            type="button"
-            :aria-label="tt('File actions')"
-            :title="tt('Actions')"
-            class="flex size-[26px] items-center justify-center text-muted hover:text-strong"
-            @click="onTabMenu(vs.selected, $event)"
-          >
-            <UiIcon
-              name="more"
-              :size="14"
-            />
-          </button>
+            icon="more"
+            :size="26"
+            :icon-size="14"
+            :label="tt('File actions')"
+            :tooltip="tt('Actions')"
+            @click="openTab(vs.selected, $event)"
+          />
         </div>
 
         <FilesFileViewer
@@ -379,7 +298,7 @@ const workspaceTabs = computed(() => vs.value.tabs.map(item => ({
           :lines="shownLines[vs.selected] ?? null"
           :scroll-request="scrollRequest"
           :desktop="desktop"
-          @copy-path="copy(vs.selected, 'path')"
+          @copy-path="copyPath(vs.selected)"
           @open-app="openWithDefaultApp(vs.selected)"
         />
       </div>
@@ -501,19 +420,19 @@ const workspaceTabs = computed(() => vs.value.tabs.map(item => ({
           ref="treeRef"
           :rows="rows"
           :selected="vs.selected"
-          :menu-for="menuRow?.path ?? ''"
+          :menu-for="menu?.row.path ?? ''"
           @toggle="toggle"
           @open="onTreeOpen"
-          @menu="onRowMenu"
+          @menu="openRow"
         />
       </div>
     </div>
 
     <UiMenu
-      v-if="menuAt"
+      v-if="menu"
       v-model:open="menuOpen"
-      :label="tt('Actions for {0}', [menuRow?.name])"
-      :point="menuAt"
+      :label="tt('Actions for {0}', [menu.row.name])"
+      :point="menu.point"
       align="start"
     >
       <template
@@ -524,7 +443,7 @@ const workspaceTabs = computed(() => vs.value.tabs.map(item => ({
           v-if="a.sep && a !== actions[0]"
           class="my-1 h-px bg-line-strong"
         />
-        <UiMenuItem @click="runAction(a)">
+        <UiMenuItem @click="run(a)">
           {{ a.label }}
         </UiMenuItem>
       </template>
