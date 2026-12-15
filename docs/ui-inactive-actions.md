@@ -33,3 +33,7 @@ Open a transcript with an [error-level notice](../packages/ui/app/lib/session/re
 ## Placeholder data
 
 - [ ] **Generated process ID for a running task** — Open **More tools → Background tasks** and inspect the metadata of a running task. The [task panel](../packages/ui/app/components/tasks/Pane.vue) displays a [synthetic number](../packages/ui/app/lib/fixtures/tasks.ts) because the task contract has no process ID. It does not identify a real process and must not be used to manage one. The display is unchanged pending product review.
+
+## Destructive actions without confirmation
+
+- [ ] **One-click deletion of an additional API key** — In provider settings, open an editable provider with a disposable additional key. Click **Delete** beside that key. The [credentials editor](../packages/ui/app/components/settings/models/Credentials.vue#L61) immediately requests deletion without asking the user to confirm the selected key. Keep the current behavior pending product review.
