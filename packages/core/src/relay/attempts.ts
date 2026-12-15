@@ -4,7 +4,7 @@
  * the sessions and reports them here. A group is its owner's alone.
  */
 import { create, fromBinary, toBinary, type MessageInitShape } from "@bufbuild/protobuf";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "../db/index.ts";
 import { AttemptCheckSchema, PermissionMode, type AttemptCheck } from "../gen/harness/agent/v1/agent_pb.ts";
 import {
@@ -22,12 +22,12 @@ import { newId } from "../lib/ids.ts";
 import type { Principal } from "../services/devices.ts";
 import { serverPolicyFor } from "../services/managed-policy.ts";
 import { parseRepoKey } from "../vcs/util.ts";
-import { hostName, insertWork, unavailableReason, usableHost, wake } from "./hosts.ts";
+import { hostName, unavailableReason, usableHost } from "./hosts.ts";
+import { insertWork, wake, type WorkRow } from "./queue.ts";
 
 type Init<T extends Parameters<typeof create>[0]> = MessageInitShape<T>;
 type GroupRow = typeof schema.attemptGroup.$inferSelect;
 type AttemptRow = typeof schema.attempt.$inferSelect;
-type WorkRow = typeof schema.hostWork.$inferSelect;
 
 /** At most this many attempts, whatever the policy says. */
 export const MAX_ATTEMPTS = 5;
@@ -278,35 +278,4 @@ export async function discardAttempts(p: Principal, groupId: string): Promise<In
   await db.update(schema.attemptGroup).set({ updatedAt: now }).where(eq(schema.attemptGroup.id, group.id));
   wake(group.hostId);
   return groupView((await ownGroup(p, group.id))!);
-}
-
-/** Whether another attempt of the group may start: fewer than `parallel` of them are claimed or at work. */
-export async function attemptHasPlace(groupId: string): Promise<boolean> {
-  const db = getDb();
-  const [g] = await db.select({ parallel: schema.attemptGroup.parallel }).from(schema.attemptGroup).where(eq(schema.attemptGroup.id, groupId));
-  if (!g) return true;
-  const a = schema.attempt;
-  const w = schema.hostWork;
-  const [{ n } = { n: 0 }] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(a)
-    .innerJoin(w, eq(w.id, a.workId))
-    .where(and(eq(a.groupId, groupId), eq(a.state, AttemptState.RUNNING), inArray(w.state, [HostWorkState.CLAIMED, HostWorkState.RUNNING])));
-  return n < g.parallel;
-}
-
-/** Mirrors a host attempt's work row on its attempt: session, branch, and the state given. */
-export async function setAttemptFromWork(work: Pick<WorkRow, "attemptGroupId" | "attemptIndex" | "sessionId" | "branch">, v: { state?: AttemptState; error?: string }): Promise<void> {
-  const db = getDb();
-  const [row] = await db.select().from(schema.attempt).where(and(eq(schema.attempt.groupId, work.attemptGroupId), eq(schema.attempt.index, work.attemptIndex)));
-  if (!row) return;
-  const set: Partial<AttemptRow> = { updatedAt: new Date() };
-  if (work.sessionId) set.sessionId = work.sessionId;
-  if (work.branch) set.branch = work.branch;
-  if (v.error) set.error = v.error.slice(0, 2000);
-  if (v.state !== undefined && row.state !== AttemptState.DISCARDED && (row.state !== AttemptState.DISCARDING || v.state === AttemptState.DISCARDED)) {
-    // A claim after a lost lease does not undo an attempt that already finished its turn.
-    if (!(v.state === AttemptState.RUNNING && row.state === AttemptState.IDLE)) set.state = v.state;
-  }
-  await db.update(schema.attempt).set(set).where(and(eq(schema.attempt.groupId, row.groupId), eq(schema.attempt.index, row.index)));
 }

@@ -35,7 +35,9 @@ import { getStoredPr, prOf, type EventRow } from "../vcs/events.ts";
 import { jobToProto, onUnclaimedMention } from "../vcs/pipeline.ts";
 import { hostIdentity, moveSessionLink, openPullRequestAs } from "../vcs/service.ts";
 import { parseRepoKey } from "../vcs/util.ts";
-import { attemptHasPlace, setAttemptFromWork } from "./attempts.ts";
+import { envNumber, hostOf, inGroup, isFresh, type DeviceRow, type HostRow } from "./registry.ts";
+import { WORK_TTL_MS, insertWork, resetWaiters, waitForChange, wake, type WorkRow } from "./queue.ts";
+import { canClaimAttempt, setAttemptFromWork } from "./claim.ts";
 import { AUTOFIX_JOB_TTL_S, queueServerCommand, sessionMachineOnline, withdrawServerCommand } from "./service.ts";
 import {
   claimCloudWork,
@@ -57,14 +59,8 @@ import {
 } from "./cloud.ts";
 
 type Init<T extends Parameters<typeof create>[0]> = MessageInitShape<T>;
-export type HostRow = typeof schema.agentHost.$inferSelect;
-export type DeviceRow = typeof schema.agentHostDevice.$inferSelect;
-export type WorkRow = typeof schema.hostWork.$inferSelect;
-
 const DEFAULT_MAX_SESSIONS = 4;
 const MAX_MAX_SESSIONS = 1000;
-/** How long work waits for its host. */
-const WORK_TTL_MS = 24 * 3_600_000;
 const MAX_QUEUED_PER_USER = 100;
 /** How long finished work stays listed, and its prompt stored. */
 const WORK_RETENTION_MS = 30 * 86_400_000;
@@ -72,46 +68,13 @@ const MAX_ATTEMPTS = 3;
 const MAX_POLL_S = 25;
 /** How long a claim lasts without an update. */
 const leaseMs = () => envNumber("HARNESS_HOST_LEASE_MS", 5 * 60_000);
-/** A device that reported within this window counts as up; its reported load counts too. */
-const reportFreshMs = () => envNumber("HARNESS_HOST_REPORT_FRESH_MS", 90_000);
 /** How long a session's machine is away before its pending jobs go to a host. */
 const awayGraceMs = () => envNumber("HARNESS_HOST_AWAY_GRACE_S", 120) * 1000;
-
-function envNumber(name: string, def: number): number {
-  const n = Number(process.env[name] ?? "");
-  return Number.isFinite(n) && n > 0 ? n : def;
-}
 
 const encodeJob = (j: AutoFixJob) => Buffer.from(toBinary(AutoFixJobSchema, j)).toString("base64");
 const decodeJob = (s: string) => fromBinary(AutoFixJobSchema, new Uint8Array(Buffer.from(s, "base64")));
 
-// --- in-process wake-ups and locks ---------------------------------------------------------------------
-
-const waiters = new Map<string, Set<() => void>>();
 const hostLocks = new Map<string, Mutex>();
-
-export function wake(hostId: string): void {
-  for (const fn of waiters.get(hostId) ?? []) fn();
-}
-
-/** Resolves when something happened on the host, or after ms, or when the call ends. */
-export function waitForChange(hostId: string, ms: number, signal: AbortSignal | undefined): Promise<void> {
-  return new Promise((resolve) => {
-    const set = waiters.get(hostId) ?? new Set();
-    waiters.set(hostId, set);
-    const done = () => {
-      clearTimeout(timer);
-      set.delete(done);
-      signal?.removeEventListener("abort", done);
-      if (!set.size) waiters.delete(hostId);
-      resolve();
-    };
-    const timer = setTimeout(done, ms);
-    set.add(done);
-    signal?.addEventListener("abort", done);
-    if (signal?.aborted) done();
-  });
-}
 
 function withHostLock<T>(hostId: string, fn: () => Promise<T>): Promise<T> {
   let m = hostLocks.get(hostId);
@@ -120,18 +83,6 @@ function withHostLock<T>(hostId: string, fn: () => Promise<T>): Promise<T> {
 }
 
 // --- lookups and access --------------------------------------------------------------------------------
-
-export async function hostOf(id: string): Promise<HostRow | undefined> {
-  const [row] = await getDb().select().from(schema.agentHost).where(eq(schema.agentHost.id, id));
-  return row;
-}
-
-export async function inGroup(userId: string, groupId: string): Promise<boolean> {
-  if (!groupId) return false;
-  const m = schema.directoryGroupMember;
-  const [row] = await getDb().select({ id: m.userId }).from(m).where(and(eq(m.groupId, groupId), eq(m.userId, userId)));
-  return !!row;
-}
 
 /** Whether the user's work may run on this host. */
 async function mayUse(userId: string, host: HostRow): Promise<boolean> {
@@ -163,10 +114,6 @@ async function callingDevice(p: Principal): Promise<{ device: DeviceRow; host: H
   const host = row && (await hostOf(row.hostId));
   if (!row || !host) throw new ApiError("failed_precondition", "This device is not registered as a host; call RegisterAgentHost first");
   return { device: row, host };
-}
-
-export function isFresh(at: Date | null | undefined, now = Date.now()): boolean {
-  return !!at && now - at.getTime() < reportFreshMs();
 }
 
 /** Why work can't start on this host (docs/design/hosts.md, decisions 7 and 20); "" when it can. */
@@ -564,24 +511,6 @@ export async function queueMovedWork(p: Principal, workId: string): Promise<Init
   return workView(next, await hostName(row.hostId));
 }
 
-type WorkInsert = Omit<typeof schema.hostWork.$inferInsert, "id" | "state" | "createdAt" | "updatedAt" | "expiresAt">;
-
-export async function insertWork(v: WorkInsert, opts?: { state?: HostWorkState; ttlMs?: number }): Promise<WorkRow> {
-  const db = getDb();
-  const w = schema.hostWork;
-  const now = new Date();
-  const [row] = await db
-    .insert(w)
-    .values({ ...v, id: newId("hwk"), state: opts?.state ?? HostWorkState.QUEUED, createdAt: now, updatedAt: now, expiresAt: new Date(now.getTime() + (opts?.ttlMs ?? WORK_TTL_MS)) })
-    .onConflictDoNothing()
-    .returning();
-  wake(v.hostId);
-  if (row) return row;
-  // The same key again: a redelivered webhook, or a hand-over that was cut short.
-  const [same] = await db.select().from(w).where(and(eq(w.userId, v.userId), eq(w.idempotencyKey, v.idempotencyKey!)));
-  return same!;
-}
-
 /** The caller's work, or work on a host they administer (without what was asked). */
 export async function getHostWork(p: Principal, id: string): Promise<Init<typeof HostWorkSchema>> {
   const [row] = await getDb().select().from(schema.hostWork).where(eq(schema.hostWork.id, id));
@@ -778,7 +707,7 @@ async function tryClaim(device: DeviceRow, host: HostRow): Promise<WorkRow | und
     let next: WorkRow | undefined;
     for (const q of queued) {
       // Decision 29: an attempt waits while as many of its group as may run at once are at work.
-      if (q.attemptGroupId && !(await attemptHasPlace(q.attemptGroupId))) continue;
+      if (q.attemptGroupId && !(await canClaimAttempt(q.attemptGroupId))) continue;
       next = q;
       break;
     }
@@ -1099,6 +1028,6 @@ onUnclaimedMention(takeMention);
 
 /** Test hook. */
 export function resetHostState(): void {
-  waiters.clear();
+  resetWaiters();
   hostLocks.clear();
 }
