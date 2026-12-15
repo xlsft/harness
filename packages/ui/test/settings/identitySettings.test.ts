@@ -269,3 +269,91 @@ it('ignores an older policy refresh when a newer recovery draft has been entered
   expect(listSso).toHaveBeenCalledOnce()
   expect(getMfaPolicy).toHaveBeenCalledOnce()
 })
+
+async function setupProviders(overrides: object) {
+  const first = {
+    ...emptySsoProvider(), id: 'first', name: 'First', roleMappings: [{ group: 'team', role: 'user' }],
+    scopes: ['groups'], allowedDomains: ['example.org'], clientSecretSet: true
+  }
+  const second = { ...emptySsoProvider('saml'), id: 'second', name: 'Second' }
+  const listSso = vi.fn(async () => [first, second])
+  const { global } = setup({
+    listSso,
+    getSsoSettings: async () => ({ requireSso: false, breakGlassLogins: [] }),
+    getMfaPolicy: async () => ({ required: false, roles: [], exemptSso: false }),
+    ...overrides
+  })
+  const wrapper = mount(Sso, { global })
+  await flushPromises()
+  const click = (label: string) => wrapper.findAll('button').find(button => button.text().startsWith(label))!.trigger('click')
+  const name = () => wrapper.get<HTMLInputElement>('input[aria-label="Name on the sign-in button"]')
+  return { wrapper, click, name, first, listSso }
+}
+
+it('tests and saves separate provider snapshots, keeping later edits and clearing only submitted secrets', async () => {
+  const pending = Promise.withResolvers<ReturnType<typeof emptySsoProvider>>()
+  const saveSso = vi.fn((_provider: ReturnType<typeof emptySsoProvider>) => pending.promise)
+  const testSso = vi.fn(async (_provider: ReturnType<typeof emptySsoProvider>) => ({ ok: true, checks: [], signInTestUrl: '/test' }))
+  const { wrapper, click, name, first } = await setupProviders({ testSso, saveSso })
+  await click('First')
+  await wrapper.get('input[type="password"]').setValue('test-only')
+  await wrapper.get('[placeholder="groups"]').setValue(' groups   teams ')
+  await click('Test')
+  await flushPromises()
+  expect(wrapper.get('[role="status"] a').attributes('href')).toBe('/test')
+  await wrapper.get('form').trigger('submit')
+  await wrapper.get('form').trigger('submit')
+  expect(saveSso).toHaveBeenCalledOnce()
+  const submitted = saveSso.mock.calls[0]![0]
+  const checked = testSso.mock.calls[0]![0]
+  expect(submitted).toEqual(checked)
+  expect(submitted.scopes).toEqual(['groups', 'teams'])
+  expect(submitted.roleMappings[0]).not.toBe(checked.roleMappings[0])
+  expect(checked.roleMappings[0]).not.toBe(first.roleMappings[0])
+  await name().setValue('New draft')
+  expect(wrapper.find('[role="status"]').exists()).toBe(false)
+  pending.resolve({ ...submitted, clientSecret: '', redirectUri: '/accepted' })
+  await flushPromises()
+  expect(wrapper.text()).toContain('/accepted')
+  expect(name().element.value).toBe('New draft')
+  expect(wrapper.get('input[type="password"]').element).toMatchObject({ value: '' })
+  expect(first.name).toBe('First')
+})
+
+it('keeps a different provider open after pending checks and saves finish', async () => {
+  const checked = Promise.withResolvers<{ ok: boolean, checks: never[], signInTestUrl: string }>()
+  const saved = Promise.withResolvers<ReturnType<typeof emptySsoProvider>>()
+  const { wrapper, click, name, listSso } = await setupProviders({ testSso: () => checked.promise, saveSso: () => saved.promise })
+  await click('First')
+  await click('Test')
+  await wrapper.get('form').trigger('submit')
+  await click('Second')
+  checked.resolve({ ok: true, checks: [], signInTestUrl: '/first' })
+  await flushPromises()
+  expect(wrapper.find('[role="status"]').exists()).toBe(false)
+  saved.resolve({ ...emptySsoProvider(), id: 'first', name: 'Saved' })
+  await flushPromises()
+  expect(name().element.value).toBe('Second')
+  expect(listSso).toHaveBeenCalledTimes(2)
+})
+
+it('scopes delete confirmation and completion to one provider editor', async () => {
+  const pending = Promise.withResolvers<undefined>()
+  const deleteSso = vi.fn(() => pending.promise)
+  const { wrapper, click, name, listSso } = await setupProviders({ deleteSso })
+  await click('First')
+  await click('Delete')
+  await click('Close')
+  await click('First')
+  expect(wrapper.text()).not.toContain('Confirm delete')
+  await click('Delete')
+  await flushPromises()
+  expect(deleteSso).not.toHaveBeenCalled()
+  await click('Confirm delete')
+  expect(deleteSso).toHaveBeenCalledExactlyOnceWith('first')
+  await click('Second')
+  pending.resolve(undefined)
+  await flushPromises()
+  expect(name().element.value).toBe('Second')
+  expect(listSso).toHaveBeenCalledTimes(2)
+})

@@ -17,3 +17,7 @@ SSO requirement changes keep the entered recovery logins until the server accept
 SSO keeps a local copy of the sign-in requirement and recovery logins. Editing a provider reloads the directory and rechecks the requirement only if the draft is clean, since mandatory SSO depends on enabled providers. Saving the requirement verifies the accepted policy without reloading providers or MFA. The editor preserves changes typed while a request is pending.
 
 LDAP keeps server URLs and recovery logins as editable text in a detached draft. Save, connection tests and user lookups each snapshot lists and role mappings. Both checks share a lock. Saving runs independently and rebuilds the draft from the server response, including the cleared bind password.
+
+## Provider checks and edits
+
+[useSsoProviderForm](../../../../../../packages/ui/app/composables/settings/useSsoProviderForm.ts) copies OIDC and SAML mappings and builds a fresh request on each check or save. Any edit expires the check and its sign-in link. A save adopts server IDs and registration URLs while retaining later edits. Switching providers clears deletion confirmation. The page refreshes the directory and protects recovery logins. [Identity tests](../../../../../../packages/ui/test/settings/identitySettings.test.ts) cover changes while requests are pending.

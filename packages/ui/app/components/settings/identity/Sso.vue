@@ -1,13 +1,8 @@
 <script setup lang="ts">
-import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
+import { useSsoProviderForm } from '~/composables/settings/useSsoProviderForm'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { useIdentitySettings } from '~/composables/settings/useIdentitySettings'
-
-// Settings > SSO: OIDC and SAML identity providers, next to LDAP. Enabled ones become buttons on the sign-in page, the page the
-// desktop app and the CLI open to connect, so no client needs anything else. A Test runs on the form before it is saved, and a
-// saved provider offers a real sign-in that shows what came back and creates nothing. The client secret is write-only. Below,
-// the requirement to sign in through SSO, and the requirement of a second factor.
-import { lines, emptySsoProvider, type MfaPolicy, type SsoProtocol, type SsoProviderView, type SsoSettings, type SsoTestResult } from '~/lib/enterprise/types'
+import { lines, emptySsoProvider, type MfaPolicy, type SsoProviderView, type SsoSettings } from '~/lib/enterprise/types'
 import type { UserRole } from '~/lib/users/types'
 
 const enterpriseStore = useEnterpriseStore()
@@ -17,14 +12,12 @@ const providers = ref<SsoProviderView[]>([])
 const settings = ref({ requireSso: false, breakGlass: '' })
 let accepted = { ...settings.value }
 const mfaPolicy = ref<MfaPolicy>({ required: false, roles: [], exemptSso: false })
-const form = ref<SsoProviderView>(emptySsoProvider())
-const editing = ref<boolean>(false)
-const scopes = ref('')
-const domains = ref('')
-const allowedGroups = ref('')
-const result = ref<SsoTestResult | null>(null)
-const { confirming, confirmAction } = useActionConfirmation()
 const { roles, writable, loading, error, run, useSubmission } = useIdentitySettings(() => load('initial'))
+const { form, result, confirming, edit, save, remove, changing, test, testing } = useSsoProviderForm(useSubmission, () => load('providers'))
+const PROTOCOLS = [
+  { id: 'oidc', label: tt('Add OIDC provider') },
+  { id: 'saml', label: tt('Add SAML provider') }
+] as const
 const ROLES = computed(() => roles.roles.value.map(r => r.id))
 
 function matchesSettings(snapshot: typeof accepted) {
@@ -47,48 +40,6 @@ async function load(scope: 'initial' | 'providers') {
   providers.value = list
   if (requirements && before === accepted && !savingSettings.value) showSettings(requirements)
   if (mfa) mfaPolicy.value = mfa
-}
-
-function edit(p: SsoProviderView) {
-  editing.value = true
-  form.value = { ...p, clientSecret: '', clearClientSecret: false, roleMappings: [...p.roleMappings] }
-  scopes.value = p.scopes.join(' ')
-  domains.value = p.allowedDomains.join('\n')
-  allowedGroups.value = p.allowedGroups.join('\n')
-  result.value = null
-}
-
-function closeEditor() {
-  editing.value = false
-  form.value = emptySsoProvider()
-}
-
-function add(protocol: SsoProtocol) {
-  edit(emptySsoProvider(protocol))
-}
-
-function current(): SsoProviderView {
-  const f = form.value
-  return { ...f, scopes: scopes.value.split(/\s+/).filter(Boolean), allowedDomains: lines(domains.value), allowedGroups: lines(allowedGroups.value) }
-}
-
-const { submit: save, pending: saving } = useSubmission(async () => {
-  // Keep the saved provider open with its new registration URLs.
-  edit(await enterpriseStore.saveSso(current()))
-  await load('providers')
-})
-
-const { submit: test, pending: testing } = useSubmission(async () => {
-  result.value = null
-  result.value = await enterpriseStore.testSso(current())
-})
-
-async function remove(p: SsoProviderView) {
-  if (!confirmAction(p.id)) return
-  if (await run(() => enterpriseStore.deleteSso(p.id))) {
-    closeEditor()
-    await run(() => load('providers'))
-  }
 }
 
 const { submit: saveSettings, pending: savingSettings } = useSubmission(async () => {
@@ -154,31 +105,24 @@ function toggleMfaRole(r: UserRole) {
         </button>
       </div>
       <div
-        v-if="writable && !editing"
+        v-if="writable && !form"
         class="mb-4 flex gap-2"
       >
         <UiButton
+          v-for="protocol in PROTOCOLS"
+          :key="protocol.id"
           size="sm"
-          @click="add('oidc')"
+          @click="edit(emptySsoProvider(protocol.id))"
         >
           <UiIcon
             name="plus"
             :size="12"
-          />{{ tt('Add OIDC provider') }}
-        </UiButton>
-        <UiButton
-          size="sm"
-          @click="add('saml')"
-        >
-          <UiIcon
-            name="plus"
-            :size="12"
-          />{{ tt('Add SAML provider') }}
+          />{{ protocol.label }}
         </UiButton>
       </div>
 
       <form
-        v-if="editing"
+        v-if="form"
         class="mb-4 flex flex-col gap-3 border border-default p-3"
         :aria-label="`${form.protocol.toUpperCase()} provider`"
         @submit.prevent="save"
@@ -226,7 +170,7 @@ function toggleMfaRole(r: UserRole) {
             />
           </div>
           <UiField
-            v-model="scopes"
+            v-model="form.scopes"
             :label="tt('Extra scopes, besides openid, email and profile')"
             :disabled="!writable"
             placeholder="groups"
@@ -306,14 +250,14 @@ function toggleMfaRole(r: UserRole) {
             />
             <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
               <UiField
-                v-model="domains"
+                v-model="form.allowedDomains"
                 :label="tt('Allowed email domains, one per line')"
                 multiline
                 :disabled="!writable"
                 placeholder="corp.example.com"
               />
               <UiField
-                v-model="allowedGroups"
+                v-model="form.allowedGroups"
                 :label="tt('Allowed groups, one per line')"
                 multiline
                 :disabled="!writable"
@@ -367,7 +311,8 @@ function toggleMfaRole(r: UserRole) {
             v-if="writable && form.id"
             size="md"
             tone="danger"
-            @click="remove(form)"
+            :disabled="changing"
+            @click="remove"
           >
             {{ confirming === form.id ? tt('Confirm delete') : tt('Delete') }}
           </UiButton>
@@ -376,7 +321,7 @@ function toggleMfaRole(r: UserRole) {
             size="md"
             variant="ghost"
             tone="muted"
-            @click="closeEditor"
+            @click="edit()"
           >
             {{ tt('Close') }}
           </UiButton>
@@ -392,7 +337,7 @@ function toggleMfaRole(r: UserRole) {
               size="md"
               variant="primary"
               type="submit"
-              :disabled="saving"
+              :disabled="changing"
             >
               {{ tt('Save') }}
             </UiButton>
