@@ -1,10 +1,6 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
-
-// Settings > Computer use: the switch, the security profile and what the operating system allows. Device-local: kept by
-// the client of this machine and never synced, so each device of the user decides for itself. Off and Strict by default;
-// the client enforces all of it, and the agent has no tool to change it. The status is only read, which never makes the
-// system prompt; the user grants permissions in the system's settings.
+import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
+import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import type { UiSelectOption } from '~~/modules/ui/types'
 import { TIER_LABELS } from '~/lib/session/computer'
 import { isDesktop, openExternal, revealInFolder } from '~~/modules/platform/desktop'
@@ -12,52 +8,58 @@ import type { ComputerProfileVM, ComputerTierName } from '~/lib/session/types'
 import type { ComputerUseAppVM, ComputerUseStatusVM } from '~~/modules/rpc/runtime/types'
 
 const deviceStore = useDeviceStore()
-const status = ref<ComputerUseStatusVM | null>(null)
-const error = ref('')
-const saving = ref(false)
+const { pending: saving, run: submit } = useSubmissionLock()
+const { error, run } = useSettingsAction()
+const status = ref<ComputerUseStatusVM>()
 const apps = ref<ComputerUseAppVM[]>([])
-const addApp = ref('')
+let revision = 0
+let refreshPending = false
 
-async function load() {
-  if (!deviceStore.connected) return
-  try {
-    status.value = await deviceStore.getComputerUseStatus()
-    error.value = ''
-  } catch (e) {
-    error.value = errorText(e)
-  }
+function update(operation: () => Promise<ComputerUseStatusVM>) {
+  const current = ++revision
+  return run(async () => {
+    const next = await operation()
+    if (current === revision) status.value = next
+  })
 }
-// Back from System Settings, the switches may have changed.
-const reload = () => void load()
-onMounted(() => {
-  void load()
-  window.addEventListener('focus', reload)
-})
-onBeforeUnmount(() => window.removeEventListener('focus', reload))
 
-// Asking the system first puts the app in the permission's list (switched off), so the user only turns it on.
+function load() {
+  if (!deviceStore.connected) return
+  // A focus read during a write can still see the previous profile.
+  if (saving.value) {
+    refreshPending = true
+    return
+  }
+  void update(deviceStore.getComputerUseStatus)
+}
+
+function save(write: () => Promise<ComputerUseStatusVM>) {
+  void submit(async () => {
+    const saved = await update(write)
+    if (saved && refreshPending) void update(deviceStore.getComputerUseStatus)
+    refreshPending = false
+  })
+}
+
+onMounted(() => {
+  load()
+  window.addEventListener('focus', load)
+})
+onBeforeUnmount(() => {
+  revision++
+  refreshPending = false
+  window.removeEventListener('focus', load)
+})
+
 async function allow(p: { id: string, settingsUrl: string }) {
+  const current = saving.value ? undefined : ++revision
   try {
-    const s = await deviceStore.requestComputerUsePermission(p.id)
-    if (s) status.value = s
+    const next = await deviceStore.requestComputerUsePermission(p.id)
+    if (current === revision) status.value = next
   } catch {
-    // Opening the pane still lets the user add the app by hand.
+    // The user can still add the app by hand in System Settings.
   }
   await openExternal(p.settingsUrl)
-}
-
-async function run(f: () => Promise<ComputerUseStatusVM> | undefined) {
-  if (saving.value) return
-  saving.value = true
-  try {
-    const s = await f()
-    if (s) status.value = s
-    error.value = ''
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    saving.value = false
-  }
 }
 
 const PROFILE_NOTES: Record<string, string> = {
@@ -69,10 +71,6 @@ const PROFILE_NOTES: Record<string, string> = {
 
 const active = computed(() => status.value?.activeProfileId ?? 'strict')
 const profileOptions = computed<UiSelectOption[]>(() => (status.value?.profiles ?? []).map(p => ({ value: p.id, label: p.name })))
-const profileChoice = computed({
-  get: () => active.value,
-  set: v => void run(() => deviceStore.setComputerUseProfile(v))
-})
 const custom = computed(() => status.value?.profiles.find(p => p.id === 'custom') ?? null)
 const editing = computed(() => active.value === 'custom' && custom.value)
 
@@ -94,7 +92,7 @@ const SWITCHES = [
 function saveCustom(patch: Partial<ComputerProfileVM>) {
   const c = custom.value
   if (!c) return
-  void run(() => deviceStore.setComputerUseProfile('custom', { ...c, ...patch }))
+  save(() => deviceStore.setComputerUseProfile('custom', { ...c, ...patch }))
 }
 
 function toggleLifted(id: string, on: boolean) {
@@ -113,21 +111,14 @@ function appName(id: string) {
 
 watch(editing, async (on) => {
   if (!on || apps.value.length || !deviceStore.connected) return
-  try {
+  await run(async () => {
     apps.value = await deviceStore.listComputerUseApps()
-  } catch (e) {
-    error.value = errorText(e)
-  }
+  })
 }, { immediate: true })
 
 const appOptions = computed<UiSelectOption[]>(() => {
   const taken = new Set(custom.value?.apps.map(a => a.id))
   return apps.value.filter(a => !taken.has(a.id)).map(a => ({ value: a.id, label: a.name, hint: TIER_LABELS[a.tier] }))
-})
-watch(addApp, (id) => {
-  if (!id) return
-  setAppTier(id, 'read')
-  addApp.value = ''
 })
 
 const desktop = isDesktop()
@@ -150,15 +141,16 @@ const desktop = isDesktop()
       :model-value="status?.enabled ?? false"
       :label="tt('Allow computer use on this device')"
       :disabled="!status?.supported || saving"
-      @update:model-value="run(() => deviceStore.setComputerUseEnabled($event))"
+      @update:model-value="save(() => deviceStore.setComputerUseEnabled($event))"
     />
     <UiSettingsSelect
-      v-model="profileChoice"
+      :model-value="active"
       :label="tt('Security profile')"
       :description="PROFILE_NOTES[active]"
       :options="profileOptions"
       compact
       :disabled="!status || saving"
+      @update:model-value="save(() => deviceStore.setComputerUseProfile($event))"
     />
 
     <template v-if="editing">
@@ -205,11 +197,12 @@ const desktop = isDesktop()
       </UiSettingsRow>
       <div class="mt-2 w-64">
         <UiSelect
-          v-model="addApp"
+          model-value=""
           :aria-label="tt('Add an app')"
           :placeholder="tt('Add an app…')"
           :options="appOptions"
           :disabled="saving"
+          @update:model-value="$event && setAppTier($event, 'read')"
         />
       </div>
 
