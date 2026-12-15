@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// The web UI connects as configured (mock or a client URL). In the desktop shell it first checks the sign-in
-// with the shell, then asks it for the sidecar's endpoint (modules/platform/desktop.ts).
-import { useSidecarMonitor } from '~/composables/platform/useSidecarMonitor'
-import { agentEndpoint, authStatus, guardQuit, isDesktop } from '~~/modules/platform/desktop'
+import { useDesktopStartup } from '~/composables/platform/useDesktopStartup'
 import { ideHost } from '~~/modules/platform/ide'
 import { primeSounds } from '~/lib/sound'
 import { browserClientEndpoint, forgetClientEndpoint } from '~~/modules/platform/endpoint'
@@ -13,7 +10,8 @@ useSeoMeta({
 })
 
 const store = useSessionStore()
-const desktop = isDesktop()
+const desktop = useDesktopStartup()
+const desktopState = desktop?.state
 const dev = import.meta.dev
 useTurnNotifications()
 useUserNotifications()
@@ -24,53 +22,21 @@ useScreenReader().start()
 useHead({ htmlAttrs: { lang: currentLocale() } })
 const config = useRuntimeConfig()
 // Served by the server itself: a client to connect to, or the console for what needs none (components/web/Console.vue).
-const ide = ideHost()
+const ide = desktop ? null : ideHost()
 const web = !desktop && !ide && String(config.public.transport) === 'web'
-const phase = ref<'checking' | 'signin' | 'ready' | 'web'>(desktop ? 'checking' : 'ready')
-const webError = ref('')
+const webConsole = ref<{ error?: string }>()
 
-// Quitting the desktop app warns while work is still running here: sessions in a turn, background tasks, agents.
-const { runningWork } = useRunningWork()
-if (desktop) guardQuit(() => runningWork('Quitting stops them.'))
-if (desktop) startAppUpdateChecks()
-const signInError = ref('')
-const monitor = desktop ? useSidecarMonitor(() => store.connectionLost) : undefined
-
-async function connectDesktop() {
-  phase.value = 'checking'
-  try {
-    const status = await authStatus()
-    if (!status.signed_in) {
-      phase.value = 'signin'
-      return
-    }
-    store.account = { name: status.name ?? '', server: status.server ?? '', role: status.role ?? '' }
-    const ep = await agentEndpoint()
-    await store.connect(ep.url, ep.token)
-    monitor?.(ep.url)
-    phase.value = 'ready'
-    // harness:// links wait in the shell until here: signed in and connected.
-    startDeepLinks()
-  } catch (err) {
-    signInError.value = err instanceof Error ? err.message : String(err)
-    phase.value = 'signin'
-  }
-}
-
-if (desktop) {
-  onMounted(connectDesktop)
-} else if (web) {
+if (web) {
   if (import.meta.client) {
     const endpoint = browserClientEndpoint()
     if (!endpoint) {
-      phase.value = 'web'
+      webConsole.value = {}
     } else {
       await store.connect(endpoint.url, endpoint.token)
       if (!store.ready) {
         // Forgotten, so a reload is not stuck on it; the form offers it again.
-        webError.value = store.error || 'no answer'
+        webConsole.value = { error: store.error || 'no answer' }
         forgetClientEndpoint()
-        phase.value = 'web'
       }
     }
   }
@@ -78,7 +44,7 @@ if (desktop) {
   // In an editor: the extension started or found the client and put its endpoint in the page.
   await store.connect(ide.url, ide.token)
   useIdeHost()
-} else {
+} else if (!desktop) {
   await store.init()
 }
 </script>
@@ -95,21 +61,21 @@ if (desktop) {
       class="pointer-events-none fixed top-[12px] left-[88px] z-50"
     />
     <DesktopSignIn
-      v-if="phase === 'signin'"
-      :error="signInError"
-      @signed-in="connectDesktop"
+      v-if="desktopState?.phase === 'signin'"
+      :error="desktopState.error"
+      @signed-in="desktop?.connect()"
     />
     <!-- The whole screen drags the window while the client is checked; the mark lets the drag through. -->
     <div
-      v-else-if="phase === 'checking'"
+      v-else-if="desktopState?.phase === 'checking'"
       data-tauri-drag-region
       class="fixed inset-0 flex items-center justify-center"
     >
       <UiLoader class="pointer-events-none" />
     </div>
     <WebConsole
-      v-else-if="phase === 'web'"
-      :error="webError"
+      v-else-if="webConsole"
+      :error="webConsole.error"
     />
     <template v-else>
       <NuxtPage />

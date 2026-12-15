@@ -1,3 +1,4 @@
+import { onScopeDispose } from 'vue'
 import { usePreferencesStore } from '~/stores/preferences.store'
 // The desktop app's own updates: looks at start and every few hours, stays quiet unless there is one, and only touches
 // anything when the user says so. The update is downloaded and verified by the shell (src-tauri/src/update.rs); restarting
@@ -93,11 +94,15 @@ export function useAppUpdate() {
 
 let started = false
 
-/** Starts the periodic check, once per page load. */
+/** Keep one periodic update check for the lifetime of the desktop root. */
 export function startAppUpdateChecks() {
   if (started || !isDesktop()) return
   started = true
   const { check } = useAppUpdate()
   void check()
-  setInterval(() => void check(), CHECK_EVERY_MS)
+  const timer = setInterval(() => void check(), CHECK_EVERY_MS)
+  onScopeDispose(() => {
+    clearInterval(timer)
+    started = false
+  })
 }
