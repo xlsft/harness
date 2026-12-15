@@ -131,3 +131,7 @@ Use the [enterprise store](../../../../packages/ui/app/stores/enterprise.store.t
 - [Schedules](../../../../packages/ui/app/stores/schedule.store.ts) shares polls and checks the list revision before updating the page.
 
 The [ordering test](../../../../packages/ui/test/sharedRead.test.ts) rejects a superseded request while another reader joins the replacement.
+
+## Recent folders
+
+The [environment store](../../../../packages/ui/app/stores/environment.store.ts) owns `listRecentFolders`. Session drafts and destinations, device import pickers, extension paths and schedule choices share one outstanding read. Settlement releases it for the next request. A connection change retires pending reads even when reusing the same transport. Ordinary failures reach callers unchanged, preserving each fallback. See [environment store tests](../../../../packages/ui/test/environment.store.test.ts).

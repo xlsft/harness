@@ -298,7 +298,12 @@ function interactions(c) {
     ['Account · open settings', 'Menu and editor request a profile', 'Account store', 'Join an outstanding profile read', 'GetMe', 'Refresh a completed snapshot on reopen', 'Shared profile', 'Update both views from the same result'],
     ['Files · select a preview', 'Open, pin or restore the active tab', 'File workspace', 'Join the pending read for this path', 'File client', 'Revalidate later selections with ETag', 'Preview', 'Accept only the current response'],
     ['Artifacts · browse a session', 'Open a pane or catalog page', 'useArtifactList', 'Refresh rows within the current scope', 'Selection', 'Keep the choice local to each surface', 'UiPanel', 'Wrap version and access actions as needed'],
-    ['Chat · choose a model', 'Open the shared UiPicker', 'Side chat', 'Create a tab if none is active', 'Controller', 'Apply choices to the selected tab', 'Side chat footer', 'Show the active selection in the trigger']
+    ['Chat · choose a model', 'Open the shared UiPicker', 'Side chat', 'Create a tab if none is active', 'Controller', 'Apply choices to the selected tab', 'Side chat footer', 'Show the active selection in the trigger'],
+    ['Inbox or transcript · respond', 'Choose a permission, plan or answer', 'requestReplies', 'Map shared choices to protocol values', 'Session transport', 'Keep optional fields specific to the caller', 'Pending transcript item', 'Wait for the stream to resolve it'],
+    ['Issues · select a project', 'Choose a project or a saved view', 'Frame filter watcher', 'Cancel delayed search on project change', 'Issues store', 'Read the list independently of board data', 'List view', 'Show the current result or a retry action'],
+    ['Environment · recent folders', 'Session, import, extension or schedule', 'Environment store', 'Join reads on the active connection', 'Client', 'List recently used folders once', 'Caller', 'Use its own projection and error handling'],
+    ['Visual · send a message', 'Card or pane receives a frame event', 'useVisualFrame', 'Check the source window and current nonce', 'Session store', 'Send the text with the visual ID', 'Transcript', 'Display the message in the owning session'],
+    ['Browser or terminal · connect', 'Request a fresh ticket', 'Connection', 'Choose protocol and service endpoint', 'Agent socket', 'Bind callbacks and open the binary stream', 'Feature connection', 'Own replay, retries and queue limits']
   ]
   const start = 2362
   const step = 129
