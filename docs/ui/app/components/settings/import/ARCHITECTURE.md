@@ -17,9 +17,15 @@ Keep read-only scans separate from writes. Invalidating a preview prevents stale
 
 Run `pnpm exec vitest run test/settings/importFolder.test.ts` from the UI package. Check typing a different path during a write, then switching connections during a scan.
 
+## Choose what to import
+
+[Header](../../../../../../packages/ui/app/components/settings/import/Header.vue) returns to the source list. Source and Claude disable Back while streaming. Project keeps Back available during a folder scan or write.
+
+[Selection](../../../../../../packages/ui/app/components/settings/import/Selection.vue) shows Select all or Clear. Source computes eligibility within one section, including existing items only when overwrite is enabled. Claude selects visible projects with new sessions and preserves selections outside the filter. Each screen keeps its own selection and supplies the final count and eligibility to [Actions](../../../../../../packages/ui/app/components/settings/import/Actions.vue). The controls emit a start intent and never construct a request.
+
 ## Overwrite and secret choices
 
-[UiSettingsToggle](../../../../../../packages/ui/modules/ui/components/layout/settings-toggle/SettingsToggle.vue) binds the replacement choice on all three screens. Only Source and Claude offer [Include secrets](../../../../../../packages/ui/app/components/settings/import/Secrets.vue). Its description uses the warning color while enabled. Each screen describes where its values go and controls availability.
+[UiSettingsToggle](../../../../../../packages/ui/modules/ui/components/layout/settings-toggle/SettingsToggle.vue) binds the replacement choice on all three screens. Only Source and Claude offer [Include secrets](../../../../../../packages/ui/app/components/settings/import/Actions.vue). Its description uses the warning color while enabled. Each screen describes where its values go and controls availability.
 
 | Screen | When the switch appears | When the user can change it |
 | --- | --- | --- |

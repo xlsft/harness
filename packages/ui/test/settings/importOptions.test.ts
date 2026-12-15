@@ -4,7 +4,10 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import SettingsCheckSwitch from '~/components/settings/CheckSwitch.vue'
 import Claude from '~/components/settings/import/Claude.vue'
-import SettingsImportSecrets from '~/components/settings/import/Secrets.vue'
+import SettingsImportActions from '~/components/settings/import/Actions.vue'
+import SettingsImportHeader from '~/components/settings/import/Header.vue'
+import SettingsImportSelection from '~/components/settings/import/Selection.vue'
+import UiIconButton from '~~/modules/ui/components/element/icon-button/IconButton.vue'
 import Source from '~/components/settings/import/Source.vue'
 import { tt } from '~~/modules/locales/runtime'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
@@ -20,27 +23,46 @@ it.each(['Claude', 'Source'])('submits %s choices and warns only when including 
     found: true, connected: true, serverChecked: true, projects: [], claudeDir: '/example',
     items: [{ id: 'config', section: 'settings', name: 'Config', status: 'new', hasSecrets: true }]
   })
-  const run = vi.fn(() => ({ cancel: vi.fn(), done: Promise.resolve(undefined) }))
+  const pending = Promise.withResolvers<undefined>()
+  const run = vi.fn(() => ({ cancel: vi.fn(), done: pending.promise }))
   const useImportsStore = () => ({ connected: true, scan, scanClaude: scan, run, runClaude: run })
   for (const [name, value] of Object.entries({ ref, computed, watch, onMounted, tt, useImportsStore, useSessionStore: () => ({ quietly: vi.fn(), refreshList: vi.fn() }) })) vi.stubGlobal(name, value)
   const global = {
-    components: { SettingsCheckSwitch, SettingsImportSecrets, UiButton, UiSettingsToggle },
+    components: { SettingsCheckSwitch, SettingsImportActions, SettingsImportHeader, SettingsImportSelection, UiIconButton, UiButton, UiSettingsToggle },
     mocks: { tt },
-    stubs: { UiIcon: true, UiIconButton: true, UiTabs: true, SettingsImportFolder: true, SettingsImportRun: true }
+    stubs: { UiIcon: true, UTooltip: { template: '<slot />' }, UiTabs: true, SettingsImportFolder: true, SettingsImportRun: true }
   }
   const wrapper = screen === 'Claude' ? mount(Claude, { global }) : mount(Source, { global, props: { source } })
   await flushPromises()
+  const back = wrapper.get<HTMLButtonElement>('[aria-label="Back to import sources"]')
+  expect(back.element.disabled).toBe(false)
+  const bulk = wrapper.findAll('button').find(button => ['Clear', 'Select all'].includes(button.text()))!
+  const start = wrapper.findAll('button').find(button => button.text() === 'Import')!
   const secrets = wrapper.get<HTMLButtonElement>('[aria-label="Include secrets"]')
   expect(secrets.attributes('aria-checked')).toBe('false')
   expect(wrapper.find('.set-desc .text-error').exists()).toBe(false)
   if (screen === 'Claude') {
+    expect(bulk.element.disabled).toBe(true)
     expect(secrets.element.disabled).toBe(true)
     await wrapper.get('[aria-label="Settings"]').trigger('click')
+  } else {
+    expect(bulk.text()).toBe('Clear')
+    await bulk.trigger('click')
+    expect(start.element.disabled).toBe(true)
+    expect(secrets.element.disabled).toBe(true)
+    expect(bulk.text()).toBe('Select all')
+    await bulk.trigger('click')
   }
   expect(secrets.element.disabled).toBe(false)
   await secrets.trigger('click')
   expect(wrapper.get('.set-desc .text-error').text()).toContain('API keys')
   await wrapper.get('[aria-label="Overwrite existing"]').trigger('click')
-  await wrapper.findAll('button').find(button => button.text() === 'Import')!.trigger('click')
+  await start.trigger('click')
   expect(run).toHaveBeenCalledWith(expect.objectContaining({ includeSecrets: true, force: true }), expect.anything())
+  expect(back.element.disabled).toBe(true)
+  pending.resolve(undefined)
+  await flushPromises()
+  expect(back.element.disabled).toBe(false)
+  await back.trigger('click')
+  expect(wrapper.emitted('back')).toEqual([[]])
 })

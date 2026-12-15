@@ -12,8 +12,7 @@ import {
   sourceSections,
   toggleSection,
   type ImportSourceInfo,
-  type SourceItem,
-  type SourceSection
+  type SourceItem
 } from '~/lib/import/sources'
 import { useImportRun } from '~/composables/forms/useImportRun'
 
@@ -50,7 +49,10 @@ function setLevel(l: 'user' | 'folder') {
   if (l === 'user') void load()
 }
 
-const sections = computed(() => sourceSections(scan.value?.items ?? []))
+const sections = computed(() => sourceSections(scan.value?.items ?? []).map((section) => {
+  const eligible = section.items.filter(item => choosable(item, force.value))
+  return { ...section, disabled: !eligible.length, all: !!eligible.length && eligible.every(item => picked.value.has(item.id)) }
+}))
 const ids = computed(() => chosenIds(scan.value?.items ?? [], picked.value, force.value))
 const anySecrets = computed(() => (scan.value?.items ?? []).some(i => i.hasSecrets))
 const secretsChosen = computed(() => secretsMatter(scan.value?.items ?? [], picked.value))
@@ -68,13 +70,6 @@ function toggle(i: SourceItem) {
   const next = new Set(picked.value)
   if (!next.delete(i.id)) next.add(i.id)
   picked.value = next
-}
-function toggleAll(s: SourceSection) {
-  picked.value = toggleSection(s, picked.value, force.value)
-}
-function allPicked(s: SourceSection) {
-  const list = s.items.filter(i => choosable(i, force.value))
-  return list.length > 0 && list.every(i => picked.value.has(i.id))
 }
 
 const { run, start, cancel, reset } = useImportRun(
@@ -97,19 +92,11 @@ function again() {
 </script>
 
 <template>
-  <div class="mb-1 flex items-center gap-2">
-    <UiIconButton
-      icon="arrow-left"
-      :size="24"
-      :icon-size="13"
-      :label="tt('Back to import sources')"
-      :disabled="run.phase === 'running'"
-      @click="$emit('back')"
-    />
-    <h2 class="set-h">
-      {{ tt('Import from {0}', [source.name]) }}
-    </h2>
-  </div>
+  <SettingsImportHeader
+    :title="tt('Import from {0}', [source.name])"
+    :running="run.phase === 'running'"
+    @back="$emit('back')"
+  />
   <p class="set-sub">
     {{ source.description }}
   </p>
@@ -180,18 +167,13 @@ function again() {
         :aria-label="s.label"
         class="mb-4"
       >
-        <div class="mb-1 flex items-center gap-2">
-          <h3 class="m-0 flex-1 text-[13px] font-semibold text-strong">
-            {{ s.label }}
-          </h3>
-          <UiButton
-            size="xs"
-            :disabled="!s.items.some(i => choosable(i, force))"
-            @click="toggleAll(s)"
-          >
-            {{ allPicked(s) ? tt('Clear') : tt('Select all') }}
-          </UiButton>
-        </div>
+        <SettingsImportSelection
+          class="mb-1"
+          :title="s.label"
+          :all="s.all"
+          :disabled="s.disabled"
+          @toggle="picked = toggleSection(s, picked, force)"
+        />
         <div
           v-for="i in s.items"
           :key="i.id"
@@ -224,28 +206,16 @@ function again() {
         </div>
       </section>
 
-      <UiSettingsToggle
-        v-model="force"
-        :label="tt('Overwrite existing')"
-        :description="tt('Replace what is already there with the same name. Off, it stays as it is.')"
+      <SettingsImportActions
+        v-model:force="force"
+        v-model:secrets="secrets"
+        :overwrite-description="tt('Replace what is already there with the same name. Off, it stays as it is.')"
+        :secrets-description="anySecrets ? tt('Brings values that look like API keys or tokens. Off leaves them empty, to fill in later.') : undefined"
+        :secrets-disabled="!secretsChosen"
+        :summary="ids.length ? tt('{0} chosen', [ids.length]) : tt('Nothing chosen yet')"
+        :ready="!!ids.length"
+        @start="start"
       />
-      <SettingsImportSecrets
-        v-if="anySecrets"
-        v-model="secrets"
-        :description="tt('Brings values that look like API keys or tokens. Off leaves them empty, to fill in later.')"
-        :disabled="!secretsChosen"
-      />
-      <div class="set-row items-center">
-        <span class="text-[12.5px] text-muted">{{ ids.length ? tt('{0} chosen', [ids.length]) : tt('Nothing chosen yet') }}</span>
-        <UiButton
-          size="sm"
-          variant="primary"
-          :disabled="!ids.length"
-          @click="start"
-        >
-          {{ tt('Import') }}
-        </UiButton>
-      </div>
     </template>
   </template>
 </template>

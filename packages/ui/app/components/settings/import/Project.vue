@@ -25,20 +25,10 @@ function run() {
 </script>
 
 <template>
-  <button
-    type="button"
-    class="mb-3 flex items-center gap-1.5 text-[12px] text-muted hover:text-strong"
-    @click="$emit('back')"
-  >
-    <UiIcon
-      name="arrow-left"
-      :size="13"
-    />
-    {{ tt('Import') }}
-  </button>
-  <h2 class="set-h">
-    {{ tt('A folder\'s Claude Code files') }}
-  </h2>
+  <SettingsImportHeader
+    :title="tt('A folder\'s Claude Code files')"
+    @back="$emit('back')"
+  />
   <p class="set-sub">
     {{ tt('Brings CLAUDE.md into AGENTS.md, and what is under .claude into .harness, so that it is read. The originals stay as they are. Hooks and allow rules apply only once you trust the folder; local settings wait for that.') }}
   </p>

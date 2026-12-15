@@ -2,6 +2,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import SettingsImportHeader from '~/components/settings/import/Header.vue'
 import SettingsImportFolder from '~/components/settings/import/Folder.vue'
 import SettingsImportProject from '~/components/settings/import/Project.vue'
 import UiSettingsToggle from '~~/modules/ui/components/layout/settings-toggle/SettingsToggle.vue'
@@ -13,11 +14,11 @@ vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: () => true, pickFolde
 
 const imports = { scanProject: vi.fn(), runProject: vi.fn() }
 const global = {
-  components: { SettingsImportFolder, UiInput, UiSettingsToggle },
+  components: { SettingsImportHeader, SettingsImportFolder, UiInput, UiSettingsToggle },
   mocks: { tt },
   stubs: {
     UiButton: { template: '<button><slot /></button>' },
-    UiIcon: true
+    UiIconButton: true, UiIcon: true
   }
 }
 

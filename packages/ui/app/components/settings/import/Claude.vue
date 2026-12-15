@@ -32,7 +32,7 @@ const store = useSessionStore()
 const scan = ref<ClaudeImportScan | null>(null)
 const scanning = ref(true)
 const error = ref('')
-const selection = ref(EMPTY_SELECTION)
+const selection = ref({ ...EMPTY_SELECTION })
 const query = ref('')
 
 async function load() {
@@ -63,16 +63,14 @@ const totalLine = computed(() => {
 })
 
 function toggleSection(key: ClaudeSection) {
-  selection.value = { ...selection.value, sections: toggled(selection.value.sections, key) }
+  selection.value.sections = toggled(selection.value.sections, key)
 }
 function toggleProject(p: ClaudeImportProject) {
-  selection.value = { ...selection.value, projects: toggled(selection.value.projects, p.path) }
+  selection.value.projects = toggled(selection.value.projects, p.path)
 }
 function selectAll() {
-  selection.value = { ...selection.value, projects: toggleAll(visible.value, selection.value.projects) }
+  selection.value.projects = toggleAll(visible.value, selection.value.projects)
 }
-const force = computed({ get: () => selection.value.force, set: v => (selection.value = { ...selection.value, force: v }) })
-const secrets = computed({ get: () => selection.value.includeSecrets, set: v => (selection.value = { ...selection.value, includeSecrets: v }) })
 
 const { run, start, cancel, reset } = useImportRun(
   () => importsStore.connected && ready.value,
@@ -83,7 +81,7 @@ const { run, start, cancel, reset } = useImportRun(
 // Back to the choices, with what has come since marked.
 function again() {
   reset()
-  selection.value = EMPTY_SELECTION
+  selection.value = { ...EMPTY_SELECTION }
   void load()
 }
 
@@ -101,19 +99,11 @@ function itemsLine(r: { fresh: number, exists: number, items: unknown[] }) {
 </script>
 
 <template>
-  <div class="mb-1 flex items-center gap-2">
-    <UiIconButton
-      icon="arrow-left"
-      :size="24"
-      :icon-size="13"
-      :label="tt('Back to import sources')"
-      :disabled="run.phase === 'running'"
-      @click="$emit('back')"
-    />
-    <h2 class="set-h">
-      {{ tt('Import from Claude Code') }}
-    </h2>
-  </div>
+  <SettingsImportHeader
+    :title="tt('Import from Claude Code')"
+    :running="run.phase === 'running'"
+    @back="$emit('back')"
+  />
 
   <p
     v-if="scanning"
@@ -185,18 +175,13 @@ function itemsLine(r: { fresh: number, exists: number, items: unknown[] }) {
       <span class="text-right text-[11.5px] text-muted">{{ tt('{0}: not imported', [manual.map(i => i.name).join(', ')]) }}</span>
     </div>
 
-    <div class="mt-4 mb-2 flex items-center gap-2">
-      <h3 class="m-0 flex-1 text-[13px] font-semibold text-strong">
-        {{ tt('Sessions') }}
-      </h3>
-      <UiButton
-        size="xs"
-        :disabled="!visible.length"
-        @click="selectAll"
-      >
-        {{ allState === 'all' ? tt('Clear') : tt('Select all') }}
-      </UiButton>
-    </div>
+    <SettingsImportSelection
+      class="mt-4 mb-2"
+      :title="tt('Sessions')"
+      :all="allState === 'all'"
+      :disabled="!visible.length"
+      @toggle="selectAll"
+    />
     <template v-if="scan.projects.length">
       <input
         v-model="query"
@@ -244,27 +229,16 @@ function itemsLine(r: { fresh: number, exists: number, items: unknown[] }) {
       {{ tt('No sessions found.') }}
     </p>
 
-    <UiSettingsToggle
-      v-model="force"
+    <SettingsImportActions
+      v-model:force="selection.force"
+      v-model:secrets="selection.includeSecrets"
       class="mt-4"
-      :label="tt('Overwrite existing')"
-      :description="tt('Replace config already on your server. Sessions are never duplicated either way.')"
+      :overwrite-description="tt('Replace config already on your server. Sessions are never duplicated either way.')"
+      :secrets-description="tt('Uploads env values in settings that look like API keys or tokens to your server, and stores MCP server secrets on this device. Off keeps them out.')"
+      :secrets-disabled="!secretsMatter"
+      :summary="totalLine"
+      :ready="ready"
+      @start="start"
     />
-    <SettingsImportSecrets
-      v-model="secrets"
-      :description="tt('Uploads env values in settings that look like API keys or tokens to your server, and stores MCP server secrets on this device. Off keeps them out.')"
-      :disabled="!secretsMatter"
-    />
-    <div class="set-row items-center">
-      <span class="text-[12.5px] text-muted">{{ totalLine }}</span>
-      <UiButton
-        size="sm"
-        variant="primary"
-        :disabled="!ready"
-        @click="start"
-      >
-        {{ tt('Import') }}
-      </UiButton>
-    </div>
   </template>
 </template>
