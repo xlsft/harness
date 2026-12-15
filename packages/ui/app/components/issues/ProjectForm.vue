@@ -46,19 +46,6 @@ const folder = ref<string>('')
 const linkedFolder = ref<string>('')
 const canManage = computed(() => !props.project || props.project.level === ProjectLevel.MANAGE)
 
-async function load() {
-  try {
-    state.value.isAdmin = await issues.isAdmin()
-    await loadConnections()
-    if (props.project) {
-      linkedFolder.value = (await issues.listFolderLinks()).find(l => l.projectId === props.project!.id)?.folder ?? ''
-      folder.value = linkedFolder.value
-    }
-  } catch (e) {
-    state.value.error = errorText(e)
-  }
-}
-
 const refOf = (id: string) => {
   const c = connections.value.find(x => x.id === id)
   return c ? { scope: c.scope, id: c.id } : undefined
@@ -115,7 +102,20 @@ async function remove() {
 }
 
 const keyOptions = computed(() => providerProjects.value.map(p => ({ value: p.key, label: `${p.key} · ${p.metadata?.name}` })))
-await load()
+
+try {
+  if (props.project) {
+    const { id } = props.project
+    const links = await issues.listFolderLinks()
+    linkedFolder.value = links.find(link => link.projectId === id)?.folder ?? ''
+    folder.value = linkedFolder.value
+  } else {
+    state.value.isAdmin = await issues.isAdmin()
+    await loadConnections()
+  }
+} catch (cause) {
+  state.value.error = errorText(cause)
+}
 </script>
 
 <template>

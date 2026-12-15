@@ -26,6 +26,8 @@ The [tracker store](../../../../../packages/ui/app/stores/trackers.store.ts) sha
 
 ## Folder bindings
 
+Only new projects need the tracker list and administrator check for the Global option. Editing an existing project reads folder links directly, even when the tracker service is unavailable. The project's own access level controls editing and sharing. The [project tests](../../../../../packages/ui/test/issues.project.test.ts) check both paths with an unavailable tracker service.
+
 [ProjectForm](../../../../../packages/ui/app/components/issues/ProjectForm.vue) edits the project's direct binding. [useFolderProjects](../../../../../packages/ui/app/composables/issues/useFolderProjects.ts) loads the sidebar's own list and links together. It clears both on a connection change and ignores superseded reads. [resolveFolderLink](../../../../../packages/ui/app/lib/issues/folder.ts) matches a whole path or the longest matching parent. Both the menu and badge use that choice.
 
 Run `pnpm exec vitest run test/issues.store.test.ts test/issues.detail.test.ts test/folderProjects.test.ts` from the UI package. Include switching cards mid-save and switching servers mid-read.
