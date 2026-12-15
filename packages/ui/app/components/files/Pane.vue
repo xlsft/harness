@@ -1,27 +1,20 @@
 <script setup lang="ts">
 import type { PaneName } from '~/composables/usePanes'
-import { useFilesStore } from '~/stores/files.store'
+import { useFileWorkspace } from '~/composables/useFileWorkspace'
 import { useEnvironmentStore } from '~/stores/environment.store'
 import { useConnectionStore } from '~/stores/connection.store'
-// Files pane: the session's working directories (cwd and additional directories) on the client's machine, through
-// the transport's FilesApi (lib/files). The tree on the right expands folders lazily, marks git changes and
-// hides ignored entries unless asked; the left side shows open files as tabs (a single click opens an italic
-// preview tab, a double click keeps it). The filter searches file names (fuzzy, the loaded tree plus SuggestFiles).
-// The tree, git status and the open file refresh after the agent's file edits, when a turn ends and every few
-// seconds while the pane is visible; Show and "Open file" from other panes open files here, at their lines.
 import { Virtualizer } from 'virtua/vue'
 import { usePanes } from '~/composables/usePanes'
-import type { SessionState, ToolItem } from '~/lib/session/types'
-import type { FileContent, FileEntry, FileRoot, GitStatus } from '~/lib/files/types'
+import type { SessionState } from '~/lib/session/types'
+import type { GitStatus } from '~/lib/files/types'
 import {
-  absolutePath, ancestorsToExpand, baseName, buildRows, dirName, filterPaths, isWithin, relativePath, showTargetFile,
-  statusOf, writtenPaths, type TreeRow
+  absolutePath, baseName, dirName, relativePath, showTargetFile,
+  statusOf, type TreeRow
 } from '~/lib/files/tree'
 import { isDesktop, openWithDefaultApp, pickFolder, revealInFolder } from '~~/modules/platform/desktop'
 
 const props = defineProps<{ pane?: PaneName, session: SessionState, menu?: string }>()
 
-const workspace = useFilesStore()
 const environment = useEnvironmentStore()
 const connection = useConnectionStore()
 const toast = useToast()
@@ -31,59 +24,14 @@ const { openTerminal } = useTerminalRequests()
 const desktop = isDesktop()
 const attach = useState<string[]>('composer-attach', () => [])
 
-const sid = computed(() => props.session.meta.id)
-const remote = computed(() => !!props.session.meta.remote)
+const {
+  sid, remote, settings, vs, roots, rootsError, rows, status, reading, readErrors, selectedContent,
+  query, searching, hits, loadRoots, refresh, expand, toggle, reveal, openFile, selectTab, closeTab
+} = useFileWorkspace(() => props.session)
 
 function message(e: unknown) {
   return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
 }
-
-// --- Settings (this browser) ---
-const SETTINGS_KEY = 'harness-files-settings'
-interface Settings { tree: boolean, wrap: boolean, showIgnored: boolean, tabSize: number }
-function loadSettings(): Settings {
-  const d: Settings = { tree: true, wrap: false, showIgnored: false, tabSize: 4 }
-  if (!import.meta.client) return d
-  try {
-    return { ...d, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') }
-  } catch {
-    return d
-  }
-}
-const settings = useState<Settings>('files-settings', loadSettings)
-watch(settings, (s) => {
-  try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s))
-  } catch {
-    // Storage unavailable: settings last for this page only.
-  }
-}, { deep: true })
-
-// --- Per-session view state (kept while the app runs, so the pane reopens where it was) ---
-interface Tab { path: string, pinned: boolean }
-interface ViewState {
-  tabs: Tab[]
-  selected: string
-  expanded: string[]
-  // Markdown and SVG files shown as source.
-  source: Record<string, boolean>
-}
-const views = useState<Record<string, ViewState>>('files-views', () => ({}))
-watch(sid, (id) => {
-  if (!views.value[id]) views.value[id] = { tabs: [], selected: '', expanded: [], source: {} }
-}, { immediate: true })
-const vs = computed<ViewState>(() => views.value[sid.value]!)
-
-// --- Loaded data (this pane instance) ---
-const roots = ref<FileRoot[]>([])
-const rootsError = ref('')
-const listings = ref<Record<string, FileEntry[]>>({})
-const status = ref<Record<string, GitStatus>>({})
-const contents = ref<Record<string, FileContent>>({})
-const readErrors = ref<Record<string, string>>({})
-const reading = ref<Record<string, boolean>>({})
-
-const rows = computed(() => buildRows({ roots: roots.value, listings: listings.value, expanded: new Set(vs.value.expanded), status: status.value }))
 
 // The session's folder is gone (moved or deleted): the session can move to another one, as from the details.
 const folderGone = computed(() => !!roots.value.find(r => r.path === props.session.meta.cwd)?.missing)
@@ -104,186 +52,17 @@ async function folderChosen(path: string | null) {
   }
 }
 
-async function loadRoots() {
-  if (!connection.version || remote.value) return
-  rootsError.value = ''
-  try {
-    roots.value = await workspace.roots(sid.value)
-    if (!vs.value.expanded.length && roots.value[0]) vs.value.expanded = [roots.value[0].path]
-    await Promise.all([...vs.value.expanded.map(d => loadDir(d)), loadStatus()])
-  } catch (e) {
-    rootsError.value = message(e)
-  }
-}
-
-async function loadDir(dir: string) {
-  if (!connection.version) return
-  try {
-    const l = await workspace.list(sid.value, dir, { showIgnored: settings.value.showIgnored })
-    listings.value = { ...listings.value, [dir]: l.entries }
-  } catch (e) {
-    // Gone (deleted, or moved out of reach): fold it away.
-    vs.value.expanded = vs.value.expanded.filter(d => !isWithin(d, dir))
-    const { [dir]: _gone, ...rest } = listings.value
-    listings.value = rest
-    if (roots.value.some(r => r.path === dir)) rootsError.value = message(e)
-  }
-}
-
-async function loadStatus() {
-  if (!connection.version) return
-  // One call per repository: roots in the same repository share it.
-  const seen = new Set<string>()
-  const merged: Record<string, GitStatus> = {}
-  for (const r of roots.value) {
-    const key = r.gitRoot || r.path
-    if (!r.gitRoot || seen.has(key)) continue
-    seen.add(key)
-    try {
-      Object.assign(merged, (await workspace.gitStatus(sid.value, r.path)).files)
-    } catch {
-      // No status for this repository: the tree shows none.
-    }
-  }
-  status.value = merged
-}
-
-async function read(path: string, force = false) {
-  if (!connection.version || !path) return
-  const known = contents.value[path]
-  reading.value = { ...reading.value, [path]: true }
-  try {
-    const c = await workspace.read(sid.value, path, { ifNoneMatch: force ? undefined : known?.etag })
-    if (!c.notModified) contents.value = { ...contents.value, [path]: c }
-    const { [path]: _e, ...rest } = readErrors.value
-    readErrors.value = rest
-  } catch (e) {
-    readErrors.value = { ...readErrors.value, [path]: message(e) }
-  } finally {
-    reading.value = { ...reading.value, [path]: false }
-  }
-}
-
-// Everything visible again: roots, expanded listings, git status, the open file (only when it changed).
-let refreshing: Promise<void> | null = null
-function refresh() {
-  if (refreshing || remote.value) return refreshing
-  refreshing = (async () => {
-    try {
-      if (!roots.value.length) await loadRoots()
-      else await Promise.all([...vs.value.expanded.map(d => loadDir(d)), loadStatus(), read(vs.value.selected)])
-    } finally {
-      refreshing = null
-    }
-  })()
-  return refreshing
-}
-
-function reset() {
-  roots.value = []
-  listings.value = {}
-  status.value = {}
-  contents.value = {}
-  readErrors.value = {}
-  void loadRoots().then(() => read(vs.value.selected))
-}
-
-onMounted(reset)
-watch(sid, reset)
-watch(() => connection.version, (t, old) => t && t !== old && reset())
-watch(() => settings.value.showIgnored, () => {
-  listings.value = {}
-  void Promise.all(vs.value.expanded.map(d => loadDir(d)))
-})
-
-// --- Live updates ---
-// The agent's file edits: once each finishes, refresh (debounced, so a burst of edits refreshes once).
-const finishedWrites = computed(() => props.session.items
-  .filter((i): i is ToolItem => i.kind === 'tool' && i.status !== 'running' && writtenPaths(i).length > 0)
-  .map(i => i.id)
-  .join(','))
-let writeTimer: ReturnType<typeof setTimeout> | undefined
-watch(finishedWrites, (now, before) => {
-  if (now === before) return
-  clearTimeout(writeTimer)
-  writeTimer = setTimeout(() => void refresh(), 300)
-})
-// A turn ending catches what shell commands changed.
-watch(() => props.session.meta.status, (s, before) => {
-  if (before === 'working' && s !== 'working') void refresh()
-})
-// A light poll while the page is visible.
-const POLL_MS = 8000
-let poll: ReturnType<typeof setInterval> | undefined
-onMounted(() => {
-  poll = setInterval(() => {
-    if (document.visibilityState === 'visible') void refresh()
-  }, POLL_MS)
-})
-onBeforeUnmount(() => {
-  clearInterval(poll)
-  clearTimeout(writeTimer)
-})
-
 // --- Tree ---
 const treeRef = ref<{ reveal: (path: string) => void } | null>(null)
 
-function expand(path: string) {
-  if (!vs.value.expanded.includes(path)) vs.value.expanded = [...vs.value.expanded, path]
-  if (!listings.value[path]) void loadDir(path)
-}
-
-function toggle(r: TreeRow) {
-  if (vs.value.expanded.includes(r.path)) vs.value.expanded = vs.value.expanded.filter(d => d !== r.path)
-  else expand(r.path)
-}
-
 async function revealInTree(path: string) {
-  const dirs = ancestorsToExpand(path, roots.value)
-  if (!dirs.length) return
-  vs.value.expanded = [...new Set([...vs.value.expanded, ...dirs])]
-  await Promise.all(dirs.filter(d => !listings.value[d]).map(d => loadDir(d)))
-  treeRef.value?.reveal(path)
+  if (await reveal(path)) treeRef.value?.reveal(path)
 }
 
 // --- Tabs ---
 // Lines Show asked for, per file, and a counter to scroll to them again.
 const shownLines = ref<Record<string, { start: number, end: number }>>({})
 const scrollRequest = ref(0)
-
-function openFile(path: string, pin = false) {
-  const tabs = vs.value.tabs
-  const at = tabs.findIndex(t => t.path === path)
-  if (at >= 0) {
-    if (pin) tabs[at]!.pinned = true
-  } else {
-    // A preview tab (not pinned) is replaced by the next one.
-    const preview = tabs.findIndex(t => !t.pinned)
-    if (preview >= 0 && !pin) tabs.splice(preview, 1, { path, pinned: false })
-    else tabs.push({ path, pinned: pin })
-  }
-  vs.value.selected = path
-  void read(path)
-}
-
-function selectTab(path: string) {
-  vs.value.selected = path
-  void read(path)
-}
-
-function closeTab(path: string) {
-  const tabs = vs.value.tabs
-  const i = tabs.findIndex(t => t.path === path)
-  if (i < 0) return
-  tabs.splice(i, 1)
-  if (vs.value.selected === path) {
-    const next = tabs[Math.min(i, tabs.length - 1)]
-    vs.value.selected = next?.path ?? ''
-    if (next) void read(next.path)
-  }
-  const { [path]: _c, ...rest } = contents.value
-  contents.value = rest
-}
 
 function onTreeOpen(r: TreeRow, pin: boolean) {
   if (r.deleted) {
@@ -293,7 +72,6 @@ function onTreeOpen(r: TreeRow, pin: boolean) {
   openFile(r.path, pin)
 }
 
-const selectedContent = computed(() => contents.value[vs.value.selected] ?? null)
 const source = computed({
   get: () => !!vs.value.source[vs.value.selected],
   set: (v: boolean) => {
@@ -342,51 +120,16 @@ watch(filesOpen, (p) => {
 // The roots arrive after a request that came in first: reveal it then.
 watch(roots, () => vs.value.selected && void revealInTree(vs.value.selected))
 
-// --- Filter ---
-const query = ref('')
-const searchHits = ref<string[]>([])
-const searching = ref(false)
-let searchTimer: ReturnType<typeof setTimeout> | undefined
-let searchSeq = 0
-watch(query, (q) => {
-  clearTimeout(searchTimer)
-  const seq = ++searchSeq
-  searching.value = false
-  if (!q.trim()) {
-    searchHits.value = []
-    return
-  }
-  searchTimer = setTimeout(async () => {
-    if (!connection.version || remote.value) return
-    searching.value = true
-    try {
-      const paths = await workspace.search(sid.value, q.trim(), 100)
-      if (seq === searchSeq) searchHits.value = paths.map(p => (p.endsWith('/') ? `${absolutePath(p, cwd())}/` : absolutePath(p, cwd())))
-    } catch {
-      if (seq === searchSeq) searchHits.value = []
-    } finally {
-      if (seq === searchSeq) searching.value = false
-    }
-  }, 150)
-})
-const hits = computed(() => {
-  const q = query.value.trim()
-  if (!q) return []
-  const loaded = Object.values(listings.value).flat().filter(e => !e.deleted).map(e => ({ path: e.path, dir: e.kind === 'dir' }))
-  return filterPaths(q, [...loaded, ...searchHits.value.map(p => ({ path: p }))], roots.value, 200)
-})
-
-function openHit(h: { path: string, dir: boolean }) {
+async function openHit(hit: { path: string, dir: boolean }) {
   query.value = ''
-  if (h.dir) {
-    void revealInTree(h.path).then(() => {
-      expand(h.path)
-      treeRef.value?.reveal(h.path)
-    })
+  if (hit.dir) {
+    await revealInTree(hit.path)
+    expand(hit.path)
+    treeRef.value?.reveal(hit.path)
     return
   }
-  openFile(h.path, true)
-  void revealInTree(h.path)
+  openFile(hit.path, true)
+  await revealInTree(hit.path)
 }
 
 // --- Actions ---
