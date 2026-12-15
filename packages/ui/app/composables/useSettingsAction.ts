@@ -7,14 +7,16 @@ import { errorText } from '~/lib/error'
  */
 export function useSettingsAction() {
   const error = ref<string>('')
+  let revision = 0
 
   async function run(action: () => Promise<unknown>): Promise<boolean> {
+    const current = ++revision
     try {
       await action()
-      error.value = ''
+      if (current === revision) error.value = ''
       return true
     } catch (cause) {
-      error.value = errorText(cause)
+      if (current === revision) error.value = errorText(cause)
       return false
     }
   }
