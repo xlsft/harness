@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { errorText } from '~/lib/error'
-import type { PresetView, ProviderDraft, ProviderGroupName, ProviderView } from '~/lib/providers/types'
+import { requiresGlobalScope, type PresetView, type ProviderDraft, type ProviderGroupName, type ProviderView } from '~/lib/providers/types'
 
 const props = defineProps<{
   group: ProviderGroupName
@@ -48,7 +48,7 @@ const groups = computed(() => {
   const presets = props.presets.map((preset) => {
     const providers = byPreset.get(preset.id)!
     // Local search endpoints can have personal connections. Local model servers and classifiers cannot.
-    const globalOnly = props.group === 'classifier' || (props.group === 'llm' && preset.local)
+    const globalOnly = requiresGlobalScope(preset)
     const adminOnly = globalOnly && !props.canManageGlobal
     const scopes = props.canManageGlobal && !globalOnly ? 2 : 1
     const canConnect = !adminOnly && providers.filter(provider => provider.editable).length < scopes

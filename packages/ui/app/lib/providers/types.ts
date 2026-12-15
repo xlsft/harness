@@ -140,6 +140,14 @@ export interface PresetView {
   cloud?: string
 }
 
+/**
+ * @param preset Preset offered by the server, absent for custom search.
+ * @returns Whether adding the preset requires global provider management.
+ */
+export function requiresGlobalScope(preset?: PresetView): boolean {
+  return preset?.group === 'classifier' || (preset?.group === 'llm' && preset.local)
+}
+
 export interface PresetOptionView {
   name: string
   label: string

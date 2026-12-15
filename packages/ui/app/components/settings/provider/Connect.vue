@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PresetFieldView, PresetView, ProviderDraft } from '~/lib/providers/types'
+import { requiresGlobalScope, type PresetFieldView, type PresetView, type ProviderDraft } from '~/lib/providers/types'
 
 // Search can connect a custom SearXNG instance without a preset. Custom model protocols use their own editor.
 const props = defineProps<{ preset?: PresetView, canManageGlobal: boolean, busy: boolean }>()
@@ -22,7 +22,7 @@ const applies = (s: { modes?: string[] }) => !s.modes?.length || s.modes.include
 const fields = computed(() => search.value ? specs.value : specs.value.filter(applies))
 const options = computed(() => cloud.value ? (props.preset?.options ?? []).filter(applies) : [])
 // Local model servers are global. A local search preset still allows a personal connection.
-const forcedGlobal = computed<boolean>(() => props.preset?.group === 'classifier' || (!search.value && !!props.preset?.local))
+const forcedGlobal = computed<boolean>(() => requiresGlobalScope(props.preset))
 const shared = ref(forcedGlobal.value)
 const ready = computed(() => fields.value.every(f => !f.required || values.value[f.name]?.trim())
   && options.value.every(o => !o.required || optionValues.value[o.name]?.trim()))

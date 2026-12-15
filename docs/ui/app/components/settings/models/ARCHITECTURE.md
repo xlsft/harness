@@ -25,3 +25,5 @@ Run `pnpm exec vitest run test/settings/providerBalance.test.ts test/settings/pr
 ## List and add providers
 
 [Group](../../../../../../packages/ui/app/components/settings/provider/Group.vue) indexes connections by preset in one pass. Providers without a current preset appear in Custom. The panel counts editable connections before offering another scope. It owns the active draft, create lock, refresh and newly created ID. [Models](../../../../../../packages/ui/app/components/settings/models/Providers.vue) supplies the custom protocol editor and classifier row. [Search](../../../../../../packages/ui/app/components/settings/search/Frame.vue) supplies the built-in status row. Both use [Connect](../../../../../../packages/ui/app/components/settings/provider/Connect.vue) for presets. Run `pnpm exec vitest run test/settingsProvider.test.ts` for orphan ordering, scope restrictions, failure recovery and fresh cards.
+
+[requiresGlobalScope](../../../../../../packages/ui/app/lib/providers/types.ts) is the shared rule for the add button and the submitted draft. A classifier or local model preset requires global management. A local search preset may be personal.
