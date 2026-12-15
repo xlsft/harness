@@ -50,6 +50,9 @@ jobs:
       - name: Typecheck
         run: pnpm run typecheck
 
+      - name: Check UI dependencies
+        run: node --test scripts/architecture/check.test.mjs
+
       - name: Test
         run: pnpm run test
 

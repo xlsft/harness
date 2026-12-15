@@ -18,16 +18,15 @@ test('includes route discovery, nested templates, auto-imports and type-only dep
   assert.deepEqual(pane.get('modules/ui/types.ts'), new Set(['type']))
 })
 
-test('keeps runtime dependencies acyclic, including lazy views and auto-imports', () => {
+test('keeps UI dependencies acyclic across type imports, auto-imports and lazy views', () => {
   const visited = new Set()
   const path = new Set()
   function visit(file) {
-    if (path.has(file)) assert.fail('Runtime dependency cycle: ' + [...path, file].slice([...path].indexOf(file)).join(' → '))
+    if (path.has(file)) assert.fail('UI dependency cycle: ' + [...path, file].slice([...path].indexOf(file)).join(' → '))
     if (visited.has(file)) return
     path.add(file)
-    for (const [target, kinds] of graph.get(file)) {
-      if (!graph.has(target) || (kinds.size === 1 && kinds.has('type'))) continue
-      visit(target)
+    for (const target of graph.get(file).keys()) {
+      if (graph.has(target)) visit(target)
     }
     path.delete(file)
     visited.add(file)
