@@ -5,7 +5,9 @@
 import type { AdminUsageReport, UsageBucketPoint, UsageReport, UsageTotals } from '~/lib/usage/types'
 import { downloadCsv } from '~/lib/enterprise/types'
 
-const store = useSessionStore()
+const enterpriseStore = useEnterpriseStore()
+const accountStore = useAccountStore()
+const usageStore = useUsageStore()
 const access = useAccess()
 
 const RANGES = [
@@ -33,12 +35,12 @@ const exporting = ref(false)
 
 /** The records behind this view. Someone else's records on their personal providers come without model or cost. */
 async function exportCsv() {
-  if (!store.transport) return
+  if (!enterpriseStore.connected) return
   exporting.value = true
   try {
     const from = new Date(Date.now() - Number(range.value) * 86400_000).toISOString()
     const userId = scope.value === 'all' ? undefined : scope.value === 'me' ? await myId() : scope.value
-    const r = await store.transport.enterprise().exportUsage({ from, userId })
+    const r = await enterpriseStore.exportUsage({ from, userId })
     downloadCsv('harness-usage.csv', r.csv)
     error.value = r.truncated ? `Exported the newest ${r.rows} records: the export is limited. Pick a shorter range for the rest.` : ''
   } catch (e) {
@@ -50,7 +52,7 @@ async function exportCsv() {
 
 async function myId() {
   try {
-    return (await store.transport!.account().me()).id
+    return (await accountStore.me()).id
   } catch {
     // The server narrows it to the caller for anyone who may not see more.
     return undefined
@@ -58,16 +60,16 @@ async function myId() {
 }
 
 async function load() {
-  if (!store.transport) return
+  if (!enterpriseStore.connected) return
   loading.value = true
   const days = Number(range.value)
   const input = { from: new Date(Date.now() - days * 86400_000).toISOString() }
   try {
     if (scope.value === 'me') {
-      report.value = await store.transport.usage().getMyUsage(input)
+      report.value = await usageStore.getMyUsage(input)
       users.value = []
     } else {
-      const r = await store.transport.usage().getUsage(input, scope.value === 'all' ? undefined : scope.value)
+      const r = await usageStore.getUsage(input, scope.value === 'all' ? undefined : scope.value)
       report.value = r.report
       users.value = r.users
       if (scope.value === 'all') knownUsers.value = r.users
@@ -89,9 +91,9 @@ onMounted(async () => {
   }
   await load()
   // Users to pick from: everyone with usage in the last 90 days.
-  if (isAdmin.value && store.transport) {
+  if (isAdmin.value && enterpriseStore.connected) {
     try {
-      knownUsers.value = (await store.transport.usage().getUsage({ from: new Date(Date.now() - 90 * 86400_000).toISOString() })).users
+      knownUsers.value = (await usageStore.getUsage({ from: new Date(Date.now() - 90 * 86400_000).toISOString() })).users
     } catch { /* the picker keeps Me / Everyone */ }
   }
 })
