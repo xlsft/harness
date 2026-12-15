@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { computed, h, markRaw, ref, Suspense, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import Frame from '~/components/issues/Frame.vue'
-import { ProjectScope } from '~/lib/issues/types'
+import { BoardScope, ProjectScope } from '~/lib/issues/types'
 import { useSessionStore } from '~/stores/session.store'
 import { tt } from '~~/modules/locales/runtime'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
@@ -104,4 +104,37 @@ it('discards a late failure after a new filter has loaded', async () => {
   delayed.reject(new Error('Old search failed'))
   await flushPromises()
   expect(wrapper.find('[role=alert]').exists()).toBe(false)
+})
+
+it('never starts board reads from a previous workspace after reconnect', async () => {
+  await setup()
+  const session = useSessionStore()
+  const pending = markRaw(new MockTransport())
+  const api = pending.issues()
+  const delayed = Promise.withResolvers<Awaited<ReturnType<typeof api.listProjects>>>()
+  const request = vi.spyOn(api, 'listProjects').mockReturnValueOnce(delayed.promise)
+  session.transport = pending
+  await flushPromises()
+  expect(request).toHaveBeenCalledOnce()
+  const active = markRaw(new MockTransport())
+  const boards = vi.spyOn(active.issues(), 'listBoards')
+  session.transport = active
+  await flushPromises()
+  expect(boards).toHaveBeenCalledOnce()
+  delayed.resolve([])
+  await flushPromises()
+  expect(boards).toHaveBeenCalledOnce()
+})
+
+it('does not continue loading a project after its workspace has unmounted', async () => {
+  const { wrapper, api, project } = await setup()
+  const delayed = Promise.withResolvers<Awaited<ReturnType<typeof api.listBoards>>>()
+  const rows = [await api.createBoard({ projectId: project.id, scope: BoardScope.PERSONAL, name: 'New board' })]
+  vi.spyOn(api, 'listBoards').mockReturnValueOnce(delayed.promise)
+  const board = vi.spyOn(api, 'getBoard')
+  await wrapper.get('[aria-label="Project"]').trigger('click')
+  wrapper.unmount()
+  delayed.resolve(rows)
+  await flushPromises()
+  expect(board).not.toHaveBeenCalled()
 })

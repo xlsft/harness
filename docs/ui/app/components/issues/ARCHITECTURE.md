@@ -4,13 +4,15 @@
 
 ![Issues store coordinates Board reads, createCardSelection, Folder queries. A connection change clears workspace data even when the next server uses the same IDs.](architecture.svg)
 
-[The store](../../../../../packages/ui/app/stores/issues.store.ts) owns board navigation, filters and lists. [Card selection](../../../../../packages/ui/app/lib/issues/selection.ts) owns the detail snapshot and its related reads. Opening a card can load data from both a server and the current device. Keep the same selection identity through those reads.
+[The store](../../../../../packages/ui/app/stores/issues.store.ts) owns workspace reads and their results. [Card selection](../../../../../packages/ui/app/lib/issues/selection.ts) owns the detail snapshot and its related reads. Opening a card can load data from both a server and the current device. Keep the same selection identity through those reads.
 
 [Detail](../../../../../packages/ui/app/components/issues/Detail.vue) submits an edit and refreshes the selected card. Before asking the store to reload, verify the view is still mounted, the workspace connection is current and the card still matches. Reloading an earlier ID selects it again.
 
 ## Project and filter changes
 
-[Frame](../../../../../packages/ui/app/components/issues/Frame.vue) selects the board independently from the list. Its list watcher clears obsolete results through the store, then loads the new project with all saved filters applied. The board response never starts a second list request. Switching to list mode or editing a filter waits 200 ms. The watcher cancels its timer on another change or when the frame closes.
+[useIssueWorkspace](../../../../../packages/ui/app/composables/issues/useIssueWorkspace.ts) owns the selected project and board. It loads projects and saved views together, retains a valid selection, then requests boards and the selected board's cards. It checks the connection and navigation revision before starting each dependent read. Disposing the frame retires the sequence. This protects the new workspace even when it reuses IDs from the old connection.
+
+[Frame](../../../../../packages/ui/app/components/issues/Frame.vue) owns the list controls. Its list watcher clears obsolete results through the store, then loads the new project with all saved filters applied. The board response never starts a second list request. Switching to list mode or editing a filter waits 200 ms. The watcher cancels its timer on another change or when the frame closes.
 
 Card mutations still refresh the board and active list together. Completing a board read leaves a list failure visible so Retry can load the same project again. The [frame tests](../../../../../packages/ui/test/issues.frame.test.ts) check fast and slow board responses, saved views, rapid search edits and retry.
 

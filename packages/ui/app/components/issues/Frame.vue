@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useIssueWorkspace } from '~/composables/issues/useIssueWorkspace'
 import { useIssuesStore } from '~/stores/issues.store'
 import { storeToRefs } from 'pinia'
 import { openExternal } from '~~/modules/platform/desktop'
@@ -24,7 +25,6 @@ const state = ref<{
   error?: string
   openId?: string
   editing?: 'board' | 'newProject' | 'project'
-  loaded?: boolean
   over?: string
   dragging?: Card
   mode: 'board' | 'list'
@@ -33,15 +33,13 @@ const state = ref<{
 }>({ mode: 'board', mine: false, newBoardShared: false })
 const route = useRoute()
 const { projects, boards, board, cards, list, views } = storeToRefs(issues)
-const projectId = ref<string>('')
-const boardId = ref<string>('')
+const { projectId, boardId, project, loaded, loadProjects, loadBoards } = useIssueWorkspace(act)
 
 const query = ref<string>('')
 const priority = ref<string>('')
 const label = ref<string>('')
 const sort = ref<string>('updated')
 
-const project = computed(() => projects.value.find(p => p.id === projectId.value))
 const columns = computed(() => cardsByStage(board.value?.stages ?? [], cards.value))
 
 async function act(fn: () => Promise<unknown>) {
@@ -52,25 +50,6 @@ async function act(fn: () => Promise<unknown>) {
   } catch (e) {
     state.value.error = errorText(e)
   }
-}
-
-async function loadProjects() {
-  if (!issues.connection) return
-  state.value.loaded = undefined
-  await act(async () => {
-    await Promise.all([issues.loadProjects(), issues.loadViews()])
-    if (!projects.value.some(p => p.id === projectId.value)) projectId.value = projects.value[0]?.id ?? ''
-    await loadBoards()
-    state.value.loaded = true
-  })
-}
-
-async function loadBoards(selected = boardId.value) {
-  const id = projectId.value
-  await issues.loadBoards(id)
-  if (id !== projectId.value) return
-  boardId.value = boards.value.some(b => b.id === selected) ? selected : boards.value[0]?.id ?? ''
-  await issues.loadBoard(boardId.value)
 }
 
 async function refreshCards() {
@@ -91,15 +70,11 @@ function loadList() {
 }
 
 watch(() => issues.connection, () => {
-  projectId.value = ''
-  boardId.value = ''
   state.value.openId = undefined
   state.value.editing = undefined
-  state.value.loaded = undefined
-  if (issues.connection) void loadProjects()
 })
 const ISSUE_FILTER_DELAY_MS = 200
-watch([filter, () => state.value.mode, () => state.value.loaded], ([next, mode, loaded], [previous, , wasLoaded], cleanup) => {
+watch([filter, () => state.value.mode, loaded], ([next, mode, loaded], [previous, , wasLoaded], cleanup) => {
   void issues.loadList()
   if (!issues.connection || !loaded || mode !== 'list') return
   // Project switches and retries refresh immediately. Delay only edits and entering list mode.
@@ -437,7 +412,7 @@ await loadProjects()
       class="flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2"
     >
       <UiEmpty
-        v-if="state.loaded && !board"
+        v-if="loaded && !board"
         :title="tt('This project has no board you can see yet. Add one above.')"
       />
       <div
