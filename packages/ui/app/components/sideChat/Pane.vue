@@ -147,6 +147,11 @@ watch(() => chat.value?.messages.map(m => m.text.length).join(), () => {
     if (thread.value) thread.value.scrollTop = thread.value.scrollHeight
   })
 })
+
+const workspaceTabs = computed(() => (ctl.value?.chats ?? []).map(chat => ({
+  value: chat.info.id,
+  label: chat.info.title
+})))
 </script>
 
 <template>
@@ -154,26 +159,26 @@ watch(() => chat.value?.messages.map(m => m.text.length).join(), () => {
     :label="tt('Side chat')"
     :controls="controls"
     :close-label="tt('Close side chat')"
-    :tabs-label="tt('Side chats')"
     :add-label="!remote ? tt('New side chat') : undefined"
     @add="ctl?.newChat()"
   >
     <template #tabs>
-      <PaneTab
-        v-for="c in ctl?.chats ?? []"
-        :key="c.info.id"
-        :selected="c.info.id === ctl?.selectedId"
-        class="max-w-[220px] gap-2 px-3"
-        @select="ctl?.select(c.info.id)"
-        @close="closeChat(c.info.id)"
+      <UiTabs
+        v-slot="{ tab: entry }"
+        :model-value="ctl?.selectedId"
+        :label="tt('Side chats')"
+        :tabs="workspaceTabs"
+        variant="workspace"
+        @update:model-value="ctl?.select($event)"
+        @close="closeChat"
       >
         <svg
           viewBox="0 0 24 24"
           aria-hidden="true"
           class="size-[13px] shrink-0 fill-current"
         ><path :d="CHAT_ICON" /></svg>
-        <span class="truncate">{{ c.info.title }}</span>
-      </PaneTab>
+        <span class="truncate">{{ entry.label }}</span>
+      </UiTabs>
     </template>
 
     <div class="flex min-h-0 flex-1 flex-col overflow-hidden">

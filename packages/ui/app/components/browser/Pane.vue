@@ -339,6 +339,13 @@ async function copyUrl() {
   menuOpen.value = false
   if (tab.value?.url) await navigator.clipboard.writeText(tab.value.url)
 }
+
+const workspaceTabs = computed(() => tabs.value.map(item => ({
+  value: item.id,
+  title: item.url,
+  label: item.title || item.url || tt('New tab'),
+  item
+})))
 </script>
 
 <template>
@@ -346,22 +353,21 @@ async function copyUrl() {
     :label="tt('Browser')"
     :controls="controls"
     :close-label="tt('Close browser')"
-    :tabs-label="tt('Browser tabs')"
     :add-label="state ? tt('New browser tab') : undefined"
     @add="conn?.newTab()"
   >
     <template #tabs>
-      <PaneTab
-        v-for="t in tabs"
-        :key="t.id"
-        :selected="t.active"
-        class="max-w-[200px] gap-2 px-3"
-        :title="t.url"
-        @select="conn?.switchTab(t.id)"
-        @close="conn?.closeTab(t.id)"
+      <UiTabs
+        v-slot="{ tab: entry }"
+        :model-value="tab?.id"
+        :label="tt('Browser tabs')"
+        :tabs="workspaceTabs"
+        variant="workspace"
+        @update:model-value="conn?.switchTab($event)"
+        @close="conn?.closeTab($event)"
       >
         <UiIcon
-          v-if="t.loading"
+          v-if="entry.item.loading"
           name="loading"
           spin
           :size="13"
@@ -370,14 +376,14 @@ async function copyUrl() {
         <span
           v-else
           class="flex size-3.5 shrink-0 items-center justify-center bg-raised text-[9px] text-strong not-italic"
-        >{{ tabLetter(t) }}</span>
-        <span class="truncate">{{ t.title || t.url || tt('New tab') }}</span>
+        >{{ tabLetter(entry.item) }}</span>
+        <span class="truncate">{{ entry.label }}</span>
         <span
-          v-if="t.consoleErrors"
+          v-if="entry.item.consoleErrors"
           class="shrink-0 text-[10.5px] text-bad"
-          :title="`${t.consoleErrors} console errors`"
-        >{{ t.consoleErrors }}</span>
-      </PaneTab>
+          :title="`${entry.item.consoleErrors} console errors`"
+        >{{ entry.item.consoleErrors }}</span>
+      </UiTabs>
     </template>
     <template #actions>
       <UiIconButton

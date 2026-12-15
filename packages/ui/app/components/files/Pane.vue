@@ -156,6 +156,7 @@ function onRowMenu(r: TreeRow, at: { x: number, y: number }) {
 }
 
 function onTabMenu(path: string, e: MouseEvent) {
+  e.preventDefault()
   openMenu({ path, dir: false, git: statusOf(path, status.value), name: baseName(path) }, { x: e.clientX, y: e.clientY })
 }
 
@@ -214,6 +215,13 @@ const remoteText = computed(() => {
   const device = props.session.meta.deviceName || 'another machine'
   return `This session runs on ${device}. Its files can only be browsed on that machine.`
 })
+
+const workspaceTabs = computed(() => vs.value.tabs.map(item => ({
+  value: item.path,
+  title: item.path,
+  label: baseName(item.path),
+  item
+})))
 </script>
 
 <template>
@@ -223,23 +231,24 @@ const remoteText = computed(() => {
     :controls="controls"
     :close-label="tt('Close files')"
     :title="tt('Files')"
-    :tabs-label="tt('Open files')"
   >
     <template #tabs>
-      <PaneTab
-        v-for="t in vs.tabs"
-        :key="t.path"
-        :selected="t.path === vs.selected"
-        :italic="!t.pinned"
-        :title="t.path"
-        class="gap-2 px-3"
-        @select="selectTab(t.path)"
-        @close="closeTab(t.path)"
-        @dblclick="t.pinned = true"
-        @contextmenu.prevent="onTabMenu(t.path, $event)"
+      <UiTabs
+        v-slot="{ tab: entry }"
+        :model-value="vs.selected"
+        :label="tt('Open files')"
+        :tabs="workspaceTabs"
+        variant="workspace"
+        @update:model-value="selectTab"
+        @close="closeTab"
+        @double-click="entry => entry.item.pinned = true"
+        @context="(entry, event) => onTabMenu(entry.value, event)"
       >
-        {{ baseName(t.path) }}
-      </PaneTab>
+        <span
+          class="truncate"
+          :class="{ italic: !entry.item.pinned }"
+        >{{ entry.label }}</span>
+      </UiTabs>
     </template>
     <template #actions>
       <UiIconButton

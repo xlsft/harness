@@ -29,8 +29,8 @@ it('keeps the same content mounted as the host changes available actions', async
 it('keeps the add action outside the tablist and omits unavailable commands', async () => {
   const wrapper = mount(UiPanel, {
     global,
-    props: { label: 'Documents', tabsLabel: 'Tabs', addLabel: 'Create' },
-    slots: { tabs: '<span role="tab">Notes</span>' }
+    props: { label: 'Documents', addLabel: 'Create' },
+    slots: { tabs: '<div role="tablist" aria-label="Tabs"><span role="tab">Notes</span></div>' }
   })
   expect(wrapper.get('[role=tablist]').attributes('aria-label')).toBe('Tabs')
   expect(wrapper.find('[role=tablist] button').exists()).toBe(false)

@@ -152,6 +152,13 @@ async function copy(text: string) {
   await navigator.clipboard.writeText(text)
   toast.add({ title: tt('Path copied'), color: 'neutral' })
 }
+
+const workspaceTabs = computed(() => tabs.value.map(item => ({
+  value: item.info.id,
+  title: item.info.cwd,
+  label: title(item),
+  item
+})))
 </script>
 
 <template>
@@ -160,33 +167,30 @@ async function copy(text: string) {
     :controls="controls"
     :close-label="tt('Close terminal pane')"
     :title="tt('Terminal')"
-    :tabs-label="tt('Terminal tabs')"
     :add-label="!remote ? tt('New terminal tab') : undefined"
     @add="create()"
   >
     <template #tabs>
-      <PaneTab
-        v-for="t in tabs"
-        :key="t.info.id"
-        :selected="t.info.id === selected"
-        edge="left"
-        class="gap-[7px] px-2.5"
-        :title="t.info.cwd"
-        @select="selected = t.info.id"
-        @close="closeTab(t.info.id)"
+      <UiTabs
+        v-slot="{ tab: entry }"
+        v-model="selected"
+        :label="tt('Terminal tabs')"
+        :tabs="workspaceTabs"
+        variant="workspace"
+        @close="closeTab"
       >
         <UiIcon
           name="term"
           :size="13"
-        />{{ title(t) }}<span
-          v-if="t.exitCode !== undefined"
+        /><span class="truncate">{{ entry.label }}</span><span
+          v-if="entry.item.exitCode !== undefined"
           class="text-[11px]"
-          :class="t.exitCode ? 'text-bad' : 'text-muted'"
-        >{{ t.exitCode }}</span><span
-          v-else-if="t.state === 'reconnecting'"
+          :class="entry.item.exitCode ? 'text-bad' : 'text-muted'"
+        >{{ entry.item.exitCode }}</span><span
+          v-else-if="entry.item.state === 'reconnecting'"
           class="text-[11px] text-warn"
         >●</span>
-      </PaneTab>
+      </UiTabs>
     </template>
     <template #actions>
       <UiIconButton

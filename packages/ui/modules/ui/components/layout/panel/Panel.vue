@@ -12,7 +12,6 @@ defineProps<{
   title?: string
   controls?: PanelControls
   closeLabel?: string
-  tabsLabel?: string
   addLabel?: string
 }>()
 
@@ -40,14 +39,7 @@ defineExpose({ bounds: () => root.value?.getBoundingClientRect() })
           <span class="truncate">{{ title }}</span>
         </slot>
       </div>
-      <div
-        v-if="$slots.tabs"
-        role="tablist"
-        :aria-label="tabsLabel || label"
-        class="flex min-w-0 items-stretch overflow-x-auto"
-      >
-        <slot name="tabs" />
-      </div>
+      <slot name="tabs" />
       <button
         v-if="addLabel"
         type="button"
