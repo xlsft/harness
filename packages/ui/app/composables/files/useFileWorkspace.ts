@@ -1,3 +1,4 @@
+import { errorText } from '~/lib/error'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useFilesStore } from '~/stores/files.store'
@@ -30,10 +31,6 @@ interface ViewState {
 function omit<T>(entries: Record<string, T>, path: string) {
   const { [path]: _removed, ...remaining } = entries
   return remaining
-}
-
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
 }
 
 /**
@@ -86,7 +83,7 @@ export function useFileWorkspace(session: () => SessionState) {
         if (!vs.value.expanded.length && next[0]) vs.value.expanded = [next[0].path]
         await Promise.all([...vs.value.expanded.map(methods.loadDir), methods.loadStatus()])
       } catch (error) {
-        if (state.version === version) rootsError.value = message(error)
+        if (state.version === version) rootsError.value = errorText(error)
       }
     },
     async loadDir(dir: string) {
@@ -99,7 +96,7 @@ export function useFileWorkspace(session: () => SessionState) {
         if (listing !== state.listing) return
         vs.value.expanded = vs.value.expanded.filter(path => !isWithin(path, dir))
         listings.value = omit(listings.value, dir)
-        if (roots.value.some(root => root.path === dir)) rootsError.value = message(error)
+        if (roots.value.some(root => root.path === dir)) rootsError.value = errorText(error)
       }
     },
     async loadStatus() {
@@ -131,7 +128,7 @@ export function useFileWorkspace(session: () => SessionState) {
         if (!result.notModified) contents.value[path] = result
         readErrors.value = omit(readErrors.value, path)
       } catch (error) {
-        if (reads.get(path) === token) readErrors.value[path] = message(error)
+        if (reads.get(path) === token) readErrors.value[path] = errorText(error)
       } finally {
         if (reads.get(path) === token) {
           reads.delete(path)

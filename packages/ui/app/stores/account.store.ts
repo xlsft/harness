@@ -1,3 +1,4 @@
+import { errorText } from '~/lib/error'
 import { defineStore } from 'pinia'
 import { shallowRef, watch } from 'vue'
 import { useSessionClient } from '~/lib/session/client'
@@ -28,7 +29,7 @@ export const useAccountStore = defineStore('account', () => {
         error.value = undefined
       } catch (cause) {
         if (version !== state.version) return
-        error.value = cause instanceof Error ? cause.message.replace(/^\[\w+\]\s*/, '') : String(cause)
+        error.value = errorText(cause)
       }
     },
     async update(patch: AccountPatch) {

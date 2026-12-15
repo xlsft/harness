@@ -1,3 +1,4 @@
+import { errorText } from '~/lib/error'
 import { useSpeechStore } from '~/stores/speech.store'
 // Read aloud: one message speaks at a time, app-wide. The text-to-speech provider of Settings › Speech speaks it
 // (an engine on this computer or the server's); with none chosen, or the browser's own voice chosen, the browser
@@ -102,7 +103,7 @@ export function useReadAloud() {
     } catch (e) {
       if (version !== playbackVersion) return
       stop()
-      toast.add({ title: 'Could not read aloud', description: e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e), color: 'error' })
+      toast.add({ title: 'Could not read aloud', description: errorText(e), color: 'error' })
     }
   }
 
