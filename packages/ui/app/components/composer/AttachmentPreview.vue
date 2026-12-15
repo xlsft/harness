@@ -298,7 +298,7 @@ const toolLook = (on: boolean) => on ? 'bg-raised text-strong' : 'text-muted'
                   :aria-label="tt('Shapes')"
                   class="w-[160px] border border-accented bg-hover py-1 text-[12.5px]"
                 >
-                  <PaneMenuItem
+                  <UiMenuItem
                     v-for="s in SHAPES"
                     :key="s.tool"
                     role="menuitemradio"
@@ -307,7 +307,7 @@ const toolLook = (on: boolean) => on ? 'bg-raised text-strong' : 'text-muted'
                     @click="tool = s.tool; lastShape = s.tool; menu = ''"
                   >
                     <ComposerAnnotateGlyph :tool="s.tool" />{{ s.label }}
-                  </PaneMenuItem>
+                  </UiMenuItem>
                 </div>
               </template>
             </UPopover>
@@ -346,7 +346,7 @@ const toolLook = (on: boolean) => on ? 'bg-raised text-strong' : 'text-muted'
                   :aria-label="tt('Colour')"
                   class="w-[140px] border border-accented bg-hover py-1 text-[12.5px]"
                 >
-                  <PaneMenuItem
+                  <UiMenuItem
                     v-for="c in COLORS"
                     :key="c.value"
                     role="menuitemradio"
@@ -358,7 +358,7 @@ const toolLook = (on: boolean) => on ? 'bg-raised text-strong' : 'text-muted'
                       class="size-3.5 rounded-chip outline-1 outline-line-strong"
                       :style="{ background: c.value }"
                     />{{ c.name }}
-                  </PaneMenuItem>
+                  </UiMenuItem>
                 </div>
               </template>
             </UPopover>
@@ -386,7 +386,7 @@ const toolLook = (on: boolean) => on ? 'bg-raised text-strong' : 'text-muted'
                   :aria-label="tt('Thickness')"
                   class="w-[120px] border border-accented bg-hover py-1 text-[12.5px]"
                 >
-                  <PaneMenuItem
+                  <UiMenuItem
                     v-for="(w, i) in STROKES"
                     :key="w"
                     role="menuitemradio"
@@ -399,7 +399,7 @@ const toolLook = (on: boolean) => on ? 'bg-raised text-strong' : 'text-muted'
                       class="block w-12 rounded-chip bg-current"
                       :style="{ height: `${w}px` }"
                     />
-                  </PaneMenuItem>
+                  </UiMenuItem>
                 </div>
               </template>
             </UPopover>

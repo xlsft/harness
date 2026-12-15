@@ -46,7 +46,7 @@ function mountBox() {
     },
     global: {
       components: { UPopover: PopoverStub },
-      stubs: { UiIcon: true, UModal: true, ComposerMenus: true, PaneMenuItem: true, SessionCreateDirectoryBrowser: true, ComposerAttachmentThumb: true, ComposerAttachmentPreview: true },
+      stubs: { UiIcon: true, UModal: true, ComposerMenus: true, UiMenuItem: true, SessionCreateDirectoryBrowser: true, ComposerAttachmentThumb: true, ComposerAttachmentPreview: true },
       mocks: { tt }
     }
   })

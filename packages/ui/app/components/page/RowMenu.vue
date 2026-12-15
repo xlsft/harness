@@ -40,13 +40,13 @@ async function run(it: RowMenuItem) {
             v-if="!it"
             class="my-1 h-px bg-line-strong"
           />
-          <PaneMenuItem
+          <UiMenuItem
             v-else
             :disabled="it.disabled"
             @click="run(it)"
           >
             {{ it.label }}
-          </PaneMenuItem>
+          </UiMenuItem>
         </template>
       </div>
     </template>

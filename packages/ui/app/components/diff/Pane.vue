@@ -284,7 +284,7 @@ async function copy(text: string) {
             :aria-label="tt('Compare with')"
             class="w-[260px] border border-accented bg-hover py-1 text-[12.5px]"
           >
-            <PaneMenuItem
+            <UiMenuItem
               role="menuitemradio"
               :checked="base.kind === 'all'"
               :value="bases?.defaultLabel ? `vs ${bases.defaultLabel}` : ''"
@@ -292,8 +292,8 @@ async function copy(text: string) {
               @click="pickBase({ kind: 'all' })"
             >
               {{ tt('All changes') }}
-            </PaneMenuItem>
-            <PaneMenuItem
+            </UiMenuItem>
+            <UiMenuItem
               v-if="bases?.inGit"
               role="menuitemradio"
               :checked="base.kind === 'uncommitted'"
@@ -301,7 +301,7 @@ async function copy(text: string) {
               @click="pickBase({ kind: 'uncommitted' })"
             >
               {{ tt('Uncommitted changes') }}
-            </PaneMenuItem>
+            </UiMenuItem>
             <template v-if="bases?.inGit">
               <div class="my-1 h-px bg-line-strong" />
               <UPopover
@@ -309,12 +309,12 @@ async function copy(text: string) {
                 :content="{ side: 'right', align: 'start', sideOffset: 4 }"
                 @update:open="baseSub = $event ? 'ref' : ''"
               >
-                <PaneMenuItem
+                <UiMenuItem
                   sub
                   :value="base.kind === 'ref' ? base.ref : bases.defaultLabel"
                 >
                   {{ tt('Compare against') }}
-                </PaneMenuItem>
+                </UiMenuItem>
                 <template #content>
                   <div class="flex max-h-[320px] w-[260px] flex-col border border-accented bg-hover text-[12.5px]">
                     <input
@@ -328,7 +328,7 @@ async function copy(text: string) {
                         v-slot="{ item: b }"
                         :data="branches"
                       >
-                        <PaneMenuItem
+                        <UiMenuItem
                           :key="b.name"
                           role="menuitemradio"
                           :checked="base.kind === 'ref' && base.ref === b.name"
@@ -336,7 +336,7 @@ async function copy(text: string) {
                           @click="pickBase({ kind: 'ref', ref: b.name })"
                         >
                           {{ b.name }}
-                        </PaneMenuItem>
+                        </UiMenuItem>
                       </Virtualizer>
                     </div>
                   </div>
@@ -347,20 +347,20 @@ async function copy(text: string) {
                 :content="{ side: 'right', align: 'start', sideOffset: 4 }"
                 @update:open="baseSub = $event ? 'commits' : ''"
               >
-                <PaneMenuItem
+                <UiMenuItem
                   sub
                   :value="String(bases.commits.length)"
                   :disabled="!bases.commits.length"
                 >
                   {{ tt('Commits') }}
-                </PaneMenuItem>
+                </UiMenuItem>
                 <template #content>
                   <div class="h-[320px] max-h-[60vh] w-[340px] overflow-y-auto border border-accented bg-hover py-1 text-[12.5px]">
                     <Virtualizer
                       v-slot="{ item: c }"
                       :data="bases.commits"
                     >
-                      <PaneMenuItem
+                      <UiMenuItem
                         :key="c.sha"
                         role="menuitemradio"
                         :checked="base.kind === 'commit' && base.sha === c.sha"
@@ -369,7 +369,7 @@ async function copy(text: string) {
                         @click="pickBase({ kind: 'commit', sha: c.sha })"
                       >
                         <span class="block max-w-[210px] truncate">{{ c.subject }}</span>
-                      </PaneMenuItem>
+                      </UiMenuItem>
                     </Virtualizer>
                   </div>
                 </template>
@@ -408,7 +408,7 @@ async function copy(text: string) {
             :aria-label="tt('Diff view')"
             class="w-[180px] border border-accented bg-hover py-1 text-[12.5px]"
           >
-            <PaneMenuItem
+            <UiMenuItem
               v-for="v in (['unified', 'split'] as const)"
               :key="v"
               role="menuitemradio"
@@ -417,7 +417,7 @@ async function copy(text: string) {
               @click="setView(v)"
             >
               {{ v === 'unified' ? tt('Unified') : tt('Split') }}
-            </PaneMenuItem>
+            </UiMenuItem>
           </div>
         </template>
       </UPopover>
@@ -527,59 +527,59 @@ async function copy(text: string) {
                   :aria-label="tt('File actions')"
                   class="w-[250px] border border-accented bg-hover py-1 text-[12.5px]"
                 >
-                  <PaneMenuItem @click="attach = [...attach, diff.relative(row.group.path, session.meta.cwd)]; fileMenu = ''">
+                  <UiMenuItem @click="attach = [...attach, diff.relative(row.group.path, session.meta.cwd)]; fileMenu = ''">
                     {{ tt('Attach as context') }}
-                  </PaneMenuItem>
+                  </UiMenuItem>
                   <UPopover
                     v-model:open="copyMenu"
                     :content="{ side: 'left', align: 'start', sideOffset: 4 }"
                   >
-                    <PaneMenuItem sub>
+                    <UiMenuItem sub>
                       {{ tt('Copy') }}
-                    </PaneMenuItem>
+                    </UiMenuItem>
                     <template #content>
                       <div
                         role="menu"
                         :aria-label="tt('Copy')"
                         class="w-[180px] border border-accented bg-hover py-1 text-[12.5px]"
                       >
-                        <PaneMenuItem @click="copy(diff.relative(row.group.path, session.meta.cwd))">
+                        <UiMenuItem @click="copy(diff.relative(row.group.path, session.meta.cwd))">
                           {{ tt('Relative path') }}
-                        </PaneMenuItem>
-                        <PaneMenuItem @click="copy(row.group.path)">
+                        </UiMenuItem>
+                        <UiMenuItem @click="copy(row.group.path)">
                           {{ tt('Absolute path') }}
-                        </PaneMenuItem>
-                        <PaneMenuItem @click="copy(diff.format(row.group.label, hunksOf(row.group)))">
+                        </UiMenuItem>
+                        <UiMenuItem @click="copy(diff.format(row.group.label, hunksOf(row.group)))">
                           {{ tt('Diff') }}
-                        </PaneMenuItem>
+                        </UiMenuItem>
                       </div>
                     </template>
                   </UPopover>
                   <div class="my-1 h-px bg-line-strong" />
-                  <PaneMenuItem @click="openFile(row.group.path)">
+                  <UiMenuItem @click="openFile(row.group.path)">
                     {{ tt('Show whole file') }}
-                  </PaneMenuItem>
-                  <PaneMenuItem @click="toggleViewed(row.group.path); fileMenu = ''">
+                  </UiMenuItem>
+                  <UiMenuItem @click="toggleViewed(row.group.path); fileMenu = ''">
                     {{ viewed[row.group.path] ? tt('Mark as not viewed') : tt('Mark as viewed') }}
-                  </PaneMenuItem>
+                  </UiMenuItem>
                   <div class="my-1 h-px bg-line-strong" />
-                  <PaneMenuItem @click="openFile(row.group.path)">
+                  <UiMenuItem @click="openFile(row.group.path)">
                     {{ tt('Open file') }}
-                  </PaneMenuItem>
-                  <PaneMenuItem
+                  </UiMenuItem>
+                  <UiMenuItem
                     :disabled="!desktop"
                     :value="desktop ? '' : 'desktop'"
                     @click="desktop && (openWithDefaultApp(row.group.path), fileMenu = '')"
                   >
                     {{ tt('Open in default app') }}
-                  </PaneMenuItem>
-                  <PaneMenuItem
+                  </UiMenuItem>
+                  <UiMenuItem
                     :disabled="!desktop"
                     :value="desktop ? '' : 'desktop'"
                     @click="desktop && (revealInFolder(row.group.path), fileMenu = '')"
                   >
                     {{ tt('Show in Finder') }}
-                  </PaneMenuItem>
+                  </UiMenuItem>
                 </div>
               </template>
             </UPopover>

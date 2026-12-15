@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// Row of a pane menu (6px 9px, 12.5px): label, optional muted value, then a check (14px accent)
-// or a submenu chevron. The highlighted row gets #1c1c1c, white text and the 2px accent rule.
 import type { IconName } from '~~/modules/ui/utils/icons'
 
 withDefaults(defineProps<{

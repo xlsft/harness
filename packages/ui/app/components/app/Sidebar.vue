@@ -299,7 +299,7 @@ function openMore(to: string) {
             :aria-label="tt('More')"
             class="w-[200px] border border-accented bg-hover py-1 text-[12.5px]"
           >
-            <PaneMenuItem
+            <UiMenuItem
               v-for="item in more"
               :key="item.to"
               :icon="item.icon"
@@ -309,7 +309,7 @@ function openMore(to: string) {
               @click="openMore(item.to)"
             >
               {{ item.label }}
-            </PaneMenuItem>
+            </UiMenuItem>
           </div>
         </template>
       </UPopover>

@@ -509,9 +509,9 @@ const remoteText = computed(() => {
             v-if="a.sep && a !== actions[0]"
             class="my-1 h-px bg-line-strong"
           />
-          <PaneMenuItem @click="runAction(a)">
+          <UiMenuItem @click="runAction(a)">
             {{ a.label }}
-          </PaneMenuItem>
+          </UiMenuItem>
         </template>
       </div>
     </PaneMenu>
@@ -522,36 +522,36 @@ const remoteText = computed(() => {
         :aria-label="tt('Files settings')"
         class="absolute top-[46px] right-[74px] z-30 menu-panel w-[230px]"
       >
-        <PaneMenuItem
+        <UiMenuItem
           role="menuitemcheckbox"
           :checked="settings.tree"
           reserve
           @click="settings.tree = !settings.tree"
         >
           {{ tt('Show file tree') }}
-        </PaneMenuItem>
-        <PaneMenuItem
+        </UiMenuItem>
+        <UiMenuItem
           role="menuitemcheckbox"
           :checked="settings.showIgnored"
           reserve
           @click="settings.showIgnored = !settings.showIgnored"
         >
           {{ tt('Show ignored files') }}
-        </PaneMenuItem>
+        </UiMenuItem>
         <div class="my-1 h-px bg-line-strong" />
-        <PaneMenuItem
+        <UiMenuItem
           role="menuitemcheckbox"
           :checked="settings.wrap"
           reserve
           @click="settings.wrap = !settings.wrap"
         >
           {{ tt('Word wrap') }}
-        </PaneMenuItem>
+        </UiMenuItem>
         <div class="my-1 h-px bg-line-strong" />
         <div class="px-[11px] pt-1 pb-0.5 text-[11px] text-muted">
           {{ tt('Tab size') }}
         </div>
-        <PaneMenuItem
+        <UiMenuItem
           v-for="n in TAB_SIZES"
           :key="n"
           role="menuitemradio"
@@ -561,7 +561,7 @@ const remoteText = computed(() => {
           @click="settings.tabSize = n"
         >
           {{ n }}
-        </PaneMenuItem>
+        </UiMenuItem>
       </div>
     </PaneMenu>
   </section>

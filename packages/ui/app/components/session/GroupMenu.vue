@@ -70,38 +70,38 @@ const pick = (projectId: string) => run(() => emit('bind', projectId))
         :aria-label="name"
         class="w-[220px] border border-accented bg-hover py-1 text-[12.5px]"
       >
-        <PaneMenuItem
+        <UiMenuItem
           icon="pin"
           @click="run(() => emit('togglePin'))"
         >
           {{ pinned ? tt('Unpin') : tt('Pin') }}
-        </PaneMenuItem>
+        </UiMenuItem>
         <template v-if="folder">
-          <PaneMenuItem
+          <UiMenuItem
             v-if="desktop"
             icon="folder"
             @click="run(() => revealInFolder(folder))"
           >
             {{ tt('Show in Finder') }}
-          </PaneMenuItem>
-          <PaneMenuItem
+          </UiMenuItem>
+          <UiMenuItem
             icon="copy"
             @click="run(copyPath)"
           >
             {{ tt('Copy path') }}
-          </PaneMenuItem>
+          </UiMenuItem>
           <div class="my-1 h-px bg-line-strong" />
           <UPopover
             mode="hover"
             :open-delay="0"
             :content="{ side: 'right', align: 'start', sideOffset: 2 }"
           >
-            <PaneMenuItem
+            <UiMenuItem
               icon="link"
               sub
             >
               {{ tt('Issues project') }}
-            </PaneMenuItem>
+            </UiMenuItem>
             <template #content>
               <div
                 role="menu"
@@ -114,7 +114,7 @@ const pick = (projectId: string) => run(() => emit('bind', projectId))
                 >
                   {{ tt('No issues projects yet.') }}
                 </p>
-                <PaneMenuItem
+                <UiMenuItem
                   v-for="p in projects"
                   :key="p.id"
                   role="menuitemradio"
@@ -123,12 +123,12 @@ const pick = (projectId: string) => run(() => emit('bind', projectId))
                   @click="pick(p.id)"
                 >
                   <span class="truncate">{{ p.local?.ticker }}<span class="text-muted"> · {{ p.local?.name }}</span></span>
-                </PaneMenuItem>
+                </UiMenuItem>
                 <template v-if="linkedId">
                   <div class="my-1 h-px bg-line-strong" />
-                  <PaneMenuItem @click="pick('')">
+                  <UiMenuItem @click="pick('')">
                     {{ tt('Unlink') }}
-                  </PaneMenuItem>
+                  </UiMenuItem>
                 </template>
               </div>
             </template>

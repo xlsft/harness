@@ -487,32 +487,32 @@ const ICON_BTN = 'flex size-7 shrink-0 items-center justify-center'
               :aria-label="tt('Add')"
               class="w-[230px] border border-accented bg-hover py-1 text-[12.5px]"
             >
-              <PaneMenuItem
+              <UiMenuItem
                 icon="attach"
                 kbd="meta+u"
                 @click="plus('files')"
               >
                 {{ tt('Add files or photos') }}
-              </PaneMenuItem>
-              <PaneMenuItem
+              </UiMenuItem>
+              <UiMenuItem
                 icon="folder"
                 @click="plus('folder')"
               >
                 {{ tt('Add folder') }}
-              </PaneMenuItem>
-              <PaneMenuItem
+              </UiMenuItem>
+              <UiMenuItem
                 icon="slash"
                 @click="plus('slash')"
               >
                 {{ tt('Slash commands') }}
-              </PaneMenuItem>
-              <PaneMenuItem
+              </UiMenuItem>
+              <UiMenuItem
                 v-if="hasShell"
                 icon="term"
                 @click="plus('shell')"
               >
                 {{ tt('Execute shell') }}
-              </PaneMenuItem>
+              </UiMenuItem>
             </div>
           </template>
         </UPopover>

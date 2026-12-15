@@ -674,22 +674,22 @@ async function copyUrl() {
         :aria-label="tt('Browser settings')"
         class="absolute top-[46px] right-10 z-30 menu-panel w-[220px]"
       >
-        <PaneMenuItem
+        <UiMenuItem
           :disabled="!tab?.url"
           @click="copyUrl"
         >
           {{ tt('Copy page address') }}
-        </PaneMenuItem>
-        <PaneMenuItem @click="clearData">
+        </UiMenuItem>
+        <UiMenuItem @click="clearData">
           {{ tt('Clear browsing data') }}
-        </PaneMenuItem>
+        </UiMenuItem>
         <div class="my-1 h-px bg-line-strong" />
-        <PaneMenuItem
+        <UiMenuItem
           danger
           @click="stopBrowser"
         >
           {{ tt('Stop browser') }}
-        </PaneMenuItem>
+        </UiMenuItem>
       </div>
     </PaneMenu>
   </section>

@@ -122,7 +122,7 @@ const active = computed(() => props.filters.filter(f => props.filterValues[f.key
               <div class="px-[11px] py-1 text-[11px] text-muted">
                 {{ f.title }}
               </div>
-              <PaneMenuItem
+              <UiMenuItem
                 v-for="o in f.options"
                 :key="o.value"
                 role="menuitemradio"
@@ -131,7 +131,7 @@ const active = computed(() => props.filters.filter(f => props.filterValues[f.key
                 @click="emit('filter', f.key, o.value)"
               >
                 {{ o.label }}
-              </PaneMenuItem>
+              </UiMenuItem>
             </template>
           </div>
         </template>
@@ -158,7 +158,7 @@ const active = computed(() => props.filters.filter(f => props.filterValues[f.key
             :aria-label="tt('Sort')"
             class="min-w-[180px] border border-accented bg-hover py-1 text-[12.5px]"
           >
-            <PaneMenuItem
+            <UiMenuItem
               v-for="o in sortOptions"
               :key="o.value"
               role="menuitemradio"
@@ -167,7 +167,7 @@ const active = computed(() => props.filters.filter(f => props.filterValues[f.key
               @click="sort = o.value"
             >
               {{ o.label }}
-            </PaneMenuItem>
+            </UiMenuItem>
           </div>
         </template>
       </UPopover>

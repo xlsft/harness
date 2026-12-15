@@ -133,24 +133,24 @@ async function download() {
             :aria-label="title"
             class="w-[200px] border border-accented bg-hover py-1 text-[12.5px]"
           >
-            <PaneMenuItem
+            <UiMenuItem
               icon="code"
               @click="source = !source; menu = false"
             >
               {{ source ? tt('Hide source') : tt('View source') }}
-            </PaneMenuItem>
-            <PaneMenuItem
+            </UiMenuItem>
+            <UiMenuItem
               icon="copy"
               @click="copy"
             >
               {{ tt('Copy HTML') }}
-            </PaneMenuItem>
-            <PaneMenuItem
+            </UiMenuItem>
+            <UiMenuItem
               icon="download"
               @click="download"
             >
               {{ tt('Download .html') }}
-            </PaneMenuItem>
+            </UiMenuItem>
           </div>
         </template>
       </UPopover>

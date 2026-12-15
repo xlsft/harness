@@ -158,112 +158,112 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
           :open-delay="0"
           :content="{ side: 'right', align: 'start', sideOffset: 2 }"
         >
-          <PaneMenuItem
+          <UiMenuItem
             icon="external"
             sub
           >
             {{ tt('Open in') }}
-          </PaneMenuItem>
+          </UiMenuItem>
           <template #content>
             <div
               role="menu"
               :aria-label="tt('Open in')"
               class="min-w-[160px] border border-accented bg-hover py-1 text-[12.5px]"
             >
-              <PaneMenuItem
+              <UiMenuItem
                 v-for="t in openTargets"
                 :key="t.label"
                 @click="run(t.run)"
               >
                 {{ t.label }}
-              </PaneMenuItem>
+              </UiMenuItem>
             </div>
           </template>
         </UPopover>
-        <PaneMenuItem
+        <UiMenuItem
           v-if="desktop && !remote && !sub"
           icon="folder"
           @click="run(() => revealInFolder(session.meta.cwd))"
         >
           {{ tt('Show in Finder') }}
-        </PaneMenuItem>
+        </UiMenuItem>
         <template v-if="!remote && !sub">
-          <PaneMenuItem
+          <UiMenuItem
             icon="copy"
             @click="run(copyPath)"
           >
             {{ tt('Copy path') }}
-          </PaneMenuItem>
+          </UiMenuItem>
           <div class="my-1 h-px bg-line-strong" />
         </template>
-        <PaneMenuItem
+        <UiMenuItem
           icon="download"
           @click="run(exportMarkdown)"
         >
           {{ tt('Export as Markdown') }}
-        </PaneMenuItem>
-        <PaneMenuItem
+        </UiMenuItem>
+        <UiMenuItem
           icon="download"
           @click="run(exportJsonl)"
         >
           {{ tt('Export as JSONL') }}
-        </PaneMenuItem>
+        </UiMenuItem>
         <div class="my-1 h-px bg-line-strong" />
-        <PaneMenuItem
+        <UiMenuItem
           icon="pin"
           value="P"
           @click="run(actions.p!)"
         >
           {{ pinned ? tt('Unpin') : tt('Pin') }}
-        </PaneMenuItem>
-        <PaneMenuItem
+        </UiMenuItem>
+        <UiMenuItem
           icon="dot"
           value="U"
           @click="run(actions.u!)"
         >
           {{ unread ? tt('Mark as read') : tt('Mark as unread') }}
-        </PaneMenuItem>
-        <PaneMenuItem
+        </UiMenuItem>
+        <UiMenuItem
           icon="edit"
           value="R"
           @click="run(actions.r!)"
         >
           {{ tt('Rename') }}
-        </PaneMenuItem>
-        <PaneMenuItem
+        </UiMenuItem>
+        <UiMenuItem
           v-if="canFork"
           icon="branch"
           value="F"
           @click="run(actions.f!)"
         >
           {{ remote ? tt('Continue here…') : tt('Fork') }}
-        </PaneMenuItem>
-        <PaneMenuItem
+        </UiMenuItem>
+        <UiMenuItem
           v-if="canMove"
           icon="arrow-up-right"
           @click="run(openMove)"
         >
           {{ tt('Move to an always-on machine…') }}
-        </PaneMenuItem>
+        </UiMenuItem>
         <template v-if="sub">
           <div class="my-1 h-px bg-line-strong" />
-          <PaneMenuItem
+          <UiMenuItem
             icon="arrow-up-right"
             @click="run(detach)"
           >
             {{ tt('Detach to top level') }}
-          </PaneMenuItem>
+          </UiMenuItem>
         </template>
         <div class="my-1 h-px bg-line-strong" />
-        <PaneMenuItem
+        <UiMenuItem
           icon="archive"
           value="A"
           :title="children ? tt('Its {0} sub-session{1} are archived too', [children, children === 1 ? '' : 's']) : undefined"
           @click="run(actions.a!)"
         >
           {{ tt('Archive') }}
-        </PaneMenuItem>
-        <PaneMenuItem
+        </UiMenuItem>
+        <UiMenuItem
           icon="trash"
           value="D"
           danger
@@ -271,7 +271,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
           @click="remove"
         >
           {{ confirmDelete ? (children ? tt('Delete? Sub-sessions stay') : tt('Delete for good?')) : tt('Delete') }}
-        </PaneMenuItem>
+        </UiMenuItem>
       </div>
     </template>
   </UPopover>

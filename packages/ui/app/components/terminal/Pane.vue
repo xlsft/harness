@@ -286,7 +286,7 @@ async function copy(text: string) {
         :aria-label="tt('Cursor style')"
         class="absolute top-[46px] right-[262px] z-30 menu-panel w-[170px]"
       >
-        <PaneMenuItem
+        <UiMenuItem
           v-for="s in CURSOR_STYLES"
           :key="s"
           role="menuitemradio"
@@ -296,14 +296,14 @@ async function copy(text: string) {
           @click="cursorStyle = s; menuOpen = false"
         >
           {{ s }}
-        </PaneMenuItem>
+        </UiMenuItem>
       </div>
       <div
         role="menu"
         :aria-label="tt('Terminal settings')"
         class="absolute top-[46px] right-10 z-30 menu-panel w-[220px]"
       >
-        <PaneMenuItem
+        <UiMenuItem
           :highlight="cursorMenu"
           :value="cursorStyle"
           sub
@@ -311,38 +311,38 @@ async function copy(text: string) {
           @mouseenter="cursorMenu = true"
         >
           {{ tt('Cursor style') }}
-        </PaneMenuItem>
-        <PaneMenuItem
+        </UiMenuItem>
+        <UiMenuItem
           role="menuitemcheckbox"
           :checked="blink"
           @click="blink = !blink"
           @mouseenter="cursorMenu = false"
         >
           {{ tt('Blink cursor') }}
-        </PaneMenuItem>
+        </UiMenuItem>
         <div class="my-1 h-px bg-line-strong" />
-        <PaneMenuItem
+        <UiMenuItem
           :disabled="!tab"
           @click="clearCurrent"
           @mouseenter="cursorMenu = false"
         >
           {{ tt('Clear') }}
-        </PaneMenuItem>
-        <PaneMenuItem
+        </UiMenuItem>
+        <UiMenuItem
           :disabled="!tab"
           @click="tab && copy(tab.info.cwd); menuOpen = false"
           @mouseenter="cursorMenu = false"
         >
           {{ tt('Copy working directory') }}
-        </PaneMenuItem>
-        <PaneMenuItem
+        </UiMenuItem>
+        <UiMenuItem
           danger
           :disabled="!tab"
           @click="killCurrent"
           @mouseenter="cursorMenu = false"
         >
           {{ tt('Kill process') }}
-        </PaneMenuItem>
+        </UiMenuItem>
       </div>
     </PaneMenu>
   </section>

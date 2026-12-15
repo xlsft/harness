@@ -165,46 +165,46 @@ async function signOut() {
           </span>
         </div>
         <div class="my-1 h-px bg-line-strong" />
-        <PaneMenuItem
+        <UiMenuItem
           icon="lock"
           @click="openSettings('account')"
         >
           {{ tt('Account') }}
-        </PaneMenuItem>
-        <PaneMenuItem
+        </UiMenuItem>
+        <UiMenuItem
           icon="chart"
           @click="openSettings('usage')"
         >
           {{ tt('Usage') }}
-        </PaneMenuItem>
-        <PaneMenuItem
+        </UiMenuItem>
+        <UiMenuItem
           v-if="isAdmin"
           icon="list"
           @click="openSettings('users')"
         >
           {{ tt('Users') }}
-        </PaneMenuItem>
-        <PaneMenuItem
+        </UiMenuItem>
+        <UiMenuItem
           icon="settings"
           kbd="meta+,"
           @click="openSettings()"
         >
           {{ tt('Settings') }}
-        </PaneMenuItem>
+        </UiMenuItem>
         <div class="my-1 h-px bg-line-strong" />
-        <PaneMenuItem
+        <UiMenuItem
           v-if="store.account.server"
           icon="arrow-up-right"
           @click="open = false; openExternal(store.account.server)"
         >
           {{ tt('Open in browser') }}
-        </PaneMenuItem>
-        <PaneMenuItem
+        </UiMenuItem>
+        <UiMenuItem
           icon="info"
           @click="openSettings('about')"
         >
           {{ tt('About and updates') }}
-        </PaneMenuItem>
+        </UiMenuItem>
         <template v-if="desktop">
           <div class="my-1 h-px bg-line-strong" />
           <div
@@ -262,13 +262,13 @@ async function signOut() {
           >
             {{ switchError }}
           </p>
-          <PaneMenuItem
+          <UiMenuItem
             icon="arrow-left"
             danger
             @click="signOut"
           >
             {{ confirmSignOut ? tt('Sign out? Click again') : tt('Sign out') }}
-          </PaneMenuItem>
+          </UiMenuItem>
         </template>
       </div>
     </template>

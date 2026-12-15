@@ -55,7 +55,7 @@ const PopoverStub = defineComponent({
 })
 
 const components = import.meta.glob([
-  '../../app/components/{extensions/*,page/RowMenu,pane/MenuItem,settings/Link}.vue',
+  '../../app/components/{extensions/*,page/RowMenu,settings/Link}.vue',
   '../../modules/ui/components/**/*.vue'
 ])
 let registered: Record<string, unknown> | undefined
