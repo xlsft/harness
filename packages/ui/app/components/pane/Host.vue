@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// One right pane inside the pane layout. Its 44px header is a drag handle (pointer events): drop it on another pane's edge
-// to place it beside (left / right) or under / above (top / bottom) that pane, or on its middle to swap.
 import type { SessionState } from '~/lib/session/types'
 import { PANE_REGISTRY, type PaneName } from '~/lib/panes/registry'
 import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
@@ -31,15 +29,11 @@ watch(full, (v) => {
 }, { immediate: true })
 onBeforeUnmount(() => document.removeEventListener('keydown', onFullKey))
 
-const HEADER = 44
-
-// A press anywhere in the 44px header (its buttons and tabs too) becomes a drag once the pointer moves;
-// a click without movement still reaches the button. Text fields are left alone.
-function onPointerDown(e: PointerEvent) {
-  if (e.button !== 0) return
-  const y = e.clientY - (e.currentTarget as HTMLElement).getBoundingClientRect().top
-  const field = (e.target as HTMLElement).closest('input, textarea, select, [contenteditable]')
-  if (y <= HEADER && !field) startDrag(props.pane, e)
+// The panel owns the height and wrapping of its handle. Keep text selection native.
+function onPointerDown(event: PointerEvent) {
+  if (event.button !== 0 || !(event.target instanceof Element)) return
+  if (event.target.closest('input, textarea, select, [contenteditable]')) return
+  if (event.target.closest('[data-panel-header]')) startDrag(props.pane, event)
 }
 
 const region = computed(() => drag.value?.target === props.pane ? drag.value.region : null)

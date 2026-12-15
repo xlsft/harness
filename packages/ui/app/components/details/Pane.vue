@@ -189,7 +189,10 @@ function taskMeta(command: string, tail: string) {
     class="flex h-full min-w-0 flex-col overflow-x-hidden overflow-y-auto bg-default whitespace-nowrap"
   >
     <section class="flex flex-col border-b border-default px-[13px] py-3">
-      <div class="flex items-center pb-1">
+      <div
+        data-panel-header
+        class="flex items-center pb-1"
+      >
         <span class="flex-1 text-[12px] text-muted">{{ tt('Environment') }}</span>
         <UiIconButton
           v-if="!session.meta.remote && !noFolder"
