@@ -5,6 +5,8 @@ import { readActiveHost, writeActiveHost, type ActiveSshHost, type SshApi } from
 /** Owns host operations on the local client even when session traffic runs through a tunnel. */
 export const useSshStore = defineStore('ssh', () => {
   let local: SshApi | undefined
+  let checkSequence = 0
+  let appliedCheck = 0
   const host = shallowRef<ActiveSshHost | null>(null)
   const lost = shallowRef<boolean>(false)
 
@@ -62,9 +64,13 @@ export const useSshStore = defineStore('ssh', () => {
     async checkConnection() {
       const active = host.value
       if (!active || !local) return
+      const check = ++checkSequence
       try {
         const connections = await local.connections()
-        if (active === host.value) lost.value = !connections.some(item => item.hostId === active.hostId)
+        // A slow poll is useful until a newer successful poll has superseded it.
+        if (active !== host.value || check < appliedCheck) return
+        appliedCheck = check
+        lost.value = !connections.some(item => item.hostId === active.hostId)
       } catch {
         // The session layer handles a local client outage. Keep the last known tunnel state.
         return

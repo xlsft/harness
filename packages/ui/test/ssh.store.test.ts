@@ -40,3 +40,21 @@ it('ignores late tunnel discovery after replacing the local API', async () => {
   expect(await attempt).toBeUndefined()
   expect(ssh.host).toBeNull()
 })
+
+it('keeps the newest tunnel status when an older check answers last', async () => {
+  const local = new MockSshApi()
+  const delayed = Promise.withResolvers<SshConnectionVM[]>()
+  vi.spyOn(local, 'connections')
+    .mockResolvedValueOnce([connection])
+    .mockReturnValueOnce(delayed.promise)
+    .mockResolvedValueOnce([])
+  const ssh = useSshStore()
+  ssh.attach(local)
+  await ssh.restore()
+  const old = ssh.checkConnection()
+  await ssh.checkConnection()
+  expect(ssh.lost).toBe(true)
+  delayed.resolve([connection])
+  await old
+  expect(ssh.lost).toBe(true)
+})
