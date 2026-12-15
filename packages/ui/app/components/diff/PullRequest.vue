@@ -7,7 +7,7 @@ import { openExternal } from '~~/modules/platform/desktop'
 const props = defineProps<{ sessionId: string }>()
 const open = defineModel<boolean>('open', { default: false })
 
-const store = useSessionStore()
+const store = useVcsStore()
 const toast = useToast()
 
 const draft = ref<PullRequestDraft | null>(null)

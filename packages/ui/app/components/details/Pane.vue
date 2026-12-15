@@ -11,6 +11,7 @@ import type { RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
 
 const props = defineProps<{ session: SessionState }>()
 const store = useSessionStore()
+const vcs = useVcsStore()
 const environment = useEnvironmentStore()
 const connection = useConnectionStore()
 const now = useNow()
@@ -32,7 +33,7 @@ const autoFix = computed({
   get: () => props.session.meta.pullRequest?.monitoring ?? false,
   set: async (on: boolean) => {
     try {
-      await store.setPrMonitor(props.session.meta.id, on)
+      await vcs.setPrMonitor(props.session.meta.id, on)
     } catch (e) {
       toast.add({ title: on ? tt('Could not turn on auto-fix') : tt('Could not turn off auto-fix'), description: e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e), color: 'error' })
     }
