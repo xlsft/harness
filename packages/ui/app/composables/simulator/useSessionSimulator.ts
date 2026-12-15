@@ -22,16 +22,21 @@ export function useSessionSimulator(session: () => SessionState, clearInput: () 
   let stream: { id: string, controller: AbortController } | undefined
 
   const methods = {
-    async refresh() {
-      if (state.value.loading) return
+    async updateDevices(action?: 'boot' | 'shutdown') {
+      if (pending.value || (action && !udid.value)) return
       if (!available.value) {
         state.value.unavailable = tt('The iOS Simulator can only be used from the machine that runs this session.')
         return
       }
       const current = generation
-      state.value.loading = true
       state.value.error = undefined
       try {
+        if (action) {
+          state.value.busy = true
+          await simulator[action](udid.value)
+          if (current !== generation) return
+        }
+        state.value.loading = true
         const result = await simulator.list()
         if (current !== generation || !result) return
         devices.value = result.devices
@@ -39,37 +44,27 @@ export function useSessionSimulator(session: () => SessionState, clearInput: () 
         if (!devices.value.some(device => device.udid === udid.value)) {
           const preferred = devices.value.find(device => device.state === 'Booted') ?? devices.value[0]
           udid.value = preferred?.udid ?? ''
+        } else {
+          void methods.updateStream()
         }
-        void methods.updateStream()
       } catch (error) {
         if (current === generation) state.value.error = errorText(error)
       } finally {
-        if (current === generation) state.value.loading = undefined
-      }
-    },
-    async power(action: 'boot' | 'shutdown') {
-      if (pending.value || !available.value || !udid.value) return
-      const current = generation
-      state.value.busy = true
-      state.value.error = undefined
-      try {
-        await simulator[action](udid.value)
-        if (current === generation) await methods.refresh()
-      } catch (error) {
-        if (current === generation) state.value.error = errorText(error)
-      } finally {
-        if (current === generation) state.value.busy = undefined
+        if (current === generation) {
+          state.value.loading = undefined
+          state.value.busy = undefined
+        }
       }
     },
     async send(input: SimulatorInputVM) {
-      if (!available.value || !booted.value || state.value.unavailable) return
+      const id = activeDevice.value
+      if (!id) return
       const current = generation
       const owner = stream
-      const id = udid.value
       try {
         await simulator.send(id, input)
       } catch (error) {
-        if (current === generation && id === udid.value && owner === stream) state.value.error = errorText(error)
+        if (current === generation && id === activeDevice.value && owner === stream) state.value.error = errorText(error)
       }
     },
     release(previous?: SimulatorFrameVM) {
@@ -84,7 +79,7 @@ export function useSessionSimulator(session: () => SessionState, clearInput: () 
       frame.value = undefined
     },
     async updateStream() {
-      const id = available.value && !state.value.unavailable && booted.value ? udid.value : undefined
+      const id = activeDevice.value
       if (id === stream?.id) return
       methods.stopStream()
       if (!id) return
@@ -111,6 +106,7 @@ export function useSessionSimulator(session: () => SessionState, clearInput: () 
   const available = computed<boolean>(() => !!connection.version && !session().meta.remote && simulator.available)
   const pending = computed<boolean>(() => !!state.value.busy || !!state.value.loading)
   const booted = computed<boolean>(() => devices.value.find(device => device.udid === udid.value)?.state === 'Booted')
+  const activeDevice = computed<string | undefined>(() => available.value && !state.value.unavailable && booted.value ? udid.value : undefined)
 
   watch(udid, methods.updateStream, { flush: 'sync' })
   watch([() => session().meta.id, () => connection.version, available], () => {
@@ -118,12 +114,12 @@ export function useSessionSimulator(session: () => SessionState, clearInput: () 
     devices.value = []
     udid.value = ''
     state.value = {}
-    void methods.refresh()
+    void methods.updateDevices()
   }, { immediate: true, flush: 'sync' })
   onBeforeUnmount(methods.invalidate)
 
   return {
     available, pending, booted, state, devices, udid, frame,
-    refresh: methods.refresh, power: methods.power, send: methods.send
+    refresh: () => methods.updateDevices(), power: methods.updateDevices, send: methods.send
   }
 }

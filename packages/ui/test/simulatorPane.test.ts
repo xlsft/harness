@@ -135,6 +135,29 @@ it('never transfers a pending key batch to a different device', async () => {
   expect(simulator.send).toHaveBeenCalledExactlyOnceWith('tablet', { kind: 'text', text: 'b' })
 })
 
+it('reconciles the same device stream once after each power change', async () => {
+  const pane = mountPane()
+  await flushPromises()
+  const [, receive, signal] = simulator.subscribe.mock.calls[0]!
+  const stopped = list('phone')
+  stopped.devices[0]!.state = 'Shutdown'
+  simulator.list.mockResolvedValueOnce(stopped)
+  await pane.findAll('button').find(button => button.text() === 'Shut down')!.trigger('click')
+  await flushPromises()
+  expect(simulator.shutdown).toHaveBeenCalledExactlyOnceWith('phone')
+  expect(signal.aborted).toBe(true)
+  expect(pane.find('img').exists()).toBe(false)
+  await pane.findAll('button').find(button => button.text() === 'Boot')!.trigger('click')
+  await flushPromises()
+  expect(simulator.boot).toHaveBeenCalledExactlyOnceWith('phone')
+  expect(simulator.list).toHaveBeenCalledTimes(3)
+  expect(simulator.subscribe).toHaveBeenCalledTimes(2)
+  receive(frame('obsolete'))
+  await nextTick()
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:obsolete')
+  expect(pane.get('img').attributes('src')).toBe('blob:phone')
+})
+
 it('ignores a late shutdown completion instead of refreshing another session', async () => {
   const pane = mountPane()
   await flushPromises()
