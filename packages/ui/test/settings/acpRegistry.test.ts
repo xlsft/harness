@@ -11,17 +11,16 @@ import { MockTransport } from '~~/modules/rpc/runtime/mock'
 
 afterEach(() => vi.unstubAllGlobals())
 
-it('uses the session registry for terminal login and subsequent model probe updates', async () => {
+async function mountRegistry() {
   setActivePinia(createPinia())
   const session = useSessionStore()
   session.transport = markRaw(new MockTransport({ tick: 0 }))
-  const authenticate = vi.spyOn(useAcpStore(), 'authenticate')
   const useToast = () => ({ add: vi.fn() })
   for (const [name, value] of Object.entries({ computed, onMounted, reactive, ref, tt, useToast, useAcpStore, useSessionStore })) vi.stubGlobal(name, value)
   const wrapper = mount(Acp, {
     global: {
       mocks: { tt },
-      stubs: { UiButton: { template: '<button><slot /></button>' }, UiMonogram: true, UiIcon: true, UiIconButton: true, UiNotice: true }
+      stubs: { UiButton: { template: '<button><slot /></button>' }, UiMonogram: true, UiIcon: true, UiIconButton: true, UiNotice: { template: '<div role="alert"><slot /></div>' } }
     }
   })
   await flushPromises()
@@ -29,6 +28,12 @@ it('uses the session registry for terminal login and subsequent model probe upda
     await wrapper.findAll('button').find(button => button.text().includes(label))!.trigger('click')
     await flushPromises()
   }
+  return { wrapper, click, session, acp: useAcpStore() }
+}
+
+it('uses the session registry for terminal login and subsequent model probe updates', async () => {
+  const { wrapper, click, session, acp } = await mountRegistry()
+  const authenticate = vi.spyOn(acp, 'authenticate')
   await click('Log in in a terminal')
   expect(wrapper.get('code').text()).toContain('login')
   await click('Check again')
@@ -39,5 +44,26 @@ it('uses the session registry for terminal login and subsequent model probe upda
   session.putAcpAgent({ ...agent, models: [{ ...agent.models[0]!, name: 'New probe result' }] })
   await flushPromises()
   expect(wrapper.text()).toContain('New probe result')
+  wrapper.unmount()
+})
+
+it('releases failed updates and applies agent changes without reloading the registry', async () => {
+  const { wrapper, click, session, acp } = await mountRegistry()
+  const refresh = vi.spyOn(session, 'refreshAcpAgents')
+  const agent = session.acpAgents.find(item => item.id === 'claude-acp')!
+  const update = vi.spyOn(acp, 'updateAgent')
+    .mockRejectedValueOnce(new Error('[unavailable] Try later'))
+    .mockResolvedValueOnce({ ...agent, updateAvailable: false, installedVersion: agent.latestVersion })
+  await click('Update to')
+  expect(wrapper.get('[role=alert]').text()).toBe('Try later')
+  await click('Update to')
+  expect(update).toHaveBeenCalledTimes(2)
+  expect(session.acpAgents.find(item => item.id === agent.id)?.installedVersion).toBe(agent.latestVersion)
+  await click('Uninstall')
+  expect(session.acpAgents.find(item => item.id === agent.id)?.installed).toBe(false)
+  expect(refresh).not.toHaveBeenCalled()
+  await click('Refresh')
+  expect(refresh).toHaveBeenCalledExactlyOnceWith({ refresh: true })
+  expect(wrapper.find('[role=alert]').exists()).toBe(false)
   wrapper.unmount()
 })

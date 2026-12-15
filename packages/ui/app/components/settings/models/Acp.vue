@@ -13,46 +13,38 @@ const filter = ref<string>('')
 const pendingLogin = ref<{ agentId: string, line: string, env: string[] }>()
 const progress = reactive<Record<string, { pct: number, text: string }>>({})
 
-async function load(refresh = false) {
+async function run(action: () => Promise<AcpAgent | undefined>) {
   try {
+    const agent = await action()
+    if (agent) store.putAcpAgent(agent)
+  } catch (cause) {
+    state.value.error = errorText(cause)
+  }
+}
+
+async function load(refresh = false) {
+  await run(async () => {
     const next = await store.refreshAcpAgents({ refresh })
     if (next) state.value.offline = !!next.registryError
     state.value.error = undefined
-  } catch (e) {
-    state.value.error = errorText(e)
-  } finally {
-    state.value.loading = undefined
-  }
+    return undefined
+  })
+  state.value.loading = undefined
 }
 
-async function install(a: AcpAgent, update = false) {
-  progress[a.id] = { pct: 0, text: 'Starting…' }
-  try {
-    const call = update ? acpStore.updateAgent : acpStore.installAgent
-    const next = await call(a.id, (p) => {
-      progress[a.id] = { pct: p.bytesTotal ? Number(p.bytesDone) / Number(p.bytesTotal) : progress[a.id]?.pct ?? 0, text: p.message }
-    })
-    store.putAcpAgent(next)
-  } catch (e) {
-    state.value.error = errorText(e)
-  } finally {
-    Reflect.deleteProperty(progress, a.id)
-  }
+async function install({ id }: AcpAgent, update = false) {
+  progress[id] = { pct: 0, text: 'Starting…' }
+  const call = update ? acpStore.updateAgent : acpStore.installAgent
+  await run(() => call(id, (p) => {
+    progress[id] = { pct: p.bytesTotal ? Number(p.bytesDone) / Number(p.bytesTotal) : progress[id]?.pct ?? 0, text: p.message }
+  }))
+  Reflect.deleteProperty(progress, id)
 }
 
-async function uninstall(a: AcpAgent) {
-  try {
-    store.putAcpAgent(await acpStore.uninstallAgent(a.id))
-  } catch (e) {
-    state.value.error = errorText(e)
-  }
-}
-
-async function authenticate(agent: AcpAgent, method?: AcpAuthMethod) {
+function authenticate(agent: AcpAgent, method?: AcpAuthMethod) {
   const agentId = agent.id
-  try {
+  return run(async () => {
     const result = await acpStore.authenticate(method ? { agentId, methodId: method.id } : { agentId, verify: true })
-    if (result.agent) store.putAcpAgent(result.agent)
     if (result.authenticated) {
       pendingLogin.value = undefined
       if (method) toast.add({ title: tt('Signed in to {0}', [agent.name]), color: 'neutral' })
@@ -61,9 +53,8 @@ async function authenticate(agent: AcpAgent, method?: AcpAuthMethod) {
     } else if (result.terminal || result.envVars.length) {
       pendingLogin.value = { agentId, line: result.terminal?.shellLine ?? '', env: result.envVars }
     }
-  } catch (e) {
-    state.value.error = errorText(e)
-  }
+    return result.agent
+  })
 }
 
 const icon = (a: AcpAgent) => a.iconSvg ? `url("data:image/svg+xml;utf8,${encodeURIComponent(a.iconSvg)}")` : ''
@@ -183,7 +174,7 @@ onMounted(() => load())
             size="sm"
             tone="danger"
             :disabled="!!progress[a.id]"
-            @click="uninstall(a)"
+            @click="run(() => acpStore.uninstallAgent(a.id))"
           >
             {{ tt('Uninstall') }}
           </UiButton>
