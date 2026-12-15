@@ -61,6 +61,7 @@ import type {
   Status,
   ToolItem,
   TranscriptItem,
+  TurnItem,
   Usage,
   UsageLimitStateName,
   UsageLimitVM,
@@ -468,17 +469,16 @@ function dropUnfinished(s: SessionState) {
   reindex(s)
 }
 
-// The client says no turn runs (its live status, or an Interrupt it answered with idle) while this state still
-// shows one: the end of that turn never arrived (a stream that died, a client restarted mid-turn). Whatever the
-// transcript shows as running is cut short, as an interrupted turn would leave it.
-export function settleTurn(s: SessionState) {
+function clearTurn(s: SessionState, reason: TurnItem['result'] | 'recovery') {
   for (const it of s.items) {
-    if (it.kind === 'tool' && it.status === 'running') it.status = 'interrupted'
+    // Subagents can outlive an interrupted parent. Recovery retires every unfinished tool.
+    if (it.kind === 'tool' && it.status === 'running') {
+      if (reason === 'recovery' || (reason === 'interrupted' && !isSubagent(it))) it.status = 'interrupted'
+    }
     if (it.kind === 'assistant') it.streaming = false
-    if (it.kind === 'question' && it.state === 'pending') it.state = 'cancelled'
-    if (it.kind === 'computerAccess' && it.state === 'pending') it.state = 'cancelled'
-    if (it.kind === 'demoSkillReview' && it.state === 'pending') it.state = 'cancelled'
-    if (it.kind === 'browserSite' && it.state === 'pending') it.state = 'cancelled'
+    if (it.kind === 'question' || it.kind === 'computerAccess' || it.kind === 'demoSkillReview' || it.kind === 'browserSite') {
+      if (it.state === 'pending') it.state = 'cancelled'
+    }
   }
   s.turnStartedAt = 0
   s.pendingPermission = null
@@ -487,6 +487,14 @@ export function settleTurn(s: SessionState) {
   s.pendingComputerAccess = null
   s.pendingDemoReview = null
   if (s.computerUse) s.computerUse = { ...s.computerUse, controlling: false, action: '' }
+}
+
+/**
+ * Recover from a missing turn end without adding a transcript entry or charging usage.
+ * @param s Session whose client reported that no turn remains active.
+ */
+export function settleTurn(s: SessionState) {
+  clearTurn(s, 'recovery')
   s.browserAction = null
   if (isBusyStatus(s.meta.status) || s.meta.status === 'waiting_for_connection') setStatus(s, 'idle')
 }
@@ -858,23 +866,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
         cacheCreationTokens: s.usage.cacheCreationTokens + usage.cacheCreationTokens
       }
       s.costUsd += t.costUsd
-      // Anything still running was cut short with the turn.
-      for (const it of s.items) {
-        if (it.kind === 'tool' && it.status === 'running' && !isSubagent(it)) it.status = result === 'interrupted' ? 'interrupted' : it.status
-        if (it.kind === 'assistant') it.streaming = false
-        // A question still open when the turn ends can no longer be answered.
-        if (it.kind === 'question' && it.state === 'pending') it.state = 'cancelled'
-        if (it.kind === 'computerAccess' && it.state === 'pending') it.state = 'cancelled'
-        if (it.kind === 'demoSkillReview' && it.state === 'pending') it.state = 'cancelled'
-        if (it.kind === 'browserSite' && it.state === 'pending') it.state = 'cancelled'
-      }
-      s.turnStartedAt = 0
-      s.pendingPermission = null
-      s.pendingQuestion = null
-      s.pendingPlan = null
-      s.pendingComputerAccess = null
-      s.pendingDemoReview = null
-      if (s.computerUse) s.computerUse = { ...s.computerUse, controlling: false, action: '' }
+      clearTurn(s, result)
       setStatus(s, result === 'error' || result === 'max_turns' ? 'error' : 'idle')
       break
     }

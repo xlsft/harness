@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { RespondToPermissionRequest_Decision, RespondToPlanRequest_Decision } from '~/gen/harness/agent/v1/agent_pb'
+import { RespondToPermissionRequest_Decision, RespondToPlanRequest_Decision, SessionStatus } from '~/gen/harness/agent/v1/agent_pb'
 import { HookRun_Status } from '~/gen/harness/agent/v1/hooks_pb'
 import { WorktreeSetup_State, WorktreeSetupStep_Status } from '~/gen/harness/agent/v1/worktree_setup_pb'
-import { createSessionState, reduce, reduceAll, sessionMeta } from '~/lib/session/reducer'
+import { applyLiveInfo, createSessionState, reduce, reduceAll, sessionMeta } from '~/lib/session/reducer'
 import type { AssistantItem, PermissionItem, PlanItem, ToolItem } from '~/lib/session/types'
 import { EventBuilder, sessionInfo } from '~~/modules/rpc/runtime/events'
 import { MAIN_SESSION, mainHistory } from '~~/modules/rpc/runtime/scenario'
@@ -14,6 +14,39 @@ function setup() {
   const s = createSessionState('s1')
   return { b, s }
 }
+
+describe('turn cleanup', () => {
+  it.each([
+    ['success', 'running', 'running', 'idle'],
+    ['error', 'running', 'running', 'error'],
+    ['interrupted', 'interrupted', 'running', 'idle'],
+    ['recovery', 'interrupted', 'interrupted', 'idle']
+  ] as const)('settles pending input and preserves the tool policy for %s', (result, tool, agent, status) => {
+    const { b, s } = setup()
+    b.turnStarted('u1', 'model')
+    b.toolStarted('read', 'Read', { file_path: 'a.ts' }, 'a.ts')
+    b.toolStarted('agent', 'Agent', {}, 'Review')
+    b.question('q', 'ask', [{ question: 'Continue?', header: 'Next', type: 'yes_no' }])
+    reduceAll(s, b.events)
+    const cursor = s.lastSeq
+    if (result === 'recovery') {
+      applyLiveInfo(s, sessionInfo({ id: 's1', status: SessionStatus.IDLE }))
+    } else {
+      const end = b.turnFinished(result, { costUsd: 1 })
+      reduce(s, end)
+      reduce(s, end)
+    }
+    expect(s.items.filter(it => it.kind === 'tool').map(it => it.status)).toEqual([tool, agent])
+    expect(s.items.find(it => it.kind === 'question')?.state).toBe('cancelled')
+    expect(s.pendingQuestion).toBeNull()
+    expect(s.turnStartedAt).toBe(0)
+    expect(s.meta.status).toBe(status)
+    const recorded = result === 'recovery' ? 0 : 1
+    expect(s.items.filter(it => it.kind === 'turn')).toHaveLength(recorded)
+    expect(s.costUsd).toBe(recorded)
+    expect(s.lastSeq).toBe(cursor + recorded)
+  })
+})
 
 describe('changes the model makes to the session', () => {
   it('reach the chips through SessionUpdated, and the transcript as a notice', () => {

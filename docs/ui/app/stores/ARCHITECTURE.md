@@ -36,6 +36,10 @@ Each awaited startup step checks that the store still owns the selected client. 
 
 [Subscription](../../../../packages/ui/app/lib/session/subscription.ts) coordinates replay, pacing, the watchdog and unsubscribe for one session. [Lifecycle](../../../../packages/ui/app/lib/session/lifecycle.ts) owns resources shared across subscriptions. Drain queued deltas before applying a barrier such as a permission prompt. A trimmed subscription may finish work for its own snapshot. Once the log is replaced, both arriving and queued events must leave the replacement untouched.
 
+### Turn completion and recovery
+
+The [reducer](../../../../packages/ui/app/lib/session/reducer.ts) clears pending request IDs, cancels unresolved question and access cards and ends assistant streaming through the same cleanup path for replay and live updates. A durable turn finish records its summary and usage once before cleanup. An interrupted parent can leave a subagent running. When the client confirms a missing turn end, recovery interrupts all unfinished tools without adding a summary, charging usage or advancing the event cursor. The [turn cleanup tests](../../../../packages/ui/test/reducer.test.ts) compare these outcomes and repeat the same durable event.
+
 ### Trace a recovery
 
 1. Opening a session makes it current. [Stream actions](../../../../packages/ui/app/lib/session/streams.ts) drop idle background subscriptions and reserve space before opening or retrying at the four-stream limit. The session list continues to cover trimmed entries.
