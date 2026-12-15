@@ -3,18 +3,13 @@ import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.
 import { useFileActions } from '~/composables/useFileActions'
 import { useFileNavigation } from '~/composables/useFileNavigation'
 import { useFileWorkspace } from '~/composables/useFileWorkspace'
-import { useEnvironmentStore } from '~/stores/environment.store'
-import { useConnectionStore } from '~/stores/connection.store'
+import { useWorkingFolder } from '~/composables/useWorkingFolder'
 import { Virtualizer } from 'virtua/vue'
 import type { SessionState } from '~/lib/session/types'
 import { baseName, relativePath } from '~/lib/files/tree'
-import { pickFolder } from '~~/modules/platform/desktop'
 
 const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
 
-const environment = useEnvironmentStore()
-const connection = useConnectionStore()
-const toast = useToast()
 const { show, target: showTarget } = useShow()
 const workspace = useFileWorkspace(() => props.session)
 const cwd = () => props.session.meta.cwd
@@ -23,36 +18,19 @@ const {
 } = useFileActions(workspace, cwd, show)
 
 const {
-  sid, remote, settings, vs, roots, rootsError, rows, reading, readErrors, selectedContent,
+  remote, settings, vs, roots, rootsError, rows, reading, readErrors, selectedContent,
   query, searching, hits, loadRoots, refresh, toggle, selectTab, closeTab
 } = workspace
 
 const treeRef = useTemplateRef<{ reveal: (path: string) => void }>('treeRef')
 const { highlight, openHit, openRow: onTreeOpen } = useFileNavigation(workspace, cwd, showTarget, treeRef)
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
+const { browsing, pending, pick, choose } = useWorkingFolder(() => props.session.meta, async () => {
+  vs.value.expanded = []
+  await loadRoots()
+})
 
-// The session's folder is gone (moved or deleted): the session can move to another one, as from the details.
-const folderGone = computed(() => !!roots.value.find(r => r.path === props.session.meta.cwd)?.missing)
-const browsing = ref(false)
-async function chooseFolder() {
-  if (desktop) await folderChosen(await pickFolder(props.session.meta.cwd))
-  else browsing.value = true
-}
-async function folderChosen(path: string | null) {
-  browsing.value = false
-  if (!path || !connection.version) return
-  try {
-    await environment.changeFolder(sid.value, path)
-    vs.value.expanded = []
-    await loadRoots()
-  } catch (e) {
-    toast.add({ title: tt('Could not change the folder'), description: message(e), color: 'error' })
-  }
-}
-
+const folderGone = computed<boolean>(() => !!roots.value.find(r => r.path === cwd())?.missing)
 const source = computed({
   get: () => !!vs.value.source[vs.value.selected],
   set: (v: boolean) => {
@@ -289,19 +267,19 @@ const workspaceTabs = computed(() => vs.value.tabs.map(item => ({
           <span class="break-all text-muted">{{ session.meta.cwd }}</span>
           <UiButton
             size="md"
-            @click="chooseFolder"
+            :disabled="pending"
+            @click="pick('change')"
           >
             {{ tt('Switch to another folder') }}
           </UiButton>
           <UModal
-            :open="browsing"
+            v-model:open="browsing"
             :ui="{ content: 'w-auto max-w-none bg-transparent ring-0' }"
-            @update:open="(v: boolean) => !v && (browsing = false)"
           >
             <template #content>
               <SessionCreateDirectoryBrowser
                 start=""
-                @pick="folderChosen"
+                @pick="choose"
                 @close="browsing = false"
               />
             </template>

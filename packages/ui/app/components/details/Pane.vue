@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { useWorkingFolder } from '~/composables/useWorkingFolder'
 import { useEnvironmentStore } from '~/stores/environment.store'
 import { useConnectionStore } from '~/stores/connection.store'
 // Session details (the right panel of Main.dc.html): environment, context, outputs, changes,
 // agents and background tasks of the current session.
 import type { SessionState, ToolItem } from '~/lib/session/types'
-import { isDesktop, openExternal, pickFolder, revealInFolder } from '~~/modules/platform/desktop'
+import { isDesktop, openExternal, revealInFolder } from '~~/modules/platform/desktop'
 import { sessionWebUrl, type FolderInfo } from '~/lib/environment/types'
 import type { RowMenuItem } from '~/lib/menu'
 import type { RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
@@ -67,7 +68,7 @@ const toast = useToast()
 const { openTerminal } = useTerminalRequests()
 const editing = ref(false)
 const { openPane } = usePanes()
-const browsing = ref<'' | 'change' | 'add'>('')
+const { browsing, pending, pick, choose } = useWorkingFolder(() => props.session.meta)
 
 // Git facts of the folder (its web page for "Open repository…"), and the server's web address for the relay links.
 const folder = ref<FolderInfo | null>(null)
@@ -94,22 +95,6 @@ const repoHost = computed(() => {
   }
 })
 
-// "Change folder…" moves the idle session to another folder (the client reopens it there); "Add folder…" adds a
-// working directory to it and its environment.
-async function chosen(path: string | null, as?: 'change' | 'add') {
-  const what = as ?? browsing.value
-  browsing.value = ''
-  if (!path || !connection.version) return
-  try {
-    if (what === 'change') await environment.changeFolder(props.session.meta.id, path)
-    else {
-      await environment.addDirectory(props.session.meta.id, path)
-      toast.add({ title: tt('Folder added'), description: `${basename(path)} is a working directory of this session now.`, color: 'neutral' })
-    }
-  } catch (e) {
-    toast.add({ title: what === 'change' ? tt('Could not change the folder') : tt('Could not add the folder'), description: e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e), color: 'error' })
-  }
-}
 // A session without a folder gets one from the same picker as the new-session screen.
 const assigning = ref(false)
 const recent = ref<RecentFolder[]>([])
@@ -118,17 +103,9 @@ watch(assigning, async (open) => {
 })
 function assign(path: string) {
   assigning.value = false
-  if (path) void chosen(path, 'change')
+  if (path) void pick('change', path)
 }
 
-async function pick(what: 'change' | 'add') {
-  if (!desktop) {
-    browsing.value = what
-    return
-  }
-  browsing.value = what
-  await chosen(await pickFolder(props.session.meta.cwd))
-}
 async function copy(text: string, what: string) {
   await navigator.clipboard.writeText(text)
   toast.add({ title: `${what} copied`, color: 'neutral' })
@@ -153,8 +130,8 @@ const folderMenu = computed<(RowMenuItem | null)[]>(() => {
     // A session on an ACP agent stays in the folder it started in: the client refuses both.
     ...(local && !props.session.meta.unsupported.includes('move_folder')
       ? [
-          { label: tt('Change folder…'), run: () => pick('change'), disabled: props.session.meta.status === 'working' || props.session.meta.status === 'needs_input' },
-          { label: tt('Add folder…'), run: () => pick('add') }
+          { label: tt('Change folder…'), run: () => pick('change'), disabled: pending.value || props.session.meta.status === 'working' || props.session.meta.status === 'needs_input' },
+          { label: tt('Add folder…'), run: () => pick('add'), disabled: pending.value }
         ]
       : []),
     null,
@@ -235,7 +212,7 @@ function taskMeta(command: string, tail: string) {
         <button
           type="button"
           class="nav-row -mx-[9px] w-[calc(100%+18px)] px-[9px] text-left hover:bg-hover"
-          :disabled="session.meta.status === 'working' || session.meta.status === 'needs_input'"
+          :disabled="pending || session.meta.status === 'working' || session.meta.status === 'needs_input'"
         >
           <UiIcon name="chat" /><span class="min-w-0 flex-1 truncate">{{ tt('No folder') }}</span><span class="text-[11px] text-muted">{{ tt('Choose…') }}</span>
         </button>
@@ -437,15 +414,14 @@ function taskMeta(command: string, tail: string) {
       :session-id="session.meta.id"
     />
     <UModal
-      :open="!!browsing && !desktop"
+      v-model:open="browsing"
       :ui="{ content: 'w-auto max-w-none bg-transparent ring-0' }"
-      @update:open="(v: boolean) => !v && (browsing = '')"
     >
       <template #content>
         <SessionCreateDirectoryBrowser
           :start="session.meta.cwd"
-          @pick="chosen"
-          @close="browsing = ''"
+          @pick="choose"
+          @close="browsing = false"
         />
       </template>
     </UModal>
