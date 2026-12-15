@@ -2,7 +2,7 @@
 
 [UI architecture](../../../ARCHITECTURE.md) · [Source directory](../../../../../packages/ui/app/components/composer)
 
-![Frame.vue coordinates Box.vue, useComposerDraft, useComposerAttachments. A queued edit must stay with the session where it was typed.](architecture.svg)
+![Draft restoration, attachments, folder selection and tool availability feed the composer.](architecture.svg)
 
 [Frame](../../../../../packages/ui/app/components/composer/Frame.vue) coordinates the active session and the send action. [Box](../../../../../packages/ui/app/components/composer/Box.vue) owns editor interactions such as mention navigation, paste and drag events. Keep the draft editable while the UI prepares a send.
 
