@@ -107,14 +107,6 @@ function saveComment() {
   draft.value = null
 }
 
-function onDraftKey(e: KeyboardEvent) {
-  if (e.key === 'Escape') draft.value = null
-  else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-    e.preventDefault()
-    saveComment()
-  }
-}
-
 const unified = computed(() => {
   const rows: (URow | LRow)[] = []
   for (const [hi, h] of props.hunks.entries()) {
@@ -214,39 +206,15 @@ const split = computed(() => {
       :class="capped && 'max-h-80 overflow-y-auto'"
     >
       <!-- A draft whose line left the diff (the file changed under it): kept open here with its text. -->
-      <div
+      <TranscriptDiffDraft
         v-if="commentable && draft && !draftRow"
-        class="sticky left-0 flex w-[100cqw] flex-col gap-1.5 border border-accent bg-raised px-3 py-2"
+        v-model="draft.text"
+        :editing="!!draft.id"
+        @save="saveComment"
+        @cancel="draft = null"
       >
         <span class="text-[11px] text-muted">{{ tt('Line {0} changed:', [draft.anchor.line]) }} <span class="text-toned">{{ draft.anchor.code.trim() }}</span></span>
-        <textarea
-          v-model="draft.text"
-          rows="3"
-          :placeholder="tt('What should change here?')"
-          :aria-label="tt('Comment')"
-          data-draft
-          class="w-full resize-y bg-transparent text-[12px] leading-[1.6] whitespace-pre-wrap text-strong outline-none placeholder:text-muted"
-          @keydown="onDraftKey"
-        />
-        <div class="flex items-center gap-2 text-[11.5px]">
-          <span class="flex-1" />
-          <button
-            type="button"
-            class="border border-default px-2 py-0.5 text-toned hover:text-strong"
-            @click="draft = null"
-          >
-            {{ tt('Cancel') }}
-          </button>
-          <button
-            type="button"
-            class="bg-accent px-2 py-0.5 text-on-accent disabled:opacity-50"
-            :disabled="!draft.text.trim() && !draft.id"
-            @click="saveComment"
-          >
-            {{ draft.id ? tt('Save') : tt('Comment') }}
-          </button>
-        </div>
-      </div>
+      </TranscriptDiffDraft>
       <!-- Rows are as wide as the longest line, so backgrounds span the whole scroll width. -->
       <div class="w-max min-w-full">
         <template
@@ -355,39 +323,13 @@ const split = computed(() => {
                   </template>
                 </div>
               </div>
-              <div
+              <TranscriptDiffDraft
                 v-if="draft && draftRow === rowKey(r)"
-                class="sticky left-0 flex w-[100cqw] flex-col gap-1.5 border border-accent bg-raised px-3 py-2"
-              >
-                <textarea
-                  v-model="draft.text"
-                  rows="3"
-                  :placeholder="tt('What should change here?')"
-                  :aria-label="tt('Comment')"
-                  data-draft
-                  class="w-full resize-y bg-transparent text-[12px] leading-[1.6] whitespace-pre-wrap text-strong outline-none placeholder:text-muted"
-                  @keydown="onDraftKey"
-                />
-                <div class="flex items-center gap-2 text-[11.5px]">
-                  <span class="inline-flex items-center gap-1 text-muted"><UiKeys keys="meta+enter" />{{ tt('save') }}<UiKeys keys="escape" />{{ tt('cancel') }}</span>
-                  <span class="flex-1" />
-                  <button
-                    type="button"
-                    class="border border-default px-2 py-0.5 text-toned hover:text-strong"
-                    @click="draft = null"
-                  >
-                    {{ tt('Cancel') }}
-                  </button>
-                  <button
-                    type="button"
-                    class="bg-accent px-2 py-0.5 text-on-accent disabled:opacity-50"
-                    :disabled="!draft.text.trim() && !draft.id"
-                    @click="saveComment"
-                  >
-                    {{ draft.id ? tt('Save') : tt('Comment') }}
-                  </button>
-                </div>
-              </div>
+                v-model="draft.text"
+                :editing="!!draft.id"
+                @save="saveComment"
+                @cancel="draft = null"
+              />
             </template>
           </template>
         </template>
