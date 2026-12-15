@@ -2,6 +2,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import SettingsModelsCredentials from '~/components/settings/models/Credentials.vue'
 import Card from '~/components/settings/models/Card.vue'
 import type { PresetView, ProviderView } from '~/lib/providers/types'
 import { tt } from '~~/modules/locales/runtime'
@@ -19,7 +20,7 @@ const preset: PresetView = {
 }
 
 function setup() {
-  const store = { addCredential: vi.fn(), updateCredential: vi.fn(), update: vi.fn() }
+  const store = { addCredential: vi.fn(), updateCredential: vi.fn(), deleteCredential: vi.fn(), update: vi.fn() }
   const dependencies = {
     tt, computed, ref, reactive, watch, onMounted,
     useProvidersStore: () => store,
@@ -32,7 +33,7 @@ function setup() {
     props: { provider, preset, protocols: [], canManageGlobal: false },
     global: {
       mocks: { tt },
-      components: { UiInput, UiButton },
+      components: { UiInput, UiButton, SettingsModelsCredentials },
       stubs: { SettingsModelsCustom: true, SettingsProviderChoice: true, UiIcon: true, UiToggle: true }
     }
   })
@@ -115,5 +116,23 @@ it('updates the primary key as a provider patch and respects cloud restrictions'
   expect(store.updateCredential).not.toHaveBeenCalled()
   expect(wrapper.emitted('changed')).toHaveLength(1)
   expect(wrapper.find('form').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+it('limits additional key controls to editors while preserving the read-only status', async () => {
+  const { wrapper, store, click } = setup()
+  await wrapper.setProps({ provider: { ...provider, scope: 'global', editable: false } })
+  expect(wrapper.text()).toContain('Extra')
+  expect(wrapper.text()).toContain('789')
+  expect(wrapper.findAll('button')).toHaveLength(0)
+  await wrapper.setProps({ provider })
+  const editor = wrapper.getComponent(SettingsModelsCredentials)
+  await editor.findAll('button').find(button => button.text() === 'Disable')!.trigger('click')
+  await flushPromises()
+  expect(store.updateCredential.mock.calls).toEqual([['one', 'extra', { enabled: false }]])
+  await click('Delete')
+  await flushPromises()
+  expect(store.deleteCredential.mock.calls).toEqual([['one', 'extra']])
+  expect(wrapper.emitted('changed')).toHaveLength(2)
   wrapper.unmount()
 })

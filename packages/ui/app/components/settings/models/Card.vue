@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
+import type Credentials from './Credentials.vue'
 import { errorText } from '~/lib/error'
 
 // One connected provider (Settings > Providers): status (key, last test), its models and the actions the
@@ -6,12 +8,9 @@ import { errorText } from '~/lib/error'
 // list) with a switch each: on adds the model to the catalog, off removes it. Classifier providers show
 // their decision models. Global providers are read-only for non-admins.
 import type { ProviderLimitsView } from '~/lib/limits/types'
-import type { ModelCandidateView, ModelPriceView, PresetView, PriceSourceName, ProtocolView, ProviderCredentialView, ProviderPatch, ProviderView, TestResult } from '~/lib/providers/types'
+import type { ModelCandidateView, ModelPriceView, PresetView, PriceSourceName, ProtocolView, ProviderPatch, ProviderView, TestResult } from '~/lib/providers/types'
 import { contextLabel } from '~/lib/providers/types'
 import type { EffortName } from '~/lib/session/types'
-
-type KeyTarget = { kind: 'primary' } | { kind: 'add', label: string } | { kind: 'replace', id: string }
-type KeyDraft = KeyTarget & { providerId: string, apiKey: string, pending?: boolean }
 
 const providersStore = useProvidersStore()
 const sessions = useSessionStore()
@@ -196,82 +195,28 @@ const decisionModels = computed(() => props.preset?.defaultModels ?? [])
 // --- Edit / key / disconnect -----------------------------------------------------------------------
 
 const editing = ref(false)
-const keyForm = ref<KeyDraft>()
-const keyLabel = computed<string>(() => {
-  if (keyForm.value?.kind === 'add') return tt('Additional API key')
-  if (keyForm.value?.kind === 'replace') return tt('Replacement API key')
-  return tt('New API key for {0}', [p.value.name])
-})
+const credentials = useTemplateRef<InstanceType<typeof Credentials>>('credentials')
 
-function canEditKey(target: KeyTarget): boolean {
-  if (!p.value.editable || editing.value) return false
-  if (target.kind === 'add') return !props.preset?.cloud
-  if (target.kind === 'primary') return !!props.preset
-  return !!p.value.credentials?.some(c => c.id === target.id)
-}
-
-watch(() => {
-  const draft = keyForm.value
-  return draft && (draft.providerId !== p.value.id || !canEditKey(draft))
-}, (expired) => {
-  if (expired) keyForm.value = undefined
-})
-
-const keys = {
-  edit(target: KeyTarget) {
-    if (keyForm.value?.pending || !canEditKey(target)) return
-    if (target.kind !== 'replace' && keyForm.value?.kind === target.kind) {
-      keyForm.value = undefined
-      return
-    }
-    keyForm.value = { ...target, providerId: p.value.id, apiKey: '' }
-  },
-
-  async submit() {
-    const draft = keyForm.value
-    if (!draft || draft.pending || draft.providerId !== p.value.id || !canEditKey(draft)) return
-    const apiKey = draft.apiKey.trim()
-    if (!apiKey) return
-    draft.pending = true
-    try {
-      if (draft.kind === 'primary') {
-        await save({ apiKey })
-        return
-      }
-      const ok = await run('credential', async () => {
-        if (draft.kind === 'add') await providersStore.addCredential(draft.providerId, apiKey, draft.label.trim())
-        else await providersStore.updateCredential(draft.providerId, draft.id, { apiKey })
-      })
-      if (!ok) return
-      if (keyForm.value === draft) keyForm.value = undefined
-      emit('changed')
-    } finally {
-      draft.pending = false
-    }
-  }
-}
-
-async function toggleCredential(c: ProviderCredentialView) {
-  if (await run(`credential:${c.id}`, () => providersStore.updateCredential(p.value.id, c.id, { enabled: !c.enabled }))) emit('changed')
-}
-async function deleteCredential(c: ProviderCredentialView) {
-  if (await run(`credential:${c.id}`, () => providersStore.deleteCredential(p.value.id, c.id))) emit('changed')
-}
-
-async function save(patch: ProviderPatch) {
-  const draft = keyForm.value
-  if (await run('save', () => providersStore.update(p.value.id, patch))) {
+// Editing the connection or changing its primary key invalidates the last test and model discovery.
+async function commit(request: () => Promise<ProviderView>, target: 'primary' | 'credential'): Promise<boolean> {
+  if (!await run(target === 'primary' ? 'save' : 'credential', request)) return false
+  if (target === 'primary') {
     editing.value = false
-    if (keyForm.value === draft) keyForm.value = undefined
     test.value = null
     candidates.value = null
-    emit('changed')
-    if (open.value && !classifier.value) {
-      await run('models', async () => {
-        candidates.value = await providersStore.discover(p.value.id)
-      })
-    }
   }
+  emit('changed')
+  if (target === 'primary' && open.value && !classifier.value) {
+    // Release the completed key form without waiting for model discovery.
+    void run('models', async () => {
+      candidates.value = await providersStore.discover(p.value.id)
+    })
+  }
+  return true
+}
+
+function save(patch: ProviderPatch) {
+  return commit(() => providersStore.update(p.value.id, patch), 'primary')
 }
 
 async function toggleEnabled() {
@@ -379,18 +324,18 @@ const PRICE_FIELDS = [
           <UiButton
             v-if="!preset?.cloud"
             size="sm"
-            :disabled="keyForm?.pending"
-            :aria-expanded="keyForm?.kind === 'add'"
-            @click="keys.edit({ kind: 'add', label: '' })"
+            :disabled="credentials?.pending"
+            :aria-expanded="credentials?.mode === 'add'"
+            @click="credentials?.edit({ kind: 'add' })"
           >
             {{ tt('Add key') }}
           </UiButton>
           <UiButton
             v-if="preset"
             size="sm"
-            :disabled="keyForm?.pending"
-            :aria-expanded="keyForm?.kind === 'primary'"
-            @click="keys.edit({ kind: 'primary' })"
+            :disabled="credentials?.pending"
+            :aria-expanded="credentials?.mode === 'primary'"
+            @click="credentials?.edit({ kind: 'primary' })"
           >
             {{ p.keySet ? tt('Replace key') : tt('Set key') }}
           </UiButton>
@@ -421,76 +366,12 @@ const PRICE_FIELDS = [
         >{{ tt('managed by admins') }}</span>
       </div>
 
-      <div
-        v-if="p.credentials?.length"
-        class="flex flex-col gap-1 pr-3 pb-2.5 pl-[52px] max-sm:pl-3"
-      >
-        <div
-          v-for="c in p.credentials"
-          :key="c.id"
-          class="flex flex-wrap items-center gap-2 text-[11.5px]"
-        >
-          <span class="text-strong">{{ c.label || tt('API key') }}</span>
-          <span class="font-mono text-muted">{{ c.hint }}</span>
-          <span :class="c.status === 'active' ? 'text-ok' : 'text-muted'">{{ tt(c.status) }}</span>
-          <template v-if="p.editable">
-            <UiButton
-              size="sm"
-              :disabled="keyForm?.pending"
-              :aria-expanded="keyForm?.kind === 'replace' && keyForm.id === c.id"
-              @click="keys.edit({ kind: 'replace', id: c.id })"
-            >
-              {{ tt('Replace') }}
-            </UiButton>
-            <UiButton
-              size="sm"
-              @click="toggleCredential(c)"
-            >
-              {{ c.enabled ? tt('Disable') : tt('Enable') }}
-            </UiButton>
-            <UiButton
-              size="sm"
-              tone="danger"
-              @click="deleteCredential(c)"
-            >
-              {{ tt('Delete') }}
-            </UiButton>
-          </template>
-        </div>
-      </div>
-
-      <form
-        v-if="keyForm"
-        class="flex gap-2 pr-3 pb-2.5 pl-[52px] max-sm:pl-3"
-        :class="{ 'flex-wrap': keyForm.kind === 'add' }"
-        @submit.prevent="keys.submit"
-      >
-        <UiInput
-          v-if="keyForm.kind === 'add'"
-          v-model="keyForm.label"
-          :disabled="keyForm.pending"
-          :aria-label="tt('Key label')"
-          :placeholder="tt('Label (optional)')"
-          class="w-full bg-default"
-        />
-        <UiInput
-          v-model="keyForm.apiKey"
-          type="password"
-          autocomplete="off"
-          :disabled="keyForm.pending"
-          :aria-label="keyLabel"
-          :placeholder="tt('New API key')"
-          class="w-full bg-default"
-        />
-        <UiButton
-          size="sm"
-          type="submit"
-          variant="primary"
-          :disabled="!keyForm.apiKey.trim() || keyForm.pending"
-        >
-          {{ keyForm.kind === 'add' ? tt('Add key') : tt('Save') }}
-        </UiButton>
-      </form>
+      <SettingsModelsCredentials
+        ref="credentials"
+        :provider="p"
+        :preset="preset"
+        :commit="commit"
+      />
 
       <form
         v-if="editingBalance"
