@@ -1,80 +1,18 @@
 <script setup lang="ts">
-import { useBrowserStore } from '~/stores/browser.store'
-// The session's dev servers (the agent's Preview* tools) above the page: name, port, status, their logs and a stop
-// control. The client owns the processes and nothing here is synced, so the bar asks it every few seconds while the
-// pane is open.
 import type { PreviewServerVM } from '~/lib/browser/types'
+import { usePreviewServers } from '~/composables/usePreviewServers'
 
-const browser = useBrowserStore()
 const props = defineProps<{ sessionId: string }>()
-
-const POLL_MS = 3000
-const servers = ref<PreviewServerVM[]>([])
-const shown = computed(() => servers.value.filter(s => s.status !== 'stopped'))
-const logsOf = ref('')
-const errorsOnly = ref(false)
-const lines = ref<string[]>([])
-const failure = ref('')
+const { shown, logsOf, errorsOnly, lines, failure, toggleLogs, stop } = usePreviewServers(() => props.sessionId)
 const output = ref<HTMLElement | null>(null)
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
-async function refresh() {
-  try {
-    servers.value = await browser.previewServers(props.sessionId)
-  } catch {
-    // Keeps the last list until the client answers again.
-  }
-  if (logsOf.value) await readLogs()
-}
-
-async function readLogs() {
-  const id = logsOf.value
-  try {
-    const got = await browser.previewLogs(props.sessionId, id, { errorsOnly: errorsOnly.value })
-    if (logsOf.value !== id) return
-    const el = output.value
-    const atEnd = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 8
-    lines.value = got
-    failure.value = ''
-    if (atEnd) void nextTick(() => output.value?.scrollTo({ top: output.value.scrollHeight }))
-  } catch (e) {
-    failure.value = message(e)
-  }
-}
-
-function toggleLogs(id: string) {
-  logsOf.value = logsOf.value === id ? '' : id
-  lines.value = []
-  failure.value = ''
-  if (logsOf.value) void readLogs()
-}
-
-async function stop(s: PreviewServerVM) {
-  try {
-    await browser.stopPreview(props.sessionId, s.id)
-  } catch (e) {
-    failure.value = message(e)
-  }
-  await refresh()
-}
-
-let timer: ReturnType<typeof setInterval> | undefined
-onMounted(() => {
-  void refresh()
-  timer = setInterval(() => void refresh(), POLL_MS)
-})
-onBeforeUnmount(() => clearInterval(timer))
-watch(() => props.sessionId, () => {
-  servers.value = []
-  logsOf.value = ''
-  lines.value = []
-  void refresh()
-})
-watch(errorsOnly, () => {
-  if (logsOf.value) void readLogs()
+// Follow the latest lines unless the reader scrolled up.
+watch(lines, () => {
+  const el = output.value
+  if (!el || el.scrollHeight - el.scrollTop - el.clientHeight >= 8) return
+  void nextTick(() => {
+    if (el === output.value) el.scrollTo({ top: el.scrollHeight })
+  })
 })
 
 const dot = (s: PreviewServerVM) => (s.status === 'running' ? 'bg-ok' : s.status === 'starting' ? 'bg-warn' : 'bg-bad')
