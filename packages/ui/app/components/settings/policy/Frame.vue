@@ -101,56 +101,43 @@ const RESTRICTIONS = [
           />
         </label>
       </div>
-      <UiSettingsRow
+      <UiSettingsToggle
+        v-model="policy.managedRulesOnly"
         :label="tt('Only these rules')"
         :description="tt('Rules in user, project and local settings are ignored.')"
-      >
-        <UiToggle
-          v-model="policy.managedRulesOnly"
-          :disabled="!writable"
-          :label="tt('Only the organization\'s permission rules')"
-        />
-      </UiSettingsRow>
+        :toggle-label="tt('Only the organization\'s permission rules')"
+        :disabled="!writable"
+      />
 
       <h3 class="m-0 mt-2 text-[12.5px] font-semibold text-strong">
         {{ tt('Sandbox') }}
       </h3>
-      <UiSettingsRow
+      <UiSettingsToggle
+        v-model="policy.sandboxRequired"
         :label="tt('Require the sandbox')"
         :description="tt('Nobody can turn it off. On a platform without a sandbox yet, commands are refused.')"
-      >
-        <UiToggle
-          v-model="policy.sandboxRequired"
-          :disabled="!writable"
-          :label="tt('Require the sandbox')"
-        />
-      </UiSettingsRow>
-      <UiSettingsRow
+        :disabled="!writable"
+      />
+      <UiSettingsToggle
+        v-model="policy.sandboxOutsideRefused"
         :label="tt('Never outside it')"
         :description="tt('The way to run one command outside the sandbox is taken away.')"
-      >
-        <UiToggle
-          v-model="policy.sandboxOutsideRefused"
-          :disabled="!writable"
-          :label="tt('Refuse running outside the sandbox')"
-        />
-      </UiSettingsRow>
+        :toggle-label="tt('Refuse running outside the sandbox')"
+        :disabled="!writable"
+      />
 
       <h3 class="m-0 mt-2 text-[12.5px] font-semibold text-strong">
         {{ tt('Providers') }}
       </h3>
-      <UiSettingsRow
+      <UiSettingsToggle
+        v-model="policy.restrictProviders"
         :label="tt('Only allowed providers')"
+        :disabled="!writable"
       >
         <template #description>
-          <span class="set-desc">{{ tt('Provider or preset ids, one per line. On clients,') }} <code>local</code> {{ tt('allows local models and') }} <code>acp</code> {{ tt('or') }} <code>acp:&lt;id&gt;</code> {{ tt('external agents. An empty list allows none.') }}</span>
+          {{ tt('Provider or preset ids, one per line. On clients,') }} <code>local</code> {{ tt('allows local models and') }} <code>acp</code> {{ tt('or') }} <code>acp:&lt;id&gt;</code> {{ tt('external agents. An empty list allows none.') }}
         </template>
-        <UiToggle
-          v-model="policy.restrictProviders"
-          :disabled="!writable"
-          :label="tt('Only allowed providers')"
-        />
-      </UiSettingsRow>
+      </UiSettingsToggle>
       <SettingsPolicyEntries
         v-if="policy.restrictProviders"
         v-model="policy.allowedProviders"
@@ -158,54 +145,38 @@ const RESTRICTIONS = [
         :choices="choices.providers"
         :disabled="!writable"
       />
-      <UiSettingsRow
+      <UiSettingsToggle
+        v-model="policy.personalProvidersDisabled"
         :label="tt('No personal providers')"
         :description="tt('People cannot add or use their own.')"
-      >
-        <UiToggle
-          v-model="policy.personalProvidersDisabled"
-          :disabled="!writable"
-          :label="tt('No personal providers')"
-        />
-      </UiSettingsRow>
+        :disabled="!writable"
+      />
 
       <h3 class="m-0 mt-2 text-[12.5px] font-semibold text-strong">
         {{ tt('Always-on machines') }}
       </h3>
-      <UiSettingsRow
+      <UiSettingsToggle
+        v-model="policy.personalHostsDisabled"
         :label="tt('Only machines an admin added')"
         :description="tt('Nobody adds an always-on machine of their own. When the sandbox is required, these machines need one too.')"
-      >
-        <UiToggle
-          v-model="policy.personalHostsDisabled"
-          :disabled="!writable"
-          :label="tt('Only machines an admin added')"
-        />
-      </UiSettingsRow>
+        :disabled="!writable"
+      />
 
       <h3 class="m-0 mt-2 text-[12.5px] font-semibold text-strong">
         {{ tt('Cloud sessions') }}
       </h3>
-      <UiSettingsRow
+      <UiSettingsToggle
+        v-model="policy.cloudDisabled"
         :label="tt('No cloud sessions')"
         :description="tt('Nobody these rules apply to can start a session in the cloud.')"
-      >
-        <UiToggle
-          v-model="policy.cloudDisabled"
-          :disabled="!writable"
-          :label="tt('No cloud sessions')"
-        />
-      </UiSettingsRow>
-      <UiSettingsRow
+        :disabled="!writable"
+      />
+      <UiSettingsToggle
+        v-model="policy.cloudBypassPermissionsAllowed"
         :label="tt('Allow skipping permission checks in the cloud')"
         :description="tt('Off: a cloud session never runs without asking, whatever is chosen when it starts.')"
-      >
-        <UiToggle
-          v-model="policy.cloudBypassPermissionsAllowed"
-          :disabled="!writable"
-          :label="tt('Allow skipping permission checks in the cloud')"
-        />
-      </UiSettingsRow>
+        :disabled="!writable"
+      />
       <UiSettingsRow
         :label="tt('Cloud sessions at once')"
         :description="tt('How many cloud sessions can be running at once, per user and per group. 0: no limit.')"
@@ -235,18 +206,16 @@ const RESTRICTIONS = [
       <h3 class="m-0 mt-2 text-[12.5px] font-semibold text-strong">
         {{ tt('MCP servers') }}
       </h3>
-      <UiSettingsRow
+      <UiSettingsToggle
+        v-model="policy.restrictMcpServers"
         :label="tt('Only allowed servers')"
+        :toggle-label="tt('Only allowed MCP servers')"
+        :disabled="!writable"
       >
         <template #description>
-          <span class="set-desc">{{ tt('Names, one per line, at any scope, a repository\'s') }} <code>.mcp.json</code> {{ tt('included. An empty list allows none.') }}</span>
+          {{ tt('Names, one per line, at any scope, a repository\'s') }} <code>.mcp.json</code> {{ tt('included. An empty list allows none.') }}
         </template>
-        <UiToggle
-          v-model="policy.restrictMcpServers"
-          :disabled="!writable"
-          :label="tt('Only allowed MCP servers')"
-        />
-      </UiSettingsRow>
+      </UiSettingsToggle>
       <SettingsPolicyEntries
         v-if="policy.restrictMcpServers"
         v-model="policy.allowedMcpServers"
@@ -254,18 +223,15 @@ const RESTRICTIONS = [
         :choices="choices.mcpServers"
         :disabled="!writable"
       />
-      <UiSettingsRow
+      <UiSettingsToggle
+        v-model="policy.restrictPluginSources"
         :label="tt('Plugins only from allowed sources')"
+        :disabled="!writable"
       >
         <template #description>
-          <span class="set-desc">{{ tt('One per line:') }} <code>owner/repo</code>, <code>owner/*</code>{{ tt(', a git or') }} <code>marketplace.json</code> {{ tt('URL, an absolute path,') }} <code>host:regexp</code> {{ tt('or') }} <code>path:regexp</code>{{ tt('. An empty list allows none. Clients check before a download and again when a plugin would load.') }}</span>
+          {{ tt('One per line:') }} <code>owner/repo</code>, <code>owner/*</code>{{ tt(', a git or') }} <code>marketplace.json</code> {{ tt('URL, an absolute path,') }} <code>host:regexp</code> {{ tt('or') }} <code>path:regexp</code>{{ tt('. An empty list allows none. Clients check before a download and again when a plugin would load.') }}
         </template>
-        <UiToggle
-          v-model="policy.restrictPluginSources"
-          :disabled="!writable"
-          :label="tt('Plugins only from allowed sources')"
-        />
-      </UiSettingsRow>
+      </UiSettingsToggle>
       <SettingsPolicyEntries
         v-if="policy.restrictPluginSources"
         v-model="policy.allowedPluginSources"
@@ -301,16 +267,15 @@ const RESTRICTIONS = [
         <code>name@marketplace</code>{{ tt(', one per line.') }}
       </SettingsPolicyEntries>
 
-      <UiSettingsRow :label="tt('Only these skills')">
+      <UiSettingsToggle
+        v-model="policy.restrictSkills"
+        :label="tt('Only these skills')"
+        :disabled="!writable"
+      >
         <template #description>
-          <span class="set-desc">{{ tt('One name per line;') }} <code>kit:*</code> {{ tt('names all of a plugin. An empty list allows none. Built-in commands aren\'t skills. Clients enforce it and show it as set by you.') }}</span>
+          {{ tt('One name per line;') }} <code>kit:*</code> {{ tt('names all of a plugin. An empty list allows none. Built-in commands aren\'t skills. Clients enforce it and show it as set by you.') }}
         </template>
-        <UiToggle
-          v-model="policy.restrictSkills"
-          :disabled="!writable"
-          :label="tt('Only these skills')"
-        />
-      </UiSettingsRow>
+      </UiSettingsToggle>
       <SettingsPolicyEntries
         v-if="policy.restrictSkills"
         v-model="policy.allowedSkills"
@@ -324,18 +289,14 @@ const RESTRICTIONS = [
       >
         {{ tt('The same forms, checked first.') }}
       </SettingsPolicyEntries>
-      <UiSettingsRow
+      <UiSettingsToggle
         v-for="option in RESTRICTIONS"
         :key="option.key"
+        v-model="policy[option.key]"
         :label="option.label"
         :description="option.description"
-      >
-        <UiToggle
-          v-model="policy[option.key]"
-          :disabled="!writable"
-          :label="option.label"
-        />
-      </UiSettingsRow>
+        :disabled="!writable"
+      />
 
       <h3 class="m-0 mt-2 text-[12.5px] font-semibold text-strong">
         {{ tt('Tool definitions') }}

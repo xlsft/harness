@@ -14,6 +14,8 @@ Reuse [form controls](../../../../packages/ui/modules/ui/components/form) for fi
 
 [Browser address](../../../../packages/ui/app/components/browser/Pane.vue) and [client sign-in](../../../../packages/ui/app/components/web/Console.vue) use the regular [UiInput](../../../../packages/ui/modules/ui/components/form/input/Input.vue). The kit draws the icon and focus border and forwards native attributes and events to the input. Browser navigation owns address editing and Enter. Client sign-in owns the required address and password fields. Check both with `pnpm exec vitest run test/browserPane.test.ts test/webConsole.test.ts`.
 
+[UiSettingsToggle](../../../../packages/ui/modules/ui/components/layout/settings-toggle/SettingsToggle.vue) pairs a [settings row](../../../../packages/ui/modules/ui/components/layout/settings-row/SettingsRow.vue) with a boolean [switch](../../../../packages/ui/modules/ui/components/form/toggle/Toggle.vue). Pass a model, label and optional disabled state. Use `toggle-label` when the visible label needs context, and the `description` slot for formatted help. The caller controls persistence and access. See the [policy editor](../../app/components/settings/policy/ARCHITECTURE.md) and [interactive examples](../../../../packages/ui/modules/ui/components/layout/settings-toggle/SettingsToggle.stories.ts).
+
 ## Extending the kit
 
 1. Check the closest primitive and its stories. Add a slot for content supplied by the caller or a variant for a shared presentation choice.

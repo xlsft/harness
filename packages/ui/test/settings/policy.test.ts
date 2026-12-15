@@ -9,7 +9,7 @@ import { tt } from '~~/modules/locales/runtime'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 import UiTextarea from '~~/modules/ui/components/form/textarea/Textarea.vue'
-import UiToggle from '~~/modules/ui/components/form/toggle/Toggle.vue'
+import UiSettingsToggle from '~~/modules/ui/components/layout/settings-toggle/SettingsToggle.vue'
 import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
 import UiSettingsRow from '~~/modules/ui/components/layout/settings-row/SettingsRow.vue'
 import UiSettingsSection from '~~/modules/ui/components/layout/settings-section/SettingsSection.vue'
@@ -33,7 +33,7 @@ async function setup(writable = true) {
   vi.stubGlobal('usePreferencesStore', () => ({}))
   const wrapper = mount(Frame, {
     global: {
-      components: { UiSettingsSection, UiSettingsRow, UiTextarea, UiInput, UiButton, UiToggle, UiNotice, SettingsPolicyEntries },
+      components: { UiSettingsSection, UiSettingsRow, UiTextarea, UiInput, UiButton, UiSettingsToggle, UiNotice, SettingsPolicyEntries },
       stubs: { SettingsPolicyNotice: true, UiIcon: true, UiSelect: true, UiIconButton: true },
       mocks: { tt }
     }
@@ -80,6 +80,8 @@ it('keeps policy fields read-only for auditors, including implicit submits', asy
   const { wrapper, save } = await setup(false)
   expect(wrapper.find('[type="submit"]').exists()).toBe(false)
   expect(wrapper.find('textarea:enabled').exists()).toBe(false)
+  expect(wrapper.find('[role="switch"]:enabled').exists()).toBe(false)
+  expect(wrapper.get('[aria-label="Only allowed MCP servers"]').attributes('aria-checked')).toBe('true')
   await wrapper.get('form').trigger('submit')
   expect(save).not.toHaveBeenCalled()
 })
@@ -96,7 +98,7 @@ it('displays the effective policy already loaded by Settings without another pre
     props: { managed },
     global: {
       mocks: { tt }, components: { UiSettingsSection, UiNotice },
-      stubs: { SettingsPolicyNotice: { props: ['policy'], template: '<span>{{ policy.active }}</span>' }, UiInput: true, UiSettingsRow: true, UiToggle: true, UiSelect: true, UiButton: true, SettingsPolicyEntries: true }
+      stubs: { SettingsPolicyNotice: { props: ['policy'], template: '<span>{{ policy.active }}</span>' }, UiInput: true, UiSettingsRow: true, UiSettingsToggle: true, UiSelect: true, UiButton: true, SettingsPolicyEntries: true }
     }
   })
   await flushPromises()
