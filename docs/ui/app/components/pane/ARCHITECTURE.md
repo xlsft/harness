@@ -70,3 +70,5 @@ View owns the connection. [Emulator](../../../../../packages/ui/app/components/t
 ## Simulator input
 
 [createSimulatorInput](../../../../../packages/ui/app/lib/simulator/input.ts) converts frame coordinates to relative taps and swipes. It groups characters for 150 ms and flushes text before named keys or shortcuts. [useSessionSimulator](../../../../../packages/ui/app/composables/simulator/useSessionSimulator.ts) owns that input buffer alongside the frame stream. Detaching a stream discards unfinished gestures and pending text. The pane binds the image, pointer and key handlers. Home and Lock use the same device owner.
+
+Only the pointer that started a gesture can finish it. Pointer cancellation and lost capture release the gesture without clearing queued text. Changing devices resets both. [Simulator tests](../../../../../packages/ui/test/simulatorPane.test.ts) exercise simultaneous pointers and cancellation.

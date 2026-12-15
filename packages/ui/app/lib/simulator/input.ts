@@ -17,7 +17,7 @@ const NAMED_KEYS: Record<string, string> = {
  * @returns Screen handlers and a reset that discards partial input on detach.
  */
 export function createSimulatorInput(screen: () => HTMLImageElement | null | undefined, send: (input: SimulatorInputVM) => Promise<void>) {
-  let press: { x: number, y: number, t: number, px: number, py: number } | undefined
+  let press: { pointerId: number, x: number, y: number, t: number, px: number, py: number } | undefined
   let text = ''
   let flushTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -34,16 +34,20 @@ export function createSimulatorInput(screen: () => HTMLImageElement | null | und
   }
   function onDown(e: PointerEvent) {
     const image = screen()
-    if (e.button !== 0 || !image) return
+    if (press || e.button !== 0 || !image) return
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
     const p = fraction(e, image)
-    press = { ...p, t: performance.now(), px: e.clientX, py: e.clientY }
+    press = { pointerId: e.pointerId, ...p, t: performance.now(), px: e.clientX, py: e.clientY }
+  }
+  function cancel(e: PointerEvent) {
+    if (press?.pointerId === e.pointerId) press = undefined
   }
   function onUp(e: PointerEvent) {
     const image = screen()
-    if (!press || !image) return
+    if (!press || press.pointerId !== e.pointerId) return
     const start = press
     press = undefined
+    if (!image) return
     const held = Math.round(performance.now() - start.t)
     const end = fraction(e, image)
     if (Math.hypot(e.clientX - start.px, e.clientY - start.py) < SWIPE_DISTANCE_PX) {
@@ -78,7 +82,7 @@ export function createSimulatorInput(screen: () => HTMLImageElement | null | und
   }
 
   return {
-    reset: clearInput, down: onDown, up: onUp, key: onKey,
+    reset: clearInput, down: onDown, up: onUp, cancel, key: onKey,
     button: (button: 'home' | 'lock') => send({ kind: 'button', button })
   }
 }

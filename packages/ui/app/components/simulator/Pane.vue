@@ -108,6 +108,8 @@ const activity = computed<string>(() => {
         class="flex h-full w-full cursor-pointer items-center justify-center outline-none focus-visible:outline-1 focus-visible:outline-accent"
         @pointerdown="input.down"
         @pointerup="input.up"
+        @pointercancel="input.cancel"
+        @lostpointercapture="input.cancel"
         @keydown="input.key"
       >
         <img

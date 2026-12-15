@@ -212,11 +212,40 @@ it('allows refresh to retry a failed stream of the same device', async () => {
   expect(pane.get('img').attributes('src')).toBe('blob:phone')
 })
 
-it('does not turn an old press into a tap on a newly selected device', async () => {
+async function mountScreen() {
   const pane = mountPane()
   await flushPromises()
   const screen = pane.get('[tabindex]')
   Object.defineProperty(screen.element, 'setPointerCapture', { value: vi.fn() })
+  vi.spyOn(pane.get('img').element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, 200))
+  return { pane, screen }
+}
+
+it.each(['pointercancel', 'lostpointercapture'])('discards a gesture after %s without losing typed text', async (event) => {
+  const { screen } = await mountScreen()
+  await screen.trigger('keydown', { key: 'a' })
+  const point = { button: 0, pointerId: 1, clientX: 20, clientY: 30 }
+  await screen.trigger('pointerdown', point)
+  await screen.trigger(event, point)
+  await screen.trigger('pointerup', point)
+  vi.advanceTimersByTime(200)
+  expect(simulator.send).toHaveBeenCalledExactlyOnceWith('phone', { kind: 'text', text: 'a' })
+})
+
+it('requires the same pointer to start and finish a simulator gesture', async () => {
+  const { screen } = await mountScreen()
+  const point = { button: 0, pointerId: 1, clientX: 20, clientY: 30 }
+  const other = { ...point, pointerId: 2, clientX: 60 }
+  await screen.trigger('pointerdown', point)
+  await screen.trigger('pointerdown', other)
+  await screen.trigger('pointerup', other)
+  expect(simulator.send).not.toHaveBeenCalled()
+  await screen.trigger('pointerup', point)
+  expect(simulator.send).toHaveBeenCalledExactlyOnceWith('phone', { kind: 'tap', x: 0.2, y: 0.15, durationMs: 0 })
+})
+
+it('does not turn an old press into a tap on a newly selected device', async () => {
+  const { pane, screen } = await mountScreen()
   await screen.trigger('pointerdown', { button: 0, pointerId: 1, clientX: 20, clientY: 30 })
   await pane.get('select').setValue('tablet')
   await flushPromises()
