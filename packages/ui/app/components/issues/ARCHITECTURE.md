@@ -1,5 +1,7 @@
 # Issue workspace
 
+![Issues store coordinates Board reads, createCardSelection, Folder queries. A connection change clears workspace data even when the next server uses the same IDs.](architecture.svg)
+
 [The store](../../stores/issues.store.ts) owns board navigation, filters and lists. [Card selection](../../lib/issues/selection.ts) owns the detail snapshot and its related reads. Opening a card can load data from both a server and the current device. Keep the same selection identity through those reads.
 
 [Detail](Detail.vue) submits an edit and refreshes the selected card. Before asking the store to reload, verify the view is still mounted, the workspace connection is current and the card still matches. Reloading an earlier ID selects it again.
