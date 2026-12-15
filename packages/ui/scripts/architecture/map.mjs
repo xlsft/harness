@@ -327,7 +327,10 @@ function interactions(c) {
     ['Schedule · first visit', 'List reports scheduling disabled', 'Schedule store', 'Enable once on this connection', 'Preferences store', 'Invalidate the earlier preference read', 'Next settings reader', 'Request the updated preference'],
     ['Account · create user', 'UiField labels shared inputs', 'User editor', 'Keep validation and local constraints', 'Submission lock', 'Send the captured draft once', 'Directory refresh', 'Close only the submitted editor'],
     ['Policy · update restrictions', 'Four sections reuse Entries', 'Policy form', 'Snapshot editable fields on submit', 'Enterprise store', 'Save normalized lists and limits', 'Accepted draft', 'Retain fields edited during the request'],
-    ['Usage · select Everyone', 'Select the 90-day range', 'Usage report', 'Join the account picker read', 'Usage store', 'Fetch one report with account rows', 'Account picker', 'Prefer a later range including empty rows']
+    ['Usage · select Everyone', 'Select the 90-day range', 'Usage report', 'Join the account picker read', 'Usage store', 'Fetch one report with account rows', 'Account picker', 'Prefer a later range including empty rows'],
+    ['Inbox · load more', 'Request the next page of a group', 'Inbox store', 'Buffer changes during a pending page', 'Live stream', 'Apply changes as they arrive', 'Page completion', 'Replay changes over the received rows'],
+    ['Side chat · ask again', 'A final answer releases the composer', 'Question stream', 'Keep one handle for this question', 'Delayed stop response', 'Compare the original and current handle', 'New question', 'Preserve its answer and cancellation'],
+    ['Global search · change servers', 'Search modal keeps the query', 'useSearchResults', 'Retire each previous result group', 'Search store', 'Read files now and debounce other hits', 'Results', 'Bind files to the selected local session']
   ]
   const start = 2362
   const step = 129
