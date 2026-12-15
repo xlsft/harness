@@ -11,5 +11,5 @@ export function useRoles() {
   const hint = (id: string) => roles.value.find(r => r.id === id)?.description || ROLE_HINT[id] || ''
   const options = computed(() => roles.value.map(r => ({ value: r.id, label: r.name || r.id, hint: r.description || undefined })))
 
-  return { roles, load, label, hint, options, loaded }
+  return { roles, load, refresh: access.refreshRoles, label, hint, options, loaded }
 }

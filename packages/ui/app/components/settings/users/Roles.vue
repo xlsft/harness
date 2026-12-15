@@ -2,6 +2,7 @@
 // Roles (docs/design/roles.md): the built-ins and the organization's custom roles, each a set of permissions from the
 // server's fixed catalog. Built-ins are shown read-only; a custom role can be changed by whoever holds roles.write and
 // every permission it grants. The server enforces all of it; this only offers what it would accept.
+import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 import type { PermissionView, RoleView } from '~/lib/enterprise/types'
 
 const enterpriseStore = useEnterpriseStore()
@@ -10,9 +11,8 @@ const shared = useRoles()
 
 const roles = ref<RoleView[]>([])
 const permissions = ref<PermissionView[]>([])
-const error = ref('')
-const loading = ref(true)
-const busy = ref(false)
+const loading = ref<boolean>(true)
+const { submit: save, run, error, pending: busy } = useFormSubmission(saveRole)
 const open = ref('')
 const confirming = ref('')
 
@@ -20,7 +20,6 @@ const confirming = ref('')
 const draft = reactive({ id: '', name: '', description: '', permissions: [] as string[] })
 
 const canWrite = computed(() => access.can('roles.write'))
-const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
 const areas = computed(() => {
   const out: { area: string, label: string, permissions: PermissionView[] }[] = []
@@ -33,21 +32,16 @@ const areas = computed(() => {
 
 async function load() {
   if (!enterpriseStore.connected) return
-  try {
-    const [r, p] = await Promise.all([enterpriseStore.listRoles(), enterpriseStore.listPermissions()])
-    roles.value = r
-    permissions.value = p
-    error.value = ''
-  } catch (err) {
-    error.value = message(err)
-  } finally {
-    loading.value = false
-  }
+  const [rows, catalog] = await Promise.all([shared.refresh(), enterpriseStore.listPermissions()])
+  if (!rows) return
+  roles.value = rows
+  permissions.value = catalog
 }
 
 onMounted(async () => {
   await access.load()
-  await load()
+  await run(load)
+  loading.value = false
 })
 
 function edit(r?: RoleView) {
@@ -70,27 +64,12 @@ function toggle(id: string) {
 // The caller can only grant what they hold themselves.
 const grantable = (id: string) => access.can(id)
 
-async function run(fn: () => Promise<unknown>) {
-  busy.value = true
-  try {
-    await fn()
-    error.value = ''
-    await load()
-    await shared.load(true)
-  } catch (err) {
-    error.value = message(err)
-  } finally {
-    busy.value = false
-  }
-}
-
-function save() {
+async function saveRole() {
   const input = { name: draft.name, description: draft.description, permissions: draft.permissions }
-  void run(async () => {
-    const saved = draft.id ? await enterpriseStore.updateRole(draft.id, input) : await enterpriseStore.createRole(input)
-    open.value = saved.id
-    draft.id = saved.id
-  })
+  const saved = draft.id ? await enterpriseStore.updateRole(draft.id, input) : await enterpriseStore.createRole(input)
+  open.value = saved.id
+  draft.id = saved.id
+  await load()
 }
 
 function remove(r: RoleView) {
@@ -102,6 +81,7 @@ function remove(r: RoleView) {
     await enterpriseStore.deleteRole(r.id, true)
     open.value = ''
     confirming.value = ''
+    await load()
   })
 }
 

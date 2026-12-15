@@ -1,0 +1,68 @@
+// @vitest-environment happy-dom
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { computed, markRaw, onMounted, reactive, ref } from 'vue'
+import { afterEach, expect, it, vi } from 'vitest'
+import Roles from '~/components/settings/users/Roles.vue'
+import { useAccess } from '~/composables/users/useAccess'
+import { useRoles } from '~/composables/users/useRoles'
+import { useAccessStore } from '~/stores/access.store'
+import { useEnterpriseStore } from '~/stores/enterprise.store'
+import { useSessionStore } from '~/stores/session.store'
+import { tt } from '~~/modules/locales/runtime'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import UiButton from '~~/modules/ui/components/element/button/Button.vue'
+import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
+
+enableAutoUnmount(afterEach)
+afterEach(() => vi.unstubAllGlobals())
+
+async function setup() {
+  const pinia = createPinia()
+  const transport = markRaw(new MockTransport())
+  useSessionStore(pinia).transport = transport
+  const api = transport.enterprise()
+  const read = vi.spyOn(api, 'listRoles')
+  for (const [name, value] of Object.entries({ computed, onMounted, reactive, ref, tt, useAccess, useRoles, useEnterpriseStore })) vi.stubGlobal(name, value)
+  const wrapper = mount(Roles, {
+    global: {
+      plugins: [pinia],
+      mocks: { tt },
+      components: { UiButton, UiNotice },
+      stubs: { UiSettingsSection: { template: '<section><slot /></section>' }, UiIcon: true, UiIconButton: true }
+    }
+  })
+  await flushPromises()
+  const button = (name: string) => wrapper.findAll('button').find(item => item.text() === name)!
+  await button('New role').trigger('click')
+  await wrapper.get('[aria-label="Role name"]').setValue('Reporter')
+  return { api, read, button, wrapper, access: useAccessStore(pinia) }
+}
+
+it('refreshes the role editor and all pickers with a single read after each mutation', async () => {
+  const { read, button, access } = await setup()
+  expect(read).toHaveBeenCalledTimes(1)
+  await button('Create role').trigger('click')
+  await flushPromises()
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(access.roles.some(role => role.name === 'Reporter')).toBe(true)
+  await button('Delete role').trigger('click')
+  await button('Confirm delete Reporter').trigger('click')
+  await flushPromises()
+  expect(read).toHaveBeenCalledTimes(3)
+  expect(access.roles.some(role => role.name === 'Reporter')).toBe(false)
+})
+
+it('keeps the draft editable when the server refuses creation and skips the refresh', async () => {
+  const { api, wrapper, read, button } = await setup()
+  vi.spyOn(api, 'createRole').mockRejectedValueOnce(new Error('[permission_denied] Restricted'))
+  await button('Create role').trigger('click')
+  await flushPromises()
+  expect(wrapper.get('[role="alert"]').text()).toBe('Restricted')
+  expect(wrapper.get<HTMLInputElement>('[aria-label="Role name"]').element.value).toBe('Reporter')
+  expect(read).toHaveBeenCalledOnce()
+  await button('Create role').trigger('click')
+  await flushPromises()
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  expect(read).toHaveBeenCalledTimes(2)
+})

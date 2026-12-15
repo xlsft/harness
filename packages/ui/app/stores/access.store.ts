@@ -17,7 +17,7 @@ const ROLE_BUILTINS: RoleView[] = (['user', 'admin', 'auditor', 'billing'] as co
 /** Caches directory permissions and roles only for the current server connection. */
 export const useAccessStore = defineStore('access', () => {
   const session = useSessionStore()
-  const state: { access?: Promise<void>, roles?: Promise<void> } = {}
+  const state: { access?: Promise<void>, roles?: Promise<RoleView[]> } = {}
   const capabilities = shallowRef<string[]>([])
   const loaded = shallowRef<boolean>(false)
   const roles = shallowRef<RoleView[]>(ROLE_BUILTINS)
@@ -45,18 +45,26 @@ export const useAccessStore = defineStore('access', () => {
       capabilities.value = next
       loaded.value = true
     },
-    async readRoles() {
+    // The editor needs real rows and errors. A mutation must supersede any pre-edit read.
+    async refreshRoles() {
       const source = session.transport
       if (!source) return
-      let next: RoleView[]
+      const pending = state.roles = source.enterprise().listRoles()
       try {
-        next = await source.enterprise().listRoles()
-      } catch {
-        next = ROLE_BUILTINS
+        const next = await pending
+        if (pending !== state.roles) return
+        roles.value = next.length ? next : ROLE_BUILTINS
+        return next
+      } catch (cause) {
+        if (pending !== state.roles) return
+        roles.value = ROLE_BUILTINS
+        throw cause
+      } finally {
+        if (pending === state.roles) {
+          state.roles = undefined
+          rolesLoaded.value = true
+        }
       }
-      if (session.transport !== source) return
-      roles.value = next.length ? next : ROLE_BUILTINS
-      rolesLoaded.value = true
     },
     async load({ force = false } = {}) {
       if (loaded.value && !force) return
@@ -69,11 +77,11 @@ export const useAccessStore = defineStore('access', () => {
     },
     async loadRoles({ force = false } = {}) {
       if (rolesLoaded.value && !force) return
-      const pending = state.roles ??= methods.readRoles()
       try {
-        await pending
-      } finally {
-        if (state.roles === pending) state.roles = undefined
+        await (state.roles ?? methods.refreshRoles())
+      } catch {
+        // Pickers can still offer the built-ins installed by refreshRoles on older servers.
+        return
       }
     }
   }
@@ -94,6 +102,7 @@ export const useAccessStore = defineStore('access', () => {
     rolesLoaded: rolesLoaded as Readonly<typeof rolesLoaded>,
     can: methods.can,
     load: methods.load,
-    loadRoles: methods.loadRoles
+    loadRoles: methods.loadRoles,
+    refreshRoles: methods.refreshRoles
   }
 })
