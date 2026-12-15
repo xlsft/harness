@@ -165,42 +165,46 @@ const { open: openImage } = useImageViewer()
     :class="headless ? '' : isBash ? ['overflow-hidden border', tool.status === 'error' ? 'border-bad' : 'border-default'] : ['overflow-hidden border border-default', tool.status === 'error' ? 'border-l-2 border-l-bad' : '']"
   >
     <!-- Bash: what it does, folded to that row once done -->
-    <button
+    <div
       v-if="!headless && isBash"
-      type="button"
-      class="flex w-full items-center gap-[9px] px-3 py-[7px] text-left text-[12.5px] text-muted"
-      :class="hasBody ? 'border-b border-default' : ''"
-      :aria-expanded="open"
-      @click="open = !open"
+      class="flex items-center gap-[9px] text-[12.5px] text-muted"
+      :class="hasBody && 'border-b border-default'"
     >
-      <UiIcon
-        :name="tool.status === 'running' ? 'loading' : 'term'"
-        :spin="tool.status === 'running'"
-        :class="tool.status === 'running' ? 'text-accent' : tool.status === 'error' ? 'text-bad' : ''"
-      />
-      <span class="shrink-0">{{ tt('Bash') }}</span>
-      <span class="min-w-0 truncate">
+      <button
+        type="button"
+        class="flex min-w-0 flex-1 items-center gap-[9px] py-[7px] pl-3 text-left last:pr-3 focus-visible:outline focus-visible:-outline-offset-1 focus-visible:outline-accent"
+        :aria-expanded="open"
+        @click="open = !open"
+      >
+        <UiIcon
+          :name="tool.status === 'running' ? 'loading' : 'term'"
+          :spin="tool.status === 'running'"
+          :class="tool.status === 'running' ? 'text-accent' : tool.status === 'error' ? 'text-bad' : ''"
+        />
+        <span class="shrink-0">{{ tt('Bash') }}</span>
+        <span class="min-w-0 truncate">
+          <span
+            v-if="label.verb"
+            :class="tool.status === 'error' ? 'mr-1 text-bad' : 'mr-1'"
+          >{{ label.verb }}</span><span class="text-strong">{{ label.text }}</span>
+        </span>
+        <UiIcon
+          name="right"
+          :size="11"
+          class="shrink-0 transition-transform"
+          :class="open && 'rotate-90'"
+        />
+        <span class="flex-1" />
         <span
-          v-if="label.verb"
-          :class="tool.status === 'error' ? 'mr-1 text-bad' : 'mr-1'"
-        >{{ label.verb }}</span><span class="text-strong">{{ label.text }}</span>
-      </span>
-      <UiIcon
-        name="right"
-        :size="11"
-        class="shrink-0 transition-transform"
-        :class="open && 'rotate-90'"
-      />
-      <span class="flex-1" />
-      <span
-        v-if="outsideSandbox"
-        class="shrink-0 text-[11px] text-warn"
-        :title="tt('This command ran outside the sandbox, with your approval')"
-      >{{ tt('outside sandbox') }}</span>
-      <span
-        class="shrink-0 text-[11px]"
-        :class="meta.cls === 'diff' ? '' : meta.cls"
-      >{{ meta.text }}</span>
+          v-if="outsideSandbox"
+          class="shrink-0 text-[11px] text-warn"
+          :title="tt('This command ran outside the sandbox, with your approval')"
+        >{{ tt('outside sandbox') }}</span>
+        <span
+          class="shrink-0 text-[11px]"
+          :class="meta.cls === 'diff' ? '' : meta.cls"
+        >{{ meta.text }}</span>
+      </button>
       <template v-if="tool.status === 'running'">
         <UiButton
           v-if="!remote"
@@ -209,11 +213,14 @@ const { open: openImage } = useImageViewer()
         >
           {{ tt('Run in background') }}
         </UiButton>
-        <UiButton @click.stop="store.interrupt(sessionId)">
+        <UiButton
+          class="mr-3"
+          @click.stop="store.interrupt(sessionId)"
+        >
           {{ tt('Stop') }}
         </UiButton>
       </template>
-    </button>
+    </div>
     <div
       v-else-if="!headless"
       class="flex items-center gap-[9px] px-3 py-[7px] text-[12.5px] text-muted"

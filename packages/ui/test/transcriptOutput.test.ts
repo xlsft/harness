@@ -1,11 +1,15 @@
 // @vitest-environment happy-dom
 import { enableAutoUnmount, mount } from '@vue/test-utils'
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import TranscriptToolOutput from '~/components/transcript/tool/Output.vue'
 import TranscriptToolOutputToggle from '~/components/transcript/tool/OutputToggle.vue'
 import Shell from '~/components/transcript/tool/Shell.vue'
-import { highlightOutput, stripTerminalCodes } from '~/utils/highlight'
+import Call from '~/components/transcript/tool/Call.vue'
+import type { ToolItem } from '~/lib/session/types'
+import { bashCwdNote, bashLabel, bashSandboxDenied, isEditTool, mcpParts, ranOutsideSandbox, toolMeta, withoutCwdNote } from '~/utils/tools'
+import UiButton from '~~/modules/ui/components/element/button/Button.vue'
+import { highlightCode, highlightOutput, stripTerminalCodes } from '~/utils/highlight'
 import { tt } from '~~/modules/locales/runtime'
 import UiIconButton from '~~/modules/ui/components/element/icon-button/IconButton.vue'
 
@@ -51,4 +55,42 @@ it('keeps the streaming cursor on the last tool line until completion', async ()
   await output.setProps({ running: false })
   expect(output.find('.h-caret').exists()).toBe(false)
   expect(output.element.textContent).toBe('first\nsecond')
+})
+
+it('keeps Bash disclosure, background and stop as separate focusable buttons', async () => {
+  const interrupt = vi.fn()
+  const backgroundTool = vi.fn()
+  const meta = reactive({ remote: false })
+  for (const [key, value] of Object.entries({
+    reactive, highlightCode, bashCwdNote, bashLabel, bashSandboxDenied, isEditTool, mcpParts, ranOutsideSandbox, toolMeta, withoutCwdNote,
+    useSessionStore: () => ({ sessions: { session: { meta } }, interrupt }),
+    useTasksStore: () => ({ backgroundTool }),
+    useToast: vi.fn(), useShow: () => ({}), useSessionLinks: vi.fn(), useImageViewer: () => ({})
+  })) vi.stubGlobal(key, value)
+  const tool: ToolItem = {
+    kind: 'tool', id: 'task', name: 'Bash', input: { command: 'example' }, status: 'running',
+    summary: '', output: 'first line', result: null, resultSummary: '', durationMs: 5, startedAt: 0, messageId: 'message', grouped: false
+  }
+  const call = mount(Call, {
+    props: { tool, sessionId: 'session' },
+    global: { mocks: { tt }, components: { UiButton }, stubs: { UiIcon: true, TranscriptToolAgent: true, TranscriptDiffView: true, TranscriptToolOutput: true, TranscriptToolOutputToggle: true } }
+  })
+  expect(call.find('button button').exists()).toBe(false)
+  const disclosure = call.get('button[aria-expanded]')
+  await call.get('button[title]').trigger('click')
+  await call.findAll('button').find(button => button.text() === 'Stop')!.trigger('click')
+  expect(backgroundTool).toHaveBeenCalledOnce()
+  expect(interrupt).toHaveBeenCalledOnce()
+  expect(backgroundTool).toHaveBeenCalledWith('session', 'task')
+  expect(interrupt).toHaveBeenCalledWith('session')
+  expect(disclosure.attributes('aria-expanded')).toBe('true')
+  meta.remote = true
+  await call.vm.$nextTick()
+  expect(call.text()).not.toContain('Run in background')
+  expect(call.text()).toContain('Stop')
+  await call.setProps({ tool: { ...tool, status: 'ok' } })
+  expect(disclosure.attributes('aria-expanded')).toBe('false')
+  expect(call.findAll('button')).toHaveLength(1)
+  await disclosure.trigger('click')
+  expect(call.get('pre').text()).toContain('first line')
 })
