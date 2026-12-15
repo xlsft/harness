@@ -9,6 +9,7 @@ type HistoryOwner = SessionOwner & {
   sessions: Record<string, SessionState>
   currentId: string
   order: string[]
+  readonly orderedSessions: SessionState[]
   outbox: Record<string, unknown>
   effort: Record<string, unknown>
   open(id: string, resumed?: boolean): void
@@ -38,7 +39,7 @@ export const historyActions = defineHistory({
 
   // Sub-sessions of a session (any depth) that are listed.
   childrenOf(id: string) {
-    return descendants(this.order.map(x => this.sessions[x]!).filter(Boolean), id)
+    return descendants(this.orderedSessions, id)
   },
 
   // Stops following the session here (it is being archived or deleted).

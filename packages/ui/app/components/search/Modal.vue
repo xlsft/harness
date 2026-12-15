@@ -74,8 +74,7 @@ const matches = (text: string, q: string) => {
   return true
 }
 
-const sessions = computed(() => store.order.map(id => store.sessions[id]!).filter(Boolean))
-const sessionItem = (s: (typeof sessions.value)[number]): Item => ({
+const sessionItem = (s: (typeof store.orderedSessions)[number]): Item => ({
   key: `s:${s.meta.id}`,
   icon: s.meta.remote ? 'monitor' : 'chat',
   label: s.meta.title || 'Untitled session',
@@ -84,7 +83,7 @@ const sessionItem = (s: (typeof sessions.value)[number]): Item => ({
 })
 const projects = computed(() => {
   const seen = new Map<string, number>()
-  for (const s of sessions.value) if (!s.meta.remote && !s.meta.noFolder) seen.set(s.meta.cwd, (seen.get(s.meta.cwd) ?? 0) + 1)
+  for (const s of store.orderedSessions) if (!s.meta.remote && !s.meta.noFolder) seen.set(s.meta.cwd, (seen.get(s.meta.cwd) ?? 0) + 1)
   return [...seen].map(([cwd, n]) => ({ cwd, n }))
 })
 
@@ -171,10 +170,10 @@ const groups = computed<Group[]>(() => {
   const out: Group[] = []
   if (!text) {
     if (k === 'all' || k === 'sessions') {
-      const attention = sessions.value.filter(s => s.meta.status === 'needs_input' || s.meta.status === 'error' || s.meta.unread).slice(0, 4)
+      const attention = store.orderedSessions.filter(s => s.meta.status === 'needs_input' || s.meta.status === 'error' || s.meta.unread).slice(0, 4)
       if (attention.length) out.push({ title: tt('Needs attention'), items: attention.map(sessionItem) })
       const seen = new Set(attention.map(s => s.meta.id))
-      out.push({ title: tt('Recents'), items: sessions.value.filter(s => !seen.has(s.meta.id)).slice(0, k === 'all' ? 6 : 30).map(sessionItem) })
+      out.push({ title: tt('Recents'), items: store.orderedSessions.filter(s => !seen.has(s.meta.id)).slice(0, k === 'all' ? 6 : 30).map(sessionItem) })
     }
     if (k === 'projects' || k === 'all') {
       const ps = projects.value.slice(0, k === 'all' ? 0 : 50)
@@ -186,7 +185,7 @@ const groups = computed<Group[]>(() => {
     return out.filter(g => g.items.length || g.empty)
   }
   if (k === 'all' || k === 'sessions') {
-    const ss = sessions.value.filter(s => matches(`${s.meta.title} ${base(s.meta.cwd)}`, text))
+    const ss = store.orderedSessions.filter(s => matches(`${s.meta.title} ${base(s.meta.cwd)}`, text))
     if (ss.length) out.push({ title: tt('Sessions'), items: ss.slice(0, k === 'all' ? 6 : 50).map(sessionItem) })
     if (transcripts.value.length) {
       out.push({ title: tt('In transcripts'), items: transcripts.value.map(h => ({

@@ -23,7 +23,7 @@ it('focuses search on opening and changing scope, shows no matches and closes on
     useSettingsModal: () => ({}),
     useShow: () => ({}),
     useArtifactOpen: () => ({}),
-    useSessionStore: () => ({ order: [], sessions: {} }),
+    useSessionStore: () => ({ orderedSessions: [], sessions: {} }),
     defineShortcuts: vi.fn()
   })) vi.stubGlobal(name, value)
   const wrapper = mount(SearchModal, {
