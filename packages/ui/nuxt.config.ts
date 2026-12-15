@@ -13,6 +13,8 @@ var v=c&&c.kind===k&&c.vars?c.vars:d[k],r=document.documentElement;
 for(var n in v)r.style.setProperty(n,v[n]);r.classList.add(k);
 if(v['--app-zoom']&&v['--app-zoom']!=='1')r.style.zoom=v['--app-zoom'];if(v['--code-size'])r.dataset.codeSize=''}catch(e){}})()`
 
+const STORYBOOK = process.env.STORYBOOK === 'true'
+
 // The build an editor extension loads in a webview (packages/vscode/scripts/build.mjs): no address bar to route on, no
 // server to read an app manifest from, and fonts stay with the page's own stack rather than a request to the web.
 const IDE_BUILD = process.env.HARNESS_UI_TARGET === 'ide'
@@ -44,7 +46,7 @@ export default defineNuxtConfig({
   app: {
     head: {
       htmlAttrs: { lang: 'en' },
-      script: [{ innerHTML: THEME_SCRIPT, tagPriority: 'critical' }],
+      script: STORYBOOK ? [] : [{ innerHTML: THEME_SCRIPT, tagPriority: 'critical' }],
       title: 'xlsft`s harness',
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
@@ -102,7 +104,8 @@ export default defineNuxtConfig({
       version: pkg.version
     }
   },
-  buildDir: process.env.STORYBOOK === 'true' ? '.nuxt/storybook' : '.nuxt',
+  buildDir: STORYBOOK ? '.nuxt/storybook' : '.nuxt',
+  ignore: STORYBOOK ? ['app/plugins/appearance.client.ts'] : [],
 
   ...(IDE_BUILD ? { router: { options: { hashMode: true } }, experimental: { appManifest: false } } : {}),
 
