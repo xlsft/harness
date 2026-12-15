@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="884" viewBox="0 0 1080 884" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1444" viewBox="0 0 1080 1444" role="img" aria-labelledby="title desc">
   <title id="title">Session ownership and recovery</title>
-  <desc id="desc">session.store.ts coordinates connection.ts, connection.store.ts, streams.ts, subscription.ts, history.ts, lifecycle.ts. A new log resets the sequence. A reconnect to the same log starts after the last reduced event.</desc>
+  <desc id="desc">session.store.ts coordinates connection.ts, connection.store.ts, creation.ts, list.ts, metadata.ts, turnState.ts, streams.ts, subscription.ts, history.ts, preferences.ts, lifecycle.ts. A new log resets the sequence. A reconnect to the same log starts after the last reduced event.</desc>
   <style>
     text { font-family: Arial, Helvetica, sans-serif; fill: #172c42 }
     .label { font-size: 14px; letter-spacing: 1.7px; font-weight: bold; fill: #45617b }
@@ -12,7 +12,7 @@
   <defs>
     <marker id="arrow" markerWidth="7" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L7 4L0 8Z" fill="#608199"/></marker>
   </defs>
-  <rect width="1080" height="884" rx="18" fill="#f4f8fc"/>
+  <rect width="1080" height="1444" rx="18" fill="#f4f8fc"/>
   <path d="M0 18Q0 0 18 0H1062Q1080 0 1080 18V74H0Z" fill="#142d44"/>
   <path d="M32 24H39V50H32ZM45 32H52V50H45ZM58 18H65V50H58Z" fill="#59d7bd"/>
   <text x="84" y="47" class="light" font-size="26" font-weight="bold">Session ownership and recovery</text>
@@ -20,13 +20,13 @@
   <text x="32" y="111" class="label">ENTRY POINT</text>
   <text x="376" y="111" class="label">RESPONSIBILITY</text>
   <text x="756" y="111" class="label">RESULT</text>
-  <g transform="translate(32 410)">
+  <g transform="translate(32 690)">
     <rect width="274" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#386ac4"/>
     <text x="18" y="34" class="name">session.store.ts</text>
     <text x="18" y="60" class="note">One Pinia instance</text>
   </g>
-  <path class="wire" d="M306 452H336M336 172V732"/>
+  <path class="wire" d="M306 732H336M336 172V1292"/>
   <path class="wire" marker-end="url(#arrow)" d="M336 172H371"/>
   <path class="wire" marker-end="url(#arrow)" d="M684 172H751"/>
   <g transform="translate(376 130)">
@@ -60,58 +60,128 @@
   <g transform="translate(376 354)">
     <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
-    <text x="18" y="34" class="name">streams.ts</text>
-    <text x="18" y="60" class="note">Choose active subscriptions</text>
+    <text x="18" y="34" class="name">creation.ts</text>
+    <text x="18" y="60" class="note">Create or fork</text>
   </g>
   <g transform="translate(756 354)">
     <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
-    <text x="18" y="34" class="name">Four stream slots</text>
-    <text x="18" y="60" class="note">Keep the selected session</text>
+    <text x="18" y="34" class="name">Session index</text>
+    <text x="18" y="60" class="note">Insert once before selection</text>
   </g>
   <path class="wire" marker-end="url(#arrow)" d="M336 508H371"/>
   <path class="wire" marker-end="url(#arrow)" d="M684 508H751"/>
   <g transform="translate(376 466)">
     <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
-    <text x="18" y="34" class="name">subscription.ts</text>
-    <text x="18" y="60" class="note">Follow one event log</text>
+    <text x="18" y="34" class="name">list.ts</text>
+    <text x="18" y="60" class="note">Order and reconcile snapshots</text>
   </g>
   <g transform="translate(756 466)">
     <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
-    <text x="18" y="34" class="name">Reducer and outbox</text>
-    <text x="18" y="60" class="note">Replay before live updates</text>
+    <text x="18" y="34" class="name">Sidebar and search</text>
+    <text x="18" y="60" class="note">Hide archived rows in sidebar</text>
   </g>
   <path class="wire" marker-end="url(#arrow)" d="M336 620H371"/>
   <path class="wire" marker-end="url(#arrow)" d="M684 620H751"/>
   <g transform="translate(376 578)">
     <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
-    <text x="18" y="34" class="name">history.ts</text>
-    <text x="18" y="60" class="note">Resume a closed session</text>
+    <text x="18" y="34" class="name">metadata.ts</text>
+    <text x="18" y="60" class="note">Merge edits per field</text>
   </g>
   <g transform="translate(756 578)">
     <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
-    <text x="18" y="34" class="name">One shared reopen</text>
-    <text x="18" y="60" class="note">Retry the original read once</text>
+    <text x="18" y="34" class="name">List and editor</text>
+    <text x="18" y="60" class="note">Keep unrelated edits intact</text>
   </g>
   <path class="wire" marker-end="url(#arrow)" d="M336 732H371"/>
   <path class="wire" marker-end="url(#arrow)" d="M684 732H751"/>
   <g transform="translate(376 690)">
     <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">turnState.ts</text>
+    <text x="18" y="60" class="note">Identify busy or blocked turns</text>
+  </g>
+  <g transform="translate(756 690)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">turnActions.ts</text>
+    <text x="18" y="60" class="note">Check identity before recovery</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 844H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 844H751"/>
+  <g transform="translate(376 802)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">streams.ts</text>
+    <text x="18" y="60" class="note">Choose active subscriptions</text>
+  </g>
+  <g transform="translate(756 802)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">Four stream slots</text>
+    <text x="18" y="60" class="note">Keep the selected session</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 956H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 956H751"/>
+  <g transform="translate(376 914)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">subscription.ts</text>
+    <text x="18" y="60" class="note">Follow one event log</text>
+  </g>
+  <g transform="translate(756 914)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">Reducer and outbox</text>
+    <text x="18" y="60" class="note">Replay before live updates</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 1068H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 1068H751"/>
+  <g transform="translate(376 1026)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">history.ts</text>
+    <text x="18" y="60" class="note">Resume a closed session</text>
+  </g>
+  <g transform="translate(756 1026)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">One shared reopen</text>
+    <text x="18" y="60" class="note">Retry the original read once</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 1180H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 1180H751"/>
+  <g transform="translate(376 1138)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">preferences.ts</text>
+    <text x="18" y="60" class="note">Order reads and saves</text>
+  </g>
+  <g transform="translate(756 1138)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">Device settings</text>
+    <text x="18" y="60" class="note">Share a single snapshot</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 1292H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 1292H751"/>
+  <g transform="translate(376 1250)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
     <text x="18" y="34" class="name">lifecycle.ts</text>
     <text x="18" y="60" class="note">Track timers and active reads</text>
   </g>
-  <g transform="translate(756 690)">
+  <g transform="translate(756 1250)">
     <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
     <text x="18" y="34" class="name">Store disposal</text>
     <text x="18" y="60" class="note">Release streams and tickets</text>
   </g>
-  <path d="M32 824H1048" stroke="#c6d7e5"/>
-  <circle cx="42" cy="854" r="5" fill="#107e77"/>
-  <text x="60" y="860" font-size="17" font-weight="bold">A new log resets the sequence. A reconnect to the same log starts after the last reduced event.</text>
+  <path d="M32 1384H1048" stroke="#c6d7e5"/>
+  <circle cx="42" cy="1414" r="5" fill="#107e77"/>
+  <text x="60" y="1420" font-size="17" font-weight="bold">A new log resets the sequence. A reconnect to the same log starts after the last reduced event.</text>
 </svg>

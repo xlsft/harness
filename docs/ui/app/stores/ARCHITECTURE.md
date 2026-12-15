@@ -2,7 +2,7 @@
 
 [UI architecture](../../ARCHITECTURE.md) · [Source directory](../../../../packages/ui/app/stores)
 
-![The session store composes connection, stream and history operations. Its lifetime bounds polling and recovery.](architecture.svg)
+![Session creation, list changes, turn recovery, device preferences and streams share a store lifecycle.](architecture.svg)
 
 [Nuxt registration](../../../../packages/ui/modules/stores/index.ts) discovers Pinia stores by the `.store.ts` suffix. Call a named operation from a feature. The store owns client selection. Generated messages and request types live in [gen](../../../../packages/ui/app/gen).
 
@@ -70,12 +70,24 @@ The Pinia store coordinates connection changes, subscriptions and session identi
 
 Run `pnpm exec vitest run test/delivery.test.ts test/session.options.test.ts test/session.commands.test.ts test/session.requests.test.ts test/question.test.ts`. For a new operation, check which instance owns its state, how a late response is identified and what a second caller can observe.
 
-## Where responsibility still crosses modules
+## Follow a session across actions
 
-| Situation | Current boundary | What to verify before moving it |
+| Intent | Owner | Handoff and invariant |
 | --- | --- | --- |
-| Create or fork | The Pinia store creates a snapshot, inserts it first and selects it. History resumes an existing ID without reordering the list. | Preserve the fork's optional draft and checkpoint. Check selection and order for both paths. |
-| Refresh a session list | The store owns ordering and unread transitions. Streams reconcile active sessions. The reducer owns events. | List metadata must never replace the state of an active stream. Test the last busy session becoming idle in the background. |
-| Interrupt a turn | The store settles an idle answer or schedules recovery. The lifecycle owns the timer. Streams perform the restart. | A pending approval, question or review can explain a busy state. Keep the existing exclusions and session identity check. |
-| Change device preferences | The session store owns the shared snapshot. The device store also supports an independent settings read. The [appearance binding](../../../../packages/ui/app/composables/settings/useDeviceSettings.ts) synchronizes the theme. | Preserve the initial browser preference when the server has no theme. Check concurrent edits, settings events and connection replacement. |
-| Refresh the model catalog | [Options](../../../../packages/ui/app/lib/session/options.ts) is the only writer after initialization of the empty state. The device store and startup request a catalog-only read. Focus refreshes can reconcile the current model. | Race a settings refresh against startup and focus. Only the newest successful snapshot may win. |
+| Create or fork | [Creation](../../../../packages/ui/app/lib/session/creation.ts) | Both paths install a fresh snapshot, record membership, move the ID to the front exactly once and select it. Local effort and a fork draft are visible before opening. A response from a retired client cannot enter the current store. |
+| Find a session | [List](../../../../packages/ui/app/lib/session/list.ts) | Search and history read `orderedSessions`. The sidebar groups `sessionList`, which excludes archived rows. Changing presentation order should leave the stored order intact. |
+| Apply a poll | [List](../../../../packages/ui/app/lib/session/list.ts) and [lifecycle](../../../../packages/ui/app/lib/session/lifecycle.ts) | Each in-flight read tracks changed IDs, including outstanding deletions. Merge untouched IDs in server order, preserving local membership changes at their current positions. Release the reader even on failure. An older success cannot replace a newer success. |
+| Observe completion | [Streams](../../../../packages/ui/app/lib/session/streams.ts) | A live stream keeps its own metadata and uses the listed status for recovery. Without a stream, an unread update follows a busy-to-idle transition for a previously read local background session. |
+| Rename, pin or mark read | [Metadata](../../../../packages/ui/app/lib/session/metadata.ts) | Merge per field. A delayed pin acknowledgement must leave a newer title intact. Preserve pending edits across a poll. A refused rename must restore the last applicable title, even when two requests overlap. |
+| Stop a turn | [Turn commands](../../../../packages/ui/app/lib/session/turnActions.ts) and [turn state](../../../../packages/ui/app/lib/session/turnState.ts) | An idle reply settles immediately. After four seconds a still-busy turn may need a stream restart. Check client, store lifetime, snapshot and start time again. A permission, question, plan, computer access or demo review request explains the wait. |
+| Rewind | [Turn commands](../../../../packages/ui/app/lib/session/turnActions.ts) | Request code and conversation first. Check the original session and client before a conversation-only fallback and before publishing a restored prompt. |
+| Edit this device | [Preferences](../../../../packages/ui/app/lib/session/preferences.ts) | Reads and saves share one sequence. The first completed current-client read enables [theme synchronization](../../../../packages/ui/app/composables/settings/useDeviceSettings.ts). A refused remote-start switch rolls back only while its optimistic snapshot is current. The [device store](../../../../packages/ui/app/stores/device.store.ts) exposes a detached settings value. |
+| Refresh the model catalog | [Options](../../../../packages/ui/app/lib/session/options.ts) | Startup and device settings request the catalog. Focus refreshes can also reconcile the current model. The newest successful response wins. |
+
+### Reproduce a race
+
+1. Hold a list response, create a session and rename an existing row. Release the poll. Check the new ID occurs once, the title survives and untouched rows still refresh.
+2. Hold an interrupt response, finish the turn and start another in the same session. Release the reply and advance timers. The new turn must keep its subscription.
+3. Start a settings read, save the switch and complete the old read last. Check the switch and the settings form agree.
+
+From `packages/ui`, run `pnpm exec vitest run test/session.{creation,list,metadata,turn,preferences}.test.ts test/turnState.test.ts test/settings/deviceSnapshot.test.ts`. For host cancellation and URL cleanup, follow [session entry](../components/session/ARCHITECTURE.md).
