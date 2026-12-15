@@ -318,7 +318,10 @@ function interactions(c) {
     ['Tool · expand output', 'Toggle the output disclosure', 'Shell or Call', 'Choose initial folding and status', 'Output', 'Render token lines and streaming caret', 'Shell slot', 'Append errors and truncation details'],
     ['Panes · mount a view', 'Resolve a persisted key', 'Pane registry', 'Read metadata without loading a view', 'Pane host', 'Select a lazy component from PANE_VIEWS', 'Pane content', 'Receive host controls and session state'],
     ['Diff · change layout', 'Select split or unified display', 'Patch rows', 'Project both sides and preserve hunk IDs', 'Review anchors', 'Resolve each comment once per patch', 'Diff view', 'Share line numbers across layouts'],
-    ['Context · expand details', 'Select a session and model', 'resolveSessionContext', 'Combine model and agent capacity', 'Context breakdown', 'Count categories for the active session', 'Details meter', 'Prefer measured usage including zero']
+    ['Context · expand details', 'Select a session and model', 'resolveSessionContext', 'Combine model and agent capacity', 'Context breakdown', 'Count categories for the active session', 'Details meter', 'Prefer measured usage including zero'],
+    ['Host choices · concurrent reads', 'Schedules and settings request machines', 'Hosts store', 'Separate personal and admin readers', 'Connection version', 'Drop late results after reconnect', 'Directory refresh', 'Replace the pending read after edits'],
+    ['Attempts · compare results', 'Select a group or change its attempts', 'Group polling', 'Keep one active selection', 'Hosts store', 'Retrieve the requested group', 'Comparison panel', 'Ignore stale results and notices'],
+    ['Account · switch servers', 'The menu stays open during a switch', 'Connection version', 'Retire the previous profile read', 'Account store', 'Read the new server profile', 'Account menu', 'Apply only the current result']
   ]
   const start = 2362
   const step = 129
