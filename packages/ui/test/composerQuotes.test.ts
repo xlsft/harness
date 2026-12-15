@@ -4,6 +4,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import UiIconButton from '../modules/ui/components/element/icon-button/IconButton.vue'
 import ComposerBox from '~/components/composer/Box.vue'
 import { tt } from '~~/modules/locales/runtime'
 
@@ -47,7 +48,7 @@ function mountBox(text: string) {
       suggestion: ''
     },
     global: {
-      components: { UPopover: PopoverStub },
+      components: { UPopover: PopoverStub, UTooltip: PopoverStub, UiIconButton },
       stubs: { UiIcon: true, UModal: true, ComposerMenus: true, UiMenuItem: true, SessionCreateDirectoryBrowser: true, ComposerAttachmentThumb: true, ComposerAttachmentPreview: true },
       mocks: { tt }
     }

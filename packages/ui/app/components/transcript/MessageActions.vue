@@ -95,26 +95,17 @@ function run(key: string) {
       <span v-else>{{ label }}</span>
       <span v-if="ago">{{ delivery !== 'read' && delivery !== 'sent' ? '·' : '' }} {{ ago }}</span>
     </span>
-    <UTooltip
+    <UiIconButton
       v-for="b in buttons"
       :key="b.key"
-      :text="b.hint"
-      :delay-duration="500"
-      :content="{ side: 'bottom', sideOffset: 4 }"
-    >
-      <button
-        type="button"
-        :aria-label="b.label"
-        :disabled="b.state === 'disabled'"
-        :data-action="b.key"
-        class="flex size-6 items-center justify-center text-muted hover:bg-hover hover:text-strong disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted"
-        @click="run(b.key)"
-      >
-        <UiIcon
-          :name="b.icon"
-          :size="13"
-        />
-      </button>
-    </UTooltip>
+      :icon="b.icon"
+      :label="b.label"
+      :size="24"
+      :icon-size="13"
+      :tooltip="b.hint"
+      :disabled="b.state === 'disabled'"
+      :data-action="b.key"
+      @click="run(b.key)"
+    />
   </div>
 </template>

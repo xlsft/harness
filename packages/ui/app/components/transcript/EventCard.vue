@@ -173,54 +173,37 @@ const usageLine = computed(() => {
     v-else-if="turn"
     class="flex flex-wrap items-center gap-1 text-[11px] text-muted"
   >
-    <button
-      type="button"
-      :aria-label="tt('Copy')"
-      class="flex size-[26px] items-center justify-center hover:text-highlighted"
+    <UiIconButton
+      icon="clipboard"
+      :label="tt('Copy')"
+      :size="26"
+      :icon-size="14"
       @click="emit('copy')"
-    >
-      <UiIcon
-        name="clipboard"
-        :size="14"
-      />
-    </button>
-    <button
-      type="button"
-      :aria-label="tt('Retry')"
-      class="flex size-[26px] items-center justify-center hover:text-highlighted"
+    />
+    <UiIconButton
+      icon="retry"
+      :label="tt('Retry')"
+      :size="26"
+      :icon-size="14"
       @click="emit('retry')"
-    >
-      <UiIcon
-        name="retry"
-        :size="14"
-      />
-    </button>
-    <button
+    />
+    <UiIconButton
       v-if="!noFork"
-      type="button"
-      :aria-label="tt('Fork from here')"
-      class="flex size-[26px] items-center justify-center hover:text-highlighted"
+      icon="branch"
+      :label="tt('Fork from here')"
+      :size="26"
+      :icon-size="14"
       @click="emit('fork')"
-    >
-      <UiIcon
-        name="branch"
-        :size="14"
-      />
-    </button>
-    <button
-      type="button"
-      :aria-label="speaking ? tt('Stop reading') : tt('Read aloud')"
-      :title="speaking ? tt('Stop reading') : tt('Read aloud')"
-      class="flex size-[26px] items-center justify-center hover:text-highlighted"
-      :class="speaking && 'text-accent'"
+    />
+    <UiIconButton
+      :icon="speechLoading ? 'loading' : speaking ? 'stop' : 'speaker'"
+      :label="speaking ? tt('Stop reading') : tt('Read aloud')"
+      :size="26"
+      :icon-size="14"
+      :class="speaking && 'text-accent!'"
+      :spin="speechLoading"
       @click="emit('readAloud')"
-    >
-      <UiIcon
-        :name="speechLoading ? 'loading' : speaking ? 'stop' : 'speaker'"
-        :spin="speechLoading"
-        :size="14"
-      />
-    </button>
+    />
     <span class="flex-1" />
     <span
       v-if="turn.result === 'error' || turn.result === 'max_turns'"

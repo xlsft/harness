@@ -76,31 +76,23 @@ async function download() {
         v-if="versions.length > 1"
         class="flex items-center"
       >
-        <button
-          type="button"
-          :aria-label="tt('Previous version')"
-          class="flex size-6 items-center justify-center hover:text-strong disabled:opacity-40"
+        <UiIconButton
+          icon="arrow-left"
+          :label="tt('Previous version')"
+          :size="24"
+          :icon-size="12"
           :disabled="index === 0"
           @click="index--"
-        >
-          <UiIcon
-            name="arrow-left"
-            :size="12"
-          />
-        </button>
+        />
         <span class="tabular-nums">{{ tt('v{0}/{1}', [index + 1, versions.length]) }}</span>
-        <button
-          type="button"
-          :aria-label="tt('Next version')"
-          class="flex size-6 items-center justify-center hover:text-strong disabled:opacity-40"
+        <UiIconButton
+          icon="arrow-right"
+          :label="tt('Next version')"
+          :size="24"
+          :icon-size="12"
           :disabled="index === versions.length - 1"
           @click="index++"
-        >
-          <UiIcon
-            name="arrow-right"
-            :size="12"
-          />
-        </button>
+        />
       </span>
       <UiIconButton
         icon="reload"

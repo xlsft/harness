@@ -327,8 +327,6 @@ async function stopRecording(keep: boolean, thenSend = false) {
     toast.add({ title: tt('Could not transcribe'), description: e instanceof Error ? e.message : String(e), color: 'error' })
   }
 }
-
-const ICON_BTN = 'flex size-7 shrink-0 items-center justify-center'
 </script>
 
 <template>
@@ -385,41 +383,29 @@ const ICON_BTN = 'flex size-7 shrink-0 items-center justify-center'
           :style="{ height: `${h}px` }"
         />
       </div>
-      <button
-        type="button"
-        :aria-label="tt('Cancel recording')"
-        :class="ICON_BTN"
-        class="border border-default text-muted"
+      <UiIconButton
+        icon="close"
+        :label="tt('Cancel recording')"
+        variant="outline"
+        :icon-size="13"
         @click="stopRecording(false)"
-      >
-        <UiIcon
-          name="close"
-          :size="13"
-        />
-      </button>
-      <button
-        type="button"
-        :aria-label="tt('Insert the text')"
-        :title="tt('Insert the text without sending')"
-        :class="ICON_BTN"
-        class="border border-default text-strong"
+      />
+      <UiIconButton
+        icon="check"
+        :label="tt('Insert the text')"
+        :tooltip="tt('Insert the text without sending')"
+        variant="outline"
+        :icon-size="14"
+        white
         @click="stopRecording(true)"
-      >
-        <UiIcon
-          name="check"
-          :size="14"
-        />
-      </button>
-      <button
-        type="button"
-        :aria-label="tt('Send')"
-        :title="tt('Send what you said')"
-        :class="ICON_BTN"
-        class="bg-accent text-on-accent"
+      />
+      <UiIconButton
+        icon="up"
+        :label="tt('Send')"
+        :tooltip="tt('Send what you said')"
+        variant="primary"
         @click="stopRecording(true, true)"
-      >
-        <UiIcon name="up" />
-      </button>
+      />
     </div>
 
     <!-- input -->
@@ -473,14 +459,10 @@ const ICON_BTN = 'flex size-7 shrink-0 items-center justify-center'
           v-model:open="plusOpen"
           :content="{ side: 'top', align: 'start', sideOffset: 6 }"
         >
-          <button
-            type="button"
-            :aria-label="tt('Add')"
-            :class="ICON_BTN"
-            class="text-muted hover:text-highlighted"
-          >
-            <UiIcon name="plus" />
-          </button>
+          <UiIconButton
+            icon="plus"
+            :label="tt('Add')"
+          />
           <template #content>
             <div
               role="menu"
@@ -547,18 +529,15 @@ const ICON_BTN = 'flex size-7 shrink-0 items-center justify-center'
               aria-hidden="true"
               class="min-w-0 flex-1 truncate text-muted"
             >{{ suggestion }}</span>
-            <button
-              type="button"
-              :aria-label="tt('Insert suggestion')"
-              :title="tt('Insert suggestion (Tab or ArrowRight)')"
-              class="pointer-events-auto flex size-6 shrink-0 items-center justify-center text-muted hover:text-strong"
+            <UiIconButton
+              icon="right"
+              :label="tt('Insert suggestion')"
+              :tooltip="tt('Insert suggestion (Tab or ArrowRight)')"
+              :size="24"
+              :icon-size="13"
+              class="pointer-events-auto"
               @click="acceptSuggestion"
-            >
-              <UiIcon
-                name="right"
-                :size="13"
-              />
-            </button>
+            />
           </div>
           <textarea
             ref="input"
@@ -588,53 +567,38 @@ const ICON_BTN = 'flex size-7 shrink-0 items-center justify-center'
           </button>
         </template>
         <template v-else>
-          <button
+          <UiIconButton
             v-if="!multiline && !busy && mode === 'normal'"
-            type="button"
-            :aria-label="tt('Voice')"
-            :class="ICON_BTN"
-            class="text-muted hover:text-highlighted"
+            icon="mic"
+            :label="tt('Voice')"
             @click="startRecording"
-          >
-            <UiIcon name="mic" />
-          </button>
-          <button
+          />
+          <UiIconButton
             v-if="busy && hasContent"
-            type="button"
-            :aria-label="tt('Queue')"
-            :class="ICON_BTN"
-            class="bg-accent text-on-accent"
+            icon="up"
+            :label="tt('Queue')"
+            variant="primary"
             @click="send"
-          >
-            <UiIcon name="up" />
-          </button>
-          <button
+          />
+          <UiIconButton
             v-if="busy"
-            type="button"
-            :aria-label="tt('Stop')"
-            :title="tt('Stop this turn. Agents keep running: stop them in the Agents pane')"
-            :class="ICON_BTN"
-            class="bg-transparent text-text hover:bg-hover"
+            icon="stop"
+            :label="tt('Stop')"
+            :tooltip="tt('Stop this turn. Agents keep running: stop them in the Agents pane')"
+            :icon-size="13"
+            white
             @click="emit('stop')"
-          >
-            <UiIcon
-              name="stop"
-              :size="13"
-            />
-          </button>
-          <button
+          />
+          <UiIconButton
             v-else
-            type="button"
-            :aria-label="mode === 'shell' ? tt('Run') : sendLabel"
+            :icon="sending ? 'loading' : 'up'"
+            :label="mode === 'shell' ? tt('Run') : sendLabel"
+            variant="primary"
+            :class="{ 'enabled:bg-orange! enabled:text-black!': mode === 'shell', 'enabled:bg-pink!': mode === 'memory' }"
             :disabled="!hasContent || uploading > 0 || rejected || sending"
-            :class="[ICON_BTN, !hasContent || uploading || rejected ? 'bg-raised text-disabled' : mode === 'shell' ? 'bg-orange text-black' : mode === 'memory' ? 'bg-pink text-on-accent' : 'bg-accent text-on-accent']"
+            :spin="sending"
             @click="send"
-          >
-            <UiIcon
-              :name="sending ? 'loading' : 'up'"
-              :spin="sending"
-            />
-          </button>
+          />
         </template>
       </div>
     </div>
