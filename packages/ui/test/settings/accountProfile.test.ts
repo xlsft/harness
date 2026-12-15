@@ -8,12 +8,13 @@ import Profile from '~/components/settings/account/Profile.vue'
 import { useAccountStore } from '~/stores/account.store'
 import { useSessionStore } from '~/stores/session.store'
 import { tt } from '~~/modules/locales/runtime'
+import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
 
 enableAutoUnmount(afterEach)
 afterEach(() => vi.unstubAllGlobals())
 
-it('shares the menu request on first open and refreshes both views when settings reopens', async () => {
+async function mountProfile() {
   setActivePinia(createPinia())
   const client = markRaw(new MockTransport())
   useSessionStore().transport = client
@@ -29,14 +30,20 @@ it('shares the menu request on first open and refreshes both views when settings
   }, {
     global: {
       mocks: { tt },
+      components: { UiInput },
       stubs: {
         UiMenu: { template: '<div><slot name="trigger" /></div>' },
-        UiMenuItem: true, UiAvatar: true, UiIcon: true, UiGroupChip: true, UiInput: true, UiButton: true,
+        UiMenuItem: true, UiAvatar: true, UiIcon: true, UiGroupChip: true, UiButton: true,
         UiSettingsRow: true, SettingsAccountMfa: true, SettingsAccountPassword: true
       }
     }
   })
   await flushPromises()
+  return { wrapper, api, me }
+}
+
+it('shares the menu request on first open and refreshes both views when settings reopens', async () => {
+  const { wrapper, api, me } = await mountProfile()
   expect(me).toHaveBeenCalledOnce()
   await wrapper.setData({ open: false })
   await api.update({ name: 'Renamed elsewhere' })
@@ -45,4 +52,23 @@ it('shares the menu request on first open and refreshes both views when settings
   expect(me).toHaveBeenCalledTimes(2)
   expect(wrapper.get('[aria-label="Account menu"]').text()).toContain('Renamed elsewhere')
   expect(wrapper.getComponent(Profile).text()).toContain('Renamed elsewhere')
+})
+
+it('refreshes the menu across a direct server switch and leaves the editor mounted', async () => {
+  const { wrapper, api, me } = await mountProfile()
+  await wrapper.get('[aria-label="Edit name"]').trigger('click')
+  await wrapper.get('input[aria-label="Display name"]').setValue('Local draft')
+  const old = Promise.withResolvers<Awaited<ReturnType<typeof api.me>>>()
+  me.mockReturnValueOnce(old.promise)
+  const pending = useAccountStore().load({ force: true })
+  const next = markRaw(new MockTransport())
+  await next.account().update({ name: 'Next account' })
+  const read = vi.spyOn(next.account(), 'me')
+  useSessionStore().transport = next
+  await flushPromises()
+  old.resolve(await api.me())
+  await pending
+  expect(read).toHaveBeenCalledOnce()
+  expect(wrapper.get('[aria-label="Account menu"]').text()).toContain('Next account')
+  expect(wrapper.get<HTMLInputElement>('input[aria-label="Display name"]').element.value).toBe('Local draft')
 })

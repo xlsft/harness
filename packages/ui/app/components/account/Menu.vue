@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
+import { useConnectionStore } from '~/stores/connection.store'
 import { useAccountSwitcher } from '~/composables/account/useAccountSession'
 import { avatarUrl } from '~/lib/account/types'
 import { errorText } from '~/lib/error'
@@ -20,8 +21,9 @@ watch(open, (visible) => {
 
 // The profile (name, avatar, role) from the server; the shell's whoami until it loads.
 const account = useAccountStore()
+const connection = useConnectionStore()
 const { profile } = storeToRefs(account)
-watch(() => account.connected, () => account.load(), { immediate: true })
+watch(() => connection.version, () => account.load(), { immediate: true })
 const displayName = computed(() => profile.value?.name || store.account.name || store.userEmail.split('@')[0] || tt('Not signed in'))
 const isAdmin = computed(() => (profile.value?.role || store.account.role) === 'admin')
 function openSettings(section?: string) {
