@@ -1,18 +1,13 @@
 <script setup lang="ts">
-// Model picker list (composer footer, new-session screen): search over every model of the connected
-// providers (name, id, provider), starred favorites first, then models by provider. Favorites are kept in
-// this browser. Enter picks the first match. Below the server's providers comes a group per connected ACP agent,
-// with what the scope allows (~/lib/acp/modelChoices): a harness session shows them disabled, a session on an agent
-// only its own. Agents' model ids are their own, so everything here goes by a row's key, and a pick says the engine.
 import { usePinnedKeys } from '~/composables/settings/usePinnedKeys'
-import { firstPickable, modelKey, modelSections, type ModelScope } from '~/lib/acp/modelChoices'
+import { canPickModel, firstPickable, modelKey, modelSections, type ModelScope } from '~/lib/acp/modelChoices'
 import { contextLabel } from '~/lib/providers/types'
 
 const props = withDefaults(defineProps<{ selected: string, selectedEngine?: string, scope?: ModelScope }>(), { selectedEngine: '', scope: () => ({ kind: 'new' }) })
 const emit = defineEmits<{ pick: [id: string, engine: string] }>()
 
 const store = useSessionStore()
-const query = ref('')
+const query = ref<string>('')
 const input = ref<{ focus: () => void } | null>(null)
 onMounted(() => {
   input.value?.focus()
@@ -20,7 +15,7 @@ onMounted(() => {
   if (props.scope.kind !== 'server') store.quietly(store.refreshAcpAgents({ cachedOnly: store.acpLoaded }))
 })
 
-const { keys: favorites, has: isFavorite, toggle: toggleFavorite } = usePinnedKeys('models')
+const { keys: favorites, toggle: toggleFavorite } = usePinnedKeys('models')
 
 const sections = computed(() => modelSections({
   models: store.models,
@@ -31,7 +26,6 @@ const sections = computed(() => modelSections({
   favorites: favorites.value
 }))
 const selectedKey = computed(() => modelKey(props.selected, props.selectedEngine))
-const pickable = (m: { offline: boolean, disabledReason: string }) => !m.offline && !m.disabledReason
 
 function pickFirst() {
   const m = firstPickable(sections.value)
@@ -82,7 +76,7 @@ function pickFirst() {
         >
           <UiOption
             :selected="m.key === selectedKey"
-            :disabled="!pickable(m)"
+            :disabled="!canPickModel(m)"
             :title="m.disabledReason || undefined"
             class="min-h-8 flex-1"
             @click="emit('pick', m.id, m.engine)"
@@ -90,7 +84,7 @@ function pickFirst() {
             <span class="flex min-w-0 flex-1 items-baseline gap-2.5">
               <span
                 class="shrink-0"
-                :class="pickable(m) ? 'text-strong' : 'text-muted'"
+                :class="canPickModel(m) ? 'text-strong' : 'text-muted'"
               >{{ m.name }}</span>
               <span
                 v-if="m.detail"
@@ -108,14 +102,14 @@ function pickFirst() {
           </UiOption>
           <button
             type="button"
-            :aria-label="isFavorite(m.key) ? tt('Remove {0} from favorites', [m.name]) : tt('Add {0} to favorites', [m.name])"
-            :aria-pressed="isFavorite(m.key)"
+            :aria-label="sec.favorites ? tt('Remove {0} from favorites', [m.name]) : tt('Add {0} to favorites', [m.name])"
+            :aria-pressed="!!sec.favorites"
             class="flex h-6 shrink-0 items-center justify-center overflow-hidden transition-[width,margin] duration-150"
-            :class="isFavorite(m.key) ? 'w-6 text-warn' : 'w-0 text-muted group-hover/model:w-6 hover:text-strong focus-visible:w-6'"
+            :class="sec.favorites ? 'w-6 text-warn' : 'w-0 text-muted group-hover/model:w-6 hover:text-strong focus-visible:w-6'"
             @click.stop="toggleFavorite(m.key)"
           >
             <UiIcon
-              :name="isFavorite(m.key) ? 'star-filled' : 'star'"
+              :name="sec.favorites ? 'star-filled' : 'star'"
               :size="14"
             />
           </button>

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { SessionEvent } from '~/gen/harness/agent/v1/agent_pb'
 import { RespondToPermissionRequest_Decision, SendUserMessageRequest_Delivery, PermissionMode, RewindRequest_Mode } from '~/gen/harness/agent/v1/agent_pb'
 import { AcpAuthMethod_Kind, AcpAuthState, AcpModelsStatus, InstallAcpAgentResponse_Phase, SessionFeature, acpAgentOf, acpEngine } from '~/lib/acp/types'
-import { firstPickable, fitAcpChoice, modelKey, modelSections, newSessionAgentEffort, newSessionChoice, sessionEffort, type ModelScope } from '~/lib/acp/modelChoices'
+import { canPickModel, firstPickable, fitAcpChoice, modelKey, modelSections, newSessionAgentEffort, newSessionChoice, sessionEffort, type ModelScope } from '~/lib/acp/modelChoices'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import type { ModelInfo } from '~~/modules/rpc/runtime/types'
 
@@ -157,6 +157,19 @@ describe('the model list', () => {
     expect(found.map(s => s.title)).toEqual(['Codex'])
     expect(found[0]!.rows).toHaveLength(3)
     expect((await choices({ kind: 'new' }, { query: 'mini' })).sections.flatMap(s => s.rows.map(r => r.id))).toEqual(['gpt-5.2-mini'])
+  })
+
+  it('keeps offline and restricted favorites visible but skips them for both selection paths', async () => {
+    const agent = modelKey('gpt-5.2', 'acp:codex-acp')
+    const favorites = [agent, 'qwen', 'qwen']
+    const { sections } = await choices({ kind: 'session', engine: 'harness', acp: null }, { favorites })
+    expect(sections[0]!.favorites).toBe(true)
+    expect(sections[0]!.rows.map(row => row.key)).toEqual(['qwen', agent])
+    expect(sections[0]!.rows.some(canPickModel)).toBe(false)
+    expect(firstPickable(sections)?.key).toBe('claude-sonnet')
+    const sideChat = await choices({ kind: 'server' }, { favorites, query: ' LOCAL ' })
+    expect(sideChat.sections.flatMap(section => section.rows.map(row => row.key))).toEqual(['qwen'])
+    expect(firstPickable(sideChat.sections)).toBeUndefined()
   })
 
   it('says how finding the models goes, and keeps the old list on a failure', async () => {
