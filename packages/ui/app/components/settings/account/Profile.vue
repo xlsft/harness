@@ -101,28 +101,6 @@ async function saveName() {
   }
 }
 
-// Password
-const pw = reactive({ current: '', next: '', confirm: '', others: false })
-const pwError = ref('')
-const pwBusy = ref(false)
-const pwReady = computed(() => pw.current && pw.next.length >= 8 && pw.next === pw.confirm)
-async function changePassword() {
-  if (!accountStore.connected || !pwReady.value) return
-  pwBusy.value = true
-  try {
-    await accountStore.changePassword(pw.current, pw.next, pw.others)
-    Object.assign(pw, { current: '', next: '', confirm: '', others: false })
-    pwError.value = ''
-    toast.add({ title: tt('Password changed'), color: 'neutral' })
-    loadDevices()
-  } catch (err) {
-    pwError.value = errorText(err)
-  } finally {
-    pwBusy.value = false
-  }
-}
-const mismatch = computed(() => pw.confirm !== '' && pw.next !== pw.confirm)
-
 // Devices: revoking asks once more on the same button.
 const confirmRevoke = ref('')
 async function revoke(d: AccountDevice) {
@@ -290,70 +268,11 @@ const danger = 'h-8 shrink-0 border border-bad px-3 text-[12.5px] text-bad hover
 
   <SettingsAccountMfa v-if="profile" />
 
-  <template v-if="profile && !ldap && profile.source !== 'sso' && profile.source !== 'scim'">
-    <h2 class="set-h mt-8">
-      {{ tt('Password') }}
-    </h2>
-    <p class="set-sub">
-      {{ tt('At least 8 characters.') }}
-    </p>
-    <form
-      class="set-row flex-col !items-stretch gap-2.5"
-      @submit.prevent="changePassword"
-    >
-      <div class="grid grid-cols-3 gap-2 max-md:grid-cols-1">
-        <UiInput
-          v-model="pw.current"
-          type="password"
-          autocomplete="current-password"
-          :placeholder="tt('Current password')"
-          :aria-label="tt('Current password')"
-          size="regular"
-          class="w-full bg-default"
-        />
-        <UiInput
-          v-model="pw.next"
-          type="password"
-          autocomplete="new-password"
-          :placeholder="tt('New password')"
-          :aria-label="tt('New password')"
-          size="regular"
-          class="w-full bg-default"
-        />
-        <UiInput
-          v-model="pw.confirm"
-          type="password"
-          autocomplete="new-password"
-          :placeholder="tt('Repeat new password')"
-          :aria-label="tt('Repeat new password')"
-          size="regular"
-          class="w-full bg-default"
-          :class="{ 'border-bad!': mismatch }"
-        />
-      </div>
-      <div class="flex items-center gap-3">
-        <label class="flex flex-1 items-center gap-2 text-[12px] text-muted">
-          <input
-            v-model="pw.others"
-            type="checkbox"
-            class="accent-(--color-accent)"
-          >{{ tt('Sign out everywhere else') }}
-        </label>
-        <span
-          v-if="pwError || mismatch"
-          class="text-[12px] text-bad"
-        >{{ mismatch ? tt('The passwords differ.') : pwError }}</span>
-        <UiButton
-          type="submit"
-          variant="primary"
-          size="md"
-          :disabled="!pwReady || pwBusy"
-        >
-          {{ tt('Change password') }}
-        </UiButton>
-      </div>
-    </form>
-  </template>
+  <SettingsAccountPassword
+    v-if="profile?.source === 'local'"
+    :key="profile.id"
+    @changed="loadDevices"
+  />
 
   <h2 class="set-h mt-8">
     {{ tt('Devices') }}

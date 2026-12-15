@@ -17,3 +17,7 @@ A switch records the normalized destination and a one-time login request before 
 [Desktop sign-in](../../../../../packages/ui/app/components/desktop/SignIn.vue) consumes the request after resolving machine configuration. A managed server has priority. Storage failure leaves the manual sign-in path available.
 
 Run `pnpm exec vitest run test/account.session.test.ts test/account.recent.test.ts test/desktopSignIn.test.ts` from the UI package. Include unavailable storage, bare host names and a second visit after the request was consumed.
+
+## Password changes
+
+[Profile](../../../../../packages/ui/app/components/settings/account/Profile.vue) mounts [Password](../../../../../packages/ui/app/components/settings/account/Password.vue) for a local account and keys it by user ID. The form owns its three fields, revocation choice, validation and submission lock. A refusal leaves the draft for correction. Success clears the draft and requests a device refresh from Profile. Leaving the form suppresses late notifications. Run `pnpm exec vitest run test/settings/accountPassword.test.ts`.
