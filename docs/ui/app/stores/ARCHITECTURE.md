@@ -157,3 +157,7 @@ The reducer decides when a conversation rewind applies and when an abandoned rep
 ### Hook and worktree runs
 
 [Run projections](../../../../packages/ui/app/lib/session/transcript/runs.ts) translate each generated event into a complete card snapshot. A hook uses its run ID and a worktree uses its setup ID. Both go through `transcriptItems.upsertRun`. The first snapshot sets the position. Subsequent snapshots update the existing object, replacing the step list and output without moving the card. A missing setup has no effect. The [reducer tests](../../../../packages/ui/test/reducer.test.ts) check object identity across progress and completion.
+
+### Assistant messages
+
+[Assistant messages](../../../../packages/ui/app/lib/session/transcript/assistant.ts) merge ephemeral deltas and durable snapshots on the same indexed row. Tool-only messages retain grouping metadata without inserting an empty row. The reducer owns event order, turn status and token accounting.

@@ -25,7 +25,7 @@ import { demoRecordingVM, demoReviewItem } from './demo'
 import type { ContentBlock, Usage as PbUsage } from '~/gen/harness/llm/v1/content_pb'
 import { SubagentState, SubagentStepStatus, type SubagentInfo } from '~/gen/harness/agent/v1/subagents_pb'
 import { WorkflowState, type WorkflowInfo } from '~/gen/harness/agent/v1/workflows_pb'
-import type { AssistantDelta, AttemptCheck, SessionEvent, SessionInfo, SessionMoved, ShowRequested, UserMessage } from '~/gen/harness/agent/v1/agent_pb'
+import type { AttemptCheck, SessionEvent, SessionInfo, SessionMoved, ShowRequested, UserMessage } from '~/gen/harness/agent/v1/agent_pb'
 import {
   Compacted_Trigger,
   Notice_Level,
@@ -46,7 +46,6 @@ import type {
   SubagentVM,
   WorkflowStateName,
   WorkflowVM,
-  AssistantItem,
   CompactItem,
   SessionMeta,
   SessionState,
@@ -60,6 +59,7 @@ import type {
   SessionProposalVM
 } from './types'
 import { hookRunVM, worktreeSetupVM } from './transcript/runs'
+import { assistantMessages } from './transcript/assistant'
 import { transcriptItems } from './transcript/items'
 import { answerVM, questionItemVM, questionState } from './question'
 import { actionView } from '~/lib/browser/state'
@@ -353,7 +353,8 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
   const at = ev.timestamp ? Date.parse(ev.timestamp) : Date.now()
 
   if (e.case === 'assistantDelta') {
-    applyDelta(s, e.value.messageId, e.value.index, e.value.delta, at)
+    // A reply to Stop can stream outside a turn without making the session busy.
+    if (assistantMessages.appendDelta(s, e.value, at) && s.turnStartedAt) setStatus(s, blockingStatus(s))
     return s
   }
   if (seq > 0 && seq <= s.lastSeq) return s
@@ -403,43 +404,17 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
     }
 
     case 'assistantMessage': {
-      const m = e.value
-      const blocks: AssistantItem['blocks'] = []
-      const toolUseIds: string[] = []
-      for (const b of m.content) {
-        if (b.block.case === 'text' && b.block.value.text) blocks.push({ type: 'text', text: b.block.value.text })
-        else if (b.block.case === 'thinking') blocks.push({ type: 'thinking', text: b.block.value.thinking })
-        else if (b.block.case === 'toolUse') toolUseIds.push(b.block.value.id)
-      }
-      for (const id of toolUseIds) s.toolOwners[id] = { messageId: m.messageId, count: toolUseIds.length }
-      const existing = transcriptItems.find(s, 'assistant', m.messageId)
-      if (existing) {
-        // Keep the measured thinking time from the deltas.
-        for (const b of blocks) {
-          const prev = existing.blocks.find(p => p.type === 'thinking')
-          if (b.type === 'thinking' && prev?.durationMs) b.durationMs = prev.durationMs
-        }
-        existing.blocks = blocks
-        existing.model = m.model
-        existing.streaming = false
-        existing.toolUseIds = toolUseIds
-      } else {
-        transcriptItems.append(s, { kind: 'assistant', id: m.messageId, model: m.model, blocks, streaming: false, toolUseIds })
-      }
-      // A message without visible text (tool calls only) needs no item of its own.
-      const item = transcriptItems.find(s, 'assistant', m.messageId)
-      if (item && item.blocks.length === 0) transcriptItems.remove(s, 'assistant', m.messageId)
-      const u = usageOf(m.usage)
+      assistantMessages.finalize(s, e.value)
+      const u = usageOf(e.value.usage)
       s.turnTokens += u.outputTokens
       s.contextTokens = u.inputTokens + u.cacheReadTokens + u.cacheCreationTokens + u.outputTokens
-      s.thinkingStartedAt[m.messageId] = 0
       break
     }
 
     case 'toolCallStarted': {
       const t = e.value
       if (transcriptItems.find(s, 'tool', t.toolUseId)) break
-      const owner = toolOwner(s, t.toolUseId)
+      const owner = assistantMessages.resolveToolOwner(s, t.toolUseId)
       const item: ToolItem = {
         kind: 'tool',
         id: t.toolUseId,
@@ -1011,44 +986,6 @@ function finishUserShell(item: UserShellItem, f: UserShellFinished) {
   item.error = f.error
   if (f.command) item.command = f.command
   if (f.cwd) item.cwd = f.cwd
-}
-
-// ── deltas ───────────────────────────────────────────────────────────────────
-
-function applyDelta(s: SessionState, messageId: string, index: number, delta: AssistantDelta['delta'], at: number) {
-  if (delta.case !== 'text' && delta.case !== 'thinking') return
-  const item = transcriptItems.find(s, 'assistant', messageId) ?? transcriptItems.append(s, {
-    kind: 'assistant', id: messageId, model: s.turnModel, blocks: [], streaming: true, toolUseIds: []
-  })
-  item.streaming = true
-  const type = delta.case
-  let block = item.blocks.find(b => b.idx === index && b.type === type)
-  if (!block) {
-    item.blocks.push({ type, text: '', idx: index })
-    block = item.blocks[item.blocks.length - 1]!
-  }
-  if (type === 'thinking') {
-    if (!s.thinkingStartedAt[messageId]) s.thinkingStartedAt[messageId] = at
-  } else {
-    const started = s.thinkingStartedAt[messageId]
-    const thinking = item.blocks.find(b => b.type === 'thinking')
-    if (started && thinking && !thinking.durationMs) thinking.durationMs = Math.max(0, at - started)
-  }
-  block.text += delta.value
-  // A reply outside a turn (the model answering a Stop) streams without making the session busy.
-  if (s.turnStartedAt) setStatus(s, blockingStatus(s))
-}
-
-// ── tool ownership (which assistant message asked for a tool call) ───────────
-
-function toolOwner(s: SessionState, toolUseId: string) {
-  const known = s.toolOwners[toolUseId]
-  if (known) return known
-  for (let i = s.items.length - 1; i >= 0; i--) {
-    const it = s.items[i]!
-    if (it.kind === 'assistant' && it.toolUseIds.includes(toolUseId)) return { messageId: it.id, count: it.toolUseIds.length }
-  }
-  return { messageId: '', count: 1 }
 }
 
 const SUBAGENT_STATES: Record<SubagentState, SubagentStateName> = {

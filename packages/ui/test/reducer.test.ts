@@ -157,11 +157,41 @@ describe('assistant deltas', () => {
     reduce(s, b.events[b.events.length - 1]!)
     const final = s.items.filter(i => i.kind === 'assistant') as AssistantItem[]
     expect(final).toHaveLength(1)
+    expect(final[0]).toBe(msg)
     expect(final[0]!.streaming).toBe(false)
     expect(final[0]!.blocks[1]!.text).toBe('Hello world!')
     // The thinking time measured from the deltas survives the final message.
     expect(final[0]!.blocks[0]!.durationMs).toBe(12_000)
     expect(s.turnTokens).toBe(42)
+  })
+
+  it('keeps tool ownership and usage without inserting a temporary row during replay', () => {
+    const { b, s } = setup()
+    reduce(s, b.user('u', 'Inspect'))
+    const index = s.index
+    const message = b.assistant('m', 'model', [
+      { text: '' },
+      { toolUse: { id: 'read', name: 'Read', input: {} } }
+    ], { input: 10, cacheRead: 3, output: 2 })
+    reduce(s, message)
+    reduce(s, message)
+    expect(s.index).toBe(index)
+    expect(s.items.map(row => row.id)).toEqual(['u'])
+    expect(s.turnTokens).toBe(2)
+    expect(s.contextTokens).toBe(15)
+    reduce(s, b.toolStarted('read', 'Read', {}, 'Read a file'))
+    expect(s.items.at(-1)).toMatchObject({ kind: 'tool', messageId: 'm', grouped: false })
+  })
+
+  it('removes a provisional row when the final message only contains tool calls', () => {
+    const { b, s } = setup()
+    b.delta('m', 0, 'text', 'temporary')
+    b.assistant('m', 'model', [{ toolUse: { id: 'read', name: 'Read', input: {} } }])
+    b.toolStarted('read', 'Read', {}, 'Read a file')
+    reduceAll(s, b.events)
+    expect(s.items).toMatchObject([{ kind: 'tool', messageId: 'm' }])
+    expect(s.index).toEqual({ 'tool:read': 0 })
+    expect(s.meta.status).toBe('idle')
   })
 
   it('never deduplicates deltas by seq, but skips replayed durable events', () => {
