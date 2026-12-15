@@ -12,6 +12,7 @@ export function useProviderSettings(reset: () => void) {
   const { session, client } = useSessionClient()
   const error = ref<string>()
   let version = 0
+  let revision = 0
 
   watch(() => session.transport, () => {
     version++
@@ -23,13 +24,16 @@ export function useProviderSettings(reset: () => void) {
   })
 
   async function request<T>(send: (api: ProvidersApi) => Promise<T>, apply: (result: T) => void, rollback?: () => void) {
-    const current = version
+    const connection = version
+    // A refresh or edit retires older reads. Each optimistic save still owns its rollback.
+    const operation = ++revision
+    const current = () => connection === version && (rollback !== undefined || operation === revision)
     error.value = undefined
     try {
       const result = await send(client().providers())
-      if (current === version) apply(result)
+      if (current()) apply(result)
     } catch (cause) {
-      if (current !== version) return
+      if (!current()) return
       rollback?.()
       error.value = errorText(cause)
     }

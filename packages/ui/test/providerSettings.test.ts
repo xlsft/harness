@@ -76,3 +76,43 @@ it('still rolls back optimistic edits and strips RPC prefixes for the active ser
   expect(classifier.error).toBe('refused')
   expect(search.error).toBe('refused')
 })
+
+it('does not restore administrative choices after a newer personal-only load', async () => {
+  const { api, classifier } = setup()
+  const defaults = await api.getClassifier()
+  const delayed = Promise.withResolvers<typeof defaults>()
+  vi.spyOn(api, 'getClassifier').mockReturnValueOnce(delayed.promise)
+  const previous = classifier.load(true)
+  await classifier.load(false)
+  const personal = classifier.my
+  delayed.resolve(defaults)
+  await previous
+  expect(classifier.settings).toBeNull()
+  expect(classifier.my).toBe(personal)
+})
+
+it('ignores stale read failures after a successful refresh on the same server', async () => {
+  const { api, classifier, search, load } = setup()
+  const delayed = Promise.withResolvers<never>()
+  vi.spyOn(api, 'getMyClassifier').mockReturnValueOnce(delayed.promise)
+  vi.spyOn(api, 'getSearch').mockReturnValueOnce(delayed.promise)
+  const previous = load()
+  await load()
+  delayed.reject(new Error('Old failure'))
+  await previous
+  expect(classifier.error).toBeUndefined()
+  expect(search.error).toBeUndefined()
+})
+
+it('retains a personal choice saved after a refresh started', async () => {
+  const { api, classifier } = setup()
+  await classifier.load(false)
+  const initial = await api.getMyClassifier()
+  const delayed = Promise.withResolvers<typeof initial>()
+  vi.spyOn(api, 'getMyClassifier').mockReturnValueOnce(delayed.promise)
+  const previous = classifier.load(false)
+  await classifier.setMine({ choice: 'none' })
+  delayed.resolve(initial)
+  await previous
+  expect(classifier.my?.mine.choice).toBe('none')
+})
