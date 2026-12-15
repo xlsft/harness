@@ -1,11 +1,5 @@
 <script setup lang="ts">
 import { useFormSubmission } from '~/composables/forms/useFormSubmission'
-
-// Settings > Images (docs/design/images.md): the image model of the ImageGenerate tool. Each user picks one for all
-// their devices (synced) or follows the server default; a device may use a model of a local OpenAI-compatible server
-// instead (never synced, wins there). Below: the providers of Settings > Models that can make images, each with its logo
-// (from the preset it was connected from), its image models with their price and, for admins, who may use each global
-// model, and a form to add one. The server decides what is allowed; this screen shows its answers.
 import type { ImageModelView, ImagePricingView, ImageProviderView, ImagesApi, ImageSettingsView } from '~/lib/images/types'
 import { providerTile } from '~/lib/issues/types'
 import { PROVIDER_LOGOS } from '~/utils/providerLogos'
@@ -54,6 +48,12 @@ async function loadIcons() {
     // Monograms of the names, then.
   }
 }
+function resolveImageApi(api?: string) {
+  if (api === 'gemini') return { kind: tt('Gemini and Imagen image models'), example: 'gemini-2.5-flash-image' }
+  if (api === 'openrouter') return { kind: tt('Image models through OpenRouter'), example: 'google/gemini-2.5-flash-image' }
+  return { kind: tt('OpenAI-compatible image models'), example: 'gpt-image-1' }
+}
+
 const tileOf = (p: ImageProviderView) => providerTile(icons.value[p.id] ?? '', p.name, PROVIDER_LOGOS)
 const modelsOf = (providerId: string) => (view.value?.models ?? []).filter(m => m.providerId === providerId)
 // Models of a provider the list no longer has (removed in Settings > Models) still show, under their provider's name.
@@ -63,7 +63,7 @@ const groups = computed(() => {
   if (!v) return []
   const out = v.providers.map((p) => {
     const models = modelsOf(p.id)
-    const kind = p.api === 'gemini' ? tt('Gemini and Imagen image models') : p.api === 'openrouter' ? tt('Image models through OpenRouter') : tt('OpenAI-compatible image models')
+    const { kind } = resolveImageApi(p.api)
     return { key: p.id, provider: p as ImageProviderView | null, name: p.name, models, about: models.length ? tt('{0} · {1} added', [kind, models.length]) : tt('{0} · none added yet', [kind]) }
   })
   if (orphans.value.length) out.push({ key: '', provider: null, name: orphans.value[0]!.providerName || tt('Removed provider'), models: orphans.value, about: tt('Its provider is no longer in Settings > Models') })
@@ -135,15 +135,25 @@ async function remove(m: ImageModelView) {
   })
 }
 
-// Editing a price: one row at a time.
-const pricing = ref<{ id: string, perImage: string, input: string, output: string } | null>(null)
-function editPrice(m: ImageModelView) {
-  pricing.value = { id: m.id, perImage: String(m.pricing?.perImage ?? 0), input: String(m.pricing?.input ?? 0), output: String(m.pricing?.output ?? 0) }
+const IMAGE_PRICE_FIELDS = [
+  { key: 'perImage', label: tt('Per image, USD') },
+  { key: 'input', label: tt('Input per 1M tokens') },
+  { key: 'output', label: tt('Output per 1M tokens') }
+] as const
+type ImagePriceDraft = { id: string } & Record<keyof ImagePricingView, string>
+const pricing = ref<ImagePriceDraft | null>(null)
+
+function editPrice(model: ImageModelView) {
+  const next = { id: model.id, perImage: '', input: '', output: '' }
+  for (const { key } of IMAGE_PRICE_FIELDS) next[key] = String(model.pricing?.[key] ?? 0)
+  pricing.value = next
 }
-async function savePrice(m: ImageModelView) {
-  const p = pricing.value
-  if (!p) return
-  await patchModel(m, { pricing: { perImage: Number(p.perImage) || 0, input: Number(p.input) || 0, output: Number(p.output) || 0 } })
+
+async function savePrice(model: ImageModelView) {
+  if (!pricing.value) return
+  const next: ImagePricingView = { perImage: 0, input: 0, output: 0 }
+  for (const { key } of IMAGE_PRICE_FIELDS) next[key] = Number(pricing.value[key]) || 0
+  await patchModel(model, { pricing: next })
   if (!error.value) pricing.value = null
 }
 
@@ -153,7 +163,12 @@ function createDraft(providerId = '') {
 }
 const draft = ref<ReturnType<typeof createDraft>>(createDraft())
 const draftProvider = computed(() => view.value?.providers.find(p => p.id === draft.value.providerId))
-const placeholderOf = (p?: ImageProviderView) => p?.api === 'gemini' ? 'gemini-2.5-flash-image' : p?.api === 'openrouter' ? 'google/gemini-2.5-flash-image' : 'gpt-image-1'
+const addFields = computed(() => [
+  { key: 'upstreamModel', label: tt('Model id at the provider'), placeholder: resolveImageApi(draftProvider.value?.api).example },
+  { key: 'name', label: tt('Name'), placeholder: tt('Shown in pickers (optional)') },
+  { key: 'perImage', label: tt('Price per image, USD'), placeholder: tt('Approximate default when empty') }
+] as const)
+
 async function add() {
   const { providerId, upstreamModel, name, perImage, roles } = draft.value
   const amount = Number(perImage)
@@ -326,30 +341,19 @@ async function add() {
             @submit.prevent="submit"
           >
             <div class="grid gap-2 sm:grid-cols-2">
-              <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Model id at the provider') }}
+              <label
+                v-for="field in addFields"
+                :key="field.key"
+                class="flex flex-col gap-1 text-[11.5px] text-muted"
+              >
+                {{ field.label }}
                 <UiInput
-                  v-model="draft.upstreamModel"
+                  v-model="draft[field.key]"
                   size="regular"
                   class="w-full bg-default"
-                  :placeholder="placeholderOf(draftProvider)"
-                  required
-                />
-              </label>
-              <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Name') }}
-                <UiInput
-                  v-model="draft.name"
-                  size="regular"
-                  class="w-full bg-default"
-                  :placeholder="tt('Shown in pickers (optional)')"
-                />
-              </label>
-              <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Price per image, USD') }}
-                <UiInput
-                  v-model="draft.perImage"
-                  size="regular"
-                  class="w-full bg-default"
-                  inputmode="decimal"
-                  :placeholder="tt('Approximate default when empty')"
+                  :placeholder="field.placeholder"
+                  :required="field.key === 'upstreamModel'"
+                  :inputmode="field.key === 'perImage' ? 'decimal' : undefined"
                 />
               </label>
             </div>
@@ -399,24 +403,19 @@ async function add() {
                 v-if="pricing?.id === m.id"
                 class="mt-2 grid grid-cols-3 gap-2"
               >
-                <label class="flex flex-col gap-1 text-[11px] text-muted">{{ tt('Per image, USD') }}<UiInput
-                  v-model="pricing.perImage"
-                  size="regular"
-                  class="w-full bg-default"
-                  inputmode="decimal"
-                /></label>
-                <label class="flex flex-col gap-1 text-[11px] text-muted">{{ tt('Input per 1M tokens') }}<UiInput
-                  v-model="pricing.input"
-                  size="regular"
-                  class="w-full bg-default"
-                  inputmode="decimal"
-                /></label>
-                <label class="flex flex-col gap-1 text-[11px] text-muted">{{ tt('Output per 1M tokens') }}<UiInput
-                  v-model="pricing.output"
-                  size="regular"
-                  class="w-full bg-default"
-                  inputmode="decimal"
-                /></label>
+                <label
+                  v-for="field in IMAGE_PRICE_FIELDS"
+                  :key="field.key"
+                  class="flex flex-col gap-1 text-[11px] text-muted"
+                >
+                  {{ field.label }}
+                  <UiInput
+                    v-model="pricing[field.key]"
+                    size="regular"
+                    class="w-full bg-default"
+                    inputmode="decimal"
+                  />
+                </label>
                 <div class="col-span-3 flex gap-2">
                   <UiButton
                     size="sm"
