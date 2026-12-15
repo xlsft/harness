@@ -108,7 +108,7 @@ async function stop() {
       class="text-dimmed"
     >[long output: the middle was cut]{{ '\n' }}</span><span
       v-if="running"
-      class="h-caret ml-0.5 inline-block h-[13px] w-[7px] bg-graphite-200 align-[-2px]"
+      class="h-caret ml-0.5 bg-graphite-200"
     /></pre>
     <div
       v-if="open && item.cwd && !running"

@@ -22,7 +22,7 @@ const parserOptions = computed(() => ({
     />
     <span
       v-if="streaming"
-      class="h-caret inline-block h-[15px] w-[7px] bg-accent align-[-3px]"
+      class="h-caret bg-accent"
     />
   </div>
 </template>

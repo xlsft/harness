@@ -312,7 +312,7 @@ v-for="(tk, j) in line"
 :style="{ color: tk.c }"
 >{{ tk.t }}</span><template v-if="i < commandLines.length - 1">{{ '\n' }}</template></template><template v-if="bashOutput.trim()">{{ '\n' }}<span :class="tool.status === 'error' ? 'text-bad/80' : 'text-muted'">{{ bashOutput }}</span></template><template v-if="backgroundNote">{{ '\n' }}<span class="text-dimmed italic">{{ backgroundNote }}</span></template><template v-if="cwdNote">{{ '\n' }}<span class="text-dimmed">{{ cwdNote }}</span></template><template v-if="sandboxDenied.summary">{{ '\n' }}<span class="text-warn">{{ sandboxDenied.summary }}</span></template><span
       v-if="tool.status === 'running'"
-      class="h-caret ml-0.5 inline-block h-[13px] w-[7px] bg-graphite-200 align-[-2px]"
+      class="h-caret ml-0.5 bg-graphite-200"
     /></pre>
 
     <!-- bash output -->
@@ -329,7 +329,7 @@ v-for="(line, i) in outputLines"
                  :style="{ color: tool.status === 'running' ? undefined : tk.c }"
                >{{ tk.t }}</span><template v-if="i < outputLines.length - 1">{{ '\n' }}</template></template><span
       v-if="tool.status === 'running'"
-      class="h-caret ml-0.5 inline-block h-[13px] w-[7px] bg-graphite-200 align-[-2px]"
+      class="h-caret ml-0.5 bg-graphite-200"
     /></pre>
 
     <!-- grep matches -->
