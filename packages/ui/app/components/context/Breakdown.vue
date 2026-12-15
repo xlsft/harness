@@ -5,18 +5,17 @@ import { errorText } from '~/lib/error'
 // Fetched when mounted and again after each turn or compaction; shown in the details pane's Context section and
 // in the composer's context ring popover.
 import type { SessionState } from '~/lib/session/types'
-import { categorySwatches, mcpToolLabel, percentOf, type ContextUsageVM } from '~/lib/session/context'
+import { categorySwatches, mcpToolLabel, percentOf, resolveContextWindow, type ContextUsageVM } from '~/lib/session/context'
 
 const props = defineProps<{ session: SessionState }>()
 const usage = defineModel<ContextUsageVM | null>('usage', { default: null })
 const store = useSessionStore()
 
-const toolsOpen = ref(false)
-const loading = ref(false)
-const error = ref('')
+const toolsOpen = ref<boolean>(false)
+const loading = ref<boolean>(false)
+const error = ref<string>('')
 
-const model = computed(() => store.models.find(m => m.id === props.session.meta.model))
-const ctxWindow = computed(() => usage.value?.window || model.value?.contextWindow || 200_000)
+const ctxWindow = computed<number>(() => resolveContextWindow(usage.value?.window, store.models.find(m => m.id === props.session.meta.model)))
 const swatches = computed(() => usage.value ? categorySwatches(usage.value.categories) : [])
 const compacting = computed(() => !!store.compacting[props.session.meta.id] || !!usage.value?.compacting)
 const canCompact = computed(() => !props.session.meta.remote && props.session.meta.status === 'idle' && !compacting.value)
@@ -51,17 +50,15 @@ async function compact() {
   void load()
 }
 
-// After a turn (the session is idle again) and after a compaction.
-const compactions = computed(() => props.session.items.filter(i => i.kind === 'compact').length)
-watch([() => props.session.meta.status === 'idle', compactions], ([idle], [wasIdle, before]) => {
-  if ((idle && !wasIdle) || compactions.value !== before) void load()
-})
-// Another session: drop the old breakdown.
-watch(() => props.session.meta.id, () => {
-  usage.value = null
-  error.value = ''
-  toolsOpen.value = false
-  void load()
+// A switch can change the status and compaction count at the same time. Fetch the new session once.
+const compactions = computed<number>(() => props.session.items.filter(i => i.kind === 'compact').length)
+watch([() => props.session.meta.id, () => props.session.meta.status === 'idle', compactions], ([id, idle, count], [previous, wasIdle, before]) => {
+  if (id !== previous) {
+    usage.value = null
+    error.value = ''
+    toolsOpen.value = false
+  }
+  if (id !== previous || (idle && !wasIdle) || count !== before) void load()
 })
 
 // 698.2k, 1M: one decimal, so the numbers move as the context grows.

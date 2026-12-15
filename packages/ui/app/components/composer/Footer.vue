@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { resolveSessionContext } from '~/lib/session/context'
 import { useProviderLimits } from '~/composables/settings/useProviderLimits'
 import { formatPercent, usageTone, type UsageTone } from '~/lib/limits/format'
 // Composer footer (Composer.dc.html): hint · model · effort · mode · usage ring, with the model and mode pickers.
@@ -17,27 +18,23 @@ const id = computed(() => props.session.meta.id)
 // server's catalog, even an equal one.
 const acp = computed(() => props.session.meta.acp)
 const onAgent = computed(() => props.session.meta.engine !== 'harness')
-const model = computed(() => onAgent.value ? undefined : store.models.find(m => m.id === props.session.meta.model))
+const context = computed(() => resolveSessionContext(props.session, store.models))
 const scope = computed<ModelScope>(() => ({ kind: 'session', engine: props.session.meta.engine, acp: acp.value }))
-const label = computed(() => acp.value?.models.find(m => m.id === acp.value!.currentModelId)?.name || acp.value?.currentModelId || model.value?.displayName || props.session.meta.model)
+const label = computed(() => acp.value?.models.find(m => m.id === acp.value!.currentModelId)?.name || acp.value?.currentModelId || context.value.model?.displayName || props.session.meta.model)
 const selected = computed(() => onAgent.value ? acp.value?.currentModelId ?? '' : props.session.meta.model)
 const acpModes = computed(() => onAgent.value ? { modes: acp.value?.modes ?? [], current: acp.value?.currentModeId ?? '' } : undefined)
 const effortChoice = computed(() => sessionEffort({
   onAgent: onAgent.value,
   unsupported: props.session.meta.unsupported.includes('effort'),
   acp: acp.value,
-  harness: modelEfforts(model.value),
-  recommended: model.value?.defaultEffort,
+  harness: modelEfforts(context.value.model),
+  recommended: context.value.model?.defaultEffort,
   chosen: (props.session.meta.effort || store.effort[id.value] || 'medium') as EffortName
 }))
 function pickEffort(level: string) {
   if (onAgent.value) void store.setAcpEffort(id.value, level)
   else void store.setEffort(id.value, level as EffortName)
 }
-// An agent's window is what it reports, 0 until it does: no number of our own stands in for it.
-const contextWindow = computed(() => onAgent.value ? Number(acp.value?.contextWindowTokens ?? 0) : model.value?.contextWindow || 200_000)
-const contextUsed = computed(() => Number(acp.value?.contextUsedTokens ?? 0) || props.session.contextTokens)
-const pct = computed(() => contextWindow.value ? Math.min(100, Math.round((contextUsed.value / contextWindow.value) * 100)) : 0)
 // The ring shows what runs out first: the fullest limit window of the plan, else how much of the balance is spent
 // (an estimate too: `total` is the amount entered), else the session's context.
 const providerLimits = useProviderLimits(() => props.session, () => onAgent.value)
@@ -52,7 +49,7 @@ const usage = computed<{ label: string, pct: number, tone?: UsageTone }>(() => {
     const pct = Math.min(100, Math.max(0, 100 - (b.balance / b.total) * 100))
     return { label: tt('Balance'), pct, tone: usageTone(pct) }
   }
-  return { label: tt('Context'), pct: pct.value }
+  return { label: tt('Context'), pct: context.value.ringPercent }
 })
 // The ring takes the tone of the limit that runs out first, so a yellow or red limit shows without opening the popup.
 const RING_STROKE: Record<UsageTone, string> = { ok: 'var(--color-accent)', warn: 'var(--color-warn)', bad: 'var(--color-bad)' }
@@ -81,7 +78,7 @@ const BTN = 'flex shrink-0 items-center gap-[5px] px-2 py-1 text-[11.5px] whites
       :model="selected"
       :model-engine="onAgent ? session.meta.engine : ''"
       :label="label"
-      :provider="model?.provider"
+      :provider="context.model?.provider"
       :scope="scope"
       :acp-modes="acpModes"
       :efforts="effortChoice.levels"
@@ -137,15 +134,15 @@ const BTN = 'flex shrink-0 items-center gap-[5px] px-2 py-1 text-[11.5px] whites
           <div class="mb-2.5 text-[12px] text-muted">
             {{ tt('Context') }}
           </div>
-          <ComposerContext
-            v-if="!session.meta.unsupported.includes('context_breakdown')"
+          <ContextBreakdown
+            v-if="context.breakdown"
             :session="session"
           />
           <p
             v-else
             class="m-0 text-muted"
           >
-            {{ tt('{0}{1} tokens', [contextUsed.toLocaleString(), contextWindow ? ` of ${contextWindow.toLocaleString()}` : '']) }}
+            {{ tt('{0}{1} tokens', [context.used.toLocaleString(), context.ringWindow ? ` of ${context.ringWindow.toLocaleString()}` : '']) }}
           </p>
           <LimitsBlock :session="session" />
         </div>

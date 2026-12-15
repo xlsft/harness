@@ -2,22 +2,16 @@
 // The Context section of the session details: one row (percentage and a bar) that expands into the breakdown
 // (ContextBreakdown).
 import type { SessionState } from '~/lib/session/types'
-import { percentOf, type ContextUsageVM } from '~/lib/session/context'
+import { resolveSessionContext, type ContextUsageVM } from '~/lib/session/context'
 
 const props = defineProps<{ session: SessionState }>()
 const store = useSessionStore()
 
-const open = ref(false)
+const open = ref<boolean>(false)
 const usage = ref<ContextUsageVM | null>(null)
 
-const model = computed(() => props.session.meta.engine === 'harness' ? store.models.find(m => m.id === props.session.meta.model) : undefined)
-// Collapsed, the row uses the last reported usage; the breakdown's own count once it is loaded. An agent reports its
-// totals only, so a session on one has no breakdown to expand into.
-const acp = computed(() => props.session.meta.acp)
-const breakdown = computed(() => !props.session.meta.unsupported.includes('context_breakdown'))
-const ctxWindow = computed(() => usage.value?.window || Number(acp.value?.contextWindowTokens ?? 0) || model.value?.contextWindow || 200_000)
-const used = computed(() => usage.value?.used ?? (Number(acp.value?.contextUsedTokens ?? 0) || props.session.contextTokens))
-const pct = computed(() => Math.min(100, percentOf(used.value, ctxWindow.value)))
+const context = computed(() => resolveSessionContext(props.session, store.models, usage.value))
+const pct = computed<number>(() => Math.min(100, context.value.percent))
 watch(() => props.session.meta.id, () => (usage.value = null))
 </script>
 
@@ -26,13 +20,13 @@ watch(() => props.session.meta.id, () => (usage.value = null))
     <button
       type="button"
       class="-mx-[9px] -my-1 flex items-center gap-2 rounded-none px-[9px] py-1 text-left hover:bg-hover"
-      :aria-expanded="breakdown ? open : undefined"
-      :disabled="!breakdown"
+      :aria-expanded="context.breakdown ? open : undefined"
+      :disabled="!context.breakdown"
       @click="open = !open"
     >
       <span class="text-[12px] text-muted">{{ tt('Context') }}</span>
       <UiIcon
-        v-if="breakdown"
+        v-if="context.breakdown"
         name="right"
         :size="12"
         class="shrink-0 text-muted transition-transform"
@@ -49,10 +43,10 @@ watch(() => props.session.meta.id, () => (usage.value = null))
     </button>
 
     <div
-      v-if="open && breakdown"
+      v-if="open && context.breakdown"
       class="flex flex-col pt-2.5"
     >
-      <ComposerContext
+      <ContextBreakdown
         v-model:usage="usage"
         :session="session"
       />

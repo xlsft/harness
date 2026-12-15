@@ -5,6 +5,7 @@
 // the model sees it next), `#` saves to memory; `+` opens a menu for these. Status line, store drafts (rewind, fork,
 // edit a queued message), attachments, drop, voice, context warning, permission waiting, offline and ended states.
 // The field itself is ComposerBox, shared with the new-session screen; this is what it means in a session.
+import { resolveSessionContext } from '~/lib/session/context'
 import { isBusyStatus } from '~/lib/session/turnState'
 import { useComposerInput } from '~/composables/composer/useComposerInput'
 import { useComposerDraft } from '~/composables/composer/useComposerDraft'
@@ -52,7 +53,7 @@ const multiline = computed(() => text.value.includes('\n'))
 const uploading = computed(() => files.value.filter(f => f.progress !== undefined && f.progress < 100).length)
 
 const onAgent = computed(() => props.session.meta.engine !== 'harness')
-const model = computed(() => onAgent.value ? undefined : store.models.find(m => m.id === props.session.meta.model))
+const context = computed(() => resolveSessionContext(props.session, store.models))
 const modelUnavailable = computed(() => !onAgent.value && !store.models.some(m => m.id === props.session.meta.model && !m.offline))
 const noModels = computed(() => !onAgent.value && !store.models.some(m => !m.offline))
 const nextPrompt = ref('')
@@ -75,10 +76,6 @@ watch(text, () => {
 })
 onBeforeUnmount(() => {
   nextPromptVersion++
-})
-const contextPct = computed(() => {
-  const agent = props.session.meta.acp
-  return Math.round(((Number(agent?.contextUsedTokens ?? 0) || props.session.contextTokens) / (Number(agent?.contextWindowTokens ?? 0) || model.value?.contextWindow || 200_000)) * 100)
 })
 
 // A session on an ACP agent runs its own commands, and has no MCP prompts of ours.
@@ -126,7 +123,7 @@ const hint = computed<Hint>(() => {
   if (planMode.value) return [{ keys: 'shift+tab', text: 'cycle mode' }]
   if (props.session.pendingQuestion) return [{ keys: 'enter', text: 'skip question and send' }]
   if (busy.value || queue.value.length) return [{ keys: 'meta+enter', text: 'queues a message' }]
-  if (contextPct.value >= 90) return [{ keys: 'enter', text: 'send' }, { keys: 'meta+enter', text: 'queue for later' }]
+  if (context.value.nearLimit) return [{ keys: 'enter', text: 'send' }, { keys: 'meta+enter', text: 'queue for later' }]
   return [{ keys: 'enter', text: 'send' }, { keys: 'meta+enter', text: 'queue' }]
 })
 
@@ -218,7 +215,7 @@ function retry() {
 
       <!-- context almost full -->
       <div
-        v-if="contextPct >= 90 && !busy && hasCompaction"
+        v-if="context.nearLimit && !busy && hasCompaction"
         class="flex items-center gap-[9px] border border-l-2 border-default border-l-warn px-2.5 py-1.5 text-[12px]"
       >
         <UiIcon
@@ -226,7 +223,7 @@ function retry() {
           :size="14"
           class="text-warn"
         />
-        <span class="text-strong">{{ tt('Context {0}% full', [contextPct]) }}</span><span class="text-muted">{{ tt('auto-compact at 95%') }}</span>
+        <span class="text-strong">{{ tt('Context {0}% full', [context.percent]) }}</span><span class="text-muted">{{ tt('auto-compact at 95%') }}</span>
         <span class="flex-1" /><UiButton @click="store.compact(id)">
           {{ tt('Compact now') }}
         </UiButton>

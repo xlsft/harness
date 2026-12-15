@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { Compacted_Trigger, ContextUsage_Category, ContextUsageSchema, SessionEventSchema } from '~/gen/harness/agent/v1/agent_pb'
-import { categorySwatches, contextUsageFromProto, mcpToolLabel, percentOf } from '~/lib/session/context'
+import { categorySwatches, contextUsageFromProto, mcpToolLabel, percentOf, resolveSessionContext } from '~/lib/session/context'
 import { createSessionState, reduce } from '~/lib/session/reducer'
 import type { CompactItem } from '~/lib/session/types'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
@@ -34,6 +34,16 @@ describe('context usage mapping', () => {
     autocompactThreshold: 920_000n,
     tokensUntilAutocompact: 221_800n,
     estimated: true
+  })
+
+  it('prefers an explicit zero in the breakdown and uses the catalog for the live warning', () => {
+    const session = createSessionState('s', { engine: 'harness', model: 'm' })
+    const models = [{ id: 'm', contextWindow: 1000, provider: '', price: '' }]
+    session.contextTokens = 895
+    expect(resolveSessionContext(session, models)).toMatchObject({ percent: 90, nearLimit: true, ringPercent: 90 })
+    const usage = { ...contextUsageFromProto(pb), used: 0 }
+    expect(resolveSessionContext(session, models, usage)).toMatchObject({ used: 0, percent: 0, nearLimit: false })
+    expect(resolveSessionContext(session, models, { ...usage, used: 1100, window: 2200 }).percent).toBe(50)
   })
 
   it('turns the proto into plain numbers and labelled categories in display order', () => {
