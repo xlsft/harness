@@ -62,3 +62,7 @@ A final side chat answer releases its stream immediately. Delayed stop responses
 ## External commands
 
 The Details panel supplies the pull request URL and keeps the status, number and tooltip in its own slot. See [external destinations](../app/ARCHITECTURE.md#external-destinations) for the host behavior.
+
+## Terminal screen
+
+View owns the connection. [Emulator](../../../../../packages/ui/app/components/terminal/Emulator.vue) binds its host to [useTerminalScreen](../../../../../packages/ui/app/composables/terminal/useTerminalScreen.ts), which loads xterm and fonts, maps appearance and opens links through the desktop adapter. A fresh attach clears queued replay before rendering. Closing the pane releases input, resize and title subscriptions, the observer and pending animation frame. Only xterm disposal waits for the initial viewport tick. [Renderer tests](../../../../../packages/ui/test/terminalEmulator.test.ts) cover early replay and cleanup.
