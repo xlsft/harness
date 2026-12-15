@@ -2,9 +2,9 @@
 
 [UI architecture](../../../../ARCHITECTURE.md) · [Source directory](../../../../../../packages/ui/app/components/settings/connections)
 
-![Account actions, credential forms, OAuth and GitHub registration have distinct owners.](architecture.svg)
+![Trackers and knowledge share scoped rows and form actions. Code hosts own a separate sign-in flow.](architecture.svg)
 
-[Trackers](../../../../../../packages/ui/app/components/settings/connections/Trackers.vue) and [Knowledge](../../../../../../packages/ui/app/components/settings/connections/Knowledge.vue) group providers by scope. Each list owns enablement, removal confirmation and refresh. The list chooses the service for sign-in and testing by saved ID. They pass presentation data and the permission decision to [Row](../../../../../../packages/ui/app/components/settings/connections/Row.vue). A row emits user intent and has no client of its own.
+[Catalog](../../../../../../packages/ui/app/components/settings/connections/Catalog.vue) renders tracker and knowledge connections. Settings keys it by section so changing sections discards the open form and authorization checks. [useConnectionCatalog](../../../../../../packages/ui/app/composables/settings/useConnectionCatalog.ts) groups offerings by scope, keeps saved rows for retired providers and refreshes after a successful change. The knowledge path keeps its query and borrowed credentials when toggled. Only administrators edit company rows. [Row](../../../../../../packages/ui/app/components/settings/connections/Row.vue) emits intent and has no client of its own.
 
 ## Browser authorization
 

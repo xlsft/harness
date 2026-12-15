@@ -48,7 +48,7 @@ function setup(transport: MockTransport) {
         UiIcon: true, UiAvatar: true, UiInput: true, UiToggle: true, UiSelect: true, UiNotice: true,
         SettingsUsersLimits: true, SettingsUsersGroups: true, SettingsUsersConnections: true,
         SettingsAppearanceFrame: true, SettingsAccountUsage: true, SettingsSessionsSandbox: true, SettingsSessionsHooks: true,
-        SettingsConnectionsCodeHosts: true, SettingsHostsFrame: true, SettingsConnectionsTrackers: true, SettingsConnectionsKnowledge: true,
+        SettingsConnectionsCodeHosts: true, SettingsHostsFrame: true, SettingsConnectionsCatalog: true,
         SettingsHostsRemote: true, SettingsChatFrame: true, SettingsSessionsFrame: true, SettingsSessionsMemory: true,
         SettingsImportFrame: true, SettingsModelsProviders: true, SettingsModelsLocal: true, SettingsModelsAcp: true,
         SettingsSearchFrame: true, SettingsSpeechFrame: true, SettingsModelsImages: true, SettingsComputerFrame: true,

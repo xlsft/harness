@@ -110,8 +110,11 @@ watch(() => connection.version, async (version) => {
       <SettingsConnectionsCodeHosts v-else-if="section === 'codehosts'" />
       <SettingsHostsFrame v-else-if="section === 'hosts'" />
 
-      <SettingsConnectionsTrackers v-else-if="section === 'trackers'" />
-      <SettingsConnectionsKnowledge v-else-if="section === 'knowledge'" />
+      <SettingsConnectionsCatalog
+        v-else-if="section === 'trackers' || section === 'knowledge'"
+        :key="section"
+        :variant="section === 'trackers' ? 'tracker' : 'knowledge'"
+      />
       <SettingsHostsRemote v-else-if="section === 'remote'" />
 
       <SettingsChatFrame v-else-if="section === 'chat'" />

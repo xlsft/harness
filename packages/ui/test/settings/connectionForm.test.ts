@@ -5,11 +5,11 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import SettingsConnectionsRow from '~/components/settings/connections/Row.vue'
 import SettingsConnectionsForm from '~/components/settings/connections/Form.vue'
-import Knowledge from '~/components/settings/connections/Knowledge.vue'
+import Catalog from '~/components/settings/connections/Catalog.vue'
 import SettingsConnectionsSignIn from '~/components/settings/connections/SignIn.vue'
-import Trackers from '~/components/settings/connections/Trackers.vue'
+import UiSettingsSection from '~~/modules/ui/components/layout/settings-section/SettingsSection.vue'
 import SettingsProviderPreset from '~/components/settings/provider/Preset.vue'
-import { KnowledgeCapabilitiesSchema } from '~/gen/harness/library/v1/knowledge_connections_pb'
+import { KnowledgeCapabilitiesSchema, KnowledgeConnectionSchema } from '~/gen/harness/library/v1/knowledge_connections_pb'
 import { TrackerCapabilitiesSchema, TrackerConnectionSchema } from '~/gen/harness/library/v1/tracker_connections_pb'
 import { TrackerAuthMethod, TrackerConnectionScope } from '~/lib/issues/types'
 import { tt } from '~~/modules/locales/runtime'
@@ -51,7 +51,7 @@ function setup(actions: object) {
   })) vi.stubGlobal(name, value)
   return {
     mocks: { tt },
-    components: { SettingsConnectionsRow, SettingsConnectionsForm, SettingsConnectionsSignIn, SettingsProviderPreset, UiButton, UiInput },
+    components: { SettingsConnectionsRow, SettingsConnectionsForm, SettingsConnectionsSignIn, SettingsProviderPreset, UiButton, UiInput, UiSettingsSection },
     stubs: {
       SettingsMonogram: true, SettingsLink: true, UiIcon: true, UiToggle: true,
       UiNotice: { template: '<div role="alert"><slot /></div>' },
@@ -70,7 +70,7 @@ it('isolates tracker drafts, keeps stored secrets and permits a retry after one 
   const request = Promise.withResolvers<never>()
   const saveConnection = vi.fn().mockReturnValueOnce(request.promise).mockResolvedValueOnce(tracker)
   const testConnection = vi.fn().mockResolvedValue({ ok: true, login: 'alice' })
-  const wrapper = mount(Trackers, { global: setup({ saveConnection, testConnection }) })
+  const wrapper = mount(Catalog, { props: { variant: 'tracker' }, global: setup({ saveConnection, testConnection }) })
   await flushPromises()
   await wrapper.findAll('button').find(button => button.text() === 'Change')!.trigger('click')
   const form = wrapper.get('form')
@@ -97,7 +97,7 @@ it('isolates tracker drafts, keeps stored secrets and permits a retry after one 
 
 it('offers only same-scope lenders and excludes personal credentials when borrowing', async () => {
   const saveKnowledgeConnection = vi.fn().mockResolvedValue({})
-  const wrapper = mount(Knowledge, { global: setup({ saveKnowledgeConnection }) })
+  const wrapper = mount(Catalog, { props: { variant: 'knowledge' }, global: setup({ saveKnowledgeConnection }) })
   await flushPromises()
   await wrapper.findAll('button').find(button => button.text() === 'Connect')!.trigger('click')
   const form = wrapper.get('form')
@@ -133,4 +133,45 @@ it('limits row actions to editors and delegates removal to the owning list', asy
   expect(row.emitted('remove')).toHaveLength(1)
   await row.setProps({ confirming: true })
   expect(row.text()).toContain(tt('Remove for good'))
+})
+
+it('keeps retired providers visible and company rows read-only outside admin settings', async () => {
+  const deleteConnection = vi.fn().mockResolvedValue(undefined)
+  const listConnections = async () => ({
+    providers: [provider],
+    connections: [
+      { ...tracker, provider: 'retired' },
+      { ...tracker, scope: TrackerConnectionScope.ADMIN, id: 'company' }
+    ]
+  })
+  const wrapper = mount(Catalog, { props: { variant: 'tracker' }, global: setup({ listConnections, deleteConnection }) })
+  await flushPromises()
+  const local = wrapper.get('section[aria-label=Local]')
+  expect(local.text()).toContain('No longer offered by this server')
+  expect(local.findAllComponents(SettingsProviderPreset).map(tile => tile.props('canConnect'))).toEqual([true, false])
+  expect(wrapper.get('section[aria-label=Global]').find('button').exists()).toBe(false)
+  const remove = local.get('[aria-label="Remove My tracker"]')
+  await remove.trigger('click')
+  expect(deleteConnection).not.toHaveBeenCalled()
+  await remove.trigger('click')
+  expect(deleteConnection).toHaveBeenCalledExactlyOnceWith(scope, 'device')
+})
+
+it('preserves the saved query and borrowed sign-in when disabling a knowledge source', async () => {
+  const saveKnowledgeConnection = vi.fn().mockResolvedValue(undefined)
+  const listKnowledgeConnections = async () => ({
+    connections: [create(KnowledgeConnectionSchema, {
+      id: 'wiki', scope, name: 'Wiki', provider: 'docs', enabled: true, query: 'space = ENG',
+      borrow: { scope, id: 'device' }, options: { expand: 'body' }
+    })],
+    deviceProviders: [],
+    companyProviders: []
+  })
+  const wrapper = mount(Catalog, { props: { variant: 'knowledge' }, global: setup({ listKnowledgeConnections, saveKnowledgeConnection }) })
+  await flushPromises()
+  expect(wrapper.find('section[aria-label=Global]').exists()).toBe(false)
+  await wrapper.findAll('button').find(button => button.text() === 'Disable')!.trigger('click')
+  expect(saveKnowledgeConnection).toHaveBeenCalledExactlyOnceWith(scope, expect.objectContaining({
+    id: 'wiki', enabled: false, query: 'space = ENG', borrowConnectionId: 'device', options: { expand: 'body' }
+  }))
 })
