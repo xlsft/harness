@@ -1,17 +1,21 @@
 <script setup lang="ts">
+import { useSideChatStore } from '~/stores/sideChat.store'
+import { useConnectionStore } from '~/stores/connection.store'
 // Side chat pane (docs/design/ui/SideChat.dc.html): the session's side chats as tabs, each a read-only
 // conversation that sees the main session but never changes it (lib/sidechat). Answers stream with a caret and
 // Stop; the footer picks the chat's model and effort like the main composer (a new chat starts with the main
 // session's); "Start a side chat" on a transcript selection opens a new chat quoting it.
 import { usePanes } from '~/composables/usePanes'
 import type { EffortName, SessionState } from '~/lib/session/types'
-import { SideChatController, sideChatDefaults } from '~/lib/sidechat/controller'
+import { sideChatDefaults } from '~/lib/sidechat/controller'
 import type { SideChatMessage } from '~/lib/sidechat/types'
 
 const props = defineProps<{ session: SessionState, menu: string }>()
 
 const { closePane } = usePanes()
 const store = useSessionStore()
+const chats = useSideChatStore()
+const connection = useConnectionStore()
 
 // utils/icons.ts carries only the outer contour of this glyph; the tab uses the full outline.
 const CHAT_ICON = 'M10.094 19.841c-.775.613-1.605 1.051-2.609 1.136c-.521.044-1.056.033-1.35-.476c-.262-.451-.052-1.468-.166-2.031l-.069-.228l-.022-.02l-.513-.359l-.583-.476c-1.124-.985-2.028-2.289-2.456-3.728a7.5 7.5 0 0 1-.036-4.2c1.008-3.589 4.55-5.841 8.082-6.347a11.54 11.54 0 0 1 5.496.546c3.872 1.397 6.776 4.926 6.004 9.203c-.249 1.376-.925 2.645-1.832 3.698c-2.417 2.806-6.376 3.842-9.946 3.282m-2.08-1.026c.579-.265 1.075-.873 1.693-.984c.354-.063.726.05 1.069.093l.605.056c1.483.093 2.992-.145 4.358-.736c3.032-1.309 5.196-4.426 3.872-7.744c-.395-.991-1.071-1.854-1.888-2.535c-3.527-2.94-9.753-2.604-12.572 1.182c-.834 1.12-1.265 2.505-1.121 3.902c.153 1.49.95 2.832 2.055 3.82c.343.307.728.53 1.081.822c.645.533.795 1.332.848 2.124'
@@ -24,15 +28,8 @@ const sessionId = computed(() => props.session.meta.id)
 const remote = computed(() => props.session.meta.remote)
 
 function makeController(id: string) {
-  const api = store.transport?.sideChats()
-  if (!api) return null
-  return reactive(new SideChatController(
-    api,
-    id,
-    // The main composer's model and effort right now.
-    () => sideChatDefaults(store.sessions[id]?.meta.model ?? '', store.effort[id], store.models),
-    () => store.models
-  ))
+  const controller = chats.create(id)
+  return controller ? reactive(controller) : undefined
 }
 
 const ctl = shallowRef(makeController(sessionId.value))
@@ -65,8 +62,7 @@ watch(sessionId, (id) => {
 })
 watch(sideChat, () => void startFromQuote())
 // The pane can open before the store is connected.
-watch(() => store.transport, () => {
-  if (ctl.value) return
+watch(() => connection.version, () => {
   ctl.value = makeController(sessionId.value)
   void load()
 })
