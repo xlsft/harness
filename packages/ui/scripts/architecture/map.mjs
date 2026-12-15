@@ -284,7 +284,12 @@ function interactions(c) {
     ['Settings · change image roles', 'Select an image model role', 'ImageRoles.vue', 'Emit an updated list of role IDs', 'Images.vue', 'Update a draft or save an existing model', 'Model settings', 'Saved roles follow the accepted response.'],
     ['Usage · change filters', 'Choose another range or account', 'Usage.vue', 'Start a new report revision', 'Usage store', 'Read personal or administrative totals', 'UsageTable.vue', 'Only the latest report supplies rows.'],
     ['Schedule · poll tasks', 'Refresh every five seconds', 'Schedule store', 'Reuse a pending list and history read', 'Task mutation', 'Force a fresh read after a change', 'Scheduled page', 'Discard obsolete replies.'],
-    ['Extensions · follow plugin link', 'Open a plugin by ID and folder', 'Extensions store', 'Check the matching catalog first', 'Missing entry', 'Query without replacing the visible list', 'Plugin details', 'Open only while the request is current.']
+    ['Extensions · follow plugin link', 'Open a plugin by ID and folder', 'Extensions store', 'Check the matching catalog first', 'Missing entry', 'Query without replacing the visible list', 'Plugin details', 'Open only while the request is current.'],
+    ['Settings · change a toggle', 'Policy, sessions or computer use', 'UiSettingsToggle', 'Associate the switch with a label', 'Feature owner', 'Choose the draft or device setting', 'Save boundary', 'Apply the policy or per-field lock.'],
+    ['Hosts · register a machine', 'Machine and runner sections share fields', 'Registration.vue', 'Emit add after local validation', 'useHostSettings', 'Guard the registration and refresh', 'Machine section', 'Show the returned token only once.'],
+    ['Account · submit a code', 'Enroll, deactivate or replace codes', 'Mfa.vue', 'Lock the selected operation', 'Enterprise store', 'Send one request for this submission', 'Authenticator status', 'Refresh on success or keep the draft.'],
+    ['Models · inspect an agent', 'ACP settings filters the registry', 'Session options', 'Share agent data and model probes', 'ACP operation', 'Return the updated registry entry', 'Session store', 'Replace the entry for all consumers.'],
+    ['Speech · choose a voice', 'Change the active provider or model', 'Kind.vue', 'Show the bundled voices immediately', 'Speech store', 'Discover optional provider voices', 'Voice selector', 'Ignore replies for obsolete choices.']
   ]
   const start = 2362
   const step = 129
