@@ -8,6 +8,7 @@ import Card from '~/components/settings/models/Card.vue'
 import type { PresetView, ProviderView } from '~/lib/providers/types'
 import { tt } from '~~/modules/locales/runtime'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
+import UiToggle from '~~/modules/ui/components/form/toggle/Toggle.vue'
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 
 const provider: ProviderView = {
@@ -28,7 +29,7 @@ const preset: PresetView = {
 export function mountProviderCard(readProvider = vi.fn()) {
   const connection = reactive({ version: 1 })
   const limitsStore = { readProvider, saveEstimate: vi.fn() }
-  const store = { test: vi.fn(), remove: vi.fn(), addCredential: vi.fn(), updateCredential: vi.fn(), deleteCredential: vi.fn(), update: vi.fn() }
+  const store = { discover: vi.fn(), addModel: vi.fn(), removeModel: vi.fn(), test: vi.fn(), remove: vi.fn(), addCredential: vi.fn(), updateCredential: vi.fn(), deleteCredential: vi.fn(), update: vi.fn() }
   const dependencies = {
     tt, computed, ref, reactive, watch, onMounted,
     useProvidersStore: () => store,
@@ -42,8 +43,8 @@ export function mountProviderCard(readProvider = vi.fn()) {
     props: { provider, preset, protocols: [], canManageGlobal: false },
     global: {
       mocks: { tt },
-      components: { UiInput, UiButton, SettingsProviderHeader, SettingsModelsCredentials, SettingsModelsBalance },
-      stubs: { SettingsModelsCustom: true, SettingsProviderChoice: true, UiIcon: true, UiToggle: true }
+      components: { UiToggle, UiInput, UiButton, SettingsProviderHeader, SettingsModelsCredentials, SettingsModelsBalance },
+      stubs: { SettingsModelsCustom: true, SettingsProviderChoice: true, UiIcon: true }
     }
   })
   const click = (name: string) => wrapper.findAll('button').find(button => button.text() === name)!.trigger('click')

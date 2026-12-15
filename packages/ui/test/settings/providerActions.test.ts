@@ -62,3 +62,29 @@ it('keeps search connection edits separate from shared actions and resets the te
   wrapper.unmount()
   model.unmount()
 })
+
+it('keeps unlisted models switchable without repeating filtered or capped discoveries', async () => {
+  const { wrapper, store, provider, click } = mountProviderCard()
+  const offered = Array.from({ length: 81 }, (_, index) => ({
+    name: `Model ${index}`, upstream: `remote-${index}`, contextWindow: 1024, modelIds: []
+  }))
+  store.discover.mockResolvedValueOnce(offered)
+  await wrapper.setProps({ provider: { ...provider, models: [
+    { id: 'saved', name: 'Extra', upstream: 'custom', contextWindow: 1024, efforts: [] },
+    { id: 'alias', name: 'Last', upstream: 'remote-80', contextWindow: 1024, efforts: [] }
+  ] } })
+  await click('Models · 2')
+  await flushPromises()
+  expect(wrapper.findAll('label button[role=switch]')).toHaveLength(81)
+  expect(wrapper.find('[aria-label="Use remote-80"]').exists()).toBe(false)
+  await wrapper.get('input[aria-label="Filter models"]').setValue('model 80')
+  expect(wrapper.findAll('label button[role=switch]')).toHaveLength(2)
+  expect(wrapper.get('[aria-label="Use remote-80"]').attributes('aria-checked')).toBe('true')
+  await wrapper.get('[aria-label="Use custom"]').trigger('click')
+  expect(store.removeModel).toHaveBeenCalledWith('saved')
+  await wrapper.get('input[aria-label="Filter models"]').setValue('remote-1')
+  await wrapper.get('[aria-label="Use remote-1"]').trigger('click')
+  expect(store.addModel).toHaveBeenCalledWith('one', { upstream: 'remote-1', name: 'Model 1', contextWindow: 1024 })
+  expect(store.discover).toHaveBeenCalledOnce()
+  wrapper.unmount()
+})

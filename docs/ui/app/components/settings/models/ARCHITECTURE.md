@@ -45,3 +45,7 @@ The [provider store](../../../../../../packages/ui/app/stores/providers.store.ts
 ## Image model access
 
 [ImageRoles](../../../../../../packages/ui/app/components/settings/models/ImageRoles.vue) emits a new role list for each toggle. An empty list allows everyone. [Images](../../../../../../packages/ui/app/components/settings/models/Images.vue) keeps the selection in the creation draft until Add model. For an existing global model the administrator sends a patch immediately and sees the new selection only after acceptance. Personal models omit the picker. The image access test in `test/settings/modelForms.test.ts` covers both paths, including rejection and retry.
+
+## Model discovery and manual entries
+
+[Card](../../../../../../packages/ui/app/components/settings/models/Card.vue) runs the same discovery operation when opening the list and after a primary credential change. It indexes enabled catalog IDs by upstream model and compares saved entries with the full discovery response before filtering. The first 80 matching offers appear above the saved entries absent from discovery. Both use the same switch, which adds a model by upstream name or removes the first matching catalog ID. An offer outside the filter or display limit never reappears as a manual entry. Check this ordering and both switch directions in `test/settings/providerActions.test.ts`.

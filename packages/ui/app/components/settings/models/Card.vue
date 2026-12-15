@@ -8,7 +8,7 @@ import { useProviderCard } from '~/composables/settings/useProviderCard'
 // caller may take. LLM providers list the models they offer (asked from the service, or the preset's curated
 // list) with a switch each: on adds the model to the catalog, off removes it. Classifier providers show
 // their decision models. Global providers are read-only for non-admins.
-import type { ModelCandidateView, ModelPriceView, PresetView, PriceSourceName, ProtocolView, ProviderPatch, ProviderView } from '~/lib/providers/types'
+import type { ModelCandidateView, ModelPriceView, NewModel, PresetView, PriceSourceName, ProtocolView, ProviderModelView, ProviderPatch, ProviderView } from '~/lib/providers/types'
 import { contextLabel } from '~/lib/providers/types'
 import type { EffortName } from '~/lib/session/types'
 
@@ -45,17 +45,22 @@ const classifier = computed(() => p.value.group === 'classifier')
 
 // --- Models ---------------------------------------------------------------------------------------
 
+const MODEL_RESULT_LIMIT = 80
 const open = ref(false)
 const candidates = ref<ModelCandidateView[] | null>(null)
 const filter = ref('')
 const manual = ref('')
 
+function discover() {
+  return run('models', async () => {
+    candidates.value = await providersStore.discover(p.value.id)
+  })
+}
+
 async function openModels() {
   open.value = !open.value
   if (open.value && !candidates.value) {
-    const ok = await run('models', async () => {
-      candidates.value = await providersStore.discover(p.value.id)
-    })
+    const ok = await discover()
     // The service's list may have told more about the models already on (efforts, images).
     if (ok && p.value.models.length) emit('changed')
   }
@@ -64,18 +69,28 @@ onMounted(() => {
   if (props.autoOpen && p.value.editable && !classifier.value) void openModels()
 })
 
-const shown = computed(() => {
-  const q = filter.value.toLowerCase()
-  const list = candidates.value ?? []
-  return list.filter(c => !q || c.upstream.toLowerCase().includes(q) || c.name.toLowerCase().includes(q)).slice(0, 80)
+// Preserve the first enabled catalog alias for each upstream model.
+const enabledIds = computed<Map<string, string>>(() => {
+  const ids = new Map<string, string>()
+  for (const { upstream, id } of p.value.models) {
+    if (!ids.has(upstream)) ids.set(upstream, id)
+  }
+  return ids
 })
 
-function enabledId(upstream: string) {
-  return p.value.models.find(m => m.upstream === upstream)?.id
-}
+// Manual entries stay visible even if the filter or result limit hides offered models.
+const unlisted = computed<ProviderModelView[]>(() => {
+  const offered = new Set(candidates.value?.map(model => model.upstream))
+  return p.value.models.filter(model => !offered.has(model.upstream))
+})
+const shown = computed<(ProviderModelView | ModelCandidateView)[]>(() => {
+  const q = filter.value.toLowerCase()
+  const matches = (candidates.value ?? []).filter(c => !q || c.upstream.toLowerCase().includes(q) || c.name.toLowerCase().includes(q))
+  return [...matches.slice(0, MODEL_RESULT_LIMIT), ...unlisted.value]
+})
 
-async function setModel(c: { upstream: string, name?: string, contextWindow?: number }, on: boolean) {
-  const id = enabledId(c.upstream)
+async function setModel(c: NewModel, on: boolean) {
+  const id = enabledIds.value.get(c.upstream)
   const ok = await run(`m:${c.upstream}`, async () => {
     if (on && !id) await providersStore.addModel(p.value.id, { upstream: c.upstream, name: c.name && c.name !== c.upstream ? c.name : undefined, contextWindow: c.contextWindow || undefined })
     else if (!on && id) await providersStore.removeModel(id)
@@ -156,9 +171,7 @@ async function commit(request: () => Promise<ProviderView>, target: 'primary' | 
   emit('changed')
   if (target === 'primary' && open.value && !classifier.value) {
     // Release the completed key form without waiting for model discovery.
-    void run('models', async () => {
-      candidates.value = await providersStore.discover(p.value.id)
-    })
+    void discover()
   }
   return true
 }
@@ -497,36 +510,24 @@ const PRICE_FIELDS = [
           </div>
           <div class="max-h-[260px] overflow-y-auto">
             <label
-              v-for="c in shown"
-              :key="c.upstream"
+              v-for="model in shown"
+              :key="'id' in model ? `saved:${model.id}` : `offered:${model.upstream}`"
               class="flex cursor-pointer items-center gap-2 py-[3px] text-[11.5px] hover:bg-hover"
             >
               <UiToggle
-                :model-value="!!enabledId(c.upstream)"
-                :label="tt('Use {0}', [c.upstream])"
-                @update:model-value="setModel(c, $event)"
+                :model-value="enabledIds.has(model.upstream)"
+                :label="tt('Use {0}', [model.upstream])"
+                @update:model-value="setModel(model, $event)"
               />
-              <span class="truncate text-toned">{{ c.name && c.name !== c.upstream ? c.name : c.upstream }}</span>
+              <span class="truncate text-toned">{{ model.name || model.upstream }}</span>
               <span
-                v-if="c.name && c.name !== c.upstream"
+                v-if="'id' in model || (model.name && model.name !== model.upstream)"
                 class="truncate font-mono text-[11px] text-dimmed"
-              >{{ c.upstream }}</span>
-              <span class="flex-1" />
-              <span class="text-dimmed">{{ contextLabel(c.contextWindow) }}</span>
-            </label>
-            <!-- Enabled models the list does not offer (added by id). -->
-            <label
-              v-for="m in p.models.filter(m => !(candidates ?? []).some(c => c.upstream === m.upstream))"
-              :key="m.id"
-              class="flex items-center gap-2 py-[3px] text-[11.5px]"
-            >
-              <UiToggle
-                :model-value="true"
-                :label="tt('Use {0}', [m.upstream])"
-                @update:model-value="setModel(m, $event)"
-              />
-              <span class="truncate text-toned">{{ m.name }}</span>
-              <span class="truncate font-mono text-[11px] text-dimmed">{{ m.upstream }}</span>
+              >{{ model.upstream }}</span>
+              <span
+                v-if="'modelIds' in model"
+                class="ml-auto text-dimmed"
+              >{{ contextLabel(model.contextWindow) }}</span>
             </label>
           </div>
           <form
