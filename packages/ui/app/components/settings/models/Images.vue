@@ -128,10 +128,6 @@ async function patchModel(m: ImageModelView, patch: Parameters<ImagesApi['update
     if (view.value) view.value.models = view.value.models.map(x => x.id === m.id ? next : x)
   })
 }
-function toggleRole(m: ImageModelView, role: string) {
-  const roles = m.roles.includes(role) ? m.roles.filter(r => r !== role) : [...m.roles, role]
-  return patchModel(m, { roles })
-}
 async function remove(m: ImageModelView) {
   await run(async () => {
     await imagesStore.remove(m.id)
@@ -357,22 +353,12 @@ async function add() {
                 />
               </label>
             </div>
-            <div
+            <SettingsModelsImageRoles
               v-if="draftProvider && !draftProvider.personal"
-              class="flex flex-wrap items-center gap-1.5"
-            >
-              <span class="text-[11px] text-muted">{{ tt('Only for (none: everyone):') }}</span>
-              <UiButton
-                v-for="r in view.roles"
-                :key="r"
-                size="xs"
-                :variant="draft.roles.includes(r) ? 'primary' : 'outline'"
-                :aria-pressed="draft.roles.includes(r)"
-                @click="draft.roles = draft.roles.includes(r) ? draft.roles.filter(x => x !== r) : [...draft.roles, r]"
-              >
-                {{ r }}
-              </UiButton>
-            </div>
+              v-model="draft.roles"
+              :roles="view.roles"
+              :label="tt('Only for (none: everyone):')"
+            />
             <div class="flex justify-end gap-2">
               <UiButton
                 size="md"
@@ -449,25 +435,16 @@ async function add() {
                   </UiButton>
                 </div>
               </div>
-              <div
+              <SettingsModelsImageRoles
                 v-if="m.editable && view.canManage && !m.personal"
-                class="mt-2 flex flex-wrap items-center gap-1.5"
-                role="group"
+                class="mt-2"
+                :roles="view.roles"
+                :label="tt('Who may use it:')"
                 :aria-label="tt('Who may use it')"
-              >
-                <span class="text-[11px] text-muted">{{ tt('Who may use it:') }}</span>
-                <UiButton
-                  v-for="r in view.roles"
-                  :key="r"
-                  size="xs"
-                  :variant="m.roles.includes(r) ? 'primary' : 'outline'"
-                  :aria-pressed="m.roles.includes(r)"
-                  :disabled="busy"
-                  @click="toggleRole(m, r)"
-                >
-                  {{ r }}
-                </UiButton>
-              </div>
+                :model-value="m.roles"
+                :disabled="busy"
+                @update:model-value="patchModel(m, { roles: $event })"
+              />
             </div>
             <div
               v-if="m.editable"

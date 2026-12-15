@@ -2,6 +2,7 @@
 import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import SettingsModelsImageRoles from '~/components/settings/models/ImageRoles.vue'
 import Images from '~/components/settings/models/Images.vue'
 import Local from '~/components/settings/models/Local.vue'
 import Kind from '~/components/settings/speech/Kind.vue'
@@ -12,7 +13,7 @@ import UiButton from '~~/modules/ui/components/element/button/Button.vue'
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 
 const global = {
-  components: { UiButton, UiInput },
+  components: { SettingsModelsImageRoles, UiButton, UiInput },
   mocks: { tt },
   stubs: {
     UiSettingsSection: { template: '<section><slot /></section>' },
@@ -54,6 +55,37 @@ it('shares a single submission for an image model and keeps its draft on failure
   await flushPromises()
   expect(add).toHaveBeenCalledTimes(2)
   expect(wrapper.find('form').exists()).toBe(false)
+})
+
+it('stages roles on a draft and waits for approval on an existing image model', async () => {
+  const images = new MockImagesApi()
+  const add = vi.spyOn(images, 'add')
+  const update = vi.spyOn(images, 'update')
+  vi.stubGlobal('useImagesStore', () => images)
+  const wrapper = mount(Images, { props: { serverOnly: true }, global })
+  const form = await open(wrapper, 'Add model')
+  const [user, admin] = form.findAll('button[aria-pressed]')
+  await user!.trigger('click')
+  await admin!.trigger('click')
+  await user!.trigger('click')
+  expect(update).not.toHaveBeenCalled()
+  await form.get('input').setValue('custom-image')
+  await form.trigger('submit')
+  await flushPromises()
+  expect(add).toHaveBeenCalledWith(expect.objectContaining({ roles: ['admin'] }))
+
+  const saved = wrapper.get('[aria-label="Who may use it"] button')
+  const pending = Promise.withResolvers<never>()
+  update.mockReturnValueOnce(pending.promise)
+  await saved.trigger('click')
+  expect(update).toHaveBeenCalledWith('gpt-image', { roles: ['user'] })
+  expect(saved.attributes('disabled')).toBeDefined()
+  pending.reject(new Error('denied'))
+  await flushPromises()
+  expect(saved.attributes('aria-pressed')).toBe('false')
+  await saved.trigger('click')
+  await flushPromises()
+  expect(saved.attributes('aria-pressed')).toBe('true')
 })
 
 it('refreshes local providers once after a custom endpoint is added', async () => {
