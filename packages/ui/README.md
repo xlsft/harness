@@ -23,7 +23,7 @@ Transport, from runtime config:
 | `NUXT_PUBLIC_AGENT_URL` | — | AgentService base URL for `connect` |
 | `NUXT_PUBLIC_AGENT_TOKEN` | — | Bearer token of the client; an `?agentToken=` query parameter overrides it for the tab |
 
-In an editor extension (`packages/vscode`), the page gets its endpoint from `window.__HARNESS_IDE__` instead (`lib/ide.ts`), and a build with `HARNESS_UI_TARGET=ide` routes by hash and asks nothing of a server.
+In an editor extension (`packages/vscode`), the page gets its endpoint from `window.__HARNESS_IDE__` instead (`modules/platform/ide.ts`), and a build with `HARNESS_UI_TARGET=ide` routes by hash and asks nothing of a server.
 
 Generated code (`app/gen`) comes from the root `buf.gen.yaml` (`buf generate` at the repository root, after `pnpm install` here for `protoc-gen-es`).
 
@@ -81,8 +81,16 @@ With the mock, a message sent to an idle session starts a live turn: text contai
 ## Layout of the code
 
 - `app/assets/css/main.css`, `app/app.config.ts`: design tokens mapped to Nuxt UI (radius 0, primary blue, graphite neutral scale).
-- `app/utils/icons.ts` + `HIcon`: the artboards' SVG paths (`scripts/design-icons.py` regenerates them).
-- `app/lib/transport`: `SessionTransport`, the mock (`mock.ts`, `scenario.ts`) and Connect (`connect.ts`) implementations.
-- `app/lib/session`: the view model and the reducer from `SessionEvent`s; `app/stores/sessions.ts` keeps one state per session.
-- `app/components`: shell (`AppSidebar`, `SessionHeader`, `RightPane`), `transcript/`, `composer/`, the panes, `prose/` (markdown elements for MDC).
+- `modules/ui/utils/icons.ts` + `UiIcon`: the artboards' SVG paths (`scripts/design-icons.py` regenerates them).
+- `modules/rpc/runtime`: `SessionTransport`, the mock (`mock.ts`, `scenario.ts`) and Connect (`connect.ts`) implementations.
+- `app/lib/session`: the view model and the reducer from `SessionEvent`s; `app/stores/session.store.ts` keeps one state per session.
+- `app/components`: shell (`AppSidebar`, `SessionHeader`, `PaneHost`), `transcript/`, `composer/`, the panes, `prose/` (markdown elements for MDC).
 - `app/lib/fixtures`: demo data for panes the contract does not cover yet (terminal, browser, files, artifacts, side chat).
+
+## Feature boundaries
+
+Nuxt resolves component names from their paths. For example, `app/components/issues/Frame.vue` renders as `IssuesFrame`. Pages assemble frames. A frame owns route selection and composes the domain views. Shared presentation lives in `modules/ui`, with the `Ui` prefix reserved for local primitives and `U` for upstream Nuxt UI.
+
+Use the domain's Pinia store for reads and mutations. The stores module discovers `app/stores/**/*.store.ts`. Session streams and their recovery lifecycle belong to the session store. Use the connection store's version to invalidate a view when switching servers. Keep desktop and editor bridges under `modules/platform` and translation helpers under `modules/locales`.
+
+Run `pnpm storybook` for the component explorer or `pnpm storybook:build` to generate a static copy under `.cache/storybook-static`. The toolbar switches between the light and dark application themes.

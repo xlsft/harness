@@ -1,4 +1,4 @@
-// The page's side of an editor extension (lib/ide.ts): context from the editor lands in the composer, the open session is
+// The page's side of an editor extension (modules/platform/ide.ts): context from the editor lands in the composer, the open session is
 // reported so the editor's commands act on it, and a file named in the transcript opens in the editor.
 import { ideHost, ideMention, onHostMessage, parseFileRef } from '~~/modules/platform/ide'
 
