@@ -2,13 +2,12 @@
 // Sessions sidebar (Main.dc.html): window row, wordmark, primary nav, sessions grouped by project (sessions
 // without a folder under Chats, first), account footer.
 // Sub-sessions (forks) are listed under their parent with an └ connector; a parent row folds them (▾/▸).
-import { useViewChoice } from '~/composables/settings/useViewChoice'
-import { usePinnedKeys } from '~/composables/settings/usePinnedKeys'
+import { useSidebarSections } from '~/composables/session/useSidebarSections'
 import { isDesktop } from '~~/modules/platform/desktop'
 import { useFolderProjects } from '~/composables/issues/useFolderProjects'
 import type { SessionState } from '~/lib/session/types'
 import { sessionMark } from '~/lib/session/statusMark'
-import { groupSessions, limitTree, sessionTree, type HistoryGrouping } from '~/lib/session/tree'
+import type { HistoryGrouping } from '~/lib/session/tree'
 import type { IconName } from '~~/modules/ui/utils/icons'
 
 const store = useSessionStore()
@@ -16,21 +15,12 @@ const { projects: issueProjects, links: folderLinks, resolveProject: linkedProje
 const route = useRoute()
 const collapsed = useState('sidebar-collapsed', () => false)
 const open = useState('sidebar-open', () => false)
-const expanded = ref<Record<string, boolean>>({})
-const grouping = useViewChoice('history')
+const { grouping, sections, toggleGroup, toggleFold, togglePinGroup, showMore } = useSidebarSections(() => store.sessionList)
 const GROUPING_OPTIONS: { value: HistoryGrouping, label: string, icon: IconName }[] = [
   { value: 'directory', label: tt('Directory'), icon: 'folder' },
   { value: 'project', label: tt('Project'), icon: 'box' },
   { value: 'none', label: tt('None'), icon: 'list' }
 ]
-
-// Group headers fold like a parent row's ▾/▸ (keyed by group key; the flat list has no headers).
-const closedGroups = useState<Record<string, boolean>>('sidebar-closed-groups', () => ({}))
-function toggleGroup(key: string) {
-  closedGroups.value = { ...closedGroups.value, [key]: !closedGroups.value[key] }
-}
-
-const { has: groupPinned, toggle: togglePinGroup } = usePinnedKeys('groups')
 
 const groupMenuFor = ref('')
 const toast = useToast()
@@ -42,44 +32,6 @@ async function bindFolder(cwd: string, projectId: string) {
     toast.add({ title: tt('Could not link the folder'), description: msg.replace(/^\[\w+\]\s*/, ''), color: 'error' })
   }
 }
-
-const VISIBLE = 5
-
-// Parents whose sub-sessions are folded (the ▸ on their row).
-const folded = useState<Record<string, boolean>>('sidebar-folded', () => ({}))
-function toggleFold(id: string) {
-  folded.value = { ...folded.value, [id]: !folded.value[id] }
-}
-
-const pinned = computed(() => store.sessionList.filter(s => s.meta.pinned))
-const pinnedRows = computed(() => sessionTree(pinned.value, folded.value))
-
-const groups = computed(() => groupSessions(store.sessionList.filter(s => !s.meta.pinned), grouping.value).map(({ key, name, chats, sessions }) => {
-  // Folder for "+": the latest local session's, or its main checkout when it ran in a worktree (sessions of
-  // other machines name folders over there; a group of only those has no "+"). Chats' "+" starts without one.
-  const local = chats ? undefined : sessions.find(s => !s.meta.remote)
-  // Sub-sessions follow their parent; the limit counts top-level rows.
-  const tree = sessionTree(sessions, folded.value)
-  const shown = expanded.value[key] ? { rows: tree, more: false } : limitTree(tree, VISIBLE)
-  const closed = !!closedGroups.value[key]
-  return {
-    key,
-    name,
-    chats,
-    cwd: local ? (grouping.value === 'directory' ? local.meta.cwd : local.meta.worktree?.repositoryPath || local.meta.cwd) : '',
-    rows: closed ? [] : shown.rows,
-    more: !closed && shown.more,
-    closed
-  }
-}))
-
-// Sections in order: Pinned sessions (when any), then pinned groups, then Chats (sessions without a folder) and
-// the folder groups.
-const sections = computed(() => [
-  ...(pinned.value.length ? [{ key: '\0pinned', name: 'Pinned', chats: false, cwd: '', rows: pinnedRows.value, more: false, closed: false, pin: true }] : []),
-  ...groups.value.filter(g => groupPinned(g.key)),
-  ...groups.value.filter(g => !groupPinned(g.key))
-])
 
 // Indent of a row's title: one step per level under the top-level row.
 // A sub-session's title starts past its parent's (whose fold chevron pushes it 22px right); the └ connector
@@ -345,7 +297,7 @@ function openMore(to: string) {
             v-if="!('pin' in g) && (g.cwd || g.chats)"
             :name="g.name"
             :folder="g.cwd"
-            :pinned="groupPinned(g.key)"
+            :pinned="g.pinned"
             :projects="issueProjects"
             :links="folderLinks"
             :open="groupMenuFor === g.key"
@@ -452,7 +404,7 @@ function openMore(to: string) {
           v-if="g.more"
           href="#"
           class="nav-row px-[9px] hover:bg-hover text-[11px] text-muted"
-          @click.prevent="expanded[g.key] = true"
+          @click.prevent="showMore(g.key)"
         >{{ tt('Show more') }}</a>
       </section>
     </div>

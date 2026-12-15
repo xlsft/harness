@@ -4,7 +4,7 @@
 
 ![Sidebar.vue coordinates Session tree, usePinnedKeys, useFolderProjects. A local project badge and its menu checkmark must resolve to the same folder binding.](architecture.svg)
 
-[Sidebar](../../../../../packages/ui/app/components/app/Sidebar.vue) composes session navigation and project badges. It owns which groups are open and how much of each group is visible. [Session tree helpers](../../../../../packages/ui/app/lib/session/tree.ts) determine grouping and parent relationships. Apply limits to top-level rows so expanded children stay with their parent.
+[Sidebar](../../../../../packages/ui/app/components/app/Sidebar.vue) composes session navigation and project badges. [useSidebarSections](../../../../../packages/ui/app/composables/session/useSidebarSections.ts) owns grouping, pin order and disclosure. [Session tree helpers](../../../../../packages/ui/app/lib/session/tree.ts) determine grouping and parent relationships. Apply limits to top-level rows so expanded children stay with their parent.
 
 | Value | Owner |
 | --- | --- |
@@ -15,4 +15,11 @@
 
 When extending a group action, keep the menu's selected folder and the badge's resolved project consistent. A remote session path belongs to another machine.
 
-Run `pnpm exec vitest run test/sessionTree.test.ts test/folderProjects.test.ts test/sidebarHeader.test.ts test/settings/pinnedKeys.test.ts` from the UI package.
+## From store order to visible rows
+
+1. The [session store](../../../../../packages/ui/app/stores/session.store.ts) supplies non-archived sessions. The sidebar partitions this sequence once. Pinned sessions form an unlimited tree and stay out of the folder groups.
+2. Group the remainder by directory, project or a flat list. A project action uses the first local checkout, even when a newer session belongs to a remote machine. A worktree resolves to its main checkout in project mode.
+3. Put pinned groups before the remaining groups, preserving order within each partition. The menu reads the same pin state that controls placement.
+4. A closed group skips tree construction. Folding a parent hides its descendants. Show more lifts the five-root limit for that group until the sidebar unmounts. Closing and reopening a group preserves both choices.
+
+Run `pnpm exec vitest run test/sidebarSections.test.ts test/sessionTree.test.ts test/folderProjects.test.ts test/sidebarHeader.test.ts test/settings/pinnedKeys.test.ts` from the UI package.

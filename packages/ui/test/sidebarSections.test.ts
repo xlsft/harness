@@ -1,0 +1,57 @@
+// @vitest-environment happy-dom
+import { ref, shallowRef } from 'vue'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { useSidebarSections } from '~/composables/session/useSidebarSections'
+import { createSessionState } from '~/lib/session/reducer'
+
+beforeEach(() => {
+  vi.stubGlobal('useState', (_key: string, initial: () => Record<string, boolean>) => ref(initial()))
+})
+
+afterEach(() => {
+  localStorage.clear()
+  vi.unstubAllGlobals()
+})
+
+it('keeps pinned sessions out of pinned groups and reflects refreshed membership', () => {
+  const first = createSessionState('first', { cwd: '/one', pinned: true })
+  const second = createSessionState('second', { cwd: '/two' })
+  const chat = createSessionState('chat', { noFolder: true })
+  const list = shallowRef([first, second, chat])
+  const sidebar = useSidebarSections(() => list.value)
+  const ids = () => sidebar.sections.value.map(section => section.rows.map(row => row.session.meta.id))
+  expect(ids()).toEqual([['first'], ['chat'], ['second']])
+  sidebar.togglePinGroup('/two')
+  expect(ids()).toEqual([['first'], ['second'], ['chat']])
+  list.value = [second, chat]
+  expect(ids()).toEqual([['second'], ['chat']])
+  expect(sidebar.sections.value[0]).toMatchObject({ key: '/two', pinned: true })
+})
+
+it('uses the first local checkout for project actions and excludes remote-only paths', () => {
+  const remote = createSessionState('remote', { cwd: '/other/app', remote: true })
+  const worktree = createSessionState('local', {
+    cwd: '/tree',
+    worktree: { path: '/tree', branch: 'test', baseRef: 'main', repositoryPath: '/local/app' }
+  })
+  const sidebar = useSidebarSections(() => [remote, worktree])
+  expect(sidebar.sections.value.map(section => section.cwd)).toEqual(['', '/tree'])
+  sidebar.grouping.value = 'project'
+  expect(sidebar.sections.value.map(section => section.cwd)).toEqual(['/local/app'])
+})
+
+it('counts roots only and preserves independent disclosure while a group is closed', () => {
+  const roots = Array.from({ length: 6 }, (_, i) => createSessionState(String(i), { cwd: '/repo' }))
+  const child = createSessionState('child', { cwd: '/repo', parentId: '4' })
+  const sidebar = useSidebarSections(() => [...roots, child])
+  const section = () => sidebar.sections.value[0]!
+  expect(section().rows.at(-1)?.session.meta.id).toBe('child')
+  expect(section().more).toBe(true)
+  sidebar.showMore('/repo')
+  sidebar.toggleFold('4')
+  sidebar.toggleGroup('/repo')
+  expect(section()).toMatchObject({ closed: true, rows: [], more: false })
+  sidebar.toggleGroup('/repo')
+  expect(section().rows.map(row => row.session.meta.id)).toEqual(['0', '1', '2', '3', '4', '5'])
+  expect(section().more).toBe(false)
+})
