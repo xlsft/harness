@@ -40,3 +40,15 @@ describe('extension folders', () => {
     expect(revealInFolder).toHaveBeenCalledWith('/my plugin')
   })
 })
+
+it('keeps a manually changed project when a native dialog finishes late', async () => {
+  const delayed = Promise.withResolvers<string>()
+  vi.mocked(isDesktop).mockReturnValue(true)
+  vi.mocked(pickFolder).mockReturnValueOnce(delayed.promise)
+  const { cwd, openFolder } = useExtensionFolder('/first', vi.fn())
+  const pending = openFolder()
+  cwd.value = '/manual'
+  delayed.resolve('/obsolete')
+  await pending
+  expect(cwd.value).toBe('/manual')
+})

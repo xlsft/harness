@@ -1,7 +1,8 @@
 import { ref } from 'vue'
 import type { RowMenuItem } from '~/lib/menu'
 import { tt } from '~~/modules/locales/runtime'
-import { isDesktop, pickFolder, revealInFolder } from '~~/modules/platform/desktop'
+import { useFolderPicker } from '~/composables/platform/useFolderPicker'
+import { isDesktop, revealInFolder } from '~~/modules/platform/desktop'
 
 /**
  * Select the project used to load extensions, keeping native cancellation distinct from manual entry.
@@ -11,11 +12,9 @@ import { isDesktop, pickFolder, revealInFolder } from '~~/modules/platform/deskt
  */
 export function useExtensionFolder(initial: string, enterPath: () => void) {
   const cwd = ref<string>(initial)
-  async function openFolder() {
-    if (!isDesktop()) return enterPath()
-    const path = await pickFolder(cwd.value)
-    if (path) cwd.value = path
-  }
+  const { pick: openFolder } = useFolderPicker(() => cwd.value, (path) => {
+    cwd.value = path
+  }, enterPath)
   return { cwd, openFolder }
 }
 

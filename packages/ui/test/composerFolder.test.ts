@@ -42,3 +42,20 @@ it('opens the in-app picker and preserves existing whitespace', async () => {
   picker.mentionFolder('/work')
   expect(text.value).toBe('Read\n@/work/ ')
 })
+
+it('ignores a native choice after the draft leaves and returns to the same folder', async () => {
+  const cwd = ref('/first')
+  const delayed = Promise.withResolvers<string>()
+  platform.isDesktop.mockReturnValue(true)
+  platform.pickFolder.mockReturnValueOnce(delayed.promise)
+  const text = ref('Keep')
+  const focus = vi.fn()
+  const picker = useFolderMention(() => cwd.value, text, focus)
+  const pending = picker.chooseFolder()
+  cwd.value = '/second'
+  cwd.value = '/first'
+  delayed.resolve('/first/src')
+  await pending
+  expect(text.value).toBe('Keep')
+  expect(focus).not.toHaveBeenCalled()
+})

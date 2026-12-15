@@ -1,6 +1,6 @@
-import { ref, type Ref } from 'vue'
+import type { Ref } from 'vue'
 import { folderMention } from '~/utils/composer'
-import { isDesktop, pickFolder } from '~~/modules/platform/desktop'
+import { useFolderPicker } from '~/composables/platform/useFolderPicker'
 
 /**
  * Insert a picked directory into a message using the draft's working folder.
@@ -10,8 +10,6 @@ import { isDesktop, pickFolder } from '~~/modules/platform/desktop'
  * @returns In-app picker visibility and actions for both picker implementations.
  */
 export function useFolderMention(cwd: () => string, text: Ref<string>, focusEnd: () => void) {
-  const browsingFolder = ref<boolean>(false)
-
   function mentionFolder(path: string | null) {
     if (!path) return
     const separator = text.value && !/\s$/.test(text.value) ? ' ' : ''
@@ -19,10 +17,6 @@ export function useFolderMention(cwd: () => string, text: Ref<string>, focusEnd:
     focusEnd()
   }
 
-  async function chooseFolder() {
-    if (isDesktop()) mentionFolder(await pickFolder(cwd()))
-    else browsingFolder.value = true
-  }
-
+  const { browsing: browsingFolder, pick: chooseFolder } = useFolderPicker(cwd, mentionFolder)
   return { browsingFolder, chooseFolder, mentionFolder }
 }

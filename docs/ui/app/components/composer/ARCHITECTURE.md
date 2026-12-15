@@ -24,7 +24,7 @@ In an existing session the same input consumes quote replies and editor appends.
 
 ## Folder mentions
 
-[useFolderMention](../../../../../packages/ui/app/composables/composer/useFolderMention.ts) chooses the native dialog on desktop and exposes the in-app directory picker elsewhere. Both selections use the same relative path formatter, preserve trailing whitespace and restore focus after insertion. Cancelling a native selection leaves the draft untouched. Cover these paths in `test/composerFolder.test.ts` and the path formatter in `test/composerBox.test.ts`.
+[useFolderMention](../../../../../packages/ui/app/composables/composer/useFolderMention.ts) uses the [shared folder picker](../../../../../packages/ui/app/composables/platform/useFolderPicker.ts). A late result cannot insert a mention after the draft switches directories, even if the path changes back. Both selections use the same relative path formatter, preserve trailing whitespace and restore focus after insertion. Cancelling a native selection leaves the draft untouched. Cover these paths in `test/composerFolder.test.ts` and the path formatter in `test/composerBox.test.ts`.
 
 ## Session tools
 

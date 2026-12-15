@@ -34,7 +34,7 @@ After a change in the sheet the action refreshes the plugin pane, reads the list
 
 ## Project and installation folders
 
-[Folder actions](../../../../../packages/ui/app/composables/extensions/useExtensionFolder.ts) separate two paths. Selecting a project changes the catalog's working directory and triggers its existing reload watcher. Desktop cancellation retains the current path. Other hosts open the manual entry form. Revealing an installation uses the row's own folder and leaves the project untouched. The skill and plugin menus and the skill detail sheet share the same command, available only on desktop with a known path. Test both host branches in `test/extensions.folders.test.ts`.
+[Folder actions](../../../../../packages/ui/app/composables/extensions/useExtensionFolder.ts) separate two paths. Selecting a project changes the catalog's working directory and triggers its existing reload watcher. The [shared picker](../../../../../packages/ui/app/composables/platform/useFolderPicker.ts) keeps the current path on desktop cancellation and retires an open dialog when the project changes manually. Other hosts open the manual entry form. Revealing an installation uses the row's own folder and leaves the project untouched. The skill and plugin menus and the skill detail sheet share the same command, available only on desktop with a known path. Test both host branches in `test/extensions.folders.test.ts`.
 
 ## Connector sign-in
 
