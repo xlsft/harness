@@ -129,22 +129,16 @@ const RESTRICTIONS = [
       <h3 class="m-0 mt-2 text-[12.5px] font-semibold text-strong">
         {{ tt('Providers') }}
       </h3>
-      <UiSettingsToggle
-        v-model="policy.restrictProviders"
-        :label="tt('Only allowed providers')"
-        :disabled="!writable"
-      >
-        <template #description>
-          {{ tt('Provider or preset ids, one per line. On clients,') }} <code>local</code> {{ tt('allows local models and') }} <code>acp</code> {{ tt('or') }} <code>acp:&lt;id&gt;</code> {{ tt('external agents. An empty list allows none.') }}
-        </template>
-      </UiSettingsToggle>
       <SettingsPolicyEntries
-        v-if="policy.restrictProviders"
+        v-model:restricted="policy.restrictProviders"
         v-model="policy.allowedProviders"
         :label="tt('Allowed providers')"
         :choices="choices.providers"
+        :restriction="tt('Only allowed providers')"
         :disabled="!writable"
-      />
+      >
+        {{ tt('Provider or preset ids, one per line. On clients,') }} <code>local</code> {{ tt('allows local models and') }} <code>acp</code> {{ tt('or') }} <code>acp:&lt;id&gt;</code> {{ tt('external agents. An empty list allows none.') }}
+      </SettingsPolicyEntries>
       <UiSettingsToggle
         v-model="policy.personalProvidersDisabled"
         :label="tt('No personal providers')"
@@ -206,38 +200,26 @@ const RESTRICTIONS = [
       <h3 class="m-0 mt-2 text-[12.5px] font-semibold text-strong">
         {{ tt('MCP servers') }}
       </h3>
-      <UiSettingsToggle
-        v-model="policy.restrictMcpServers"
-        :label="tt('Only allowed servers')"
-        :toggle-label="tt('Only allowed MCP servers')"
-        :disabled="!writable"
-      >
-        <template #description>
-          {{ tt('Names, one per line, at any scope, a repository\'s') }} <code>.mcp.json</code> {{ tt('included. An empty list allows none.') }}
-        </template>
-      </UiSettingsToggle>
       <SettingsPolicyEntries
-        v-if="policy.restrictMcpServers"
+        v-model:restricted="policy.restrictMcpServers"
         v-model="policy.allowedMcpServers"
         :label="tt('Allowed MCP servers')"
         :choices="choices.mcpServers"
-        :disabled="!writable"
-      />
-      <UiSettingsToggle
-        v-model="policy.restrictPluginSources"
-        :label="tt('Plugins only from allowed sources')"
+        :restriction="tt('Only allowed servers')"
+        :toggle-label="tt('Only allowed MCP servers')"
         :disabled="!writable"
       >
-        <template #description>
-          {{ tt('One per line:') }} <code>owner/repo</code>, <code>owner/*</code>{{ tt(', a git or') }} <code>marketplace.json</code> {{ tt('URL, an absolute path,') }} <code>host:regexp</code> {{ tt('or') }} <code>path:regexp</code>{{ tt('. An empty list allows none. Clients check before a download and again when a plugin would load.') }}
-        </template>
-      </UiSettingsToggle>
+        {{ tt('Names, one per line, at any scope, a repository\'s') }} <code>.mcp.json</code> {{ tt('included. An empty list allows none.') }}
+      </SettingsPolicyEntries>
       <SettingsPolicyEntries
-        v-if="policy.restrictPluginSources"
+        v-model:restricted="policy.restrictPluginSources"
         v-model="policy.allowedPluginSources"
         :label="tt('Allowed plugin sources')"
+        :restriction="tt('Plugins only from allowed sources')"
         :disabled="!writable"
-      />
+      >
+        {{ tt('One per line:') }} <code>owner/repo</code>, <code>owner/*</code>{{ tt(', a git or') }} <code>marketplace.json</code> {{ tt('URL, an absolute path,') }} <code>host:regexp</code> {{ tt('or') }} <code>path:regexp</code>{{ tt('. An empty list allows none. Clients check before a download and again when a plugin would load.') }}
+      </SettingsPolicyEntries>
       <SettingsPolicyEntries
         v-model="policy.blockedPluginSources"
         :label="tt('Blocked plugin sources')"
@@ -267,21 +249,15 @@ const RESTRICTIONS = [
         <code>name@marketplace</code>{{ tt(', one per line.') }}
       </SettingsPolicyEntries>
 
-      <UiSettingsToggle
-        v-model="policy.restrictSkills"
-        :label="tt('Only these skills')"
-        :disabled="!writable"
-      >
-        <template #description>
-          {{ tt('One name per line;') }} <code>kit:*</code> {{ tt('names all of a plugin. An empty list allows none. Built-in commands aren\'t skills. Clients enforce it and show it as set by you.') }}
-        </template>
-      </UiSettingsToggle>
       <SettingsPolicyEntries
-        v-if="policy.restrictSkills"
+        v-model:restricted="policy.restrictSkills"
         v-model="policy.allowedSkills"
         :label="tt('Allowed skills')"
+        :restriction="tt('Only these skills')"
         :disabled="!writable"
-      />
+      >
+        {{ tt('One name per line;') }} <code>kit:*</code> {{ tt('names all of a plugin. An empty list allows none. Built-in commands aren\'t skills. Clients enforce it and show it as set by you.') }}
+      </SettingsPolicyEntries>
       <SettingsPolicyEntries
         v-model="policy.blockedSkills"
         :label="tt('Blocked skills')"

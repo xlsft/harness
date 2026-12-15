@@ -77,6 +77,21 @@ it('normalizes one policy snapshot while preserving the draft through a refused 
   expect(wrapper.get('[role="status"]').text()).toContain('Saved')
 })
 
+it('retains allowed entries while their restriction is off and saves both fields independently', async () => {
+  const { wrapper, save } = await setup()
+  const toggle = wrapper.get('[aria-label="Only allowed providers"]')
+  const field = 'textarea[aria-label="Allowed providers"]'
+  await wrapper.get(field).setValue('custom')
+  await toggle.trigger('click')
+  expect(wrapper.find(field).exists()).toBe(false)
+  expect(wrapper.text()).not.toContain('+ New')
+  await toggle.trigger('click')
+  expect((wrapper.get(field).element as HTMLTextAreaElement).value).toBe('custom')
+  await toggle.trigger('click')
+  await wrapper.get('form').trigger('submit')
+  expect(save).toHaveBeenCalledWith(expect.objectContaining({ restrictProviders: false, allowedProviders: ['custom'] }))
+})
+
 it('keeps policy fields read-only for auditors, including implicit submits', async () => {
   const { wrapper, save } = await setup(false)
   expect(wrapper.find('[type="submit"]').exists()).toBe(false)

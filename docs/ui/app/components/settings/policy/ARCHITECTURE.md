@@ -9,3 +9,5 @@
 [Settings](../../../../../../packages/ui/app/components/settings/Page.vue) determines access to this section using the effective policy already returned with user preferences. It passes that same snapshot to the read-only notice. Readers with organization policy access still request the complete policy and its editor choices. Switching connections replaces the editor.
 
 [Frame](../../../../../../packages/ui/app/components/settings/policy/Frame.vue) binds each boolean rule to [UiSettingsToggle](../../../../../../packages/ui/modules/ui/components/layout/settings-toggle/SettingsToggle.vue). The editor decides whether a user can change the rule and when an allow list appears. Hiding the list leaves its draft intact. The three-state tool deferral choice uses a select so an unset value remains distinct from a forced choice.
+
+[Entries](../../../../../../packages/ui/app/components/settings/policy/Entries.vue) pairs a restriction switch with allowed providers, MCP servers, plugin sources or skills. The form owns the switch and text separately. Turning a restriction off hides its editor and suggestions while retaining its draft.
