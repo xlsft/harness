@@ -5,14 +5,14 @@
 import { useViewChoice } from '~/composables/settings/useViewChoice'
 import { usePinnedKeys } from '~/composables/settings/usePinnedKeys'
 import { isDesktop } from '~~/modules/platform/desktop'
-import type { FolderProject, Project } from '~/lib/issues/types'
+import { useFolderProjects } from '~/composables/issues/useFolderProjects'
 import type { SessionState } from '~/lib/session/types'
 import { sessionMark } from '~/lib/session/statusMark'
 import { groupSessions, limitTree, sessionTree, type HistoryGrouping } from '~/lib/session/tree'
 import type { IconName } from '~~/modules/ui/utils/icons'
 
 const store = useSessionStore()
-const issues = useIssuesStore()
+const { projects: issueProjects, links: folderLinks, resolveProject: linkedProjectOf, bind } = useFolderProjects()
 const route = useRoute()
 const collapsed = useState('sidebar-collapsed', () => false)
 const open = useState('sidebar-open', () => false)
@@ -32,35 +32,11 @@ function toggleGroup(key: string) {
 
 const { has: groupPinned, toggle: togglePinGroup } = usePinnedKeys('groups')
 
-// Folder → issues project links of this device: the ticker's badge and the link menu on a group header.
-const issueProjects = ref<Project[]>([])
-const folderLinks = ref<FolderProject[]>([])
-async function loadIssueLinks() {
-  if (!issues.connection) return
-  try {
-    [issueProjects.value, folderLinks.value] = await Promise.all([issues.listProjects(), issues.listFolderLinks()])
-  } catch { /* no server, no links */ }
-}
-watch(() => issues.connection, loadIssueLinks, { immediate: true })
-
-// The project a folder resolves to; the device walks up from the cwd, so a binding of a parent folder counts.
-function linkedProjectOf(cwd: string): Project | undefined {
-  let best: FolderProject | undefined
-  for (const l of folderLinks.value) {
-    if (cwd === l.folder || cwd.startsWith(l.folder + '/')) {
-      if (!best || l.folder.length > best.folder.length) best = l
-    }
-  }
-  return issueProjects.value.find(p => p.id === best?.projectId)
-}
-
 const groupMenuFor = ref('')
 const toast = useToast()
 async function bindFolder(cwd: string, projectId: string) {
-  if (!issues.connection) return
   try {
-    await issues.setFolderLink(cwd, projectId)
-    folderLinks.value = await issues.listFolderLinks()
+    await bind(cwd, projectId)
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
     toast.add({ title: tt('Could not link the folder'), description: msg.replace(/^\[\w+\]\s*/, ''), color: 'error' })
