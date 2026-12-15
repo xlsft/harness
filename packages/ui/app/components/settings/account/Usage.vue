@@ -58,26 +58,27 @@ async function myId() {
   }
 }
 
+let revision = 0
+
 async function load() {
+  const current = ++revision
   if (!enterpriseStore.connected) return
   loading.value = true
-  const days = Number(range.value)
-  const input = { from: new Date(Date.now() - days * 86400_000).toISOString() }
+  const selected = scope.value
+  const input = { from: new Date(Date.now() - Number(range.value) * 86400_000).toISOString() }
   try {
-    if (scope.value === 'me') {
-      report.value = await usageStore.getMyUsage(input)
-      users.value = []
-    } else {
-      const r = await usageStore.getUsage(input, scope.value === 'all' ? undefined : scope.value)
-      report.value = r.report
-      users.value = r.users
-      if (scope.value === 'all') knownUsers.value = r.users
-    }
+    const result = selected === 'me'
+      ? { report: await usageStore.getMyUsage(input), users: [] }
+      : await usageStore.getUsage(input, selected === 'all' ? undefined : selected)
+    if (current !== revision) return
+    report.value = result.report
+    users.value = result.users
+    if (selected === 'all') knownUsers.value = result.users
     error.value = ''
-  } catch (e) {
-    error.value = errorText(e)
+  } catch (cause) {
+    if (current === revision) error.value = errorText(cause)
   } finally {
-    loading.value = false
+    if (current === revision) loading.value = false
   }
 }
 

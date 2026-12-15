@@ -27,3 +27,5 @@ Run `pnpm exec vitest run test/account.session.test.ts test/account.recent.test.
 [Usage](../../../../../packages/ui/app/components/settings/account/Usage.vue) owns the report, scope and chart palette. Its model and user breakdowns share [UsageTable](../../../../../packages/ui/app/components/settings/account/UsageTable.vue). Each instance receives one nonempty collection. Model rows look up their chart colour and show pricing hints. User rows add last activity and emit the selected user ID back to the report. The table never fetches a report or resolves export permissions.
 
 The chart and both tables use [shared formatters](../../../../../packages/ui/app/lib/usage/format.ts). A plus sign means part of the total has no price. An unpriced model shows tokens only. Run `pnpm exec vitest run test/settings/usageTable.test.ts test/usage.test.ts`.
+
+Changing the report range or scope supersedes earlier report reads. Only the latest read can publish totals, rows, an error or completion. The [ordering test](../../../../../packages/ui/test/settings/usageReport.test.ts) resolves and rejects older reads after the current report has rendered.
