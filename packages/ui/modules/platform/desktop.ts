@@ -87,8 +87,22 @@ export async function notify(title: string, body: string, sound?: SoundName) {
   if (sound) playSound(sound)
 }
 
-/** Opens a URL in the default browser. */
+/**
+ * Open a link in the system browser on desktop or in an isolated tab on the web.
+ * @param url Absolute destination supplied by the feature.
+ */
 export async function openExternal(url: string) {
+  if (!isDesktop()) {
+    if (!URL.canParse(url)) return
+    const target = new URL(url)
+    if (target.protocol !== 'https:' && target.protocol !== 'http:') return
+    const link = document.createElement('a')
+    link.href = target.href
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+    link.click()
+    return
+  }
   const { openUrl } = await import('@tauri-apps/plugin-opener')
   await openUrl(url)
 }
