@@ -30,6 +30,12 @@ it('leaves Escape and reverse tabbing to overlays before handling session comman
     expect(press('Tab')).toBe(true)
     overlay.remove()
   }
+  const menu = document.createElement('div')
+  menu.setAttribute('role', 'menu')
+  menu.dataset.state = 'open'
+  document.body.append(menu)
+  expect(press('Escape')).toBe(true)
+  menu.remove()
   expect(store.interrupt).not.toHaveBeenCalled()
   expect(store.cycleMode).not.toHaveBeenCalled()
   store.current.meta.status = 'needs_input'

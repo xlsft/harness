@@ -3,6 +3,7 @@
 // Esc interrupts the running turn (when no card or menu takes it) · ⇧Tab cycles the permission mode · Ctrl+O verbose transcript.
 
 import { onBeforeUnmount, onMounted } from 'vue'
+import { hasKeyboardOverlay } from '~/lib/a11y/keyboard'
 
 /** Bind workspace shortcuts for the lifetime of the current page. */
 export function useShortcuts() {
@@ -37,9 +38,9 @@ export function useShortcuts() {
   function onSessionKey(event: KeyboardEvent) {
     if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return
     const cycle = event.key === 'Tab' && event.shiftKey
-    const interrupt = event.key === 'Escape' && !event.shiftKey
+    const interrupt = event.key === 'Escape' && !event.shiftKey && !event.repeat
     if (!cycle && !interrupt) return
-    if (settings.isOpen.value || document.querySelector('[aria-modal="true"], [data-reka-popper-content-wrapper]')) return
+    if (settings.isOpen.value || hasKeyboardOverlay()) return
     const session = store.current
     if (!session || (interrupt && session.meta.status !== 'working')) return
     event.preventDefault()

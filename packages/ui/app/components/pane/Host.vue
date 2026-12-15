@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { hasKeyboardOverlay } from '~/lib/a11y/keyboard'
 import type { SessionState } from '~/lib/session/types'
 import { PANE_REGISTRY, type PaneName } from '~/lib/panes/registry'
 import type { PanelControls } from '~~/modules/ui/types'
@@ -25,14 +26,16 @@ const { open: pluginOpen } = usePluginPane()
 const pluginTitle = computed(() => pluginOpen.value[props.session.meta.id]?.title ?? '')
 
 watch(full, (shown, _, onCleanup) => {
-  if (!shown || typeof window === 'undefined') return
+  if (!shown || typeof document === 'undefined') return
   function onEscape(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
-    if (document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="menu"][data-state="open"]')) return
+    if (event.key !== 'Escape' || event.repeat || event.defaultPrevented || event.isComposing) return
+    if (hasKeyboardOverlay()) return
+    event.preventDefault()
     leave(props.session.meta.id)
   }
-  window.addEventListener('keydown', onEscape)
-  onCleanup(() => window.removeEventListener('keydown', onEscape))
+  // Handle the bubbling event after local controls and before the window's turn shortcut.
+  document.addEventListener('keydown', onEscape)
+  onCleanup(() => document.removeEventListener('keydown', onEscape))
 }, { immediate: true })
 
 // The panel owns the height and wrapping of its handle. Keep text selection native.

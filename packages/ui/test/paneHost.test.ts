@@ -2,6 +2,7 @@
 import { mount } from '@vue/test-utils'
 import { computed, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import { useShortcuts } from '~/composables/accessibility/useShortcuts'
 import Host from '~/components/pane/Host.vue'
 import { createSessionState } from '~/lib/session/reducer'
 
@@ -64,4 +65,41 @@ it('lets an overlay consume Escape and releases the shortcut on unmount', () => 
   wrapper.unmount()
   document.dispatchEvent(escape())
   expect(leave).toHaveBeenCalledOnce()
+})
+
+it('leaves full screen before Escape can interrupt the running turn', () => {
+  const interrupt = vi.fn()
+  for (const [name, value] of Object.entries({
+    useSessionStore: () => ({ current: { meta: { id: 'one', status: 'working' } }, interrupt }),
+    useRoute: () => ({}),
+    usePanes: () => ({}),
+    useState: vi.fn(),
+    useSettingsModal: () => ({ isOpen: { value: false } }),
+    defineShortcuts: vi.fn()
+  })) vi.stubGlobal(name, value)
+  const page = mount({ setup: useShortcuts, template: '<div />' })
+  const { wrapper, leave } = mountHost(true)
+  const press = (repeat = false) => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', repeat, bubbles: true, cancelable: true }))
+  const popover = document.createElement('div')
+  popover.setAttribute('data-reka-popper-content-wrapper', '')
+  document.body.append(popover)
+  try {
+    expect(press()).toBe(true)
+    expect(leave).not.toHaveBeenCalled()
+    popover.remove()
+    expect(press(true)).toBe(true)
+    expect(leave).not.toHaveBeenCalled()
+    expect(press()).toBe(false)
+    expect(leave).toHaveBeenCalledExactlyOnceWith('one')
+    expect(interrupt).not.toHaveBeenCalled()
+    wrapper.unmount()
+    expect(press(true)).toBe(true)
+    expect(interrupt).not.toHaveBeenCalled()
+    expect(press()).toBe(false)
+    expect(interrupt).toHaveBeenCalledExactlyOnceWith('one')
+  } finally {
+    popover.remove()
+    if (wrapper.exists()) wrapper.unmount()
+    page.unmount()
+  }
 })
