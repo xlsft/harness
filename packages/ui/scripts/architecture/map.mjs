@@ -321,7 +321,10 @@ function interactions(c) {
     ['Context · expand details', 'Select a session and model', 'resolveSessionContext', 'Combine model and agent capacity', 'Context breakdown', 'Count categories for the active session', 'Details meter', 'Prefer measured usage including zero'],
     ['Host choices · concurrent reads', 'Schedules and settings request machines', 'Hosts store', 'Separate personal and admin readers', 'Connection version', 'Drop late results after reconnect', 'Directory refresh', 'Replace the pending read after edits'],
     ['Attempts · compare results', 'Select a group or change its attempts', 'Group polling', 'Keep one active selection', 'Hosts store', 'Retrieve the requested group', 'Comparison panel', 'Ignore stale results and notices'],
-    ['Account · switch servers', 'The menu stays open during a switch', 'Connection version', 'Retire the previous profile read', 'Account store', 'Read the new server profile', 'Account menu', 'Apply only the current result']
+    ['Account · switch servers', 'The menu stays open during a switch', 'Connection version', 'Retire the previous profile read', 'Account store', 'Read the new server profile', 'Account menu', 'Apply only the current result'],
+    ['Preview · inspect or edit', 'Gallery and attachment editor', 'UiModal · fullscreen', 'Keep focus inside the preview', 'Local key handlers', 'Navigate, undo or cancel nested input', 'Dismissal', 'Restore focus to the opener'],
+    ['SSO · update provider', 'Keep a separate recovery login draft', 'Directory refresh', 'Reload available providers', 'Requirement check', 'Read only when the draft is clean', 'Policy editor', 'Preserve edits made during the read'],
+    ['Schedule · first visit', 'List reports scheduling disabled', 'Schedule store', 'Enable once on this connection', 'Preferences store', 'Invalidate the earlier preference read', 'Next settings reader', 'Request the updated preference']
   ]
   const start = 2362
   const step = 129
