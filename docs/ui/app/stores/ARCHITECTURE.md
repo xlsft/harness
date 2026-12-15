@@ -31,12 +31,13 @@ pnpm exec vitest run test/sessionLifecycle.test.ts test/streamRecovery.test.ts t
 
 ## Session composition
 
-The Pinia store coordinates connection changes, subscriptions and session identity. Two groups of operations run on that same instance. Consumers still call the store directly.
+The Pinia store coordinates connection changes, subscriptions and session identity. The action groups below share that instance. Consumers call the store directly.
 
 | Operation | Owner | Result observed by the UI |
 | --- | --- | --- |
 | Send, deliver now, remove or edit a queued message | [Outbox](../../../../packages/ui/app/lib/session/outbox.ts) | Pending deliveries are identified by session and UUID. A queue edit can also publish text and files for the composer. |
 | Choose model, agent mode, effort or permissions | [Options](../../../../packages/ui/app/lib/session/options.ts) | The model catalog and session settings drive pickers. An agent with a pending model probe schedules a cached refresh through the store lifecycle. |
+| Answer a permission, question or plan request | [Request actions](../../../../packages/ui/app/lib/session/requests.ts) | A [transcript card](../../../../packages/ui/app/components/transcript/request) submits the session and request IDs. The [reducer](../../../../packages/ui/app/lib/session/reducer.ts) clears a matching pending ID when its resolution event arrives. |
 | Receive the authoritative history | [Subscription](../../../../packages/ui/app/lib/session/subscription.ts) | Incoming events can arrive before the delivery promise resolves. Keep delivery bookkeeping separate from reducing the stream. |
 
-Run `pnpm exec vitest run test/delivery.test.ts test/session.options.test.ts`. For a new operation, check which instance owns its state, how a late response is identified and what a second caller can observe.
+Run `pnpm exec vitest run test/delivery.test.ts test/session.options.test.ts test/session.requests.test.ts test/question.test.ts`. For a new operation, check which instance owns its state, how a late response is identified and what a second caller can observe.

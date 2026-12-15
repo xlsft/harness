@@ -6,19 +6,16 @@ import { getLifecycle } from '~/lib/session/lifecycle'
 import { subscribeSession } from '~/lib/session/subscription'
 import { MAIN_SESSION } from '~~/modules/rpc/runtime/scenario'
 import { markRaw } from 'vue'
-import {
-  RespondToPermissionRequest_Decision,
-  RespondToPlanRequest_Decision,
-  RewindRequest_Mode
-} from '~/gen/harness/agent/v1/agent_pb'
+import { RewindRequest_Mode } from '~/gen/harness/agent/v1/agent_pb'
 import type { SessionInfo } from '~/gen/harness/agent/v1/agent_pb'
 import { applyLiveInfo, createSessionState, sessionMeta, settleTurn } from '~/lib/session/reducer'
-import type { EffortName, PermissionModeName, QuestionAnswerVM, SessionState } from '~/lib/session/types'
+import type { EffortName, PermissionModeName, SessionState } from '~/lib/session/types'
 import { descendants } from '~/lib/session/tree'
 import { setObjectTicketSource } from '~/lib/session/objects'
 import { browserAgentToken, ConnectTransport, createTransport, type SessionTransport } from '~~/modules/rpc/runtime'
 import { useSshStore } from './ssh.store'
 import type { DeviceSettings, SessionPatch } from '~~/modules/rpc/runtime/types'
+import { requestActions } from '~/lib/session/requests'
 import { sessionOptions } from '~/lib/session/options'
 
 export { STALL_MS } from '~/lib/session/subscription'
@@ -549,39 +546,7 @@ export const useSessionStore = defineStore('sessions', {
       }
     },
 
-    async respondToPermission(id: string, requestId: string, decision: 'allow' | 'always' | 'deny', rule = '', comment = '') {
-      const d = decision === 'allow'
-        ? RespondToPermissionRequest_Decision.ALLOW
-        : decision === 'always' ? RespondToPermissionRequest_Decision.ALLOW_ALWAYS : RespondToPermissionRequest_Decision.DENY
-      await this.transport?.respondToPermission(id, requestId, d, rule, comment)
-    },
-
-    async answerQuestion(id: string, requestId: string, answers: QuestionAnswerVM[]) {
-      await this.transport?.answerQuestion(id, requestId, { outcome: 'answered', answers })
-    },
-
-    // The model gets "the user did not answer, decide yourself".
-    async skipQuestion(id: string, requestId: string) {
-      await this.transport?.answerQuestion(id, requestId, { outcome: 'skipped' })
-    },
-
-    // Closes the question with the user's chat messages as the free-form answer: every message the client has queued.
-    async answerWithMessage(id: string, requestId: string) {
-      if (!this.transport) return
-      await this.transport.answerQuestion(id, requestId, { outcome: 'message' })
-    },
-
-    // Whether "Answer with message" has something to send.
-    hasChatAnswer(id: string) {
-      return !!this.sessions[id]?.queue.length
-    },
-
-    async respondToPlan(id: string, requestId: string, decision: 'accept_edits' | 'manual' | 'keep_planning', feedback = '') {
-      const d = decision === 'accept_edits'
-        ? RespondToPlanRequest_Decision.APPROVE_ACCEPT_EDITS
-        : decision === 'manual' ? RespondToPlanRequest_Decision.APPROVE_MANUAL : RespondToPlanRequest_Decision.KEEP_PLANNING
-      await this.transport?.respondToPlan(id, requestId, d, feedback)
-    },
+    ...requestActions,
 
     async setAutoContinue(id: string, on: boolean) {
       await this.transport?.setAutoContinue(id, on)
