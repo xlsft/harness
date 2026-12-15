@@ -89,3 +89,164 @@ it('restarts an exited shell in its original folder and forgets the old tab', as
   expect(state.value.tabs).toHaveLength(1)
   expect(tab.value?.info.id).toBe('new')
 })
+
+it.each(['list first', 'create first'])('opens one shell in the requested folder when the session is empty (%s)', async (order) => {
+  const list = Promise.withResolvers<TerminalInfo[]>()
+  const created = Promise.withResolvers<TerminalTicket>()
+  store.list.mockReturnValue(list.promise)
+  store.create.mockReturnValue(created.promise)
+  request.value = { cwd: '/project', n: 1 }
+  const { state, tab } = mountTabs()
+  if (order === 'list first') {
+    list.resolve([])
+    await flushPromises()
+  }
+  created.resolve({ terminal: terminal('cwd'), ticket: 'first' })
+  await flushPromises()
+  if (order === 'create first') list.resolve([])
+  await flushPromises()
+  expect(request.value).toBeNull()
+  expect(store.create).toHaveBeenCalledExactlyOnceWith('a', '/project')
+  expect(state.value.tabs.map(t => t.info.id)).toEqual(['cwd'])
+  expect(tab.value?.ticket).toBe('first')
+})
+
+it('merges a created tab already present in a list response without losing the ticket', async () => {
+  const created = Promise.withResolvers<TerminalTicket>()
+  store.list.mockResolvedValue([terminal('one'), terminal('new')])
+  store.create.mockReturnValue(created.promise)
+  request.value = { cwd: '/project', n: 1 }
+  const { state, tab } = mountTabs()
+  await flushPromises()
+  created.resolve({ terminal: terminal('new'), ticket: 'once' })
+  await flushPromises()
+  expect(state.value.tabs).toHaveLength(2)
+  expect(tab.value?.ticket).toBe('once')
+})
+
+it('resets tabs on a remote switch and ignores a failed create from a previous visit', async () => {
+  const created = Promise.withResolvers<TerminalTicket>()
+  store.list.mockResolvedValue([terminal('one')])
+  store.create.mockReturnValue(created.promise)
+  const { session, state, create } = mountTabs()
+  await flushPromises()
+  const pending = create()
+  session.value = { id: 'b', remote: true }
+  await flushPromises()
+  expect(store.list).toHaveBeenCalledTimes(1)
+  expect(state.value.tabs).toEqual([])
+  expect(state.value.selected).toBeUndefined()
+  session.value = { id: 'a', remote: false }
+  await flushPromises()
+  created.reject(new Error('old session'))
+  await pending
+  expect(state.value.error).toBeUndefined()
+})
+
+it('ignores a stale list failure even after returning to the same session', async () => {
+  const first = Promise.withResolvers<TerminalInfo[]>()
+  store.list.mockReturnValueOnce(first.promise).mockResolvedValue([terminal('latest')])
+  const { session, tab, state } = mountTabs()
+  session.value = { id: 'b', remote: true }
+  await flushPromises()
+  session.value = { id: 'a', remote: false }
+  await flushPromises()
+  first.reject(new Error('old failure'))
+  await flushPromises()
+  expect(state.value.error).toBeUndefined()
+  expect(tab.value?.info.id).toBe('latest')
+})
+
+it('keeps the most recent requested tab when an older reveal finishes later', async () => {
+  const older = Promise.withResolvers<TerminalInfo[]>()
+  store.list.mockResolvedValueOnce([terminal('one')]).mockReturnValueOnce(older.promise)
+  const { selected } = mountTabs()
+  await flushPromises()
+  target.value = { kind: 'terminal', terminalId: 'two' }
+  await flushPromises()
+  target.value = { kind: 'terminal', terminalId: 'one' }
+  await flushPromises()
+  older.resolve([terminal('two')])
+  await flushPromises()
+  expect(selected.value).toBe('one')
+  expect(notify).not.toHaveBeenCalled()
+})
+
+it('does not restore a closed tab from an overlapping reveal', async () => {
+  const list = Promise.withResolvers<TerminalInfo[]>()
+  store.list.mockResolvedValueOnce([terminal('one'), terminal('two')]).mockReturnValueOnce(list.promise)
+  const { state, closeTab } = mountTabs()
+  await flushPromises()
+  target.value = { kind: 'terminal', terminalId: 'three' }
+  await flushPromises()
+  await closeTab('one')
+  list.resolve([terminal('one'), terminal('two'), terminal('three')])
+  await flushPromises()
+  expect(state.value.tabs.map(t => t.info.id)).toEqual(['two', 'three'])
+  expect(state.value.selected).toBe('three')
+})
+
+it('does not close a different pane when a previous session finishes closing its final tab', async () => {
+  const closing = Promise.withResolvers<undefined>()
+  store.list.mockResolvedValueOnce([terminal('old')])
+  store.close.mockReturnValueOnce(closing.promise)
+  const { session, closeTab } = mountTabs()
+  await flushPromises()
+  const closed = closeTab('old')
+  session.value = { id: 'b', remote: true }
+  await flushPromises()
+  closing.resolve(undefined)
+  await closed
+  expect(closePane).not.toHaveBeenCalled()
+})
+
+it('drops a late empty list on unmount before it can launch a default shell', async () => {
+  const list = Promise.withResolvers<TerminalInfo[]>()
+  store.list.mockReturnValueOnce(list.promise)
+  mountTabs()
+  unmount()
+  list.resolve([])
+  await flushPromises()
+  expect(store.create).not.toHaveBeenCalled()
+})
+
+it('keeps the pane open when another shell is starting as the final tab closes', async () => {
+  const created = Promise.withResolvers<TerminalTicket>()
+  store.list.mockResolvedValueOnce([terminal('one')])
+  store.create.mockReturnValueOnce(created.promise)
+  const { tab, create, closeTab } = mountTabs()
+  await flushPromises()
+  const pending = create('/project')
+  await closeTab('one')
+  expect(closePane).not.toHaveBeenCalled()
+  created.resolve({ terminal: terminal('next'), ticket: 'ticket' })
+  await pending
+  expect(tab.value?.info.id).toBe('next')
+})
+
+it('keeps a manual selection when creation completes later', async () => {
+  const created = Promise.withResolvers<TerminalTicket>()
+  store.list.mockResolvedValueOnce([terminal('one'), terminal('two')])
+  store.create.mockReturnValueOnce(created.promise)
+  const { selected, create, state } = mountTabs()
+  await flushPromises()
+  const pending = create()
+  selected.value = 'one'
+  created.resolve({ terminal: terminal('new'), ticket: 'ticket' })
+  await pending
+  expect(selected.value).toBe('one')
+  expect(state.value.tabs.map(t => t.info.id)).toEqual(['one', 'two', 'new'])
+})
+
+it('deduplicates restart and preserves the exited shell after a failed replacement', async () => {
+  store.list.mockResolvedValueOnce([{ ...terminal('old'), running: false, exitCode: 1 }])
+  store.create.mockRejectedValueOnce(new Error('unavailable'))
+  const { restart, tab, state } = mountTabs()
+  await flushPromises()
+  await Promise.all([restart(), restart()])
+  expect(store.create).toHaveBeenCalledTimes(1)
+  expect(store.close).not.toHaveBeenCalled()
+  expect(tab.value?.info.id).toBe('old')
+  expect(tab.value?.restarting).toBeUndefined()
+  expect(state.value.error).toBe('unavailable')
+})

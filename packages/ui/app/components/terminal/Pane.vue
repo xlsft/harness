@@ -6,7 +6,7 @@ import { CURSOR_STYLES, type CursorStyle } from '~/lib/fixtures/terminal'
 
 const props = defineProps<{ session: SessionState, controls?: PanelControls, menu: string }>()
 
-const { state, tab, remote, create, closeTab, restart } = useTerminalTabs(() => props.session.meta)
+const { state, tab, remote, selected, create, closeTab, restart } = useTerminalTabs(() => props.session.meta)
 const toast = useToast()
 
 async function killCurrent() {
@@ -54,7 +54,7 @@ const workspaceTabs = computed<{ value: string, label: string, title: string, it
     <template #tabs>
       <UiTabs
         v-slot="{ tab: entry }"
-        v-model="state.selected"
+        v-model="selected"
         :label="tt('Terminal tabs')"
         :tabs="workspaceTabs"
         variant="workspace"
@@ -182,6 +182,7 @@ const workspaceTabs = computed<{ value: string, label: string, title: string, it
       <button
         type="button"
         class="border border-line px-[9px] py-[2px] text-[11px] text-strong hover:bg-hover"
+        :disabled="tab.restarting"
         @click="restart"
       >
         {{ tt('Restart') }}

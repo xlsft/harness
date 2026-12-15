@@ -1,4 +1,4 @@
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { SessionMeta } from '~/lib/session/types'
 import type { TerminalConnectionState } from '~/lib/terminal/connection'
 import type { TerminalInfo } from '~/lib/terminal/types'
@@ -8,7 +8,28 @@ import { usePanes } from './usePanes'
 import { useTerminalRequests } from './useTerminalRequests'
 import { useShow } from './useShow'
 
-interface TerminalTab { info: TerminalInfo, ticket?: string, exitCode?: number, state?: TerminalConnectionState }
+interface TerminalTab {
+  info: TerminalInfo
+  ticket?: string
+  exitCode?: number
+  state?: TerminalConnectionState
+  restarting?: boolean
+}
+
+interface TerminalState {
+  tabs: TerminalTab[]
+  selected?: string
+  error?: string
+  loading?: boolean
+  wanted?: string
+  pending: number
+  revision: number
+  closed: Set<string>
+}
+
+function createState(): TerminalState {
+  return { tabs: [], pending: 0, revision: 0, closed: new Set() }
+}
 
 /**
  * Binds the terminal tabs to one mounted pane. Closing a tab kills its shell.
@@ -21,108 +42,145 @@ export function useTerminalTabs(session: () => Pick<SessionMeta, 'id' | 'remote'
   const toast = useToast()
   const { closePane } = usePanes()
   const { request } = useTerminalRequests()
-  const { target: showTarget } = useShow()
+  const { target } = useShow()
 
-  const state = ref<{
-    tabs: TerminalTab[]
-    selected?: string
-    error?: string
-  }>({ tabs: [] })
-  const remote = computed<boolean>(() => session().remote)
-  const tab = computed<TerminalTab | undefined>(() => state.value.tabs.find(t => t.info.id === state.value.selected))
+  // A new state object invalidates all work of the previous session, including A → B → A.
+  const state = ref<TerminalState>(createState())
 
-  async function create(cwd?: string) {
-    if (!store.connected || remote.value) return
-    try {
-      const sessionId = session().id
-      const { terminal, ticket } = await store.create(sessionId, cwd)
-      if (sessionId !== session().id) return
-      state.value.tabs.push({ info: terminal, ticket })
-      state.value.selected = terminal.id
-      state.value.error = undefined
-      return terminal.id
-    } catch (e) {
-      state.value.error = errorText(e)
-    }
-  }
-
-  const asTab = (info: TerminalInfo): TerminalTab => ({ info, exitCode: info.running ? undefined : info.exitCode })
-
-  // The session's terminals that still exist (they outlive the pane); a new one when there are none.
-  let loaded = false
-  let wanted = ''
-  async function load() {
-    loaded = false
-    if (!store.connected || remote.value) return
-    try {
-      const sessionId = session().id
-      const list = await store.list(sessionId)
-      if (sessionId !== session().id) return
-      state.value.tabs = list.map(asTab)
-      state.value.selected = state.value.tabs.at(-1)?.info.id
-      loaded = true
-      if (wanted) await reveal(wanted)
-      if (!state.value.tabs.length && !request.value) await create()
-    } catch (e) {
-      state.value.error = errorText(e)
-    }
-  }
-  onMounted(load)
-  watch(() => session().id, load)
-
-  // Brings up a tab the agent started or a tool row links to: it may be newer than the list, or long gone.
-  async function reveal(id: string) {
-    wanted = ''
-    if (!state.value.tabs.some(t => t.info.id === id) && store.connected) {
-      const sessionId = session().id
-      const list = await store.list(sessionId)
-      if (sessionId !== session().id) return
+  const methods = {
+    // A list can overlap a create or a close. Keep tickets, exit state and local selection.
+    merge(list: TerminalInfo[]) {
+      const current = state.value
+      const local = new Map(current.tabs.map(t => [t.info.id, t]))
+      const restored: TerminalTab[] = []
       for (const info of list) {
-        if (!state.value.tabs.some(t => t.info.id === info.id)) state.value.tabs.push(asTab(info))
+        if (current.closed.has(info.id)) continue
+        restored.push(local.get(info.id) ?? { info, exitCode: info.running ? undefined : info.exitCode })
+        local.delete(info.id)
+      }
+      current.tabs = [...restored, ...local.values()]
+      current.selected ??= current.tabs.at(-1)?.info.id
+    },
+    async load() {
+      state.value = createState()
+      if (!store.connected || remote.value) return
+      const current = state.value
+      current.loading = true
+      try {
+        const list = await store.list(session().id)
+        if (current !== state.value) return
+        methods.merge(list)
+        current.loading = undefined
+        if (current.wanted) {
+          const wanted = current.wanted
+          current.wanted = undefined
+          await methods.reveal(wanted)
+        }
+        // A folder request or an explicit create already owns the first shell.
+        if (current === state.value && !current.tabs.length && !current.pending && !current.error && !current.closed.size) await methods.create()
+      } catch (cause) {
+        if (current === state.value && !current.revision) current.error = errorText(cause)
+      } finally {
+        current.loading = undefined
+      }
+    },
+    async create(cwd?: string) {
+      if (!store.connected || remote.value) return
+      const current = state.value
+      const revision = ++current.revision
+      current.wanted = undefined
+      current.pending++
+      try {
+        const { terminal, ticket } = await store.create(session().id, cwd)
+        if (current !== state.value || current.closed.has(terminal.id)) return
+        const existing = current.tabs.find(t => t.info.id === terminal.id)
+        if (existing) existing.ticket = ticket
+        else current.tabs.push({ info: terminal, ticket })
+        if (current.revision === revision || !current.selected) current.selected = terminal.id
+        if (current.revision === revision) current.error = undefined
+        return terminal.id
+      } catch (cause) {
+        if (current === state.value && current.revision === revision) current.error = errorText(cause)
+      } finally {
+        current.pending--
+      }
+    },
+    async reveal(id: string) {
+      if (!store.connected || remote.value) return
+      const current = state.value
+      if (current.loading) {
+        current.wanted = id
+        return
+      }
+      const revision = ++current.revision
+      current.pending++
+      try {
+        if (!current.tabs.some(t => t.info.id === id)) {
+          const list = await store.list(session().id)
+          if (current !== state.value || current.revision !== revision) return
+          methods.merge(list)
+        }
+        if (current.tabs.some(t => t.info.id === id)) current.selected = id
+        else if (!current.closed.has(id)) toast.add({ title: tt('That terminal tab has ended'), color: 'neutral' })
+      } catch (cause) {
+        if (current === state.value && current.revision === revision) current.error = errorText(cause)
+      } finally {
+        current.pending--
+      }
+    },
+    async closeTab(id: string) {
+      const current = state.value
+      const i = current.tabs.findIndex(t => t.info.id === id)
+      if (i < 0) return
+      current.closed.add(id)
+      current.tabs.splice(i, 1)
+      const last = !current.tabs.length
+      if (current.selected === id) current.selected = current.tabs[Math.max(0, i - 1)]?.info.id
+      try {
+        await store.close(id)
+      } catch { /* A shell may already have ended. */ }
+      if (last && current === state.value && !current.tabs.length && !current.pending) closePane('terminal')
+    },
+    async restart() {
+      const current = state.value
+      const previous = tab.value
+      if (!previous || previous.restarting) return
+      previous.restarting = true
+      try {
+        const replacement = await methods.create(previous.info.cwd)
+        if (replacement && current === state.value) await methods.closeTab(previous.info.id)
+      } finally {
+        previous.restarting = undefined
       }
     }
-    if (state.value.tabs.some(t => t.info.id === id)) state.value.selected = id
-    else toast.add({ title: tt('That terminal tab has ended'), color: 'neutral' })
   }
-  watch(showTarget, (t) => {
-    if (t?.kind !== 'terminal') return
-    showTarget.value = null
-    if (loaded) reveal(t.terminalId).catch(e => state.value.error = errorText(e))
-    else wanted = t.terminalId
-  }, { immediate: true })
 
-  watch(request, (r) => {
-    if (r) {
-      create(r.cwd)
+  const remote = computed<boolean>(() => session().remote)
+  const tab = computed<TerminalTab | undefined>(() => state.value.tabs.find(t => t.info.id === state.value.selected))
+  const selected = computed<string | undefined>({
+    get: () => state.value.selected,
+    set: (id) => {
+      state.value.revision++
+      state.value.selected = id
+    }
+  })
+
+  onMounted(() => {
+    watch([() => session().id, remote, () => store.connected], methods.load, { immediate: true })
+    watch(target, (value) => {
+      if (value?.kind !== 'terminal') return
+      target.value = null
+      void methods.reveal(value.terminalId)
+    }, { immediate: true })
+    watch(request, (value) => {
+      if (!value) return
       request.value = null
-    }
-  }, { immediate: true })
+      void methods.create(value.cwd)
+    }, { immediate: true })
+  })
+  onBeforeUnmount(() => {
+    state.value = createState()
+  })
 
-  async function closeTab(id: string) {
-    const i = state.value.tabs.findIndex(t => t.info.id === id)
-    if (i < 0) return
-    state.value.tabs.splice(i, 1)
-    if (state.value.selected === id) state.value.selected = state.value.tabs[Math.max(0, i - 1)]?.info.id
-    try {
-      await store.close(id)
-    } catch { /* already gone */ }
-    if (!state.value.tabs.length) closePane('terminal')
-  }
-
-  // An exited shell: a new one in the same folder takes its place.
-  async function restart() {
-    const t = tab.value
-    if (!t || !store.connected) return
-    const id = t.info.id
-    if (!await create(t.info.cwd)) return
-    const i = state.value.tabs.findIndex(x => x.info.id === id)
-    if (i >= 0) state.value.tabs.splice(i, 1)
-    try {
-      await store.close(id)
-    } catch (e) {
-      state.value.error = errorText(e)
-    }
-  }
-
-  return { state, tab, remote, create, closeTab, restart }
+  return { state, tab, remote, selected, create: methods.create, closeTab: methods.closeTab, restart: methods.restart }
 }
