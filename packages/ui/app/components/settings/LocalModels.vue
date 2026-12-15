@@ -3,18 +3,15 @@
 // MLX, vLLM, Jan, custom OpenAI-compatible endpoints) that the client calls directly. Found on their default
 // ports; custom endpoints are added here. Everything stays on this computer: nothing is synced. Ollama models can
 // be pulled and deleted here.
-import type { LocalModel, LocalModelsApi, LocalProvider, LocalProvidersState } from '~~/modules/rpc/runtime/localModels'
+import type { LocalModel, LocalProvider, LocalProvidersState } from '~~/modules/rpc/runtime/localModels'
 
-const store = useSessionStore()
+const modelsStore = useModelsStore()
+const deviceStore = useDeviceStore()
 const state = ref<LocalProvidersState>({ providers: [], disabledByPolicy: false })
 const loading = ref(true)
 const refreshing = ref(false)
 const error = ref('')
 
-function api(): LocalModelsApi {
-  if (!store.transport) throw new Error('not connected to the client')
-  return store.transport.localModels()
-}
 function message(e: unknown) {
   return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
 }
@@ -30,12 +27,12 @@ async function run(fn: () => Promise<unknown>) {
 async function load(refresh = false) {
   refreshing.value = refresh
   await run(async () => {
-    state.value = await api().list({ refresh })
+    state.value = await modelsStore.list({ refresh })
   })
   loading.value = false
   refreshing.value = false
   // New models join the pickers.
-  if (refresh && store.transport) store.models = await store.transport.listModels()
+  if (refresh && modelsStore.connected) await deviceStore.refreshModels()
 }
 onMounted(() => load())
 
@@ -43,11 +40,11 @@ const reachable = computed(() => state.value.providers.filter(p => p.reachable |
 const offline = computed(() => state.value.providers.filter(p => !p.reachable && p.builtin))
 
 const toggle = (p: LocalProvider) => run(async () => {
-  await api().update(p.id, { enabled: !p.enabled })
+  await modelsStore.update(p.id, { enabled: !p.enabled })
   await load(true)
 })
 const remove = (p: LocalProvider) => run(async () => {
-  await api().remove(p.id)
+  await modelsStore.remove(p.id)
   await load(true)
 })
 
@@ -55,7 +52,7 @@ const remove = (p: LocalProvider) => run(async () => {
 const adding = ref(false)
 const draft = reactive({ name: '', baseUrl: 'http://', apiKey: '' })
 const add = () => run(async () => {
-  await api().add({ kind: 'custom', name: draft.name.trim() || undefined, baseUrl: draft.baseUrl.trim(), apiKey: draft.apiKey.trim() || undefined })
+  await modelsStore.add({ kind: 'custom', name: draft.name.trim() || undefined, baseUrl: draft.baseUrl.trim(), apiKey: draft.apiKey.trim() || undefined })
   adding.value = false
   Object.assign(draft, { name: '', baseUrl: 'http://', apiKey: '' })
   await load(true)
@@ -69,7 +66,7 @@ function pull(p: LocalProvider) {
   const model = pullName.value.trim()
   if (!model || pulling.value) return
   pulling.value = { provider: p.id, model, status: 'starting', pct: 0 }
-  const h = api().pullOllamaModel(model, {
+  const h = modelsStore.pullOllamaModel(model, {
     onProgress: (pr) => {
       if (pulling.value) pulling.value = { ...pulling.value, status: pr.status, pct: pr.total ? pr.completed / pr.total : pulling.value.pct }
     }
@@ -87,7 +84,7 @@ function pull(p: LocalProvider) {
 }
 onBeforeUnmount(() => pullHandle?.cancel())
 const deleteModel = (p: LocalProvider, m: LocalModel) => run(async () => {
-  await api().deleteOllamaModel(m.name, p.id)
+  await modelsStore.deleteOllamaModel(m.name, p.id)
   await load(true)
 })
 
