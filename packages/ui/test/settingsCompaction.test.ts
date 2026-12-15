@@ -7,7 +7,7 @@ import { markRaw, computed, defineComponent, h, onMounted, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SettingsSessionsCompaction from '~/components/settings/sessions/Compaction.vue'
 import UiSettingsToggle from '../modules/ui/components/layout/settings-toggle/SettingsToggle.vue'
-import UiSettingsRow from '../modules/ui/components/layout/settings-row/SettingsRow.vue'
+import UiSettingsSelect from '../modules/ui/components/layout/settings-select/SettingsSelect.vue'
 import UiSettingsSection from '../modules/ui/components/layout/settings-section/SettingsSection.vue'
 import UiNotice from '../modules/ui/components/feedback/notice/Notice.vue'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
@@ -46,7 +46,7 @@ afterEach(() => {
 describe('auto-compact settings', () => {
   it('loads the 95% default and saves another allowed threshold', async () => {
     wrapper = mount(SettingsSessionsCompaction, {
-      global: { components: { UiSelect: SelectStub, UiSettingsRow, UiSettingsSection, UiSettingsToggle, UiNotice }, mocks: { tt } }
+      global: { components: { UiSettingsSelect, UiSettingsSection, UiSettingsToggle, UiNotice }, stubs: { UiSelect: SelectStub }, mocks: { tt } }
     })
     await flushPromises()
     const select = wrapper.getComponent(SelectStub)

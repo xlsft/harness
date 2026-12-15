@@ -103,18 +103,13 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
   <p class="set-sub">
     {{ tt('How the app looks in this browser.') }}
   </p>
-  <UiSettingsRow
+  <UiSettingsSelect
+    v-model="mode"
     :label="tt('Mode')"
     :description="tt('Light, dark, or the same as the system.')"
-  >
-    <div class="w-[200px]">
-      <UiSelect
-        v-model="mode"
-        :options="MODES"
-        :aria-label="tt('Appearance mode')"
-      />
-    </div>
-  </UiSettingsRow>
+    :options="MODES"
+    :select-label="tt('Appearance mode')"
+  />
   <div
     v-for="k in KINDS"
     :key="k.kind"
@@ -170,30 +165,18 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
       </button>
     </div>
   </div>
-  <UiSettingsRow
+  <UiSettingsSelect
+    v-model="uiSize"
     :label="tt('Text size')"
     :description="tt('The interface\'s text; everything else scales with it.')"
-  >
-    <div class="w-[200px]">
-      <UiSelect
-        v-model="uiSize"
-        :options="UI_SIZES"
-        :aria-label="tt('Text size')"
-      />
-    </div>
-  </UiSettingsRow>
-  <UiSettingsRow
+    :options="UI_SIZES"
+  />
+  <UiSettingsSelect
+    v-model="mathFont"
     :label="tt('Math font')"
     :description="tt('Formulas. The theme picks one; choose another to override it for this browser.')"
-  >
-    <div class="w-[200px]">
-      <UiSelect
-        v-model="mathFont"
-        :options="MATH_OPTIONS"
-        :aria-label="tt('Math font')"
-      />
-    </div>
-  </UiSettingsRow>
+    :options="MATH_OPTIONS"
+  />
 
   <h2 class="set-h mt-8">
     {{ tt('Accessibility') }}
@@ -207,17 +190,13 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
     :model-value="screenReader.enabled.value"
     @update:model-value="screenReader.set"
   />
-  <UiSettingsRow
+  <UiSettingsSelect
     v-if="locales.length > 1"
     :label="tt('Language')"
-  >
-    <UiSelect
-      :model-value="currentLocale()"
-      :options="locales"
-      :aria-label="tt('Language')"
-      @update:model-value="pickLocale"
-    />
-  </UiSettingsRow>
+    :model-value="currentLocale()"
+    :options="locales"
+    @update:model-value="pickLocale"
+  />
 
   <h2 class="set-h mt-8">
     {{ tt('Code') }}
@@ -269,16 +248,10 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
       class="h-8 w-[200px] border border-accented bg-default px-2.5 text-[12.5px] text-strong outline-none placeholder:text-muted focus:border-accent"
     >
   </UiSettingsRow>
-  <UiSettingsRow
+  <UiSettingsSelect
+    v-model="codeSize"
     :label="tt('Code font size')"
     :description="tt('Code and the terminal; independent of the text size.')"
-  >
-    <div class="w-[200px]">
-      <UiSelect
-        v-model="codeSize"
-        :options="CODE_SIZES"
-        :aria-label="tt('Code font size')"
-      />
-    </div>
-  </UiSettingsRow>
+    :options="CODE_SIZES"
+  />
 </template>

@@ -11,6 +11,7 @@ import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 import UiTextarea from '~~/modules/ui/components/form/textarea/Textarea.vue'
 import UiSettingsToggle from '~~/modules/ui/components/layout/settings-toggle/SettingsToggle.vue'
 import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
+import UiSettingsSelect from '../../modules/ui/components/layout/settings-select/SettingsSelect.vue'
 import UiSettingsRow from '~~/modules/ui/components/layout/settings-row/SettingsRow.vue'
 import UiSettingsSection from '~~/modules/ui/components/layout/settings-section/SettingsSection.vue'
 
@@ -33,7 +34,7 @@ async function setup(writable = true) {
   vi.stubGlobal('usePreferencesStore', () => ({}))
   const wrapper = mount(Frame, {
     global: {
-      components: { UiSettingsSection, UiSettingsRow, UiTextarea, UiInput, UiButton, UiSettingsToggle, UiNotice, SettingsPolicyEntries },
+      components: { UiSettingsSelect, UiSettingsSection, UiSettingsRow, UiTextarea, UiInput, UiButton, UiSettingsToggle, UiNotice, SettingsPolicyEntries },
       stubs: { SettingsPolicyNotice: true, UiIcon: true, UiSelect: true, UiIconButton: true },
       mocks: { tt }
     }
@@ -97,8 +98,8 @@ it('displays the effective policy already loaded by Settings without another pre
   const wrapper = mount(Frame, {
     props: { managed },
     global: {
-      mocks: { tt }, components: { UiSettingsSection, UiNotice },
-      stubs: { SettingsPolicyNotice: { props: ['policy'], template: '<span>{{ policy.active }}</span>' }, UiInput: true, UiSettingsRow: true, UiSettingsToggle: true, UiSelect: true, UiButton: true, SettingsPolicyEntries: true }
+      mocks: { tt }, components: { UiSettingsSelect, UiSettingsSection, UiNotice },
+      stubs: { SettingsPolicyNotice: { props: ['policy'], template: '<span>{{ policy.active }}</span>' }, UiInput: true, UiSettingsRow: true, UiSettingsToggle: true, UiSettingsSelect: true, UiSelect: true, UiButton: true, SettingsPolicyEntries: true }
     }
   })
   await flushPromises()

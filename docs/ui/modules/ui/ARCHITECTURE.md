@@ -51,3 +51,7 @@ Use `UiInput type="number"` for a text draft with native numeric validation. The
 ## Expandable rows
 
 [UiDisclosureRow](../../../../packages/ui/modules/ui/components/layout/disclosure-row/DisclosureRow.vue) keeps the toggle, indicator and expanded details together. Render plain summary content in the named slot and interactive controls in the details slot. A native button exposes the expanded state. Closing the row unmounts the details. The parent owns selection and decides when to reset a draft. See the [directory consumers](../../app/components/settings/users/ARCHITECTURE.md) and [interactive examples](../../../../packages/ui/modules/ui/components/layout/disclosure-row/DisclosureRow.stories.ts).
+
+## Settings with one choice
+
+[UiSettingsSelect](../../../../packages/ui/modules/ui/components/layout/settings-select/SettingsSelect.vue) pairs a setting with one string-valued selector. The row supplies its accessible name unless a more specific select label is required. Use the compact width for short options such as permission tiers. The parent owns conversion, persistence, and the disabled state. Keep [UiSettingsRow](../../../../packages/ui/modules/ui/components/layout/settings-row/SettingsRow.vue) for compound controls with previews, extra inputs or actions. See [examples](../../../../packages/ui/modules/ui/components/layout/settings-select/SettingsSelect.stories.ts).

@@ -152,39 +152,29 @@ const desktop = isDesktop()
       :disabled="!status?.supported || saving"
       @update:model-value="run(() => deviceStore.setComputerUseEnabled($event))"
     />
-    <UiSettingsRow
+    <UiSettingsSelect
+      v-model="profileChoice"
       :label="tt('Security profile')"
       :description="PROFILE_NOTES[active]"
-    >
-      <div class="w-40 shrink-0">
-        <UiSelect
-          v-model="profileChoice"
-          :aria-label="tt('Security profile')"
-          :options="profileOptions"
-          :disabled="!status || saving"
-        />
-      </div>
-    </UiSettingsRow>
+      :options="profileOptions"
+      compact
+      :disabled="!status || saving"
+    />
 
     <template v-if="editing">
       <h3 class="set-h mt-5 text-[13px]">
         {{ tt('What the agent may do in each kind of app') }}
       </h3>
-      <UiSettingsRow
+      <UiSettingsSelect
         v-for="k in KINDS"
         :key="k.key"
         :label="k.label"
-      >
-        <div class="w-40 shrink-0">
-          <UiSelect
-            :model-value="custom![k.key]"
-            :aria-label="k.label"
-            :options="tierOptions"
-            :disabled="saving"
-            @update:model-value="saveCustom({ [k.key]: $event as ComputerTierName })"
-          />
-        </div>
-      </UiSettingsRow>
+        :model-value="custom![k.key]"
+        :options="tierOptions"
+        :disabled="saving"
+        compact
+        @update:model-value="saveCustom({ [k.key]: $event as ComputerTierName })"
+      />
 
       <h3 class="set-h mt-5 text-[13px]">
         {{ tt('Single apps') }}

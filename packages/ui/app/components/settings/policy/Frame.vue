@@ -301,17 +301,13 @@ const RESTRICTIONS = [
       <h3 class="m-0 mt-2 text-[12.5px] font-semibold text-strong">
         {{ tt('Tool definitions') }}
       </h3>
-      <UiSettingsRow
+      <UiSettingsSelect
+        v-model="deferChoice"
         :label="tt('Rarely used tools')"
         :description="tt('Loaded on demand: smaller, cheaper requests, and one more step the first time an agent needs such a tool. Always loaded: every tool definition in every request. Applies to sessions opened afterwards.')"
-      >
-        <UiSelect
-          v-model="deferChoice"
-          :aria-label="tt('Rarely used tools')"
-          :options="DEFER_CHOICES"
-          :disabled="!writable"
-        />
-      </UiSettingsRow>
+        :options="DEFER_CHOICES"
+        :disabled="!writable"
+      />
 
       <h3 class="m-0 mt-2 text-[12.5px] font-semibold text-strong">
         {{ tt('Client versions') }}
@@ -337,17 +333,13 @@ const RESTRICTIONS = [
         </label>
       </div>
 
-      <UiSettingsRow
+      <UiSettingsSelect
+        v-model="policy.releaseChannel"
         :label="tt('Release channel')"
         :description="tt('Stable offers only final releases. Prerelease offers the newest final or RC release by semver. Both respect the maximum version and never downgrade.')"
-      >
-        <UiSelect
-          v-model="policy.releaseChannel"
-          :aria-label="tt('Release channel')"
-          :options="RELEASE_CHANNELS"
-          :disabled="!writable"
-        />
-      </UiSettingsRow>
+        :options="RELEASE_CHANNELS"
+        :disabled="!writable"
+      />
 
       <div
         v-if="writable"

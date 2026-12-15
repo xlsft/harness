@@ -24,20 +24,14 @@ const deferForced = computed(() => policy.value?.deferBuiltinTools ?? null)
     >
       {{ error }}
     </UiNotice>
-    <UiSettingsRow
+    <UiSettingsSelect
       :label="tt('Auto-compact threshold')"
       :description="tt('Automatically compact at this share of the model\'s context window. Applies to sessions opened from then on, including their subagents.')"
-    >
-      <div class="w-[200px]">
-        <UiSelect
-          :model-value="String(form.autoCompactPct)"
-          :options="AUTO_COMPACT_OPTIONS"
-          :aria-label="tt('Auto-compact threshold')"
-          :disabled="!loaded || pending.has('autoCompactPct')"
-          @update:model-value="save('autoCompactPct', Number($event))"
-        />
-      </div>
-    </UiSettingsRow>
+      :model-value="String(form.autoCompactPct)"
+      :options="AUTO_COMPACT_OPTIONS"
+      :disabled="!loaded || pending.has('autoCompactPct')"
+      @update:model-value="save('autoCompactPct', Number($event))"
+    />
     <UiSettingsToggle
       :label="tt('Compact idle sessions')"
       :description="tt('After 30 minutes without activity, sessions above half their context window are compacted in the background.')"
