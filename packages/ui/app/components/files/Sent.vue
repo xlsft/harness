@@ -26,18 +26,22 @@ function clearUrl() {
 }
 onBeforeUnmount(clearUrl)
 
-watch(file, async (f) => {
+watch(file, async (f, _, cleanup) => {
   clearUrl()
   content.value = null
   failed.value = ''
   if (!f) return
+  let active = true
+  cleanup(() => {
+    active = false
+  })
   try {
     const c = await load(props.session.meta.id, f)
-    if (file.value !== f) return
+    if (!active || file.value !== f) return
     content.value = c
     if (f.kind === 'image' || f.kind === 'svg' || f.kind === 'pdf') url.value = sentFileUrl(f, c.bytes)
   } catch (e) {
-    if (file.value !== f) return
+    if (!active || file.value !== f) return
     const device = props.session.meta.remote ? props.session.meta.deviceName || 'the machine that runs this session' : ''
     failed.value = device ? `This file is too large to reach this device. It can be viewed on ${device}.` : e instanceof Error ? e.message : String(e)
   }
