@@ -8,7 +8,7 @@
  */
 import { defineHandler, type H3Event } from "h3";
 import { asApiError } from "../../lib/errors.ts";
-import { clientIp } from "../../rpc/context.ts";
+import { clientIp } from "../../lib/peer.ts";
 import { esc, resultPage } from "../result-page.ts";
 import { getSsoRuntime } from "../../auth/sso-config.ts";
 import { samlMetadata } from "../../auth/sso-saml.ts";

@@ -1,5 +1,5 @@
 import { defineHandler } from "h3";
-import { clientIp } from "../../rpc/context.ts";
+import { clientIp } from "../../lib/peer.ts";
 import { handleRpc } from "../../rpc/fetch.ts";
 
 /** Mounts the Connect services (Connect + gRPC-Web protocols) at /<package>.<Service>/<Method>. */
