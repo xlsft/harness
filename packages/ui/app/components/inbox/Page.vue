@@ -132,13 +132,12 @@ const tone = (g: InboxGroup) => g === InboxGroup.NEEDS_INPUT ? 'border-l-accent'
     <p class="m-0 text-[12.5px] text-muted">
       {{ tt('Everything that needs you, from all your computers and always-on machines: questions, permission requests and plans to approve. Answer here, or open the session.') }}
     </p>
-    <p
+    <UiNotice
       v-if="state.error || inbox.error"
-      role="alert"
-      class="m-0 border border-l-2 border-default border-l-bad px-2.5 py-1.5 text-[12.5px] text-toned"
+      variant="error"
     >
       {{ state.error || inbox.error }}
-    </p>
+    </UiNotice>
     <VList
       ref="list"
       v-slot="{ item: row }"
@@ -158,13 +157,12 @@ const tone = (g: InboxGroup) => g === InboxGroup.NEEDS_INPUT ? 'border-l-accent'
           class="font-normal text-accent"
         >{{ tt('{0} new', [row.unread]) }}</span>
       </div>
-      <p
+      <UiEmpty
         v-else-if="row.kind === 'empty'"
         :key="row.key"
-        class="m-0 py-1 text-[12px] text-muted"
-      >
-        {{ tt('Nothing here.') }}
-      </p>
+        class="py-1"
+        :title="tt('Nothing here.')"
+      />
       <article
         v-else
         :key="row.key"
