@@ -1,5 +1,7 @@
 # Settings
 
+![Page.vue coordinates Access check, Managed policy, Directory lifetime. The directory belongs to one server. Other mounted settings forms can keep their drafts.](architecture.svg)
+
 [Page](Page.vue) resolves the selected section against the caller's access. When the connection version changes, it clears the managed policy and reloads access. Only the [user directory](users/ARCHITECTURE.md) is keyed by that version. Remounting the whole page would also discard unrelated form drafts.
 
 ## Adding a setting
