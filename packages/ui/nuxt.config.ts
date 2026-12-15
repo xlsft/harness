@@ -18,6 +18,7 @@ if(v['--app-zoom']&&v['--app-zoom']!=='1')r.style.zoom=v['--app-zoom'];if(v['--c
 const IDE_BUILD = process.env.HARNESS_UI_TARGET === 'ide'
 
 export default defineNuxtConfig({
+  buildDir: process.env.STORYBOOK === 'true' ? '.nuxt/storybook' : '.nuxt',
   // The Connect transport is loaded lazily; pre-bundle its deps so the first dev load does not reload.
   modules: [
     '@nuxt/eslint',
