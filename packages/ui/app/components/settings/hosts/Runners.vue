@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
-import { useCopyText } from '~/composables/platform/useCopyText'
 // Settings > Hosts > Cloud runners (docs/design/cloud-sessions.md): runner nodes that start a container per session. Admins
 // add them and set their image, runtime, limits and timeouts; everyone sees the runners there for them and their own cloud
 // sessions. Every rule is the server's; this screen only edits and shows.
@@ -12,7 +11,6 @@ const hostsStore = useHostsStore()
 const props = defineProps<{ runners: HostView[], groups: GroupView[] }>()
 const emit = defineEmits<{ changed: [] }>()
 const access = useAccess()
-const copyText = useCopyText()
 const toast = useToast()
 
 const canWrite = computed(() => access.can('hosts.write'))
@@ -97,27 +95,14 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
       {{ error }}
     </p>
 
-    <div
+    <SettingsSecret
       v-if="token"
-      class="flex flex-col gap-2 border border-accent p-3"
-    >
-      <span class="text-strong">{{ tt('The machine\'s token. It is not shown again: put it in a secret file for HARNESS_DEVICE_TOKEN_FILE.') }}</span>
-      <code class="break-all text-[11.5px] text-toned">{{ token }}</code>
-      <div class="flex gap-2">
-        <UiButton
-          size="sm"
-          @click="copyText(token, tt('Copied'))"
-        >
-          {{ tt('Copy') }}
-        </UiButton>
-        <UiButton
-          size="sm"
-          @click="token = ''"
-        >
-          {{ tt('Done') }}
-        </UiButton>
-      </div>
-    </div>
+      :value="token"
+      :title="tt('The machine\'s token. It is not shown again: put it in a secret file for HARNESS_DEVICE_TOKEN_FILE.')"
+      stacked
+      :copied-label="tt('Copied')"
+      @done="token = ''"
+    />
 
     <div
       v-for="r in runners"

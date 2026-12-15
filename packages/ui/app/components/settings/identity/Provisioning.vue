@@ -75,31 +75,15 @@ const when = (iso: string) => iso ? new Date(iso).toLocaleString() : 'never'
         </UiButton>
       </div>
 
-      <div
+      <SettingsSecret
         v-if="revealed"
         role="status"
-        class="mb-3 flex flex-col gap-2 border border-accent px-3 py-2.5 text-[12px]"
-      >
-        <span class="text-strong">{{ tt('Token {0}', [revealed.name]) }}</span>
-        <span class="text-muted">{{ tt('Shown only now. Paste it into your identity provider; it cannot be shown again.') }}</span>
-        <div class="flex items-center gap-2">
-          <code class="flex-1 truncate border border-default bg-raised px-2 py-1 font-mono text-[12.5px] text-strong select-all">{{ revealed.value }}</code>
-          <UiButton
-            size="sm"
-            @click="copyText(revealed.value)"
-          >
-            {{ tt('Copy') }}
-          </UiButton>
-          <UiButton
-            size="sm"
-            variant="ghost"
-            tone="muted"
-            @click="revealed = null"
-          >
-            {{ tt('Done') }}
-          </UiButton>
-        </div>
-      </div>
+        class="mb-3"
+        :value="revealed.value"
+        :title="tt('Token {0}', [revealed.name])"
+        :description="tt('Shown only now. Paste it into your identity provider; it cannot be shown again.')"
+        @done="revealed = null"
+      />
 
       <h3 class="m-0 mb-2 text-[12.5px] font-semibold text-strong">
         {{ tt('Tokens') }}

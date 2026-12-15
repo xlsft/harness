@@ -2,6 +2,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { computed, onMounted, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import Secret from '~/components/settings/Secret.vue'
 import About from '~/components/settings/about/Frame.vue'
 import { serverUpgradeCommands } from '~/lib/releases'
 import { tt } from '~~/modules/locales/runtime'
@@ -61,5 +62,31 @@ it('only confirms successful copies and keeps clipboard errors out of diagnostic
   expect(commands.text()).toBe('Copied')
   await vi.advanceTimersByTimeAsync(1500)
   expect(commands.text()).toBe('Copy commands')
+  wrapper.unmount()
+})
+
+it('copies the current one-time value and leaves clearing it to its owner', async () => {
+  const writeText = vi.fn()
+  const add = vi.fn()
+  vi.stubGlobal('computed', computed)
+  vi.stubGlobal('tt', tt)
+  vi.stubGlobal('navigator', { clipboard: { writeText } })
+  vi.stubGlobal('useToast', () => ({ add }))
+  const wrapper = mount(Secret, {
+    props: { value: 'first', title: 'New token' },
+    global: { mocks: { tt }, components: { UiButton } }
+  })
+  const [copy, done] = wrapper.findAll('button')
+  await copy!.trigger('click')
+  expect(writeText).toHaveBeenCalledWith('first')
+  expect(add).not.toHaveBeenCalled()
+  await wrapper.setProps({ value: 'second', copiedLabel: 'Copied' })
+  await copy!.trigger('click')
+  await flushPromises()
+  expect(writeText).toHaveBeenLastCalledWith('second')
+  expect(add).toHaveBeenCalledWith({ title: 'Copied' })
+  expect(wrapper.emitted('done')).toBeUndefined()
+  await done!.trigger('click')
+  expect(wrapper.emitted('done')).toEqual([[]])
   wrapper.unmount()
 })

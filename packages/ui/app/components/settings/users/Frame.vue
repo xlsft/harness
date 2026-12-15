@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
 import { useUserDirectory } from '~/composables/users/useUserDirectory'
-import { useCopyText } from '~/composables/platform/useCopyText'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 
 // Settings > Users (admins): the server's accounts. Search, add a user (password, generated once, or a
@@ -13,7 +12,6 @@ import { downloadCsv } from '~/lib/enterprise/types'
 
 const usersStore = useUsersStore()
 const enterpriseStore = useEnterpriseStore()
-const copyText = useCopyText()
 const roles = useRoles()
 const roleOptions = roles.options
 const SOURCE_LABEL: Record<UserView['source'], string> = { local: 'Local password', ldap: 'LDAP directory', sso: 'Identity provider', scim: 'Provisioned, signs in through SSO' }
@@ -148,31 +146,15 @@ async function exportUsage(u: UserView) {
       </template>
     </UiNotice>
 
-    <div
+    <SettingsSecret
       v-if="revealed"
       role="status"
-      class="mb-3 flex flex-col gap-2 border border-accent px-3 py-2.5 text-[12px]"
-    >
-      <span class="text-strong">{{ tt('New password for {0}', [revealed.email]) }}</span>
-      <span class="text-muted">{{ tt('Shown only now. Hand it over securely; it cannot be shown again.') }}</span>
-      <div class="flex items-center gap-2">
-        <code class="flex-1 truncate border border-default bg-raised px-2 py-1 font-mono text-[12.5px] text-strong select-all">{{ revealed.password }}</code>
-        <UiButton
-          size="sm"
-          @click="copyText(revealed.password)"
-        >
-          {{ tt('Copy') }}
-        </UiButton>
-        <UiButton
-          size="sm"
-          variant="ghost"
-          tone="muted"
-          @click="revealed = null"
-        >
-          {{ tt('Done') }}
-        </UiButton>
-      </div>
-    </div>
+      class="mb-3"
+      :value="revealed.password"
+      :title="tt('New password for {0}', [revealed.email])"
+      :description="tt('Shown only now. Hand it over securely; it cannot be shown again.')"
+      @done="revealed = null"
+    />
 
     <div class="mb-2 flex items-center gap-2">
       <UiInput

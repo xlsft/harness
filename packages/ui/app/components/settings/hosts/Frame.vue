@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
-import { useCopyText } from '~/composables/platform/useCopyText'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 
 // Settings > Hosts: always-on hosts (docs/design/hosts.md). Everyone sees and registers their own; roles that read hosts see
@@ -11,7 +10,6 @@ import type { GroupView } from '~/lib/enterprise/types'
 const hostsStore = useHostsStore()
 const enterpriseStore = useEnterpriseStore()
 const access = useAccess()
-const copyText = useCopyText()
 
 const all = ref<HostView[]>([])
 // Runners of cloud sessions have their own section (SettingsHostsRunners).
@@ -103,27 +101,15 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
       {{ error }}
     </UiNotice>
 
-    <div
+    <SettingsSecret
       v-if="token"
-      class="mb-3 flex flex-col gap-2 border border-accent p-3 text-[12.5px]"
-    >
-      <span class="text-strong">{{ tt('The machine\'s token. It is not shown again: put it in HARNESS_DEVICE_TOKEN, or a secret file for HARNESS_DEVICE_TOKEN_FILE.') }}</span>
-      <code class="break-all text-[11.5px] text-toned">{{ token }}</code>
-      <div class="flex gap-2">
-        <UiButton
-          size="sm"
-          @click="copyText(token, tt('Copied'))"
-        >
-          {{ tt('Copy') }}
-        </UiButton>
-        <UiButton
-          size="sm"
-          @click="token = ''"
-        >
-          {{ tt('Done') }}
-        </UiButton>
-      </div>
-    </div>
+      class="mb-3"
+      :value="token"
+      :title="tt('The machine\'s token. It is not shown again: put it in HARNESS_DEVICE_TOKEN, or a secret file for HARNESS_DEVICE_TOKEN_FILE.')"
+      stacked
+      :copied-label="tt('Copied')"
+      @done="token = ''"
+    />
 
     <section
       :aria-label="tt('Machines')"

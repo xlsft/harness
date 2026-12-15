@@ -40,3 +40,7 @@ Run `pnpm exec vitest run test/settings/deviceSnapshot.test.ts test/settings/rem
 ## Provider connection forms
 
 [Connect](../../../../../packages/ui/app/components/settings/provider/Connect.vue) translates presets and custom SearXNG fields into a provider draft. [Form](../../../../../packages/ui/app/components/settings/provider/Form.vue) owns the shared controls and blocks invalid or repeated submissions. Local model servers and classifiers require global scope. Local search may be personal. Cloud credential choices depend on scope. Keep protocol editing and write-only secrets in the [custom model editor](../../../../../packages/ui/app/components/settings/models/Custom.vue). Exercise these distinctions in `test/settingsProvider.test.ts`.
+
+## Display a one-time value
+
+[Secret](../../../../../packages/ui/app/components/settings/Secret.vue) renders a generated password, provisioning token or machine token. Its caller owns the value and clears it on Done. [useCopyText](../../../../../packages/ui/app/composables/platform/useCopyText.ts) copies the current prop and reports a generic failure. Machine tokens use the full row and confirm a successful copy. Users and provisioning retain their own instructions. Keep secrets out of notifications and persistent form state. Run `pnpm exec vitest run test/settings/clipboard.test.ts`.

@@ -46,7 +46,7 @@ function setup(transport: MockTransport) {
         UiSettingsSection: { template: '<section><slot /></section>' },
         UiButton: { template: '<button><slot /></button>' },
         UiIcon: true, UiAvatar: true, UiInput: true, UiToggle: true, UiSelect: true, UiNotice: true,
-        SettingsUsersLimits: true, SettingsUsersGroups: true, SettingsUsersConnections: true,
+        SettingsSecret: true, SettingsUsersLimits: true, SettingsUsersGroups: true, SettingsUsersConnections: true,
         SettingsAppearanceFrame: true, SettingsAccountUsage: true, SettingsSessionsSandbox: true, SettingsSessionsHooks: true,
         SettingsConnectionsCodeHosts: true, SettingsHostsFrame: true, SettingsConnectionsCatalog: true,
         SettingsHostsRemote: true, SettingsChatFrame: true, SettingsSessionsFrame: true, SettingsSessionsMemory: true,
