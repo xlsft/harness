@@ -1,308 +1,28 @@
 <script setup lang="ts">
 import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
-import { useBrowserStore } from '~/stores/browser.store'
-import { useConnectionStore } from '~/stores/connection.store'
-// Browser pane: the session's real browser (a Chromium on the client's machine, ~/lib/browser), shared with the
-// agent's Browser* tools. Frames of the active tab are drawn on a canvas; mouse, wheel, keys and paste go back to the
-// page. Tabs, address, back/forward/reload and the viewport (fits the pane, or a tablet or phone size) are the
-// browser's own. While the agent acts here a bar says what it does and its target is outlined; Take over makes its
-// action tools wait for you. Without a browser on the machine the pane offers to download one.
 import { usePanes } from '~/composables/usePanes'
-import { modifierMask } from '~/lib/browser'
-import type { BrowserConnection, BrowserConnectionState } from '~/lib/browser/connection'
-import type { BrowserAvailabilityVM, BrowserFrame, BrowserStateVM, ViewportPreset } from '~/lib/browser/types'
+import { useSessionBrowser } from '~/composables/useSessionBrowser'
+import type { ViewportPreset } from '~/lib/browser/types'
 import type { SessionState } from '~/lib/session/types'
 
 const props = defineProps<{ session: SessionState, controls?: PanelControls, menu: string }>()
-
 const store = useSessionStore()
-const browser = useBrowserStore()
-const connection = useConnectionStore()
 const toast = useToast()
 const { closePane } = usePanes()
+const {
+  remote, connected, availability, installing, state, link, error,
+  address, editing, tabs, tab, blank, takenOver, realChrome, recording, chromeAvailable,
+  view, navigation, switchChrome, toggleRecording, start, install, go, clearData, stopBrowser
+} = useSessionBrowser(() => props.session)
+const { canvas, stage, frame, drawn, preset, pickViewport, mouse, onMove, onWheel, onKey, onPaste } = view
+const viewportBar = ref<boolean>(false)
 
-const remote = computed(() => !!props.session.meta.remote)
-
-const availability = ref<BrowserAvailabilityVM | null>(null)
-const installing = ref<number | null>(null)
-const state = ref<BrowserStateVM | null>(null)
-const link = ref<BrowserConnectionState>('idle')
-const error = ref('')
-const address = ref('')
-const editing = ref(false)
-let conn: BrowserConnection | null = null
-
-const tabs = computed(() => state.value?.tabs ?? [])
-const tab = computed(() => tabs.value.find(t => t.id === state.value?.activeTabId) ?? tabs.value[0])
-const blank = computed(() => !tab.value?.url || tab.value.url === 'about:blank')
-const takenOver = computed(() => !!state.value?.takenOver)
-const realChrome = computed(() => !!state.value?.realChrome)
-const recording = computed(() => !!state.value?.recording)
-const chromeAvailable = ref(false)
-
-async function refreshChrome() {
-  try {
-    chromeAvailable.value = (await browser.realChrome(props.session.meta.id)).available
-  } catch { chromeAvailable.value = false }
-}
-
-// Moves the session's browser to the user's Chrome or back; the view reconnects to what runs now.
-async function switchChrome(on: boolean) {
-  error.value = ''
-  try {
-    await browser.useRealChrome(props.session.meta.id, on)
-    disconnect()
-    connect()
-    void refreshChrome()
-  } catch (e) {
-    error.value = message(e)
-  }
-}
-
-async function toggleRecording() {
-  error.value = ''
-  try {
-    await browser.record(props.session.meta.id, !recording.value)
-  } catch (e) {
-    error.value = message(e)
-  }
-}
-
-function message(e: unknown) {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
-
-// ── frames ──
-const canvas = ref<HTMLCanvasElement | null>(null)
-const stage = ref<HTMLElement | null>(null)
-const frame = ref<Pick<BrowserFrame, 'width' | 'height'> | null>(null)
-let drawing = false
-let latest: BrowserFrame | null = null
-
-async function draw() {
-  if (drawing) return
-  drawing = true
-  while (latest) {
-    const f = latest
-    latest = null
-    try {
-      const bitmap = await createImageBitmap(new Blob([f.data], { type: f.mime || 'image/jpeg' }))
-      const c = canvas.value
-      if (c) {
-        if (c.width !== bitmap.width || c.height !== bitmap.height) {
-          c.width = bitmap.width
-          c.height = bitmap.height
-        }
-        c.getContext('2d')?.drawImage(bitmap, 0, 0)
-      }
-      bitmap.close()
-      frame.value = { width: f.width, height: f.height }
-    } catch { /* a broken frame: the next one replaces it */ }
-  }
-  drawing = false
-}
-
-// The page drawn inside the stage, keeping its proportions.
-const stageSize = ref({ width: 0, height: 0 })
-const drawn = computed(() => {
-  const f = frame.value
-  const { width, height } = stageSize.value
-  if (!f || !width || !height) return { width: 0, height: 0 }
-  const scale = Math.min(1, width / f.width, height / f.height)
-  return { width: f.width * scale, height: f.height * scale }
-})
-
-// ── connection ──
-async function connect(retryOpen = true) {
-  disconnect()
-  error.value = ''
-  if (remote.value || !connection.version || !availability.value?.available) return
-  const c = browser.open(props.session.meta.id, viewportOption())
-  conn = c
-  c.onFrame((f) => {
-    latest = f
-    void draw()
-  })
-  c.onState((s) => {
-    state.value = s
-    if (!editing.value) address.value = tab.value?.url === 'about:blank' ? '' : tab.value?.url ?? ''
-  })
-  c.onError(m => (error.value = m))
-  c.onConnectionChange(s => (link.value = s))
-  try {
-    await c.connect()
-  } catch (e) {
-    if (conn !== c) return
-    if (!retryOpen || !/not open/i.test(message(e))) {
-      error.value = message(e)
-      return
-    }
-    try {
-      await store.resume(props.session.meta.id)
-      if (conn === c) await connect(false)
-    } catch (err) {
-      if (conn === c) error.value = message(err)
-    }
-  }
-}
-function disconnect() {
-  conn?.close()
-  conn = null
-  state.value = null
-  frame.value = null
-  latest = null
-}
-
-let request = 0
-async function start() {
-  const id = ++request
-  disconnect()
-  if (remote.value || !connection.version) return
-  try {
-    const available = await browser.availability()
-    if (id !== request) return
-    availability.value = available
-    void connect()
-    void refreshChrome()
-  } catch (e) {
-    error.value = message(e)
-  }
-}
-onMounted(start)
-onBeforeUnmount(() => {
-  request++
-  disconnect()
-})
-watch([() => props.session.meta.id, () => connection.version], start)
-
-async function install() {
-  installing.value = 0
-  const id = request
-  try {
-    const handle = browser.install((got, total) => (installing.value = total ? got / total : 0))
-    const available = await handle.done
-    if (id !== request) return
-    if (available) availability.value = available
-    await connect()
-  } catch (e) {
-    if (id === request) error.value = message(e)
-  } finally {
-    installing.value = null
-  }
-}
-
-// ── viewport ──
 const PRESETS: { key: ViewportPreset, label: string }[] = [
   { key: 'custom', label: tt('Fit') },
   { key: 'tablet', label: tt('Tablet') },
   { key: 'mobile', label: tt('Phone') }
 ]
-const preset = ref<ViewportPreset>('custom')
-const viewportBar = ref(false)
-function fitSize() {
-  return { width: Math.max(320, Math.round(stageSize.value.width)), height: Math.max(240, Math.round(stageSize.value.height)) }
-}
-// The display's device pixel ratio, capped at what the browser surface carries: the screencast asks Chrome for
-// frames at this scale, so the canvas is 1:1 on the screen instead of being upscaled by the compositor.
-function pixelRatio() {
-  return Math.min(3, Math.max(1, window.devicePixelRatio || 1))
-}
-function viewportOption() {
-  if (preset.value !== 'custom') return { viewport: { preset: preset.value } }
-  const s = fitSize()
-  return s.width > 320 ? { viewport: { preset: 'custom' as const, ...s, deviceScaleFactor: pixelRatio() } } : {}
-}
-function pickViewport(p: ViewportPreset) {
-  preset.value = p
-  if (p === 'custom') {
-    const s = fitSize()
-    conn?.setViewport('custom', s.width, s.height, pixelRatio())
-  } else conn?.setViewport(p)
-}
-let resizeTimer: ReturnType<typeof setTimeout> | undefined
-let observer: ResizeObserver | null = null
-let dprQuery: MediaQueryList | null = null
-// A window moved to another display has a new ratio: ask for its frames and watch the next display too.
-function onPixelRatio() {
-  watchPixelRatio()
-  if (preset.value !== 'custom') return
-  const s = fitSize()
-  conn?.setViewport('custom', s.width, s.height, pixelRatio())
-}
-function watchPixelRatio() {
-  dprQuery?.removeEventListener('change', onPixelRatio)
-  dprQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`)
-  dprQuery.addEventListener('change', onPixelRatio)
-}
-onMounted(() => {
-  watchPixelRatio()
-  observer = new ResizeObserver(([e]) => {
-    if (!e) return
-    stageSize.value = { width: e.contentRect.width, height: e.contentRect.height }
-    if (preset.value !== 'custom') return
-    if (resizeTimer) clearTimeout(resizeTimer)
-    resizeTimer = setTimeout(() => {
-      const s = fitSize()
-      conn?.setViewport('custom', s.width, s.height, pixelRatio())
-    }, 200)
-  })
-  if (stage.value) observer.observe(stage.value)
-})
-onBeforeUnmount(() => {
-  dprQuery?.removeEventListener('change', onPixelRatio)
-  observer?.disconnect()
-  if (resizeTimer) clearTimeout(resizeTimer)
-})
-
-// ── navigation ──
-function go() {
-  let u = address.value.trim()
-  if (!u) return
-  if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = /^(localhost|127\.|\[::1\])/.test(u) ? `http://${u}` : /\s/.test(u) || !u.includes('.') ? `https://duckduckgo.com/?q=${encodeURIComponent(u)}` : `https://${u}`
-  conn?.navigate(u)
-  editing.value = false
-  canvas.value?.focus()
-}
 const tabLetter = (t: { title: string, url: string }) => (t.title || t.url.replace(/^\w+:\/\/(www\.)?/, '') || '·').charAt(0).toUpperCase()
-
-// ── input ──
-function point(e: MouseEvent) {
-  const f = frame.value
-  const r = canvas.value?.getBoundingClientRect()
-  if (!f || !r?.width) return null
-  return { x: ((e.clientX - r.left) / r.width) * f.width, y: ((e.clientY - r.top) / r.height) * f.height }
-}
-const BUTTONS = ['left', 'middle', 'right'] as const
-function mouse(event: 'down' | 'up', e: MouseEvent) {
-  const p = point(e)
-  if (!p) return
-  if (event === 'down') canvas.value?.focus()
-  conn?.mouse({ event, ...p, button: BUTTONS[e.button] ?? 'left', clickCount: e.detail || 1, modifiers: modifierMask(e) })
-}
-let moving = false
-function onMove(e: MouseEvent) {
-  if (moving) return
-  moving = true
-  requestAnimationFrame(() => {
-    moving = false
-    const p = point(e)
-    if (p) conn?.mouse({ event: 'move', ...p, button: e.buttons & 1 ? 'left' : 'none', modifiers: modifierMask(e) })
-  })
-}
-function onWheel(e: WheelEvent) {
-  const p = point(e)
-  if (p) conn?.mouse({ event: 'wheel', ...p, deltaX: e.deltaX, deltaY: e.deltaY, modifiers: modifierMask(e) })
-}
-function onKey(event: 'down' | 'up', e: KeyboardEvent) {
-  // ⌘ shortcuts stay with the app, except paste (the paste event sends the text).
-  if (e.metaKey) return
-  e.preventDefault()
-  conn?.key({ event, key: e.key, code: e.code, text: event === 'down' && e.key.length === 1 ? e.key : undefined, keyCode: e.keyCode, modifiers: modifierMask(e) })
-}
-function onPaste(e: ClipboardEvent) {
-  const text = e.clipboardData?.getData('text')
-  if (text) conn?.paste(text)
-}
 
 // ── the agent ──
 const action = computed(() => props.session.browserAction)
@@ -316,24 +36,13 @@ const target = computed(() => {
 
 // ── menu ──
 const menuOpen = ref(props.menu === 'settings')
-async function clearData() {
+async function clear() {
   menuOpen.value = false
-  try {
-    await browser.clearData(props.session.meta.id)
-    toast.add({ title: tt('Browsing data cleared'), color: 'neutral' })
-  } catch (e) {
-    error.value = message(e)
-  }
+  if (await clearData()) toast.add({ title: tt('Browsing data cleared'), color: 'neutral' })
 }
-async function stopBrowser() {
+async function stop() {
   menuOpen.value = false
-  disconnect()
-  try {
-    await browser.close(props.session.meta.id)
-  } catch (e) {
-    error.value = message(e)
-  }
-  closePane('browser')
+  if (await stopBrowser()) closePane('browser')
 }
 async function copyUrl() {
   menuOpen.value = false
@@ -354,7 +63,7 @@ const workspaceTabs = computed(() => tabs.value.map(item => ({
     :controls="controls"
     :close-label="tt('Close browser')"
     :add-label="state ? tt('New browser tab') : undefined"
-    @add="conn?.newTab()"
+    @add="navigation.newTab()"
   >
     <template #tabs>
       <UiTabs
@@ -363,8 +72,8 @@ const workspaceTabs = computed(() => tabs.value.map(item => ({
         :label="tt('Browser tabs')"
         :tabs="workspaceTabs"
         variant="workspace"
-        @update:model-value="conn?.switchTab($event)"
-        @close="conn?.closeTab($event)"
+        @update:model-value="navigation.switchTab($event)"
+        @close="navigation.closeTab($event)"
       >
         <UiIcon
           v-if="entry.item.loading"
@@ -396,13 +105,13 @@ const workspaceTabs = computed(() => tabs.value.map(item => ({
         >
           {{ tt('Copy page address') }}
         </UiMenuItem>
-        <UiMenuItem @click="clearData">
+        <UiMenuItem @click="clear">
           {{ tt('Clear browsing data') }}
         </UiMenuItem>
         <div class="my-1 h-px bg-line-strong" />
         <UiMenuItem
           danger
-          @click="stopBrowser"
+          @click="stop"
         >
           {{ tt('Stop browser') }}
         </UiMenuItem>
@@ -415,21 +124,21 @@ const workspaceTabs = computed(() => tabs.value.map(item => ({
         icon="arrow-left"
         :label="tt('Back')"
         :disabled="!tab?.canGoBack"
-        @click="conn?.back()"
+        @click="navigation.back()"
       />
       <UiIconButton
         :size="30"
         icon="arrow-right"
         :label="tt('Forward')"
         :disabled="!tab?.canGoForward"
-        @click="conn?.forward()"
+        @click="navigation.forward()"
       />
       <UiIconButton
         :size="30"
         :icon="tab?.loading ? 'close' : 'reload'"
         :label="tab?.loading ? tt('Stop') : tt('Reload')"
         :disabled="!state"
-        @click="tab?.loading ? conn?.stop() : conn?.reload()"
+        @click="navigation.reload"
       />
       <label class="flex h-[30px] min-w-0 flex-1 items-center gap-2 border border-line bg-surface px-2.5 focus-within:border-accent">
         <UiIcon
@@ -471,7 +180,7 @@ const workspaceTabs = computed(() => tabs.value.map(item => ({
     </div>
 
     <BrowserPreviewBar
-      v-if="!remote && connection.version"
+      v-if="!remote && connected"
       :session-id="session.meta.id"
     />
 
@@ -523,7 +232,7 @@ const workspaceTabs = computed(() => tabs.value.map(item => ({
         class="min-w-0 truncate"
       >{{ tt('· step {0} · {1}', [action.step, action.label]) }}</span>
       <span class="flex-1" />
-      <UiButton @click="conn?.takeover(!takenOver)">
+      <UiButton @click="navigation.takeover">
         {{ takenOver ? tt('Hand back') : tt('Take over') }}
       </UiButton>
       <UiButton
