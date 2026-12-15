@@ -14,9 +14,12 @@
 // pane can clear its screen first. It stops for good on the shell's exit, on close(), when the terminal is gone,
 // or after too many failed attempts in a row.
 
+import { createAgentSocketOpener, resolveAgentSocketUrl, type AgentSocketHandlers } from '~~/modules/rpc/runtime/socket'
+
 export const TERMINAL_SOCKET_PATH = '/harness.agent.v1.Terminal/socket'
 export const TERMINAL_SUBPROTOCOL = 'harness-terminal.v1'
-export const TICKET_PROTOCOL_PREFIX = 'ticket.'
+/** Ticket prefix used by the terminal socket subprotocol. */
+export { TICKET_PROTOCOL_PREFIX } from '~~/modules/rpc/runtime/socket'
 
 export type TerminalConnectionState = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'exited' | 'closed'
 
@@ -30,12 +33,8 @@ export interface TerminalConnectionOptions {
   maxDelayMs?: number
 }
 
-// What a socket implementation reports. Binary data may come as an ArrayBuffer or a Uint8Array.
-export interface TerminalSocketHandlers {
-  onOpen: () => void
-  onMessage: (data: string | ArrayBuffer | Uint8Array) => void
-  onClose: (code: number, reason: string) => void
-}
+/** Callbacks supplied by the terminal connection for each socket. */
+export type TerminalSocketHandlers = AgentSocketHandlers
 
 export interface TerminalSocket {
   send: (data: string | Uint8Array<ArrayBuffer>) => void
@@ -302,29 +301,11 @@ export class TerminalConnection {
 
 /** The terminal socket URL for an agent URL (http → ws, https → wss; a path prefix is kept). */
 export function terminalSocketUrl(agentUrl: string) {
-  const url = new URL(agentUrl)
-  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
-  url.pathname = url.pathname.replace(/\/+$/, '') + TERMINAL_SOCKET_PATH
-  url.search = ''
-  url.hash = ''
-  return url.toString()
+  return resolveAgentSocketUrl(agentUrl, TERMINAL_SOCKET_PATH)
 }
 
 /** Opens terminal sockets with the browser's WebSocket (the ticket goes in a subprotocol entry, never the URL). */
-export function webSocketOpener(agentUrl: string, WS: typeof WebSocket = globalThis.WebSocket): OpenTerminalSocket {
-  const url = terminalSocketUrl(agentUrl)
-  return (_terminalId, ticket, h) => {
-    const ws = new WS(url, [TERMINAL_SUBPROTOCOL, TICKET_PROTOCOL_PREFIX + ticket])
-    ws.binaryType = 'arraybuffer'
-    ws.onopen = () => h.onOpen()
-    ws.onmessage = ev => h.onMessage(ev.data as string | ArrayBuffer)
-    ws.onclose = ev => h.onClose(ev.code, ev.reason)
-    return {
-      send: data => ws.send(data),
-      close: () => {
-        ws.onopen = ws.onmessage = ws.onclose = null
-        ws.close(1000)
-      }
-    }
-  }
+export function webSocketOpener(agentUrl: string, WS?: typeof WebSocket): OpenTerminalSocket {
+  const open = createAgentSocketOpener(terminalSocketUrl(agentUrl), TERMINAL_SUBPROTOCOL, WS)
+  return (_terminalId, ticket, handlers) => open(ticket, handlers)
 }

@@ -12,13 +12,15 @@
 // ticket and reconnects with backoff. It stops for good when the browser closes, on close(), or after too many
 // failed attempts in a row.
 
+import { createAgentSocketOpener, resolveAgentSocketUrl, type AgentSocketHandlers } from '~~/modules/rpc/runtime/socket'
 import { fromJson, type JsonValue } from '@bufbuild/protobuf'
 import { BrowserActionSchema, BrowserStateSchema } from '~/gen/harness/agent/v1/browser_pb'
 import { actionView, stateView, type BrowserActionVM, type BrowserFrame, type BrowserKeyInput, type BrowserMouseInput, type BrowserStateVM, type ViewportPreset } from './types'
 
 export const BROWSER_SOCKET_PATH = '/harness.agent.v1.Browser/socket'
 export const BROWSER_SUBPROTOCOL = 'harness-browser.v1'
-export const BROWSER_TICKET_PREFIX = 'ticket.'
+/** Ticket prefix used by the browser socket subprotocol. */
+export { TICKET_PROTOCOL_PREFIX as BROWSER_TICKET_PREFIX } from '~~/modules/rpc/runtime/socket'
 
 export type BrowserConnectionState = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'closed'
 
@@ -32,11 +34,8 @@ export interface BrowserConnectionOptions {
   maxDelayMs?: number
 }
 
-export interface BrowserSocketHandlers {
-  onOpen: () => void
-  onMessage: (data: string | ArrayBuffer | Uint8Array) => void
-  onClose: (code: number, reason: string) => void
-}
+/** Callbacks supplied by the browser connection for each socket. */
+export type BrowserSocketHandlers = AgentSocketHandlers
 
 export interface BrowserSocket {
   send: (data: string) => void
@@ -355,29 +354,10 @@ export class BrowserConnection {
 
 /** The browser socket URL for an agent URL (http → ws, https → wss; a path prefix is kept). */
 export function browserSocketUrl(agentUrl: string) {
-  const url = new URL(agentUrl)
-  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
-  url.pathname = url.pathname.replace(/\/+$/, '') + BROWSER_SOCKET_PATH
-  url.search = ''
-  url.hash = ''
-  return url.toString()
+  return resolveAgentSocketUrl(agentUrl, BROWSER_SOCKET_PATH)
 }
 
 /** Opens browser sockets with the page's WebSocket (the ticket goes in a subprotocol entry, never the URL). */
-export function webSocketOpener(agentUrl: string, WS: typeof WebSocket = globalThis.WebSocket): BrowserLink['socket'] {
-  const url = browserSocketUrl(agentUrl)
-  return (ticket, h) => {
-    const ws = new WS(url, [BROWSER_SUBPROTOCOL, BROWSER_TICKET_PREFIX + ticket])
-    ws.binaryType = 'arraybuffer'
-    ws.onopen = () => h.onOpen()
-    ws.onmessage = ev => h.onMessage(ev.data as string | ArrayBuffer)
-    ws.onclose = ev => h.onClose(ev.code, ev.reason)
-    return {
-      send: data => ws.send(data),
-      close: () => {
-        ws.onopen = ws.onmessage = ws.onclose = null
-        ws.close(1000)
-      }
-    }
-  }
+export function webSocketOpener(agentUrl: string, WS?: typeof WebSocket): BrowserLink['socket'] {
+  return createAgentSocketOpener(browserSocketUrl(agentUrl), BROWSER_SUBPROTOCOL, WS)
 }
