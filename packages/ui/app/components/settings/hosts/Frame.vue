@@ -1,40 +1,16 @@
 <script setup lang="ts">
-import { useHostSettings } from '~/composables/hosts/useHostSettings'
+import { useHostDirectory } from '~/composables/hosts/useHostDirectory'
 
 // Settings > Hosts: always-on hosts (docs/design/hosts.md). Everyone sees and registers their own; roles that read hosts see
 // all of them with load and workers, and admins register team hosts and set their limits. The server decides all of it.
-import { formatBytes, hostLoadText, isolationText, workStateText, type HostView, type HostWorkView } from '~/lib/hosts/types'
-import type { UiSelectOption } from '~~/modules/ui/types'
+import { formatBytes, hostLoadText, isolationText, workStateText, type HostWorkView } from '~/lib/hosts/types'
 
-const hostsStore = useHostsStore()
-const enterpriseStore = useEnterpriseStore()
-
-const all = ref<HostView[]>([])
-// Runners of cloud sessions have their own section (SettingsHostsRunners).
-const hosts = computed(() => all.value.filter(h => h.scope !== 'cloud'))
-const runners = computed(() => all.value.filter(h => h.scope === 'cloud'))
-const work = ref<HostWorkView[]>([])
-const groups = ref<UiSelectOption[]>([])
-const { error, run, confirming, token, canAll, canWrite, creating, create, update, setLimit, remove, setAway, cancel, loadAccess } = useHostSettings(() => load(true))
+const {
+  hosts, runners, work, groups, refresh, error, confirming, token, canAll, canWrite,
+  creating, create, update, setLimit, remove, setAway, cancel
+} = useHostDirectory()
 const adding = ref(false)
 const draft = reactive({ name: '', team: false, groupId: '', maxSessions: '4', maxSessionsPerUser: '0', allowedRepositories: '' })
-
-async function load(force = false) {
-  await run(async () => {
-    await loadAccess()
-    const [h, w] = await Promise.all([hostsStore.list(canAll.value, { force }), hostsStore.listWork()])
-    all.value = h
-    work.value = w
-    if (canWrite.value && !groups.value.length) groups.value = (await enterpriseStore.listGroups()).map(group => ({ value: group.id, label: group.name }))
-  })
-}
-
-let timer: ReturnType<typeof setInterval> | undefined
-onMounted(() => {
-  load()
-  timer = setInterval(load, 15_000)
-})
-onBeforeUnmount(() => clearInterval(timer))
 
 const lines = (s: string) => s.split('\n').map(x => x.trim()).filter(Boolean)
 
@@ -261,7 +237,7 @@ const liveStates: HostWorkView['state'][] = ['queued', 'preparing', 'running']
       v-if="runners.length || canWrite"
       :runners="runners"
       :groups="groups"
-      @changed="load(true)"
+      @changed="refresh"
     />
 
     <section
