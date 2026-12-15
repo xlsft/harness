@@ -4,118 +4,70 @@
 import type { RunnerConfigForm } from '~/lib/hosts/types'
 
 const form = defineModel<RunnerConfigForm>({ required: true })
-const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] text-strong outline-none focus:border-accent'
+const limits = computed(() => [
+  { key: 'cpus', label: tt('CPUs'), min: 0.1, step: 0.5, placeholder: '2' },
+  { key: 'memoryGiB', label: tt('Memory, GiB'), min: 0.125, placeholder: '4' },
+  { key: 'diskGiB', label: tt('Disk, GiB'), min: 1, placeholder: '20' },
+  { key: 'pids', label: tt('Processes'), min: 64, placeholder: '1024' },
+  { key: 'idleMinutes', label: tt('Removed when idle for, minutes'), min: 1, placeholder: '60' },
+  { key: 'lifetimeHours', label: tt('Longest life of a container, hours'), min: 0.2, placeholder: '24' },
+  { key: 'cacheGiB', label: tt('Caches, GiB each'), min: 0.125, placeholder: '10' }
+] as const)
 </script>
 
 <template>
   <div class="flex flex-col gap-2">
     <div class="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
-      <label class="col-span-2 flex flex-col gap-1 text-muted">
+      <label class="col-span-full flex flex-col gap-1 text-muted">
         {{ tt('Image') }}
-        <input
+        <UiInput
           v-model="form.image"
-          :class="FIELD"
+          size="regular"
           placeholder="harness-agent"
-        >
+        />
       </label>
       <label class="flex flex-col gap-1 text-muted">
         {{ tt('Runtime') }}
-        <select
+        <UiSelect
           v-model="form.runtime"
-          :class="FIELD"
-        >
-          <option value="">{{ tt('The engine\'s default (runc)') }}</option>
-          <option value="runsc">{{ tt('gVisor (runsc), recommended') }}</option>
-        </select>
+          :options="[
+            { value: '', label: tt('The engine\'s default (runc)') },
+            { value: 'runsc', label: tt('gVisor (runsc), recommended') }
+          ]"
+        />
       </label>
-      <label class="flex flex-col gap-1 text-muted">
-        {{ tt('CPUs') }}
-        <input
-          v-model="form.cpus"
+      <label
+        v-for="field in limits"
+        :key="field.key"
+        class="flex min-w-0 flex-col gap-1 text-muted"
+      >
+        {{ field.label }}
+        <UiInput
+          v-model="form[field.key]"
           type="number"
-          min="0.1"
-          step="0.5"
-          :class="FIELD"
-          placeholder="2"
-        >
-      </label>
-      <label class="flex flex-col gap-1 text-muted">
-        {{ tt('Memory, GiB') }}
-        <input
-          v-model="form.memoryGiB"
-          type="number"
-          min="0.125"
-          :class="FIELD"
-          placeholder="4"
-        >
-      </label>
-      <label class="flex flex-col gap-1 text-muted">
-        {{ tt('Disk, GiB') }}
-        <input
-          v-model="form.diskGiB"
-          type="number"
-          min="1"
-          :class="FIELD"
-          placeholder="20"
-        >
-      </label>
-      <label class="flex flex-col gap-1 text-muted">
-        {{ tt('Processes') }}
-        <input
-          v-model="form.pids"
-          type="number"
-          min="64"
-          :class="FIELD"
-          placeholder="1024"
-        >
-      </label>
-      <label class="flex flex-col gap-1 text-muted">
-        {{ tt('Removed when idle for, minutes') }}
-        <input
-          v-model="form.idleMinutes"
-          type="number"
-          min="1"
-          :class="FIELD"
-          placeholder="60"
-        >
-      </label>
-      <label class="flex flex-col gap-1 text-muted">
-        {{ tt('Longest life of a container, hours') }}
-        <input
-          v-model="form.lifetimeHours"
-          type="number"
-          min="0.2"
-          :class="FIELD"
-          placeholder="24"
-        >
-      </label>
-      <label class="flex flex-col gap-1 text-muted">
-        {{ tt('Caches, GiB each') }}
-        <input
-          v-model="form.cacheGiB"
-          type="number"
-          min="0.125"
-          :class="FIELD"
-          placeholder="10"
-        >
+          size="regular"
+          :min="field.min"
+          :step="'step' in field ? field.step : undefined"
+          :placeholder="field.placeholder"
+        />
       </label>
       <label class="flex flex-col gap-1 text-muted">
         {{ tt('Caches shared') }}
-        <select
+        <UiSelect
           v-model="form.cacheScope"
-          :class="FIELD"
-        >
-          <option value="user">{{ tt('By one user\'s sessions') }}</option>
-          <option value="runner">{{ tt('By everyone on this machine') }}</option>
-        </select>
+          :options="[
+            { value: 'user', label: tt('By one user\'s sessions') },
+            { value: 'runner', label: tt('By everyone on this machine') }
+          ]"
+        />
       </label>
     </div>
     <label class="flex flex-col gap-1 text-muted">
       {{ tt('Other images a session may ask for, one per line') }}
-      <textarea
+      <UiTextarea
         v-model="form.allowedImages"
         rows="2"
-        class="border border-line bg-transparent p-2 text-[12.5px] text-strong outline-none focus:border-accent"
+        variant="plain"
       />
     </label>
     <span class="flex items-center gap-1.5 text-muted">

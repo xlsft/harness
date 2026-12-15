@@ -5,7 +5,7 @@ import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 // Settings > Hosts: always-on hosts (docs/design/hosts.md). Everyone sees and registers their own; roles that read hosts see
 // all of them with load and workers, and admins register team hosts and set their limits. The server decides all of it.
 import { formatBytes, hostLoadText, isolationText, workStateText, type HostView, type HostWorkView } from '~/lib/hosts/types'
-import type { GroupView } from '~/lib/enterprise/types'
+import type { UiSelectOption } from '~~/modules/ui/types'
 
 const hostsStore = useHostsStore()
 const enterpriseStore = useEnterpriseStore()
@@ -16,7 +16,7 @@ const all = ref<HostView[]>([])
 const hosts = computed(() => all.value.filter(h => h.scope !== 'cloud'))
 const runners = computed(() => all.value.filter(h => h.scope === 'cloud'))
 const work = ref<HostWorkView[]>([])
-const groups = ref<GroupView[]>([])
+const groups = ref<UiSelectOption[]>([])
 const { error, run } = useSettingsAction()
 const adding = ref(false)
 const token = ref('')
@@ -32,7 +32,7 @@ async function load() {
     const [h, w] = await Promise.all([hostsStore.list(canAll.value), hostsStore.listWork()])
     all.value = h
     work.value = w
-    if (canWrite.value && !groups.value.length) groups.value = await enterpriseStore.listGroups()
+    if (canWrite.value && !groups.value.length) groups.value = (await enterpriseStore.listGroups()).map(group => ({ value: group.id, label: group.name }))
   })
 }
 
@@ -81,7 +81,6 @@ async function cancel(w: HostWorkView) {
 }
 
 const liveStates: HostWorkView['state'][] = ['queued', 'preparing', 'running']
-const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] text-strong outline-none focus:border-accent'
 </script>
 
 <template>
@@ -175,28 +174,30 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
             <div class="flex flex-wrap items-center gap-3">
               <label class="flex items-center gap-1.5 text-muted">
                 {{ tt('Sessions at once') }}
-                <input
-                  :value="h.maxSessions"
+                <UiInput
+                  :model-value="String(h.maxSessions)"
                   :disabled="h.scope === 'team' && !canWrite"
                   type="number"
                   min="1"
-                  :class="[FIELD, 'w-16']"
+                  size="regular"
+                  class="w-16"
                   @change="setLimit(h, 'maxSessions', ($event.target as HTMLInputElement).value)"
-                >
+                />
               </label>
               <label
                 v-if="h.scope === 'team'"
                 class="flex items-center gap-1.5 text-muted"
               >
                 {{ tt('Per user') }}
-                <input
-                  :value="h.maxSessionsPerUser"
+                <UiInput
+                  :model-value="String(h.maxSessionsPerUser)"
                   :disabled="!canWrite"
                   type="number"
                   min="0"
-                  :class="[FIELD, 'w-16']"
+                  size="regular"
+                  class="w-16"
                   @change="setLimit(h, 'maxSessionsPerUser', ($event.target as HTMLInputElement).value)"
-                >
+                />
               </label>
               <span class="flex items-center gap-1.5 text-muted">
                 <UiToggle
@@ -220,10 +221,10 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
               class="flex flex-col gap-1 text-muted"
             >
               {{ tt('Repositories it may use the connection\'s own identity on, one per line, like github.com/acme/*. Elsewhere each user needs their own account connected.') }}
-              <textarea
-                :value="h.allowedRepositories.join('\n')"
+              <UiTextarea
+                :model-value="h.allowedRepositories.join('\n')"
                 rows="2"
-                class="border border-line bg-transparent p-2 text-[12.5px] text-strong outline-none focus:border-accent"
+                variant="plain"
                 @change="setRepositories(h, ($event.target as HTMLTextAreaElement).value)"
               />
             </label>
@@ -257,11 +258,11 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
           >
             <label class="flex flex-col gap-1 text-muted">
               {{ tt('Name') }}
-              <input
+              <UiInput
                 v-model="draft.name"
-                :class="FIELD"
+                size="regular"
                 placeholder="build-box"
-              >
+              />
             </label>
             <template v-if="canWrite">
               <span class="flex items-center gap-1.5 text-muted">
@@ -277,38 +278,32 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
                 </p>
                 <label class="flex flex-col gap-1 text-muted">
                   {{ tt('Group') }}
-                  <select
+                  <UiSelect
                     v-model="draft.groupId"
-                    :class="FIELD"
-                  >
-                    <option
-                      v-for="g in groups"
-                      :key="g.id"
-                      :value="g.id"
-                    >
-                      {{ g.name }}
-                    </option>
-                  </select>
+                    :options="groups"
+                  />
                 </label>
                 <label class="flex items-center gap-1.5 text-muted">
                   {{ tt('Sessions at once per user (0: no limit)') }}
-                  <input
+                  <UiInput
                     v-model="draft.maxSessionsPerUser"
                     type="number"
                     min="0"
-                    :class="[FIELD, 'w-16']"
-                  >
+                    size="regular"
+                    class="w-16"
+                  />
                 </label>
               </template>
             </template>
             <label class="flex items-center gap-1.5 text-muted">
               {{ tt('Sessions at once') }}
-              <input
+              <UiInput
                 v-model="draft.maxSessions"
                 type="number"
                 min="1"
-                :class="[FIELD, 'w-16']"
-              >
+                size="regular"
+                class="w-16"
+              />
             </label>
             <div class="flex gap-2">
               <UiButton

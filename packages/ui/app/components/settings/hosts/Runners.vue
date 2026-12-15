@@ -5,14 +5,15 @@ import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 // add them and set their image, runtime, limits and timeouts; everyone sees the runners there for them and their own cloud
 // sessions. Every rule is the server's; this screen only edits and shows.
 import { cloudStateText, formatBytes, runnerConfigFromForm, runnerForm, type CloudSessionView, type HostView, type RunnerConfigForm } from '~/lib/hosts/types'
-import type { GroupView } from '~/lib/enterprise/types'
+import type { UiSelectOption } from '~~/modules/ui/types'
 
 const hostsStore = useHostsStore()
-const props = defineProps<{ runners: HostView[], groups: GroupView[] }>()
+const props = defineProps<{ runners: HostView[], groups: UiSelectOption[] }>()
 const emit = defineEmits<{ changed: [] }>()
 const access = useAccess()
 const toast = useToast()
 
+const audiences = computed<UiSelectOption[]>(() => [{ value: '', label: tt('Everyone') }, ...props.groups])
 const canWrite = computed(() => access.can('hosts.write'))
 const canAll = computed(() => access.can('hosts.read'))
 const { error, run } = useSettingsAction()
@@ -74,7 +75,6 @@ async function stop(c: CloudSessionView, end: boolean) {
 }
 
 const live = (c: CloudSessionView) => c.state === 'starting' || c.state === 'running' || c.state === 'idle'
-const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] text-strong outline-none focus:border-accent'
 </script>
 
 <template>
@@ -140,30 +140,22 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
         <div class="flex flex-wrap items-center gap-3">
           <label class="flex items-center gap-1.5 text-muted">
             {{ tt('Containers at once') }}
-            <input
-              :value="r.maxSessions"
+            <UiInput
+              :model-value="String(r.maxSessions)"
               type="number"
               min="1"
-              :class="[FIELD, 'w-16']"
+              size="regular"
+              class="w-16"
               @change="update(r, { maxSessions: Number(($event.target as HTMLInputElement).value) || 0 })"
-            >
+            />
           </label>
           <label class="flex items-center gap-1.5 text-muted">
             {{ tt('For') }}
-            <select
-              :value="r.groupId"
-              :class="FIELD"
-              @change="update(r, { groupId: ($event.target as HTMLSelectElement).value })"
-            >
-              <option value="">{{ tt('Everyone') }}</option>
-              <option
-                v-for="g in groups"
-                :key="g.id"
-                :value="g.id"
-              >
-                {{ g.name }}
-              </option>
-            </select>
+            <UiSelect
+              :model-value="r.groupId"
+              :options="audiences"
+              @update:model-value="update(r, { groupId: $event })"
+            />
           </label>
           <span class="flex items-center gap-1.5 text-muted">
             <UiToggle
@@ -237,36 +229,28 @@ const FIELD = 'h-8 min-w-0 border border-line bg-transparent px-2 text-[12.5px] 
     >
       <label class="flex flex-col gap-1 text-muted">
         {{ tt('Name') }}
-        <input
+        <UiInput
           v-model="draft.name"
-          :class="FIELD"
+          size="regular"
           placeholder="runner-1"
-        >
+        />
       </label>
       <label class="flex flex-col gap-1 text-muted">
         {{ tt('For') }}
-        <select
+        <UiSelect
           v-model="draft.groupId"
-          :class="FIELD"
-        >
-          <option value="">{{ tt('Everyone') }}</option>
-          <option
-            v-for="g in groups"
-            :key="g.id"
-            :value="g.id"
-          >
-            {{ g.name }}
-          </option>
-        </select>
+          :options="audiences"
+        />
       </label>
       <label class="flex items-center gap-1.5 text-muted">
         {{ tt('Containers at once') }}
-        <input
+        <UiInput
           v-model="draft.maxSessions"
           type="number"
           min="1"
-          :class="[FIELD, 'w-16']"
-        >
+          size="regular"
+          class="w-16"
+        />
       </label>
       <SettingsHostsConfig v-model="newConfig" />
       <div class="flex gap-2">

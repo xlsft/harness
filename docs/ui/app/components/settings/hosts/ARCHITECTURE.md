@@ -1,0 +1,13 @@
+# Machines and runner configuration
+
+[UI architecture](../../../../ARCHITECTURE.md) · [Source directory](../../../../../../packages/ui/app/components/settings/hosts)
+
+![Host groups, runner options, numeric drafts, wire conversion and token display.](architecture.svg)
+
+[Frame](../../../../../../packages/ui/app/components/settings/hosts/Frame.vue) reads hosts, work and permitted directory groups. It separates always-on hosts from cloud runners and converts groups into selection options once. A team host needs a group. [Runners](../../../../../../packages/ui/app/components/settings/hosts/Runners.vue) adds Everyone to the same options for both new and existing runners. A saved machine updates its capacity on change. A new machine keeps the draft local until Add machine.
+
+[Config](../../../../../../packages/ui/app/components/settings/hosts/Config.vue) describes each numeric limit once. A field key selects the draft property, its label gives the unit and the control receives its minimum, optional step and placeholder. [UiInput](../../../../../../packages/ui/modules/ui/components/form/input/Input.vue) preserves the empty string. [runnerConfigFromForm](../../../../../../packages/ui/app/lib/hosts/types.ts) converts submitted CPU, memory and timeout units. Placeholders stay out of the submitted values. The server owns the actual defaults and validation.
+
+[Secret](../../../../../../packages/ui/app/components/settings/Secret.vue) displays the token returned after creation. Each creator keeps its own instructions and clears its own value on Done. Keep the token out of the persisted configuration.
+
+Run `pnpm exec vitest run test/settings/runnerConfig.test.ts test/cloudSessions.test.ts test/hosts.test.ts test/settings/clipboard.test.ts`. Check group visibility, the audience for a new runner, empty limits and the shared-cache warning.
