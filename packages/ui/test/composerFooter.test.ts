@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // XH-57: the footer ring takes the colour of the most used limit, so a yellow or red limit is visible without
 // opening the popup.
+import { createPinia, setActivePinia } from 'pinia'
 import { create } from '@bufbuild/protobuf'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -13,6 +14,7 @@ import { tt } from '~~/modules/locales/runtime'
 let wrapper: VueWrapper | undefined
 
 beforeEach(() => {
+  setActivePinia(createPinia())
   for (const [name, fn] of Object.entries({ ref, computed, watch, onMounted })) vi.stubGlobal(name, fn)
   vi.stubGlobal('tt', tt)
   vi.stubGlobal('modelEfforts', () => [])

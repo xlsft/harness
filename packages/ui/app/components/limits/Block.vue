@@ -1,32 +1,19 @@
 <script setup lang="ts">
+import { useProviderLimits } from '~/composables/useProviderLimits'
 // What the session's provider has left: its balance (credit read from the provider, or an estimate), this month's spend
 // against a budget, and its plan's usage windows (5h, weekly) — or, for a session an ACP agent runs, the
 // subscription limits the agent reports. The server leaves out what the user may not see; an ACP agent's limits
 // never leave this computer. Renders nothing when there is nothing to show.
-import type { LimitWindowView, ProviderLimitsView } from '~/lib/limits/types'
+import type { LimitWindowView } from '~/lib/limits/types'
 import { formatPercent, formatResetIn, usageTone, type UsageTone } from '~/lib/limits/format'
 import type { SessionState } from '~/lib/session/types'
 
 const props = defineProps<{ session: SessionState }>()
-const store = useSessionStore()
 // The reset countdowns tick with the shared clock.
 const now = useNow()
 
-const view = ref<ProviderLimitsView | null>(null)
 const acp = computed(() => props.session.meta.acp?.limits)
-
-let request = 0
-async function load() {
-  view.value = null
-  if (acp.value || props.session.meta.remote || !store.transport || !props.session.meta.model) return
-  const mine = ++request
-  try {
-    const res = await store.transport.limits().getProviderLimits({ modelId: props.session.meta.model })
-    if (mine === request) view.value = res.model ?? null
-  } catch { /* no server, or nothing visible: no block */ }
-}
-onMounted(load)
-watch(() => [props.session.meta.id, props.session.meta.model], load)
+const view = useProviderLimits(() => props.session, () => !!acp.value)
 
 const windows = computed<LimitWindowView[]>(() => acp.value
   ? acp.value.windows.map(w => ({ label: w.label, usedPercent: w.usedPercent, resetsAt: w.resetsAt }))

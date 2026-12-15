@@ -1,8 +1,5 @@
-<script lang="ts">
-</script>
-
 <script setup lang="ts">
-import type { ProviderLimitsView } from '~/lib/limits/types'
+import { useProviderLimits } from '~/composables/useProviderLimits'
 import { formatPercent, usageTone, type UsageTone } from '~/lib/limits/format'
 // Composer footer (Composer.dc.html): hint · model · effort · mode · usage ring, with the model and mode pickers.
 import { sessionEffort, type ModelScope } from '~/lib/acp/modelChoices'
@@ -43,16 +40,7 @@ const contextUsed = computed(() => Number(acp.value?.contextUsedTokens ?? 0) || 
 const pct = computed(() => contextWindow.value ? Math.min(100, Math.round((contextUsed.value / contextWindow.value) * 100)) : 0)
 // The ring shows what runs out first: the fullest limit window of the plan, else how much of the balance is spent
 // (an estimate too: `total` is the amount entered), else the session's context.
-const providerLimits = ref<ProviderLimitsView | null>(null)
-async function loadLimits() {
-  providerLimits.value = null
-  if (onAgent.value || props.session.meta.remote || !store.transport || !props.session.meta.model) return
-  try {
-    providerLimits.value = (await store.transport.limits().getProviderLimits({ modelId: props.session.meta.model })).model ?? null
-  } catch { /* no server, or nothing visible: the context */ }
-}
-onMounted(loadLimits)
-watch(() => [props.session.meta.id, props.session.meta.model, props.session.meta.status], loadLimits)
+const providerLimits = useProviderLimits(() => props.session, () => onAgent.value)
 const usage = computed<{ label: string, pct: number, tone?: UsageTone }>(() => {
   const windows = acp.value?.limits?.windows ?? providerLimits.value?.windows ?? []
   if (windows.length) {
