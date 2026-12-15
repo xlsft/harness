@@ -2,7 +2,9 @@
 
 import { tt } from '~~/modules/locales/runtime'
 import type { ComputerAccessTier } from '~/gen/harness/agent/v1/computer_use_pb'
-import { create } from '@bufbuild/protobuf'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
+import { USAGE_LIMIT_CODES } from '~/lib/session/usageLimit'
+import type { UsageLimitStateName } from '~/lib/session/types'
 import { messageContent, type OutgoingAttachment } from '~/lib/session/attachments'
 import type { SubagentState, SubagentStepStatus } from '~/gen/harness/agent/v1/subagents_pb'
 import type { HookRun_Status } from '~/gen/harness/agent/v1/hooks_pb'
@@ -18,7 +20,7 @@ import {
   TaskFinished_Reason,
   Todo_Status,
   TurnFinished_Result,
-  UsageLimit_State
+  UsageLimitSchema
 } from '~/gen/harness/agent/v1/agent_pb'
 import type {
   BackgroundReason,
@@ -50,18 +52,8 @@ export interface UsageInit {
   cacheRead?: number
 }
 
-export interface UsageLimitInit {
-  state: 'near' | 'wrap_up' | 'reached' | 'cleared'
-  providerId?: string
-  providerName?: string
-  windowLabel?: string
-  usedPercent?: number
-  resetsAt?: string
-  balanceText?: string
-  wrappedUp?: boolean
-  interrupted?: boolean
-  autoContinue?: boolean
-}
+/** Mock reports use readable state names and the generated usage fields. */
+export type UsageLimitInit = Omit<MessageInitShape<typeof UsageLimitSchema>, 'state'> & { state: UsageLimitStateName }
 
 export interface UserShellInit {
   command: string
@@ -369,9 +361,8 @@ export class EventBuilder {
   }
 
   usageLimit(u: UsageLimitInit) {
-    const state = { near: UsageLimit_State.NEAR, wrap_up: UsageLimit_State.WRAP_UP, reached: UsageLimit_State.REACHED, cleared: UsageLimit_State.CLEARED }[u.state]
-    return this.emit({ case: 'usageLimit', value: { state, providerId: u.providerId ?? '', providerName: u.providerName ?? '', windowLabel: u.windowLabel ?? '',
-      usedPercent: u.usedPercent ?? 0, resetsAt: u.resetsAt ?? '', balanceText: u.balanceText ?? '', wrappedUp: !!u.wrappedUp, interrupted: !!u.interrupted, autoContinue: !!u.autoContinue } as never })
+    const value = create(UsageLimitSchema, { ...u, state: USAGE_LIMIT_CODES[u.state] })
+    return this.emit({ case: 'usageLimit', value })
   }
 
   permissionModeChanged(mode: PermissionMode) {

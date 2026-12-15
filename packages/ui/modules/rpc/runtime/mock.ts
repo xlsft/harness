@@ -83,7 +83,7 @@ import type { AddLocalProviderInput, LocalModel, LocalModelsApi, LocalProvider, 
 import { contextUsageFromProto } from '~/lib/session/context'
 import { permissionModeName, permissionModePb } from '~/lib/session/permissionMode'
 import { backgroundReasonPb } from '~/lib/session/backgroundReason'
-import { usageLimitVM } from '~/lib/session/reducer'
+import { usageLimitStateName } from '~/lib/session/usageLimit'
 
 // Folders and a small directory tree for the new-session pickers.
 // How far away the reset of a "limit reached" message is.
@@ -1370,7 +1370,7 @@ export class MockTransport implements SessionTransport {
     s.info = { ...s.info, autoContinue: enabled, ...(u && { usageLimit: { ...u, autoContinue: enabled } }) }
     this.emit(s, (b) => {
       const v = s.info.usageLimit
-      if (v) b.usageLimit({ state: usageLimitVM(v)?.state ?? 'near', providerId: v.providerId, providerName: v.providerName, windowLabel: v.windowLabel, usedPercent: v.usedPercent, resetsAt: v.resetsAt, balanceText: v.balanceText, wrappedUp: v.wrappedUp, interrupted: v.interrupted, autoContinue: enabled })
+      if (v) b.usageLimit({ ...v, state: usageLimitStateName(v.state) ?? 'near' })
       b.sessionUpdated(s.info)
     })
   }

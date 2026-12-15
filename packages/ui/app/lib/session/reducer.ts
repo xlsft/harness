@@ -15,6 +15,7 @@ import { SessionProposal_State } from '~/gen/harness/agent/v1/session_links_pb'
 import { EditorReview_State } from '~/gen/harness/agent/v1/ide_pb'
 import { HookRun_Status } from '~/gen/harness/agent/v1/hooks_pb'
 import { WorktreeSetup_State, WorktreeSetupStep_Status, type WorktreeSetup } from '~/gen/harness/agent/v1/worktree_setup_pb'
+import { usageLimitVM } from './usageLimit'
 import { backgroundReasonName } from './backgroundReason'
 import { permissionModeName } from './permissionMode'
 import { sessionNoteOf } from './links'
@@ -25,7 +26,7 @@ import { demoRecordingVM, demoReviewItem } from './demo'
 import type { ContentBlock, Usage as PbUsage } from '~/gen/harness/llm/v1/content_pb'
 import { SubagentState, SubagentStepStatus, type SubagentInfo } from '~/gen/harness/agent/v1/subagents_pb'
 import { WorkflowState, type WorkflowInfo } from '~/gen/harness/agent/v1/workflows_pb'
-import type { AssistantDelta, AttemptCheck, SessionEvent, SessionInfo, SessionMoved, ShowRequested, UsageLimit, UserMessage } from '~/gen/harness/agent/v1/agent_pb'
+import type { AssistantDelta, AttemptCheck, SessionEvent, SessionInfo, SessionMoved, ShowRequested, UserMessage } from '~/gen/harness/agent/v1/agent_pb'
 import {
   CloudEnvironmentState,
   Compacted_Trigger,
@@ -38,8 +39,7 @@ import {
   ShowRequested_Kind,
   TaskFinished_Reason,
   Todo_Status,
-  TurnFinished_Result,
-  UsageLimit_State
+  TurnFinished_Result
 } from '~/gen/harness/agent/v1/agent_pb'
 import type {
   AttemptCheckVM,
@@ -61,8 +61,6 @@ import type {
   TranscriptItem,
   TurnItem,
   Usage,
-  UsageLimitStateName,
-  UsageLimitVM,
   UserShellItem,
   SessionProposalVM,
   WorktreeSetupItem,
@@ -267,29 +265,7 @@ function attemptCheckVM(c: AttemptCheck): AttemptCheckVM {
   return { command: c.command, exitCode: c.exitCode, output: c.output, refused: c.refused, timedOut: c.timedOut, head: c.head, checkedAt: c.checkedAt }
 }
 
-const USAGE_LIMIT_STATE: Partial<Record<UsageLimit_State, UsageLimitStateName>> = {
-  [UsageLimit_State.NEAR]: 'near',
-  [UsageLimit_State.WRAP_UP]: 'wrap_up',
-  [UsageLimit_State.REACHED]: 'reached',
-  [UsageLimit_State.CLEARED]: 'cleared'
-}
-
-// undefined for an unknown state (a newer client).
-export function usageLimitVM(u: UsageLimit | undefined): UsageLimitVM | undefined {
-  const state = u ? USAGE_LIMIT_STATE[u.state] : undefined
-  if (!u || !state) return undefined
-  return {
-    state,
-    providerName: u.providerName || u.providerId,
-    windowLabel: u.windowLabel,
-    usedPercent: u.usedPercent,
-    resetsAt: u.resetsAt,
-    balanceText: u.balanceText,
-    wrappedUp: u.wrappedUp,
-    interrupted: u.interrupted,
-    autoContinue: u.autoContinue
-  }
-}
+export { usageLimitVM } from './usageLimit'
 
 function usageOf(u: PbUsage | undefined): Usage {
   if (!u) return emptyUsage()
