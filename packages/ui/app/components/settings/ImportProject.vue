@@ -7,7 +7,8 @@ import { comingOver, kindLabel, type ProjectImportItem, type ProjectImportReport
 
 defineEmits<{ back: [] }>()
 
-const store = useSessionStore()
+const importsStore = useImportsStore()
+const deviceStore = useDeviceStore()
 const folders = ref<RecentFolder[]>([])
 const path = ref('')
 const scan = ref<ProjectImportScan | null>(null)
@@ -24,7 +25,7 @@ const STATUS_WORD: Record<ProjectImportItem['status'], string> = { new: 'new', e
 
 onMounted(async () => {
   try {
-    folders.value = await store.transport!.listRecentFolders()
+    folders.value = await deviceStore.listRecentFolders()
   } catch {
     // Older client: the path can still be typed.
   }
@@ -38,7 +39,7 @@ async function look() {
   if (!p) return
   busy.value = true
   try {
-    scan.value = await store.transport!.projectImport().scan(p)
+    scan.value = await importsStore.scanProject(p)
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
   } finally {
@@ -63,8 +64,8 @@ async function run() {
   busy.value = true
   error.value = ''
   try {
-    report.value = await store.transport!.projectImport().run(path.value.trim(), force.value)
-    scan.value = await store.transport!.projectImport().scan(path.value.trim())
+    report.value = await importsStore.runProject(path.value.trim(), force.value)
+    scan.value = await importsStore.scanProject(path.value.trim())
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
   } finally {

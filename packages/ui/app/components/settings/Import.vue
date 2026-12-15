@@ -3,7 +3,7 @@
 // that source's screen: the Claude Code imports have their own, every other source the generic one.
 import type { ImportSourceInfo } from '~/lib/import/sources'
 
-const store = useSessionStore()
+const importsStore = useImportsStore()
 const sources = ref<ImportSourceInfo[]>([])
 const loading = ref(true)
 const error = ref('')
@@ -11,8 +11,8 @@ const open = ref<ImportSourceInfo | null>(null)
 
 onMounted(async () => {
   try {
-    if (!store.transport) throw new Error('not connected to the client')
-    sources.value = (await store.transport.importSources().list()).sources
+    if (!importsStore.connected) throw new Error('not connected to the client')
+    sources.value = (await importsStore.list()).sources
   } catch (e) {
     error.value = e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
   }

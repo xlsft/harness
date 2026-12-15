@@ -25,6 +25,7 @@ import { IDLE_RUN, importCounts, importErrors, reduceImportRun, type ImportHandl
 
 defineEmits<{ back: [] }>()
 
+const importsStore = useImportsStore()
 const store = useSessionStore()
 const scan = ref<ClaudeImportScan | null>(null)
 const scanning = ref(true)
@@ -42,8 +43,8 @@ async function load() {
   scanning.value = true
   error.value = ''
   try {
-    if (!store.transport) throw new Error('not connected to the client')
-    scan.value = await store.transport.claudeImport().scan()
+    if (!importsStore.connected) throw new Error('not connected to the client')
+    scan.value = await importsStore.scanClaude()
   } catch (e) {
     error.value = message(e)
   }
@@ -81,9 +82,9 @@ const secrets = computed({ get: () => selection.value.includeSecrets, set: v => 
 const dispatch = (e: ImportRunEvent) => (run.value = reduceImportRun(run.value, e))
 
 function start() {
-  if (!store.transport || !ready.value) return
+  if (!importsStore.connected || !ready.value) return
   dispatch({ type: 'start' })
-  handle = store.transport.claudeImport().run(importRequest(selection.value), { onProgress: progress => dispatch({ type: 'progress', progress }) })
+  handle = importsStore.runClaude(importRequest(selection.value), { onProgress: progress => dispatch({ type: 'progress', progress }) })
   handle.done
     .then(report => dispatch(report ? { type: 'report', report } : { type: 'cancelled' }))
     .catch(e => dispatch({ type: 'failed', error: message(e) }))

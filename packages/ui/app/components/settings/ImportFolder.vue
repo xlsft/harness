@@ -3,16 +3,16 @@
 import type { RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
 import { isDesktop, pickFolder } from '~~/modules/platform/desktop'
 
+const deviceStore = useDeviceStore()
 const props = defineProps<{ busy?: boolean, showRecent?: boolean }>()
 const emit = defineEmits<{ look: [path: string] }>()
 const path = defineModel<string>({ default: '' })
 
-const store = useSessionStore()
 const folders = ref<RecentFolder[]>([])
 
 onMounted(async () => {
   try {
-    folders.value = await store.transport!.listRecentFolders()
+    folders.value = await deviceStore.listRecentFolders()
   } catch {
     // Older client: the path can still be typed.
   }

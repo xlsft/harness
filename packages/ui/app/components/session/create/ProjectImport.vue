@@ -5,7 +5,7 @@ import { comingOver, kindLabel, offerSummary, type ProjectImportScan } from '~/l
 
 const props = defineProps<{ cwd: string }>()
 
-const store = useSessionStore()
+const store = useImportsStore()
 const scan = ref<ProjectImportScan | null>(null)
 const open = ref(false)
 const busy = ref(false)
@@ -22,7 +22,7 @@ watch(() => props.cwd, async (path) => {
   error.value = ''
   if (!path) return
   try {
-    const found = await store.transport!.projectImport().scan(path)
+    const found = await store.scanProject(path)
     if (props.cwd === path && found.offer) scan.value = found
   } catch {
     // An older client, or a folder that went away: no offer.
@@ -33,7 +33,7 @@ async function dismiss() {
   const path = props.cwd
   scan.value = null
   try {
-    await store.transport!.projectImport().dismiss(path)
+    await store.dismiss(path)
   } catch {
     // Not remembered; it asks again next time.
   }
@@ -43,7 +43,7 @@ async function accept() {
   busy.value = true
   error.value = ''
   try {
-    const r = await store.transport!.projectImport().run(props.cwd)
+    const r = await store.runProject(props.cwd)
     if (r.errors > 0) {
       error.value = `${r.errors} could not be imported. Settings > Import shows which.`
     } else {

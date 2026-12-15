@@ -16,10 +16,10 @@ import {
 } from '~/lib/import/sources'
 import { IDLE_RUN, importCounts, importErrors, reduceImportRun, type ImportHandle, type ImportRunEvent } from '~/lib/import/types'
 
+const importsStore = useImportsStore()
 const props = defineProps<{ source: ImportSourceInfo }>()
 defineEmits<{ back: [] }>()
 
-const store = useSessionStore()
 // A source with both levels starts on this computer; a folder-only one asks for the folder first.
 const level = ref<'user' | 'folder'>(props.source.userLevel ? 'user' : 'folder')
 const folder = ref('')
@@ -41,8 +41,8 @@ async function load(path?: string) {
   error.value = ''
   scan.value = null
   try {
-    if (!store.transport) throw new Error('not connected to the client')
-    scan.value = await store.transport.importSources().scan(props.source.id, path)
+    if (!importsStore.connected) throw new Error('not connected to the client')
+    scan.value = await importsStore.scan(props.source.id, path)
     picked.value = defaultChoice(scan.value.items)
   } catch (e) {
     error.value = message(e)
@@ -92,9 +92,9 @@ function allPicked(s: SourceSection) {
 const dispatch = (e: ImportRunEvent) => (run.value = reduceImportRun(run.value, e))
 
 function start() {
-  if (!store.transport || !scan.value || !ids.value.length) return
+  if (!importsStore.connected || !scan.value || !ids.value.length) return
   dispatch({ type: 'start' })
-  handle = store.transport.importSources().run(
+  handle = importsStore.run(
     { sourceId: props.source.id, folder: level.value === 'folder' ? folder.value.trim() : undefined, itemIds: ids.value, includeSecrets: secrets.value, force: force.value },
     { onProgress: progress => dispatch({ type: 'progress', progress }) }
   )
