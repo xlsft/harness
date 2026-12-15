@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="548" viewBox="0 0 1080 548" role="img" aria-labelledby="title desc">
-  <title id="title">Account directory</title>
-  <desc id="desc">Connections.vue coordinates Read connections, Revoke access, Remove provider. Changing account or disabled status invalidates pending reads. A server switch remounts the directory.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="772" viewBox="0 0 1080 772" role="img" aria-labelledby="title desc">
+  <title id="title">User directory and account actions</title>
+  <desc id="desc">Frame.vue coordinates useUserDirectory, useUserActions, Password reset, Connections.vue, Roles and groups. Account selection belongs to one server. Changing servers remounts the directory.</desc>
   <style>
     text { font-family: Arial, Helvetica, sans-serif; fill: #172c42 }
     .label { font-size: 14px; letter-spacing: 1.7px; font-weight: bold; fill: #45617b }
@@ -12,64 +12,92 @@
   <defs>
     <marker id="arrow" markerWidth="7" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L7 4L0 8Z" fill="#608199"/></marker>
   </defs>
-  <rect width="1080" height="548" rx="18" fill="#f4f8fc"/>
+  <rect width="1080" height="772" rx="18" fill="#f4f8fc"/>
   <path d="M0 18Q0 0 18 0H1062Q1080 0 1080 18V74H0Z" fill="#142d44"/>
   <path d="M32 24H39V50H32ZM45 32H52V50H45ZM58 18H65V50H58Z" fill="#59d7bd"/>
-  <text x="84" y="47" class="light" font-size="26" font-weight="bold">Account directory</text>
+  <text x="84" y="47" class="light" font-size="26" font-weight="bold">User directory and account actions</text>
   <text x="1048" y="43" text-anchor="end" class="label light">HARNESS  /  UI</text>
   <text x="32" y="111" class="label">ENTRY POINT</text>
   <text x="376" y="111" class="label">RESPONSIBILITY</text>
   <text x="756" y="111" class="label">RESULT</text>
-  <g transform="translate(32 242)">
+  <g transform="translate(32 354)">
     <rect width="274" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#386ac4"/>
-    <text x="18" y="34" class="name">Connections.vue</text>
-    <text x="18" y="60" class="note">Expand one account</text>
+    <text x="18" y="34" class="name">Frame.vue</text>
+    <text x="18" y="60" class="note">Search and expanded row</text>
   </g>
-  <path class="wire" d="M306 284H336M336 172V396"/>
+  <path class="wire" d="M306 396H336M336 172V620"/>
   <path class="wire" marker-end="url(#arrow)" d="M336 172H371"/>
   <path class="wire" marker-end="url(#arrow)" d="M684 172H751"/>
   <g transform="translate(376 130)">
     <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
-    <text x="18" y="34" class="name">Read connections</text>
-    <text x="18" y="60" class="note">Join sessions and providers</text>
+    <text x="18" y="34" class="name">useUserDirectory</text>
+    <text x="18" y="60" class="note">Search the current server</text>
   </g>
   <g transform="translate(756 130)">
     <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
-    <text x="18" y="34" class="name">Account snapshot</text>
-    <text x="18" y="60" class="note">Publish the current revision</text>
+    <text x="18" y="34" class="name">User rows</text>
+    <text x="18" y="60" class="note">Apply current results only</text>
   </g>
   <path class="wire" marker-end="url(#arrow)" d="M336 284H371"/>
   <path class="wire" marker-end="url(#arrow)" d="M684 284H751"/>
   <g transform="translate(376 242)">
     <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
-    <text x="18" y="34" class="name">Revoke access</text>
-    <text x="18" y="60" class="note">Revoke one or all sessions</text>
+    <text x="18" y="34" class="name">useUserActions</text>
+    <text x="18" y="60" class="note">Lock writes per account</text>
   </g>
   <g transform="translate(756 242)">
     <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
-    <text x="18" y="34" class="name">Refresh sessions</text>
-    <text x="18" y="60" class="note">Keep providers intact</text>
+    <text x="18" y="34" class="name">User store</text>
+    <text x="18" y="60" class="note">Patch role or disabled state</text>
   </g>
   <path class="wire" marker-end="url(#arrow)" d="M336 396H371"/>
   <path class="wire" marker-end="url(#arrow)" d="M684 396H751"/>
   <g transform="translate(376 354)">
     <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
-    <text x="18" y="34" class="name">Remove provider</text>
-    <text x="18" y="60" class="note">Remove the selected provider</text>
+    <text x="18" y="34" class="name">Password reset</text>
+    <text x="18" y="60" class="note">Capture the selected draft</text>
   </g>
   <g transform="translate(756 354)">
     <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
-    <text x="18" y="34" class="name">Refresh providers</text>
-    <text x="18" y="60" class="note">Keep sessions intact</text>
+    <text x="18" y="34" class="name">Credential panel</text>
+    <text x="18" y="60" class="note">Clear only the original draft</text>
   </g>
-  <path d="M32 488H1048" stroke="#c6d7e5"/>
-  <circle cx="42" cy="518" r="5" fill="#107e77"/>
-  <text x="60" y="524" font-size="17" font-weight="bold">Changing account or disabled status invalidates pending reads. A server switch remounts the directory.</text>
+  <path class="wire" marker-end="url(#arrow)" d="M336 508H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 508H751"/>
+  <g transform="translate(376 466)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">Connections.vue</text>
+    <text x="18" y="60" class="note">Track ID and disabled state</text>
+  </g>
+  <g transform="translate(756 466)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">useUserConnections</text>
+    <text x="18" y="60" class="note">Retire invalid reads</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 620H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 620H751"/>
+  <g transform="translate(376 578)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">Roles and groups</text>
+    <text x="18" y="60" class="note">Edit limits with Quota</text>
+  </g>
+  <g transform="translate(756 578)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">Access store</text>
+    <text x="18" y="60" class="note">Reload shared role choices</text>
+  </g>
+  <path d="M32 712H1048" stroke="#c6d7e5"/>
+  <circle cx="42" cy="742" r="5" fill="#107e77"/>
+  <text x="60" y="748" font-size="17" font-weight="bold">Account selection belongs to one server. Changing servers remounts the directory.</text>
 </svg>

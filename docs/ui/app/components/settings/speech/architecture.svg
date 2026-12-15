@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="548" viewBox="0 0 1080 548" role="img" aria-labelledby="title desc">
-  <title id="title">Dictation and read aloud</title>
-  <desc id="desc">Frame.vue coordinates Kind.vue, Provider or model, Change selection. Device overrides take priority. Provider changes reset model and voice in the chosen scope.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="772" viewBox="0 0 1080 772" role="img" aria-labelledby="title desc">
+  <title id="title">Speech choices and local models</title>
+  <desc id="desc">Frame.vue coordinates Kind.vue, useSpeechProviders, Model action, Catalog refresh, Preview player. A new catalog supersedes older reads while provider and model locks stay independent.</desc>
   <style>
     text { font-family: Arial, Helvetica, sans-serif; fill: #172c42 }
     .label { font-size: 14px; letter-spacing: 1.7px; font-weight: bold; fill: #45617b }
@@ -12,64 +12,92 @@
   <defs>
     <marker id="arrow" markerWidth="7" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L7 4L0 8Z" fill="#608199"/></marker>
   </defs>
-  <rect width="1080" height="548" rx="18" fill="#f4f8fc"/>
+  <rect width="1080" height="772" rx="18" fill="#f4f8fc"/>
   <path d="M0 18Q0 0 18 0H1062Q1080 0 1080 18V74H0Z" fill="#142d44"/>
   <path d="M32 24H39V50H32ZM45 32H52V50H45ZM58 18H65V50H58Z" fill="#59d7bd"/>
-  <text x="84" y="47" class="light" font-size="26" font-weight="bold">Dictation and read aloud</text>
+  <text x="84" y="47" class="light" font-size="26" font-weight="bold">Speech choices and local models</text>
   <text x="1048" y="43" text-anchor="end" class="label light">HARNESS  /  UI</text>
   <text x="32" y="111" class="label">ENTRY POINT</text>
   <text x="376" y="111" class="label">RESPONSIBILITY</text>
   <text x="756" y="111" class="label">RESULT</text>
-  <g transform="translate(32 242)">
+  <g transform="translate(32 354)">
     <rect width="274" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#386ac4"/>
     <text x="18" y="34" class="name">Frame.vue</text>
-    <text x="18" y="60" class="note">Settings and provider lists</text>
+    <text x="18" y="60" class="note">Settings and provider catalog</text>
   </g>
-  <path class="wire" d="M306 284H336M336 172V396"/>
+  <path class="wire" d="M306 396H336M336 172V620"/>
   <path class="wire" marker-end="url(#arrow)" d="M336 172H371"/>
   <path class="wire" marker-end="url(#arrow)" d="M684 172H751"/>
   <g transform="translate(376 130)">
     <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
     <text x="18" y="34" class="name">Kind.vue</text>
-    <text x="18" y="60" class="note">Select effective provider</text>
+    <text x="18" y="60" class="note">Dictation or narration</text>
   </g>
   <g transform="translate(756 130)">
     <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
-    <text x="18" y="34" class="name">Choice fields</text>
-    <text x="18" y="60" class="note">Edit global or device scope</text>
+    <text x="18" y="34" class="name">Settings patch</text>
+    <text x="18" y="60" class="note">Change local or synced choice</text>
   </g>
   <path class="wire" marker-end="url(#arrow)" d="M336 284H371"/>
   <path class="wire" marker-end="url(#arrow)" d="M684 284H751"/>
   <g transform="translate(376 242)">
     <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
-    <text x="18" y="34" class="name">Provider or model</text>
-    <text x="18" y="60" class="note">Show bundled voices</text>
+    <text x="18" y="34" class="name">useSpeechProviders</text>
+    <text x="18" y="60" class="note">Group models by provider</text>
   </g>
   <g transform="translate(756 242)">
     <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
-    <text x="18" y="34" class="name">Speech store</text>
-    <text x="18" y="60" class="note">Discover available voices</text>
+    <text x="18" y="34" class="name">Key editor</text>
+    <text x="18" y="60" class="note">Check permission and lock key</text>
   </g>
   <path class="wire" marker-end="url(#arrow)" d="M336 396H371"/>
   <path class="wire" marker-end="url(#arrow)" d="M684 396H751"/>
   <g transform="translate(376 354)">
     <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
-    <text x="18" y="34" class="name">Change selection</text>
-    <text x="18" y="60" class="note">Retire previous discovery</text>
+    <text x="18" y="34" class="name">Model action</text>
+    <text x="18" y="60" class="note">Track progress by model</text>
   </g>
   <g transform="translate(756 354)">
     <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
     <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
-    <text x="18" y="34" class="name">Voice selector</text>
-    <text x="18" y="60" class="note">Keep only current results</text>
+    <text x="18" y="34" class="name">Speech store</text>
+    <text x="18" y="60" class="note">Reload after success</text>
   </g>
-  <path d="M32 488H1048" stroke="#c6d7e5"/>
-  <circle cx="42" cy="518" r="5" fill="#107e77"/>
-  <text x="60" y="524" font-size="17" font-weight="bold">Device overrides take priority. Provider changes reset model and voice in the chosen scope.</text>
+  <path class="wire" marker-end="url(#arrow)" d="M336 508H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 508H751"/>
+  <g transform="translate(376 466)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">Catalog refresh</text>
+    <text x="18" y="60" class="note">Check request revision</text>
+  </g>
+  <g transform="translate(756 466)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">Preference snapshot</text>
+    <text x="18" y="60" class="note">Keep acknowledged edits</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 620H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 620H751"/>
+  <g transform="translate(376 578)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">Preview player</text>
+    <text x="18" y="60" class="note">Own audio URL and handle</text>
+  </g>
+  <g transform="translate(756 578)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">Close or stop</text>
+    <text x="18" y="60" class="note">Release preview resources</text>
+  </g>
+  <path d="M32 712H1048" stroke="#c6d7e5"/>
+  <circle cx="42" cy="742" r="5" fill="#107e77"/>
+  <text x="60" y="748" font-size="17" font-weight="bold">A new catalog supersedes older reads while provider and model locks stay independent.</text>
 </svg>

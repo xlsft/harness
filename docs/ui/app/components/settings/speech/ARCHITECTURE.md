@@ -2,7 +2,7 @@
 
 [UI architecture](../../../../ARCHITECTURE.md) · [Source directory](../../../../../../packages/ui/app/components/settings/speech)
 
-![Device overrides take priority. Provider changes reset model and voice in the chosen scope.](architecture.svg)
+![Speech choices and local models. A new catalog supersedes older reads while provider and model locks stay independent.](architecture.svg)
 
 [Frame](../../../../../../packages/ui/app/components/settings/speech/Frame.vue) loads providers, settings and local models together. [Kind](../../../../../../packages/ui/app/components/settings/speech/Kind.vue) derives the effective provider for dictation or narration. It constructs a patch for the selected scope and delegates persistence to the frame.
 

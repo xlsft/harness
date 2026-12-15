@@ -2,7 +2,7 @@
 
 [UI architecture](../../../ARCHITECTURE.md) · [Source directory](../../../../../packages/ui/app/components/scheduled)
 
-![A connection change retires list, history and choice requests together.](architecture.svg)
+![Scheduled task commands and history. Switching servers retires command feedback and creates independent locks.](architecture.svg)
 
 The [page](../../../../../packages/ui/app/components/scheduled/Page.vue) owns the selected tab and editor draft. The list controller loads choices and schedules together. Its five-second poll skips writes and explicit history loads. Leaving the page stops polling and releases the open history.
 

@@ -2,7 +2,7 @@
 
 [UI architecture](../../../../ARCHITECTURE.md) · [Source directory](../../../../../../packages/ui/app/components/settings/users)
 
-![Connections.vue coordinates Read connections, Revoke access, Remove provider. Changing account or disabled status invalidates pending reads. A server switch remounts the directory.](architecture.svg)
+![User directory and account actions. Account selection belongs to one server. Changing servers remounts the directory.](architecture.svg)
 
 [Settings](../../../../../../packages/ui/app/components/settings/Page.vue) checks access on the active connection and remounts [Frame](../../../../../../packages/ui/app/components/settings/users/Frame.vue) when the server changes. An account ID alone cannot distinguish records on different servers.
 

@@ -2,7 +2,7 @@
 
 [UI architecture](../../../../ARCHITECTURE.md) · [Source directory](../../../../../../packages/ui/app/components/settings/computer)
 
-![The device owns permissions. A settings control can request a change and display its result.](architecture.svg)
+![Device access and permission checks. One focus refresh follows a successful write. Failed writes keep their notice.](architecture.svg)
 
 [Frame](../../../../../../packages/ui/app/components/settings/computer/Frame.vue) renders device status, permission rows and tier choices. [useComputerSettings](../../../../../../packages/ui/app/composables/settings/useComputerSettings.ts) loads status on mount and refreshes it on focus after a user visits system settings. It handles desktop links and file reveal, builds custom profile patches and excludes configured apps from the picker. [Device operations](../../../../../../packages/ui/app/stores/device.store.ts) provide status, permission requests and profile updates.
 
