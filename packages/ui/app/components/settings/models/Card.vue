@@ -10,6 +10,9 @@ import type { ModelCandidateView, ModelPriceView, PresetView, PriceSourceName, P
 import { contextLabel } from '~/lib/providers/types'
 import type { EffortName } from '~/lib/session/types'
 
+type KeyTarget = { kind: 'primary' } | { kind: 'add', label: string } | { kind: 'replace', id: string }
+type KeyDraft = KeyTarget & { providerId: string, apiKey: string, pending?: boolean }
+
 const providersStore = useProvidersStore()
 const sessions = useSessionStore()
 const limitsStore = useLimitsStore()
@@ -193,27 +196,61 @@ const decisionModels = computed(() => props.preset?.defaultModels ?? [])
 // --- Edit / key / disconnect -----------------------------------------------------------------------
 
 const editing = ref(false)
-const replacingKey = ref(false)
-const newKey = ref('')
-const addingKey = ref(false)
-const editingCredential = ref('')
-const keyLabel = ref('')
+const keyForm = ref<KeyDraft>()
+const keyLabel = computed<string>(() => {
+  if (keyForm.value?.kind === 'add') return tt('Additional API key')
+  if (keyForm.value?.kind === 'replace') return tt('Replacement API key')
+  return tt('New API key for {0}', [p.value.name])
+})
 
-async function addCredential() {
-  if (await run('credential', () => providersStore.addCredential(p.value.id, newKey.value.trim(), keyLabel.value.trim()))) {
-    addingKey.value = false
-    newKey.value = ''
-    keyLabel.value = ''
-    emit('changed')
+function canEditKey(target: KeyTarget): boolean {
+  if (!p.value.editable || editing.value) return false
+  if (target.kind === 'add') return !props.preset?.cloud
+  if (target.kind === 'primary') return !!props.preset
+  return !!p.value.credentials?.some(c => c.id === target.id)
+}
+
+watch(() => {
+  const draft = keyForm.value
+  return draft && (draft.providerId !== p.value.id || !canEditKey(draft))
+}, (expired) => {
+  if (expired) keyForm.value = undefined
+})
+
+const keys = {
+  edit(target: KeyTarget) {
+    if (keyForm.value?.pending || !canEditKey(target)) return
+    if (target.kind !== 'replace' && keyForm.value?.kind === target.kind) {
+      keyForm.value = undefined
+      return
+    }
+    keyForm.value = { ...target, providerId: p.value.id, apiKey: '' }
+  },
+
+  async submit() {
+    const draft = keyForm.value
+    if (!draft || draft.pending || draft.providerId !== p.value.id || !canEditKey(draft)) return
+    const apiKey = draft.apiKey.trim()
+    if (!apiKey) return
+    draft.pending = true
+    try {
+      if (draft.kind === 'primary') {
+        await save({ apiKey })
+        return
+      }
+      const ok = await run('credential', async () => {
+        if (draft.kind === 'add') await providersStore.addCredential(draft.providerId, apiKey, draft.label.trim())
+        else await providersStore.updateCredential(draft.providerId, draft.id, { apiKey })
+      })
+      if (!ok) return
+      if (keyForm.value === draft) keyForm.value = undefined
+      emit('changed')
+    } finally {
+      draft.pending = false
+    }
   }
 }
-async function replaceCredential() {
-  if (await run('credential', () => providersStore.updateCredential(p.value.id, editingCredential.value, { apiKey: newKey.value.trim() }))) {
-    editingCredential.value = ''
-    newKey.value = ''
-    emit('changed')
-  }
-}
+
 async function toggleCredential(c: ProviderCredentialView) {
   if (await run(`credential:${c.id}`, () => providersStore.updateCredential(p.value.id, c.id, { enabled: !c.enabled }))) emit('changed')
 }
@@ -222,10 +259,10 @@ async function deleteCredential(c: ProviderCredentialView) {
 }
 
 async function save(patch: ProviderPatch) {
+  const draft = keyForm.value
   if (await run('save', () => providersStore.update(p.value.id, patch))) {
     editing.value = false
-    replacingKey.value = false
-    newKey.value = ''
+    if (keyForm.value === draft) keyForm.value = undefined
     test.value = null
     candidates.value = null
     emit('changed')
@@ -342,14 +379,18 @@ const PRICE_FIELDS = [
           <UiButton
             v-if="!preset?.cloud"
             size="sm"
-            @click="addingKey = !addingKey"
+            :disabled="keyForm?.pending"
+            :aria-expanded="keyForm?.kind === 'add'"
+            @click="keys.edit({ kind: 'add', label: '' })"
           >
             {{ tt('Add key') }}
           </UiButton>
           <UiButton
             v-if="preset"
             size="sm"
-            @click="replacingKey = !replacingKey"
+            :disabled="keyForm?.pending"
+            :aria-expanded="keyForm?.kind === 'primary'"
+            @click="keys.edit({ kind: 'primary' })"
           >
             {{ p.keySet ? tt('Replace key') : tt('Set key') }}
           </UiButton>
@@ -395,7 +436,9 @@ const PRICE_FIELDS = [
           <template v-if="p.editable">
             <UiButton
               size="sm"
-              @click="editingCredential = c.id; newKey = ''"
+              :disabled="keyForm?.pending"
+              :aria-expanded="keyForm?.kind === 'replace' && keyForm.id === c.id"
+              @click="keys.edit({ kind: 'replace', id: c.id })"
             >
               {{ tt('Replace') }}
             </UiButton>
@@ -417,21 +460,25 @@ const PRICE_FIELDS = [
       </div>
 
       <form
-        v-if="addingKey"
-        class="flex flex-wrap gap-2 pr-3 pb-2.5 pl-[52px] max-sm:pl-3"
-        @submit.prevent="addCredential"
+        v-if="keyForm"
+        class="flex gap-2 pr-3 pb-2.5 pl-[52px] max-sm:pl-3"
+        :class="{ 'flex-wrap': keyForm.kind === 'add' }"
+        @submit.prevent="keys.submit"
       >
         <UiInput
-          v-model="keyLabel"
+          v-if="keyForm.kind === 'add'"
+          v-model="keyForm.label"
+          :disabled="keyForm.pending"
           :aria-label="tt('Key label')"
           :placeholder="tt('Label (optional)')"
           class="w-full bg-default"
         />
         <UiInput
-          v-model="newKey"
+          v-model="keyForm.apiKey"
           type="password"
           autocomplete="off"
-          :aria-label="tt('Additional API key')"
+          :disabled="keyForm.pending"
+          :aria-label="keyLabel"
           :placeholder="tt('New API key')"
           class="w-full bg-default"
         />
@@ -439,55 +486,9 @@ const PRICE_FIELDS = [
           size="sm"
           type="submit"
           variant="primary"
-          :disabled="!newKey.trim() || busy === 'credential'"
+          :disabled="!keyForm.apiKey.trim() || keyForm.pending"
         >
-          {{ tt('Add key') }}
-        </UiButton>
-      </form>
-
-      <form
-        v-if="editingCredential"
-        class="flex gap-2 pr-3 pb-2.5 pl-[52px] max-sm:pl-3"
-        @submit.prevent="replaceCredential"
-      >
-        <UiInput
-          v-model="newKey"
-          type="password"
-          autocomplete="off"
-          :aria-label="tt('Replacement API key')"
-          :placeholder="tt('New API key')"
-          class="w-full bg-default"
-        />
-        <UiButton
-          size="sm"
-          type="submit"
-          variant="primary"
-          :disabled="!newKey.trim() || busy === 'credential'"
-        >
-          {{ tt('Save') }}
-        </UiButton>
-      </form>
-
-      <form
-        v-if="replacingKey"
-        class="flex gap-2 pr-3 pb-2.5 pl-[52px] max-sm:pl-3"
-        @submit.prevent="save({ apiKey: newKey.trim() })"
-      >
-        <UiInput
-          v-model="newKey"
-          type="password"
-          autocomplete="off"
-          :aria-label="tt('New API key for {0}', [p.name])"
-          :placeholder="tt('New API key')"
-          class="w-full bg-default"
-        />
-        <UiButton
-          size="sm"
-          type="submit"
-          variant="primary"
-          :disabled="!newKey.trim() || busy === 'save'"
-        >
-          {{ tt('Save') }}
+          {{ keyForm.kind === 'add' ? tt('Add key') : tt('Save') }}
         </UiButton>
       </form>
 
