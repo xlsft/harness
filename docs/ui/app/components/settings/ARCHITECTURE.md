@@ -71,10 +71,10 @@ The [access store](../../../../../packages/ui/app/stores/access.store.ts) shares
 
 Changing the speech provider or model retires pending voice discovery. The selected provider's bundled voices remain available if discovery fails. A response from a previous selection cannot overwrite the current choices.
 
-## Audit lists
+## Section guides
 
-[Events](../../../../../packages/ui/app/components/settings/audit/Frame.vue), [classifier decisions](../../../../../packages/ui/app/components/settings/audit/Decisions.vue) and [MCP records](../../../../../packages/ui/app/components/settings/audit/Mcp.vue) use [useAuditLog](../../../../../packages/ui/app/composables/settings/useAuditLog.ts). Changing a filter retires the previous rows and cursor immediately, including during the 250 ms debounce. The visible section reloads on reconnect. A pending page blocks repeated requests. CSV export has a separate filter snapshot. See [ordering tests](../../../../../packages/ui/test/settings/auditLog.test.ts).
-
-## About and diagnostics
-
-[About actions](../../../../../packages/ui/app/composables/settings/useAboutActions.ts) reads a fresh report per request through the device store. Copy writes only the report text. Open logs passes only the directory to the desktop bridge. Both actions share an inline error notice. Command and report copy feedback expire independently. See [clipboard tests](../../../../../packages/ui/test/settings/clipboard.test.ts).
+- [Audit filters and pagination](audit/ARCHITECTURE.md)
+- [Theme and size choices](appearance/ARCHITECTURE.md)
+- [Diagnostics and release checks](about/ARCHITECTURE.md)
+- [Device permissions and profiles](computer/ARCHITECTURE.md)
+- [Speech providers and voices](speech/ARCHITECTURE.md)

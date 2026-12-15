@@ -289,7 +289,11 @@ function interactions(c) {
     ['Hosts · register a machine', 'Machine and runner sections share fields', 'Registration.vue', 'Emit add after local validation', 'useHostSettings', 'Guard the registration and refresh', 'Machine section', 'Show the returned token only once.'],
     ['Account · submit a code', 'Enroll, deactivate or replace codes', 'Mfa.vue', 'Lock the selected operation', 'Enterprise store', 'Send one request for this submission', 'Authenticator status', 'Refresh on success or keep the draft.'],
     ['Models · inspect an agent', 'ACP settings filters the registry', 'Session options', 'Share agent data and model probes', 'ACP operation', 'Return the updated registry entry', 'Session store', 'Replace the entry for all consumers.'],
-    ['Speech · choose a voice', 'Change the active provider or model', 'Kind.vue', 'Show the bundled voices immediately', 'Speech store', 'Discover optional provider voices', 'Voice selector', 'Ignore replies for obsolete choices.']
+    ['Speech · choose a voice', 'Change the active provider or model', 'Kind.vue', 'Show the bundled voices immediately', 'Speech store', 'Discover optional provider voices', 'Voice selector', 'Ignore replies for obsolete choices.'],
+    ['Audit · edit filters', 'Clear the previous cursor immediately', 'useAuditLog', 'Debounce event filters for 250 ms', 'Enterprise store', 'Read a page with the selected filters', 'Audit rows', 'Only the current revision may append.'],
+    ['Settings · choose an option', 'Use a single labeled selection row', 'UiSettingsSelect', 'Return the selected string', 'Section owner', 'Convert a size or threshold if needed', 'Local or server setting', 'Keep persistence outside the UI kit.'],
+    ['About · copy diagnostics', 'Request the current report', 'useAboutActions', 'Choose the requested action', 'Device store', 'Read diagnostics on demand', 'Clipboard', 'Only the report text is copied.'],
+    ['Model · save a price', 'Edit a detached price draft', 'useModelPricing', 'Keep zero distinct from an omitted price', 'Provider action', 'Commit the saved or accepted price', 'Model editor', 'Keep any newer editor open.']
   ]
   const start = 2362
   const step = 129
