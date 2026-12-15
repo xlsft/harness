@@ -8,10 +8,9 @@ import { usePreferencesStore } from '~/stores/preferences.store'
 import { useSessionStore } from '~/stores/session.store'
 import { tt } from '~~/modules/locales/runtime'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
-import UiSettingsRow from '../modules/ui/components/layout/settings-row/SettingsRow.vue'
+import UiSettingsToggle from '../modules/ui/components/layout/settings-toggle/SettingsToggle.vue'
 import UiSettingsSection from '../modules/ui/components/layout/settings-section/SettingsSection.vue'
 import UiNotice from '../modules/ui/components/feedback/notice/Notice.vue'
-import UiToggle from '../modules/ui/components/form/toggle/Toggle.vue'
 
 describe('session editor and language tools', () => {
   beforeEach(() => {
@@ -23,7 +22,7 @@ describe('session editor and language tools', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   const render = () => mount(SettingsSessionsTools, {
-    global: { components: { UiSettingsSection, UiSettingsRow, UiToggle, UiNotice }, stubs: { UiIconButton: true } }
+    global: { components: { UiSettingsSection, UiSettingsToggle, UiNotice }, stubs: { UiIconButton: true } }
   })
 
   it('loads both sections once and submits only the selected key', async () => {

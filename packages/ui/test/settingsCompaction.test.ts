@@ -6,6 +6,7 @@ import { usePreferencesStore } from '~/stores/preferences.store'
 import { markRaw, computed, defineComponent, h, onMounted, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SettingsSessionsCompaction from '~/components/settings/sessions/Compaction.vue'
+import UiSettingsToggle from '../modules/ui/components/layout/settings-toggle/SettingsToggle.vue'
 import UiSettingsRow from '../modules/ui/components/layout/settings-row/SettingsRow.vue'
 import UiSettingsSection from '../modules/ui/components/layout/settings-section/SettingsSection.vue'
 import UiNotice from '../modules/ui/components/feedback/notice/Notice.vue'
@@ -45,7 +46,7 @@ afterEach(() => {
 describe('auto-compact settings', () => {
   it('loads the 95% default and saves another allowed threshold', async () => {
     wrapper = mount(SettingsSessionsCompaction, {
-      global: { components: { UiSelect: SelectStub, UiSettingsRow, UiSettingsSection, UiNotice }, stubs: { UiToggle: true }, mocks: { tt } }
+      global: { components: { UiSelect: SelectStub, UiSettingsRow, UiSettingsSection, UiSettingsToggle, UiNotice }, mocks: { tt } }
     })
     await flushPromises()
     const select = wrapper.getComponent(SelectStub)

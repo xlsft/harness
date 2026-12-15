@@ -38,33 +38,26 @@ const deferForced = computed(() => policy.value?.deferBuiltinTools ?? null)
         />
       </div>
     </UiSettingsRow>
-    <UiSettingsRow
+    <UiSettingsToggle
       :label="tt('Compact idle sessions')"
       :description="tt('After 30 minutes without activity, sessions above half their context window are compacted in the background.')"
-    >
-      <UiToggle
-        :model-value="form.compactIdleSessions"
-        :label="tt('Compact idle sessions')"
-        :disabled="!loaded || pending.has('compactIdleSessions')"
-        @update:model-value="save('compactIdleSessions', $event)"
-      />
-    </UiSettingsRow>
-    <UiSettingsRow
+      :model-value="form.compactIdleSessions"
+      :disabled="!loaded || pending.has('compactIdleSessions')"
+      @update:model-value="save('compactIdleSessions', $event)"
+    />
+    <UiSettingsToggle
       :label="tt('Load rarely used tools on demand')"
+      :model-value="deferForced ?? form.deferBuiltinTools"
+      :disabled="!loaded || deferForced !== null || pending.has('deferBuiltinTools')"
+      @update:model-value="deferForced === null && save('deferBuiltinTools', $event)"
     >
       <template #description>
-        <span class="set-desc">{{ tt('Browser, computer use, pull request, schedule and other specialised tools are listed by name only, and the agent loads one when it needs it. Every request is smaller and cheaper; the first use of such a tool takes one more step. Applies to new sessions.') }}</span>
+        {{ tt('Browser, computer use, pull request, schedule and other specialised tools are listed by name only, and the agent loads one when it needs it. Every request is smaller and cheaper; the first use of such a tool takes one more step. Applies to new sessions.') }}
         <span
           v-if="deferForced !== null"
           class="set-desc"
         >{{ tt('Set by your administrator') }}</span>
       </template>
-      <UiToggle
-        :model-value="deferForced ?? form.deferBuiltinTools"
-        :label="tt('Load rarely used tools on demand')"
-        :disabled="!loaded || deferForced !== null || pending.has('deferBuiltinTools')"
-        @update:model-value="deferForced === null && save('deferBuiltinTools', $event)"
-      />
-    </UiSettingsRow>
+    </UiSettingsToggle>
   </UiSettingsSection>
 </template>

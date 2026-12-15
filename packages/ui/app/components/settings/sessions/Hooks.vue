@@ -38,11 +38,6 @@ onMounted(async () => {
   }
 })
 
-const value = computed({
-  get: () => enabled.value,
-  set: v => void save(v)
-})
-
 async function save(v: boolean) {
   if (!deviceStore.connected) return
   const prev = enabled.value
@@ -101,16 +96,13 @@ function statusClass(h: ConfiguredHookVM) {
     >
       {{ error }}
     </UiNotice>
-    <UiSettingsRow
+    <UiSettingsToggle
+      :model-value="enabled"
       :label="tt('Run hooks')"
       :description="tt('Saved to your account, so it applies on every machine, and to running sessions from their next hook. Hooks in an organization policy keep running.')"
-    >
-      <UiToggle
-        v-model="value"
-        :label="tt('Run hooks')"
-        :disabled="!loaded"
-      />
-    </UiSettingsRow>
+      :disabled="!loaded"
+      @update:model-value="save"
+    />
     <h3 class="mt-5 mb-1 text-[12.5px] text-strong">
       {{ tt('Configured') }}
     </h3>

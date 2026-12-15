@@ -49,17 +49,6 @@ const lines = (s: string) => s.split('\n').map(l => l.trim()).filter(Boolean)
 
 const unavailable = computed(() => status.value !== null && !status.value.supported)
 const required = computed(() => status.value?.requiredByPolicy ?? false)
-const toggle = (key: 'enabled' | 'allowLocalhost' | 'autoAllowBash' | 'outsideWithoutPrompt') => computed({
-  get: () => prefs.value[key],
-  set: (v: boolean) => void save({ [key]: v })
-})
-const enabled = computed({
-  get: () => required.value || prefs.value.enabled,
-  set: (v: boolean) => void save({ enabled: v })
-})
-const allowLocalhost = toggle('allowLocalhost')
-const autoAllowBash = toggle('autoAllowBash')
-const outsideWithoutPrompt = toggle('outsideWithoutPrompt')
 </script>
 
 <template>
@@ -94,21 +83,15 @@ const outsideWithoutPrompt = toggle('outsideWithoutPrompt')
     >
       {{ status.reason }}
     </p>
-    <UiSettingsRow
+    <UiSettingsToggle
+      :model-value="required || prefs.enabled"
       :label="tt('Run commands in the sandbox')"
-    >
-      <template #description>
-        <span class="set-desc">
-          <template v-if="required">{{ tt('Required by your administrator.') }}</template>
-          <template v-else>{{ tt('Applies from the next command. Commands the model asks to run outside it go to you, every time.') }}</template>
-        </span>
-      </template>
-      <UiToggle
-        v-model="enabled"
-        :label="tt('Run commands in the sandbox')"
-        :disabled="!loaded || unavailable || required"
-      />
-    </UiSettingsRow>
+      :description="required
+        ? tt('Required by your administrator.')
+        : tt('Applies from the next command. Commands the model asks to run outside it go to you, every time.')"
+      :disabled="!loaded || unavailable || required"
+      @update:model-value="save({ enabled: $event })"
+    />
     <UiSettingsRow
       for="sandbox-write-paths"
       :label="tt('More write paths')"
@@ -139,40 +122,28 @@ const outsideWithoutPrompt = toggle('outsideWithoutPrompt')
         @change="save({ allowedHosts: lines(hosts) })"
       />
     </UiSettingsRow>
-    <UiSettingsRow
+    <UiSettingsToggle
+      :model-value="prefs.allowLocalhost"
       :label="tt('Allow localhost')"
       :description="tt('Commands may listen on local ports and reach what listens on this machine, which tests with a local server need. It also reaches every other local service. Preview servers always can.')"
-    >
-      <UiToggle
-        v-model="allowLocalhost"
-        :label="tt('Allow localhost')"
-        :disabled="!loaded || unavailable"
-      />
-    </UiSettingsRow>
-    <UiSettingsRow
+      :disabled="!loaded || unavailable"
+      @update:model-value="save({ allowLocalhost: $event })"
+    />
+    <UiSettingsToggle
+      :model-value="prefs.autoAllowBash"
       :label="tt('Skip prompts for sandboxed commands')"
       :description="tt('A command that would ask for permission runs in the sandbox without asking. Deny and ask rules still apply.')"
-    >
-      <UiToggle
-        v-model="autoAllowBash"
-        :label="tt('Skip prompts for sandboxed commands')"
-        :disabled="!loaded || unavailable"
-      />
-    </UiSettingsRow>
-    <UiSettingsRow
+      :disabled="!loaded || unavailable"
+      @update:model-value="save({ autoAllowBash: $event })"
+    />
+    <UiSettingsToggle
+      :model-value="prefs.outsideWithoutPrompt"
       :label="tt('Run outside the sandbox without a special prompt')"
-    >
-      <template #description>
-        <span class="set-desc">
-          <template v-if="status?.outsideRefusedByPolicy">{{ tt('Your administrator does not allow running outside the sandbox.') }}</template>
-          <template v-else>{{ tt('A command the model asks to run outside it gets the normal permission check, which bypass mode passes, instead of always asking you.') }}</template>
-        </span>
-      </template>
-      <UiToggle
-        v-model="outsideWithoutPrompt"
-        :label="tt('Run outside the sandbox without a special prompt')"
-        :disabled="!loaded || unavailable || status?.outsideRefusedByPolicy"
-      />
-    </UiSettingsRow>
+      :description="status?.outsideRefusedByPolicy
+        ? tt('Your administrator does not allow running outside the sandbox.')
+        : tt('A command the model asks to run outside it gets the normal permission check, which bypass mode passes, instead of always asking you.')"
+      :disabled="!loaded || unavailable || status?.outsideRefusedByPolicy"
+      @update:model-value="save({ outsideWithoutPrompt: $event })"
+    />
   </UiSettingsSection>
 </template>

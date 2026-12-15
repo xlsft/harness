@@ -5,15 +5,6 @@ defineProps<{ managed?: ManagedPolicyView }>()
 
 const session = useSessionStore()
 const { prefs, save } = useSessionDefaults()
-
-const worktree = computed<boolean>({
-  get: () => prefs.value.worktree ?? false,
-  set: value => save('worktree', value)
-})
-const notifications = computed<boolean>({
-  get: () => session.deviceSettings.notifications,
-  set: value => session.quietly(session.updateDeviceSettings({ notifications: value }))
-})
 </script>
 
 <template>
@@ -30,24 +21,19 @@ const notifications = computed<boolean>({
     :title="tt('New sessions')"
     :description="tt('What the new-session screen starts with. Changing a chip there updates these too.')"
   >
-    <UiSettingsRow
+    <UiSettingsToggle
+      :model-value="prefs.worktree ?? false"
       :label="tt('Worktree')"
       :description="tt('Each new session works on its own copy of the repository, on a new branch, so your folder stays as it is. (It uses a git worktree.)')"
-    >
-      <UiToggle
-        v-model="worktree"
-        :label="tt('Worktree by default')"
-      />
-    </UiSettingsRow>
-    <UiSettingsRow
+      :toggle-label="tt('Worktree by default')"
+      @update:model-value="save('worktree', $event)"
+    />
+    <UiSettingsToggle
+      :model-value="session.deviceSettings.notifications"
       :label="tt('Notifications')"
       :description="tt('Tell this device when a session finishes or needs you. Not synced.')"
-    >
-      <UiToggle
-        v-model="notifications"
-        :label="tt('Notifications')"
-      />
-    </UiSettingsRow>
+      @update:model-value="session.quietly(session.updateDeviceSettings({ notifications: $event }))"
+    />
   </UiSettingsSection>
   <SettingsSessionsCompaction />
   <SettingsSessionsTools />

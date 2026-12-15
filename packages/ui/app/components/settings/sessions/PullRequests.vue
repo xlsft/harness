@@ -13,17 +13,13 @@ const { form, loaded, pending, save, error } = usePreferenceFields({
     :title="tt('Contribution')"
     :description="tt('Saved to your account on the server, so it applies on every machine.')"
   >
-    <UiSettingsRow
+    <UiSettingsToggle
       :label="tt('Commit attribution')"
       :description="tt('End agent commits with Co-Authored-By: <model display name> via xlsft\'s harness <dev@xlsft.com>. Off keeps only the repository\'s own attribution policy.')"
-    >
-      <UiToggle
-        :model-value="form.contribution"
-        :disabled="!loaded || pending.has('contribution')"
-        :aria-label="tt('Commit attribution')"
-        @update:model-value="save('contribution', $event)"
-      />
-    </UiSettingsRow>
+      :model-value="form.contribution"
+      :disabled="!loaded || pending.has('contribution')"
+      @update:model-value="save('contribution', $event)"
+    />
   </UiSettingsSection>
 
   <UiSettingsSection
