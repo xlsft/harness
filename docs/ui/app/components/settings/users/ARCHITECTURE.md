@@ -31,3 +31,5 @@ Run `pnpm exec vitest run modules/ui/components/layout/disclosure-row test/setti
 [Quota](../../../../../../packages/ui/app/components/settings/users/Quota.vue) defines the daily and monthly fields once for user, group and role editors. The same keys drive initial values, dirty checks and the update payload. [Groups](../../../../../../packages/ui/app/components/settings/users/Groups.vue) uses the same [amount parser and formatter](../../../../../../packages/ui/app/lib/enterprise/types.ts) for a session budget. A blank field clears the override. Zero remains an explicit limit. An invalid amount blocks the write and leaves the draft available for correction. See the [quota form test](../../../../../../packages/ui/test/settings/quota.test.ts).
 
 Account creation uses a submission lock. Failed requests keep the draft available for retry. A completed request refreshes the directory and closes only the submitted draft. Cancelling and opening a replacement while the first request is pending preserves the replacement.
+
+UiField renders the four labeled inputs. The creation form owns the username pattern, LDAP requirement and visibility of the local password field.

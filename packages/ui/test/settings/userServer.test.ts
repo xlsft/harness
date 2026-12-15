@@ -14,6 +14,8 @@ import { useSessionStore } from '~/stores/session.store'
 import { useUsersStore } from '~/stores/users.store'
 import { tt } from '~~/modules/locales/runtime'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
+import UiField from '~~/modules/ui/components/form/field/Field.vue'
+import UiToggle from '~~/modules/ui/components/form/toggle/Toggle.vue'
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 import UiDisclosureRow from '~~/modules/ui/components/layout/disclosure-row/DisclosureRow.vue'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
@@ -43,11 +45,11 @@ function setup(transport: MockTransport) {
   })) vi.stubGlobal(name, value)
   const wrapper = mount(SettingsPage, {
     global: {
-      components: { UiButton, UiDisclosureRow, UiInput, SettingsUsersFrame },
+      components: { UiButton, UiDisclosureRow, UiField, UiInput, UiToggle, SettingsUsersFrame },
       mocks: { tt },
       stubs: {
         UiSettingsSection: { template: '<section><slot /></section>' },
-        UiIcon: true, UiAvatar: true, UiToggle: true, UiSelect: true, UiNotice: true,
+        UiIcon: true, UiAvatar: true, UiSelect: true, UiNotice: true,
         SettingsSecret: true, SettingsUsersLimits: true, SettingsUsersGroups: true, SettingsUsersConnections: true,
         SettingsAppearanceFrame: true, SettingsAccountUsage: true, SettingsSessionsSandbox: true, SettingsSessionsHooks: true,
         SettingsConnectionsCodeHosts: true, SettingsHostsFrame: true, SettingsConnectionsCatalog: true,
@@ -151,4 +153,19 @@ it('keeps a replacement draft when the canceled submission finishes', async () =
   request.resolve({ user: (await transport.users().list())[0]!, generatedPassword: '' })
   await flushPromises()
   expect(wrapper.get<HTMLInputElement>('form input').element.value).toBe('Another user')
+})
+
+it('keeps native password and directory username constraints on the active account fields', async () => {
+  const { wrapper } = setup(server())
+  await flushPromises()
+  await wrapper.findAll('button').find(button => button.text() === tt('Add user'))!.trigger('click')
+  const form = wrapper.get('form')
+  const username = form.get<HTMLInputElement>('input[pattern]')
+  expect(username.element.required).toBe(false)
+  expect(username.element.pattern).toBe('[a-zA-Z0-9_.]{3,30}')
+  await form.get('[aria-label="Generate a password"]').trigger('click')
+  expect(form.get('input[type="password"]').attributes()).toMatchObject({ minlength: '8', autocomplete: 'new-password' })
+  await form.get('[aria-label="Directory user"]').trigger('click')
+  expect(username.element.required).toBe(true)
+  expect(form.find('input[type="password"]').exists()).toBe(false)
 })

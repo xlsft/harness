@@ -183,38 +183,29 @@ async function exportUsage(u: UserView) {
       @submit.prevent="submit(create)"
     >
       <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-        <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Name') }}
-          <UiInput
-            v-model="form.name"
-            required
-            autocomplete="off"
-            size="regular"
-            class="w-full bg-default"
-          />
-        </label>
-        <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Username{0}', [form.ldap ? ' (directory)' : ' (optional)']) }}
-          <UiInput
-            v-model="form.username"
-            :required="form.ldap"
-            autocomplete="off"
-            autocapitalize="none"
-            spellcheck="false"
-            pattern="[a-zA-Z0-9_.]{3,30}"
-            title="3-30 letters, digits, _ or ."
-            size="regular"
-            class="w-full bg-default"
-          />
-        </label>
-        <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Email') }}
-          <UiInput
-            v-model="form.email"
-            type="email"
-            required
-            autocomplete="off"
-            size="regular"
-            class="w-full bg-default"
-          />
-        </label>
+        <UiField
+          v-model="form.name"
+          :label="tt('Name')"
+          required
+          autocomplete="off"
+        />
+        <UiField
+          v-model="form.username"
+          :label="tt('Username{0}', [form.ldap ? ' (directory)' : ' (optional)'])"
+          :required="form.ldap"
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
+          pattern="[a-zA-Z0-9_.]{3,30}"
+          title="3-30 letters, digits, _ or ."
+        />
+        <UiField
+          v-model="form.email"
+          :label="tt('Email')"
+          type="email"
+          required
+          autocomplete="off"
+        />
         <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Role') }}
           <UiSelect
             v-model="form.role"
@@ -240,20 +231,16 @@ async function exportUsage(u: UserView) {
           />{{ tt('Generate a password and show it once') }}
         </label>
       </div>
-      <label
+      <UiField
         v-if="!form.ldap && !form.generatePassword"
-        class="flex flex-col gap-1 text-[11.5px] text-muted"
-      >{{ tt('Password') }}
-        <UiInput
-          v-model="form.password"
-          type="password"
-          minlength="8"
-          required
-          autocomplete="new-password"
-          size="regular"
-          class="w-full bg-default max-w-[320px]"
-        />
-      </label>
+        v-model="form.password"
+        :label="tt('Password')"
+        type="password"
+        minlength="8"
+        required
+        autocomplete="new-password"
+        class="max-w-[320px]"
+      />
       <div class="flex justify-end gap-2">
         <UiButton
           size="md"

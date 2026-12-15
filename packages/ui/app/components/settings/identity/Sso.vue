@@ -184,7 +184,7 @@ function toggleMfaRole(r: UserRole) {
         @submit.prevent="save"
       >
         <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-          <SettingsIdentityField
+          <UiField
             v-model="form.name"
             :label="tt('Name on the sign-in button')"
             required
@@ -201,7 +201,7 @@ function toggleMfaRole(r: UserRole) {
         </div>
 
         <template v-if="form.protocol === 'oidc'">
-          <SettingsIdentityField
+          <UiField
             v-model="form.issuer"
             :label="tt('Issuer URL')"
             :disabled="!writable"
@@ -209,14 +209,14 @@ function toggleMfaRole(r: UserRole) {
             spellcheck="false"
           />
           <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-            <SettingsIdentityField
+            <UiField
               v-model="form.clientId"
               :label="tt('Client ID')"
               :disabled="!writable"
               spellcheck="false"
               autocomplete="off"
             />
-            <SettingsIdentityField
+            <UiField
               v-model="form.clientSecret"
               :label="tt('Client secret{0}', [form.clientSecretSet ? ' (set; empty keeps it)' : ''])"
               type="password"
@@ -225,7 +225,7 @@ function toggleMfaRole(r: UserRole) {
               :placeholder="form.clientSecretSet ? '••••••••' : tt('Empty for a public client')"
             />
           </div>
-          <SettingsIdentityField
+          <UiField
             v-model="scopes"
             :label="tt('Extra scopes, besides openid, email and profile')"
             :disabled="!writable"
@@ -248,21 +248,21 @@ function toggleMfaRole(r: UserRole) {
         </template>
 
         <template v-else>
-          <SettingsIdentityField
+          <UiField
             v-model="form.idpSsoUrl"
             :label="tt('Identity provider\'s sign-in URL')"
             :disabled="!writable"
             placeholder="https://idp.example.com/sso/saml"
             spellcheck="false"
           />
-          <SettingsIdentityField
+          <UiField
             v-model="form.idpEntityId"
             :label="tt('Identity provider\'s entity ID')"
             :disabled="!writable"
             placeholder="https://idp.example.com/entity"
             spellcheck="false"
           />
-          <SettingsIdentityField
+          <UiField
             v-model="form.idpCertificate"
             :label="tt('Identity provider\'s signing certificate (PEM)')"
             multiline
@@ -305,14 +305,14 @@ function toggleMfaRole(r: UserRole) {
               :readonly="!writable"
             />
             <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-              <SettingsIdentityField
+              <UiField
                 v-model="domains"
                 :label="tt('Allowed email domains, one per line')"
                 multiline
                 :disabled="!writable"
                 placeholder="corp.example.com"
               />
-              <SettingsIdentityField
+              <UiField
                 v-model="allowedGroups"
                 :label="tt('Allowed groups, one per line')"
                 multiline

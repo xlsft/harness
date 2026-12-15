@@ -6,7 +6,7 @@
 
 [LDAP](../../../../../../packages/ui/app/components/settings/identity/Ldap.vue) and [SSO](../../../../../../packages/ui/app/components/settings/identity/Sso.vue) supply individual string models to [Attributes](../../../../../../packages/ui/app/components/settings/identity/Attributes.vue). LDAP keeps its compact field order. OIDC and SAML have distinct claim names and a groups attribute. Read-only access disables each field. Run `pnpm exec vitest run test/settings/identityAttributes.test.ts` to verify defaults and edits.
 
-[Field](../../../../../../packages/ui/app/components/settings/identity/Field.vue) renders one labeled input or multiline value for attributes and provider details. Compact LDAP fields retain an accessible name without a visible caption. The editor supplies native constraints, password autocomplete and read-only state. It also converts text to scopes, domains and groups before a test or save. The field only edits a string.
+[UiField](../../../../../../packages/ui/modules/ui/components/form/field/Field.vue) renders one labeled input or multiline value for attributes and provider details. Compact LDAP fields retain an accessible name without a visible caption. The editor supplies native constraints, password autocomplete and read-only state. It also converts text to scopes, domains and groups before a test or save. The field only edits a string.
 
 ## Section lifetime
 

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import UiInput from '../input/Input.vue'
+import UiTextarea from '../textarea/Textarea.vue'
+
 defineOptions({ inheritAttrs: false })
 defineProps<{ label: string, compact?: boolean, multiline?: boolean }>()
 const value = defineModel<string>()
