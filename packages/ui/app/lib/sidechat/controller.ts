@@ -6,11 +6,13 @@ import { fitEffort, modelEfforts } from '~/utils/composer'
 import type { EffortName } from '~/lib/session/types'
 import type { AskHandle, SideChatInfo, SideChatMessage, SideChatsApi } from './types'
 
+/** Model and effort inherited from the main session. */
 export interface SideChatDefaults {
   model: string
   effort?: EffortName
 }
 
+/** One tab with its own transcript, in-progress input and streaming status. */
 export interface SideChatView {
   info: SideChatInfo
   messages: SideChatMessage[]
@@ -27,8 +29,12 @@ export interface SideChatView {
 
 const STREAMING_ID = 'streaming'
 
-// What a new side chat starts with: the main session's model and its effort, fitted to the levels the model
-// offers (undefined for a model without effort). mainEffort is the effort the main composer shows.
+/**
+ * @param mainModel Current main session model.
+ * @param mainEffort Current composer effort, when available.
+ * @param models Available models and their supported effort levels.
+ * @returns Defaults for a new side chat with effort fitted to the model.
+ */
 export function sideChatDefaults(mainModel: string, mainEffort: EffortName | undefined, models: { id: string, efforts?: EffortName[] }[]): SideChatDefaults {
   const m = models.find(x => x.id === mainModel)
   return { model: mainModel, effort: fitEffort(mainEffort ?? 'medium', modelEfforts(m)) }
@@ -38,6 +44,7 @@ function errorText(err: unknown) {
   return err instanceof Error ? err.message : String(err)
 }
 
+/** Own the tab collection, selection, drafts and answer streams of one session. */
 export class SideChatController {
   chats: SideChatView[] = []
   selectedId = ''
@@ -45,6 +52,9 @@ export class SideChatController {
   loading = false
   // A failure outside any chat (list, create).
   error = ''
+  private unassignedDraft = ''
+  private listing = 0
+  private first?: Promise<SideChatView | undefined>
   private handles = new Map<string, AskHandle>()
 
   constructor(
@@ -58,6 +68,20 @@ export class SideChatController {
     return this.chats.find(c => c.info.id === this.selectedId)
   }
 
+  get inputText() {
+    return this.selected?.draft ?? this.unassignedDraft
+  }
+
+  set inputText(text: string) {
+    const chat = this.selected
+    if (chat) chat.draft = text
+    else this.unassignedDraft = text
+  }
+
+  get creatingFirst() {
+    return !!this.first && !this.selected
+  }
+
   get streaming() {
     return !!this.selected?.streamingId
   }
@@ -67,17 +91,34 @@ export class SideChatController {
   }
 
   async load() {
+    const revision = ++this.listing
+    const previous = new Set(this.chats.map(c => c.info.id))
     this.loading = true
     this.error = ''
     try {
       const list = await this.api.list(this.sessionId)
-      this.chats = list.map(info => this.chats.find(c => c.info.id === info.id) ?? this.view(info))
-      if (!this.selected && this.chats.length) await this.select(this.chats.at(-1)!.info.id)
-      else if (this.selected) await this.fetch(this.selected.info.id)
+      if (revision !== this.listing) return
+      // Retain tabs created during the read and exclude tabs closed since it started.
+      const current = new Map(this.chats.map(c => [c.info.id, c]))
+      const tabs: SideChatView[] = []
+      for (const info of list) {
+        const existing = current.get(info.id)
+        if (existing || !previous.has(info.id)) tabs.push(existing ?? this.view(info))
+        current.delete(info.id)
+      }
+      for (const [id, tab] of current) {
+        if (!previous.has(id)) tabs.push(tab)
+      }
+      this.chats = tabs
+      if (!this.selected) {
+        this.selectedId = ''
+        const latest = tabs.at(-1)
+        if (latest) await this.select(latest.info.id)
+      } else if (previous.has(this.selectedId)) await this.fetch(this.selectedId)
     } catch (err) {
-      this.error = errorText(err)
+      if (revision === this.listing) this.error = errorText(err)
     } finally {
-      this.loading = false
+      if (revision === this.listing) this.loading = false
     }
   }
 
@@ -121,12 +162,25 @@ export class SideChatController {
     }
   }
 
+  // A model choice, effort choice and first question can all need the same initial tab.
+  private firstChat() {
+    this.first ??= this.newChat().finally(() => {
+      this.first = undefined
+    })
+    return this.first
+  }
+
   // Sends the selected chat's draft (with its quote); creates a chat first when there is none.
   async ask() {
-    const c = this.selected ?? await this.newChat()
-    if (!c) return
+    const selected = this.selected
+    const c = selected ?? await this.firstChat()
+    if (!c || c.streamingId) return
+    if (!selected) {
+      c.draft = this.unassignedDraft
+      this.unassignedDraft = ''
+    }
     const text = c.draft.trim()
-    if (!text || c.streamingId) return
+    if (!text) return
     const id = c.info.id
     const quote = c.quote
     c.draft = ''
@@ -201,7 +255,7 @@ export class SideChatController {
 
   // Changes the selected chat's model (effort refitted to its levels); remembered for this chat only.
   async setModel(model: string) {
-    const c = this.selected ?? await this.newChat()
+    const c = this.selected ?? await this.firstChat()
     if (!c || model === c.info.model) return
     const m = this.models().find(x => x.id === model)
     const effort = fitEffort(c.info.effort ?? this.defaults().effort ?? 'medium', modelEfforts(m))
@@ -209,7 +263,7 @@ export class SideChatController {
   }
 
   async setEffort(effort: EffortName) {
-    const c = this.selected ?? await this.newChat()
+    const c = this.selected ?? await this.firstChat()
     if (!c || effort === c.info.effort) return
     await this.patch(c, { effort })
   }

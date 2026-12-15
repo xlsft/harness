@@ -73,6 +73,26 @@ describe('SideChatController', () => {
     expect(ctl.selected?.info).toMatchObject({ model: 'main-model', effort: 'medium' })
   })
 
+  it('shares the first tab between concurrent footer choices', async () => {
+    const { api, ctl } = setup()
+    const create = vi.spyOn(api, 'create')
+    const pane = reactive(ctl)
+    await Promise.all([pane.setModel('small-model'), pane.setEffort('low')])
+    expect(create).toHaveBeenCalledOnce()
+    expect(pane.selected?.info).toMatchObject({ model: 'small-model', effort: 'low' })
+  })
+
+  it('keeps a tab created during the initial list read', async () => {
+    const { api, ctl } = setup()
+    const list = Promise.withResolvers<Awaited<ReturnType<typeof api.list>>>()
+    vi.spyOn(api, 'list').mockReturnValueOnce(list.promise)
+    const loading = ctl.load()
+    const created = await ctl.newChat()
+    list.resolve([])
+    await loading
+    expect(ctl.selected).toBe(created)
+  })
+
   it('asks with the quote and streams the answer into the chat', async () => {
     const { ctl } = setup({ chunkDelay: 1 })
     await ctl.load()
@@ -212,4 +232,19 @@ describe('connect views', () => {
     expect(sideMessageView({ messageId: 'm1', role: 'assistant', text: 'hi', quote: '', model: 'm', effort: Effort.UNSPECIFIED, createdAt: 'c', usage: { inputTokens: 10n, outputTokens: 2n, cacheReadInputTokens: 0n, cacheCreationInputTokens: 0n }, stopped: true, error: '' } as never))
       .toEqual({ id: 'm1', role: 'assistant', text: 'hi', quote: undefined, model: 'm', effort: undefined, usage: { inputTokens: 10, outputTokens: 2, cacheReadInputTokens: 0, cacheCreationInputTokens: 0 }, createdAt: 'c', stopped: true, error: undefined })
   })
+})
+
+it('sends the unassigned draft once while creating the first chat and restores failed creations', async () => {
+  const { api, ctl } = setup()
+  const pane = reactive(ctl)
+  pane.inputText = 'question'
+  vi.spyOn(api, 'create').mockRejectedValueOnce(new Error('Offline'))
+  await pane.ask()
+  expect(pane.inputText).toBe('question')
+  const ask = vi.spyOn(api, 'ask')
+  await Promise.all([pane.ask(), pane.ask()])
+  expect(ask).toHaveBeenCalledOnce()
+  expect(pane.chats).toHaveLength(1)
+  expect(pane.selected?.messages[0]?.text).toBe('question')
+  expect(pane.inputText).toBe('')
 })

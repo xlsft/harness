@@ -76,3 +76,7 @@ Only the pointer that started a gesture can finish it. Pointer cancellation and 
 ## Browser navigation
 
 [useSessionBrowser](../../../../../packages/ui/app/composables/browser/useSessionBrowser.ts) owns the connection, Chrome installation and browser lifetime. [useBrowserNavigation](../../../../../packages/ui/app/composables/browser/useBrowserNavigation.ts) consumes tab snapshots and dispatches commands through the current socket. Same-tab updates preserve address edits. A tab switch replaces the draft with the new address. Disconnect clears it. The pane renders both history buttons from one list and copies the actual page URL. [Navigation tests](../../../../../packages/ui/test/sessionBrowser.test.ts) cover an agent switching tabs during editing.
+
+## Side chat selection
+
+[useSideChat](../../../../../packages/ui/app/composables/sidechat/useSideChat.ts) binds a controller to one local session and connection. Replacing or disposing the pane retires focus and close callbacks. [SideChatController](../../../../../packages/ui/app/lib/sidechat/controller.ts) owns per-tab drafts, selection and answer streams. The first question, model and effort actions share one initial tab request. Late list responses preserve new tabs and exclude removed ones. See [controller tests](../../../../../packages/ui/test/sidechat.test.ts) and [pane tests](../../../../../packages/ui/test/sideChatPane.test.ts).

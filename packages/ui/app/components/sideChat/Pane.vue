@@ -1,117 +1,23 @@
 <script setup lang="ts">
 import { useCopyText } from '~/composables/platform/useCopyText'
 import type { PanelControls } from '~~/modules/ui/types'
-import { useSideChatStore } from '~/stores/sideChat.store'
-import { useConnectionStore } from '~/stores/connection.store'
-// Side chat pane (docs/design/ui/SideChat.dc.html): the session's side chats as tabs, each a read-only
-// conversation that sees the main session but never changes it (lib/sidechat). Answers stream with a caret and
-// Stop; the footer picks the chat's model and effort like the main composer (a new chat starts with the main
-// session's); "Start a side chat" on a transcript selection opens a new chat quoting it.
-import { usePanes } from '~/composables/panes/usePanes'
+import { useSideChat } from '~/composables/sidechat/useSideChat'
 import type { EffortName, SessionState } from '~/lib/session/types'
-import { sideChatDefaults } from '~/lib/sidechat/controller'
 import type { SideChatMessage } from '~/lib/sidechat/types'
 
 const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
 
 const copyText = useCopyText()
-const { closePane } = usePanes()
-const store = useSessionStore()
-const chats = useSideChatStore()
-const connection = useConnectionStore()
+const {
+  ctl, chat, streaming, remote, workspaceTabs, sideInput, inputText,
+  send, closeChat, modelId, model, efforts, effort
+} = useSideChat(() => props.session)
 
 const EMPTY = {
   title: tt('No messages yet'),
   body: 'A side chat sees this session but never changes it: no files, no tools, nothing added to the main thread.'
 }
 
-const sessionId = computed(() => props.session.meta.id)
-const remote = computed(() => props.session.meta.remote)
-
-function makeController(id: string) {
-  const controller = chats.create(id)
-  return controller ? reactive(controller) : undefined
-}
-
-const ctl = shallowRef(makeController(sessionId.value))
-const chat = computed(() => ctl.value?.selected)
-const streaming = computed(() => !!chat.value?.streamingId)
-
-// The pending "Start a side chat" quote, taken once the side chats are loaded.
-const { sideChat } = useQuoteRequests()
-const sideInput = ref<HTMLInputElement | null>(null)
-
-async function startFromQuote() {
-  const q = sideChat.value
-  const c = ctl.value
-  if (!q || !c || c.loading) return
-  sideChat.value = ''
-  await c.newChat(quoteLine(q, 600))
-  nextTick(() => sideInput.value?.focus())
-}
-
-async function load() {
-  const c = ctl.value
-  if (!c || remote.value) return
-  await c.load()
-  await startFromQuote()
-}
-
-watch(sessionId, (id) => {
-  ctl.value = makeController(id)
-  void load()
-})
-watch(sideChat, () => void startFromQuote())
-// The pane can open before the store is connected.
-watch(() => connection.version, () => {
-  ctl.value = makeController(sessionId.value)
-  void load()
-})
-onMounted(() => void load())
-
-const draft = computed({
-  get: () => chat.value?.draft ?? '',
-  set: (v: string) => {
-    if (chat.value) chat.value.draft = v
-  }
-})
-// Typing before any chat exists keeps the text here until the first question creates one.
-const orphanDraft = ref('')
-const inputText = computed({
-  get: () => (chat.value ? draft.value : orphanDraft.value),
-  set: (v: string) => {
-    if (chat.value) draft.value = v
-    else orphanDraft.value = v
-  }
-})
-
-async function send() {
-  const c = ctl.value
-  if (!c || streaming.value || !inputText.value.trim()) return
-  if (!c.selected) {
-    const text = orphanDraft.value
-    const v = await c.newChat()
-    if (!v) return
-    v.draft = text
-    orphanDraft.value = ''
-  }
-  await c.ask()
-}
-
-function closeChat(id: string) {
-  const c = ctl.value
-  if (!c) return
-  void c.close(id).then(() => {
-    if (!c.chats.length) closePane('sidechat')
-  })
-}
-
-// Footer: the selected chat's model and effort, or the defaults a new chat would get.
-const defaults = computed(() => sideChatDefaults(props.session.meta.model, store.effort[sessionId.value], store.models))
-const modelId = computed(() => chat.value?.info.model || defaults.value.model)
-const model = computed(() => store.models.find(m => m.id === modelId.value))
-const efforts = computed(() => modelEfforts(model.value))
-const effort = computed(() => fitEffort(chat.value?.info.effort ?? defaults.value.effort ?? 'medium', efforts.value))
 const modelOpen = ref(false)
 const effortOpen = ref(false)
 
@@ -132,11 +38,6 @@ watch(() => chat.value?.messages.map(m => m.text.length).join(), () => {
     if (thread.value) thread.value.scrollTop = thread.value.scrollHeight
   })
 })
-
-const workspaceTabs = computed(() => (ctl.value?.chats ?? []).map(chat => ({
-  value: chat.info.id,
-  label: chat.info.title
-})))
 </script>
 
 <template>
@@ -283,7 +184,7 @@ const workspaceTabs = computed(() => (ctl.value?.chats ?? []).map(chat => ({
             ref="sideInput"
             v-model="inputText"
             type="text"
-            :disabled="streaming"
+            :disabled="streaming || ctl?.creatingFirst"
             :placeholder="streaming ? tt('Answering…') : tt('Ask a quick question')"
             :aria-label="tt('Ask a quick question')"
             class="min-w-0 flex-1 bg-transparent text-[13px] text-strong outline-none placeholder:text-muted"
@@ -302,6 +203,7 @@ const workspaceTabs = computed(() => (ctl.value?.chats ?? []).map(chat => ({
           <button
             v-else
             type="button"
+            :disabled="ctl?.creatingFirst"
             :aria-label="tt('Send')"
             :title="tt('Send')"
             class="flex size-[26px] items-center justify-center"
