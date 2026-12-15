@@ -1,54 +1,30 @@
 <script setup lang="ts">
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { errorText } from '~/lib/error'
-
-// Settings > Models, "Agents": external agent CLIs from the ACP registry (Claude Code, Codex, Gemini CLI, goose,
-// ...) that run a whole session on your own subscription. Installed agents first, with their sign-in, version and
-// the subscription limits they report; the rest of the registry below, filtered. Installs, sign-ins and limits
-// stay on this computer: nothing is synced, nobody else sees them.
-import { AcpAuthMethod_Kind, AcpAuthState, AcpModelsStatus, type AcpAgent, type AcpAgentList, type AcpAuthMethod } from '~/lib/acp/types'
+import { AcpAuthMethod_Kind, AcpAuthState, AcpModelsStatus, type AcpAgent, type AcpAuthMethod } from '~/lib/acp/types'
 import { formatPercent, formatResetIn } from '~/lib/limits/format'
 
 const acpStore = useAcpStore()
 const store = useSessionStore()
 const toast = useToast()
 const copyText = useCopyText({ color: 'neutral' })
-const list = ref<AcpAgentList>({ agents: [], registryFetchedAt: '', registryError: '', runtimes: [], sessionSwitchRefusal: '' })
-const loading = ref(true)
-const error = ref('')
-const filter = ref('')
-const browsing = ref(false)
+const state = ref<{ offline?: boolean, loading?: boolean, error?: string, browsing?: boolean }>({ loading: true })
+const filter = ref<string>('')
+const pendingLogin = ref<{ agentId: string, line: string, env: string[] }>()
+const progress = reactive<Record<string, { pct: number, text: string }>>({})
 
 async function load(refresh = false) {
   try {
     const next = await store.refreshAcpAgents({ refresh })
-    if (next) list.value = next
-    error.value = ''
+    if (next) state.value.offline = !!next.registryError
+    state.value.error = undefined
   } catch (e) {
-    error.value = errorText(e)
+    state.value.error = errorText(e)
   } finally {
-    loading.value = false
+    state.value.loading = undefined
   }
 }
-onMounted(() => load())
-// Model probes finish on their own: the store lists the agents again while one runs.
-watch(() => store.acpAgents, (agents) => {
-  if (!loading.value) list.value.agents = agents
-})
 
-const installed = computed(() => list.value.agents.filter(a => a.installed))
-const others = computed(() => {
-  const q = filter.value.trim().toLowerCase()
-  return list.value.agents.filter(a => !a.installed && (!q || `${a.name} ${a.id} ${a.description}`.toLowerCase().includes(q)))
-})
-
-function replace(a: AcpAgent) {
-  list.value.agents = list.value.agents.map(x => (x.id === a.id ? a : x))
-  store.putAcpAgent(a)
-}
-
-// Install / update with progress.
-const progress = reactive<Record<string, { pct: number, text: string }>>({})
 async function install(a: AcpAgent, update = false) {
   progress[a.id] = { pct: 0, text: 'Starting…' }
   try {
@@ -56,46 +32,37 @@ async function install(a: AcpAgent, update = false) {
     const next = await call(a.id, (p) => {
       progress[a.id] = { pct: p.bytesTotal ? Number(p.bytesDone) / Number(p.bytesTotal) : progress[a.id]?.pct ?? 0, text: p.message }
     })
-    replace(next)
+    store.putAcpAgent(next)
   } catch (e) {
-    error.value = errorText(e)
+    state.value.error = errorText(e)
   } finally {
     Reflect.deleteProperty(progress, a.id)
   }
 }
+
 async function uninstall(a: AcpAgent) {
   try {
-    replace(await acpStore.uninstallAgent(a.id))
+    store.putAcpAgent(await acpStore.uninstallAgent(a.id))
   } catch (e) {
-    error.value = errorText(e)
+    state.value.error = errorText(e)
   }
 }
 
-// Sign-in: an agent method signs in by itself; a terminal method runs the agent's login command (shown to copy,
-// or opened in a terminal), then "Check again".
-const pendingLogin = ref<{ agentId: string, line: string, env: string[] } | null>(null)
-async function signIn(a: AcpAgent, m: AcpAuthMethod) {
+async function authenticate(agent: AcpAgent, method?: AcpAuthMethod) {
+  const agentId = agent.id
   try {
-    const r = await acpStore.authenticate({ agentId: a.id, methodId: m.id })
-    if (r.agent) replace(r.agent)
-    if (r.authenticated) {
-      toast.add({ title: tt('Signed in to {0}', [a.name]), color: 'neutral' })
-      pendingLogin.value = null
-    } else if (r.terminal || r.envVars.length) {
-      pendingLogin.value = { agentId: a.id, line: r.terminal?.shellLine ?? '', env: r.envVars }
+    const result = await acpStore.authenticate(method ? { agentId, methodId: method.id } : { agentId, verify: true })
+    if (result.agent) store.putAcpAgent(result.agent)
+    if (result.authenticated) {
+      pendingLogin.value = undefined
+      if (method) toast.add({ title: tt('Signed in to {0}', [agent.name]), color: 'neutral' })
+    } else if (!method) {
+      toast.add({ title: tt('Not signed in yet'), description: tt('Finish the login, then check again.'), color: 'neutral' })
+    } else if (result.terminal || result.envVars.length) {
+      pendingLogin.value = { agentId, line: result.terminal?.shellLine ?? '', env: result.envVars }
     }
   } catch (e) {
-    error.value = errorText(e)
-  }
-}
-async function verify(a: AcpAgent) {
-  try {
-    const r = await acpStore.authenticate({ agentId: a.id, verify: true })
-    if (r.agent) replace(r.agent)
-    if (r.authenticated) pendingLogin.value = null
-    else toast.add({ title: tt('Not signed in yet'), description: tt('Finish the login, then check again.'), color: 'neutral' })
-  } catch (e) {
-    error.value = errorText(e)
+    state.value.error = errorText(e)
   }
 }
 
@@ -120,6 +87,14 @@ function resets(at: string) {
   const d = formatResetIn(at)
   return d ? `resets in ${d}` : ''
 }
+
+const installed = computed<AcpAgent[]>(() => store.acpAgents.filter(a => a.installed))
+const others = computed<AcpAgent[]>(() => {
+  const q = filter.value.trim().toLowerCase()
+  return store.acpAgents.filter(a => !a.installed && (!q || `${a.name} ${a.id} ${a.description}`.toLowerCase().includes(q)))
+})
+
+onMounted(() => load())
 </script>
 
 <template>
@@ -143,17 +118,17 @@ function resets(at: string) {
     </p>
 
     <UiNotice
-      v-if="error"
+      v-if="state.error"
       variant="error"
       appearance="outline"
       class="mb-3"
       :dismiss-label="tt('Dismiss')"
-      @dismiss="error = ''"
+      @dismiss="state.error = undefined"
     >
-      {{ error }}
+      {{ state.error }}
     </UiNotice>
     <p
-      v-if="loading"
+      v-if="state.loading"
       class="m-0 py-2 text-[12.5px] text-muted"
     >
       {{ tt('Loading the registry…') }}
@@ -237,7 +212,7 @@ function resets(at: string) {
               :key="m.id"
               size="sm"
               :title="m.description"
-              @click="signIn(a, m)"
+              @click="authenticate(a, m)"
             >
               {{ m.name }}<template v-if="m.kind === AcpAuthMethod_Kind.TERMINAL">
                 {{ tt('(terminal)') }}
@@ -269,7 +244,7 @@ function resets(at: string) {
               <UiButton
                 size="sm"
                 variant="primary"
-                @click="verify(a)"
+                @click="authenticate(a)"
               >
                 {{ tt('Check again') }}
               </UiButton>
@@ -311,8 +286,8 @@ function resets(at: string) {
         <button
           type="button"
           class="flex items-center gap-3 px-3 py-2.5 text-left hover:bg-hover"
-          :aria-expanded="browsing"
-          @click="browsing = !browsing"
+          :aria-expanded="!!state.browsing"
+          @click="state.browsing = !state.browsing"
         >
           <SettingsMonogram
             icon="plus"
@@ -320,7 +295,7 @@ function resets(at: string) {
           />
           <span class="flex min-w-0 flex-1 flex-col gap-0.5">
             <span class="text-[12.5px] text-strong">{{ tt('Add an agent') }}</span>
-            <span class="truncate text-[11.5px] text-muted">{{ tt('{0} in the ACP registry', [others.length]) }}<template v-if="list.registryError">
+            <span class="truncate text-[11.5px] text-muted">{{ tt('{0} in the ACP registry', [others.length]) }}<template v-if="state.offline">
               {{ tt('· offline, from the cache') }}
             </template></span>
           </span>
@@ -328,10 +303,10 @@ function resets(at: string) {
             name="right"
             :size="12"
             class="shrink-0 text-muted transition-transform"
-            :class="browsing && 'rotate-90'"
+            :class="state.browsing && 'rotate-90'"
           />
         </button>
-        <template v-if="browsing">
+        <template v-if="state.browsing">
           <div class="border-t border-default px-3 py-2">
             <input
               v-model="filter"

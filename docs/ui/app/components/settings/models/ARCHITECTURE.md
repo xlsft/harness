@@ -49,3 +49,7 @@ The [provider store](../../../../../../packages/ui/app/stores/providers.store.ts
 ## Model discovery and manual entries
 
 [Card](../../../../../../packages/ui/app/components/settings/models/Card.vue) runs the same discovery operation when opening the list and after a primary credential change. It indexes enabled catalog IDs by upstream model and compares saved entries with the full discovery response before filtering. The first 80 matching offers appear above the saved entries absent from discovery. Both use the same switch, which adds a model by upstream name or removes the first matching catalog ID. An offer outside the filter or display limit never reappears as a manual entry. Check this ordering and both switch directions in `test/settings/providerActions.test.ts`.
+
+## ACP agent registry
+
+[Acp](../../../../../../packages/ui/app/components/settings/models/Acp.vue) derives installed and available agents from the session registry. [Session options](../../../../../../packages/ui/app/lib/session/options.ts) owns model probe polling and replaces each returned agent once. Sign-in and terminal verification share one result handler. The terminal command, progress and filter stay local. See the [registry tests](../../../../../../packages/ui/test/settings/acpRegistry.test.ts).
