@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
+import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 // Add or edit an MCP server. The client and the server validate; this form only turns its fields into the message.
 // Secret values are write-only: stored ones are listed by name and can be replaced or removed, never read.
 import { draftOf, emptyDraft, McpServerSource, secretChangesOf, serverFrom, serverOf, sourcesFor, TRANSPORT_LABELS, type McpDraft, type McpServerEntry } from '~/lib/mcp/types'
@@ -19,8 +19,6 @@ function firstDraft(): McpDraft {
 }
 const draft = ref<McpDraft>(firstDraft())
 const source = ref<McpServerSource>(props.initial?.suggestedSource || McpServerSource.DEVICE)
-const error = ref('')
-const saving = ref(false)
 const more = ref(false)
 
 const editing = computed(() => !!props.entry)
@@ -40,26 +38,18 @@ function toggleRemoval(name: string) {
   draft.value.removeSecrets = list.includes(name) ? list.filter(n => n !== name) : [...list, name]
 }
 
-async function save() {
-  saving.value = true
-  error.value = ''
-  try {
-    const secrets = secretChangesOf(draft.value)
-    if (props.entry?.server) {
-      const r = await store.updateServer(serverOf(draft.value, props.entry.server), secrets, props.entry.server.version)
-      if (r.conflict?.server) {
-        throw new Error('Someone else changed this server in the meantime. Close the form and open it again to see the change.')
-      }
-    } else {
-      await store.createServer(source.value, serverOf(draft.value), secrets)
+const { submit, pending, error } = useFormSubmission(async () => {
+  const secrets = secretChangesOf(draft.value)
+  if (props.entry?.server) {
+    const r = await store.updateServer(serverOf(draft.value, props.entry.server), secrets, props.entry.server.version)
+    if (r.conflict?.server) {
+      throw new Error('Someone else changed this server in the meantime. Close the form and open it again to see the change.')
     }
-    emit('saved')
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    saving.value = false
+  } else {
+    await store.createServer(source.value, serverOf(draft.value), secrets)
   }
-}
+  emit('saved')
+})
 
 const area = 'min-h-16 min-w-0 border border-accented bg-default px-2.5 py-1.5 font-mono text-[12px] text-strong outline-none focus:border-accent'
 </script>
@@ -68,7 +58,7 @@ const area = 'min-h-16 min-w-0 border border-accented bg-default px-2.5 py-1.5 f
   <form
     class="flex flex-col gap-3 border border-default p-3 text-[12px]"
     :aria-label="editing ? tt('Edit {0}', [entry?.server?.name]) : tt('Add an MCP server')"
-    @submit.prevent="save"
+    @submit.prevent="submit"
   >
     <UiNotice
       v-if="error"
@@ -268,13 +258,13 @@ const area = 'min-h-16 min-w-0 border border-accented bg-default px-2.5 py-1.5 f
         type="submit"
         size="sm"
         variant="primary"
-        :disabled="saving"
+        :disabled="pending"
       >
         {{ editing ? tt('Save') : tt('Add server') }}
       </UiButton>
       <UiButton
         size="sm"
-        :disabled="saving"
+        :disabled="pending"
         @click="emit('cancel')"
       >
         {{ tt('Cancel') }}

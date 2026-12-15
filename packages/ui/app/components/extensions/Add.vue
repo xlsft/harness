@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
+import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 // The forms behind Add, and the folder chooser on the web, where there's no system dialog.
 import type { AddMode, ConnectorOption } from '~/lib/extensions/types'
 
@@ -19,35 +19,27 @@ const inProject = ref(!!props.cwd && props.trusted)
 const spec = ref('')
 const source = ref('')
 const path = ref(props.cwd)
-const error = ref('')
-const busy = ref(false)
 
 const TITLES: Record<AddMode, string> = { skill: 'Create a skill', install: 'Install from a folder or URL', connector: 'Add a connector', marketplace: 'Add a marketplace', folder: 'Open a folder' }
 const area = 'min-h-24 w-full min-w-0 border border-accented bg-default px-2.5 py-1.5 text-[12.5px] text-strong outline-none focus:border-accent'
 
-async function submit() {
-  busy.value = true
-  error.value = ''
-  try {
-    if (props.mode === 'skill') {
-      const where = await store.createSkill({ name: name.value.trim(), description: description.value.trim(), body: body.value, cwd: inProject.value ? props.cwd : '' })
-      emit('done', tt('Created {0}.', [where]))
-    } else if (props.mode === 'install') {
-      const p = await store.installPlugin(spec.value.trim(), props.cwd)
-      emit('done', tt('Installed {0}. Nothing of it runs until you approve it.', [p.id]))
-    } else if (props.mode === 'marketplace') {
-      const n = await store.addMarketplace(source.value.trim())
-      emit('done', tt('Added {0}. Nothing was installed.', [n]))
-    } else if (props.mode === 'folder') {
-      emit('folder', path.value.trim())
-    }
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    busy.value = false
+const { submit, pending, error } = useFormSubmission(async () => {
+  if (!canSubmit.value) return
+  if (props.mode === 'skill') {
+    const where = await store.createSkill({ name: name.value.trim(), description: description.value.trim(), body: body.value, cwd: inProject.value ? props.cwd : '' })
+    emit('done', tt('Created {0}.', [where]))
+  } else if (props.mode === 'install') {
+    const p = await store.installPlugin(spec.value.trim(), props.cwd)
+    emit('done', tt('Installed {0}. Nothing of it runs until you approve it.', [p.id]))
+  } else if (props.mode === 'marketplace') {
+    const n = await store.addMarketplace(source.value.trim())
+    emit('done', tt('Added {0}. Nothing was installed.', [n]))
+  } else if (props.mode === 'folder') {
+    emit('folder', path.value.trim())
   }
-}
-const canSubmit = computed(() => {
+})
+
+const canSubmit = computed<boolean>(() => {
   if (props.mode === 'skill') return !!name.value.trim() && !!description.value.trim()
   if (props.mode === 'install') return !!spec.value.trim()
   if (props.mode === 'marketplace') return !!source.value.trim()
@@ -185,7 +177,7 @@ const canSubmit = computed(() => {
           type="submit"
           variant="primary"
           size="md"
-          :disabled="!canSubmit || busy"
+          :disabled="pending || !canSubmit"
         >
           {{ mode === 'skill' ? tt('Create') : mode === 'install' ? tt('Install') : mode === 'marketplace' ? tt('Add') : tt('Open') }}
         </UiButton>
