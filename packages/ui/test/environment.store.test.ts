@@ -1,0 +1,65 @@
+import { create } from '@bufbuild/protobuf'
+import { createPinia, setActivePinia } from 'pinia'
+import { markRaw } from 'vue'
+import { expect, it, vi } from 'vitest'
+import { RecentFolderSchema, type RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
+import { useDeviceStore } from '~/stores/device.store'
+import { useEnvironmentStore } from '~/stores/environment.store'
+import { useExtensionsStore } from '~/stores/extensions.store'
+import { useScheduleStore } from '~/stores/schedule.store'
+import { useSessionStore } from '~/stores/session.store'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
+
+function setup() {
+  setActivePinia(createPinia())
+  const session = useSessionStore()
+  const client = markRaw(new MockTransport())
+  session.transport = client
+  const list = vi.spyOn(client, 'listRecentFolders')
+  return { session, client, list, environment: useEnvironmentStore() }
+}
+
+it('shares recent folders across concurrent sessions, imports, schedules and extensions only', async () => {
+  const { list, environment } = setup()
+  const folders = [create(RecentFolderSchema, { path: '/work' })]
+  list.mockResolvedValue(folders)
+  const schedules = useScheduleStore()
+  const [session, imports, paths] = await Promise.all([
+    environment.listRecentFolders(),
+    useDeviceStore().listRecentFolders(),
+    useExtensionsStore().listFolders(),
+    schedules.loadChoices()
+  ])
+  expect(list).toHaveBeenCalledOnce()
+  expect(session).toEqual(folders)
+  expect(imports).toEqual(folders)
+  expect(schedules.folders).toEqual(folders)
+  expect(paths).toEqual(['/work'])
+  await environment.listRecentFolders()
+  expect(list).toHaveBeenCalledTimes(2)
+})
+
+it('keeps the original failure for callers and lets the next read retry', async () => {
+  const { list, environment } = setup()
+  const failure = new Error('unavailable')
+  list.mockRejectedValueOnce(failure).mockResolvedValue([])
+  await expect(environment.listRecentFolders()).rejects.toBe(failure)
+  await expect(environment.listRecentFolders()).resolves.toEqual([])
+})
+
+it('retires an outstanding request even when reconnecting to the same client', async () => {
+  const { session, client, list, environment } = setup()
+  const first = Promise.withResolvers<RecentFolder[]>()
+  const second = Promise.withResolvers<RecentFolder[]>()
+  list.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+  const previous = environment.listRecentFolders()
+  session.transport = null
+  session.transport = client
+  const current = environment.listRecentFolders()
+  first.resolve([create(RecentFolderSchema, { path: '/previous' })])
+  await expect(previous).rejects.toThrow('Not connected')
+  const joining = useExtensionsStore().listFolders()
+  second.resolve([])
+  expect(await Promise.all([current, joining])).toEqual([[], []])
+  expect(list).toHaveBeenCalledTimes(2)
+})

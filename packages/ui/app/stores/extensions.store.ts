@@ -1,5 +1,6 @@
 import type { SlashTarget } from '~/lib/session/slashCommands'
 import { defineStore } from 'pinia'
+import { useEnvironmentStore } from '~/stores/environment.store'
 import { bindOperations } from '~/lib/operations'
 import { useSessionClient } from '~/lib/session/client'
 import { computed, shallowRef, watch } from 'vue'
@@ -11,6 +12,7 @@ import type { McpApi } from '~/lib/mcp/types'
 /** Owns the extension catalog, marketplace actions and connector permissions for the current client. */
 export const useExtensionsStore = defineStore('extensions', () => {
   const { session, client, connected } = useSessionClient()
+  const environment = useEnvironmentStore()
   const state: { version: number, query?: DiscoverQuery } = { version: 0 }
   const skills = shallowRef<ListExtensionSkillsResponse>()
   const plugins = shallowRef<ExtensionPluginsVM>()
@@ -78,7 +80,7 @@ export const useExtensionsStore = defineStore('extensions', () => {
       }
     },
     async listFolders() {
-      return (await client().listRecentFolders()).map(folder => folder.path)
+      return (await environment.listRecentFolders()).map(folder => folder.path)
     },
     resolveListingContents(item: DiscoverItem) {
       if (item.contents) return contentsFromProto(item.contents)

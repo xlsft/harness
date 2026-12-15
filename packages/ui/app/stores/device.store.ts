@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { useEnvironmentStore } from '~/stores/environment.store'
 import { computed } from 'vue'
 import { bindOperations } from '~/lib/operations'
 import { useSessionClient } from '~/lib/session/client'
@@ -7,14 +8,16 @@ import type { BrowserApi } from '~/lib/browser/types'
 /** Provides device operations for the active session connection. */
 export const useDeviceStore = defineStore('device', () => {
   const { session, client, connected } = useSessionClient()
+  const environment = useEnvironmentStore()
   const canRecord = computed<boolean>(() => !!session.transport?.startDemoRecording)
 
   const methods = {
     ...bindOperations(client, [
       'getComputerUseStatus', 'getDiagnostics', 'getSandboxStatus', 'listComputerUseApps',
-      'listHooks', 'listRecentFolders', 'requestComputerUsePermission', 'runDoctor',
+      'listHooks', 'requestComputerUsePermission', 'runDoctor',
       'setComputerUseEnabled', 'setComputerUseProfile', 'setHooksTrust'
     ]),
+    listRecentFolders: environment.listRecentFolders,
     async listRecordingApps() {
       return session.transport?.listDemoRecordingApps?.()
     },
