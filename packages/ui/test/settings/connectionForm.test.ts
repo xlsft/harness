@@ -3,6 +3,7 @@ import { create } from '@bufbuild/protobuf'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import SettingsConnectionsRow from '~/components/settings/connections/Row.vue'
 import SettingsConnectionsForm from '~/components/settings/connections/Form.vue'
 import Knowledge from '~/components/settings/connections/Knowledge.vue'
 import SettingsConnectionsSignIn from '~/components/settings/connections/SignIn.vue'
@@ -46,7 +47,7 @@ function setup(actions: object) {
   })) vi.stubGlobal(name, value)
   return {
     mocks: { tt },
-    components: { SettingsConnectionsForm, SettingsConnectionsSignIn, SettingsProviderPreset, UiButton, UiInput },
+    components: { SettingsConnectionsRow, SettingsConnectionsForm, SettingsConnectionsSignIn, SettingsProviderPreset, UiButton, UiInput },
     stubs: {
       SettingsMonogram: true, SettingsLink: true, UiIcon: true, UiToggle: true,
       UiNotice: { template: '<div role="alert"><slot /></div>' },
@@ -111,4 +112,21 @@ it('offers only same-scope lenders and excludes personal credentials when borrow
     secret: undefined, oauthClientSecret: undefined, baseUrl: 'https://wiki.example.org', query: 'space = ENG'
   }))
   expect(wrapper.find('form').exists()).toBe(false)
+})
+
+it('limits row actions to editors and delegates removal to the owning list', async () => {
+  const row = mount(SettingsConnectionsRow, {
+    global: setup({}),
+    props: {
+      connection: { ...tracker, auth: TrackerAuthMethod.OAUTH },
+      editable: false, confirming: false, description: 'Tracker', status: 'Working', monogram: 'T'
+    }
+  })
+  expect(row.find('button').exists()).toBe(false)
+  await row.setProps({ editable: true })
+  expect(row.text()).toContain(tt('Authorize'))
+  await row.get('[aria-label="Remove My tracker"]').trigger('click')
+  expect(row.emitted('remove')).toHaveLength(1)
+  await row.setProps({ confirming: true })
+  expect(row.text()).toContain(tt('Remove for good'))
 })

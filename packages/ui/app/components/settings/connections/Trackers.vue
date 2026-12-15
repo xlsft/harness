@@ -5,7 +5,7 @@
 import { openExternal } from '~~/modules/platform/desktop'
 import { PROVIDER_LOGOS } from '~/utils/providerLogos'
 import { errorText } from '~/lib/error'
-import { AUTH_LABELS, TrackerAuthMethod, TrackerConnectionScope, providerTile, type TrackerCapabilities, type TrackerConnection } from '~/lib/issues/types'
+import { AUTH_LABELS, TrackerConnectionScope, providerTile, type TrackerCapabilities, type TrackerConnection } from '~/lib/issues/types'
 
 const trackersStore = useTrackersStore()
 const usersStore = useUsersStore()
@@ -169,65 +169,21 @@ const status = (c: TrackerConnection) => !c.enabled ? tt('Disabled') : c.lastErr
               :can-connect="!!k.capabilities && !(editor?.scope === group.scope && editor.provider === k.provider && !editor.connection)"
               @connect="editor = { scope: group.scope, provider: k.provider }"
             />
-            <div
+            <SettingsConnectionsRow
               v-for="c in group.list.filter(x => x.provider === k.provider)"
               :key="c.id"
-              class="flex items-center gap-3 border-t border-default py-2.5 pr-3 pl-[52px]"
-            >
-              <SettingsMonogram
-                :text="monogram(c.provider)"
-                :dim="!c.enabled"
-              />
-              <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span class="flex items-center gap-2 text-[12.5px] text-strong">
-                  {{ c.name }}
-                  <span
-                    v-if="!c.enabled"
-                    class="text-[11px] text-dimmed"
-                  >{{ tt('disabled') }}</span>
-                </span>
-                <span class="truncate text-[11.5px] text-muted">{{ describe(c) }}</span>
-                <span
-                  class="truncate text-[11.5px]"
-                  :class="c.lastError ? 'text-bad' : 'text-muted'"
-                >{{ notes[c.id] || status(c) }}</span>
-              </span>
-              <template v-if="group.scope === TrackerConnectionScope.DEVICE || isAdmin">
-                <UiButton
-                  v-if="c.auth === TrackerAuthMethod.OAUTH"
-                  size="sm"
-                  @click="authorize(c)"
-                >
-                  {{ c.hasSecret ? tt('Authorize again') : tt('Authorize') }}
-                </UiButton>
-                <UiButton
-                  size="sm"
-                  @click="test(c)"
-                >
-                  {{ tt('Test') }}
-                </UiButton>
-                <UiButton
-                  size="sm"
-                  @click="editor = { scope: c.scope, provider: c.provider, connection: c }"
-                >
-                  {{ tt('Change') }}
-                </UiButton>
-                <UiButton
-                  size="sm"
-                  @click="setEnabled(c, !c.enabled)"
-                >
-                  {{ c.enabled ? tt('Disable') : tt('Enable') }}
-                </UiButton>
-                <UiButton
-                  size="sm"
-                  tone="danger"
-                  :aria-label="tt('Remove {0}', [c.name])"
-                  @click="remove(c)"
-                >
-                  {{ confirming === c.id ? tt('Remove for good') : tt('Remove') }}
-                </UiButton>
-              </template>
-            </div>
+              :connection="c"
+              :monogram="monogram(c.provider)"
+              :description="describe(c)"
+              :status="notes[c.id] || status(c)"
+              :editable="group.scope === TrackerConnectionScope.DEVICE || isAdmin"
+              :confirming="confirming === c.id"
+              @authorize="authorize(c)"
+              @test="test(c)"
+              @edit="editor = { scope: c.scope, provider: c.provider, connection: c }"
+              @toggle="setEnabled(c, !c.enabled)"
+              @remove="remove(c)"
+            />
             <SettingsConnectionsForm
               v-if="editor?.scope === group.scope && editor.provider === k.provider"
               :key="editor.connection?.id"
