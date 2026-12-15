@@ -107,3 +107,26 @@ test('options become the flags of the protocol', async () => {
 test('buildArgs leaves out what is not set', () => {
   assert.deepEqual(buildArgs({}), ['-p', '--output-format', 'stream-json', '--input-format', 'stream-json'])
 })
+
+test('non-message JSON does not interrupt delivery or leak into the queue', async () => {
+  const session = startSession({ binary: fake, env: { FAKE_NOISE: '1' } })
+  session.send('queued')
+  session.end()
+  assert.equal(await session.closed, 0)
+  const types = []
+  for await (const message of session) types.push(message.type)
+  assert.deepEqual(types, ['system', 'user', 'assistant', 'result'])
+})
+
+test('killing a session wakes readers waiting for the result', async () => {
+  const session = startSession({ binary: fake })
+  session.send('hold')
+  assert.equal((await session.next())?.type, 'system')
+  assert.equal((await session.next())?.type, 'user')
+  const result = session.result()
+  session.kill()
+  await Promise.all([
+    assert.rejects(result, /exited with/),
+    assert.rejects(session.closed, /exited with/)
+  ])
+})

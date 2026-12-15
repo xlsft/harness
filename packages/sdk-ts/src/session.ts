@@ -36,6 +36,7 @@ export class Session implements AsyncIterable<Message> {
       } catch {
         return
       }
+      if (!m || typeof m !== 'object' || typeof m.type !== 'string') return
       if (m.type === 'result') sawResult = true
       this.queue.push(m)
       this.wake()
