@@ -2,6 +2,7 @@
 // Visual tool card: the model's HTML in a sandboxed frame that fits its content (up to 80% of the window),
 // a bar with the title, versions (calls with the same id), replay, opening in the side pane and a menu (source, copy,
 // download). harness.send() inside the visual posts a "[from visual <id>]" message to the session.
+import { useCopyText } from '~/composables/useCopyText'
 import type { ToolItem } from '~/lib/session/types'
 import { saveFile } from '~/lib/download'
 import { visualDocument, type VisualMessage } from '~/lib/visual'
@@ -10,6 +11,7 @@ import { newUuid } from '~/stores/session.store'
 const props = defineProps<{ versions: ToolItem[], sessionId: string }>()
 const store = useSessionStore()
 const toast = useToast()
+const copyText = useCopyText({ color: 'neutral' })
 
 const index = ref(props.versions.length - 1)
 watch(() => props.versions.length, (n) => {
@@ -49,12 +51,7 @@ onBeforeUnmount(() => window.removeEventListener('message', onMessage))
 
 async function copy() {
   menu.value = false
-  try {
-    await navigator.clipboard.writeText(html.value)
-    toast.add({ title: tt('HTML copied'), color: 'neutral' })
-  } catch {
-    toast.add({ title: tt('Could not copy'), color: 'error' })
-  }
+  await copyText(html.value, tt('HTML copied'))
 }
 
 async function download() {

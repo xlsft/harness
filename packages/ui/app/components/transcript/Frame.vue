@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Transcript (Main.dc.html): bottom-anchored column (column-reverse keeps it pinned to the newest item),
 // 790px max, 15px between items. Parallel tool calls of one message collapse into a ToolGroup.
+import { useCopyText } from '~/composables/useCopyText'
 import type { SessionState, UserItem } from '~/lib/session/types'
 import { hasActions, pendingMessages } from '~/lib/session/delivery'
 import { chaptersOf, linkedSessionIds, SESSION_CARD_TOOLS } from '~/lib/session/links'
@@ -41,6 +42,7 @@ const lastUser = computed(() => {
 })
 
 const toast = useToast()
+const copyText = useCopyText({ color: 'neutral' })
 const route = useRoute()
 // Message actions; a failure shows a toast.
 async function act(title: string, fn: () => unknown) {
@@ -51,10 +53,7 @@ async function act(title: string, fn: () => unknown) {
   }
 }
 const sid = computed(() => props.session.meta.id)
-const copy = (text: string) => act('Could not copy', async () => {
-  await navigator.clipboard.writeText(text)
-  toast.add({ title: tt('Message copied'), color: 'neutral' })
-})
+const copy = (text: string) => copyText(text, tt('Message copied'))
 const rewind = (item: UserItem) => act('Could not rewind', () => store.rewind(sid.value, item.id))
 // A fork from a message holds the conversation before it, with the message in the fork's composer; a queued
 // message forks the whole conversation.
