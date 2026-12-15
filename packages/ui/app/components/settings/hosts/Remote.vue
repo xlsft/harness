@@ -167,8 +167,6 @@ async function saveDefaults() {
     error.value = errorText(e)
   }
 }
-
-const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] text-strong outline-none focus:border-accent'
 </script>
 
 <template>
@@ -344,14 +342,13 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             <p class="m-0 text-[11.5px] text-muted">
               {{ tt('Only you can see or change it; the token is stored encrypted and never shown again.') }}
             </p>
-            <input
+            <UiInput
               v-model="botForm.botToken"
               type="password"
               autocomplete="off"
               :aria-label="tt('Your bot\'s token')"
               :placeholder="bot ? tt('Bot token (stored; leave empty to keep)') : tt('Bot token (123456:ABC-...)')"
-              :class="inputClass"
-            >
+            />
             <label class="flex flex-col gap-1 text-[12px]">
               <span class="text-muted">{{ tt('Updates') }}</span>
               <UiSelect
@@ -420,13 +417,12 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             class="flex flex-col gap-1 text-[12px]"
           >
             <span class="text-muted">{{ tt('Repository') }}</span>
-            <input
+            <UiInput
               v-model="defaults.repositoryKey"
               autocomplete="off"
               :aria-label="tt('Repository')"
               :placeholder="tt('host/owner/name, e.g. github.com/acme/widgets')"
-              :class="inputClass"
-            >
+            />
           </label>
           <template v-else>
             <label class="flex flex-col gap-1 text-[12px]">

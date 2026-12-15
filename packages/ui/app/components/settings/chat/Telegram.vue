@@ -55,8 +55,6 @@ const deliveryOptions = computed(() => [
   { value: 'polling', label: tt('Polling'), hint: tt('This server asks Telegram; no public address needed') }
 ])
 const activeLabel = computed(() => app.value?.activeDelivery === 'webhook' ? tt('webhook') : tt('polling'))
-
-const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] text-strong outline-none focus:border-accent'
 </script>
 
 <template>
@@ -106,14 +104,13 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
         class="flex flex-col gap-2"
         @submit.prevent="save"
       >
-        <input
+        <UiInput
           v-model="form.botToken"
           type="password"
           autocomplete="off"
           :aria-label="tt('Telegram bot token')"
           :placeholder="app.configured ? tt('Bot token (stored; leave empty to keep)') : tt('Bot token (123456:ABC-...)')"
-          :class="inputClass"
-        >
+        />
         <label class="flex flex-col gap-1 text-[12px]">
           <span class="text-muted">{{ tt('Updates') }}</span>
           <UiSelect

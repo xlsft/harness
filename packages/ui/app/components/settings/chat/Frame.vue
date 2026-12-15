@@ -51,8 +51,6 @@ async function remove() {
     error.value = errorText(e)
   }
 }
-
-const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] text-strong outline-none focus:border-accent'
 </script>
 
 <template>
@@ -111,22 +109,20 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
         class="flex flex-col gap-2"
         @submit.prevent="save"
       >
-        <input
+        <UiInput
           v-model="form.botToken"
           type="password"
           autocomplete="off"
           :aria-label="tt('Bot token')"
           :placeholder="app.configured ? tt('Bot token (stored; leave empty to keep)') : tt('Bot token (xoxb-...)')"
-          :class="inputClass"
-        >
-        <input
+        />
+        <UiInput
           v-model="form.signingSecret"
           type="password"
           autocomplete="off"
           :aria-label="tt('Signing secret')"
           :placeholder="app.configured ? tt('Signing secret (stored; leave empty to keep)') : tt('Signing secret')"
-          :class="inputClass"
-        >
+        />
         <div class="flex items-center justify-between gap-4">
           <span class="set-label">
             <span>{{ tt('On') }}</span>

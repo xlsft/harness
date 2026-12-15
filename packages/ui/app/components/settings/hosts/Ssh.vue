@@ -45,8 +45,6 @@ async function remove(id: string) {
     error.value = errorText(e)
   }
 }
-
-const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent'
 </script>
 
 <template>
@@ -129,38 +127,42 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
         >
           <label class="flex flex-col gap-1 text-[11.5px] text-muted">
             {{ tt('Machine') }}
-            <input
+            <UiInput
               v-model="destination"
               required
               spellcheck="false"
               autocomplete="off"
               placeholder="alias or user@host"
-              :class="input"
-            >
+              size="regular"
+              class="w-full bg-default"
+            />
           </label>
           <label class="flex flex-col gap-1 text-[11.5px] text-muted">
             {{ tt('Name (optional)') }}
-            <input
+            <UiInput
               v-model="name"
-              :class="input"
-            >
+              size="regular"
+              class="w-full bg-default"
+            />
           </label>
           <label class="flex flex-col gap-1 text-[11.5px] text-muted">
             {{ tt('Port (optional)') }}
-            <input
+            <UiInput
               v-model="port"
               inputmode="numeric"
-              :class="input"
-            >
+              size="regular"
+              class="w-full bg-default"
+            />
           </label>
           <label class="flex flex-col gap-1 text-[11.5px] text-muted">
             {{ tt('Key file path (optional)') }}
-            <input
+            <UiInput
               v-model="identityFile"
               spellcheck="false"
               placeholder="~/.ssh/id_ed25519"
-              :class="input"
-            >
+              size="regular"
+              class="w-full bg-default"
+            />
           </label>
           <div class="flex gap-2 sm:col-span-2">
             <UiButton
