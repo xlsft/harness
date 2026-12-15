@@ -133,7 +133,9 @@ export class SideChatController {
     c.quote = ''
     c.error = ''
     c.streamingId = STREAMING_ID
-    const chat = () => this.chats.find(x => x.info.id === id)
+    // The final answer releases the composer before the transport finishes closing.
+    let answered = false
+    const chat = () => answered ? undefined : this.chats.find(x => x.info.id === id)
     const streamingMsg = () => chat()?.messages.find(m => m.id === STREAMING_ID)
     const handle = this.api.ask(this.sessionId, id, { text, quote: quote || undefined }, {
       onQuestion: (m) => {
@@ -148,6 +150,8 @@ export class SideChatController {
       onAnswer: (m, info) => {
         const v = chat()
         if (!v) return
+        answered = true
+        this.handles.delete(id)
         const i = v.messages.findIndex(x => x.id === STREAMING_ID)
         if (i >= 0) v.messages.splice(i, 1, m)
         else v.messages.push(m)
@@ -156,7 +160,7 @@ export class SideChatController {
         if (m.error) v.error = m.error
       }
     })
-    this.handles.set(id, handle)
+    if (!answered) this.handles.set(id, handle)
     try {
       await handle.done
     } catch (err) {
@@ -170,7 +174,7 @@ export class SideChatController {
         }
       }
     } finally {
-      this.handles.delete(id)
+      if (!answered) this.handles.delete(id)
       const v = chat()
       if (v?.streamingId) {
         // The stream ended without an answer (cancelled or failed): keep what arrived.
@@ -190,12 +194,9 @@ export class SideChatController {
     const c = this.selected
     if (!c?.streamingId) return
     const id = c.info.id
-    try {
-      const stopped = await this.api.stop(this.sessionId, id)
-      if (!stopped) this.handles.get(id)?.cancel()
-    } catch {
-      this.handles.get(id)?.cancel()
-    }
+    const handle = this.handles.get(id)
+    const stopped = await this.api.stop(this.sessionId, id).catch(() => false)
+    if (!stopped && handle && this.handles.get(id) === handle) handle.cancel()
   }
 
   // Changes the selected chat's model (effort refitted to its levels); remembered for this chat only.

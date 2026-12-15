@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { reactive } from 'vue'
 import { SideChatController, sideChatDefaults } from '~/lib/sidechat/controller'
 import { MockSideChatsApi, mockAnswer } from '~/lib/sidechat/mock'
 import { sideChatView, sideMessageView } from '~/lib/sidechat/connect'
-import type { SideChatsApi } from '~/lib/sidechat/types'
+import type { AskHandlers, SideChatsApi } from '~/lib/sidechat/types'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import { Effort } from '~/gen/harness/llm/v1/content_pb'
 import type { EffortName } from '~/lib/session/types'
@@ -114,6 +115,42 @@ describe('SideChatController', () => {
     expect(c.streamingId).toBe('')
     // Stored the same way.
     expect((await api.get('sess-1', c.info.id)).messages[1]).toMatchObject({ stopped: true, text: answer.text })
+  })
+
+  it('isolates a new answer from a delayed stop and stream failure on the previous question', async () => {
+    const { api, ctl } = setup()
+    const pane = reactive(ctl)
+    const chat = (await pane.newChat())!
+    const stop = Promise.withResolvers<boolean>()
+    const first = Promise.withResolvers<undefined>()
+    const next = Promise.withResolvers<undefined>()
+    const cancel = vi.fn()
+    const streams: AskHandlers[] = []
+    vi.spyOn(api, 'stop').mockReturnValueOnce(stop.promise).mockResolvedValueOnce(false)
+    vi.spyOn(api, 'ask').mockImplementation((_, __, { text }, handlers) => {
+      streams.push(handlers)
+      handlers.onQuestion?.({ id: text, role: 'user', text, createdAt: '' })
+      return { done: streams.length === 1 ? first.promise : next.promise, cancel }
+    })
+    chat.draft = 'First'
+    const previous = pane.ask()
+    const stopping = pane.stop()
+    streams[0]!.onAnswer?.({ id: 'answer', role: 'assistant', text: 'Done', createdAt: '' })
+    chat.draft = 'Next'
+    const current = pane.ask()
+    stop.resolve(false)
+    await stopping
+    expect(cancel).not.toHaveBeenCalled()
+    first.reject(new Error('Late disconnect'))
+    await previous
+    expect(pane.streaming).toBe(true)
+    expect(chat.error).toBe('')
+    streams[1]!.onDelta?.('Still running')
+    await pane.stop()
+    expect(cancel).toHaveBeenCalledOnce()
+    next.resolve(undefined)
+    await current
+    expect(chat.messages.at(-1)).toMatchObject({ text: 'Still running', stopped: true })
   })
 
   it('creates a chat on the first question when there is none, and closes chats', async () => {

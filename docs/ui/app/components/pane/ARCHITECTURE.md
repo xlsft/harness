@@ -52,3 +52,5 @@ The [retry timer](../../../../../packages/ui/modules/rpc/runtime/socket.retry.ts
 [Browser state](../../../../../packages/ui/app/lib/browser/state.ts) describes tabs, viewport, input and live actions. Both the socket decoder and the session reducer use its conversions. The [browser API](../../../../../packages/ui/app/lib/browser/types.ts) describes opening and installing the browser and re-exports those state types for existing consumers.
 
 Manual refresh and power commands share one device-list lifecycle in [useSessionSimulator](../../../../../packages/ui/app/composables/simulator/useSessionSimulator.ts). A selection change switches the frame stream synchronously. Refreshing the same device reconciles boot state without replacing a healthy stream. Input and subscriptions target the same local, available, booted device.
+
+A final side chat answer releases its stream immediately. Delayed stop responses, errors and cleanup from that question cannot cancel or overwrite the next answer in the same tab.
