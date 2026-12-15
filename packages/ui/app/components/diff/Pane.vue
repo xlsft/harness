@@ -2,36 +2,13 @@
 import type { PanelControls } from '~~/modules/ui/components/layout/panel/Panel.vue'
 import { useSessionDiff } from '~/composables/useSessionDiff'
 import type { SessionState } from '~/lib/session/types'
-import type { DiffComment } from '~/lib/review'
+import { useDiffReview } from '~/composables/useDiffReview'
 import { isDesktop, openWithDefaultApp, revealInFolder } from '~~/modules/platform/desktop'
 import { VList } from 'virtua/vue'
 import { diff } from '~/lib/files/diff'
-import { threads } from '~/lib/files/threads'
 
 const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
-const store = useSessionStore()
-
-// Comments survive closing and reopening the pane within the session (not a reload).
-const comments = useState<DiffComment[]>(`diff-comments-${props.session.meta.id}`, () => [])
-// Saved comments that have not gone out yet are sent right away, then marked; each keeps the message
-// that carried it, to find the agent's answer.
-watch(comments, async (list) => {
-  const fresh = list.filter(c => !c.sent)
-  if (!fresh.length) return
-  const message = threads.format(fresh, props.session.meta.cwd)
-  comments.value = list.map(c => c.sent ? c : { ...c, sent: true, thread: [{ text: c.text, message }] })
-  await store.send(props.session.meta.id, message)
-})
-
-const threadOf = (comment: DiffComment) => threads.resolve(comment, props.session.items)
-
-// A reply continues the thread: same line, the user's new words.
-async function onReply(c: DiffComment, text: string) {
-  const message = threads.format([{ ...c, text }], props.session.meta.cwd)
-  comments.value = comments.value.map(x => x.id === c.id ? { ...x, thread: [...(x.thread ?? []), { text, message }] } : x)
-  await store.send(props.session.meta.id, message)
-}
-
+const { comments, onReply, threadOf } = useDiffReview(() => props.session)
 const {
   sid, live, base, refreshing, review, groups, summary, rows, step,
   refresh, pickBase, toggleViewed, isCollapsed, hunksOf, noHunks, visibleLines, hiddenLines, showMore
@@ -163,6 +140,7 @@ async function copy(text: string) {
     />
     <VList
       v-else
+      :key="sid"
       ref="list"
       v-slot="{ item: row }"
       :data="rows"
