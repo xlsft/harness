@@ -19,7 +19,9 @@ describe('the offer of a project import', () => {
     const view = (status: ClaudeImportStatus) => projectItemView(create(ProjectImportItemSchema, { kind: 'rule', status, needsTrust: true }))
     expect(view(ClaudeImportStatus.NEW).status).toBe('new')
     expect(view(ClaudeImportStatus.IMPORTED).status).toBe('imported')
-    expect(view(ClaudeImportStatus.SKIPPED).status).toBe('skipped')
+    for (const status of [ClaudeImportStatus.UNSPECIFIED, ClaudeImportStatus.SKIPPED, ClaudeImportStatus.MANUAL, ClaudeImportStatus.QUEUED, 999 as ClaudeImportStatus]) {
+      expect(view(status).status).toBe('skipped')
+    }
     expect(view(ClaudeImportStatus.ERROR)).toMatchObject({ status: 'error', needsTrust: true })
   })
 

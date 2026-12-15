@@ -4,7 +4,7 @@
 
 import { createClient, type Client, type Transport } from '@connectrpc/connect'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
-import { ClaudeImportStatus } from '~/gen/harness/agent/v1/import_pb'
+import { IMPORT_STATUS } from './stream'
 import type { ProjectImportItem as ItemPb } from '~/gen/harness/agent/v1/project_import_pb'
 
 export type ProjectImportStatus = 'new' | 'exists' | 'skipped' | 'imported' | 'error'
@@ -71,15 +71,11 @@ export function kindLabel(kind: string, n = 1): string {
   return l ? l[n === 1 ? 0 : 1] : kind
 }
 
-const STATUS_NAME: Partial<Record<ClaudeImportStatus, ProjectImportStatus>> = {
-  [ClaudeImportStatus.NEW]: 'new',
-  [ClaudeImportStatus.EXISTS]: 'exists',
-  [ClaudeImportStatus.IMPORTED]: 'imported',
-  [ClaudeImportStatus.ERROR]: 'error'
-}
-
-export function projectItemView(i: ItemPb): ProjectImportItem {
-  return { kind: i.kind, source: i.source, target: i.target, status: STATUS_NAME[i.status] ?? 'skipped', note: i.note, needsTrust: i.needsTrust }
+/** @param item Folder import record. @returns Unsupported project statuses as skipped. */
+export function projectItemView(item: ItemPb): ProjectImportItem {
+  const { kind, source, target, note, needsTrust } = item
+  const status = IMPORT_STATUS[item.status] ?? 'skipped'
+  return { kind, source, target, note, needsTrust, status: status === 'manual' || status === 'queued' ? 'skipped' : status }
 }
 
 export class ConnectProjectImportApi implements ProjectImportApi {
