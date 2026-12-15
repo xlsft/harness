@@ -22,7 +22,7 @@ beforeEach(async () => {
   setActivePinia(createPinia())
   useSessionStore().transport = markRaw(transport)
   vi.stubGlobal('useHostsStore', useHostsStore)
-  const store = { transport, sessions: {}, refreshList: vi.fn(async () => {}), open: vi.fn() }
+  const store = { transport, sessions: {}, refreshList: vi.fn(async () => {}), openLinked: vi.fn() }
   for (const [name, fn] of Object.entries({ ref, computed, watch, onBeforeUnmount })) vi.stubGlobal(name, fn)
   vi.stubGlobal('tt', tt)
   vi.stubGlobal('useSessionStore', () => store)

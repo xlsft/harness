@@ -57,6 +57,8 @@ A host poll belongs to the mounted draft and connection. Closing the form stops 
 | Sidebar, session menu, scheduled runs | Pass a known ID. The sidebar closes its drawer. | Open the session and go to `/`. |
 | Inbox | Mark an unread row read. | Select its ID and go to `/`. |
 | Search and issue detail | Search closes the modal. Both supply a link destination. | Select the session and include `?session=<id>`. |
-| Transcript reference | Wait for `openLinked` to load or resume an unknown ID. | Show the transcript without reopening the session. |
+| Transcript reference | Call `openLinked` to refresh a missing ID. | Show the transcript without reopening the session. |
+
+[Goal](../../../../../packages/ui/app/components/session/Goal.vue), [Delegate](../../../../../packages/ui/app/components/session/Delegate.vue) and [Attempts](../../../../../packages/ui/app/components/transcript/Attempts.vue) pass `work` to the same [openLinked action](../../../../../packages/ui/app/stores/session.store.ts). Work links always refresh the list before selection. A failed refresh leaves the existing selection intact. Attempts also closes its own panel and returns to the root route.
 
 When already viewing a transcript, changing the selection leaves pane parameters untouched. Creation uses a different transition because it must remove draft parameters and replace the current history entry. Run `pnpm exec vitest run test/sessionNavigation.test.ts test/searchModal.test.ts test/issues.detail.test.ts`.

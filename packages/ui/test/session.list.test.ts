@@ -99,3 +99,17 @@ it('keeps a pending deletion hidden through a poll and restores the original pos
   expect(store.order).toEqual(['a', 'b', 'c'])
   store.$dispose()
 })
+
+it('reuses known transcript links but refreshes work links before selecting them', async () => {
+  const { store, list } = setup()
+  list.mockResolvedValue([sessionInfo({ id: 'linked' })])
+  const open = vi.spyOn(store, 'open').mockImplementation(() => {})
+  await store.openLinked('linked')
+  await store.openLinked('linked')
+  expect(list).toHaveBeenCalledTimes(1)
+  expect(open).toHaveBeenCalledTimes(2)
+  list.mockRejectedValueOnce(new Error('offline'))
+  await expect(store.openLinked('linked', 'work')).rejects.toThrow('offline')
+  expect(open).toHaveBeenCalledTimes(2)
+  store.$dispose()
+})

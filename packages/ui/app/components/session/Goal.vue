@@ -28,8 +28,7 @@ async function openMoved() {
   try {
     const work = await hostStore.get(m.workId)
     if (!work.sessionId) throw new Error(tt('The machine has not started it yet'))
-    await store.refreshList()
-    store.open(work.sessionId)
+    await store.openLinked(work.sessionId, 'work')
   } catch (e) {
     toast.add({ title: tt('Could not open it on {0}', [m.hostName]), description: errorText(e), color: 'error' })
   }

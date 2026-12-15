@@ -87,9 +87,9 @@ export const useSessionStore = defineStore('sessions', {
       if (this.currentId === id && !this.unsubscribers[id]) this.open(id)
     },
 
-    // Opens a session another one links to; one this frontend has not listed yet is read first.
-    async openLinked(id: string) {
-      if (!this.sessions[id]) await this.refreshList()
+    // Refresh work links even for listed IDs. Transcript references can reuse a known session.
+    async openLinked(id: string, source: 'transcript' | 'work' = 'transcript') {
+      if (source === 'work' || !this.sessions[id]) await this.refreshList()
       this.open(id)
     },
 

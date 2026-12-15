@@ -80,10 +80,6 @@ function stop() {
   confirmStop.value = false
   send('/delegate stop')
 }
-async function openHelper(sessionId: string) {
-  await store.refreshList()
-  store.open(sessionId)
-}
 </script>
 
 <template>
@@ -106,7 +102,7 @@ async function openHelper(sessionId: string) {
           v-if="lead"
           type="button"
           class="text-muted hover:text-strong"
-          @click="openHelper(lead)"
+          @click="store.openLinked(lead, 'work')"
         >
           {{ tt('Open lead') }}
         </button>
@@ -169,7 +165,7 @@ async function openHelper(sessionId: string) {
           v-if="t.worker?.sessionId && !t.worker.remote"
           type="button"
           class="shrink-0 text-accent"
-          @click="openHelper(t.worker.sessionId)"
+          @click="store.openLinked(t.worker.sessionId, 'work')"
         >
           {{ tt('Open') }}
         </button>

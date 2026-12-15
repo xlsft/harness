@@ -64,8 +64,7 @@ async function discard() {
   }
 }
 async function openSession(id: string) {
-  await store.refreshList()
-  store.open(id)
+  await store.openLinked(id, 'work')
   view.value = ''
   await navigateTo('/')
 }
