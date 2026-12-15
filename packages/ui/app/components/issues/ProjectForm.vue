@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { useTrackerChoices } from '~/composables/issues/useTrackerChoices'
 import { useIssuesStore } from '~/stores/issues.store'
 import { errorText } from '~/lib/library/types'
-import { BoardScope, LEVELS, ProjectLevel, ProjectScope, ProjectShareSubject, TrackerConnectionScope, type Project, type ProviderProject, type ShareInit, type TrackerConnection } from '~/lib/issues/types'
+import { BoardScope, LEVELS, ProjectLevel, ProjectScope, ProjectShareSubject, type Project, type ProviderProject, type ShareInit } from '~/lib/issues/types'
 
 const props = defineProps<{ project?: Project }>()
 const emit = defineEmits<{ close: [], changed: [], created: [id: string] }>()
@@ -24,7 +25,7 @@ const form = ref<{ ticker: string, name: string, description: string, logo: stri
   key: ''
 })
 
-const connections = ref<TrackerConnection[]>([])
+const { connections, options: connectionOptions, load: loadConnections } = useTrackerChoices('project')
 const providerProjects = ref<ProviderProject[]>([])
 const picked = computed(() => providerProjects.value.find(p => p.key === form.value.key))
 const defaults = computed(() => props.project?.provider ?? picked.value?.metadata)
@@ -48,7 +49,7 @@ const canManage = computed(() => !props.project || props.project.level === Proje
 async function load() {
   try {
     state.value.isAdmin = await issues.isAdmin()
-    connections.value = (await issues.listConnections()).connections.filter(c => c.enabled)
+    await loadConnections()
     if (props.project) {
       linkedFolder.value = (await issues.listFolderLinks()).find(l => l.projectId === props.project!.id)?.folder ?? ''
       folder.value = linkedFolder.value
@@ -113,7 +114,6 @@ async function remove() {
   emit('close')
 }
 
-const connectionOptions = computed(() => [{ value: '', label: tt('Internal') }, ...connections.value.map(c => ({ value: c.id, label: c.scope === TrackerConnectionScope.DEVICE ? tt('{0} (this device)', [c.name]) : c.name }))])
 const keyOptions = computed(() => providerProjects.value.map(p => ({ value: p.key, label: `${p.key} · ${p.metadata?.name}` })))
 await load()
 </script>

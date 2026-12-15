@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { useTrackerChoices } from '~/composables/issues/useTrackerChoices'
 import { useIssuesStore } from '~/stores/issues.store'
 import { errorText } from '~/lib/library/types'
-import { BoardScope, stagesToInit, TrackerConnectionScope, type Board, type Project, type StageInit, type TrackerCapabilities, type TrackerConnection, type TrackerField, type TrackerIssue } from '~/lib/issues/types'
+import { BoardScope, stagesToInit, type TrackerConnectionScope, type Board, type Project, type StageInit, type TrackerField, type TrackerIssue } from '~/lib/issues/types'
 
 const props = defineProps<{ board: Board, project?: Project }>()
 const emit = defineEmits<{ close: [], changed: [] }>()
@@ -11,20 +12,7 @@ const error = ref<string>()
 
 const name = ref<string>(props.board.name)
 const stages = ref<StageInit[]>(stagesToInit(props.board.stages))
-const connections = ref<TrackerConnection[]>([])
-const providers = ref<TrackerCapabilities[]>([])
-
-async function load() {
-  try {
-    const r = await issues.listConnections()
-    providers.value = r?.providers ?? []
-    connections.value = (r?.connections ?? []).filter(c => props.board.scope === BoardScope.PERSONAL || c.scope === TrackerConnectionScope.ADMIN)
-  } catch (e) {
-    error.value = errorText(e)
-  }
-}
-
-const options = computed(() => connections.value.map(c => ({ value: `${c.scope}:${c.id}`, label: c.scope === TrackerConnectionScope.DEVICE ? tt('{0} (this device)', [c.name]) : c.name })))
+const { connections, providers, options, load } = useTrackerChoices(props.board.scope)
 const keyOf = (c: { scope: TrackerConnectionScope, id: string }) => `${c.scope}:${c.id}`
 const parseRef = (v: string) => {
   const at = v.indexOf(':')
@@ -93,7 +81,11 @@ async function remove() {
   emit('changed')
 }
 
-await load()
+try {
+  await load()
+} catch (cause) {
+  error.value = errorText(cause)
+}
 </script>
 
 <template>

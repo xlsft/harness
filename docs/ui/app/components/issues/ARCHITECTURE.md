@@ -22,6 +22,8 @@ Card mutations still refresh the board and active list together. Completing a bo
 
 The [tracker store](../../../../../packages/ui/app/stores/trackers.store.ts) shares a pending connection list with issue editors through the [issues store](../../../../../packages/ui/app/stores/issues.store.ts). A completed or failed read releases the request. Changing servers immediately retires it. [Connection settings](../../../../../packages/ui/app/composables/settings/useConnectionCatalog.ts) can join this read on mount. A save, removal, connection test or completed sign-in forces a fresh request. An earlier result cannot replace the settings list. See the [tracker tests](../../../../../packages/ui/test/trackers.store.test.ts).
 
+[Tracker choices](../../../../../packages/ui/app/composables/issues/useTrackerChoices.ts) derive each editor's options without mutating the shared catalog. A project offers Internal and enabled tracker IDs. A personal board also retains disabled connections referenced by existing stages. A shared board offers only company connections. Board selectors use scope and ID together. The [choice tests](../../../../../packages/ui/test/issues.trackers.test.ts) cover each scope.
+
 ## Folder bindings
 
 [ProjectForm](../../../../../packages/ui/app/components/issues/ProjectForm.vue) edits the project's direct binding. [useFolderProjects](../../../../../packages/ui/app/composables/issues/useFolderProjects.ts) loads the sidebar's own list and links together. It clears both on a connection change and ignores superseded reads. [resolveFolderLink](../../../../../packages/ui/app/lib/issues/folder.ts) matches a whole path or the longest matching parent. Both the menu and badge use that choice.
