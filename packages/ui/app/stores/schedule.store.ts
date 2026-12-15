@@ -13,6 +13,7 @@ export const useScheduleStore = defineStore('schedule', () => {
   const session = useSessionStore()
   const api = computed(() => session.transport?.schedules())
   const state = { list: 0, runs: 0, choices: 0, enabled: false }
+  let pending: Promise<void> | undefined
   const data = shallowRef<ScheduleList>()
   const folders = shallowRef<RecentFolder[]>([])
   const hosts = shallowRef<HostView[]>([])
@@ -25,18 +26,28 @@ export const useScheduleStore = defineStore('schedule', () => {
     return api.value
   }
 
+  async function refresh(id: number) {
+    const next = await client().list()
+    if (id !== state.list) return
+    data.value = next
+    if (!next.enabled && !state.enabled) {
+      state.enabled = true
+      await session.transport?.updateUserPreferences({ schedulesEnabled: true })
+    }
+    if (id === state.list && openRuns.value) await methods.loadRuns(openRuns.value)
+  }
+
   const methods = {
-    async load() {
+    async load({ force = false } = {}) {
       if (!api.value) return
-      const id = ++state.list
-      const next = await api.value.list()
-      if (id !== state.list) return
-      data.value = next
-      if (!next.enabled && !state.enabled) {
-        state.enabled = true
-        await session.transport?.updateUserPreferences({ schedulesEnabled: true })
+      if (pending && !force) return pending
+      const current = refresh(++state.list)
+      pending = current
+      try {
+        await current
+      } finally {
+        if (pending === current) pending = undefined
       }
-      if (id === state.list && openRuns.value) await methods.loadRuns(openRuns.value)
     },
     async loadRuns(schedule?: string) {
       const id = ++state.runs
@@ -75,6 +86,7 @@ export const useScheduleStore = defineStore('schedule', () => {
 
   watch(api, () => {
     state.list++
+    pending = undefined
     state.runs++
     state.choices++
     state.enabled = false

@@ -68,9 +68,9 @@ const methods = {
   fromTemplate(t: ScheduleTemplate) {
     draft.value = draftOfTemplate(t, methods.currentFolder())
   },
-  async load() {
+  async load(options?: { force: boolean }) {
     try {
-      await schedules.load()
+      await schedules.load(options)
       state.value.error = undefined
     } catch (error) {
       state.value.error = errorText(error)
@@ -82,7 +82,7 @@ const methods = {
     state.value.notice = undefined
     try {
       await action()
-      await methods.load()
+      await methods.load({ force: true })
     } catch (error) {
       state.value.error = errorText(error)
     } finally {
@@ -377,7 +377,7 @@ await methods.initialize()
       :folders="folderOptions"
       :modes="modeOptions"
       :hosts="hostChoices"
-      @saved="state.tab = 'yours'; methods.load()"
+      @saved="state.tab = 'yours'; methods.load({ force: true })"
       @close="draft = undefined"
     />
   </PageShell>

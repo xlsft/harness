@@ -105,3 +105,7 @@ From `packages/ui`, run `pnpm exec vitest run test/session.{creation,list,metada
 ## Plugin detail lookup
 
 [Extensions](../../../../packages/ui/app/stores/extensions.store.ts) resolves plugin links by ID in the current folder's catalog. A missing row or different folder triggers a read without replacing the visible list. [Page](../../../../packages/ui/app/components/extensions/Page.vue) opens matching results only while the request is current. See the [store tests](../../../../packages/ui/test/extensions.store.test.ts).
+
+## Scheduled tasks
+
+The [scheduled page](../../../../packages/ui/app/components/scheduled/Page.vue) polls every five seconds for externally started runs. Concurrent readers share the [schedule list](../../../../packages/ui/app/stores/schedule.store.ts) and open history refresh. After a mutation the page forces a fresh read. Disconnecting retires the pending request. The [tests](../../../../packages/ui/test/schedule.store.test.ts) cover slow reads, retry and reconnect.

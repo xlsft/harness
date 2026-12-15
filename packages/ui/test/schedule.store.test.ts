@@ -6,12 +6,42 @@ import { ScheduleRunSchema } from '~/gen/harness/agent/v1/schedules_pb'
 import { useSessionStore } from '~/stores/session.store'
 import { useScheduleStore } from '~/stores/schedule.store'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
-import type { ScheduleRun } from '~/lib/schedule/types'
+import type { ScheduleList, ScheduleRun } from '~/lib/schedule/types'
 
 describe('schedule history', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     useSessionStore().transport = markRaw(new MockTransport())
+  })
+
+  it('shares a slow poll but lets a mutation refresh replace it', async () => {
+    const schedules = useScheduleStore()
+    const api = useSessionStore().transport!.schedules()
+    const initial = await api.list()
+    const delayed = Promise.withResolvers<ScheduleList>()
+    const list = vi.spyOn(api, 'list').mockReturnValueOnce(delayed.promise)
+    const readers = [schedules.load(), schedules.load()]
+    await schedules.setPaused(initial.schedules[0]!.id, true)
+    await schedules.load({ force: true })
+    delayed.resolve(initial)
+    await Promise.all(readers)
+    expect(list).toHaveBeenCalledTimes(2)
+    expect(schedules.data?.schedules[0]?.paused).toBe(true)
+  })
+
+  it('allows retry after failure and drops pending reads on reconnect', async () => {
+    const schedules = useScheduleStore()
+    const session = useSessionStore()
+    const delayed = Promise.withResolvers<ScheduleList>()
+    vi.spyOn(session.transport!.schedules(), 'list').mockReturnValueOnce(delayed.promise)
+    const old = schedules.load()
+    session.transport = markRaw(new MockTransport())
+    vi.spyOn(session.transport.schedules(), 'list').mockRejectedValueOnce(new Error('offline'))
+    await expect(schedules.load()).rejects.toThrow('offline')
+    await schedules.load()
+    delayed.resolve({ ...schedules.data!, deviceId: 'old' })
+    await old
+    expect(schedules.data?.deviceId).toBe('dev_mock')
   })
 
   it('ignores late history from another schedule', async () => {
