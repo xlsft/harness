@@ -45,85 +45,79 @@ const summary = computed(() => {
 </script>
 
 <template>
-  <div
+  <UiCard
     v-if="pending"
-    class="border border-accent bg-surface"
+    tone="accent"
+    icon="page"
+    :title="tt('Save this skill from your demo?')"
+    :status="tt('waiting')"
   >
-    <div class="flex items-center gap-[9px] border-b border-default px-3 py-2 text-[12.5px]">
-      <UiIcon
-        name="page"
-        class="text-accent"
-      />
-      <span class="text-strong">{{ tt('Save this skill from your demo?') }}</span>
+    <template #header>
       <span class="truncate text-muted">{{ item.name }}</span>
-      <span class="flex-1" />
-      <span class="text-[11px] text-muted">{{ tt('waiting') }}</span>
-    </div>
-    <div class="flex flex-col gap-2.5 px-3 py-2.5 text-[12.5px]">
-      <span class="text-toned">{{ tt('Check the steps and fix anything the agent got wrong. Nothing is written until you save.') }}</span>
-      <textarea
-        v-model="content"
-        :aria-label="tt('Skill')"
+    </template>
+    <span class="text-toned">{{ tt('Check the steps and fix anything the agent got wrong. Nothing is written until you save.') }}</span>
+    <textarea
+      v-model="content"
+      :aria-label="tt('Skill')"
+      :disabled="remote || sending"
+      spellcheck="false"
+      rows="14"
+      class="min-h-[160px] w-full resize-y border border-default bg-default px-2.5 py-2 font-mono text-[12px] text-strong outline-none focus:border-accent"
+    />
+    <div
+      v-if="scopes.length"
+      class="flex flex-wrap items-center gap-2"
+    >
+      <span class="text-muted">{{ tt('Save to') }}</span>
+      <UiSelect
+        v-model="scope"
+        :options="scopes"
+        :aria-label="tt('Save to')"
         :disabled="remote || sending"
-        spellcheck="false"
-        rows="14"
-        class="min-h-[160px] w-full resize-y border border-default bg-default px-2.5 py-2 font-mono text-[12px] text-strong outline-none focus:border-accent"
+        class="min-w-[180px]"
       />
-      <div
-        v-if="scopes.length"
-        class="flex flex-wrap items-center gap-2"
-      >
-        <span class="text-muted">{{ tt('Save to') }}</span>
-        <UiSelect
-          v-model="scope"
-          :options="scopes"
-          :aria-label="tt('Save to')"
-          :disabled="remote || sending"
-          class="min-w-[180px]"
-        />
-        <span class="min-w-0 truncate text-[11.5px] text-muted">{{ item.paths[scope === 'personal' ? 'personal' : 'project'] }}</span>
-      </div>
-      <input
-        v-model="note"
-        type="text"
-        :placeholder="tt('Note for the agent (optional)')"
-        :aria-label="tt('Note for the agent')"
-        :disabled="remote || sending"
-        class="h-[30px] border border-default bg-default px-2.5 text-[12.5px] text-strong outline-none placeholder:text-muted focus:border-accent"
-      >
-      <p
-        v-if="error"
-        role="alert"
-        class="m-0 text-[12px] text-bad"
-      >
-        {{ error }}
-      </p>
-      <span
-        v-if="remote"
-        class="text-[12px] text-muted"
-      >{{ tt('Only someone at the machine running this session can answer.') }}</span>
-      <div
-        v-else
-        class="flex flex-wrap gap-2"
-      >
-        <UiButton
-          variant="primary"
-          size="lg"
-          :disabled="sending || !content.trim() || !scopes.length"
-          @click="answer(true)"
-        >
-          {{ tt('Save skill') }}
-        </UiButton>
-        <UiButton
-          size="lg"
-          :disabled="sending"
-          @click="answer(false)"
-        >
-          {{ tt('Discard') }}
-        </UiButton>
-      </div>
+      <span class="min-w-0 truncate text-[11.5px] text-muted">{{ item.paths[scope === 'personal' ? 'personal' : 'project'] }}</span>
     </div>
-  </div>
+    <input
+      v-model="note"
+      type="text"
+      :placeholder="tt('Note for the agent (optional)')"
+      :aria-label="tt('Note for the agent')"
+      :disabled="remote || sending"
+      class="h-[30px] border border-default bg-default px-2.5 text-[12.5px] text-strong outline-none placeholder:text-muted focus:border-accent"
+    >
+    <p
+      v-if="error"
+      role="alert"
+      class="m-0 text-[12px] text-bad"
+    >
+      {{ error }}
+    </p>
+    <span
+      v-if="remote"
+      class="text-[12px] text-muted"
+    >{{ tt('Only someone at the machine running this session can answer.') }}</span>
+    <div
+      v-else
+      class="flex flex-wrap gap-2"
+    >
+      <UiButton
+        variant="primary"
+        size="lg"
+        :disabled="sending || !content.trim() || !scopes.length"
+        @click="answer(true)"
+      >
+        {{ tt('Save skill') }}
+      </UiButton>
+      <UiButton
+        size="lg"
+        :disabled="sending"
+        @click="answer(false)"
+      >
+        {{ tt('Discard') }}
+      </UiButton>
+    </div>
+  </UiCard>
   <div
     v-else
     class="flex items-center gap-[9px] text-[12px] text-muted"

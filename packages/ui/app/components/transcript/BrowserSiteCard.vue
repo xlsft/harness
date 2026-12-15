@@ -33,53 +33,45 @@ const summary = computed(() => {
 </script>
 
 <template>
-  <div
+  <UiCard
     v-if="item.state === 'pending'"
-    class="border border-accent bg-surface"
+    tone="accent"
+    icon="globe"
+    :title="tt('Let the agent use {0} in your Chrome?', [item.site])"
+    :status="tt('waiting')"
     role="group"
     :aria-label="tt('Allow {0} in your Chrome?', [item.site])"
   >
-    <div class="flex items-center gap-[9px] border-b border-default px-3 py-2 text-[12.5px]">
-      <UiIcon
-        name="globe"
-        class="text-accent"
-      />
-      <span class="text-strong">{{ tt('Let the agent use {0} in your Chrome?', [item.site]) }}</span>
-      <span class="flex-1" />
-      <span class="text-[11px] text-muted">{{ tt('waiting') }}</span>
+    <span class="break-all text-muted">{{ item.url }}</span>
+    <span class="text-toned">{{ tt('It would act there with your sign-ins, as you. Other sites still ask.') }}</span>
+    <div class="flex flex-wrap gap-2">
+      <UiButton
+        variant="primary"
+        :disabled="sending"
+        @click="answer('session')"
+      >
+        {{ tt('Allow for this session') }}
+      </UiButton>
+      <UiButton
+        :disabled="sending"
+        @click="answer('always')"
+      >
+        {{ tt('Always on this device') }}
+      </UiButton>
+      <UiButton
+        tone="danger"
+        :disabled="sending"
+        @click="answer('deny')"
+      >
+        {{ tt('Refuse') }}
+      </UiButton>
     </div>
-    <div class="flex flex-col gap-2.5 px-3 py-2.5 text-[12.5px]">
-      <span class="break-all text-muted">{{ item.url }}</span>
-      <span class="text-toned">{{ tt('It would act there with your sign-ins, as you. Other sites still ask.') }}</span>
-      <div class="flex flex-wrap gap-2">
-        <UiButton
-          variant="primary"
-          :disabled="sending"
-          @click="answer('session')"
-        >
-          {{ tt('Allow for this session') }}
-        </UiButton>
-        <UiButton
-          :disabled="sending"
-          @click="answer('always')"
-        >
-          {{ tt('Always on this device') }}
-        </UiButton>
-        <UiButton
-          tone="danger"
-          :disabled="sending"
-          @click="answer('deny')"
-        >
-          {{ tt('Refuse') }}
-        </UiButton>
-      </div>
-      <span
-        v-if="error"
-        role="alert"
-        class="text-bad"
-      >{{ error }}</span>
-    </div>
-  </div>
+    <span
+      v-if="error"
+      role="alert"
+      class="text-bad"
+    >{{ error }}</span>
+  </UiCard>
   <div
     v-else
     class="text-[12px] text-muted"

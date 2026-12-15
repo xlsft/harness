@@ -27,17 +27,17 @@ async function save(f: SentFile) {
 </script>
 
 <template>
-  <div class="border border-default bg-surface">
-    <div
+  <UiCard variant="flush">
+    <template
       v-if="caption || proactive"
-      class="flex items-baseline gap-2 border-b border-default px-3 py-2 text-[12.5px]"
+      #header
     >
       <span class="min-w-0 flex-1 text-strong">{{ caption }}</span>
       <span
         v-if="proactive"
         class="shrink-0 text-[11.5px] text-muted"
       >{{ tt('sent without asking') }}</span>
-    </div>
+    </template>
     <div
       v-for="f in files"
       :key="f.path"
@@ -69,5 +69,5 @@ async function save(f: SentFile) {
         {{ tt('Download') }}
       </UiButton>
     </div>
-  </div>
+  </UiCard>
 </template>

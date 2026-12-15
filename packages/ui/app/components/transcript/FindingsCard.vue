@@ -29,8 +29,8 @@ function openFile(f: Finding) {
 </script>
 
 <template>
-  <div class="border border-default bg-surface">
-    <div class="flex items-center gap-2 px-3 py-2 text-[12.5px]">
+  <UiCard variant="flush">
+    <template #header>
       <UiIcon
         :name="findings.length ? 'search' : 'check'"
         :size="14"
@@ -47,12 +47,12 @@ function openFile(f: Finding) {
         v-if="level"
         class="shrink-0 text-[11.5px] text-muted"
       >{{ tt('{0} review', [level]) }}</span>
-    </div>
+    </template>
     <div
-      v-for="f in findings"
+      v-for="(f, index) in findings"
       :key="f.id"
-      class="border-t border-default text-[12.5px]"
-      :class="f.outcome !== 'open' && 'opacity-60'"
+      class="border-default"
+      :class="[index > 0 && 'border-t', f.outcome !== 'open' && 'opacity-60']"
     >
       <div class="flex items-center gap-2 px-3 py-[7px]">
         <span
@@ -98,5 +98,5 @@ function openFile(f: Finding) {
         </p>
       </div>
     </div>
-  </div>
+  </UiCard>
 </template>

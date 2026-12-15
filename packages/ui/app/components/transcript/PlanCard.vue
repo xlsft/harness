@@ -35,22 +35,17 @@ const label = computed(() => ({
 </script>
 
 <template>
-  <div
-    class="border bg-surface"
-    :class="pending ? 'border-cyan' : 'border-default'"
-  >
-    <div class="flex items-center gap-[9px] border-b border-default px-3 py-2 text-[12.5px]">
+  <UiCard :tone="pending ? 'info' : 'default'">
+    <template #header>
       <span class="border border-cyan px-[5px] text-[11px] text-cyan">{{ tt('plan') }}</span>
       <span class="text-strong">{{ pending ? tt('Ready to code?') : label }}</span>
       <span class="flex-1" />
       <span class="truncate text-[11px] text-muted">{{ item.planFilePath }}</span>
-    </div>
-    <div class="px-3 py-2.5">
-      <TranscriptMarkdownBlock :text="item.plan" />
-    </div>
-    <div
+    </template>
+    <TranscriptMarkdownBlock :text="item.plan" />
+    <template
       v-if="pending"
-      class="flex flex-col gap-2 border-t border-default px-3 py-2"
+      #footer
     >
       <input
         v-model="feedback"
@@ -82,6 +77,6 @@ const label = computed(() => ({
           {{ changing ? tt('Send changes') : tt('Keep planning') }}
         </UiButton>
       </div>
-    </div>
-  </div>
+    </template>
+  </UiCard>
 </template>

@@ -116,80 +116,74 @@ const watched = computed(() => state.value?.apps.map(a => a.name).join(', ') ?? 
       {{ tt('Stop') }}
     </UiButton>
   </div>
-  <div
+  <UiCard
     v-else-if="picking"
-    class="border border-accent bg-surface text-[12.5px]"
+    tone="accent"
+    icon="monitor"
+    :title="tt('Record a demo')"
   >
-    <div class="flex items-center gap-[9px] border-b border-default px-3 py-2">
-      <UiIcon
-        name="monitor"
-        class="text-accent"
-      />
-      <span class="text-strong">{{ tt('Record a demo') }}</span>
-      <span class="flex-1" />
+    <template #trailing>
       <UiIconButton
         :size="30"
         icon="close"
         :label="tt('Cancel')"
         @click="picker.close(id)"
       />
-    </div>
-    <div class="flex flex-col gap-2.5 px-3 py-2.5">
-      <span class="text-toned">{{ tt('Show the agent a workflow once; it drafts a skill from it for you to review. Pick the apps to record: nothing else is seen.') }}</span>
-      <UiLoader v-if="loading" />
-      <p
-        v-else-if="unavailable"
-        role="alert"
-        class="m-0 text-[12px] text-bad"
+    </template>
+    <span class="text-toned">{{ tt('Show the agent a workflow once; it drafts a skill from it for you to review. Pick the apps to record: nothing else is seen.') }}</span>
+    <UiLoader v-if="loading" />
+    <p
+      v-else-if="unavailable"
+      role="alert"
+      class="m-0 text-[12px] text-bad"
+    >
+      {{ unavailable }}
+    </p>
+    <div
+      v-else
+      class="flex max-h-[220px] flex-col gap-2 overflow-y-auto"
+    >
+      <label
+        v-for="a in apps"
+        :key="a.id"
+        class="flex items-start gap-2"
+        :class="a.tier === 'blocked' ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'"
       >
-        {{ unavailable }}
-      </p>
-      <div
-        v-else
-        class="flex max-h-[220px] flex-col gap-2 overflow-y-auto"
-      >
-        <label
-          v-for="a in apps"
-          :key="a.id"
-          class="flex items-start gap-2"
-          :class="a.tier === 'blocked' ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'"
+        <input
+          type="checkbox"
+          class="mt-[3px] accent-(--color-accent)"
+          :disabled="a.tier === 'blocked'"
+          :checked="chosen.has(a.id)"
+          @change="toggle(a.id, ($event.target as HTMLInputElement).checked)"
         >
-          <input
-            type="checkbox"
-            class="mt-[3px] accent-(--color-accent)"
-            :disabled="a.tier === 'blocked'"
-            :checked="chosen.has(a.id)"
-            @change="toggle(a.id, ($event.target as HTMLInputElement).checked)"
-          >
-          <span class="flex min-w-0 flex-col">
-            <span class="flex flex-wrap items-baseline gap-x-2">
-              <span class="text-strong">{{ a.name }}</span>
-              <span class="text-[11.5px] text-muted">{{ TIER_LABELS[a.tier] }}</span>
-            </span>
-            <span
-              v-if="a.note"
-              class="text-[11.5px] text-muted"
-            >{{ a.note }}</span>
+        <span class="flex min-w-0 flex-col">
+          <span class="flex flex-wrap items-baseline gap-x-2">
+            <span class="text-strong">{{ a.name }}</span>
+            <span class="text-[11.5px] text-muted">{{ TIER_LABELS[a.tier] }}</span>
           </span>
-        </label>
-      </div>
-      <span class="text-[11.5px] text-muted">{{ tt('Password fields are blanked and their keys are not recorded. Screenshots stay on this machine.') }}</span>
-      <div class="flex flex-wrap gap-2">
-        <UiButton
-          variant="primary"
-          size="lg"
-          :disabled="busy || loading || !!unavailable || chosen.size === 0"
-          @click="start"
-        >
-          {{ tt('Start recording') }}
-        </UiButton>
-        <UiButton
-          size="lg"
-          @click="picker.close(id)"
-        >
-          {{ tt('Cancel') }}
-        </UiButton>
-      </div>
+          <span
+            v-if="a.note"
+            class="text-[11.5px] text-muted"
+          >{{ a.note }}</span>
+        </span>
+      </label>
     </div>
-  </div>
+    <span class="text-[11.5px] text-muted">{{ tt('Password fields are blanked and their keys are not recorded. Screenshots stay on this machine.') }}</span>
+    <div class="flex flex-wrap gap-2">
+      <UiButton
+        variant="primary"
+        size="lg"
+        :disabled="busy || loading || !!unavailable || chosen.size === 0"
+        @click="start"
+      >
+        {{ tt('Start recording') }}
+      </UiButton>
+      <UiButton
+        size="lg"
+        @click="picker.close(id)"
+      >
+        {{ tt('Cancel') }}
+      </UiButton>
+    </div>
+  </UiCard>
 </template>

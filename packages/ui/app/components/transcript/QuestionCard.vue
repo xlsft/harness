@@ -84,15 +84,12 @@ const resolved = computed(() => ({
 </script>
 
 <template>
-  <div
+  <UiCard
     v-if="item.state === 'pending'"
-    class="border border-default bg-surface"
+    variant="flush"
+    icon="question"
   >
-    <div class="flex items-center gap-[9px] border-b border-default px-3 py-2 text-[12.5px]">
-      <UiIcon
-        name="question"
-        class="shrink-0 text-accent"
-      />
+    <template #header>
       <span class="shrink-0 border border-default px-[5px] text-[11px] text-muted">{{ q.header }}</span>
       <span class="min-w-0 text-strong">{{ q.question }}</span>
       <span class="flex-1" />
@@ -100,9 +97,9 @@ const resolved = computed(() => ({
         v-if="item.items.length > 1"
         class="shrink-0 text-[11px] text-muted"
       >{{ step + 1 }} / {{ item.items.length }}</span>
-    </div>
+    </template>
 
-    <div class="flex flex-col gap-0.5 p-1.5 text-[12.5px]">
+    <div class="flex flex-col gap-0.5 p-1.5">
       <span
         v-if="bounds"
         class="px-2 pt-0.5 pb-1 text-[11px] text-muted"
@@ -203,7 +200,7 @@ const resolved = computed(() => ({
     >
       {{ error }}
     </div>
-  </div>
+  </UiCard>
   <div
     v-else
     class="flex flex-col gap-0.5 text-[12px] text-muted"

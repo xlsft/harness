@@ -47,92 +47,84 @@ const desktop = isDesktop()
 </script>
 
 <template>
-  <div
+  <UiCard
     v-if="pending"
-    class="border border-accent bg-surface"
+    tone="accent"
+    icon="monitor"
+    :title="tt('Let the agent use these apps on this machine?')"
+    :status="tt('waiting')"
   >
-    <div class="flex items-center gap-[9px] border-b border-default px-3 py-2 text-[12.5px]">
-      <UiIcon
-        name="monitor"
-        class="text-accent"
-      />
-      <span class="text-strong">{{ tt('Let the agent use these apps on this machine?') }}</span>
-      <span class="flex-1" />
-      <span class="text-[11px] text-muted">{{ tt('waiting') }}</span>
-    </div>
-    <div class="flex flex-col gap-2.5 px-3 py-2.5 text-[12.5px]">
-      <span
-        v-if="item.reason"
-        class="text-toned"
-      >{{ item.reason }}</span>
-      <label
-        v-for="a in item.apps"
-        :key="a.id"
-        class="flex cursor-pointer items-start gap-2"
+    <span
+      v-if="item.reason"
+      class="text-toned"
+    >{{ item.reason }}</span>
+    <label
+      v-for="a in item.apps"
+      :key="a.id"
+      class="flex cursor-pointer items-start gap-2"
+    >
+      <input
+        type="checkbox"
+        class="mt-[3px] accent-(--color-accent)"
+        :checked="chosen.has(a.id)"
+        @change="toggle(a.id, ($event.target as HTMLInputElement).checked)"
       >
-        <input
-          type="checkbox"
-          class="mt-[3px] accent-(--color-accent)"
-          :checked="chosen.has(a.id)"
-          @change="toggle(a.id, ($event.target as HTMLInputElement).checked)"
-        >
-        <span class="flex min-w-0 flex-col">
-          <span class="flex flex-wrap items-baseline gap-x-2">
-            <span class="text-strong">{{ a.name }}</span>
-            <span class="text-[11.5px] text-muted">{{ TIER_LABELS[a.tier] }}</span>
-          </span>
-          <span class="text-[11.5px] text-muted">{{ a.note }}</span>
+      <span class="flex min-w-0 flex-col">
+        <span class="flex flex-wrap items-baseline gap-x-2">
+          <span class="text-strong">{{ a.name }}</span>
+          <span class="text-[11.5px] text-muted">{{ TIER_LABELS[a.tier] }}</span>
         </span>
-      </label>
-      <div
-        v-for="p in item.missing"
-        :key="p.id"
-        class="border border-l-2 border-default border-l-warn px-2.5 py-1.5 text-[12px] text-toned"
+        <span class="text-[11.5px] text-muted">{{ a.note }}</span>
+      </span>
+    </label>
+    <div
+      v-for="p in item.missing"
+      :key="p.id"
+      class="border border-l-2 border-default border-l-warn px-2.5 py-1.5 text-[12px] text-toned"
+    >
+      <span class="text-strong">{{ tt('{0} is not allowed yet.', [p.name]) }}</span> {{ p.howToGrant }}
+      <button
+        v-if="desktop && p.settingsUrl"
+        type="button"
+        class="ml-1 cursor-pointer text-accent hover:underline"
+        @click="openExternal(p.settingsUrl)"
       >
-        <span class="text-strong">{{ tt('{0} is not allowed yet.', [p.name]) }}</span> {{ p.howToGrant }}
-        <button
-          v-if="desktop && p.settingsUrl"
-          type="button"
-          class="ml-1 cursor-pointer text-accent hover:underline"
-          @click="openExternal(p.settingsUrl)"
-        >
-          {{ tt('Open System Settings') }}
-        </button>
-      </div>
-      <span class="text-[11.5px] text-muted">{{ tt('Lasts for this session. You can stop it at any time. Tiers come from your {0} profile, in Settings > Computer use.', [item.profileName || 'security']) }}</span>
-      <p
-        v-if="error"
-        role="alert"
-        class="m-0 text-[12px] text-bad"
-      >
-        {{ error }}
-      </p>
-      <span
-        v-if="remote"
-        class="text-[12px] text-muted"
-      >{{ tt('Only someone at the machine running this session can answer.') }}</span>
-      <div
-        v-else
-        class="flex flex-wrap gap-2"
-      >
-        <UiButton
-          variant="primary"
-          size="lg"
-          :disabled="sending || chosen.size === 0"
-          @click="answer([...chosen])"
-        >
-          {{ tt('Allow {0}', [chosen.size === item.apps.length ? '' : 'selected']) }}
-        </UiButton>
-        <UiButton
-          size="lg"
-          :disabled="sending"
-          @click="answer([])"
-        >
-          {{ tt('Deny') }}
-        </UiButton>
-      </div>
+        {{ tt('Open System Settings') }}
+      </button>
     </div>
-  </div>
+    <span class="text-[11.5px] text-muted">{{ tt('Lasts for this session. You can stop it at any time. Tiers come from your {0} profile, in Settings > Computer use.', [item.profileName || 'security']) }}</span>
+    <p
+      v-if="error"
+      role="alert"
+      class="m-0 text-[12px] text-bad"
+    >
+      {{ error }}
+    </p>
+    <span
+      v-if="remote"
+      class="text-[12px] text-muted"
+    >{{ tt('Only someone at the machine running this session can answer.') }}</span>
+    <div
+      v-else
+      class="flex flex-wrap gap-2"
+    >
+      <UiButton
+        variant="primary"
+        size="lg"
+        :disabled="sending || chosen.size === 0"
+        @click="answer([...chosen])"
+      >
+        {{ tt('Allow {0}', [chosen.size === item.apps.length ? '' : 'selected']) }}
+      </UiButton>
+      <UiButton
+        size="lg"
+        :disabled="sending"
+        @click="answer([])"
+      >
+        {{ tt('Deny') }}
+      </UiButton>
+    </div>
+  </UiCard>
   <div
     v-else
     class="flex items-center gap-[9px] text-[12px] text-muted"
