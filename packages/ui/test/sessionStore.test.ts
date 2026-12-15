@@ -1,9 +1,9 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSessionState, sessionMeta } from '~/lib/session/reducer'
-import { MockTransport } from '~/lib/transport/mock'
-import { MODELS } from '~/lib/transport/scenario'
-import type { SessionPatch } from '~/lib/transport/types'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MODELS } from '~~/modules/rpc/runtime/scenario'
+import type { SessionPatch } from '~~/modules/rpc/runtime/types'
 import { useSessionStore } from '~/stores/sessions'
 
 // The store imports markRaw from 'vue', which Nuxt provides and this package does not depend on directly

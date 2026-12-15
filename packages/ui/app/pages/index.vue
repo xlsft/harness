@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Session view (Main.dc.html and the Main* screens): sidebar · header + transcript + composer · right panes (several can be open side by side).
 import { SplitterGroup, SplitterPanel } from 'reka-ui'
-import { MAIN_SESSION } from '~/lib/transport/scenario'
+import { MAIN_SESSION } from '~~/modules/rpc/runtime/scenario'
 import { PANE_WIDTH } from '~/composables/usePanes'
 import { panesOf } from '~/composables/usePaneLayout'
 import { isDesktop } from '~/lib/desktop'

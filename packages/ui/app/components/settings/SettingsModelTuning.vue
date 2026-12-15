@@ -4,7 +4,7 @@
 // choices follow the models the catalog says have them; sessions opened from then on use them.
 import type { ProviderView } from '~/lib/providers/types'
 import { slotModelOptions } from '~/lib/providers/types'
-import type { ModelTuningPreferences } from '~/lib/transport/types'
+import type { ModelTuningPreferences } from '~~/modules/rpc/runtime/types'
 
 const props = defineProps<{ providers: ProviderView[] }>()
 const store = useSessionStore()

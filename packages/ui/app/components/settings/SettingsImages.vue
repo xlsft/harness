@@ -8,7 +8,7 @@ import type { ImageModelView, ImagePricingView, ImageProviderView, ImagesApi, Im
 import { providerTile } from '~/lib/issues/types'
 import { PROVIDER_LOGOS } from '~/utils/providerLogos'
 import { imageApiLabel } from '~/lib/images/types'
-import type { LocalProvider } from '~/lib/transport/localModels'
+import type { LocalProvider } from '~~/modules/rpc/runtime/localModels'
 
 const props = defineProps<{ serverOnly?: boolean }>()
 const store = useSessionStore()

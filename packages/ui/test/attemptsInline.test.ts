@@ -3,7 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AttemptsView from '~/components/AttemptsView.vue'
-import { MockTransport } from '~/lib/transport/mock'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import { tt } from '~/utils/i18n'
 
 const states = new Map<string, unknown>()

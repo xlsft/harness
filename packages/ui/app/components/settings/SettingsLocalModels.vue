@@ -3,7 +3,7 @@
 // MLX, vLLM, Jan, custom OpenAI-compatible endpoints) that the client calls directly. Found on their default
 // ports; custom endpoints are added here. Everything stays on this computer: nothing is synced. Ollama models can
 // be pulled and deleted here.
-import type { LocalModel, LocalModelsApi, LocalProvider, LocalProvidersState } from '~/lib/transport/localModels'
+import type { LocalModel, LocalModelsApi, LocalProvider, LocalProvidersState } from '~~/modules/rpc/runtime/localModels'
 
 const store = useSessionStore()
 const state = ref<LocalProvidersState>({ providers: [], disabledByPolicy: false })

@@ -4,7 +4,7 @@
 // the frame has focus go to the device. The client does the input through SimulatorKit, headless, so Simulator.app
 // need not be open. Device-local: a session of another machine gets a note instead.
 import type { SessionState } from '~/lib/session/types'
-import type { SimulatorDeviceVM, SimulatorFrameVM, SimulatorInputVM } from '~/lib/transport/types'
+import type { SimulatorDeviceVM, SimulatorFrameVM, SimulatorInputVM } from '~~/modules/rpc/runtime/types'
 
 const props = defineProps<{ session: SessionState }>()
 const store = useSessionStore()

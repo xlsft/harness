@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // What the organization imposes on this user, as the client merged it. Read only: there is nothing to change here.
-import type { ManagedPolicyView } from '~/lib/transport/types'
+import type { ManagedPolicyView } from '~~/modules/rpc/runtime/types'
 
 defineProps<{ policy: ManagedPolicyView }>()
 </script>

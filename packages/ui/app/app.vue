@@ -4,7 +4,7 @@
 import { agentEndpoint, authStatus, guardQuit, isDesktop } from '~/lib/desktop'
 import { ideHost } from '~/lib/ide'
 import { primeSounds } from '~/lib/sound'
-import { ConnectTransport } from '~/lib/transport'
+import { ConnectTransport } from '~~/modules/rpc/runtime'
 import { browserClientEndpoint, forgetClientEndpoint } from '~/lib/web/endpoint'
 
 useSeoMeta({

@@ -6,7 +6,7 @@ import { foldConnectors, MockExtensionsApi } from '~/lib/extensions/mock'
 import { auditSummary, compactTags, connectorStatus, installsLabel, narrowConnectors, narrowSkills, parseType, parseView, providedBy, shortDate } from '~/lib/extensions/view'
 import { MockMcpApi } from '~/lib/mcp/mock'
 import { MockPluginsApi } from '~/lib/plugins/mock'
-import { mockSlashCatalog } from '~/lib/transport/mockSlash'
+import { mockSlashCatalog } from '~~/modules/rpc/runtime/mockSlash'
 
 const skill = (name: string, description = '') => create(ExtensionSkillSchema, { command: create(SlashCommandSchema, { name, description, enabled: true }) })
 

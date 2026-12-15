@@ -7,7 +7,7 @@
 import { TIER_LABELS } from '~/lib/session/computer'
 import { hotkeyKeys } from '~/lib/session/demo'
 import type { SessionState } from '~/lib/session/types'
-import type { DemoRecordingAppVM } from '~/lib/transport/types'
+import type { DemoRecordingAppVM } from '~~/modules/rpc/runtime/types'
 
 const props = defineProps<{ session: SessionState }>()
 const store = useSessionStore()

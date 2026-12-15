@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { PullRequest_State, SessionInfoSchema } from '../app/gen/harness/agent/v1/agent_pb'
 import { sessionMeta } from '../app/lib/session/reducer'
-import { MockTransport } from '../app/lib/transport/mock'
+import { MockTransport } from '../modules/rpc/runtime/mock'
 import { prChip, prDetails } from '../app/utils/pr'
 
 const base = {

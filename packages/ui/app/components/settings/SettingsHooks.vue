@@ -2,7 +2,7 @@
 // Settings > Hooks: the switch that turns hooks off (a user preference, synced) and a read-only list of what is configured for
 // the open session or the levels that do not depend on a folder. The client works out whether each runs; trusting what the
 // server delivered is a choice of this device and never syncs.
-import type { ConfiguredHookVM } from '~/lib/transport/types'
+import type { ConfiguredHookVM } from '~~/modules/rpc/runtime/types'
 
 const store = useSessionStore()
 

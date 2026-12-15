@@ -7,7 +7,7 @@ import type { HSelectOption } from '~/components/HSelect.vue'
 import { TIER_LABELS } from '~/lib/session/computer'
 import { isDesktop, openExternal, revealInFolder } from '~/lib/desktop'
 import type { ComputerProfileVM, ComputerTierName } from '~/lib/session/types'
-import type { ComputerUseAppVM, ComputerUseStatusVM } from '~/lib/transport/types'
+import type { ComputerUseAppVM, ComputerUseStatusVM } from '~~/modules/rpc/runtime/types'
 
 const store = useSessionStore()
 const status = ref<ComputerUseStatusVM | null>(null)

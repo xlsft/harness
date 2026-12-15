@@ -5,8 +5,8 @@ import { SlashCommandKind, SlashCommandResult_Action, SlashCommandSchema } from 
 import { pendingMessages } from '~/lib/session/delivery'
 import { createSessionState, reduceAll } from '~/lib/session/reducer'
 import { commandFacts, matchSlash, SLASH_ACTION_FRESH_MS, slashMenuOptions, sourceLabel, takeSlashAction } from '~/lib/session/slashCommands'
-import { EventBuilder } from '~/lib/transport/events'
-import { MockTransport } from '~/lib/transport/mock'
+import { EventBuilder } from '~~/modules/rpc/runtime/events'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import { toolIcon, toolTarget } from '~/utils/tools'
 
 const command = (name: string, o: Partial<Parameters<typeof create<typeof SlashCommandSchema>>[1]> = {}) =>

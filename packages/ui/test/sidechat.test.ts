@@ -3,7 +3,7 @@ import { SideChatController, sideChatDefaults } from '~/lib/sidechat/controller'
 import { MockSideChatsApi, mockAnswer } from '~/lib/sidechat/mock'
 import { sideChatView, sideMessageView } from '~/lib/sidechat/connect'
 import type { SideChatsApi } from '~/lib/sidechat/types'
-import { MockTransport } from '~/lib/transport/mock'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import { Effort } from '~/gen/harness/llm/v1/content_pb'
 import type { EffortName } from '~/lib/session/types'
 

@@ -1,7 +1,7 @@
 // The client the web UI talks to when the server serves it (transport "web"). Chosen per tab: sessionStorage, nothing on the
 // server. `?agentUrl=` and `?agentToken=` work once, for a link a client can print; they are removed from the address bar.
 
-import { AGENT_TOKEN_PARAM, AGENT_TOKEN_STORAGE_KEY } from '~/lib/transport/token'
+import { AGENT_TOKEN_PARAM, AGENT_TOKEN_STORAGE_KEY } from '~~/modules/rpc/runtime/token'
 
 export const AGENT_URL_PARAM = 'agentUrl'
 export const AGENT_URL_STORAGE_KEY = 'harness.agentUrl'

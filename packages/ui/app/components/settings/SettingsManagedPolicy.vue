@@ -2,7 +2,7 @@
 // Settings > Managed policy: the layer an administrator sets and clients obey, above every user, project and local setting.
 // Admins edit it, auditors read it, and everyone else sees what applies to them as the client merged it (UserPreferences).
 import { emptyManagedPolicy, lines, type ManagedPolicy, type ManagedPolicyState } from '~/lib/enterprise/types'
-import type { ManagedPolicyView } from '~/lib/transport/types'
+import type { ManagedPolicyView } from '~~/modules/rpc/runtime/types'
 
 const store = useSessionStore()
 const access = useAccess()

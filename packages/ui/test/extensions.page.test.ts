@@ -4,7 +4,7 @@ import type { VueWrapper } from '@vue/test-utils'
 import { MockExtensionsApi, type MockScenario } from '~/lib/extensions/mock'
 import { MockMcpApi } from '~/lib/mcp/mock'
 import { MockPluginsApi } from '~/lib/plugins/mock'
-import { mockSlashCatalog } from '~/lib/transport/mockSlash'
+import { mockSlashCatalog } from '~~/modules/rpc/runtime/mockSlash'
 import { loadComponents, mountExtensions, settle, stubNuxtGlobals } from './helpers/mountPage'
 
 let wrapper: VueWrapper

@@ -4,7 +4,7 @@ import { LocalSpeechModelSchema, SpeechSettingsSchema } from '~/gen/harness/agen
 import { SpeechKind, SpeechLocation, SpeechProviderSchema } from '~/gen/harness/speech/v1/speech_pb'
 import { localModelView, speechKindPb, speechProviderView, speechSettingsView } from '~/lib/speech/connect'
 import { MockSpeechApi } from '~/lib/speech/mock'
-import { MockTransport } from '~/lib/transport/mock'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
 
 describe('speech views', () => {
   it('maps providers, settings and local models', () => {

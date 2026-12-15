@@ -5,8 +5,8 @@ import { EnvironmentErrorsSchema, EnvironmentSchema, GetFolderInfoResponseSchema
 import { environmentMessage, environmentView, folderInfoView, parseErrorOf } from '~/lib/environment/connect'
 import { parseEnv } from '~/lib/environment/dotenv'
 import { EnvironmentParseError, FOLDER_CHANGED, sessionWebUrl } from '~/lib/environment/types'
-import { MockTransport } from '~/lib/transport/mock'
-import { MAIN_SESSION } from '~/lib/transport/scenario'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MAIN_SESSION } from '~~/modules/rpc/runtime/scenario'
 import type { SessionEvent } from '~/gen/harness/agent/v1/agent_pb'
 
 const HARNESS = '/Users/xlsft/Projects/xlsft/harness'

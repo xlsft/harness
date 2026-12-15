@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { MockLibraryApi } from '~/lib/library/mock'
 import { ArtifactFilter, ArtifactKind, ArtifactVisibility, errorText, ExportFormat, formatSize, Scope, scopeLabel, timeAgo } from '~/lib/library/types'
 import { artifactHost, isolatedArtifactBase } from '~/lib/library/artifactUrl'
-import { MockTransport } from '~/lib/transport/mock'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import type { ToolItem } from '~/lib/session/types'
 import { toolIcon, toolTarget } from '~/utils/tools'
 

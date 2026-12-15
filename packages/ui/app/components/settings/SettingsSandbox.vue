@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Settings > Sandbox: the OS sandbox of the commands the model runs. The choice is the user's and synced (UserPreferences);
 // what this machine can do comes from the client (SandboxStatus). Saves at once; a failed save puts the values back.
-import type { SandboxPreferences, SandboxStatus } from '~/lib/transport/types'
+import type { SandboxPreferences, SandboxStatus } from '~~/modules/rpc/runtime/types'
 
 const store = useSessionStore()
 

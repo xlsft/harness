@@ -4,7 +4,7 @@ import { LimitsAudience, ProviderLimitsPolicySchema, ProviderLimitsSchema } from
 import { ProviderScope } from '~/gen/harness/llm/v1/providers_pb'
 import { limitsView, policyPb, policyView } from '~/lib/limits/connect'
 import { MockLimitsApi } from '~/lib/limits/mock'
-import { MockTransport } from '~/lib/transport/mock'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
 
 describe('limitsView', () => {
   it('keeps balance, spend and windows side by side and drops empty errors', () => {

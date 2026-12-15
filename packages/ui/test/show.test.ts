@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { takeShowRequest } from '~/composables/useShow'
 import { createSessionState, reduceAll } from '~/lib/session/reducer'
-import { EventBuilder } from '~/lib/transport/events'
+import { EventBuilder } from '~~/modules/rpc/runtime/events'
 import { showLabel, showPane, showPaneTitle, showTargetOf, terminalTargetOf } from '~/utils/show'
 
 const T0 = Date.parse('2026-11-02T12:00:00Z')

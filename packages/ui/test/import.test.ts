@@ -20,7 +20,7 @@ import {
 import { importReportView, importScanView } from '~/lib/import/connect'
 import { MockClaudeImportApi } from '~/lib/import/mock'
 import { IDLE_RUN, importCounts, importErrors, reduceImportRun, type ImportItem, type ImportReport } from '~/lib/import/types'
-import { MockTransport } from '~/lib/transport/mock'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
 
 function project(path: string, statuses: ('new' | 'exists' | 'skipped')[], size = 100): ClaudeImportProject {
   return {

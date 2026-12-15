@@ -5,7 +5,7 @@ import { Compacted_Trigger, ContextUsage_Category, ContextUsageSchema, SessionEv
 import { categorySwatches, contextUsageFromProto, mcpToolLabel, percentOf } from '~/lib/session/context'
 import { createSessionState, reduce } from '~/lib/session/reducer'
 import type { CompactItem } from '~/lib/session/types'
-import { MockTransport } from '~/lib/transport/mock'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import { useSessionStore } from '~/stores/sessions'
 
 vi.mock('vue', () => ({ markRaw: <T>(v: T) => v, toRaw: <T>(v: T) => v }))

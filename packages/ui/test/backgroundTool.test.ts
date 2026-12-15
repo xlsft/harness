@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { BackgroundReason, SendUserMessageRequest_Delivery, type SessionEvent } from '~/gen/harness/agent/v1/agent_pb'
 import { backgroundReasonName, backgroundReasonPb, createSessionState, reduceAll } from '~/lib/session/reducer'
 import type { ToolItem, UserItem } from '~/lib/session/types'
-import { EventBuilder } from '~/lib/transport/events'
-import { MockTransport } from '~/lib/transport/mock'
+import { EventBuilder } from '~~/modules/rpc/runtime/events'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
 
 const T0 = Date.parse('2026-11-03T12:00:00Z')
 

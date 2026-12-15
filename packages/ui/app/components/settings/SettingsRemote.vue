@@ -4,7 +4,7 @@
 // chat app starts run (synced).
 import type { HostView } from '~/lib/hosts/types'
 import { REMOTE_MODES, type ChatBotView, type ChatIdentityView, type ChatKind, type ChatLink, type DeliveryKind, type FolderView, type MachineView } from '~/lib/remote/types'
-import type { ChatDefaults } from '~/lib/transport/types'
+import type { ChatDefaults } from '~~/modules/rpc/runtime/types'
 
 const store = useSessionStore()
 const api = () => store.transport!.remote()

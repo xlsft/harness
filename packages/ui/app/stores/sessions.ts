@@ -19,9 +19,9 @@ import { liveOutbox, type OutboxEntry } from '~/lib/session/delivery'
 import { EventPacer, isPacedEvent } from '~/lib/session/pacing'
 import { descendants } from '~/lib/session/tree'
 import { setObjectTicketSource } from '~/lib/session/objects'
-import { browserAgentToken, ConnectTransport, createTransport, type ModelInfo, type SessionTransport } from '~/lib/transport'
+import { browserAgentToken, ConnectTransport, createTransport, type ModelInfo, type SessionTransport } from '~~/modules/rpc/runtime'
 import { readActiveHost, writeActiveHost, type ActiveSshHost, type SshApi } from '~/lib/ssh'
-import type { DeviceSettings, PullRequestInput, SessionPatch } from '~/lib/transport/types'
+import type { DeviceSettings, PullRequestInput, SessionPatch } from '~~/modules/rpc/runtime/types'
 import { allowedModes, nextMode } from '~/utils/composer'
 
 const MODE_TO_PB: Record<PermissionModeName, PermissionMode> = {

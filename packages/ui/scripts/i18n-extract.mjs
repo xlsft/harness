@@ -258,7 +258,7 @@ function plainText(file, source) {
 
 const catalog = new Set()
 const leftovers = []
-for (const file of files(root)) {
+for (const file of files(join(root, '..', 'modules'), files(root))) {
   let source = readFileSync(file, 'utf8')
   const rel = relative(root, file)
   if (mode === 'apply') {
@@ -273,7 +273,7 @@ for (const file of files(root)) {
       }
       for (const p of problems) console.warn(p)
       source = applyEdits(source, edits)
-    } else if (rel.startsWith('lib/') && !rel.startsWith('lib/transport/mock') && !rel.includes('scenario') && !rel.endsWith('/mock.ts')) {
+    } else if ((rel.startsWith('lib/') || rel.startsWith('../modules/rpc/runtime/')) && !rel.startsWith('../modules/rpc/runtime/mock') && !rel.includes('scenario') && !rel.endsWith('/mock.ts')) {
       const edits = []
       processScript(source, 0, edits)
       if (edits.length) source = importLine(applyEdits(source, edits))

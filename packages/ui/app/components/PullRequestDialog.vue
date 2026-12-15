@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The Create PR button's dialog: the client reads the branch and has the agent draft the title and body; the user edits
 // them and sends back what they kept. Pushing, choosing the provider and binding the PR are the client's business.
-import type { PullRequestDraft } from '~/lib/transport/types'
+import type { PullRequestDraft } from '~~/modules/rpc/runtime/types'
 import { openExternal } from '~/lib/desktop'
 
 const props = defineProps<{ sessionId: string }>()

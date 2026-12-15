@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { SessionInfoSchema } from '~/gen/harness/agent/v1/agent_pb'
 import { createSessionState, sessionMeta } from '~/lib/session/reducer'
-import { MockTransport } from '~/lib/transport/mock'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import { useSessionStore } from '~/stores/sessions'
 
 vi.mock('vue', () => ({ markRaw: <T>(v: T) => v, toRaw: <T>(v: T) => v }))

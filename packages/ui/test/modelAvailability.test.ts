@@ -6,9 +6,9 @@ import Composer from '~/components/Composer.vue'
 import SessionControls from '~/components/composer/SessionControls.vue'
 import { createSessionState, sessionMeta } from '~/lib/session/reducer'
 import type { SessionState } from '~/lib/session/types'
-import { MockTransport } from '~/lib/transport/mock'
-import { MODELS } from '~/lib/transport/scenario'
-import type { ModelInfo } from '~/lib/transport/types'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MODELS } from '~~/modules/rpc/runtime/scenario'
+import type { ModelInfo } from '~~/modules/rpc/runtime/types'
 import { tt } from '~/utils/i18n'
 
 const states = new Map<string, unknown>()

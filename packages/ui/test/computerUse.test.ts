@@ -5,8 +5,8 @@ import { profileMessage, profileVM } from '~/lib/session/computer'
 import { computerGroupLabel } from '~/utils/tools'
 import { createSessionState, reduce, reduceAll, settleTurn } from '~/lib/session/reducer'
 import type { ComputerAccessItem, ToolItem } from '~/lib/session/types'
-import { EventBuilder } from '~/lib/transport/events'
-import { MockTransport } from '~/lib/transport/mock'
+import { EventBuilder } from '~~/modules/rpc/runtime/events'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
 
 vi.mock('vue', () => ({ markRaw: <T>(v: T) => v, toRaw: <T>(v: T) => v }))
 

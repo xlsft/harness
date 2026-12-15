@@ -3,7 +3,7 @@ import { ComputerAccessTier } from '~/gen/harness/agent/v1/computer_use_pb'
 import { hotkeyKeys } from '~/lib/session/demo'
 import { createSessionState, reduce, reduceAll, settleTurn } from '~/lib/session/reducer'
 import type { DemoSkillReviewItem, ToolItem } from '~/lib/session/types'
-import { EventBuilder } from '~/lib/transport/events'
+import { EventBuilder } from '~~/modules/rpc/runtime/events'
 import { toolIcon, toolLabel } from '~/utils/tools'
 
 vi.mock('vue', () => ({ markRaw: <T>(v: T) => v, toRaw: <T>(v: T) => v }))

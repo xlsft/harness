@@ -3,7 +3,7 @@ import { create } from '@bufbuild/protobuf'
 import { CardOutputSchema, CardSchema } from '~/gen/harness/library/v1/boards_pb'
 import { MockIssuesApi } from '~/lib/issues/mock'
 import { BoardScope, cardsByStage, CardOutputStatus, CardPriority, CardRelationKind, ExternalState, externalNote, outputNote, priorityLabel, ProjectScope, providerTile, stagesToInit, TrackerAuthMethod, TrackerConnectionScope } from '~/lib/issues/types'
-import { MockTransport } from '~/lib/transport/mock'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import { toolIcon, toolTarget } from '~/utils/tools'
 import type { ToolItem } from '~/lib/session/types'
 

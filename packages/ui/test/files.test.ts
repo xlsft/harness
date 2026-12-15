@@ -11,8 +11,8 @@ import {
 } from '~/lib/files/tree'
 import type { FileEntry, FileRoot } from '~/lib/files/types'
 import { createSessionState, reduceAll } from '~/lib/session/reducer'
-import { EventBuilder } from '~/lib/transport/events'
-import { MockTransport } from '~/lib/transport/mock'
+import { EventBuilder } from '~~/modules/rpc/runtime/events'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
 
 const ROOT = '/p/app'
 const roots: FileRoot[] = [{ path: ROOT, name: 'app', gitRoot: ROOT }, { path: '/p/shared', name: 'shared', gitRoot: '' }]

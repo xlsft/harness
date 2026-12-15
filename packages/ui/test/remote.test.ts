@@ -6,7 +6,7 @@ import { RelayService, type SpawnSessionRequest } from '../app/gen/harness/relay
 import { ConnectRemoteApi } from '../app/lib/remote/connect'
 import { MockRemoteApi } from '../app/lib/remote/mock'
 import { REMOTE_MODES } from '../app/lib/remote/types'
-import { MockTransport } from '../app/lib/transport/mock'
+import { MockTransport } from '../modules/rpc/runtime/mock'
 
 describe('RemoteApi over Connect', () => {
   const spawns: SpawnSessionRequest[] = []

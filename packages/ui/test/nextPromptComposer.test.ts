@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Composer from '~/components/Composer.vue'
 import { createSessionState, sessionMeta } from '~/lib/session/reducer'
 import type { SessionState } from '~/lib/session/types'
-import { MockTransport } from '~/lib/transport/mock'
-import { MODELS } from '~/lib/transport/scenario'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MODELS } from '~~/modules/rpc/runtime/scenario'
 import { tt } from '~/utils/i18n'
 
 const states = new Map<string, unknown>()

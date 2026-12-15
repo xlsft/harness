@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ManagedPolicyView } from '~/lib/transport/types'
+import type { ManagedPolicyView } from '~~/modules/rpc/runtime/types'
 
 // Settings (the body of SettingsModal): sections on the left with a filter, the chosen one on the right
 // (?settings=<section>). General edits the defaults the new-session screen starts from (the same localStorage key

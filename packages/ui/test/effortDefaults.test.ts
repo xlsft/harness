@@ -7,7 +7,7 @@ import { newSessionAgentEffort, sessionEffort } from '~/lib/acp/modelChoices'
 import { MockAcpApi } from '~/lib/acp/mock'
 import { providerView } from '~/lib/providers/connect'
 import { MockProvidersApi } from '~/lib/providers/mock'
-import { MODELS } from '~/lib/transport/scenario'
+import { MODELS } from '~~/modules/rpc/runtime/scenario'
 import { effortSliderLabel, harnessEffortLevels, startEffort } from '~/utils/composer'
 
 const levels = ['low', 'medium', 'high'] as const

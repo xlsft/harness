@@ -3,7 +3,7 @@
 // the server never executes anything, so this page says so and connects to one with its address and token. What needs no client
 // works from here with the browser's session: the account and, by role, the server's administration.
 import { saveClientEndpoint } from '~/lib/web/endpoint'
-import { ConnectTransport } from '~/lib/transport'
+import { ConnectTransport } from '~~/modules/rpc/runtime'
 
 const props = defineProps<{ error?: string }>()
 const store = useSessionStore()

@@ -5,9 +5,9 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SessionStatus, type SessionEvent, type SessionInfo } from '~/gen/harness/agent/v1/agent_pb'
 import { createSessionState, sessionMeta } from '~/lib/session/reducer'
-import { EventBuilder, sessionInfo } from '~/lib/transport/events'
-import { MockTransport } from '~/lib/transport/mock'
-import type { SubscribeHandlers } from '~/lib/transport/types'
+import { EventBuilder, sessionInfo } from '~~/modules/rpc/runtime/events'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import type { SubscribeHandlers } from '~~/modules/rpc/runtime/types'
 import { INTERRUPT_SETTLE_MS, RECONCILE_MS, STALL_MS, useSessionStore } from '~/stores/sessions'
 
 vi.mock('vue', () => ({ markRaw: <T>(v: T) => v, toRaw: <T>(v: T) => v }))
