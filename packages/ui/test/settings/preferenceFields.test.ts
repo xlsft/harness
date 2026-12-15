@@ -3,6 +3,7 @@ import { effectScope, markRaw } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 import { usePreferenceFields } from '~/composables/settings/usePreferenceFields'
+import { usePreferencesStore } from '~/stores/preferences.store'
 import { useSessionStore } from '~/stores/session.store'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
 
@@ -51,4 +52,23 @@ it('a late refusal cannot revert a change made on the next server', async () => 
   expect(pull.form.contribution).toBe(false)
   expect(pull.error.value).toBeFalsy()
   scope.stop()
+})
+
+it('starts a fresh read after reconnecting with the same client', async () => {
+  setActivePinia(createPinia())
+  const session = useSessionStore()
+  const client = markRaw(new MockTransport())
+  session.transport = client
+  const preferences = usePreferencesStore()
+  const initial = await client.getUserPreferences()
+  const delayed = Promise.withResolvers<typeof initial>()
+  const read = vi.spyOn(client, 'getUserPreferences').mockReturnValueOnce(delayed.promise)
+  const old = preferences.read()
+  session.transport = null
+  session.transport = client
+  const current = preferences.read()
+  delayed.resolve({ ...initial, contribution: !initial.contribution })
+  await old
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(await current).toEqual(initial)
 })
