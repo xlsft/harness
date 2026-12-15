@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { createFilePreview } from '~/lib/files/preview'
 // The selected file of the files pane: code and text with highlighting (utils/highlight.ts) and line numbers,
 // markdown rendered or as source, images (SVG as an image, or its source), and for binary or too large files
 // their size with ways to open them elsewhere. Lines from Show are highlighted and scrolled to; a re-read of
@@ -63,14 +64,12 @@ const lineList = ref<InstanceType<typeof Virtualizer> | null>(null)
 
 // An object URL for an image's bytes or an SVG's text, revoked when it changes.
 const imageUrl = ref('')
-watch(() => [props.content, view.value] as const, ([c, v]) => {
-  if (imageUrl.value) URL.revokeObjectURL(imageUrl.value)
+watch(() => [props.content, view.value] as const, ([c, v], _, cleanup) => {
   imageUrl.value = ''
   if (!c || v !== 'image') return
   const blob = c.data ? new Blob([c.data as BlobPart], { type: c.mime }) : new Blob([c.text], { type: 'image/svg+xml' })
-  imageUrl.value = URL.createObjectURL(blob)
+  imageUrl.value = createFilePreview(cleanup).url(blob)
 }, { immediate: true })
-onBeforeUnmount(() => imageUrl.value && URL.revokeObjectURL(imageUrl.value))
 const imageSize = ref('')
 
 const scroller = ref<HTMLElement | null>(null)

@@ -16,8 +16,13 @@ export interface SentFileBytes {
 // The types a frame or image shows, by kind: whatever the file's name claims, it is not rendered as anything else.
 const RENDER_MIME: Partial<Record<SentFile['kind'], string>> = { svg: 'image/svg+xml', pdf: 'application/pdf' }
 
-export function sentFileUrl(file: SentFile, bytes: Uint8Array<ArrayBuffer>): string {
-  return URL.createObjectURL(new Blob([bytes], { type: RENDER_MIME[file.kind] ?? file.mime }))
+/**
+ * @param file Sent file with its declared media type and classified kind.
+ * @param bytes File contents loaded for the current preview.
+ * @returns A preview blob whose SVG and PDF types follow the renderer.
+ */
+export function createSentFileBlob(file: SentFile, bytes: Uint8Array<ArrayBuffer>): Blob {
+  return new Blob([bytes], { type: RENDER_MIME[file.kind] ?? file.mime })
 }
 
 export function useSentFiles() {

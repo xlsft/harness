@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { createFilePreview } from '~/lib/files/preview'
 import type { PanelControls } from '~~/modules/ui/types'
 // Side pane of a SendUserFile card: renders an image, SVG, PDF, Markdown or HTML file. HTML runs like a Visual, in a
 // frame sandboxed with scripts only (null origin) under the same CSP; an SVG is drawn as an image, so its scripts do not
 // run.
 import type { SessionState } from '~/lib/session/types'
-import { sentFileUrl, type SentFileBytes } from '~/composables/files/useSentFiles'
+import { createSentFileBlob, type SentFileBytes } from '~/composables/files/useSentFiles'
 import { visualDocument } from '~/lib/visual'
 import { newUuid } from '~/stores/session.store'
 
@@ -20,28 +21,19 @@ const nonce = newUuid()
 const text = computed(() => content.value ? new TextDecoder().decode(content.value.bytes) : '')
 const srcdoc = computed(() => file.value?.kind === 'html' && text.value ? visualDocument(text.value, nonce) : '')
 
-function clearUrl() {
-  if (url.value) URL.revokeObjectURL(url.value)
-  url.value = ''
-}
-onBeforeUnmount(clearUrl)
-
 watch(file, async (f, _, cleanup) => {
-  clearUrl()
+  url.value = ''
   content.value = null
   failed.value = ''
   if (!f) return
-  let active = true
-  cleanup(() => {
-    active = false
-  })
+  const preview = createFilePreview(cleanup)
   try {
     const c = await load(props.session.meta.id, f)
-    if (!active || file.value !== f) return
+    if (!preview.active || file.value !== f) return
     content.value = c
-    if (f.kind === 'image' || f.kind === 'svg' || f.kind === 'pdf') url.value = sentFileUrl(f, c.bytes)
+    if (f.kind === 'image' || f.kind === 'svg' || f.kind === 'pdf') url.value = preview.url(createSentFileBlob(f, c.bytes))
   } catch (e) {
-    if (!active || file.value !== f) return
+    if (!preview.active || file.value !== f) return
     const device = props.session.meta.remote ? props.session.meta.deviceName || 'the machine that runs this session' : ''
     failed.value = device ? `This file is too large to reach this device. It can be viewed on ${device}.` : e instanceof Error ? e.message : String(e)
   }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { createFilePreview } from '~/lib/files/preview'
 import type { Ref } from 'vue'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useMarkdownStore } from '~/stores/markdown.store'
@@ -31,19 +32,13 @@ watch([() => props.src, sessionId, () => connection.version], async ([src, id, v
   }
 
   state.value = {}
-  let active = true
-  let url: string | undefined
-  cleanup(() => {
-    active = false
-    if (url) URL.revokeObjectURL(url)
-  })
+  const preview = createFilePreview(cleanup)
   try {
     const blob = await markdown.image(id, path.value)
-    if (!active) return
-    url = URL.createObjectURL(blob)
-    state.value.shown = url
+    if (!preview.active) return
+    state.value.shown = preview.url(blob)
   } catch {
-    if (active) state.value.failed = true
+    if (preview.active) state.value.failed = true
   }
 }, { immediate: true })
 </script>
