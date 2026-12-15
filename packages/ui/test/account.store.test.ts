@@ -40,6 +40,27 @@ describe('account profile', () => {
     expect(account.profile?.name).toBe('Updated person')
   })
 
+  it.each([true, false])('keeps a successful edit when a later profile read finishes first = %s', async (readFirst) => {
+    const account = useAccountStore()
+    const api = useSessionStore().transport!.account()
+    const before = await api.me()
+    const edit = Promise.withResolvers<AccountProfile>()
+    const read = Promise.withResolvers<AccountProfile>()
+    vi.spyOn(api, 'update').mockReturnValueOnce(edit.promise)
+    vi.spyOn(api, 'me').mockReturnValueOnce(read.promise)
+    const updating = account.update({ name: 'Edited' })
+    const reopening = account.load({ cached: false })
+    if (readFirst) {
+      read.resolve(before)
+      await reopening
+    }
+    edit.resolve({ ...before, name: 'Edited' })
+    await updating
+    read.resolve(before)
+    await reopening
+    expect(account.profile?.name).toBe('Edited')
+  })
+
   it('drops cached profile data when the client changes', async () => {
     const account = useAccountStore()
     await account.load()

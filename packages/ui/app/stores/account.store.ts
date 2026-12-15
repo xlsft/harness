@@ -10,26 +10,31 @@ import type { AccountPatch, AccountProfile } from '~/lib/account/types'
 export const useAccountStore = defineStore('account', () => {
   const { session, client, connected } = useSessionClient()
 
-  const state = { version: 0 }
+  const state = { read: 0, edit: 0 }
   const profile = shallowRef<AccountProfile>()
   const error = shallowRef<string>()
 
   const profileRead = createSharedRead(async () => {
-    const version = ++state.version
+    const version = ++state.read
     try {
       const next = await client().account().me()
-      if (version !== state.version) return
+      if (version !== state.read) return
       profile.value = next
       error.value = undefined
     } catch (cause) {
-      if (version !== state.version) return
+      if (version !== state.read) return
       error.value = errorText(cause)
     }
   })
 
-  watch(() => session.transport, () => {
+  function invalidateReads() {
     profileRead.invalidate()
-    state.version++
+    state.read++
+  }
+
+  watch(() => session.transport, () => {
+    invalidateReads()
+    state.edit++
     profile.value = undefined
     error.value = undefined
   }, { flush: 'sync' })
@@ -42,10 +47,12 @@ export const useAccountStore = defineStore('account', () => {
       await profileRead.read({ force })
     },
     async update(patch: AccountPatch) {
-      profileRead.invalidate()
-      const version = ++state.version
+      invalidateReads()
+      const edit = ++state.edit
       const next = await client().account().update(patch)
-      if (version !== state.version) return
+      if (edit !== state.edit) return
+      // Reopening settings during a write can start another pre-edit read.
+      invalidateReads()
       profile.value = next
       error.value = undefined
     }
