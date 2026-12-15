@@ -3,7 +3,7 @@ import type { SessionTransport } from '~~/modules/rpc/runtime/types'
 import { getLifecycle, type SessionOwner } from './lifecycle'
 import { beginMetadataRead } from './metadata'
 import { createSessionState, sessionMeta } from './reducer'
-import { statusName } from './status'
+import { statusName } from './protocol/status'
 import type { SessionState, Status } from './types'
 
 function createListState() {

@@ -144,12 +144,6 @@ The [environment store](../../../../packages/ui/app/stores/environment.store.ts)
 
 The [inbox store](../../../../packages/ui/app/stores/inbox.store.ts) buffers live changes during both refresh and pagination. A late page cannot restore removed sessions or overwrite newer counts. Refresh replaces the pending read and its buffer. An obsolete request cannot report an error or release a newer page's lock. See [inbox tests](../../../../packages/ui/test/inbox.store.test.ts).
 
-## Permission modes
+## Session protocol
 
-[Session mode codes](../../../../packages/ui/app/lib/session/permissionMode.ts) define the correspondence between session names and generated protocol values. The options controller, user policy client and event reducer use the same table. Unknown wire codes resolve to the default. Host and remote launchers keep their own allowed subsets and external spellings. [Round-trip tests](../../../../packages/ui/test/session.permissionMode.test.ts) check each named mode and the compatibility fallback.
-
-[Background reasons](../../../../packages/ui/app/lib/session/backgroundReason.ts) map the four triggers used by the RPC client, mock and event reducer. Replayed events without a recorded reason keep the historical agent label. The RPC client can send a request without importing the transcript reducer.
-
-[Usage limit reports](../../../../packages/ui/app/lib/session/usageLimit.ts) share wire state codes between session snapshots, live events and the mock. The mock builder uses the generated UsageLimit schema for optional fields and defaults. When auto-continue changes, the mock forwards the existing report with the updated flag. Display conversion stays outside the transport.
-
-[Session and environment status](../../../../packages/ui/app/lib/session/status.ts) translate generated states for the session list, live event reducer and cloud host views. The [dependency check](../../../../packages/ui/scripts/architecture/check.test.mjs) rejects direct imports of the reducer from RPC runtime files and Connect adapters.
+[Session protocol mappings](../lib/session/protocol/ARCHITECTURE.md) translate permission modes, session and cloud states, background reasons and usage reports. Adapters use these contracts directly. Session history, live delivery and replay own the order in which events reach the reducer.

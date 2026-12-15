@@ -9,7 +9,7 @@ import {
   type LdapConfig
 } from '~/gen/harness/auth/v1/admin_pb'
 import { User_Role, UserSource } from '~/gen/harness/auth/v1/auth_pb'
-import { permissionModeName, permissionModePb } from '~/lib/session/permissionMode'
+import { permissionModeName, permissionModePb } from '~/lib/session/protocol/permissionMode'
 import type { PermissionModeName } from '~/lib/session/types'
 import type { LdapSettings, NewUser, UserRole, UsersApi, UserView } from './types'
 

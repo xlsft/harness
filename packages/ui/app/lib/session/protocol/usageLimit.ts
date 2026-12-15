@@ -1,5 +1,6 @@
+import { createNameIndex } from './names'
 import { UsageLimit_State, type UsageLimit } from '~/gen/harness/agent/v1/agent_pb'
-import type { UsageLimitStateName, UsageLimitVM } from './types'
+import type { UsageLimitStateName, UsageLimitVM } from '../types'
 
 /** Wire states used by usage reports in both snapshots and streamed events. */
 export const USAGE_LIMIT_CODES: Readonly<Record<UsageLimitStateName, UsageLimit_State>> = {
@@ -9,7 +10,7 @@ export const USAGE_LIMIT_CODES: Readonly<Record<UsageLimitStateName, UsageLimit_
   cleared: UsageLimit_State.CLEARED
 }
 
-const names = new Map(Object.entries(USAGE_LIMIT_CODES).map(([name, code]) => [code, name as UsageLimitStateName]))
+const names = createNameIndex(USAGE_LIMIT_CODES)
 
 /**
  * @param code State from an agent usage report.

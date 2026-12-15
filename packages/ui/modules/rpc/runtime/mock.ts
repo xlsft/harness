@@ -81,9 +81,9 @@ import { MockProjectImportApi } from '~/lib/import/project'
 import { MockImportSourcesApi } from '~/lib/import/sourcesMock'
 import type { AddLocalProviderInput, LocalModel, LocalModelsApi, LocalProvider, LocalProviderKindName, LocalProviderPatch, LocalProvidersState, PullHandle, PullHandlers, PullProgress } from './localModels'
 import { contextUsageFromProto } from '~/lib/session/context'
-import { permissionModeName, permissionModePb } from '~/lib/session/permissionMode'
-import { backgroundReasonPb } from '~/lib/session/backgroundReason'
-import { usageLimitStateName } from '~/lib/session/usageLimit'
+import { permissionModeName, permissionModePb } from '~/lib/session/protocol/permissionMode'
+import { backgroundReasonPb } from '~/lib/session/protocol/backgroundReason'
+import { usageLimitStateName } from '~/lib/session/protocol/usageLimit'
 
 // Folders and a small directory tree for the new-session pickers.
 // How far away the reset of a "limit reached" message is.

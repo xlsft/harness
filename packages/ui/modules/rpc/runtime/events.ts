@@ -3,7 +3,7 @@
 import { tt } from '~~/modules/locales/runtime'
 import type { ComputerAccessTier } from '~/gen/harness/agent/v1/computer_use_pb'
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
-import { USAGE_LIMIT_CODES } from '~/lib/session/usageLimit'
+import { USAGE_LIMIT_CODES } from '~/lib/session/protocol/usageLimit'
 import type { UsageLimitStateName } from '~/lib/session/types'
 import { messageContent, type OutgoingAttachment } from '~/lib/session/attachments'
 import type { SubagentState, SubagentStepStatus } from '~/gen/harness/agent/v1/subagents_pb'

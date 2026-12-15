@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { PermissionMode } from '~/gen/harness/agent/v1/agent_pb'
-import { permissionModeName, permissionModePb } from '~/lib/session/permissionMode'
+import { permissionModeName, permissionModePb } from '~/lib/session/protocol/permissionMode'
 
 it.each([
   ['default', PermissionMode.DEFAULT],

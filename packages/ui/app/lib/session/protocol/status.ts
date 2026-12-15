@@ -1,5 +1,5 @@
 import { CloudEnvironmentState, SessionStatus } from '~/gen/harness/agent/v1/agent_pb'
-import type { CloudEnvironmentName, Status } from './types'
+import type { CloudEnvironmentName, Status } from '../types'
 
 /**
  * @param status Session status received in a snapshot or event.

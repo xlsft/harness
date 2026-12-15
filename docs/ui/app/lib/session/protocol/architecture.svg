@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="884" viewBox="0 0 1080 884" role="img" aria-labelledby="title desc">
+  <title id="title">Session protocol mappings</title>
+  <desc id="desc">Session protocol coordinates Initialization and policy, Host service, Session list, Background request, Usage report, RPC adapters. The reducer consumes protocol mappings. Adapters never need a transcript to encode a request.</desc>
+  <style>
+    text { font-family: Arial, Helvetica, sans-serif; fill: #172c42 }
+    .label { font-size: 14px; letter-spacing: 1.7px; font-weight: bold; fill: #45617b }
+    .name { font-size: 19px; font-weight: bold }
+    .note { font-size: 16px; fill: #415973 }
+    .light { fill: white }
+    .wire { fill: none; stroke: #608199; stroke-width: 2.2; stroke-linejoin: round }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L7 4L0 8Z" fill="#608199"/></marker>
+  </defs>
+  <rect width="1080" height="884" rx="18" fill="#f4f8fc"/>
+  <path d="M0 18Q0 0 18 0H1062Q1080 0 1080 18V74H0Z" fill="#142d44"/>
+  <path d="M32 24H39V50H32ZM45 32H52V50H45ZM58 18H65V50H58Z" fill="#59d7bd"/>
+  <text x="84" y="47" class="light" font-size="26" font-weight="bold">Session protocol mappings</text>
+  <text x="1048" y="43" text-anchor="end" class="label light">HARNESS  /  UI</text>
+  <text x="32" y="111" class="label">ENTRY POINT</text>
+  <text x="376" y="111" class="label">RESPONSIBILITY</text>
+  <text x="756" y="111" class="label">RESULT</text>
+  <g transform="translate(32 410)">
+    <rect width="274" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#386ac4"/>
+    <text x="18" y="34" class="name">Session protocol</text>
+    <text x="18" y="60" class="note">Generated values and UI names</text>
+  </g>
+  <path class="wire" d="M306 452H336M336 172V732"/>
+  <path class="wire" marker-end="url(#arrow)" d="M336 172H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 172H751"/>
+  <g transform="translate(376 130)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">Initialization and policy</text>
+    <text x="18" y="60" class="note">Read allowed session modes</text>
+  </g>
+  <g transform="translate(756 130)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">Permission mode</text>
+    <text x="18" y="60" class="note">Default for unknown codes</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 284H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 284H751"/>
+  <g transform="translate(376 242)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">Host service</text>
+    <text x="18" y="60" class="note">Read cloud worker status</text>
+  </g>
+  <g transform="translate(756 242)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">Status</text>
+    <text x="18" y="60" class="note">Empty for local environments</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 396H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 396H751"/>
+  <g transform="translate(376 354)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">Session list</text>
+    <text x="18" y="60" class="note">Read the current session state</text>
+  </g>
+  <g transform="translate(756 354)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">Status</text>
+    <text x="18" y="60" class="note">Idle for unknown session states</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 508H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 508H751"/>
+  <g transform="translate(376 466)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">Background request</text>
+    <text x="18" y="60" class="note">Encode the reason once</text>
+  </g>
+  <g transform="translate(756 466)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">Background reason</text>
+    <text x="18" y="60" class="note">Older events default to agent</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 620H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 620H751"/>
+  <g transform="translate(376 578)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">Usage report</text>
+    <text x="18" y="60" class="note">Snapshot or streamed event</text>
+  </g>
+  <g transform="translate(756 578)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">Usage limit</text>
+    <text x="18" y="60" class="note">Ignore unrecognized states</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 732H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 732H751"/>
+  <g transform="translate(376 690)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">RPC adapters</text>
+    <text x="18" y="60" class="note">Consume conversion contracts</text>
+  </g>
+  <g transform="translate(756 690)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">Event reducer</text>
+    <text x="18" y="60" class="note">Own transcript state changes</text>
+  </g>
+  <path d="M32 824H1048" stroke="#c6d7e5"/>
+  <circle cx="42" cy="854" r="5" fill="#107e77"/>
+  <text x="60" y="860" font-size="17" font-weight="bold">The reducer consumes protocol mappings. Adapters never need a transcript to encode a request.</text>
+</svg>

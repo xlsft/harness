@@ -15,10 +15,10 @@ import { SessionProposal_State } from '~/gen/harness/agent/v1/session_links_pb'
 import { EditorReview_State } from '~/gen/harness/agent/v1/ide_pb'
 import { HookRun_Status } from '~/gen/harness/agent/v1/hooks_pb'
 import { WorktreeSetup_State, WorktreeSetupStep_Status, type WorktreeSetup } from '~/gen/harness/agent/v1/worktree_setup_pb'
-import { cloudEnvironmentName, statusName } from './status'
-import { usageLimitVM } from './usageLimit'
-import { backgroundReasonName } from './backgroundReason'
-import { permissionModeName } from './permissionMode'
+import { cloudEnvironmentName, statusName } from './protocol/status'
+import { usageLimitVM } from './protocol/usageLimit'
+import { backgroundReasonName } from './protocol/backgroundReason'
+import { permissionModeName } from './protocol/permissionMode'
 import { sessionNoteOf } from './links'
 import { hasPendingInput, isBusyStatus } from './turnState'
 import { blockAttachments, isFileBlock } from './attachments'
@@ -165,11 +165,11 @@ export function createSessionState(id: string, meta?: Partial<SessionMeta>): Ses
 
 // ── conversions ──────────────────────────────────────────────────────────────
 
-export { permissionModeName, permissionModePb } from './permissionMode'
+export { permissionModeName, permissionModePb } from './protocol/permissionMode'
 
-export { backgroundReasonName, backgroundReasonPb } from './backgroundReason'
+export { backgroundReasonName, backgroundReasonPb } from './protocol/backgroundReason'
 
-export { cloudEnvironmentName, statusName } from './status'
+export { cloudEnvironmentName, statusName } from './protocol/status'
 
 export function sessionMeta(info: SessionInfo): SessionMeta {
   const pr = info.pullRequest
@@ -242,7 +242,7 @@ function attemptCheckVM(c: AttemptCheck): AttemptCheckVM {
   return { command: c.command, exitCode: c.exitCode, output: c.output, refused: c.refused, timedOut: c.timedOut, head: c.head, checkedAt: c.checkedAt }
 }
 
-export { usageLimitVM } from './usageLimit'
+export { usageLimitVM } from './protocol/usageLimit'
 
 function usageOf(u: PbUsage | undefined): Usage {
   if (!u) return emptyUsage()

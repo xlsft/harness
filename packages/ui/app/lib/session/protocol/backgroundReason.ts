@@ -1,5 +1,6 @@
+import { createNameIndex } from './names'
 import { BackgroundReason } from '~/gen/harness/agent/v1/agent_pb'
-import type { BackgroundReasonName } from './types'
+import type { BackgroundReasonName } from '../types'
 
 const BACKGROUND_REASONS: Record<BackgroundReasonName, BackgroundReason> = {
   user: BackgroundReason.USER,
@@ -8,7 +9,7 @@ const BACKGROUND_REASONS: Record<BackgroundReasonName, BackgroundReason> = {
   auto: BackgroundReason.AUTO
 }
 
-const names = new Map(Object.entries(BACKGROUND_REASONS).map(([name, code]) => [code, name as BackgroundReasonName]))
+const names = createNameIndex(BACKGROUND_REASONS)
 
 /**
  * @param reason The recorded reason for moving a tool call to the background.

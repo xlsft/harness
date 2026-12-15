@@ -1,5 +1,6 @@
+import { createNameIndex } from './names'
 import { PermissionMode } from '~/gen/harness/agent/v1/agent_pb'
-import type { PermissionModeName } from './types'
+import type { PermissionModeName } from '../types'
 
 /** Session mode codes shared by session creation, live changes and the policy API. */
 export const PERMISSION_MODE_CODES: Readonly<Record<PermissionModeName, PermissionMode>> = {
@@ -11,7 +12,7 @@ export const PERMISSION_MODE_CODES: Readonly<Record<PermissionModeName, Permissi
   auto: PermissionMode.AUTO
 }
 
-const names = new Map(Object.entries(PERMISSION_MODE_CODES).map(([name, code]) => [code, name as PermissionModeName]))
+const names = createNameIndex(PERMISSION_MODE_CODES)
 
 /**
  * @param mode Mode reported by a live or replayed session.
