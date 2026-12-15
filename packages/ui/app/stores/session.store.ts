@@ -1,5 +1,6 @@
 // Session store: one SessionState per session, fed by the transport's Subscribe stream through the reducer.
 
+import { createCommandState, defineCommandActions } from '~/lib/session/commands'
 import { createOutboxState, defineOutboxActions } from '~/lib/session/outbox'
 import { defineStore } from 'pinia'
 import { getLifecycle } from '~/lib/session/lifecycle'
@@ -18,6 +19,7 @@ import type { DeviceSettings, SessionPatch } from '~~/modules/rpc/runtime/types'
 import { requestActions } from '~/lib/session/requests'
 import { sessionOptions } from '~/lib/session/options'
 
+export { RAN_PREFIX } from '~/lib/session/commands'
 export { STALL_MS } from '~/lib/session/subscription'
 
 // Event streams kept open at once (see trimStreams) and how often the list refreshes the other sessions.
@@ -36,22 +38,6 @@ export const INTERRUPT_SETTLE_MS = 4000
 export const isNetworkError = (msg: string) => /unavailable|failed to fetch|load failed|networkerror|network error|connection (refused|reset|lost)/i.test(msg)
 
 let uid = 0
-// The message a code block's Run sends once its command finished; UserMessage shows it as a quiet line.
-export const RAN_PREFIX = '[ran the command] '
-const INLINE_KEY = 'harness-inline-shells'
-function loadInlineShells(): Record<string, { command: string, done: boolean }> {
-  try {
-    return JSON.parse(localStorage.getItem(INLINE_KEY) ?? '{}')
-  } catch {
-    return {}
-  }
-}
-function saveInlineShells(v: Record<string, { command: string, done: boolean }>) {
-  try {
-    // The last 200 are enough to keep their cards out of the transcript.
-    localStorage.setItem(INLINE_KEY, JSON.stringify(Object.fromEntries(Object.entries(v).slice(-200))))
-  } catch { /* storage unavailable */ }
-}
 
 export function newUuid() {
   uid += 1
@@ -81,12 +67,8 @@ export const useSessionStore = defineStore('sessions', {
     // Remote sessions the user chose to drive from here ("Continue via remote control"): the composer replaces
     // the "Running on <device>" notice while the session stays remote-controllable.
     remoteControl: {} as Record<string, boolean>,
-    // Sessions with a compaction requested from here (button or /compact) that has not returned yet.
-    compacting: {} as Record<string, boolean>,
-    unsubscribers: {} as Record<string, (replaced?: boolean) => void>,
-    // Shell commands run from a code block (runShell inline): command id → command, and whether the agent was
-    // already asked to go on (a replayed finish must not ask again).
-    inlineShells: loadInlineShells()
+    ...createCommandState(),
+    unsubscribers: {} as Record<string, (replaced?: boolean) => void>
   }),
 
   getters: {
@@ -500,6 +482,7 @@ export const useSessionStore = defineStore('sessions', {
       return st === 'working' || st === 'needs_input'
     },
 
+    ...defineCommandActions(newUuid),
     ...defineOutboxActions(newUuid),
 
     // Rewinds code and conversation to just before a user message (the checkpoint of its turn); the message comes
@@ -581,69 +564,6 @@ export const useSessionStore = defineStore('sessions', {
         if (s.meta.relayEnabled === on) s.meta.relayEnabled = prev
         throw err
       }
-    },
-
-    async suggestFiles(id: string, query: string) {
-      return (await this.transport?.suggestFiles(id, query, 8)) ?? []
-    },
-
-    async suggestNextPrompt(id: string) {
-      return (await this.transport?.suggestNextPrompt(id)) ?? ''
-    },
-
-    // A session's MCP prompts, as slash commands. Failing is fine: the menu then has what it has without them.
-    async mcpCommands(id: string) {
-      try {
-        return (await this.transport?.mcp().commands(id)) ?? []
-      } catch {
-        return []
-      }
-    },
-
-    // A session's MCP resources, for @-mentions.
-    async mcpResources(id: string, query: string) {
-      try {
-        return (await this.transport?.mcp().resources(id, query, 4)) ?? []
-      } catch {
-        return []
-      }
-    },
-
-    // Compacts now; the Compacted event adds the card to the transcript. Concurrent requests are dropped.
-    async compact(id: string, instructions = '') {
-      if (!this.transport || this.compacting[id]) return
-      this.compacting[id] = true
-      try {
-        await this.transport.compact(id, instructions)
-      } finally {
-        this.compacting[id] = false
-      }
-    },
-
-    async contextUsage(id: string) {
-      if (!this.transport) throw new Error('not connected')
-      return this.transport.getContextUsage(id)
-    },
-
-    // The composer's shell mode: the client runs the command at once (also while a turn runs, without queueing
-    // or starting one) and the transcript shows it as a shell card; the model sees it on its next request.
-    // `inline`: run from a code block's Run button. The block shows the output (the transcript draws no shell card
-    // for it), and once it finishes a short message asks the agent to go on with the result.
-    async runShell(id: string, command: string, opts: { inline?: boolean } = {}) {
-      const body = command.trim()
-      if (!body || !this.transport) return ''
-      this.subscribe(id)
-      const uuid = newUuid()
-      if (opts.inline) {
-        this.inlineShells[uuid] = { command: body, done: false }
-        saveInlineShells(this.inlineShells)
-      }
-      await this.transport.runShellCommand(id, uuid, body)
-      return uuid
-    },
-
-    async stopShell(id: string, commandId: string) {
-      await this.transport?.stopShellCommand(id, commandId)
     },
 
     async answerWorktreeSetup(id: string, setupId: string, accept: boolean) {
