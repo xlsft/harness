@@ -10,55 +10,49 @@ import {
 
 const INBOX_RECONNECT = 2000
 
+type PendingChange = { change: InboxChange, counts: InboxCount[] }
+
 /** Maintains the live inbox, including changes received while a refresh is in flight. */
 export const useInboxStore = defineStore('inbox', () => {
   const { session, client } = useSessionClient()
   const api = computed(() => session.transport?.inbox())
   const state = {
-    revision: 0,
     controller: undefined as AbortController | undefined,
-    changes: undefined as { change: InboxChange, counts: InboxCount[] }[] | undefined,
-    active: false,
-    paging: false
+    changes: undefined as PendingChange[] | undefined,
+    active: false
   }
   const view = shallowRef<InboxView>(emptyInbox())
   const error = shallowRef<string>()
 
+  // The buffer also identifies the read. A refresh supersedes any outstanding page.
+  async function read(groups: readonly InboxGroup[], first: boolean) {
+    const source = api.value
+    if (!source) return
+    const changes: PendingChange[] = []
+    state.changes = changes
+    try {
+      const next = first ? emptyInbox() : view.value
+      for (const group of groups) {
+        const page = await source.list(group, first ? undefined : next.groups.get(group)!.next)
+        if (state.changes !== changes) return
+        addPage(next, group, page, first)
+      }
+      for (const { change, counts } of changes) applyChange(next, change, counts)
+      view.value = { ...next }
+      if (first) error.value = undefined
+    } catch (reason) {
+      if (state.changes === changes) error.value = errorText(reason)
+    } finally {
+      if (state.changes === changes) state.changes = undefined
+    }
+  }
+
   const methods = {
-    async refresh() {
-      const source = api.value
-      if (!source) return
-      const id = ++state.revision
-      state.changes = []
-      try {
-        let next = emptyInbox()
-        for (const group of INBOX_GROUPS) {
-          const page = await source.list(group)
-          if (id !== state.revision) return
-          next = addPage(next, group, page, true)
-        }
-        for (const { change, counts } of state.changes) applyChange(next, change, counts)
-        view.value = next
-        error.value = undefined
-      } catch (reason) {
-        if (id === state.revision) error.value = errorText(reason)
-      } finally {
-        if (id === state.revision) state.changes = undefined
-      }
-    },
+    refresh: () => read(INBOX_GROUPS, true),
     async loadMore(only?: InboxGroup) {
+      if (state.changes) return
       const group = nextToLoad(view.value, only)
-      if (!api.value || group === undefined || state.paging || state.changes) return
-      state.paging = true
-      const id = state.revision
-      try {
-        const page = await api.value.list(group, view.value.groups.get(group)!.next)
-        if (id === state.revision) view.value = { ...addPage(view.value, group, page, false) }
-      } catch (reason) {
-        if (id === state.revision) error.value = errorText(reason)
-      } finally {
-        state.paging = false
-      }
+      if (group !== undefined) await read([group], false)
     },
     async start() {
       state.active = true
@@ -90,7 +84,6 @@ export const useInboxStore = defineStore('inbox', () => {
     stop() {
       state.active = false
       state.controller?.abort()
-      state.revision++
       state.changes = undefined
     },
     async markRead(id: string, read: boolean) {
@@ -119,7 +112,6 @@ export const useInboxStore = defineStore('inbox', () => {
   }
 
   watch(api, () => {
-    state.revision++
     state.changes = undefined
     view.value = emptyInbox()
     error.value = undefined

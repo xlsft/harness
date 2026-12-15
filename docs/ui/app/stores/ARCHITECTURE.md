@@ -139,3 +139,7 @@ The [ordering test](../../../../packages/ui/test/sharedRead.test.ts) rejects a s
 ## Recent folders
 
 The [environment store](../../../../packages/ui/app/stores/environment.store.ts) owns `listRecentFolders`. Session drafts and destinations, device import pickers, extension paths and schedule choices share one outstanding read. Settlement releases it for the next request. A connection change retires pending reads even when reusing the same transport. Ordinary failures reach callers unchanged, preserving each fallback. See [environment store tests](../../../../packages/ui/test/environment.store.test.ts).
+
+## Inbox pagination and live changes
+
+The [inbox store](../../../../packages/ui/app/stores/inbox.store.ts) buffers live changes during both refresh and pagination. A late page cannot restore removed sessions or overwrite newer counts. Refresh replaces the pending read and its buffer. An obsolete request cannot report an error or release a newer page's lock. See [inbox tests](../../../../packages/ui/test/inbox.store.test.ts).
