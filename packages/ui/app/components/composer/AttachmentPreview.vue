@@ -278,39 +278,36 @@ const toolLook = (on: boolean) => on ? 'bg-raised text-strong' : 'text-muted'
               @click="tool = tool === 'pen' ? null : 'pen'"
             />
 
-            <UPopover
+            <UiMenu
               :open="menu === 'shape'"
               :portal="false"
-              :content="{ side: 'top', align: 'center', sideOffset: 8 }"
+              :label="tt('Shapes')"
+              side="top"
+              align="center"
+              size="sm"
               @update:open="menu = $event ? 'shape' : ''"
             >
-              <button
-                type="button"
-                :aria-label="tt('Shapes')"
-                :title="tt('Shapes')"
-                :class="[TOOL_BTN, toolLook(isShape)]"
-              >
-                <ComposerAnnotateGlyph :tool="isShape ? tool as typeof lastShape : lastShape" />
-              </button>
-              <template #content>
-                <div
-                  role="menu"
+              <template #trigger>
+                <button
+                  type="button"
                   :aria-label="tt('Shapes')"
-                  class="w-[160px] border border-accented bg-hover py-1 text-[12.5px]"
+                  :title="tt('Shapes')"
+                  :class="[TOOL_BTN, toolLook(isShape)]"
                 >
-                  <UiMenuItem
-                    v-for="s in SHAPES"
-                    :key="s.tool"
-                    role="menuitemradio"
-                    :checked="tool === s.tool"
-                    reserve
-                    @click="tool = s.tool; lastShape = s.tool; menu = ''"
-                  >
-                    <ComposerAnnotateGlyph :tool="s.tool" />{{ s.label }}
-                  </UiMenuItem>
-                </div>
+                  <ComposerAnnotateGlyph :tool="isShape ? tool as typeof lastShape : lastShape" />
+                </button>
               </template>
-            </UPopover>
+              <UiMenuItem
+                v-for="s in SHAPES"
+                :key="s.tool"
+                role="menuitemradio"
+                :checked="tool === s.tool"
+                reserve
+                @click="tool = s.tool; lastShape = s.tool; menu = ''"
+              >
+                <ComposerAnnotateGlyph :tool="s.tool" />{{ s.label }}
+              </UiMenuItem>
+            </UiMenu>
 
             <button
               type="button"
@@ -323,86 +320,80 @@ const toolLook = (on: boolean) => on ? 'bg-raised text-strong' : 'text-muted'
               <ComposerAnnotateGlyph tool="text" />
             </button>
 
-            <UPopover
+            <UiMenu
               :open="menu === 'color'"
               :portal="false"
-              :content="{ side: 'top', align: 'center', sideOffset: 8 }"
+              :label="tt('Colour')"
+              side="top"
+              align="center"
+              size="sm"
               @update:open="menu = $event ? 'color' : ''"
             >
-              <button
-                type="button"
-                :aria-label="tt('Colour')"
-                :title="tt('Colour')"
-                :class="[TOOL_BTN, 'text-muted']"
+              <template #trigger>
+                <button
+                  type="button"
+                  :aria-label="tt('Colour')"
+                  :title="tt('Colour')"
+                  :class="[TOOL_BTN, 'text-muted']"
+                >
+                  <span
+                    class="size-4 rounded-chip outline-1 outline-line-strong"
+                    :style="{ background: color }"
+                  />
+                </button>
+              </template>
+              <UiMenuItem
+                v-for="c in COLORS"
+                :key="c.value"
+                role="menuitemradio"
+                :checked="color === c.value"
+                reserve
+                @click="color = c.value; menu = ''"
               >
                 <span
-                  class="size-4 rounded-chip outline-1 outline-line-strong"
-                  :style="{ background: color }"
-                />
-              </button>
-              <template #content>
-                <div
-                  role="menu"
-                  :aria-label="tt('Colour')"
-                  class="w-[140px] border border-accented bg-hover py-1 text-[12.5px]"
-                >
-                  <UiMenuItem
-                    v-for="c in COLORS"
-                    :key="c.value"
-                    role="menuitemradio"
-                    :checked="color === c.value"
-                    reserve
-                    @click="color = c.value; menu = ''"
-                  >
-                    <span
-                      class="size-3.5 rounded-chip outline-1 outline-line-strong"
-                      :style="{ background: c.value }"
-                    />{{ c.name }}
-                  </UiMenuItem>
-                </div>
-              </template>
-            </UPopover>
+                  class="size-3.5 rounded-chip outline-1 outline-line-strong"
+                  :style="{ background: c.value }"
+                />{{ c.name }}
+              </UiMenuItem>
+            </UiMenu>
 
-            <UPopover
+            <UiMenu
               :open="menu === 'stroke'"
               :portal="false"
-              :content="{ side: 'top', align: 'center', sideOffset: 8 }"
+              :label="tt('Thickness')"
+              side="top"
+              align="center"
+              size="sm"
               @update:open="menu = $event ? 'stroke' : ''"
             >
-              <button
-                type="button"
-                :aria-label="tt('Thickness')"
-                :title="tt('Thickness')"
-                :class="[TOOL_BTN, 'text-muted']"
+              <template #trigger>
+                <button
+                  type="button"
+                  :aria-label="tt('Thickness')"
+                  :title="tt('Thickness')"
+                  :class="[TOOL_BTN, 'text-muted']"
+                >
+                  <span
+                    class="block w-4 rounded-chip bg-current"
+                    :style="{ height: `${Math.min(STROKES[stroke]!, 10)}px` }"
+                  />
+                </button>
+              </template>
+              <UiMenuItem
+                v-for="(w, i) in STROKES"
+                :key="w"
+                role="menuitemradio"
+                :aria-label="`${w} pixels`"
+                :checked="stroke === i"
+                reserve
+                @click="stroke = i; menu = ''"
               >
                 <span
-                  class="block w-4 rounded-chip bg-current"
-                  :style="{ height: `${Math.min(STROKES[stroke]!, 10)}px` }"
+                  class="block w-12 rounded-chip bg-current"
+                  :style="{ height: `${w}px` }"
                 />
-              </button>
-              <template #content>
-                <div
-                  role="menu"
-                  :aria-label="tt('Thickness')"
-                  class="w-[120px] border border-accented bg-hover py-1 text-[12.5px]"
-                >
-                  <UiMenuItem
-                    v-for="(w, i) in STROKES"
-                    :key="w"
-                    role="menuitemradio"
-                    :aria-label="`${w} pixels`"
-                    :checked="stroke === i"
-                    reserve
-                    @click="stroke = i; menu = ''"
-                  >
-                    <span
-                      class="block w-12 rounded-chip bg-current"
-                      :style="{ height: `${w}px` }"
-                    />
-                  </UiMenuItem>
-                </div>
-              </template>
-            </UPopover>
+              </UiMenuItem>
+            </UiMenu>
 
             <span class="mx-1 h-4 w-px bg-line" />
             <UiButton
