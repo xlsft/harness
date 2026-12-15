@@ -1,12 +1,27 @@
-// A shared clock for elapsed timers ("running · 41s"), ticking once a second.
-const now = ref(Date.now())
-let timer: ReturnType<typeof setInterval> | null = null
+import { onScopeDispose, ref } from 'vue'
 
+const CLOCK_TICK_MS = 1000
+const now = ref<number>(Date.now())
+let timer: ReturnType<typeof setInterval> | undefined
+let readers = 0
+
+function tick() {
+  now.value = Date.now()
+}
+
+/** @returns The shared timestamp in milliseconds, refreshed while at least one view uses it. */
 export function useNow() {
-  if (!timer && import.meta.client) {
-    timer = setInterval(() => {
-      now.value = Date.now()
-    }, 1000)
+  if (typeof window === 'undefined') return now
+  if (readers === 0) {
+    tick()
+    timer = setInterval(tick, CLOCK_TICK_MS)
   }
+  readers++
+  onScopeDispose(() => {
+    readers--
+    if (readers) return
+    clearInterval(timer)
+    timer = undefined
+  })
   return now
 }
