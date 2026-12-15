@@ -165,6 +165,33 @@ describe('assistant deltas', () => {
     expect(s.turnTokens).toBe(42)
   })
 
+  it('preserves each thinking interval at its content index through finalization', () => {
+    const { b, s } = setup()
+    b.delta('m', 0, 'thinking', 'Plan')
+    b.wait(1000).delta('m', 1, 'text', 'Step')
+    b.wait(3000).delta('m', 2, 'thinking', 'Check')
+    b.wait(500).delta('m', 2, 'thinking', ' again')
+    b.wait(1500).delta('m', 3, 'text', 'Done')
+    reduceAll(s, b.events)
+    const row = s.items[0] as AssistantItem
+    expect(row.blocks.map(block => block.durationMs)).toEqual([1000, undefined, 2000, undefined])
+    reduce(s, b.assistant('m', 'model', [
+      { thinking: 'Plan' }, { text: 'Step' }, { thinking: 'Check again' }, { text: 'Done' }, { thinking: 'Unmeasured' }
+    ]))
+    expect(row.blocks.map(block => block.durationMs)).toEqual([1000, undefined, 2000, undefined, undefined])
+    expect(s.thinkingStartedAt).toEqual({})
+  })
+
+  it('stops timing at the first text even when both events have the same timestamp', () => {
+    const { b, s } = setup()
+    b.delta('m', 0, 'thinking', 'Plan')
+    b.delta('m', 1, 'text', 'First')
+    b.wait(1000).delta('m', 1, 'text', ' word')
+    b.assistant('m', 'model', [{ thinking: 'Plan' }, { text: 'First word' }])
+    reduceAll(s, b.events)
+    expect((s.items[0] as AssistantItem).blocks[0]!.durationMs).toBe(0)
+  })
+
   it('keeps tool ownership and usage without inserting a temporary row during replay', () => {
     const { b, s } = setup()
     reduce(s, b.user('u', 'Inspect'))

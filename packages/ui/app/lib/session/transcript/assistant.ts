@@ -4,6 +4,13 @@ import { transcriptItems } from './items'
 
 type Transcript = Pick<SessionState, 'items' | 'index' | 'thinkingStartedAt' | 'toolOwners' | 'turnModel'>
 
+function stopThinking(state: Transcript, messageId: string) {
+  if (state.thinkingStartedAt[messageId] === undefined) return
+  const { [messageId]: started, ...remaining } = state.thinkingStartedAt
+  state.thinkingStartedAt = remaining
+  return started
+}
+
 /** Project ephemeral fragments and complete assistant messages onto the same indexed rows. */
 export const assistantMessages = {
   /**
@@ -21,15 +28,12 @@ export const assistantMessages = {
     const type = delta.case
     let block = item.blocks.find(candidate => candidate.idx === index && candidate.type === type)
     if (!block) {
+      const started = stopThinking(state, messageId)
+      const previous = item.blocks.at(-1)
+      if (started !== undefined && previous?.type === 'thinking') previous.durationMs = Math.max(0, at - started)
+      if (type === 'thinking') state.thinkingStartedAt[messageId] = at
       item.blocks.push({ type, text: '', idx: index })
       block = item.blocks.at(-1)!
-    }
-    const started = state.thinkingStartedAt[messageId]
-    if (type === 'thinking') {
-      if (!started) state.thinkingStartedAt[messageId] = at
-    } else if (started) {
-      const thinking = item.blocks.find(candidate => candidate.type === 'thinking')
-      if (thinking && !thinking.durationMs) thinking.durationMs = Math.max(0, at - started)
     }
     block.text += delta.value
     return true
@@ -41,17 +45,19 @@ export const assistantMessages = {
    */
   finalize(state: Transcript, { messageId, model, content }: AssistantMessage) {
     const existing = transcriptItems.find(state, 'assistant', messageId)
-    const duration = existing?.blocks.find(block => block.type === 'thinking')?.durationMs
     const blocks: AssistantItem['blocks'] = []
     const toolUseIds: string[] = []
-    for (const { block } of content) {
+    for (const [index, { block }] of content.entries()) {
       if (block.case === 'toolUse') toolUseIds.push(block.value.id)
       if (block.case === 'text' && block.value.text) blocks.push({ type: 'text', text: block.value.text })
-      if (block.case === 'thinking') blocks.push({ type: 'thinking', text: block.value.thinking, ...(duration ? { durationMs: duration } : {}) })
+      if (block.case === 'thinking') {
+        const durationMs = existing?.blocks.find(candidate => candidate.type === 'thinking' && candidate.idx === index)?.durationMs
+        blocks.push({ type: 'thinking', text: block.value.thinking, ...(durationMs === undefined ? {} : { durationMs }) })
+      }
     }
     // Tool-only messages own calls even though they never need a visible row.
     for (const id of toolUseIds) state.toolOwners[id] = { messageId, count: toolUseIds.length }
-    state.thinkingStartedAt[messageId] = 0
+    stopThinking(state, messageId)
     if (!blocks.length) {
       if (existing) transcriptItems.remove(state, 'assistant', messageId)
       return
