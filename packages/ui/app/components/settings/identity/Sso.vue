@@ -117,7 +117,6 @@ function toggleMfaRole(r: UserRole) {
   saveMfa({ roles })
 }
 
-const area = 'min-h-[64px] w-full resize-y border border-accented bg-default px-2 py-1.5 font-mono text-[12px] text-strong outline-none focus:border-accent disabled:opacity-60'
 const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
 const roles = useRoles()
 const ROLES = computed(() => roles.roles.value.map(r => r.id))
@@ -295,12 +294,12 @@ onMounted(() => roles.load())
             />
           </label>
           <label :class="label">{{ tt('Identity provider\'s signing certificate (PEM)') }}
-            <textarea
+            <UiTextarea
               v-model="form.idpCertificate"
               :disabled="!writable"
               placeholder="-----BEGIN CERTIFICATE-----"
               spellcheck="false"
-              :class="area"
+              size="sm"
             />
           </label>
           <dl
@@ -374,20 +373,20 @@ onMounted(() => roles.load())
             </div>
             <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
               <label :class="label">{{ tt('Allowed email domains, one per line') }}
-                <textarea
+                <UiTextarea
                   v-model="domains"
                   :disabled="!writable"
                   placeholder="corp.example.com"
                   spellcheck="false"
-                  :class="area"
+                  size="sm"
                 />
               </label>
               <label :class="label">{{ tt('Allowed groups, one per line') }}
-                <textarea
+                <UiTextarea
                   v-model="allowedGroups"
                   :disabled="!writable"
                   spellcheck="false"
-                  :class="area"
+                  size="sm"
                 />
               </label>
             </div>
@@ -489,12 +488,12 @@ onMounted(() => roles.load())
         :label="tt('Break-glass logins')"
         :description="tt('Usernames or emails, one per line.')"
       >
-        <textarea
+        <UiTextarea
           v-model="breakGlass"
           :aria-label="tt('Break-glass logins')"
           :disabled="!writable"
           spellcheck="false"
-          :class="area"
+          size="sm"
           class="max-w-[280px]"
         />
       </UiSettingsRow>

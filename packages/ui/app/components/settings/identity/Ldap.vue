@@ -86,8 +86,6 @@ async function testUser() {
     testing.value = false
   }
 }
-
-const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 font-mono text-[12px] text-strong outline-none focus:border-accent max-sm:w-full'
 </script>
 
 <template>
@@ -126,12 +124,13 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
           :label="tt('Servers')"
           :description="tt('ldap:// or ldaps:// URLs, one per line, tried in order.')"
         >
-          <textarea
+          <UiTextarea
             v-model="urls"
             :aria-label="tt('LDAP server URLs')"
             placeholder="ldaps://ldap.example.com"
             spellcheck="false"
-            :class="area"
+            size="sm"
+            class="sm:w-75"
           />
         </UiSettingsRow>
         <UiSettingsRow
@@ -147,12 +146,13 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
           :label="tt('CA certificate')"
           :description="tt('PEM, for a private CA. Empty: the system roots.')"
         >
-          <textarea
+          <UiTextarea
             v-model="draft.caCert"
             :aria-label="tt('CA certificate')"
             placeholder="-----BEGIN CERTIFICATE-----"
             spellcheck="false"
-            :class="area"
+            size="sm"
+            class="sm:w-75"
           />
         </UiSettingsRow>
         <UiSettingsRow
@@ -312,13 +312,14 @@ const area = 'min-h-16 w-[300px] border border-accented bg-default px-2 py-1.5 f
               :aria-label="tt('Local accounts')"
               :options="[{ value: 'fallback', label: 'Everyone, when the directory refuses' }, { value: 'break_glass', label: 'Only the break-glass admins below' }]"
             />
-            <textarea
+            <UiTextarea
               v-if="draft.localLogin === 'break_glass'"
               v-model="breakGlass"
               :aria-label="tt('Break-glass logins')"
               :placeholder="tt('Usernames or emails, one per line')"
               spellcheck="false"
-              :class="area"
+              size="sm"
+              class="sm:w-75"
             />
           </div>
         </UiSettingsRow>

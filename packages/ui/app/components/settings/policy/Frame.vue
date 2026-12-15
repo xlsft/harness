@@ -109,7 +109,6 @@ function addServer(id: string) {
   if (!lines(servers.value).includes(id)) servers.value = [...lines(servers.value), id].join('\n')
 }
 
-const area = 'min-h-[72px] w-full resize-y border border-accented bg-default px-2 py-1.5 font-mono text-[12px] text-strong outline-none focus:border-accent disabled:opacity-60'
 const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
 const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-[12px] text-strong outline-none focus:border-accent disabled:opacity-60'
 </script>
@@ -142,27 +141,24 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
       </p>
       <div class="grid grid-cols-3 gap-3 max-md:grid-cols-1">
         <label :class="label">{{ tt('Deny') }}
-          <textarea
+          <UiTextarea
             v-model="deny"
             :disabled="!writable"
             spellcheck="false"
-            :class="area"
           />
         </label>
         <label :class="label">{{ tt('Ask') }}
-          <textarea
+          <UiTextarea
             v-model="ask"
             :disabled="!writable"
             spellcheck="false"
-            :class="area"
           />
         </label>
         <label :class="label">{{ tt('Allow') }}
-          <textarea
+          <UiTextarea
             v-model="allow"
             :disabled="!writable"
             spellcheck="false"
-            :class="area"
           />
         </label>
       </div>
@@ -217,12 +213,11 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
         />
       </UiSettingsRow>
       <template v-if="policy.restrictProviders">
-        <textarea
+        <UiTextarea
           v-model="providers"
           :aria-label="tt('Allowed providers')"
           :disabled="!writable"
           spellcheck="false"
-          :class="area"
         />
         <div
           v-if="writable && state.providers.length"
@@ -311,10 +306,9 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
       </UiSettingsRow>
       <label :class="label">
         {{ tt('Hosts a cloud session may reach, one per line (example.com, *.example.com, example.com:8443). Empty: the package registries and your code hosts. Your server is always reachable.') }}
-        <textarea
+        <UiTextarea
           v-model="cloudEgress"
           :disabled="!writable"
-          :class="area"
         />
       </label>
 
@@ -334,12 +328,11 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
         />
       </UiSettingsRow>
       <template v-if="policy.restrictMcpServers">
-        <textarea
+        <UiTextarea
           v-model="servers"
           :aria-label="tt('Allowed MCP servers')"
           :disabled="!writable"
           spellcheck="false"
-          :class="area"
         />
         <div
           v-if="writable && state.mcpServers.length"
@@ -367,57 +360,52 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           :label="tt('Plugins only from allowed sources')"
         />
       </UiSettingsRow>
-      <textarea
+      <UiTextarea
         v-if="policy.restrictPluginSources"
         v-model="pluginAllowed"
         :aria-label="tt('Allowed plugin sources')"
         :disabled="!writable"
         spellcheck="false"
-        :class="area"
       />
       <div class="set-label mt-2">
         <span>{{ tt('Blocked plugin sources') }}</span>
         <span class="set-desc">{{ tt('The same forms, checked first.') }}</span>
       </div>
-      <textarea
+      <UiTextarea
         v-model="pluginBlocked"
         :aria-label="tt('Blocked plugin sources')"
         :disabled="!writable"
         spellcheck="false"
-        :class="area"
       />
       <div class="set-label mt-2">
         <span>{{ tt('Distributed marketplaces') }}</span>
         <span class="set-desc"><code>name=source</code>{{ tt(', one per line: registered on every device.') }}</span>
       </div>
-      <textarea
+      <UiTextarea
         v-model="pluginMarkets"
         :aria-label="tt('Distributed marketplaces')"
         :disabled="!writable"
         spellcheck="false"
-        :class="area"
       />
       <div class="set-label mt-2">
         <span>{{ tt('Distributed plugins') }}</span>
         <span class="set-desc"><code>name@marketplace</code>{{ tt(', one per line: fetched on every device and kept on. Each device still approves what runs on it.') }}</span>
       </div>
-      <textarea
+      <UiTextarea
         v-model="pluginsOn"
         :aria-label="tt('Distributed plugins')"
         :disabled="!writable"
         spellcheck="false"
-        :class="area"
       />
       <div class="set-label mt-2">
         <span>{{ tt('Blocked plugins') }}</span>
         <span class="set-desc"><code>name@marketplace</code>{{ tt(', one per line.') }}</span>
       </div>
-      <textarea
+      <UiTextarea
         v-model="pluginsOff"
         :aria-label="tt('Blocked plugins')"
         :disabled="!writable"
         spellcheck="false"
-        :class="area"
       />
 
       <div class="flex items-center justify-between gap-4">
@@ -431,24 +419,22 @@ const input = 'h-8 w-full border border-accented bg-default px-2 font-mono text-
           :label="tt('Only these skills')"
         />
       </div>
-      <textarea
+      <UiTextarea
         v-if="policy.restrictSkills"
         v-model="skillsAllowed"
         :aria-label="tt('Allowed skills')"
         :disabled="!writable"
         spellcheck="false"
-        :class="area"
       />
       <div class="set-label mt-2">
         <span>{{ tt('Blocked skills') }}</span>
         <span class="set-desc">{{ tt('The same forms, checked first.') }}</span>
       </div>
-      <textarea
+      <UiTextarea
         v-model="skillsBlocked"
         :aria-label="tt('Blocked skills')"
         :disabled="!writable"
         spellcheck="false"
-        :class="area"
       />
       <div class="flex items-center justify-between gap-4">
         <div class="set-label">
