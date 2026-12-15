@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import SearchModal from '~/components/search/Modal.vue'
 import { tt } from '~~/modules/locales/runtime'
 import UiInput from '../modules/ui/components/form/input/Input.vue'
+import UiTabs from '../modules/ui/components/navigation/tabs/Tabs.vue'
 import UiEmpty from '../modules/ui/components/feedback/empty/Empty.vue'
 
 vi.mock('~/stores/connection.store', () => ({ useConnectionStore: () => ({ version: 0 }) }))
@@ -28,7 +29,7 @@ it('focuses search on opening and changing scope, shows no matches and closes on
     attachTo: document.body,
     global: {
       mocks: { tt },
-      components: { UiInput, UiEmpty },
+      components: { UiInput, UiEmpty, UiTabs },
       stubs: { teleport: true, UiIconButton: true, UiKeys: true, UiIcon: true }
     }
   })

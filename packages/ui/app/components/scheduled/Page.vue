@@ -133,9 +133,10 @@ await methods.initialize()
 <template>
   <PageShell :title="tt('Scheduled tasks')">
     <div class="flex flex-wrap items-center gap-2">
-      <PageTabs
+      <UiTabs
         v-model="state.tab"
         :tabs="TABS"
+        :label="tt('View')"
       />
       <span class="flex-1" />
       <UiButton

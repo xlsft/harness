@@ -101,26 +101,11 @@ const tone = (g: InboxGroup) => g === InboxGroup.NEEDS_INPUT ? 'border-l-accent'
     :scroll="false"
   >
     <div class="flex flex-wrap items-center gap-2">
-      <div
-        role="tablist"
-        :aria-label="tt('Groups')"
-        class="flex flex-wrap gap-1.5"
-      >
-        <button
-          v-for="f in filters"
-          :key="String(f.value)"
-          role="tab"
-          :aria-selected="only === f.value"
-          class="border px-2.5 py-[3px] text-[11.5px]"
-          :class="only === f.value ? 'border-accent text-strong' : 'border-line text-muted hover:bg-hover'"
-          @click="only = f.value"
-        >
-          {{ f.label }}<span
-            v-if="'count' in f"
-            class="ml-1 text-muted"
-          >{{ f.count }}</span>
-        </button>
-      </div>
+      <UiTabs
+        v-model="only"
+        :tabs="filters"
+        :label="tt('Groups')"
+      />
       <span class="flex-1" />
       <UiButton
         size="md"

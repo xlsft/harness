@@ -197,7 +197,7 @@ await loadProjects()
   >
     <div class="flex flex-col gap-3">
       <div class="flex flex-wrap items-center gap-2">
-        <PageTabs
+        <UiTabs
           v-model="state.mode"
           :tabs="MODES"
           :label="tt('View')"

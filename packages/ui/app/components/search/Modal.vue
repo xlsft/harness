@@ -19,12 +19,12 @@ const { show } = useShow()
 const { openArtifact } = useArtifactOpen()
 
 type Kind = SearchKind
-const KINDS: { key: Kind, label: string }[] = [
-  { key: 'all', label: tt('All') },
-  { key: 'sessions', label: tt('Sessions') },
-  { key: 'code', label: tt('Code') },
-  { key: 'projects', label: tt('Projects') },
-  { key: 'artifacts', label: tt('Artifacts') }
+const KINDS: { value: Kind, label: string }[] = [
+  { value: 'all', label: tt('All') },
+  { value: 'sessions', label: tt('Sessions') },
+  { value: 'code', label: tt('Code') },
+  { value: 'projects', label: tt('Projects') },
+  { value: 'artifacts', label: tt('Artifacts') }
 ]
 const kind = ref<Kind>('all')
 const query = ref('')
@@ -264,8 +264,8 @@ function onKey(e: KeyboardEvent) {
     nextTick(() => document.querySelector('[data-search-active="true"]')?.scrollIntoView({ block: 'nearest' }))
   } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && (!query.value || e.altKey)) {
     e.preventDefault()
-    const i = KINDS.findIndex(k => k.key === effectiveKind.value)
-    chooseKind(KINDS[(i + (e.key === 'ArrowRight' ? 1 : KINDS.length - 1)) % KINDS.length]!.key)
+    const i = KINDS.findIndex(k => k.value === effectiveKind.value)
+    chooseKind(KINDS[(i + (e.key === 'ArrowRight' ? 1 : KINDS.length - 1)) % KINDS.length]!.value)
   } else if (e.key === 'Enter') {
     e.preventDefault()
     flat.value[active.value]?.run()
@@ -317,24 +317,13 @@ defineShortcuts({ meta_k: () => (open.value = !open.value) })
               @click="close"
             />
           </div>
-          <div
-            role="tablist"
-            :aria-label="tt('Type')"
-            class="flex gap-1 border-b border-line px-4 pt-3 pb-3"
-          >
-            <button
-              v-for="k in KINDS"
-              :key="k.key"
-              type="button"
-              role="tab"
-              :aria-selected="effectiveKind === k.key"
-              class="h-7 px-2.5 text-[12.5px]"
-              :class="effectiveKind === k.key ? 'bg-raised text-strong' : 'text-muted hover:text-strong'"
-              @click="chooseKind(k.key)"
-            >
-              {{ k.label }}
-            </button>
-          </div>
+          <UiTabs
+            :model-value="effectiveKind"
+            :tabs="KINDS"
+            :label="tt('Type')"
+            class="border-b border-line px-4 py-3"
+            @update:model-value="chooseKind"
+          />
           <div class="min-h-0 flex-1 overflow-y-auto px-2 py-2">
             <template
               v-for="g in groups"

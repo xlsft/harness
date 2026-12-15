@@ -84,7 +84,7 @@ function mountPage() {
         UiEmpty,
         UiNotice,
         PageShell,
-        PageTabs: true,
+        UiTabs: true,
         UiIcon,
         UiIconButton,
         ScheduledPreset: true,

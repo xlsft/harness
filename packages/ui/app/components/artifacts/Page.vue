@@ -203,7 +203,7 @@ function onDeleted() {
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <PageTabs
+        <UiTabs
           v-model="filter"
           :tabs="FILTERS"
           :label="tt('Filter')"

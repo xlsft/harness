@@ -32,24 +32,12 @@ const active = computed(() => props.filters.filter(f => props.filterValues[f.key
     data-extensions-toolbar
     class="flex flex-wrap items-center gap-x-2 gap-y-2"
   >
-    <div
-      role="tablist"
-      :aria-label="tt('What to show')"
-      class="flex items-center gap-[2px]"
-    >
-      <button
-        v-for="t in TYPES"
-        :key="t.value"
-        type="button"
-        role="tab"
-        :aria-selected="type === t.value"
-        class="border px-3 py-[5px] text-[12.5px]"
-        :class="type === t.value ? 'border-line bg-raised text-strong' : 'border-transparent text-toned hover:text-strong'"
-        @click="emit('update:type', t.value)"
-      >
-        {{ t.label }}
-      </button>
-    </div>
+    <UiTabs
+      :model-value="type"
+      :tabs="TYPES"
+      :label="tt('What to show')"
+      @update:model-value="emit('update:type', $event)"
+    />
     <span class="mx-1 h-4 w-px bg-line max-sm:hidden" />
     <div
       role="group"

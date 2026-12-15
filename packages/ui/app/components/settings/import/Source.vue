@@ -23,6 +23,10 @@ const props = defineProps<{ source: ImportSourceInfo }>()
 defineEmits<{ back: [] }>()
 
 // A source with both levels starts on this computer; a folder-only one asks for the folder first.
+const levels = [
+  { value: 'user', label: tt('This computer') },
+  { value: 'folder', label: tt('A folder') }
+] as const
 const level = ref<'user' | 'folder'>(props.source.userLevel ? 'user' : 'folder')
 const folder = ref('')
 const scan = ref<SourceScan | null>(null)
@@ -146,30 +150,14 @@ const summary = computed(() => {
     {{ source.description }}
   </p>
 
-  <div
+  <UiTabs
     v-if="source.userLevel && source.folderLevel && run.phase === 'idle'"
-    role="tablist"
-    class="mb-3 flex gap-1.5"
-  >
-    <UiButton
-      size="sm"
-      role="tab"
-      :aria-selected="level === 'user'"
-      :variant="level === 'user' ? 'primary' : undefined"
-      @click="setLevel('user')"
-    >
-      {{ tt('This computer') }}
-    </UiButton>
-    <UiButton
-      size="sm"
-      role="tab"
-      :aria-selected="level === 'folder'"
-      :variant="level === 'folder' ? 'primary' : undefined"
-      @click="setLevel('folder')"
-    >
-      {{ tt('A folder') }}
-    </UiButton>
-  </div>
+    :model-value="level"
+    :label="source.name"
+    :tabs="levels"
+    class="mb-3"
+    @update:model-value="setLevel"
+  />
 
   <SettingsImportFolder
     v-if="level === 'folder' && run.phase === 'idle'"
