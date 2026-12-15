@@ -3,8 +3,8 @@
 // `flush` drops the outer frame (diff pane sections); `commentable` lets the user attach review comments
 // to lines of the unified view (v-model:comments, shared by every diff of the pane).
 import { patchStats, type PatchHunk } from '~/utils/tools'
-import { resolvePatchRows, resolveSplitRows, type PatchLine } from '~/lib/files/patch'
-import { locateAnchor, type LineAnchor } from '~/utils/diffAnchor'
+import { resolvePatchRows, resolveSplitRows } from '~/lib/files/patch'
+import { useDiffComments } from '~/composables/review/useDiffComments'
 import type { DiffComment, ThreadEntry } from '~/lib/review'
 
 const props = withDefaults(defineProps<{
@@ -26,21 +26,6 @@ const props = withDefaults(defineProps<{
 const comments = defineModel<DiffComment[]>('comments', { default: () => [] })
 const emit = defineEmits<{ reply: [comment: DiffComment, text: string] }>()
 
-// Reply boxes under sent comments, by comment id.
-const replyText = reactive<Record<string, string>>({})
-function sendReply(c: DiffComment) {
-  const text = (replyText[c.id] ?? '').trim()
-  if (!text) return
-  emit('reply', c, text)
-  replyText[c.id] = ''
-}
-function onReplyKey(e: KeyboardEvent, c: DiffComment) {
-  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-    e.preventDefault()
-    sendReply(c)
-  }
-}
-
 const view = ref(props.mode)
 watch(() => props.mode, m => view.value = m)
 const stats = computed(() => patchStats(props.hunks))
@@ -55,58 +40,19 @@ const PATCH_STYLE = {
 
 const unified = computed(() => resolvePatchRows(props.hunks))
 const split = computed(() => resolveSplitRows(unified.value))
-const lines = computed(() => unified.value.filter(row => row.kind === 'line'))
-
-type Anchor = Pick<DiffComment, 'side' | 'line' | 'code' | 'sign'>
-const draft = ref<{ anchor: Anchor, text: string, id?: string } | null>(null)
-
-function rowFor(anchor: LineAnchor) {
-  return lines.value[locateAnchor(lines.value, anchor)]
-}
-
-const draftRow = computed(() => draft.value && rowFor(draft.value.anchor))
-const commentsByLine = computed(() => {
-  const byLine = new Map<PatchLine, DiffComment[]>()
-  for (const comment of comments.value) {
-    if (comment.path !== props.path) continue
-    const row = rowFor(comment)
-    if (!row) continue
-    const entries = byLine.get(row)
-    if (entries) entries.push(comment)
-    else byLine.set(row, [comment])
-  }
-  return byLine
-})
-
 const root = ref<HTMLElement | null>(null)
+const { draft, draftRow, replies, commentsByLine, hasComments, actions } = useDiffComments(
+  props, unified, comments, (comment, text) => emit('reply', comment, text)
+)
 
-function startComment(row: PatchLine, c?: DiffComment) {
-  // A second click on the same line closes an empty box.
-  if (!c && draftRow.value === row && !draft.value?.text.trim()) {
-    draft.value = null
-    return
-  }
-  const { side, line, code, sign } = c ?? row
-  draft.value = { anchor: { side, line, code, sign }, text: c?.text ?? '', id: c?.id }
-  // autofocus does not fire on a field inserted later.
-  nextTick(() => root.value?.querySelector<HTMLTextAreaElement>('textarea[data-draft]')?.focus())
-}
+watch(draft, (current) => {
+  if (current) root.value?.querySelector<HTMLTextAreaElement>('textarea[data-draft]')?.focus()
+}, { flush: 'post' })
 
-// Saves the draft where its anchor sits now (or where it was, when that line is gone from the diff).
-function saveComment() {
-  const d = draft.value
-  if (!d) return
-  const text = d.text.trim()
-  if (d.id) {
-    comments.value = text
-      ? comments.value.map(c => c.id === d.id ? { ...c, text } : c)
-      : comments.value.filter(c => c.id !== d.id)
-  } else if (text) {
-    const row = draftRow.value
-    const a = row ?? d.anchor
-    comments.value = [...comments.value, { id: `${props.path}:${a.side}:${a.line}:${Date.now()}`, path: props.path, line: a.line, side: a.side, hunk: row?.hunk ?? 0, sign: a.sign, code: a.code, text }]
-  }
-  draft.value = null
+function onReplyKey(event: KeyboardEvent, comment: DiffComment) {
+  if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return
+  event.preventDefault()
+  actions.reply(comment)
 }
 </script>
 
@@ -165,8 +111,8 @@ function saveComment() {
         v-if="commentable && draft && !draftRow"
         v-model="draft.text"
         :editing="!!draft.id"
-        @save="saveComment"
-        @cancel="draft = null"
+        @save="actions.save"
+        @cancel="actions.cancel"
       >
         <span class="text-[11px] text-muted">{{ tt('Line {0} changed:', [draft.anchor.line]) }} <span class="text-toned">{{ draft.anchor.code.trim() }}</span></span>
       </DiffDraft>
@@ -192,7 +138,7 @@ function saveComment() {
                 type="button"
                 :aria-label="tt('Comment on line {0}', [r.line])"
                 class="absolute top-1/2 left-0.5 hidden size-4 -translate-y-1/2 items-center justify-center bg-accent text-on-accent group-hover/line:flex"
-                @click="startComment(r)"
+                @click="actions.open(r)"
               >
                 <UiIcon
                   name="plus"
@@ -240,7 +186,7 @@ function saveComment() {
                     </div>
                   </template>
                   <textarea
-                    v-model="replyText[c.id]"
+                    v-model="replies[c.id]"
                     rows="1"
                     :placeholder="tt('Reply…')"
                     :aria-label="tt('Reply')"
@@ -264,14 +210,14 @@ function saveComment() {
                     <button
                       type="button"
                       class="text-[11px] text-muted hover:text-strong"
-                      @click="startComment(r, c)"
+                      @click="actions.open(r, c)"
                     >
                       {{ tt('Edit') }}
                     </button>
                     <button
                       type="button"
                       class="text-[11px] text-muted hover:text-bad"
-                      @click="comments = comments.filter(x => x.id !== c.id)"
+                      @click="actions.remove(c.id)"
                     >
                       {{ tt('Delete') }}
                     </button>
@@ -282,8 +228,8 @@ function saveComment() {
                 v-if="draft && draftRow === r"
                 v-model="draft.text"
                 :editing="!!draft.id"
-                @save="saveComment"
-                @cancel="draft = null"
+                @save="actions.save"
+                @cancel="actions.cancel"
               />
             </template>
           </template>
@@ -296,7 +242,7 @@ function saveComment() {
       :class="capped && 'max-h-80 overflow-y-auto'"
     >
       <div
-        v-if="commentable && comments.some(c => c.path === path)"
+        v-if="commentable && hasComments"
         class="border-b border-default px-3 py-1 text-[11.5px] text-muted"
       >
         {{ tt('Comments on this file show in the Unified view.') }}

@@ -46,3 +46,62 @@ it('places comments once per matching line and keeps a removed draft with its or
   const [comments] = view.emitted<[DiffComment[]]>('update:comments')![0]!
   expect(comments.at(-1)).toMatchObject({ side: 'old', line: 3, code: 'removed', sign: '-', text: 'Remember' })
 })
+
+it('keeps an identical line in a later hunk distinct when opening and saving a draft', async () => {
+  const view = patch()
+  const hunk = { oldStart: 3, oldLines: 0, newStart: 4, newLines: 1, lines: ['+same'] }
+  await view.setProps({ hunks: [hunk, hunk] })
+  const buttons = view.findAll('[aria-label="Comment on line 4"]')
+  await buttons[1]!.trigger('click')
+  const area = view.get('textarea[data-draft]')
+  expect(buttons[1]!.element.compareDocumentPosition(area.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  await area.setValue('Keep the second')
+  await area.trigger('keydown', { key: 'Enter', metaKey: true })
+  const [comments] = view.emitted<[DiffComment[]]>('update:comments')![0]!
+  expect(comments[0]).toMatchObject({ hunk: 1, line: 4, text: 'Keep the second' })
+  await view.setProps({ comments })
+  expect(buttons[1]!.element.compareDocumentPosition(view.findAll('button').find(button => button.text() === 'Edit')!.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
+it('retains the original hunk if a line disappears before saving', async () => {
+  const view = patch()
+  await view.get('[aria-label="Comment on line 21"]').trigger('click')
+  await view.get('textarea[data-draft]').setValue('Last line')
+  await view.setProps({ hunks: [] })
+  await view.get('textarea[data-draft]').trigger('keydown', { key: 'Enter', ctrlKey: true })
+  const [comments] = view.emitted<[DiffComment[]]>('update:comments')![0]!
+  expect(comments[0]).toMatchObject({ hunk: 1, line: 21, text: 'Last line' })
+})
+
+it('submits a trimmed reply once after composition and leaves delivery to the session', async () => {
+  const comment: DiffComment = { id: 'sent', sent: true, path: 'file', side: 'new', line: 6, hunk: 0, code: 'same', sign: ' ', text: 'First' }
+  const view = patch([comment])
+  await view.setProps({ threadOf: () => [{ text: comment.text, reply: null }] })
+  const reply = view.get<HTMLTextAreaElement>('[aria-label="Reply"]')
+  await reply.setValue(' second ')
+  await reply.trigger('keydown', { key: 'Enter', isComposing: true })
+  await reply.trigger('keydown', { key: 'Enter', shiftKey: true })
+  expect(view.emitted('reply')).toBeUndefined()
+  await reply.trigger('keydown', { key: 'Enter' })
+  await reply.trigger('keydown', { key: 'Enter' })
+  expect(view.emitted('reply')).toEqual([[comment, 'second']])
+  expect(reply.element.value).toBe('')
+})
+
+it('edits and clears only the selected comment while keeping other files intact', async () => {
+  const selected: DiffComment = { id: 'a', path: 'file', side: 'old', line: 2, hunk: 0, code: 'old', sign: '-', text: 'First' }
+  const other = { ...selected, id: 'b', path: 'another' }
+  const view = patch([selected, other])
+  const edit = () => view.findAll('button').find(button => button.text() === 'Edit')!.trigger('click')
+  await edit()
+  await view.get('textarea[data-draft]').setValue('  Revised  ')
+  await view.get('textarea[data-draft]').trigger('keydown', { key: 'Enter', metaKey: true })
+  const [updated] = view.emitted<[DiffComment[]]>('update:comments')![0]!
+  expect(updated).toEqual([{ ...selected, text: 'Revised' }, other])
+  expect(selected.text).toBe('First')
+  await view.setProps({ comments: updated })
+  await edit()
+  await view.get('textarea[data-draft]').setValue('')
+  await view.get('textarea[data-draft]').trigger('keydown', { key: 'Enter', metaKey: true })
+  expect(view.emitted('update:comments')![1]).toEqual([[other]])
+})
