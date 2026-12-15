@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCopyText } from '~/composables/platform/useCopyText'
 import type { PanelControls } from '~~/modules/ui/types'
 import { useSideChatStore } from '~/stores/sideChat.store'
 import { useConnectionStore } from '~/stores/connection.store'
@@ -13,6 +14,7 @@ import type { SideChatMessage } from '~/lib/sidechat/types'
 
 const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
 
+const copyText = useCopyText()
 const { closePane } = usePanes()
 const store = useSessionStore()
 const chats = useSideChatStore()
@@ -124,10 +126,6 @@ function meta(m: SideChatMessage) {
   return parts.filter(Boolean).join(' · ')
 }
 
-function copy(m: SideChatMessage) {
-  navigator.clipboard?.writeText(m.text).catch(() => {})
-}
-
 const thread = ref<HTMLElement | null>(null)
 watch(() => chat.value?.messages.map(m => m.text.length).join(), () => {
   nextTick(() => {
@@ -232,7 +230,7 @@ const workspaceTabs = computed(() => (ctl.value?.chats ?? []).map(chat => ({
               <button
                 type="button"
                 class="px-1.5 py-[2px] text-[11px] text-muted hover:text-strong"
-                @click="copy(m)"
+                @click="copyText(m.text)"
               >
                 {{ tt('Copy') }}
               </button>
