@@ -5,6 +5,8 @@ import { createPinia } from 'pinia'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import UiEmpty from '~~/modules/ui/components/feedback/empty/Empty.vue'
+import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
 import ArtifactsPage from '~/components/artifacts/Page.vue'
 import { useArtifactOpen } from '~/composables/useArtifactOpen'
 import { ArtifactKind, ArtifactVisibility } from '~/lib/library/types'
@@ -79,6 +81,8 @@ function mountPage() {
     global: {
       plugins: [createPinia()],
       stubs: {
+        UiEmpty,
+        UiNotice,
         PageShell,
         PageTabs: true,
         UiIcon,
@@ -118,6 +122,12 @@ afterEach(() => {
 })
 
 describe('the artifacts catalog', () => {
+  it('explains an empty catalog after loading', async () => {
+    const page = mountPage()
+    await flushPromises()
+    expect(page.getComponent(UiEmpty).text()).toContain('Nothing published yet.')
+  })
+
   it('offers Page and names the shapes that are still coming', () => {
     const page = mountPage()
     const presets = page.findAll('[data-preset]')

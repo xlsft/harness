@@ -228,19 +228,16 @@ function onDeleted() {
         </button>
       </div>
 
-      <p
+      <UiNotice
         v-if="error"
-        role="alert"
-        class="m-0 border border-l-2 border-default border-l-bad px-2.5 py-1.5 text-[12.5px] text-toned"
+        variant="error"
       >
         {{ error }}
-      </p>
-      <p
+      </UiNotice>
+      <UiEmpty
         v-else-if="loaded && !items.length"
-        class="m-0 text-[12.5px] text-muted"
-      >
-        {{ filter !== ArtifactFilter.ALL ? tt('Nothing matches.') : tt('Nothing published yet. Ask an agent to publish a report or a page as an artifact and it stays here after the session, private until you share it.') }}
-      </p>
+        :title="filter !== ArtifactFilter.ALL ? tt('Nothing matches.') : tt('Nothing published yet. Ask an agent to publish a report or a page as an artifact and it stays here after the session, private until you share it.')"
+      />
 
       <div
         v-if="props.view === 'grid'"
