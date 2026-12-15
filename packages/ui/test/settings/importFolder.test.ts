@@ -9,6 +9,9 @@ import UiSettingsToggle from '~~/modules/ui/components/layout/settings-toggle/Se
 import UiInput from '../../modules/ui/components/form/input/Input.vue'
 import { tt } from '~~/modules/locales/runtime'
 
+const recent = vi.hoisted(() => vi.fn())
+vi.mock('~/stores/environment.store', () => ({ useEnvironmentStore: () => ({ listRecentFolders: recent }) }))
+
 const picker = vi.hoisted(() => vi.fn())
 vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: () => true, pickFolder: picker }))
 
@@ -25,7 +28,7 @@ const global = {
 enableAutoUnmount(afterEach)
 beforeEach(() => {
   for (const [name, value] of Object.entries({ ref, computed, onMounted, watch, tt })) vi.stubGlobal(name, value)
-  vi.stubGlobal('useDeviceStore', () => ({ listRecentFolders: async () => [{ name: 'Recent', path: '/recent' }] }))
+  recent.mockResolvedValue([{ name: 'Recent', path: '/recent' }])
   vi.stubGlobal('useImportsStore', () => imports)
   imports.scanProject.mockImplementation(async (root: string) => ({ root, items: [] }))
 })
@@ -53,6 +56,28 @@ it('passes the chosen folder directly to the scanner before the model round trip
 
 const connection = reactive({ version: 1 })
 vi.mock('~/stores/connection.store', () => ({ useConnectionStore: () => connection }))
+
+it('accepts suggestions only from the current connection', async () => {
+  const pending = Promise.withResolvers<{ name: string, path: string }[]>()
+  recent.mockReturnValueOnce(pending.promise)
+  const wrapper = mount(SettingsImportFolder, { global, props: { showRecent: true } })
+  connection.version++
+  await flushPromises()
+  pending.resolve([{ name: 'Old', path: '/old' }])
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('Old')
+  await wrapper.findAll('button').find(b => b.text() === 'Recent')!.trigger('click')
+  expect(wrapper.emitted('look')).toEqual([['/recent']])
+})
+
+it('keeps manual input available when folder history is unsupported', async () => {
+  recent.mockRejectedValueOnce(new Error('Unsupported'))
+  const wrapper = mount(SettingsImportProject, { global })
+  await flushPromises()
+  await wrapper.get('input').setValue('/typed')
+  await wrapper.get('form').trigger('submit')
+  expect(imports.scanProject).toHaveBeenCalledExactlyOnceWith('/typed')
+})
 
 it('discards an old preview even after typing the original folder again', async () => {
   const pending = Promise.withResolvers<{ root: string, items: never[] }>()

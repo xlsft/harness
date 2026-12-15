@@ -1,5 +1,5 @@
 import { computed, ref, shallowRef, watch } from 'vue'
-import type { RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
+import { useRecentFolders } from '~/composables/environment/useRecentFolders'
 import { sessionWebUrl, type FolderInfo } from '~/lib/environment/types'
 import type { SessionMeta } from '~/lib/session/types'
 import { useConnectionStore } from '~/stores/connection.store'
@@ -15,7 +15,6 @@ export function useSessionDestinations(meta: () => Pick<SessionMeta, 'id' | 'cwd
   const environment = useEnvironmentStore()
   const assigning = ref<boolean>(false)
   const folder = shallowRef<FolderInfo>()
-  const recent = shallowRef<RecentFolder[]>([])
   const webUrl = ref<string>('')
   const version = () => connection.version
   const session = () => meta().id
@@ -51,21 +50,7 @@ export function useSessionDestinations(meta: () => Pick<SessionMeta, 'id' | 'cwd
   watch([session, version, () => meta().remote], () => {
     assigning.value = false
   }, { flush: 'sync' })
-  watch(assigning, async (open, _, cleanup) => {
-    recent.value = []
-    if (!open || !connection.version || meta().remote) return
-    let current = true
-    cleanup(() => {
-      current = false
-    })
-    // Manual browsing remains available when the client has no recent folders.
-    try {
-      const entries = await environment.listRecentFolders()
-      if (current) recent.value = entries
-    } catch {
-      if (current) recent.value = []
-    }
-  }, { flush: 'sync' })
+  const recent = useRecentFolders(() => assigning.value && !meta().remote)
 
   const sessionLink = computed<string>(() => sessionWebUrl(webUrl.value, session()))
   const repoHost = computed<string>(() => {

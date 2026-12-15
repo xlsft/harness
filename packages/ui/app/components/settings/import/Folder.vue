@@ -1,22 +1,13 @@
 <script setup lang="ts">
 // The folder an import reads: typed, chosen with the desktop's picker, or one of the recent folders.
-import type { RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
+import { useRecentFolders } from '~/composables/environment/useRecentFolders'
 import { isDesktop, pickFolder } from '~~/modules/platform/desktop'
 
 const props = defineProps<{ busy?: boolean, showRecent?: boolean }>()
 const emit = defineEmits<{ look: [path: string] }>()
 const path = defineModel<string>({ default: '' })
 
-const deviceStore = useDeviceStore()
-const folders = ref<RecentFolder[]>([])
-
-onMounted(async () => {
-  try {
-    folders.value = await deviceStore.listRecentFolders()
-  } catch {
-    // Older client: the path can still be typed.
-  }
-})
+const folders = useRecentFolders()
 
 // The model's new value reaches it only after the parent re-renders, so a chosen path is passed on as is.
 function look(p = path.value) {
