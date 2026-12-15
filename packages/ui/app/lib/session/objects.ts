@@ -26,27 +26,27 @@ const RENEW_MS = 60 * 60_000
 // Where the current ticket is kept: a shallowRef from the store, which is what makes objectUrl reactive.
 let ticket: { value: ObjectTicket | null } = { value: null }
 let source: ObjectTicketSource | null = null
-let pending = false
+let pending: Promise<void> | undefined
 
 function renew() {
-  if (!source || pending) return
+  if (!source || pending) return pending
   const cell = ticket
-  pending = true
-  source().then((t) => {
-    cell.value = t
-  }).catch(() => {
-    // No client right now: the next objectUrl asks again.
-  }).finally(() => {
-    // An answer for a transport that has been replaced says nothing about the new one.
-    if (cell === ticket) pending = false
+  pending = source().then((value) => {
+    if (cell === ticket) cell.value = value
   })
+  // Background image reads retry on the next render. Explicit readers await the original promise.
+  function release() {
+    if (cell === ticket) pending = undefined
+  }
+  void pending.then(release, release)
+  return pending
 }
 
 /** Set by the session store with its transport. */
 export function setObjectTicketSource(s: ObjectTicketSource | null, cell: { value: ObjectTicket | null } = { value: null }) {
   source = s
   ticket = cell
-  pending = false
+  pending = undefined
   renew()
 }
 
@@ -64,15 +64,16 @@ export function objectUrl(ref: Pick<ObjectRef, 'sha256'> | null | undefined): st
 
 /** The bytes of an object; throws when they are not there (not uploaded yet, or no server). */
 export async function fetchObject(ref: Pick<ObjectRef, 'sha256'>): Promise<Uint8Array<ArrayBuffer>> {
-  if (!ticket.value && source) {
-    const t = await source()
-    ticket.value = t
-  }
+  const cell = ticket
+  if (!cell.value) await renew()
+  if (cell !== ticket) throw new Error('The object store is not available')
   const url = objectUrl(ref)
   if (!url) throw new Error('The object store is not available')
   const res = await fetch(url)
   if (!res.ok) throw new Error(res.status === 404 ? 'The file has not reached the server yet' : `The object store answered ${res.status}`)
-  return new Uint8Array(await res.arrayBuffer())
+  const bytes = await res.arrayBuffer()
+  if (cell !== ticket) throw new Error('The object store is not available')
+  return new Uint8Array(bytes)
 }
 
 // Where an image of a tool result can be shown from: its data URL, or the object store once the ticket is there.

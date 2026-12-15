@@ -43,6 +43,48 @@ describe('objectUrl', () => {
     expect(objectUrl({ sha256 })).toContain('ticket=exp.sig')
   })
 
+  it('shares the initial ticket across concurrent readers', async () => {
+    const source = vi.fn(async () => ticket())
+    setObjectTicketSource(source)
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(new Uint8Array([1]))))
+    await Promise.all([fetchObject({ sha256 }), fetchObject({ sha256 })])
+    expect(source).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects a late ticket without overwriting the new connection or starting a download', async () => {
+    const old = Promise.withResolvers<ObjectTicket>()
+    const download = vi.fn(async () => new Response('old'))
+    vi.stubGlobal('fetch', download)
+    setObjectTicketSource(() => old.promise)
+    const reading = fetchObject({ sha256 })
+    setObjectTicketSource(async () => ticket({ ticket: 'new' }))
+    await tick()
+    old.resolve(ticket({ ticket: 'old' }))
+    await expect(reading).rejects.toThrow(/not available/)
+    expect(download).not.toHaveBeenCalled()
+    expect(objectUrl({ sha256 })).toContain('ticket=new')
+  })
+
+  it('does not publish downloaded bytes after the client changes', async () => {
+    setObjectTicketSource(async () => ticket())
+    await tick()
+    const response = Promise.withResolvers<Response>()
+    vi.stubGlobal('fetch', vi.fn(() => response.promise))
+    const reading = fetchObject({ sha256 })
+    setObjectTicketSource(null)
+    response.resolve(new Response('old'))
+    await expect(reading).rejects.toThrow(/not available/)
+  })
+
+  it('retries a rejected ticket on the next read', async () => {
+    const source = vi.fn(async () => ticket()).mockRejectedValueOnce(new Error('offline'))
+    setObjectTicketSource(source)
+    await expect(fetchObject({ sha256 })).rejects.toThrow('offline')
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(new Uint8Array([1]))))
+    expect([...await fetchObject({ sha256 })]).toEqual([1])
+    expect(source).toHaveBeenCalledTimes(2)
+  })
+
   it('fetches bytes, and says when they are not there', async () => {
     setObjectTicketSource(async () => ticket())
     vi.stubGlobal('fetch', vi.fn(async () => new Response(new Uint8Array([1, 2, 3]))))
