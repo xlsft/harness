@@ -5,7 +5,7 @@ import { errorText } from '~/lib/error'
 // intent. Plugins and connectors change through PluginsApi and McpApi, with their approvals.
 import { storeToRefs } from 'pinia'
 import { useExtensionFolder } from '~/composables/extensions/useExtensionFolder'
-import { useExtensionFilters } from '~/composables/extensions/useExtensionFilters'
+import { useExtensionCatalog } from '~/composables/extensions/useExtensionCatalog'
 import type { AddMode, ConnectorOption, DetailTarget, DiscoverItem, ExtensionConnector, ExtensionMarketplace, ExtensionPluginVM, ExtensionSkill, ExtensionType, ExtensionView } from '~/lib/extensions/types'
 import { parseType, parseView, resolveInstallNotice } from '~/lib/extensions/view'
 
@@ -21,79 +21,18 @@ function go(next: { type?: ExtensionType, view?: ExtensionView }) {
   void router.replace({ query: { type: next.type ?? type.value, view: next.view ?? view.value, ...(settings ? { settings } : {}) } })
 }
 
-const {
-  query, sort, filter, filters, setFilter, sortOptions, discoverOptions,
-  skillGroups, pluginGroups, connectorRows, shownMarketplaces
-} = useExtensionFilters(type, view)
-const error = ref('')
-const note = ref('')
-const loading = ref(false)
 const detail = ref<DetailTarget | null>(null)
 const addMode = ref<AddMode | null>(null)
 const addOption = ref<ConnectorOption | null>(null)
-const folders = ref<string[]>([])
 const { cwd, openFolder } = useExtensionFolder(store.cwd, () => {
   addMode.value = 'folder'
 })
 
-const { skills, plugins, connectors, discover } = storeToRefs(store)
-
-let asked = 0
-async function load(opts: { refresh?: boolean, quiet?: boolean } = {}) {
-  if (!store.connected) return
-  const n = ++asked
-  if (!opts.quiet) loading.value = true
-  try {
-    const options = discoverOptions.value
-    await store.load(type.value, cwd.value, options ? { ...options, query: query.value, refresh: opts.refresh } : undefined)
-    if (n === asked) error.value = ''
-  } catch (e) {
-    if (n === asked) error.value = errorText(e)
-  } finally {
-    if (n === asked) loading.value = false
-  }
-}
-
-watch([type, view], () => {
-  void load()
-})
-watch(cwd, () => load())
-watch([sort, () => filter.source, () => filter.connectorType, () => filter.hideInstalled, () => filter.category, () => filter.section], () => {
-  if (view.value === 'discover') void load({ quiet: true })
-})
-// Search in Discover goes to the client, which asks its sources: not on every key.
-let typing: ReturnType<typeof setTimeout> | undefined
-watch(query, () => {
-  clearTimeout(typing)
-  if (view.value !== 'discover') return
-  typing = setTimeout(() => load({ quiet: true }), 250)
-})
-onBeforeUnmount(() => {
-  clearTimeout(typing)
-  store.clear()
-})
-
-onMounted(async () => {
-  await load()
-  try {
-    folders.value = await store.listFolders()
-  } catch { /* the folder row still takes a path */ }
-})
-
-// Runs a change, says what came of it and reads the list again.
-async function quietly(f: () => Promise<unknown>, done = '') {
-  note.value = ''
-  try {
-    const said = await f()
-    note.value = done || (typeof said === 'string' ? said : '')
-    error.value = ''
-  } catch (e) {
-    await load({ quiet: true })
-    error.value = errorText(e)
-    return
-  }
-  await load({ quiet: true })
-}
+const { skills, plugins, connectors } = storeToRefs(store)
+const {
+  query, sort, filter, filters, setFilter, sortOptions, skillGroups, pluginGroups, connectorRows, shownMarketplaces,
+  folders, discover, loading, error, note, capture, load, quietly
+} = useExtensionCatalog(type, view, cwd)
 
 function trustFolder() {
   return quietly(() => store.setTrust(cwd.value, true), 'This folder is trusted now.')
@@ -125,20 +64,21 @@ async function addFromDiscover(it: DiscoverItem) {
     detail.value = { kind: 'discover', item: it }
     return
   }
+  const current = capture()
   await quietly(async () => {
     const row = await store.installListing(it, cwd.value)
-    openPluginRow(row)
+    if (current()) openPluginRow(row)
     return resolveInstallNotice(row.plugin.id)
   })
 }
 
 async function openPlugin(id: string) {
-  const n = asked
+  const current = capture()
   try {
     const found = await store.findPlugin(id, cwd.value)
-    if (found && n === asked) openPluginRow(found)
+    if (found && current()) openPluginRow(found)
   } catch (e) {
-    if (n === asked) error.value = errorText(e)
+    if (current()) error.value = errorText(e)
   }
 }
 
@@ -162,7 +102,7 @@ function added(said: string) {
   addMode.value = null
   addOption.value = null
   note.value = said
-  void load({ quiet: true })
+  afterChange()
 }
 </script>
 
