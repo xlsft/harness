@@ -68,91 +68,80 @@ const active = computed(() => props.filters.filter(f => props.filterValues[f.key
         class="w-[260px] min-w-0 max-md:w-auto max-md:flex-1"
       />
 
-      <UPopover
+      <UiMenu
         v-if="filters.length"
-        :content="{ side: 'bottom', align: 'end', sideOffset: 4 }"
+        :label="tt('Filter')"
       >
-        <button
-          type="button"
-          :aria-label="tt('Filter')"
-          class="relative flex size-7 cursor-pointer items-center justify-center text-muted hover:text-strong"
-          :class="active > 0 && 'text-accent'"
-        >
-          <UiIcon
-            name="filter"
-            :size="15"
-          />
-          <span
-            v-if="active"
-            class="absolute top-0.5 right-0.5 size-1.5 bg-accent"
-          />
-        </button>
-        <template #content>
-          <div
-            role="menu"
+        <template #trigger>
+          <button
+            type="button"
             :aria-label="tt('Filter')"
-            class="min-w-[200px] border border-accented bg-hover py-1 text-[12.5px]"
+            class="relative flex size-7 cursor-pointer items-center justify-center text-muted hover:text-strong"
+            :class="active > 0 && 'text-accent'"
           >
-            <template
-              v-for="(f, i) in filters"
-              :key="f.key"
-            >
-              <div
-                v-if="i"
-                class="my-1 h-px bg-line-strong"
-              />
-              <div class="px-[11px] py-1 text-[11px] text-muted">
-                {{ f.title }}
-              </div>
-              <UiMenuItem
-                v-for="o in f.options"
-                :key="o.value"
-                role="menuitemradio"
-                :checked="filterValues[f.key] === o.value"
-                reserve
-                @click="emit('filter', f.key, o.value)"
-              >
-                {{ o.label }}
-              </UiMenuItem>
-            </template>
-          </div>
+            <UiIcon
+              name="filter"
+              :size="15"
+            />
+            <span
+              v-if="active"
+              class="absolute top-0.5 right-0.5 size-1.5 bg-accent"
+            />
+          </button>
         </template>
-      </UPopover>
-
-      <UPopover
-        v-if="sortOptions.length"
-        :content="{ side: 'bottom', align: 'end', sideOffset: 4 }"
-      >
-        <button
-          type="button"
-          :aria-label="tt('Sort')"
-          class="flex size-7 cursor-pointer items-center justify-center text-muted hover:text-strong"
-          :class="sort && 'text-accent'"
+        <template
+          v-for="(f, i) in filters"
+          :key="f.key"
         >
-          <UiIcon
-            name="list"
-            :size="15"
-          />
-        </button>
-        <template #content>
           <div
-            role="menu"
-            :aria-label="tt('Sort')"
-            class="min-w-[180px] border border-accented bg-hover py-1 text-[12.5px]"
-          >
-            <UiMenuItem
-              v-for="o in sortOptions"
-              :key="o.value"
-              role="menuitemradio"
-              :checked="sort === o.value"
-              reserve
-              @click="sort = o.value"
-            >
-              {{ o.label }}
-            </UiMenuItem>
+            v-if="i"
+            class="my-1 h-px bg-line-strong"
+          />
+          <div class="px-[11px] py-1 text-[11px] text-muted">
+            {{ f.title }}
           </div>
+          <UiMenuItem
+            v-for="o in f.options"
+            :key="o.value"
+            role="menuitemradio"
+            :checked="filterValues[f.key] === o.value"
+            reserve
+            @click="emit('filter', f.key, o.value)"
+          >
+            {{ o.label }}
+          </UiMenuItem>
         </template>
-      </UPopover>
+      </UiMenu>
+
+      <UiMenu
+        v-if="sortOptions.length"
+        :label="tt('Sort')"
+        size="sm"
+      >
+        <template #trigger>
+          <button
+            type="button"
+            :aria-label="tt('Sort')"
+            class="flex size-7 cursor-pointer items-center justify-center text-muted hover:text-strong"
+            :class="sort && 'text-accent'"
+          >
+            <UiIcon
+              name="list"
+              :size="15"
+            />
+          </button>
+        </template>
+        <UiMenuItem
+          v-for="o in sortOptions"
+          :key="o.value"
+          role="menuitemradio"
+          :checked="sort === o.value"
+          reserve
+          @click="sort = o.value"
+        >
+          {{ o.label }}
+        </UiMenuItem>
+      </UiMenu>
 
       <PageRowMenu
         :items="addItems"
