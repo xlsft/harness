@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt'
 import { ref } from 'vue'
 import UiPanel from './Panel.vue'
+import UiTabs from '../../navigation/tabs/Tabs.vue'
 
 const meta = {
   title: 'Layout/Panel',
@@ -36,3 +37,27 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {}
 /** Keep the action area visible when the title cannot fit. */
 export const LongTitle: Story = { args: { title: 'Project workspace with a long translated name' } }
+
+/** Preview a narrow split without shrinking the Storybook viewport. */
+export const NarrowSplit: Story = {
+  render: () => ({
+    components: { UiPanel, UiTabs },
+    setup() {
+      const tabs = ref([{ label: 'Build output', value: 1 }, { label: 'Second terminal', value: 2 }])
+      const selected = ref(2)
+      function close(value: number) {
+        tabs.value = tabs.value.filter(tab => tab.value !== value)
+        if (selected.value === value) selected.value = tabs.value[0]?.value ?? 0
+      }
+      return { tabs, selected, close }
+    },
+    template: `<div class="w-52 h-56 border border-line">
+      <UiPanel label="Terminal" title="Terminal">
+        <template #tabs>
+          <UiTabs v-model="selected" variant="workspace" label="Shells" :tabs="tabs" @close="close" />
+        </template>
+        <div class="p-3">Panel content</div>
+      </UiPanel>
+    </div>`
+  })
+}
