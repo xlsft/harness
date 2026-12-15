@@ -1,10 +1,6 @@
 <script setup lang="ts">
 import type { ManagedPolicyView } from '~~/modules/rpc/runtime/types'
 
-// Settings (the body of SettingsModal): sections on the left with a filter, the chosen one on the right
-// (?settings=<section>). General edits the defaults the new-session screen starts from (the same localStorage key
-// it remembers its last choices in).
-
 const props = defineProps<{
   // The web console without a client: only what talks to the server itself.
   serverOnly?: boolean
@@ -51,14 +47,12 @@ type Section = typeof SECTIONS[number]['key']
 // Server sections follow what the user's role allows (the server enforces it too).
 const CAPABILITY: Partial<Record<Section, string>> = { users: 'users.read', roles: 'roles.read', ldap: 'sign_in.read', sso: 'sign_in.read', provisioning: 'sign_in.read', audit: 'audit.read', policy: 'policy.read', chat: 'policy.write' }
 // Without the right to read it, the managed policy still shows when it imposes something on this user.
-const policyApplies = ref(false)
-const managed = ref<ManagedPolicyView | null>(null)
+const managed = ref<ManagedPolicyView>()
 onMounted(async () => {
   await access.load()
   try {
-    if (!props.serverOnly) {
-      managed.value = (await (preferences.connected ? preferences.read() : undefined))?.managedPolicy ?? null
-      policyApplies.value = managed.value?.active ?? false
+    if (!props.serverOnly && preferences.connected) {
+      managed.value = (await preferences.read()).managedPolicy
     }
   } catch {
     // Then it does not show here; the client enforces it all the same.
@@ -101,7 +95,7 @@ const query = ref('')
 const allowed = computed(() => SECTIONS.filter((s) => {
   if (props.serverOnly && !SERVER_ONLY.includes(s.key)) return false
   if (s.group !== 'server') return true
-  if (s.key === 'policy' && policyApplies.value) return true
+  if (s.key === 'policy' && managed.value?.active) return true
   const cap = CAPABILITY[s.key]
   return !cap || access.can(cap)
 }))
@@ -114,16 +108,6 @@ const sections = computed(() => {
 const section = computed<Section>({
   get: () => allowed.value.find(s => s.key === modal.section.value)?.key ?? (props.serverOnly ? 'account' : 'appearance'),
   set: v => modal.setSection(v)
-})
-
-// New-session defaults, shared with NewSession.vue.
-const { prefs: defaults, save } = useSessionDefaults()
-const prefs = computed(() => defaults.value)
-const worktree = computed({ get: () => prefs.value.worktree ?? false, set: v => save('worktree', v) })
-const sessionStore = useSessionStore()
-const notifications = computed({
-  get: () => sessionStore.deviceSettings.notifications,
-  set: v => sessionStore.quietly(sessionStore.updateDeviceSettings({ notifications: v }))
 })
 </script>
 
@@ -189,50 +173,10 @@ const notifications = computed({
 
       <SettingsChatFrame v-else-if="section === 'chat'" />
 
-      <template v-else-if="section === 'sessions'">
-        <template v-if="managed?.active">
-          <h2 class="set-h">
-            {{ tt('Set by your administrator') }}
-          </h2>
-          <p class="set-sub">
-            {{ tt('This comes first. Nothing here or in a project\'s settings can change it.') }}
-          </p>
-          <SettingsPolicyNotice
-            :policy="managed"
-            class="mb-6"
-          />
-        </template>
-        <SettingsSessionsModes />
-        <h2 class="set-h">
-          {{ tt('New sessions') }}
-        </h2>
-        <p class="set-sub">
-          {{ tt('What the new-session screen starts with. Changing a chip there updates these too.') }}
-        </p>
-        <UiSettingsRow
-          :label="tt('Worktree')"
-          :description="tt('Each new session works on its own copy of the repository, on a new branch, so your folder stays as it is. (It uses a git worktree.)')"
-        >
-          <UiToggle
-            v-model="worktree"
-            :label="tt('Worktree by default')"
-          />
-        </UiSettingsRow>
-        <UiSettingsRow
-          :label="tt('Notifications')"
-          :description="tt('Tell this device when a session finishes or needs you. Not synced.')"
-        >
-          <UiToggle
-            v-model="notifications"
-            :label="tt('Notifications')"
-          />
-        </UiSettingsRow>
-        <SettingsSessionsCompaction />
-        <SettingsSessionsLanguage />
-        <SettingsSessionsEditor />
-        <SettingsSessionsPullRequests />
-        <SettingsSessionsAgents />
-      </template>
+      <SettingsSessionsFrame
+        v-else-if="section === 'sessions'"
+        :managed="managed"
+      />
 
       <SettingsSessionsMemory v-else-if="section === 'memory'" />
 
