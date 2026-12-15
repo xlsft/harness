@@ -12,7 +12,12 @@ useShortcuts()
     <AppSidebar />
     <div class="relative h-svh min-w-0 flex-1">
       <PageHeader class="absolute inset-x-0 top-0 z-10" />
-      <IssuesPage />
+      <Suspense>
+        <IssuesFrame />
+        <template #fallback>
+          <UiLoader />
+        </template>
+      </Suspense>
     </div>
   </UDashboardGroup>
 </template>

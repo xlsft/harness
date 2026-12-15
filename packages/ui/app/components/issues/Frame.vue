@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Issues: projects, their boards as columns you drag between, and a list with filters and saved views. The server decides what the
-// caller sees and may do; `canEdit` and `canConfigure` only hide what it would refuse.
+import { useIssuesStore } from '~/stores/issues.store'
+import { storeToRefs } from 'pinia'
 import { openExternal } from '~~/modules/platform/desktop'
 import { errorText } from '~/lib/library/types'
 import {
@@ -14,141 +14,118 @@ import {
   PRIORITIES,
   ProjectLevel,
   ProjectScope,
-  type Board,
   type Card,
   type CardFilterInit,
-  type Project,
   type SavedView
 } from '~/lib/issues/types'
 
-const store = useSessionStore()
+const issues = useIssuesStore()
+const state = ref<{
+  error?: string
+  openId?: string
+  editing?: 'board' | 'newProject' | 'project'
+  loaded?: boolean
+  over?: string
+  dragging?: Card
+  mode: 'board' | 'list'
+  mine: boolean
+  newBoardShared: boolean
+}>({ mode: 'board', mine: false, newBoardShared: false })
 const route = useRoute()
-const projects = ref<Project[]>([])
-const boards = ref<Board[]>([])
-const projectId = ref('')
-const boardId = ref('')
-const board = ref<Board | null>(null)
-const cards = ref<Card[]>([])
-const list = ref<Card[]>([])
-const views = ref<SavedView[]>([])
-const mode = ref<'board' | 'list'>('board')
-const error = ref('')
-const loaded = ref(false)
-const openId = ref('')
-const editing = ref<'' | 'board' | 'newProject' | 'project'>('')
+const { projects, boards, board, cards, list, views } = storeToRefs(issues)
+const projectId = ref<string>('')
+const boardId = ref<string>('')
 
-const query = ref('')
-const mine = ref(false)
-const priority = ref('')
-const label = ref('')
-const sort = ref('updated')
+const query = ref<string>('')
+const priority = ref<string>('')
+const label = ref<string>('')
+const sort = ref<string>('updated')
 
-const api = () => store.transport?.issues()
 const project = computed(() => projects.value.find(p => p.id === projectId.value))
 const columns = computed(() => cardsByStage(board.value?.stages ?? [], cards.value))
 
 async function act(fn: () => Promise<unknown>) {
   try {
     await fn()
-    error.value = ''
+    state.value.error = undefined
   } catch (e) {
-    error.value = errorText(e)
+    state.value.error = errorText(e)
   }
 }
 
 async function loadProjects() {
-  const a = api()
-  if (!a) return
+  if (!issues.connection) return
+  state.value.loaded = undefined
   await act(async () => {
-    projects.value = await a.listProjects()
-    if (!projects.value.length) projects.value = [await a.ensureDefaultProject()]
-    views.value = await a.listViews()
+    await Promise.all([issues.loadProjects(), issues.loadViews()])
     if (!projects.value.some(p => p.id === projectId.value)) projectId.value = projects.value[0]?.id ?? ''
     await loadBoards()
+    state.value.loaded = true
   })
-  loaded.value = true
 }
 
-async function loadBoards() {
-  const a = api()
-  if (!a || !projectId.value) return
-  boards.value = await a.listBoards(projectId.value)
-  if (!boards.value.some(b => b.id === boardId.value)) boardId.value = boards.value[0]?.id ?? ''
+async function loadBoards(selected = boardId.value) {
+  const id = projectId.value
+  await issues.loadBoards(id)
+  if (id !== projectId.value) return
+  boardId.value = boards.value.some(b => b.id === selected) ? selected : boards.value[0]?.id ?? ''
   await loadBoard()
 }
 
 async function loadBoard() {
-  const a = api()
-  if (!a) return
-  if (!boardId.value) {
-    board.value = null
-    cards.value = []
-  } else {
-    const r = await a.getBoard(boardId.value)
-    board.value = r.board
-    cards.value = r.cards
-  }
-  await loadList()
+  await Promise.all([issues.loadBoard(boardId.value), loadList()])
 }
 
 const filter = computed((): CardFilterInit => ({
   projectId: projectId.value,
   query: query.value,
-  assigneeIds: mine.value ? ['me'] : [],
+  assigneeIds: state.value.mine ? ['me'] : [],
   priorities: priority.value ? [Number(priority.value) as CardPriority] : [],
   labels: label.value.trim() ? [label.value.trim()] : [],
   sort: sort.value
 }))
 
-async function loadList() {
-  const a = api()
-  if (!a || mode.value !== 'list') return
-  list.value = await a.listCards(filter.value)
+function loadList() {
+  return issues.loadList(state.value.mode === 'list' ? filter.value : undefined)
 }
 
-onMounted(() => {
-  if (typeof route.query.card === 'string') openId.value = route.query.card
-  void loadProjects()
+watch(() => issues.connection, () => {
+  projectId.value = ''
+  boardId.value = ''
+  state.value.openId = undefined
+  state.value.editing = undefined
+  state.value.loaded = undefined
+  if (issues.connection) void loadProjects()
 })
-watch(() => store.transport, loadProjects)
-watch(projectId, () => act(loadBoards))
-watch(boardId, () => act(loadBoard))
 let timer: ReturnType<typeof setTimeout> | undefined
-watch([filter, mode], () => {
+watch([filter, () => state.value.mode], () => {
   clearTimeout(timer)
+  void issues.loadList()
+  if (!issues.connection || state.value.mode !== 'list') return
   timer = setTimeout(() => act(loadList), 200)
 })
 onBeforeUnmount(() => clearTimeout(timer))
-
-// ---- creating ----
 
 const newTitle = ref<Record<string, string>>({})
 const addCard = (stageId: string) => act(async () => {
   const title = (newTitle.value[stageId] ?? '').trim()
   if (!title || !board.value) return
-  await api()?.createCard({ boardId: board.value.id, stageId, title })
+  await issues.createCard({ boardId: board.value.id, stageId, title })
   newTitle.value[stageId] = ''
   await loadBoard()
 })
 
-const newBoardName = ref('')
-const newBoardShared = ref(false)
+const newBoardName = ref<string>('')
 const canManage = computed(() => project.value?.level === ProjectLevel.MANAGE)
 const addBoard = () => act(async () => {
   if (!newBoardName.value.trim() || !projectId.value) return
-  const b = await api()?.createBoard({ projectId: projectId.value, scope: newBoardShared.value ? BoardScope.SHARED : BoardScope.PERSONAL, name: newBoardName.value.trim() })
+  const b = await issues.createBoard({ projectId: projectId.value, scope: state.value.newBoardShared ? BoardScope.SHARED : BoardScope.PERSONAL, name: newBoardName.value.trim() })
   newBoardName.value = ''
-  await loadBoards()
-  if (b) boardId.value = b.id
+  if (b.projectId === projectId.value) await loadBoards(b.id)
 })
 
-// ---- dragging ----
-
-const dragging = ref<Card | null>(null)
-const over = ref('')
-
 function onDragStart(e: DragEvent, c: Card) {
-  dragging.value = c
+  state.value.dragging = c
   if (e.dataTransfer) {
     e.dataTransfer.effectAllowed = 'move'
     e.dataTransfer.setData('text/plain', c.key)
@@ -158,51 +135,45 @@ function onDragStart(e: DragEvent, c: Card) {
 const moveTo = (c: Card, stageId: string, beforeCardId = '') => act(async () => {
   if (c.id === beforeCardId) return
   try {
-    await api()?.moveCard(c.id, { stageId, beforeCardId, expectedVersion: c.version })
+    await issues.moveCard(c.id, { stageId, beforeCardId, expectedVersion: c.version })
   } finally {
     await loadBoard()
   }
 })
 
 function onDrop(stageId: string, beforeCardId = '') {
-  const c = dragging.value
-  dragging.value = null
-  over.value = ''
+  const c = state.value.dragging
+  state.value.dragging = undefined
+  state.value.over = undefined
   if (c) void moveTo(c, stageId, beforeCardId)
 }
 
-// ---- views ----
-
-const viewName = ref('')
+const viewName = ref<string>('')
 const saveView = () => act(async () => {
   if (!viewName.value.trim()) return
-  await api()?.saveView(viewName.value.trim(), filter.value)
+  await issues.saveView(viewName.value.trim(), filter.value)
   viewName.value = ''
-  views.value = (await api()?.listViews()) ?? []
+  await issues.loadViews()
 })
 
 function applyView(v: SavedView) {
   const f = v.filter
-  mode.value = 'list'
-  if (f?.projectId) projectId.value = f.projectId
+  state.value.mode = 'list'
+  if (f?.projectId && projectId.value !== f.projectId) {
+    projectId.value = f.projectId
+    void act(() => loadBoards())
+  }
   query.value = f?.query ?? ''
-  mine.value = (f?.assigneeIds ?? []).includes('me')
+  state.value.mine = (f?.assigneeIds ?? []).includes('me')
   priority.value = f?.priorities?.[0] ? String(f.priorities[0]) : ''
   label.value = f?.labels?.[0] ?? ''
   sort.value = f?.sort || 'updated'
 }
 
 const removeView = (v: SavedView) => act(async () => {
-  await api()?.deleteView(v.id)
-  views.value = (await api()?.listViews()) ?? []
+  await issues.deleteView(v.id)
+  await issues.loadViews()
 })
-
-async function changed() {
-  await act(async () => {
-    projects.value = (await api()?.listProjects()) ?? []
-    await loadBoards()
-  })
-}
 
 const priorityOptions = [{ value: '', label: tt('Any priority') }, ...PRIORITIES.map(p => ({ value: String(p.value), label: p.label }))]
 const sortOptions = [
@@ -215,6 +186,8 @@ const projectOptions = computed(() => projects.value.map(p => ({ value: p.id, la
 const boardOptions = computed(() => boards.value.map(b => ({ value: b.id, label: b.scope === BoardScope.PERSONAL ? tt('{0} (yours)', [b.name]) : b.name })))
 const stageName = (id: string) => board.value?.stages.find(s => s.id === id)?.name ?? ''
 const MODES = [{ value: 'board', label: tt('Board') }, { value: 'list', label: tt('List') }] as const
+if (typeof route.query.card === 'string') state.value.openId = route.query.card
+await loadProjects()
 </script>
 
 <template>
@@ -225,7 +198,7 @@ const MODES = [{ value: 'board', label: tt('Board') }, { value: 'list', label: t
     <div class="flex flex-col gap-3">
       <div class="flex flex-wrap items-center gap-2">
         <PageTabs
-          v-model="mode"
+          v-model="state.mode"
           :tabs="MODES"
           :label="tt('View')"
         />
@@ -251,50 +224,58 @@ const MODES = [{ value: 'board', label: tt('Board') }, { value: 'list', label: t
           class="w-[220px] shrink-0"
         >
           <UiSelect
-            v-model="projectId"
+            :model-value="projectId"
             :options="projectOptions"
             :aria-label="tt('Project')"
+            @update:model-value="id => { projectId = String(id); act(() => loadBoards()) }"
           />
         </div>
         <UiButton
           size="sm"
           variant="ghost"
-          @click="editing = editing === 'project' ? '' : 'project'"
+          @click="state.editing = state.editing === 'project' ? undefined : 'project'"
         >
           {{ tt('Project settings') }}
         </UiButton>
         <UiButton
           size="sm"
           variant="ghost"
-          @click="editing = editing === 'newProject' ? '' : 'newProject'"
+          @click="state.editing = state.editing === 'newProject' ? undefined : 'newProject'"
         >
           {{ tt('New project') }}
         </UiButton>
       </div>
 
       <p
-        v-if="error"
+        v-if="state.error"
         role="alert"
         class="m-0 border border-l-2 border-default border-l-bad px-2.5 py-1.5 text-[12.5px] text-toned"
       >
-        {{ error }}
+        {{ state.error }}
+        <button
+          type="button"
+          class="underline"
+          @click="loadProjects"
+        >
+          {{ tt('Retry') }}
+        </button>
       </p>
 
       <IssuesProjectForm
-        v-if="editing === 'project' && project"
+        v-if="state.editing === 'project' && project"
         :key="project.id"
         :project="project"
-        @close="editing = ''"
-        @changed="changed"
+        @close="state.editing = undefined"
+        @changed="loadProjects"
       />
       <IssuesProjectForm
-        v-else-if="editing === 'newProject'"
-        @close="editing = ''"
-        @created="id => { projectId = id; editing = ''; changed() }"
+        v-else-if="state.editing === 'newProject'"
+        @close="state.editing = undefined"
+        @created="(id: string) => { projectId = id; state.editing = undefined; loadProjects() }"
       />
 
       <div
-        v-if="mode === 'board'"
+        v-if="state.mode === 'board'"
         class="flex flex-wrap items-center gap-2"
       >
         <div
@@ -302,16 +283,17 @@ const MODES = [{ value: 'board', label: tt('Board') }, { value: 'list', label: t
           class="w-[220px] shrink-0"
         >
           <UiSelect
-            v-model="boardId"
+            :model-value="boardId"
             :options="boardOptions"
             :aria-label="tt('Board')"
+            @update:model-value="id => { boardId = String(id); act(loadBoard) }"
           />
         </div>
         <UiButton
           v-if="board?.canConfigure"
           size="sm"
           variant="ghost"
-          @click="editing = editing === 'board' ? '' : 'board'"
+          @click="state.editing = state.editing === 'board' ? undefined : 'board'"
         >
           {{ tt('Board settings') }}
         </UiButton>
@@ -319,7 +301,7 @@ const MODES = [{ value: 'board', label: tt('Board') }, { value: 'list', label: t
           v-if="board"
           size="sm"
           variant="ghost"
-          @click="act(async () => { await api()?.syncBoard(board!.id); await loadBoard() })"
+          @click="act(async () => { await issues.syncBoard(board!.id); await loadBoard() })"
         >
           {{ tt('Sync now') }}
         </UiButton>
@@ -339,7 +321,7 @@ const MODES = [{ value: 'board', label: tt('Board') }, { value: 'list', label: t
             class="flex items-center gap-1.5 text-[12px] text-toned"
           >
             <UiToggle
-              v-model="newBoardShared"
+              v-model="state.newBoardShared"
               :label="tt('Shared with the project')"
             />
             {{ tt('Shared') }}
@@ -385,7 +367,7 @@ const MODES = [{ value: 'board', label: tt('Board') }, { value: 'list', label: t
         >
         <label class="flex items-center gap-1.5 text-[12px] text-toned">
           <UiToggle
-            v-model="mine"
+            v-model="state.mine"
             :label="tt('Assigned to me')"
           />
           {{ tt('Mine') }}
@@ -418,7 +400,7 @@ const MODES = [{ value: 'board', label: tt('Board') }, { value: 'list', label: t
         </form>
       </div>
       <div
-        v-if="mode === 'list' && views.length"
+        v-if="state.mode === 'list' && views.length"
         class="flex flex-wrap items-center gap-1.5"
       >
         <span
@@ -441,21 +423,21 @@ const MODES = [{ value: 'board', label: tt('Board') }, { value: 'list', label: t
       </div>
 
       <IssuesBoardForm
-        v-if="editing === 'board' && board"
+        v-if="state.editing === 'board' && board"
         :key="board.id"
         :board="board"
         :project="project"
-        @close="editing = ''"
-        @changed="() => { editing = ''; changed() }"
+        @close="state.editing = undefined"
+        @changed="() => { state.editing = undefined; loadProjects() }"
       />
     </div>
 
     <div
-      v-if="mode === 'board'"
+      v-if="state.mode === 'board'"
       class="flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2"
     >
       <p
-        v-if="loaded && !board"
+        v-if="state.loaded && !board"
         class="m-0 text-[12.5px] text-muted"
       >
         {{ tt('This project has no board you can see yet. Add one above.') }}
@@ -464,9 +446,9 @@ const MODES = [{ value: 'board', label: tt('Board') }, { value: 'list', label: t
         v-for="s in board?.stages ?? []"
         :key="s.id"
         class="flex w-[280px] shrink-0 flex-col border bg-raised/40"
-        :class="over === s.id ? 'border-accent' : 'border-line'"
-        @dragover.prevent="over = s.id"
-        @dragleave="over = over === s.id ? '' : over"
+        :class="state.over === s.id ? 'border-accent' : 'border-line'"
+        @dragover.prevent="state.over = s.id"
+        @dragleave="state.over = state.over === s.id ? undefined : state.over"
         @drop.prevent="onDrop(s.id)"
       >
         <div class="flex flex-col gap-0.5 border-b border-line px-2.5 py-2">
@@ -492,11 +474,11 @@ const MODES = [{ value: 'board', label: tt('Board') }, { value: 'list', label: t
             :key="c.id"
             :draggable="board?.canEdit"
             class="flex cursor-pointer flex-col gap-1 border border-line bg-default p-2 hover:border-line-strong"
-            :class="dragging?.id === c.id ? 'opacity-50' : ''"
+            :class="state.dragging?.id === c.id ? 'opacity-50' : ''"
             @dragstart="onDragStart($event, c)"
             @dragover.prevent
             @drop.prevent.stop="onDrop(s.id, c.id)"
-            @click="openId = c.id"
+            @click="state.openId = c.id"
           >
             <span class="flex items-center gap-1.5 text-[11px] text-muted">
               <button
@@ -538,7 +520,7 @@ const MODES = [{ value: 'board', label: tt('Board') }, { value: 'list', label: t
                 v-if="c.output?.status === CardOutputStatus.FAILED"
                 type="button"
                 class="text-accent hover:underline"
-                @click.stop="act(async () => { await api()?.retryOutput(c.id); await loadBoard() })"
+                @click.stop="act(async () => { await issues.retryOutput(c.id); await loadBoard() })"
               >{{ tt('Retry') }}</button>
             </span>
           </article>
@@ -573,7 +555,7 @@ const MODES = [{ value: 'board', label: tt('Board') }, { value: 'list', label: t
         :key="c.id"
         type="button"
         class="flex w-full items-center gap-3 border-b border-line px-1 py-2 text-left hover:bg-hover"
-        @click="openId = c.id"
+        @click="state.openId = c.id"
       >
         <span class="w-[90px] shrink-0 text-[11.5px] text-muted">{{ c.key }}</span>
         <span class="min-w-0 flex-1 truncate text-[13px] text-strong">{{ c.title }}</span>
@@ -586,11 +568,12 @@ const MODES = [{ value: 'board', label: tt('Board') }, { value: 'list', label: t
       </button>
     </div>
 
-    <IssueDetail
-      v-if="openId"
-      :id="openId"
+    <IssuesDetail
+      v-if="state.openId && issues.connection"
+      :id="state.openId"
+      :key="state.openId"
       :project-scope="project?.scope ?? ProjectScope.PERSONAL"
-      @close="openId = ''"
+      @close="state.openId = undefined"
       @changed="act(loadBoard)"
     />
   </PageShell>

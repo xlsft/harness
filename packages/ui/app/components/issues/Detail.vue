@@ -1,48 +1,32 @@
 <script setup lang="ts">
-// One issue: its text and fields, the linked external issue read live, comments, relations and history, and starting a session from it.
+import { useIssuesStore } from '~/stores/issues.store'
+import { storeToRefs } from 'pinia'
 import { openExternal } from '~~/modules/platform/desktop'
 import { errorText, timeAgo } from '~/lib/library/types'
-import { CardOutputStatus, CardRelationKind, externalNote, outputNote, PRIORITIES, relationLabel, RELATIONS, TrackerConnectionScope, type CardDetail, type Board, type ProjectMember, type ProjectScope } from '~/lib/issues/types'
+import { CardOutputStatus, CardRelationKind, externalNote, outputNote, PRIORITIES, relationLabel, RELATIONS, type CardPatch, type ProjectScope } from '~/lib/issues/types'
 
 const props = defineProps<{ id: string, projectScope: ProjectScope }>()
 const emit = defineEmits<{ close: [], changed: [] }>()
 
+const issues = useIssuesStore()
+const state = ref<{
+  error?: string
+  confirming?: boolean
+}>({})
 const store = useSessionStore()
-const detail = ref<CardDetail | null>(null)
-const board = ref<Board | null>(null)
-const members = ref<ProjectMember[]>([])
-const error = ref('')
-const comment = ref('')
-const relKind = ref(String(CardRelationKind.BLOCKED_BY))
-const relOther = ref('')
-const confirming = ref(false)
-
-const api = () => store.transport?.issues()
+const { detail, detailBoard: board, members } = storeToRefs(issues)
+const comment = ref<string>('')
+const relKind = ref<string>(String(CardRelationKind.BLOCKED_BY))
+const relOther = ref<string>('')
 
 async function load() {
-  const a = api()
-  if (!a) return
   try {
-    const d = await a.getCard(props.id)
-    const e = d.card.external
-    // The server can't read what is on a connection of this device; this client can.
-    if (!d.issue && e?.connection?.scope === TrackerConnectionScope.DEVICE) {
-      try {
-        d.issue = await a.deviceIssue(e.connection.id, e.externalId)
-      } catch (err) {
-        d.issueError = errorText(err)
-      }
-    }
-    detail.value = d
-    board.value = (await a.getBoard(d.card.boardId)).board
-    members.value = await a.listMembers(d.card.projectId).catch(() => [])
-    error.value = ''
+    await issues.loadDetail(props.id)
+    state.value.error = undefined
   } catch (e) {
-    error.value = errorText(e)
+    state.value.error = errorText(e)
   }
 }
-onMounted(load)
-watch(() => props.id, load)
 
 async function act(fn: () => Promise<unknown>) {
   try {
@@ -50,13 +34,13 @@ async function act(fn: () => Promise<unknown>) {
     await load()
     emit('changed')
   } catch (e) {
-    error.value = errorText(e)
+    state.value.error = errorText(e)
   }
 }
 
 const card = computed(() => detail.value?.card)
 const canEdit = computed(() => !!board.value?.canEdit)
-const save = (patch: Parameters<NonNullable<ReturnType<typeof api>>['updateCard']>[1]) => act(() => api()!.updateCard(card.value!.id, patch))
+const save = (patch: CardPatch) => act(() => issues.updateCard(card.value!.id, patch))
 const dueDate = computed(() => card.value?.dueAt ? card.value.dueAt.slice(0, 10) : '')
 const nameOf = (id: string) => members.value.find(m => m.userId === id)?.name || id
 
@@ -67,31 +51,30 @@ function toggleAssignee(id: string) {
 
 const addComment = () => act(async () => {
   if (!comment.value.trim()) return
-  await api()!.comment(card.value!.id, comment.value)
+  await issues.comment(card.value!.id, comment.value)
   comment.value = ''
 })
 
 const addRelation = () => act(async () => {
   if (!relOther.value.trim()) return
-  await api()!.relate(card.value!.id, Number(relKind.value), relOther.value.trim())
+  await issues.relate(card.value!.id, Number(relKind.value), relOther.value.trim())
   relOther.value = ''
 })
 
 async function remove() {
-  if (!confirming.value) {
-    confirming.value = true
+  if (!state.value.confirming) {
+    state.value.confirming = true
     return
   }
   try {
-    await api()!.deleteCard(card.value!.id)
+    await issues.deleteCard(card.value!.id)
     emit('changed')
     emit('close')
   } catch (e) {
-    error.value = errorText(e)
+    state.value.error = errorText(e)
   }
 }
 
-// The new session screen takes it from here: folder, branch and first message come from the client.
 function startSession() {
   navigateTo({ path: '/', query: { new: '1', issue: card.value!.id } })
 }
@@ -105,6 +88,7 @@ const stageOptions = computed(() => (board.value?.stages ?? []).map(s => ({ valu
 const priorityOptions = PRIORITIES.map(p => ({ value: String(p.value), label: p.label }))
 const relationOptions = RELATIONS.map(r => ({ value: String(r.value), label: r.label }))
 const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] text-strong outline-none focus:border-accent'
+await load()
 </script>
 
 <template>
@@ -132,11 +116,11 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
       </UiButton>
     </div>
     <p
-      v-if="error"
+      v-if="state.error"
       role="alert"
       class="m-0 border border-l-2 border-default border-l-bad px-2.5 py-1.5 text-[12.5px] text-toned"
     >
-      {{ error }}
+      {{ state.error }}
     </p>
     <template v-if="card">
       <input
@@ -162,7 +146,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
         <UiButton
           v-if="card.output?.status === CardOutputStatus.FAILED"
           size="sm"
-          @click="act(() => api()!.retryOutput(card!.id))"
+          @click="act(() => issues.retryOutput(card!.id))"
         >
           {{ tt('Retry') }}
         </UiButton>
@@ -174,7 +158,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             :options="stageOptions"
             :aria-label="tt('Stage')"
             :disabled="!canEdit"
-            @update:model-value="act(() => api()!.moveCard(card!.id, { stageId: String($event), expectedVersion: card!.version }))"
+            @update:model-value="act(() => issues.moveCard(card!.id, { stageId: String($event), expectedVersion: card!.version }))"
           />
         </div>
         <div class="w-[110px] shrink-0">
@@ -311,7 +295,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
             type="button"
             class="text-muted hover:text-strong"
             :aria-label="tt('Remove {0}', [r.key])"
-            @click="act(() => api()!.relate(card!.id, r.kind, r.cardId, true))"
+            @click="act(() => issues.relate(card!.id, r.kind, r.cardId, true))"
           >
             ×
           </button>
@@ -358,7 +342,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
               type="button"
               class="hover:text-strong"
               :aria-label="tt('Remove this comment')"
-              @click="act(() => api()!.deleteComment(c.id))"
+              @click="act(() => issues.deleteComment(c.id))"
             >×</button>
           </span>
           <p class="m-0 whitespace-pre-wrap text-[12.5px] text-toned">
@@ -408,7 +392,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
         class="self-start"
         @click="remove"
       >
-        {{ confirming ? tt('Delete for good') : tt('Delete') }}
+        {{ state.confirming ? tt('Delete for good') : tt('Delete') }}
       </UiButton>
     </template>
   </aside>

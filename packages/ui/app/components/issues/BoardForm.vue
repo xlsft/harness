@@ -1,30 +1,32 @@
 <script setup lang="ts">
-// A board's settings: its name and its stages, each with an optional input and output per connection. A shared board offers only
-// company connections, as the server would refuse the others. Queries are the provider's own and are tested from here.
+import { useIssuesStore } from '~/stores/issues.store'
 import { errorText } from '~/lib/library/types'
 import { BoardScope, stagesToInit, TrackerConnectionScope, type Board, type Project, type StageInit, type TrackerCapabilities, type TrackerConnection, type TrackerField, type TrackerIssue } from '~/lib/issues/types'
 
 const props = defineProps<{ board: Board, project?: Project }>()
 const emit = defineEmits<{ close: [], changed: [] }>()
 
-const store = useSessionStore()
-const api = () => store.transport?.issues()
-const name = ref(props.board.name)
+const issues = useIssuesStore()
+const state = ref<{
+  error?: string
+  confirming?: boolean
+  saving?: boolean
+}>({})
+
+const name = ref<string>(props.board.name)
 const stages = ref<StageInit[]>(stagesToInit(props.board.stages))
 const connections = ref<TrackerConnection[]>([])
 const providers = ref<TrackerCapabilities[]>([])
-const error = ref('')
-const confirming = ref(false)
 
-onMounted(async () => {
+async function load() {
   try {
-    const r = await api()?.listConnections()
+    const r = await issues.listConnections()
     providers.value = r?.providers ?? []
     connections.value = (r?.connections ?? []).filter(c => props.board.scope === BoardScope.PERSONAL || c.scope === TrackerConnectionScope.ADMIN)
   } catch (e) {
-    error.value = errorText(e)
+    state.value.error = errorText(e)
   }
-})
+}
 
 const options = computed(() => connections.value.map(c => ({ value: `${c.scope}:${c.id}`, label: c.scope === TrackerConnectionScope.DEVICE ? tt('{0} (this device)', [c.name]) : c.name })))
 const keyOf = (c: { scope: TrackerConnectionScope, id: string }) => `${c.scope}:${c.id}`
@@ -65,51 +67,58 @@ function addOutput(s: StageInit) {
   if (connection) (s.outputs ??= []).push({ connection, fields: [{ name: '', value: '' }], comment: '' })
 }
 
-// The Test button of an input: what it would pull in right now.
 const results = ref<Record<string, { issues?: TrackerIssue[], error?: string }>>({})
 async function testQuery(key: string, c: { scope: TrackerConnectionScope, id: string }, query: string) {
   try {
-    results.value[key] = { issues: (await api()?.searchConnection(c, query)) ?? [] }
+    results.value[key] = { issues: (await issues.searchConnection(c, query)) ?? [] }
   } catch (e) {
     results.value[key] = { error: errorText(e) }
   }
 }
 
-// What an output can set, for the project a user names.
 const fieldsFor = ref<Record<string, TrackerField[]>>({})
-const fieldProject = ref(props.project?.externalKey ?? '')
+const fieldProject = ref<string>(props.project?.externalKey ?? '')
 async function loadFields(key: string, c: { scope: TrackerConnectionScope, id: string }) {
   try {
-    fieldsFor.value[key] = (await api()?.listFields(c, fieldProject.value.trim())) ?? []
-    error.value = ''
+    fieldsFor.value[key] = (await issues.listFields(c, fieldProject.value.trim())) ?? []
+    state.value.error = undefined
   } catch (e) {
-    error.value = errorText(e)
+    state.value.error = errorText(e)
   }
 }
 
 async function save() {
+  if (state.value.saving) return
+  state.value.saving = true
   try {
-    await api()?.updateBoard(props.board.id, name.value.trim(), stages.value)
+    await issues.updateBoard(props.board.id, name.value.trim(), stages.value)
     emit('changed')
   } catch (e) {
-    error.value = errorText(e)
+    state.value.error = errorText(e)
+  } finally {
+    state.value.saving = undefined
   }
 }
 
 async function remove() {
-  if (!confirming.value) {
-    confirming.value = true
+  if (state.value.saving) return
+  if (!state.value.confirming) {
+    state.value.confirming = true
     return
   }
+  state.value.saving = true
   try {
-    await api()?.deleteBoard(props.board.id)
+    await issues.deleteBoard(props.board.id)
     emit('changed')
   } catch (e) {
-    error.value = errorText(e)
+    state.value.error = errorText(e)
+  } finally {
+    state.value.saving = undefined
   }
 }
 
 const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] text-strong outline-none focus:border-accent'
+await load()
 </script>
 
 <template>
@@ -118,11 +127,11 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
     @submit.prevent="save"
   >
     <p
-      v-if="error"
+      v-if="state.error"
       role="alert"
       class="m-0 text-[12.5px] text-bad"
     >
-      {{ error }}
+      {{ state.error }}
     </p>
     <div class="flex flex-wrap items-center gap-2 text-[12.5px] text-toned">
       <input
@@ -360,6 +369,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
         size="md"
         variant="primary"
         type="submit"
+        :disabled="state.saving"
       >
         {{ tt('Save') }}
       </UiButton>
@@ -373,9 +383,10 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
       <UiButton
         size="md"
         tone="danger"
+        :disabled="state.saving"
         @click="remove"
       >
-        {{ confirming ? tt('Delete with all its issues') : tt('Delete') }}
+        {{ state.confirming ? tt('Delete with all its issues') : tt('Delete') }}
       </UiButton>
     </div>
   </form>

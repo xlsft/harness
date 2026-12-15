@@ -1,20 +1,21 @@
 <script setup lang="ts">
-// A project's metadata, with whom it is shared and at what level, and the folder of this device it is linked to. Without `project`,
-// a new one, internal or mapped onto a provider's project. The server enforces the levels and checks the values.
+import { useIssuesStore } from '~/stores/issues.store'
 import { errorText } from '~/lib/library/types'
 import { BoardScope, LEVELS, ProjectLevel, ProjectScope, ProjectShareSubject, TrackerConnectionScope, type Project, type ProviderProject, type ShareInit, type TrackerConnection } from '~/lib/issues/types'
 
 const props = defineProps<{ project?: Project }>()
 const emit = defineEmits<{ close: [], changed: [], created: [id: string] }>()
 
-const store = useSessionStore()
-const api = () => store.transport?.issues()
-const error = ref('')
-const saved = ref('')
-const isAdmin = ref(false)
-const confirming = ref(false)
+const issues = useIssuesStore()
+const state = ref<{
+  error?: string
+  confirming?: boolean
+  saving?: boolean
+  saved?: string
+  isAdmin?: boolean
+}>({})
 
-const form = reactive({
+const form = ref<{ ticker: string, name: string, description: string, logo: string, color: string, global: boolean, connection: string, key: string }>({
   ticker: props.project?.local?.ticker ?? '',
   name: props.project?.local?.name ?? '',
   description: props.project?.local?.description ?? '',
@@ -27,12 +28,12 @@ const form = reactive({
 
 const connections = ref<TrackerConnection[]>([])
 const providerProjects = ref<ProviderProject[]>([])
-const picked = computed(() => providerProjects.value.find(p => p.key === form.key))
+const picked = computed(() => providerProjects.value.find(p => p.key === form.value.key))
 const defaults = computed(() => props.project?.provider ?? picked.value?.metadata)
 
 const shares = ref<ShareInit[]>((props.project?.shares ?? []).map(s => ({ subject: s.subject, subjectId: s.subjectId, level: s.level })))
 const shareName = (s: ShareInit) => props.project?.shares.find(x => x.subject === s.subject && x.subjectId === s.subjectId)?.subjectName ?? s.subjectId
-const newShare = reactive({ subject: String(ProjectShareSubject.USER), subjectId: '', level: String(ProjectLevel.VIEW) })
+const newShare = ref<{ subject: string, subjectId: string, level: string }>({ subject: String(ProjectShareSubject.USER), subjectId: '', level: String(ProjectLevel.VIEW) })
 const SUBJECTS = [
   { value: String(ProjectShareSubject.USER), label: tt('User') },
   { value: String(ProjectShareSubject.GROUP), label: tt('Group') },
@@ -42,94 +43,102 @@ const SUBJECTS = [
 const levelOptions = LEVELS.map(l => ({ value: String(l.value), label: l.label }))
 const subjectLabel = (s: ShareInit) => SUBJECTS.find(x => Number(x.value) === s.subject)?.label ?? ''
 
-const folder = ref('')
-const linkedFolder = ref('')
+const folder = ref<string>('')
+const linkedFolder = ref<string>('')
 const canManage = computed(() => !props.project || props.project.level === ProjectLevel.MANAGE)
 
-onMounted(async () => {
-  const a = api()
-  if (!a) return
+async function load() {
   try {
-    isAdmin.value = await store.transport!.users().isAdmin().catch(() => false)
-    connections.value = (await a.listConnections()).connections.filter(c => c.enabled)
+    state.value.isAdmin = await issues.isAdmin()
+    connections.value = (await issues.listConnections()).connections.filter(c => c.enabled)
     if (props.project) {
-      linkedFolder.value = (await a.listFolderLinks()).find(l => l.projectId === props.project!.id)?.folder ?? ''
+      linkedFolder.value = (await issues.listFolderLinks()).find(l => l.projectId === props.project!.id)?.folder ?? ''
       folder.value = linkedFolder.value
     }
   } catch (e) {
-    error.value = errorText(e)
+    state.value.error = errorText(e)
   }
-})
+}
 
 const refOf = (id: string) => {
   const c = connections.value.find(x => x.id === id)
   return c ? { scope: c.scope, id: c.id } : undefined
 }
 
-watch(() => form.connection, async (id) => {
+let request = 0
+watch(() => form.value.connection, async (id) => {
+  const current = ++request
   providerProjects.value = []
-  form.key = ''
+  form.value.key = ''
   const ref = refOf(id)
   if (!ref) return
   try {
-    providerProjects.value = (await api()?.listProviderProjects(ref)) ?? []
+    const projects = await issues.listProviderProjects(ref)
+    if (current === request) providerProjects.value = projects
   } catch (e) {
-    error.value = errorText(e)
+    if (current === request) state.value.error = errorText(e)
   }
 })
 
 async function save() {
-  const a = api()
-  if (!a) return
-  error.value = ''
-  saved.value = ''
+  if (state.value.saving) return
+  state.value.error = undefined
+  state.value.saved = undefined
+  state.value.saving = true
   try {
-    const metadata = { ticker: form.ticker.trim().toUpperCase(), name: form.name.trim(), description: form.description, logo: form.logo.trim(), color: form.color.trim() }
+    const metadata = { ticker: form.value.ticker.trim().toUpperCase(), name: form.value.name.trim(), description: form.value.description, logo: form.value.logo.trim(), color: form.value.color.trim() }
     if (props.project) {
-      await a.updateProject(props.project.id, metadata)
-      await a.setShares(props.project.id, shares.value)
+      await issues.updateProject(props.project.id, metadata)
+      await issues.setShares(props.project.id, shares.value)
       const next = folder.value.trim()
-      if (linkedFolder.value && linkedFolder.value !== next) await a.setFolderLink(linkedFolder.value, '')
-      if (next) await a.setFolderLink(next, props.project.id)
+      if (linkedFolder.value && linkedFolder.value !== next) await issues.setFolderLink(linkedFolder.value, '')
+      if (next) await issues.setFolderLink(next, props.project.id)
       linkedFolder.value = next
-      saved.value = tt('Saved')
+      state.value.saved = tt('Saved')
       emit('changed')
     } else {
-      const ref = refOf(form.connection)
-      const p = await a.createProject({ scope: form.global ? ProjectScope.GLOBAL : ProjectScope.PERSONAL, metadata, connection: ref, externalKey: ref ? form.key : '', provider: ref ? picked.value?.metadata : undefined })
-      await a.createBoard({ projectId: p.id, scope: form.global ? BoardScope.SHARED : BoardScope.PERSONAL, name: tt('Board') })
+      const ref = refOf(form.value.connection)
+      const p = await issues.createProject({ scope: form.value.global ? ProjectScope.GLOBAL : ProjectScope.PERSONAL, metadata, connection: ref, externalKey: ref ? form.value.key : '', provider: ref ? picked.value?.metadata : undefined })
+      await issues.createBoard({ projectId: p.id, scope: form.value.global ? BoardScope.SHARED : BoardScope.PERSONAL, name: tt('Board') })
       emit('created', p.id)
     }
   } catch (e) {
-    error.value = errorText(e)
+    state.value.error = errorText(e)
+  } finally {
+    state.value.saving = undefined
   }
 }
 
 function addShare() {
-  const subject = Number(newShare.subject) as ProjectShareSubject
-  const subjectId = subject === ProjectShareSubject.EVERYONE ? '' : newShare.subjectId.trim()
+  const subject = Number(newShare.value.subject) as ProjectShareSubject
+  const subjectId = subject === ProjectShareSubject.EVERYONE ? '' : newShare.value.subjectId.trim()
   if (subject !== ProjectShareSubject.EVERYONE && !subjectId) return
-  shares.value = [...shares.value.filter(s => !(s.subject === subject && s.subjectId === subjectId)), { subject, subjectId, level: Number(newShare.level) as ProjectLevel }]
-  newShare.subjectId = ''
+  shares.value = [...shares.value.filter(s => !(s.subject === subject && s.subjectId === subjectId)), { subject, subjectId, level: Number(newShare.value.level) as ProjectLevel }]
+  newShare.value.subjectId = ''
 }
 
 async function remove() {
-  if (!confirming.value) {
-    confirming.value = true
+  if (state.value.saving) return
+  if (!state.value.confirming) {
+    state.value.confirming = true
     return
   }
+  state.value.saving = true
   try {
-    await api()?.deleteProject(props.project!.id)
+    await issues.deleteProject(props.project!.id)
     emit('changed')
     emit('close')
   } catch (e) {
-    error.value = errorText(e)
+    state.value.error = errorText(e)
+  } finally {
+    state.value.saving = undefined
   }
 }
 
 const connectionOptions = computed(() => [{ value: '', label: tt('Internal') }, ...connections.value.map(c => ({ value: c.id, label: c.scope === TrackerConnectionScope.DEVICE ? tt('{0} (this device)', [c.name]) : c.name }))])
 const keyOptions = computed(() => providerProjects.value.map(p => ({ value: p.key, label: `${p.key} · ${p.metadata?.name}` })))
 const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] text-strong outline-none focus:border-accent'
+await load()
 </script>
 
 <template>
@@ -138,11 +147,11 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
     @submit.prevent="save"
   >
     <p
-      v-if="error"
+      v-if="state.error"
       role="alert"
       class="m-0 text-[12.5px] text-bad"
     >
-      {{ error }}
+      {{ state.error }}
     </p>
     <div
       v-if="!project"
@@ -167,7 +176,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
         />
       </div>
       <label
-        v-if="isAdmin"
+        v-if="state.isAdmin"
         class="flex items-center gap-1.5"
       >
         <UiToggle
@@ -309,6 +318,7 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
         size="md"
         variant="primary"
         type="submit"
+        :disabled="state.saving"
       >
         {{ project ? tt('Save') : tt('Create') }}
       </UiButton>
@@ -319,15 +329,16 @@ const inputClass = 'border border-line bg-transparent px-2 py-1 text-[12.5px] te
       >
         {{ tt('Close') }}
       </UiButton>
-      <span class="text-[12px] text-muted">{{ saved }}</span>
+      <span class="text-[12px] text-muted">{{ state.saved }}</span>
       <span class="flex-1" />
       <UiButton
         v-if="project && canManage"
         size="md"
         tone="danger"
+        :disabled="state.saving"
         @click="remove"
       >
-        {{ confirming ? tt('Delete with all its issues') : tt('Delete') }}
+        {{ state.confirming ? tt('Delete with all its issues') : tt('Delete') }}
       </UiButton>
     </div>
   </form>
