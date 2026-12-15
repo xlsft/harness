@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { computed, markRaw, onMounted, ref } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import Tuning from '~/components/settings/models/Tuning.vue'
 import Frame from '~/components/settings/sessions/Frame.vue'
 import Sandbox from '~/components/settings/sessions/Sandbox.vue'
 import Hooks from '~/components/settings/sessions/Hooks.vue'
@@ -86,4 +87,61 @@ it('keeps policy-controlled sandbox switches locked while saving an independent 
   await wrapper.get('[aria-label="Allow localhost"]').trigger('click')
   await flushPromises()
   expect((await usePreferencesStore().read()).sandbox.allowLocalhost).toBe(false)
+})
+
+it('preserves the whole sandbox and restores both editors after a rejected update', async () => {
+  const preferences = usePreferencesStore()
+  const { sandbox } = await preferences.read()
+  const deferred = Promise.withResolvers<never>()
+  const update = vi.spyOn(preferences, 'update').mockReturnValueOnce(deferred.promise)
+  wrapper = mount(Sandbox, { global: { components, mocks: { tt }, stubs: { UiNotice: true } } })
+  await flushPromises()
+  const hosts = wrapper.get<HTMLTextAreaElement>('#sandbox-hosts')
+  const paths = wrapper.get<HTMLTextAreaElement>('#sandbox-write-paths')
+  await hosts.setValue('  example.org \n\n example.test ')
+  expect(update).toHaveBeenCalledExactlyOnceWith({ sandbox: { ...sandbox, allowedHosts: ['example.org', 'example.test'] } })
+  expect(paths.element.disabled).toBe(true)
+  deferred.reject(new Error('refused'))
+  await flushPromises()
+  expect(hosts.element.value).toBe(sandbox.allowedHosts.join('\n'))
+  expect(paths.element.disabled).toBe(false)
+})
+
+it('retires sandbox restrictions from the previous machine after reconnecting', async () => {
+  const device = useDeviceStore()
+  const status = await device.getSandboxStatus()
+  const delayed = Promise.withResolvers<typeof status>()
+  vi.spyOn(device, 'getSandboxStatus').mockReturnValueOnce(delayed.promise)
+  wrapper = mount(Sandbox, { global: { components, mocks: { tt }, stubs: { UiNotice: true } } })
+  await flushPromises()
+  const control = wrapper.get<HTMLButtonElement>('[aria-label="Run commands in the sandbox"]')
+  expect(control.element.disabled).toBe(true)
+  useSessionStore().transport = markRaw(new MockTransport())
+  await flushPromises()
+  delayed.resolve({ ...status, requiredByPolicy: true })
+  await flushPromises()
+  expect(control.element.disabled).toBe(false)
+})
+
+it('sends tuning as one preference and locks the other choices until rollback', async () => {
+  const preferences = usePreferencesStore()
+  const { modelTuning } = await preferences.read()
+  const deferred = Promise.withResolvers<never>()
+  const update = vi.spyOn(preferences, 'update').mockReturnValueOnce(deferred.promise)
+  wrapper = mount(Tuning, {
+    props: { providers: [] },
+    global: {
+      mocks: { tt },
+      stubs: { UiSelect: { props: ['modelValue'], template: '<button @click="$emit(\'update:modelValue\', \'1h\')">{{ modelValue }}</button>' } }
+    }
+  })
+  await flushPromises()
+  const ttl = wrapper.get('[aria-label="Prompt cache lifetime"]')
+  await ttl.trigger('click')
+  expect(update).toHaveBeenCalledExactlyOnceWith({ modelTuning: { ...modelTuning, cacheTtl: '1h' } })
+  expect(wrapper.get<HTMLButtonElement>('[aria-label="Speed tier"]').element.disabled).toBe(true)
+  deferred.reject(new Error('[invalid_argument] Unsupported'))
+  await flushPromises()
+  expect(ttl.text()).toBe(modelTuning.cacheTtl)
+  expect(wrapper.get('[role="alert"]').text()).toBe('Unsupported')
 })

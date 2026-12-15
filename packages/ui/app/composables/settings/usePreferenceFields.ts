@@ -5,12 +5,13 @@ import { usePreferencesStore } from '~/stores/preferences.store'
 import type { UserPreferences } from '~~/modules/rpc/runtime/types'
 
 type ScalarField = { [K in keyof UserPreferences]-?: UserPreferences[K] extends number | boolean ? K : never }[keyof UserPreferences]
+type PreferenceField = ScalarField | 'sandbox' | 'modelTuning'
 
 /**
  * @param initial Values displayed while a section waits for the shared preference read.
- * @returns Editable scalar fields, independent pending flags and a notice per settings group.
+ * @returns Editable fields (replace nested values as a whole), independent pending flags and a notice per settings group.
  */
-export function usePreferenceFields<K extends ScalarField>(initial: Pick<UserPreferences, K>) {
+export function usePreferenceFields<K extends PreferenceField>(initial: Pick<UserPreferences, K>) {
   const preferences = usePreferencesStore()
   const connection = useConnectionStore()
   const form = shallowReactive({ ...initial })

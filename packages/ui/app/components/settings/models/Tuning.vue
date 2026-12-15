@@ -2,17 +2,17 @@
 // Settings > Models: how this user's requests run, on every device (synced preferences). A speed tier or cache lifetime
 // applies where the model has it and is ignored elsewhere; the Advisor tool exists only with a model chosen here. The
 // choices follow the models the catalog says have them; sessions opened from then on use them.
+import { usePreferenceFields } from '~/composables/settings/usePreferenceFields'
 import type { ProviderView } from '~/lib/providers/types'
 import { slotModelOptions } from '~/lib/providers/types'
 import type { ModelTuningPreferences } from '~~/modules/rpc/runtime/types'
 
 const props = defineProps<{ providers: ProviderView[] }>()
-const preferences = usePreferencesStore()
 const store = useSessionStore()
 
-const tuning = ref<ModelTuningPreferences>({ speedTier: '', cacheTtl: '', advisorModel: '' })
-const loaded = ref(false)
-const error = ref('')
+const { form, loaded, pending, save, error } = usePreferenceFields({
+  modelTuning: { speedTier: '', cacheTtl: '', advisorModel: '' }
+})
 
 const SPEEDS = [
   { value: '', label: tt('Provider default') },
@@ -27,30 +27,17 @@ const TTLS = [
 const advisors = computed(() => [{ value: '', label: tt('None') }, ...slotModelOptions(props.providers)])
 
 // What the models here take, so a choice nothing has is not offered (unless it is already set).
-const speedOptions = computed(() => SPEEDS.filter(o => !o.value || o.value === tuning.value.speedTier || store.models.some(m => m.speedTiers?.includes(o.value))))
-const ttlOptions = computed(() => TTLS.filter(o => !o.value || o.value === tuning.value.cacheTtl || store.models.some(m => m.cacheTtls?.includes(o.value))))
+const speedOptions = computed(() => SPEEDS.filter(o => !o.value || o.value === form.modelTuning.speedTier || store.models.some(m => m.speedTiers?.includes(o.value))))
+const ttlOptions = computed(() => TTLS.filter(o => !o.value || o.value === form.modelTuning.cacheTtl || store.models.some(m => m.cacheTtls?.includes(o.value))))
 
-onMounted(async () => {
-  if (!preferences.connected) return
-  try {
-    tuning.value = (await preferences.read()).modelTuning
-    loaded.value = true
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
-  }
-})
+const fields = computed(() => [
+  { key: 'speedTier', label: tt('Speed'), name: tt('Speed tier'), options: speedOptions.value },
+  { key: 'cacheTtl', label: tt('Prompt cache lifetime'), name: undefined, options: ttlOptions.value },
+  { key: 'advisorModel', label: tt('Advisor'), name: tt('Advisor model'), options: advisors.value }
+] as const)
 
-async function save(patch: Partial<ModelTuningPreferences>) {
-  if (!preferences.connected) return
-  const before = tuning.value
-  tuning.value = { ...before, ...patch }
-  error.value = ''
-  try {
-    tuning.value = (await preferences.update({ modelTuning: tuning.value })).modelTuning
-  } catch (e) {
-    tuning.value = before
-    error.value = e instanceof Error ? e.message : String(e)
-  }
+function update(key: keyof ModelTuningPreferences, value: string) {
+  return save('modelTuning', { ...form.modelTuning, [key]: value })
 }
 </script>
 
@@ -64,31 +51,18 @@ async function save(patch: Partial<ModelTuningPreferences>) {
       {{ tt('How requests run') }}
     </h3>
     <div class="grid gap-3 sm:grid-cols-3">
-      <label class="flex flex-col gap-1 text-[11.5px] text-muted">
-        {{ tt('Speed') }}
+      <label
+        v-for="field in fields"
+        :key="field.key"
+        class="flex flex-col gap-1 text-[11.5px] text-muted"
+      >
+        {{ field.label }}
         <UiSelect
-          :model-value="tuning.speedTier"
-          :options="speedOptions"
-          :aria-label="tt('Speed tier')"
-          @update:model-value="save({ speedTier: String($event ?? '') })"
-        />
-      </label>
-      <label class="flex flex-col gap-1 text-[11.5px] text-muted">
-        {{ tt('Prompt cache lifetime') }}
-        <UiSelect
-          :model-value="tuning.cacheTtl"
-          :options="ttlOptions"
-          :aria-label="tt('Prompt cache lifetime')"
-          @update:model-value="save({ cacheTtl: String($event ?? '') })"
-        />
-      </label>
-      <label class="flex flex-col gap-1 text-[11.5px] text-muted">
-        {{ tt('Advisor') }}
-        <UiSelect
-          :model-value="tuning.advisorModel"
-          :options="advisors"
-          :aria-label="tt('Advisor model')"
-          @update:model-value="save({ advisorModel: String($event ?? '') })"
+          :disabled="pending.has('modelTuning')"
+          :model-value="form.modelTuning[field.key]"
+          :options="field.options"
+          :aria-label="field.name ?? field.label"
+          @update:model-value="update(field.key, String($event ?? ''))"
         />
       </label>
     </div>

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { watch } from 'vue'
+import { usePreferenceFields } from '~/composables/settings/usePreferenceFields'
+import { useConnectionStore } from '~/stores/connection.store'
 import { errorText } from '~/lib/error'
 
 // Settings > Sandbox: the OS sandbox of the commands the model runs. The choice is the user's and synced (UserPreferences);
@@ -6,48 +9,39 @@ import { errorText } from '~/lib/error'
 import type { SandboxPreferences, SandboxStatus } from '~~/modules/rpc/runtime/types'
 
 const deviceStore = useDeviceStore()
-const preferences = usePreferencesStore()
-
-const prefs = ref<SandboxPreferences>({ enabled: true, allowedWritePaths: [], allowedHosts: [], allowLocalhost: true, autoAllowBash: false, outsideWithoutPrompt: false })
-const status = ref<SandboxStatus | null>(null)
-const loaded = ref(false)
-const error = ref('')
-const paths = ref('')
-const hosts = ref('')
-
-function show(p: SandboxPreferences) {
-  prefs.value = p
-  paths.value = p.allowedWritePaths.join('\n')
-  hosts.value = p.allowedHosts.join('\n')
-}
-
-onMounted(async () => {
-  if (!deviceStore.connected) return
-  try {
-    status.value = await deviceStore.getSandboxStatus()
-    show((await preferences.read()).sandbox)
-    loaded.value = true
-  } catch (e) {
-    error.value = errorText(e)
-  }
+const connection = useConnectionStore()
+const { form, loaded, pending, save, error } = usePreferenceFields({
+  sandbox: { enabled: true, allowedWritePaths: [], allowedHosts: [], allowLocalhost: true, autoAllowBash: false, outsideWithoutPrompt: false }
 })
+const status = ref<SandboxStatus>()
+const statusError = ref<string>('')
 
-async function save(patch: Partial<SandboxPreferences>) {
-  if (!deviceStore.connected) return
-  const prev = prefs.value
-  prefs.value = { ...prev, ...patch }
+watch(() => connection.version, async (version, _, cleanup) => {
+  status.value = undefined
+  statusError.value = ''
+  if (!version) return
+  let active = true
+  cleanup(() => {
+    active = false
+  })
   try {
-    show((await preferences.update({ sandbox: prefs.value })).sandbox)
-    error.value = ''
-  } catch (e) {
-    show(prev)
-    error.value = errorText(e)
+    const current = await deviceStore.getSandboxStatus()
+    if (active) status.value = current
+  } catch (cause) {
+    if (active) statusError.value = errorText(cause)
   }
+}, { immediate: true })
+
+function update(patch: Partial<SandboxPreferences>) {
+  return save('sandbox', { ...form.sandbox, ...patch })
 }
 
-const lines = (s: string) => s.split('\n').map(l => l.trim()).filter(Boolean)
+function lines(event: Event) {
+  return (event.target as HTMLTextAreaElement).value.split('\n').map(line => line.trim()).filter(Boolean)
+}
 
-const unavailable = computed(() => status.value !== null && !status.value.supported)
+const unavailable = computed(() => status.value && !status.value.supported)
+const locked = computed(() => !loaded.value || !status.value?.supported || pending.has('sandbox'))
 const required = computed(() => status.value?.requiredByPolicy ?? false)
 </script>
 
@@ -59,12 +53,12 @@ const required = computed(() => status.value?.requiredByPolicy ?? false)
       {{ tt('The agent\'s commands run restricted by the operating system: they write only in the working directories, temp folders and toolchain caches, cannot read credential stores, and reach the network only through allowed hosts. Bypass mode skips permission prompts and leaves the sandbox as set here. Saved to your account, so it applies on every machine;') }} <code>sandbox.enabled</code> {{ tt('in a folder\'s') }} <code>.harness/settings.local.json</code> {{ tt('overrides it there.') }}
     </template>
     <UiNotice
-      v-if="error"
+      v-if="statusError || error"
       variant="error"
       appearance="outline"
       class="mb-3"
     >
-      {{ error }}
+      {{ statusError || error }}
     </UiNotice>
     <p
       v-if="unavailable"
@@ -84,13 +78,13 @@ const required = computed(() => status.value?.requiredByPolicy ?? false)
       {{ status.reason }}
     </p>
     <UiSettingsToggle
-      :model-value="required || prefs.enabled"
+      :model-value="required || form.sandbox.enabled"
       :label="tt('Run commands in the sandbox')"
       :description="required
         ? tt('Required by your administrator.')
         : tt('Applies from the next command. Commands the model asks to run outside it go to you, every time.')"
-      :disabled="!loaded || unavailable || required"
-      @update:model-value="save({ enabled: $event })"
+      :disabled="locked || required"
+      @update:model-value="update({ enabled: $event })"
     />
     <UiSettingsRow
       for="sandbox-write-paths"
@@ -99,12 +93,12 @@ const required = computed(() => status.value?.requiredByPolicy ?? false)
     >
       <textarea
         id="sandbox-write-paths"
-        v-model="paths"
+        :value="form.sandbox.allowedWritePaths.join('\n')"
         rows="3"
         spellcheck="false"
         class="w-64 border border-default bg-transparent px-2 py-1 text-[12.5px] text-strong"
-        :disabled="!loaded || unavailable"
-        @change="save({ allowedWritePaths: lines(paths) })"
+        :disabled="locked"
+        @change="update({ allowedWritePaths: lines($event) })"
       />
     </UiSettingsRow>
     <UiSettingsRow
@@ -114,36 +108,36 @@ const required = computed(() => status.value?.requiredByPolicy ?? false)
     >
       <textarea
         id="sandbox-hosts"
-        v-model="hosts"
+        :value="form.sandbox.allowedHosts.join('\n')"
         rows="3"
         spellcheck="false"
         class="w-64 border border-default bg-transparent px-2 py-1 text-[12.5px] text-strong"
-        :disabled="!loaded || unavailable"
-        @change="save({ allowedHosts: lines(hosts) })"
+        :disabled="locked"
+        @change="update({ allowedHosts: lines($event) })"
       />
     </UiSettingsRow>
     <UiSettingsToggle
-      :model-value="prefs.allowLocalhost"
+      :model-value="form.sandbox.allowLocalhost"
       :label="tt('Allow localhost')"
       :description="tt('Commands may listen on local ports and reach what listens on this machine, which tests with a local server need. It also reaches every other local service. Preview servers always can.')"
-      :disabled="!loaded || unavailable"
-      @update:model-value="save({ allowLocalhost: $event })"
+      :disabled="locked"
+      @update:model-value="update({ allowLocalhost: $event })"
     />
     <UiSettingsToggle
-      :model-value="prefs.autoAllowBash"
+      :model-value="form.sandbox.autoAllowBash"
       :label="tt('Skip prompts for sandboxed commands')"
       :description="tt('A command that would ask for permission runs in the sandbox without asking. Deny and ask rules still apply.')"
-      :disabled="!loaded || unavailable"
-      @update:model-value="save({ autoAllowBash: $event })"
+      :disabled="locked"
+      @update:model-value="update({ autoAllowBash: $event })"
     />
     <UiSettingsToggle
-      :model-value="prefs.outsideWithoutPrompt"
+      :model-value="form.sandbox.outsideWithoutPrompt"
       :label="tt('Run outside the sandbox without a special prompt')"
       :description="status?.outsideRefusedByPolicy
         ? tt('Your administrator does not allow running outside the sandbox.')
         : tt('A command the model asks to run outside it gets the normal permission check, which bypass mode passes, instead of always asking you.')"
-      :disabled="!loaded || unavailable || status?.outsideRefusedByPolicy"
-      @update:model-value="save({ outsideWithoutPrompt: $event })"
+      :disabled="locked || status?.outsideRefusedByPolicy"
+      @update:model-value="update({ outsideWithoutPrompt: $event })"
     />
   </UiSettingsSection>
 </template>
