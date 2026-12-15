@@ -1,4 +1,4 @@
-import { onMounted, ref, shallowRef, watch } from 'vue'
+import { onMounted, ref, shallowReactive, shallowRef, watch } from 'vue'
 import { errorText } from '~/lib/error'
 import type { PreviewServerVM } from '~/lib/browser/types'
 import { useBrowserStore } from '~/stores/browser.store'
@@ -16,12 +16,12 @@ export function usePreviewServers(sessionId: () => string) {
   const errorsOnly = ref<boolean>(false)
   const lines = shallowRef<string[]>([])
   const failure = ref<string>('')
+  const stops = shallowReactive(new Map<string, { pending?: boolean, error?: string }>())
 
   // One request per resource. Clearing the token invalidates late successes and failures,
   // including a response after closing and reopening the same server.
   let listing: symbol | undefined
   let reading: symbol | undefined
-  let scope = 0
 
   async function refresh() {
     if (listing) return
@@ -31,6 +31,9 @@ export function usePreviewServers(sessionId: () => string) {
       const servers = await browser.previewServers(sessionId())
       if (listing !== request) return
       shown.value = servers.filter(s => s.status !== 'stopped')
+      for (const id of stops.keys()) {
+        if (!shown.value.some(s => s.id === id && s.status !== 'exited')) stops.delete(id)
+      }
       if (logsOf.value && !shown.value.some(s => s.id === logsOf.value)) logsOf.value = ''
     } catch {
       // Keep the last list until the client answers again.
@@ -60,14 +63,19 @@ export function usePreviewServers(sessionId: () => string) {
     logsOf.value = logsOf.value === id ? '' : id
   }
 
-  async function stop(s: PreviewServerVM) {
-    const current = scope
+  async function stop({ id }: PreviewServerVM) {
+    if (stops.get(id)?.pending) return
+    const request = { pending: true }
+    stops.set(id, request)
+    let error: string | undefined
     try {
-      await browser.stopPreview(sessionId(), s.id)
+      await browser.stopPreview(sessionId(), id)
     } catch (e) {
-      if (current === scope && logsOf.value === s.id) failure.value = errorText(e)
+      error = errorText(e)
     }
-    if (current !== scope) return
+    if (stops.get(id) !== request) return
+    if (error) stops.set(id, { error })
+    else stops.delete(id)
     listing = undefined
     await refresh()
   }
@@ -90,12 +98,12 @@ export function usePreviewServers(sessionId: () => string) {
       const timer = setInterval(() => void refresh(), POLL_MS)
       cleanup(() => {
         clearInterval(timer)
-        scope++
+        stops.clear()
         listing = undefined
         reading = undefined
       })
     }, { immediate: true, flush: 'sync' })
   })
 
-  return { shown, logsOf, errorsOnly, lines, failure, toggleLogs, stop }
+  return { shown, logsOf, errorsOnly, lines, failure, stops, toggleLogs, stop }
 }

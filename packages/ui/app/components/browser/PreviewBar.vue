@@ -3,7 +3,7 @@ import type { PreviewServerVM } from '~/lib/browser/types'
 import { usePreviewServers } from '~/composables/usePreviewServers'
 
 const props = defineProps<{ sessionId: string }>()
-const { shown, logsOf, errorsOnly, lines, failure, toggleLogs, stop } = usePreviewServers(() => props.sessionId)
+const { shown, logsOf, errorsOnly, lines, failure, stops, toggleLogs, stop } = usePreviewServers(() => props.sessionId)
 const output = ref<HTMLElement | null>(null)
 
 // Follow the latest lines unless the reader scrolled up.
@@ -43,6 +43,11 @@ const statusText = (s: PreviewServerVM) => (s.status === 'exited' ? `exited ${s.
         class="shrink-0"
       >{{ statusText(s) }}</span>
       <span class="flex-1" />
+      <span
+        v-if="stops.get(s.id)?.error"
+        role="alert"
+        class="min-w-0 wrap-anywhere text-bad"
+      >{{ stops.get(s.id)?.error }}</span>
       <UiButton
         :aria-pressed="logsOf === s.id"
         @click="toggleLogs(s.id)"
@@ -52,6 +57,7 @@ const statusText = (s: PreviewServerVM) => (s.status === 'exited' ? `exited ${s.
       <UiButton
         v-if="s.status === 'running' || s.status === 'starting'"
         tone="danger"
+        :disabled="stops.get(s.id)?.pending"
         @click="stop(s)"
       >
         {{ tt('Stop') }}
