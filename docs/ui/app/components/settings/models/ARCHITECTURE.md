@@ -1,0 +1,17 @@
+# Provider cards and estimates
+
+![Card.vue coordinates Credentials.vue, Balance.vue, Balance.vue. Changing provider or connection replaces the estimate editor and its local draft.](architecture.svg)
+
+[UI architecture](../../../../ARCHITECTURE.md) · [Source directory](../../../../../../packages/ui/app/components/settings/models)
+
+[Card](../../../../../../packages/ui/app/components/settings/models/Card.vue) coordinates provider status, model selection and editor visibility. [Credentials](../../../../../../packages/ui/app/components/settings/models/Credentials.vue) owns key editing. [Balance](../../../../../../packages/ui/app/components/settings/models/Balance.vue) owns a separate draft and exposes availability, label, editing state, pending state and a toggle to the card.
+
+## Estimate lifecycle
+
+1. On mount the balance editor calls [limits.readProvider](../../../../../../packages/ui/app/stores/limits.store.ts). Only a response with `balanceEntry` enables editing. An unavailable read leaves the action hidden.
+2. Opening the form copies an estimate into a local draft. Zero remains a valid estimate. Without an estimate the input starts empty.
+3. Save sends an amount and an optional timestamp through `saveEstimate`. An explicit date means local midnight converted to ISO. Omitting the date means now. Clear omits the amount and date.
+4. A pending save blocks a second submission. Success replaces the limits snapshot and closes the form. Failure emits the error to the card and leaves the draft open for retry.
+5. A provider or connection change replaces the keyed editor. Its predecessor cannot populate the replacement's draft.
+
+Run `pnpm exec vitest run test/settings/providerBalance.test.ts test/settings/providerKeys.test.ts` from the UI package. Check permission loss, changing connections, saving zero, clearing and retrying after a failed save.

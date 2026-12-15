@@ -16,3 +16,7 @@
 [Provider connections](connections/ARCHITECTURE.md) show how two features share an editor. [Imports](import/ARCHITECTURE.md) show how a preview can expire before submission.
 
 Run `pnpm exec vitest run test/settings` from the UI package.
+
+## Shared fields and provider editors
+
+Policy, LDAP and SSO bind multiline configuration to [UiTextarea](../../../modules/ui/ARCHITECTURE.md). The control supplies monospace text, focus treatment and vertical resizing. Keep line splitting, secret handling and request construction in the owning form. [Provider cards](models/ARCHITECTURE.md) give credentials and balance estimates separate editing lifetimes.
