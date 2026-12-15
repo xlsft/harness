@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useFilesStore } from '~/stores/files.store'
+import { useEnvironmentStore } from '~/stores/environment.store'
+import { useConnectionStore } from '~/stores/connection.store'
 // Files pane: the session's working directories (cwd and additional directories) on the client's machine, through
 // the transport's FilesApi (lib/files). The tree on the right expands folders lazily, marks git changes and
 // hides ignored entries unless asked; the left side shows open files as tabs (a single click opens an italic
@@ -17,7 +20,9 @@ import { isDesktop, openWithDefaultApp, pickFolder, revealInFolder } from '~~/mo
 
 const props = defineProps<{ session: SessionState, menu?: string }>()
 
-const store = useSessionStore()
+const workspace = useFilesStore()
+const environment = useEnvironmentStore()
+const connection = useConnectionStore()
 const toast = useToast()
 const { closePane } = usePanes()
 const { show } = useShow()
@@ -27,7 +32,6 @@ const attach = useState<string[]>('composer-attach', () => [])
 
 const sid = computed(() => props.session.meta.id)
 const remote = computed(() => !!props.session.meta.remote)
-const api = () => store.transport?.files()
 
 function message(e: unknown) {
   return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
@@ -89,9 +93,9 @@ async function chooseFolder() {
 }
 async function folderChosen(path: string | null) {
   browsing.value = false
-  if (!path || !store.transport) return
+  if (!path || !connection.version) return
   try {
-    store.reopen(await store.transport.environment().setSessionFolder(sid.value, path))
+    await environment.changeFolder(sid.value, path)
     vs.value.expanded = []
     await loadRoots()
   } catch (e) {
@@ -100,11 +104,10 @@ async function folderChosen(path: string | null) {
 }
 
 async function loadRoots() {
-  const a = api()
-  if (!a || remote.value) return
+  if (!connection.version || remote.value) return
   rootsError.value = ''
   try {
-    roots.value = await store.whenOpen(sid.value, () => a.roots(sid.value))
+    roots.value = await workspace.roots(sid.value)
     if (!vs.value.expanded.length && roots.value[0]) vs.value.expanded = [roots.value[0].path]
     await Promise.all([...vs.value.expanded.map(d => loadDir(d)), loadStatus()])
   } catch (e) {
@@ -113,10 +116,9 @@ async function loadRoots() {
 }
 
 async function loadDir(dir: string) {
-  const a = api()
-  if (!a) return
+  if (!connection.version) return
   try {
-    const l = await a.list(sid.value, dir, { showIgnored: settings.value.showIgnored })
+    const l = await workspace.list(sid.value, dir, { showIgnored: settings.value.showIgnored })
     listings.value = { ...listings.value, [dir]: l.entries }
   } catch (e) {
     // Gone (deleted, or moved out of reach): fold it away.
@@ -128,8 +130,7 @@ async function loadDir(dir: string) {
 }
 
 async function loadStatus() {
-  const a = api()
-  if (!a) return
+  if (!connection.version) return
   // One call per repository: roots in the same repository share it.
   const seen = new Set<string>()
   const merged: Record<string, GitStatus> = {}
@@ -138,7 +139,7 @@ async function loadStatus() {
     if (!r.gitRoot || seen.has(key)) continue
     seen.add(key)
     try {
-      Object.assign(merged, (await a.gitStatus(sid.value, r.path)).files)
+      Object.assign(merged, (await workspace.gitStatus(sid.value, r.path)).files)
     } catch {
       // No status for this repository: the tree shows none.
     }
@@ -147,12 +148,11 @@ async function loadStatus() {
 }
 
 async function read(path: string, force = false) {
-  const a = api()
-  if (!a || !path) return
+  if (!connection.version || !path) return
   const known = contents.value[path]
   reading.value = { ...reading.value, [path]: true }
   try {
-    const c = await a.read(sid.value, path, { ifNoneMatch: force ? undefined : known?.etag })
+    const c = await workspace.read(sid.value, path, { ifNoneMatch: force ? undefined : known?.etag })
     if (!c.notModified) contents.value = { ...contents.value, [path]: c }
     const { [path]: _e, ...rest } = readErrors.value
     readErrors.value = rest
@@ -189,7 +189,7 @@ function reset() {
 
 onMounted(reset)
 watch(sid, reset)
-watch(() => store.transport, (t, old) => t && t !== old && reset())
+watch(() => connection.version, (t, old) => t && t !== old && reset())
 watch(() => settings.value.showIgnored, () => {
   listings.value = {}
   void Promise.all(vs.value.expanded.map(d => loadDir(d)))
@@ -349,17 +349,17 @@ let searchTimer: ReturnType<typeof setTimeout> | undefined
 let searchSeq = 0
 watch(query, (q) => {
   clearTimeout(searchTimer)
+  const seq = ++searchSeq
+  searching.value = false
   if (!q.trim()) {
     searchHits.value = []
     return
   }
   searchTimer = setTimeout(async () => {
-    const a = api()
-    if (!a || remote.value) return
-    const seq = ++searchSeq
+    if (!connection.version || remote.value) return
     searching.value = true
     try {
-      const paths = await a.search(sid.value, q.trim(), 100)
+      const paths = await workspace.search(sid.value, q.trim(), 100)
       if (seq === searchSeq) searchHits.value = paths.map(p => (p.endsWith('/') ? `${absolutePath(p, cwd())}/` : absolutePath(p, cwd())))
     } catch {
       if (seq === searchSeq) searchHits.value = []

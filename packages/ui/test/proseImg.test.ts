@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { createPinia } from 'pinia'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { computed, inject, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,17 +8,19 @@ import ProseImg from '~/components/prose/ProseImg.vue'
 let wrapper: VueWrapper | undefined
 let readSentFile: ReturnType<typeof vi.fn>
 
+vi.mock('~/stores/session.store', () => ({
+  useSessionStore: () => ({
+    transport: { readSentFile },
+    whenOpen: (_id: string, fn: () => unknown) => fn()
+  })
+}))
+
 beforeEach(() => {
   readSentFile = vi.fn(async () => ({ bytes: new Uint8Array([1, 2, 3]), mime: 'image/png', sha256: 'x' }))
   vi.stubGlobal('computed', computed)
   vi.stubGlobal('ref', ref)
   vi.stubGlobal('watch', watch)
   vi.stubGlobal('inject', inject)
-  vi.stubGlobal('useSessionStore', () => ({
-    transport: { readSentFile },
-    sessions: { 'sess-1': { meta: { id: 'sess-1', remote: false } } },
-    whenOpen: (_id: string, fn: () => unknown) => fn()
-  }))
   if (!URL.createObjectURL) URL.createObjectURL = () => 'blob:mock'
   vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock')
 })
@@ -33,6 +36,7 @@ function show(props: { src: string, alt?: string }, sessionId: string | null = '
   wrapper = mount(ProseImg, {
     props,
     global: {
+      plugins: [createPinia()],
       provide: { 'md-session-id': ref(sessionId) },
       stubs: { UiIcon: true }
     }

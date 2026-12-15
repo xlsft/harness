@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useFilesStore } from '~/stores/files.store'
+import { useConnectionStore } from '~/stores/connection.store'
 // Diff pane (header "Diff" button). Not drawn as its own artboard: built from Diff.dc.html —
 // the turn summary on top, then every changed file of the session as a unified / split diff, edge to edge.
 // The list is what the client measures on disk (GetSessionDiff), so shell commands' edits show; it refreshes on
@@ -16,6 +18,8 @@ import { SessionDiffLoader, type DiffBaseChoice, type DiffBases, type SessionDif
 const props = defineProps<{ session: SessionState }>()
 const { closePane } = usePanes()
 const store = useSessionStore()
+const workspace = useFilesStore()
+const connection = useConnectionStore()
 
 const relative = (path: string) => {
   const cwd = props.session.meta.cwd.replace(/\/+$/, '')
@@ -78,9 +82,7 @@ const loader = new SessionDiffLoader({
   // The client sets the pace; a hidden page does not ask.
   shouldPoll: () => document.visibilityState === 'visible',
   fetch: (ifNoneMatch, b) => {
-    const t = store.transport
-    if (!t) return Promise.reject(new Error('no transport'))
-    return store.whenOpen(sid.value, () => t.sessionDiff(sid.value, { ifNoneMatch, base: b }))
+    return workspace.diff(sid.value, ifNoneMatch, b)
   },
   onChange: (diff) => {
     measured.value = { ...measured.value, [sid.value]: diff }
@@ -102,7 +104,7 @@ function restart() {
 }
 onMounted(restart)
 watch(sid, restart)
-watch(() => store.transport, (t, old) => t && t !== old && restart())
+watch(() => connection.version, (t, old) => t && t !== old && restart())
 
 // Any tool may have changed files (Bash above all): once one finishes, refresh, debounced over a burst.
 const finishedTools = computed(() => props.session.items
@@ -132,9 +134,8 @@ const branchFilter = ref('')
 watch(baseMenu, async (on) => {
   baseSub.value = ''
   branchFilter.value = ''
-  if (!on || remote.value || !store.transport) return
-  const t = store.transport
-  bases.value = await store.whenOpen(sid.value, () => t.listDiffBases(sid.value)).catch(() => bases.value)
+  if (!on || remote.value || !connection.version) return
+  bases.value = await workspace.listBases(sid.value).catch(() => bases.value)
 })
 const branches = computed(() => {
   const q = branchFilter.value.trim().toLowerCase()
@@ -155,14 +156,13 @@ const loadedHunks = ref<Record<string, { version: string, hunks: PatchHunk[] }>>
 const hunksOf = (g: DiffGroup) => live.value?.large ? loadedHunks.value[g.path]?.hunks ?? [] : g.hunks
 const fetching = new Set<string>()
 watch(() => live.value?.large ? groups.value.filter(g => !isCollapsed(g.path) && !g.binary && !g.tooLarge).map(g => g.path) : [], async (open) => {
-  const t = store.transport
   const version = live.value?.version ?? ''
-  if (!t) return
+  if (!connection.version) return
   for (const path of open) {
     if (loadedHunks.value[path]?.version === version || fetching.has(path)) continue
     fetching.add(path)
     try {
-      const f = await t.sessionFileDiff(sid.value, path, base.value)
+      const f = await workspace.fileDiff(sid.value, path, base.value)
       loadedHunks.value = { ...loadedHunks.value, [path]: { version, hunks: f.hunks } }
     } catch {
       loadedHunks.value = { ...loadedHunks.value, [path]: { version, hunks: [] } }

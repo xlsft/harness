@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useFilesStore } from '~/stores/files.store'
+import { useConnectionStore } from '~/stores/connection.store'
 // Markdown images. Remote and data URLs render as they are. A local path (absolute, file:// or relative to the
 // session's directory) is read through the session's ReadSentFile — the webview cannot open files — and shown from a
 // blob URL; a failed read shows a compact chip instead of a broken frame. Sizes are capped by `md-body` (main.css).
@@ -8,7 +10,8 @@ const props = withDefaults(defineProps<{ src?: string, alt?: string }>(), { src:
 
 // Provided by Transcript; without it (artifact and file viewers) only remote images render.
 const sessionId = inject<Ref<string | null>>('md-session-id', ref(null))
-const store = useSessionStore()
+const files = useFilesStore()
+const connection = useConnectionStore()
 
 // 10 MB: larger files are for SendUserFile, not for the transcript.
 const MAX_BYTES = 10 << 20
@@ -34,16 +37,15 @@ async function load() {
   }
   shown.value = ''
   const id = sessionId.value
-  const t = store.transport
-  if (!id || !t) {
+  if (!id || !connection.version) {
     failed.value = true
     return
   }
-  const key = `${id}\n${path.value}`
+  const key = `${connection.version}:${id}\n${path.value}`
   try {
     let entry = cache.get(key)
     if (!entry) {
-      entry = store.whenOpen(id, () => t.readSentFile(id, path.value)).then((r) => {
+      entry = files.readSentFile(id, path.value).then((r) => {
         if (r.bytes.length > MAX_BYTES) throw new Error(`${path.value} is larger than ${MAX_BYTES >> 20} MB`)
         return URL.createObjectURL(new Blob([r.bytes], { type: r.mime || 'image/png' }))
       })
@@ -61,7 +63,7 @@ async function load() {
     if (my === token) failed.value = true
   }
 }
-watch([path, remote, sessionId], load, { immediate: true })
+watch([path, remote, sessionId, () => connection.version], load, { immediate: true })
 </script>
 
 <template>
