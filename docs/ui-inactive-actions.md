@@ -27,3 +27,5 @@ Open a transcript with an [error-level notice](../packages/ui/app/lib/session/re
 ## Misleading success
 
 - [ ] **Copy on an attachment-only user message** — Use a disposable clipboard value for this check. Send a PDF or image without typed text, hover over the user message and click **Copy**. With clipboard writes allowed, the [message action](../packages/ui/app/components/transcript/Frame.vue#L246) passes the empty text to the [copy handler](../packages/ui/app/components/transcript/Frame.vue#L54). It writes an empty string over the clipboard and reports **Message copied**. No attachment is copied.
+
+- [ ] **Unconfirmed diff comment or reply** — In a test session, interrupt the connection immediately after submitting a diff comment or reply. The [review model](../packages/ui/app/composables/useDiffReview.ts) marks comments as sent and appends replies before the send completes. If the request rejects, the local thread can appear sent without a matching message in the transcript. Check the transcript again after reconnecting. A failed request can still have reached the server, so resending may duplicate the message. Recovery behavior is pending product review.
