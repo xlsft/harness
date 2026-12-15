@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCopyText } from '~/composables/useCopyText'
 // Settings > About: the wordmark, the slogan, versions of this app, the client and the server it is
 // signed in to, whether newer ones exist, links, author and license.
 import { isDesktop, openExternal, openWithDefaultApp } from '~~/modules/platform/desktop'
@@ -10,11 +11,22 @@ const store = useSessionStore()
 const desktop = isDesktop()
 const update = useAppUpdate()
 const config = useRuntimeConfig()
+const copyText = useCopyText()
 
 // Looked up when this page opens: the server's version compared with the newest release. The server has no part in it.
 const latestTag = ref('')
 const isAdmin = ref(store.account.role === 'admin')
+const COPY_FEEDBACK_MS = 1500
 const copied = ref(false)
+const diagCopied = ref(false)
+for (const feedback of [copied, diagCopied]) {
+  watch(feedback, (shown, _, onCleanup) => {
+    if (!shown) return
+    const timer = setTimeout(() => (feedback.value = false), COPY_FEEDBACK_MS)
+    onCleanup(() => clearTimeout(timer))
+  })
+}
+
 onMounted(async () => {
   void update.check()
   try {
@@ -34,9 +46,8 @@ const serverBehind = computed(() => {
 })
 const upgradeCommands = computed(() => serverUpgradeCommands(latestTag.value))
 async function copyCommands() {
-  await navigator.clipboard.writeText(upgradeCommands.value)
-  copied.value = true
-  setTimeout(() => (copied.value = false), 1500)
+  copied.value = false
+  copied.value = await copyText(upgradeCommands.value)
 }
 
 const host = computed(() => {
@@ -63,15 +74,13 @@ const LINKS = [
 
 // Troubleshooting: the client writes the report (versions, sync, what each open session's model lacks, the end of its
 // log, nothing secret); this page only copies it or opens the folder it names.
-const diagCopied = ref(false)
 const diagError = ref('')
 async function copyDiagnostics() {
+  diagCopied.value = false
   diagError.value = ''
   try {
     const d = await deviceStore.getDiagnostics()
-    await navigator.clipboard.writeText(d.text)
-    diagCopied.value = true
-    setTimeout(() => (diagCopied.value = false), 1500)
+    diagCopied.value = await copyText(d.text)
   } catch (e) {
     diagError.value = e instanceof Error ? e.message : String(e)
   }

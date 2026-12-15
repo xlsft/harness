@@ -1,0 +1,65 @@
+// @vitest-environment happy-dom
+import { flushPromises, mount } from '@vue/test-utils'
+import { computed, onMounted, ref, watch } from 'vue'
+import { afterEach, expect, it, vi } from 'vitest'
+import About from '~/components/settings/about/Frame.vue'
+import { serverUpgradeCommands } from '~/lib/releases'
+import { tt } from '~~/modules/locales/runtime'
+import UiButton from '~~/modules/ui/components/element/button/Button.vue'
+
+vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: () => false }))
+vi.mock('~/lib/releases', async importOriginal => ({
+  ...await importOriginal<typeof import('~/lib/releases')>(),
+  latestReleaseTag: async () => 'v2.0.0'
+}))
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+it('only confirms successful copies and keeps clipboard errors out of diagnostics', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const add = vi.fn()
+  const writeText = vi.fn()
+  const dependencies = {
+    computed, onMounted, ref, watch, tt,
+    navigator: { clipboard: { writeText } },
+    useToast: () => ({ add }),
+    useUsersStore: () => ({ connected: true, isAdmin: async () => true }),
+    useSessionStore: () => ({ models: [], serverVersion: '1.0.0', account: { role: 'admin' } }),
+    useDeviceStore: () => ({ getDiagnostics: async () => ({ text: 'local report' }) }),
+    useRuntimeConfig: () => ({ public: { version: '1.0.0' } }),
+    useAppUpdate: () => ({ check: vi.fn(), current: ref('1.0.0') })
+  }
+  for (const [name, value] of Object.entries(dependencies)) vi.stubGlobal(name, value)
+  const wrapper = mount(About, {
+    global: {
+      mocks: { tt },
+      components: { UiButton },
+      stubs: { AppMascot: true, UiWordmark: true, AppBuild: true, TranscriptMarkdownBlock: true, SettingsAboutDoctor: true, UiIcon: true }
+    }
+  })
+  await flushPromises()
+  const commands = wrapper.findAll('button').find(button => button.text() === 'Copy commands')!
+  const report = wrapper.findAll('button').find(button => button.text() === 'Copy diagnostics')!
+  await commands.trigger('click')
+  await flushPromises()
+  expect(writeText).toHaveBeenCalledWith(serverUpgradeCommands('v2.0.0'))
+  expect(commands.text()).toBe('Copied')
+  await report.trigger('click')
+  await flushPromises()
+  expect(writeText).toHaveBeenLastCalledWith('local report')
+  expect(report.text()).toBe('Copied')
+
+  writeText.mockRejectedValueOnce(new Error('local report'))
+  await report.trigger('click')
+  await flushPromises()
+  expect(report.text()).toBe('Copy diagnostics')
+  expect(add).toHaveBeenCalledWith(expect.objectContaining({ color: 'error' }))
+  expect(wrapper.text()).not.toContain('local report')
+  expect(commands.text()).toBe('Copied')
+  await vi.advanceTimersByTimeAsync(1500)
+  expect(commands.text()).toBe('Copy commands')
+  wrapper.unmount()
+})
