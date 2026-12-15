@@ -13,7 +13,9 @@ interface PaneDefinition {
   title: () => string
   width: number
   minWidth?: number
-  header?: Shortcut
+  controls?: false
+  settingsMenu?: boolean
+  header?: Shortcut & { compact?: boolean }
   tool?: Shortcut & { feature?: string, localOnly?: boolean }
 }
 
@@ -23,19 +25,22 @@ const definitions = {
     title: () => tt('Overview'),
     width: 264,
     minWidth: 240,
-    header: { icon: 'tasks', label: () => tt('Tasks') }
+    controls: false,
+    header: { compact: true, icon: 'tasks', label: () => tt('Tasks') }
   },
   terminal: {
     component: defineAsyncComponent<Component>(() => import('~/components/terminal/Pane.vue')),
     title: () => tt('Terminal'),
     width: 600,
-    header: { icon: 'terminal', kbd: 'meta+j' },
+    settingsMenu: true,
+    header: { compact: true, icon: 'terminal', kbd: 'meta+j' },
     tool: { icon: 'term', kbd: 'meta+j' }
   },
   browser: {
     component: defineAsyncComponent<Component>(() => import('~/components/browser/Pane.vue')),
     title: () => tt('Browser'),
     width: 600,
+    settingsMenu: true,
     header: { icon: 'globe' },
     tool: { icon: 'globe-stand', kbd: 'meta+shift+b' }
   },
@@ -120,6 +125,6 @@ export function paneActions(surface: 'header' | 'tool', local = false, unsupport
       if (entry.tool?.localOnly && !local) return []
       if (entry.tool?.feature && unsupported.includes(entry.tool.feature)) return []
     }
-    return [{ pane, icon: action.icon, kbd: action.kbd, label: (action.label ?? entry.title)() }]
+    return [{ pane, compact: entry.header?.compact, icon: action.icon, kbd: action.kbd, label: (action.label ?? entry.title)() }]
   })
 }

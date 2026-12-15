@@ -11,11 +11,14 @@ const { drag, startDrag } = usePaneLayout()
 const definition = computed(() => PANE_REGISTRY[props.pane])
 
 const { isFull, enter, leave } = usePaneFullscreen()
-const full = computed(() => props.pane !== 'details' && isFull(props.session.meta.id, props.pane))
-const controls = computed<PanelControls>(() => ({
-  close: () => closePane(props.pane),
-  expand: full.value ? undefined : () => enter(props.session.meta.id, props.pane)
-}))
+const full = computed(() => definition.value.controls !== false && isFull(props.session.meta.id, props.pane))
+const controls = computed<PanelControls | undefined>(() => {
+  if (definition.value.controls === false) return
+  return {
+    close: () => closePane(props.pane),
+    expand: full.value ? undefined : () => enter(props.session.meta.id, props.pane)
+  }
+})
 const desktop = isDesktop()
 // A plugin pane is titled by what it shows.
 const { open: pluginOpen } = usePluginPane()
@@ -81,9 +84,9 @@ const highlight = computed(() => ({
     <component
       :is="definition.component"
       :class="full && 'min-h-0 flex-1'"
-      :controls="pane === 'details' ? undefined : controls"
+      :controls="controls"
       :session="session"
-      :menu="pane === 'browser' || pane === 'terminal' ? menu : undefined"
+      v-bind="definition.settingsMenu ? { menu } : {}"
     />
     <div
       v-if="region"

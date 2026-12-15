@@ -60,7 +60,7 @@ const buttons = computed(() => paneActions('header'))
       :label="b.label"
       :kbd="b.kbd"
       :active="isOpen(b.pane)"
-      :class="b.pane !== 'details' && b.pane !== 'terminal' ? 'max-sm:hidden @max-[640px]:hidden' : ''"
+      :class="!b.compact ? 'max-sm:hidden @max-[640px]:hidden' : ''"
       @click="togglePane(b.pane)"
     />
     <UiMenu

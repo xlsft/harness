@@ -17,3 +17,10 @@ it('filters device and engine tools without hiding the main header', () => {
     .toEqual(['terminal', 'browser', 'files', 'diff'])
   expect(paneActions('header').map(action => action.pane)).toContain('details')
 })
+
+it('keeps compact actions and settings links with their pane definitions', () => {
+  expect(paneActions('header').filter(item => item.compact).map(item => item.pane)).toEqual(['details', 'terminal'])
+  const menus = Object.entries(PANE_REGISTRY).filter(([, pane]) => pane.settingsMenu)
+  expect(menus.map(([name]) => name)).toEqual(['terminal', 'browser'])
+  expect(PANE_REGISTRY.details.controls).toBe(false)
+})
