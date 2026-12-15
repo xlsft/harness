@@ -17,7 +17,8 @@ const providers = ref<SsoProviderView[]>([])
 const settings = ref<SsoSettings>({ requireSso: false, breakGlassLogins: [] })
 const breakGlass = ref('')
 const mfaPolicy = ref<MfaPolicy>({ required: false, roles: [], exemptSso: false })
-const form = ref<SsoProviderView | null>(null)
+const form = ref<SsoProviderView>(emptySsoProvider())
+const editing = ref<boolean>(false)
 const scopes = ref('')
 const domains = ref('')
 const allowedGroups = ref('')
@@ -52,6 +53,7 @@ async function load() {
 onMounted(load)
 
 function edit(p: SsoProviderView) {
+  editing.value = true
   form.value = { ...p, clientSecret: '', clearClientSecret: false, roleMappings: [...p.roleMappings] }
   scopes.value = p.scopes.join(' ')
   domains.value = p.allowedDomains.join('\n')
@@ -59,12 +61,17 @@ function edit(p: SsoProviderView) {
   result.value = null
 }
 
+function closeEditor() {
+  editing.value = false
+  form.value = emptySsoProvider()
+}
+
 function add(protocol: SsoProtocol) {
   edit(emptySsoProvider(protocol))
 }
 
 function current(): SsoProviderView {
-  const f = form.value!
+  const f = form.value
   return { ...f, scopes: scopes.value.split(/\s+/).filter(Boolean), allowedDomains: lines(domains.value), allowedGroups: lines(allowedGroups.value) }
 }
 
@@ -95,7 +102,7 @@ async function remove(p: SsoProviderView) {
   }
   confirming.value = ''
   if (await run(() => enterpriseStore.deleteSso(p.id))) {
-    form.value = null
+    closeEditor()
     await load()
   }
 }
@@ -130,7 +137,6 @@ async function copy(text: string) {
   }
 }
 
-const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent disabled:opacity-60'
 const area = 'min-h-[64px] w-full resize-y border border-accented bg-default px-2 py-1.5 font-mono text-[12px] text-strong outline-none focus:border-accent disabled:opacity-60'
 const label = 'flex flex-col gap-1 text-[11.5px] text-muted'
 const roles = useRoles()
@@ -179,7 +185,7 @@ onMounted(() => roles.load())
         </button>
       </div>
       <div
-        v-if="writable && !form"
+        v-if="writable && !editing"
         class="mb-4 flex gap-2"
       >
         <UiButton
@@ -203,20 +209,21 @@ onMounted(() => roles.load())
       </div>
 
       <form
-        v-if="form"
+        v-if="editing"
         class="mb-4 flex flex-col gap-3 border border-default p-3"
         :aria-label="`${form.protocol.toUpperCase()} provider`"
         @submit.prevent="save"
       >
         <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
           <label :class="label">{{ tt('Name on the sign-in button') }}
-            <input
+            <UiInput
               v-model="form.name"
               required
               :disabled="!writable"
               :placeholder="tt('Corp SSO')"
-              :class="input"
-            >
+              size="regular"
+              class="w-full bg-default"
+            />
           </label>
           <label class="flex items-center gap-2 self-end text-[12px] text-toned">
             <UiToggle
@@ -229,43 +236,47 @@ onMounted(() => roles.load())
 
         <template v-if="form.protocol === 'oidc'">
           <label :class="label">{{ tt('Issuer URL') }}
-            <input
+            <UiInput
               v-model="form.issuer"
               :disabled="!writable"
               placeholder="https://idp.example.com/realms/corp"
               spellcheck="false"
-              :class="input"
-            >
+              size="regular"
+              class="w-full bg-default"
+            />
           </label>
           <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
             <label :class="label">{{ tt('Client ID') }}
-              <input
+              <UiInput
                 v-model="form.clientId"
                 :disabled="!writable"
                 spellcheck="false"
                 autocomplete="off"
-                :class="input"
-              >
+                size="regular"
+                class="w-full bg-default"
+              />
             </label>
             <label :class="label">{{ tt('Client secret{0}', [form.clientSecretSet ? ' (set; empty keeps it)' : '']) }}
-              <input
+              <UiInput
                 v-model="form.clientSecret"
                 type="password"
                 :disabled="!writable"
                 autocomplete="new-password"
                 :placeholder="form.clientSecretSet ? '••••••••' : tt('Empty for a public client')"
-                :class="input"
-              >
+                size="regular"
+                class="w-full bg-default"
+              />
             </label>
           </div>
           <label :class="label">{{ tt('Extra scopes, besides openid, email and profile') }}
-            <input
+            <UiInput
               v-model="scopes"
               :disabled="!writable"
               placeholder="groups"
               spellcheck="false"
-              :class="input"
-            >
+              size="regular"
+              class="w-full bg-default"
+            />
           </label>
           <div
             v-if="form.redirectUri"
@@ -284,22 +295,24 @@ onMounted(() => roles.load())
 
         <template v-else>
           <label :class="label">{{ tt('Identity provider\'s sign-in URL') }}
-            <input
+            <UiInput
               v-model="form.idpSsoUrl"
               :disabled="!writable"
               placeholder="https://idp.example.com/sso/saml"
               spellcheck="false"
-              :class="input"
-            >
+              size="regular"
+              class="w-full bg-default"
+            />
           </label>
           <label :class="label">{{ tt('Identity provider\'s entity ID') }}
-            <input
+            <UiInput
               v-model="form.idpEntityId"
               :disabled="!writable"
               placeholder="https://idp.example.com/entity"
               spellcheck="false"
-              :class="input"
-            >
+              size="regular"
+              class="w-full bg-default"
+            />
           </label>
           <label :class="label">{{ tt('Identity provider\'s signing certificate (PEM)') }}
             <textarea
@@ -339,40 +352,44 @@ onMounted(() => roles.load())
           <div class="mt-3 flex flex-col gap-3">
             <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
               <label :class="label">{{ tt('Email attribute') }}
-                <input
+                <UiInput
                   v-model="form.emailAttribute"
                   :disabled="!writable"
                   placeholder="email"
                   spellcheck="false"
-                  :class="input"
-                >
+                  size="regular"
+                  class="w-full bg-default"
+                />
               </label>
               <label :class="label">{{ tt('Name attribute') }}
-                <input
+                <UiInput
                   v-model="form.nameAttribute"
                   :disabled="!writable"
                   :placeholder="form.protocol === 'oidc' ? 'name' : 'displayName'"
                   spellcheck="false"
-                  :class="input"
-                >
+                  size="regular"
+                  class="w-full bg-default"
+                />
               </label>
               <label :class="label">{{ tt('Username attribute') }}
-                <input
+                <UiInput
                   v-model="form.usernameAttribute"
                   :disabled="!writable"
                   :placeholder="form.protocol === 'oidc' ? 'preferred_username' : 'username'"
                   spellcheck="false"
-                  :class="input"
-                >
+                  size="regular"
+                  class="w-full bg-default"
+                />
               </label>
               <label :class="label">{{ tt('Groups attribute') }}
-                <input
+                <UiInput
                   v-model="form.groupsAttribute"
                   :disabled="!writable"
                   placeholder="groups"
                   spellcheck="false"
-                  :class="input"
-                >
+                  size="regular"
+                  class="w-full bg-default"
+                />
               </label>
             </div>
             <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
@@ -451,7 +468,7 @@ onMounted(() => roles.load())
             size="md"
             variant="ghost"
             tone="muted"
-            @click="form = null"
+            @click="closeEditor"
           >
             {{ tt('Close') }}
           </UiButton>
