@@ -24,7 +24,7 @@ Run `pnpm exec vitest run test/account.session.test.ts test/account.recent.test.
 
 ## Usage breakdowns
 
-[Usage](../../../../../packages/ui/app/components/settings/account/Usage.vue) owns the report, scope and chart palette. Its model and user breakdowns share [UsageTable](../../../../../packages/ui/app/components/settings/account/UsageTable.vue). Each instance receives one nonempty collection. Model rows look up their chart colour and show pricing hints. User rows add last activity and emit the selected user ID back to the report. The table never fetches a report or resolves export permissions.
+[Usage](../../../../../packages/ui/app/components/settings/account/Usage.vue) renders the filter controls and owns the chart palette. Its model and user breakdowns share [UsageTable](../../../../../packages/ui/app/components/settings/account/UsageTable.vue). Each instance receives one nonempty collection. Model rows look up their chart colour and show pricing hints. User rows add last activity and emit the selected user ID back to the report. The table never fetches a report or resolves export permissions.
 
 The chart and both tables use [shared formatters](../../../../../packages/ui/app/lib/usage/format.ts). A plus sign means part of the total has no price. An unpriced model shows tokens only. Run `pnpm exec vitest run test/settings/usageTable.test.ts test/usage.test.ts`.
 
@@ -51,3 +51,5 @@ Avatar replacement and removal share a submission lock. [Profile](../../../../..
 Password and MFA use independent instances of useFormSubmission. MFA serializes enrollment and code operations through the status refresh. A rejected code stays editable. Once accepted, the code form closes and issued recovery codes stay visible even if reading the new status fails.
 
 [Account timestamps](../../../../../packages/ui/app/lib/account/time.ts) use the browser locale in Profile and en-US in directory rows. Profiles show “just now” under 90 seconds and a date after 30 days. Usage keeps rounded elapsed units. Directory accounts and devices use compact ages. [Time tests](../../../../../packages/ui/test/account.time.test.ts) cover the boundaries.
+
+[useUsageReport](../../../../../packages/ui/app/composables/settings/useUsageReport.ts) owns scope, range, CSV export and the report snapshot. A single watcher waits for permissions and reads the latest filters. The administrator picker and the 90-day report share an outstanding directory read. A narrower selection can replace the report without dropping the picker directory.

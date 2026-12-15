@@ -6,15 +6,18 @@ import Usage from '~/components/settings/account/Usage.vue'
 import { MockUsageApi } from '~/lib/usage/mock'
 import { tt } from '~~/modules/locales/runtime'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
 
-async function setup(getMyUsage: () => Promise<unknown>, getUsage?: () => Promise<unknown>) {
+async function setup(getMyUsage: () => Promise<unknown>, getUsage?: () => Promise<unknown>, load = async () => {}) {
   const globals = {
     tt, ref, watch, computed, onMounted,
     useAccountStore: () => ({}),
     useEnterpriseStore: () => ({ connected: true }),
     useUsageStore: () => ({ getMyUsage, getUsage }),
-    useAccess: () => ({ load: async () => {}, can: () => !!getUsage })
+    useAccess: () => ({ load, can: () => !!getUsage })
   }
   for (const [name, value] of Object.entries(globals)) vi.stubGlobal(name, value)
   const wrapper = mount(Usage, {
@@ -91,4 +94,19 @@ it('does not start a picker read after leaving the report', async () => {
   report.resolve(await api.getMyUsage())
   await flushPromises()
   expect(getUsage).not.toHaveBeenCalled()
+})
+
+it('reads only the latest filters once when permissions arrive after range changes', async () => {
+  const access = Promise.withResolvers<undefined>()
+  const now = Date.now()
+  vi.spyOn(Date, 'now').mockReturnValue(now)
+  const api = new MockUsageApi(true)
+  const getMyUsage = vi.fn(() => api.getMyUsage())
+  const wrapper = await setup(getMyUsage, undefined, () => access.promise)
+  wrapper.getComponent('ui-select-stub').vm.$emit('update:modelValue', '7')
+  await flushPromises()
+  access.resolve(undefined)
+  await flushPromises()
+  expect(getMyUsage).toHaveBeenCalledExactlyOnceWith({ from: new Date(now - 7 * 86_400_000).toISOString() })
+  wrapper.unmount()
 })

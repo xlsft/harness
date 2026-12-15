@@ -1,125 +1,16 @@
 <script setup lang="ts">
-import { onScopeDispose } from 'vue'
-import { createSharedRead } from '~/lib/sharedRead'
+import { useUsageReport } from '~/composables/settings/useUsageReport'
 import { tokens, money, cost } from '~/lib/usage/format'
-import { errorText } from '~/lib/error'
+import type { UsageBucketPoint, UsageReport, UsageTotals } from '~/lib/usage/types'
 
-// Settings > Usage: your tokens, requests and spend over a range, as tiles, stacked bars by model, and tables by
-// model and request kind. Admins can switch to everyone (with a per-user table) or one user. Money only counts
-// for pay-as-you-go providers' priced models; the rest shows tokens only (lib/usage/types.ts).
-import type { AdminUsageReport, UsageBucketPoint, UsageReport, UsageTotals } from '~/lib/usage/types'
-import { downloadCsv } from '~~/modules/platform/download'
-
-const enterpriseStore = useEnterpriseStore()
-const accountStore = useAccountStore()
-const usageStore = useUsageStore()
-const access = useAccess()
-
-const USER_DIRECTORY_DAYS = '90'
-const DAY_MS = 86_400_000
+const { range, scope, directoryDays, isAdmin, snapshot, knownUsers, loading, error, exporting, exportCsv } = useUsageReport()
+const report = computed<UsageReport | undefined>(() => snapshot.value?.report)
 const RANGES = [
   { value: '1', label: tt('Last 24 hours') },
   { value: '7', label: tt('Last 7 days') },
   { value: '30', label: tt('Last 30 days') },
-  { value: USER_DIRECTORY_DAYS, label: tt('Last 90 days') }
+  { value: directoryDays, label: tt('Last 90 days') }
 ]
-const range = ref('30')
-
-// Admins: 'me', 'all' or a user id.
-const isAdmin = ref(false)
-const scope = ref('me')
-const report = ref<UsageReport | null>(null)
-const users = ref<AdminUsageReport['users']>([])
-const knownUsers = ref<AdminUsageReport['users']>()
-const loading = ref(false)
-const error = ref('')
-
-const exporting = ref(false)
-
-function resolveStart(days: string) {
-  return new Date(Date.now() - Number(days) * DAY_MS).toISOString()
-}
-
-const directory = createSharedRead(() => usageStore.getUsage({ from: resolveStart(USER_DIRECTORY_DAYS) }))
-
-async function readReport(selected: string, days: string): Promise<AdminUsageReport> {
-  if (selected === 'all' && days === USER_DIRECTORY_DAYS) return directory.read()
-  const input = { from: resolveStart(days) }
-  if (selected === 'me') return { report: await usageStore.getMyUsage(input), users: [] }
-  return usageStore.getUsage(input, selected === 'all' ? undefined : selected)
-}
-
-/** The records behind this view. Someone else's records on their personal providers come without model or cost. */
-async function exportCsv() {
-  if (!enterpriseStore.connected) return
-  exporting.value = true
-  try {
-    const from = resolveStart(range.value)
-    const userId = scope.value === 'all' ? undefined : scope.value === 'me' ? await myId() : scope.value
-    const r = await enterpriseStore.exportUsage({ from, userId })
-    downloadCsv('harness-usage.csv', r.csv)
-    error.value = r.truncated ? `Exported the newest ${r.rows} records: the export is limited. Pick a shorter range for the rest.` : ''
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    exporting.value = false
-  }
-}
-
-async function myId() {
-  try {
-    return (await accountStore.me()).id
-  } catch {
-    // The server narrows it to the caller for anyone who may not see more.
-    return undefined
-  }
-}
-
-let revision = 0
-let disposed = false
-onScopeDispose(() => {
-  disposed = true
-  revision++
-})
-
-async function load() {
-  const current = ++revision
-  if (!enterpriseStore.connected) return
-  loading.value = true
-  const selected = scope.value
-  try {
-    const result = await readReport(selected, range.value)
-    if (current !== revision) return
-    report.value = result.report
-    users.value = result.users
-    if (selected === 'all') knownUsers.value = result.users
-    error.value = ''
-  } catch (cause) {
-    if (current === revision) error.value = errorText(cause)
-  } finally {
-    if (current === revision) loading.value = false
-  }
-}
-
-onMounted(async () => {
-  try {
-    await access.load()
-    isAdmin.value = access.can('usage.read')
-  } catch {
-    isAdmin.value = false
-  }
-  if (disposed) return
-  await load()
-  // Users to pick from: everyone with usage in the last 90 days.
-  if (!disposed && isAdmin.value && enterpriseStore.connected && !knownUsers.value) {
-    try {
-      const result = await directory.read()
-      if (!disposed) knownUsers.value ??= result.users
-    } catch { /* the picker keeps Me / Everyone */ }
-  }
-})
-watch([range, scope], load)
-
 const scopes = computed(() => [
   { value: 'me', label: tt('Only me') },
   { value: 'all', label: tt('Everyone') },
@@ -406,8 +297,8 @@ function resolveColour(key: string) {
     </template>
 
     <SettingsAccountUsageTable
-      v-if="users.length"
-      :rows="users"
+      v-if="snapshot?.users.length"
+      :rows="snapshot.users"
       @select="scope = $event"
     />
   </template>
