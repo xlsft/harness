@@ -20,5 +20,6 @@ Read the nearest package instructions too. These rules govern new and migrated c
 ## Delivery
 
 - Work on a topic branch. Keep changes atomic and independently reviewable. Separate behavior fixes from structural changes. Use Conventional Commits and follow the repository's contribution and release process.
+- Push each commit to the PR branch immediately. Confirm the push succeeded before creating another commit. If it fails, resolve the failure and push the same commit before proceeding.
 - Run the affected package's available lint, typecheck, tests and build checks. Add regression tests for fixes. Check consumers and integration targets when changing shared code. Never hide a failing check by weakening it.
 - Preserve public APIs and user-visible behavior during restructuring. Raise ambiguous changes to product behavior with the owner.
