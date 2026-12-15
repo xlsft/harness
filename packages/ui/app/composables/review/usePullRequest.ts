@@ -18,43 +18,52 @@ export function usePullRequest(sessionId: () => string, open: Ref<boolean>) {
   })
   const state = ref<{ loading?: boolean, creating?: boolean, error?: string }>({})
 
-  async function load() {
+  let revision = 0
+
+  async function load(request: number) {
     state.value = { loading: true, creating: state.value.creating }
     draft.value = undefined
     try {
       const branch = await store.draftPullRequest(sessionId())
+      if (request !== revision) return
       draft.value = branch
       const { title, body, baseBranch } = branch
       form.value = { ...form.value, title, body, baseBranch }
     } catch (cause) {
-      state.value.error = errorText(cause)
+      if (request === revision) state.value.error = errorText(cause)
     } finally {
-      state.value.loading = false
+      if (request === revision) state.value.loading = false
     }
   }
 
   async function create() {
     if (!canCreate.value) return
+    const request = revision
     state.value.creating = true
     state.value.error = undefined
     try {
       const pr = await store.createPullRequest(sessionId(), { ...form.value })
-      open.value = false
+      if (request === revision) open.value = false
       toast.add({
         title: pr.existed ? tt('PR {0} was already open', [pr.number]) : tt('Opened PR {0}', [pr.number]),
         description: pr.title,
         actions: [{ label: tt('Open'), onClick: () => void openExternal(pr.url) }]
       })
     } catch (cause) {
-      state.value.error = errorText(cause)
+      if (request === revision) state.value.error = errorText(cause)
     } finally {
+      // Keep a single submission lock across reopenings until the original request settles.
       state.value.creating = false
     }
   }
 
-  const canCreate = computed<boolean>(() => !!draft.value?.provider && !!form.value.title.trim() && !state.value.creating)
-  watch(open, (visible) => {
-    if (visible) void load()
-  })
+  const canCreate = computed<boolean>(() => open.value && !!draft.value?.provider && !!form.value.title.trim() && !state.value.creating)
+  watch(open, (visible, _, cleanup) => {
+    if (!visible) return
+    cleanup(() => {
+      revision++
+    })
+    void load(revision)
+  }, { flush: 'sync' })
   return { draft, form, state, canCreate, create }
 }

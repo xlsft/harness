@@ -79,3 +79,36 @@ it('keeps the draft read-only for submission without a provider', async () => {
   await create()
   expect(store.createPullRequest).not.toHaveBeenCalled()
 })
+
+it('does not replace an edited title with a slow draft from an earlier opening', async () => {
+  const old = Promise.withResolvers<PullRequestDraft>()
+  store.draftPullRequest.mockReturnValueOnce(old.promise)
+  const { open, form } = setup()
+  await flushPromises()
+  open.value = false
+  await flushPromises()
+  open.value = true
+  await flushPromises()
+  form.value.title = 'Keep me'
+  old.resolve({ ...branch, title: 'Too late' })
+  await flushPromises()
+  expect(form.value.title).toBe('Keep me')
+})
+
+it('cannot close a reopened dialog when an earlier creation succeeds', async () => {
+  const { create, open } = setup()
+  await flushPromises()
+  const pending = Promise.withResolvers<{ number: number, title: string, url: string }>()
+  store.createPullRequest.mockReturnValueOnce(pending.promise)
+  const first = create()
+  open.value = false
+  await flushPromises()
+  open.value = true
+  await flushPromises()
+  await create()
+  expect(store.createPullRequest).toHaveBeenCalledTimes(1)
+  pending.resolve({ number: 7, title: 'Previous creation', url: 'https://example.test/7' })
+  await first
+  expect(open.value).toBe(true)
+  expect(notify).toHaveBeenCalledTimes(1)
+})
