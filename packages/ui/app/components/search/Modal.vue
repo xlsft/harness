@@ -280,107 +280,96 @@ defineShortcuts({ meta_k: () => (open.value = !open.value) })
 </script>
 
 <template>
-  <Teleport to="body">
-    <Transition
-      name="h-modal"
-    >
-      <div
-        v-if="open"
-        class="fixed inset-0 z-40 flex items-start justify-center bg-ground/60 px-6 pt-[12vh]"
-        @pointerdown.self="close"
+  <UiModal
+    :open="open"
+    :label="tt('Search')"
+    placement="top"
+    class="max-h-[70vh] w-[min(640px,100%)] overflow-hidden bg-default"
+    @dismiss="close"
+  >
+    <div class="flex items-center gap-2 px-5 pt-4">
+      <UiInput
+        ref="field"
+        v-model="query"
+        type="search"
+        icon="search"
+        variant="plain"
+        size="md"
+        :placeholder="tt('Search')"
+        :aria-label="tt('Search')"
+        autocapitalize="off"
+        autocorrect="off"
+        spellcheck="false"
+        class="min-w-0 flex-1"
+      />
+      <UiIconButton
+        icon="close"
+        :label="tt('Close')"
+        kbd="esc"
+        @click="close"
+      />
+    </div>
+    <UiTabs
+      :model-value="effectiveKind"
+      :tabs="KINDS"
+      :label="tt('Type')"
+      class="border-b border-line px-4 py-3"
+      @update:model-value="chooseKind"
+    />
+    <div class="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+      <template
+        v-for="g in groups"
+        :key="g.title"
       >
-        <div
-          role="dialog"
-          aria-modal="true"
-          :aria-label="tt('Search')"
-          class="flex max-h-[70vh] w-[min(640px,100%)] flex-col overflow-hidden rounded-panel border border-line-strong bg-default"
-        >
-          <div class="flex items-center gap-2 px-5 pt-4">
-            <UiInput
-              ref="field"
-              v-model="query"
-              type="search"
-              icon="search"
-              variant="plain"
-              size="md"
-              :placeholder="tt('Search')"
-              :aria-label="tt('Search')"
-              autocapitalize="off"
-              autocorrect="off"
-              spellcheck="false"
-              class="min-w-0 flex-1"
-            />
-            <UiIconButton
-              icon="close"
-              :label="tt('Close')"
-              kbd="esc"
-              @click="close"
-            />
-          </div>
-          <UiTabs
-            :model-value="effectiveKind"
-            :tabs="KINDS"
-            :label="tt('Type')"
-            class="border-b border-line px-4 py-3"
-            @update:model-value="chooseKind"
-          />
-          <div class="min-h-0 flex-1 overflow-y-auto px-2 py-2">
-            <template
-              v-for="g in groups"
-              :key="g.title"
-            >
-              <div class="px-3 pt-2 pb-1 text-[11.5px] text-muted">
-                {{ g.title }}
-              </div>
-              <UiEmpty
-                v-if="!g.items.length"
-                class="px-3 py-2"
-                :title="g.empty ?? tt('Nothing matches.')"
-              />
-              <button
-                v-for="it in g.items"
-                :key="it.key"
-                type="button"
-                :data-search-active="flat[active]?.key === it.key"
-                class="flex h-9 w-full items-center gap-3 px-3 text-left text-[13px]"
-                :class="flat[active]?.key === it.key ? 'bg-raised text-strong' : 'text-toned hover:bg-hover'"
-                @mousemove="active = flat.indexOf(it)"
-                @click="it.run()"
-              >
-                <UiIcon
-                  :name="it.icon"
-                  class="shrink-0 text-muted"
-                />
-                <span class="min-w-0 truncate">{{ it.label }}</span>
-                <span
-                  v-if="it.hint"
-                  class="min-w-0 flex-1 truncate text-[11.5px] text-dimmed"
-                >{{ it.hint }}</span>
-                <span
-                  v-else
-                  class="flex-1"
-                />
-                <UiIcon
-                  v-if="flat[active]?.key === it.key"
-                  name="enter"
-                  :size="13"
-                  class="shrink-0 text-muted"
-                />
-              </button>
-            </template>
-            <UiEmpty
-              v-if="!groups.length"
-              class="px-3 py-6 text-center"
-              :title="tt('Nothing matches.')"
-            />
-          </div>
-          <div class="flex items-center gap-4 border-t border-line px-5 py-2.5 text-[11.5px] text-muted">
-            <span class="flex items-center gap-1.5">{{ tt('Close') }} <UiKeys keys="escape" /></span>
-            <span class="flex items-center gap-1.5">{{ tt('Change type') }} <UiKeys keys="arrowleft" /><UiKeys keys="arrowright" /></span>
-            <span class="flex items-center gap-1.5">{{ tt('Open') }} <UiKeys keys="enter" /></span>
-          </div>
+        <div class="px-3 pt-2 pb-1 text-[11.5px] text-muted">
+          {{ g.title }}
         </div>
-      </div>
-    </Transition>
-  </Teleport>
+        <UiEmpty
+          v-if="!g.items.length"
+          class="px-3 py-2"
+          :title="g.empty ?? tt('Nothing matches.')"
+        />
+        <button
+          v-for="it in g.items"
+          :key="it.key"
+          type="button"
+          :data-search-active="flat[active]?.key === it.key"
+          class="flex h-9 w-full items-center gap-3 px-3 text-left text-[13px]"
+          :class="flat[active]?.key === it.key ? 'bg-raised text-strong' : 'text-toned hover:bg-hover'"
+          @mousemove="active = flat.indexOf(it)"
+          @click="it.run()"
+        >
+          <UiIcon
+            :name="it.icon"
+            class="shrink-0 text-muted"
+          />
+          <span class="min-w-0 truncate">{{ it.label }}</span>
+          <span
+            v-if="it.hint"
+            class="min-w-0 flex-1 truncate text-[11.5px] text-dimmed"
+          >{{ it.hint }}</span>
+          <span
+            v-else
+            class="flex-1"
+          />
+          <UiIcon
+            v-if="flat[active]?.key === it.key"
+            name="enter"
+            :size="13"
+            class="shrink-0 text-muted"
+          />
+        </button>
+      </template>
+      <UiEmpty
+        v-if="!groups.length"
+        class="px-3 py-6 text-center"
+        :title="tt('Nothing matches.')"
+      />
+    </div>
+    <div class="flex items-center gap-4 border-t border-line px-5 py-2.5 text-[11.5px] text-muted">
+      <span class="flex items-center gap-1.5">{{ tt('Close') }} <UiKeys keys="escape" /></span>
+      <span class="flex items-center gap-1.5">{{ tt('Change type') }} <UiKeys keys="arrowleft" /><UiKeys keys="arrowright" /></span>
+      <span class="flex items-center gap-1.5">{{ tt('Open') }} <UiKeys keys="enter" /></span>
+    </div>
+  </UiModal>
 </template>

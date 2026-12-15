@@ -16,45 +16,36 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 </script>
 
 <template>
-  <Teleport to="body">
-    <Transition
-      name="h-modal"
-    >
+  <UiModal
+    :open="modal.isOpen.value"
+    :label="tt('Settings')"
+    placement="window"
+    class="h-[min(680px,100%)] w-[min(920px,100%)] overflow-hidden bg-default"
+    @dismiss="modal.close()"
+  >
+    <template #backdrop>
       <div
-        v-if="modal.isOpen.value"
-        class="fixed inset-0 z-40 flex items-center justify-center bg-ground/60 px-6 pt-[52px] pb-6 max-sm:p-0"
-        @pointerdown.self="modal.close()"
+        data-tauri-drag-region
+        class="absolute inset-x-0 top-0 h-[52px]"
+      />
+    </template>
+    <div
+      data-tauri-drag-region
+      class="flex h-12 shrink-0 items-center border-b border-line pr-2 pl-5"
+    >
+      <h1
+        data-tauri-drag-region
+        class="m-0 flex-1 text-[14px] font-semibold text-strong"
       >
-        <div
-          data-tauri-drag-region
-          class="absolute inset-x-0 top-0 h-[52px]"
-        />
-        <div
-          role="dialog"
-          aria-modal="true"
-          :aria-label="tt('Settings')"
-          class="flex h-[min(680px,100%)] w-[min(920px,100%)] flex-col overflow-hidden rounded-panel border border-line-strong bg-default"
-        >
-          <div
-            data-tauri-drag-region
-            class="flex h-12 shrink-0 items-center border-b border-line pr-2 pl-5"
-          >
-            <h1
-              data-tauri-drag-region
-              class="m-0 flex-1 text-[14px] font-semibold text-strong"
-            >
-              {{ tt('Settings') }}
-            </h1>
-            <UiIconButton
-              icon="close"
-              :label="tt('Close')"
-              kbd="esc"
-              @click="modal.close()"
-            />
-          </div>
-          <SettingsPage />
-        </div>
-      </div>
-    </Transition>
-  </Teleport>
+        {{ tt('Settings') }}
+      </h1>
+      <UiIconButton
+        icon="close"
+        :label="tt('Close')"
+        kbd="esc"
+        @click="modal.close()"
+      />
+    </div>
+    <SettingsPage />
+  </UiModal>
 </template>

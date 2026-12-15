@@ -86,140 +86,128 @@ onBeforeUnmount(() => abort?.abort())
 </script>
 
 <template>
-  <Teleport to="body">
-    <Transition
-      name="h-modal"
-      appear
-      @after-leave="emit('close')"
+  <UiModal
+    :open="shown"
+    :label="tt('Connect to {0}', [title])"
+    class="max-h-full w-[min(520px,100%)] gap-3 overflow-auto bg-raised p-5 text-[12.5px]"
+    appear
+    @after-leave="emit('close')"
+    @keydown.esc="cancel"
+    @dismiss="cancel"
+  >
+    <h2 class="m-0 text-[14px] font-semibold text-strong">
+      {{ tt('Connect to {0}', [title]) }}
+    </h2>
+
+    <div
+      v-if="check?.status === 'unknown'"
+      class="flex flex-col gap-2"
+      role="group"
+      :aria-label="tt('New host key')"
     >
-      <div
-        v-if="shown"
-        class="fixed inset-0 z-40 flex items-center justify-center bg-ground/60 p-6"
-        @pointerdown.self="cancel"
-        @keydown.esc="cancel"
-      >
-        <div
-          role="dialog"
-          aria-modal="true"
-          :aria-label="tt('Connect to {0}', [title])"
-          class="flex max-h-full w-[min(520px,100%)] flex-col gap-3 overflow-auto rounded-panel border border-line-strong bg-raised p-5 text-[12.5px]"
+      <p class="m-0 text-toned">
+        {{ tt('This host has not been seen before. Compare its key with what the host\'s owner gives you before going on: a wrong key means someone may be in between.') }}
+      </p>
+      <code
+        v-for="f in check.fingerprints"
+        :key="f"
+        class="break-all bg-surface px-2 py-1 font-mono text-[12px] text-strong"
+      >{{ f }}</code>
+      <div class="flex gap-2">
+        <UiButton
+          variant="primary"
+          :disabled="busy"
+          @click="trust"
         >
-          <h2 class="m-0 text-[14px] font-semibold text-strong">
-            {{ tt('Connect to {0}', [title]) }}
-          </h2>
-
-          <div
-            v-if="check?.status === 'unknown'"
-            class="flex flex-col gap-2"
-            role="group"
-            :aria-label="tt('New host key')"
-          >
-            <p class="m-0 text-toned">
-              {{ tt('This host has not been seen before. Compare its key with what the host\'s owner gives you before going on: a wrong key means someone may be in between.') }}
-            </p>
-            <code
-              v-for="f in check.fingerprints"
-              :key="f"
-              class="break-all bg-surface px-2 py-1 font-mono text-[12px] text-strong"
-            >{{ f }}</code>
-            <div class="flex gap-2">
-              <UiButton
-                variant="primary"
-                :disabled="busy"
-                @click="trust"
-              >
-                {{ tt('The key is right, connect') }}
-              </UiButton>
-              <UiButton
-                :disabled="busy"
-                @click="cancel"
-              >
-                {{ tt('Cancel') }}
-              </UiButton>
-            </div>
-          </div>
-
-          <div
-            v-else-if="check?.status === 'changed'"
-            class="flex flex-col gap-2"
-            role="alert"
-          >
-            <p class="m-0 font-medium text-bad">
-              {{ tt('This host\'s key has changed.') }}
-            </p>
-            <p class="m-0 text-toned">
-              {{ tt('Either the machine was reinstalled, or someone is intercepting the connection. Nothing was sent to it. Only go on if you know the reason. A key kept in your own ~/.ssh/known_hosts has to be removed there.') }}
-            </p>
-            <div class="flex gap-2">
-              <UiButton
-                v-if="!confirmForget"
-                :disabled="busy"
-                @click="confirmForget = true"
-              >
-                {{ tt('Forget the old key…') }}
-              </UiButton>
-              <UiButton
-                v-else
-                tone="danger"
-                :disabled="busy"
-                @click="forgetAndCheck"
-              >
-                {{ tt('Yes, forget it and check again') }}
-              </UiButton>
-              <UiButton @click="cancel">
-                {{ tt('Cancel') }}
-              </UiButton>
-            </div>
-          </div>
-
-          <p
-            v-else-if="check?.status === 'unreachable'"
-            class="m-0 text-bad"
-            role="alert"
-          >
-            {{ check.error || tt('The host did not answer.') }}
-          </p>
-
-          <ol
-            v-if="stages.length"
-            class="m-0 flex list-none flex-col gap-1 p-0 text-muted"
-            aria-live="polite"
-          >
-            <li
-              v-for="(s, i) in stages"
-              :key="i"
-            >
-              {{ s.message }}
-            </li>
-          </ol>
-
-          <div
-            v-if="code"
-            class="flex flex-col gap-1 border border-accent p-3"
-            role="status"
-          >
-            <span class="text-toned">{{ tt('Confirm this code to sign the client on that machine in:') }}</span>
-            <code class="font-mono text-[14px] text-strong">{{ code.userCode }}</code>
-            <SettingsLink :href="code.verificationUri">
-              {{ tt('Open the sign-in page') }}
-            </SettingsLink>
-          </div>
-
-          <p
-            v-if="error"
-            class="m-0 text-bad"
-            role="alert"
-          >
-            {{ error }}
-          </p>
-
-          <div class="flex justify-end">
-            <UiButton @click="cancel">
-              {{ stages.length ? tt('Stop') : tt('Close') }}
-            </UiButton>
-          </div>
-        </div>
+          {{ tt('The key is right, connect') }}
+        </UiButton>
+        <UiButton
+          :disabled="busy"
+          @click="cancel"
+        >
+          {{ tt('Cancel') }}
+        </UiButton>
       </div>
-    </Transition>
-  </Teleport>
+    </div>
+
+    <div
+      v-else-if="check?.status === 'changed'"
+      class="flex flex-col gap-2"
+      role="alert"
+    >
+      <p class="m-0 font-medium text-bad">
+        {{ tt('This host\'s key has changed.') }}
+      </p>
+      <p class="m-0 text-toned">
+        {{ tt('Either the machine was reinstalled, or someone is intercepting the connection. Nothing was sent to it. Only go on if you know the reason. A key kept in your own ~/.ssh/known_hosts has to be removed there.') }}
+      </p>
+      <div class="flex gap-2">
+        <UiButton
+          v-if="!confirmForget"
+          :disabled="busy"
+          @click="confirmForget = true"
+        >
+          {{ tt('Forget the old key…') }}
+        </UiButton>
+        <UiButton
+          v-else
+          tone="danger"
+          :disabled="busy"
+          @click="forgetAndCheck"
+        >
+          {{ tt('Yes, forget it and check again') }}
+        </UiButton>
+        <UiButton @click="cancel">
+          {{ tt('Cancel') }}
+        </UiButton>
+      </div>
+    </div>
+
+    <p
+      v-else-if="check?.status === 'unreachable'"
+      class="m-0 text-bad"
+      role="alert"
+    >
+      {{ check.error || tt('The host did not answer.') }}
+    </p>
+
+    <ol
+      v-if="stages.length"
+      class="m-0 flex list-none flex-col gap-1 p-0 text-muted"
+      aria-live="polite"
+    >
+      <li
+        v-for="(s, i) in stages"
+        :key="i"
+      >
+        {{ s.message }}
+      </li>
+    </ol>
+
+    <div
+      v-if="code"
+      class="flex flex-col gap-1 border border-accent p-3"
+      role="status"
+    >
+      <span class="text-toned">{{ tt('Confirm this code to sign the client on that machine in:') }}</span>
+      <code class="font-mono text-[14px] text-strong">{{ code.userCode }}</code>
+      <SettingsLink :href="code.verificationUri">
+        {{ tt('Open the sign-in page') }}
+      </SettingsLink>
+    </div>
+
+    <p
+      v-if="error"
+      class="m-0 text-bad"
+      role="alert"
+    >
+      {{ error }}
+    </p>
+
+    <div class="flex justify-end">
+      <UiButton @click="cancel">
+        {{ stages.length ? tt('Stop') : tt('Close') }}
+      </UiButton>
+    </div>
+  </UiModal>
 </template>

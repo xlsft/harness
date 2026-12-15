@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import ScheduledModal from '~/components/scheduled/Modal.vue'
 import { emptyScheduleDraft } from '~/lib/schedule/types'
 import { tt } from '~~/modules/locales/runtime'
+import UiModal from '../modules/ui/components/overlay/modal/Modal.vue'
 import UiInput from '../modules/ui/components/form/input/Input.vue'
 import UiNotice from '../modules/ui/components/feedback/notice/Notice.vue'
 
@@ -20,7 +21,7 @@ it('keeps the edited draft on failure and retries with the selected time', async
     props: { draft, folders: [], hosts: [], modes: [] },
     global: {
       mocks: { tt },
-      components: { UiInput, UiNotice },
+      components: { UiModal, UiInput, UiNotice },
       stubs: { teleport: true, UiButton: true, UiIconButton: true, UiSelect: true, UiToggle: true, UiIcon: true }
     }
   })
