@@ -1,10 +1,13 @@
 // @vitest-environment happy-dom
+import { createPinia } from 'pinia'
 import { create } from '@bufbuild/protobuf'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import SettingsConnectionsRow from '~/components/settings/connections/Row.vue'
 import SettingsConnectionsForm from '~/components/settings/connections/Form.vue'
+import CodeHosts from '~/components/settings/connections/CodeHosts.vue'
+import SettingsConnectionsGroup from '~/components/settings/connections/Group.vue'
 import Catalog from '~/components/settings/connections/Catalog.vue'
 import SettingsConnectionsSignIn from '~/components/settings/connections/SignIn.vue'
 import UiSettingsSection from '~~/modules/ui/components/layout/settings-section/SettingsSection.vue'
@@ -51,7 +54,7 @@ function setup(actions: object) {
   })) vi.stubGlobal(name, value)
   return {
     mocks: { tt },
-    components: { SettingsConnectionsRow, SettingsConnectionsForm, SettingsConnectionsSignIn, SettingsProviderPreset, UiButton, UiInput, UiSettingsSection },
+    components: { SettingsConnectionsGroup, SettingsConnectionsRow, SettingsConnectionsForm, SettingsConnectionsSignIn, SettingsProviderPreset, UiButton, UiInput, UiSettingsSection },
     stubs: {
       SettingsMonogram: true, SettingsLink: true, UiIcon: true, UiToggle: true,
       UiNotice: { template: '<div role="alert"><slot /></div>' },
@@ -65,6 +68,29 @@ function setup(actions: object) {
     }
   }
 }
+
+it('keeps both code host editors independent and exposes them only to administrators', async () => {
+  const global = { ...setup({}), plugins: [createPinia()] }
+  vi.stubGlobal('reactive', reactive)
+  vi.stubGlobal('useVcsStore', () => ({
+    connected: true, clis: async () => [], userConnections: async () => [], connections: async () => []
+  }))
+  const wrapper = mount(CodeHosts, { global })
+  await flushPromises()
+  expect(wrapper.find('section[aria-label=Global]').exists()).toBe(false)
+  vi.stubGlobal('useUsersStore', () => ({ isAdmin: async () => true }))
+  const admin = mount(CodeHosts, { global })
+  await flushPromises()
+  const group = admin.get('section[aria-label=Global]')
+  const [github, gitlab] = group.findAllComponents(SettingsProviderPreset)
+  await github!.get('button').trigger('click')
+  await gitlab!.get('button').trigger('click')
+  expect(group.findAll('form').map(form => form.attributes('aria-label'))).toEqual(['Register a GitHub App', 'Connect GitLab'])
+  await group.get('form').findAll('button').find(button => button.text() === 'Cancel')!.trigger('click')
+  expect(github!.props('canConnect')).toBe(true)
+  expect(gitlab!.props('canConnect')).toBe(false)
+  expect(group.get('form').attributes('aria-label')).toBe('Connect GitLab')
+})
 
 it('isolates tracker drafts, keeps stored secrets and permits a retry after one pending save', async () => {
   const request = Promise.withResolvers<never>()

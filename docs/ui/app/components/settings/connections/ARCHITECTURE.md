@@ -6,6 +6,12 @@
 
 [Catalog](../../../../../../packages/ui/app/components/settings/connections/Catalog.vue) renders tracker and knowledge connections. Settings keys it by section so changing sections discards the open form and authorization checks. [useConnectionCatalog](../../../../../../packages/ui/app/composables/settings/useConnectionCatalog.ts) groups offerings by scope, keeps saved rows for retired providers and refreshes after a successful change. The knowledge path keeps its query and borrowed credentials when toggled. Only administrators edit company rows. [Row](../../../../../../packages/ui/app/components/settings/connections/Row.vue) emits intent and has no client of its own.
 
+## Scope and add actions
+
+[Group](../../../../../../packages/ui/app/components/settings/connections/Group.vue) renders the named region, heading, description and list shared by code hosts, trackers and knowledge sources. A footer keeps Refresh outside the bordered list. The screen decides which groups exist and whether an administrator can edit them.
+
+[Preset](../../../../../../packages/ui/app/components/settings/provider/Preset.vue) displays the logo, documentation link and Connect action. Code hosting uses separate presets for GitHub App and GitLab. Opening one leaves the other available. The screen keeps each draft and handles submission. The [connection form tests](../../../../../../packages/ui/test/settings/connectionForm.test.ts) exercise both editors together and verify visibility for non-administrators.
+
 ## Browser authorization
 
 [Connection authorization](../../../../../../packages/ui/app/composables/settings/useConnectionAuthorization.ts) scopes browser sign-in and status checks to each mounted settings page. Changing the active connection or closing the page cancels every scheduled check. A late start response cannot open the old account's URL. A new attempt replaces the previous poll for that row without interrupting other rows.

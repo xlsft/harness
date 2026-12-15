@@ -79,62 +79,54 @@ const sections = computed(() => groups.value.map(({ scope, editable, providers }
       {{ error }}
     </UiNotice>
 
-    <section
+    <SettingsConnectionsGroup
       v-for="group in sections"
       :key="group.scope"
-      :aria-label="group.title"
-      class="mb-8 flex flex-col"
+      :title="group.title"
+      :description="group.description"
     >
-      <h3 class="m-0 text-[13px] font-semibold text-strong">
-        {{ group.title }}
-      </h3>
-      <p class="m-0 mt-1 mb-3 text-[12px] text-muted">
-        {{ group.description }}
-      </p>
-      <div class="overflow-hidden border border-default">
-        <div
-          v-for="(item, index) in group.providers"
-          :key="item.provider"
-          class="flex flex-col"
-          :class="{ 'border-t border-default': index > 0 }"
-        >
-          <SettingsProviderPreset
-            :monogram="item.monogram"
-            :name="item.name"
-            :description="item.description"
-            :docs-url="item.capability?.docsUrl"
-            :connected="!!item.connections.length"
-            :admin-only="!group.editable"
-            :can-connect="!!item.capability && (!item.draft || !!item.draft.connection)"
-            @connect="editor = { scope: group.scope, provider: item.provider }"
-          />
-          <SettingsConnectionsRow
-            v-for="c in item.connections"
-            :key="c.id"
-            :connection="c"
-            :monogram="item.monogram"
-            :description="describe(c)"
-            :status="status(c)"
-            :editable="group.editable"
-            :confirming="confirming === c.id"
-            @authorize="authorize(c)"
-            @test="test(c)"
-            @edit="editor = { scope: c.scope, provider: c.provider, connection: c }"
-            @toggle="toggle(c)"
-            @remove="remove(c)"
-          />
-          <SettingsConnectionsForm
-            v-if="item.draft"
-            :key="item.draft.connection?.id"
-            v-bind="item.draft"
-            :variant="variant"
-            :capability="item.capability"
-            :trackers="trackers.connections"
-            :refresh="refresh"
-            @close="editor = undefined"
-          />
-        </div>
+      <div
+        v-for="(item, index) in group.providers"
+        :key="item.provider"
+        class="flex flex-col"
+        :class="{ 'border-t border-default': index > 0 }"
+      >
+        <SettingsProviderPreset
+          :monogram="item.monogram"
+          :name="item.name"
+          :description="item.description"
+          :docs-url="item.capability?.docsUrl"
+          :connected="!!item.connections.length"
+          :admin-only="!group.editable"
+          :can-connect="!!item.capability && (!item.draft || !!item.draft.connection)"
+          @connect="editor = { scope: group.scope, provider: item.provider }"
+        />
+        <SettingsConnectionsRow
+          v-for="c in item.connections"
+          :key="c.id"
+          :connection="c"
+          :monogram="item.monogram"
+          :description="describe(c)"
+          :status="status(c)"
+          :editable="group.editable"
+          :confirming="confirming === c.id"
+          @authorize="authorize(c)"
+          @test="test(c)"
+          @edit="editor = { scope: c.scope, provider: c.provider, connection: c }"
+          @toggle="toggle(c)"
+          @remove="remove(c)"
+        />
+        <SettingsConnectionsForm
+          v-if="item.draft"
+          :key="item.draft.connection?.id"
+          v-bind="item.draft"
+          :variant="variant"
+          :capability="item.capability"
+          :trackers="trackers.connections"
+          :refresh="refresh"
+          @close="editor = undefined"
+        />
       </div>
-    </section>
+    </SettingsConnectionsGroup>
   </UiSettingsSection>
 </template>
