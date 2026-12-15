@@ -38,7 +38,7 @@ import { assertResolvesPublic } from "../lib/ssrf.ts";
 import { clearBalanceCache } from "../limits/balance.ts";
 import { forgetRateLimits } from "../limits/headers.ts";
 import { clearPlanUsageCache } from "../limits/plan-usage.ts";
-import { setBalanceEstimate } from "../limits/policy.ts";
+import { setBalanceEstimate } from "../limits/settings.ts";
 import type { PublicUser } from "./devices.ts";
 import { cloudBaseUrl, cloudModeOf, CloudOptionProblem, cloudSecretHint, cloudSecretRequired, validateCloudOptions } from "./presets-cloud.ts";
 import {

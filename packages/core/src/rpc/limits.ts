@@ -15,7 +15,8 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { ProviderLimitsSchema, ProviderLimitsPolicySchema } from "../gen/harness/llm/v1/limits_pb.ts";
 import type { LimitWindow } from "../limits/headers.ts";
 import { getProviderLimits, setProviderBalanceEstimate, setProviderBudget, type ProviderLimits } from "../limits/service.ts";
-import type { Audience, ProviderPolicy, Visibility } from "../limits/policy.ts";
+import type { ProviderPolicy } from "../limits/policy.ts";
+import type { Audience, Visibility } from "../limits/settings.ts";
 import { requirePrincipal } from "./context.ts";
 import { guard } from "./errors.ts";
 

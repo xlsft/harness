@@ -7,19 +7,11 @@
  * Stored in the `setting` table under "provider_limits_policy"; monthly budgets under "provider_budgets", the starting
  * amounts of estimated balances (limits/service.ts) under "provider_balance_estimates", which the balance policy covers.
  */
-import { eq } from "drizzle-orm";
-import { ensureDb, getDb, schema } from "../db/index.ts";
+import { loadPolicies, savePolicies, type StoredPolicies, type Visibility } from "./settings.ts";
 import { can } from "../auth/roles.ts";
 import { ApiError } from "../lib/errors.ts";
 import type { PublicUser } from "../services/devices.ts";
 import { getProvider, listProviders } from "../services/providers.ts";
-
-export type Audience = "everyone" | "selected" | "admins";
-
-export interface Visibility {
-  audience: Audience;
-  user_ids: string[];
-}
 
 export interface ProviderPolicy {
   provider_id: string;
@@ -27,33 +19,9 @@ export interface ProviderPolicy {
   limits: Visibility;
 }
 
-const POLICY_KEY = "provider_limits_policy";
-const BUDGET_KEY = "provider_budgets";
-const ESTIMATE_KEY = "provider_balance_estimates";
 const MAX_SELECTED = 1000;
 
-type StoredPolicies = Record<string, { balance?: Visibility; limits?: Visibility }>;
-
 const EVERYONE: Visibility = { audience: "everyone", user_ids: [] };
-
-async function readSetting<T>(key: string, fallback: T): Promise<T> {
-  await ensureDb();
-  const r = await getDb().query.setting.findFirst({ where: eq(schema.setting.key, key) });
-  return (r?.value as T | undefined) ?? fallback;
-}
-
-async function writeSetting(key: string, value: unknown): Promise<void> {
-  await ensureDb();
-  const now = new Date();
-  await getDb()
-    .insert(schema.setting)
-    .values({ key, value, updatedAt: now })
-    .onConflictDoUpdate({ target: schema.setting.key, set: { value, updatedAt: now } });
-}
-
-export async function loadPolicies(): Promise<StoredPolicies> {
-  return readSetting<StoredPolicies>(POLICY_KEY, {});
-}
 
 export function policyOf(stored: StoredPolicies, providerId: string): ProviderPolicy {
   const p = stored[providerId];
@@ -91,39 +59,6 @@ export async function setPolicy(input: { provider_id: string; balance?: Partial<
   const stored = await loadPolicies();
   if (next.balance.audience === "everyone" && next.limits.audience === "everyone") delete stored[p.id];
   else stored[p.id] = next;
-  await writeSetting(POLICY_KEY, stored);
+  await savePolicies(stored);
   return { provider_id: p.id, ...next };
-}
-
-export async function loadBudgets(): Promise<Record<string, number>> {
-  return readSetting<Record<string, number>>(BUDGET_KEY, {});
-}
-
-export async function setBudget(providerId: string, monthlyUsd: number | undefined): Promise<void> {
-  if (monthlyUsd !== undefined && (!Number.isFinite(monthlyUsd) || monthlyUsd < 0)) {
-    throw new ApiError("invalid_request", "monthly_usd must be a non-negative number");
-  }
-  const budgets = await loadBudgets();
-  if (monthlyUsd === undefined) delete budgets[providerId];
-  else budgets[providerId] = monthlyUsd;
-  await writeSetting(BUDGET_KEY, budgets);
-}
-
-/** What someone entered as a provider's balance: `amount` USD left at `since` (RFC 3339, UTC). */
-export interface BalanceEstimate {
-  amount: number;
-  since: string;
-}
-
-export async function loadBalanceEstimates(): Promise<Record<string, BalanceEstimate>> {
-  return readSetting<Record<string, BalanceEstimate>>(ESTIMATE_KEY, {});
-}
-
-/** Replaces a provider's starting amount, so spending counts from `since` on; undefined clears it. */
-export async function setBalanceEstimate(providerId: string, estimate: BalanceEstimate | undefined): Promise<void> {
-  const estimates = await loadBalanceEstimates();
-  if (estimate === undefined && !(providerId in estimates)) return;
-  if (estimate === undefined) delete estimates[providerId];
-  else estimates[providerId] = estimate;
-  await writeSetting(ESTIMATE_KEY, estimates);
 }

@@ -24,7 +24,8 @@ import { listProvidersForUser, loadProviderRuntime, providerForUser, type Public
 import { balanceAdapterFor, estimatedBalance, getBalance, type Balance, type FetchFn } from "./balance.ts";
 import { windowSnapshot, type LimitWindow } from "./headers.ts";
 import { getPlanUsage, planUsageAdapterFor } from "./plan-usage.ts";
-import { allowed, loadBalanceEstimates, loadBudgets, loadPolicies, policyOf, setBalanceEstimate, setBudget } from "./policy.ts";
+import { allowed, policyOf } from "./policy.ts";
+import { loadBalanceEstimates, loadBudgets, loadPolicies, setBalanceEstimate, setBudget } from "./settings.ts";
 
 export interface Spend {
   currency: "USD";
