@@ -2,6 +2,7 @@
 // Sessions sidebar (Main.dc.html): window row, wordmark, primary nav, sessions grouped by project (sessions
 // without a folder under Chats, first), account footer.
 // Sub-sessions (forks) are listed under their parent with an └ connector; a parent row folds them (▾/▸).
+import { usePinnedKeys } from '~/composables/settings/usePinnedKeys'
 import { isDesktop } from '~~/modules/platform/desktop'
 import type { FolderProject, Project } from '~/lib/issues/types'
 import type { SessionState } from '~/lib/session/types'
@@ -34,20 +35,7 @@ function toggleGroup(key: string) {
   closedGroups.value = { ...closedGroups.value, [key]: !closedGroups.value[key] }
 }
 
-// Pinned groups stay above the rest. Keys are per grouping mode (a directory pins its path, a project its name).
-const PINNED_GROUPS_KEY = 'harness.pinnedGroups.v1'
-const pinnedGroups = ref<string[]>([])
-if (import.meta.client) {
-  try {
-    const saved = JSON.parse(localStorage.getItem(PINNED_GROUPS_KEY) || '[]')
-    if (Array.isArray(saved)) pinnedGroups.value = saved.filter(k => typeof k === 'string')
-  } catch { /* a malformed entry just starts empty */ }
-}
-watch(pinnedGroups, v => localStorage.setItem(PINNED_GROUPS_KEY, JSON.stringify(v)))
-const groupPinned = (key: string) => pinnedGroups.value.includes(key)
-function togglePinGroup(key: string) {
-  pinnedGroups.value = groupPinned(key) ? pinnedGroups.value.filter(k => k !== key) : [...pinnedGroups.value, key]
-}
+const { has: groupPinned, toggle: togglePinGroup } = usePinnedKeys('groups')
 
 // Folder → issues project links of this device: the ticker's badge and the link menu on a group header.
 const issueProjects = ref<Project[]>([])

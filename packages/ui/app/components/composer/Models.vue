@@ -4,6 +4,7 @@
 // this browser. Enter picks the first match. Below the server's providers comes a group per connected ACP agent,
 // with what the scope allows (~/lib/acp/modelChoices): a harness session shows them disabled, a session on an agent
 // only its own. Agents' model ids are their own, so everything here goes by a row's key, and a pick says the engine.
+import { usePinnedKeys } from '~/composables/settings/usePinnedKeys'
 import { firstPickable, modelKey, modelSections, type ModelScope } from '~/lib/acp/modelChoices'
 import { contextLabel } from '~/lib/providers/types'
 
@@ -19,23 +20,7 @@ onMounted(() => {
   if (props.scope.kind !== 'server') store.quietly(store.refreshAcpAgents({ cachedOnly: store.acpLoaded }))
 })
 
-const FAVORITES = 'harness-favorite-models'
-const favorites = ref<string[]>(read())
-function read(): string[] {
-  try {
-    return JSON.parse(localStorage.getItem(FAVORITES) ?? '[]') as string[]
-  } catch {
-    return []
-  }
-}
-function toggleFavorite(id: string) {
-  favorites.value = favorites.value.includes(id) ? favorites.value.filter(x => x !== id) : [...favorites.value, id]
-  try {
-    localStorage.setItem(FAVORITES, JSON.stringify(favorites.value))
-  } catch {
-    // Not remembered.
-  }
-}
+const { keys: favorites, has: isFavorite, toggle: toggleFavorite } = usePinnedKeys('models')
 
 const sections = computed(() => modelSections({
   models: store.models,
@@ -123,14 +108,14 @@ function pickFirst() {
           </UiOption>
           <button
             type="button"
-            :aria-label="favorites.includes(m.key) ? tt('Remove {0} from favorites', [m.name]) : tt('Add {0} to favorites', [m.name])"
-            :aria-pressed="favorites.includes(m.key)"
+            :aria-label="isFavorite(m.key) ? tt('Remove {0} from favorites', [m.name]) : tt('Add {0} to favorites', [m.name])"
+            :aria-pressed="isFavorite(m.key)"
             class="flex h-6 shrink-0 items-center justify-center overflow-hidden transition-[width,margin] duration-150"
-            :class="favorites.includes(m.key) ? 'w-6 text-warn' : 'w-0 text-muted group-hover/model:w-6 hover:text-strong focus-visible:w-6'"
+            :class="isFavorite(m.key) ? 'w-6 text-warn' : 'w-0 text-muted group-hover/model:w-6 hover:text-strong focus-visible:w-6'"
             @click.stop="toggleFavorite(m.key)"
           >
             <UiIcon
-              :name="favorites.includes(m.key) ? 'star-filled' : 'star'"
+              :name="isFavorite(m.key) ? 'star-filled' : 'star'"
               :size="14"
             />
           </button>
