@@ -110,3 +110,37 @@ it('checks for a restored folder even if its path is unchanged after reopening',
   expect(workspace.roots.value[0]?.path).toBe('/one')
   expect(workspace.roots.value[0]?.missing).toBeFalsy()
 })
+
+it('shares a directory listing between expansion, reveal and refresh until it settles', async () => {
+  const { workspace } = createWorkspace()
+  await flushPromises()
+  const delayed = Promise.withResolvers<{ entries: [] }>()
+  files.list.mockReturnValueOnce(delayed.promise)
+  workspace.expand('/one/src')
+  const reveal = workspace.reveal('/one/src/main.ts')
+  const refresh = workspace.refresh()
+  await flushPromises()
+  delayed.resolve({ entries: [] })
+  await Promise.all([reveal, refresh])
+  expect(files.list.mock.calls.map(([, path]) => path)).toEqual(['/one', '/one/src', '/one'])
+  await workspace.refresh()
+  expect(files.list.mock.calls.at(-1)?.[1]).toBe('/one/src')
+})
+
+it('retires old listings when ignored files become visible without unlocking newer reads', async () => {
+  const old = Promise.withResolvers<never>()
+  const current = Promise.withResolvers<{ entries: [] }>()
+  files.list.mockReturnValueOnce(old.promise).mockReturnValueOnce(current.promise)
+  const { workspace } = createWorkspace()
+  await flushPromises()
+  workspace.settings.value.showIgnored = true
+  await flushPromises()
+  old.reject(new Error('obsolete'))
+  await flushPromises()
+  const reveal = workspace.reveal('/one/main.ts')
+  current.resolve({ entries: [] })
+  await reveal
+  expect(files.list.mock.calls.map(([, , options]) => options.showIgnored)).toEqual([false, true])
+  expect(workspace.rootsError.value).toBeUndefined()
+  expect(workspace.vs.value.expanded).toEqual(['/one'])
+})

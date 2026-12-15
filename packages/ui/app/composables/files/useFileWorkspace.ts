@@ -1,4 +1,5 @@
 import { errorText } from '~/lib/error'
+import { createSharedRead } from '~/lib/sharedRead'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useFilesStore } from '~/stores/files.store'
@@ -68,8 +69,14 @@ export function useFileWorkspace(session: () => SessionState) {
   const reading = ref<Record<string, boolean>>({})
 
   const rows = computed<TreeRow[]>(() => buildRows({ roots: roots.value, listings: listings.value, expanded: new Set(vs.value.expanded), status: status.value }))
-  const state = { version: 0, listing: 0, refreshing: undefined as Promise<void> | undefined }
+  const state = { version: 0, directories: new Map<string, Promise<void>>() }
   const reads = new Map<string, symbol>()
+
+  const refresh = createSharedRead(async (): Promise<void> => {
+    if (remote.value) return
+    if (!roots.value.length) return methods.loadRoots()
+    await Promise.all([...vs.value.expanded.map(methods.loadDir), methods.loadStatus(), methods.read(vs.value.selected)])
+  })
 
   const methods = {
     async loadRoots() {
@@ -88,12 +95,23 @@ export function useFileWorkspace(session: () => SessionState) {
     },
     async loadDir(dir: string) {
       if (!connection.version || remote.value) return
-      const listing = state.listing
+      const pending = state.directories
+      if (pending.has(dir)) return pending.get(dir)
+      const request = methods.fetchDir(dir)
+      pending.set(dir, request)
+      try {
+        await request
+      } finally {
+        pending.delete(dir)
+      }
+    },
+    async fetchDir(dir: string) {
+      const listing = state.directories
       try {
         const result = await workspace.list(sid.value, dir, { showIgnored: settings.value.showIgnored })
-        if (listing === state.listing) listings.value = { ...listings.value, [dir]: result.entries }
+        if (listing === state.directories) listings.value = { ...listings.value, [dir]: result.entries }
       } catch (error) {
-        if (listing !== state.listing) return
+        if (listing !== state.directories) return
         vs.value.expanded = vs.value.expanded.filter(path => !isWithin(path, dir))
         listings.value = omit(listings.value, dir)
         if (roots.value.some(root => root.path === dir)) rootsError.value = errorText(error)
@@ -136,24 +154,10 @@ export function useFileWorkspace(session: () => SessionState) {
         }
       }
     },
-    async refresh() {
-      if (remote.value || state.refreshing) return state.refreshing
-      const version = state.version
-      state.refreshing = methods.reload()
-      try {
-        await state.refreshing
-      } finally {
-        if (version === state.version) state.refreshing = undefined
-      }
-    },
-    async reload() {
-      if (!roots.value.length) return methods.loadRoots()
-      await Promise.all([...vs.value.expanded.map(methods.loadDir), methods.loadStatus(), methods.read(vs.value.selected)])
-    },
     invalidate() {
       state.version++
-      state.listing++
-      state.refreshing = undefined
+      state.directories = new Map()
+      refresh.invalidate()
       reads.clear()
     },
     async reset() {
@@ -237,20 +241,20 @@ export function useFileWorkspace(session: () => SessionState) {
   // A move reopens the session even when a previously missing folder has the same path.
   watch([session, sid, cwd, remote, () => connection.version], methods.reset, { immediate: true })
   watch(() => settings.value.showIgnored, () => {
-    state.listing++
+    state.directories = new Map()
     listings.value = {}
     void Promise.all(vs.value.expanded.map(methods.loadDir))
   })
   watch(finishedWrites, () => {
     clearTimeout(writeTimer)
-    writeTimer = setTimeout(methods.refresh, 300)
+    writeTimer = setTimeout(refresh.read, 300)
   })
   watch(() => session().meta.status, (next, previous) => {
-    if (previous === 'working' && next !== 'working') void methods.refresh()
+    if (previous === 'working' && next !== 'working') void refresh.read()
   })
   onMounted(() => {
     poll = setInterval(() => {
-      if (document.visibilityState === 'visible') void methods.refresh()
+      if (document.visibilityState === 'visible') void refresh.read()
     }, FILES_REFRESH)
   })
   onBeforeUnmount(() => {
@@ -262,7 +266,7 @@ export function useFileWorkspace(session: () => SessionState) {
   return {
     sid, remote, settings, vs, roots, rootsError, rows, status, reading, readErrors, selectedContent,
     ...filter,
-    refresh: methods.refresh,
+    refresh: refresh.read,
     reveal: methods.reveal,
     expand: methods.expand,
     toggle: methods.toggle,
