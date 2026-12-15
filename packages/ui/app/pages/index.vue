@@ -50,11 +50,13 @@ useSlashActions()
         :min-size="10"
         class="@container flex min-h-0 min-w-0 flex-col"
       >
-        <SessionHeader
-          v-if="session"
-          :session="session"
-        />
         <template v-if="session">
+          <PageHeader
+            bordered
+            class="relative flex-nowrap"
+          >
+            <SessionHeader :session="session" />
+          </PageHeader>
           <TranscriptFrame
             :session="session"
             class="min-h-0 flex-1"

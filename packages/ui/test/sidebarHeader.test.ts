@@ -9,6 +9,7 @@ import { tt } from '~~/modules/locales/runtime'
 
 let desktop = false
 let collapsedValue = false
+const sidebarOpen = ref(false)
 
 vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: () => desktop }))
 
@@ -23,7 +24,8 @@ beforeEach(() => {
   desktop = false
   collapsedValue = false
   vi.stubGlobal('tt', tt)
-  vi.stubGlobal('useState', (key: string, init: () => unknown) => key === 'sidebar-collapsed' ? ref(collapsedValue) : ref(init()))
+  sidebarOpen.value = false
+  vi.stubGlobal('useState', (key: string) => key === 'sidebar-collapsed' ? ref(collapsedValue) : sidebarOpen)
 })
 
 afterEach(() => {
@@ -57,9 +59,28 @@ describe('the page header sidebar control', () => {
     expect(w.find('[aria-label="Sessions"]').exists()).toBe(false)
   })
 
-  it('offers only Sessions when the sidebar is open on a narrow screen', () => {
+  it('keeps the session actions beside the sidebar toggle and restores the window inset', async () => {
+    desktop = true
+    collapsedValue = true
+    wrapper = mount(PageHeader, {
+      props: { title: 'Fallback', bordered: true },
+      slots: { default: '<h1>My session</h1><button>Tools</button>' },
+      global: { stubs: { UiIconButton }, mocks: { tt } }
+    })
+    expect(wrapper.classes()).toEqual(expect.arrayContaining(['pl-[92px]', 'border-default']))
+    expect(wrapper.text()).toBe('My sessionTools')
+    await wrapper.get('[aria-label="Show sidebar"]').trigger('click')
+    expect(wrapper.classes()).toContain('max-lg:pl-[92px]')
+    expect(wrapper.find('[aria-label="Show sidebar"]').exists()).toBe(false)
+    expect(wrapper.get('h1').text()).toBe('My session')
+  })
+
+  it('opens the overlay from Sessions on a narrow screen', async () => {
     const w = mountHeader()
     expect(w.find('[aria-label="Sessions"]').exists()).toBe(true)
     expect(w.find('[aria-label="Show sidebar"]').exists()).toBe(false)
+    expect(w.text()).toBe('Artifacts')
+    await w.get('[aria-label="Sessions"]').trigger('click')
+    expect(sidebarOpen.value).toBe(true)
   })
 })

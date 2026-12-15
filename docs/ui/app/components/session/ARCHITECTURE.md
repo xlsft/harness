@@ -17,3 +17,9 @@ Run `pnpm exec vitest run test/sessionOptions.test.ts test/sessionCreateMenus.te
 ## Before a session has an ID
 
 [useSessionPrompt](../../../../../packages/ui/app/composables/session/useSessionPrompt.ts) binds the [shared input](../composer/ARCHITECTURE.md) to a route draft and a pending deep link. A nonempty prompt distinct from the current draft starts a new paragraph. Taking a link clears the pending value and retains the folder warning locally. The create screen can take an earlier link once loading finishes. Neither path submits the message. Cover both entry orders in `test/composerInput.test.ts`.
+
+## Header composition
+
+[The session page](../../../../../packages/ui/app/pages/index.vue) places [session controls](../../../../../packages/ui/app/components/session/Header.vue) in the [page header](../../../../../packages/ui/app/components/page/Header.vue). The page header owns the drag region and sidebar buttons. The session content supplies the active title, pane shortcuts and tools menu. Other pages can retain the plain header without loading session controls.
+
+[useSidebarControls](../../../../../packages/ui/app/composables/navigation/useSidebarControls.ts) binds the header to the sidebar's shared column and overlay state. On a narrow browser screen, Sessions opens the overlay. Desktop reserves room for window controls when the sidebar collapses. Exercise both layouts in `test/sidebarHeader.test.ts` and the slotted controls in `test/composerTools.test.ts`.
