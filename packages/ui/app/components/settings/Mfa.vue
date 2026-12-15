@@ -3,18 +3,13 @@
 // and the recovery codes show once. It is asked for on the sign-in page, which also covers approving new devices.
 import type { MfaEnrollment, MfaStatus } from '~/lib/enterprise/types'
 
-const store = useSessionStore()
-
+const enterpriseStore = useEnterpriseStore()
 const status = ref<MfaStatus | null>(null)
 const enrollment = ref<MfaEnrollment | null>(null)
 const recovery = ref<string[]>([])
 const code = ref('')
 const manage = ref<'' | 'disable' | 'regenerate'>('')
 const error = ref('')
-
-function api() {
-  return store.transport!.enterprise()
-}
 
 function message(e: unknown) {
   return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
@@ -32,20 +27,20 @@ async function run(fn: () => Promise<unknown>) {
 }
 
 const load = () => run(async () => {
-  status.value = await api().mfaStatus()
+  status.value = await enterpriseStore.mfaStatus()
 })
 onMounted(load)
 
 async function start() {
   await run(async () => {
-    enrollment.value = await api().startMfa()
+    enrollment.value = await enterpriseStore.startMfa()
     code.value = ''
   })
 }
 
 async function confirm() {
   if (await run(async () => {
-    recovery.value = await api().confirmMfa(code.value.trim())
+    recovery.value = await enterpriseStore.confirmMfa(code.value.trim())
     enrollment.value = null
     code.value = ''
   })) await load()
@@ -54,8 +49,8 @@ async function confirm() {
 async function act() {
   const kind = manage.value
   if (await run(async () => {
-    if (kind === 'disable') await api().disableMfa(code.value.trim())
-    else recovery.value = await api().regenerateRecoveryCodes(code.value.trim())
+    if (kind === 'disable') await enterpriseStore.disableMfa(code.value.trim())
+    else recovery.value = await enterpriseStore.regenerateRecoveryCodes(code.value.trim())
     code.value = ''
     manage.value = ''
   })) await load()
@@ -131,11 +126,11 @@ const input = 'h-8 w-[180px] border border-accented bg-default px-2 text-[12.5px
     >
       <span class="text-[12px] text-toned">{{ tt('Scan this with your authenticator app, or type the key into it. Then enter the code it shows.') }}</span>
       <div class="flex flex-wrap items-center gap-4">
-        <!-- eslint-disable-next-line vue/no-v-html -- an SVG the server generated from the secret, no outside input -->
-        <div
-          class="h-[164px] w-[164px] bg-white p-2 [&>svg]:h-full [&>svg]:w-full"
-          v-html="enrollment.qrSvg"
-        />
+        <img
+          alt=""
+          class="size-[164px] bg-white p-2"
+          :src="`data:image/svg+xml,${encodeURIComponent(enrollment.qrSvg)}`"
+        >
         <code class="min-w-0 flex-1 font-mono text-[12.5px] break-all text-strong select-all">{{ enrollment.secret }}</code>
       </div>
       <div class="flex items-center gap-2">
