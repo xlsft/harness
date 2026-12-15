@@ -5,8 +5,8 @@
 import { openExternal } from '~~/modules/platform/desktop'
 import type { CliView, ConnectionView, UserConnectionView } from '~/lib/vcs/types'
 
-const store = useSessionStore()
-
+const vcsStore = useVcsStore()
+const usersStore = useUsersStore()
 const clis = ref<CliView[]>([])
 const accounts = ref<UserConnectionView[]>([])
 const connections = ref<ConnectionView[]>([])
@@ -21,8 +21,6 @@ function message(e: unknown) {
   return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
 }
 
-const api = () => store.transport!.vcs()
-
 // Each part loads on its own and shows up as soon as it has: the local CLIs can take seconds (glab asks every GitLab host
 // it knows), and the server's accounts never wait for them.
 const clisLoaded = ref(false)
@@ -30,7 +28,7 @@ const accountsLoaded = ref(false)
 
 async function loadClis() {
   try {
-    clis.value = await api().clis()
+    clis.value = await vcsStore.clis()
   } catch (e) {
     error.value = message(e)
   } finally {
@@ -40,10 +38,10 @@ async function loadClis() {
 
 async function loadAccounts() {
   try {
-    const [a, admin] = await Promise.all([api().userConnections(), store.transport!.users().isAdmin().catch(() => false)])
+    const [a, admin] = await Promise.all([vcsStore.userConnections(), usersStore.isAdmin().catch(() => false)])
     accounts.value = a
     isAdmin.value = admin
-    connections.value = admin ? await api().connections() : []
+    connections.value = admin ? await vcsStore.connections() : []
   } catch (e) {
     error.value = message(e)
   } finally {
@@ -52,7 +50,7 @@ async function loadAccounts() {
 }
 
 async function refresh() {
-  if (!store.transport) return
+  if (!vcsStore.connected) return
   error.value = ''
   await Promise.all([loadClis(), loadAccounts()])
 }
@@ -68,11 +66,11 @@ async function connect(a: UserConnectionView) {
   busy.value = a.id
   error.value = ''
   try {
-    const start = await api().startAuth(a.id)
+    const start = await vcsStore.startAuth(a.id)
     await openExternal(start.authorizationUrl)
     const deadline = Date.now() + 5 * 60_000
     while (polling && Date.now() < deadline) {
-      const s = await api().authStatus(a.id, start.flowId)
+      const s = await vcsStore.authStatus(a.id, start.flowId)
       if (s.state === 'connected') break
       if (s.state === 'error') throw new Error(s.error || 'The authorization failed')
       await new Promise(r => setTimeout(r, 1500))
@@ -88,7 +86,7 @@ async function connect(a: UserConnectionView) {
 async function disconnect(a: UserConnectionView) {
   busy.value = a.id
   try {
-    await api().revokeAuth(a.id)
+    await vcsStore.revokeAuth(a.id)
     await refresh()
   } catch (e) {
     error.value = message(e)
@@ -102,7 +100,7 @@ async function disconnect(a: UserConnectionView) {
 async function registerGitHubApp() {
   error.value = ''
   try {
-    const m = await api().gitHubManifest({ baseUrl: github.baseUrl.trim(), organization: github.organization.trim(), appName: github.appName.trim() })
+    const m = await vcsStore.gitHubManifest({ baseUrl: github.baseUrl.trim(), organization: github.organization.trim(), appName: github.appName.trim() })
     const form = document.createElement('form')
     form.method = 'POST'
     form.action = m.postUrl
@@ -125,7 +123,7 @@ async function saveGitLab() {
   error.value = ''
   try {
     const opt = (s: string) => s.trim() || undefined
-    await api().putGitLab({ name: gitlab.name.trim(), baseUrl: gitlab.baseUrl.trim(), clientId: opt(gitlab.clientId), clientSecret: opt(gitlab.clientSecret), webhookSecret: opt(gitlab.webhookSecret), accessToken: opt(gitlab.accessToken), allowPrivateNetwork: gitlab.allowPrivateNetwork })
+    await vcsStore.putGitLab({ name: gitlab.name.trim(), baseUrl: gitlab.baseUrl.trim(), clientId: opt(gitlab.clientId), clientSecret: opt(gitlab.clientSecret), webhookSecret: opt(gitlab.webhookSecret), accessToken: opt(gitlab.accessToken), allowPrivateNetwork: gitlab.allowPrivateNetwork })
     Object.assign(gitlab, { open: false, name: '', clientId: '', clientSecret: '', webhookSecret: '', accessToken: '', allowPrivateNetwork: false })
     await refresh()
   } catch (e) {
@@ -136,7 +134,7 @@ async function saveGitLab() {
 async function removeConnection(c: ConnectionView) {
   error.value = ''
   try {
-    await api().deleteConnection(c.id)
+    await vcsStore.deleteConnection(c.id)
     await refresh()
   } catch (e) {
     error.value = message(e)
