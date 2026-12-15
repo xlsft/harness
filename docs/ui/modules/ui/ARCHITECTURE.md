@@ -65,3 +65,7 @@ Use `UiInput type="number"` for a text draft with native numeric validation. The
 ## Keyboard navigation
 
 [resolveListIndex](../../../../packages/ui/modules/ui/utils/navigation.ts) maps arrows, Home and End to an index in the available rows. Each caller decides which keys it accepts and whether to move focus. [UiMenu](../../../../packages/ui/modules/ui/components/overlay/menu/Menu.vue) skips disabled commands and leaves horizontal arrows alone. [UiOption](../../../../packages/ui/modules/ui/components/form/option/Option.vue) also handles horizontal arrows and selects the focused row for radio groups. See [composer and search keyboard selection](../../app/components/composer/ARCHITECTURE.md#keyboard-selection) for editors that keep focus in a text field.
+
+## Ordered levels
+
+[UiLevelSlider](../../../../packages/ui/modules/ui/components/form/level-slider/LevelSlider.vue) renders a discrete sequence of IDs and labels. A native range owns pointer capture, touch and keyboard input. The component translates numeric positions into IDs in the supplied order, announces a recommended choice and hides the track when the sequence is empty. The [interaction tests](../../../../packages/ui/modules/ui/components/form/level-slider/LevelSlider.test.ts) cover ordering, the accessible value and initial load. Model and agent policy stays with the caller.

@@ -342,7 +342,8 @@ const workspaceTabs = computed(() => (ctl.value?.chats ?? []).map(chat => ({
           :label="tt('Side chat effort')"
           :value="EFFORT_LABEL[effort]"
         >
-          <ComposerEffort
+          <UiLevelSlider
+            :label="tt('Effort')"
             :model-value="effort"
             :levels="harnessEffortLevels(efforts)"
             :recommended="model?.defaultEffort"

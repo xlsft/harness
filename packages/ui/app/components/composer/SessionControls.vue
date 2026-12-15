@@ -87,7 +87,8 @@ watch(picker, (p) => {
     :value="effortLabel"
     @update:open="menu = $event ? 'effort' : ''"
   >
-    <ComposerEffort
+    <UiLevelSlider
+      :label="tt('Effort')"
       :model-value="effort"
       :levels="efforts"
       :recommended="recommended"

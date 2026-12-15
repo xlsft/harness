@@ -27,3 +27,9 @@ export interface UiTab<Value extends string | number | undefined = string | numb
     tone?: 'danger' | 'warning'
   }
 }
+
+/** An ordered choice with a stable identifier and a visible label. */
+export interface UiLevel {
+  id: string
+  label: string
+}

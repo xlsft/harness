@@ -1,3 +1,4 @@
+import type { UiLevel } from '~~/modules/ui/types'
 // Composer data: slash commands, permission modes and efforts (Composer.dc.html).
 import type { EffortName, PermissionModeName } from '~/lib/session/types'
 import { attachmentError, attachmentKind } from '~/lib/session/attachments'
@@ -119,11 +120,8 @@ export const MODE_LABEL: Record<PermissionModeName, string> = {
 
 export const EFFORT_LABEL: Record<EffortName, string> = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' }
 
-// A level of the effort chip and slider: a harness level with its standard label, or an agent's own.
-export interface EffortLevel {
-  id: string
-  label: string
-}
+/** A labeled level supplied by Harness or by the active agent. */
+export type EffortLevel = UiLevel
 
 export const EFFORTS: EffortName[] = ['low', 'medium', 'high']
 export const ALL_EFFORTS: EffortName[] = ['low', 'medium', 'high', 'xhigh', 'max']
@@ -154,11 +152,8 @@ export function startEffort(c: { own?: EffortName, recommended?: EffortName, fal
   return fitEffort(c.own ?? recommended ?? c.fallback ?? 'medium', c.levels)
 }
 
-/** What the effort slider's label says: the level's name, and whether to add that it is the recommended one. */
-export function effortSliderLabel(levels: EffortLevel[], selected: string, recommended?: string): { label: string, recommended: boolean } {
-  const level = levels.find(l => l.id === selected)
-  return { label: level?.label ?? selected, recommended: !!level && level.id === recommended }
-}
+/** Resolve the displayed effort and recommendation for a model or agent. */
+export { resolveLevelLabel as effortSliderLabel } from '~~/modules/ui/utils/levels'
 
 /** The folder the new-session screen starts with: the one ?cwd= asks for ("+" of a sidebar group), else none ('',
  * a session without a folder). The last folder used is deliberately not remembered. */

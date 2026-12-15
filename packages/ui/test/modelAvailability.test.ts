@@ -153,7 +153,7 @@ describe('model selector availability', () => {
       global: {
         components: { UPopover: PopoverStub, UiPicker },
         mocks: { tt },
-        stubs: { ComposerModels: true, ComposerEffort: true }
+        stubs: { ComposerModels: true, UiLevelSlider: true }
       }
     })
     const button = wrapper.get('button[aria-label="Model"]')
@@ -178,7 +178,7 @@ it('uses the active engine’s mode list and closes the picker after a selection
       mocks: { tt },
       stubs: {
         ComposerModels: true,
-        ComposerEffort: true,
+        UiLevelSlider: true,
         UiIcon: true,
         UPopover: {
           props: ['open'],
