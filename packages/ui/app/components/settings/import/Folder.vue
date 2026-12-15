@@ -1,28 +1,11 @@
 <script setup lang="ts">
-// The folder an import reads: typed, chosen with the desktop's picker, or one of the recent folders.
-import { useRecentFolders } from '~/composables/environment/useRecentFolders'
-import { isDesktop, pickFolder } from '~~/modules/platform/desktop'
+import { useImportFolder } from '~/composables/forms/useImportFolder'
 
 const props = defineProps<{ busy?: boolean, showRecent?: boolean }>()
 const emit = defineEmits<{ look: [path: string] }>()
 const path = defineModel<string>({ default: '' })
 
-const folders = useRecentFolders()
-
-// The model's new value reaches it only after the parent re-renders, so a chosen path is passed on as is.
-function look(p = path.value) {
-  if (p.trim()) emit('look', p.trim())
-}
-
-async function browse() {
-  const p = await pickFolder(path.value)
-  if (p) pick(p)
-}
-
-function pick(p: string) {
-  path.value = p
-  look(p)
-}
+const { folders, error, look, browse, canBrowse } = useImportFolder(path, folder => emit('look', folder))
 </script>
 
 <template>
@@ -38,7 +21,7 @@ function pick(p: string) {
       class="min-w-0 flex-1"
     />
     <UiButton
-      v-if="isDesktop()"
+      v-if="canBrowse"
       @click="browse"
     >
       {{ tt('Choose…') }}
@@ -50,6 +33,13 @@ function pick(p: string) {
       {{ tt('Look') }}
     </UiButton>
   </form>
+  <p
+    v-if="error"
+    role="alert"
+    class="set-sub text-error"
+  >
+    {{ error }}
+  </p>
   <div
     v-if="props.showRecent && folders.length"
     class="mb-3 flex flex-wrap gap-1.5"
@@ -58,7 +48,7 @@ function pick(p: string) {
       v-for="f in folders.slice(0, 6)"
       :key="f.path"
       :title="f.path"
-      @click="pick(f.path)"
+      @click="look(f.path)"
     >
       {{ f.name }}
     </UiButton>

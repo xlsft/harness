@@ -4,7 +4,7 @@
 
 ![Import scans own previews. Source and Claude share progress and retry presentation.](architecture.svg)
 
-[Folder](../../../../../../packages/ui/app/components/settings/import/Folder.vue) accepts typed paths, recent folders and a desktop picker. It updates the model before requesting a scan. The parent owns the trimmed target. A computer-wide source uses an absent path.
+[Folder](../../../../../../packages/ui/app/components/settings/import/Folder.vue) delegates typed paths, recent folders and native choices to [useImportFolder](../../../../../../packages/ui/app/composables/forms/useImportFolder.ts). Project and Source share [useFolderPicker](../../../../../../packages/ui/app/composables/platform/useFolderPicker.ts). Only one native choice can be pending. Editing the path, scanning, changing connections or closing the form retires it. A picker error leaves manual entry available. The parent owns the trimmed target. A computer-wide source uses an absent path.
 
 [useImportScan](../../../../../../packages/ui/app/composables/forms/useImportScan.ts) tracks a revision for the target and connection version. Changing either clears the preview, error and report synchronously. Returning to the same folder cannot revive an earlier request.
 
