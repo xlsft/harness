@@ -3,28 +3,33 @@ import {
   RespondToPlanRequest_Decision as Plan
 } from '~/gen/harness/agent/v1/agent_pb'
 import type { SessionTransport } from '~~/modules/rpc/runtime/types'
-import type { QuestionAnswerVM, SessionState } from './types'
+import type { QuestionAnswerVM, QuestionReply, SessionState } from './types'
 
-const PERMISSION_DECISIONS = {
-  allow: Permission.ALLOW,
-  always: Permission.ALLOW_ALWAYS,
-  deny: Permission.DENY
-}
-
-const PLAN_DECISIONS = {
-  accept_edits: Plan.APPROVE_ACCEPT_EDITS,
-  manual: Plan.APPROVE_MANUAL,
-  keep_planning: Plan.KEEP_PLANNING
-}
+/** Shared reply values for transcript and inbox actions. Callers own optional fields and connection policy. */
+export const requestReplies = {
+  permission: {
+    allow: Permission.ALLOW,
+    always: Permission.ALLOW_ALWAYS,
+    deny: Permission.DENY
+  },
+  plan: {
+    accept_edits: Plan.APPROVE_ACCEPT_EDITS,
+    manual: Plan.APPROVE_MANUAL,
+    keep_planning: Plan.KEEP_PLANNING
+  },
+  answered(answers: QuestionAnswerVM[]): QuestionReply {
+    return { outcome: 'answered', answers }
+  }
+} as const
 
 /** Bind transcript replies to the session store. Only stream events resolve pending requests. */
 export const requestActions = {
-  async respondToPermission(id: string, requestId: string, decision: keyof typeof PERMISSION_DECISIONS, rule = '', comment = '') {
-    await this.transport?.respondToPermission(id, requestId, PERMISSION_DECISIONS[decision], rule, comment)
+  async respondToPermission(id: string, requestId: string, decision: keyof typeof requestReplies.permission, rule = '', comment = '') {
+    await this.transport?.respondToPermission(id, requestId, requestReplies.permission[decision], rule, comment)
   },
 
   async answerQuestion(id: string, requestId: string, answers: QuestionAnswerVM[]) {
-    await this.transport?.answerQuestion(id, requestId, { outcome: 'answered', answers })
+    await this.transport?.answerQuestion(id, requestId, requestReplies.answered(answers))
   },
 
   async skipQuestion(id: string, requestId: string) {
@@ -40,8 +45,8 @@ export const requestActions = {
     return !!this.sessions[id]?.queue.length
   },
 
-  async respondToPlan(id: string, requestId: string, decision: keyof typeof PLAN_DECISIONS, feedback = '') {
-    await this.transport?.respondToPlan(id, requestId, PLAN_DECISIONS[decision], feedback)
+  async respondToPlan(id: string, requestId: string, decision: keyof typeof requestReplies.plan, feedback = '') {
+    await this.transport?.respondToPlan(id, requestId, requestReplies.plan[decision], feedback)
   }
 } satisfies ThisType<{
   transport: Pick<SessionTransport, 'respondToPermission' | 'answerQuestion' | 'respondToPlan'> | null

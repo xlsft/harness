@@ -70,6 +70,12 @@ The Pinia store coordinates connection changes, subscriptions and session identi
 
 Run `pnpm exec vitest run test/delivery.test.ts test/session.options.test.ts test/session.commands.test.ts test/session.requests.test.ts test/question.test.ts`. For a new operation, check which instance owns its state, how a late response is identified and what a second caller can observe.
 
+### Reply from the transcript or inbox
+
+[Request replies](../../../../packages/ui/app/lib/session/requests.ts) map permission and plan decisions to generated values and build answered-question payloads. The transcript accepts multi-part answers and supplies empty strings for missing feedback. The [inbox](../../../../packages/ui/app/stores/inbox.store.ts) can reply without opening the session. It sends one selected option, forwards only the first suggested rule for permanent approval and omits unused comments and plan feedback. It requires a connected client. The transcript retains its optional client lookup.
+
+Both callers wait for stream updates before clearing pending requests. Inbox interruption remains a direct client action. Only the active session's turn commands manage local recovery and stream restart. Compare exact arguments and pending state in [session request tests](../../../../packages/ui/test/session.requests.test.ts).
+
 ## Follow a session across actions
 
 [Lifecycle](../../../../packages/ui/app/lib/session/lifecycle.ts) captures the current client when a model, agent, mode, session or preference request starts. Only a successful response advances that resource's sequence. A later failure leaves an earlier success eligible. A client change or disposal invalidates the response regardless of order. Preference loading also records the first valid read when a newer save has already supplied the displayed values.

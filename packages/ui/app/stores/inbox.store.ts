@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, shallowRef, watch } from 'vue'
-import { useSessionStore } from './session.store'
-import { RespondToPermissionRequest_Decision, RespondToPlanRequest_Decision } from '~/gen/harness/agent/v1/agent_pb'
+import { useSessionClient } from '~/lib/session/client'
+import { requestReplies } from '~/lib/session/requests'
 import { errorText } from '~/lib/library/types'
 import {
   addPage, applyChange, ControlProjectRunRequest_Action, emptyInbox, INBOX_GROUPS, markLocal, nextToLoad,
@@ -12,7 +12,7 @@ const INBOX_RECONNECT = 2000
 
 /** Maintains the live inbox, including changes received while a refresh is in flight. */
 export const useInboxStore = defineStore('inbox', () => {
-  const session = useSessionStore()
+  const { session, client } = useSessionClient()
   const api = computed(() => session.transport?.inbox())
   const state = {
     revision: 0,
@@ -105,14 +105,17 @@ export const useInboxStore = defineStore('inbox', () => {
       }
     },
     allow(id: string, request: InboxRequest, always = false) {
-      const decision = always ? RespondToPermissionRequest_Decision.ALLOW_ALWAYS : RespondToPermissionRequest_Decision.ALLOW
-      return session.transport!.respondToPermission(id, request.requestId, decision, always ? request.suggestedRules[0] : undefined)
+      const decision = always ? requestReplies.permission.always : requestReplies.permission.allow
+      return client().respondToPermission(id, request.requestId, decision, always ? request.suggestedRules[0] : undefined)
     },
-    deny: (id: string, request: string) => session.transport!.respondToPermission(id, request, RespondToPermissionRequest_Decision.DENY),
-    answer: (id: string, request: string, option: string) => session.transport!.answerQuestion(id, request, { outcome: 'answered', answers: [{ selected: [option], text: '', skipped: false }] }),
-    approvePlan: (id: string, request: string) => session.transport!.respondToPlan(id, request, RespondToPlanRequest_Decision.APPROVE_MANUAL),
-    resume: (id: string, run: string) => session.transport!.projectRuns().control(run, ControlProjectRunRequest_Action.RESUME, undefined, id),
-    interrupt: (id: string) => session.transport!.interrupt(id)
+    deny: (id: string, request: string) => client().respondToPermission(id, request, requestReplies.permission.deny),
+    answer(id: string, request: string, option: string) {
+      const reply = requestReplies.answered([{ selected: [option], text: '', skipped: false }])
+      return client().answerQuestion(id, request, reply)
+    },
+    approvePlan: (id: string, request: string) => client().respondToPlan(id, request, requestReplies.plan.manual),
+    resume: (id: string, run: string) => client().projectRuns().control(run, ControlProjectRunRequest_Action.RESUME, undefined, id),
+    interrupt: (id: string) => client().interrupt(id)
   }
 
   watch(api, () => {
