@@ -6,6 +6,7 @@
 import { openExternal } from '~~/modules/platform/desktop'
 import '@xterm/xterm/css/xterm.css'
 import type { Terminal, ITheme } from '@xterm/xterm'
+import { mountTerminalScreen } from '~/lib/terminal/screen'
 
 const props = withDefaults(defineProps<{ cursorStyle?: 'block' | 'bar' | 'underline', cursorBlink?: boolean }>(), { cursorStyle: 'block', cursorBlink: true })
 const emit = defineEmits<{ data: [data: string], resize: [cols: number, rows: number], title: [title: string] }>()
@@ -13,6 +14,7 @@ const emit = defineEmits<{ data: [data: string], resize: [cols: number, rows: nu
 const host = ref<HTMLElement | null>(null)
 const { theme, appearance } = useAppearance()
 let term: Terminal | null = null
+let release: (() => void) | undefined
 let fit: { fit: () => void } | null = null
 let observer: ResizeObserver | undefined
 const pending: (string | Uint8Array)[] = []
@@ -87,7 +89,7 @@ onMounted(async () => {
   fit = fitAddon
   term.loadAddon(fitAddon)
   term.loadAddon(new WebLinksAddon((_e, uri) => void openExternal(uri)))
-  term.open(host.value)
+  release = mountTerminalScreen(term, host.value)
   try {
     const webgl = new WebglAddon()
     webgl.onContextLoss(() => webgl.dispose())
@@ -128,7 +130,7 @@ watch(() => [props.cursorStyle, props.cursorBlink] as const, ([style, blink]) =>
 
 onBeforeUnmount(() => {
   observer?.disconnect()
-  term?.dispose()
+  release?.()
   term = null
 })
 
