@@ -4,7 +4,6 @@ import type { SessionState } from '~/lib/session/types'
 import { PANE_VIEWS } from '~/lib/panes/views'
 import { PANE_REGISTRY, type PaneName } from '~/lib/panes/registry'
 import type { PanelControls } from '~~/modules/ui/types'
-import { isDesktop } from '~~/modules/platform/desktop'
 
 const props = defineProps<{ pane: PaneName, session: SessionState }>()
 const { menu, closePane } = usePanes()
@@ -21,7 +20,6 @@ const controls = computed<PanelControls | undefined>(() => {
     expand: full.value ? undefined : () => enter(props.session.meta.id, props.pane)
   }
 })
-const desktop = isDesktop()
 // A plugin pane is titled by what it shows.
 const { open: pluginOpen } = usePluginPane()
 const pluginTitle = computed(() => pluginOpen.value[props.session.meta.id]?.title ?? '')
@@ -65,26 +63,19 @@ const highlight = computed(() => ({
     :data-pane="pane"
     @pointerdown="full ? undefined : onPointerDown($event)"
   >
-    <!-- Full screen: this bar goes back and, in the desktop app, drags the window, clear of its window buttons. -->
-    <header
+    <PageHeader
       v-if="full"
-      data-tauri-drag-region
-      class="flex h-11 shrink-0 items-center gap-1.5 border-b border-default pr-4"
-      :class="desktop ? 'pl-[92px]' : 'pl-2'"
+      bordered
+      navigation="back"
+      @back="leave(session.meta.id)"
     >
-      <UiIconButton
-        icon="arrow-left"
-        :label="tt('Back')"
-        kbd="esc"
-        @click="leave(session.meta.id)"
-      />
       <h2
         data-tauri-drag-region
         class="m-0 min-w-0 flex-1 self-stretch truncate font-display text-[13.5px] leading-[44px] font-semibold text-strong"
       >
         {{ pane === 'plugin' ? pluginTitle || definition.title() : definition.title() }}
       </h2>
-    </header>
+    </PageHeader>
     <component
       :is="PANE_VIEWS[pane]"
       :class="full && 'min-h-0 flex-1'"

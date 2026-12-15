@@ -84,3 +84,18 @@ describe('the page header sidebar control', () => {
     expect(sidebarOpen.value).toBe(true)
   })
 })
+
+it('reserves native window space in full screen and follows the sidebar for a plain title', async () => {
+  desktop = true
+  wrapper = mount(PageHeader, {
+    props: { navigation: 'back', bordered: true },
+    slots: { default: '<h1>Title</h1>' },
+    global: { stubs: { UiIconButton }, mocks: { tt } }
+  })
+  expect(wrapper.classes()).toContain('pl-[92px]')
+  expect(wrapper.get('button').attributes('aria-label')).toBe('Back')
+  await wrapper.setProps({ navigation: 'none' })
+  expect(wrapper.classes()).toContain('max-lg:pl-[92px]')
+  expect(wrapper.find('button').exists()).toBe(false)
+  expect(wrapper.get('h1').text()).toBe('Title')
+})

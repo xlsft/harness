@@ -54,3 +54,5 @@ The [retry timer](../../../../../packages/ui/modules/rpc/runtime/socket.retry.ts
 Manual refresh and power commands share one device-list lifecycle in [useSessionSimulator](../../../../../packages/ui/app/composables/simulator/useSessionSimulator.ts). A selection change switches the frame stream synchronously. Refreshing the same device reconciles boot state without replacing a healthy stream. Input and subscriptions target the same local, available, booted device.
 
 A final side chat answer releases its stream immediately. Delayed stop responses, errors and cleanup from that question cannot cancel or overwrite the next answer in the same tab.
+
+[PageHeader](../../../../../packages/ui/app/components/page/Header.vue) owns the native drag region and window inset. Sidebar controls are the default. Fullscreen panes request Back and session creation requests no controls. PaneHost owns the exit action and Escape precedence.

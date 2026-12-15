@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils'
 import { computed, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import { useShortcuts } from '~/composables/accessibility/useShortcuts'
+import PageHeader from '~/components/page/Header.vue'
 import Host from '~/components/pane/Host.vue'
 import { createSessionState } from '~/lib/session/reducer'
 
@@ -18,13 +19,19 @@ function mountHost(full = false) {
   const leave = vi.fn()
   vi.stubGlobal('computed', computed)
   vi.stubGlobal('watch', watch)
+  vi.stubGlobal('useState', () => ref(false))
+  vi.stubGlobal('tt', String)
   vi.stubGlobal('usePanes', () => ({}))
   vi.stubGlobal('usePluginPane', () => ({ open: ref({}) }))
   vi.stubGlobal('usePaneLayout', () => ({ drag: ref(), startDrag }))
   vi.stubGlobal('usePaneFullscreen', () => ({ isFull: () => full, leave }))
   const wrapper = mount(Host, {
     props: { pane: 'files', session: createSessionState('one') },
-    global: { stubs: { UiIconButton: true }, mocks: { tt: String } }
+    global: {
+      components: { PageHeader },
+      stubs: { UiIconButton: { props: ['label'], template: '<button :aria-label="label" />' } },
+      mocks: { tt: String }
+    }
   })
   return { wrapper, startDrag, leave }
 }
@@ -99,4 +106,14 @@ it('leaves full screen before Escape can interrupt the running turn', () => {
     if (wrapper.exists()) wrapper.unmount()
     page.unmount()
   }
+})
+
+it('returns from full screen through the shared header without exposing the sidebar', async () => {
+  const { wrapper, leave } = mountHost(true)
+  const header = wrapper.get('header[data-tauri-drag-region]')
+  expect(header.classes()).toContain('pl-2')
+  expect(header.findAll('button')).toHaveLength(1)
+  await header.get('[aria-label="Back"]').trigger('click')
+  expect(leave).toHaveBeenCalledExactlyOnceWith('one')
+  wrapper.unmount()
 })

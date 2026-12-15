@@ -7,12 +7,10 @@ import { useSessionOptions } from '~/composables/session/useSessionOptions'
 import { useSessionPrompt } from '~/composables/session/useSessionPrompt'
 import { workStateText } from '~/lib/hosts/types'
 import { readAttachments } from '~/lib/session/attachments'
-import { isDesktop } from '~~/modules/platform/desktop'
 import { ideHost } from '~~/modules/platform/ide'
 
 const store = useSessionStore()
 const issues = useIssuesStore()
-const collapsed = useState('sidebar-collapsed', () => false)
 const route = useRoute()
 
 const folder = useSessionFolder(newSessionFolder(route.query) || (ideHost()?.folder ?? ''), browse)
@@ -157,10 +155,9 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
 
 <template>
   <div class="flex min-h-0 flex-1 flex-col">
-    <header
-      data-tauri-drag-region
-      class="flex h-11 shrink-0 items-center border-b border-default pr-4"
-      :class="isDesktop() ? (collapsed ? 'pl-[92px]' : 'pl-4 max-lg:pl-[92px]') : 'pl-4'"
+    <PageHeader
+      bordered
+      navigation="none"
     >
       <h1
         data-tauri-drag-region
@@ -168,7 +165,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
       >
         {{ forkOf ? tt('Continue here') : tt('New session') }}
       </h1>
-    </header>
+    </PageHeader>
 
     <div class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto px-5">
       <div
