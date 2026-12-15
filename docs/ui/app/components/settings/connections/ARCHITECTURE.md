@@ -41,3 +41,5 @@ Saving GitLab and deleting a connection share one refresh path. A failed mutatio
 Run `pnpm exec vitest run test/settings/connectionForm.test.ts test/settings/connectionAuthorization.test.ts test/vcs.test.ts` from the UI package. At phone width, verify that Test, Change, Disable and both removal labels fit. Check OAuth and a borrowed sign-in separately.
 
 Code host creation and removal share one directory write lock through refresh. Repeated submits and delete clicks cannot start overlapping writes. CLI discovery and browser sign-in keep their own lifetimes.
+
+CodeHosts renders one preset and form layout for both providers. Each editor keeps a separate typed draft. Closing one leaves both drafts intact. GitHub delegates registration to browser authorization. A successful GitLab save clears credentials and preserves the instance URL even if the subsequent CLI check fails.

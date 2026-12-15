@@ -2,9 +2,10 @@
 import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { errorText } from '~/lib/error'
 import { useCodeHostAuthorization } from '~/composables/settings/useConnectionAuthorization'
-import type { CliView, ConnectionView, UserConnectionView } from '~/lib/vcs/types'
+import type { CliView, ConnectionView, GitLabConnectionInput, UserConnectionView, VcsApi } from '~/lib/vcs/types'
 
 type Group = 'clis' | 'accounts'
+type Host = 'github' | 'gitlab'
 
 const vcsStore = useVcsStore()
 const usersStore = useUsersStore()
@@ -15,11 +16,14 @@ const isAdmin = ref(false)
 const error = ref('')
 const authorization = useCodeHostAuthorization(refresh, error)
 
-const GITLAB_EMPTY_DRAFT = { open: false, name: '', clientId: '', clientSecret: '', webhookSecret: '', accessToken: '', allowPrivateNetwork: false }
-const gitlab = reactive({ baseUrl: 'https://gitlab.com', ...GITLAB_EMPTY_DRAFT })
-const github = reactive({ open: false, baseUrl: 'https://github.com', organization: '', appName: '' })
+const GITLAB_EMPTY_DRAFT = { name: '', clientId: '', clientSecret: '', webhookSecret: '', accessToken: '', allowPrivateNetwork: false }
+const gitlab = ref<Required<GitLabConnectionInput>>({ baseUrl: 'https://gitlab.com', ...GITLAB_EMPTY_DRAFT })
+const github = ref<Parameters<VcsApi['gitHubManifest']>[0]>({ baseUrl: 'https://github.com', organization: '', appName: '' })
 
-const loaded = ref<Partial<Record<Group, boolean>>>({})
+const state = ref<{
+  loaded: Partial<Record<Group, boolean>>
+  open: Partial<Record<Host, boolean>>
+}>({ loaded: {}, open: {} })
 
 // CLI and account requests settle independently. A successful sibling must retain the other's error.
 async function load(group: Group, read: () => Promise<void>) {
@@ -28,7 +32,7 @@ async function load(group: Group, read: () => Promise<void>) {
   } catch (cause) {
     error.value = errorText(cause)
   }
-  loaded.value[group] = true
+  state.value.loaded[group] = true
 }
 
 async function refresh() {
@@ -63,17 +67,19 @@ function change(action: () => Promise<void>) {
 
 const methods = {
   async registerGitHubApp() {
-    if (await authorization.registerGitHubApp(github)) github.open = false
+    if (await authorization.registerGitHubApp(github.value)) state.value.open.github = undefined
   },
   saveGitLab() {
     return change(async () => {
       const optional = (value: string) => value.trim() || undefined
+      const draft = gitlab.value
       await vcsStore.putGitLab({
-        name: gitlab.name.trim(), baseUrl: gitlab.baseUrl.trim(), allowPrivateNetwork: gitlab.allowPrivateNetwork,
-        clientId: optional(gitlab.clientId), clientSecret: optional(gitlab.clientSecret),
-        webhookSecret: optional(gitlab.webhookSecret), accessToken: optional(gitlab.accessToken)
+        name: draft.name.trim(), baseUrl: draft.baseUrl.trim(), allowPrivateNetwork: draft.allowPrivateNetwork,
+        clientId: optional(draft.clientId), clientSecret: optional(draft.clientSecret),
+        webhookSecret: optional(draft.webhookSecret), accessToken: optional(draft.accessToken)
       })
-      Object.assign(gitlab, GITLAB_EMPTY_DRAFT)
+      gitlab.value = { baseUrl: draft.baseUrl, ...GITLAB_EMPTY_DRAFT }
+      state.value.open.gitlab = undefined
     })
   },
   removeConnection(id: string) {
@@ -84,8 +90,48 @@ const methods = {
 const MONO: Record<string, string> = { github: 'github', gitlab: 'gitlab', gh: 'github', glab: 'gitlab' }
 const signedIn = (c: CliView) => c.hosts.some(h => h.login && !h.problem)
 const mono = (k: string) => MONO[k] ?? k.slice(0, 2).toUpperCase()
-const GITHUB_APP_DOCS = 'https://docs.github.com/en/apps/creating-github-apps'
-const GITLAB_OAUTH_DOCS = 'https://docs.gitlab.com/integration/oauth_provider/'
+const credentials = computed<{
+  key: Exclude<keyof GitLabConnectionInput, 'baseUrl' | 'name' | 'allowPrivateNetwork'>
+  label: string
+  type: 'text' | 'password'
+  placeholder?: string
+}[]>(() => [
+  { key: 'clientId', label: tt('OAuth application id'), type: 'text' },
+  { key: 'clientSecret', label: tt('OAuth application secret'), type: 'password' },
+  { key: 'accessToken', label: tt('Group or project access token'), type: 'password', placeholder: tt('Group or project access token (optional)') },
+  { key: 'webhookSecret', label: tt('Webhook secret'), type: 'password', placeholder: tt('Webhook secret (optional)') }
+])
+const presets = computed<{
+  id: Host
+  name: string
+  description: string
+  docsUrl: string
+  label: string
+  submit: () => Promise<void>
+  action: string
+  disabled: boolean
+}[]>(() => [
+  {
+    id: 'github',
+    name: tt('GitHub App'),
+    description: tt('GitHub or GitHub Enterprise, through an app registered for your account or organization.'),
+    docsUrl: 'https://docs.github.com/en/apps/creating-github-apps',
+    label: tt('Register a GitHub App'),
+    submit: methods.registerGitHubApp,
+    action: tt('Register on GitHub'),
+    disabled: false
+  },
+  {
+    id: 'gitlab',
+    name: tt('GitLab'),
+    description: tt('GitLab.com or your own instance, with an OAuth application and an optional access token.'),
+    docsUrl: 'https://docs.gitlab.com/integration/oauth_provider/',
+    label: tt('Connect GitLab'),
+    submit: methods.saveGitLab,
+    action: tt('Connect'),
+    disabled: pending.value || !gitlab.value.baseUrl.trim()
+  }
+])
 
 onMounted(refresh)
 </script>
@@ -109,10 +155,10 @@ onMounted(refresh)
       :description="tt('You on the code hosts this server is connected to. Pull requests, comments and reviews go out under your name.')"
     >
       <div
-        v-if="!loaded.accounts || !accounts.length"
+        v-if="!state.loaded.accounts || !accounts.length"
         class="px-3 py-2.5 text-[12px] text-muted"
       >
-        <template v-if="!loaded.accounts">
+        <template v-if="!state.loaded.accounts">
           {{ tt('Loading…') }}
         </template>
         <template v-else>
@@ -168,7 +214,7 @@ onMounted(refresh)
       :description="tt('The gh and glab command-line tools here and the accounts they are signed in to. Used for hosts the server has no connection to.')"
     >
       <div
-        v-if="!loaded.clis"
+        v-if="!state.loaded.clis"
         class="px-3 py-2.5 text-[12px] text-muted"
       >
         {{ tt('Checking gh and glab…') }}
@@ -177,7 +223,7 @@ onMounted(refresh)
         v-for="(c, i) in clis"
         :key="c.name"
         class="flex flex-col"
-        :class="{ 'border-t border-default': i > 0 || !loaded.clis }"
+        :class="{ 'border-t border-default': i > 0 || !state.loaded.clis }"
       >
         <div class="flex items-center gap-3 px-3 py-2.5">
           <UiMonogram
@@ -272,131 +318,87 @@ onMounted(refresh)
         </UiButton>
       </div>
 
-      <div class="flex flex-col">
+      <div
+        v-for="(preset, index) in presets"
+        :key="preset.id"
+        class="flex flex-col"
+        :class="{ 'border-t border-default': index > 0 }"
+      >
         <SettingsProviderPreset
-          monogram="github"
-          :name="tt('GitHub App')"
-          :description="tt('GitHub or GitHub Enterprise, through an app registered for your account or organization.')"
-          :docs-url="GITHUB_APP_DOCS"
+          :monogram="preset.id"
+          :name="preset.name"
+          :description="preset.description"
+          :docs-url="preset.docsUrl"
           :connected="false"
-          :can-connect="!github.open"
-          @connect="github.open = true"
+          :can-connect="!state.open[preset.id]"
+          @connect="state.open[preset.id] = true"
         />
         <form
-          v-if="github.open"
-          :aria-label="tt('Register a GitHub App')"
+          v-if="state.open[preset.id]"
+          :aria-label="preset.label"
           class="flex flex-col gap-2 px-3 pb-3 pl-[52px]"
-          @submit.prevent="methods.registerGitHubApp"
+          @submit.prevent="preset.submit()"
         >
-          <UiInput
-            v-model="github.baseUrl"
-            aria-label="GitHub URL"
-            placeholder="https://github.com"
-          />
-          <UiInput
-            v-model="github.organization"
-            :aria-label="tt('Organization')"
-            :placeholder="tt('Organization (empty: your own account)')"
-          />
-          <UiInput
-            v-model="github.appName"
-            :aria-label="tt('App name')"
-            :placeholder="tt('App name')"
-          />
-          <p class="m-0 text-[12px] text-muted">
-            {{ tt('GitHub opens in a new tab to create the app; then install it, and Refresh here.') }}
-          </p>
+          <template v-if="preset.id === 'github'">
+            <UiInput
+              v-model="github.baseUrl"
+              aria-label="GitHub URL"
+              placeholder="https://github.com"
+            />
+            <UiInput
+              v-model="github.organization"
+              :aria-label="tt('Organization')"
+              :placeholder="tt('Organization (empty: your own account)')"
+            />
+            <UiInput
+              v-model="github.appName"
+              :aria-label="tt('App name')"
+              :placeholder="tt('App name')"
+            />
+            <p class="m-0 text-[12px] text-muted">
+              {{ tt('GitHub opens in a new tab to create the app; then install it, and Refresh here.') }}
+            </p>
+          </template>
+          <template v-else>
+            <UiInput
+              v-model="gitlab.name"
+              :aria-label="tt('Name')"
+              :placeholder="tt('Name')"
+            />
+            <UiInput
+              v-model="gitlab.baseUrl"
+              aria-label="GitLab URL"
+              placeholder="https://gitlab.com"
+            />
+            <UiInput
+              v-for="field in credentials"
+              :key="field.key"
+              v-model="gitlab[field.key]"
+              :aria-label="field.label"
+              :type="field.type"
+              :placeholder="field.placeholder ?? field.label"
+              autocomplete="off"
+            />
+            <div class="flex items-center gap-2 text-[12px] text-muted">
+              <UiToggle
+                v-model="gitlab.allowPrivateNetwork"
+                :label="tt('On a private network')"
+              /> {{ tt('On a private network') }}
+            </div>
+          </template>
           <div class="flex gap-2">
             <UiButton
               type="submit"
               variant="primary"
               size="sm"
+              :disabled="preset.disabled"
             >
-              {{ tt('Register on GitHub') }}
+              {{ preset.action }}
             </UiButton>
             <UiButton
               size="sm"
               tone="muted"
-              @click="github.open = false"
-            >
-              {{ tt('Cancel') }}
-            </UiButton>
-          </div>
-        </form>
-      </div>
-
-      <div class="flex flex-col border-t border-default">
-        <SettingsProviderPreset
-          monogram="gitlab"
-          :name="tt('GitLab')"
-          :description="tt('GitLab.com or your own instance, with an OAuth application and an optional access token.')"
-          :docs-url="GITLAB_OAUTH_DOCS"
-          :connected="false"
-          :can-connect="!gitlab.open"
-          @connect="gitlab.open = true"
-        />
-        <form
-          v-if="gitlab.open"
-          :aria-label="tt('Connect GitLab')"
-          class="flex flex-col gap-2 px-3 pb-3 pl-[52px]"
-          @submit.prevent="methods.saveGitLab"
-        >
-          <UiInput
-            v-model="gitlab.name"
-            :aria-label="tt('Name')"
-            :placeholder="tt('Name')"
-          />
-          <UiInput
-            v-model="gitlab.baseUrl"
-            aria-label="GitLab URL"
-            placeholder="https://gitlab.com"
-          />
-          <UiInput
-            v-model="gitlab.clientId"
-            :aria-label="tt('OAuth application id')"
-            :placeholder="tt('OAuth application id')"
-            autocomplete="off"
-          />
-          <UiInput
-            v-model="gitlab.clientSecret"
-            :aria-label="tt('OAuth application secret')"
-            type="password"
-            :placeholder="tt('OAuth application secret')"
-            autocomplete="off"
-          />
-          <UiInput
-            v-model="gitlab.accessToken"
-            :aria-label="tt('Group or project access token')"
-            type="password"
-            :placeholder="tt('Group or project access token (optional)')"
-            autocomplete="off"
-          />
-          <UiInput
-            v-model="gitlab.webhookSecret"
-            :aria-label="tt('Webhook secret')"
-            type="password"
-            :placeholder="tt('Webhook secret (optional)')"
-            autocomplete="off"
-          />
-          <div class="flex items-center gap-2 text-[12px] text-muted">
-            <UiToggle
-              v-model="gitlab.allowPrivateNetwork"
-              :label="tt('On a private network')"
-            /> {{ tt('On a private network') }}
-          </div>
-          <div class="flex gap-2">
-            <UiButton
-              type="submit"
-              variant="primary"
-              size="sm"
-              :disabled="pending || !gitlab.baseUrl.trim()"
-            >
-              {{ tt('Connect') }}
-            </UiButton>
-            <UiButton
-              size="sm"
-              tone="muted"
-              @click="gitlab.open = false"
+              @click="state.open[preset.id] = undefined"
             >
               {{ tt('Cancel') }}
             </UiButton>

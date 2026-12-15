@@ -71,7 +71,6 @@ function setup(actions: object) {
 
 it('keeps both code host editors independent and exposes them only to administrators', async () => {
   const global = { ...setup({}), plugins: [createPinia()] }
-  vi.stubGlobal('reactive', reactive)
   vi.stubGlobal('useVcsStore', () => ({
     connected: true, clis: async () => [], userConnections: async () => [], connections: async () => []
   }))
@@ -86,10 +85,15 @@ it('keeps both code host editors independent and exposes them only to administra
   await github!.get('button').trigger('click')
   await gitlab!.get('button').trigger('click')
   expect(group.findAll('form').map(form => form.attributes('aria-label'))).toEqual(['Register a GitHub App', 'Connect GitLab'])
+  await group.get('[aria-label="Organization"]').setValue('team')
+  await group.get('[aria-label="Webhook secret"]').setValue('secret')
   await group.get('form').findAll('button').find(button => button.text() === 'Cancel')!.trigger('click')
   expect(github!.props('canConnect')).toBe(true)
   expect(gitlab!.props('canConnect')).toBe(false)
   expect(group.get('form').attributes('aria-label')).toBe('Connect GitLab')
+  await github!.get('button').trigger('click')
+  expect(group.get<HTMLInputElement>('[aria-label="Organization"]').element.value).toBe('team')
+  expect(group.get<HTMLInputElement>('[aria-label="Webhook secret"]').element.value).toBe('secret')
 })
 
 it('keeps GitLab drafts on failure and clears credentials after saving even when CLI discovery fails', async () => {
@@ -98,7 +102,6 @@ it('keeps GitLab drafts on failure and clears credentials after saving even when
   const clis = vi.fn().mockReturnValueOnce(cli.promise).mockRejectedValueOnce(new Error('[internal] CLI offline'))
   const putGitLab = vi.fn().mockRejectedValueOnce(new Error('[invalid_argument] Check token')).mockResolvedValueOnce({})
   const userConnections = vi.fn(async () => [])
-  vi.stubGlobal('reactive', reactive)
   vi.stubGlobal('useUsersStore', () => ({ isAdmin: async () => true }))
   vi.stubGlobal('useVcsStore', () => ({ connected: true, clis, userConnections, putGitLab, connections: async () => [] }))
   const wrapper = mount(CodeHosts, { global })
