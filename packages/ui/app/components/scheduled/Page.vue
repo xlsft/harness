@@ -157,46 +157,33 @@ await methods.initialize()
       </template>
     </p>
 
-    <p
+    <UiNotice
       v-if="state.error"
-      role="alert"
-      class="m-0 border border-l-2 border-default border-l-bad px-2.5 py-1.5 text-[12.5px] text-toned"
+      variant="error"
     >
       {{ state.error }}
-    </p>
-    <p
+    </UiNotice>
+    <UiNotice
       v-if="state.notice"
-      role="status"
-      class="m-0 border border-l-2 border-default border-l-accent px-2.5 py-1.5 text-[12.5px] text-toned"
+      variant="info"
     >
       {{ state.notice }}
-    </p>
+    </UiNotice>
 
     <template v-if="state.tab === 'yours'">
-      <!-- Nothing yet: a way to start from scratch, and the templates right under it. -->
-      <div
+      <UiEmpty
         v-if="data && !list.length"
-        class="flex flex-col items-center gap-3 py-10 text-center"
+        icon="clock"
+        :title="tt('No scheduled tasks yet.')"
+        :description="tt('Start from a template below, set one up by hand, or type /loop 10m <prompt> in a session.')"
       >
-        <span class="flex size-14 items-center justify-center rounded-full border border-line text-muted">
-          <UiIcon
-            name="clock"
-            :size="26"
-          />
-        </span>
-        <p class="m-0 text-[13px] text-muted">
-          {{ tt('No scheduled tasks yet.') }}
-        </p>
-        <p class="m-0 max-w-[420px] text-[12px] text-dimmed">
-          {{ tt('Start from a template below, set one up by hand, or type /loop 10m <prompt> in a session.') }}
-        </p>
         <UiButton
           size="md"
           @click="methods.startNew"
         >
           {{ tt('Set up manually') }}
         </UiButton>
-      </div>
+      </UiEmpty>
 
       <div
         v-else-if="list.length"
@@ -320,10 +307,11 @@ await methods.initialize()
             <span
               v-if="state.loading"
             ><UiLoader /></span>
-            <span
+            <UiEmpty
               v-else-if="!runs.length"
-              class="py-1 text-[11.5px] text-muted"
-            >{{ tt('It hasn\'t run yet.') }}</span>
+              class="py-1"
+              :title="tt('It hasn\'t run yet.')"
+            />
             <div
               v-for="r in runs"
               :key="r.id"
