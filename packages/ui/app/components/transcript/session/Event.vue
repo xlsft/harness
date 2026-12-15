@@ -160,7 +160,7 @@ const usageLine = computed(() => {
       v-if="summaryOpen && compact.summary"
       class="max-h-80 overflow-y-auto border border-default bg-surface px-4 py-3 text-[13px]"
     >
-      <TranscriptMarkdownBlock :text="compact.summary" />
+      <MarkdownBlock :text="compact.summary" />
     </div>
   </div>
 

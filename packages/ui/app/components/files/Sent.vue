@@ -111,7 +111,7 @@ async function save() {
       v-else-if="file.kind === 'markdown'"
       class="min-h-0 flex-1 overflow-auto px-4 py-3"
     >
-      <TranscriptMarkdownBlock :text="text" />
+      <MarkdownBlock :text="text" />
     </div>
     <div
       v-else

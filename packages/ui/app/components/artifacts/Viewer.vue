@@ -302,7 +302,7 @@ const remove = () => act(async () => {
       v-else-if="kind === ArtifactKind.MARKDOWN && text"
       class="min-h-0 flex-1 overflow-auto px-6 py-4"
     >
-      <TranscriptMarkdownBlock :text="text" />
+      <MarkdownBlock :text="text" />
     </div>
     <pre
       v-else-if="kind === ArtifactKind.TEXT && text"

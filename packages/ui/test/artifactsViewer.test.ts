@@ -38,7 +38,7 @@ function setup() {
     components: { ArtifactsViewer: Viewer, UiPanel, UiInput, UiButton, UiNotice },
     stubs: {
       UiIconButton: { props: ['label'], template: '<button>{{ label }}</button>' },
-      UiIcon: true, UiSelect: true, UiToggle: true, TranscriptMarkdownBlock: true
+      UiIcon: true, UiSelect: true, UiToggle: true, MarkdownBlock: true
     }
   }
 }

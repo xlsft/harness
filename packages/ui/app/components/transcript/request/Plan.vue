@@ -42,7 +42,7 @@ const label = computed(() => ({
       <span class="flex-1" />
       <span class="truncate text-[11px] text-muted">{{ item.planFilePath }}</span>
     </template>
-    <TranscriptMarkdownBlock :text="item.plan" />
+    <MarkdownBlock :text="item.plan" />
     <template
       v-if="pending"
       #footer

@@ -210,7 +210,7 @@ const workspaceTabs = computed(() => (ctl.value?.chats ?? []).map(chat => ({
             v-else
             class="flex flex-col gap-2 text-toned"
           >
-            <TranscriptMarkdownBlock
+            <MarkdownBlock
               v-if="m.text || m.id === chat.streamingId"
               :text="m.text"
               :streaming="m.id === chat.streamingId"

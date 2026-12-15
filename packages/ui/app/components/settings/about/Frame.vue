@@ -130,7 +130,7 @@ const LINKS = [
           v-if="update.notes.value"
           class="max-h-56 overflow-auto"
         >
-          <TranscriptMarkdownBlock :text="update.notes.value" />
+          <MarkdownBlock :text="update.notes.value" />
         </div>
       </template>
     </div>

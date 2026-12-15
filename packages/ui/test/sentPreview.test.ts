@@ -23,7 +23,7 @@ function setup() {
     props: { session: createSessionState('s') },
     global: {
       mocks: { tt },
-      stubs: { UiPanel: { template: '<section><slot /></section>' }, UiIconButton: true, UiButton: true, TranscriptMarkdownBlock: true }
+      stubs: { UiPanel: { template: '<section><slot /></section>' }, UiIconButton: true, UiButton: true, MarkdownBlock: true }
     }
   })
   return { wrapper, create, revoke, open }

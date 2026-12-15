@@ -139,7 +139,7 @@ const time = computed(() => {
             v-if="notes[e.key]"
             class="border-t border-default bg-surface px-3 py-2 text-[13px]"
           >
-            <TranscriptMarkdownBlock :text="e.text" />
+            <MarkdownBlock :text="e.text" />
           </div>
         </template>
       </template>

@@ -15,7 +15,7 @@ const ToolClusterStub = defineComponent({
   setup: () => () => h('div')
 })
 const MarkdownBlockStub = defineComponent({
-  name: 'TranscriptMarkdownBlock',
+  name: 'MarkdownBlock',
   props: ['text', 'streaming'],
   setup: () => () => h('div')
 })
@@ -75,7 +75,7 @@ function mountTranscript(session: SessionState) {
   wrapper = mount(TranscriptFrame, {
     props: { session },
     global: {
-      components: { TranscriptToolCluster: ToolClusterStub, TranscriptMarkdownBlock: MarkdownBlockStub, TranscriptMessageThinking: ThinkingBlockStub },
+      components: { TranscriptToolCluster: ToolClusterStub, MarkdownBlock: MarkdownBlockStub, TranscriptMessageThinking: ThinkingBlockStub },
       stubs: {
         UiIcon: true, UiMark: true, TranscriptMessageSelection: true, ImageViewer: true, TranscriptToolGroup: true, TranscriptOutputVisual: true,
         TranscriptOutputFiles: true, TranscriptOutputFindings: true, TranscriptMessageUser: true, TranscriptMessageActions: true,

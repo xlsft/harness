@@ -203,7 +203,7 @@ function toBottom() {
             :tool="b.tool"
             :session-id="session.meta.id"
           />
-          <TranscriptMarkdownBlock
+          <MarkdownBlock
             v-else-if="b.kind === 'text'"
             :text="b.text"
             :streaming="b.streaming"
@@ -242,7 +242,7 @@ function toBottom() {
                   :duration-ms="blk.durationMs"
                   :streaming="b.item.streaming && i === b.item.blocks.length - 1"
                 />
-                <TranscriptMarkdownBlock
+                <MarkdownBlock
                   v-else
                   :text="blk.text"
                   :streaming="b.item.streaming && i === b.item.blocks.length - 1"

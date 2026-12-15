@@ -82,7 +82,7 @@ const footer = computed(() => {
       v-else-if="!running && report"
       class="mx-3 my-2 border-l-2 border-default py-2.5 pr-3 pl-3.5 text-[12.5px] leading-[1.6]"
     >
-      <TranscriptMarkdownBlock :text="report" />
+      <MarkdownBlock :text="report" />
     </div>
 
     <div

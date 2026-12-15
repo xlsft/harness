@@ -40,7 +40,7 @@ it('only confirms successful copies and keeps clipboard errors out of diagnostic
     global: {
       mocks: { tt },
       components: { UiButton },
-      stubs: { AppMascot: true, UiWordmark: true, AppBuild: true, TranscriptMarkdownBlock: true, SettingsAboutDoctor: true, UiIcon: true }
+      stubs: { AppMascot: true, UiWordmark: true, AppBuild: true, MarkdownBlock: true, SettingsAboutDoctor: true, UiIcon: true }
     }
   })
   await flushPromises()
