@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useImportScan } from '~/composables/forms/useImportScan'
-import { errorText } from '~/lib/error'
 
 // Settings > Import > a tool: the one screen for every source of the client's import engine. Scan (on opening, or once
 // a folder is chosen), choose, run with progress and Cancel, then the report. What each item is, where it goes and
@@ -16,7 +15,7 @@ import {
   type SourceItem,
   type SourceSection
 } from '~/lib/import/sources'
-import { IDLE_RUN, importCounts, importErrors, reduceImportRun, type ImportHandle, type ImportRunEvent } from '~/lib/import/types'
+import { useImportRun } from '~/composables/forms/useImportRun'
 
 const importsStore = useImportsStore()
 const props = defineProps<{ source: ImportSourceInfo }>()
@@ -37,8 +36,6 @@ const { scan, busy: scanning, error, refresh: load } = useImportScan(target, (pa
 const picked = ref<Set<string>>(new Set())
 const force = ref(false)
 const secrets = ref(false)
-const run = ref(IDLE_RUN)
-let handle: ImportHandle | null = null
 
 watch(scan, (preview) => {
   picked.value = defaultChoice(preview?.items ?? [])
@@ -47,7 +44,6 @@ watch(scan, (preview) => {
 onMounted(() => {
   if (level.value === 'user') void load()
 })
-onBeforeUnmount(() => handle?.cancel())
 
 function setLevel(l: 'user' | 'folder') {
   level.value = l
@@ -81,57 +77,35 @@ function allPicked(s: SourceSection) {
   return list.length > 0 && list.every(i => picked.value.has(i.id))
 }
 
-const dispatch = (e: ImportRunEvent) => (run.value = reduceImportRun(run.value, e))
-
-function start() {
-  if (handle || !importsStore.connected || !scan.value || !ids.value.length) return
-  dispatch({ type: 'start' })
-  handle = importsStore.run(
-    { sourceId: props.source.id, folder: target(), itemIds: ids.value, includeSecrets: secrets.value, force: force.value },
-    { onProgress: progress => dispatch({ type: 'progress', progress }) }
-  )
-  handle.done
-    .then(report => dispatch(report ? { type: 'report', report } : { type: 'cancelled' }))
-    .catch(e => dispatch({ type: 'failed', error: errorText(e) }))
-    .finally(() => (handle = null))
-}
+const { run, start, cancel, reset } = useImportRun(
+  () => importsStore.connected && !!scan.value && ids.value.length > 0,
+  handlers => importsStore.run({
+    sourceId: props.source.id,
+    folder: target(),
+    itemIds: ids.value,
+    includeSecrets: secrets.value,
+    force: force.value
+  }, handlers)
+)
 
 function again() {
-  run.value = IDLE_RUN
+  reset()
   force.value = false
   secrets.value = false
   void load()
 }
-
-const percent = computed(() => (run.value.total ? Math.round((run.value.done / run.value.total) * 100) : 0))
-const counts = computed(() => importCounts(run.value))
-const errors = computed(() => importErrors(run.value))
-const summary = computed(() => {
-  const c = counts.value
-  const parts: string[] = []
-  if (c.imported) parts.push(tt('{0} imported', [c.imported]))
-  if (c.exists) parts.push(tt('{0} already there', [c.exists]))
-  if (c.skipped) parts.push(tt('{0} skipped', [c.skipped]))
-  if (c.manual) parts.push(tt('{0} to set up by hand', [c.manual]))
-  if (c.errors) parts.push(tt('{0} failed', [c.errors]))
-  return parts.join(', ') || tt('Nothing was imported.')
-})
 </script>
 
 <template>
   <div class="mb-1 flex items-center gap-2">
-    <button
-      type="button"
-      :aria-label="tt('Back to import sources')"
-      class="flex size-6 items-center justify-center text-muted hover:text-strong disabled:opacity-50"
+    <UiIconButton
+      icon="arrow-left"
+      :size="24"
+      :icon-size="13"
+      :label="tt('Back to import sources')"
       :disabled="run.phase === 'running'"
       @click="$emit('back')"
-    >
-      <UiIcon
-        name="arrow-left"
-        :size="13"
-      />
-    </button>
+    />
     <h2 class="set-h">
       {{ tt('Import from {0}', [source.name]) }}
     </h2>
@@ -171,73 +145,13 @@ const summary = computed(() => {
     {{ error }}
   </p>
 
-  <!-- Running, and what it came to. -->
-  <template v-else-if="run.phase !== 'idle'">
-    <template v-if="run.phase === 'running'">
-      <p class="set-sub">
-        {{ tt('{0} of {1} · {2}', [run.done, run.total || '…', run.current || tt('Starting…')]) }}
-      </p>
-      <div
-        role="progressbar"
-        :aria-valuenow="percent"
-        aria-valuemin="0"
-        aria-valuemax="100"
-        class="mb-3 h-1 w-full bg-line"
-      >
-        <div
-          class="h-full bg-accent"
-          :style="{ width: `${percent}%` }"
-        />
-      </div>
-      <UiButton
-        size="sm"
-        @click="handle?.cancel()"
-      >
-        {{ tt('Cancel') }}
-      </UiButton>
-    </template>
-    <template v-else>
-      <p class="set-sub">
-        <template v-if="run.phase === 'cancelled'">
-          {{ tt('Cancelled after {0} of {1}. Importing again goes on from here.', [run.done, run.total]) }}
-        </template>
-        <template v-else-if="run.phase === 'failed'">
-          {{ tt('Stopped: {0}', [run.error]) }}
-        </template>
-        <template v-else>
-          {{ tt('Done.') }}
-        </template>
-        {{ summary }}
-      </p>
-      <ul
-        :aria-label="tt('Import report')"
-        class="m-0 mb-3 flex list-none flex-col gap-1 p-0 text-[12px]"
-      >
-        <li
-          v-for="(i, n) in run.items"
-          :key="n"
-        >
-          <span class="text-strong">{{ i.kind }} {{ i.name }}</span>
-          <span
-            class="ml-2"
-            :class="i.status === 'error' ? 'text-error' : 'text-muted'"
-          >{{ STATUS_WORD[i.status] }}<template v-if="i.note"> · {{ i.note }}</template></span>
-        </li>
-      </ul>
-      <p
-        v-if="errors.length"
-        class="m-0 mb-3 text-[12px] text-error"
-      >
-        {{ tt('{0} could not be imported.', [errors.length]) }}
-      </p>
-      <UiButton
-        size="sm"
-        @click="again"
-      >
-        {{ tt('Back to the list') }}
-      </UiButton>
-    </template>
-  </template>
+  <SettingsImportRun
+    v-else-if="run.phase !== 'idle'"
+    :run="run"
+    :statuses="STATUS_WORD"
+    @cancel="cancel"
+    @again="again"
+  />
 
   <!-- The choice. -->
   <template v-else-if="scan">

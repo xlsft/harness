@@ -23,7 +23,7 @@ import {
   type ClaudeImportScan,
   type ClaudeSection
 } from '~/lib/import/claudeCode'
-import { IDLE_RUN, importCounts, importErrors, reduceImportRun, type ImportHandle, type ImportRunEvent } from '~/lib/import/types'
+import { useImportRun } from '~/composables/forms/useImportRun'
 
 defineEmits<{ back: [] }>()
 
@@ -34,8 +34,6 @@ const scanning = ref(true)
 const error = ref('')
 const selection = ref(EMPTY_SELECTION)
 const query = ref('')
-const run = ref(IDLE_RUN)
-let handle: ImportHandle | null = null
 
 async function load() {
   scanning.value = true
@@ -49,7 +47,6 @@ async function load() {
   scanning.value = false
 }
 onMounted(load)
-onBeforeUnmount(() => handle?.cancel())
 
 const rows = computed(() => (scan.value ? sectionRows(scan.value) : []))
 const manual = computed(() => (scan.value ? manualItems(scan.value) : []))
@@ -77,42 +74,18 @@ function selectAll() {
 const force = computed({ get: () => selection.value.force, set: v => (selection.value = { ...selection.value, force: v }) })
 const secrets = computed({ get: () => selection.value.includeSecrets, set: v => (selection.value = { ...selection.value, includeSecrets: v }) })
 
-const dispatch = (e: ImportRunEvent) => (run.value = reduceImportRun(run.value, e))
-
-function start() {
-  if (!importsStore.connected || !ready.value) return
-  dispatch({ type: 'start' })
-  handle = importsStore.runClaude(importRequest(selection.value), { onProgress: progress => dispatch({ type: 'progress', progress }) })
-  handle.done
-    .then(report => dispatch(report ? { type: 'report', report } : { type: 'cancelled' }))
-    .catch(e => dispatch({ type: 'failed', error: errorText(e) }))
-    .finally(() => {
-      handle = null
-      store.quietly(store.refreshList())
-    })
-}
+const { run, start, cancel, reset } = useImportRun(
+  () => importsStore.connected && ready.value,
+  handlers => importsStore.runClaude(importRequest(selection.value), handlers),
+  () => store.quietly(store.refreshList())
+)
 
 // Back to the choices, with what has come since marked.
 function again() {
-  run.value = IDLE_RUN
+  reset()
   selection.value = EMPTY_SELECTION
   void load()
 }
-
-const percent = computed(() => (run.value.total ? Math.round((run.value.done / run.value.total) * 100) : 0))
-const counts = computed(() => importCounts(run.value))
-const errors = computed(() => importErrors(run.value))
-const summary = computed(() => {
-  const c = counts.value
-  return [
-    [c.imported, 'imported'],
-    [c.exists, 'already there'],
-    [c.queued, 'waiting to upload'],
-    [c.skipped, 'skipped'],
-    [c.manual, 'to set up by hand'],
-    [c.errors, c.errors === 1 ? 'error' : 'errors']
-  ].filter(([n]) => n).map(([n, label]) => `${n} ${label}`).join(', ') || 'Nothing was imported.'
-})
 
 function projectLine(p: ClaudeImportProject) {
   const fresh = newSessions(p).length
@@ -129,18 +102,14 @@ function itemsLine(r: { fresh: number, exists: number, items: unknown[] }) {
 
 <template>
   <div class="mb-1 flex items-center gap-2">
-    <button
-      type="button"
-      :aria-label="tt('Back to import sources')"
-      class="flex size-6 items-center justify-center text-muted hover:text-strong disabled:opacity-50"
+    <UiIconButton
+      icon="arrow-left"
+      :size="24"
+      :icon-size="13"
+      :label="tt('Back to import sources')"
       :disabled="run.phase === 'running'"
       @click="$emit('back')"
-    >
-      <UiIcon
-        name="arrow-left"
-        :size="13"
-      />
-    </button>
+    />
     <h2 class="set-h">
       {{ tt('Import from Claude Code') }}
     </h2>
@@ -165,65 +134,12 @@ function itemsLine(r: { fresh: number, exists: number, items: unknown[] }) {
     {{ tt('No Claude Code folder at {0} on this computer.', [scan.claudeDir]) }}
   </p>
 
-  <!-- Running, and what it came to. -->
-  <template v-else-if="run.phase !== 'idle'">
-    <template v-if="run.phase === 'running'">
-      <p class="set-sub">
-        {{ tt('{0} of {1} · {2}', [run.done, run.total || '…', run.current || tt('Starting…')]) }}
-      </p>
-      <div
-        role="progressbar"
-        :aria-valuenow="percent"
-        aria-valuemin="0"
-        aria-valuemax="100"
-        class="mb-3 h-1 w-full bg-line"
-      >
-        <div
-          class="h-full bg-accent"
-          :style="{ width: `${percent}%` }"
-        />
-      </div>
-      <UiButton
-        size="sm"
-        @click="handle?.cancel()"
-      >
-        {{ tt('Cancel') }}
-      </UiButton>
-    </template>
-    <template v-else>
-      <p class="set-sub">
-        <template v-if="run.phase === 'cancelled'">
-          {{ tt('Cancelled after {0} of {1}. Importing again goes on from here.', [run.done, run.total]) }}
-        </template>
-        <template v-else-if="run.phase === 'failed'">
-          {{ tt('Stopped: {0}', [run.error]) }}
-        </template>
-        <template v-else>
-          {{ tt('Done.') }}
-        </template>
-        {{ summary }}
-      </p>
-      <ul
-        v-if="errors.length"
-        :aria-label="tt('Import errors')"
-        class="m-0 mb-3 flex list-none flex-col gap-1 p-0 text-[12px]"
-      >
-        <li
-          v-for="(e, i) in errors"
-          :key="i"
-        >
-          <span class="text-strong">{{ e.kind }} {{ e.name }}</span>
-          <span class="ml-2 text-muted">{{ e.note }}</span>
-        </li>
-      </ul>
-      <UiButton
-        size="sm"
-        @click="again"
-      >
-        {{ tt('Back to the list') }}
-      </UiButton>
-    </template>
-  </template>
+  <SettingsImportRun
+    v-else-if="run.phase !== 'idle'"
+    :run="run"
+    @cancel="cancel"
+    @again="again"
+  />
 
   <!-- The choice. -->
   <template v-else-if="scan">
