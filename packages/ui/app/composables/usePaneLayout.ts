@@ -1,6 +1,8 @@
 // Arrangement of the open right panes: a tree of rows and columns, rendered with Reka UI's Splitter.
 // Which panes are open (usePanes) and how they are arranged are kept per session in localStorage. The tree is reconciled with the open set on every change: closed panes drop out,
 // newly opened ones join the outer row on the right.
+import { computed, watch, type ComputedRef } from 'vue'
+import { usePaneRoute, usePanes } from './usePanes'
 import { PANE_REGISTRY, type PaneName } from '~/lib/panes/registry'
 
 export type SplitDir = 'row' | 'col'
@@ -153,8 +155,7 @@ export interface PaneDrag {
 // Pointer travel before a press on a pane header turns into a drag.
 const DRAG_THRESHOLD = 5
 
-export function usePaneLayout() {
-  const { panes } = usePanes()
+function createPaneLayout(panes: ComputedRef<PaneName[]>) {
   const store = useSessionStore()
   const all = useState<Record<string, LayoutNode>>('pane-layouts', loadAll)
   const sid = computed(() => store.currentId || '_')
@@ -171,19 +172,6 @@ export function usePaneLayout() {
   const drag = useState<PaneDrag | null>('pane-drag', () => null)
   // Width of the pane area (measured by the page); 0 until known.
   const width = useState<number>('pane-area-width', () => 0)
-
-  // A pane opened since the last arrangement gets its place now, from the space available at that moment,
-  // and keeps it (stored), so it does not jump when the width changes later.
-  if (import.meta.client) {
-    watch(panes, (open) => {
-      const known = new Set(panesOf(stored.value))
-      const added = open.filter(p => !known.has(p))
-      if (!added.length) return
-      let t = reconcile(stored.value, open.filter(p => known.has(p)))
-      for (const p of added) t = placeNew(t, p, width.value)
-      stored.value = t
-    }, { immediate: true })
-  }
 
   // The full arrangement of the open panes, and what fits the pane area right now.
   const arranged = computed(() => reconcile(stored.value, panes.value))
@@ -233,5 +221,28 @@ export function usePaneLayout() {
     window.addEventListener('pointercancel', onUp)
   }
 
-  return { tree, drag, move, startDrag, width }
+  return { stored, layout: { tree, drag, move, startDrag, width } }
+}
+
+/** Read and manipulate the shared layout without registering page effects. */
+export function usePaneLayout() {
+  return createPaneLayout(usePanes().panes).layout
+}
+
+/** Install the route and layout observers once, in the page that owns the pane area. */
+export function usePaneWorkspace() {
+  const panes = usePaneRoute()
+  const { stored, layout } = createPaneLayout(panes)
+
+  // Assign a new pane its initial position once. Width changes only affect what fits.
+  watch(panes, (open) => {
+    const known = new Set(panesOf(stored.value))
+    const added = open.filter(p => !known.has(p))
+    if (!added.length) return
+    let tree = reconcile(stored.value, open.filter(p => known.has(p)))
+    for (const pane of added) tree = placeNew(tree, pane, layout.width.value)
+    stored.value = tree
+  }, { immediate: true })
+
+  return { panes, tree: layout.tree, width: layout.width }
 }

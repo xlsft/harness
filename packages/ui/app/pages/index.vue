@@ -2,14 +2,12 @@
 // Session view (Main.dc.html and the Main* screens): sidebar · header + transcript + composer · right panes (several can be open side by side).
 import { SplitterGroup, SplitterPanel } from 'reka-ui'
 import { PANE_REGISTRY } from '~/lib/panes/registry'
-import { panesOf } from '~/composables/usePaneLayout'
+import { panesOf, usePaneWorkspace } from '~/composables/usePaneLayout'
 import { isDesktop } from '~~/modules/platform/desktop'
 
 const store = useSessionStore()
 const route = useRoute()
-const router = useRouter()
-const { panes } = usePanes()
-const { tree, width: paneAreaWidth } = usePaneLayout()
+const { panes, tree, width: paneAreaWidth } = usePaneWorkspace()
 
 // The pane area reports its width so the layout can hide session details or stack new panes when tight.
 const paneArea = ref<HTMLElement | null>(null)
@@ -42,22 +40,8 @@ const paneShare = computed(() => {
   return Math.min(70, Math.max(12, (px / Math.max(window.innerWidth - 260, 1)) * 100))
 })
 
-const requested = computed(() => typeof route.query.session === 'string' ? route.query.session : '')
 // The new-session form: asked for (?new=1), or nothing to show yet on a client without sessions.
 const composing = computed(() => route.query.new === '1' || (store.ready && !store.order.length))
-// The URL picks the session only when the URL itself changes (a link, a notification, a reload); opening a session
-// from the sidebar or elsewhere moves the URL along. Reacting to every current-session change made a stale
-// ?session= switch back the session just picked.
-watch([() => store.ready, requested], () => {
-  if (!store.ready || route.query.new === '1') return
-  const id = requested.value && store.sessions[requested.value] ? requested.value : store.defaultSessionId
-  if (id && id !== store.currentId) store.open(id)
-}, { immediate: true })
-watch(() => store.currentId, (id) => {
-  if (!id || route.path !== '/' || route.query.new === '1' || route.query.session === id) return
-  router.replace({ query: { ...route.query, session: id } })
-})
-
 const session = computed(() => composing.value ? undefined : store.current)
 // A session of another machine is read-only here unless the user drives it through the relay.
 const readOnly = computed(() => !!session.value?.meta.remote && !(store.remoteControl[session.value.meta.id] && session.value.meta.remoteControllable))
