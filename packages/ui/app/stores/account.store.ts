@@ -1,8 +1,9 @@
 import { errorText } from '~/lib/error'
 import { defineStore } from 'pinia'
 import { shallowRef, watch } from 'vue'
+import { bindOperations } from '~/lib/operations'
 import { useSessionClient } from '~/lib/session/client'
-import type { AccountApi, AccountPatch, AccountProfile } from '~/lib/account/types'
+import type { AccountPatch, AccountProfile } from '~/lib/account/types'
 
 /** Provides account operations for the active session connection. */
 export const useAccountStore = defineStore('account', () => {
@@ -19,6 +20,7 @@ export const useAccountStore = defineStore('account', () => {
   }, { flush: 'sync' })
 
   const methods = {
+    ...bindOperations(() => client().account(), ['changePassword', 'devices', 'me', 'revokeDevice']),
     async load(options: { force?: boolean } = {}) {
       if (!connected.value || (profile.value && !options.force)) return
       const version = ++state.version
@@ -38,11 +40,7 @@ export const useAccountStore = defineStore('account', () => {
       if (version !== state.version) return
       profile.value = next
       error.value = undefined
-    },
-    changePassword: (...args: Parameters<AccountApi['changePassword']>) => client().account().changePassword(...args),
-    devices: (...args: Parameters<AccountApi['devices']>) => client().account().devices(...args),
-    me: (...args: Parameters<AccountApi['me']>) => client().account().me(...args),
-    revokeDevice: (...args: Parameters<AccountApi['revokeDevice']>) => client().account().revokeDevice(...args)
+    }
   }
 
   return {
