@@ -107,170 +107,167 @@ async function signOut() {
 </script>
 
 <template>
-  <UPopover
+  <UiMenu
     v-model:open="open"
-    :content="{ side: 'top', align: 'start', sideOffset: 6 }"
+    :label="tt('Account')"
+    side="top"
+    align="start"
+    size="lg"
   >
-    <button
-      type="button"
-      :aria-label="tt('Account menu')"
-      :title="store.userEmail"
-      class="-ml-1.5 flex h-7 min-w-0 cursor-pointer items-center gap-2 px-1.5 text-left hover:bg-hover"
-      :class="open ? 'bg-hover' : ''"
-    >
-      <UiAvatar
-        :src="avatarUrl(profile)"
-        :name="displayName"
-        :seed="profile?.username || store.userEmail"
-      />
-      <span class="flex min-w-0 items-baseline gap-1.5">
-        <!-- The host gives way first, then the name. -->
-        <span class="min-w-[4ch] truncate text-[12px] text-strong">{{ displayName }}</span>
-        <span
-          v-if="host"
-          class="min-w-0 shrink-[9999] truncate text-[10.5px] text-muted"
-        >{{ host }}</span>
-      </span>
-      <UiIcon
-        name="down"
-        :size="11"
-        class="shrink-0 text-muted"
-      />
-    </button>
-    <template #content>
-      <div
-        role="menu"
-        :aria-label="tt('Account')"
-        class="w-[240px] border border-accented bg-hover py-1 text-[12.5px]"
+    <template #trigger>
+      <button
+        type="button"
+        :aria-label="tt('Account menu')"
+        :title="store.userEmail"
+        class="-ml-1.5 flex h-7 min-w-0 cursor-pointer items-center gap-2 px-1.5 text-left hover:bg-hover"
+        :class="open ? 'bg-hover' : ''"
       >
-        <div class="flex flex-col gap-0.5 px-[9px] pt-1 pb-2">
-          <span class="truncate text-strong">{{ displayName }}</span>
-          <span
-            v-if="store.userEmail"
-            class="truncate text-[11.5px] text-muted"
-          >{{ store.userEmail }}</span>
+        <UiAvatar
+          :src="avatarUrl(profile)"
+          :name="displayName"
+          :seed="profile?.username || store.userEmail"
+        />
+        <span class="flex min-w-0 items-baseline gap-1.5">
+          <!-- The host gives way first, then the name. -->
+          <span class="min-w-[4ch] truncate text-[12px] text-strong">{{ displayName }}</span>
           <span
             v-if="host"
-            class="truncate text-[11.5px] text-muted"
+            class="min-w-0 shrink-[9999] truncate text-[10.5px] text-muted"
           >{{ host }}</span>
-          <span
-            v-if="profile?.groups?.length"
-            class="mt-1 flex flex-wrap gap-1"
-          >
-            <UiGroupChip
-              v-for="g in profile.groups"
-              :key="g"
-              :name="g"
-            />
-          </span>
-        </div>
-        <div class="my-1 h-px bg-line-strong" />
-        <UiMenuItem
-          icon="lock"
-          @click="openSettings('account')"
-        >
-          {{ tt('Account') }}
-        </UiMenuItem>
-        <UiMenuItem
-          icon="chart"
-          @click="openSettings('usage')"
-        >
-          {{ tt('Usage') }}
-        </UiMenuItem>
-        <UiMenuItem
-          v-if="isAdmin"
-          icon="list"
-          @click="openSettings('users')"
-        >
-          {{ tt('Users') }}
-        </UiMenuItem>
-        <UiMenuItem
-          icon="settings"
-          kbd="meta+,"
-          @click="openSettings()"
-        >
-          {{ tt('Settings') }}
-        </UiMenuItem>
-        <div class="my-1 h-px bg-line-strong" />
-        <UiMenuItem
-          v-if="store.account.server"
-          icon="arrow-up-right"
-          @click="open = false; openExternal(store.account.server)"
-        >
-          {{ tt('Open in browser') }}
-        </UiMenuItem>
-        <UiMenuItem
-          icon="info"
-          @click="openSettings('about')"
-        >
-          {{ tt('About and updates') }}
-        </UiMenuItem>
-        <template v-if="desktop">
-          <div class="my-1 h-px bg-line-strong" />
-          <div
-            v-if="!managed && accounts.length"
-            role="group"
-            :aria-label="tt('Accounts')"
-          >
-            <button
-              v-for="a in accounts"
-              :key="a.server + a.email"
-              type="button"
-              role="menuitemradio"
-              :aria-checked="isCurrent(a)"
-              :disabled="busy || isCurrent(a)"
-              class="flex w-full items-center gap-2 px-[9px] py-1.5 text-left enabled:hover:bg-raised disabled:cursor-default"
-              @click="switchTo(a.server)"
-            >
-              <UiAvatar
-                :name="a.name || a.email"
-                :seed="a.email"
-              />
-              <span class="flex min-w-0 flex-1 flex-col">
-                <span class="truncate text-strong">{{ a.name || a.email }}</span>
-                <span class="truncate text-[11px] text-muted">{{ a.name ? `${a.email} · ${hostOf(a.server)}` : hostOf(a.server) }}</span>
-              </span>
-              <UiIcon
-                v-if="isCurrent(a)"
-                name="check"
-                :size="14"
-                class="shrink-0 text-accent"
-              />
-            </button>
-          </div>
-          <form
-            v-if="!managed"
-            class="px-[9px] py-1"
-            @submit.prevent="switchTo(server)"
-          >
-            <input
-              v-model="server"
-              type="text"
-              inputmode="url"
-              spellcheck="false"
-              autocomplete="url"
-              :disabled="busy"
-              :aria-label="tt('Sign in to another server')"
-              :placeholder="tt('Another server, then Enter')"
-              class="h-7 w-full border border-accented bg-surface px-2 text-[12px] text-strong outline-none placeholder:text-dimmed focus:border-accent"
-            >
-          </form>
-          <p
-            v-if="switchError"
-            role="alert"
-            class="m-0 px-[9px] py-1 text-[11.5px] text-bad"
-          >
-            {{ switchError }}
-          </p>
-          <UiMenuItem
-            icon="arrow-left"
-            danger
-            @click="signOut"
-          >
-            {{ confirmSignOut ? tt('Sign out? Click again') : tt('Sign out') }}
-          </UiMenuItem>
-        </template>
-      </div>
+        </span>
+        <UiIcon
+          name="down"
+          :size="11"
+          class="shrink-0 text-muted"
+        />
+      </button>
     </template>
-  </UPopover>
+    <div class="flex flex-col gap-0.5 px-[9px] pt-1 pb-2">
+      <span class="truncate text-strong">{{ displayName }}</span>
+      <span
+        v-if="store.userEmail"
+        class="truncate text-[11.5px] text-muted"
+      >{{ store.userEmail }}</span>
+      <span
+        v-if="host"
+        class="truncate text-[11.5px] text-muted"
+      >{{ host }}</span>
+      <span
+        v-if="profile?.groups?.length"
+        class="mt-1 flex flex-wrap gap-1"
+      >
+        <UiGroupChip
+          v-for="g in profile.groups"
+          :key="g"
+          :name="g"
+        />
+      </span>
+    </div>
+    <div class="my-1 h-px bg-line-strong" />
+    <UiMenuItem
+      icon="lock"
+      @click="openSettings('account')"
+    >
+      {{ tt('Account') }}
+    </UiMenuItem>
+    <UiMenuItem
+      icon="chart"
+      @click="openSettings('usage')"
+    >
+      {{ tt('Usage') }}
+    </UiMenuItem>
+    <UiMenuItem
+      v-if="isAdmin"
+      icon="list"
+      @click="openSettings('users')"
+    >
+      {{ tt('Users') }}
+    </UiMenuItem>
+    <UiMenuItem
+      icon="settings"
+      kbd="meta+,"
+      @click="openSettings()"
+    >
+      {{ tt('Settings') }}
+    </UiMenuItem>
+    <div class="my-1 h-px bg-line-strong" />
+    <UiMenuItem
+      v-if="store.account.server"
+      icon="arrow-up-right"
+      @click="open = false; openExternal(store.account.server)"
+    >
+      {{ tt('Open in browser') }}
+    </UiMenuItem>
+    <UiMenuItem
+      icon="info"
+      @click="openSettings('about')"
+    >
+      {{ tt('About and updates') }}
+    </UiMenuItem>
+    <template v-if="desktop">
+      <div class="my-1 h-px bg-line-strong" />
+      <div
+        v-if="!managed && accounts.length"
+        role="group"
+        :aria-label="tt('Accounts')"
+      >
+        <button
+          v-for="a in accounts"
+          :key="a.server + a.email"
+          type="button"
+          role="menuitemradio"
+          :aria-checked="isCurrent(a)"
+          :disabled="busy || isCurrent(a)"
+          class="flex w-full items-center gap-2 px-[9px] py-1.5 text-left enabled:hover:bg-raised disabled:cursor-default"
+          @click="switchTo(a.server)"
+        >
+          <UiAvatar
+            :name="a.name || a.email"
+            :seed="a.email"
+          />
+          <span class="flex min-w-0 flex-1 flex-col">
+            <span class="truncate text-strong">{{ a.name || a.email }}</span>
+            <span class="truncate text-[11px] text-muted">{{ a.name ? `${a.email} · ${hostOf(a.server)}` : hostOf(a.server) }}</span>
+          </span>
+          <UiIcon
+            v-if="isCurrent(a)"
+            name="check"
+            :size="14"
+            class="shrink-0 text-accent"
+          />
+        </button>
+      </div>
+      <form
+        v-if="!managed"
+        class="px-[9px] py-1"
+        @submit.prevent="switchTo(server)"
+      >
+        <input
+          v-model="server"
+          type="text"
+          inputmode="url"
+          spellcheck="false"
+          autocomplete="url"
+          :disabled="busy"
+          :aria-label="tt('Sign in to another server')"
+          :placeholder="tt('Another server, then Enter')"
+          class="h-7 w-full border border-accented bg-surface px-2 text-[12px] text-strong outline-none placeholder:text-dimmed focus:border-accent"
+        >
+      </form>
+      <p
+        v-if="switchError"
+        role="alert"
+        class="m-0 px-[9px] py-1 text-[11.5px] text-bad"
+      >
+        {{ switchError }}
+      </p>
+      <UiMenuItem
+        icon="arrow-left"
+        danger
+        @click="signOut"
+      >
+        {{ confirmSignOut ? tt('Sign out? Click again') : tt('Sign out') }}
+      </UiMenuItem>
+    </template>
+  </UiMenu>
 </template>

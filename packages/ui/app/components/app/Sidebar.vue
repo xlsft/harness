@@ -277,42 +277,38 @@ function openMore(to: string) {
           class="rounded-chip border border-accent px-1 text-[10px] leading-[14px] text-accent"
         >{{ tt('Beta') }}</span>
       </component>
-      <UPopover
+      <UiMenu
         v-model:open="moreOpen"
-        :content="{ side: 'right', align: 'start', sideOffset: 6 }"
+        :label="tt('More')"
+        side="right"
+        align="start"
       >
-        <button
-          type="button"
-          class="nav-row px-[9px] text-left hover:bg-hover"
-          :class="[moreCurrent ? 'nav-row-current' : '', moreOpen ? 'bg-hover' : '']"
-          data-sidebar-more
-        >
-          <UiIcon name="more" />{{ tt('More') }}<span class="flex-1" /><UiIcon
-            name="right"
-            :size="11"
-            class="text-muted"
-          />
-        </button>
-        <template #content>
-          <div
-            role="menu"
-            :aria-label="tt('More')"
-            class="w-[200px] border border-accented bg-hover py-1 text-[12.5px]"
+        <template #trigger>
+          <button
+            type="button"
+            class="nav-row px-[9px] text-left hover:bg-hover"
+            :class="[moreCurrent ? 'nav-row-current' : '', moreOpen ? 'bg-hover' : '']"
+            data-sidebar-more
           >
-            <UiMenuItem
-              v-for="item in more"
-              :key="item.to"
-              :icon="item.icon"
-              :active="isCurrent(item.to)"
-              :value="tt('Beta')"
-              value-class="rounded-chip border border-accent px-1 text-[10px] leading-[14px] text-accent"
-              @click="openMore(item.to)"
-            >
-              {{ item.label }}
-            </UiMenuItem>
-          </div>
+            <UiIcon name="more" />{{ tt('More') }}<span class="flex-1" /><UiIcon
+              name="right"
+              :size="11"
+              class="text-muted"
+            />
+          </button>
         </template>
-      </UPopover>
+        <UiMenuItem
+          v-for="item in more"
+          :key="item.to"
+          :icon="item.icon"
+          :active="isCurrent(item.to)"
+          :value="tt('Beta')"
+          value-class="rounded-chip border border-accent px-1 text-[10px] leading-[14px] text-accent"
+          @click="openMore(item.to)"
+        >
+          {{ item.label }}
+        </UiMenuItem>
+      </UiMenu>
     </div>
 
     <div class="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-[5px] py-[11px]">
