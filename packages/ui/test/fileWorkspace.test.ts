@@ -7,7 +7,7 @@ import { useWorkingFolder } from '~/composables/session/useWorkingFolder'
 import type { FileRoot } from '~/lib/files/types'
 import { createSessionState } from '~/lib/session/reducer'
 
-const files = { roots: vi.fn(), list: vi.fn() }
+const files = { roots: vi.fn(), list: vi.fn(), read: vi.fn() }
 const environment = { changeFolder: vi.fn() }
 vi.mock('~/stores/connection.store', () => ({ useConnectionStore: () => ({ version: 1 }) }))
 vi.mock('~/stores/files.store', () => ({ useFilesStore: () => files }))
@@ -143,4 +143,41 @@ it('retires old listings when ignored files become visible without unlocking new
   expect(files.list.mock.calls.map(([, , options]) => options.showIgnored)).toEqual([false, true])
   expect(workspace.rootsError.value).toBeUndefined()
   expect(workspace.vs.value.expanded).toEqual(['/one'])
+})
+
+it('shares an active read across preview pinning, reselection and automatic tab fallback', async () => {
+  const { workspace } = createWorkspace()
+  await flushPromises()
+  const first = '/one/first.ts'
+  const second = '/one/second.ts'
+  const pending = Promise.withResolvers<{ text: string, etag: string }>()
+  files.read.mockReturnValueOnce(pending.promise).mockResolvedValue({ notModified: true })
+  workspace.openFile(first)
+  workspace.openFile(first, true)
+  workspace.openFile(second)
+  workspace.selectTab(first)
+  workspace.selectTab(second)
+  workspace.closeTab(second)
+  expect(workspace.vs.value.tabs).toEqual([{ path: first, pinned: true }])
+  expect(workspace.vs.value.selected).toBe(first)
+  expect(files.read.mock.calls.map(([, path]) => path)).toEqual([first, second])
+
+  pending.resolve({ text: 'initial', etag: 'v1' })
+  await flushPromises()
+  workspace.selectTab(first)
+  await flushPromises()
+  expect(files.read).toHaveBeenLastCalledWith('first', first, { ifNoneMatch: 'v1' })
+  expect(workspace.selectedContent.value?.text).toBe('initial')
+})
+
+it('still allows a forced refresh to supersede a pending preview', async () => {
+  const { workspace } = createWorkspace()
+  await flushPromises()
+  const pending = Promise.withResolvers<{ text: string }>()
+  files.read.mockReturnValueOnce(pending.promise).mockResolvedValueOnce({ text: 'new' })
+  workspace.openFile('/one/file.ts')
+  await workspace.refresh()
+  pending.resolve({ text: 'old' })
+  await flushPromises()
+  expect(workspace.selectedContent.value?.text).toBe('new')
 })

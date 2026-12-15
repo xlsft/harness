@@ -75,7 +75,7 @@ export function useFileWorkspace(session: () => SessionState) {
   const refresh = createSharedRead(async (): Promise<void> => {
     if (remote.value) return
     if (!roots.value.length) return methods.loadRoots()
-    await Promise.all([...vs.value.expanded.map(methods.loadDir), methods.loadStatus(), methods.read(vs.value.selected)])
+    await Promise.all([...vs.value.expanded.map(methods.loadDir), methods.loadStatus(), methods.read(vs.value.selected, { force: true })])
   })
 
   const methods = {
@@ -135,8 +135,9 @@ export function useFileWorkspace(session: () => SessionState) {
       }
       status.value = merged
     },
-    async read(path: string) {
+    async read(path: string, { force = false } = {}) {
       if (!connection.version || !path || remote.value) return
+      if (!force && reads.has(path)) return
       const token = Symbol(path)
       reads.set(path, token)
       reading.value[path] = true
@@ -204,25 +205,18 @@ export function useFileWorkspace(session: () => SessionState) {
         if (preview >= 0 && !pin) tabs.splice(preview, 1, { path, pinned: false })
         else tabs.push({ path, pinned: pin })
       }
-      vs.value.selected = path
-      void methods.read(path)
+      methods.selectTab(path)
     },
-
     selectTab(path: string) {
       vs.value.selected = path
       void methods.read(path)
     },
-
     closeTab(path: string) {
       const tabs = vs.value.tabs
       const i = tabs.findIndex(t => t.path === path)
       if (i < 0) return
       tabs.splice(i, 1)
-      if (vs.value.selected === path) {
-        const next = tabs[Math.min(i, tabs.length - 1)]
-        vs.value.selected = next?.path ?? ''
-        if (next) void methods.read(next.path)
-      }
+      if (vs.value.selected === path) methods.selectTab((tabs[i] ?? tabs[i - 1])?.path ?? '')
       reads.delete(path)
       reading.value = omit(reading.value, path)
       readErrors.value = omit(readErrors.value, path)
