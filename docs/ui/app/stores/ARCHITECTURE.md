@@ -15,6 +15,14 @@
 | Catalog operations | [Extensions store](../../../../packages/ui/app/stores/extensions.store.ts) | The detail reader additionally tracks selection and directory |
 | Account queries | [Users store](../../../../packages/ui/app/stores/users.store.ts) | The settings page remounts the directory on server change |
 
+## Add a service operation
+
+Run `buf generate` after editing a service. [Buf](../../../../buf.gen.yaml) emits the service descriptor and request types. The [RPC module](../../../../packages/ui/modules/rpc/runtime/client.ts) materializes every unary and streaming method from that descriptor. It shares a client only within the same transport and service. Each store resolves its transport at action time so credentials and endpoints follow a reconnect.
+
+For example, [environment](../../../../packages/ui/app/stores/environment.store.ts) requests `source.rpc(AgentService).listBranches({ cwd })`. The component still calls the store by intent. No new procedure registry or feature connect file is required. The mock currently supplies folder fixtures via the previous methods. [Tests](../../../../packages/ui/test/environment.store.test.ts) exercise both paths and replace the connection between reads.
+
+[Legacy command generation](../../../../packages/ui/scripts/protoc-gen-commands.mjs) preserves existing positional arguments by protobuf field number. Its list is limited to compatibility. New operations take generated object requests directly. Keep explicit adapters for conversions such as mapping a oneof to a view or pacing a subscription.
+
 ## Adding a read
 
 Use a stateless method when the caller owns the result. For example, [readConnections](../../../../packages/ui/app/stores/users.store.ts) joins sessions and providers. The [expanded account](../../../../packages/ui/app/composables/users/useUserConnections.ts) knows when that result expires. For data shared across navigation, retain the snapshot and its request identity in the store. [Card selection](../../../../packages/ui/app/lib/issues/selection.ts) shows how to invalidate dependent reads together.

@@ -21,3 +21,11 @@ export function getServiceClient<Service extends DescService>(service: Service, 
   services.set(service, client)
   return client
 }
+
+/**
+ * @param transport Active connection with the host's interceptors and endpoint.
+ * @returns A resolver for any generated service, including newly added procedures.
+ */
+export function createServiceResolver(transport: Transport) {
+  return <Service extends DescService>(service: Service) => getServiceClient(service, transport)
+}

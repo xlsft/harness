@@ -16,7 +16,7 @@ import { ConfiguredHook_Status } from '~/gen/harness/agent/v1/hooks_pb'
 import type { ConfiguredHookVM, DeviceSettings, ComputerUseStatusVM, SimulatorInputVM, SimulatorFrameVM, ModelInfo, NewSessionOptions, PullRequestInput, SandboxStatus, SessionPatch, SessionTransport, SubscribeHandlers, UserPreferences } from './types'
 import type { Interceptor, Transport } from '@connectrpc/connect'
 import { AgentCommands } from '~/gen/harness/agent/v1/agent_commands'
-import { getServiceClient } from './client'
+import { createServiceResolver } from './client'
 import { createConnectTransport } from '@connectrpc/connect-web'
 import {
   AgentService,
@@ -92,6 +92,7 @@ function computerStatusVM(s: ComputerUseStatus | undefined): ComputerUseStatusVM
 
 export class ConnectTransport extends AgentCommands implements SessionTransport {
   readonly kind = 'connect' as const
+  readonly rpc
   private transport: Transport
 
   private providersApi: ConnectProvidersApi
@@ -106,7 +107,9 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
   constructor(private readonly baseUrl: string, token = '') {
     const interceptors: Interceptor[] = token ? [bearer(token)] : []
     const transport = createConnectTransport({ baseUrl, interceptors })
-    super(getServiceClient(AgentService, transport))
+    const rpc = createServiceResolver(transport)
+    super(rpc(AgentService))
+    this.rpc = rpc
     this.transport = transport
     this.providersApi = new ConnectProvidersApi(transport)
     this.imagesApi = new ConnectImagesApi(transport)

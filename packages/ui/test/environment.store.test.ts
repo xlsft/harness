@@ -1,8 +1,10 @@
+import { createRouterTransport } from '@connectrpc/connect'
+import { createServiceResolver } from '~~/modules/rpc/runtime/client'
 import { create } from '@bufbuild/protobuf'
 import { createPinia, setActivePinia } from 'pinia'
 import { markRaw } from 'vue'
 import { expect, it, vi } from 'vitest'
-import { RecentFolderSchema, type RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
+import { AgentService, RecentFolderSchema, type RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
 import { useDeviceStore } from '~/stores/device.store'
 import { useEnvironmentStore } from '~/stores/environment.store'
 import { useExtensionsStore } from '~/stores/extensions.store'
@@ -62,4 +64,20 @@ it('retires an outstanding request even when reconnecting to the same client', a
   second.resolve([])
   expect(await Promise.all([current, joining])).toEqual([[], []])
   expect(list).toHaveBeenCalledTimes(2)
+})
+
+it('uses generated service methods on the active connection without a folder adapter', async () => {
+  const { session, environment } = setup()
+  for (const name of ['first', 'next']) {
+    const transport = createRouterTransport((router) => {
+      router.rpc(AgentService.method.listBranches, ({ cwd }) => ({ current: name + cwd }))
+      router.rpc(AgentService.method.listDirectory, ({ path }) => ({ path: name + path }))
+      router.rpc(AgentService.method.listRecentFolders, () => ({ folders: [{ path: name }] }))
+    })
+    session.transport = Object.assign(new MockTransport(), { rpc: createServiceResolver(transport) })
+    expect((await environment.listBranches('/src')).current).toBe(name + '/src')
+    expect((await environment.listDirectory('/src')).path).toBe(name + '/src')
+    expect((await environment.listRecentFolders())[0]?.path).toBe(name)
+  }
+  session.$dispose()
 })

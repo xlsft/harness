@@ -1,6 +1,7 @@
 // SessionTransport: everything the UI needs from a harness client (harness.agent.v1.AgentService).
 // Two implementations: MockTransport (scripted events, the default) and ConnectTransport (connect-web).
 
+import type { createServiceResolver } from './client'
 import type { AgentCommands } from '~/gen/harness/agent/v1/agent_commands'
 import type { HostsApi } from '~/lib/hosts/types'
 import type { DoctorReport } from '~/lib/doctor'
@@ -345,6 +346,7 @@ type OptionalCommands = 'closeSession' | 'startDemoRecording' | 'stopDemoRecordi
 /** Domain operations and generated commands supported by the connected and mock clients. */
 export interface SessionTransport extends Omit<AgentCommands, OptionalCommands>, Partial<Pick<AgentCommands, OptionalCommands>> {
   readonly kind: 'mock' | 'connect'
+  readonly rpc?: ReturnType<typeof createServiceResolver>
 
   initialize(): Promise<InitializeResponse>
   // Sessions of the client, archived ones left out.
