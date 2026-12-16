@@ -34,6 +34,7 @@ const methods = {
     list.value?.querySelectorAll<HTMLElement>('[role=tab]')[index]?.focus()
   },
   navigate(event: KeyboardEvent, index: number) {
+    if (event.defaultPrevented || event.isComposing) return
     const length = props.tabs.length
     let next: number
     switch (event.key) {
@@ -50,7 +51,10 @@ const methods = {
         next = length - 1
         break
       case 'Delete':
-        if (workspace.value) methods.close(index)
+        if (!workspace.value) return
+        event.preventDefault()
+        event.stopPropagation()
+        if (!event.repeat) methods.close(index)
         return
       default: return
     }

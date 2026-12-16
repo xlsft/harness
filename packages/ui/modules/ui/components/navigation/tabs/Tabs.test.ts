@@ -83,3 +83,18 @@ it('keeps leading content, preview labels and zero statuses inside the selectabl
   expect(wrapper.emitted('doubleClick')).toEqual([[{ value: 0, label: 'Preview', preview: true }]])
   wrapper.unmount()
 })
+
+it('requires a fresh Delete press for each workspace tab', async () => {
+  const wrapper = mount(UiTabs, {
+    props: { label: 'Workspace', tabs, modelValue: 0, variant: 'workspace' },
+    global: { mocks: { tt: (key: string) => key }, stubs: { UiIcon: true } }
+  })
+  const [first, second] = wrapper.findAll('[role=tab]')
+  await first!.trigger('keydown', { key: 'Delete' })
+  await second!.trigger('keydown', { key: 'Delete', repeat: true })
+  await second!.trigger('keydown', { key: 'Delete', isComposing: true })
+  expect(wrapper.emitted('close')).toEqual([[0]])
+  await second!.trigger('keydown', { key: 'Delete' })
+  expect(wrapper.emitted('close')).toEqual([[0], [1]])
+  wrapper.unmount()
+})
