@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue'
+import { useSidebarOrder } from './useSidebarOrder'
 import { usePinnedKeys } from '~/composables/settings/usePinnedKeys'
 import { useViewChoice } from '~/composables/settings/useViewChoice'
 import { groupSessions, limitTree, sessionTree, type SessionGroup } from '~/lib/session/tree'
@@ -10,9 +11,10 @@ const SIDEBAR_FLAT_LIMIT = 50
 /**
  * Project visible session history into the sidebar's pinned and grouped trees.
  * @param sessions Non-archived sessions in store order.
+ * @param scope Current server and account.
  * @returns Ordered sections, the grouping preference and row disclosure actions.
  */
-export function useSidebarSections(sessions: () => SessionState[]) {
+export function useSidebarSections(sessions: () => SessionState[], scope: () => string = () => '') {
   const grouping = useViewChoice('history')
   const pins = usePinnedKeys('groups')
   const closed = useState<Record<string, boolean>>('sidebar-closed-groups', () => ({}))
@@ -59,13 +61,18 @@ export function useSidebarSections(sessions: () => SessionState[]) {
     }
   })
 
+  const drag = useSidebarOrder(
+    () => JSON.stringify([scope(), grouping.value]),
+    () => [...history.value.groups, { key: '\0pinned', sessions: history.value.pinned }]
+  )
+
   function resolveGroup({ key, name, chats, sessions }: SessionGroup) {
     // A remote path belongs to another device. Project groups start locally in the main checkout.
     const local = chats ? undefined : sessions.find(item => !item.meta.remote)?.meta
     const cwd = local && grouping.value !== 'directory' ? local.worktree?.repositoryPath || local.cwd : local?.cwd || ''
     const header = { key, name, chats, cwd, pinned: pins.has(key) }
     if (closed.value[key]) return { ...header, closed: true, rows: [], more: false }
-    const tree = sessionTree(sessions, folded.value)
+    const tree = sessionTree(drag.ordered(key), folded.value)
     const limit = grouping.value === 'none' ? SIDEBAR_FLAT_LIMIT : SIDEBAR_GROUP_LIMIT
     const visible = expanded.value[key] ? { rows: tree, more: false } : limitTree(tree, limit)
     return { ...header, closed: false, ...visible }
@@ -84,9 +91,9 @@ export function useSidebarSections(sessions: () => SessionState[]) {
     if (!pinned.length) return result
     return [{
       key: '\0pinned', name: 'Pinned', chats: false, cwd: '', pin: true,
-      rows: sessionTree(pinned, folded.value), more: false, closed: false
+      rows: sessionTree(drag.ordered('\0pinned'), folded.value), more: false, closed: false
     }, ...result]
   })
 
-  return { sections, grouping, ...methods }
+  return { sections, grouping, drag, ...methods }
 }

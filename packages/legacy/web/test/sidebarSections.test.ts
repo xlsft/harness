@@ -94,3 +94,30 @@ it('offers more after fifty roots in flat history only', () => {
   sidebar.grouping.value = 'project'
   expect(flat().rows).toHaveLength(5)
 })
+
+it('persists sibling drops across polls and remounts without moving chats between groups or accounts', () => {
+  const list = shallowRef(['a', 'b', 'child', 'c', 'other'].map(id => createSessionState(id, {
+    cwd: id === 'other' ? '/other' : '/app', parentId: id === 'child' ? 'b' : '', createdAt: '2025-01-01'
+  })))
+  const history = (user: string) => useSidebarSections(() => list.value, () => user)
+  const sidebar = history('alice')
+  const ids = (view = sidebar) => view.sections.value.find(s => s.key === '/app')!.rows.map(row => row.session.meta.id)
+  const move = (from: string, to: string, after = false) => {
+    const event = new DragEvent('drop', { cancelable: true })
+    Object.defineProperty(event, 'clientY', { value: after ? 1 : 0 })
+    Object.defineProperty(event, 'dataTransfer', { value: new DataTransfer() })
+    Object.defineProperty(event, 'currentTarget', { value: document.createElement('a') })
+    sidebar.drag.start(event, from)
+    sidebar.drag.drop(event, to)
+    return event.defaultPrevented
+  }
+  expect(move('a', 'other')).toBe(false)
+  expect(move('child', 'a')).toBe(false)
+  expect(move('b', 'a')).toBe(true)
+  list.value = [...list.value].reverse()
+  expect(ids()).toEqual(['b', 'child', 'a', 'c'])
+  expect(ids(history('alice'))).toEqual(ids())
+  expect(ids(history('bob'))).toEqual(['a', 'b', 'child', 'c'])
+  expect(move('b', 'c', true)).toBe(true)
+  expect(ids()).toEqual(['a', 'c', 'b', 'child'])
+})

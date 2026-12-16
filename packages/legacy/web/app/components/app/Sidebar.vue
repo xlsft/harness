@@ -14,7 +14,11 @@ const {
 const route = useRoute()
 const update = useAppUpdate()
 const searchKeys = /mac/i.test(navigator.platform) ? 'meta+f' : /win/i.test(navigator.platform) ? 'Win+F' : 'Super+F'
-const { grouping, sections, toggleGroup, toggleFold, togglePinGroup, showMore } = useSidebarSections(() => store.sessionList)
+const { grouping, sections, toggleGroup, toggleFold, togglePinGroup, showMore, drag } = useSidebarSections(
+  () => store.sessionList,
+  () => JSON.stringify([store.account.server, store.userEmail])
+)
+const { marker } = drag
 const GROUPING_OPTIONS: { value: HistoryGrouping, label: string, icon: IconName }[] = [
   { value: 'directory', label: tt('Directory'), icon: 'folder' },
   { value: 'project', label: tt('Project'), icon: 'box' },
@@ -292,10 +296,22 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
             :class="[s.meta.id === selected ? 'nav-row-current' : '', row.menu?.session === s.meta.id ? 'bg-hover' : '']"
             :style="indent(depth)"
             :data-depth="depth"
+            draggable="true"
+            @dragstart="drag.start($event, s.meta.id)"
+            @dragover="drag.over($event, s.meta.id)"
+            @dragleave="drag.leave(s.meta.id)"
+            @drop="drag.drop($event, s.meta.id)"
+            @dragend="drag.end"
             @click.prevent="actions.select(s.meta.id)"
             @contextmenu.prevent="actions.setMenu('session', s.meta.id, true)"
             @dblclick.prevent="actions.startRename(s.meta)"
           >
+            <span
+              v-if="marker?.id === s.meta.id"
+              aria-hidden="true"
+              class="pointer-events-none absolute inset-x-0 h-0.5 bg-accent"
+              :class="marker.after ? 'bottom-0' : 'top-0'"
+            />
             <!-- └ connector of a sub-session -->
             <span
               v-if="depth"
