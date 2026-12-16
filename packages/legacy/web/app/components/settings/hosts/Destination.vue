@@ -22,9 +22,12 @@ const modeOptions = [{ value: '', label: tt('Default') }, ...REMOTE_MODES.filter
 </script>
 
 <template>
-  <h3 class="mt-5 mb-1 text-[12.5px] text-strong">
+  <h3 class="mt-5 mb-1 text-[13px] text-strong">
     {{ tt('Where chat sessions run') }}
   </h3>
+  <p class="set-sub">
+    {{ tt('Choose the machine that handles new requests from your chat apps.') }}
+  </p>
   <form
     class="flex flex-col gap-2"
     @submit.prevent="emit('submit')"

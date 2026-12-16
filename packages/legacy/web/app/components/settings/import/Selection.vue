@@ -9,7 +9,7 @@ defineEmits<{ toggle: [] }>()
       {{ title }}
     </h3>
     <UiButton
-      size="xs"
+      size="md"
       :disabled="disabled"
       @click="$emit('toggle')"
     >

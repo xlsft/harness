@@ -23,14 +23,19 @@ const searxngOptions = computed(() => presets.value.find(p => p.id === 'searxng-
 const specsOf = (p: ProviderView, preset?: PresetView) => preset?.options ?? (p.type === 'searxng' ? searxngOptions.value : [])
 
 // The built-in's own Test.
+const state = ref<{ open?: boolean, failure?: string }>({})
+const search = useSearchSettingsStore()
 const builtinTest = ref<TestProviderResponse>()
 const testingBuiltin = ref(false)
 async function testBuiltin() {
+  if (testingBuiltin.value) return
+  state.value.failure = undefined
+  builtinTest.value = undefined
   testingBuiltin.value = true
   try {
     builtinTest.value = await providersStore.testProvider({ providerId: BUILTIN_SEARCH_ID })
   } catch (e) {
-    error.value = errorText(e)
+    state.value.failure = errorText(e)
   } finally {
     testingBuiltin.value = false
   }
@@ -40,7 +45,7 @@ async function testBuiltin() {
 <template>
   <UiSettingsSection
     :title="tt('Search')"
-    :description="tt('Where web search results come from. The built-in SearXNG works without a key; connect a search API for better results. Admins choose the default for everyone; you can pick another one for yourself. Keys are stored encrypted and never shown again.')"
+    :description="tt('Choose where the agent looks for current information on the web.')"
   >
     <UiNotice
       v-if="error"
@@ -52,15 +57,11 @@ async function testBuiltin() {
     >
       {{ error }}
     </UiNotice>
-    <p
-      v-if="loading"
-      class="m-0 py-4 text-[12.5px] text-muted"
-    >
-      {{ tt('Loading…') }}
-    </p>
+    <SettingsLoader v-if="loading" />
 
     <SettingsProviderGroup
       v-else
+      :error="error"
       group="search"
       :aria-label="tt('Search providers')"
       :presets="connectable"
@@ -74,39 +75,68 @@ async function testBuiltin() {
         v-if="builtin"
         #before
       >
-        <div class="flex flex-col">
-          <div class="flex items-center gap-3 px-3 py-2.5">
-            <UiMonogram :text="builtin.icon" />
-            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span class="flex items-center gap-2 text-[12.5px] text-strong">
-                {{ builtin.name }}
-                <span class="text-[11px] text-ok">{{ tt('ready') }}</span>
-              </span>
-              <span class="truncate text-[11.5px] text-muted">{{ builtin.description }}</span>
-              <span
-                v-if="builtinTest"
-                role="status"
-                class="text-[11.5px]"
-                :class="builtinTest.ok ? 'text-ok' : 'text-bad'"
-              >{{ builtinTest.message }}</span>
-            </span>
+        <button
+          type="button"
+          class="set-row w-full text-left hover:bg-hover"
+          aria-haspopup="dialog"
+          @click="state.open = true"
+        >
+          <UiMonogram
+            icon="search"
+            :text="builtin.icon"
+          />
+          <span class="min-w-0 flex-1">
+            <span class="block text-sm text-strong">{{ builtin.name }}</span>
+            <span class="set-desc">{{ tt('Built in') }}</span>
+          </span>
+          <span
+            v-if="search.effectiveProviderId === builtin.id"
+            class="flex items-center gap-1.5 text-xs text-muted"
+          ><span class="size-2 rounded-chip bg-accent" />{{ tt('In use') }}</span>
+          <UiIcon
+            name="right"
+            :size="14"
+            class="text-muted"
+          />
+        </button>
+        <SettingsAddDialog
+          v-if="state.open"
+          :title="builtin.name"
+          :error="state.failure || search.error"
+          @close="state = {}"
+        >
+          <p class="set-sub">
+            {{ builtin.description }}
+          </p>
+          <SettingsProviderChoice
+            class="set-tile"
+            :provider="builtin"
+          />
+          <p
+            v-if="builtinTest"
+            role="status"
+            class="mt-3 text-xs"
+            :class="builtinTest.ok ? 'text-ok' : 'text-bad'"
+          >
+            {{ builtinTest.message }}
+          </p>
+          <template #footer>
             <AppExternalLink
               v-if="builtin.docsUrl"
               :href="builtin.docsUrl"
-              class="max-sm:hidden"
+              class="mr-auto"
             >
               {{ tt('Docs') }}
             </AppExternalLink>
             <UiButton
-              size="sm"
+              size="md"
               :disabled="testingBuiltin"
               @click="testBuiltin"
             >
-              {{ testingBuiltin ? tt('Testing…') : tt('Test') }}
+              {{ testingBuiltin ? tt('Testing…') : tt('Test connection') }}
             </UiButton>
-          </div>
-          <SettingsProviderChoice :provider="builtin" />
-        </div>
+          </template>
+        </SettingsAddDialog>
       </template>
       <template #card="{ provider, preset, fresh }">
         <SettingsSearchCard

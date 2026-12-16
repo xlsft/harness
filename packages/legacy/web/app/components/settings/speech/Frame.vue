@@ -1,12 +1,9 @@
 <script setup lang="ts">
 import { errorText } from '~/lib/error'
 
-// Settings > Speech: dictation (speech to text) and "Read aloud" (text to speech), one block each
-// (SettingsSpeechKind). A block picks the provider for all devices (the server's providers, synced) and for this
-// device (an engine on this computer or the browser's own, never synced; it wins here), then its model, language
-// or voice, and lists the providers: local engines with their downloadable models, the server's with their key
-// (admins set it). Every change saves at once.
 import type { LocalSpeechModelView, SpeechProvidersList, SpeechSettings, SpeechSettingsPatch } from '~/lib/speech/types'
+
+defineProps<{ kind: 'stt' | 'tts' }>()
 
 const speechStore = useSpeechStore()
 const list = ref<SpeechProvidersList>({ providers: [], serverError: '', canManageGlobal: false })
@@ -56,12 +53,7 @@ async function update(patch: SpeechSettingsPatch) {
     >
       {{ error }}
     </UiNotice>
-    <p
-      v-if="loading"
-      class="m-0 py-4 text-[12.5px] text-muted"
-    >
-      {{ tt('Loading…') }}
-    </p>
+    <SettingsLoader v-if="loading" />
     <p
       v-else-if="list.serverError"
       class="m-0 mb-3 text-[12px] text-muted"
@@ -71,7 +63,6 @@ async function update(patch: SpeechSettingsPatch) {
 
     <template v-if="!loading && settings">
       <SettingsSpeechKind
-        v-for="kind in (['stt', 'tts'] as const)"
         :key="kind"
         :kind="kind"
         :providers="list.providers.filter(p => p.kind === kind)"

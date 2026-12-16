@@ -25,71 +25,74 @@ function run() {
 </script>
 
 <template>
-  <SettingsImportHeader
-    :title="tt('A folder\'s Claude Code files')"
-    @back="$emit('back')"
-  />
-  <p class="set-sub">
-    {{ tt('Brings CLAUDE.md into AGENTS.md, and what is under .claude into .harness, so that it is read. The originals stay as they are. Hooks and allow rules apply only once you trust the folder; local settings wait for that.') }}
-  </p>
-  <SettingsImportFolder
-    v-model="path"
+  <SettingsAddDialog
     :busy="busy"
-    :show-recent="!scan"
-    @look="refresh()"
-  />
-  <p
-    v-if="error"
-    role="alert"
-    class="m-0 mb-3 text-[12px] text-error"
+    :close-label="tt('Back to import sources')"
+    :title="tt('A folder\'s Claude Code files')"
+    @close="$emit('back')"
   >
-    {{ error }}
-  </p>
-  <template v-if="scan">
-    <p
-      v-if="!rows.length"
-      class="set-sub"
-    >
-      {{ tt('No Claude Code files in {0}.', [scan.root]) }}
+    <p class="set-sub">
+      {{ tt('Brings CLAUDE.md into AGENTS.md, and what is under .claude into .harness, so that it is read. The originals stay as they are. Hooks and allow rules apply only once you trust the folder; local settings wait for that.') }}
     </p>
-    <template v-else>
-      <p class="m-0 mb-2 truncate text-[11.5px] text-muted">
-        {{ tt('Into {0}', [scan.root]) }}
+    <SettingsImportFolder
+      v-model="path"
+      :busy="busy"
+      :show-recent="!scan"
+      @look="refresh()"
+    />
+    <p
+      v-if="error"
+      role="alert"
+      class="m-0 mb-3 text-[12px] text-error"
+    >
+      {{ error }}
+    </p>
+    <template v-if="scan">
+      <p
+        v-if="!rows.length"
+        class="set-sub"
+      >
+        {{ tt('No Claude Code files in {0}.', [scan.root]) }}
       </p>
-      <div
-        v-for="i in rows"
-        :key="i.source"
-        class="py-1 text-[12.5px]"
-      >
-        <div class="flex items-baseline justify-between gap-4">
-          <span class="min-w-0 truncate text-strong">{{ kindLabel(i.kind) }}: {{ i.source }} → {{ i.target }}</span>
-          <span
-            class="shrink-0 text-[11.5px]"
-            :class="i.status === 'error' ? 'text-error' : 'text-muted'"
-          >{{ STATUS_WORD[i.status] }}</span>
-        </div>
-        <p
-          v-if="i.note"
-          class="m-0 text-[11.5px] text-muted"
-        >
-          {{ i.note }}
+      <template v-else>
+        <p class="m-0 mb-2 truncate text-[11.5px] text-muted">
+          {{ tt('Into {0}', [scan.root]) }}
         </p>
-      </div>
-      <UiSettingsToggle
-        v-model="force"
-        class="mt-4"
-        :label="tt('Replace what differs')"
-        :description="tt('An earlier import, or a file already in .harness. Off, those stay as they are.')"
-      />
-      <UiButton
-        variant="primary"
-        size="sm"
-        class="mt-3"
-        :disabled="busy || !canRun"
-        @click="run"
-      >
-        {{ tt('Import') }}
-      </UiButton>
+        <div
+          v-for="i in rows"
+          :key="i.source"
+          class="py-1 text-[12.5px]"
+        >
+          <div class="flex items-baseline justify-between gap-4">
+            <span class="min-w-0 truncate text-strong">{{ kindLabel(i.kind) }}: {{ i.source }} → {{ i.target }}</span>
+            <span
+              class="shrink-0 text-[11.5px]"
+              :class="i.status === 'error' ? 'text-error' : 'text-muted'"
+            >{{ STATUS_WORD[i.status] }}</span>
+          </div>
+          <p
+            v-if="i.note"
+            class="m-0 text-[11.5px] text-muted"
+          >
+            {{ i.note }}
+          </p>
+        </div>
+        <UiSettingsToggle
+          v-model="force"
+          class="mt-4"
+          :label="tt('Replace what differs')"
+          :description="tt('An earlier import, or a file already in .harness. Off, those stay as they are.')"
+        />
+        <UiButton
+          variant="primary"
+          size="md"
+          class="mt-3"
+          :disabled="busy || !canRun"
+          @click="run"
+        >
+          {{ tt('Import') }}
+        </UiButton>
+      </template>
     </template>
-  </template>
+  </SettingsAddDialog>
 </template>

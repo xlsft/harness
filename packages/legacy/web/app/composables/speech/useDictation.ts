@@ -51,7 +51,7 @@ export function useDictation() {
   async function choose() {
     const [settings, list] = await Promise.all([speech.getSettings(), speech.listProviders('stt')])
     const id = settings.stt.providerId
-    if (!id) throw new Error('Choose a dictation provider in Settings › Speech.')
+    if (!id) throw new Error('Choose a dictation provider in Settings › Speech to text.')
     language = settings.stt.language
     if (id === BROWSER_SPEECH_PROVIDER) return BROWSER_SPEECH_PROVIDER
     provider = list.providers.find(p => p.id === id)
@@ -113,7 +113,7 @@ export function useDictation() {
     const Ctor = W.SpeechRecognition ?? W.webkitSpeechRecognition
     if (!Ctor) {
       state.value = 'idle'
-      throw new Error('This browser has no built-in dictation; pick another provider in Settings › Speech.')
+      throw new Error('This browser has no built-in dictation; pick another provider in Settings › Speech to text.')
     }
     recognized = ''
     recognition = new Ctor()

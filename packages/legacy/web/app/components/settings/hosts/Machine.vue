@@ -17,7 +17,7 @@ function lines(value: string) {
 
 <template>
   <div
-    class="flex flex-col border-b border-default"
+    class="flex flex-col"
   >
     <div class="flex items-center gap-3 px-3 py-2.5">
       <UiMonogram
@@ -46,7 +46,7 @@ function lines(value: string) {
         class="text-[11px] text-muted max-sm:hidden"
       >{{ host.ownerName }}</span>
       <UiButton
-        size="sm"
+        size="md"
         tone="danger"
         :aria-label="tt('Remove {0}', [host.name])"
         @click="emit('remove')"
@@ -111,6 +111,7 @@ function lines(value: string) {
           :model-value="host.allowedRepositories.join('\n')"
           rows="2"
           variant="plain"
+          class="bg-default!"
           @change="emit('update', { allowedRepositories: lines(($event.target as HTMLTextAreaElement).value) })"
         />
       </label>

@@ -17,12 +17,14 @@ const WORK_ACTIVE_STATES: HostWorkView['state'][] = ['queued', 'preparing', 'run
     <h3 class="m-0 mb-3 text-[13px] font-semibold text-strong">
       {{ tt('Your work on always-on machines') }}
     </h3>
-    <div class="overflow-hidden border border-default text-[12.5px]">
+    <p class="set-sub">
+      {{ tt('See where your sessions are running.') }}
+    </p>
+    <div class="set-list [&>*]:set-tile [&>*]:overflow-hidden text-[12.5px]">
       <div
-        v-for="(w, i) in work.slice(0, WORK_VISIBLE_LIMIT)"
+        v-for="w in work.slice(0, WORK_VISIBLE_LIMIT)"
         :key="w.id"
         class="flex flex-wrap items-center gap-2 px-3 py-2"
-        :class="{ 'border-t border-default': i > 0 }"
       >
         <span class="min-w-0 flex-1 truncate text-toned">{{ w.title || w.repositoryKey }}</span>
         <span class="text-muted">{{ w.hostName }}</span>
@@ -36,7 +38,7 @@ const WORK_ACTIVE_STATES: HostWorkView['state'][] = ['queued', 'preparing', 'run
         >{{ tt('Pull request') }}</a>
         <UiButton
           v-if="WORK_ACTIVE_STATES.includes(w.state)"
-          size="sm"
+          size="md"
           @click="emit('cancel', w.id)"
         >
           {{ tt('Cancel') }}

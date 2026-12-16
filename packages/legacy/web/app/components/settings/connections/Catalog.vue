@@ -10,6 +10,7 @@ const props = defineProps<{ variant: 'tracker' | 'knowledge' }>()
 const { groups, trackers, pending, confirming, error, refresh, toggle, remove } = useConnectionCatalog(props.variant)
 const { notes, authorize, test } = useTrackerAuthorization(props.variant, refresh)
 const editor = ref<{ scope: TrackerConnectionScope, provider: string, connection?: Connection }>()
+const picking = ref<TrackerConnectionScope>()
 const knowledge = props.variant === 'knowledge'
 
 function describeProvider(capability?: TrackerCapabilities | KnowledgeCapabilities) {
@@ -38,18 +39,17 @@ function status(connection: Connection) {
 }
 
 function describeScope(local: boolean) {
-  if (local) return knowledge
-    ? tt('Only you read these. Credentials are in the system keychain and requests go from this device. Never synced.')
-    : tt('Credentials are in the system keychain and requests go from this device, so instances behind a VPN work. Never synced.')
-  return knowledge
-    ? tt('Kept on the server, which makes the requests. Everyone can search them; the credentials never reach them.')
-    : tt('Kept encrypted on the server, which makes the requests. Usable by everyone on their boards; the credentials never reach them.')
+  return local
+    ? tt('Only on this device. Credentials stay in your keychain, even when you connect over a VPN.')
+    : knowledge
+      ? tt('Everyone on this server can search these sources. Credentials stay on the server.')
+      : tt('Everyone on this server can use these trackers on their boards. Credentials stay on the server.')
 }
 
 const sections = computed(() => groups.value.map(({ scope, editable, providers }) => {
   const local = scope === TrackerConnectionScope.DEVICE
   return {
-    scope, editable, title: local ? tt('Local') : tt('Global'), description: describeScope(local),
+    scope, editable, offered: providers.some(item => item.capability), title: local ? tt('Local') : tt('Global'), description: describeScope(local),
     providers: providers.map(({ provider, capability, connections }) => {
       const name = capability?.displayName ?? provider
       const draft = editor.value?.scope === scope && editor.value.provider === provider ? editor.value : undefined
@@ -67,8 +67,8 @@ const sections = computed(() => groups.value.map(({ scope, editable, providers }
   <UiSettingsSection
     :title="knowledge ? tt('Knowledge sources') : tt('Issue trackers')"
     :description="knowledge
-      ? tt('Connect wikis and knowledge bases. Knowledge and the agents read their documents live; nothing of them is stored. A source can use the sign-in of an issue tracker connection of the same vendor.')
-      : tt('Connect external issue trackers. Board stages pull issues from them and update them. Their documents are knowledge sources of their own, in Knowledge sources.')"
+      ? tt('Give the agent access to current wiki pages and documentation. Pages are read on demand without storing a copy.')
+      : tt('Bring issues into your boards and keep their status in sync as work moves between stages.')"
   >
     <UiNotice
       v-if="error"
@@ -85,29 +85,50 @@ const sections = computed(() => groups.value.map(({ scope, editable, providers }
       :title="group.title"
       :description="group.description"
     >
-      <div
-        v-for="(item, index) in group.providers"
-        :key="item.provider"
-        class="flex flex-col"
-        :class="{ 'border-t border-default': index > 0 }"
-      >
-        <SettingsProviderPreset
-          :monogram="item.monogram"
-          :name="item.name"
-          :description="item.description"
-          :docs-url="item.capability?.docsUrl"
-          :connected="!!item.connections.length"
-          :admin-only="!group.editable"
-          :can-connect="!!item.capability && (!item.draft || !!item.draft.connection)"
-          @connect="editor = { scope: group.scope, provider: item.provider }"
+      <template #actions>
+        <SettingsAddButton
+          v-if="group.editable && group.offered"
+          :label="tt('Add provider')"
+          @click="picking = group.scope"
         />
+      </template>
+      <p
+        v-if="!group.providers.some(item => item.connections.length)"
+        class="m-0 p-5 text-center text-[12px] text-muted"
+      >
+        {{ knowledge ? tt('No knowledge sources connected yet.') : tt('No issue trackers connected yet.') }}
+      </p>
+      <SettingsAddDialog
+        v-if="group.editable && picking === group.scope && !editor"
+        :title="tt('Add provider')"
+        @close="picking = undefined"
+      >
+        <p class="set-sub">
+          {{ group.title }} · {{ group.description }}
+        </p>
+        <template
+          v-for="item in group.providers"
+          :key="item.provider"
+        >
+          <SettingsProviderEntry
+            v-if="item.capability"
+            :logo="item.monogram"
+            :name="item.name"
+            @click="editor = { scope: group.scope, provider: item.provider }"
+          />
+        </template>
+      </SettingsAddDialog>
+      <template
+        v-for="item in group.providers"
+        :key="item.provider"
+      >
         <SettingsConnectionsRow
           v-for="c in item.connections"
           :key="c.id"
           :connection="c"
           :monogram="item.monogram"
           :description="describe(c)"
-          :status="status(c)"
+          :status="item.capability ? status(c) : item.description"
           :editable="group.editable"
           :confirming="confirming === c.id"
           :pending="pending(c.id)"
@@ -117,17 +138,34 @@ const sections = computed(() => groups.value.map(({ scope, editable, providers }
           @toggle="toggle(c)"
           @remove="remove(c)"
         />
-        <SettingsConnectionsForm
-          v-if="item.draft"
-          :key="item.draft.connection?.id"
-          v-bind="item.draft"
-          :variant="variant"
-          :capability="item.capability"
-          :trackers="trackers.connections"
-          :refresh="refresh"
-          @close="editor = undefined"
-        />
-      </div>
+        <SettingsAddDialog
+          v-if="item.draft && group.editable"
+          :title="item.name"
+          :back="!item.draft.connection"
+          @back="editor = undefined"
+          @close="editor = undefined; picking = undefined"
+        >
+          <p class="set-sub">
+            {{ group.title }} · {{ item.description }}
+          </p>
+          <AppExternalLink
+            v-if="item.capability?.docsUrl"
+            :href="item.capability.docsUrl"
+            class="mb-3 inline-flex"
+          >
+            {{ tt('Docs') }}
+          </AppExternalLink>
+          <SettingsConnectionsForm
+            :key="item.draft.connection?.id"
+            v-bind="item.draft"
+            :variant="variant"
+            :capability="item.capability"
+            :trackers="trackers.connections"
+            :refresh="refresh"
+            @close="editor = undefined; picking = undefined"
+          />
+        </SettingsAddDialog>
+      </template>
     </SettingsConnectionsGroup>
   </UiSettingsSection>
 </template>

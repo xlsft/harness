@@ -117,7 +117,7 @@ export function useSpeechChoices(props: {
       },
       {
         key: 'device', label: tt('This device'), ariaLabel: tt('Provider on this device'),
-        description: tt('Runs on this computer and wins over the choice for all devices here. Never synced.'),
+        description: tt('Override your default on this device only.'),
         value: device.value.providerId, options: deviceOptions.value
       }
     ]

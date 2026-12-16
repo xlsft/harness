@@ -64,7 +64,7 @@ export function useHostSettings(refresh: () => void | Promise<void>, runner?: Re
       }, () => {
         if (draft.value.name !== name) return
         draft.value.name = ''
-        if (runner) adding.value = false
+        adding.value = false
       })
     },
     update: (id: string, changes: HostChanges, saved?: () => void) => change(() => hosts.update(id, changes), saved),

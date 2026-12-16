@@ -41,7 +41,7 @@ const appOptions = computed<UiSelectOption[]>(() => availableApps.value.map(a =>
 <template>
   <UiSettingsSection
     :title="tt('Computer use')"
-    :description="tt('Lets the agent see and control apps on this machine. You approve each app in a session, and can stop it at any time. These settings apply to this device only, and the agent cannot change them with its tools.')"
+    :description="tt('Choose which apps the agent can see or control on this device. You approve each app during a session and can stop access at any time.')"
   >
     <p
       v-if="error"
@@ -70,6 +70,9 @@ const appOptions = computed<UiSelectOption[]>(() => availableApps.value.map(a =>
       <h3 class="set-h mt-5 text-[13px]">
         {{ tt('What the agent may do in each kind of app') }}
       </h3>
+      <p class="set-sub">
+        {{ tt('Choose the access level that new apps inherit in each category.') }}
+      </p>
       <UiSettingsSelect
         v-for="k in KINDS"
         :key="k.key"
@@ -84,6 +87,9 @@ const appOptions = computed<UiSelectOption[]>(() => availableApps.value.map(a =>
       <h3 class="set-h mt-5 text-[13px]">
         {{ tt('Single apps') }}
       </h3>
+      <p class="set-sub">
+        {{ tt('Override the category for an individual app.') }}
+      </p>
       <UiSettingsSelect
         v-for="app in custom.apps"
         :key="app.id"
@@ -98,6 +104,7 @@ const appOptions = computed<UiSelectOption[]>(() => availableApps.value.map(a =>
       >
         <template #actions>
           <UiButton
+            size="md"
             :disabled="saving"
             @click="setAppTier(app.id, null)"
           >
@@ -175,7 +182,7 @@ const appOptions = computed<UiSelectOption[]>(() => availableApps.value.map(a =>
           <span class="text-[12px] text-muted">{{ tt('What the system has to allow before the agent can see and use your apps.') }}</span>
         </span>
         <UiButton
-          size="sm"
+          size="md"
           tone="muted"
           @click="load"
         >
@@ -185,12 +192,11 @@ const appOptions = computed<UiSelectOption[]>(() => availableApps.value.map(a =>
           />{{ tt('Check again') }}
         </UiButton>
       </div>
-      <div class="overflow-hidden border border-default">
+      <div class="set-list [&>*]:set-tile [&>*]:overflow-hidden">
         <div
-          v-for="(p, i) in status.permissions"
+          v-for="p in status.permissions"
           :key="p.id"
           class="flex flex-col"
-          :class="{ 'border-t border-default': i > 0 }"
         >
           <div class="flex items-center gap-3 px-3 py-2.5">
             <UiMonogram
@@ -209,7 +215,7 @@ const appOptions = computed<UiSelectOption[]>(() => availableApps.value.map(a =>
             </span>
             <UiButton
               v-if="desktop && p.settingsUrl && !p.granted"
-              size="sm"
+              size="md"
               @click="allow(p)"
             >
               <UiIcon
@@ -227,7 +233,7 @@ const appOptions = computed<UiSelectOption[]>(() => availableApps.value.map(a =>
             </p>
             <UiButton
               v-if="desktop && status.appPath"
-              size="sm"
+              size="md"
               tone="muted"
               @click="revealApp"
             >

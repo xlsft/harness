@@ -74,105 +74,107 @@ const STATUS_WORD: Record<SourceItem['status'], string> = {
 </script>
 
 <template>
-  <SettingsImportHeader
+  <SettingsAddDialog
+    :close-label="tt('Back to import sources')"
     :title="tt('Import from {0}', [source.name])"
-    :running="run.phase === 'running'"
-    @back="$emit('back')"
-  />
-  <p class="set-sub">
-    {{ source.description }}
-  </p>
-
-  <UiTabs
-    v-if="source.userLevel && source.folderLevel && run.phase === 'idle'"
-    :model-value="level"
-    :label="source.name"
-    :tabs="levels"
-    class="mb-3"
-    @update:model-value="setLevel"
-  />
-
-  <SettingsImportFolder
-    v-if="level === 'folder' && run.phase === 'idle'"
-    v-model="folder"
-    :busy="scanning"
-    :show-recent="!scan"
-    @look="load()"
-  />
-
-  <SettingsImportRun
-    :run="run"
-    :scanning="scanning ? tt('Looking…') : undefined"
-    :error="error"
-    :empty="empty"
-    :statuses="STATUS_WORD"
-    @cancel="cancel"
-    @again="again"
+    :busy="run.phase === 'running'"
+    @close="$emit('back')"
   >
-    <template v-if="scan">
-      <p
-        v-if="scan.root"
-        class="m-0 mb-2 truncate text-[11.5px] text-muted"
-      >
-        {{ tt('Into {0}', [scan.root]) }}
-      </p>
-      <p
-        v-if="!scan.root && !scan.serverChecked && scan.connected"
-        class="m-0 mb-3 text-[12px] text-muted"
-      >
-        {{ tt('The server did not answer, so some items marked new may already be there.') }}
-      </p>
-      <section
-        v-for="s in sections"
-        :key="s.key"
-        :aria-label="s.label"
-        class="mb-4"
-      >
-        <SettingsImportSelection
-          class="mb-1"
-          :title="s.label"
-          :all="s.all"
-          :disabled="s.disabled"
-          @toggle="selection.picked = toggleSection(s, selection.picked, selection.force)"
-        />
-        <div
-          v-for="i in s.items"
-          :key="i.id"
-          class="py-1 text-[12.5px]"
-        >
-          <div class="flex items-baseline justify-between gap-4">
-            <SettingsCheckSwitch
-              :checked="selection.picked.has(i.id) && choosable(i, selection.force)"
-              :label="i.name"
-              :disabled="!choosable(i, selection.force)"
-              class="min-w-0 flex-1"
-              :description="i.target ? `${i.source} → ${i.target}` : i.source"
-              @toggle="selection.picked = toggled(selection.picked, i.id)"
-            />
-            <span
-              class="shrink-0 text-[11.5px]"
-              :class="i.status === 'error' ? 'text-error' : 'text-muted'"
-            >{{ STATUS_WORD[i.status] }}</span>
-          </div>
-          <p
-            v-if="i.note"
-            class="m-0 pl-6 text-[11.5px] text-muted"
-          >
-            {{ i.note }}
-          </p>
-        </div>
-      </section>
+    <p class="set-sub">
+      {{ source.description }}
+    </p>
 
-      <SettingsImportActions
-        v-model:force="selection.force"
-        v-model:secrets="selection.includeSecrets"
-        :overwrite-description="tt('Replace what is already there with the same name. Off, it stays as it is.')"
-        :secrets-description="anySecrets ? tt('Brings values that look like API keys or tokens. Off leaves them empty, to fill in later.') : undefined"
-        :secrets-disabled="!secretsChosen"
-        :summary="ids.length ? tt('{0} chosen', [ids.length]) : tt('Nothing chosen yet')"
-        :ready="ready"
-        @start="start"
-      />
-    </template>
-  </SettingsImportRun>
+    <UiTabs
+      v-if="source.userLevel && source.folderLevel && run.phase === 'idle'"
+      :model-value="level"
+      :label="source.name"
+      :tabs="levels"
+      class="mb-3"
+      @update:model-value="setLevel"
+    />
+
+    <SettingsImportFolder
+      v-if="level === 'folder' && run.phase === 'idle'"
+      v-model="folder"
+      :busy="scanning"
+      :show-recent="!scan"
+      @look="load()"
+    />
+
+    <SettingsImportRun
+      :run="run"
+      :scanning="scanning ? tt('Looking…') : undefined"
+      :error="error"
+      :empty="empty"
+      :statuses="STATUS_WORD"
+      @cancel="cancel"
+      @again="again"
+    >
+      <template v-if="scan">
+        <p
+          v-if="scan.root"
+          class="m-0 mb-2 truncate text-[11.5px] text-muted"
+        >
+          {{ tt('Into {0}', [scan.root]) }}
+        </p>
+        <p
+          v-if="!scan.root && !scan.serverChecked && scan.connected"
+          class="m-0 mb-3 text-[12px] text-muted"
+        >
+          {{ tt('The server did not answer, so some items marked new may already be there.') }}
+        </p>
+        <section
+          v-for="s in sections"
+          :key="s.key"
+          :aria-label="s.label"
+          class="mb-4"
+        >
+          <SettingsImportSelection
+            class="mb-1"
+            :title="s.label"
+            :all="s.all"
+            :disabled="s.disabled"
+            @toggle="selection.picked = toggleSection(s, selection.picked, selection.force)"
+          />
+          <div
+            v-for="i in s.items"
+            :key="i.id"
+            class="py-1 text-[12.5px]"
+          >
+            <div class="flex items-baseline justify-between gap-4">
+              <SettingsCheckSwitch
+                :checked="selection.picked.has(i.id) && choosable(i, selection.force)"
+                :label="i.name"
+                :disabled="!choosable(i, selection.force)"
+                class="min-w-0 flex-1"
+                :description="i.target ? `${i.source} → ${i.target}` : i.source"
+                @toggle="selection.picked = toggled(selection.picked, i.id)"
+              />
+              <span
+                class="shrink-0 text-[11.5px]"
+                :class="i.status === 'error' ? 'text-error' : 'text-muted'"
+              >{{ STATUS_WORD[i.status] }}</span>
+            </div>
+            <p
+              v-if="i.note"
+              class="m-0 pl-6 text-[11.5px] text-muted"
+            >
+              {{ i.note }}
+            </p>
+          </div>
+        </section>
+
+        <SettingsImportActions
+          v-model:force="selection.force"
+          v-model:secrets="selection.includeSecrets"
+          :overwrite-description="tt('Replace what is already there with the same name. Off, it stays as it is.')"
+          :secrets-description="anySecrets ? tt('Brings values that look like API keys or tokens. Off leaves them empty, to fill in later.') : undefined"
+          :secrets-disabled="!secretsChosen"
+          :summary="ids.length ? tt('{0} chosen', [ids.length]) : tt('Nothing chosen yet')"
+          :ready="ready"
+          @start="start"
+        />
+      </template>
+    </SettingsImportRun>
+  </SettingsAddDialog>
 </template>

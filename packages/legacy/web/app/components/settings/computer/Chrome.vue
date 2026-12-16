@@ -16,15 +16,16 @@ const { data: chrome, failure } = useChromeSettings()
     </p>
     <ul
       v-if="chrome?.sites.length"
-      class="mt-2 flex flex-col"
+      class="set-list mt-2"
     >
       <li
         v-for="site in chrome.sites"
         :key="site"
-        class="flex items-center gap-2 border-b border-line py-1.5 text-[12.5px] text-strong"
+        class="set-tile flex items-center gap-2 px-4 py-3 text-[12.5px] text-strong"
       >
         <span class="min-w-0 flex-1 truncate">{{ site }}</span>
         <UiButton
+          size="md"
           tone="danger"
           :disabled="chrome.pending"
           @click="chrome.revoke(site)"

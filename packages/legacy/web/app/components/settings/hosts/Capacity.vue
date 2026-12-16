@@ -12,7 +12,7 @@ const emit = defineEmits<{ change: [value: string] }>()
       type="number"
       :min="perUser ? 0 : 1"
       size="regular"
-      class="w-16"
+      class="w-20 shrink-0 tabular-nums"
       @change="emit('change', ($event.target as HTMLInputElement).value)"
     />
   </label>

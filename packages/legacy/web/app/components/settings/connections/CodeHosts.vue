@@ -6,9 +6,13 @@ const {
   clis, presets, accounts, connections, isAdmin, error, loaded, open, gitlab, github, authorization, pending, removeConnection, refresh
 } = useCodeHosts()
 
-const MONO: Record<string, string> = { github: 'github', gitlab: 'gitlab', gh: 'github', glab: 'gitlab' }
-const signedIn = computed<number[]>(() => clis.value.map(cli => cli.hosts.filter(host => host.login && !host.problem).length))
-const mono = (k: string) => MONO[k] ?? k.slice(0, 2).toUpperCase()
+function describeProblem(problem: string) {
+  if (/\b401\b|unauthorized/i.test(problem)) return tt('Sign in again')
+  if (/\b403\b/i.test(problem)) return tt('Access denied')
+  if (/dial tcp|no such host|timed out|connection refused/i.test(problem)) return tt('Host unreachable')
+  return tt('Could not check account')
+}
+
 function describeAccount(account: UserConnection) {
   if (account.state === State.CONNECTED) return tt('Signed in as {0} on {1}', [account.login, account.host])
   if (account.canWrite) return tt('Acts through the connection\'s access token on {0}', [account.host])
@@ -19,7 +23,7 @@ function describeAccount(account: UserConnection) {
 <template>
   <UiSettingsSection
     :title="tt('Code hosting')"
-    :description="tt('What opens pull requests, reads CI and follows reviews. A server connection goes first; the CLIs on this machine cover the rest.')"
+    :description="tt('Connect repositories so the agent can open pull requests, check builds and follow reviews. Local command-line tools cover hosts without a server connection.')"
   >
     <UiNotice
       v-if="error"
@@ -38,17 +42,17 @@ function describeAccount(account: UserConnection) {
         v-if="!loaded.accounts || !accounts.length"
         class="px-3 py-2.5 text-[12px] text-muted"
       >
-        <template v-if="!loaded.accounts">
-          {{ tt('Loading…') }}
-        </template>
+        <SettingsLoader
+          v-if="!loaded.accounts"
+          inline
+        />
         <template v-else>
           {{ tt('The server has no code host connection yet.{0}', [isAdmin ? tt(' Add one below.') : tt(' An admin can add one.')]) }}
         </template>
       </div>
       <SettingsProviderPreset
-        v-for="(account, index) in accounts"
+        v-for="account in accounts"
         :key="account.connectionId"
-        :class="{ 'border-t border-default': index > 0 }"
         :monogram="account.type === ProviderType.GITLAB ? 'gitlab' : 'github'"
         :name="account.displayName || account.host"
         :connected="account.state === State.CONNECTED"
@@ -58,7 +62,7 @@ function describeAccount(account: UserConnection) {
         <template #actions>
           <UiButton
             v-if="account.state === State.CONNECTED"
-            size="sm"
+            size="md"
             tone="muted"
             :disabled="authorization.busy(account.connectionId)"
             @click="authorization.disconnect(account)"
@@ -67,7 +71,7 @@ function describeAccount(account: UserConnection) {
           </UiButton>
           <UiButton
             v-else
-            size="sm"
+            size="md"
             :disabled="authorization.busy(account.connectionId)"
             @click="authorization.connect(account)"
           >
@@ -79,68 +83,101 @@ function describeAccount(account: UserConnection) {
 
     <SettingsConnectionsGroup
       :title="tt('Local')"
-      :description="tt('The gh and glab command-line tools here and the accounts they are signed in to. Used for hosts the server has no connection to.')"
+      :description="tt('For repositories outside this server’s connections, the agent uses your accounts on this device.')"
     >
-      <div
+      <SettingsLoader
         v-if="!loaded.clis"
-        class="px-3 py-2.5 text-[12px] text-muted"
-      >
-        {{ tt('Checking gh and glab…') }}
-      </div>
+        inline
+      />
       <div
-        v-for="(c, i) in clis"
-        :key="c.name"
-        class="flex flex-col"
-        :class="{ 'border-t border-default': i > 0 || !loaded.clis }"
+        v-for="cli in clis"
+        :key="cli.name"
+        class="flex flex-col gap-3 p-4"
       >
-        <div class="flex items-center gap-3 px-3 py-2.5">
+        <div class="flex items-center gap-3">
           <UiMonogram
-            :text="mono(c.name)"
-            :dim="!signedIn[i]"
+            icon="box"
+            :text="cli.name === 'gh' ? 'github' : cli.name === 'glab' ? 'gitlab' : undefined"
+            :dim="!cli.installed"
           />
-          <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span class="flex items-center gap-2 text-[12.5px] text-strong">
-              {{ c.name }}
-              <span
-                v-if="c.version"
-                class="text-[11px] text-dimmed"
-              >{{ c.version }}</span>
-              <span
-                v-if="signedIn[i] && !c.problem"
-                class="text-[11px] text-ok"
-              >{{ tt('signed in') }}</span>
-            </span>
-            <span
-              class="text-[11.5px]"
-              :class="c.problem ? 'text-warn' : 'truncate text-muted'"
+          <div class="min-w-0 flex-1">
+            <div class="text-[13px] font-medium text-strong">
+              {{ cli.name === 'gh' ? 'GitHub CLI' : cli.name === 'glab' ? 'GitLab CLI' : cli.name }}
+            </div>
+            <div
+              v-if="cli.version"
+              class="text-[12px] text-muted"
+              :title="cli.version"
             >
-              <template v-if="c.problem">{{ c.problem }}</template>
-              <template v-else-if="!c.installed">{{ tt('Not installed') }}</template>
-              <template v-else-if="!c.hosts.length">{{ tt('Installed, not signed in. Run') }} <code>{{ c.loginCommand }}</code></template>
-              <template v-else>{{ tt('{0} of {1} hosts signed in', [signedIn[i], c.hosts.length]) }}</template>
-            </span>
-          </span>
+              {{ cli.name }} {{ cli.version.match(/\d+\.\d+\.\d+/)?.[0] || cli.version }}
+            </div>
+          </div>
+          <span
+            v-if="!cli.installed"
+            class="text-[12px] text-muted"
+          >{{ tt('Not installed') }}</span>
         </div>
-        <!-- Every host the CLI knows, with who it is signed in as there or why it could not check. -->
-        <div
-          v-for="h in c.hosts"
-          :key="h.host"
-          class="flex items-center gap-2 border-t border-default py-1.5 pr-3 pl-[52px] text-[11.5px]"
+        <p
+          v-if="cli.installed && !cli.hosts.length && !cli.problem"
+          class="m-0 text-[12px] text-muted"
         >
-          <span
-            class="size-1.5 shrink-0 rounded-full"
-            :class="h.problem ? 'bg-bad' : h.login ? 'bg-ok' : 'bg-dimmed'"
-          />
-          <span class="shrink-0 text-strong">{{ h.host }}</span>
-          <span
-            class="min-w-0 truncate"
-            :class="h.problem ? 'text-bad' : 'text-muted'"
-            :title="h.problem || undefined"
+          {{ tt('To sign in, run this command in your terminal.') }}
+          <code>{{ cli.loginCommand }}</code>
+        </p>
+        <div
+          v-if="cli.hosts.length || cli.problem"
+          class="divide-y divide-line rounded-box bg-default text-[12px]"
+        >
+          <details
+            v-if="cli.problem"
+            class="group"
           >
-            <template v-if="h.problem">{{ h.problem }}</template>
-            <template v-else-if="h.login">{{ tt('as {0}', [h.login]) }}</template>
-            <template v-else>{{ tt('not signed in') }}</template>
-          </span>
+            <summary class="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-warn [&::-webkit-details-marker]:hidden">
+              {{ tt('Could not check accounts') }}
+              <UiIcon
+                name="right"
+                class="group-open:rotate-90"
+              />
+            </summary>
+            <p class="m-0 px-3 pb-3 wrap-anywhere text-muted">
+              {{ cli.problem }}
+            </p>
+          </details>
+          <template
+            v-for="host in cli.hosts"
+            :key="host.host"
+          >
+            <details
+              v-if="host.problem"
+              class="group"
+            >
+              <summary class="flex cursor-pointer list-none items-center gap-2 rounded-box px-3 py-2 hover:bg-hover [&::-webkit-details-marker]:hidden">
+                <span class="min-w-0 flex-1 wrap-anywhere text-strong">{{ host.host }}</span>
+                <span class="text-warn">{{ describeProblem(host.problem) }}</span>
+                <UiIcon
+                  name="right"
+                  :size="14"
+                  class="text-muted group-open:rotate-90"
+                />
+              </summary>
+              <p class="m-0 px-3 pb-3 wrap-anywhere text-muted">
+                {{ host.problem }}
+              </p>
+            </details>
+            <div
+              v-else
+              class="flex items-center justify-between gap-2 px-3 py-2 wrap-anywhere"
+            >
+              <span class="text-strong">{{ host.host }}</span>
+              <span class="flex items-center gap-2 text-muted">
+                <span
+                  v-if="host.login"
+                  class="size-1.5 shrink-0 rounded-full bg-ok"
+                />
+                {{ host.login || tt('Not signed in') }}
+              </span>
+            </div>
+          </template>
         </div>
       </div>
     </SettingsConnectionsGroup>
@@ -153,9 +190,12 @@ function describeAccount(account: UserConnection) {
       <div
         v-for="c in connections"
         :key="c.id"
-        class="flex items-center gap-3 border-b border-default px-3 py-2.5"
+        class="flex items-center gap-3 px-4 py-3"
       >
-        <UiMonogram :text="c.type === ProviderType.GITLAB ? 'gitlab' : 'github'" />
+        <UiMonogram
+          icon="box"
+          :text="c.type === ProviderType.GITLAB ? 'gitlab' : 'github'"
+        />
         <span class="flex min-w-0 flex-1 flex-col gap-0.5">
           <span class="flex items-center gap-2 text-[12.5px] text-strong">
             {{ c.displayName || c.baseUrl }}
@@ -170,13 +210,13 @@ function describeAccount(account: UserConnection) {
         </span>
         <UiButton
           v-if="c.installUrl"
-          size="sm"
+          size="md"
           @click="authorization.install(c)"
         >
           {{ tt('Install') }}
         </UiButton>
         <UiButton
-          size="sm"
+          size="md"
           tone="danger"
           :aria-label="tt('Remove {0}', [c.displayName || c.baseUrl])"
           :disabled="pending"
@@ -187,10 +227,9 @@ function describeAccount(account: UserConnection) {
       </div>
 
       <div
-        v-for="(preset, index) in presets"
+        v-for="preset in presets"
         :key="preset.id"
         class="flex flex-col"
-        :class="{ 'border-t border-default': index > 0 }"
       >
         <SettingsProviderPreset
           :monogram="preset.id"
@@ -244,7 +283,7 @@ function describeAccount(account: UserConnection) {
       </div>
       <template #footer>
         <UiButton
-          size="sm"
+          size="md"
           tone="muted"
           class="mt-2 self-start"
           @click="refresh"

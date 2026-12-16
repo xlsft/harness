@@ -7,7 +7,7 @@ const connection = useConnectionStore()
 <template>
   <UiSettingsSection
     :title="tt('Remote starts')"
-    :description="tt('Start sessions on this machine from your phone or a chat app. Only you can, and only in folders you have worked in here.')"
+    :description="tt('Start a session on this computer from your phone or chat app. Only you can start it, in a folder you have used here.')"
   >
     <RemoteControls :key="connection.version" />
   </UiSettingsSection>

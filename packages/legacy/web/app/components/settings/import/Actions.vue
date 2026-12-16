@@ -31,7 +31,7 @@ const secrets = defineModel<boolean>('secrets', { required: true })
     <div class="set-row items-center">
       <span class="text-[12.5px] text-muted">{{ summary }}</span>
       <UiButton
-        size="sm"
+        size="md"
         variant="primary"
         :disabled="!ready"
         @click="$emit('start')"

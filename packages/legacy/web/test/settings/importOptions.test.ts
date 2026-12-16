@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import SettingsCheckSwitch from '~/components/settings/CheckSwitch.vue'
 import Claude from '~/components/settings/import/Claude.vue'
 import SettingsImportActions from '~/components/settings/import/Actions.vue'
-import SettingsImportHeader from '~/components/settings/import/Header.vue'
+import SettingsAddDialog from '~/components/settings/AddDialog.vue'
 import SettingsImportRun from '~/components/settings/import/Run.vue'
 import SettingsImportSelection from '~/components/settings/import/Selection.vue'
 import UiIconButton from '~~/modules/ui/components/element/icon-button/IconButton.vue'
@@ -29,9 +29,9 @@ it.each(['Claude', 'Source'])('submits %s choices and warns only when including 
   const useImportsStore = () => ({ connected: true, scan, scanClaude: scan, run, runClaude: run })
   for (const [name, value] of Object.entries({ ref, computed, watch, onMounted, tt, useImportsStore, useSessionStore: () => ({ quietly: vi.fn(), refreshList: vi.fn() }) })) vi.stubGlobal(name, value)
   const global = {
-    components: { SettingsCheckSwitch, SettingsImportActions, SettingsImportHeader, SettingsImportRun, SettingsImportSelection, UiIconButton, UiButton, UiSettingsToggle },
+    components: { SettingsCheckSwitch, SettingsImportActions, SettingsAddDialog, SettingsImportRun, SettingsImportSelection, UiIconButton, UiButton, UiSettingsToggle },
     mocks: { tt },
-    stubs: { UiIcon: true, UTooltip: { template: '<slot />' }, UiTabs: true, SettingsImportFolder: true }
+    stubs: { UiModal: { template: '<div role="dialog"><slot /></div>' }, UiIcon: true, UTooltip: { template: '<slot />' }, UiTabs: true, SettingsImportFolder: true }
   }
   const wrapper = screen === 'Claude' ? mount(Claude, { global }) : mount(Source, { global, props: { source } })
   await flushPromises()

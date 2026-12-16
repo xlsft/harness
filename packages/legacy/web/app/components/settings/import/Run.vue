@@ -71,7 +71,7 @@ const summary = computed<string>(() => {
       />
     </div>
     <UiButton
-      size="sm"
+      size="md"
       @click="$emit('cancel')"
     >
       {{ tt('Cancel') }}
@@ -113,7 +113,7 @@ const summary = computed<string>(() => {
       {{ tt('{0} could not be imported.', [errors.length]) }}
     </p>
     <UiButton
-      size="sm"
+      size="md"
       @click="$emit('again')"
     >
       {{ tt('Back to the list') }}

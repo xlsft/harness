@@ -12,13 +12,12 @@ const props = defineProps<{
 const emit = defineEmits<{ save: [options: Record<string, string>] }>()
 
 // Text and number fields save on blur or Enter, when they changed.
-const drafts = reactive<Record<string, string | number>>({})
+const drafts = reactive<Record<string, string>>({})
 watch(() => props.values, (v) => {
   for (const o of props.specs) drafts[o.name] = v[o.name] ?? ''
 }, { immediate: true, deep: true })
 
-// A number field's v-model yields a number.
-function commit(name: string, raw: string | number | undefined) {
+function commit(name: string, raw: string | undefined) {
   const value = String(raw ?? '').trim()
   if ((props.values[name] ?? '') === value) return
   emit('save', { ...props.values, [name]: value })
@@ -29,8 +28,6 @@ function selectOptions(o: PresetOptionView) {
   const def = o.choices.find(c => c.value === o.defaultValue)?.label
   return [{ value: DEFAULT, label: def ? tt('Service default ({0})', [def]) : tt('Service default') }, ...o.choices]
 }
-
-const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent disabled:opacity-60'
 </script>
 
 <template>
@@ -53,19 +50,20 @@ const input = 'h-8 w-full border border-accented bg-default px-2 text-[12.5px] t
         :disabled="disabled"
         @update:model-value="v => commit(o.name, v === DEFAULT ? '' : v)"
       />
-      <input
+      <UiInput
         v-else
         v-model="drafts[o.name]"
+        size="regular"
         :type="o.kind === 'number' ? 'number' : 'text'"
         :min="o.kind === 'number' ? o.min : undefined"
         :max="o.kind === 'number' ? o.max : undefined"
         :placeholder="o.placeholder || (o.defaultValue ? tt('Default {0}', [o.defaultValue]) : tt('Service default'))"
         :aria-label="`${name}: ${o.label}`"
         :disabled="disabled"
-        :class="input"
+        class="w-full"
         @blur="commit(o.name, drafts[o.name])"
         @keydown.enter.prevent="commit(o.name, drafts[o.name])"
-      >
+      />
     </label>
   </div>
 </template>

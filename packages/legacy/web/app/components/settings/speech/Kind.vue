@@ -13,9 +13,39 @@ const props = defineProps<{
 const emit = defineEmits<{ update: [patch: SpeechSettingsPatch], reload: [], error: [message: string] }>()
 
 const autoRead = useAutoReadAloud()
-const { groups, providerRows, draft, keys, models: modelActions } = useSpeechProviders(props, emit)
+const { groups, providerRows, draft, keys, models: modelActions } = useSpeechProviders(props, (event: 'reload' | 'error', message?: string) => {
+  if (event === 'reload') return emit('reload')
+  failure.value = message ?? ''
+  emit('error', failure.value)
+})
 const { stt, provider, fields, select, preview, previewing } = useSpeechChoices(props, groups, emit)
 
+const picking = ref(false)
+const selected = ref<string>()
+const current = computed(() => providerRows.value.find(row => row.provider.id === selected.value))
+const connected = computed(() => providerRows.value.filter(row => row.provider.id === 'macos-say' || row.provider.keySet || row.provider.available || row.models.some(m => m.model.installed || m.percent !== undefined)))
+const available = computed(() => {
+  const ids = new Set(connected.value.map(row => row.provider.id))
+  return {
+    local: groups.value.local.filter(item => !ids.has(item.id)),
+    global: groups.value.global.filter(item => !ids.has(item.id) && props.canManageGlobal)
+  }
+})
+const failure = ref('')
+function close() {
+  picking.value = false
+  selected.value = undefined
+  keys.edit()
+  failure.value = ''
+}
+function choose(provider: SpeechProviderView) {
+  selected.value = provider.id
+  if (provider.location === 'global' && !provider.keySet && props.canManageGlobal) keys.edit(provider.id)
+}
+async function saveKey() {
+  await keys.save()
+  if (!draft.value) close()
+}
 const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`
 </script>
 
@@ -23,8 +53,50 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
   <UiSettingsSection
     class="mb-8"
     :title="stt ? tt('Speech to text') : tt('Text to speech')"
-    :description="stt ? tt('Turns what you say into a message in the composer.') : tt('Reads answers aloud from the speaker button under them.')"
+    :description="stt ? tt('Dictate a message and review the text before sending it.') : tt('Listen to replies using the speaker button under a message.')"
   >
+    <section class="mt-2 mb-6 flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-[13px] font-semibold text-strong">
+            {{ tt('Providers') }}
+          </h3>
+          <p class="set-desc mt-1">
+            {{ stt ? tt('Connect a dictation service or download a model for offline use.') : tt('Choose a voice service or use voices installed on this device.') }}
+          </p>
+        </div>
+        <SettingsAddButton
+          v-if="available.local.length || available.global.length"
+          :label="tt('Add provider')"
+          @click="picking = true"
+        />
+      </div>
+      <div class="set-list">
+        <SettingsProviderTile
+          v-for="{ provider: item } in connected"
+          :key="item.id"
+          :status="provider?.id === item.id ? tt('In use') : undefined"
+          :icon="stt ? 'mic' : 'speaker'"
+          :logo="item.icon"
+          :name="item.name"
+          @click="choose(item)"
+        >
+          {{ item.id === 'macos-say' ? tt('Built in · This device') : item.location === 'local' ? tt('This device') : tt('All devices') }}
+        </SettingsProviderTile>
+        <p
+          v-if="!connected.length"
+          class="set-tile m-0 p-5 text-center text-[12.5px] text-muted"
+        >
+          {{ tt('No providers connected.') }}
+        </p>
+      </div>
+    </section>
+    <h3 class="text-[13px] font-semibold text-strong">
+      {{ tt('Defaults') }}
+    </h3>
+    <p class="set-sub">
+      {{ stt ? tt('Choose how to transcribe your messages across devices.') : tt('Choose how replies sound across devices.') }}
+    </p>
     <UiSettingsSelect
       v-for="field in fields"
       :key="field.key"
@@ -61,32 +133,51 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
       :description="tt('Each new answer is read aloud when it finishes. This device only.')"
     />
 
-    <div class="mt-3 overflow-hidden border border-default">
-      <div
-        v-for="{ provider: p, models: localModels, canManage, editing, saving, status, reason } in providerRows"
-        :key="p.id"
-        class="flex flex-col border-t border-default first:border-t-0"
-      >
-        <div class="flex items-center gap-3 px-3 py-2.5">
-          <UiMonogram
-            :text="p.icon"
-            :dim="!p.available"
+    <SettingsAddDialog
+      v-if="picking || current"
+      :title="current?.provider.name ?? tt('Add provider')"
+      :error="failure"
+      :back="!!current && picking"
+      @close="close"
+      @back="close(); picking = true"
+    >
+      <template v-if="!current">
+        <div
+          v-for="(items, location) in available"
+          :key="location"
+          class="mb-4 last:mb-0"
+        >
+          <h3
+            v-if="items.length"
+            class="mb-1 px-2 text-[12px] font-medium text-muted"
+          >
+            {{ location === 'local' ? tt('This device') : tt('All devices') }}
+          </h3>
+          <SettingsProviderEntry
+            v-for="item in items"
+            :key="item.id"
+            :icon="stt ? 'mic' : 'speaker'"
+            :logo="item.icon"
+            :name="item.name"
+            @click="choose(item)"
           />
-          <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span class="flex items-center gap-2 text-[12.5px] text-strong">
-              {{ p.name }}
-              <span class="text-[11px] text-muted">{{ p.location === 'local' ? 'this computer' : 'server' }}</span>
-              <span
-                class="text-[11px]"
-                :class="p.available ? 'text-ok' : 'text-muted'"
-              >{{ status }}</span>
-            </span>
-            <span class="truncate text-[11.5px] text-muted">{{ p.description }}</span>
-            <span
-              v-if="reason"
-              class="text-[11.5px] text-muted"
-            >{{ reason }}</span>
-          </span>
+        </div>
+      </template>
+      <div
+        v-for="{ provider: p, models: localModels, canManage, editing, saving, status, reason } in current ? [current] : []"
+        :key="p.id"
+        class="flex flex-col gap-3"
+      >
+        <div class="flex items-center gap-3">
+          <div class="min-w-0 flex-1 text-[12px] text-muted">
+            <p>{{ p.description }}</p>
+            <p v-if="reason">
+              {{ reason }}
+            </p>
+            <p v-else-if="!editing">
+              {{ status }}
+            </p>
+          </div>
           <AppExternalLink
             v-if="p.docsUrl"
             :href="p.docsUrl"
@@ -97,7 +188,7 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
           <template v-if="canManage">
             <UiButton
               v-if="p.keySet"
-              size="sm"
+              size="md"
               tone="danger"
               :disabled="saving"
               @click="keys.clear(p.id)"
@@ -106,7 +197,7 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
             </UiButton>
             <UiButton
               v-else-if="!editing"
-              size="sm"
+              size="md"
               @click="keys.edit(p.id)"
             >
               {{ tt('Set key') }}
@@ -114,6 +205,39 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
           </template>
         </div>
 
+        <label
+          v-if="p.available && p.location === 'local'"
+          class="set-row text-xs text-strong"
+        >
+          {{ tt('Use on this device') }}
+          <UiToggle
+            :label="tt('Use {0} on this device', [p.name])"
+            :model-value="settings.device[kind].providerId === p.id"
+            @update:model-value="select('device', $event ? p.id : '')"
+          />
+        </label>
+        <template v-if="p.id === 'macos-say' && provider?.id === p.id">
+          <UiSettingsSelect
+            v-for="field in fields.filter(item => item.key === 'voice' || item.key === 'speed')"
+            :key="field.key"
+            :label="field.label"
+            :model-value="field.value"
+            :options="field.options"
+            :disabled="field.disabled"
+            @update:model-value="select(field.key, $event)"
+          />
+          <UiButton
+            size="md"
+            class="self-end"
+            @click="preview"
+          >
+            <UiIcon
+              :name="previewing ? 'stop' : 'speaker'"
+              :size="14"
+            />
+            {{ previewing ? tt('Stop') : tt('Preview') }}
+          </UiButton>
+        </template>
         <SettingsProviderForm
           v-if="editing && draft"
           :shared="false"
@@ -121,8 +245,8 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
           :busy="saving"
           :ready="!!draft.apiKey.trim()"
           :action="tt('Save')"
-          @submit="keys.save"
-          @cancel="keys.edit()"
+          @submit="saveKey"
+          @cancel="close"
         >
           <UiField
             v-model="draft.apiKey"
@@ -135,29 +259,29 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
         </SettingsProviderForm>
         <p
           v-if="p.location === 'global' && p.keySet && p.keyHint"
-          class="m-0 px-3 pb-2.5 pl-[52px] text-[11.5px] text-muted"
+          class="m-0  text-[11.5px] text-muted"
         >
           {{ tt('Key {0}', [p.keyHint]) }}
         </p>
 
         <ul
           v-if="localModels.length"
-          class="m-0 flex list-none flex-col border-t border-default p-0"
+          class="set-list m-0 list-none p-0"
         >
           <li
             v-for="{ model: m, busy, percent } in localModels"
             :key="m.id"
-            class="flex items-center gap-3 py-2 pr-3 pl-[52px] text-[12px]"
+            class="set-tile flex items-center gap-3 p-3 text-[12px]"
           >
             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
               <span class="flex items-center gap-2 text-strong">
                 {{ m.name }}
                 <span
                   v-if="m.recommended"
-                  class="text-[11px] text-accent"
+                  class="text-xs font-medium text-strong"
                 >{{ tt('recommended') }}</span>
               </span>
-              <span class="truncate text-[11.5px] text-muted">{{ [mb(m.sizeBytes), m.languages.slice(0, 4).join(', '), m.description].filter(Boolean).join(' · ') }}</span>
+              <span class="text-[11.5px] text-muted">{{ [mb(m.sizeBytes), m.languages.slice(0, 4).join(', '), m.description].filter(Boolean).join(' · ') }}</span>
             </span>
             <span
               v-if="percent !== undefined"
@@ -172,7 +296,7 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
             </span>
             <UiButton
               v-else-if="m.installed"
-              size="sm"
+              size="md"
               tone="danger"
               :disabled="busy"
               @click="modelActions.remove(m.id)"
@@ -181,7 +305,7 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
             </UiButton>
             <UiButton
               v-else
-              size="sm"
+              size="md"
               :disabled="m.unsupported || busy"
               :title="m.unsupported ? tt('Not available for this computer') : undefined"
               @click="modelActions.download(m.id)"
@@ -191,12 +315,6 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
           </li>
         </ul>
       </div>
-      <p
-        v-if="!providerRows.length"
-        class="m-0 px-3 py-3 text-[12px] text-muted"
-      >
-        {{ tt('No providers.') }}
-      </p>
-    </div>
+    </SettingsAddDialog>
   </UiSettingsSection>
 </template>

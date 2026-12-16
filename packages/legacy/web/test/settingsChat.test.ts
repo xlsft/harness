@@ -3,6 +3,11 @@ import { ChatProvider } from '~/gen/harness/chat/v1/chat_pb'
 import { flushPromises, mount } from '@vue/test-utils'
 import { computed, onMounted, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import SettingsAddButton from '~/components/settings/AddButton.vue'
+import SettingsAddDialog from '~/components/settings/AddDialog.vue'
+import SettingsProviderEntry from '~/components/settings/provider/Entry.vue'
+import SettingsProviderTile from '~/components/settings/provider/Tile.vue'
+import UiField from '~~/modules/ui/components/form/field/Field.vue'
 import ChatFrame from '~/components/settings/chat/Frame.vue'
 import SettingsChatEditor from '~/components/settings/chat/Editor.vue'
 import SettingsChatBotForm from '~/components/settings/chat/BotForm.vue'
@@ -19,8 +24,8 @@ import UiSettingsSection from '../modules/ui/components/layout/settings-section/
 
 const global = {
   mocks: { tt },
-  components: { UiSettingsSelect, UiSettingsToggle, SettingsChatBotForm, SettingsChatEditor, UiButton, UiInput, UiToggle, UiNotice, UiSettingsRow, UiSettingsSection },
-  stubs: { UiSelect: true, UiIcon: true }
+  components: { SettingsAddButton, SettingsAddDialog, SettingsProviderEntry, SettingsProviderTile, UiField, UiSettingsSelect, UiSettingsToggle, SettingsChatBotForm, SettingsChatEditor, UiButton, UiInput, UiToggle, UiNotice, UiSettingsRow, UiSettingsSection },
+  stubs: { SettingsLoader: true, UiModal: { template: '<div><slot /></div>' }, UiIconButton: true, UiMonogram: true, UiSelect: true, UiIcon: true }
 }
 
 function app(provider: ChatKind): ChatAppView {
@@ -38,7 +43,7 @@ describe('chat bot editors', () => {
 
   beforeEach(() => {
     const useRemoteStore = () => ({ chatApp, putChatApp, deleteChatApp })
-    for (const [name, value] of Object.entries({ tt, computed, ref, onMounted, useRemoteStore })) vi.stubGlobal(name, value)
+    for (const [name, value] of Object.entries({ tt, computed, ref, onMounted, useRemoteStore, useToast: () => ({ add: vi.fn() }) })) vi.stubGlobal(name, value)
   })
 
   afterEach(() => {
@@ -51,6 +56,9 @@ describe('chat bot editors', () => {
     putChatApp.mockReturnValueOnce(pending.promise)
     const wrapper = mount(ChatFrame, { global })
     await flushPromises()
+    expect(wrapper.find('form').exists()).toBe(false)
+    await wrapper.get('button[aria-label=Slack]').trigger('click')
+    await wrapper.get('button[aria-label=Telegram]').trigger('click')
     const slack = wrapper.get('form[aria-label=Slack]')
     const telegram = wrapper.get('form[aria-label=Telegram]')
     const token = slack.get<HTMLInputElement>('[aria-label="Bot token"]')
@@ -82,6 +90,7 @@ describe('chat bot editors', () => {
     chatApp.mockResolvedValueOnce(app('telegram')).mockResolvedValueOnce({ ...app('telegram'), configured: false })
     const wrapper = mount(SettingsChatEditor, { global, props: { provider: 'telegram' } })
     await flushPromises()
+    await wrapper.get('button[aria-label=Telegram]').trigger('click')
     const token = wrapper.get('input')
     await token.setValue('retry')
     await wrapper.get('form').trigger('submit')
@@ -91,11 +100,35 @@ describe('chat bot editors', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(wrapper.get('[role=status]').text()).toBe('Saved')
-    await wrapper.get('button[type=button]').trigger('click')
+    await wrapper.findAll('button').find(button => button.text() === 'Remove')!.trigger('click')
     await flushPromises()
     expect(deleteChatApp).toHaveBeenCalledWith({ provider: ChatProvider.TELEGRAM })
     expect(wrapper.find('[role=status]').exists()).toBe(false)
-    expect(token.element.value).toBe('')
+    expect(wrapper.find('form').exists()).toBe(false)
+    expect(wrapper.emitted('loaded')?.at(-1)).toEqual([false])
+    await wrapper.setProps({ adding: true })
+    expect(wrapper.get('input').element.value).toBe('')
+  })
+
+  it('offers only unconfigured apps and clears the draft when going back', async () => {
+    chatApp.mockResolvedValueOnce({ ...app('slack'), configured: false })
+    const wrapper = mount(ChatFrame, { global })
+    await flushPromises()
+    expect(wrapper.findAllComponents(SettingsProviderTile).map(tile => tile.props('name'))).toEqual(['Telegram'])
+    await wrapper.getComponent(SettingsAddButton).trigger('click')
+    expect(wrapper.findAllComponents(SettingsProviderEntry)).toHaveLength(1)
+    await wrapper.getComponent(SettingsProviderEntry).trigger('click')
+    await wrapper.get('[aria-label="Bot token"]').setValue('draft')
+    wrapper.getComponent(SettingsAddDialog).vm.$emit('back')
+    await flushPromises()
+    await wrapper.getComponent(SettingsProviderEntry).trigger('click')
+    expect(wrapper.get<HTMLInputElement>('[aria-label="Bot token"]').element.value).toBe('')
+    await wrapper.get('[aria-label="Bot token"]').setValue('bot')
+    await wrapper.get('[aria-label="Signing secret"]').setValue('secret')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.findAllComponents(SettingsProviderTile)).toHaveLength(2)
+    expect(wrapper.findComponent(SettingsAddButton).exists()).toBe(false)
   })
 
   it('keeps personal bot fields independent of the organization and allows cancellation', async () => {

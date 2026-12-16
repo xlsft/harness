@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
+import SettingsAddDialog from '~/components/settings/AddDialog.vue'
+import SettingsAddButton from '~/components/settings/AddButton.vue'
 import { create } from '@bufbuild/protobuf'
 import { SshHostSchema } from '~/gen/harness/agent/v1/ssh_hosts_pb'
 import { flushPromises, mount } from '@vue/test-utils'
 import { computed, onMounted, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
-import SettingsAddRow from '~/components/settings/AddRow.vue'
 import Ssh from '~/components/settings/hosts/Ssh.vue'
 import Machine from '~/components/settings/hosts/Machine.vue'
 import { MockHostsApi } from '~~/test/fixtures/settings/hosts'
@@ -20,8 +21,12 @@ it('keeps the draft with the creator and respects both name and audience validat
   const row = mount(Registration, {
     props: { name: ' ', maxSessions: '4', placeholder: 'build-box', limitLabel: 'Sessions at once' },
     slots: { audience: '<label>Group</label>', config: '<label>Image</label>' },
-    global: { mocks: { tt }, components: { UiButton, UiInput } }
+    global: {
+      mocks: { tt }, components: { UiButton, UiInput, SettingsAddDialog },
+      stubs: { UiModal: { template: '<div role="dialog"><slot /></div>' }, UiIconButton: true }
+    }
   })
+  expect(row.get('[role="dialog"] h2').text()).toBe('Add machine')
   const [add, close] = row.findAll('button')
   expect(row.findAll('label').map(item => item.text())).toEqual(['Name', 'Group', 'Sessions at once', 'Image'])
   expect(add!.element.disabled).toBe(true)
@@ -45,9 +50,10 @@ it('keeps the SSH draft on cancel and closes the editor after saving', async () 
   const wrapper = mount(Ssh, {
     global: {
       mocks: { tt },
-      components: { SettingsAddRow, UiButton, UiInput },
+      components: { SettingsAddButton, SettingsAddDialog, UiButton, UiInput },
       stubs: {
-        UiSettingsSection: { template: '<section><slot /></section>' },
+        UiModal: { template: '<div role="dialog"><slot /></div>' },
+        UiSettingsSection: { template: '<section><slot name="actions" /><slot /></section>' },
         UiNotice: true, UiIcon: true, UiMonogram: true, SshConnectModal: true
       }
     }

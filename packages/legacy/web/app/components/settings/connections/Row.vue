@@ -15,10 +15,11 @@ const emit = defineEmits<{ authorize: [], test: [], edit: [], toggle: [], remove
 
 <template>
   <div
-    class="flex flex-wrap items-center gap-3 border-t border-default px-3 py-2.5 sm:pl-[52px]"
+    class="flex flex-wrap items-center gap-3 px-4 py-3"
   >
     <div class="flex min-w-0 grow basis-44 items-center gap-3">
       <UiMonogram
+        icon="box"
         :text="monogram"
         :dim="!connection.enabled"
       />
@@ -43,32 +44,32 @@ const emit = defineEmits<{ authorize: [], test: [], edit: [], toggle: [], remove
     >
       <UiButton
         v-if="connection.auth === TrackerAuthMethod.OAUTH && !('borrow' in connection && connection.borrow?.id)"
-        size="sm"
+        size="md"
         @click="emit('authorize')"
       >
         {{ connection.hasSecret ? tt('Authorize again') : tt('Authorize') }}
       </UiButton>
       <UiButton
-        size="sm"
+        size="md"
         @click="emit('test')"
       >
         {{ tt('Test') }}
       </UiButton>
       <UiButton
-        size="sm"
+        size="md"
         @click="emit('edit')"
       >
         {{ tt('Change') }}
       </UiButton>
       <UiButton
-        size="sm"
+        size="md"
         :disabled="pending"
         @click="emit('toggle')"
       >
         {{ connection.enabled ? tt('Disable') : tt('Enable') }}
       </UiButton>
       <UiButton
-        size="sm"
+        size="md"
         tone="danger"
         :aria-label="tt('Remove {0}', [connection.name])"
         :disabled="pending"

@@ -22,11 +22,13 @@ const { folders, error, look, browse, canBrowse } = useImportFolder(path, folder
     />
     <UiButton
       v-if="canBrowse"
+      size="md"
       @click="browse"
     >
       {{ tt('Choose…') }}
     </UiButton>
     <UiButton
+      size="md"
       type="submit"
       :disabled="props.busy || !path.trim()"
     >
@@ -47,6 +49,7 @@ const { folders, error, look, browse, canBrowse } = useImportFolder(path, folder
     <UiButton
       v-for="f in folders.slice(0, 6)"
       :key="f.path"
+      size="md"
       :title="f.path"
       @click="look(f.path)"
     >

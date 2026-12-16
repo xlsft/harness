@@ -46,6 +46,7 @@ const fields = computed<{ field: ProviderOptionField, select: ReturnType<typeof 
     <UiInput
       v-if="address"
       v-model="form.baseUrl"
+      size="regular"
       :placeholder="addressPlaceholder || spec.defaultBaseUrl || spec.baseUrlPlaceholder || tt('https://example.com')"
       :aria-label="tt('Address')"
       class="min-w-[240px]"
@@ -66,6 +67,7 @@ const fields = computed<{ field: ProviderOptionField, select: ReturnType<typeof 
       <UiInput
         v-if="takesLogin(form.auth)"
         v-model="form.login"
+        size="regular"
         :placeholder="loginLabel"
         :aria-label="loginLabel"
         autocomplete="off"
@@ -74,6 +76,7 @@ const fields = computed<{ field: ProviderOptionField, select: ReturnType<typeof 
       <UiInput
         v-if="takesSecret(form.auth)"
         v-model="form.secret"
+        size="regular"
         type="password"
         autocomplete="new-password"
         :placeholder="form.id ? tt('Leave empty to keep the stored one') : secretLabel"
@@ -83,12 +86,14 @@ const fields = computed<{ field: ProviderOptionField, select: ReturnType<typeof 
       <template v-if="form.auth === TrackerAuthMethod.OAUTH">
         <UiInput
           v-model="form.oauthClientId"
+          size="regular"
           :placeholder="tt('OAuth client id')"
           :aria-label="tt('OAuth client id')"
           class="w-[190px]"
         />
         <UiInput
           v-model="form.oauthClientSecret"
+          size="regular"
           type="password"
           autocomplete="new-password"
           :placeholder="tt('Client secret, for a confidential client')"
@@ -122,6 +127,7 @@ const fields = computed<{ field: ProviderOptionField, select: ReturnType<typeof 
       </div>
       <UiInput
         v-else
+        size="regular"
         :model-value="form.options[field.key] ?? ''"
         :placeholder="field.placeholder || field.defaultValue"
         :aria-label="field.label"

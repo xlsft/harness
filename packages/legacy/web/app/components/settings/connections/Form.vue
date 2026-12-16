@@ -21,14 +21,15 @@ const signInOptions = computed<UiSelectOption[]>(() => [
 <template>
   <form
     :aria-label="label"
-    class="flex flex-col gap-2 border-t border-default p-3 sm:pl-13"
+    class="flex flex-col gap-3"
     @submit.prevent="save.submit"
   >
     <UiInput
       v-model="form.name"
+      size="regular"
       :placeholder="tt('Name')"
       :aria-label="tt('Name')"
-      class="w-55"
+      class="w-full"
     />
     <div
       v-if="signInOptions.length > 1 || form.borrow"
@@ -65,9 +66,10 @@ const signInOptions = computed<UiSelectOption[]>(() => [
     <UiInput
       v-if="knowledge?.queryLanguage"
       v-model="form.query"
+      size="regular"
       :placeholder="tt('Narrow them, in {0}: {1}', [knowledge.queryLanguage, knowledge.queryExample])"
       :aria-label="tt('Which documents')"
-      class="w-80"
+      class="w-full"
     />
     <label
       v-if="scope === TrackerConnectionScope.ADMIN && !form.borrow"
@@ -87,7 +89,7 @@ const signInOptions = computed<UiSelectOption[]>(() => [
     </UiNotice>
     <div class="flex flex-wrap items-center gap-2">
       <UiButton
-        size="sm"
+        size="md"
         variant="primary"
         type="submit"
         :disabled="save.pending.value"
@@ -95,14 +97,14 @@ const signInOptions = computed<UiSelectOption[]>(() => [
         {{ tt('Save') }}
       </UiButton>
       <UiButton
-        size="sm"
+        size="md"
         :disabled="!canTest"
         @click="test"
       >
         {{ tt('Test') }}
       </UiButton>
       <UiButton
-        size="sm"
+        size="md"
         variant="ghost"
         @click="emit('close')"
       >

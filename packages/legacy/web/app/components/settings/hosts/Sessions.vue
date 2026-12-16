@@ -34,7 +34,7 @@ const LIVE_STATES: CloudSessionView['state'][] = ['starting', 'running', 'idle']
       </template>
       <UiButton
         v-if="canRemove && LIVE_STATES.includes(session.state)"
-        size="sm"
+        size="md"
         :disabled="stopping.has(session.id)"
         @click="emit('stop', session.id, false)"
       >
@@ -42,7 +42,7 @@ const LIVE_STATES: CloudSessionView['state'][] = ['starting', 'running', 'idle']
       </UiButton>
       <UiButton
         v-if="personal && session.state !== 'ended'"
-        size="sm"
+        size="md"
         :disabled="stopping.has(session.id)"
         @click="emit('stop', session.id, true)"
       >

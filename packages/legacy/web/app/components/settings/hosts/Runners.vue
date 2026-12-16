@@ -7,7 +7,7 @@ import type { UiSelectOption } from '~~/modules/ui/types'
 const props = defineProps<{ runners: HostView[], groups: UiSelectOption[] }>()
 const emit = defineEmits<{ changed: [] }>()
 const {
-  error, confirming, token, canWrite, adding, draft, canAdd, addMachine, update, setLimit, remove,
+  error, confirming, token, canWrite, adding, draft, creating, canAdd, addMachine, update, setLimit, remove,
   sessions, mine, forms, newConfig, save, stop, stopping
 } = useRunnerDirectory(() => props.runners, () => emit('changed'))
 const audiences = computed<UiSelectOption[]>(() => [{ value: '', label: tt('Everyone') }, ...props.groups])
@@ -16,11 +16,19 @@ const audiences = computed<UiSelectOption[]>(() => [{ value: '', label: tt('Ever
 <template>
   <div class="flex flex-col gap-3">
     <div>
-      <h3 class="m-0 text-[13px] font-semibold text-strong">
-        {{ tt('Machines for cloud sessions') }}
-      </h3>
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="m-0 text-[13px] font-semibold text-strong">
+          {{ tt('Machines for cloud sessions') }}
+        </h3>
+        <SettingsAddButton
+          v-if="canWrite"
+          :label="tt('Add machine')"
+          :disabled="!!token"
+          @click="adding = true"
+        />
+      </div>
       <p class="m-0 mt-1 text-muted">
-        {{ tt('Servers that run your organization\'s cloud sessions. Each cloud session gets a fresh container on one of them, removed once the session sits idle; the next message starts a new one. To add one, run') }} <code>harness-client runner</code> {{ tt('next to Docker or Podman (') }}<code>deploy/compose.runner.yml</code>{{ tt('), with the token you get here.') }}
+        {{ tt('Each session runs in a fresh container. After an idle period the next message starts a new container. To add a machine, run') }} <code>harness-client runner</code> {{ tt('next to Docker or Podman (') }}<code>deploy/compose.runner.yml</code>{{ tt('), with the token you get here.') }}
       </p>
     </div>
 
@@ -100,7 +108,7 @@ const audiences = computed<UiSelectOption[]>(() => [{ value: '', label: tt('Ever
         <SettingsHostsConfig v-model="forms[r.id]!" />
         <div class="flex gap-2">
           <UiButton
-            size="sm"
+            size="md"
             variant="primary"
             @click="save(r.id)"
           >
@@ -108,7 +116,7 @@ const audiences = computed<UiSelectOption[]>(() => [{ value: '', label: tt('Ever
           </UiButton>
           <span class="flex-1" />
           <UiButton
-            size="sm"
+            size="md"
             @click="remove(r.id)"
           >
             {{ confirming === r.id ? tt('Remove: sure?') : tt('Remove') }}
@@ -125,26 +133,31 @@ const audiences = computed<UiSelectOption[]>(() => [{ value: '', label: tt('Ever
     </div>
 
     <p
-      v-if="!runners.length && !adding"
-      class="m-0 text-muted"
+      v-if="!runners.length"
+      class="set-tile m-0 p-5 text-center text-xs text-muted"
     >
       {{ tt('No machines for cloud sessions yet.') }}
     </p>
 
     <SettingsHostsRegistration
-      v-if="adding"
+      v-if="adding && canWrite"
       v-model:name="draft.name"
       v-model:max-sessions="draft.maxSessions"
-      class="border border-line p-3"
+      :title="tt('Add a machine for cloud sessions')"
+      :error="error"
+      :busy="creating"
       placeholder="runner-1"
       :disabled="!canAdd"
       :limit-label="tt('Containers at once')"
       @add="addMachine"
       @close="adding = false"
     >
+      <template #description>
+        {{ tt('Each cloud session gets its own container. Leave resource limits blank to use the server defaults.') }}
+      </template>
       <template #audience>
         <label class="flex flex-col gap-1 text-muted">
-          {{ tt('For') }}
+          {{ tt('Who can use this machine') }}
           <UiSelect
             v-model="draft.groupId"
             :options="audiences"
@@ -155,22 +168,16 @@ const audiences = computed<UiSelectOption[]>(() => [{ value: '', label: tt('Ever
         <SettingsHostsConfig v-model="newConfig" />
       </template>
     </SettingsHostsRegistration>
-    <div v-else-if="canWrite">
-      <UiButton
-        size="sm"
-        @click="adding = true"
-      >
-        {{ tt('Add a machine for cloud sessions') }}
-      </UiButton>
-    </div>
-
     <div
       v-if="mine.length"
       class="flex flex-col gap-1"
     >
-      <h3 class="m-0 text-[12.5px] font-semibold text-strong">
+      <h3 class="m-0 text-[13px] font-semibold text-strong">
         {{ tt('Your cloud sessions') }}
       </h3>
+      <p class="set-sub">
+        {{ tt('Check your running sessions and stop any you no longer need.') }}
+      </p>
       <SettingsHostsSessions
         :sessions="mine.slice(0, 20)"
         :stopping="stopping"

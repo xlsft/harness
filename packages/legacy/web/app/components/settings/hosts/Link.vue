@@ -14,15 +14,15 @@ defineProps<{ link: StartChatLinkResponse, personal?: boolean }>()
         :href="link.deepLink"
         target="_blank"
         rel="noopener noreferrer"
-        class="text-accent underline"
+        class="text-accent underline select-all"
       >{{ link.deepLink }}</a>
       <code
         v-if="!personal"
-        class="text-strong"
+        class="text-strong select-all"
       >/start {{ link.code }}</code>
     </template>
     <template v-else>
-      {{ tt('Send this to the app within 15 minutes:') }} <code class="text-strong">link {{ link.code }}</code>
+      {{ tt('Send this to the app within 15 minutes:') }} <code class="text-strong select-all">link {{ link.code }}</code>
     </template>
   </div>
 </template>

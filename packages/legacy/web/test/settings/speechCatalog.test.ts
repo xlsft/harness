@@ -19,7 +19,7 @@ async function setup() {
   const speech = new MockSpeechApi()
   const providers = vi.spyOn(speech, 'listProviders').mockResolvedValue(await speech.listProviders())
   for (const [name, value] of Object.entries({ tt, ref, onMounted, useSpeechStore: () => speech })) vi.stubGlobal(name, value)
-  const wrapper = mount(Frame, { global: { components: { SettingsSpeechKind }, mocks: { tt }, stubs: { UiNotice: true } } })
+  const wrapper = mount(Frame, { props: { kind: 'stt' }, global: { components: { SettingsSpeechKind }, mocks: { tt }, stubs: { UiNotice: true } } })
   await flushPromises()
   const section = wrapper.getComponent(SettingsSpeechKind)
   const prior = Promise.withResolvers<Awaited<ReturnType<typeof speech.listProviders>>>()

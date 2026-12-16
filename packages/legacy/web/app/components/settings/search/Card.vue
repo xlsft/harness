@@ -58,7 +58,7 @@ const meta = computed(() => {
 
 <template>
   <div
-    class="flex flex-col border-t border-default"
+    class="flex flex-col"
     :aria-label="`${p.name} (${p.scope === 'global' ? 'everyone' : 'yours'})`"
     role="group"
   >
@@ -71,14 +71,14 @@ const meta = computed(() => {
     >
       <UiButton
         v-if="specs.length"
-        size="sm"
+        size="md"
         :aria-expanded="showOptions"
         @click="showOptions = !showOptions"
       >
         {{ tt('Options') }}
       </UiButton>
       <UiButton
-        size="sm"
+        size="md"
         :aria-expanded="editing"
         @click="startEdit"
       >
@@ -94,6 +94,7 @@ const meta = computed(() => {
       <UiInput
         v-if="!preset"
         v-model="newName"
+        size="regular"
         type="text"
         :aria-label="tt('Name of {0}', [p.name])"
         :placeholder="tt('Name')"
@@ -102,6 +103,7 @@ const meta = computed(() => {
       <UiInput
         v-if="hasUrl"
         v-model="newUrl"
+        size="regular"
         type="url"
         :aria-label="tt('Instance URL of {0}', [p.name])"
         placeholder="https://searx.example.com"
@@ -110,6 +112,7 @@ const meta = computed(() => {
       <UiInput
         v-if="hasKey"
         v-model="newKey"
+        size="regular"
         type="password"
         autocomplete="off"
         :aria-label="tt('New API key for {0}', [p.name])"
@@ -117,7 +120,7 @@ const meta = computed(() => {
         class="w-full bg-default min-w-[220px] flex-1"
       />
       <UiButton
-        size="sm"
+        size="md"
         type="submit"
         variant="primary"
         :disabled="busy.has('save')"

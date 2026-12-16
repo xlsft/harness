@@ -1,4 +1,7 @@
 // @vitest-environment happy-dom
+import SettingsProviderEntry from '~/components/settings/provider/Entry.vue'
+import SettingsAddDialog from '~/components/settings/AddDialog.vue'
+import SettingsAddButton from '~/components/settings/AddButton.vue'
 import { ProviderType, RevokeUserAuthResponseSchema, GetUserAuthStatusResponse_State as State } from '~/gen/harness/vcs/v1/vcs_pb'
 import { createPinia } from 'pinia'
 import { create } from '@bufbuild/protobuf'
@@ -61,8 +64,9 @@ function setup(actions: object) {
   })) vi.stubGlobal(name, value)
   return {
     mocks: { tt },
-    components: { SettingsProviderForm, UiField, SettingsConnectionsGitLab, SettingsConnectionsGroup, SettingsConnectionsRow, SettingsConnectionsForm, SettingsConnectionsSignIn, SettingsProviderPreset, UiButton, UiInput, UiSettingsSection },
+    components: { SettingsAddButton, SettingsAddDialog, SettingsProviderEntry, SettingsProviderForm, UiField, SettingsConnectionsGitLab, SettingsConnectionsGroup, SettingsConnectionsRow, SettingsConnectionsForm, SettingsConnectionsSignIn, SettingsProviderPreset, UiButton, UiInput, UiSettingsSection },
     stubs: {
+      UiModal: { template: '<div role="dialog"><slot /></div>' },
       UiMonogram: true, AppExternalLink: true, UiIcon: true, UiToggle: true,
       UiNotice: { template: '<div role="alert"><slot /></div>' },
       UiSelect: {
@@ -207,7 +211,9 @@ it('offers only same-scope lenders and excludes personal credentials when borrow
   const saveKnowledgeConnection = vi.fn().mockResolvedValue({})
   const wrapper = mount(Catalog, { props: { variant: 'knowledge' }, global: setup({ saveKnowledgeConnection }) })
   await flushPromises()
-  await wrapper.findAll('button').find(button => button.text() === 'Connect')!.trigger('click')
+  expect(wrapper.text()).toContain('No knowledge sources connected yet.')
+  await wrapper.getComponent(SettingsAddButton).trigger('click')
+  await wrapper.getComponent(SettingsProviderEntry).trigger('click')
   const form = wrapper.get('form')
   const choices = form.get('select[aria-label=Sign-in]')
   expect(choices.findAll('option').map(option => option.attributes('value'))).toEqual(['device', ''])
@@ -256,7 +262,10 @@ it('keeps retired providers visible and company rows read-only outside admin set
   await flushPromises()
   const local = wrapper.get('section[aria-label=Local]')
   expect(local.text()).toContain('No longer offered by this server')
-  expect(local.findAllComponents(SettingsProviderPreset).map(tile => tile.props('canConnect'))).toEqual([true, false])
+  expect(local.find('[role=dialog]').exists()).toBe(false)
+  await local.getComponent(SettingsAddButton).trigger('click')
+  expect(local.findAllComponents(SettingsProviderEntry).map(tile => tile.props('name'))).toEqual(['Tracker'])
+  local.getComponent(SettingsAddDialog).vm.$emit('close')
   expect(wrapper.get('section[aria-label=Global]').find('button').exists()).toBe(false)
   const remove = local.get('[aria-label="Remove My tracker"]')
   await remove.trigger('click')
@@ -458,4 +467,24 @@ it('renders account status and scoped actions in the shared provider row', async
   await flushPromises()
   expect(revoke).toHaveBeenCalledExactlyOnceWith({ connectionId: 'personal' })
   expect(userConnections).toHaveBeenCalledTimes(2)
+})
+
+it('separates signed-in hosts from connection errors and keeps diagnostics in details', async () => {
+  const global = { ...setup({}), plugins: [createPinia()] }
+  vi.stubGlobal('useVcsStore', () => ({
+    connected: true,
+    getVcsStatus: async () => ({ clis: [{ installed: true, name: 'glab', hosts: [
+      { host: 'private.example', login: 'alice' },
+      { host: 'other.example', problem: '401 Unauthorized' }
+    ] }] }),
+    listUserConnections: async () => ({ connections: [] })
+  }))
+  const wrapper = mount(CodeHosts, { global })
+  await flushPromises()
+  expect(wrapper.text()).toContain('alice')
+  const details = wrapper.get('details')
+  expect(details.attributes('open')).toBeUndefined()
+  expect(details.get('summary').text()).toContain('Sign in again')
+  expect(details.get('summary').text()).not.toContain('401')
+  expect(details.text()).toContain('401 Unauthorized')
 })

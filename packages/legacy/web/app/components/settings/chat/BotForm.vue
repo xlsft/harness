@@ -19,15 +19,15 @@ const form = defineModel<BotDraft>({ required: true })
 const slack = computed<boolean>(() => props.provider === 'slack')
 const onDescription = computed<string | undefined>(() => {
   if (props.personal) return
-  return slack.value ? tt('Off keeps the app connected and answers people with a short notice.') : tt('Off keeps the bot connected and answers people with a short notice.')
+  return tt('When paused, the bot replies with a notice and stays connected.')
 })
 const tokenLabel = computed<string>(() => {
   if (props.personal) return tt('Your bot\'s token')
   return slack.value ? tt('Bot token') : tt('Telegram bot token')
 })
 const placeholder = computed<string>(() => {
-  if (props.configured) return tt('Bot token (stored; leave empty to keep)')
-  return slack.value ? tt('Bot token (xoxb-...)') : tt('Bot token (123456:ABC-...)')
+  if (props.configured) return tt('Leave blank to keep the saved token')
+  return slack.value ? tt('xoxb-…') : tt('123456:ABC-…')
 })
 const deliveryOptions = computed(() => [
   { value: 'auto', label: tt('Automatic'), hint: tt('A webhook when this server has a public HTTPS address, polling otherwise') },
@@ -38,7 +38,7 @@ const deliveryOptions = computed(() => [
 
 <template>
   <form
-    class="flex flex-col gap-2"
+    class="flex flex-col gap-3"
     @submit.prevent="!pending && emit('submit')"
   >
     <p
@@ -47,27 +47,30 @@ const deliveryOptions = computed(() => [
     >
       {{ tt('Only you can see or change it; the token is stored encrypted and never shown again.') }}
     </p>
-    <UiInput
+    <UiField
       v-model="form.botToken"
+      size="regular"
       type="password"
       autocomplete="off"
       :disabled="!!pending"
-      :aria-label="tokenLabel"
+      :label="tokenLabel"
       :placeholder="placeholder"
     />
-    <UiInput
+    <UiField
       v-if="slack"
       v-model="form.signingSecret"
+      size="regular"
       type="password"
       autocomplete="off"
       :disabled="!!pending"
-      :aria-label="tt('Signing secret')"
-      :placeholder="configured ? tt('Signing secret (stored; leave empty to keep)') : tt('Signing secret')"
+      :label="tt('Signing secret')"
+      :placeholder="configured ? tt('Leave blank to keep the saved secret') : tt('From Slack app credentials')"
     />
     <UiSettingsSelect
       v-else
       v-model="form.delivery"
-      :options="deliveryOptions"
+      :options="deliveryOptions.map(({ value, label }) => ({ value, label }))"
+      :description="deliveryOptions.find(option => option.value === form.delivery)?.hint"
       :disabled="!!pending"
       :label="tt('Updates')"
       wide
@@ -75,7 +78,7 @@ const deliveryOptions = computed(() => [
     <UiSettingsToggle
       v-model="form.enabled"
       :disabled="!!pending"
-      :label="tt('On')"
+      :label="tt('Accept messages')"
       :description="onDescription"
     />
     <UiSettingsToggle
@@ -83,10 +86,11 @@ const deliveryOptions = computed(() => [
       :model-value="!!form.matchByEmail"
       :disabled="!!pending"
       :label="tt('Link by email')"
-      :description="tt('A Slack user whose profile email matches an account from the directory, or with a verified email, is linked to it. Otherwise people link with a code from Settings > Remote.')"
+      :description="tt('Match Slack emails to directory accounts or verified addresses. Others can use a code from Settings > Remote.')"
       @update:model-value="form.matchByEmail = $event"
     />
     <div class="flex items-center justify-end gap-3">
+      <slot />
       <span
         v-if="saved"
         role="status"
@@ -105,7 +109,7 @@ const deliveryOptions = computed(() => [
         type="submit"
         :disabled="!!pending"
       >
-        {{ pending === 'save' ? tt('Checking the token…') : tt('Save') }}
+        {{ pending === 'save' ? tt('Checking the token…') : configured || personal ? tt('Save') : tt('Connect') }}
       </UiButton>
     </div>
   </form>

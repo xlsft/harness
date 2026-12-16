@@ -63,16 +63,16 @@ function about(p: ChatKind, configured: boolean) {
   </p>
   <div
     v-if="!chatPolicyOff"
-    class="overflow-hidden border border-default"
+    class="set-list [&>*]:set-tile [&>*]:overflow-hidden"
   >
     <div
-      v-for="({ kind: p, configured, identities }, pi) in providers"
+      v-for="{ kind: p, configured, identities } in providers"
       :key="p"
       class="flex flex-col"
-      :class="{ 'border-t border-default': pi > 0 }"
     >
       <div class="flex items-center gap-3 px-3 py-2.5">
         <UiMonogram
+          icon="box"
           :text="p"
           :dim="!configured && !(p === 'telegram' && bot)"
         />
@@ -88,14 +88,14 @@ function about(p: ChatKind, configured: boolean) {
         </span>
         <UiButton
           v-if="configured"
-          size="sm"
+          size="md"
           @click="chat.newLink(p, p === 'telegram' && !directory.telegramBot)"
         >
           {{ links[p] ? tt('New code') : tt('Link account') }}
         </UiButton>
         <UiButton
           v-if="canSetUp"
-          size="sm"
+          size="md"
           @click="modal.setSection('chat')"
         >
           {{ configured ? tt('Settings') : tt('Set up') }}
@@ -117,7 +117,7 @@ function about(p: ChatKind, configured: boolean) {
           <span class="truncate text-[11.5px] text-muted">{{ i.linkedVia === 'directory' ? tt('Linked by your directory email') : tt('Linked with a code') }}</span>
         </span>
         <UiButton
-          size="sm"
+          size="md"
           tone="danger"
           @click="chat.unlink(i)"
         >
@@ -146,21 +146,21 @@ function about(p: ChatKind, configured: boolean) {
           </span>
           <UiButton
             v-if="bot"
-            size="sm"
+            size="md"
             @click="chat.newLink('telegram', true)"
           >
             {{ tt('Create link') }}
           </UiButton>
           <UiButton
             v-if="!editor.open"
-            size="sm"
+            size="md"
             @click="editor.open = true"
           >
             {{ bot ? tt('Change') : tt('Connect') }}
           </UiButton>
           <UiButton
             v-if="bot"
-            size="sm"
+            size="md"
             tone="danger"
             :disabled="!!botPending"
             @click="chat.remove"
