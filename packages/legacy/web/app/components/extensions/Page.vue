@@ -168,6 +168,7 @@ function added(said: string) {
       </UiNotice>
 
       <ExtensionsCatalog
+        :sort="sort"
         :hide-installed="!!(filter.hideInstalled || filter.category || filter.section || filter.source)"
         :selected="selected"
         :skills="skillGroups"

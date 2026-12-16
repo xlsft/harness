@@ -46,11 +46,11 @@ const active = computed(() => props.filters.filter(f => props.filterValues[f.key
       @update:model-value="emit('select', $event)"
     />
     <div
-      v-if="scoped || view === 'yours'"
+      v-if="sortOptions.length || scoped || view === 'yours'"
       class="ml-auto flex items-center gap-2"
     >
       <UiMenu
-        v-if="filters.length"
+        v-if="filters.length && (scoped || view === 'yours')"
         :label="tt('Filter')"
       >
         <template #trigger>
@@ -103,11 +103,11 @@ const active = computed(() => props.filters.filter(f => props.filterValues[f.key
           <button
             type="button"
             :aria-label="tt('Sort')"
-            class="flex size-7 cursor-pointer items-center justify-center text-muted hover:text-strong"
-            :class="sort && 'text-accent'"
+            class="flex h-8 cursor-pointer items-center gap-2 rounded-control border border-line bg-default px-3 text-xs text-toned hover:text-strong"
           >
+            {{ sortOptions.find(option => option.value === sort)?.label }}
             <UiIcon
-              name="list"
+              name="down"
               :size="15"
             />
           </button>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { resolveTileName } from '~/lib/extensions/view'
 import type { DetailTarget, DiscoverItem, ExtensionConnector, ExtensionPluginGroupVM, ExtensionSkillGroup, ExtensionType } from '~/lib/extensions/types'
 
 const props = defineProps<{
@@ -9,6 +10,7 @@ const props = defineProps<{
   loading: boolean
   query: string
   hideInstalled: boolean
+  sort: string
 }>()
 const emit = defineEmits<{ open: [DetailTarget], add: [DiscoverItem], manage: [ExtensionType], refresh: [] }>()
 const store = useExtensionsStore()
@@ -16,7 +18,7 @@ const kinds = ['connectors', 'skills', 'plugins'] as const
 const names = { connectors: tt('Apps'), skills: tt('Skills'), plugins: tt('Kits') }
 const pageSize = 12
 const limit = ref<number>(pageSize)
-watch([() => props.query, () => props.selected, () => props.hideInstalled], () => {
+watch([() => props.query, () => props.selected, () => props.hideInstalled, () => props.sort], () => {
   limit.value = pageSize
 })
 const nextPage = computed(() => store.listings.connectors?.sections.find(section => section.nextCursor))
@@ -59,6 +61,12 @@ function resolveKey(target: Tile) {
   }
 }
 
+function resolveInstalls(target: Tile) {
+  if (target.kind === 'discover') return target.item.installs
+  if (target.kind === 'skill') return target.row.external?.installs ?? 0n
+  return 0n
+}
+
 const rows = computed<Tile[]>(() => {
   const installed = {
     connectors: props.connectors.map(row => ({ kind: 'connector', row } as const)),
@@ -85,6 +93,8 @@ const rows = computed<Tile[]>(() => {
       if (target) result.push(target)
     }
   }
+  if (!props.sort) result.sort((a, b) => Number(resolveInstalls(b) - resolveInstalls(a)))
+  if (props.sort === 'name') result.sort((a, b) => resolveTileName(a).localeCompare(resolveTileName(b)))
   return result
 })
 </script>

@@ -20,7 +20,7 @@ it('keeps pending and retry feedback with the catalog that started the page requ
   const store = reactive({ loadMore, listings: { connectors: catalog() }, problems: [] })
   for (const [key, value] of Object.entries({ computed, reactive, ref, watch, tt, useExtensionsStore: () => store })) vi.stubGlobal(key, value)
   const view = mount(Catalog, {
-    props: { selected: 'connectors', query: '', loading: false, skills: [], plugins: [], connectors: [], hideInstalled: false },
+    props: { selected: 'connectors', sort: '', query: '', loading: false, skills: [], plugins: [], connectors: [], hideInstalled: false },
     global: {
       mocks: { tt },
       stubs: { UiButton: { template: '<button><slot /></button>' }, UiEmpty: true, UiIcon: true, UiNotice: true, UiLoader: true }

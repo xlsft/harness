@@ -38,7 +38,7 @@ export function useExtensionFilters(type: Ref<ExtensionType>, view: Ref<Extensio
   const discoverOptions = computed<DiscoverQuery | undefined>(() => {
     if (view.value !== 'discover' && !filtered.value) return
     const { category, section, source, connectorType, hideInstalled } = filter
-    return { kind: EXTENSION_KINDS[type.value], category, section, source, connectorType, hideInstalled: hideInstalled === 'yes', sort: sort.value }
+    return { kind: EXTENSION_KINDS[type.value], category, section, source, connectorType, hideInstalled: hideInstalled === 'yes', sort: sort.value === 'listed' ? '' : sort.value }
   })
 
   const allSkills = computed(() => {
@@ -121,8 +121,13 @@ export function useExtensionFilters(type: Ref<ExtensionType>, view: Ref<Extensio
     ]
   })
   const sortOptions = computed(() => {
+    if (view.value === 'catalog' || view.value === 'added') {
+      const options = [{ value: '', label: tt('Popularity') }, { value: 'name', label: tt('Name') }, { value: 'listed', label: tt('As listed') }]
+      if (filtered.value && type.value === 'connectors') options.push({ value: 'updated', label: tt('Recently updated') })
+      return options
+    }
     const options = [{ value: '', label: tt('As listed') }, { value: 'name', label: tt('Name') }]
-    if (view.value === 'discover' || filtered.value) {
+    if (view.value === 'discover') {
       if (type.value === 'connectors') options.push({ value: 'updated', label: tt('Recently updated') })
     } else {
       if (type.value === 'connectors') return []

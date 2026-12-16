@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ExtensionKind, type DetailTarget, type DiscoverItem } from '~/lib/extensions/types'
-import { auditSummary, connectorStatus, installsLabel, providedBy } from '~/lib/extensions/view'
+import { auditSummary, connectorStatus, installsLabel, providedBy, resolveTileName } from '~/lib/extensions/view'
 import { statusLabel } from '~/lib/plugins/types'
 
 const props = defineProps<{ target: Exclude<DetailTarget, { kind: 'marketplace' }> }>()
@@ -10,13 +10,7 @@ const external = computed(() => props.target.kind === 'skill' ? props.target.row
 const installs = computed(() => listing.value?.installs ?? external.value?.installs)
 const app = computed<boolean>(() => props.target.kind === 'connector' || listing.value?.kind === ExtensionKind.CONNECTOR)
 const kit = computed<boolean>(() => props.target.kind === 'plugin' || listing.value?.kind === ExtensionKind.PLUGIN)
-const name = computed<string>(() => {
-  const t = props.target
-  if (t.kind === 'discover') return t.item.name
-  if (t.kind === 'connector') return t.row.name
-  if (t.kind === 'plugin') return t.row.plugin.displayName || t.row.plugin.name
-  return t.row.command?.name || t.row.external?.name || ''
-})
+const name = computed(() => resolveTileName(props.target))
 const description = computed(() => {
   const t = props.target
   if (t.kind === 'connector') return t.row.providers.length ? providedBy(t.row) : t.row.badges.join(' · ')

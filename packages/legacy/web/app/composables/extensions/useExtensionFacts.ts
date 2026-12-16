@@ -18,7 +18,7 @@ function addInstalls(rows: ExtensionFact[], count: bigint) {
 }
 
 function resolveStored(skill: InstalledExternalSkill): ExtensionFact[] {
-  const rows: ExtensionFact[] = [{ label: tt('Source'), value: tt('skills.sh · {0}', [skill.id]) }]
+  const rows: ExtensionFact[] = [{ label: tt('Source'), value: skill.source === 'openai/plugins' ? tt('OpenAI Plugins · {0}', [skill.id]) : tt('skills.sh · {0}', [skill.id]) }]
   addInstalls(rows, skill.installs)
   if (skill.license) rows.push({ label: tt('License'), value: skill.license })
   rows.push(

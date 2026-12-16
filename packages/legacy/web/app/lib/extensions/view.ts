@@ -3,7 +3,7 @@
 import { tt } from '~~/modules/locales/runtime'
 import type { SkillAudit } from '~/gen/harness/skills/v1/search_pb'
 import { SlashCommandKind } from '~/gen/harness/agent/v1/slash_commands_pb'
-import { ConnectorStatus, type ExtensionConnector, type ExtensionPluginGroupVM, type ExtensionPluginVM, type ExtensionSkill, type ExtensionSkillGroup, type ExtensionType, type ExtensionView } from './types'
+import { ConnectorStatus, type DetailTarget, type ExtensionConnector, type ExtensionPluginGroupVM, type ExtensionPluginVM, type ExtensionSkill, type ExtensionSkillGroup, type ExtensionType, type ExtensionView } from './types'
 
 /**
  * @param id Installed plugin awaiting device approval.
@@ -177,4 +177,15 @@ export function providedBy(c: Pick<ExtensionConnector, 'providers'>): string {
 export function compactTags(tags: readonly string[]): { first: string, more: number } | null {
   if (!tags.length) return null
   return { first: tags[0]!, more: tags.length - 1 }
+}
+
+/**
+ * @param t An installed extension or catalog result.
+ * @returns The displayed name used to sort the unified grid.
+ */
+export function resolveTileName(t: Exclude<DetailTarget, { kind: 'marketplace' }>): string {
+  if (t.kind === 'discover') return t.item.name
+  if (t.kind === 'connector') return t.row.name
+  if (t.kind === 'plugin') return t.row.plugin.displayName || t.row.plugin.name
+  return t.row.command?.name || t.row.external?.name || ''
 }

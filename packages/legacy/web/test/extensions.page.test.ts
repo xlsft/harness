@@ -286,6 +286,16 @@ describe('Discover', () => {
     expect(text()).not.toMatch(/verified|for you/i)
   })
 
+  it('sorts the merged grid by installs by default and allows alphabetical order', async () => {
+    await open({ type: 'skills' })
+    const names = () => wrapper.findAll('[data-extension-tile]').map(card => card.get('button').text())
+    expect(wrapper.get('[aria-label="Sort"]').text()).toBe('Popularity')
+    expect(names().slice(0, 3)).toEqual(['pdf-tools', 'sql-review', 'fetch-all'])
+    await click('Sort')
+    await click('Name')
+    expect(names()).toEqual([...names()].sort((a, b) => a.localeCompare(b)))
+  })
+
   it('finds snapshot skills in the same search as local skills', async () => {
     await open({})
     await wrapper.get('input[aria-label="Search"]').setValue('pdf-tools')
