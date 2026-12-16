@@ -30,6 +30,15 @@ function menuStub(id: string) {
 }
 
 function setup() {
+  let refresh = () => {}
+  const router = {
+    options: { history: { state: { back: '/', forward: '' } } },
+    afterEach: (listener: () => void) => {
+      refresh = listener
+      return vi.fn()
+    },
+    back: vi.fn(), forward: vi.fn()
+  }
   const open = ref(true)
   const navigate = vi.fn()
   const openSearch = vi.fn()
@@ -38,6 +47,7 @@ function setup() {
     ref, computed, nextTick, resolveComponent, tt,
     useState: (name: string) => name === 'sidebar-open' ? open : ref(false),
     useSessionStore: () => store,
+    useRouter: () => router,
     useRoute: () => ({ path: '/issues', query: {} }),
     navigateTo: navigate,
     useSettingsModal: () => ({ isOpen: ref(false) }),
@@ -57,7 +67,7 @@ function setup() {
       }
     }
   })
-  return { wrapper, store, open, navigate, openSearch }
+  return { wrapper, store, open, navigate, openSearch, router, refresh }
 }
 
 it('retires an inline rename before the same session ID appears on another connection', async () => {
@@ -115,9 +125,6 @@ it('keeps search in the header and puts the server next to settings', async () =
   expect(wrapper.get('ui-wordmark-stub').classes()).toEqual(expect.arrayContaining(['h-3', 'w-auto']))
   expect(wrapper.get('ui-mark-stub').attributes('width')).toBe('18')
   const search = wrapper.get('[aria-label="Search"]')
-  for (const button of [search, wrapper.get('[aria-label="Toggle sidebar"]')]) {
-    expect(button.element.parentElement?.classList.contains('pr-3')).toBe(true)
-  }
   expect(wrapper.get('footer account-server-stub').element.nextElementSibling).toBe(wrapper.get('[aria-label="Settings"]').element)
   expect(search.element.closest('footer')).toBeNull()
   await search.trigger('click')
@@ -131,4 +138,21 @@ it.each(['Directory', 'Project', 'None'])('only shows grouping controls in the %
   const header = wrapper.get('[aria-label="None"]').element.parentElement!
   expect(header.querySelectorAll('button')).toHaveLength(3)
   expect(header.querySelector('[aria-label="New session without a folder"]')).toBeNull()
+})
+
+it('keeps the toggle first and follows available router history in both directions', async () => {
+  const { wrapper, router, refresh } = setup()
+  const toggle = wrapper.get('[aria-label="Toggle sidebar"]')
+  expect(toggle.element.previousElementSibling).toBeNull()
+  const back = wrapper.get('[aria-label="Back"]')
+  const forward = wrapper.get('[aria-label="Forward"]')
+  expect(forward.attributes('disabled')).toBeDefined()
+  await back.trigger('click')
+  expect(router.back).toHaveBeenCalledOnce()
+  router.options.history.state = { back: '', forward: '/issues' }
+  refresh()
+  await nextTick()
+  expect(back.attributes('disabled')).toBeDefined()
+  await forward.trigger('click')
+  expect(router.forward).toHaveBeenCalledOnce()
 })

@@ -8,7 +8,7 @@ import type { IconName } from '~~/modules/ui/utils/icons'
 
 const store = useSessionStore()
 const {
-  actions, row, selected, moreOpen, collapsed, open, desktop,
+  actions, history, row, selected, moreOpen, collapsed, open, desktop,
   onSettings, projects, links, resolveProject
 } = useSidebarActions()
 const route = useRoute()
@@ -94,9 +94,15 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
     <!-- Top row: drags the window in the desktop app, and leaves room for the macOS window buttons there. -->
     <div
       data-tauri-drag-region
-      class="flex h-11 shrink-0 items-center gap-[7px] border-b border-default pr-3"
-      :class="desktop ? 'pl-[92px]' : 'pl-3'"
+      class="flex h-11 shrink-0 items-center gap-0.5 border-b border-default pr-2"
+      :class="desktop ? 'pl-[84px]' : 'pl-3'"
     >
+      <UiIconButton
+        icon="sidebar"
+        :label="tt('Toggle sidebar')"
+        kbd="meta+b"
+        @click="actions.toggle"
+      />
       <AppBuild
         v-if="desktop"
         class="pointer-events-none"
@@ -106,10 +112,15 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
         class="flex-1 self-stretch"
       />
       <UiIconButton
-        icon="sidebar"
-        :label="tt('Toggle sidebar')"
-        kbd="meta+b"
-        @click="actions.toggle"
+        v-for="direction in history"
+        :key="direction.label"
+        icon="right"
+        :size="26"
+        :icon-size="14"
+        :label="direction.label"
+        :class="direction.reverse && '[&_svg]:rotate-180'"
+        :disabled="direction.disabled"
+        @click="direction.go"
       />
     </div>
 

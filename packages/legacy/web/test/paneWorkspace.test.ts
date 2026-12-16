@@ -16,18 +16,21 @@ function setup(query: Record<string, string>, ready = true) {
   const replace = vi.fn(({ query }: { query: Record<string, string> }) => {
     route.query = query
   })
+  const push = vi.fn(({ query }: { query: Record<string, string> }) => {
+    route.query = query
+  })
   vi.stubGlobal('useState', (key: string, init: () => unknown) => {
     if (!state.has(key)) state.set(key, ref(init()))
     return state.get(key)
   })
   vi.stubGlobal('useRoute', () => route)
-  vi.stubGlobal('useRouter', () => ({ replace }))
+  vi.stubGlobal('useRouter', () => ({ replace, push }))
   vi.stubGlobal('useSessionStore', () => store)
   vi.stubGlobal('computed', computed)
   vi.stubGlobal('watch', watch)
   const scope = effectScope()
   const mount = () => scope.run(usePaneWorkspace)!
-  return { store, route, replace, mount, scope }
+  return { store, route, replace, push, mount, scope }
 }
 
 afterEach(() => {
@@ -80,7 +83,22 @@ describe('session pane workspace', () => {
     expect(store.currentId).toBe('second')
     expect(page.panes.value).toEqual([])
     expect(page.tree.value).toBeNull()
-    expect(replace).toHaveBeenCalledTimes(3)
+    expect(replace).toHaveBeenCalledTimes(2)
+    scope.stop()
+  })
+
+  it('records chat selections and does not push again when going back', async () => {
+    const { store, route, replace, push, mount, scope } = setup({})
+    mount()
+    await nextTick()
+    expect(replace).toHaveBeenCalledExactlyOnceWith({ query: { session: 'first' } })
+    store.currentId = 'second'
+    await nextTick()
+    expect(push).toHaveBeenCalledExactlyOnceWith({ query: { session: 'second' } })
+    route.query = { session: 'first' }
+    await nextTick()
+    expect(store.currentId).toBe('first')
+    expect(push).toHaveBeenCalledOnce()
     scope.stop()
   })
 

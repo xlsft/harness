@@ -58,8 +58,14 @@ export function usePaneRoute() {
       }
       const { panes: _panes, pane: _pane, ...rest } = query
       void router.replace({ query: { ...rest, session: id } })
-    } else if (previousId !== undefined && previousId !== id && query.session !== id) {
-      void router.replace({ query: { ...query, session: id } })
+    } else if (query.session !== id) {
+      const destination = { query: { ...query, session: id } }
+      // Give the initial transcript a stable address before recording subsequent selections.
+      if (previousId && previousId !== id && query.session === previousId && store.sessions[previousId]) {
+        void router.push(destination)
+      } else {
+        void router.replace(destination)
+      }
     }
   }, { immediate: true })
 
