@@ -1,3 +1,4 @@
+import { SshHostService } from '~/gen/harness/agent/v1/ssh_hosts_pb'
 import { markRaw, shallowRef, watch } from 'vue'
 import type { InitializeResponse } from '~/gen/harness/agent/v1/agent_pb'
 import { useSshStore } from '~/stores/ssh.store'
@@ -67,7 +68,7 @@ export const connectionActions = {
     )
     this.transport = markRaw(local)
     const ssh = useSshStore()
-    ssh.attach(local.ssh())
+    ssh.attach(local.rpc(SshHostService))
     if (import.meta.client) {
       const current = lifecycle.observeConnection()
       const live = await ssh.restore()

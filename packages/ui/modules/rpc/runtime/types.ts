@@ -20,7 +20,6 @@ import type { createServiceResolver } from './client'
 import type { AgentCommands } from '~/gen/harness/agent/v1/agent_commands'
 import type { HostsApi } from '~/lib/hosts/types'
 import type { DoctorReport } from '~/lib/doctor'
-import type { SshApi } from '~/lib/ssh'
 import type { VcsApi } from '~/lib/vcs/types'
 import type { RemoteApi } from '~/lib/remote/types'
 import type { OutgoingAttachment } from '~/lib/session/attachments'
@@ -427,6 +426,4 @@ export interface SessionTransport extends Omit<AgentCommands, OptionalCommands>,
   // download, and the live view (BrowserConnection: screencast frames, tab state, agent actions; navigation and
   // input go back over it). See ~/lib/browser.
   browser(): BrowserApi
-  // Saved SSH hosts and connections (device-local; the local client's, whichever client this window talks to).
-  ssh(): SshApi
 }

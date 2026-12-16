@@ -1,3 +1,4 @@
+import { SshHostService } from '~/gen/harness/agent/v1/ssh_hosts_pb'
 import { createPinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { objectUrl, setObjectTicketSource } from '~/lib/session/objects'
@@ -39,7 +40,7 @@ it('waits for the initial list before loading device settings or ACP agents', as
   })
   const connecting = store.init(transport)
   await started.promise
-  expect(attached).toHaveBeenCalledWith(transport.ssh())
+  expect(attached).toHaveBeenCalledWith(transport.rpc(SshHostService))
   expect(store.userEmail).toBe(init.userEmail)
   expect(store.models).toEqual(await transport.listModels())
   expect(store.ready).toBe(false)

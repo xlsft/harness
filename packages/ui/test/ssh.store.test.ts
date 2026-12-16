@@ -1,14 +1,17 @@
 // @vitest-environment happy-dom
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { MockSshApi } from '~~/test/fixtures/settings/ssh'
-import { writeActiveHost, type SshConnectionVM } from '~/lib/ssh'
+import { create } from '@bufbuild/protobuf'
+import { ConnectSshHostResponseSchema, ListSshHostsResponseSchema, type ListSshHostsResponse, SshHostKeyStatus, SshConnectionSchema, ListSshConnectionsResponseSchema, SshHostService, type ListSshConnectionsResponse } from '~/gen/harness/agent/v1/ssh_hosts_pb'
+import { writeActiveHost } from '~/lib/ssh'
 import { useSshStore } from '~/stores/ssh.store'
 import { useSessionStore } from '~/stores/session.store'
 import { MockTransport } from '~~/test/fixtures/transport'
 
 const saved = { hostId: 'one', name: 'One' }
-const connection: SshConnectionVM = { hostId: 'one', url: 'http://localhost', token: '', platform: '', email: '' }
+const connection = create(SshConnectionSchema, { hostId: 'one', url: 'http://localhost' })
+const online = create(ListSshConnectionsResponseSchema, { connections: [connection] })
+const offline = create(ListSshConnectionsResponseSchema)
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -21,53 +24,53 @@ afterEach(() => {
 })
 
 it('continues using the local host directory after session traffic changes client', async () => {
-  const local = new MockSshApi()
-  vi.spyOn(local, 'connections').mockResolvedValue([connection])
+  const local = new MockTransport().rpc(SshHostService)
+  vi.spyOn(local, 'listSshConnections').mockResolvedValue(online)
   const ssh = useSshStore()
   ssh.attach(local)
   expect(await ssh.restore()).toEqual(connection)
   useSessionStore().transport = new MockTransport()
   expect(ssh.host).toEqual(saved)
   const entry = await ssh.save({ name: 'Another', destination: 'example.test', port: 0, identityFile: '' })
-  expect(await local.list()).toEqual([entry])
-  expect(await ssh.list()).toEqual([entry])
+  expect((await local.listSshHosts({})).hosts).toEqual([entry])
+  expect(ssh.hosts).toEqual([entry])
 })
 
 it('ignores late tunnel discovery after replacing the local API', async () => {
-  const local = new MockSshApi()
-  const pending = Promise.withResolvers<SshConnectionVM[]>()
-  vi.spyOn(local, 'connections').mockReturnValue(pending.promise)
+  const local = new MockTransport().rpc(SshHostService)
+  const pending = Promise.withResolvers<ListSshConnectionsResponse>()
+  vi.spyOn(local, 'listSshConnections').mockReturnValue(pending.promise)
   const ssh = useSshStore()
   ssh.attach(local)
   const attempt = ssh.restore()
-  ssh.attach(new MockSshApi())
-  pending.resolve([connection])
+  ssh.attach(new MockTransport().rpc(SshHostService))
+  pending.resolve(online)
   expect(await attempt).toBeUndefined()
   expect(ssh.host).toBeNull()
 })
 
 it('keeps the newest tunnel status when an older check answers last', async () => {
-  const local = new MockSshApi()
-  const delayed = Promise.withResolvers<SshConnectionVM[]>()
-  vi.spyOn(local, 'connections')
-    .mockResolvedValueOnce([connection])
+  const local = new MockTransport().rpc(SshHostService)
+  const delayed = Promise.withResolvers<ListSshConnectionsResponse>()
+  vi.spyOn(local, 'listSshConnections')
+    .mockResolvedValueOnce(online)
     .mockReturnValueOnce(delayed.promise)
-    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce(offline)
   const ssh = useSshStore()
   ssh.attach(local)
   await ssh.restore()
   const old = ssh.checkConnection()
   await ssh.checkConnection()
   expect(ssh.lost).toBe(true)
-  delayed.resolve([connection])
+  delayed.resolve(online)
   await old
   expect(ssh.lost).toBe(true)
 })
 
 it('owns one health timer for an active host and stops it on replacement or disposal', async () => {
   vi.useFakeTimers()
-  const local = new MockSshApi()
-  const list = vi.spyOn(local, 'connections').mockResolvedValue([connection])
+  const local = new MockTransport().rpc(SshHostService)
+  const list = vi.spyOn(local, 'listSshConnections').mockResolvedValue(online)
   const ssh = useSshStore()
   ssh.attach(local)
   await vi.advanceTimersByTimeAsync(5000)
@@ -82,4 +85,43 @@ it('owns one health timer for an active host and stops it on replacement or disp
   ssh.$dispose()
   await vi.advanceTimersByTimeAsync(5000)
   expect(list).toHaveBeenCalledTimes(3)
+})
+
+it('refreshes shared hosts after saving and deleting and forwards the host key status', async () => {
+  const ssh = useSshStore()
+  ssh.attach(new MockTransport().rpc(SshHostService))
+  const host = await ssh.save({ destination: 'me@box' })
+  expect(ssh.hosts.map(item => item.destination)).toEqual(['me@box'])
+  expect((await ssh.checkKey(host!.id, new AbortController().signal)).status).toBe(SshHostKeyStatus.UNKNOWN)
+  await expect(ssh.connect(host!.id)).rejects.toThrow(/no SSH hosts/)
+  await ssh.remove(host!.id)
+  expect(ssh.hosts).toEqual([])
+})
+
+it('does not restore a deleted host from an earlier directory read', async () => {
+  const local = new MockTransport().rpc(SshHostService)
+  const ssh = useSshStore()
+  ssh.attach(local)
+  const host = await ssh.save({ destination: 'example.test' })
+  const delayed = Promise.withResolvers<ListSshHostsResponse>()
+  vi.spyOn(local, 'listSshHosts').mockReturnValueOnce(delayed.promise)
+  const old = ssh.list()
+  await ssh.remove(host!.id)
+  delayed.resolve(create(ListSshHostsResponseSchema, { hosts: [host!] }))
+  await old
+  expect(ssh.hosts).toEqual([])
+})
+
+it('passes through progress but keeps the final tunnel credentials out of the dialog', async () => {
+  const local = new MockTransport().rpc(SshHostService)
+  const ssh = useSshStore()
+  ssh.attach(local)
+  const progress = create(ConnectSshHostResponseSchema, { stage: 'detect' })
+  vi.spyOn(local, 'connectSshHost').mockImplementation(async function* () {
+    yield progress
+    yield create(ConnectSshHostResponseSchema, { stage: 'ready', connection: { hostId: 'one', token: 'private' } })
+  })
+  const show = vi.fn()
+  expect(await ssh.connect('one', show)).toBe('one')
+  expect(show).toHaveBeenCalledExactlyOnceWith(progress)
 })

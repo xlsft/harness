@@ -2,27 +2,36 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
-import type { SshKeyCheck } from '~/lib/ssh'
+import { create } from '@bufbuild/protobuf'
+import { createPinia, setActivePinia } from 'pinia'
+import { useSshStore } from '~/stores/ssh.store'
+import { MockTransport } from '~~/test/fixtures/transport'
+import { CheckSshHostKeyResponseSchema, ConnectSshHostResponseSchema, SshHostService, SshHostKeyStatus, SshHostSchema, type CheckSshHostKeyResponse } from '~/gen/harness/agent/v1/ssh_hosts_pb'
 import ConnectModal from '~/components/ssh/ConnectModal.vue'
 import { tt } from '~~/modules/locales/runtime'
 
 enableAutoUnmount(afterEach)
 afterEach(() => vi.unstubAllGlobals())
 
-const verified: SshKeyCheck = { status: 'verified', fingerprints: [], fingerprint: '', error: '' }
+const verified = create(CheckSshHostKeyResponseSchema, { status: SshHostKeyStatus.VERIFIED })
 
 function setup() {
-  const key = Promise.withResolvers<SshKeyCheck>()
-  const checkKey = vi.fn(() => key.promise)
-  const trustKey = vi.fn()
-  const forgetKey = vi.fn()
+  setActivePinia(createPinia())
+  const service = new MockTransport().rpc(SshHostService)
+  const store = useSshStore()
+  store.attach(service)
+  const key = Promise.withResolvers<CheckSshHostKeyResponse>()
+  const checkKey = vi.spyOn(service, 'checkSshHostKey').mockReturnValue(key.promise)
+  const trustKey = vi.spyOn(service, 'trustSshHostKey')
+  const forgetKey = vi.spyOn(service, 'forgetSshHostKey')
   const ready = Promise.withResolvers<string>()
-  const connect = vi.fn(() => ready.promise)
-  const enterSshHost = vi.fn()
-  const useSshStore = () => ({ checkKey, trustKey, forgetKey, connect, enter: enterSshHost })
+  const connect = vi.spyOn(service, 'connectSshHost').mockImplementation(async function* () {
+    yield create(ConnectSshHostResponseSchema, { connection: { hostId: await ready.promise } })
+  })
+  const enterSshHost = vi.spyOn(store, 'enter').mockImplementation(() => undefined)
   for (const [name, value] of Object.entries({ useSshStore, computed, onBeforeUnmount, onMounted, ref, tt })) vi.stubGlobal(name, value)
   const wrapper = mount(ConnectModal, {
-    props: { host: { id: 'one', name: 'One', destination: 'example.test', port: 0, identityFile: '' } },
+    props: { host: create(SshHostSchema, { id: 'one', name: 'One', destination: 'example.test' }) },
     global: {
       mocks: { tt },
       stubs: {
@@ -64,16 +73,16 @@ it('switches to the verified host while the dialog is active', async () => {
 
 it('serializes trust and rechecks the key on failure before attempting a connection', async () => {
   const { wrapper, key, checkKey, trustKey, connect } = setup()
-  const pending = Promise.withResolvers<undefined>()
+  const pending = Promise.withResolvers<Awaited<ReturnType<typeof trustKey>>>()
   trustKey.mockReturnValue(pending.promise)
-  key.resolve({ ...verified, status: 'unknown', fingerprint: 'new', fingerprints: ['new'] })
+  key.resolve({ ...verified, status: SshHostKeyStatus.UNKNOWN, fingerprint: 'new', fingerprints: ['new'] })
   await flushPromises()
-  checkKey.mockResolvedValueOnce({ ...verified, status: 'changed' })
+  checkKey.mockResolvedValueOnce({ ...verified, status: SshHostKeyStatus.CHANGED })
   const trust = wrapper.get('[role="group"] button')
   const first = trust.trigger('click')
   await trust.trigger('click')
   await first
-  expect(trustKey).toHaveBeenCalledExactlyOnceWith('one', 'new')
+  expect(trustKey).toHaveBeenCalledExactlyOnceWith({ id: 'one', fingerprint: 'new' }, { signal: expect.any(AbortSignal) })
   pending.reject(new Error('Key changed'))
   await flushPromises()
   expect(checkKey).toHaveBeenCalledTimes(2)
@@ -83,7 +92,7 @@ it('serializes trust and rechecks the key on failure before attempting a connect
 
 it('requires confirmation again after a failed forget and rechecks after success', async () => {
   const { wrapper, key, checkKey, forgetKey, connect } = setup()
-  key.resolve({ ...verified, status: 'changed' })
+  key.resolve({ ...verified, status: SshHostKeyStatus.CHANGED })
   await flushPromises()
   forgetKey.mockRejectedValueOnce(new Error('[unavailable] Try again'))
   checkKey.mockResolvedValueOnce(verified)

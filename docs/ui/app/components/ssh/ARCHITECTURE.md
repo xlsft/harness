@@ -6,9 +6,9 @@
 
 ## Two client lifetimes
 
-[Session initialization](../../../../../packages/ui/app/stores/session.store.ts) gives the original client's SSH API to the [SSH store](../../../../../packages/ui/app/stores/ssh.store.ts). On a browser reload, the store matches the saved host against live connections and returns the active endpoint. The session store can then switch its transport without changing where saved machines are managed.
+[Session initialization](../../../../../packages/ui/app/lib/session/connection.ts) gives the original client's generated [SshHostService](../../../../../packages/ui/app/gen/harness/agent/v1/ssh_hosts_pb.ts) to the [SSH store](../../../../../packages/ui/app/stores/ssh.store.ts). On a browser reload, the store matches the saved host against live connections and returns the active endpoint. The session store can then switch its transport without changing where saved machines are managed.
 
-[Settings](../../../../../packages/ui/app/components/settings/hosts/Ssh.vue) edits the local directory. The [environment menu](../../../../../packages/ui/app/components/session/create/EnvMenu.vue) reads the same directory. Both use [ConnectModal](../../../../../packages/ui/app/components/ssh/ConnectModal.vue) to display progress. The store keeps the connection URL and token out of the modal's return value.
+[Settings](../../../../../packages/ui/app/components/settings/hosts/Ssh.vue) edits the local directory. The [environment menu](../../../../../packages/ui/app/components/session/create/EnvMenu.vue) reads the same directory. Save and removal refresh the same store list. Only the latest list request can publish hosts. Attaching a client invalidates older reads and clears that list. Both screens use [ConnectModal](../../../../../packages/ui/app/components/ssh/ConnectModal.vue) to display progress. The dialog reads the generated key status and progress messages directly. The store consumes the final frame containing the URL and token privately and returns only the host ID.
 
 ## Closing the dialog
 

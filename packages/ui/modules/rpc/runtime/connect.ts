@@ -2,7 +2,6 @@
 // The base URL comes from runtime config (NUXT_PUBLIC_AGENT_URL): `harness-client serve --listen 127.0.0.1:<port>`
 // serves it. Every call carries `Authorization: Bearer <token>` when a token is given (see token.ts).
 
-import { ConnectSshApi } from '~/lib/ssh'
 import { doctorReport } from '~/lib/doctor'
 import { ResolveSessionProposalRequest_Action } from '~/gen/harness/agent/v1/session_links_pb'
 import type { InboxApi, ProjectRunsApi } from '~/lib/inbox/types'
@@ -120,12 +119,6 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
     this.vcsApi = new ConnectVcsApi(transport)
     this.remoteApi = new ConnectRemoteApi(transport)
     this.browserApi = new ConnectBrowserApi(transport, baseUrl)
-    this.sshApi = new ConnectSshApi(transport)
-  }
-
-  private sshApi: ConnectSshApi
-  ssh() {
-    return this.sshApi
   }
 
   private browserApi: ConnectBrowserApi

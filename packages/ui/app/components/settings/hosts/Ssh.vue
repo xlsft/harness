@@ -1,50 +1,26 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
-
-// Settings > SSH hosts: the machines a window can run on. Addresses only: ssh authenticates with the user's own agent and
-// config, and this app never sees a key or a password. Kept on this device, never synced.
-import type { SshHostVM } from '~/lib/ssh'
+import { create } from '@bufbuild/protobuf'
+import { SshHostSchema, type SshHost } from '~/gen/harness/agent/v1/ssh_hosts_pb'
+import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 
 const ssh = useSshStore()
-const hosts = ref<SshHostVM[]>([])
-const adding = ref(false)
-const destination = ref('')
-const name = ref('')
-const port = ref('')
-const identityFile = ref('')
-const error = ref('')
-const connecting = ref<SshHostVM | null>(null)
+const draft = ref<SshHost>(create(SshHostSchema))
+const port = ref<string>()
+const state = ref<{ adding?: boolean, connecting?: SshHost }>({})
 
-async function load() {
-  try {
-    hosts.value = await ssh.list()
-  } catch (e) {
-    error.value = errorText(e)
-  }
-}
-onMounted(load)
+const { submit, run, pending, error } = useFormSubmission(async () => {
+  if (!draft.value.destination.trim()) return
+  draft.value.destination = draft.value.destination.trim()
+  draft.value.name = draft.value.name.trim()
+  draft.value.identityFile = draft.value.identityFile.trim()
+  draft.value.port = Number(port.value) || 0
+  await ssh.save(draft.value)
+  draft.value = create(SshHostSchema)
+  port.value = undefined
+  state.value.adding = undefined
+})
 
-async function add() {
-  error.value = ''
-  try {
-    await ssh.save({ name: name.value.trim(), destination: destination.value.trim(), port: Number(port.value) || 0, identityFile: identityFile.value.trim() })
-    destination.value = name.value = port.value = identityFile.value = ''
-    adding.value = false
-    await load()
-  } catch (e) {
-    error.value = errorText(e)
-  }
-}
-
-async function remove(id: string) {
-  error.value = ''
-  try {
-    await ssh.remove(id)
-    await load()
-  } catch (e) {
-    error.value = errorText(e)
-  }
-}
+void run(ssh.list)
 </script>
 
 <template>
@@ -63,7 +39,7 @@ async function remove(id: string) {
 
     <div class="mb-8 overflow-hidden border border-default text-[12.5px]">
       <div
-        v-for="h in hosts"
+        v-for="h in ssh.hosts"
         :key="h.id"
         class="flex items-center gap-3 border-b border-default px-3 py-2.5"
       >
@@ -84,7 +60,7 @@ async function remove(id: string) {
         <UiButton
           size="sm"
           :disabled="ssh.host?.hostId === h.id"
-          @click="connecting = h"
+          @click="state.connecting = h"
         >
           {{ tt('Connect') }}
         </UiButton>
@@ -92,28 +68,29 @@ async function remove(id: string) {
           size="sm"
           tone="danger"
           :aria-label="tt('Remove {0}', [h.name || h.destination])"
-          @click="remove(h.id)"
+          :disabled="pending"
+          @click="run(() => ssh.remove(h.id))"
         >
           {{ tt('Remove') }}
         </UiButton>
       </div>
 
       <SettingsAddRow
-        v-model:open="adding"
+        v-model:open="state.adding"
         :title="tt('Add a machine')"
         :description="tt('An alias from ~/.ssh/config or user@host, signed in with your own ssh setup.')"
         :action="tt('Add')"
-        :dim="!hosts.length"
+        :dim="!ssh.hosts.length"
       >
         <form
           class="grid gap-2 border-t border-default py-3 pr-3 pl-[52px] sm:grid-cols-2"
           :aria-label="tt('Add an SSH host')"
-          @submit.prevent="add"
+          @submit.prevent="submit"
         >
           <label class="flex flex-col gap-1 text-[11.5px] text-muted">
             {{ tt('Machine') }}
             <UiInput
-              v-model="destination"
+              v-model="draft.destination"
               required
               spellcheck="false"
               autocomplete="off"
@@ -125,7 +102,7 @@ async function remove(id: string) {
           <label class="flex flex-col gap-1 text-[11.5px] text-muted">
             {{ tt('Name (optional)') }}
             <UiInput
-              v-model="name"
+              v-model="draft.name"
               size="regular"
               class="w-full bg-default"
             />
@@ -142,7 +119,7 @@ async function remove(id: string) {
           <label class="flex flex-col gap-1 text-[11.5px] text-muted">
             {{ tt('Key file path (optional)') }}
             <UiInput
-              v-model="identityFile"
+              v-model="draft.identityFile"
               spellcheck="false"
               placeholder="~/.ssh/id_ed25519"
               size="regular"
@@ -154,13 +131,13 @@ async function remove(id: string) {
               variant="primary"
               size="sm"
               type="submit"
-              :disabled="!destination.trim()"
+              :disabled="pending || !draft.destination.trim()"
             >
               {{ tt('Save') }}
             </UiButton>
             <UiButton
               size="sm"
-              @click="adding = false"
+              @click="state.adding = undefined"
             >
               {{ tt('Cancel') }}
             </UiButton>
@@ -169,9 +146,9 @@ async function remove(id: string) {
       </SettingsAddRow>
     </div>
     <SshConnectModal
-      v-if="connecting"
-      :host="connecting"
-      @close="connecting = null"
+      v-if="state.connecting"
+      :host="state.connecting"
+      @close="state.connecting = undefined"
     />
   </UiSettingsSection>
 </template>

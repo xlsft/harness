@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { create } from '@bufbuild/protobuf'
+import { SshHostSchema } from '~/gen/harness/agent/v1/ssh_hosts_pb'
 import { flushPromises, mount } from '@vue/test-utils'
 import { computed, onMounted, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -38,7 +40,7 @@ it('keeps the draft with the creator and respects both name and audience validat
 })
 
 it('keeps the SSH draft on cancel and closes the editor after saving', async () => {
-  const ssh = { list: vi.fn(async () => []), save: vi.fn() }
+  const ssh = { hosts: [], list: vi.fn(async () => []), save: vi.fn() }
   for (const [name, value] of Object.entries({ computed, onMounted, ref, tt, useSshStore: () => ssh })) vi.stubGlobal(name, value)
   const wrapper = mount(Ssh, {
     global: {
@@ -50,6 +52,7 @@ it('keeps the SSH draft on cancel and closes the editor after saving', async () 
       }
     }
   })
+  await flushPromises()
   await wrapper.get('button').trigger('click')
   await wrapper.get('input').setValue('builder')
   await wrapper.get('form button[type=button]').trigger('click')
@@ -58,8 +61,8 @@ it('keeps the SSH draft on cancel and closes the editor after saving', async () 
   expect(wrapper.get<HTMLInputElement>('input').element.value).toBe('builder')
   await wrapper.get('form').trigger('submit')
   await flushPromises()
-  expect(ssh.save).toHaveBeenCalledExactlyOnceWith({ destination: 'builder', name: '', port: 0, identityFile: '' })
-  expect(ssh.list).toHaveBeenCalledTimes(2)
+  expect(ssh.save).toHaveBeenCalledExactlyOnceWith(create(SshHostSchema, { destination: 'builder' }))
+  expect(ssh.list).toHaveBeenCalledOnce()
   expect(wrapper.find('form').exists()).toBe(false)
   await wrapper.get('button').trigger('click')
   expect(wrapper.get<HTMLInputElement>('input').element.value).toBe('')

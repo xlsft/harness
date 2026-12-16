@@ -3,7 +3,7 @@
 // host, which moves the whole window there. Or on an always-on host from the server's list (docs/design/hosts.md), which makes
 // a checkout of its own: a host that can't take the work says why, and an offline one still takes it and the work waits.
 // Or in the cloud (docs/design/cloud-sessions.md), when a runner is there for this user: the server picks the runner.
-import type { SshHostVM } from '~/lib/ssh'
+import type { SshHost } from '~/gen/harness/agent/v1/ssh_hosts_pb'
 import { CLOUD_HOST, hostLoadText, type HostView } from '~/lib/hosts/types'
 
 // remote: offers "Another machine…", a session started on one of the user's other machines (docs/design/chat.md).
@@ -11,9 +11,8 @@ const props = defineProps<{ agentHosts?: HostView[], current?: string, remote?: 
 const emit = defineEmits<{ close: [], pick: [hostId: string], remote: [] }>()
 const ssh = useSshStore()
 const query = ref('')
-const hosts = ref<SshHostVM[]>([])
-const connecting = ref<SshHostVM | null>(null)
-const shown = computed(() => hosts.value.filter(h => `${h.name} ${h.destination}`.toLowerCase().includes(query.value.trim().toLowerCase())))
+const connecting = ref<SshHost>()
+const shown = computed<SshHost[]>(() => ssh.hosts.filter(h => `${h.name} ${h.destination}`.toLowerCase().includes(query.value.trim().toLowerCase())))
 const shownAgentHosts = computed(() => {
   const q = query.value.trim().toLowerCase()
   return (props.agentHosts ?? []).filter(h => h.scope !== 'cloud' && (!q || `${h.name} ${h.groupName}`.toLowerCase().includes(q)))
@@ -24,9 +23,16 @@ const cloudReason = computed(() => runners.value.some(h => !h.unavailableReason)
 const showCloud = computed(() => runners.value.length > 0 && (!query.value.trim() || tt('Cloud').toLowerCase().includes(query.value.trim().toLowerCase())))
 const local = computed(() => !ssh.host && !props.current)
 
-onMounted(async () => {
-  hosts.value = await ssh.list().catch(() => [])
-})
+async function loadHosts() {
+  try {
+    await ssh.list()
+  } catch {
+    // Other environments remain available when the local directory is offline.
+    return
+  }
+}
+
+void loadHosts()
 
 function openSettings() {
   emit('close')
@@ -139,6 +145,6 @@ function pickLocal() {
   <SshConnectModal
     v-if="connecting"
     :host="connecting"
-    @close="connecting = null"
+    @close="connecting = undefined"
   />
 </template>

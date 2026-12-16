@@ -1,91 +1,74 @@
 <script setup lang="ts">
 import { useFormSubmission } from '~/composables/forms/useFormSubmission'
-// Connecting this window to a saved SSH host. First the host's key: a new one is shown and must be accepted, a changed one stops
-// everything until the user deliberately forgets the old one. Then the client's stages, with the code to confirm when the
-// host's client has to sign in. All the work is in the local client; ready reloads the window onto the host.
-import type { SshHostVM, SshKeyCheck, SshStage } from '~/lib/ssh'
+import { SshHostKeyStatus, type SshHost, type CheckSshHostKeyResponse, type ConnectSshHostResponse } from '~/gen/harness/agent/v1/ssh_hosts_pb'
 
-const props = defineProps<{ host: SshHostVM }>()
+const props = defineProps<{ host: SshHost }>()
 const emit = defineEmits<{ close: [] }>()
-// False plays the closing animation; the parent hears close once it has finished.
-const shown = ref(true)
 const ssh = useSshStore()
-
-const check = ref<SshKeyCheck | null>(null)
-const stages = ref<SshStage[]>([])
-const code = ref<SshStage | null>(null)
-const confirmForget = ref(false)
 const lifetime = new AbortController()
+const state = ref<{ closing?: boolean, confirmForget?: boolean }>({})
+const check = ref<CheckSshHostKeyResponse>()
+const stages = ref<ConnectSshHostResponse[]>([])
+const code = ref<ConnectSshHostResponse>()
 
-const title = computed(() => props.host.name || props.host.destination)
-
-const { submit, run, pending: busy, error } = useFormSubmission(verify)
-
-async function verify() {
-  if (lifetime.signal.aborted) return
-  check.value = null
-  const result = await ssh.checkKey(props.host.id)
-  if (lifetime.signal.aborted) return
-  check.value = result
-  if (result.status === 'verified') await connect()
-}
-
-async function trust() {
-  if (!check.value || lifetime.signal.aborted) return
-  try {
-    await ssh.trustKey(props.host.id, check.value.fingerprint)
-    await connect()
-  } catch {
-    // The key may have changed during confirmation. Recheck before any retry.
-    await verify()
+const methods = {
+  async verify(forget = false) {
+    if (lifetime.signal.aborted) return
+    state.value.confirmForget = undefined
+    const result = await ssh.checkKey(props.host.id, lifetime.signal, forget)
+    if (lifetime.signal.aborted) return
+    check.value = result
+    if (result.status === SshHostKeyStatus.VERIFIED) await methods.connect()
+  },
+  async trust() {
+    if (!check.value || lifetime.signal.aborted) return
+    try {
+      await methods.connect(check.value.fingerprint)
+    } catch {
+      // The key may have changed during confirmation. Recheck before any retry.
+      await methods.verify()
+    }
+  },
+  async connect(fingerprint?: string) {
+    if (lifetime.signal.aborted) return
+    stages.value = []
+    code.value = undefined
+    const hostId = await ssh.connect(props.host.id, (stage) => {
+      if (lifetime.signal.aborted) return
+      stages.value.push(stage)
+      if (stage.userCode) code.value = stage
+      else if (stage.stage !== 'sign_in') code.value = undefined
+    }, lifetime.signal, fingerprint)
+    if (!lifetime.signal.aborted) ssh.enter({ hostId, name: title.value })
+  },
+  cancel() {
+    lifetime.abort()
+    state.value.closing = true
   }
 }
 
-async function forgetAndCheck() {
-  if (lifetime.signal.aborted) return
-  confirmForget.value = false
-  await ssh.forgetKey(props.host.id)
-  await verify()
-}
+const title = computed<string>(() => props.host.name || props.host.destination)
+const { submit, run, pending: busy, error } = useFormSubmission(methods.verify)
 
-async function connect() {
-  if (lifetime.signal.aborted) return
-  stages.value = []
-  code.value = null
-  const hostId = await ssh.connect(props.host.id, (s) => {
-    if (lifetime.signal.aborted) return
-    stages.value = [...stages.value, s]
-    if (s.userCode) code.value = s
-    else if (s.stage !== 'sign_in') code.value = null
-  }, lifetime.signal)
-  if (lifetime.signal.aborted) return
-  ssh.enter({ hostId, name: title.value })
-}
-
-function cancel() {
-  lifetime.abort()
-  shown.value = false
-}
-
-onMounted(submit)
+void submit()
 onBeforeUnmount(() => lifetime.abort())
 </script>
 
 <template>
   <UiModal
-    :open="shown"
+    :open="!state.closing"
     :label="tt('Connect to {0}', [title])"
     class="max-h-full w-[min(520px,100%)] gap-3 overflow-auto bg-raised p-5 text-[12.5px]"
     appear
     @after-leave="emit('close')"
-    @dismiss="cancel"
+    @dismiss="methods.cancel"
   >
     <h2 class="m-0 text-[14px] font-semibold text-strong">
       {{ tt('Connect to {0}', [title]) }}
     </h2>
 
     <div
-      v-if="check?.status === 'unknown'"
+      v-if="check?.status === SshHostKeyStatus.UNKNOWN"
       class="flex flex-col gap-2"
       role="group"
       :aria-label="tt('New host key')"
@@ -102,13 +85,13 @@ onBeforeUnmount(() => lifetime.abort())
         <UiButton
           variant="primary"
           :disabled="busy"
-          @click="run(trust)"
+          @click="run(methods.trust)"
         >
           {{ tt('The key is right, connect') }}
         </UiButton>
         <UiButton
           :disabled="busy"
-          @click="cancel"
+          @click="methods.cancel"
         >
           {{ tt('Cancel') }}
         </UiButton>
@@ -116,7 +99,7 @@ onBeforeUnmount(() => lifetime.abort())
     </div>
 
     <div
-      v-else-if="check?.status === 'changed'"
+      v-else-if="check?.status === SshHostKeyStatus.CHANGED"
       class="flex flex-col gap-2"
       role="alert"
     >
@@ -128,9 +111,9 @@ onBeforeUnmount(() => lifetime.abort())
       </p>
       <div class="flex gap-2">
         <UiButton
-          v-if="!confirmForget"
+          v-if="!state.confirmForget"
           :disabled="busy"
-          @click="confirmForget = true"
+          @click="state.confirmForget = true"
         >
           {{ tt('Forget the old key…') }}
         </UiButton>
@@ -138,18 +121,18 @@ onBeforeUnmount(() => lifetime.abort())
           v-else
           tone="danger"
           :disabled="busy"
-          @click="run(forgetAndCheck)"
+          @click="run(() => methods.verify(true))"
         >
           {{ tt('Yes, forget it and check again') }}
         </UiButton>
-        <UiButton @click="cancel">
+        <UiButton @click="methods.cancel">
           {{ tt('Cancel') }}
         </UiButton>
       </div>
     </div>
 
     <p
-      v-else-if="check?.status === 'unreachable'"
+      v-else-if="check && check.status !== SshHostKeyStatus.VERIFIED"
       class="m-0 text-bad"
       role="alert"
     >
@@ -182,7 +165,7 @@ onBeforeUnmount(() => lifetime.abort())
     </div>
 
     <p
-      v-if="shown && error"
+      v-if="!state.closing && error"
       class="m-0 text-bad"
       role="alert"
     >
@@ -190,7 +173,7 @@ onBeforeUnmount(() => lifetime.abort())
     </p>
 
     <div class="flex justify-end">
-      <UiButton @click="cancel">
+      <UiButton @click="methods.cancel">
         {{ stages.length ? tt('Stop') : tt('Close') }}
       </UiButton>
     </div>

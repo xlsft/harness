@@ -27,7 +27,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('session creation menus', () => {
   it('keeps the local selection separate from starting on another machine', async () => {
-    vi.stubGlobal('useSshStore', () => ({ list: async () => [] }))
+    vi.stubGlobal('useSshStore', () => ({ hosts: [], list: async () => [] }))
     const wrapper = mount(EnvMenu, { global, props: { remote: true } })
     expect(wrapper.get('button[role="menuitemradio"]').attributes('aria-checked')).toBe('true')
     await wrapper.get('button[data-remote-start]').trigger('click')
@@ -38,7 +38,7 @@ describe('session creation menus', () => {
   })
 
   it('uses one keyboard menu and leaves remote starts out of forked sessions', async () => {
-    vi.stubGlobal('useSshStore', () => ({ list: async () => [] }))
+    vi.stubGlobal('useSshStore', () => ({ hosts: [], list: async () => [] }))
     const wrapper = mount({
       components: { UiMenu, EnvMenu },
       template: `
