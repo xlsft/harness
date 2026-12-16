@@ -15,3 +15,5 @@ Creation sends visibility and the source filename. Updates send title and conten
 ## External commands
 
 The editor supplies the selected tracker URL only when the source document has one. See [external destinations](../app/ARCHITECTURE.md#external-destinations) for the host behavior.
+
+[useKnowledgeBrowser](../../../../../packages/ui/app/composables/knowledge/useKnowledgeBrowser.ts) owns breadcrumbs and writable sources. Refreshing sources retires pending searches and reruns the active query, including after creation or deletion. Directory, search and editor errors have separate lifetimes. [useKnowledgeEditor](../../../../../packages/ui/app/composables/knowledge/useKnowledgeEditor.ts) retires the write lock on connection change so a prior server cannot block a new draft.

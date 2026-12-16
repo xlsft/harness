@@ -99,3 +99,21 @@ it('rejects edits to live tracker documents and requires confirmation for intern
   expect(editor.editing.value).toBeUndefined()
   scope.stop()
 })
+
+it('allows a fresh save before the old server acknowledges its write', async () => {
+  const { session, api, editor, scope, refresh } = setup()
+  const old = Promise.withResolvers<Awaited<ReturnType<typeof api.createDocument>>>()
+  vi.spyOn(api, 'createDocument').mockReturnValueOnce(old.promise)
+  const previous = editor.save()
+  session.transport = markRaw(new MockTransport())
+  editor.create(Scope.USER)
+  Object.assign(editor.editing.value!, { title: 'New', content: 'New server' })
+  const create = vi.spyOn(session.transport.library(), 'createDocument')
+  await editor.save()
+  old.reject(new Error('Old connection'))
+  await previous
+  expect(create).toHaveBeenCalledOnce()
+  expect(refresh).toHaveBeenCalledOnce()
+  expect(editor.editing.value).toBeUndefined()
+  scope.stop()
+})

@@ -1,4 +1,4 @@
-import { onScopeDispose, ref, watch, type Ref } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { errorText, type Scope } from '~/lib/library/types'
 import { useConnectionStore } from '~/stores/connection.store'
@@ -6,14 +6,15 @@ import { useLibraryStore } from '~/stores/library.store'
 import { tt } from '~~/modules/locales/runtime'
 
 /**
- * @param error Inline notice shared with the source browser.
- * @param refresh Reload source counts and the visible directory after a mutation.
+ * @param error Inline notice for the current document and its draft.
+ * @param refresh Reload sources, the visible directory and active search after a mutation.
  * @returns The selected document, file importer and guarded editor actions.
  */
 export function useKnowledgeEditor(error: Ref<string>, refresh: () => Promise<void>) {
   const library = useLibraryStore()
   const connection = useConnectionStore()
-  const { run, pending: saving } = useSubmissionLock()
+  const writes = shallowRef(useSubmissionLock())
+  const saving = computed<boolean>(() => writes.value.pending.value)
   const editing = ref<{ id: string, title: string, content: string, scope: Scope, sourceName: string, editable: boolean, url: string, sourceLabel: string }>()
   const confirming = ref<boolean>(false)
   let active = true
@@ -22,6 +23,7 @@ export function useKnowledgeEditor(error: Ref<string>, refresh: () => Promise<vo
 
   function close() {
     selection++
+    error.value = ''
     editing.value = undefined
     confirming.value = false
   }
@@ -33,6 +35,7 @@ export function useKnowledgeEditor(error: Ref<string>, refresh: () => Promise<vo
 
   async function openDocument(id: string) {
     const request = ++selection
+    error.value = ''
     confirming.value = false
     try {
       const { document, content } = await library.readDocument(id)
@@ -73,7 +76,7 @@ export function useKnowledgeEditor(error: Ref<string>, refresh: () => Promise<vo
     }
     const request = selection
     const version = connection.version
-    return run(async () => {
+    return writes.value.run(async () => {
       const { id, title, content, scope, sourceName } = draft
       try {
         if (remove) await library.deleteDocument(id)
@@ -86,13 +89,15 @@ export function useKnowledgeEditor(error: Ref<string>, refresh: () => Promise<vo
       if (!active || version !== connection.version) return
       if (request === selection && draft === editing.value) {
         close()
-        error.value = ''
       }
       await refresh()
     })
   }
 
-  watch(() => connection.version, close, { flush: 'sync' })
+  watch(() => connection.version, () => {
+    writes.value = useSubmissionLock()
+    close()
+  }, { flush: 'sync' })
   onScopeDispose(() => {
     active = false
     close()

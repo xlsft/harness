@@ -4,23 +4,25 @@ import { useKnowledgeBrowser } from '~/composables/knowledge/useKnowledgeBrowser
 // Knowledge: every source this user can read. Internal documents live on the server; documents of connected trackers are read live.
 // Agents search them all with KnowledgeSearch. The server and the client enforce who sees what: `writable` and `editable` are their
 // answers, and writing only appears where they would accept it.
-import { formatSize, KnowledgeSourceKind, Scope, timeAgo } from '~/lib/library/types'
+import { formatSize, Scope, timeAgo } from '~/lib/library/types'
 
-const error = ref<string>('')
-const { sources, sourceId, source, directory, crumbs, search, results, loadSources, browse, openChildren } = useKnowledgeBrowser(error)
-const { editing, saving, confirming, close, create, openDocument, importFile, save, remove } = useKnowledgeEditor(error, loadSources)
-const isInternal = computed(() => source.value?.ref?.kind === KnowledgeSourceKind.INTERNAL)
-const writableScopes = computed(() => sources.value.filter(s => s.writable && s.ref?.kind === KnowledgeSourceKind.INTERNAL))
-
+const browserError = ref<string>('')
+const editorError = ref<string>('')
+const {
+  sources, sourceId, source, directory, crumbs, search, results, searchError,
+  isInternal, defaultScope, canChooseScope, loadSources, browse, openParent, openChildren
+} = useKnowledgeBrowser(browserError)
+const { editing, saving, confirming, close, create, openDocument, importFile, save, remove } = useKnowledgeEditor(editorError, loadSources)
+const error = computed<string>(() => editorError.value || searchError.value || browserError.value)
+const SCOPE_OPTIONS = [
+  { value: String(Scope.USER), label: tt('Only you') },
+  { value: String(Scope.ORG), label: tt('Everyone') }
+]
 const scopeText = (s: Scope | undefined) => (s === Scope.ORG ? tt('Global') : tt('Yours'))
 
 function pick(id: string) {
   close()
   void browse(id)
-}
-
-function newDocument() {
-  create(source.value?.writable && isInternal.value ? source.value.ref!.scope : Scope.USER)
 }
 
 function pickFile(event: Event) {
@@ -38,7 +40,7 @@ function pickFile(event: Event) {
       <UiButton
         size="md"
         variant="primary"
-        @click="newDocument"
+        @click="create(defaultScope)"
       >
         <UiIcon
           name="plus"
@@ -87,12 +89,12 @@ function pickFile(event: Event) {
         v-if="!editing.id"
         class="flex flex-wrap items-center gap-3 text-[12.5px] text-toned"
       >
-        <template v-if="writableScopes.length > 1">
+        <template v-if="canChooseScope">
           <span>{{ tt('Visible to') }}</span>
           <div class="w-[150px] shrink-0">
             <UiSelect
               :model-value="String(editing.scope)"
-              :options="[{ value: String(Scope.USER), label: tt('Only you') }, { value: String(Scope.ORG), label: tt('Everyone') }]"
+              :options="SCOPE_OPTIONS"
               :aria-label="tt('Visible to')"
               @update:model-value="editing!.scope = Number($event)"
             />
@@ -112,13 +114,13 @@ function pickFile(event: Event) {
           class="text-muted"
         >{{ editing.sourceName }}</span>
       </div>
-      <textarea
+      <UiTextarea
         v-model="editing.content"
         :placeholder="tt('Text or Markdown')"
         :aria-label="tt('Content')"
         rows="14"
         :readonly="!editing.editable"
-        class="resize-y border border-line bg-transparent p-2.5 font-mono text-[12px] text-strong outline-none focus:border-accent"
+        variant="code"
       />
       <div class="flex items-center gap-2">
         <UiButton
@@ -142,6 +144,7 @@ function pickFile(event: Event) {
           v-if="editing.id && editing.editable"
           size="md"
           tone="danger"
+          :disabled="saving"
           @click="remove"
         >
           {{ confirming ? tt('Delete for good') : tt('Delete') }}
@@ -214,7 +217,7 @@ function pickFile(event: Event) {
           <button
             type="button"
             class="text-accent hover:underline"
-            @click="browse(sourceId)"
+            @click="openParent(0)"
           >
             {{ source?.ref?.name }}
           </button>
@@ -226,7 +229,7 @@ function pickFile(event: Event) {
             <button
               type="button"
               class="text-accent hover:underline"
-              @click="browse(sourceId, crumbs.slice(0, i + 1))"
+              @click="openParent(i + 1)"
             >
               {{ c.title }}
             </button>

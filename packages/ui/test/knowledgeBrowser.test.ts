@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { effectScope, markRaw, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import { useKnowledgeBrowser } from '~/composables/knowledge/useKnowledgeBrowser'
-import type { KnowledgeSource } from '~/lib/library/types'
+import { Scope, type KnowledgeSource } from '~/lib/library/types'
 import { useSessionStore } from '~/stores/session.store'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
 
@@ -78,4 +78,58 @@ it('drops a delayed search after the page closes', async () => {
   pending.resolve({ hits: [], warnings: [] })
   await vi.advanceTimersByTimeAsync(0)
   expect(results.value).toBeUndefined()
+})
+
+it('refreshes the active query with the directory and retires any older search', async () => {
+  vi.useFakeTimers()
+  const { api, search, results, loadSources, scope } = setup()
+  const stale = Promise.withResolvers<Awaited<ReturnType<typeof api.searchKnowledge>>>()
+  const read = vi.spyOn(api, 'searchKnowledge').mockReturnValueOnce(stale.promise)
+  search.value = 'Quarterly'
+  await vi.advanceTimersByTimeAsync(250)
+  const document = await api.createDocument({ scope: Scope.USER, title: 'Quarterly', content: 'Report' })
+  await loadSources()
+  await vi.advanceTimersByTimeAsync(250)
+  stale.resolve({ hits: [], warnings: [] })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(results.value?.hits.map(hit => hit.documentId)).toEqual([document.id])
+  await api.deleteDocument(document.id)
+  await loadSources()
+  await vi.advanceTimersByTimeAsync(250)
+  expect(results.value?.hits).toEqual([])
+  scope.stop()
+})
+
+it('derives document scope from the writable internal source and owns breadcrumb navigation', async () => {
+  const { api, loadSources, browse, openParent, openChildren, directory, crumbs, defaultScope, canChooseScope, scope } = setup()
+  const sources = await api.listSources()
+  vi.spyOn(api, 'listSources').mockResolvedValueOnce(sources.map(source => ({ ...source, writable: true })))
+  await loadSources()
+  await browse('internal:org')
+  expect(defaultScope.value).toBe(Scope.ORG)
+  expect(canChooseScope.value).toBe(true)
+  await browse('tc_company')
+  expect(defaultScope.value).toBe(Scope.USER)
+  await openChildren(directory.value!.documents[0]!)
+  await openParent(0)
+  expect(crumbs.value).toEqual([])
+  expect(directory.value?.documents[0]?.title).toBe('Handbook')
+  scope.stop()
+})
+
+it('clears the search notice on a different query without clearing directory failures', async () => {
+  vi.useFakeTimers()
+  const { api, browse, search, searchError, error, scope } = setup()
+  await vi.advanceTimersByTimeAsync(0)
+  vi.spyOn(api, 'browseSource').mockRejectedValueOnce(new Error('Directory unavailable'))
+  await browse('tc_company')
+  vi.spyOn(api, 'searchKnowledge').mockRejectedValueOnce(new Error('[unavailable] Search failed'))
+  search.value = 'note'
+  await vi.advanceTimersByTimeAsync(250)
+  expect(searchError.value).toBe('Search failed')
+  search.value = 'notes'
+  expect(searchError.value).toBe('')
+  expect(error.value).toBe('Directory unavailable')
+  scope.stop()
 })

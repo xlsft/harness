@@ -1,12 +1,12 @@
 import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
-import { errorText, type KnowledgeDocument, type KnowledgeSource, type LibraryApi } from '~/lib/library/types'
+import { errorText, KnowledgeSourceKind, Scope, type KnowledgeDocument, type KnowledgeSource, type LibraryApi } from '~/lib/library/types'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useLibraryStore } from '~/stores/library.store'
 
 const KNOWLEDGE_SEARCH_DELAY_MS = 250
 
 /**
- * @param error Inline notice shared with the document editor.
+ * @param error Inline notice for source and directory reads.
  * @returns The current source, directory, search results and navigation actions for this page.
  */
 export function useKnowledgeBrowser(error: Ref<string>) {
@@ -15,11 +15,15 @@ export function useKnowledgeBrowser(error: Ref<string>) {
   const sources = shallowRef<KnowledgeSource[]>([])
   const sourceId = ref<string>('')
   const source = computed(() => sources.value.find(item => item.ref?.id === sourceId.value))
+  const isInternal = computed<boolean>(() => source.value?.ref?.kind === KnowledgeSourceKind.INTERNAL)
+  const defaultScope = computed<Scope>(() => isInternal.value && source.value?.writable ? source.value.ref?.scope ?? Scope.USER : Scope.USER)
+  const canChooseScope = computed<boolean>(() => sources.value.filter(item => item.writable && item.ref?.kind === KnowledgeSourceKind.INTERNAL).length > 1)
   const crumbs = shallowRef<{ id: string, title: string }[]>([])
   const directory = shallowRef<Awaited<ReturnType<LibraryApi['browseSource']>>>()
   const search = ref<string>('')
   const results = shallowRef<Awaited<ReturnType<LibraryApi['searchKnowledge']>>>()
-  let sourceRequest = 0
+  const searchError = ref<string>('')
+  const sourceRequest = ref<number>(0)
   let navigation = 0
 
   async function browse(id: string, path: typeof crumbs.value = []) {
@@ -43,17 +47,17 @@ export function useKnowledgeBrowser(error: Ref<string>) {
 
   async function loadSources() {
     if (!connection.version) return
-    const request = ++sourceRequest
+    const request = ++sourceRequest.value
     const before = navigation
     try {
       const next = await library.listSources()
-      if (request !== sourceRequest) return
+      if (request !== sourceRequest.value) return
       sources.value = next
       if (!source.value) return browse(next[0]?.ref?.id ?? '')
       // Navigation during the source refresh has already requested the visible folder.
       if (before === navigation) await browse(sourceId.value, crumbs.value)
     } catch (cause) {
-      if (request === sourceRequest) error.value = errorText(cause)
+      if (request === sourceRequest.value) error.value = errorText(cause)
     }
   }
 
@@ -62,7 +66,13 @@ export function useKnowledgeBrowser(error: Ref<string>) {
     return browse(sourceId.value, [...crumbs.value, { id, title: document.title }])
   }
 
-  watch(search, (query, _, invalidate) => {
+  function openParent(depth: number) {
+    return browse(sourceId.value, crumbs.value.slice(0, depth))
+  }
+
+  // Writes invalidate search results even when the query itself has not changed.
+  watch([search, sourceRequest], ([query], _, invalidate) => {
+    searchError.value = ''
     results.value = undefined
     if (!query.trim() || !connection.version) return
     let active = true
@@ -71,7 +81,7 @@ export function useKnowledgeBrowser(error: Ref<string>) {
         const response = await library.searchKnowledge(query)
         if (active) results.value = response
       } catch (cause) {
-        if (active) error.value = errorText(cause)
+        if (active) searchError.value = errorText(cause)
       }
     }, KNOWLEDGE_SEARCH_DELAY_MS)
     invalidate(() => {
@@ -81,19 +91,22 @@ export function useKnowledgeBrowser(error: Ref<string>) {
   }, { flush: 'sync' })
 
   watch(() => connection.version, () => {
-    sourceRequest++
+    search.value = ''
+    sourceRequest.value++
     navigation++
     sources.value = []
     directory.value = undefined
     crumbs.value = []
-    search.value = ''
     error.value = ''
     void loadSources()
   }, { immediate: true, flush: 'sync' })
   onScopeDispose(() => {
-    sourceRequest++
+    sourceRequest.value++
     navigation++
   })
 
-  return { sources, sourceId, source, directory, crumbs, search, results, loadSources, browse, openChildren }
+  return {
+    sources, sourceId, source, directory, crumbs, search, results, searchError,
+    isInternal, defaultScope, canChooseScope, loadSources, browse, openParent, openChildren
+  }
 }
