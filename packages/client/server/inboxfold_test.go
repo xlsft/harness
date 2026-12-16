@@ -76,3 +76,16 @@ func TestInputSummary(t *testing.T) {
 		t.Fatal(len(s))
 	}
 }
+
+func TestPostedQuestionDoesNotPauseProjectWork(t *testing.T) {
+	f := newInboxFold("session")
+	f.fold(&agentv1.SessionEvent{Event: &agentv1.SessionEvent_TurnStarted{TurnStarted: &agentv1.TurnStarted{}}}, time.Now())
+	f.fold(&agentv1.SessionEvent{Event: &agentv1.SessionEvent_Question{Question: &agentv1.Question{RequestId: "q", NonBlocking: true}}}, time.Now())
+	if f.group() != agentv1.InboxGroup_INBOX_GROUP_NEEDS_INPUT || needsProjectInput(f.item) {
+		t.Fatal("posted question should only flag the inbox")
+	}
+	f.fold(&agentv1.SessionEvent{Event: &agentv1.SessionEvent_TurnFinished{TurnFinished: &agentv1.TurnFinished{}}}, time.Now())
+	if !needsProjectInput(f.item) {
+		t.Fatal("idle coordinator still needs the answer")
+	}
+}

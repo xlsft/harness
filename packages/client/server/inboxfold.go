@@ -184,7 +184,7 @@ func (f *inboxFold) fold(ev *agentv1.SessionEvent, now time.Time) bool {
 		}
 	case *agentv1.SessionEvent_Question:
 		q := e.Question
-		r := &agentv1.InboxRequest{Kind: agentv1.InboxRequest_KIND_QUESTION, RequestId: q.GetRequestId(), CreatedAt: at}
+		r := &agentv1.InboxRequest{Kind: agentv1.InboxRequest_KIND_QUESTION, NonBlocking: q.GetNonBlocking(), RequestId: q.GetRequestId(), CreatedAt: at}
 		for i, item := range q.GetItems() {
 			if i == 8 {
 				break

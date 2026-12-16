@@ -81,7 +81,7 @@ States: `planning` → `running` ⇄ `waiting_for_user` → `merging` → `done`
 | `ProjectWorkerMerge` | Merge a finished local worktree worker's branch into the coordinator's branch (`git merge --no-ff`); a conflict is aborted and reported. Asks permission like a command. |
 | `ProjectFinish` | Ends the run with a summary (`done`) or a reason (`failed`). |
 
-Decision points use `AskUserQuestion`: the run is `waiting_for_user` while a question or permission of the coordinator waits, and the inbox shows it under Needs you.
+Decision points use `AskUserQuestion`. Queued questions appear under Needs you while the coordinator continues working. The run enters `waiting_for_user` when the coordinator ends its turn with a pending question or explicitly waits for an answer or permission.
 
 ### Workers
 

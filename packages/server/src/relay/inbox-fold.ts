@@ -163,6 +163,7 @@ export function foldEvent(item: InboxItem, scratch: FoldScratch, ev: SessionEven
       addRequest(item, {
         kind: InboxRequest_Kind.QUESTION,
         requestId: q.requestId,
+        nonBlocking: q.nonBlocking,
         questions: q.items.slice(0, 8).map((i) =>
           create(InboxQuestionSchema, {
             question: cut(i.question, SUMMARY_CHARS),

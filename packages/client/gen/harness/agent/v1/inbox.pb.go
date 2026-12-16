@@ -155,7 +155,9 @@ type InboxRequest struct {
 	AgentId   string `protobuf:"bytes,8,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
 	AgentName string `protobuf:"bytes,9,opt,name=agent_name,json=agentName,proto3" json:"agent_name,omitempty"`
 	// RFC 3339, UTC.
-	CreatedAt     string `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	CreatedAt string `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// The card needs attention but the agent can keep working.
+	NonBlocking   bool `protobuf:"varint,11,opt,name=non_blocking,json=nonBlocking,proto3" json:"non_blocking,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -258,6 +260,13 @@ func (x *InboxRequest) GetCreatedAt() string {
 		return x.CreatedAt
 	}
 	return ""
+}
+
+func (x *InboxRequest) GetNonBlocking() bool {
+	if x != nil {
+		return x.NonBlocking
+	}
+	return false
 }
 
 // One question of a Question (agent.proto QuestionItem, cut to what the inbox shows).
@@ -1166,7 +1175,7 @@ var File_harness_agent_v1_inbox_proto protoreflect.FileDescriptor
 
 const file_harness_agent_v1_inbox_proto_rawDesc = "" +
 	"\n" +
-	"\x1charness/agent/v1/inbox.proto\x12\x10harness.agent.v1\x1a#harness/agent/v1/project_runs.proto\x1a harness/agent/v1/subagents.proto\"\xed\x03\n" +
+	"\x1charness/agent/v1/inbox.proto\x12\x10harness.agent.v1\x1a#harness/agent/v1/project_runs.proto\x1a harness/agent/v1/subagents.proto\"\x90\x04\n" +
 	"\fInboxRequest\x127\n" +
 	"\x04kind\x18\x01 \x01(\x0e2#.harness.agent.v1.InboxRequest.KindR\x04kind\x12\x1d\n" +
 	"\n" +
@@ -1181,7 +1190,8 @@ const file_harness_agent_v1_inbox_proto_rawDesc = "" +
 	"agent_name\x18\t \x01(\tR\tagentName\x12\x1d\n" +
 	"\n" +
 	"created_at\x18\n" +
-	" \x01(\tR\tcreatedAt\"i\n" +
+	" \x01(\tR\tcreatedAt\x12!\n" +
+	"\fnon_blocking\x18\v \x01(\bR\vnonBlocking\"i\n" +
 	"\x04Kind\x12\x14\n" +
 	"\x10KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fKIND_PERMISSION\x10\x01\x12\x11\n" +
