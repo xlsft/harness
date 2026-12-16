@@ -188,6 +188,38 @@ it('blocks repeated token submissions and releases the lock on refusal', async (
   expect(wrapper.text()).not.toContain('Denied')
 })
 
+it('keeps newer SCIM names and rule edits across token refresh and rule save', async () => {
+  const pending = Promise.withResolvers<{ token: { name: string }, value: string }>()
+  const original = [{ group: 'original', role: 'user' }]
+  const changed = [{ group: 'changed', role: 'user' }]
+  const newer = [{ group: 'newer', role: 'user' }]
+  const saved = Promise.withResolvers<typeof original>()
+  const setScimMappings = vi.fn(() => saved.promise)
+  const { global } = setup({
+    getScim: async () => ({ roleMappings: original, tokens: [] }),
+    createScimToken: () => pending.promise, setScimMappings
+  })
+  const wrapper = mount(Provisioning, { global })
+  await flushPromises()
+  const name = wrapper.get<HTMLInputElement>('input')
+  const mappings = wrapper.getComponent('settings-identity-mappings-stub')
+  await name.setValue('First')
+  await wrapper.get('form').trigger('submit')
+  await name.setValue('Next')
+  mappings.vm.$emit('update:modelValue', changed)
+  pending.resolve({ token: { name: 'First' }, value: 'test-only' })
+  await flushPromises()
+  expect(name.element.value).toBe('Next')
+  const save = wrapper.findAll('button').find(button => button.text() === 'Save rules')!
+  await save.trigger('click')
+  expect(setScimMappings).toHaveBeenCalledWith(changed)
+  mappings.vm.$emit('update:modelValue', newer)
+  saved.resolve(changed)
+  await flushPromises()
+  await save.trigger('click')
+  expect(setScimMappings).toHaveBeenLastCalledWith(newer)
+})
+
 it('opens the SSO editor after loading the provider list and policy together', async () => {
   const testSso = vi.fn()
   const { global, load } = setup({

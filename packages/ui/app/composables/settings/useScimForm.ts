@@ -16,15 +16,25 @@ export function useScimForm() {
   const { writable, error, run, useSubmission } = useIdentitySettings(load)
   const { confirming, confirmAction } = useActionConfirmation()
 
+  let revision = 0
+  let accepted = mappings.value
+
   async function load() {
-    state.value = await enterprise.getScim()
-    mappings.value = copyRoleMappings(state.value.roleMappings)
+    const current = ++revision
+    const before = accepted
+    const directory = await enterprise.getScim()
+    if (current !== revision) return
+    state.value = directory
+    if (mappings.value !== before || accepted !== before || saving.value) return
+    mappings.value = copyRoleMappings(directory.roleMappings)
+    accepted = mappings.value
   }
 
   const { submit: create, pending: creating } = useSubmission(async () => {
-    const { token, value } = await enterprise.createScimToken(name.value)
+    const submitted = name.value
+    const { token, value } = await enterprise.createScimToken(submitted)
     revealed.value = { name: token.name, value }
-    name.value = ''
+    if (name.value === submitted) name.value = ''
     await load()
   })
 
@@ -34,8 +44,11 @@ export function useScimForm() {
   }
 
   const { submit: saveMappings, pending: saving } = useSubmission(async () => {
-    const saved = await enterprise.setScimMappings(copyRoleMappings(mappings.value))
+    const submitted = mappings.value
+    const saved = await enterprise.setScimMappings(copyRoleMappings(submitted))
+    if (mappings.value !== submitted) return
     mappings.value = copyRoleMappings(saved)
+    accepted = mappings.value
   })
 
   return {
