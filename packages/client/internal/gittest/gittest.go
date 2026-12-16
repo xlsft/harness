@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Isolate points git at an empty global config and a fixed identity, so the
@@ -31,7 +32,7 @@ func Isolate(t *testing.T) {
 func Init(t *testing.T) string {
 	t.Helper()
 	Isolate(t)
-	dir, err := filepath.EvalSymlinks(t.TempDir())
+	dir, err := filepath.EvalSymlinks(tempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,6 +41,24 @@ func Init(t *testing.T) string {
 	Write(t, dir, "src/app/main.go", "package main\n")
 	Run(t, dir, "add", "-A")
 	Run(t, dir, "commit", "-q", "-m", "initial")
+	return dir
+}
+
+func tempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "gittest-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		for i := 0; i < 100; i++ {
+			if os.RemoveAll(dir) == nil {
+				return
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		t.Errorf("could not remove %s", dir)
+	})
 	return dir
 }
 
