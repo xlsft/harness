@@ -31,7 +31,7 @@ export function useArtifactOpen() {
         const source = connection.version
         const url = await library.artifactUrl(id)
         if (url && source === connection.version && session === store.current?.meta.id) {
-          await browser.openUrl(session, url)
+          await browser.openBrowser({ sessionId: session, url })
           openPane('browser')
           return 'browser'
         }

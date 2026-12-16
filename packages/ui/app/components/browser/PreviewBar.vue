@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PreviewServerVM } from '~/lib/browser/types'
+import { PreviewServer_Status, type PreviewServer } from '~/gen/harness/agent/v1/preview_pb'
 import { usePreviewServers } from '~/composables/browser/usePreviewServers'
 
 const props = defineProps<{ sessionId: string }>()
@@ -15,8 +15,8 @@ watch(lines, () => {
   })
 })
 
-const dot = (s: PreviewServerVM) => (s.status === 'running' ? 'bg-ok' : s.status === 'starting' ? 'bg-warn' : 'bg-bad')
-const statusText = (s: PreviewServerVM) => (s.status === 'exited' ? `exited ${s.exitCode}` : s.status === 'starting' ? 'starting' : '')
+const dot = (s: PreviewServer) => (s.status === PreviewServer_Status.RUNNING ? 'bg-ok' : s.status === PreviewServer_Status.STARTING ? 'bg-warn' : 'bg-bad')
+const statusText = (s: PreviewServer) => (s.status === PreviewServer_Status.EXITED ? `exited ${s.exitCode}` : s.status === PreviewServer_Status.STARTING ? 'starting' : '')
 </script>
 
 <template>
@@ -27,7 +27,7 @@ const statusText = (s: PreviewServerVM) => (s.status === 'exited' ? `exited ${s.
   >
     <div
       v-for="s in shown"
-      :key="s.id"
+      :key="s.serverId"
       class="flex items-center gap-2 px-3 py-1"
       :title="s.commandLine"
     >
@@ -44,22 +44,22 @@ const statusText = (s: PreviewServerVM) => (s.status === 'exited' ? `exited ${s.
       >{{ statusText(s) }}</span>
       <span class="flex-1" />
       <UiNotice
-        v-if="stops.get(s.id)?.error"
+        v-if="stops.get(s.serverId)?.error"
         variant="error"
         appearance="plain"
       >
-        {{ stops.get(s.id)?.error }}
+        {{ stops.get(s.serverId)?.error }}
       </UiNotice>
       <UiButton
-        :aria-pressed="logsOf === s.id"
-        @click="toggleLogs(s.id)"
+        :aria-pressed="logsOf === s.serverId"
+        @click="toggleLogs(s.serverId)"
       >
         {{ tt('Logs') }}
       </UiButton>
       <UiButton
-        v-if="s.status === 'running' || s.status === 'starting'"
+        v-if="s.status === PreviewServer_Status.RUNNING || s.status === PreviewServer_Status.STARTING"
         tone="danger"
-        :disabled="stops.get(s.id)?.pending"
+        :disabled="stops.get(s.serverId)?.pending"
         @click="stop(s)"
       >
         {{ tt('Stop') }}

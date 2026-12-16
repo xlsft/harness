@@ -1,3 +1,4 @@
+import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import { defineStore } from 'pinia'
 import { bindOperations } from '~/lib/operations'
 import { useSessionClient } from '~/lib/session/client'
@@ -20,7 +21,7 @@ export const useLibraryStore = defineStore('library', () => {
       const library = transport.library()
       const url = await library.artifactUrl(id)
       if (!url || transport !== session.transport) return
-      const shot = await transport.browser().captureScreenshot(url)
+      const shot = await transport.rpc(AgentService).captureScreenshot({ url })
       if (transport === session.transport) return library.setArtifactThumbnail(id, number, shot.jpeg)
     },
     async readFile(url: string) {

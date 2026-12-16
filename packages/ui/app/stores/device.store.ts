@@ -3,7 +3,6 @@ import { useEnvironmentStore } from '~/stores/environment.store'
 import { computed } from 'vue'
 import { bindOperations } from '~/lib/operations'
 import { useSessionClient } from '~/lib/session/client'
-import type { BrowserApi } from '~/lib/browser/types'
 
 /** Provides device operations for the active session connection. */
 export const useDeviceStore = defineStore('device', () => {
@@ -43,8 +42,6 @@ export const useDeviceStore = defineStore('device', () => {
       if (source !== session.transport) throw new Error('Not connected')
       return { ...session.deviceSettings }
     },
-    realChrome: (...args: Parameters<BrowserApi['realChrome']>) => session.transport?.browser().realChrome(...args),
-    revokeSite: (...args: Parameters<BrowserApi['revokeSite']>) => session.transport?.browser().revokeSite(...args),
     async refreshModels() {
       client()
       await session.refreshModels({ reconcile: false })

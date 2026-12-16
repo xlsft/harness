@@ -6,9 +6,12 @@ import { encodeFrame } from '~~/test/fixtures/workspace/frame'
 // The mock transport's scenario (or a test) can play the agent with agentAct().
 
 import { create, toJson } from '@bufbuild/protobuf'
-import { BrowserActionSchema, BrowserAction_Phase, BrowserStateSchema, BrowserTabSchema, BrowserViewportSchema } from '~/gen/harness/agent/v1/browser_pb'
+import type { ConnectRouter } from '@connectrpc/connect'
+import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
+import { RealBrowserService } from '~/gen/harness/agent/v1/real_browser_pb'
+import { BrowserAvailabilitySchema, BrowserAvailability_Source, type BrowserAvailability, BrowserActionSchema, BrowserAction_Phase, BrowserStateSchema, BrowserTabSchema, BrowserViewportSchema } from '~/gen/harness/agent/v1/browser_pb'
 import { BrowserConnection, type BrowserLink, type BrowserSocketHandlers } from '~/lib/browser/connection'
-import { presetPb, type BrowserApi, type BrowserAvailabilityVM, type BrowserInstallHandle, type BrowserStateVM, type BrowserViewportVM, type OpenBrowserOptions, type ViewportPreset } from '~/lib/browser/types'
+import { presetPb, type BrowserApi, type BrowserInstallHandle, type BrowserStateVM, type BrowserViewportVM, type OpenBrowserOptions, type ViewportPreset } from '~/lib/browser/types'
 
 interface MockTab {
   id: string
@@ -327,21 +330,21 @@ export class MockBrowserApi implements BrowserApi {
     return b
   }
 
-  private availabilityNow(): BrowserAvailabilityVM {
-    return {
+  private availabilityNow(): BrowserAvailability {
+    return create(BrowserAvailabilitySchema, {
       available: this.available,
       executable: this.available ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '',
       product: this.available ? (this.downloaded ? 'Chrome for Testing' : 'Google Chrome') : '',
-      source: this.available ? (this.downloaded ? 'downloaded' : 'system') : 'none',
+      source: this.available ? (this.downloaded ? BrowserAvailability_Source.DOWNLOADED : BrowserAvailability_Source.SYSTEM) : BrowserAvailability_Source.UNSPECIFIED,
       downloadable: true,
       downloadVersion: '156.0.8078.80',
       downloaded: this.downloaded,
       downloading: false
-    }
+    })
   }
 
   // The mock has no real Chrome to attach to and records nothing.
-  async realChrome() {
+  async getRealChrome() {
     return { available: false, inUse: false, allowedSites: [] as string[] }
   }
 
@@ -349,25 +352,15 @@ export class MockBrowserApi implements BrowserApi {
     throw new Error('no Chrome with remote debugging found')
   }
 
-  async respondToSite() {}
-
-  async revokeSite() {
-    return [] as string[]
-  }
-
-  async record() {
-    return { path: '' }
-  }
-
-  async availability() {
-    return this.availabilityNow()
+  async getBrowserAvailability() {
+    return { availability: this.availabilityNow() }
   }
 
   install(onProgress?: (downloaded: number, total: number) => void): BrowserInstallHandle {
     const total = 200 * 1024 * 1024
     let timer: ReturnType<typeof setInterval> | undefined
     let cancelled = false
-    const done = new Promise<BrowserAvailabilityVM | undefined>((resolve) => {
+    const done = new Promise<BrowserAvailability | undefined>((resolve) => {
       let n = 0
       timer = setInterval(() => {
         n = Math.min(total, n + total / 5)
@@ -456,7 +449,7 @@ export class MockBrowserApi implements BrowserApi {
     return this.browser(sessionId).state()
   }
 
-  async close(sessionId: string) {
+  async closeBrowser({ sessionId }: { sessionId: string }) {
     const b = this.browsers.get(sessionId)
     if (!b) return
     b.running = false
@@ -466,8 +459,6 @@ export class MockBrowserApi implements BrowserApi {
     for (const s of [...b.sockets]) s.handlers.onMessage(closed)
     b.sockets.clear()
   }
-
-  async clearData(_sessionId: string) {}
 
   // A 1×1 white JPEG: enough for the catalog's preview to have a picture in the mock.
   async captureScreenshot(_url: string) {
@@ -479,12 +470,6 @@ export class MockBrowserApi implements BrowserApi {
 
   // No dev servers in the mock: the bar stays hidden.
   async previewServers(_sessionId: string) {
-    return []
-  }
-
-  async stopPreview(_sessionId: string, _serverId: string) {}
-
-  async previewLogs(_sessionId: string, _serverId: string) {
     return []
   }
 
@@ -505,4 +490,35 @@ export class MockBrowserApi implements BrowserApi {
     })
     b.broadcast({ type: 'action', action: toJson(BrowserActionSchema, pb) })
   }
+}
+
+/**
+ * @param router In-memory client for browser command tests.
+ * @param resolve Shared browser instance that also owns the live socket.
+ */
+export function registerBrowser(router: ConnectRouter, resolve: () => MockBrowserApi) {
+  router.rpc(AgentService.method.getBrowserAvailability, () => resolve().getBrowserAvailability())
+  router.rpc(AgentService.method.openBrowser, async ({ sessionId, url }) => {
+    await resolve().openUrl(sessionId, url)
+    return {}
+  })
+  router.rpc(AgentService.method.closeBrowser, async (request) => {
+    await resolve().closeBrowser(request)
+    return {}
+  })
+  router.rpc(AgentService.method.clearBrowserData, () => ({}))
+  router.rpc(AgentService.method.captureScreenshot, ({ url }) => resolve().captureScreenshot(url))
+  router.rpc(AgentService.method.listPreviewServers, async ({ sessionId }) => ({ servers: await resolve().previewServers(sessionId) }))
+  router.rpc(AgentService.method.getPreviewLogs, () => ({ lines: [] }))
+  router.rpc(AgentService.method.stopPreviewServer, () => ({}))
+  router.service(RealBrowserService, {
+    getRealChrome: () => resolve().getRealChrome(),
+    async useRealChrome() {
+      await resolve().useRealChrome()
+      return {}
+    },
+    respondToBrowserSite: () => ({}),
+    revokeBrowserSite: () => ({ allowedSites: [] }),
+    recordBrowser: () => ({ path: '' })
+  })
 }

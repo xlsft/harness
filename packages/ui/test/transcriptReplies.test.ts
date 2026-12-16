@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { BrowserSiteDecision } from '~/gen/harness/agent/v1/real_browser_pb'
 import { flushPromises, mount } from '@vue/test-utils'
 import { computed, ref, watch } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -11,9 +12,9 @@ import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
 import UiCard from '~~/modules/ui/components/layout/card/Card.vue'
 
 const connection = { version: 0 }
-const respondToSite = vi.fn()
+const respondToBrowserSite = vi.fn()
 vi.mock('~/stores/connection.store', () => ({ useConnectionStore: () => connection }))
-vi.mock('~/stores/browser.store', () => ({ useBrowserStore: () => ({ respondToSite }) }))
+vi.mock('~/stores/browser.store', () => ({ useBrowserStore: () => ({ respondToBrowserSite }) }))
 const global = { components: { UiCard, UiNotice, UiButton }, stubs: { UiIcon: true }, mocks: { tt } }
 
 beforeEach(() => {
@@ -26,16 +27,16 @@ it('requires a connected site request and locks competing answers until failure'
   const card = mount(Site, { props: { item, sessionId: 's' }, global })
   const [once, always, deny] = card.findAll('button')
   await once!.trigger('click')
-  expect(respondToSite).not.toHaveBeenCalled()
+  expect(respondToBrowserSite).not.toHaveBeenCalled()
   connection.version = 1
-  respondToSite.mockRejectedValueOnce(new Error('[unavailable] Retry'))
+  respondToBrowserSite.mockRejectedValueOnce(new Error('[unavailable] Retry'))
   once!.element.click()
   always!.element.click()
   await flushPromises()
-  expect(respondToSite).toHaveBeenCalledExactlyOnceWith('s', 'r', 'session')
+  expect(respondToBrowserSite).toHaveBeenCalledExactlyOnceWith({ sessionId: 's', requestId: 'r', decision: BrowserSiteDecision.ALLOW_SESSION })
   expect(card.get('[role="alert"]').text()).toBe('Retry')
   await deny!.trigger('click')
-  expect(respondToSite).toHaveBeenLastCalledWith('s', 'r', 'deny')
+  expect(respondToBrowserSite).toHaveBeenLastCalledWith({ sessionId: 's', requestId: 'r', decision: BrowserSiteDecision.DENY })
   expect(card.find('[role="alert"]').exists()).toBe(false)
   card.unmount()
 })

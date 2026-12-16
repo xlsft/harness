@@ -5,21 +5,21 @@ import { useConnectionStore } from '~/stores/connection.store'
 // The session's browser runs in the user's own Chrome and the agent wants a site it has no grant for. Pages stay out of reach
 // until this is answered; once resolved it collapses to one muted line.
 import type { BrowserSiteItem } from '~/lib/session/types'
-import type { BrowserSiteAnswer } from '~/lib/browser/types'
+import { BrowserSiteDecision } from '~/gen/harness/agent/v1/real_browser_pb'
 
 const props = defineProps<{ item: BrowserSiteItem, sessionId: string }>()
 const browser = useBrowserStore()
 const connection = useConnectionStore()
 
-const { submit, run, pending: sending, error } = useFormSubmission(() => respond('session'))
+const { submit, run, pending: sending, error } = useFormSubmission(() => respond(BrowserSiteDecision.ALLOW_SESSION))
 
-function respond(answer: BrowserSiteAnswer) {
-  return browser.respondToSite(props.sessionId, props.item.id, answer)
+async function respond(decision: BrowserSiteDecision) {
+  await browser.respondToBrowserSite({ sessionId: props.sessionId, requestId: props.item.id, decision })
 }
 
-function answer(choice: BrowserSiteAnswer) {
+function answer(choice: BrowserSiteDecision) {
   if (props.item.state !== 'pending' || !connection.version) return
-  return choice === 'session' ? submit() : run(() => respond(choice))
+  return choice === BrowserSiteDecision.ALLOW_SESSION ? submit() : run(() => respond(choice))
 }
 
 const summary = computed(() => {
@@ -44,20 +44,20 @@ const summary = computed(() => {
       <UiButton
         variant="primary"
         :disabled="sending"
-        @click="answer('session')"
+        @click="answer(BrowserSiteDecision.ALLOW_SESSION)"
       >
         {{ tt('Allow for this session') }}
       </UiButton>
       <UiButton
         :disabled="sending"
-        @click="answer('always')"
+        @click="answer(BrowserSiteDecision.ALLOW_ALWAYS)"
       >
         {{ tt('Always on this device') }}
       </UiButton>
       <UiButton
         tone="danger"
         :disabled="sending"
-        @click="answer('deny')"
+        @click="answer(BrowserSiteDecision.DENY)"
       >
         {{ tt('Refuse') }}
       </UiButton>

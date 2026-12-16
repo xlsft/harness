@@ -1,6 +1,6 @@
 import { onMounted, ref, shallowReactive, shallowRef, watch } from 'vue'
 import { errorText } from '~/lib/error'
-import type { PreviewServerVM } from '~/lib/browser/types'
+import { PreviewServer_Status, type PreviewServer } from '~/gen/harness/agent/v1/preview_pb'
 import { useBrowserStore } from '~/stores/browser.store'
 import { useConnectionStore } from '~/stores/connection.store'
 
@@ -11,7 +11,7 @@ const POLL_MS = 3000
 export function usePreviewServers(sessionId: () => string) {
   const browser = useBrowserStore()
   const connection = useConnectionStore()
-  const shown = shallowRef<PreviewServerVM[]>([])
+  const shown = shallowRef<PreviewServer[]>([])
   const logsOf = ref<string>('')
   const errorsOnly = ref<boolean>(false)
   const lines = shallowRef<string[]>([])
@@ -28,13 +28,13 @@ export function usePreviewServers(sessionId: () => string) {
     const request = Symbol()
     listing = request
     try {
-      const servers = await browser.previewServers(sessionId())
+      const { servers } = await browser.listPreviewServers({ sessionId: sessionId() })
       if (listing !== request) return
-      shown.value = servers.filter(s => s.status !== 'stopped')
+      shown.value = servers.filter(s => s.status !== PreviewServer_Status.STOPPED && s.status !== PreviewServer_Status.UNSPECIFIED)
       for (const id of stops.keys()) {
-        if (!shown.value.some(s => s.id === id && s.status !== 'exited')) stops.delete(id)
+        if (!shown.value.some(s => s.serverId === id && s.status !== PreviewServer_Status.EXITED)) stops.delete(id)
       }
-      if (logsOf.value && !shown.value.some(s => s.id === logsOf.value)) logsOf.value = ''
+      if (logsOf.value && !shown.value.some(s => s.serverId === logsOf.value)) logsOf.value = ''
     } catch {
       // Keep the last list until the client answers again.
     }
@@ -48,7 +48,7 @@ export function usePreviewServers(sessionId: () => string) {
     const request = Symbol()
     reading = request
     try {
-      const got = await browser.previewLogs(sessionId(), logsOf.value, { errorsOnly: errorsOnly.value })
+      const { lines: got } = await browser.getPreviewLogs({ sessionId: sessionId(), serverId: logsOf.value, errorsOnly: errorsOnly.value })
       if (reading !== request) return
       lines.value = got
       failure.value = ''
@@ -63,13 +63,13 @@ export function usePreviewServers(sessionId: () => string) {
     logsOf.value = logsOf.value === id ? '' : id
   }
 
-  async function stop({ id }: PreviewServerVM) {
+  async function stop({ serverId: id }: PreviewServer) {
     if (stops.get(id)?.pending) return
     const request = { pending: true }
     stops.set(id, request)
     let error: string | undefined
     try {
-      await browser.stopPreview(sessionId(), id)
+      await browser.stopPreviewServer({ sessionId: sessionId(), serverId: id })
     } catch (e) {
       error = errorText(e)
     }

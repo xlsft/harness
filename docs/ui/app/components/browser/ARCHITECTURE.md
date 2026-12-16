@@ -13,3 +13,11 @@
 See [socket ownership](../pane/ARCHITECTURE.md#streaming-connections) for ticket renewal, event dispatch and reconnects.
 
 [useBrowserViewport](../../../../../packages/ui/app/composables/browser/useBrowserViewport.ts) owns stage measurement, device scale, preset changes and transforms between panel and page coordinates. Opening, fitting and changing displays share one calculation. A display change consumes any pending fit. Selecting a preset or disconnecting cancels the timer. Input and overlays follow the last painted CSS frame. [useBrowserSurface](../../../../../packages/ui/app/composables/browser/useBrowserSurface.ts) decodes frames and dispatches events. Presets expose aria-pressed.
+
+## Browser commands and streams
+
+The [browser store](../../../../../packages/ui/app/stores/browser.store.ts) resolves generated AgentService and RealBrowserService methods for every command. The [site prompt](../../../../../packages/ui/app/components/transcript/request/Site.vue) uses the generated decision enum. [Chrome preferences](../../../../../packages/ui/app/composables/settings/useChromeSettings.ts) read the same service and replace the site list from the revocation result.
+
+The [connection adapter](../../../../../packages/ui/app/lib/browser/connect.ts) owns only operations that outlive a request. A browser installation retains its cancellation signal and progress reader. Opening a session pins the websocket to the authenticated client and requests a fresh ticket for each reconnect. Opening a URL without a live surface calls the generated openBrowser method directly.
+
+[Preview polling](../../../../../packages/ui/app/composables/browser/usePreviewServers.ts) retains serverId, the generated status enum and the full precision of startedAtMs. [Preview tests](../../../../../packages/ui/test/previewServers.test.ts) cover stale lists, filter changes and concurrent stops.

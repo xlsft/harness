@@ -1,13 +1,19 @@
 import { encodeFrame } from '~~/test/fixtures/workspace/frame'
 import { describe, expect, it } from 'vitest'
 import { create } from '@bufbuild/protobuf'
-import { SessionEventSchema } from '~/gen/harness/agent/v1/agent_pb'
-import { BrowserActionSchema, BrowserAction_Phase } from '~/gen/harness/agent/v1/browser_pb'
+import { createPinia } from 'pinia'
+import { createRouterTransport } from '@connectrpc/connect'
+import { createServiceResolver } from '~~/modules/rpc/runtime/client'
+import { MockTransport } from '~~/test/fixtures/transport'
+import { useSessionStore } from '~/stores/session.store'
+import { useBrowserStore } from '~/stores/browser.store'
+import { AgentService, SessionEventSchema } from '~/gen/harness/agent/v1/agent_pb'
+import { BrowserActionSchema, BrowserAction_Phase, BrowserAvailability_Source } from '~/gen/harness/agent/v1/browser_pb'
 import { reduce, createSessionState } from '~/lib/session/reducer'
 import { MockBrowserApi } from '~~/test/fixtures/workspace/browser'
 import { BrowserConnection, browserSocketUrl, parseFrame, type BrowserLink, type BrowserSocketHandlers } from '~/lib/browser/connection'
 import { PreviewServerSchema, PreviewServer_Status } from '~/gen/harness/agent/v1/preview_pb'
-import { actionLabel, modifierMask, previewServerView, type BrowserFrame, type BrowserStateVM } from '~/lib/browser/types'
+import { actionLabel, modifierMask, type BrowserFrame, type BrowserStateVM } from '~/lib/browser/types'
 
 function nextState(conn: BrowserConnection, pred: (s: BrowserStateVM) => boolean) {
   return new Promise<BrowserStateVM>((resolve) => {
@@ -58,12 +64,12 @@ describe('browser wire format', () => {
 describe('MockBrowserApi', () => {
   it('reports availability and downloads', async () => {
     const api = new MockBrowserApi({ available: false })
-    expect((await api.availability()).available).toBe(false)
+    expect((await api.getBrowserAvailability()).availability.available).toBe(false)
     const progress: number[] = []
     const res = await api.install(n => progress.push(n)).done
     expect(progress.length).toBeGreaterThan(1)
-    expect(res?.source).toBe('downloaded')
-    expect((await api.availability()).available).toBe(true)
+    expect(res?.source).toBe(BrowserAvailability_Source.DOWNLOADED)
+    expect((await api.getBrowserAvailability()).availability.available).toBe(true)
   })
 
   it('streams frames and state, and takes navigation and tab commands', async () => {
@@ -146,7 +152,7 @@ describe('MockBrowserApi', () => {
     })
     api.agentAct('s2', { toolUseId: 'tu1', kind: 'click', label: 'Add provider', x: 10, y: 20 })
     expect(await got).toBe('started click Add provider 10')
-    await api.close('s2')
+    await api.closeBrowser({ sessionId: 's2' })
     expect(conn.state).toBe('closed')
     expect(conn.closedReason).toBe('closed')
     expect((await api.listTabs('s2')).running).toBe(false)
@@ -243,10 +249,15 @@ describe('reducer', () => {
 })
 
 describe('preview servers', () => {
-  it('maps the client\'s servers for the bar', () => {
-    const s = create(PreviewServerSchema, { serverId: 'web-1', name: 'web', commandLine: 'pnpm dev', port: 5173, url: 'http://localhost:5173', status: PreviewServer_Status.EXITED, exitCode: 2 })
-    expect(previewServerView(s)).toEqual({ id: 'web-1', name: 'web', commandLine: 'pnpm dev', port: 5173, url: 'http://localhost:5173', status: 'exited', exitCode: 2 })
-    expect(previewServerView(create(PreviewServerSchema, { status: PreviewServer_Status.RUNNING })).status).toBe('running')
+  it('retains the server identifier, enum status and start timestamp through Connect', async () => {
+    const server = create(PreviewServerSchema, { serverId: 'web-1', status: PreviewServer_Status.EXITED, exitCode: 2, startedAtMs: 9007199254740993n })
+    const rpc = createServiceResolver(createRouterTransport((router) => {
+      router.rpc(AgentService.method.listPreviewServers, () => ({ servers: [server] }))
+    }))
+    const pinia = createPinia()
+    useSessionStore(pinia).transport = Object.assign(new MockTransport(), { rpc })
+    const result = await useBrowserStore(pinia).listPreviewServers({ sessionId: 'one' })
+    expect(result.servers).toEqual([server])
   })
 
   it('the mock has none', async () => {

@@ -1,16 +1,20 @@
 import { defineStore } from 'pinia'
+import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
+import { RealBrowserService } from '~/gen/harness/agent/v1/real_browser_pb'
 import { bindOperations } from '~/lib/operations'
 import { useSessionClient } from '~/lib/session/client'
 
-/** Opens the session browser and manages local recordings and preview servers. */
+/** Resolve browser commands on the current session and pin live connections to their original host. */
 export const useBrowserStore = defineStore('browser', () => {
-  const { client: transport } = useSessionClient()
-  const client = () => transport().browser()
+  const { client } = useSessionClient()
   return {
-    ...bindOperations(client, [
-      'open', 'openUrl', 'close', 'clearData', 'availability', 'install',
-      'respondToSite', 'useRealChrome', 'record', 'previewServers', 'previewLogs', 'stopPreview'
+    ...bindOperations(() => client().browser(), ['open', 'install']),
+    ...bindOperations(() => client().rpc(AgentService), [
+      'openBrowser', 'closeBrowser', 'clearBrowserData', 'getBrowserAvailability',
+      'listPreviewServers', 'getPreviewLogs', 'stopPreviewServer'
     ]),
-    realChrome: (id: string) => client().realChrome(id)
+    ...bindOperations(() => client().rpc(RealBrowserService), [
+      'getRealChrome', 'useRealChrome', 'recordBrowser', 'respondToBrowserSite', 'revokeBrowserSite'
+    ])
   }
 })

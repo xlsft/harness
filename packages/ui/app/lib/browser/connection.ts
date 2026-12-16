@@ -185,7 +185,7 @@ export class BrowserConnection {
     this.command({ type: 'takeover', on })
   }
 
-  /** Disconnects for good. The browser keeps running on the client (stop it with BrowserApi.close). */
+  /** Disconnects for good. The browser keeps running on the client (stop it with closeBrowser). */
   close() {
     if (this.state === 'closed') return
     this.stop_('', new Error('connection closed'))

@@ -2,14 +2,14 @@ import { proxyRefs, shallowRef } from 'vue'
 import { useSettingsRead } from './useSettingsRead'
 import { useSettingsAction } from './useSettingsAction'
 import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
-import { useDeviceStore } from '~/stores/device.store'
+import { useBrowserStore } from '~/stores/browser.store'
 
 /** @returns Chrome availability and the sites approved on the current device. */
 export function useChromeSettings() {
-  const device = useDeviceStore()
+  const service = useBrowserStore()
 
   return useSettingsRead(async (current) => {
-    const browser = await device.realChrome()
+    const browser = await service.getRealChrome({})
     const sites = shallowRef<string[]>(browser?.allowedSites ?? [])
     const { run, error } = useSettingsAction()
     const { pending, run: submit } = useSubmissionLock()
@@ -18,7 +18,7 @@ export function useChromeSettings() {
     function revoke(site: string) {
       if (!current()) return
       return submit(() => run(async () => {
-        sites.value = await device.revokeSite(site) ?? []
+        sites.value = (await service.revokeBrowserSite({ site })).allowedSites
       }))
     }
 

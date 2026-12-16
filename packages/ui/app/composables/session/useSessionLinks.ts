@@ -21,7 +21,7 @@ export function systemLinkModifier(event: Pick<SessionLinkEvent, 'metaKey' | 'ct
 interface SessionLinkHost {
   embedded: boolean
   platform: string
-  openEmbedded: () => Promise<void>
+  openEmbedded: () => Promise<unknown>
   openExternal: () => Promise<void>
   showBrowser: () => void
 }
@@ -63,7 +63,7 @@ export function useSessionLinks() {
     return followSessionLink(event, href, {
       embedded,
       platform: navigator.platform,
-      openEmbedded: () => browser.openUrl(session!.meta.id, httpLink(href)),
+      openEmbedded: () => browser.openBrowser({ sessionId: session!.meta.id, url: httpLink(href) }),
       openExternal: () => openExternal(httpLink(href)),
       showBrowser: () => openPane('browser')
     })

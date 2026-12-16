@@ -3,7 +3,8 @@ import { useBrowserStream } from './useBrowserStream'
 import { useBrowserStore } from '~/stores/browser.store'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useSessionStore } from '~/stores/session.store'
-import type { BrowserAvailabilityVM, BrowserInstallHandle } from '~/lib/browser/types'
+import type { BrowserAvailability } from '~/gen/harness/agent/v1/browser_pb'
+import type { BrowserInstallHandle } from '~/lib/browser/types'
 import type { SessionState } from '~/lib/session/types'
 import { errorText } from '~/lib/error'
 
@@ -18,7 +19,7 @@ export function useSessionBrowser(session: () => SessionState) {
 
   const remote = computed<boolean>(() => !!session().meta.remote)
   const connected = computed<boolean>(() => !!connection.version)
-  const availability = ref<BrowserAvailabilityVM | null>(null)
+  const availability = ref<BrowserAvailability | null>(null)
   const installing = ref<number | null>(null)
   const error = ref<string>('')
   const chromeAvailable = ref<boolean>(false)
@@ -34,7 +35,7 @@ export function useSessionBrowser(session: () => SessionState) {
     void stream.connect(streamId.value)
     const id = request
     try {
-      const chrome = await browser.realChrome(session().meta.id)
+      const chrome = await browser.getRealChrome({ sessionId: session().meta.id })
       if (id === request) chromeAvailable.value = chrome.available
     } catch {
       if (id === request) chromeAvailable.value = false
@@ -57,14 +58,14 @@ export function useSessionBrowser(session: () => SessionState) {
   // Moves the browser to the user's Chrome or back, then reconnects to what runs now.
   async function switchChrome(on: boolean) {
     const current = request
-    const switched = await run(id => browser.useRealChrome(id, on))
+    const switched = await run(sessionId => browser.useRealChrome({ sessionId, on }))
     if (!switched || current !== request) return
     invalidateRequests()
     void openBrowser()
   }
 
   function toggleRecording() {
-    return run(id => browser.record(id, !stream.controls.recording.value))
+    return run(sessionId => browser.recordBrowser({ sessionId, on: !stream.controls.recording.value }))
   }
 
   function invalidateRequests() {
@@ -89,9 +90,9 @@ export function useSessionBrowser(session: () => SessionState) {
     const id = request
     if (remote.value || !connected.value) return
     try {
-      const available = await browser.availability()
+      const { availability: available } = await browser.getBrowserAvailability({})
       if (id !== request) return
-      availability.value = available
+      availability.value = available ?? null
       void openBrowser()
     } catch (e) {
       if (id === request) error.value = errorText(e)
@@ -121,7 +122,7 @@ export function useSessionBrowser(session: () => SessionState) {
   }
 
   function clearData() {
-    return run(id => browser.clearData(id))
+    return run(sessionId => browser.clearBrowserData({ sessionId }))
   }
 
   async function stopBrowser() {
@@ -129,7 +130,7 @@ export function useSessionBrowser(session: () => SessionState) {
     reset()
     stopPhase.value = 'pending'
     const id = request
-    const closed = await run(sessionId => browser.close(sessionId))
+    const closed = await run(sessionId => browser.closeBrowser({ sessionId }))
     if (id !== request) return false
     stopPhase.value = closed ? undefined : 'failed'
     return closed

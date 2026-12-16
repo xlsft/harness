@@ -6,7 +6,9 @@ import { useSessionStore } from '~/stores/session.store'
 import { MockTransport } from '~~/test/fixtures/transport'
 import SettingsComputerProfile from '~/components/settings/computer/Profile.vue'
 import Chrome from '~/components/settings/computer/Chrome.vue'
-import { useDeviceStore } from '~/stores/device.store'
+import { create } from '@bufbuild/protobuf'
+import { GetRealChromeResponseSchema, RevokeBrowserSiteResponseSchema, type RevokeBrowserSiteResponse } from '~/gen/harness/agent/v1/real_browser_pb'
+import { useBrowserStore } from '~/stores/browser.store'
 import { afterEach, expect, it, vi } from 'vitest'
 import Frame from '~/components/settings/computer/Frame.vue'
 import { tt } from '~~/modules/locales/runtime'
@@ -175,9 +177,9 @@ it('retires a profile save and its deferred focus read when switching machines',
 
 function setupChrome() {
   const session = connect()
-  const device = useDeviceStore()
-  const read = vi.spyOn(device, 'realChrome').mockResolvedValue({ available: true, inUse: false, allowedSites: ['one.test', 'two.test'] })
-  const revoke = vi.spyOn(device, 'revokeSite')
+  const device = useBrowserStore()
+  const read = vi.spyOn(device, 'getRealChrome').mockResolvedValue(create(GetRealChromeResponseSchema, { available: true, inUse: false, allowedSites: ['one.test', 'two.test'] }))
+  const revoke = vi.spyOn(device, 'revokeBrowserSite')
   const wrapper = mount(Chrome, {
     global: {
       mocks: { tt },
@@ -190,13 +192,13 @@ function setupChrome() {
 it('locks the entire Chrome list while revoking a site and clears a failed attempt on retry', async () => {
   const { wrapper, revoke } = setupChrome()
   await flushPromises()
-  const pending = Promise.withResolvers<string[]>()
-  revoke.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(['two.test'])
+  const pending = Promise.withResolvers<RevokeBrowserSiteResponse>()
+  revoke.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(create(RevokeBrowserSiteResponseSchema, { allowedSites: ['two.test'] }))
   await wrapper.get('button').trigger('click')
   const second = wrapper.findAll('button')[1]!
   expect(second.attributes('disabled')).toBeDefined()
   await second.trigger('click')
-  expect(revoke).toHaveBeenCalledExactlyOnceWith('one.test')
+  expect(revoke).toHaveBeenCalledExactlyOnceWith({ site: 'one.test' })
   pending.reject(new Error('[unavailable] Try later'))
   await flushPromises()
   expect(wrapper.get('[role="alert"]').text()).toBe('Try later')
@@ -211,14 +213,14 @@ it('locks the entire Chrome list while revoking a site and clears a failed attem
 it('keeps the replacement Chrome list when an old revocation completes', async () => {
   const { wrapper, session, read, revoke } = setupChrome()
   await flushPromises()
-  const old = Promise.withResolvers<string[]>()
+  const old = Promise.withResolvers<RevokeBrowserSiteResponse>()
   revoke.mockReturnValueOnce(old.promise)
   await wrapper.get('button').trigger('click')
-  read.mockResolvedValueOnce({ available: true, inUse: false, allowedSites: ['new.test'] })
+  read.mockResolvedValueOnce(create(GetRealChromeResponseSchema, { available: true, inUse: false, allowedSites: ['new.test'] }))
   session.transport = markRaw(new MockTransport())
   await flushPromises()
   expect(wrapper.get('button').attributes('disabled')).toBeUndefined()
-  old.resolve(['two.test'])
+  old.resolve(create(RevokeBrowserSiteResponseSchema, { allowedSites: ['two.test'] }))
   await flushPromises()
   expect(wrapper.text()).toContain('new.test')
   expect(wrapper.text()).not.toContain('two.test')

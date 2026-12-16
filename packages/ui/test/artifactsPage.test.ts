@@ -20,7 +20,7 @@ const openPane = vi.fn()
 const openSearch = vi.fn()
 const navigateTo = vi.fn()
 const pushed = vi.fn()
-const openUrl = vi.fn(async () => {})
+const openBrowser = vi.fn(async () => {})
 const thumbUrl = 'data:image/png;base64,AAA'
 
 const NOW = new Date().toISOString()
@@ -55,7 +55,7 @@ const store = shallowReactive({
   current: session,
   connectionVersion: 1,
   currentId: 's1',
-  transport: { library: () => api, browser: () => ({ openUrl, captureScreenshot }) }
+  transport: { library: () => api, rpc: () => ({ openBrowser, captureScreenshot }) }
 })
 
 const PageShell = defineComponent({
@@ -164,7 +164,7 @@ describe('the artifacts catalog', () => {
     await page.find('[data-artifact="art_page"]').trigger('click')
     await flushPromises()
     expect(api.artifactUrl).toHaveBeenCalledWith('art_page')
-    expect(openUrl).toHaveBeenCalledWith('s1', 'data:text/html,art_page')
+    expect(openBrowser).toHaveBeenCalledWith({ sessionId: 's1', url: 'data:text/html,art_page' })
     expect(openPane).toHaveBeenCalledWith('browser')
     expect(pushed).not.toHaveBeenCalled()
   })
@@ -184,7 +184,7 @@ describe('the artifacts catalog', () => {
     items = [artifact()]
     const page = mountPage()
     await flushPromises()
-    expect(captureScreenshot).toHaveBeenCalledWith('data:text/html,art_page')
+    expect(captureScreenshot).toHaveBeenCalledWith({ url: 'data:text/html,art_page' })
     expect(api.setArtifactThumbnail).toHaveBeenCalledWith('art_page', 1, new Uint8Array([0xff, 0xd8, 0xff]))
     await flushPromises()
     expect(page.find('[data-artifact="art_page"] img').attributes('src')).toBe(thumbUrl)

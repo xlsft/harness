@@ -6,9 +6,8 @@ import { useSessionBrowser } from '~/composables/browser/useSessionBrowser'
 import { createSessionState } from '~/lib/session/reducer'
 import { BrowserConnection } from '~/lib/browser/connection'
 import { MockBrowserApi } from '~~/test/fixtures/workspace/browser'
-import type { BrowserApi, RealChromeVM } from '~/lib/browser/types'
 
-let browser: BrowserApi
+let browser: MockBrowserApi
 const connection = reactive({ version: 1 })
 const resume = vi.fn()
 vi.mock('~/stores/browser.store', () => ({ useBrowserStore: () => browser }))
@@ -52,7 +51,7 @@ afterEach(() => {
 describe('session browser', () => {
   it('keeps a failed stop visible and allows one retry without reopening', async () => {
     const open = vi.spyOn(browser, 'open')
-    const close = vi.spyOn(browser, 'close').mockRejectedValueOnce(new Error('Busy'))
+    const close = vi.spyOn(browser, 'closeBrowser').mockRejectedValueOnce(new Error('Busy'))
     const { wrapper, pane } = openPane()
     await flushPromises()
     const stopped = pane.stopBrowser()
@@ -118,9 +117,9 @@ describe('session browser', () => {
 
   it('ignores late availability errors and the previous Chrome status', async () => {
     const stale = Promise.withResolvers<never>()
-    vi.spyOn(browser, 'availability').mockReturnValueOnce(stale.promise)
-    const chrome = Promise.withResolvers<RealChromeVM>()
-    vi.spyOn(browser, 'realChrome').mockReturnValueOnce(chrome.promise)
+    vi.spyOn(browser, 'getBrowserAvailability').mockReturnValueOnce(stale.promise)
+    const chrome = Promise.withResolvers<Awaited<ReturnType<typeof browser.getRealChrome>>>()
+    vi.spyOn(browser, 'getRealChrome').mockReturnValueOnce(chrome.promise)
     const { pane, session, wrapper } = openPane()
     session.value = createSessionState('second')
     await flushPromises()
@@ -137,7 +136,7 @@ describe('session browser', () => {
   it('drops address edits and keeps late commands from closing or reconnecting a different session', async () => {
     const close = Promise.withResolvers<undefined>()
     const change = Promise.withResolvers<undefined>()
-    vi.spyOn(browser, 'close').mockReturnValueOnce(close.promise)
+    vi.spyOn(browser, 'closeBrowser').mockReturnValueOnce(close.promise)
     vi.spyOn(browser, 'useRealChrome').mockReturnValueOnce(change.promise)
     const open = vi.spyOn(browser, 'open')
     const { pane, session, wrapper } = openPane()
