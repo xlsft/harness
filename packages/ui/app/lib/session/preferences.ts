@@ -17,9 +17,10 @@ export const devicePreferenceActions = {
     const client = this.transport
     if (!client) return
     const lifecycle = getLifecycle(this)
+    const current = lifecycle.observeConnection()
     const accept = lifecycle.beginRead('preferences')
     const settings = await client.getDeviceSettings()
-    if (client !== this.transport || lifecycle.disposed) return
+    if (!current()) return
     if (accept()) this.deviceSettings = settings
     // A successful first read enables theme synchronization even if a newer save supplied the snapshot.
     this.deviceSettingsLoaded = true
@@ -32,13 +33,14 @@ export const devicePreferenceActions = {
     if (!client) return
     const optimistic = this.deviceSettings
     const lifecycle = getLifecycle(this)
+    const current = lifecycle.observeConnection()
     const accept = lifecycle.beginRead('preferences')
     try {
       const settings = await client.updateDeviceSettings(patch)
       if (accept()) this.deviceSettings = settings
     } catch (error) {
       // Preserve the remote start switch's rollback without reverting a later edit.
-      if (patch.allowRemoteStarts !== undefined && this.deviceSettings === optimistic && this.transport === client && !lifecycle.disposed) {
+      if (patch.allowRemoteStarts !== undefined && this.deviceSettings === optimistic && current()) {
         this.deviceSettings.allowRemoteStarts = previous.allowRemoteStarts
       }
       throw error
