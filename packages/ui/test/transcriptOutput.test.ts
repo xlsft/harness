@@ -11,9 +11,9 @@ import { useToolCall } from '~/composables/transcript/useToolCall'
 import { isIde } from '~~/modules/platform/ide'
 import Call from '~/components/transcript/tool/Call.vue'
 import type { ToolItem } from '~/lib/session/types'
-import { bashCwdNote, bashSandboxDenied, patchOf, toolIcon, toolTarget, ranOutsideSandbox, withoutCwdNote } from '~/utils/tools'
+import { patchOf, toolIcon, toolTarget, ranOutsideSandbox } from '~/utils/tools'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
-import { highlightCode, highlightOutput, stripTerminalCodes } from '~/utils/highlight'
+import { highlightOutput, stripTerminalCodes } from '~/utils/highlight'
 import { tt } from '~~/modules/locales/runtime'
 import UiIconButton from '~~/modules/ui/components/element/icon-button/IconButton.vue'
 
@@ -67,7 +67,7 @@ it('keeps Bash disclosure, background and stop as separate focusable buttons', a
   const backgroundTool = vi.fn()
   const meta = reactive({ remote: false })
   for (const [key, value] of Object.entries({
-    reactive, highlightCode, bashCwdNote, bashSandboxDenied, ranOutsideSandbox, withoutCwdNote,
+    reactive, ranOutsideSandbox,
     useSessionStore: () => ({ sessions: { session: { meta } }, interrupt }),
     useTasksStore: () => ({ backgroundTool }),
     useToast: vi.fn(), useShow: () => ({}), useSessionLinks: vi.fn(), useImageViewer: () => ({})
@@ -78,8 +78,10 @@ it('keeps Bash disclosure, background and stop as separate focusable buttons', a
   }
   const call = mount(Call, {
     props: { tool, sessionId: 'session' },
-    global: { mocks: { tt }, components: { UiButton }, stubs: { UiIcon: true, TranscriptToolAgent: true, DiffView: true, TranscriptToolOutput: true, TranscriptToolOutputToggle: true } }
+    global: { mocks: { tt, toolIcon }, components: { UiButton, TranscriptToolOutput }, stubs: { UiIcon: true, TranscriptToolAgent: true, DiffView: true, TranscriptToolOutputToggle: true } }
   })
+  expect(call.get('pre').element.textContent).toBe('$ example\nfirst line')
+  expect(call.find('.h-caret').exists()).toBe(true)
   expect(call.find('button button').exists()).toBe(false)
   const disclosure = call.get('button[aria-expanded]')
   await call.get('button[title]').trigger('click')
@@ -179,4 +181,49 @@ it('routes successful calls to the host and only renders grouped targets with co
   expect(view.showTarget.value).toBeNull()
   expect(view.body.value).toBe('error')
   expect(view.errorText.value).toBe('failed')
+})
+
+function mountBody(tool: ToolItem) {
+  for (const [key, value] of Object.entries({
+    reactive, useTasksStore: () => ({}), useToast: vi.fn(), useShow: () => ({}),
+    useSessionLinks: vi.fn(), useImageViewer: () => ({})
+  })) vi.stubGlobal(key, value)
+  return mount(Call, {
+    props: { tool, sessionId: 'session', headless: true },
+    global: {
+      mocks: { tt }, components: { TranscriptToolOutput },
+      stubs: { UiButton: true, UiIcon: true, TranscriptToolAgent: true, DiffView: true, TranscriptToolOutputToggle: true }
+    }
+  })
+}
+
+it('keeps multiline Bash output, diagnostic notes and the background message in their original order', async () => {
+  const tool = createTool('Bash', { command: 'first\nsecond' })
+  const call = mountBody({
+    ...tool, status: 'error', output: 'workspace note\nsandbox details',
+    result: { stdout: '\x1b[32mgreen\x1b[0m', stderr: 'failure', cwdNote: 'workspace note', sandboxNote: 'sandbox details', sandboxDenied: 'denied' }
+  })
+  expect(call.get('pre').element.textContent).toBe('$ first\nsecond\ngreen\nfailure\nworkspace note\ndenied')
+  await call.setProps({ tool: { ...tool, output: 'Started job abc.', background: { taskId: 'abc', reason: 'agent' } } })
+  expect(call.get('pre').element.textContent).toBe('$ first\nsecond\nStarted job abc.')
+  expect(call.find('.h-caret').exists()).toBe(false)
+})
+
+it('renders literal Grep highlights and switches cleanly to filenames or an empty result', async () => {
+  const tool = createTool('Grep', { pattern: 'a.b' })
+  const call = mountBody({ ...tool, output: 'file.ts:2:a.ba.b axb\nfile.ts:3:xa.b\nother:1:axb' })
+  expect(call.findAll('.bg-accent').map(node => node.text())).toEqual(['a.b', 'a.b', 'a.b'])
+  expect(call.text()).toContain('a.ba.b axb')
+  await call.setProps({ tool: { ...tool, output: 'only.ts' } })
+  expect(call.text()).toBe('only.ts')
+  await call.setProps({ tool: { ...tool, output: 'No matches found' } })
+  expect(call.text()).toBe('Nothing found')
+})
+
+it('keeps the icon fallback local to the web result host', async () => {
+  const results = ['one.test/a', 'one.test/b', 'two.test'].map(url => ({ title: url, url: 'https://' + url }))
+  const call = mountBody({ ...createTool('WebSearch'), result: { results } })
+  await call.get('img').trigger('error')
+  expect(call.findAll('img').map(icon => icon.attributes('src'))).toEqual(['https://two.test/favicon.ico'])
+  expect(call.findAll('a')[0]?.text()).toContain('O')
 })

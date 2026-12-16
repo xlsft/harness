@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import type { ShowTarget, ToolItem } from '~/lib/session/types'
-import { highlightOutput } from '~/utils/highlight'
+import { resolveBashOutput, resolveGrepOutput } from '~/utils/toolOutput'
+import { highlightCode, highlightOutput } from '~/utils/highlight'
 import { showPaneTitle, showTargetOf, terminalTargetOf } from '~/utils/show'
 import { mcpParts, toolTarget } from '~/utils/tools'
 import { isIde } from '~~/modules/platform/ide'
@@ -44,11 +45,17 @@ export function useToolCall(props: { tool: ToolItem, sessionId: string, headless
   })
 
   const output = computed(() => String(t.value.result?.stdout ?? t.value.output ?? ''))
-  const outputLines = computed(() => highlightOutput(t.value.status === 'error' ? [t.value.result?.stdout, t.value.result?.stderr, t.value.output].filter(Boolean).join('\n') || t.value.output : output.value))
+  const outputLines = computed(() => highlightOutput(output.value))
+  const commandLines = computed(() => highlightCode(String(t.value.input.command ?? ''), 'bash'))
+  const bashOutput = computed(() => resolveBashOutput(t.value))
+  const grep = computed(() => resolveGrepOutput(t.value))
 
   const webResults = computed(() => {
-    const r = t.value.result?.results
-    return Array.isArray(r) ? r as { title: string, url: string }[] : []
+    const results = t.value.result?.results
+    if (!Array.isArray(results)) return []
+    return (results as { title: string, url: string }[]).map(({ title, url }) => ({
+      title, url, host: url.replace(/^https?:\/\//, '').split('/')[0] ?? ''
+    }))
   })
 
   const showTarget = computed<ShowTarget | null>(() => {
@@ -86,7 +93,8 @@ export function useToolCall(props: { tool: ToolItem, sessionId: string, headless
   const hasBody = computed<boolean>(() => !!(concrete.value || t.value.images?.length || body.value))
 
   return {
-    ...header, kind, open, mcp, body, hasBody, concrete, errorText, output, outputLines, webResults, webText,
+    ...header, kind, open, mcp, body, hasBody, concrete, errorText, output, outputLines,
+    commandLines, bashOutput, grep, webResults, webText,
     editor, showIn, showTarget, show
   }
 }
