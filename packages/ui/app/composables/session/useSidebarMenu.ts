@@ -4,7 +4,7 @@ import type { IconName } from '~~/modules/ui/utils/icons'
 import { useSessionNavigation } from './useSessionNavigation'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { saveFile } from '~/lib/download'
-import { errorText } from '~/lib/error'
+import { useMenuCommand } from '~/composables/navigation/useRowMenuAction'
 import { ExportFormat } from '~/lib/library/types'
 import type { RowMenuItem } from '~/lib/menu'
 import { tt } from '~~/modules/locales/runtime'
@@ -18,7 +18,7 @@ import { isDesktop, openExternal, revealInFolder } from '~~/modules/platform/des
  * @returns Host-supported folder items and a runner that closes the menu first.
  */
 export function useSidebarMenu(open: Ref<boolean>, kind: 'group' | 'session', folder: () => string) {
-  const toast = useToast()
+  const execute = useMenuCommand(open)
   const copyText = useCopyText()
   const desktop = isDesktop()
   const folderActions = computed<(RowMenuItem & { icon: 'folder' | 'copy' })[]>(() => {
@@ -27,14 +27,8 @@ export function useSidebarMenu(open: Ref<boolean>, kind: 'group' | 'session', fo
     return [{ icon: 'folder', label: tt('Show in Finder'), run: () => revealInFolder(folder()) }, copy]
   })
 
-  async function run(action: () => unknown) {
-    open.value = false
-    try {
-      await action()
-    } catch (cause) {
-      const title = kind === 'group' ? tt('Could not update the group') : tt('Could not update the session')
-      toast.add({ title, description: errorText(cause), color: 'error' })
-    }
+  function run(action: () => unknown) {
+    return execute(action, () => kind === 'group' ? tt('Could not update the group') : tt('Could not update the session'))
   }
 
   return { folderActions, run }
