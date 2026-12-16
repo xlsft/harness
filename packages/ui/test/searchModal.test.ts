@@ -24,6 +24,7 @@ afterEach(() => {
 function setup(context: string) {
   const navigate = vi.fn()
   const select = vi.fn()
+  const show = vi.fn()
   const open = ref<boolean>(false)
   const prefill = ref<string>(context)
   const current = reactive({ meta: { id: 'session', remote: false } })
@@ -31,7 +32,7 @@ function setup(context: string) {
     computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch, tt,
     useSearch: () => ({ open, prefill }),
     useSettingsModal: () => ({}),
-    useShow: () => ({}),
+    useShow: () => ({ show }),
     useArtifactOpen: () => ({}),
     useRoute: () => ({ path: '/', query: { new: '1' } }),
     navigateTo: navigate,
@@ -46,7 +47,7 @@ function setup(context: string) {
       stubs: { teleport: true, UiIconButton: true, UiKeys: true, UiIcon: true }
     }
   })
-  return { wrapper, open, navigate, select, current }
+  return { wrapper, open, navigate, select, current, show }
 }
 
 it('leaves the new-session form when selecting a session in search', async () => {
@@ -156,6 +157,64 @@ it('invalidates file hits independently and cancels delayed catalog reads on clo
     await vi.advanceTimersByTimeAsync(200)
     expect(search.findTranscripts).not.toHaveBeenCalled()
     expect(search.findArtifacts).not.toHaveBeenCalled()
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('removes previous matches immediately when the next transcript query is debouncing', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  connection.version = 1
+  search.findTranscripts.mockResolvedValueOnce([{ sessionId: 'old', title: 'Old hit' }])
+  const { wrapper, open, select } = setup('@sessions report')
+  try {
+    open.value = true
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(200)
+    expect(wrapper.text()).toContain('Old hit')
+    const input = wrapper.get('input[type=search]')
+    await input.setValue('@sessions missing')
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(select).not.toHaveBeenCalled()
+    expect(wrapper.text()).not.toContain('Old hit')
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('keeps the selected file when delayed transcripts arrive above it', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  connection.version = 1
+  search.findFiles.mockResolvedValueOnce(['/first.txt', '/second.txt'])
+  search.findArtifacts.mockResolvedValueOnce([])
+  search.findTranscripts.mockResolvedValueOnce([{ sessionId: 'late', title: 'Late hit' }])
+  const { wrapper, open, show } = setup('report')
+  try {
+    open.value = true
+    await flushPromises()
+    await wrapper.get('input[type=search]').trigger('keydown', { key: 'ArrowDown' })
+    const active = () => wrapper.get('[data-search-active=true]').text()
+    expect(active()).toContain('second.txt')
+    await vi.advanceTimersByTimeAsync(200)
+    expect(wrapper.text()).toContain('Late hit')
+    expect(active()).toContain('second.txt')
+    await wrapper.get('input[type=search]').trigger('keydown', { key: 'Enter' })
+    expect(show).toHaveBeenCalledExactlyOnceWith({ kind: 'file', path: '/second.txt', lineStart: 0, lineEnd: 0 })
+    expect(open.value).toBe(false)
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('leaves composing Enter and focused tab keys to their controls', async () => {
+  const { wrapper, open, select } = setup('')
+  try {
+    open.value = true
+    await flushPromises()
+    await wrapper.get('input[type=search]').trigger('keydown', { key: 'Enter', isComposing: true })
+    await wrapper.get('[role=tab]').trigger('keydown', { key: 'Enter' })
+    expect(select).not.toHaveBeenCalled()
+    expect(open.value).toBe(true)
   } finally {
     wrapper.unmount()
   }

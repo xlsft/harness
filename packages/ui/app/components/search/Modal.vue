@@ -1,207 +1,38 @@
 <script setup lang="ts">
 import { resolveListIndex } from '~~/modules/ui/utils/navigation'
-import { useSessionNavigation } from '~/composables/session/useSessionNavigation'
-import { useSearchResults } from '~/composables/navigation/useSearchResults'
-// Search (⌘K): sessions, files of the open session, projects (folders), artifacts and actions in one list. A screen can
-// open it on a context (`@artifacts ` from the catalog), and typing `@sessions`, `@code`, `@projects` or `@artifacts`
-// does the same. Empty, it shows what needs attention, recent sessions and actions; typing filters every group, and
-// looks through the transcripts of every session (the client's search, on this machine and the server). ←/→ switch the
-// type, ↑/↓ move, Enter opens, Esc closes.
-import type { IconName } from '~~/modules/ui/utils/icons'
-import { ARTIFACT_VIEW, type Artifact } from '~/lib/library/types'
-import { parseSearchQuery, type SearchKind } from '~/lib/search'
+import { useSearchPalette } from '~/composables/navigation/useSearchPalette'
+import type { SearchKind } from '~/lib/search'
 
-const { open, prefill } = useSearch()
-const store = useSessionStore()
-const { openSession: select, newSession } = useSessionNavigation('link')
-const settings = useSettingsModal()
-const { show } = useShow()
-const { openArtifact } = useArtifactOpen()
-
-type Kind = SearchKind
-const KINDS: { value: Kind, label: string }[] = [
+const { open, query, kind, groups, active, selectedKey, actions } = useSearchPalette()
+const field = useTemplateRef<{ focus: () => void }>('field')
+const list = useTemplateRef<HTMLElement>('list')
+const KINDS: { value: SearchKind, label: string }[] = [
   { value: 'all', label: tt('All') },
   { value: 'sessions', label: tt('Sessions') },
   { value: 'code', label: tt('Code') },
   { value: 'projects', label: tt('Projects') },
   { value: 'artifacts', label: tt('Artifacts') }
 ]
-const kind = ref<Kind>('all')
-const query = ref('')
-const field = useTemplateRef<{ focus: () => void }>('field')
-const active = ref(0)
 
-interface Item { key: string, icon: IconName, label: string, hint?: string, run: () => void }
-interface Group { title: string, items: Item[], empty?: string }
-
-const parsed = computed(() => parseSearchQuery(query.value))
-const effectiveKind = computed(() => parsed.value.kind ?? kind.value)
-const q = computed(() => parsed.value.text)
-
-watch(open, (v) => {
-  if (!v) return
-  query.value = prefill.value
-  prefill.value = ''
-  kind.value = 'all'
-  active.value = 0
-})
-
-// Picking a tab leaves a typed context behind (its text stays, the prefix does not).
-function chooseKind(k: Kind) {
-  if (parsed.value.kind) query.value = parsed.value.text
-  kind.value = k
+function chooseKind(value: SearchKind) {
+  actions.chooseKind(value)
   nextTick(() => field.value?.focus())
 }
 
-function close() {
-  open.value = false
-}
-function openSession(id: string) {
-  close()
-  select(id)
-}
-const base = (p: string) => p.replace(/\/+$/, '').split('/').pop() || p
-const matches = (text: string, q: string) => {
-  // Subsequence match, so "hrns pln" finds "harness plan".
-  let i = 0
-  const t = text.toLowerCase()
-  for (const c of q.toLowerCase().replace(/\s+/g, '')) {
-    i = t.indexOf(c, i)
-    if (i < 0) return false
-    i++
-  }
-  return true
-}
-
-const sessionItem = (s: (typeof store.orderedSessions)[number]): Item => ({
-  key: `s:${s.meta.id}`,
-  icon: s.meta.remote ? 'monitor' : 'chat',
-  label: s.meta.title || 'Untitled session',
-  hint: s.meta.noFolder ? tt('No folder') : base(s.meta.cwd),
-  run: () => openSession(s.meta.id)
-})
-const projects = computed(() => {
-  const seen = new Map<string, number>()
-  for (const s of store.orderedSessions) if (!s.meta.remote && !s.meta.noFolder) seen.set(s.meta.cwd, (seen.get(s.meta.cwd) ?? 0) + 1)
-  return [...seen].map(([cwd, n]) => ({ cwd, n }))
-})
-
-const { files, transcripts, artifacts } = useSearchResults(open, q, effectiveKind, () => {
-  const meta = store.current?.meta
-  return meta?.remote ? undefined : meta?.id
-})
-
-const actions = computed<Item[]>(() => [
-  { key: 'a:new', icon: 'plus', label: tt('New session'), run: () => {
-    close()
-    newSession()
-  } },
-  { key: 'a:settings', icon: 'settings', label: tt('Settings'), run: () => {
-    close()
-    settings.open()
-  } }
-])
-
-const groups = computed<Group[]>(() => {
-  const text = q.value
-  const k = effectiveKind.value
-  const out: Group[] = []
-  if (!text) {
-    if (k === 'all' || k === 'sessions') {
-      const attention = store.orderedSessions.filter(s => s.meta.status === 'needs_input' || s.meta.status === 'error' || s.meta.unread).slice(0, 4)
-      if (attention.length) out.push({ title: tt('Needs attention'), items: attention.map(sessionItem) })
-      const seen = new Set(attention.map(s => s.meta.id))
-      out.push({ title: tt('Recents'), items: store.orderedSessions.filter(s => !seen.has(s.meta.id)).slice(0, k === 'all' ? 6 : 30).map(sessionItem) })
-    }
-    if (k === 'projects' || k === 'all') {
-      const ps = projects.value.slice(0, k === 'all' ? 0 : 50)
-      if (ps.length) out.push({ title: tt('Projects'), items: ps.map(projectItem) })
-    }
-    if (k === 'code') out.push({ title: tt('Files'), items: [], empty: tt('Type to find files in this session.') })
-    if (k === 'artifacts') out.push({ title: tt('Artifacts'), items: artifacts.value.map(artifactItem), empty: tt('Nothing published yet.') })
-    if (k === 'all') out.push({ title: tt('Actions'), items: actions.value })
-    return out.filter(g => g.items.length || g.empty)
-  }
-  if (k === 'all' || k === 'sessions') {
-    const ss = store.orderedSessions.filter(s => matches(`${s.meta.title} ${base(s.meta.cwd)}`, text))
-    if (ss.length) out.push({ title: tt('Sessions'), items: ss.slice(0, k === 'all' ? 6 : 50).map(sessionItem) })
-    if (transcripts.value.length) {
-      out.push({ title: tt('In transcripts'), items: transcripts.value.map(h => ({
-        key: `t:${h.sessionId}`,
-        icon: h.remote ? 'monitor' as IconName : 'chat' as IconName,
-        label: store.sessions[h.sessionId]?.meta.title || h.title || 'Untitled session',
-        hint: h.snippet,
-        run: () => openSession(h.sessionId)
-      })) })
-    }
-  }
-  if ((k === 'all' || k === 'code') && files.value.length) {
-    out.push({ title: tt('Code'), items: files.value.map(path => ({
-      key: `f:${path}`,
-      icon: 'file' as IconName,
-      label: base(path),
-      hint: path,
-      run: () => {
-        close()
-        show({ kind: 'file', path, lineStart: 0, lineEnd: 0 })
-      }
-    })) })
-  }
-  if ((k === 'all' || k === 'artifacts') && artifacts.value.length) {
-    out.push({ title: tt('Artifacts'), items: artifacts.value.map(artifactItem) })
-  }
-  if (k === 'all' || k === 'projects') {
-    const ps = projects.value.filter(p => matches(base(p.cwd), text))
-    if (ps.length) out.push({ title: tt('Projects'), items: ps.slice(0, k === 'all' ? 4 : 50).map(projectItem) })
-  }
-  if (k === 'all') {
-    const as = actions.value.filter(a => matches(a.label, text))
-    if (as.length) out.push({ title: tt('Actions'), items: as })
-  }
-  return out
-})
-function artifactItem(a: Artifact): Item {
-  return {
-    key: `r:${a.id}`,
-    icon: ARTIFACT_VIEW[a.kind].icon,
-    label: a.title,
-    hint: `${ARTIFACT_VIEW[a.kind].label}${a.mine ? '' : ` · ${a.ownerName || tt('Shared')}`}`,
-    run: () => {
-      close()
-      void openArtifact(a.id)
-    }
-  }
-}
-function projectItem(p: { cwd: string, n: number }): Item {
-  return {
-    key: `p:${p.cwd}`,
-    icon: 'folder',
-    label: base(p.cwd),
-    hint: `${p.cwd.replace(/^\/Users\/[^/]+/, '~')} · ${p.n} ${p.n === 1 ? 'session' : 'sessions'}`,
-    run: () => {
-      close()
-      newSession(p.cwd)
-    }
-  }
-}
-
-const flat = computed(() => groups.value.flatMap(g => g.items))
-watch(flat, () => (active.value = 0))
-
 function onKey(e: KeyboardEvent) {
-  if (!open.value) return
+  if (!open.value || e.isComposing || e.defaultPrevented) return
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault()
-    active.value = resolveListIndex(e.key, active.value, flat.value.length) ?? active.value
-    nextTick(() => document.querySelector('[data-search-active="true"]')?.scrollIntoView({ block: 'nearest' }))
+    actions.move(e.key)
+    nextTick(() => list.value?.querySelector('[data-search-active="true"]')?.scrollIntoView({ block: 'nearest' }))
   } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && (!query.value || e.altKey)) {
     e.preventDefault()
-    const i = KINDS.findIndex(k => k.value === effectiveKind.value)
+    const i = KINDS.findIndex(k => k.value === kind.value)
     const next = resolveListIndex(e.key, i, KINDS.length)
     if (next !== undefined) chooseKind(KINDS[next]!.value)
   } else if (e.key === 'Enter') {
     e.preventDefault()
-    flat.value[active.value]?.run()
+    actions.select()
   }
 }
 defineShortcuts({ meta_k: () => (open.value = !open.value) })
@@ -214,8 +45,7 @@ defineShortcuts({ meta_k: () => (open.value = !open.value) })
     placement="top"
     initial-focus="first"
     class="max-h-[70vh] w-[min(640px,100%)] overflow-hidden bg-default"
-    @dismiss="close"
-    @keydown.capture="onKey"
+    @dismiss="open = false"
   >
     <div class="flex items-center gap-2 px-5 pt-4">
       <UiInput
@@ -231,22 +61,26 @@ defineShortcuts({ meta_k: () => (open.value = !open.value) })
         autocorrect="off"
         spellcheck="false"
         class="min-w-0 flex-1"
+        @keydown="onKey"
       />
       <UiIconButton
         icon="close"
         :label="tt('Close')"
         kbd="esc"
-        @click="close"
+        @click="open = false"
       />
     </div>
     <UiTabs
-      :model-value="effectiveKind"
+      :model-value="kind"
       :tabs="KINDS"
       :label="tt('Type')"
       class="border-b border-line px-4 py-3"
       @update:model-value="chooseKind"
     />
-    <div class="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+    <div
+      ref="list"
+      class="min-h-0 flex-1 overflow-y-auto px-2 py-2"
+    >
       <template
         v-for="g in groups"
         :key="g.title"
@@ -263,11 +97,11 @@ defineShortcuts({ meta_k: () => (open.value = !open.value) })
           v-for="it in g.items"
           :key="it.key"
           type="button"
-          :data-search-active="flat[active]?.key === it.key"
+          :data-search-active="active === it"
           class="flex h-9 w-full items-center gap-3 px-3 text-left text-[13px]"
-          :class="flat[active]?.key === it.key ? 'bg-raised text-strong' : 'text-toned hover:bg-hover'"
-          @mousemove="active = flat.indexOf(it)"
-          @click="it.run()"
+          :class="active === it ? 'bg-raised text-strong' : 'text-toned hover:bg-hover'"
+          @mousemove="selectedKey = it.key"
+          @click="actions.select(it)"
         >
           <UiIcon
             :name="it.icon"
@@ -283,7 +117,7 @@ defineShortcuts({ meta_k: () => (open.value = !open.value) })
             class="flex-1"
           />
           <UiIcon
-            v-if="flat[active]?.key === it.key"
+            v-if="active === it"
             name="enter"
             :size="13"
             class="shrink-0 text-muted"

@@ -21,13 +21,10 @@ export function useSearchResults(open: Ref<boolean>, text: Ref<string>, kind: Re
     const results = shallowRef<T[]>([])
     const files = scope === 'code'
     const session = files ? folderSession : () => ''
-    watch([text, kind, open, () => connection.version, session], ([query, tab, visible, version, id], [, , , previousVersion, previousId], cleanup) => {
+    watch([text, kind, open, () => connection.version, session], ([query, tab, visible, version, id], _, cleanup) => {
+      results.value = []
       const minimum = tab === 'artifacts' ? 0 : files ? 1 : 2
-      if (!visible || !version || (files && !id) || (tab !== 'all' && tab !== scope) || query.length < minimum) {
-        results.value = []
-        return
-      }
-      if (version !== previousVersion || id !== previousId) results.value = []
+      if (!visible || !version || (files && !id) || (tab !== 'all' && tab !== scope) || query.length < minimum) return
       let active = true
       async function load() {
         try {
@@ -43,11 +40,12 @@ export function useSearchResults(open: Ref<boolean>, text: Ref<string>, kind: Re
         clearTimeout(timer)
       })
       if (files) void load()
-    })
+    }, { immediate: true })
     return results
   }
 
   return {
+    scopeLimit: SEARCH_SCOPE_LIMIT,
     files: group('code', 6, (query, limit, id) => search.findFiles(id, query, limit)),
     transcripts: group('sessions', 8, (query, limit) => search.findTranscripts(query, limit)),
     artifacts: group('artifacts', 4, (query, limit) => search.findArtifacts(query, limit))
