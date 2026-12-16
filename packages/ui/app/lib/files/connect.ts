@@ -1,5 +1,5 @@
 // FilesApi over AgentService's files RPCs (packages/client/server/filebrowser.go), on the same connect transport
-// (and agent token) as the rest of AgentService. Search reuses SuggestFiles (the composer's @-mentions).
+// (and agent token) as the rest of AgentService.
 
 import type { MessageInitShape } from '@bufbuild/protobuf'
 import type { Transport } from '@connectrpc/connect'
@@ -156,9 +156,5 @@ export class ConnectFilesApi implements FilesApi {
     const files: Record<string, GitStatus> = {}
     for (const [p, s] of Object.entries(r.files)) files[p] = gitStatusView(s)
     return { root: r.root, files, truncated: r.truncated }
-  }
-
-  async search(sessionId: string, query: string, limit: number) {
-    return (await this.client.suggestFiles({ sessionId, query, limit })).paths
   }
 }

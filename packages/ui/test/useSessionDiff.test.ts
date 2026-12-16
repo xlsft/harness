@@ -5,7 +5,7 @@ import { ref, shallowRef } from 'vue'
 import { useSessionDiff } from '~/composables/review/useSessionDiff'
 import { createSessionState } from '~/lib/session/reducer'
 
-const files = vi.hoisted(() => ({ diff: vi.fn(), fileDiff: vi.fn() }))
+const files = vi.hoisted(() => ({ diff: vi.fn(), sessionFileDiff: vi.fn() }))
 vi.mock('~/stores/files.store', () => ({ useFilesStore: () => files }))
 vi.mock('~/stores/connection.store', () => ({ useConnectionStore: () => ({ version: 1 }) }))
 
@@ -37,7 +37,7 @@ describe('session changes', () => {
 
   it('rejects stale file hunks even if the same path is already in flight', async () => {
     const old = Promise.withResolvers<unknown>()
-    files.fileDiff.mockReturnValueOnce(old.promise).mockResolvedValueOnce({ hunks: [hunk('+new')] })
+    files.sessionFileDiff.mockReturnValueOnce(old.promise).mockResolvedValueOnce({ hunks: [hunk('+new')] })
     const { pane, wrapper } = render()
     await flushPromises()
     pane.review.value.collapsed['/same'] = false
@@ -47,7 +47,7 @@ describe('session changes', () => {
     await flushPromises()
     old.resolve({ hunks: [hunk('+old')] })
     await flushPromises()
-    expect(files.fileDiff).toHaveBeenCalledTimes(2)
+    expect(files.sessionFileDiff).toHaveBeenCalledTimes(2)
     expect(pane.hunksOf(pane.groups.value[0]!)).toEqual([hunk('+new')])
     wrapper.unmount()
   })
@@ -88,7 +88,7 @@ describe('session changes', () => {
 
   it('keeps the full patch for copying while a virtual file row pages through its lines', async () => {
     const hunks = [{ ...hunk('+first'), newLines: 2100, lines: Array.from({ length: 2100 }, (_, index) => '+' + index) }]
-    files.fileDiff.mockResolvedValue({ hunks })
+    files.sessionFileDiff.mockResolvedValue({ hunks })
     const { pane, wrapper } = render()
     try {
       await flushPromises()
@@ -109,7 +109,7 @@ describe('session changes', () => {
       pane.showMore('/same')
       expect(row.file.visible).toBe(hunks)
       expect(row.file.hidden).toBe(0)
-      expect(files.fileDiff).toHaveBeenCalledOnce()
+      expect(files.sessionFileDiff).toHaveBeenCalledOnce()
     } finally {
       wrapper.unmount()
     }

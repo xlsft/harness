@@ -1,3 +1,5 @@
+import type { ConnectRouter } from '@connectrpc/connect'
+import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 // MockFilesApi: a small fake project under each session's cwd for the mock transport, with git changes (a
 // modified, an added, a deleted and an untracked file, an untracked folder), ignored folders, markdown, code, an
 // SVG and a PNG, a binary and a large file. It follows the client's rules: paths must stay inside the cwd, ignored
@@ -260,4 +262,14 @@ export class MockFilesApi implements FilesApi {
 
 function isUnder(rel: string, dir: string) {
   return rel === dir || rel.startsWith(`${dir}/`)
+}
+
+/**
+ * @param router Connection receiving file suggestion requests.
+ * @param resolve The workspace that owns the files being searched.
+ */
+export function registerFiles(router: ConnectRouter, resolve: () => MockFilesApi) {
+  router.rpc(AgentService.method.suggestFiles, async ({ sessionId, query, limit }) => ({
+    paths: await resolve().search(sessionId, query, limit)
+  }))
 }

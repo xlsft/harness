@@ -121,7 +121,7 @@ export function useDiffFiles(source: {
       if (current.hunks.has(path)) continue
       current.hunks.set(path, undefined)
       try {
-        const file = await workspace.fileDiff(current.id, path, current.base)
+        const file = await workspace.sessionFileDiff(current.id, path, current.base)
         current.hunks.set(path, file.hunks)
       } catch {
         current.hunks.set(path, [])

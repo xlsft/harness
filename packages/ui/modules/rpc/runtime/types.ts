@@ -306,7 +306,6 @@ export interface SessionTransport extends Omit<AgentCommands, OptionalCommands>,
   draftPullRequest(sessionId: string, baseBranch?: string): Promise<PullRequestDraft>
   createPullRequest(sessionId: string, input: PullRequestInput): Promise<CreatedPullRequest>
 
-  suggestFiles(sessionId: string, query: string, limit: number): Promise<string[]>
   // A short next-prompt suggestion from the small-slot model; empty when there is no useful next step.
   suggestNextPrompt(sessionId: string): Promise<string>
   // What fills the session's context window, by category (local sessions only).

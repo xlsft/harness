@@ -89,6 +89,4 @@ export interface FilesApi {
   read(sessionId: string, path: string, opts?: { maxBytes?: number, ifNoneMatch?: string }): Promise<FileContent>
   // The changed paths of the repository containing path (empty: the session's cwd).
   gitStatus(sessionId: string, path?: string): Promise<GitStatusMap>
-  // File names in the session's cwd matching query (fuzzy, best first), relative to the cwd (SuggestFiles).
-  search(sessionId: string, query: string, limit: number): Promise<string[]>
 }

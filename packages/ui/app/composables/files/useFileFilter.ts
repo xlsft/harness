@@ -33,7 +33,7 @@ export function useFileFilter(session: () => SessionState, roots: Ref<FileRoot[]
     const timer = setTimeout(async () => {
       searching.value = true
       try {
-        const paths = await workspace.search(id, text.trim(), 100)
+        const { paths } = await workspace.suggestFiles({ sessionId: id, query: text.trim(), limit: 100 })
         if (!active) return
         const cwd = roots.value[0]?.path ?? session().meta.cwd
         suggestions.value = paths.map(path => path.endsWith('/') ? `${absolutePath(path, cwd)}/` : absolutePath(path, cwd))

@@ -66,7 +66,7 @@ import { MockBrowserApi, registerBrowser } from '~~/test/fixtures/workspace/brow
 import { MockSideChatsApi, registerSideChats } from '~~/test/fixtures/work/sidechat'
 
 import { MockEnvironmentApi, registerEnvironment } from '~~/test/fixtures/workspace/environment'
-import { MockFilesApi } from '~~/test/fixtures/workspace/files'
+import { MockFilesApi, registerFiles } from '~~/test/fixtures/workspace/files'
 import type { DiffBaseChoice, DiffBases, SessionDiff, SessionFileDiff } from '~/lib/files/sessionDiff'
 import { MockSpeechApi, registerSpeech } from '~~/test/fixtures/settings/speech'
 import { ACP_SWITCH_REFUSAL, acpUnsupported, MockAcpApi, registerAcp } from '~~/test/fixtures/settings/acp'
@@ -187,6 +187,7 @@ export class MockTransport implements SessionTransport {
   readonly kind = 'mock' as const
   readonly rpc = createServiceResolver(createRouterTransport((router) => {
     registerAccount(router, () => this.account())
+    registerFiles(router, () => this.files())
     registerProject(router, () => this.projectImport())
     registerVcs(router)
     registerBrowser(router, () => this.browser())
@@ -1413,20 +1414,6 @@ export class MockTransport implements SessionTransport {
     if (this.usersApi.disabledModes.includes(permissionModeName(mode))) throw new Error('[permission_denied] this permission mode is disabled by your administrator')
     s.info = { ...s.info, permissionMode: mode }
     this.emit(s, b => b.permissionModeChanged(mode))
-  }
-
-  async suggestFiles(_sessionId: string, query: string, limit: number) {
-    const files = [
-      'packages/core/server/gateway/translate.ts',
-      'packages/core/server/gateway/',
-      'packages/core/server/routes/gateway.ts',
-      'packages/core/server/gateway/providers/openrouter.ts',
-      'packages/core/server/gateway/providers/ollama.ts',
-      'proto/gateway/v1/gateway.proto',
-      'docs/PLAN.md'
-    ]
-    const q = query.toLowerCase()
-    return files.filter(f => f.toLowerCase().includes(q)).slice(0, limit)
   }
 
   async suggestNextPrompt(_sessionId: string) {

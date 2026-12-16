@@ -1,3 +1,4 @@
+import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import { defineStore } from 'pinia'
 import { bindOperations } from '~/lib/operations'
 import { useSessionClient } from '~/lib/session/client'
@@ -7,12 +8,13 @@ import type { DiffBaseChoice } from '~/lib/files/sessionDiff'
 export const useFilesStore = defineStore('files', () => {
   const { session, client } = useSessionClient()
   const methods = {
-    ...bindOperations(() => client().files(), ['list', 'read', 'search']),
+    ...bindOperations(() => client().files(), ['list', 'read', 'gitStatus']),
+    ...bindOperations(() => client().rpc(AgentService), ['suggestFiles']),
+    ...bindOperations(client, ['sessionFileDiff']),
     roots(id: string) {
       const source = client()
       return session.whenOpen(id, () => source.files().roots(id))
     },
-    gitStatus: (id: string, path: string) => client().files().gitStatus(id, path),
     readSentFile(id: string, path: string) {
       const source = client()
       return session.whenOpen(id, () => source.readSentFile(id, path))
@@ -24,8 +26,7 @@ export const useFilesStore = defineStore('files', () => {
     async listBases(id: string) {
       const source = client()
       return session.whenOpen(id, () => source.listDiffBases(id))
-    },
-    fileDiff: (id: string, path: string, base?: DiffBaseChoice) => client().sessionFileDiff(id, path, base)
+    }
   }
   return { ...methods }
 })

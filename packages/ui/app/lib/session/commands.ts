@@ -16,7 +16,7 @@ export function createCommandState() {
 
 type Owner = ReturnType<typeof createCommandState> & {
   transport: Pick<SessionTransport,
-    'suggestFiles' | 'suggestNextPrompt' | 'rpc' | 'compact' | 'getContextUsage' | 'runShellCommand' | 'stopShellCommand'
+    'suggestNextPrompt' | 'rpc' | 'compact' | 'getContextUsage' | 'runShellCommand' | 'stopShellCommand'
   > | null
   subscribe(id: string): void
 }
@@ -29,7 +29,7 @@ type Owner = ReturnType<typeof createCommandState> & {
 export function defineCommandActions(newUuid: () => string) {
   return {
     async suggestFiles(id: string, query: string) {
-      return (await this.transport?.suggestFiles(id, query, FILE_SUGGESTION_LIMIT)) ?? []
+      return (await this.transport?.rpc(AgentService).suggestFiles({ sessionId: id, query, limit: FILE_SUGGESTION_LIMIT }))?.paths ?? []
     },
 
     async suggestNextPrompt(id: string) {

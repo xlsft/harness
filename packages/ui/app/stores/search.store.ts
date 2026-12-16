@@ -1,3 +1,4 @@
+import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import { defineStore } from 'pinia'
 import { useSessionStore } from './session.store'
 import { useLibraryStore } from './library.store'
@@ -11,7 +12,7 @@ export const useSearchStore = defineStore('search', () => {
     async findFiles(id: string, query: string, limit: number) {
       const transport = session.transport
       if (!transport) return []
-      return session.whenOpen(id, () => transport.files().search(id, query, limit))
+      return session.whenOpen(id, async () => (await transport.rpc(AgentService).suggestFiles({ sessionId: id, query, limit })).paths)
     },
     async findTranscripts(query: string, limit: number) {
       return session.transport?.library().searchTranscripts(query, limit) ?? []

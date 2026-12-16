@@ -367,10 +367,6 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
     return res.session
   }
 
-  async suggestFiles(sessionId: string, query: string, limit: number) {
-    return (await this.client.suggestFiles({ sessionId, query, limit })).paths
-  }
-
   async suggestNextPrompt(sessionId: string) {
     return (await this.client.suggestNextPrompt({ sessionId })).suggestion
   }

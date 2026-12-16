@@ -1,4 +1,5 @@
-import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
+import { create } from '@bufbuild/protobuf'
+import { AgentService, SuggestFilesResponseSchema } from '~/gen/harness/agent/v1/agent_pb'
 import { createPinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useSessionStore } from '~/stores/session.store'
@@ -62,13 +63,13 @@ describe('session commands', () => {
 
   it('keeps file suggestions available when optional MCP lookups fail', async () => {
     const { store, transport } = setup()
-    const files = vi.spyOn(transport, 'suggestFiles').mockResolvedValue(['file.md'])
+    const files = vi.spyOn(transport.rpc(AgentService), 'suggestFiles').mockResolvedValue(create(SuggestFilesResponseSchema, { paths: ['file.md'] }))
     const resources = vi.spyOn(transport.rpc(AgentService), 'listMcpResources').mockRejectedValue(new Error('offline'))
     vi.spyOn(transport.rpc(AgentService), 'listMcpCommands').mockRejectedValue(new Error('offline'))
     expect(await store.mcpCommands('s')).toEqual([])
     expect(await store.mcpResources('s', 'fi')).toEqual([])
     expect(await store.suggestFiles('s', 'fi')).toEqual(['file.md'])
     expect(resources).toHaveBeenCalledExactlyOnceWith({ sessionId: 's', query: 'fi', limit: 4 })
-    expect(files).toHaveBeenCalledExactlyOnceWith('s', 'fi', 8)
+    expect(files).toHaveBeenCalledExactlyOnceWith({ sessionId: 's', query: 'fi', limit: 8 })
   })
 })
