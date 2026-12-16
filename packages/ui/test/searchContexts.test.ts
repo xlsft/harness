@@ -12,6 +12,12 @@ describe('search contexts', () => {
     expect(parseSearchQuery('@projects harness')).toEqual({ kind: 'projects', text: 'harness' })
   })
 
+  it('accepts only whole scope names and keeps All as a tab without a prefix', () => {
+    expect(parseSearchQuery(' @SeSsIoNs\n next\nline ')).toEqual({ kind: 'sessions', text: 'next\nline' })
+    expect(parseSearchQuery('@sessions-extra')).toEqual({ kind: null, text: '@sessions-extra' })
+    expect(parseSearchQuery('@all report')).toEqual({ kind: null, text: '@all report' })
+  })
+
   it('leaves ordinary text, and a lone @, alone', () => {
     expect(parseSearchQuery('artifacts')).toEqual({ kind: null, text: 'artifacts' })
     expect(parseSearchQuery('@unknown thing')).toEqual({ kind: null, text: '@unknown thing' })

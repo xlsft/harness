@@ -1,20 +1,23 @@
-// The global search's kinds and its `@` contexts: `@artifacts report` searches artifacts only, without the prefix
-// being part of the text. A screen opens the search on a context (the catalog asks for `@artifacts `), and typing the
-// prefix does the same.
+/** Ordered palette tabs. Only dedicated scopes accept an @ prefix. */
+export const SEARCH_KINDS = ['all', 'sessions', 'code', 'projects', 'artifacts'] as const
 
-export type SearchKind = 'all' | 'sessions' | 'code' | 'projects' | 'artifacts'
+/** A selectable global search scope. */
+export type SearchKind = typeof SEARCH_KINDS[number]
 
+/** A query without its recognized scope prefix, or ordinary text for the selected tab. */
 export interface SearchQuery {
-  // The kind the `@` prefix names, or null for the tab the user chose.
   kind: SearchKind | null
-  // What to search for, without the prefix.
   text: string
 }
 
-const CONTEXT = /^\s*@(sessions|code|projects|artifacts)(?:\s+([\s\S]*))?$/i
-
+/**
+ * @param raw User input or a prefilled search from another screen.
+ * @returns The requested scope and trimmed query, preserving unknown prefixes.
+ */
 export function parseSearchQuery(raw: string): SearchQuery {
-  const m = CONTEXT.exec(raw)
-  if (!m) return { kind: null, text: raw.trim() }
-  return { kind: m[1]!.toLowerCase() as SearchKind, text: (m[2] ?? '').trim() }
+  const text = raw.trim()
+  const prefix = /^@(\S+)/.exec(text)?.[1]?.toLowerCase()
+  const kind = SEARCH_KINDS.find(value => value !== 'all' && value === prefix)
+  if (!kind) return { kind: null, text }
+  return { kind, text: text.slice(kind.length + 1).trimStart() }
 }

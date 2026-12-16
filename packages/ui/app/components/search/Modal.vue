@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import { resolveListIndex } from '~~/modules/ui/utils/navigation'
 import { useSearchPalette } from '~/composables/navigation/useSearchPalette'
-import type { SearchKind } from '~/lib/search'
+import { SEARCH_KINDS, type SearchKind } from '~/lib/search'
 
 const { open, query, kind, groups, active, selectedKey, actions } = useSearchPalette()
 const field = useTemplateRef<{ focus: () => void }>('field')
 const list = useTemplateRef<HTMLElement>('list')
-const KINDS: { value: SearchKind, label: string }[] = [
-  { value: 'all', label: tt('All') },
-  { value: 'sessions', label: tt('Sessions') },
-  { value: 'code', label: tt('Code') },
-  { value: 'projects', label: tt('Projects') },
-  { value: 'artifacts', label: tt('Artifacts') }
-]
+const SEARCH_LABELS: Record<SearchKind, string> = {
+  all: tt('All'),
+  sessions: tt('Sessions'),
+  code: tt('Code'),
+  projects: tt('Projects'),
+  artifacts: tt('Artifacts')
+}
+const tabs = SEARCH_KINDS.map(value => ({ value, label: SEARCH_LABELS[value] }))
 
 function chooseKind(value: SearchKind) {
   actions.chooseKind(value)
@@ -27,9 +28,9 @@ function onKey(e: KeyboardEvent) {
     nextTick(() => list.value?.querySelector('[data-search-active="true"]')?.scrollIntoView({ block: 'nearest' }))
   } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && (!query.value || e.altKey)) {
     e.preventDefault()
-    const i = KINDS.findIndex(k => k.value === kind.value)
-    const next = resolveListIndex(e.key, i, KINDS.length)
-    if (next !== undefined) chooseKind(KINDS[next]!.value)
+    const i = SEARCH_KINDS.indexOf(kind.value)
+    const next = resolveListIndex(e.key, i, SEARCH_KINDS.length)
+    if (next !== undefined) chooseKind(SEARCH_KINDS[next]!)
   } else if (e.key === 'Enter') {
     e.preventDefault()
     actions.select()
@@ -72,7 +73,7 @@ defineShortcuts({ meta_k: () => (open.value = !open.value) })
     </div>
     <UiTabs
       :model-value="kind"
-      :tabs="KINDS"
+      :tabs="tabs"
       :label="tt('Type')"
       class="border-b border-line px-4 py-3"
       @update:model-value="chooseKind"
