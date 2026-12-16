@@ -4,7 +4,6 @@ import { SessionStatus } from '~/gen/harness/agent/v1/agent_pb'
 import { useSessionStore } from '~/stores/session.store'
 import { sessionInfo } from '~~/modules/rpc/runtime/events'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
-import { MAIN_SESSION } from '~~/modules/rpc/runtime/scenario'
 
 function setup() {
   const store = useSessionStore(createPinia())
@@ -26,14 +25,14 @@ it('recognizes cached session links even outside the latest list', async () => {
 
 it('keeps all listed rows ordered while excluding archived rows from the sidebar', async () => {
   const { store, list } = setup()
-  list.mockResolvedValue([sessionInfo({ id: 'old', archived: true }), sessionInfo({ id: MAIN_SESSION })])
+  list.mockResolvedValue([sessionInfo({ id: 'old', archived: true }), sessionInfo({ id: 'primary' })])
   await store.refreshList()
-  expect(store.orderedSessions.map(row => row.meta.id)).toEqual(['old', MAIN_SESSION])
-  expect(store.sessionList.map(row => row.meta.id)).toEqual([MAIN_SESSION])
-  expect(store.defaultSessionId).toBe(MAIN_SESSION)
-  store.currentId = 'old'
+  expect(store.orderedSessions.map(row => row.meta.id)).toEqual(['old', 'primary'])
+  expect(store.sessionList.map(row => row.meta.id)).toEqual(['primary'])
   expect(store.defaultSessionId).toBe('old')
-  expect(store.current).toBe(store.sessions.old)
+  store.currentId = 'primary'
+  expect(store.defaultSessionId).toBe('primary')
+  expect(store.current).toBe(store.sessions.primary)
   store.$dispose()
 })
 
@@ -125,31 +124,39 @@ it('reuses known transcript links but refreshes work links before selecting them
   store.$dispose()
 })
 
-it('only prefers the main session while it belongs to the accepted list', async () => {
+it('follows server ordering and ignores cached transcripts outside the list', async () => {
   const { store, list } = setup()
   const other = sessionInfo({ id: 'other' })
-  list.mockResolvedValueOnce([other, sessionInfo({ id: MAIN_SESSION })]).mockResolvedValueOnce([other]).mockResolvedValueOnce([])
+  list.mockResolvedValueOnce([sessionInfo({ id: 'primary' }), other]).mockResolvedValueOnce([other]).mockResolvedValueOnce([])
   await store.refreshList()
-  expect(store.defaultSessionId).toBe(MAIN_SESSION)
+  expect(store.defaultSessionId).toBe('primary')
   await store.refreshList()
-  expect(store.sessions[MAIN_SESSION]).toBeDefined()
+  expect(store.sessions.primary).toBeDefined()
   expect(store.defaultSessionId).toBe('other')
   await store.refreshList()
   expect(store.defaultSessionId).toBeUndefined()
   store.$dispose()
 })
 
-it('withdraws the main fallback during deletion and restores it if deletion fails', async () => {
+it('withdraws the first listed session during deletion and restores it if deletion fails', async () => {
   const { store, list } = setup()
-  list.mockResolvedValue([sessionInfo({ id: 'other' }), sessionInfo({ id: MAIN_SESSION })])
+  list.mockResolvedValue([sessionInfo({ id: 'primary' }), sessionInfo({ id: 'other' })])
   await store.refreshList()
   const pending = Promise.withResolvers<undefined>()
   vi.spyOn(store.transport!, 'deleteSession').mockReturnValueOnce(pending.promise)
-  const deleting = store.deleteSession(MAIN_SESSION)
+  const deleting = store.deleteSession('primary')
   await store.refreshList()
   expect(store.defaultSessionId).toBe('other')
   pending.reject(new Error('refused'))
   await expect(deleting).rejects.toThrow('refused')
-  expect(store.defaultSessionId).toBe(MAIN_SESSION)
+  expect(store.defaultSessionId).toBe('primary')
+  store.$dispose()
+})
+
+it('does not promote a demo ID ahead of the first server result', async () => {
+  const { store, list } = setup()
+  list.mockResolvedValue([sessionInfo({ id: 'first' }), sessionInfo({ id: 's-gateway' })])
+  await store.refreshList()
+  expect(store.defaultSessionId).toBe('first')
   store.$dispose()
 })

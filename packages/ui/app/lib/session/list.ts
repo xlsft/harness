@@ -1,4 +1,3 @@
-import { MAIN_SESSION } from '~~/modules/rpc/runtime/scenario'
 import type { SessionTransport } from '~~/modules/rpc/runtime/types'
 import { getLifecycle, type SessionOwner } from './lifecycle'
 import { beginMetadataRead } from './metadata'
@@ -36,7 +35,7 @@ export const sessionIndex = {
     },
     defaultSessionId(state: ListState): string | undefined {
       // Cached transcripts can outlive list membership, including during a pending deletion.
-      return state.currentId || (state.order.includes(MAIN_SESSION) ? MAIN_SESSION : state.order[0])
+      return state.currentId || state.order[0]
     },
     current(state: ListState): SessionState | undefined {
       return state.sessions[state.currentId]
