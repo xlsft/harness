@@ -6,10 +6,10 @@ import { sortSchedules, type Schedule } from '~/lib/schedule/types'
 import { SCHEDULE_REFRESH, useScheduleStore } from '~/stores/schedule.store'
 import { tt } from '~~/modules/locales/runtime'
 
-/** @returns Sorted tasks, editor choices, selected history and commands scoped to the mounted schedule list. */
+/** @returns Sorted tasks, selected history and commands scoped to the mounted schedule list. */
 export function useScheduleList() {
   const schedules = useScheduleStore()
-  const { connection, data, folders, hosts, runs, openRuns } = storeToRefs(schedules)
+  const { connection, data, runs, openRuns } = storeToRefs(schedules)
   const list = computed<Schedule[]>(() => sortSchedules(data.value?.schedules ?? []))
   let active = true
 
@@ -69,5 +69,5 @@ export function useScheduleList() {
     clearInterval(timer)
     void schedules.loadRuns()
   })
-  return { connection, data, folders, hosts, runs, openRuns, list, actions, ready: initialize() }
+  return { connection, data, runs, openRuns, list, actions, ready: initialize() }
 }

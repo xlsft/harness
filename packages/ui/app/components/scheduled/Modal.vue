@@ -1,80 +1,23 @@
 <script setup lang="ts">
-import { useScheduleStore } from '~/stores/schedule.store'
-import { errorText } from '~/lib/library/types'
-import {
-  cronOfSimple,
-  FREQUENCY_OPTIONS,
-  simpleOfCron,
-  TRIGGER_OPTIONS,
-  WEEKDAY_OPTIONS,
-  type Frequency,
-  type ScheduleDraft
-} from '~/lib/schedule/types'
+import { useScheduleForm } from '~/composables/schedule/useScheduleForm'
+import { FREQUENCY_OPTIONS, TRIGGER_OPTIONS, WEEKDAY_OPTIONS, type ScheduleDraft } from '~/lib/schedule/types'
 
-interface Option { value: string, label: string }
-
-const props = defineProps<{
-  draft: ScheduleDraft
-  folders: Option[]
-  modes: Option[]
-  hosts: Option[]
-}>()
+const props = defineProps<{ draft: ScheduleDraft }>()
 const emit = defineEmits<{ close: [], saved: [] }>()
-const schedules = useScheduleStore()
-const d = ref<ScheduleDraft>({ ...props.draft })
-const simple = simpleOfCron(d.value.cron)
-const state = ref<{
-  shown: boolean
-  saving?: boolean
-  advanced?: boolean
-  error?: string
-  frequency: Frequency
-  time: string
-  minute: string
-  weekday: string
-}>({
-  shown: true,
-  frequency: simple.frequency,
-  time: simple.time,
-  minute: simple.time.slice(3),
-  weekday: String(simple.weekday)
-})
-
-const title = computed<string>(() => d.value.id ? tt('Edit scheduled task') : tt('New scheduled task'))
-const canSave = computed<boolean>(() => d.value.prompt.trim().length > 0 && !state.value.saving)
-
-async function submit() {
-  if (!canSave.value) return
-  state.value.saving = true
-  try {
-    await schedules.save(d.value)
-    state.value.shown = false
-    emit('saved')
-  } catch (error) {
-    state.value.error = errorText(error)
-  } finally {
-    state.value.saving = undefined
-  }
-}
-
-watch(() => [state.value.frequency, state.value.time, state.value.minute, state.value.weekday], () => {
-  if (state.value.frequency === 'custom') return
-  const time = state.value.frequency === 'hourly' ? `00:${state.value.minute.padStart(2, '0')}` : state.value.time
-  d.value.cron = cronOfSimple({ frequency: state.value.frequency, time, weekday: Number(state.value.weekday) }, d.value.cron)
-})
-
-const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text-[13px] leading-[1.6] text-strong outline-none placeholder:text-dimmed focus:border-accent'
+const { draft: form, shown, timing, modes, hosts, folders, valid, submit, pending, error } = useScheduleForm(props.draft, () => emit('saved'))
+const advanced = ref<boolean>(false)
+const title = computed<string>(() => form.value.id ? tt('Edit scheduled task') : tt('New scheduled task'))
 </script>
 
 <template>
   <UiModal
-    :open="state.shown"
+    :open="shown"
     :label="title"
     as="form"
     class="max-h-full w-[min(560px,100%)] overflow-hidden bg-default text-[12.5px]"
     appear
     @after-leave="emit('close')"
-    @dismiss="state.shown = false"
+    @dismiss="shown = false"
     @submit.prevent="submit"
   >
     <div class="flex h-12 shrink-0 items-center gap-2 pr-2 pl-5">
@@ -84,65 +27,63 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
       <UiIconButton
         icon="close"
         :label="tt('Close')"
-        @click="state.shown = false"
+        @click="shown = false"
       />
     </div>
 
     <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-4">
-      <label class="flex flex-col gap-1.5 text-strong">
-        {{ tt('Name') }}
-        <UiInput
-          v-model="d.name"
-          size="md"
-          :placeholder="tt('Optional')"
-        />
-      </label>
-
-      <label class="flex flex-col gap-1.5 text-strong">
-        {{ tt('Instructions') }}
-        <textarea
-          v-model="d.prompt"
-          rows="7"
-          :class="area"
-          :placeholder="tt('What to do on each run. A slash command works too.')"
-        />
-      </label>
+      <UiField
+        v-model="form.name"
+        :label="tt('Name')"
+        size="md"
+        :placeholder="tt('Optional')"
+      />
+      <UiField
+        v-model="form.prompt"
+        :label="tt('Instructions')"
+        multiline
+        variant="plain"
+        size="regular"
+        spellcheck="true"
+        rows="7"
+        :placeholder="tt('What to do on each run. A slash command works too.')"
+      />
 
       <div class="flex flex-col gap-1.5">
         <span class="text-strong">{{ tt('Trigger') }}</span>
         <div class="flex items-center gap-2 max-sm:grid max-sm:grid-cols-1">
           <div class="min-w-0 flex-1">
             <UiSelect
-              v-model="d.trigger"
+              v-model="form.trigger"
               :options="TRIGGER_OPTIONS"
               :aria-label="tt('Trigger')"
             />
           </div>
-          <template v-if="d.trigger === 'cron'">
+          <template v-if="form.trigger === 'cron'">
             <div class="min-w-0 flex-1">
               <UiSelect
-                v-model="state.frequency"
+                v-model="timing.frequency"
                 :options="FREQUENCY_OPTIONS"
                 :aria-label="tt('How often')"
               />
             </div>
             <div
-              v-if="state.frequency === 'weekly'"
+              v-if="timing.frequency === 'weekly'"
               class="min-w-0 flex-1"
             >
               <UiSelect
-                v-model="state.weekday"
+                v-model="timing.weekday"
                 :options="WEEKDAY_OPTIONS"
                 :aria-label="tt('Day')"
               />
             </div>
             <label
-              v-if="state.frequency === 'hourly'"
+              v-if="timing.frequency === 'hourly'"
               class="flex shrink-0 items-center gap-1.5 text-muted"
             >
               {{ tt('at minute') }}
               <UiInput
-                v-model="state.minute"
+                v-model="timing.minute"
                 inputmode="numeric"
                 maxlength="2"
                 size="md"
@@ -151,8 +92,8 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
               />
             </label>
             <UiInput
-              v-else-if="state.frequency !== 'custom'"
-              v-model="state.time"
+              v-else-if="timing.frequency !== 'custom'"
+              v-model="timing.time"
               type="time"
               size="md"
               class="w-30 shrink-0 max-sm:w-full"
@@ -160,7 +101,7 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
             />
             <UiInput
               v-else
-              v-model="d.cron"
+              v-model="form.cron"
               size="md"
               class="min-w-0 flex-1 font-mono"
               :aria-label="tt('Minute, hour, day, month, weekday')"
@@ -168,18 +109,18 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
             />
           </template>
           <UiInput
-            v-else-if="d.trigger === 'once'"
-            v-model="d.at"
+            v-else-if="form.trigger === 'once'"
+            v-model="form.at"
             type="datetime-local"
             size="md"
             :aria-label="tt('At')"
           />
           <label
-            v-else-if="d.trigger === 'interval'"
+            v-else-if="form.trigger === 'interval'"
             class="flex items-center gap-1.5 text-muted"
           >
             <UiInput
-              v-model="d.everyMinutes"
+              v-model="form.everyMinutes"
               inputmode="decimal"
               size="md"
               class="w-20"
@@ -188,117 +129,87 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
             {{ tt('minutes') }}
           </label>
         </div>
-        <textarea
-          v-if="d.trigger === 'file'"
-          v-model="d.paths"
+        <UiTextarea
+          v-if="form.trigger === 'file'"
+          v-model="form.paths"
           rows="2"
-          :class="[area, 'font-mono']"
+          variant="code"
           :aria-label="tt('Files to watch in the folder, one pattern per line')"
           placeholder="src/**/*.go"
         />
         <p
-          v-if="d.trigger === 'file'"
+          v-if="form.trigger === 'file'"
           class="m-0 text-[11.5px] text-muted"
         >
           {{ tt('Files to watch in the folder, one pattern per line.') }}
         </p>
         <p
-          v-if="d.trigger === 'webhook'"
+          v-if="form.trigger === 'webhook'"
           class="m-0 text-[11.5px] text-muted"
         >
           {{ tt('The address to post to appears in the list once the task has reached the server. What is posted reaches the run as data, never as instructions.') }}
         </p>
       </div>
 
-      <UiSettingsRow
+      <UiSettingsSelect
+        v-model="form.cwd"
         :label="tt('Folder')"
         :description="tt('Where each run works. Without one it only talks.')"
-      >
-        <div class="w-60 shrink-0 max-sm:w-full">
-          <UiSelect
-            v-model="d.cwd"
-            :options="folders"
-            :aria-label="tt('Folder')"
-          />
-        </div>
-      </UiSettingsRow>
+        :options="folders"
+        wide
+      />
 
-      <div class="flex flex-col gap-3 border-t border-line pt-4">
-        <button
-          type="button"
-          class="flex items-center text-left text-strong"
-          :aria-expanded="state.advanced"
-          @click="state.advanced = !state.advanced"
-        >
-          <span class="flex-1">{{ tt('Advanced settings') }}</span>
-          <UiIcon
-            name="down"
-            :size="12"
-            class="text-muted transition-transform duration-150"
-            :class="state.advanced && 'rotate-180'"
-          />
-        </button>
-        <template v-if="state.advanced">
-          <UiSettingsRow :label="tt('Permissions')">
-            <div class="w-60 shrink-0 max-sm:w-full">
-              <UiSelect
-                v-model="d.permissionMode"
-                :options="modes"
-                :aria-label="tt('Permissions')"
-              />
-            </div>
-          </UiSettingsRow>
-          <label class="flex items-center justify-between gap-3 text-toned">
-            {{ tt('Run once when back if a time was missed') }}
-            <UiToggle
-              v-model="d.catchUp"
-              :label="tt('Run once when back if a time was missed')"
-            />
-          </label>
-          <label class="flex items-center justify-between gap-3 text-toned">
-            {{ tt('Each run on its own copy of the repository') }}
-            <UiToggle
-              v-model="d.worktree"
-              :label="tt('Each run on its own copy of the repository')"
-            />
-          </label>
-          <div
-            v-if="hosts.length > 1"
-            class="flex flex-col gap-2"
-          >
-            <UiSettingsRow :label="tt('While its machine is away')">
-              <div class="w-60 shrink-0 max-sm:w-full">
-                <UiSelect
-                  v-model="d.awayHostId"
-                  :options="hosts"
-                  :aria-label="tt('While its machine is away')"
-                />
-              </div>
-            </UiSettingsRow>
-            <UiInput
-              v-if="d.awayHostId"
-              v-model="d.repositoryKey"
-              size="md"
-              :aria-label="tt('Repository')"
-              :placeholder="tt('host/owner/repository (default: the folder\'s remote)')"
-            />
-          </div>
+      <UiDisclosureRow
+        :expanded="advanced"
+        @toggle="advanced = !advanced"
+      >
+        <template #summary>
+          <span class="flex-1 text-strong">{{ tt('Advanced settings') }}</span>
         </template>
-      </div>
+        <UiSettingsSelect
+          v-model="form.permissionMode"
+          :label="tt('Permissions')"
+          :options="modes"
+          wide
+        />
+        <UiSettingsToggle
+          v-model="form.catchUp"
+          :label="tt('Run once when back if a time was missed')"
+        />
+        <UiSettingsToggle
+          v-model="form.worktree"
+          :label="tt('Each run on its own copy of the repository')"
+        />
+        <template v-if="hosts.length > 1">
+          <UiSettingsSelect
+            v-model="form.awayHostId"
+            :label="tt('While its machine is away')"
+            :options="hosts"
+            wide
+          />
+          <UiInput
+            v-if="form.awayHostId"
+            v-model="form.repositoryKey"
+            size="md"
+            :aria-label="tt('Repository')"
+            :placeholder="tt('host/owner/repository (default: the folder\'s remote)')"
+          />
+        </template>
+      </UiDisclosureRow>
     </div>
 
     <UiNotice
-      v-if="state.error"
+      v-if="error"
       variant="error"
       appearance="plain"
       class="shrink-0 px-5 pb-3"
     >
-      {{ state.error }}
+      {{ error }}
     </UiNotice>
     <div class="flex shrink-0 justify-end gap-2 border-t border-line px-5 py-3">
       <UiButton
         size="md"
-        @click="state.shown = false"
+        @click="shown = false"
       >
         {{ tt('Cancel') }}
       </UiButton>
@@ -306,9 +217,9 @@ const area = 'w-full resize-y border border-accented bg-default px-3 py-2.5 text
         variant="primary"
         size="md"
         type="submit"
-        :disabled="!canSave"
+        :disabled="!valid || pending"
       >
-        {{ d.id ? tt('Save') : tt('Create') }}
+        {{ form.id ? tt('Save') : tt('Create') }}
       </UiButton>
     </div>
   </UiModal>

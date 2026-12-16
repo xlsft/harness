@@ -20,31 +20,10 @@ import { draftOfTemplate, SCHEDULE_TEMPLATES, type ScheduleTemplate } from '~/li
 
 const store = useSessionStore()
 const { openSession } = useSessionNavigation()
-const { connection, data, folders, hosts, runs, openRuns, list, actions, ready } = useScheduleList()
+const { connection, data, runs, openRuns, list, actions, ready } = useScheduleList()
 const draft = ref<ScheduleDraft>()
 const tab = ref<'yours' | 'templates'>('yours')
 const TABS = [{ value: 'yours', label: tt('Yours') }, { value: 'templates', label: tt('Templates') }] as const
-
-const hostChoices = computed<{ value: string, label: string }[]>(() => [
-  { value: '', label: tt('Wait for it') },
-  ...hosts.value.map(h => ({ value: h.id, label: tt('Run on {0}', [h.name]) }))
-])
-
-const folderOptions = computed<{ value: string, label: string }[]>(() => {
-  const paths = new Set(folders.value.map(f => f.path))
-  if (draft.value?.cwd) paths.add(draft.value.cwd)
-  return [{ value: '', label: tt('No folder') }, ...[...paths].map(p => ({ value: p, label: p }))]
-})
-
-const modeOptions = [
-  { value: '', label: tt('As in settings') },
-  { value: 'default', label: tt('Ask for everything') },
-  { value: 'acceptEdits', label: tt('Accept edits') },
-  { value: 'auto', label: tt('Auto') },
-  { value: 'plan', label: tt('Plan only') },
-  { value: 'dontAsk', label: tt('Refuse what would ask') },
-  { value: 'bypassPermissions', label: tt('Skip permission checks') }
-]
 
 function startNew(template?: ScheduleTemplate) {
   const session = store.current?.meta
@@ -299,9 +278,6 @@ await ready
     <ScheduledModal
       v-if="draft"
       :draft="draft"
-      :folders="folderOptions"
-      :modes="modeOptions"
-      :hosts="hostChoices"
       @saved="tab = 'yours'; actions.refresh()"
       @close="draft = undefined"
     />
