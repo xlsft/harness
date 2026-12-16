@@ -64,7 +64,7 @@ export const sessionIndex = {
       const lifecycle = getLifecycle(this)
       const accept = lifecycle.beginRead('sessions')
       // Only IDs touched during this request override the server's order and metadata.
-      const mergeMetadata = beginMetadataRead()
+      const mergeMetadata = beginMetadataRead(this.connectionVersion)
       const { changed, finish } = lifecycle.membership.beginRead()
       let list
       try {

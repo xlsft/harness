@@ -13,17 +13,20 @@ type Owner = SessionOwner & {
 type Field = keyof MetadataPatch
 type Edit = { confirmed: string | boolean, pending: Map<number, string | boolean>, revision: number }
 
-const edits = new WeakMap<SessionState, Map<Field, Edit>>()
+const edits = new WeakMap<SessionState, { version: number, fields: Map<Field, Edit> }>()
 let revision = 0
 
 /**
  * Capture which edits a list request can safely replace.
+ * @param version Connection that requested the list.
  * @returns A merger that preserves only pending or more recent local fields.
  */
-export function beginMetadataRead() {
+export function beginMetadataRead(version: number) {
   const started = revision
   return (session: SessionState, incoming: SessionMeta) => {
-    for (const [field, edit] of edits.get(session) ?? []) {
+    const state = edits.get(session)
+    const fields = state?.version === version ? state.fields : []
+    for (const [field, edit] of fields) {
       if (edit.pending.size || edit.revision > started) Object.assign(incoming, { [field]: session.meta[field] })
     }
     session.meta = { ...session.meta, ...incoming }
@@ -36,9 +39,11 @@ export const metadataActions = {
     const session = this.sessions[id]
     const client = this.transport
     if (!session || !client) return
-    const lifecycle = getLifecycle(this)
-    const fields = edits.get(session) ?? new Map<Field, Edit>()
-    edits.set(session, fields)
+    const current = getLifecycle(this).observeConnection()
+    const version = this.connectionVersion
+    const state = edits.get(session)
+    const fields = state?.version === version ? state.fields : new Map<Field, Edit>()
+    edits.set(session, { version, fields })
     const request = ++revision
     const keys = (Object.keys(patch) as Field[]).filter(key => patch[key] !== undefined)
     for (const key of keys) {
@@ -54,13 +59,12 @@ export const metadataActions = {
     } finally {
       for (const key of keys) {
         const edit = fields.get(key)!
-        if (!edit.pending.delete(request)) continue
+        if (!edit.pending.delete(request) || !current()) continue
         if (reply) {
           edit.confirmed = reply[key]
           for (const older of edit.pending.keys()) if (older < request) edit.pending.delete(older)
         }
         edit.revision = ++revision
-        if (client !== this.transport || lifecycle.disposed) continue
         const value = Array.from(edit.pending.values()).at(-1) ?? edit.confirmed
         Object.assign(session.meta, { [key]: value })
       }

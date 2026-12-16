@@ -94,3 +94,20 @@ it('rolls a later refusal back to the confirmed rename despite a poll during edi
   expect(session.meta.title).toBe('First')
   store.$dispose()
 })
+
+it('drops a rename acknowledgement after reconnecting the same client', async () => {
+  const { store, update, session, list } = setup()
+  const transport = store.transport
+  const pending = Promise.withResolvers<SessionInfo>()
+  update.mockReturnValueOnce(pending.promise)
+  const rename = store.rename('a', 'Old')
+  store.transport = null
+  store.transport = transport
+  list.mockResolvedValueOnce([sessionInfo({ id: 'a', title: 'Current' })])
+  await store.refreshList()
+  expect(session.meta.title).toBe('Current')
+  pending.resolve(sessionInfo({ id: 'a', title: 'Old' }))
+  await rename
+  expect(session.meta.title).toBe('Current')
+  store.$dispose()
+})
