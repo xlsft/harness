@@ -1,5 +1,10 @@
-// In-memory EnterpriseApi for the mock transport: enough of the server's rules that the screens can be exercised without one.
-
+import type { MessageInitShape } from '@bufbuild/protobuf'
+import type { ConnectRouter } from '@connectrpc/connect'
+import { BillingService, type SetUserQuotaRequestSchema, type SetGroupQuotaRequestSchema, type SetSessionBudgetRequestSchema } from '~/gen/harness/auth/v1/billing_pb'
+import { DirectoryService, type DeleteGroupRequestSchema, type RevokeScimTokenRequestSchema } from '~/gen/harness/auth/v1/directory_pb'
+import { MfaService, type DisableMfaRequestSchema, type ResetUserMfaRequestSchema } from '~/gen/harness/auth/v1/mfa_pb'
+import { RoleService, type DeleteRoleRequestSchema } from '~/gen/harness/auth/v1/roles_pb'
+import { SsoService, type DeleteSsoProviderRequestSchema } from '~/gen/harness/auth/v1/sso_pb'
 import type { UserRole } from '~/lib/users/types'
 import type { PermissionView, RoleInput, RoleView, Access, AuditEventView, AuditFilter, EnterpriseApi, GroupView, ManagedPolicy, ManagedPolicyState, MfaPolicy, QuotaLimits, Quotas, RoleMapping, ScimState, SsoProviderView, SsoSettings, UserQuotaStatus } from '~/lib/enterprise/types'
 import { emptyManagedPolicy } from '~/lib/enterprise/types'
@@ -7,6 +12,7 @@ import { emptyManagedPolicy } from '~/lib/enterprise/types'
 const now = () => new Date().toISOString()
 const encoder = new TextEncoder()
 
+/** Mutable enterprise directory for isolated settings tests. */
 export class MockEnterpriseApi implements EnterpriseApi {
   private seq = 0
   private providers: SsoProviderView[] = []
@@ -77,12 +83,13 @@ export class MockEnterpriseApi implements EnterpriseApi {
     return { ...role }
   }
 
-  async deleteRole(id: string, moveMembersToUser: boolean) {
+  async deleteRole({ id, moveMembersToUser }: MessageInitShape<typeof DeleteRoleRequestSchema>) {
     const role = this.roleList.find(x => x.id === id)
     if (!role || role.builtin) throw new Error('Built-in roles cannot be deleted')
     if (role.memberCount && !moveMembersToUser) throw new Error(`${role.memberCount} users have this role`)
     this.roleList = this.roleList.filter(x => x.id !== id)
     this.log('role.delete', role.name)
+    return {}
   }
 
   async listSso() {
@@ -108,9 +115,10 @@ export class MockEnterpriseApi implements EnterpriseApi {
     return saved
   }
 
-  async deleteSso(id: string) {
+  async deleteSsoProvider({ id = '' }: MessageInitShape<typeof DeleteSsoProviderRequestSchema>) {
     this.providers = this.providers.filter(p => p.id !== id)
     this.log('sign_in.sso_delete', id)
+    return {}
   }
 
   async testSso(p: SsoProviderView) {
@@ -146,10 +154,11 @@ export class MockEnterpriseApi implements EnterpriseApi {
     return Array.from({ length: 10 }, (_, i) => `mock${i}aaaa-bbbbcccc`)
   }
 
-  async disableMfa(code: string) {
+  async disableMfa({ code = '' }: MessageInitShape<typeof DisableMfaRequestSchema>) {
     if (!code.trim()) throw new Error('That code is not right')
     if (this.mfa.required) throw new Error('Your organization requires two-factor sign-in')
     this.mfa = { enabled: false, enabledAt: '', recoveryCodesLeft: 0, required: false, secret: '' }
+    return {}
   }
 
   async regenerateRecoveryCodes(code: string) {
@@ -166,8 +175,9 @@ export class MockEnterpriseApi implements EnterpriseApi {
     return p
   }
 
-  async resetUserMfa(userId: string) {
+  async resetUserMfa({ userId = '' }: MessageInitShape<typeof ResetUserMfaRequestSchema>) {
     this.log('mfa.reset', userId)
+    return {}
   }
 
   async listGroups() {
@@ -195,10 +205,11 @@ export class MockEnterpriseApi implements EnterpriseApi {
     return g
   }
 
-  async deleteGroup(id: string) {
+  async deleteGroup({ id = '' }: MessageInitShape<typeof DeleteGroupRequestSchema>) {
     this.group(id)
     this.groups = this.groups.filter(g => g.id !== id)
     this.quotas.groups = Object.fromEntries(Object.entries(this.quotas.groups).filter(([k]) => k !== id))
+    return {}
   }
 
   async setGroupMembers(id: string, userIds: string[]) {
@@ -223,8 +234,9 @@ export class MockEnterpriseApi implements EnterpriseApi {
     return { token, value: 'hsc_mock_value_shown_once' }
   }
 
-  async revokeScimToken(id: string) {
+  async revokeScimToken({ id }: MessageInitShape<typeof RevokeScimTokenRequestSchema>) {
     this.scim.tokens = this.scim.tokens.filter(t => t.id !== id)
+    return {}
   }
 
   async getQuotas() {
@@ -238,18 +250,20 @@ export class MockEnterpriseApi implements EnterpriseApi {
     return l
   }
 
-  async setUserQuota(userId: string, l: QuotaLimits) {
+  async setUserQuota({ userId = '', limits: l = {} }: MessageInitShape<typeof SetUserQuotaRequestSchema>) {
     MockEnterpriseApi.checked(l)
     const { [userId]: _, ...others } = this.quotas.users
     this.quotas.users = l.dailyUsd === undefined && l.monthlyUsd === undefined ? others : { ...others, [userId]: l }
     this.log('quota.set_user', userId)
+    return {}
   }
 
-  async setGroupQuota(groupId: string, l: QuotaLimits) {
+  async setGroupQuota({ groupId = '', limits: l = {} }: MessageInitShape<typeof SetGroupQuotaRequestSchema>) {
     MockEnterpriseApi.checked(l)
     const { [groupId]: _, ...others } = this.quotas.groups
     this.quotas.groups = l.dailyUsd === undefined && l.monthlyUsd === undefined ? others : { ...others, [groupId]: l }
     this.log('quota.set_group', groupId)
+    return {}
   }
 
   async setRoleQuota(role: UserRole, l: QuotaLimits) {
@@ -258,9 +272,10 @@ export class MockEnterpriseApi implements EnterpriseApi {
     this.log('quota.set_role', role)
   }
 
-  async setSessionBudget(usd: number | undefined) {
+  async setSessionBudget({ sessionUsd: usd }: MessageInitShape<typeof SetSessionBudgetRequestSchema>) {
     this.quotas.sessionUsd = usd
     this.log('quota.set_session_budget')
+    return {}
   }
 
   async getUserQuota(userId: string): Promise<UserQuotaStatus> {
@@ -331,4 +346,24 @@ export class MockEnterpriseApi implements EnterpriseApi {
     this.log('policy.managed_update')
     return this.policyState()
   }
+}
+
+/**
+ * @param router In-process Connect router shared with the other domain fixtures.
+ * @param resolve Current enterprise directory for this test transport.
+ */
+export function registerEnterprise(router: ConnectRouter, resolve: () => MockEnterpriseApi) {
+  router.rpc(BillingService.method.setUserQuota, request => resolve().setUserQuota(request))
+  router.rpc(BillingService.method.setGroupQuota, request => resolve().setGroupQuota(request))
+  router.rpc(BillingService.method.setSessionBudget, request => resolve().setSessionBudget(request))
+  router.rpc(DirectoryService.method.deleteGroup, request => resolve().deleteGroup(request))
+  router.rpc(DirectoryService.method.revokeScimToken, request => resolve().revokeScimToken(request))
+  router.rpc(MfaService.method.getMfaStatus, () => resolve().mfaStatus())
+  router.rpc(MfaService.method.startMfaEnrollment, () => resolve().startMfa())
+  router.rpc(MfaService.method.confirmMfaEnrollment, async ({ code }) => ({ recoveryCodes: await resolve().confirmMfa(code) }))
+  router.rpc(MfaService.method.regenerateRecoveryCodes, async ({ code }) => ({ recoveryCodes: await resolve().regenerateRecoveryCodes(code) }))
+  router.rpc(MfaService.method.disableMfa, request => resolve().disableMfa(request))
+  router.rpc(MfaService.method.resetUserMfa, request => resolve().resetUserMfa(request))
+  router.rpc(RoleService.method.deleteRole, request => resolve().deleteRole(request))
+  router.rpc(SsoService.method.deleteSsoProvider, request => resolve().deleteSsoProvider(request))
 }

@@ -1,10 +1,10 @@
 import { computed, ref, shallowRef } from 'vue'
 import { useFormSubmission } from '~/composables/forms/useFormSubmission'
-import type { MfaEnrollment, MfaStatus } from '~/lib/enterprise/types'
+import type { StartMfaEnrollmentResponse, GetMfaStatusResponse } from '~/gen/harness/auth/v1/mfa_pb'
 import { useAccountConnection } from './useAccountConnection'
 
 type Management = 'disable' | 'regenerate'
-type Action = { kind: 'enroll', enrollment: MfaEnrollment } | { kind: Management }
+type Action = { kind: 'enroll', enrollment: StartMfaEnrollmentResponse } | { kind: Management }
 
 /**
  * Keep authenticator setup, verification and one-time recovery codes on the current connection.
@@ -12,9 +12,9 @@ type Action = { kind: 'enroll', enrollment: MfaEnrollment } | { kind: Management
  */
 export function useAccountMfa() {
   const enterprise = useEnterpriseStore()
-  const status = shallowRef<MfaStatus>()
+  const status = shallowRef<GetMfaStatusResponse>()
   const action = shallowRef<Action>()
-  const enrollment = computed<MfaEnrollment | undefined>(() => action.value?.kind === 'enroll' ? action.value.enrollment : undefined)
+  const enrollment = computed<StartMfaEnrollmentResponse | undefined>(() => action.value?.kind === 'enroll' ? action.value.enrollment : undefined)
   const recovery = shallowRef<string[]>([])
   const code = ref<string>('')
   const form = shallowRef<ReturnType<typeof useFormSubmission>>()
@@ -23,7 +23,7 @@ export function useAccountMfa() {
 
   async function load() {
     const owner = form.value
-    const next = await enterprise.mfaStatus()
+    const next = await enterprise.getMfaStatus({})
     if (owner === form.value) status.value = next
   }
 
@@ -31,7 +31,7 @@ export function useAccountMfa() {
     const owner = form.value
     if (!owner || status.value?.enabled !== false || action.value) return
     return owner.run(async () => {
-      const next = await enterprise.startMfa()
+      const next = await enterprise.startMfaEnrollment({})
       if (owner !== form.value) return
       action.value = { kind: 'enroll', enrollment: next }
       code.value = ''
@@ -50,9 +50,9 @@ export function useAccountMfa() {
     if (!owner || !kind) return
     const value = code.value.trim()
     let codes: string[] | undefined
-    if (kind === 'enroll') codes = await enterprise.confirmMfa(value)
-    else if (kind === 'regenerate') codes = await enterprise.regenerateRecoveryCodes(value)
-    else await enterprise.disableMfa(value)
+    if (kind === 'enroll') codes = (await enterprise.confirmMfaEnrollment({ code: value })).recoveryCodes
+    else if (kind === 'regenerate') codes = (await enterprise.regenerateRecoveryCodes({ code: value })).recoveryCodes
+    else await enterprise.disableMfa({ code: value })
     if (owner !== form.value) return
     if (codes) recovery.value = codes
     code.value = ''

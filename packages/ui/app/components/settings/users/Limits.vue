@@ -22,7 +22,7 @@ watch(() => props.userId, load, { immediate: true })
 
 async function save(l: QuotaLimits) {
   try {
-    await enterpriseStore.setUserQuota(props.userId, l)
+    await enterpriseStore.setUserQuota({ userId: props.userId, limits: l })
     await load()
   } catch (e) {
     emit('error', errorText(e))

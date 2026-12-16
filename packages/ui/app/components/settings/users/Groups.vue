@@ -22,7 +22,7 @@ const { open, confirming, pending, error, toggle, save, remove, update } = useDi
     groups.value = directory
     quotas.value = limits
   },
-  destroy: id => enterpriseStore.deleteGroup(id)
+  destroy: id => enterpriseStore.deleteGroup({ id })
 })
 const newName = ref<string>('')
 const sessionBudget = ref<string>('')
@@ -50,14 +50,14 @@ async function toggleMember({ id, memberIds }: GroupView, userId: string) {
 }
 
 function saveQuota(scope: 'group' | 'role', id: string, limits: QuotaLimits) {
-  return update(() => scope === 'group' ? enterpriseStore.setGroupQuota(id, limits) : enterpriseStore.setRoleQuota(id, limits))
+  return update(() => scope === 'group' ? enterpriseStore.setGroupQuota({ groupId: id, limits }) : enterpriseStore.setRoleQuota(id, limits))
 }
 
 function saveBudget() {
   const submitted = sessionBudget.value
   return update(async () => {
     const amount = parseLimit(submitted.trim())
-    await enterpriseStore.setSessionBudget(amount)
+    await enterpriseStore.setSessionBudget({ sessionUsd: amount })
     if (sessionBudget.value === submitted) sessionBudget.value = limitText(amount)
   })
 }

@@ -40,7 +40,7 @@ export function useScimForm() {
 
   async function revoke(id: string) {
     if (!confirmAction(id)) return
-    if (await run(() => enterprise.revokeScimToken(id))) await run(load)
+    if (await run(() => enterprise.revokeScimToken({ id }))) await run(load)
   }
 
   const { submit: saveMappings, pending: saving } = useSubmission(async () => {

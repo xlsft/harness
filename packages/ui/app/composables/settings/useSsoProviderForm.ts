@@ -71,7 +71,7 @@ export function useSsoProviderForm(useSubmission: ReturnType<typeof useIdentityS
     let saved: SsoProviderView | undefined
     try {
       if (action === 'save') saved = await enterprise.saveSso(createRequest(draft))
-      else await enterprise.deleteSso(draft.id)
+      else await enterprise.deleteSsoProvider({ id: draft.id })
     } catch (cause) {
       if (form.value === draft) throw cause
       return

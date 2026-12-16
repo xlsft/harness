@@ -12,7 +12,7 @@ export function useDirectoryEditor<Snapshot>(directory: {
   prepare?: () => Promise<void>
   read: () => Promise<Snapshot>
   apply: (snapshot: Snapshot) => void
-  destroy: (id: string) => Promise<void>
+  destroy: (id: string) => Promise<unknown>
 }) {
   const { error, run } = useSettingsAction()
   const { pending, run: submit } = useSubmissionLock()

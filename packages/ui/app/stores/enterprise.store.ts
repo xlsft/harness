@@ -1,3 +1,8 @@
+import { BillingService } from '~/gen/harness/auth/v1/billing_pb'
+import { DirectoryService } from '~/gen/harness/auth/v1/directory_pb'
+import { MfaService } from '~/gen/harness/auth/v1/mfa_pb'
+import { RoleService } from '~/gen/harness/auth/v1/roles_pb'
+import { SsoService } from '~/gen/harness/auth/v1/sso_pb'
 import { defineStore } from 'pinia'
 import { bindOperations } from '~/lib/operations'
 import { useSessionClient } from '~/lib/session/client'
@@ -11,14 +16,20 @@ export const useEnterpriseStore = defineStore('enterprise', () => {
   const { client, connected } = useSessionClient()
 
   const methods = {
+    ...bindOperations(() => client().rpc(BillingService), ['setUserQuota', 'setGroupQuota', 'setSessionBudget']),
+    ...bindOperations(() => client().rpc(DirectoryService), ['deleteGroup', 'revokeScimToken']),
+    ...bindOperations(() => client().rpc(MfaService), [
+      'getMfaStatus', 'startMfaEnrollment', 'confirmMfaEnrollment', 'regenerateRecoveryCodes', 'disableMfa', 'resetUserMfa'
+    ]),
+    ...bindOperations(() => client().rpc(RoleService), ['deleteRole']),
+    ...bindOperations(() => client().rpc(SsoService), ['deleteSsoProvider']),
     ...bindOperations(() => client().enterprise(), [
-      'listGroups', 'createGroup', 'setGroupMembers', 'deleteGroup',
-      'listPermissions', 'listRoles', 'createRole', 'updateRole', 'deleteRole',
-      'getQuotas', 'getUserQuota', 'setGroupQuota', 'setRoleQuota', 'setUserQuota', 'setSessionBudget',
+      'listGroups', 'createGroup', 'setGroupMembers',
+      'listPermissions', 'listRoles', 'createRole', 'updateRole',
+      'getQuotas', 'getUserQuota', 'setRoleQuota',
       'getManagedPolicy', 'setManagedPolicy', 'getMfaPolicy', 'setMfaPolicy',
-      'mfaStatus', 'startMfa', 'confirmMfa', 'disableMfa', 'resetUserMfa', 'regenerateRecoveryCodes',
-      'getScim', 'setScimMappings', 'createScimToken', 'revokeScimToken',
-      'getSsoSettings', 'setSsoSettings', 'listSso', 'saveSso', 'testSso', 'deleteSso',
+      'getScim', 'setScimMappings', 'createScimToken',
+      'getSsoSettings', 'setSsoSettings', 'listSso', 'saveSso', 'testSso',
       'listAudit', 'listDecisions', 'exportAudit', 'exportUsage'
     ]),
     async listMcpAudit(query: McpAuditQuery) {

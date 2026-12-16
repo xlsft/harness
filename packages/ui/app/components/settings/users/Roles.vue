@@ -24,7 +24,7 @@ const { save, remove, select, toggle, loading, error, pending: busy, open, confi
     roles.value = rows
     permissions.value = catalog
   },
-  destroy: id => enterpriseStore.deleteRole(id, true)
+  destroy: id => enterpriseStore.deleteRole({ id, moveMembersToUser: true })
 })
 const draft = ref<RoleInput>({ name: '', description: '', permissions: [] })
 const canWrite = computed(() => access.can('roles.write'))

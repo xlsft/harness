@@ -4,7 +4,6 @@
 
 import type { ScimToken } from '~/gen/harness/auth/v1/directory_pb'
 import type { PolicyChoice as PolicyChoiceMessage } from '~/gen/harness/auth/v1/managed_policy_pb'
-import type { GetMfaStatusResponse, StartMfaEnrollmentResponse } from '~/gen/harness/auth/v1/mfa_pb'
 import type { CreateRoleRequest, Permission } from '~/gen/harness/auth/v1/roles_pb'
 import type { SsoCheck as SsoCheckMessage, SsoSettings as SsoSettingsMessage, TestSsoProviderResponse } from '~/gen/harness/auth/v1/sso_pb'
 import type { MessageFields } from '~~/modules/rpc/runtime/fields'
@@ -68,12 +67,6 @@ export type SsoTestResult = MessageFields<TestSsoProviderResponse>
 export type SsoSettings = MessageFields<SsoSettingsMessage>
 
 // --- second factor -------------------------------------------------------------------------------------------
-
-/** Current MFA policy and remaining recovery codes. */
-export type MfaStatus = MessageFields<GetMfaStatusResponse>
-
-/** Setup secret and QR code for the current enrollment. */
-export type MfaEnrollment = MessageFields<StartMfaEnrollmentResponse>
 
 export interface MfaPolicy {
   required: boolean
@@ -244,40 +237,27 @@ export interface EnterpriseApi {
   createRole(r: RoleInput): Promise<RoleView>
   updateRole(id: string, r: RoleInput): Promise<RoleView>
   // A role somebody has is refused unless moveMembersToUser: then its members get the "user" role first.
-  deleteRole(id: string, moveMembersToUser: boolean): Promise<void>
 
   listSso(): Promise<SsoProviderView[]>
   saveSso(p: SsoProviderView): Promise<SsoProviderView>
-  deleteSso(id: string): Promise<void>
   testSso(p: SsoProviderView): Promise<SsoTestResult>
   getSsoSettings(): Promise<SsoSettings>
   setSsoSettings(s: SsoSettings): Promise<SsoSettings>
 
-  mfaStatus(): Promise<MfaStatus>
-  startMfa(): Promise<MfaEnrollment>
-  confirmMfa(code: string): Promise<string[]>
-  disableMfa(code: string): Promise<void>
-  regenerateRecoveryCodes(code: string): Promise<string[]>
   getMfaPolicy(): Promise<MfaPolicy>
   setMfaPolicy(p: MfaPolicy): Promise<MfaPolicy>
-  resetUserMfa(userId: string): Promise<void>
 
   listGroups(): Promise<GroupView[]>
   createGroup(name: string): Promise<GroupView>
   renameGroup(id: string, name: string): Promise<GroupView>
-  deleteGroup(id: string): Promise<void>
   setGroupMembers(id: string, userIds: string[]): Promise<GroupView>
 
   getScim(): Promise<ScimState>
   setScimMappings(m: RoleMapping[]): Promise<RoleMapping[]>
   createScimToken(name: string): Promise<{ token: ScimTokenView, value: string }>
-  revokeScimToken(id: string): Promise<void>
 
   getQuotas(): Promise<Quotas>
-  setUserQuota(userId: string, l: QuotaLimits): Promise<void>
-  setGroupQuota(groupId: string, l: QuotaLimits): Promise<void>
   setRoleQuota(role: UserRole, l: QuotaLimits): Promise<void>
-  setSessionBudget(usd: number | undefined): Promise<void>
   getUserQuota(userId: string): Promise<UserQuotaStatus>
   exportUsage(o?: { from?: string, to?: string, userId?: string, groupId?: string }): Promise<CsvExport>
 

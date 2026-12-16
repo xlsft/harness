@@ -1,3 +1,8 @@
+import { createPinia, setActivePinia } from 'pinia'
+import { markRaw } from 'vue'
+import { useSessionStore } from '~/stores/session.store'
+import { useEnterpriseStore } from '~/stores/enterprise.store'
+import { MockTransport } from '~~/test/fixtures/transport'
 import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { AdminUserSchema, GroupRoleMappingSchema } from '~/gen/harness/auth/v1/admin_pb'
@@ -67,11 +72,11 @@ describe('quota fields', () => {
 describe('MockEnterpriseApi', () => {
   it('applies user over strictest group', async () => {
     const api = new MockEnterpriseApi()
-    await api.setGroupQuota('grp_eng', { dailyUsd: 5 })
+    await api.setGroupQuota({ groupId: 'grp_eng', limits: { dailyUsd: 5 } })
     expect(await api.getUserQuota('usr_ada')).toMatchObject({ effective: { dailyUsd: 5 }, dailySource: 'group:Engineering' })
-    await api.setUserQuota('usr_ada', { dailyUsd: 9 })
+    await api.setUserQuota({ userId: 'usr_ada', limits: { dailyUsd: 9 } })
     expect(await api.getUserQuota('usr_ada')).toMatchObject({ effective: { dailyUsd: 9 }, dailySource: 'user' })
-    await expect(api.setUserQuota('usr_ada', { dailyUsd: -1 })).rejects.toThrow()
+    await expect(api.setUserQuota({ userId: 'usr_ada', limits: { dailyUsd: -1 } })).rejects.toThrow()
   })
 
   it('refuses to require what would lock the caller out, and SSO without a provider', async () => {
@@ -87,7 +92,7 @@ describe('MockEnterpriseApi', () => {
 
   it('does not edit groups a directory feeds', async () => {
     const api = new MockEnterpriseApi()
-    await expect(api.deleteGroup('grp_fin')).rejects.toThrow(/SCIM/)
+    await expect(api.deleteGroup({ id: 'grp_fin' })).rejects.toThrow(/SCIM/)
     const g = await api.createGroup('New')
     await api.setGroupMembers(g.id, ['usr_ada'])
     expect((await api.listGroups()).find(x => x.id === g.id)?.memberIds).toEqual(['usr_ada'])
@@ -98,7 +103,7 @@ describe('MockEnterpriseApi', () => {
     const { value, token } = await api.createScimToken('okta')
     expect(value).toMatch(/^hsc_/)
     expect(JSON.stringify(await api.getScim())).not.toContain(value)
-    await api.revokeScimToken(token.id)
+    await api.revokeScimToken({ id: token.id })
     const base = { action: '', actor: '', target: '', outcome: '' as const, from: '', to: '' }
     const all = await api.listAudit(base)
     expect(all.events.length).toBeGreaterThan(1)
@@ -144,4 +149,25 @@ describe('the web UI choosing a client', () => {
     expect(resolveClientEndpoint(env('https://h.example/?agentUrl=javascript:alert(1)'))).toBeNull()
     expect(resolveClientEndpoint(env('https://h.example/', { [AGENT_URL_STORAGE_KEY]: 'not a url' }))).toBeNull()
   })
+})
+
+it('resolves generated enterprise actions on the current connection and preserves cleared budgets', async () => {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const session = useSessionStore(pinia)
+  const enterprise = useEnterpriseStore(pinia)
+  for (const sessionUsd of [5, 8]) {
+    const transport = markRaw(new MockTransport())
+    session.transport = transport
+    await enterprise.setSessionBudget({ sessionUsd })
+    expect((await enterprise.getQuotas()).sessionUsd).toBe(sessionUsd)
+    await enterprise.setSessionBudget({})
+    expect((await enterprise.getQuotas()).sessionUsd).toBeUndefined()
+    await enterprise.startMfaEnrollment({})
+    expect((await enterprise.confirmMfaEnrollment({ code: '123456' })).recoveryCodes).toHaveLength(10)
+    expect((await enterprise.getMfaStatus({})).enabled).toBe(true)
+    await enterprise.disableMfa({ code: '123456' })
+    expect((await enterprise.getMfaStatus({})).enabled).toBe(false)
+  }
+  session.$dispose()
 })

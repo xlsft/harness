@@ -22,10 +22,10 @@ function mountMfa(api: object) {
 
 it('keeps rejected codes for retry and refreshes status once per confirmed operation', async () => {
   const api = {
-    mfaStatus: vi.fn().mockResolvedValueOnce({ enabled: false }).mockResolvedValue({ enabled: true, recoveryCodesLeft: 1 }),
-    startMfa: vi.fn().mockResolvedValue({ secret: 'example', qrSvg: '<svg/>' }),
-    confirmMfa: vi.fn().mockRejectedValueOnce(new Error('Retry')).mockResolvedValue(['first']),
-    regenerateRecoveryCodes: vi.fn().mockResolvedValue(['second']),
+    getMfaStatus: vi.fn().mockResolvedValueOnce({ enabled: false }).mockResolvedValue({ enabled: true, recoveryCodesLeft: 1 }),
+    startMfaEnrollment: vi.fn().mockResolvedValue({ secret: 'example', qrSvg: '<svg/>' }),
+    confirmMfaEnrollment: vi.fn().mockRejectedValueOnce(new Error('Retry')).mockResolvedValue({ recoveryCodes: ['first'] }),
+    regenerateRecoveryCodes: vi.fn().mockResolvedValue({ recoveryCodes: ['second'] }),
     disableMfa: vi.fn()
   }
   const wrapper = mountMfa(api)
@@ -44,29 +44,29 @@ it('keeps rejected codes for retry and refreshes status once per confirmed opera
   await wrapper.get('input').setValue('123456')
   await Promise.all([wrapper.get('form').trigger('submit'), wrapper.get('form').trigger('submit')])
   await flushPromises()
-  expect(api.confirmMfa).toHaveBeenCalledOnce()
+  expect(api.confirmMfaEnrollment).toHaveBeenCalledOnce()
   expect(wrapper.get('input').element.value).toBe('123456')
-  expect(api.mfaStatus).toHaveBeenCalledOnce()
+  expect(api.getMfaStatus).toHaveBeenCalledOnce()
   await submit(' 234567 ')
-  expect(api.confirmMfa).toHaveBeenLastCalledWith('234567')
+  expect(api.confirmMfaEnrollment).toHaveBeenLastCalledWith({ code: '234567' })
   expect(wrapper.get('[role=status]').text()).toContain('first')
   await click('New recovery codes')
   expect(wrapper.get('input').attributes('inputmode')).toBeUndefined()
   await submit('345678')
-  expect(api.regenerateRecoveryCodes).toHaveBeenCalledWith('345678')
+  expect(api.regenerateRecoveryCodes).toHaveBeenCalledWith({ code: '345678' })
   expect(wrapper.get('[role=status]').text()).toContain('second')
   await click('Turn off')
   await submit('recovery-code')
-  expect(api.disableMfa).toHaveBeenCalledWith('recovery-code')
-  expect(api.mfaStatus).toHaveBeenCalledTimes(4)
+  expect(api.disableMfa).toHaveBeenCalledWith({ code: 'recovery-code' })
+  expect(api.getMfaStatus).toHaveBeenCalledTimes(4)
   wrapper.unmount()
 })
 
 it('keeps new recovery codes visible if the status refresh fails and locks actions until it settles', async () => {
   const refresh = Promise.withResolvers<never>()
   const api = {
-    mfaStatus: vi.fn().mockResolvedValueOnce({ enabled: true }).mockReturnValueOnce(refresh.promise),
-    regenerateRecoveryCodes: vi.fn().mockResolvedValue(['replacement'])
+    getMfaStatus: vi.fn().mockResolvedValueOnce({ enabled: true }).mockReturnValueOnce(refresh.promise),
+    regenerateRecoveryCodes: vi.fn().mockResolvedValue({ recoveryCodes: ['replacement'] })
   }
   const wrapper = mountMfa(api)
   await flushPromises()
@@ -76,7 +76,7 @@ it('keeps new recovery codes visible if the status refresh fails and locks actio
   await wrapper.get('form').trigger('submit')
   await flushPromises()
   expect(api.regenerateRecoveryCodes).toHaveBeenCalledOnce()
-  expect(api.mfaStatus).toHaveBeenCalledTimes(2)
+  expect(api.getMfaStatus).toHaveBeenCalledTimes(2)
   expect(replace.attributes('disabled')).toBeDefined()
   expect(wrapper.find('form').exists()).toBe(false)
   refresh.reject(new Error('[failed] Status unavailable'))
@@ -90,14 +90,14 @@ it('keeps new recovery codes visible if the status refresh fails and locks actio
 it('retires outstanding enrollment on reconnect without blocking the next account', async () => {
   const response = Promise.withResolvers<{ secret: string, qrSvg: string }>()
   const api = {
-    mfaStatus: vi.fn().mockResolvedValueOnce({ enabled: false }).mockResolvedValue({ enabled: true, required: true }),
-    startMfa: vi.fn().mockReturnValueOnce(response.promise)
+    getMfaStatus: vi.fn().mockResolvedValueOnce({ enabled: false }).mockResolvedValue({ enabled: true, required: true }),
+    startMfaEnrollment: vi.fn().mockReturnValueOnce(response.promise)
   }
   const wrapper = mountMfa(api)
   await flushPromises()
   const enroll = wrapper.get('button')
   await Promise.all([enroll.trigger('click'), enroll.trigger('click')])
-  expect(api.startMfa).toHaveBeenCalledOnce()
+  expect(api.startMfaEnrollment).toHaveBeenCalledOnce()
   connection.version++
   await flushPromises()
   expect(wrapper.text()).toContain('New recovery codes')
@@ -110,9 +110,9 @@ it('retires outstanding enrollment on reconnect without blocking the next accoun
 })
 
 it('does not show old recovery codes or refresh the next account when a write finishes late', async () => {
-  const response = Promise.withResolvers<string[]>()
+  const response = Promise.withResolvers<{ recoveryCodes: string[] }>()
   const api = {
-    mfaStatus: vi.fn().mockResolvedValue({ enabled: true }),
+    getMfaStatus: vi.fn().mockResolvedValue({ enabled: true }),
     regenerateRecoveryCodes: vi.fn().mockReturnValueOnce(response.promise)
   }
   const wrapper = mountMfa(api)
@@ -122,11 +122,11 @@ it('does not show old recovery codes or refresh the next account when a write fi
   await wrapper.get('form').trigger('submit')
   connection.version++
   await flushPromises()
-  expect(api.mfaStatus).toHaveBeenCalledTimes(2)
-  response.resolve(['old code'])
+  expect(api.getMfaStatus).toHaveBeenCalledTimes(2)
+  response.resolve({ recoveryCodes: ['old code'] })
   await flushPromises()
   expect(wrapper.find('[role=status]').exists()).toBe(false)
   expect(wrapper.find('input').exists()).toBe(false)
-  expect(api.mfaStatus).toHaveBeenCalledTimes(2)
+  expect(api.getMfaStatus).toHaveBeenCalledTimes(2)
   wrapper.unmount()
 })

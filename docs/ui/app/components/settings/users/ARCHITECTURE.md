@@ -51,3 +51,7 @@ Group creation holds a submission lock through directory refresh. Users can type
 UiField binds the role name and description to a detached RoleInput. [Role editor tests](../../../../../../packages/ui/test/settings/roleEditor.test.ts) cover selection during saves. [Group tests](../../../../../../packages/ui/test/settings/quota.test.ts) exercise confirmation and refresh after membership changes.
 
 [Groups](../../../../../../packages/ui/app/components/settings/users/Groups.vue) applies only the newest directory and quota read. A refresh replaces the session budget only while the field matches the previous snapshot. An accepted budget normalizes the submitted text if no further input has arrived.
+
+## Directory and identity mutations
+
+The [enterprise store](../../../../../../packages/ui/app/stores/enterprise.store.ts) resolves the active generated service for each write. Group and role deletion, SCIM revocation, SSO removal, quota updates, authenticator enrollment and reset take protobuf request objects. The form owns its request and refreshes its directory after acceptance. Clearing the session budget omits the amount. The [enterprise tests](../../../../../../packages/ui/test/enterprise.test.ts) exercise these semantics through Connect across server switches.

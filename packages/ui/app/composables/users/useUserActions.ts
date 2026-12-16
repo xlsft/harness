@@ -117,7 +117,7 @@ export function useUserActions(directory: Pick<ReturnType<typeof useUserDirector
       }
       if (user.mfaEnabled) {
         buttons.push(createAction('mfa', tt('Reset 2FA'), async () => {
-          await enterprise.resetUserMfa(user.id)
+          await enterprise.resetUserMfa({ userId: user.id })
           await directory.refresh()
         }, tt('Confirm: remove their authenticator')))
       }
