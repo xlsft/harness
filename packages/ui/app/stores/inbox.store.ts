@@ -1,14 +1,13 @@
 import { defineStore } from 'pinia'
-import { computed, shallowRef, watch } from 'vue'
+import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import { useSessionClient } from '~/lib/session/client'
 import { requestReplies } from '~/lib/session/requests'
-import { errorText } from '~/lib/library/types'
+import { errorText } from '~/lib/error'
+import { watchInbox } from '~/lib/inbox/subscription'
 import {
   addPage, applyChange, ControlProjectRunRequest_Action, emptyInbox, INBOX_GROUPS, markLocal, nextToLoad,
   type InboxChange, type InboxCount, type InboxGroup, type InboxRequest, type InboxView
 } from '~/lib/inbox/types'
-
-const INBOX_RECONNECT = 2000
 
 type PendingChange = { change: InboxChange, counts: InboxCount[] }
 
@@ -60,26 +59,16 @@ export const useInboxStore = defineStore('inbox', () => {
       const source = api.value
       if (!source) return
       state.controller = new AbortController()
-      const { signal } = state.controller
-      while (!signal.aborted) {
-        await methods.refresh()
-        if (signal.aborted) return
-        try {
-          await source.watch({
-            onChange(change, counts) {
-              if (signal.aborted) return
-              state.changes?.push({ change, counts })
-              view.value = { ...applyChange(view.value, change, counts) }
-            },
-            onResync() {
-              if (!signal.aborted) void methods.refresh()
-            }
-          }, signal)
-        } catch (reason) {
-          if (!signal.aborted) error.value = errorText(reason)
+      await watchInbox(source, state.controller.signal, {
+        refresh: methods.refresh,
+        onChange(change, counts) {
+          state.changes?.push({ change, counts })
+          view.value = { ...applyChange(view.value, change, counts) }
+        },
+        onError(reason) {
+          error.value = errorText(reason)
         }
-        if (!signal.aborted) await new Promise(resolve => setTimeout(resolve, INBOX_RECONNECT))
-      }
+      })
     },
     stop() {
       state.active = false
@@ -111,6 +100,7 @@ export const useInboxStore = defineStore('inbox', () => {
     interrupt: (id: string) => client().interrupt(id)
   }
 
+  onScopeDispose(methods.stop)
   watch(api, () => {
     state.changes = undefined
     view.value = emptyInbox()

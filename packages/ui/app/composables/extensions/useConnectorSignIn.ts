@@ -1,5 +1,6 @@
 import { computed } from 'vue'
-import { useConnectionActions, waitForPoll } from '~/composables/connections/useConnectionActions'
+import { useConnectionActions } from '~/composables/connections/useConnectionActions'
+import { waitForPoll } from '~/lib/poll'
 import { GetOAuthFlowResponse_State as Flow } from '~/lib/mcp/types'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useExtensionsStore } from '~/stores/extensions.store'

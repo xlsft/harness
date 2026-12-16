@@ -27,6 +27,39 @@ describe('inbox subscription', () => {
     return { inbox, api, pending, handlers }
   }
 
+  it('disposes the active watch and rejects queued callbacks', async () => {
+    const { inbox, api, handlers } = await startInbox()
+    const signal = vi.mocked(api.watch).mock.calls[0]![1]
+    const snapshot = inbox.view
+    inbox.$dispose()
+    handlers.onChange(create(InboxChangeSchema, { removedSessionId: 'late' }), [])
+    expect(signal.aborted).toBe(true)
+    expect(inbox.view).toBe(snapshot)
+  })
+
+  it('retires a finished stream before retry and cancels the delay on stop', async () => {
+    const inbox = useInboxStore()
+    const api = useSessionStore().transport!.inbox()
+    const watch = vi.spyOn(api, 'watch').mockResolvedValue(undefined)
+    vi.useFakeTimers()
+    try {
+      const pending = inbox.start()
+      await vi.advanceTimersByTimeAsync(0)
+      const [handlers] = watch.mock.calls[0]!
+      const snapshot = inbox.view
+      handlers.onChange(create(InboxChangeSchema, { removedSessionId: 'late' }), [])
+      expect(inbox.view).toBe(snapshot)
+      expect(vi.getTimerCount()).toBe(1)
+      inbox.stop()
+      expect(vi.getTimerCount()).toBe(0)
+      await pending
+      expect(watch).toHaveBeenCalledOnce()
+    } finally {
+      inbox.stop()
+      vi.useRealTimers()
+    }
+  })
+
   it('keeps events received during refresh', async () => {
     const { inbox, pending, handlers } = await startInbox()
     const refresh = inbox.refresh()

@@ -1,5 +1,5 @@
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
-import { waitForPoll } from '~/composables/connections/useConnectionActions'
+import { waitForPoll } from '~/lib/poll'
 import { useConnectionStore } from '~/stores/connection.store'
 import { repositoryKeyOf, type HostWorkView, type StartWork } from '~/lib/hosts/types'
 import type { OutgoingAttachment } from '~/lib/session/attachments'
