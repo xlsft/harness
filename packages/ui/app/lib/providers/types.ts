@@ -3,7 +3,20 @@
 // auto-mode classifier; the search provider in use). The client
 // forwards these calls to the server with the user's credentials, so the UI never holds server credentials.
 
-import type { ModelPriceCatalog, SearchSettings as SearchSettingsMessage, TestProviderResponse } from '~/gen/harness/llm/v1/providers_pb'
+import type { Pricing, Slots } from '~/gen/harness/llm/v1/gateway_pb'
+import type {
+  AddModelRequest,
+  Classifier,
+  ClassifierOverride as ClassifierOverrideMessage,
+  CreateProviderRequest,
+  Headers,
+  ModelPriceCatalog,
+  ProviderOptions,
+  SearchSettings as SearchSettingsMessage,
+  TestProviderResponse,
+  UpdateProviderCredentialRequest,
+  UpdateProviderRequest
+} from '~/gen/harness/llm/v1/providers_pb'
 import type { MessageFields } from '~~/modules/rpc/runtime/fields'
 import type { EffortName } from '~/lib/session/types'
 
@@ -46,12 +59,10 @@ export interface PriceRefreshResult {
   catalog: PriceCatalogView
 }
 
-export interface ModelPriceView {
-  input: number
-  output: number
-  cacheRead?: number
-  cacheWrite?: number
-}
+/**
+ * Model rates in USD per million tokens. Cache rates may be absent in the editor.
+ */
+export type ModelPriceView = Pick<Pricing, 'input' | 'output'> & Partial<Pick<Pricing, 'cacheRead' | 'cacheWrite'>>
 
 export interface ProviderCredentialView {
   id: string
@@ -172,35 +183,24 @@ export interface PresetList {
   protocols: ProtocolView[]
 }
 
-export interface ProviderDraft {
+/** Presets supply their own defaults. Custom providers can specify the remaining fields. */
+export type ProviderDraft = Partial<Pick<CreateProviderRequest,
+  'presetId' | 'type' | 'baseUrl' | 'apiKey' | 'headers' | 'allowPrivateNetwork' | 'options'
+>> & {
   scope: ProviderScopeName
-  // Connect a preset: only its fields are needed.
-  presetId?: string
-  // Custom providers.
   group?: ProviderGroupName
-  type?: string
-  name?: string
-  baseUrl?: string
-  apiKey?: string
-  headers?: Record<string, string>
-  allowPrivateNetwork?: boolean
-  // Search and cloud providers.
-  options?: Record<string, string>
+  name?: CreateProviderRequest['displayName']
 }
 
-// Unset fields keep their value; apiKey '' removes the key.
-export interface ProviderPatch {
-  type?: string
-  name?: string
-  baseUrl?: string
-  apiKey?: string
-  // Replaces all extra headers.
-  headers?: Record<string, string>
-  enabled?: boolean
-  allowPrivateNetwork?: boolean
-  // Search providers: replaces all options ('' values follow the default).
-  options?: Record<string, string>
+/** Omitted fields stay unchanged. An empty key removes it and supplied maps replace existing values. */
+export type ProviderPatch = Pick<UpdateProviderRequest, 'type' | 'baseUrl' | 'apiKey' | 'enabled' | 'allowPrivateNetwork'> & {
+  name?: UpdateProviderRequest['displayName']
+  headers?: Headers['values']
+  options?: ProviderOptions['values']
 }
+
+/** Credential identifiers are separate arguments to the update operation. */
+export type ProviderCredentialPatch = Omit<MessageFields<UpdateProviderCredentialRequest>, 'providerId' | 'credentialId'>
 
 export interface ModelCandidateView {
   upstream: string
@@ -210,37 +210,28 @@ export interface ModelCandidateView {
   modelIds: string[]
 }
 
-export interface NewModel {
-  upstream: string
-  name?: string
+/** The editor uses a numeric context window and permits a catalog alias for global providers. */
+export type NewModel = Partial<Pick<AddModelRequest, 'id'>> & {
+  upstream: AddModelRequest['upstreamModel']
+  name?: AddModelRequest['displayName']
   contextWindow?: number
-  // Global providers only: the catalog alias.
-  id?: string
 }
 
 /** Connection test outcome and number of models found. */
 export type TestResult = MessageFields<TestProviderResponse>
 
-export interface ClassifierSettings {
-  enabled: boolean
-  providerId: string
-  endpoint: string
-  model: string
-  minProbability: number
-  minMargin: number
+/** Server classifier settings with the uncertainty choices supported by the editor. */
+export type ClassifierSettings = Omit<MessageFields<Classifier>, 'onUncertain'> & {
   onUncertain: 'next' | 'ask'
-  timeoutMs: number
-  llmModel: string
 }
 
 // A user's own classifier over the server default: 'default' follows it, 'none' runs no classifier (rules,
 // then the model), 'provider' uses providerId. llmModel '' follows the server default's model.
 export type ClassifierChoiceName = 'default' | 'none' | 'provider'
 
-export interface ClassifierOverride {
+/** Personal classifier preference with the domain name for the selected policy. */
+export type ClassifierOverride = Omit<MessageFields<ClassifierOverrideMessage>, 'choice'> & {
   choice: ClassifierChoiceName
-  providerId: string
-  llmModel: string
 }
 
 export interface MyClassifier {
@@ -255,14 +246,8 @@ export type SearchSettings = MessageFields<SearchSettingsMessage>
 
 export const BUILTIN_SEARCH_ID = 'searxng'
 
-// Server-wide default model per role, as configured ('' follows the server default). `title` falls back to
-// `small`; `small` also serves summaries, web fetch and compaction.
-export interface ModelSlots {
-  main: string
-  small: string
-  plan: string
-  title: string
-}
+/** Empty slots inherit defaults. The image default is managed separately by ImageService. */
+export type ModelSlots = Omit<MessageFields<Slots>, 'image'>
 
 export interface SlotSettings {
   slots: ModelSlots
@@ -287,7 +272,7 @@ export interface ProvidersApi {
   create(draft: ProviderDraft): Promise<ProviderView>
   update(id: string, patch: ProviderPatch): Promise<ProviderView>
   addCredential(id: string, apiKey: string, label?: string): Promise<ProviderView>
-  updateCredential(id: string, credentialId: string, patch: { apiKey?: string, label?: string, enabled?: boolean, priority?: number }): Promise<ProviderView>
+  updateCredential(id: string, credentialId: string, patch: ProviderCredentialPatch): Promise<ProviderView>
   deleteCredential(id: string, credentialId: string): Promise<ProviderView>
   remove(id: string): Promise<void>
   discover(id: string): Promise<ModelCandidateView[]>

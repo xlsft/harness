@@ -15,6 +15,7 @@ import type {
   PriceCatalogView,
   PresetList,
   PresetView,
+  ProviderCredentialPatch,
   ProviderDraft,
   ProviderList,
   ProviderPatch,
@@ -449,7 +450,7 @@ export class MockProvidersApi implements ProvidersApi {
     return structuredClone(p)
   }
 
-  async updateCredential(id: string, credentialId: string, patch: { apiKey?: string, label?: string, enabled?: boolean, priority?: number }) {
+  async updateCredential(id: string, credentialId: string, patch: ProviderCredentialPatch) {
     const p = this.writable(id)
     const c = p.credentials?.find(c => c.id === credentialId)
     if (!c) throw new Error('Credential not found')

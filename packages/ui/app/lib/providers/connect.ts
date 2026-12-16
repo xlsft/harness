@@ -16,7 +16,7 @@ import {
   type SearchSettings as SearchSettingsMsg
 } from '~/gen/harness/llm/v1/providers_pb'
 import type { Slots } from '~/gen/harness/llm/v1/gateway_pb'
-import type { BillingName, ClassifierOverride, ClassifierSettings, ModelPriceView, ModelSlots, MyClassifier, PresetView, PriceCatalogView, PriceSourceName, ProviderGroupName, ProviderView, ProvidersApi, SearchSettings } from './types'
+import type { BillingName, ClassifierOverride, ClassifierSettings, ModelPriceView, ModelSlots, MyClassifier, PresetView, PriceCatalogView, PriceSourceName, ProviderCredentialPatch, ProviderGroupName, ProviderView, ProvidersApi, SearchSettings } from './types'
 
 const EFFORT_PB: Record<EffortName, Effort> = { low: Effort.LOW, medium: Effort.MEDIUM, high: Effort.HIGH, xhigh: Effort.XHIGH, max: Effort.MAX }
 const EFFORT_NAME = Object.fromEntries(Object.entries(EFFORT_PB).map(([k, v]) => [v, k as EffortName])) as Partial<Record<Effort, EffortName>>
@@ -185,7 +185,7 @@ export class ConnectProvidersApi implements ProvidersApi {
     return providerView((await this.client.addProviderCredential({ providerId: id, apiKey, label: label ?? '' })).provider!)
   }
 
-  async updateCredential(id: string, credentialId: string, patch: { apiKey?: string, label?: string, enabled?: boolean, priority?: number }) {
+  async updateCredential(id: string, credentialId: string, patch: ProviderCredentialPatch) {
     return providerView((await this.client.updateProviderCredential({ providerId: id, credentialId, ...patch })).provider!)
   }
 
