@@ -108,3 +108,16 @@ it('withdraws open provider editors after losing edit permission', async () => {
   expect(wrapper.find('[aria-label="Effort levels Alpha takes"]').exists()).toBe(false)
   expect(wrapper.find('[aria-label="Use Alpha by default"]').exists()).toBe(true)
 })
+
+it('retires both editors when their model leaves a populated provider', async () => {
+  const { wrapper, click, form, provider, model } = await setup()
+  const other = { ...model, id: 'b', name: 'Beta', upstream: 'beta' }
+  await form.get('input').setValue('8')
+  await click('levels')
+  await wrapper.setProps({ provider: { ...provider, models: [other] } })
+  await wrapper.setProps({ provider: { ...provider, models: [model, other] } })
+  expect(wrapper.find('form[aria-label="Price of Alpha"]').exists()).toBe(false)
+  expect(wrapper.get('button[aria-label="Effort levels Alpha takes"]').attributes('aria-expanded')).toBe('false')
+  await wrapper.get('button[aria-label="Price of Alpha"]').trigger('click')
+  expect(wrapper.get<HTMLInputElement>('form[aria-label="Price of Alpha"] input').element.value).toBe('0')
+})

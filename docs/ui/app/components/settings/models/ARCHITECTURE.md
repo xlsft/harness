@@ -107,3 +107,5 @@ Local and Custom use UiField for endpoint inputs and SettingsProviderForm for ca
 [useLocalModels](../../../../../../packages/ui/app/composables/settings/useLocalModels.ts) owns device probes, the endpoint draft and Ollama progress. Mutations use one notice and hold the affected provider lock through refresh. Only the latest probe updates rows. A failed pull can retry with the same name. Closing cancels the pull and late completion cannot launch another probe.
 
 [useAcpRegistry](../../../../../../packages/ui/app/composables/settings/useAcpRegistry.ts) resolves installed and available agents into rows with separate pending states, progress and sign-in instructions. Verifying or uninstalling one agent leaves the others intact. Reconnecting clears all three collections.
+
+[Enabled](../../../../../../packages/ui/app/components/settings/models/Enabled.vue) retains edits while discovery hides the list. Removing a model retires its price and effort editors. Reintroducing the same ID starts from the new catalog values.

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { watch } from 'vue'
 import type { ProviderMutations } from '~/composables/settings/useProviderCard'
 import { useModelPricing } from '~/composables/settings/useModelPricing'
 import { useEnabledModels } from '~/composables/settings/useProviderModels'
@@ -22,6 +23,11 @@ function priceOrigin(m: ProviderModelView) {
   if (!m.pricingSource) return ''
   return m.pricingUpdatedAt ? `${PRICE_SOURCE[m.pricingSource]}, ${day(m.pricingUpdatedAt)}` : PRICE_SOURCE[m.pricingSource]
 }
+
+watch(() => props.provider.models.map(model => model.id), (ids) => {
+  if (priceDraft.value && !ids.includes(priceDraft.value.id)) priceDraft.value = undefined
+  if (editingLevels.value && !ids.includes(editingLevels.value)) editingLevels.value = ''
+})
 </script>
 
 <template>
