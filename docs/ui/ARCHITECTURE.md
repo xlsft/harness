@@ -197,7 +197,7 @@ node scripts/architecture/generate.mjs --check
 
 ## Full dependency tree
 
-**878 source files · 3902 internal edges · 526 edges to packages and assets.**
+**886 source files · 3957 internal edges · 534 edges to packages and assets.**
 
 Paths start at `packages/ui`. Expand a branch to follow its dependencies. Every source expands once, on its first shortest path from a root. A ↪ marks another edge to a source already expanded elsewhere, including cycles. A ◆ ends at an external import or asset. The count in parentheses is the number of source files that reference that target.
 
@@ -217,20 +217,20 @@ The inventory covers Vue and TypeScript in `app` and `modules`, generated contra
 
 | Source | Direct consumers |
 | --- | ---: |
-| [modules/locales/runtime.ts](../../packages/ui/modules/locales/runtime.ts) | 313 |
+| [modules/locales/runtime.ts](../../packages/ui/modules/locales/runtime.ts) | 315 |
 | [app/lib/session/types.ts](../../packages/ui/app/lib/session/types.ts) | 159 |
 | [modules/ui/components/element/button/Button.vue](../../packages/ui/modules/ui/components/element/button/Button.vue) | 128 |
-| [modules/ui/components/element/icon/Icon.vue](../../packages/ui/modules/ui/components/element/icon/Icon.vue) | 111 |
-| [app/stores/session.store.ts](../../packages/ui/app/stores/session.store.ts) | 90 |
-| [app/stores/connection.store.ts](../../packages/ui/app/stores/connection.store.ts) | 70 |
+| [modules/ui/components/element/icon/Icon.vue](../../packages/ui/modules/ui/components/element/icon/Icon.vue) | 112 |
+| [app/stores/session.store.ts](../../packages/ui/app/stores/session.store.ts) | 91 |
+| [app/stores/connection.store.ts](../../packages/ui/app/stores/connection.store.ts) | 71 |
 | [app/lib/error.ts](../../packages/ui/app/lib/error.ts) | 68 |
 | [modules/ui/components/feedback/notice/Notice.vue](../../packages/ui/modules/ui/components/feedback/notice/Notice.vue) | 65 |
 | [modules/ui/components/form/input/Input.vue](../../packages/ui/modules/ui/components/form/input/Input.vue) | 57 |
-| [app/gen/harness/agent/v1/agent_pb.ts](../../packages/ui/app/gen/harness/agent/v1/agent_pb.ts) | 49 |
+| [app/gen/harness/agent/v1/agent_pb.ts](../../packages/ui/app/gen/harness/agent/v1/agent_pb.ts) | 51 |
 | [modules/ui/components/element/icon-button/IconButton.vue](../../packages/ui/modules/ui/components/element/icon-button/IconButton.vue) | 41 |
 | [modules/ui/components/form/select/Select.vue](../../packages/ui/modules/ui/components/form/select/Select.vue) | 39 |
+| [app/composables/forms/useFormSubmission.ts](../../packages/ui/app/composables/forms/useFormSubmission.ts) | 36 |
 | [modules/rpc/runtime/types.ts](../../packages/ui/modules/rpc/runtime/types.ts) | 35 |
-| [app/composables/forms/useFormSubmission.ts](../../packages/ui/app/composables/forms/useFormSubmission.ts) | 34 |
 | [app/lib/providers/types.ts](../../packages/ui/app/lib/providers/types.ts) | 31 |
 
 ### Entry points and descendants
@@ -283,7 +283,7 @@ nuxt.config.ts
 │  └─ app/composables/settings/useAppearance.ts (8) · auto
 │     ├─ ↪ app/themes/index.ts (10) · import
 │     ├─ ↪ modules/platform/desktop.ts (29) · import
-│     └─ ◆ vue (206) · import
+│     └─ ◆ vue (211) · import
 ├─ app/plugins/no-text-suggestions.client.ts (1) · entry
 ├─ app/themes/index.ts (10) · import ↓
 ├─ ◆ katex/dist/katex.min.css (1) · config
@@ -305,10 +305,10 @@ nuxt.config.ts
 ```text
 app/app.vue
 ├─ app/components/app/Build.vue (2) · view
-│  └─ ↪ modules/locales/runtime.ts (313) · auto
+│  └─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ app/components/app/Regions.vue (1) · view
 │  ├─ ↪ app/composables/accessibility/useScreenReader.ts (3) · auto
-│  └─ ↪ modules/locales/runtime.ts (313) · auto
+│  └─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ app/components/desktop/SignIn.vue (1) · view ↓
 ├─ app/components/search/Modal.vue (1) · view ↓
 ├─ app/components/session/Move.vue (1) · view ↓
@@ -319,38 +319,38 @@ app/app.vue
 │  ├─ app/lib/a11y/announce.ts (1) · import
 │  │  ├─ ↪ app/lib/session/turnState.ts (8) · import
 │  │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  │  └─ ↪ modules/locales/runtime.ts (313) · import
-│  └─ ↪ app/stores/session.store.ts (90) · auto
+│  │  └─ ↪ modules/locales/runtime.ts (315) · import
+│  └─ ↪ app/stores/session.store.ts (91) · auto
 ├─ app/composables/notifications/useTurnNotifications.ts (1) · auto ↓
 ├─ app/composables/notifications/useUserNotifications.ts (1) · auto
 │  ├─ app/lib/session/shown.ts (3) · import
 │  ├─ app/lib/session/userTools.ts (6) · import
 │  │  ├─ ↪ app/lib/session/shown.ts (3) · import
 │  │  └─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
 │  ├─ ↪ modules/platform/desktop.ts (29) · import
 │  └─ modules/platform/identity.ts (5) · import
 ├─ app/composables/platform/useDesktopStartup.ts (1) · import ↓
 ├─ app/composables/platform/useIdeHost.ts (1) · auto
 │  ├─ ↪ app/composables/settings/useAppearance.ts (8) · auto
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
 │  └─ ↪ modules/platform/ide.ts (5) · import
 ├─ app/composables/settings/useDeviceSettings.ts (1) · auto
 │  ├─ ↪ app/composables/settings/useAppearance.ts (8) · auto
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
 │  ├─ ↪ app/themes/index.ts (10) · type
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/lib/sound.ts (4) · import
-├─ app/stores/session.store.ts (90) · auto ↓
-├─ modules/locales/runtime.ts (313) · auto
+├─ app/stores/session.store.ts (91) · auto ↓
+├─ modules/locales/runtime.ts (315) · auto
 ├─ modules/platform/endpoint.ts (3) · import
 │  └─ modules/rpc/runtime/token.ts (2) · import
 ├─ modules/platform/ide.ts (5) · import
 └─ modules/ui/components/feedback/loader/Loader.vue (11) · view
-   ├─ ↪ modules/locales/runtime.ts (313) · auto
+   ├─ ↪ modules/locales/runtime.ts (315) · auto
    ├─ modules/ui/components/brand/mark/Mark.vue (3) · view
-   └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+   └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ```
 
 </details>
@@ -364,13 +364,13 @@ app/components/desktop/SignIn.vue
 │  ├─ app/lib/account/recent.ts (2) · import
 │  ├─ ↪ app/lib/error.ts (68) · import
 │  ├─ ↪ modules/platform/desktop.ts (29) · import
-│  └─ ◆ vue (206) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+│  └─ ◆ vue (211) · import
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ modules/platform/components/AppExternalLink.vue (13) · view
 │  ├─ ↪ modules/platform/desktop.ts (29) · import
-│  └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ modules/ui/components/brand/wordmark/Wordmark.vue (3) · view
-└─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+└─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ```
 
 </details>
@@ -385,43 +385,43 @@ app/components/search/Modal.vue
 │  ├─ ↪ app/composables/navigation/useSearch.ts (3) · auto
 │  ├─ app/composables/navigation/useSearchResults.ts (1) · import
 │  │  ├─ ↪ app/lib/search.ts (3) · type
-│  │  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  │  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  │  ├─ app/stores/search.store.ts (1) · import
 │  │  │  ├─ ↪ app/lib/library/types.ts (21) · import
 │  │  │  ├─ ↪ app/stores/library.store.ts (8) · import
-│  │  │  ├─ ↪ app/stores/session.store.ts (90) · import
+│  │  │  ├─ ↪ app/stores/session.store.ts (91) · import
 │  │  │  └─ ◆ pinia (48) · import
-│  │  └─ ◆ vue (206) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/composables/panes/useShow.ts (9) · auto
 │  ├─ ↪ app/composables/session/useSessionNavigation.ts (7) · import
 │  ├─ ↪ app/composables/settings/useSettingsModal.ts (8) · auto
 │  ├─ ↪ app/lib/library/types.ts (21) · import
 │  ├─ ↪ app/lib/search.ts (3) · import
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
 │  ├─ ↪ app/utils/format.ts (22) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · import
 │  ├─ ↪ modules/ui/utils/icons.ts (29) · type
 │  ├─ ↪ modules/ui/utils/navigation.ts (5) · import
-│  └─ ◆ vue (206) · import
-├─ app/lib/search.ts (3) · type
-├─ ↪ modules/locales/runtime.ts (313) · auto
+│  └─ ◆ vue (211) · import
+├─ app/lib/search.ts (3) · import
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ modules/ui/components/element/icon-button/IconButton.vue (41) · view
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  └─ ↪ modules/ui/utils/icons.ts (29) · type
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ modules/ui/components/feedback/empty/Empty.vue (19) · view
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  └─ ↪ modules/ui/utils/icons.ts (29) · type
 ├─ modules/ui/components/form/input/Input.vue (57) · view
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  ├─ ↪ modules/ui/utils/icons.ts (29) · type
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ modules/ui/components/navigation/keys/Keys.vue (8) · view
 ├─ modules/ui/components/navigation/tabs/Tabs.vue (12) · view
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
-│  ├─ ↪ modules/ui/types.ts (30) · type
-│  └─ ◆ vue (206) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
+│  ├─ ↪ modules/ui/types.ts (31) · type
+│  └─ ◆ vue (211) · import
 ├─ modules/ui/components/overlay/modal/Modal.vue (7) · view
 │  └─ ◆ reka-ui (4) · import
 └─ modules/ui/utils/navigation.ts (5) · import
@@ -437,38 +437,38 @@ app/components/session/Move.vue
 ├─ app/composables/session/useSessionMove.ts (1) · import
 │  ├─ app/composables/connections/useConnectionActions.ts (8) · import
 │  │  ├─ ↪ app/lib/error.ts (68) · import
-│  │  └─ ◆ vue (206) · import
-│  ├─ app/composables/forms/useFormSubmission.ts (34) · import
+│  │  └─ ◆ vue (211) · import
+│  ├─ app/composables/forms/useFormSubmission.ts (36) · import
 │  │  ├─ ↪ app/lib/error.ts (68) · import
-│  │  └─ ◆ vue (206) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/composables/hosts/useHostWork.ts (5) · auto
 │  ├─ ↪ app/lib/hosts/types.ts (21) · type
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  ├─ ↪ app/stores/hosts.store.ts (10) · auto
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · import
-│  └─ ◆ vue (206) · import
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/session/types.ts (159) · type
 ├─ app/utils/composer.ts (29) · auto
 │  ├─ app/lib/menu.ts (14) · type
 │  │  └─ ↪ modules/ui/utils/icons.ts (29) · type
 │  ├─ app/lib/session/attachments.ts (13) · import
-│  │  ├─ ◆ @bufbuild/protobuf (106) · import
+│  │  ├─ ◆ @bufbuild/protobuf (107) · import
 │  │  ├─ ↪ app/gen/harness/llm/v1/content_pb.ts (16) · import
 │  │  └─ ↪ app/lib/session/types.ts (159) · type
 │  ├─ ↪ app/lib/session/types.ts (159) · type
 │  ├─ ↪ app/utils/format.ts (22) · import
-│  ├─ ↪ modules/ui/types.ts (30) · type
+│  ├─ ↪ modules/ui/types.ts (31) · type
 │  └─ modules/ui/utils/levels.ts (2) · import
-│     └─ ↪ modules/ui/types.ts (30) · type
-├─ ↪ modules/locales/runtime.ts (313) · auto
+│     └─ ↪ modules/ui/types.ts (31) · type
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/feedback/loader/Loader.vue (11) · view
 ├─ modules/ui/components/form/select/Select.vue (39) · view
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
-│  └─ ↪ modules/ui/types.ts (30) · type
+│  └─ ↪ modules/ui/types.ts (31) · type
 ├─ modules/ui/components/form/textarea/Textarea.vue (15) · view
 └─ modules/ui/components/form/toggle/Toggle.vue (25) · view
 ```
@@ -483,10 +483,10 @@ app/components/settings/Modal.vue
 ├─ app/components/settings/Page.vue (2) · view ↓
 ├─ app/composables/settings/useSettingsModal.ts (8) · auto
 │  ├─ app/lib/settings.ts (2) · import
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · import
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · import
 │  │  └─ ↪ modules/ui/utils/icons.ts (29) · type
-│  └─ ◆ vue (206) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+│  └─ ◆ vue (211) · import
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
 └─ ↪ modules/ui/components/overlay/modal/Modal.vue (7) · view
 ```
@@ -531,13 +531,13 @@ app/components/settings/Page.vue
 │  ├─ ↪ app/composables/settings/useSettingsModal.ts (8) · auto
 │  ├─ ↪ app/composables/users/useAccess.ts (10) · auto
 │  ├─ ↪ app/lib/settings.ts (2) · import
-│  ├─ ↪ app/stores/connection.store.ts (70) · auto
+│  ├─ ↪ app/stores/connection.store.ts (71) · auto
 │  ├─ ↪ app/stores/preferences.store.ts (8) · auto
 │  ├─ ↪ modules/rpc/runtime/types.ts (35) · type
-│  ├─ ↪ modules/ui/types.ts (30) · type
-│  └─ ◆ vue (206) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/ui/types.ts (31) · type
+│  └─ ◆ vue (211) · import
+├─ ↪ modules/locales/runtime.ts (315) · auto
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 └─ ↪ modules/ui/components/form/select/Select.vue (39) · view
 ```
@@ -556,7 +556,7 @@ app/components/settings/about/Frame.vue
 │  ├─ ↪ app/lib/doctor.ts (4) · type
 │  ├─ ↪ app/lib/error.ts (68) · import
 │  ├─ ↪ app/stores/device.store.ts (13) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  └─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 ├─ app/composables/settings/useAboutActions.ts (1) · import
 │  ├─ ↪ app/composables/platform/useCopyText.ts (17) · import
@@ -567,21 +567,21 @@ app/components/settings/about/Frame.vue
 │  ├─ ↪ app/composables/account/useAccountSession.ts (3) · import
 │  ├─ ↪ app/composables/platform/useAppUpdate.ts (3) · auto
 │  ├─ ↪ app/lib/releases.ts (2) · import
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
-│  ├─ ↪ app/stores/session.store.ts (90) · import
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
+│  ├─ ↪ app/stores/session.store.ts (91) · import
 │  ├─ app/stores/users.store.ts (8) · auto
 │  │  ├─ ↪ app/lib/operations.ts (22) · import
 │  │  ├─ ↪ app/lib/session/client.ts (29) · import
 │  │  ├─ ↪ app/lib/users/types.ts (17) · type
-│  │  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  │  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  │  └─ ◆ pinia (48) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  └─ ◆ vue (206) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  └─ ◆ vue (211) · import
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/platform/components/AppExternalLink.vue (13) · view
 ├─ ↪ modules/ui/components/brand/wordmark/Wordmark.vue (3) · view
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-└─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+└─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ```
 
 </details>
@@ -594,53 +594,53 @@ app/components/settings/account/Profile.vue
 ├─ app/components/settings/account/Mfa.vue (1) · view
 │  ├─ app/composables/account/useAccountMfa.ts (1) · import
 │  │  ├─ ↪ app/composables/account/useAccountConnection.ts (3) · import
-│  │  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  │  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  │  ├─ ↪ app/lib/enterprise/types.ts (21) · type
 │  │  ├─ ↪ app/stores/enterprise.store.ts (12) · auto
-│  │  └─ ◆ vue (206) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/composables/platform/useCopyText.ts (17) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 │  ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 │  └─ ↪ modules/ui/components/layout/settings-row/SettingsRow.vue (17) · view
 ├─ app/components/settings/account/Password.vue (1) · view
-│  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  ├─ ↪ app/stores/account.store.ts (6) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 │  ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 │  └─ ↪ modules/ui/components/layout/settings-section/SettingsSection.vue (30) · view
 ├─ app/composables/account/useAccountDevices.ts (1) · import
 │  ├─ app/composables/account/useAccountConnection.ts (3) · import
-│  │  ├─ ↪ app/stores/connection.store.ts (70) · import
-│  │  └─ ◆ vue (206) · import
+│  │  ├─ ↪ app/stores/connection.store.ts (71) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/composables/settings/useActionConfirmation.ts (8) · import
 │  ├─ ↪ app/lib/account/types.ts (8) · type
 │  ├─ ↪ app/lib/error.ts (68) · import
 │  ├─ ↪ app/stores/account.store.ts (6) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  └─ ◆ vue (206) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  └─ ◆ vue (211) · import
 ├─ app/composables/account/useAccountProfile.ts (1) · import
 │  ├─ ↪ app/composables/account/useAccountConnection.ts (3) · import
-│  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  ├─ ↪ app/lib/account/types.ts (8) · import
 │  ├─ ↪ app/lib/error.ts (68) · import
 │  ├─ ↪ app/stores/account.store.ts (6) · import
 │  ├─ app/utils/avatar.ts (1) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ◆ pinia (48) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/composables/account/useAccountSession.ts (3) · import
 ├─ app/lib/account/time.ts (4) · import
 │  └─ ↪ app/utils/format.ts (22) · import
 ├─ ↪ app/lib/account/types.ts (8) · import
-├─ ↪ app/stores/session.store.ts (90) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ app/stores/session.store.ts (91) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/data/group-chip/GroupChip.vue (2) · view
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 ├─ modules/ui/components/layout/settings-row/SettingsRow.vue (17) · view
 └─ modules/ui/utils/avatarColor.ts (3) · import
@@ -657,15 +657,15 @@ app/components/settings/account/Usage.vue
 │  ├─ ↪ app/lib/account/time.ts (4) · import
 │  ├─ ↪ app/lib/usage/format.ts (3) · import
 │  ├─ ↪ app/lib/usage/types.ts (9) · type
-│  └─ ↪ modules/locales/runtime.ts (313) · auto
+│  └─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ app/composables/account/useUsageChart.ts (1) · import
 │  ├─ ↪ app/lib/usage/format.ts (3) · import
 │  ├─ app/lib/usage/series.ts (1) · import
 │  │  └─ ↪ app/lib/usage/types.ts (9) · type
 │  ├─ ↪ app/lib/usage/types.ts (9) · type
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/composables/settings/useUsageReport.ts (1) · import
-│  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  ├─ ↪ app/composables/users/useAccess.ts (10) · auto
 │  ├─ ↪ app/lib/error.ts (68) · import
 │  ├─ ↪ app/lib/usage/types.ts (9) · type
@@ -676,13 +676,13 @@ app/components/settings/account/Usage.vue
 │  │  ├─ ↪ app/lib/session/client.ts (29) · import
 │  │  └─ ◆ pinia (48) · import
 │  ├─ ↪ modules/platform/download.ts (5) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/lib/usage/format.ts (3) · import
 │  └─ ↪ app/lib/usage/types.ts (9) · type
 ├─ app/lib/usage/types.ts (9) · type
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 └─ ↪ modules/ui/components/form/select/Select.vue (39) · view
 ```
@@ -704,17 +704,17 @@ app/components/settings/appearance/Frame.vue
 │  ├─ ↪ app/themes/index.ts (10) · import
 │  ├─ app/themes/vscode.ts (1) · import
 │  │  └─ ↪ app/themes/index.ts (10) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · import
-│  └─ ◆ vue (206) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/themes/index.ts (10) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 ├─ ↪ modules/ui/components/layout/settings-row/SettingsRow.vue (17) · view
 ├─ ↪ modules/ui/components/layout/settings-select/SettingsSelect.vue (8) · view
 ├─ ↪ modules/ui/components/layout/settings-toggle/SettingsToggle.vue (19) · view
-└─ ◆ vue (206) · import
+└─ ◆ vue (211) · import
 ```
 
 </details>
@@ -726,33 +726,33 @@ app/components/settings/appearance/Frame.vue
 app/components/settings/audit/Frame.vue
 ├─ app/components/settings/audit/Decisions.vue (1) · view
 │  ├─ ↪ app/composables/settings/useAuditLog.ts (3) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 │  └─ ↪ modules/ui/components/form/select/Select.vue (39) · view
 ├─ app/components/settings/audit/Mcp.vue (1) · view
 │  ├─ ↪ app/composables/settings/useAuditLog.ts (3) · import
 │  ├─ ↪ app/lib/mcp/types.ts (12) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 │  └─ ↪ modules/ui/components/form/select/Select.vue (39) · view
 ├─ app/composables/settings/useAuditLog.ts (3) · import
-│  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  ├─ ↪ app/lib/enterprise/types.ts (21) · type
 │  ├─ ↪ app/lib/error.ts (68) · import
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  ├─ ↪ app/stores/enterprise.store.ts (12) · import
 │  ├─ ↪ modules/platform/download.ts (5) · import
 │  ├─ ◆ pinia (48) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/lib/enterprise/types.ts (21) · type
 │  ├─ ↪ app/lib/users/types.ts (17) · type
 │  └─ ↪ modules/platform/download.ts (5) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 ├─ ↪ modules/ui/components/form/select/Select.vue (39) · view
@@ -769,21 +769,21 @@ app/components/settings/chat/Frame.vue
 ├─ app/components/settings/chat/Editor.vue (1) · view
 │  ├─ app/components/settings/chat/BotForm.vue (2) · view
 │  │  ├─ ↪ app/lib/remote/types.ts (12) · type
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  │  ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 │  │  ├─ ↪ modules/ui/components/layout/settings-select/SettingsSelect.vue (8) · view
 │  │  └─ ↪ modules/ui/components/layout/settings-toggle/SettingsToggle.vue (19) · view
 │  ├─ app/composables/settings/useChatBotForm.ts (3) · import
 │  │  ├─ ↪ app/composables/settings/useSettingsAction.ts (17) · import
-│  │  └─ ◆ vue (206) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/lib/remote/types.ts (12) · type
 │  ├─ ↪ app/stores/remote.store.ts (5) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 │  └─ ↪ modules/ui/components/layout/settings-row/SettingsRow.vue (17) · view
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 └─ ↪ modules/ui/components/layout/settings-section/SettingsSection.vue (30) · view
 ```
 
@@ -796,36 +796,36 @@ app/components/settings/chat/Frame.vue
 app/components/settings/computer/Frame.vue
 ├─ app/components/settings/computer/Chrome.vue (1) · view
 │  ├─ app/composables/settings/useChromeSettings.ts (1) · import
-│  │  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  │  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  │  ├─ ↪ app/composables/settings/useSettingsAction.ts (17) · import
 │  │  ├─ ↪ app/composables/settings/useSettingsRead.ts (5) · import
 │  │  ├─ ↪ app/stores/device.store.ts (13) · import
-│  │  └─ ◆ vue (206) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  └─ ◆ vue (211) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  └─ ↪ modules/ui/components/layout/settings-section/SettingsSection.vue (30) · view
 ├─ app/components/settings/computer/Profile.vue (1) · view
 │  ├─ app/composables/settings/useComputerSettings.ts (1) · import
-│  │  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  │  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  │  ├─ ↪ app/composables/settings/useSettingsAction.ts (17) · import
 │  │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  │  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  │  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  │  ├─ ↪ app/stores/device.store.ts (13) · auto
 │  │  ├─ ↪ modules/platform/desktop.ts (29) · import
 │  │  ├─ ↪ modules/rpc/runtime/types.ts (35) · type
-│  │  └─ ◆ vue (206) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/lib/session/computer.ts (6) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/brand/monogram/Monogram.vue (15) · view
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  ├─ ↪ modules/ui/components/form/select/Select.vue (39) · view
 │  ├─ ↪ modules/ui/components/layout/settings-section/SettingsSection.vue (30) · view
 │  ├─ ↪ modules/ui/components/layout/settings-select/SettingsSelect.vue (8) · view
 │  ├─ ↪ modules/ui/components/layout/settings-toggle/SettingsToggle.vue (19) · view
-│  └─ ↪ modules/ui/types.ts (30) · type
-└─ ↪ app/stores/connection.store.ts (70) · import
+│  └─ ↪ modules/ui/types.ts (31) · type
+└─ ↪ app/stores/connection.store.ts (71) · import
 ```
 
 </details>
@@ -838,37 +838,37 @@ app/components/settings/connections/Catalog.vue
 ├─ app/components/settings/connections/Form.vue (1) · view
 │  ├─ app/components/settings/connections/SignIn.vue (1) · view
 │  │  ├─ ↪ app/lib/issues/types.ts (27) · import
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  │  ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 │  │  └─ ↪ modules/ui/components/form/select/Select.vue (39) · view
 │  ├─ app/composables/review/useVcsChoices.ts (1) · auto
 │  │  ├─ ↪ app/lib/issues/types.ts (27) · type
-│  │  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  │  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  │  ├─ ↪ app/stores/vcs.store.ts (6) · import
-│  │  └─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  └─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ app/composables/settings/useConnectionForm.ts (1) · import
 │  │  ├─ ↪ app/composables/connections/useConnectionActions.ts (8) · import
-│  │  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  │  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  │  ├─ ↪ app/lib/issues/types.ts (27) · import
 │  │  ├─ ↪ app/stores/trackers.store.ts (5) · auto
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · import
-│  │  └─ ◆ vue (206) · import
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/lib/issues/types.ts (27) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 │  ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 │  ├─ ↪ modules/ui/components/form/select/Select.vue (39) · view
 │  ├─ ↪ modules/ui/components/form/toggle/Toggle.vue (25) · view
-│  └─ ↪ modules/ui/types.ts (30) · type
+│  └─ ↪ modules/ui/types.ts (31) · type
 ├─ app/components/settings/connections/Group.vue (2) · view
 ├─ app/components/settings/connections/Row.vue (1) · view
 │  ├─ ↪ app/lib/issues/types.ts (27) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/brand/monogram/Monogram.vue (15) · view
 │  └─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ app/components/settings/provider/Preset.vue (3) · view
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/platform/components/AppExternalLink.vue (13) · view
 │  ├─ ↪ modules/ui/components/brand/monogram/Monogram.vue (15) · view
 │  └─ ↪ modules/ui/components/element/button/Button.vue (128) · view
@@ -877,30 +877,30 @@ app/components/settings/connections/Catalog.vue
 │  ├─ ↪ app/lib/issues/types.ts (27) · type
 │  ├─ ↪ app/lib/poll.ts (4) · import
 │  ├─ ↪ app/lib/vcs/types.ts (9) · type
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  ├─ ↪ app/stores/trackers.store.ts (5) · import
 │  ├─ app/stores/vcs.store.ts (6) · import
 │  │  ├─ ↪ app/lib/operations.ts (22) · import
 │  │  ├─ ↪ app/lib/session/client.ts (29) · import
 │  │  ├─ ↪ modules/rpc/runtime/types.ts (35) · type
 │  │  └─ ◆ pinia (48) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · import
 │  ├─ ↪ modules/platform/desktop.ts (29) · import
 │  ├─ modules/platform/github.ts (1) · import
 │  │  └─ ↪ app/lib/vcs/types.ts (9) · type
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/composables/settings/useConnectionCatalog.ts (1) · import
 │  ├─ app/composables/settings/useConnectionDirectory.ts (3) · import
 │  │  ├─ ↪ app/composables/connections/useConnectionActions.ts (8) · import
-│  │  └─ ◆ vue (206) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/lib/issues/types.ts (27) · import
 │  ├─ ↪ app/stores/trackers.store.ts (5) · auto
 │  ├─ ↪ app/stores/users.store.ts (8) · auto
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/issues/types.ts (27) · import
 ├─ app/utils/providerLogos.ts (2) · import
 │  └─ ↪ modules/ui/utils/providerLogos.ts (2) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 └─ ↪ modules/ui/components/layout/settings-section/SettingsSection.vue (30) · view
 ```
@@ -914,12 +914,12 @@ app/components/settings/connections/Catalog.vue
 app/components/settings/connections/CodeHosts.vue
 ├─ app/components/settings/connections/GitLab.vue (1) · view
 │  ├─ ↪ app/lib/vcs/types.ts (9) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/form/field/Field.vue (17) · view
 │  └─ ↪ modules/ui/components/form/toggle/Toggle.vue (25) · view
 ├─ ↪ app/components/settings/connections/Group.vue (2) · view
 ├─ app/components/settings/provider/Form.vue (5) · view
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  └─ ↪ modules/ui/components/form/toggle/Toggle.vue (25) · view
 ├─ ↪ app/components/settings/provider/Preset.vue (3) · view
@@ -929,17 +929,17 @@ app/components/settings/connections/CodeHosts.vue
 │  │  ├─ ↪ app/composables/settings/useConnectionDirectory.ts (3) · type
 │  │  ├─ ↪ app/lib/vcs/types.ts (9) · type
 │  │  ├─ ↪ app/stores/vcs.store.ts (6) · auto
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · import
-│  │  └─ ◆ vue (206) · import
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/composables/settings/useConnectionAuthorization.ts (3) · import
 │  ├─ ↪ app/composables/settings/useConnectionDirectory.ts (3) · import
 │  ├─ ↪ app/lib/vcs/types.ts (9) · type
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  ├─ ↪ app/stores/users.store.ts (8) · auto
 │  ├─ ↪ app/stores/vcs.store.ts (6) · auto
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/lib/vcs/types.ts (9) · type
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/brand/monogram/Monogram.vue (15) · view
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
@@ -957,22 +957,22 @@ app/components/settings/hosts/Frame.vue
 ├─ app/components/settings/AddRow.vue (4) · view
 │  ├─ ↪ modules/ui/components/brand/monogram/Monogram.vue (15) · view
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-│  └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ app/components/settings/Secret.vue (4) · view
 │  ├─ ↪ app/composables/platform/useCopyText.ts (17) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  └─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ app/components/settings/hosts/Machine.vue (1) · import
 │  ├─ app/components/settings/hosts/Capacity.vue (2) · import
 │  │  └─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 │  ├─ ↪ app/lib/hosts/types.ts (21) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/brand/monogram/Monogram.vue (15) · view
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ ↪ modules/ui/components/form/textarea/Textarea.vue (15) · view
 │  └─ ↪ modules/ui/components/form/toggle/Toggle.vue (25) · view
 ├─ app/components/settings/hosts/Registration.vue (2) · view
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  └─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 ├─ app/components/settings/hosts/Runners.vue (1) · view
@@ -980,7 +980,7 @@ app/components/settings/hosts/Frame.vue
 │  ├─ ↪ app/components/settings/hosts/Capacity.vue (2) · import
 │  ├─ app/components/settings/hosts/Config.vue (1) · view
 │  │  ├─ ↪ app/lib/hosts/types.ts (21) · type
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  │  ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 │  │  ├─ ↪ modules/ui/components/form/select/Select.vue (39) · view
 │  │  ├─ ↪ modules/ui/components/form/textarea/Textarea.vue (15) · view
@@ -988,43 +988,43 @@ app/components/settings/hosts/Frame.vue
 │  ├─ ↪ app/components/settings/hosts/Registration.vue (2) · view
 │  ├─ app/components/settings/hosts/Sessions.vue (1) · view
 │  │  ├─ ↪ app/lib/hosts/types.ts (21) · import
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  │  └─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ app/composables/hosts/useRunnerDirectory.ts (1) · import
 │  │  ├─ ↪ app/composables/hosts/useHostSettings.ts (2) · import
 │  │  ├─ ↪ app/lib/hosts/types.ts (21) · import
-│  │  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  │  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  │  ├─ ↪ app/stores/hosts.store.ts (10) · import
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · import
-│  │  └─ ◆ vue (206) · import
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/lib/hosts/types.ts (21) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 │  ├─ ↪ modules/ui/components/form/select/Select.vue (39) · view
 │  ├─ ↪ modules/ui/components/form/toggle/Toggle.vue (25) · view
-│  └─ ↪ modules/ui/types.ts (30) · type
+│  └─ ↪ modules/ui/types.ts (31) · type
 ├─ app/components/settings/hosts/Work.vue (1) · import
 │  ├─ ↪ app/lib/hosts/types.ts (21) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  └─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ app/composables/hosts/useHostDirectory.ts (1) · import
 │  ├─ app/composables/hosts/useHostSettings.ts (2) · import
-│  │  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  │  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  │  ├─ ↪ app/composables/settings/useActionConfirmation.ts (8) · import
 │  │  ├─ ↪ app/composables/settings/useSettingsAction.ts (17) · import
 │  │  ├─ ↪ app/composables/users/useAccess.ts (10) · import
 │  │  ├─ ↪ app/lib/hosts/types.ts (21) · import
-│  │  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  │  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  │  ├─ ↪ app/stores/hosts.store.ts (10) · import
-│  │  └─ ◆ vue (206) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/lib/hosts/types.ts (21) · type
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  ├─ ↪ app/stores/enterprise.store.ts (12) · import
 │  ├─ ↪ app/stores/hosts.store.ts (10) · import
-│  ├─ ↪ modules/ui/types.ts (30) · type
-│  └─ ◆ vue (206) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/ui/types.ts (31) · type
+│  └─ ◆ vue (211) · import
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 ├─ ↪ modules/ui/components/form/select/Select.vue (39) · view
@@ -1045,42 +1045,42 @@ app/components/settings/hosts/Remote.vue
 │  │  ├─ ↪ app/composables/hosts/useRemoteFolders.ts (2) · import
 │  │  ├─ ↪ app/lib/hosts/types.ts (21) · type
 │  │  ├─ ↪ app/lib/remote/types.ts (12) · import
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  │  ├─ ↪ modules/rpc/runtime/types.ts (35) · type
 │  │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  │  ├─ ↪ modules/ui/components/form/field/Field.vue (17) · view
 │  │  └─ ↪ modules/ui/components/layout/settings-select/SettingsSelect.vue (8) · view
 │  ├─ app/components/settings/hosts/Link.vue (1) · import
 │  │  ├─ ↪ app/lib/remote/types.ts (12) · type
-│  │  └─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  └─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ app/composables/hosts/useRemoteSettings.ts (1) · import
-│  │  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  │  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  │  ├─ app/composables/hosts/useRemoteChat.ts (1) · import
 │  │  │  ├─ ↪ app/composables/settings/useChatBotForm.ts (3) · import
 │  │  │  ├─ ↪ app/composables/settings/useSettingsAction.ts (17) · type
 │  │  │  ├─ ↪ app/lib/remote/types.ts (12) · type
 │  │  │  ├─ ↪ app/stores/remote.store.ts (5) · auto
-│  │  │  └─ ◆ vue (206) · import
+│  │  │  └─ ◆ vue (211) · import
 │  │  ├─ ↪ app/composables/settings/useChatBotForm.ts (3) · import
 │  │  ├─ ↪ app/lib/hosts/types.ts (21) · type
 │  │  ├─ ↪ app/lib/remote/types.ts (12) · type
-│  │  ├─ ↪ app/stores/connection.store.ts (70) · auto
+│  │  ├─ ↪ app/stores/connection.store.ts (71) · auto
 │  │  ├─ ↪ app/stores/hosts.store.ts (10) · auto
 │  │  ├─ ↪ app/stores/preferences.store.ts (8) · auto
 │  │  ├─ ↪ app/stores/remote.store.ts (5) · auto
-│  │  ├─ ↪ app/stores/session.store.ts (90) · auto
+│  │  ├─ ↪ app/stores/session.store.ts (91) · auto
 │  │  ├─ ↪ modules/rpc/runtime/types.ts (35) · type
-│  │  └─ ◆ vue (206) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/composables/settings/useSettingsModal.ts (8) · auto
 │  ├─ ↪ app/composables/users/useAccess.ts (10) · auto
 │  ├─ ↪ app/lib/remote/types.ts (12) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/brand/monogram/Monogram.vue (15) · view
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 │  └─ ↪ modules/ui/components/layout/settings-toggle/SettingsToggle.vue (19) · view
-├─ ↪ app/stores/connection.store.ts (70) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ app/stores/connection.store.ts (71) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 └─ ↪ modules/ui/components/layout/settings-section/SettingsSection.vue (30) · view
 ```
 
@@ -1096,7 +1096,7 @@ app/components/settings/hosts/Ssh.vue
 ├─ ↪ app/lib/error.ts (68) · import
 ├─ ↪ app/lib/ssh/index.ts (7) · type
 ├─ ↪ app/stores/ssh.store.ts (5) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/brand/monogram/Monogram.vue (15) · view
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
@@ -1114,12 +1114,12 @@ app/components/settings/identity/Ldap.vue
 ├─ app/components/settings/identity/LdapFields.vue (1) · view
 │  ├─ app/components/settings/identity/Attributes.vue (2) · view
 │  │  ├─ ↪ app/lib/enterprise/types.ts (21) · type
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  │  └─ ↪ modules/ui/components/form/field/Field.vue (17) · view
 │  ├─ ↪ app/components/settings/identity/Mappings.vue (3) · view
 │  ├─ ↪ app/composables/settings/useLdapForm.ts (2) · type
 │  ├─ ↪ app/lib/users/types.ts (17) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 │  ├─ ↪ modules/ui/components/form/field/Field.vue (17) · view
 │  ├─ ↪ modules/ui/components/form/select/Select.vue (39) · view
@@ -1128,17 +1128,17 @@ app/components/settings/identity/Ldap.vue
 │  └─ ↪ modules/ui/components/layout/settings-toggle/SettingsToggle.vue (19) · view
 ├─ app/composables/settings/useLdapForm.ts (2) · import
 │  ├─ app/composables/settings/useIdentitySettings.ts (4) · import
-│  │  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  │  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  │  ├─ ↪ app/composables/settings/useSettingsAction.ts (17) · import
 │  │  ├─ ↪ app/composables/users/useAccess.ts (10) · auto
 │  │  ├─ ↪ app/composables/users/useRoles.ts (6) · auto
 │  │  ├─ ↪ app/lib/enterprise/types.ts (21) · type
-│  │  └─ ◆ vue (206) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/lib/error.ts (68) · import
 │  ├─ ↪ app/lib/users/types.ts (17) · import
 │  ├─ ↪ app/stores/users.store.ts (8) · auto
-│  └─ ◆ vue (206) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+│  └─ ◆ vue (211) · import
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
@@ -1158,10 +1158,10 @@ app/components/settings/identity/Provisioning.vue
 │  ├─ ↪ app/composables/users/useRoles.ts (6) · auto
 │  ├─ ↪ app/lib/enterprise/types.ts (21) · type
 │  ├─ ↪ app/lib/users/types.ts (17) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  └─ ↪ modules/ui/components/form/select/Select.vue (39) · view
 ├─ ↪ app/composables/platform/useCopyText.ts (17) · import
 ├─ app/composables/settings/useScimForm.ts (1) · import
@@ -1169,8 +1169,8 @@ app/components/settings/identity/Provisioning.vue
 │  ├─ ↪ app/composables/settings/useIdentitySettings.ts (4) · import
 │  ├─ ↪ app/lib/enterprise/types.ts (21) · type
 │  ├─ ↪ app/stores/enterprise.store.ts (12) · auto
-│  └─ ◆ vue (206) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+│  └─ ◆ vue (211) · import
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 └─ ↪ modules/ui/components/layout/settings-section/SettingsSection.vue (30) · view
@@ -1192,8 +1192,8 @@ app/components/settings/identity/Sso.vue
 │  │  ├─ ↪ app/composables/settings/useIdentitySettings.ts (4) · import
 │  │  ├─ ↪ app/lib/enterprise/types.ts (21) · import
 │  │  ├─ ↪ app/stores/enterprise.store.ts (12) · auto
-│  │  └─ ◆ vue (206) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  └─ ◆ vue (211) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ ↪ modules/ui/components/form/field/Field.vue (17) · view
 │  └─ ↪ modules/ui/components/form/toggle/Toggle.vue (25) · view
@@ -1203,11 +1203,11 @@ app/components/settings/identity/Sso.vue
 │  ├─ ↪ app/lib/enterprise/types.ts (21) · import
 │  ├─ ↪ app/lib/users/types.ts (17) · type
 │  ├─ ↪ app/stores/enterprise.store.ts (12) · auto
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/enterprise/types.ts (21) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 ├─ ↪ modules/ui/components/form/textarea/Textarea.vue (15) · view
 ├─ ↪ modules/ui/components/layout/settings-row/SettingsRow.vue (17) · view
@@ -1218,41 +1218,41 @@ app/components/settings/identity/Sso.vue
 </details>
 
 <details>
-<summary>app/components/settings/import/Frame.vue · 81 edges</summary>
+<summary>app/components/settings/import/Frame.vue · 82 edges</summary>
 
 ```text
 app/components/settings/import/Frame.vue
 ├─ app/components/settings/import/Claude.vue (1) · view
 │  ├─ app/components/settings/CheckSwitch.vue (4) · view
-│  │  └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  │  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  ├─ app/components/settings/import/Actions.vue (2) · view
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  │  └─ ↪ modules/ui/components/layout/settings-toggle/SettingsToggle.vue (19) · view
 │  ├─ app/components/settings/import/Header.vue (3) · view
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  │  └─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
 │  ├─ app/components/settings/import/Run.vue (2) · view
 │  │  ├─ ↪ app/lib/import/types.ts (11) · import
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  │  └─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ app/components/settings/import/Selection.vue (2) · view
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  │  └─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ app/composables/forms/useImportForm.ts (2) · import
 │  │  ├─ app/composables/forms/useImportRun.ts (1) · import
 │  │  │  ├─ ↪ app/lib/error.ts (68) · import
 │  │  │  ├─ ↪ app/lib/import/types.ts (11) · import
-│  │  │  └─ ◆ vue (206) · import
+│  │  │  └─ ◆ vue (211) · import
 │  │  ├─ ↪ app/composables/forms/useImportScan.ts (3) · import
 │  │  ├─ ↪ app/lib/import/types.ts (11) · type
-│  │  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  │  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  │  ├─ ↪ app/stores/imports.store.ts (4) · auto
-│  │  └─ ◆ vue (206) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/lib/import/claudeCode.ts (6) · import
 │  ├─ app/lib/import/types.ts (11) · import
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 │  └─ ◆ virtua/vue (7) · import
 ├─ app/components/settings/import/Project.vue (1) · view
@@ -1261,17 +1261,17 @@ app/components/settings/import/Frame.vue
 │  │  │  ├─ ↪ app/composables/environment/useRecentFolders.ts (2) · import
 │  │  │  ├─ ↪ app/composables/platform/useFolderPicker.ts (5) · import
 │  │  │  ├─ ↪ app/lib/error.ts (68) · import
-│  │  │  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  │  │  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  │  │  ├─ ↪ modules/platform/desktop.ts (29) · import
-│  │  │  └─ ◆ vue (206) · import
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  │  └─ ◆ vue (211) · import
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  │  └─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 │  ├─ ↪ app/components/settings/import/Header.vue (3) · view
 │  ├─ ↪ app/composables/forms/useImportScan.ts (3) · import
 │  ├─ ↪ app/lib/import/project.ts (6) · import
 │  ├─ ↪ app/stores/imports.store.ts (4) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  └─ ↪ modules/ui/components/layout/settings-toggle/SettingsToggle.vue (19) · view
 ├─ app/components/settings/import/Source.vue (1) · view
@@ -1284,25 +1284,26 @@ app/components/settings/import/Frame.vue
 │  ├─ ↪ app/composables/forms/useImportForm.ts (2) · import
 │  ├─ ↪ app/lib/import/sources.ts (5) · import
 │  ├─ ↪ app/lib/import/types.ts (11) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  └─ ↪ modules/ui/components/navigation/tabs/Tabs.vue (12) · view
 ├─ app/composables/forms/useImportScan.ts (3) · import
 │  ├─ ↪ app/lib/error.ts (68) · import
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
-│  └─ ◆ vue (206) · import
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
+│  └─ ◆ vue (211) · import
 ├─ app/lib/import/sources.ts (5) · type
-│  ├─ ◆ @connectrpc/connect (29) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
+│  ├─ ◆ @connectrpc/connect (31) · type
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
 │  ├─ ↪ app/gen/harness/agent/v1/import_sources_pb.ts (3) · type
 │  ├─ ↪ app/lib/import/stream.ts (3) · import
 │  ├─ ↪ app/lib/import/types.ts (11) · type
-│  └─ ↪ modules/locales/runtime.ts (313) · import
-├─ ↪ app/stores/connection.store.ts (70) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · import
+│  └─ ↪ modules/rpc/runtime/client.ts (29) · import
+├─ ↪ app/stores/connection.store.ts (71) · auto
 ├─ ↪ app/stores/imports.store.ts (4) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/brand/monogram/Monogram.vue (15) · view
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-└─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+└─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ```
 
 </details>
@@ -1320,13 +1321,13 @@ app/components/settings/models/Acp.vue
 │  │  ├─ ↪ app/lib/operations.ts (22) · import
 │  │  ├─ ↪ app/lib/session/client.ts (29) · import
 │  │  └─ ◆ pinia (48) · import
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
-│  ├─ ↪ app/stores/session.store.ts (90) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · import
-│  └─ ◆ vue (206) · import
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
+│  ├─ ↪ app/stores/session.store.ts (91) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/acp/types.ts (6) · import
 ├─ ↪ app/lib/limits/format.ts (4) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/brand/monogram/Monogram.vue (15) · view
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
@@ -1346,22 +1347,22 @@ app/components/settings/models/Images.vue
 │  ├─ app/components/settings/models/ImageRoles.vue (2) · view
 │  │  └─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ ↪ app/lib/images/types.ts (8) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  └─ ↪ modules/ui/components/form/field/Field.vue (17) · view
 ├─ app/components/settings/models/ImageRow.vue (1) · view
 │  ├─ ↪ app/components/settings/models/ImageRoles.vue (2) · view
 │  ├─ app/composables/settings/useImageModelEditors.ts (2) · type
-│  │  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  │  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  │  ├─ ↪ app/lib/images/types.ts (8) · type
 │  │  ├─ ↪ app/stores/images.store.ts (2) · auto
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · import
-│  │  └─ ◆ vue (206) · import
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/lib/images/types.ts (8) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  ├─ ↪ modules/ui/components/form/field/Field.vue (17) · view
 │  └─ ↪ modules/ui/components/form/toggle/Toggle.vue (25) · view
 ├─ app/composables/settings/useImageSettings.ts (1) · import
@@ -1377,17 +1378,17 @@ app/components/settings/models/Images.vue
 │  │  └─ ◆ pinia (48) · import
 │  ├─ ↪ app/stores/preferences.store.ts (8) · auto
 │  ├─ ↪ app/stores/providers.store.ts (11) · auto
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · import
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · import
 │  ├─ ↪ modules/rpc/runtime/localModels.ts (7) · type
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/lib/images/types.ts (8) · type
 ├─ ↪ app/lib/issues/types.ts (27) · import
 ├─ ↪ app/utils/providerLogos.ts (2) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/brand/monogram/Monogram.vue (15) · view
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 ├─ ↪ modules/ui/components/form/select/Select.vue (39) · view
@@ -1398,7 +1399,7 @@ app/components/settings/models/Images.vue
 </details>
 
 <details>
-<summary>app/components/settings/models/Local.vue · 19 edges</summary>
+<summary>app/components/settings/models/Local.vue · 20 edges</summary>
 
 ```text
 app/components/settings/models/Local.vue
@@ -1409,12 +1410,13 @@ app/components/settings/models/Local.vue
 │  ├─ ↪ app/stores/device.store.ts (13) · auto
 │  ├─ ↪ app/stores/models.store.ts (2) · auto
 │  ├─ ↪ modules/rpc/runtime/localModels.ts (7) · type
-│  └─ ◆ vue (206) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+│  └─ ◆ vue (211) · import
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ modules/rpc/runtime/localModels.ts (7) · type
-│  ├─ ◆ @connectrpc/connect (29) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
-│  └─ ↪ app/gen/harness/agent/v1/localmodels_pb.ts (2) · import
+│  ├─ ◆ @connectrpc/connect (31) · type
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
+│  ├─ ↪ app/gen/harness/agent/v1/localmodels_pb.ts (2) · import
+│  └─ ↪ modules/rpc/runtime/client.ts (29) · import
 ├─ ↪ modules/ui/components/brand/monogram/Monogram.vue (15) · view
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
@@ -1435,25 +1437,25 @@ app/components/settings/models/Providers.vue
 ├─ app/components/settings/models/Custom.vue (2) · view
 │  ├─ ↪ app/components/settings/provider/Form.vue (5) · view
 │  ├─ ↪ app/lib/providers/types.ts (31) · import+type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/form/field/Field.vue (17) · view
 │  ├─ ↪ modules/ui/components/form/select/Select.vue (39) · view
 │  └─ ↪ modules/ui/components/form/toggle/Toggle.vue (25) · view
 ├─ app/components/settings/models/Slots.vue (1) · view
-│  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  ├─ ↪ app/composables/settings/useSettingsAction.ts (17) · import
 │  ├─ ↪ app/lib/providers/types.ts (31) · import+type
 │  ├─ ↪ app/stores/device.store.ts (13) · auto
 │  ├─ ↪ app/stores/providers.store.ts (11) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 │  ├─ ↪ modules/ui/components/form/select/Select.vue (39) · view
 │  └─ ↪ modules/ui/components/layout/settings-row/SettingsRow.vue (17) · view
 ├─ app/components/settings/models/Tuning.vue (1) · view
 │  ├─ ↪ app/composables/settings/usePreferenceFields.ts (7) · import
 │  ├─ ↪ app/lib/providers/types.ts (31) · import+type
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/rpc/runtime/types.ts (35) · type
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
@@ -1468,10 +1470,10 @@ app/components/settings/models/Providers.vue
 │  ├─ ↪ app/lib/operations.ts (22) · import
 │  ├─ ↪ app/lib/providers/types.ts (31) · type
 │  ├─ ↪ app/lib/session/client.ts (29) · import
-│  ├─ ↪ app/lib/sharedRead.ts (7) · import
+│  ├─ ↪ app/lib/sharedRead.ts (8) · import
 │  ├─ ◆ pinia (48) · import
-│  └─ ◆ vue (206) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+│  └─ ◆ vue (211) · import
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 └─ ↪ modules/ui/components/layout/settings-section/SettingsSection.vue (30) · view
@@ -1489,13 +1491,13 @@ app/components/settings/models/Card.vue
 │  ├─ ↪ app/lib/limits/types.ts (6) · type
 │  ├─ ↪ app/lib/providers/types.ts (31) · type
 │  ├─ ↪ app/stores/limits.store.ts (2) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  └─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 ├─ app/components/settings/models/Credentials.vue (1) · type+view
 │  ├─ ↪ app/lib/providers/types.ts (31) · type
 │  ├─ ↪ app/stores/providers.store.ts (11) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  └─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 ├─ ↪ app/components/settings/models/Custom.vue (2) · view
@@ -1506,9 +1508,9 @@ app/components/settings/models/Card.vue
 │  │  ├─ ↪ app/lib/error.ts (68) · import
 │  │  ├─ ↪ app/lib/providers/types.ts (31) · type
 │  │  ├─ ↪ app/stores/providers.store.ts (11) · auto
-│  │  └─ ◆ vue (206) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/lib/providers/types.ts (31) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 │  └─ ↪ modules/ui/components/form/toggle/Toggle.vue (25) · view
@@ -1516,34 +1518,34 @@ app/components/settings/models/Card.vue
 │  ├─ ↪ app/components/settings/CheckSwitch.vue (4) · view
 │  ├─ app/components/settings/models/Efforts.vue (1) · view
 │  │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  │  └─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  └─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ app/composables/settings/useEnabledModels.ts (1) · import
 │  │  ├─ ↪ app/composables/session/useSessionDefaults.ts (4) · auto
 │  │  ├─ ↪ app/composables/settings/useProviderCard.ts (8) · type
 │  │  ├─ ↪ app/lib/providers/types.ts (31) · type
 │  │  ├─ ↪ app/lib/session/types.ts (159) · type
 │  │  ├─ ↪ app/stores/providers.store.ts (11) · auto
-│  │  ├─ ↪ app/stores/session.store.ts (90) · auto
+│  │  ├─ ↪ app/stores/session.store.ts (91) · auto
 │  │  ├─ ↪ app/utils/composer.ts (29) · import
-│  │  └─ ◆ vue (206) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ app/composables/settings/useModelPricing.ts (1) · import
 │  │  ├─ ↪ app/composables/settings/useProviderCard.ts (8) · type
 │  │  ├─ ↪ app/lib/providers/types.ts (31) · type
 │  │  ├─ ↪ app/stores/providers.store.ts (11) · auto
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  │  └─ ◆ vue (206) · import
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/composables/settings/useProviderCard.ts (8) · type
 │  ├─ ↪ app/lib/providers/types.ts (31) · type
 │  ├─ ↪ app/utils/composer.ts (29) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/components/settings/provider/Choice.vue (3) · view
 ├─ app/components/settings/provider/Header.vue (2) · view
 │  ├─ ↪ app/composables/settings/useProviderCard.ts (8) · type
 │  ├─ ↪ app/lib/providers/types.ts (31) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  └─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ app/composables/settings/useProviderCard.ts (8) · import
 │  ├─ ↪ app/composables/connections/useConnectionActions.ts (8) · import
@@ -1551,12 +1553,12 @@ app/components/settings/models/Card.vue
 │  ├─ ↪ app/lib/error.ts (68) · import
 │  ├─ ↪ app/lib/providers/types.ts (31) · type
 │  ├─ ↪ app/stores/providers.store.ts (11) · auto
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/providers/types.ts (31) · type
-├─ ↪ app/stores/connection.store.ts (70) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ app/stores/connection.store.ts (71) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-└─ ◆ vue (206) · import
+└─ ◆ vue (211) · import
 ```
 
 </details>
@@ -1572,13 +1574,13 @@ app/components/settings/models/Classifier.vue
 │  │  ├─ ↪ app/lib/error.ts (68) · import
 │  │  ├─ ↪ app/lib/providers/types.ts (31) · type
 │  │  ├─ ↪ app/lib/session/client.ts (29) · import
-│  │  └─ ◆ vue (206) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/lib/providers/types.ts (31) · type
 │  ├─ ◆ pinia (48) · import
-│  └─ ◆ vue (206) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+│  └─ ◆ vue (211) · import
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 └─ ↪ modules/ui/components/form/select/Select.vue (39) · view
 ```
 
@@ -1593,12 +1595,12 @@ app/components/settings/provider/Group.vue
 ├─ app/components/settings/provider/Connect.vue (1) · view
 │  ├─ app/components/settings/provider/Field.vue (1) · view
 │  │  ├─ ↪ app/lib/providers/types.ts (31) · type
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  │  ├─ ↪ modules/platform/components/AppExternalLink.vue (13) · view
 │  │  └─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 │  ├─ ↪ app/components/settings/provider/Form.vue (5) · view
 │  ├─ ↪ app/lib/providers/types.ts (31) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 │  ├─ ↪ modules/ui/components/form/select/Select.vue (39) · view
 │  └─ ↪ modules/ui/components/form/toggle/Toggle.vue (25) · view
@@ -1606,7 +1608,7 @@ app/components/settings/provider/Group.vue
 ├─ ↪ app/lib/error.ts (68) · import
 ├─ ↪ app/lib/providers/types.ts (31) · import
 ├─ ↪ app/stores/providers.store.ts (11) · auto
-└─ ↪ modules/locales/runtime.ts (313) · auto
+└─ ↪ modules/locales/runtime.ts (315) · auto
 ```
 
 </details>
@@ -1619,20 +1621,20 @@ app/composables/settings/useProviderCatalog.ts
 ├─ ↪ app/lib/error.ts (68) · import
 ├─ ↪ app/lib/providers/types.ts (31) · type
 ├─ ↪ app/stores/classifier.store.ts (3) · import
-├─ ↪ app/stores/connection.store.ts (70) · import
+├─ ↪ app/stores/connection.store.ts (71) · import
 ├─ ↪ app/stores/providers.store.ts (11) · import
 ├─ app/stores/searchSettings.store.ts (2) · import
 │  ├─ ↪ app/lib/providers/settings.ts (2) · import
 │  ├─ ↪ app/lib/providers/types.ts (31) · import
 │  ├─ ◆ pinia (48) · import
-│  └─ ◆ vue (206) · import
-└─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
+└─ ◆ vue (211) · import
 ```
 
 </details>
 
 <details>
-<summary>app/components/settings/policy/Frame.vue · 30 edges</summary>
+<summary>app/components/settings/policy/Frame.vue · 33 edges</summary>
 
 ```text
 app/components/settings/policy/Frame.vue
@@ -1643,20 +1645,24 @@ app/components/settings/policy/Frame.vue
 │  └─ ↪ modules/ui/components/layout/settings-toggle/SettingsToggle.vue (19) · view
 ├─ app/components/settings/policy/Notice.vue (2) · view
 │  ├─ ↪ app/lib/enterprise/policy.ts (3) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/rpc/runtime/types.ts (35) · type
-│  └─ ◆ vue (206) · import
-├─ app/composables/settings/usePolicyForm.ts (1) · import
-│  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  └─ ◆ vue (211) · import
+├─ app/components/settings/policy/Sections.vue (1) · import
+│  ├─ ↪ app/composables/settings/usePolicyForm.ts (2) · type
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  └─ ↪ modules/ui/components/layout/settings-toggle/SettingsToggle.vue (19) · view
+├─ app/composables/settings/usePolicyForm.ts (2) · import
+│  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  ├─ ↪ app/composables/users/useAccess.ts (10) · auto
 │  ├─ ↪ app/lib/enterprise/policy.ts (3) · import
 │  ├─ ↪ app/lib/enterprise/types.ts (21) · import
 │  ├─ ↪ app/stores/enterprise.store.ts (12) · auto
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/lib/enterprise/policy.ts (3) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · import
 │  └─ ↪ modules/rpc/runtime/types.ts (35) · type
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/rpc/runtime/types.ts (35) · type
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
@@ -1664,8 +1670,7 @@ app/components/settings/policy/Frame.vue
 ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 ├─ ↪ modules/ui/components/layout/settings-row/SettingsRow.vue (17) · view
 ├─ ↪ modules/ui/components/layout/settings-section/SettingsSection.vue (30) · view
-├─ ↪ modules/ui/components/layout/settings-select/SettingsSelect.vue (8) · view
-└─ ↪ modules/ui/components/layout/settings-toggle/SettingsToggle.vue (19) · view
+└─ ↪ modules/ui/components/layout/settings-select/SettingsSelect.vue (8) · view
 ```
 
 </details>
@@ -1680,25 +1685,25 @@ app/components/settings/search/Frame.vue
 │  ├─ ↪ app/lib/providers/types.ts (31) · type
 │  ├─ ↪ app/stores/classifier.store.ts (3) · auto
 │  ├─ ↪ app/stores/searchSettings.store.ts (2) · auto
-│  └─ ↪ modules/locales/runtime.ts (313) · auto
+│  └─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ app/components/settings/provider/Group.vue (2) · view
 ├─ app/components/settings/search/Card.vue (1) · view
 │  ├─ ↪ app/components/settings/provider/Choice.vue (3) · view
 │  ├─ ↪ app/components/settings/provider/Header.vue (2) · view
 │  ├─ app/components/settings/search/Options.vue (1) · view
 │  │  ├─ ↪ app/lib/providers/types.ts (31) · type
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  │  └─ ↪ modules/ui/components/form/select/Select.vue (39) · view
 │  ├─ ↪ app/composables/settings/useProviderCard.ts (8) · import
 │  ├─ ↪ app/lib/providers/types.ts (31) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  └─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 ├─ ↪ app/composables/settings/useProviderCatalog.ts (2) · import
 ├─ ↪ app/lib/error.ts (68) · import
 ├─ ↪ app/lib/providers/types.ts (31) · import+type
 ├─ ↪ app/stores/providers.store.ts (11) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/platform/components/AppExternalLink.vue (13) · view
 ├─ ↪ modules/ui/components/brand/monogram/Monogram.vue (15) · view
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
@@ -1715,9 +1720,9 @@ app/components/settings/search/Frame.vue
 app/components/settings/sessions/Frame.vue
 ├─ ↪ app/components/settings/policy/Notice.vue (2) · view
 ├─ app/components/settings/sessions/Agents.vue (1) · view
-│  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  ├─ ↪ app/stores/preferences.store.ts (8) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/rpc/runtime/types.ts (35) · type
 │  ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 │  ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
@@ -1725,30 +1730,30 @@ app/components/settings/sessions/Frame.vue
 │  └─ ↪ modules/ui/components/layout/settings-section/SettingsSection.vue (30) · view
 ├─ app/components/settings/sessions/Compaction.vue (1) · view
 │  ├─ ↪ app/composables/settings/usePreferenceFields.ts (7) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 │  ├─ ↪ modules/ui/components/layout/settings-section/SettingsSection.vue (30) · view
 │  ├─ ↪ modules/ui/components/layout/settings-select/SettingsSelect.vue (8) · view
 │  └─ ↪ modules/ui/components/layout/settings-toggle/SettingsToggle.vue (19) · view
 ├─ app/components/settings/sessions/Modes.vue (1) · view
-│  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  ├─ ↪ app/composables/session/useSessionDefaults.ts (4) · auto
 │  ├─ ↪ app/composables/settings/useSettingsAction.ts (17) · import
 │  ├─ ↪ app/composables/settings/useSettingsRead.ts (5) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
 │  ├─ ↪ app/stores/users.store.ts (8) · auto
 │  ├─ ↪ app/utils/composer.ts (29) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 │  ├─ ↪ modules/ui/components/form/toggle/Toggle.vue (25) · view
 │  ├─ ↪ modules/ui/components/layout/settings-section/SettingsSection.vue (30) · view
 │  ├─ ↪ modules/ui/utils/icons.ts (29) · type
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/components/settings/sessions/PullRequests.vue (1) · view
 │  ├─ ↪ app/composables/settings/usePreferenceFields.ts (7) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 │  ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 │  ├─ ↪ modules/ui/components/layout/settings-row/SettingsRow.vue (17) · view
@@ -1756,15 +1761,15 @@ app/components/settings/sessions/Frame.vue
 │  └─ ↪ modules/ui/components/layout/settings-toggle/SettingsToggle.vue (19) · view
 ├─ app/components/settings/sessions/Tools.vue (1) · view
 │  ├─ ↪ app/composables/settings/usePreferenceFields.ts (7) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 │  ├─ ↪ modules/ui/components/layout/settings-section/SettingsSection.vue (30) · view
 │  └─ ↪ modules/ui/components/layout/settings-toggle/SettingsToggle.vue (19) · view
 ├─ app/composables/session/useSessionDefaults.ts (4) · auto
 │  ├─ ↪ app/lib/session/types.ts (159) · type
 │  └─ ↪ app/utils/composer.ts (29) · import
-├─ ↪ app/stores/session.store.ts (90) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ app/stores/session.store.ts (91) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/rpc/runtime/types.ts (35) · type
 ├─ ↪ modules/ui/components/layout/settings-section/SettingsSection.vue (30) · view
 └─ ↪ modules/ui/components/layout/settings-toggle/SettingsToggle.vue (19) · view
@@ -1778,14 +1783,14 @@ app/components/settings/sessions/Frame.vue
 ```text
 app/components/settings/sessions/Hooks.vue
 ├─ app/composables/settings/useHookSettings.ts (1) · import
-│  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  ├─ ↪ app/composables/settings/usePreferenceFields.ts (7) · import
 │  ├─ ↪ app/composables/settings/useSettingsRead.ts (5) · import
 │  ├─ ↪ app/stores/device.store.ts (13) · import
-│  ├─ ↪ app/stores/session.store.ts (90) · import
+│  ├─ ↪ app/stores/session.store.ts (91) · import
 │  ├─ ↪ modules/rpc/runtime/types.ts (35) · type
-│  └─ ◆ vue (206) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+│  └─ ◆ vue (211) · import
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/rpc/runtime/types.ts (35) · type
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
@@ -1802,19 +1807,19 @@ app/components/settings/sessions/Hooks.vue
 ```text
 app/components/settings/sessions/Memory.vue
 ├─ app/composables/settings/useMemorySettings.ts (1) · import
-│  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  ├─ ↪ app/composables/settings/usePreferenceFields.ts (7) · import
 │  ├─ ↪ app/composables/settings/useSettingsAction.ts (17) · import
 │  ├─ ↪ app/composables/settings/useSettingsRead.ts (5) · import
 │  ├─ ↪ app/lib/library/types.ts (21) · type
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  ├─ app/stores/memory.store.ts (1) · import
 │  │  ├─ ↪ app/lib/library/types.ts (21) · type
 │  │  ├─ ↪ app/lib/session/client.ts (29) · import
 │  │  └─ ◆ pinia (48) · import
-│  ├─ ↪ app/stores/session.store.ts (90) · import
-│  └─ ◆ vue (206) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ app/stores/session.store.ts (91) · import
+│  └─ ◆ vue (211) · import
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
@@ -1834,16 +1839,16 @@ app/components/settings/sessions/Sandbox.vue
 ├─ app/composables/settings/usePreferenceFields.ts (7) · import
 │  ├─ ↪ app/composables/settings/useSettingsAction.ts (17) · import
 │  ├─ ↪ app/lib/error.ts (68) · import
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  ├─ ↪ app/stores/preferences.store.ts (8) · import
 │  ├─ ↪ modules/rpc/runtime/types.ts (35) · type
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/composables/settings/useSettingsRead.ts (5) · import
 │  ├─ ↪ app/lib/error.ts (68) · import
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
-│  └─ ◆ vue (206) · import
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/stores/device.store.ts (13) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/rpc/runtime/types.ts (35) · type
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 ├─ ↪ modules/ui/components/layout/settings-row/SettingsRow.vue (17) · view
@@ -1854,33 +1859,34 @@ app/components/settings/sessions/Sandbox.vue
 </details>
 
 <details>
-<summary>app/components/settings/speech/Frame.vue · 35 edges</summary>
+<summary>app/components/settings/speech/Frame.vue · 36 edges</summary>
 
 ```text
 app/components/settings/speech/Frame.vue
 ├─ app/components/settings/speech/Kind.vue (1) · view
 │  ├─ ↪ app/components/settings/provider/Form.vue (5) · view
 │  ├─ app/composables/settings/useSpeechChoices.ts (1) · import
+│  │  ├─ ↪ app/composables/settings/useSpeechProviders.ts (2) · type
 │  │  ├─ ↪ app/composables/speech/useReadAloud.ts (3) · auto
 │  │  ├─ ↪ app/lib/error.ts (68) · import
 │  │  ├─ ↪ app/lib/speech/player.ts (2) · import
 │  │  ├─ ↪ app/lib/speech/types.ts (10) · import
 │  │  ├─ ↪ app/stores/speech.store.ts (5) · auto
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · import
-│  │  ├─ ↪ modules/ui/types.ts (30) · type
-│  │  └─ ◆ vue (206) · import
-│  ├─ app/composables/settings/useSpeechProviders.ts (1) · import
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · import
+│  │  ├─ ↪ modules/ui/types.ts (31) · type
+│  │  └─ ◆ vue (211) · import
+│  ├─ app/composables/settings/useSpeechProviders.ts (2) · import
 │  │  ├─ ↪ app/lib/error.ts (68) · import
 │  │  ├─ ↪ app/lib/speech/types.ts (10) · type
 │  │  ├─ ↪ app/stores/speech.store.ts (5) · auto
-│  │  └─ ◆ vue (206) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/composables/speech/useReadAloud.ts (3) · auto
 │  ├─ ↪ app/lib/speech/types.ts (10) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/platform/components/AppExternalLink.vue (13) · view
 │  ├─ ↪ modules/ui/components/brand/monogram/Monogram.vue (15) · view
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  ├─ ↪ modules/ui/components/form/field/Field.vue (17) · view
 │  ├─ ↪ modules/ui/components/layout/settings-section/SettingsSection.vue (30) · view
 │  ├─ ↪ modules/ui/components/layout/settings-select/SettingsSelect.vue (8) · view
@@ -1891,7 +1897,7 @@ app/components/settings/speech/Frame.vue
 │  ├─ ↪ app/lib/operations.ts (22) · import
 │  ├─ ↪ app/lib/session/client.ts (29) · import
 │  └─ ◆ pinia (48) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 └─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 ```
 
@@ -1909,9 +1915,9 @@ app/components/settings/users/Frame.vue
 │  │  ├─ ↪ app/composables/settings/useSettingsAction.ts (17) · import
 │  │  ├─ ↪ app/lib/users/types.ts (17) · type
 │  │  ├─ ↪ app/stores/users.store.ts (8) · import
-│  │  └─ ◆ vue (206) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/lib/account/time.ts (4) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
 │  └─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
@@ -1919,14 +1925,14 @@ app/components/settings/users/Frame.vue
 │  ├─ ↪ app/composables/users/useRoles.ts (6) · auto
 │  ├─ ↪ app/composables/users/useUserActions.ts (2) · import
 │  ├─ ↪ app/lib/users/types.ts (17) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/form/field/Field.vue (17) · view
 │  ├─ ↪ modules/ui/components/form/select/Select.vue (39) · view
 │  └─ ↪ modules/ui/components/form/toggle/Toggle.vue (25) · view
 ├─ app/components/settings/users/Groups.vue (1) · view
 │  ├─ app/components/settings/users/Quota.vue (2) · view
 │  │  ├─ ↪ app/lib/enterprise/types.ts (21) · import
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  │  └─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 │  ├─ ↪ app/composables/users/useAccess.ts (10) · auto
@@ -1935,7 +1941,7 @@ app/components/settings/users/Frame.vue
 │  ├─ ↪ app/lib/enterprise/types.ts (21) · import
 │  ├─ ↪ app/lib/users/types.ts (17) · type
 │  ├─ ↪ app/stores/enterprise.store.ts (12) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 │  ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
@@ -1946,35 +1952,35 @@ app/components/settings/users/Frame.vue
 │  ├─ ↪ app/lib/enterprise/types.ts (21) · type
 │  ├─ ↪ app/lib/error.ts (68) · import
 │  ├─ ↪ app/stores/enterprise.store.ts (12) · auto
-│  └─ ↪ modules/locales/runtime.ts (313) · auto
+│  └─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ app/composables/users/useUserActions.ts (2) · import
-│  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  ├─ ↪ app/composables/settings/useSettingsAction.ts (17) · import
 │  ├─ ↪ app/composables/users/useAccess.ts (10) · auto
 │  ├─ app/composables/users/useDirectorySelection.ts (2) · import
 │  │  ├─ ↪ app/composables/settings/useActionConfirmation.ts (8) · import
-│  │  └─ ◆ vue (206) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/composables/users/useRoles.ts (6) · auto
 │  ├─ ↪ app/composables/users/useUserDirectory.ts (2) · type
 │  ├─ ↪ app/lib/users/types.ts (17) · type
 │  ├─ ↪ app/stores/enterprise.store.ts (12) · import
 │  ├─ ↪ app/stores/users.store.ts (8) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/platform/download.ts (5) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/composables/users/useUserDirectory.ts (2) · import
 │  ├─ ↪ app/lib/error.ts (68) · import
-│  ├─ ↪ app/lib/sharedRead.ts (7) · import
+│  ├─ ↪ app/lib/sharedRead.ts (8) · import
 │  ├─ ↪ app/lib/users/types.ts (17) · type
 │  ├─ ↪ app/stores/users.store.ts (8) · auto
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/account/time.ts (4) · import
 ├─ app/lib/users/types.ts (17) · type
 │  └─ ↪ app/lib/session/types.ts (159) · type
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/data/avatar/Avatar.vue (2) · view
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 ├─ ↪ modules/ui/components/form/select/Select.vue (39) · view
@@ -1991,10 +1997,10 @@ app/components/settings/users/Frame.vue
 app/components/settings/users/Roles.vue
 ├─ ↪ app/composables/users/useAccess.ts (10) · auto
 ├─ app/composables/users/useDirectoryEditor.ts (2) · import
-│  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  ├─ ↪ app/composables/settings/useSettingsAction.ts (17) · import
 │  ├─ ↪ app/composables/users/useDirectorySelection.ts (2) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/composables/users/useRoles.ts (6) · auto
 │  ├─ ↪ app/lib/enterprise/types.ts (21) · import
 │  ├─ ↪ app/stores/access.store.ts (2) · import
@@ -2005,7 +2011,7 @@ app/components/settings/users/Roles.vue
 │  ├─ ↪ app/lib/operations.ts (22) · import
 │  ├─ ↪ app/lib/session/client.ts (29) · import
 │  └─ ◆ pinia (48) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 ├─ ↪ modules/ui/components/form/field/Field.vue (17) · view
@@ -2016,23 +2022,26 @@ app/components/settings/users/Roles.vue
 </details>
 
 <details>
-<summary>app/components/ssh/HostBar.vue · 13 edges</summary>
+<summary>app/components/ssh/HostBar.vue · 16 edges</summary>
 
 ```text
 app/components/ssh/HostBar.vue
-├─ ↪ app/stores/session.store.ts (90) · auto
+├─ ↪ app/stores/session.store.ts (91) · auto
 ├─ app/stores/ssh.store.ts (5) · auto
 │  ├─ app/lib/operations.ts (22) · import
 │  ├─ app/lib/ssh/index.ts (7) · import
-│  │  ├─ ◆ @connectrpc/connect (29) · import
-│  │  └─ app/gen/harness/agent/v1/ssh_hosts_pb.ts (1) · import
-│  │     ├─ ◆ @bufbuild/protobuf (106) · type
-│  │     └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
+│  │  ├─ ◆ @connectrpc/connect (31) · type
+│  │  ├─ app/gen/harness/agent/v1/ssh_hosts_pb.ts (1) · import
+│  │  │  ├─ ◆ @bufbuild/protobuf (107) · type
+│  │  │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
+│  │  └─ modules/rpc/runtime/client.ts (29) · import
+│  │     ├─ ◆ @bufbuild/protobuf (107) · type
+│  │     └─ ◆ @connectrpc/connect (31) · import
 │  ├─ ◆ pinia (48) · import
-│  └─ ◆ vue (206) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+│  └─ ◆ vue (211) · import
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-└─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+└─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ```
 
 </details>
@@ -2047,16 +2056,16 @@ app/components/web/Console.vue
 │  ├─ app/composables/users/useAccess.ts (10) · auto
 │  │  ├─ app/stores/access.store.ts (2) · import
 │  │  │  ├─ ↪ app/lib/enterprise/types.ts (21) · import+type
-│  │  │  ├─ ↪ app/stores/session.store.ts (90) · import
+│  │  │  ├─ ↪ app/stores/session.store.ts (91) · import
 │  │  │  ├─ ◆ pinia (48) · import
-│  │  │  └─ ◆ vue (206) · import
+│  │  │  └─ ◆ vue (211) · import
 │  │  └─ ◆ pinia (48) · import
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
 │  ├─ ↪ modules/platform/endpoint.ts (3) · type
 │  ├─ modules/platform/web.ts (1) · import
 │  │  └─ ↪ modules/platform/endpoint.ts (3) · import
-│  └─ ◆ vue (206) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+│  └─ ◆ vue (211) · import
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/brand/wordmark/Wordmark.vue (3) · view
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/feedback/loader/Loader.vue (11) · view
@@ -2075,7 +2084,7 @@ app/composables/notifications/useTurnNotifications.ts
 │  └─ ↪ app/lib/sound.ts (4) · type
 ├─ ↪ app/lib/session/types.ts (159) · type
 ├─ ↪ app/lib/sound.ts (4) · import
-├─ ↪ app/stores/session.store.ts (90) · auto
+├─ ↪ app/stores/session.store.ts (91) · auto
 └─ modules/platform/desktop.ts (29) · import
    ├─ ◆ @tauri-apps/api/core (1) · lazy
    ├─ ◆ @tauri-apps/api/event (1) · lazy
@@ -2084,7 +2093,7 @@ app/composables/notifications/useTurnNotifications.ts
    ├─ ◆ @tauri-apps/plugin-opener (1) · lazy
    ├─ app/lib/deeplink.ts (3) · type
    ├─ ↪ app/lib/sound.ts (4) · import
-   └─ ↪ modules/locales/runtime.ts (313) · import
+   └─ ↪ modules/locales/runtime.ts (315) · import
 ```
 
 </details>
@@ -2102,20 +2111,20 @@ app/composables/platform/useDesktopStartup.ts
 │  ├─ app/lib/releases.ts (2) · import
 │  ├─ app/stores/preferences.store.ts (8) · import
 │  │  ├─ ↪ app/lib/session/client.ts (29) · import
-│  │  ├─ app/lib/sharedRead.ts (7) · import
+│  │  ├─ app/lib/sharedRead.ts (8) · import
 │  │  ├─ ↪ modules/rpc/runtime/types.ts (35) · type
 │  │  ├─ ◆ pinia (48) · import
-│  │  └─ ◆ vue (206) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ modules/platform/desktop.ts (29) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/composables/platform/useRunningWork.ts (2) · auto
 │  ├─ ↪ app/lib/session/turnState.ts (8) · import
-│  └─ ↪ app/stores/session.store.ts (90) · auto
+│  └─ ↪ app/stores/session.store.ts (91) · auto
 ├─ app/composables/platform/useSidecarMonitor.ts (1) · import
-│  └─ ◆ vue (206) · import
-├─ ↪ app/stores/session.store.ts (90) · auto
+│  └─ ◆ vue (211) · import
+├─ ↪ app/stores/session.store.ts (91) · auto
 ├─ ↪ modules/platform/desktop.ts (29) · import
-└─ ◆ vue (206) · import
+└─ ◆ vue (211) · import
 ```
 
 </details>
@@ -2125,7 +2134,7 @@ app/composables/platform/useDesktopStartup.ts
 
 ```text
 app/stores/session.store.ts
-├─ app/gen/harness/agent/v1/agent_pb.ts (49) · type ↓
+├─ app/gen/harness/agent/v1/agent_pb.ts (51) · type ↓
 ├─ app/lib/session/commands.ts (1) · import ↓
 ├─ app/lib/session/connection.ts (1) · import ↓
 ├─ app/lib/session/creation.ts (1) · import
@@ -2148,7 +2157,7 @@ app/stores/session.store.ts
 │  └─ ↪ modules/rpc/runtime/types.ts (35) · type
 ├─ app/lib/session/options.ts (2) · import ↓
 ├─ app/lib/session/outbox.ts (1) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
 │  ├─ ↪ app/lib/session/attachments.ts (13) · import
 │  ├─ ↪ app/lib/session/delivery.ts (5) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
@@ -2158,11 +2167,11 @@ app/stores/session.store.ts
 │  └─ ↪ modules/rpc/runtime/types.ts (35) · type
 ├─ app/lib/session/reducer.ts (8) · import ↓
 ├─ app/lib/session/requests.ts (2) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
 │  └─ ↪ modules/rpc/runtime/types.ts (35) · type
 ├─ app/lib/session/streams.ts (2) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · type
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · type
 │  ├─ ↪ app/lib/session/lifecycle.ts (11) · import
 │  ├─ ↪ app/lib/session/reducer.ts (8) · import
 │  ├─ ↪ app/lib/session/subscription.ts (2) · import
@@ -2170,7 +2179,7 @@ app/stores/session.store.ts
 │  └─ ↪ app/lib/session/types.ts (159) · type
 ├─ app/lib/session/subscription.ts (2) · import ↓
 ├─ app/lib/session/turnActions.ts (1) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
 │  ├─ ↪ app/lib/session/lifecycle.ts (11) · import
 │  ├─ ↪ app/lib/session/reducer.ts (8) · import
 │  ├─ ↪ app/lib/session/streams.ts (2) · import
@@ -2188,133 +2197,133 @@ app/stores/session.store.ts
 
 ```text
 app/gen/harness/agent/v1/agent_pb.ts
-├─ ◆ @bufbuild/protobuf (106) · type
+├─ ◆ @bufbuild/protobuf (107) · type
 ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ ↪ app/gen/harness/agent/v1/acp_pb.ts (10) · import+type
 ├─ app/gen/harness/agent/v1/browser_pb.ts (6) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/computer_use_pb.ts (6) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/demo_recording_pb.ts (2) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ ↪ app/gen/harness/agent/v1/computer_use_pb.ts (6) · import+type
 ├─ app/gen/harness/agent/v1/device_settings_pb.ts (2) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/diagnostics_pb.ts (1) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/doctor_pb.ts (2) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/files_pb.ts (2) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/hooks_pb.ts (5) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/ide_pb.ts (2) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/import_pb.ts (5) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/import_sources_pb.ts (3) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ ↪ app/gen/harness/agent/v1/import_pb.ts (5) · import+type
 ├─ app/gen/harness/agent/v1/inbox_pb.ts (4) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  ├─ ↪ app/gen/harness/agent/v1/project_runs_pb.ts (8) · import+type
 │  └─ ↪ app/gen/harness/agent/v1/subagents_pb.ts (12) · import+type
 ├─ app/gen/harness/agent/v1/limits_pb.ts (1) · import+type ↓
 ├─ app/gen/harness/agent/v1/localmodels_pb.ts (2) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/managed_policy_pb.ts (1) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/mcp_pb.ts (5) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ app/gen/harness/mcp/v1/mcp_pb.ts (7) · import+type
-│     ├─ ◆ @bufbuild/protobuf (106) · type
+│     ├─ ◆ @bufbuild/protobuf (107) · type
 │     ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │     └─ ↪ app/gen/harness/common/v1/scope_pb.ts (4) · import+type
 ├─ app/gen/harness/agent/v1/pr_create_pb.ts (1) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/pr_pb.ts (1) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/preview_pb.ts (2) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/project_import_pb.ts (2) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ ↪ app/gen/harness/agent/v1/import_pb.ts (5) · import+type
 ├─ ↪ app/gen/harness/agent/v1/project_runs_pb.ts (8) · import+type
 ├─ app/gen/harness/agent/v1/real_browser_pb.ts (3) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/sandbox_pb.ts (1) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/schedules_pb.ts (3) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/session_diff_pb.ts (3) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/session_links_pb.ts (4) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/shell_pb.ts (3) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/sidechat_pb.ts (2) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ ↪ app/gen/harness/llm/v1/content_pb.ts (16) · import+type
 ├─ app/gen/harness/agent/v1/simulator_pb.ts (1) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ ↪ app/gen/harness/agent/v1/slash_commands_pb.ts (9) · import+type
 ├─ app/gen/harness/agent/v1/speech_pb.ts (2) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ app/gen/harness/speech/v1/speech_pb.ts (2) · import+type
-│     ├─ ◆ @bufbuild/protobuf (106) · type
+│     ├─ ◆ @bufbuild/protobuf (107) · type
 │     └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/subagents_pb.ts (12) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/teamwork_pb.ts (4) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/terminal_pb.ts (4) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/user_tools_pb.ts (1) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/agent/v1/workflows_pb.ts (4) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ ↪ app/gen/harness/agent/v1/subagents_pb.ts (12) · import+type
 ├─ app/gen/harness/agent/v1/worktree_setup_pb.ts (4) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 └─ app/gen/harness/llm/v1/content_pb.ts (16) · import+type
-   ├─ ◆ @bufbuild/protobuf (106) · type
+   ├─ ◆ @bufbuild/protobuf (107) · type
    ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
    └─ app/gen/harness/common/v1/object_pb.ts (6) · import+type
-      ├─ ◆ @bufbuild/protobuf (106) · type
+      ├─ ◆ @bufbuild/protobuf (107) · type
       └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ```
 
@@ -2325,20 +2334,20 @@ app/gen/harness/agent/v1/agent_pb.ts
 
 ```text
 app/gen/harness/agent/v1/limits_pb.ts
-├─ ◆ @bufbuild/protobuf (106) · type
+├─ ◆ @bufbuild/protobuf (107) · type
 ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 └─ app/gen/harness/llm/v1/limits_pb.ts (3) · import+type
-   ├─ ◆ @bufbuild/protobuf (106) · type
+   ├─ ◆ @bufbuild/protobuf (107) · type
    ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
    └─ app/gen/harness/llm/v1/providers_pb.ts (5) · import+type
-      ├─ ◆ @bufbuild/protobuf (106) · type
+      ├─ ◆ @bufbuild/protobuf (107) · type
       ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
       ├─ ↪ app/gen/harness/llm/v1/content_pb.ts (16) · import+type
       └─ app/gen/harness/llm/v1/gateway_pb.ts (2) · import+type
-         ├─ ◆ @bufbuild/protobuf (106) · type
+         ├─ ◆ @bufbuild/protobuf (107) · type
          ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
          ├─ app/gen/harness/common/v1/errors_pb.ts (2) · import+type
-         │  ├─ ◆ @bufbuild/protobuf (106) · type
+         │  ├─ ◆ @bufbuild/protobuf (107) · type
          │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
          └─ ↪ app/gen/harness/llm/v1/content_pb.ts (16) · import+type
 ```
@@ -2346,14 +2355,17 @@ app/gen/harness/agent/v1/limits_pb.ts
 </details>
 
 <details>
-<summary>app/lib/session/commands.ts · 51 edges</summary>
+<summary>app/lib/session/commands.ts · 55 edges</summary>
 
 ```text
 app/lib/session/commands.ts
 ├─ ↪ app/lib/session/delivery.ts (5) · import
 ├─ app/lib/session/inlineShells.ts (1) · import
 └─ modules/rpc/runtime/types.ts (35) · type
-   ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · type
+   ├─ app/gen/harness/agent/v1/agent_commands.ts (2) · type
+   │  ├─ ◆ @connectrpc/connect (31) · type
+   │  └─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · type
+   ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · type
    ├─ ↪ app/gen/harness/agent/v1/subagents_pb.ts (12) · type
    ├─ ↪ app/gen/harness/llm/v1/content_pb.ts (16) · type
    ├─ ↪ app/lib/account/types.ts (8) · type
@@ -2363,15 +2375,15 @@ app/lib/session/commands.ts
    │  └─ ↪ app/gen/harness/agent/v1/doctor_pb.ts (2) · import
    ├─ ↪ app/lib/enterprise/types.ts (21) · type
    ├─ app/lib/environment/types.ts (7) · type
-   │  └─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · type
+   │  └─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · type
    ├─ ↪ app/lib/extensions/types.ts (26) · type
-   ├─ ↪ app/lib/files/sessionDiff.ts (9) · type
+   ├─ ↪ app/lib/files/sessionDiff.ts (10) · type
    ├─ app/lib/files/types.ts (9) · type
    ├─ ↪ app/lib/hosts/types.ts (21) · type
    ├─ ↪ app/lib/images/types.ts (8) · type
    ├─ app/lib/import/claudeCode.ts (6) · type
    │  ├─ ↪ app/lib/import/types.ts (11) · import+type
-   │  └─ ↪ modules/locales/runtime.ts (313) · import
+   │  └─ ↪ modules/locales/runtime.ts (315) · import
    ├─ ↪ app/lib/import/project.ts (6) · type
    ├─ ↪ app/lib/import/sources.ts (5) · type
    ├─ ↪ app/lib/inbox/types.ts (8) · type
@@ -2400,6 +2412,7 @@ app/lib/session/commands.ts
    ├─ ↪ app/lib/usage/types.ts (9) · type
    ├─ ↪ app/lib/users/types.ts (17) · type
    ├─ ↪ app/lib/vcs/types.ts (9) · type
+   ├─ ↪ modules/rpc/runtime/client.ts (29) · type
    └─ ↪ modules/rpc/runtime/localModels.ts (7) · type
 ```
 
@@ -2410,12 +2423,12 @@ app/lib/session/commands.ts
 
 ```text
 app/lib/session/connection.ts
-├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · type
+├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · type
 ├─ ↪ app/lib/session/lifecycle.ts (11) · import
 ├─ ↪ app/lib/session/objects.ts (10) · import
 ├─ ↪ app/stores/ssh.store.ts (5) · import
 ├─ modules/rpc/runtime/index.ts (2) · import ↓
-└─ ◆ vue (206) · import
+└─ ◆ vue (211) · import
 ```
 
 </details>
@@ -2435,112 +2448,126 @@ modules/rpc/runtime/index.ts
 </details>
 
 <details>
-<summary>modules/rpc/runtime/connect.ts · 153 edges</summary>
+<summary>modules/rpc/runtime/connect.ts · 174 edges</summary>
 
 ```text
 modules/rpc/runtime/connect.ts
-├─ ◆ @connectrpc/connect (29) · import
+├─ ◆ @connectrpc/connect (31) · type
 ├─ ◆ @connectrpc/connect-web (1) · import
-├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
+├─ ↪ app/gen/harness/agent/v1/agent_commands.ts (2) · import
+├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
 ├─ ↪ app/gen/harness/agent/v1/computer_use_pb.ts (6) · type
 ├─ ↪ app/gen/harness/agent/v1/hooks_pb.ts (5) · import
 ├─ ↪ app/gen/harness/agent/v1/session_links_pb.ts (4) · import
 ├─ ↪ app/gen/harness/llm/v1/content_pb.ts (16) · import
 ├─ app/lib/account/connect.ts (1) · import
-│  ├─ ◆ @connectrpc/connect (29) · import
+│  ├─ ◆ @connectrpc/connect (31) · type
 │  ├─ app/gen/harness/auth/v1/auth_pb.ts (7) · import
-│  │  ├─ ◆ @bufbuild/protobuf (106) · type
+│  │  ├─ ◆ @bufbuild/protobuf (107) · type
 │  │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  │  └─ ↪ app/gen/harness/common/v1/object_pb.ts (6) · import+type
-│  └─ ↪ app/lib/account/types.ts (8) · type
+│  ├─ ↪ app/lib/account/types.ts (8) · type
+│  └─ ↪ modules/rpc/runtime/client.ts (29) · import
 ├─ app/lib/acp/connect.ts (1) · import
-│  ├─ ◆ @connectrpc/connect (29) · import
+│  ├─ ◆ @connectrpc/connect (31) · type
 │  ├─ ↪ app/gen/harness/agent/v1/acp_pb.ts (10) · type
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
-│  └─ ↪ app/lib/acp/types.ts (6) · type
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
+│  ├─ ↪ app/lib/acp/types.ts (6) · type
+│  └─ ↪ modules/rpc/runtime/client.ts (29) · import
 ├─ app/lib/browser/connect.ts (2) · import
-│  ├─ ◆ @bufbuild/protobuf (106) · import
-│  ├─ ◆ @connectrpc/connect (29) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
+│  ├─ ◆ @bufbuild/protobuf (107) · import
+│  ├─ ◆ @connectrpc/connect (31) · type
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
 │  ├─ ↪ app/gen/harness/agent/v1/browser_pb.ts (6) · import
 │  ├─ ↪ app/gen/harness/agent/v1/real_browser_pb.ts (3) · import
 │  ├─ ↪ app/lib/browser/connection.ts (8) · import
-│  └─ ↪ app/lib/browser/types.ts (10) · import
+│  ├─ ↪ app/lib/browser/types.ts (10) · import
+│  └─ ↪ modules/rpc/runtime/client.ts (29) · import
 ├─ ↪ app/lib/doctor.ts (4) · import
 ├─ app/lib/enterprise/connect.ts (1) · import ↓
 ├─ app/lib/environment/connect.ts (1) · import
-│  ├─ ◆ @connectrpc/connect (29) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
-│  └─ ↪ app/lib/environment/types.ts (7) · import
+│  ├─ ◆ @connectrpc/connect (31) · import
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
+│  ├─ ↪ app/lib/environment/types.ts (7) · import
+│  └─ ↪ modules/rpc/runtime/client.ts (29) · import
 ├─ app/lib/extensions/connect.ts (1) · import
-│  ├─ ◆ @connectrpc/connect (29) · import
+│  ├─ ◆ @connectrpc/connect (31) · type
 │  ├─ ↪ app/gen/harness/agent/v1/extensions_pb.ts (4) · import
 │  ├─ ↪ app/lib/extensions/types.ts (26) · type
-│  └─ ↪ app/lib/plugins/connect.ts (3) · import
+│  ├─ ↪ app/lib/plugins/connect.ts (3) · import
+│  └─ ↪ modules/rpc/runtime/client.ts (29) · import
 ├─ app/lib/files/connect.ts (2) · import
-│  ├─ ◆ @bufbuild/protobuf (106) · type
-│  ├─ ◆ @connectrpc/connect (29) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
+│  ├─ ◆ @bufbuild/protobuf (107) · type
+│  ├─ ◆ @connectrpc/connect (31) · type
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
 │  ├─ ↪ app/gen/harness/agent/v1/files_pb.ts (2) · import
 │  ├─ ↪ app/gen/harness/agent/v1/session_diff_pb.ts (3) · import
-│  ├─ ↪ app/lib/files/sessionDiff.ts (9) · type
-│  └─ ↪ app/lib/files/types.ts (9) · type
-├─ ↪ app/lib/files/sessionDiff.ts (9) · type
+│  ├─ ↪ app/lib/files/sessionDiff.ts (10) · type
+│  ├─ ↪ app/lib/files/types.ts (9) · type
+│  └─ ↪ modules/rpc/runtime/client.ts (29) · import
+├─ ↪ app/lib/files/sessionDiff.ts (10) · type
 ├─ app/lib/hosts/connect.ts (1) · import ↓
 ├─ app/lib/images/connect.ts (1) · import
-│  ├─ ◆ @connectrpc/connect (29) · import
+│  ├─ ◆ @connectrpc/connect (31) · type
 │  ├─ app/gen/harness/llm/v1/images_pb.ts (1) · import
-│  │  ├─ ◆ @bufbuild/protobuf (106) · type
+│  │  ├─ ◆ @bufbuild/protobuf (107) · type
 │  │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  │  └─ ↪ app/gen/harness/llm/v1/providers_pb.ts (5) · import+type
 │  ├─ ↪ app/gen/harness/llm/v1/providers_pb.ts (5) · import
-│  └─ ↪ app/lib/images/types.ts (8) · type
+│  ├─ ↪ app/lib/images/types.ts (8) · type
+│  └─ ↪ modules/rpc/runtime/client.ts (29) · import
 ├─ app/lib/import/connect.ts (1) · import
-│  ├─ ◆ @connectrpc/connect (29) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
+│  ├─ ◆ @connectrpc/connect (31) · type
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
 │  ├─ ↪ app/gen/harness/agent/v1/import_pb.ts (5) · type
 │  ├─ ↪ app/lib/import/claudeCode.ts (6) · type
 │  ├─ ↪ app/lib/import/stream.ts (3) · import
-│  └─ ↪ app/lib/import/types.ts (11) · type
+│  ├─ ↪ app/lib/import/types.ts (11) · type
+│  └─ ↪ modules/rpc/runtime/client.ts (29) · import
 ├─ ↪ app/lib/import/project.ts (6) · import
 ├─ ↪ app/lib/import/sources.ts (5) · import
 ├─ ↪ app/lib/inbox/types.ts (8) · type
 ├─ app/lib/issues/connect.ts (1) · import
-│  ├─ ◆ @connectrpc/connect (29) · import
+│  ├─ ◆ @connectrpc/connect (31) · type
 │  ├─ ↪ app/gen/harness/agent/v1/trackers_pb.ts (4) · import
 │  ├─ ↪ app/gen/harness/library/v1/boards_pb.ts (3) · import
 │  ├─ ↪ app/gen/harness/library/v1/knowledge_connections_pb.ts (4) · import
 │  ├─ ↪ app/gen/harness/library/v1/projects_pb.ts (4) · import
 │  ├─ ↪ app/gen/harness/library/v1/tracker_connections_pb.ts (7) · import
-│  └─ ↪ app/lib/issues/types.ts (27) · import
+│  ├─ ↪ app/lib/issues/types.ts (27) · import
+│  └─ ↪ modules/rpc/runtime/client.ts (29) · import
 ├─ app/lib/library/connect.ts (1) · import
-│  ├─ ◆ @connectrpc/connect (29) · import
+│  ├─ ◆ @connectrpc/connect (31) · type
 │  ├─ ↪ app/gen/harness/agent/v1/library_pb.ts (3) · import
 │  ├─ ↪ app/gen/harness/agent/v1/trackers_pb.ts (4) · import
 │  ├─ ↪ app/gen/harness/library/v1/artifacts_pb.ts (3) · import+type
 │  ├─ ↪ app/gen/harness/library/v1/knowledge_pb.ts (4) · import
 │  ├─ app/lib/library/artifactUrl.ts (1) · import
-│  └─ ↪ app/lib/library/types.ts (21) · import
+│  ├─ ↪ app/lib/library/types.ts (21) · import
+│  └─ ↪ modules/rpc/runtime/client.ts (29) · import
 ├─ app/lib/limits/connect.ts (1) · import
-│  ├─ ◆ @connectrpc/connect (29) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
+│  ├─ ◆ @connectrpc/connect (31) · type
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
 │  ├─ ↪ app/gen/harness/auth/v1/admin_pb.ts (5) · import
 │  ├─ ↪ app/gen/harness/llm/v1/limits_pb.ts (3) · import
 │  ├─ ↪ app/gen/harness/llm/v1/providers_pb.ts (5) · import
-│  └─ ↪ app/lib/limits/types.ts (6) · import+type
+│  ├─ ↪ app/lib/limits/types.ts (6) · import+type
+│  └─ ↪ modules/rpc/runtime/client.ts (29) · import
 ├─ app/lib/mcp/connect.ts (1) · import
-│  ├─ ◆ @connectrpc/connect (29) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
+│  ├─ ◆ @connectrpc/connect (31) · type
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
 │  ├─ ↪ app/gen/harness/mcp/v1/mcp_pb.ts (7) · import
-│  └─ ↪ app/lib/mcp/types.ts (12) · type
+│  ├─ ↪ app/lib/mcp/types.ts (12) · type
+│  └─ ↪ modules/rpc/runtime/client.ts (29) · import
 ├─ ↪ app/lib/plugins/connect.ts (3) · import
 ├─ app/lib/providers/connect.ts (1) · import
-│  ├─ ◆ @connectrpc/connect (29) · import
+│  ├─ ◆ @connectrpc/connect (31) · type
 │  ├─ ↪ app/gen/harness/llm/v1/content_pb.ts (16) · import
 │  ├─ ↪ app/gen/harness/llm/v1/gateway_pb.ts (2) · type
 │  ├─ ↪ app/gen/harness/llm/v1/providers_pb.ts (5) · import
 │  ├─ ↪ app/lib/providers/types.ts (31) · type
-│  └─ ↪ app/lib/session/types.ts (159) · type
+│  ├─ ↪ app/lib/session/types.ts (159) · type
+│  └─ ↪ modules/rpc/runtime/client.ts (29) · import
 ├─ app/lib/remote/connect.ts (1) · import ↓
 ├─ ↪ app/lib/schedule/types.ts (9) · type
 ├─ ↪ app/lib/session/attachments.ts (13) · import
@@ -2550,46 +2577,53 @@ modules/rpc/runtime/connect.ts
 ├─ ↪ app/lib/session/slashCommands.ts (10) · type
 ├─ ↪ app/lib/session/types.ts (159) · type
 ├─ app/lib/sidechat/connect.ts (1) · import
-│  ├─ ◆ @connectrpc/connect (29) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
+│  ├─ ◆ @connectrpc/connect (31) · type
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
 │  ├─ ↪ app/gen/harness/agent/v1/sidechat_pb.ts (2) · type
 │  ├─ ↪ app/gen/harness/llm/v1/content_pb.ts (16) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  └─ ↪ app/lib/sidechat/types.ts (5) · type
+│  ├─ ↪ app/lib/sidechat/types.ts (5) · type
+│  └─ ↪ modules/rpc/runtime/client.ts (29) · import
 ├─ app/lib/speech/connect.ts (1) · import
-│  ├─ ◆ @connectrpc/connect (29) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
+│  ├─ ◆ @connectrpc/connect (31) · type
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
 │  ├─ ↪ app/gen/harness/agent/v1/speech_pb.ts (2) · type
 │  ├─ ↪ app/gen/harness/speech/v1/speech_pb.ts (2) · import
-│  └─ ↪ app/lib/speech/types.ts (10) · type
+│  ├─ ↪ app/lib/speech/types.ts (10) · type
+│  └─ ↪ modules/rpc/runtime/client.ts (29) · import
 ├─ ↪ app/lib/ssh/index.ts (7) · import
 ├─ app/lib/terminal/connect.ts (2) · import
-│  ├─ ◆ @connectrpc/connect (29) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
+│  ├─ ◆ @connectrpc/connect (31) · import
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
 │  ├─ ↪ app/gen/harness/agent/v1/terminal_pb.ts (4) · type
 │  ├─ ↪ app/lib/terminal/connection.ts (6) · import
-│  └─ ↪ app/lib/terminal/types.ts (6) · type
+│  ├─ ↪ app/lib/terminal/types.ts (6) · type
+│  └─ ↪ modules/rpc/runtime/client.ts (29) · import
 ├─ app/lib/usage/connect.ts (1) · import
-│  ├─ ◆ @connectrpc/connect (29) · import
+│  ├─ ◆ @connectrpc/connect (31) · type
 │  ├─ app/gen/harness/llm/v1/usage_pb.ts (1) · import
-│  │  ├─ ◆ @bufbuild/protobuf (106) · type
+│  │  ├─ ◆ @bufbuild/protobuf (107) · type
 │  │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
-│  └─ ↪ app/lib/usage/types.ts (9) · import+type
+│  ├─ ↪ app/lib/usage/types.ts (9) · import+type
+│  └─ ↪ modules/rpc/runtime/client.ts (29) · import
 ├─ app/lib/users/connect.ts (2) · import
-│  ├─ ◆ @connectrpc/connect (29) · import
+│  ├─ ◆ @connectrpc/connect (31) · import
 │  ├─ ↪ app/gen/harness/auth/v1/admin_pb.ts (5) · import
 │  ├─ ↪ app/gen/harness/auth/v1/auth_pb.ts (7) · import
 │  ├─ ↪ app/lib/session/protocol/permissionMode.ts (5) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  └─ ↪ app/lib/users/types.ts (17) · type
+│  ├─ ↪ app/lib/users/types.ts (17) · type
+│  └─ ↪ modules/rpc/runtime/client.ts (29) · import
 ├─ app/lib/vcs/connect.ts (1) · import
-│  ├─ ◆ @connectrpc/connect (29) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
+│  ├─ ◆ @connectrpc/connect (31) · type
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
 │  ├─ app/gen/harness/vcs/v1/vcs_pb.ts (1) · import
-│  │  ├─ ◆ @bufbuild/protobuf (106) · type
+│  │  ├─ ◆ @bufbuild/protobuf (107) · type
 │  │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
-│  │  └─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import+type
-│  └─ ↪ app/lib/vcs/types.ts (9) · type
+│  │  └─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import+type
+│  ├─ ↪ app/lib/vcs/types.ts (9) · type
+│  └─ ↪ modules/rpc/runtime/client.ts (29) · import
+├─ ↪ modules/rpc/runtime/client.ts (29) · import
 ├─ ↪ modules/rpc/runtime/localModels.ts (7) · import
 └─ ↪ modules/rpc/runtime/types.ts (35) · type
 ```
@@ -2597,95 +2631,97 @@ modules/rpc/runtime/connect.ts
 </details>
 
 <details>
-<summary>app/lib/enterprise/connect.ts · 43 edges</summary>
+<summary>app/lib/enterprise/connect.ts · 44 edges</summary>
 
 ```text
 app/lib/enterprise/connect.ts
-├─ ◆ @connectrpc/connect (29) · import
+├─ ◆ @connectrpc/connect (31) · type
 ├─ app/gen/harness/auth/v1/admin_pb.ts (5) · type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import+type
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import+type
 │  ├─ ↪ app/gen/harness/auth/v1/auth_pb.ts (7) · import+type
 │  └─ app/gen/harness/auth/v1/limits_policy_pb.ts (1) · import+type
-│     ├─ ◆ @bufbuild/protobuf (106) · type
+│     ├─ ◆ @bufbuild/protobuf (107) · type
 │     ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │     └─ ↪ app/gen/harness/llm/v1/limits_pb.ts (3) · import+type
 ├─ app/gen/harness/auth/v1/audit_pb.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ ↪ app/gen/harness/auth/v1/auth_pb.ts (7) · import
 ├─ app/gen/harness/auth/v1/billing_pb.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ ↪ app/gen/harness/auth/v1/auth_pb.ts (7) · import+type
 ├─ app/gen/harness/auth/v1/decision_log_pb.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/auth/v1/directory_pb.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  ├─ ↪ app/gen/harness/auth/v1/admin_pb.ts (5) · import+type
 │  └─ ↪ app/gen/harness/auth/v1/auth_pb.ts (7) · import+type
 ├─ app/gen/harness/auth/v1/managed_policy_pb.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/auth/v1/mfa_pb.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ ↪ app/gen/harness/auth/v1/auth_pb.ts (7) · import+type
 ├─ app/gen/harness/auth/v1/roles_pb.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/auth/v1/sso_pb.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ ↪ app/gen/harness/auth/v1/admin_pb.ts (5) · import+type
 ├─ ↪ app/lib/enterprise/types.ts (21) · type
 ├─ ↪ app/lib/users/connect.ts (2) · import
-└─ ↪ app/lib/users/types.ts (17) · type
+├─ ↪ app/lib/users/types.ts (17) · type
+└─ ↪ modules/rpc/runtime/client.ts (29) · import
 ```
 
 </details>
 
 <details>
-<summary>app/lib/hosts/connect.ts · 15 edges</summary>
+<summary>app/lib/hosts/connect.ts · 16 edges</summary>
 
 ```text
 app/lib/hosts/connect.ts
-├─ ◆ @connectrpc/connect (29) · import
-├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
+├─ ◆ @connectrpc/connect (31) · type
+├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
 ├─ ↪ app/gen/harness/llm/v1/content_pb.ts (16) · import
 ├─ app/gen/harness/relay/v1/hosts_pb.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import+type
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import+type
 │  ├─ app/gen/harness/agent/v1/auto_fix_pb.ts (2) · import+type
-│  │  ├─ ◆ @bufbuild/protobuf (106) · type
+│  │  ├─ ◆ @bufbuild/protobuf (107) · type
 │  │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ ↪ app/gen/harness/llm/v1/content_pb.ts (16) · import+type
 ├─ ↪ app/lib/hosts/types.ts (21) · import
 ├─ ↪ app/lib/session/protocol/permissionMode.ts (5) · import
 ├─ ↪ app/lib/session/protocol/status.ts (3) · import
-└─ ↪ app/lib/session/types.ts (159) · type
+├─ ↪ app/lib/session/types.ts (159) · type
+└─ ↪ modules/rpc/runtime/client.ts (29) · import
 ```
 
 </details>
 
 <details>
-<summary>app/lib/remote/connect.ts · 28 edges</summary>
+<summary>app/lib/remote/connect.ts · 29 edges</summary>
 
 ```text
 app/lib/remote/connect.ts
-├─ ◆ @connectrpc/connect (29) · import
-├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
+├─ ◆ @connectrpc/connect (31) · type
+├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
 ├─ app/gen/harness/chat/v1/chat_pb.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/relay/v1/relay_pb.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import+type
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import+type
 │  ├─ ↪ app/gen/harness/agent/v1/auto_fix_pb.ts (2) · import+type
 │  ├─ ↪ app/gen/harness/agent/v1/device_settings_pb.ts (2) · import+type
 │  ├─ ↪ app/gen/harness/agent/v1/project_runs_pb.ts (8) · import+type
@@ -2696,15 +2732,16 @@ app/lib/remote/connect.ts
 │  ├─ ↪ app/gen/harness/agent/v1/workflows_pb.ts (4) · import+type
 │  ├─ ↪ app/gen/harness/common/v1/errors_pb.ts (2) · import+type
 │  ├─ app/gen/harness/relay/v1/inbox_pb.ts (1) · import+type
-│  │  ├─ ◆ @bufbuild/protobuf (106) · type
+│  │  ├─ ◆ @bufbuild/protobuf (107) · type
 │  │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  │  ├─ ↪ app/gen/harness/agent/v1/inbox_pb.ts (4) · import+type
 │  │  └─ ↪ app/gen/harness/agent/v1/project_runs_pb.ts (8) · import+type
 │  └─ app/gen/harness/relay/v1/workflows_pb.ts (1) · import+type
-│     ├─ ◆ @bufbuild/protobuf (106) · type
+│     ├─ ◆ @bufbuild/protobuf (107) · type
 │     ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │     └─ ↪ app/gen/harness/agent/v1/workflows_pb.ts (4) · import+type
-└─ ↪ app/lib/remote/types.ts (12) · type
+├─ ↪ app/lib/remote/types.ts (12) · type
+└─ ↪ modules/rpc/runtime/client.ts (29) · import
 ```
 
 </details>
@@ -2714,8 +2751,8 @@ app/lib/remote/connect.ts
 
 ```text
 modules/rpc/runtime/mock.ts
-├─ ◆ @bufbuild/protobuf (106) · import
-├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
+├─ ◆ @bufbuild/protobuf (107) · import
+├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
 ├─ ↪ app/gen/harness/agent/v1/computer_use_pb.ts (6) · import
 ├─ ↪ app/gen/harness/agent/v1/slash_commands_pb.ts (9) · import
 ├─ ↪ app/gen/harness/agent/v1/worktree_setup_pb.ts (4) · import
@@ -2723,11 +2760,11 @@ modules/rpc/runtime/mock.ts
 ├─ app/lib/account/mock.ts (1) · import
 │  └─ ↪ app/lib/account/types.ts (8) · import+type
 ├─ app/lib/acp/mock.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (106) · import
+│  ├─ ◆ @bufbuild/protobuf (107) · import
 │  ├─ ↪ app/gen/harness/agent/v1/acp_pb.ts (10) · import
 │  └─ ↪ app/lib/acp/types.ts (6) · type
 ├─ app/lib/browser/mock.ts (2) · import
-│  ├─ ◆ @bufbuild/protobuf (106) · import
+│  ├─ ◆ @bufbuild/protobuf (107) · import
 │  ├─ ↪ app/gen/harness/agent/v1/browser_pb.ts (6) · import
 │  ├─ ↪ app/lib/browser/connection.ts (8) · import
 │  └─ ↪ app/lib/browser/types.ts (10) · import
@@ -2736,18 +2773,18 @@ modules/rpc/runtime/mock.ts
 │  ├─ ↪ app/lib/enterprise/types.ts (21) · import+type
 │  └─ ↪ app/lib/users/types.ts (17) · type
 ├─ app/lib/environment/mock.ts (1) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · type
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · type
 │  ├─ app/lib/environment/dotenv.ts (2) · import
 │  │  └─ ↪ app/lib/environment/types.ts (7) · type
 │  └─ ↪ app/lib/environment/types.ts (7) · import
 ├─ app/lib/extensions/mock.ts (1) · import ↓
 ├─ app/lib/files/mock.ts (2) · import
-│  ├─ ↪ app/lib/files/sessionDiff.ts (9) · type
+│  ├─ ↪ app/lib/files/sessionDiff.ts (10) · type
 │  ├─ ↪ app/lib/files/tree.ts (10) · import
 │  ├─ ↪ app/lib/files/types.ts (9) · import+type
 │  ├─ ↪ app/utils/tools.ts (17) · import
 │  └─ ◆ diff (2) · import
-├─ ↪ app/lib/files/sessionDiff.ts (9) · import
+├─ ↪ app/lib/files/sessionDiff.ts (10) · import
 ├─ app/lib/hosts/mock.ts (1) · import
 │  └─ ↪ app/lib/hosts/types.ts (21) · import
 ├─ app/lib/images/mock.ts (1) · import
@@ -2759,15 +2796,15 @@ modules/rpc/runtime/mock.ts
 ├─ app/lib/import/sourcesMock.ts (1) · import
 │  ├─ ↪ app/lib/import/sources.ts (5) · type
 │  ├─ ↪ app/lib/import/types.ts (11) · type
-│  └─ ↪ modules/locales/runtime.ts (313) · import
+│  └─ ↪ modules/locales/runtime.ts (315) · import
 ├─ app/lib/inbox/mock.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (106) · import
+│  ├─ ◆ @bufbuild/protobuf (107) · import
 │  ├─ ↪ app/gen/harness/agent/v1/inbox_pb.ts (4) · import
 │  ├─ ↪ app/gen/harness/agent/v1/project_runs_pb.ts (8) · import
 │  ├─ ↪ app/gen/harness/agent/v1/subagents_pb.ts (12) · import
 │  └─ ↪ app/lib/inbox/types.ts (8) · import
 ├─ app/lib/issues/mock.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (106) · import
+│  ├─ ◆ @bufbuild/protobuf (107) · import
 │  ├─ ↪ app/gen/harness/agent/v1/trackers_pb.ts (4) · import
 │  ├─ ↪ app/gen/harness/library/v1/boards_pb.ts (3) · import
 │  ├─ ↪ app/gen/harness/library/v1/knowledge_connections_pb.ts (4) · import
@@ -2775,7 +2812,7 @@ modules/rpc/runtime/mock.ts
 │  ├─ ↪ app/gen/harness/library/v1/tracker_connections_pb.ts (7) · import
 │  └─ ↪ app/lib/issues/types.ts (27) · import
 ├─ app/lib/library/mock.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (106) · import
+│  ├─ ◆ @bufbuild/protobuf (107) · import
 │  ├─ ↪ app/gen/harness/agent/v1/library_pb.ts (3) · import
 │  ├─ ↪ app/gen/harness/common/v1/object_pb.ts (6) · import
 │  ├─ ↪ app/gen/harness/library/v1/artifacts_pb.ts (3) · import
@@ -2785,7 +2822,7 @@ modules/rpc/runtime/mock.ts
 ├─ app/lib/limits/mock.ts (1) · import
 │  └─ ↪ app/lib/limits/types.ts (6) · import+type
 ├─ app/lib/mcp/mock.ts (2) · import
-│  ├─ ◆ @bufbuild/protobuf (106) · import
+│  ├─ ◆ @bufbuild/protobuf (107) · import
 │  ├─ ↪ app/gen/harness/agent/v1/mcp_pb.ts (5) · import
 │  ├─ ↪ app/gen/harness/mcp/v1/mcp_pb.ts (7) · import
 │  └─ ↪ app/lib/mcp/types.ts (12) · import
@@ -2798,7 +2835,7 @@ modules/rpc/runtime/mock.ts
 ├─ app/lib/remote/mock.ts (1) · import
 │  └─ ↪ app/lib/remote/types.ts (12) · type
 ├─ app/lib/schedule/mock.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (106) · import
+│  ├─ ◆ @bufbuild/protobuf (107) · import
 │  ├─ ↪ app/gen/harness/agent/v1/schedules_pb.ts (3) · import
 │  └─ ↪ app/lib/schedule/types.ts (9) · import
 ├─ ↪ app/lib/session/attachments.ts (13) · type
@@ -2829,7 +2866,7 @@ modules/rpc/runtime/mock.ts
 ├─ ↪ modules/rpc/runtime/localModels.ts (7) · type
 ├─ modules/rpc/runtime/mockShell.ts (1) · import
 ├─ modules/rpc/runtime/mockSlash.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (106) · import
+│  ├─ ◆ @bufbuild/protobuf (107) · import
 │  ├─ ↪ app/gen/harness/agent/v1/slash_commands_pb.ts (9) · import
 │  └─ ↪ app/lib/session/slashCommands.ts (10) · type
 ├─ ↪ modules/rpc/runtime/scenario.ts (2) · import
@@ -2843,7 +2880,7 @@ modules/rpc/runtime/mock.ts
 
 ```text
 app/lib/extensions/mock.ts
-├─ ◆ @bufbuild/protobuf (106) · import
+├─ ◆ @bufbuild/protobuf (107) · import
 ├─ ↪ app/gen/harness/agent/v1/extensions_pb.ts (4) · import
 ├─ ↪ app/gen/harness/agent/v1/mcp_pb.ts (5) · import
 ├─ ↪ app/gen/harness/agent/v1/plugins_pb.ts (3) · import
@@ -2867,17 +2904,17 @@ app/lib/session/list.ts
 ├─ ↪ app/lib/session/lifecycle.ts (11) · import
 ├─ ↪ app/lib/session/metadata.ts (2) · import
 ├─ app/lib/session/protocol/status.ts (3) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
 │  └─ ↪ app/lib/session/types.ts (159) · type
 ├─ ↪ app/lib/session/reducer.ts (8) · import
 ├─ ↪ app/lib/session/types.ts (159) · type
 ├─ modules/rpc/runtime/scenario.ts (2) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
 │  ├─ ↪ app/gen/harness/agent/v1/hooks_pb.ts (5) · import
 │  ├─ ↪ app/gen/harness/agent/v1/subagents_pb.ts (12) · import
 │  ├─ modules/rpc/runtime/events.ts (2) · import
-│  │  ├─ ◆ @bufbuild/protobuf (106) · import
-│  │  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import+type
+│  │  ├─ ◆ @bufbuild/protobuf (107) · import
+│  │  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import+type
 │  │  ├─ ↪ app/gen/harness/agent/v1/computer_use_pb.ts (6) · type
 │  │  ├─ ↪ app/gen/harness/agent/v1/hooks_pb.ts (5) · type
 │  │  ├─ ↪ app/gen/harness/agent/v1/shell_pb.ts (3) · import
@@ -2887,7 +2924,7 @@ app/lib/session/list.ts
 │  │  ├─ ↪ app/lib/session/attachments.ts (13) · import
 │  │  ├─ ↪ app/lib/session/protocol/usageLimit.ts (3) · import
 │  │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  │  └─ ↪ modules/locales/runtime.ts (313) · import
+│  │  └─ ↪ modules/locales/runtime.ts (315) · import
 │  └─ ↪ modules/rpc/runtime/types.ts (35) · type
 └─ ↪ modules/rpc/runtime/types.ts (35) · type
 ```
@@ -2900,7 +2937,7 @@ app/lib/session/list.ts
 ```text
 app/lib/session/options.ts
 ├─ ↪ app/gen/harness/agent/v1/acp_pb.ts (10) · import
-├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · type
+├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · type
 ├─ ↪ app/gen/harness/llm/v1/content_pb.ts (16) · import
 ├─ app/lib/acp/types.ts (6) · type
 │  ├─ ↪ app/gen/harness/agent/v1/acp_pb.ts (10) · import+type
@@ -2909,7 +2946,7 @@ app/lib/session/options.ts
 │  └─ ↪ app/lib/session/types.ts (159) · type
 ├─ ↪ app/lib/session/lifecycle.ts (11) · import
 ├─ app/lib/session/protocol/permissionMode.ts (5) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
 │  ├─ app/lib/session/protocol/names.ts (3) · import
 │  └─ ↪ app/lib/session/types.ts (159) · type
 ├─ ↪ app/lib/session/types.ts (159) · type
@@ -2925,7 +2962,7 @@ app/lib/session/options.ts
 ```text
 app/lib/session/reducer.ts
 ├─ ↪ app/gen/harness/agent/v1/acp_pb.ts (10) · import
-├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import+type
+├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import+type
 ├─ ↪ app/gen/harness/agent/v1/ide_pb.ts (2) · import
 ├─ ↪ app/gen/harness/agent/v1/real_browser_pb.ts (3) · import
 ├─ ↪ app/gen/harness/agent/v1/session_links_pb.ts (4) · import
@@ -2948,21 +2985,21 @@ app/lib/session/reducer.ts
 │  └─ ↪ app/lib/session/types.ts (159) · type
 ├─ ↪ app/lib/session/links.ts (6) · import
 ├─ app/lib/session/protocol/backgroundReason.ts (3) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
 │  ├─ ↪ app/lib/session/protocol/names.ts (3) · import
 │  └─ ↪ app/lib/session/types.ts (159) · type
 ├─ ↪ app/lib/session/protocol/permissionMode.ts (5) · import
 ├─ ↪ app/lib/session/protocol/status.ts (3) · import
 ├─ app/lib/session/protocol/usageLimit.ts (3) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
 │  ├─ ↪ app/lib/session/protocol/names.ts (3) · import
 │  └─ ↪ app/lib/session/types.ts (159) · type
 ├─ app/lib/session/question.ts (2) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import+type
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import+type
 │  └─ ↪ app/lib/session/types.ts (159) · type
 ├─ ↪ app/lib/session/teamwork.ts (4) · import
 ├─ app/lib/session/transcript/assistant.ts (1) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · type
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · type
 │  ├─ ↪ app/lib/session/transcript/items.ts (2) · import
 │  └─ ↪ app/lib/session/types.ts (159) · type
 ├─ app/lib/session/transcript/items.ts (2) · import
@@ -2973,7 +3010,7 @@ app/lib/session/reducer.ts
 │  └─ ↪ app/lib/session/types.ts (159) · type
 ├─ ↪ app/lib/session/turnState.ts (8) · import
 ├─ ↪ app/lib/session/types.ts (159) · type
-└─ ↪ modules/locales/runtime.ts (313) · import
+└─ ↪ modules/locales/runtime.ts (315) · import
 ```
 
 </details>
@@ -2983,7 +3020,7 @@ app/lib/session/reducer.ts
 
 ```text
 app/lib/session/subscription.ts
-├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · type
+├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · type
 ├─ ↪ app/lib/session/lifecycle.ts (11) · import
 ├─ app/lib/session/pacing.ts (1) · import
 ├─ ↪ app/lib/session/reducer.ts (8) · import
@@ -2991,7 +3028,7 @@ app/lib/session/subscription.ts
 │  ├─ ↪ app/lib/session/reducer.ts (8) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
 │  ├─ ↪ modules/rpc/runtime/types.ts (35) · type
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/session/types.ts (159) · type
 └─ ↪ modules/rpc/runtime/types.ts (35) · type
 ```
@@ -3008,19 +3045,19 @@ app/components/prose/ProseA.vue
    │  ├─ ↪ app/composables/panes/usePaneFullscreen.ts (2) · import
    │  ├─ ↪ app/lib/panes/registry.ts (11) · type
    │  ├─ ↪ app/lib/panes/storage.ts (2) · import
-   │  ├─ ↪ app/stores/session.store.ts (90) · auto
+   │  ├─ ↪ app/stores/session.store.ts (91) · auto
    │  ├─ ↪ modules/platform/desktop.ts (29) · import
-   │  └─ ◆ vue (206) · import
-   ├─ app/stores/browser.store.ts (5) · import
+   │  └─ ◆ vue (211) · import
+   ├─ app/stores/browser.store.ts (6) · import
    │  ├─ ↪ app/lib/operations.ts (22) · import
    │  ├─ app/lib/session/client.ts (29) · import
-   │  │  ├─ ↪ app/lib/sharedRead.ts (7) · import
-   │  │  ├─ ↪ app/stores/connection.store.ts (70) · import
-   │  │  ├─ ↪ app/stores/session.store.ts (90) · import
-   │  │  └─ ◆ vue (206) · import
+   │  │  ├─ ↪ app/lib/sharedRead.ts (8) · import
+   │  │  ├─ ↪ app/stores/connection.store.ts (71) · import
+   │  │  ├─ ↪ app/stores/session.store.ts (91) · import
+   │  │  └─ ◆ vue (211) · import
    │  └─ ◆ pinia (48) · import
-   ├─ ↪ app/stores/connection.store.ts (70) · import
-   ├─ ↪ app/stores/session.store.ts (90) · auto
+   ├─ ↪ app/stores/connection.store.ts (71) · import
+   ├─ ↪ app/stores/session.store.ts (91) · auto
    └─ ↪ modules/platform/desktop.ts (29) · import
 ```
 
@@ -3032,23 +3069,23 @@ app/components/prose/ProseA.vue
 ```text
 app/components/prose/ProseImg.vue
 ├─ app/lib/files/preview.ts (5) · import
-├─ app/stores/connection.store.ts (70) · import
-│  ├─ ↪ app/stores/session.store.ts (90) · import
+├─ app/stores/connection.store.ts (71) · import
+│  ├─ ↪ app/stores/session.store.ts (91) · import
 │  ├─ ◆ pinia (48) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/stores/markdown.store.ts (1) · import
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
-│  ├─ app/stores/files.store.ts (7) · import
-│  │  ├─ app/lib/files/sessionDiff.ts (9) · type
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
+│  ├─ app/stores/files.store.ts (8) · import
+│  │  ├─ app/lib/files/sessionDiff.ts (10) · type
 │  │  │  └─ ↪ app/utils/tools.ts (17) · type
 │  │  ├─ ↪ app/lib/operations.ts (22) · import
 │  │  ├─ ↪ app/lib/session/client.ts (29) · import
 │  │  └─ ◆ pinia (48) · import
 │  ├─ ◆ pinia (48) · import
-│  └─ ◆ vue (206) · import
-├─ modules/ui/components/element/icon/Icon.vue (111) · view
+│  └─ ◆ vue (211) · import
+├─ modules/ui/components/element/icon/Icon.vue (112) · view
 │  └─ modules/ui/utils/icons.ts (29) · import
-└─ ◆ vue (206) · type
+└─ ◆ vue (211) · type
 ```
 
 </details>
@@ -3060,16 +3097,16 @@ app/components/prose/ProseImg.vue
 app/components/prose/ProsePre.vue
 ├─ app/composables/platform/useCopyText.ts (17) · import
 │  ├─ ◆ @nuxt/ui (2) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  └─ ◆ vue (206) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  └─ ◆ vue (211) · import
 ├─ app/lib/error.ts (68) · import
 ├─ app/lib/session/types.ts (159) · type
 │  ├─ app/gen/harness/agent/v1/acp_pb.ts (10) · type
-│  │  ├─ ◆ @bufbuild/protobuf (106) · type
+│  │  ├─ ◆ @bufbuild/protobuf (107) · type
 │  │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  │  └─ ↪ app/gen/harness/agent/v1/terminal_pb.ts (4) · import+type
 │  ├─ app/gen/harness/agent/v1/project_runs_pb.ts (8) · type
-│  │  ├─ ◆ @bufbuild/protobuf (106) · type
+│  │  ├─ ◆ @bufbuild/protobuf (107) · type
 │  │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  │  └─ ↪ app/gen/harness/agent/v1/teamwork_pb.ts (4) · import+type
 │  ├─ app/lib/browser/state.ts (8) · type
@@ -3082,11 +3119,11 @@ app/components/prose/ProsePre.vue
 │  │  └─ ↪ app/lib/menu.ts (14) · type
 │  └─ app/lib/session/teamwork.ts (4) · type
 │     └─ ↪ app/gen/harness/agent/v1/teamwork_pb.ts (4) · import
-├─ ↪ app/stores/session.store.ts (90) · auto
+├─ ↪ app/stores/session.store.ts (91) · auto
 ├─ app/utils/format.ts (22) · auto
 ├─ app/utils/highlight.ts (8) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
-└─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/locales/runtime.ts (315) · auto
+└─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ```
 
 </details>
@@ -3113,28 +3150,28 @@ app/pages/artifacts.vue
 app/components/artifacts/Page.vue
 ├─ app/components/artifacts/Preset.vue (1) · view
 │  ├─ ↪ app/lib/library/presets.ts (2) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ app/components/artifacts/Viewer.vue (2) · view ↓
 ├─ app/components/browser/Pane.vue (2) · view ↓
 ├─ app/components/page/Shell.vue (6) · view
 ├─ app/composables/artifacts/useArtifactCatalog.ts (1) · import ↓
 ├─ app/composables/navigation/useArtifactOpen.ts (2) · auto
 │  ├─ ↪ app/composables/panes/usePanes.ts (25) · auto
-│  ├─ ↪ app/stores/browser.store.ts (5) · import
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  ├─ ↪ app/stores/browser.store.ts (6) · import
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  ├─ ↪ app/stores/library.store.ts (8) · import
-│  └─ ↪ app/stores/session.store.ts (90) · auto
+│  └─ ↪ app/stores/session.store.ts (91) · auto
 ├─ app/composables/navigation/useSearch.ts (3) · auto
 ├─ ↪ app/composables/panes/usePanes.ts (25) · auto
 ├─ app/lib/library/presets.ts (2) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · import
 │  └─ ↪ modules/ui/utils/icons.ts (29) · type
 ├─ app/lib/library/types.ts (21) · import ↓
-├─ ↪ app/stores/session.store.ts (90) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ app/stores/session.store.ts (91) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ modules/ui/components/feedback/empty/Empty.vue (19) · view
 ├─ modules/ui/components/feedback/notice/Notice.vue (65) · view
 │  └─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
@@ -3150,30 +3187,30 @@ app/components/artifacts/Page.vue
 app/components/artifacts/Viewer.vue
 ├─ ↪ app/components/markdown/Block.vue (11) · view
 ├─ app/composables/artifacts/useArtifactViewer.ts (1) · import
-│  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  ├─ ↪ app/lib/download.ts (4) · import
 │  ├─ ↪ app/lib/files/preview.ts (5) · import
 │  ├─ ↪ app/lib/library/types.ts (21) · import
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  ├─ ↪ app/stores/library.store.ts (8) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/composables/platform/useCopyText.ts (17) · import
 ├─ ↪ app/lib/library/types.ts (21) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 ├─ ↪ modules/ui/components/form/select/Select.vue (39) · view
 ├─ ↪ modules/ui/components/form/toggle/Toggle.vue (25) · view
 ├─ modules/ui/components/layout/panel/Panel.vue (12) · view
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  ├─ ↪ modules/ui/components/overlay/menu/Menu.vue (16) · import
-│  └─ ↪ modules/ui/types.ts (30) · type
-└─ ↪ modules/ui/types.ts (30) · type
+│  └─ ↪ modules/ui/types.ts (31) · type
+└─ ↪ modules/ui/types.ts (31) · type
 ```
 
 </details>
@@ -3187,56 +3224,56 @@ app/components/browser/Pane.vue
 │  ├─ app/composables/browser/usePreviewServers.ts (1) · import
 │  │  ├─ ↪ app/lib/browser/types.ts (10) · type
 │  │  ├─ ↪ app/lib/error.ts (68) · import
-│  │  ├─ ↪ app/stores/browser.store.ts (5) · import
-│  │  ├─ ↪ app/stores/connection.store.ts (70) · import
-│  │  └─ ◆ vue (206) · import
+│  │  ├─ ↪ app/stores/browser.store.ts (6) · import
+│  │  ├─ ↪ app/stores/connection.store.ts (71) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/lib/browser/types.ts (10) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  └─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 ├─ app/composables/browser/useSessionBrowser.ts (1) · import
-│  ├─ app/composables/browser/useBrowserNavigation.ts (1) · import
-│  │  ├─ ↪ app/lib/browser/connection.ts (8) · type
-│  │  ├─ ↪ app/lib/browser/state.ts (8) · type
-│  │  └─ ◆ vue (206) · import
-│  ├─ app/composables/browser/useBrowserSurface.ts (1) · import
-│  │  ├─ app/composables/browser/useBrowserViewport.ts (1) · import
+│  ├─ app/composables/browser/useBrowserStream.ts (1) · import
+│  │  ├─ app/composables/browser/useBrowserNavigation.ts (1) · import
 │  │  │  ├─ ↪ app/lib/browser/connection.ts (8) · type
 │  │  │  ├─ ↪ app/lib/browser/state.ts (8) · type
-│  │  │  ├─ ↪ app/lib/browser/types.ts (10) · type
-│  │  │  └─ ◆ vue (206) · import
+│  │  │  └─ ◆ vue (211) · import
+│  │  ├─ app/composables/browser/useBrowserSurface.ts (1) · import
+│  │  │  ├─ app/composables/browser/useBrowserViewport.ts (1) · import
+│  │  │  │  ├─ ↪ app/lib/browser/connection.ts (8) · type
+│  │  │  │  ├─ ↪ app/lib/browser/state.ts (8) · type
+│  │  │  │  ├─ ↪ app/lib/browser/types.ts (10) · type
+│  │  │  │  └─ ◆ vue (211) · import
+│  │  │  ├─ ↪ app/lib/browser/connection.ts (8) · type
+│  │  │  ├─ ↪ app/lib/browser/state.ts (8) · import
+│  │  │  └─ ◆ vue (211) · import
 │  │  ├─ ↪ app/lib/browser/connection.ts (8) · type
-│  │  ├─ ↪ app/lib/browser/state.ts (8) · import
-│  │  └─ ◆ vue (206) · import
-│  ├─ app/lib/browser/connection.ts (8) · type
-│  │  ├─ ◆ @bufbuild/protobuf (106) · import
-│  │  ├─ ↪ app/gen/harness/agent/v1/browser_pb.ts (6) · import
-│  │  ├─ ↪ app/lib/browser/state.ts (8) · import
-│  │  ├─ modules/rpc/runtime/socket.retry.ts (2) · import
-│  │  └─ modules/rpc/runtime/socket.ts (2) · import
+│  │  ├─ ↪ app/lib/error.ts (68) · import
+│  │  ├─ ↪ app/stores/browser.store.ts (6) · import
+│  │  ├─ ↪ app/stores/session.store.ts (91) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/lib/browser/types.ts (10) · type
 │  ├─ ↪ app/lib/error.ts (68) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ app/stores/browser.store.ts (5) · import
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
-│  ├─ ↪ app/stores/session.store.ts (90) · import
-│  └─ ◆ vue (206) · import
+│  ├─ ↪ app/stores/browser.store.ts (6) · import
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
+│  ├─ ↪ app/stores/session.store.ts (91) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/composables/panes/usePanes.ts (25) · import
 ├─ ↪ app/composables/platform/useCopyText.ts (17) · import
 ├─ ↪ app/lib/browser/state.ts (8) · type
 ├─ ↪ app/lib/session/types.ts (159) · type
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/brand/mark/Mark.vue (3) · view
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ modules/ui/components/feedback/empty/Empty.vue (19) · view
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 ├─ ↪ modules/ui/components/layout/panel/Panel.vue (12) · view
 ├─ ↪ modules/ui/components/navigation/tabs/Tabs.vue (12) · view
 ├─ ↪ modules/ui/components/overlay/menu-item/MenuItem.vue (19) · view
-└─ ↪ modules/ui/types.ts (30) · type
+└─ ↪ modules/ui/types.ts (31) · type
 ```
 
 </details>
@@ -3248,16 +3285,16 @@ app/components/browser/Pane.vue
 app/composables/artifacts/useArtifactCatalog.ts
 ├─ app/composables/artifacts/useArtifactList.ts (2) · import
 │  ├─ ↪ app/lib/library/types.ts (21) · import
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  ├─ ↪ app/stores/library.store.ts (8) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/library/types.ts (21) · import
-├─ ↪ app/stores/connection.store.ts (70) · import
+├─ ↪ app/stores/connection.store.ts (71) · import
 ├─ app/stores/library.store.ts (8) · import
 │  ├─ ↪ app/lib/operations.ts (22) · import
 │  ├─ ↪ app/lib/session/client.ts (29) · import
 │  └─ ◆ pinia (48) · import
-└─ ◆ vue (206) · import
+└─ ◆ vue (211) · import
 ```
 
 </details>
@@ -3268,20 +3305,20 @@ app/composables/artifacts/useArtifactCatalog.ts
 ```text
 app/lib/library/types.ts
 ├─ app/gen/harness/agent/v1/library_pb.ts (3) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/common/v1/scope_pb.ts (4) · import
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ├─ app/gen/harness/library/v1/artifacts_pb.ts (3) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ ↪ app/gen/harness/common/v1/object_pb.ts (6) · import+type
 ├─ app/gen/harness/library/v1/knowledge_pb.ts (4) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ ↪ app/gen/harness/common/v1/scope_pb.ts (4) · import+type
 ├─ ↪ app/lib/error.ts (68) · import
-├─ ↪ modules/locales/runtime.ts (313) · import
+├─ ↪ modules/locales/runtime.ts (315) · import
 └─ ↪ modules/ui/utils/icons.ts (29) · type
 ```
 
@@ -3298,110 +3335,125 @@ app/pages/attempts.vue
 </details>
 
 <details>
-<summary>app/components/transcript/Attempts.vue · 100 edges</summary>
+<summary>app/components/transcript/Attempts.vue · 14 edges</summary>
 
 ```text
 app/components/transcript/Attempts.vue
-├─ app/components/diff/Pane.vue (2) · view
-│  ├─ app/components/diff/Comparison.vue (1) · view
-│  │  ├─ ↪ app/lib/files/sessionDiff.ts (9) · type
-│  │  ├─ ↪ app/stores/connection.store.ts (70) · import
-│  │  ├─ ↪ app/stores/files.store.ts (7) · import
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  │  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
-│  │  ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
-│  │  ├─ ↪ modules/ui/components/overlay/menu-item/MenuItem.vue (19) · view
-│  │  ├─ ↪ modules/ui/components/overlay/menu/Menu.vue (16) · view
-│  │  ├─ ◆ virtua/vue (7) · import
-│  │  └─ ◆ vue (206) · import
-│  ├─ app/components/diff/FileHeader.vue (1) · view
-│  │  ├─ app/composables/files/useFileCommands.ts (3) · import
-│  │  │  ├─ ↪ app/composables/panes/usePanes.ts (25) · auto
-│  │  │  └─ ↪ modules/platform/desktop.ts (29) · import
-│  │  ├─ ↪ app/composables/platform/useCopyText.ts (17) · import
-│  │  ├─ app/lib/files/diff.ts (3) · import
-│  │  │  ├─ ↪ app/lib/files/sessionDiff.ts (9) · type
-│  │  │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  │  │  └─ ↪ app/utils/tools.ts (17) · import
-│  │  ├─ ↪ app/utils/tools.ts (17) · type
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  │  ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
-│  │  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
-│  │  ├─ ↪ modules/ui/components/overlay/menu-item/MenuItem.vue (19) · view
-│  │  ├─ ↪ modules/ui/components/overlay/menu/Menu.vue (16) · view
-│  │  └─ ◆ vue (206) · import
-│  ├─ app/components/diff/View.vue (2) · view
-│  │  ├─ app/components/diff/Draft.vue (1) · view
-│  │  │  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  │  │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-│  │  │  ├─ ↪ modules/ui/components/navigation/keys/Keys.vue (8) · view
-│  │  │  └─ ◆ vue (206) · import
-│  │  ├─ app/components/diff/Thread.vue (1) · view
-│  │  │  ├─ ↪ app/lib/review.ts (5) · type
-│  │  │  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  │  │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-│  │  │  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
-│  │  │  └─ ↪ modules/ui/components/form/textarea/Textarea.vue (15) · view
-│  │  ├─ app/composables/review/useDiffComments.ts (1) · import
-│  │  │  ├─ ↪ app/lib/files/patch.ts (2) · type
-│  │  │  ├─ ↪ app/lib/review.ts (5) · type
-│  │  │  ├─ app/utils/diffAnchor.ts (2) · import
-│  │  │  └─ ◆ vue (206) · import
-│  │  ├─ ↪ app/lib/files/diff.mode.ts (3) · import
-│  │  ├─ app/lib/files/patch.ts (2) · import
-│  │  │  ├─ ↪ app/utils/diffAnchor.ts (2) · type
-│  │  │  └─ ↪ app/utils/tools.ts (17) · type
-│  │  ├─ app/lib/review.ts (5) · type
-│  │  ├─ ↪ app/utils/tools.ts (17) · import
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  │  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
-│  │  └─ ↪ modules/ui/components/navigation/tabs/Tabs.vue (12) · view
-│  ├─ ↪ app/composables/panes/useShow.ts (9) · auto
-│  ├─ app/composables/review/useDiffReview.ts (1) · import
-│  │  ├─ app/lib/files/threads.ts (1) · import
-│  │  │  ├─ ↪ app/lib/files/diff.ts (3) · import
-│  │  │  ├─ ↪ app/lib/review.ts (5) · type
-│  │  │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  │  │  └─ ↪ app/utils/review.ts (3) · import
-│  │  ├─ ↪ app/lib/review.ts (5) · type
-│  │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  │  ├─ ↪ app/stores/session.store.ts (90) · auto
-│  │  └─ ◆ vue (206) · import
-│  ├─ app/composables/review/useSessionDiff.ts (1) · import
-│  │  ├─ ↪ app/lib/files/diff.ts (3) · import
-│  │  ├─ ↪ app/lib/files/sessionDiff.ts (9) · import
-│  │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  │  ├─ ↪ app/stores/connection.store.ts (70) · import
-│  │  ├─ ↪ app/stores/files.store.ts (7) · import
-│  │  ├─ ↪ app/utils/tools.ts (17) · type
-│  │  └─ ◆ vue (206) · import
-│  ├─ app/composables/settings/useViewChoice.ts (2) · import
-│  │  ├─ ↪ app/lib/files/diff.mode.ts (3) · import
-│  │  └─ ◆ vue (206) · import
-│  ├─ app/lib/files/diff.mode.ts (3) · import
-│  │  └─ ↪ modules/locales/runtime.ts (313) · import
-│  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
-│  ├─ ↪ modules/ui/components/feedback/empty/Empty.vue (19) · view
-│  ├─ ↪ modules/ui/components/layout/panel/Panel.vue (12) · view
-│  ├─ ↪ modules/ui/components/overlay/menu-item/MenuItem.vue (19) · view
-│  ├─ ↪ modules/ui/components/overlay/menu/Menu.vue (16) · view
-│  ├─ ↪ modules/ui/types.ts (30) · type
-│  └─ ◆ virtua/vue (7) · import
+├─ app/components/diff/Pane.vue (2) · view ↓
 ├─ app/composables/hosts/useHostWork.ts (5) · auto
 ├─ ↪ app/lib/error.ts (68) · import
 ├─ app/lib/hosts/types.ts (21) · import+type
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  └─ ↪ modules/locales/runtime.ts (313) · import
+│  └─ ↪ modules/locales/runtime.ts (315) · import
 ├─ app/stores/hosts.store.ts (10) · auto
 │  ├─ ↪ app/lib/operations.ts (22) · import
 │  ├─ ↪ app/lib/session/client.ts (29) · import
 │  └─ ◆ pinia (48) · import
-├─ ↪ app/stores/session.store.ts (90) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ app/stores/session.store.ts (91) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 └─ ↪ modules/ui/components/feedback/loader/Loader.vue (11) · view
+```
+
+</details>
+
+<details>
+<summary>app/components/diff/Pane.vue · 92 edges</summary>
+
+```text
+app/components/diff/Pane.vue
+├─ app/components/diff/Comparison.vue (1) · view
+│  ├─ ↪ app/lib/files/sessionDiff.ts (10) · type
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
+│  ├─ ↪ app/stores/files.store.ts (8) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
+│  ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
+│  ├─ ↪ modules/ui/components/overlay/menu-item/MenuItem.vue (19) · view
+│  ├─ ↪ modules/ui/components/overlay/menu/Menu.vue (16) · view
+│  ├─ ◆ virtua/vue (7) · import
+│  └─ ◆ vue (211) · import
+├─ app/components/diff/FileHeader.vue (1) · view
+│  ├─ app/composables/files/useFileCommands.ts (3) · import
+│  │  ├─ ↪ app/composables/panes/usePanes.ts (25) · auto
+│  │  └─ ↪ modules/platform/desktop.ts (29) · import
+│  ├─ ↪ app/composables/platform/useCopyText.ts (17) · import
+│  ├─ app/lib/files/diff.ts (4) · import
+│  │  ├─ ↪ app/lib/files/sessionDiff.ts (10) · type
+│  │  ├─ ↪ app/lib/session/types.ts (159) · type
+│  │  └─ ↪ app/utils/tools.ts (17) · import
+│  ├─ ↪ app/utils/tools.ts (17) · type
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
+│  ├─ ↪ modules/ui/components/overlay/menu-item/MenuItem.vue (19) · view
+│  ├─ ↪ modules/ui/components/overlay/menu/Menu.vue (16) · view
+│  └─ ◆ vue (211) · import
+├─ app/components/diff/View.vue (2) · view
+│  ├─ app/components/diff/Draft.vue (1) · view
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
+│  │  ├─ ↪ modules/ui/components/navigation/keys/Keys.vue (8) · view
+│  │  └─ ◆ vue (211) · import
+│  ├─ app/components/diff/Thread.vue (1) · view
+│  │  ├─ ↪ app/lib/review.ts (5) · type
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
+│  │  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
+│  │  └─ ↪ modules/ui/components/form/textarea/Textarea.vue (15) · view
+│  ├─ app/composables/review/useDiffComments.ts (1) · import
+│  │  ├─ ↪ app/lib/files/patch.ts (2) · type
+│  │  ├─ ↪ app/lib/review.ts (5) · type
+│  │  ├─ app/utils/diffAnchor.ts (2) · import
+│  │  └─ ◆ vue (211) · import
+│  ├─ ↪ app/lib/files/diff.mode.ts (3) · import
+│  ├─ app/lib/files/patch.ts (2) · import
+│  │  ├─ ↪ app/utils/diffAnchor.ts (2) · type
+│  │  └─ ↪ app/utils/tools.ts (17) · type
+│  ├─ app/lib/review.ts (5) · type
+│  ├─ ↪ app/utils/tools.ts (17) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
+│  └─ ↪ modules/ui/components/navigation/tabs/Tabs.vue (12) · view
+├─ ↪ app/composables/panes/useShow.ts (9) · auto
+├─ app/composables/review/useDiffReview.ts (1) · import
+│  ├─ app/lib/files/threads.ts (1) · import
+│  │  ├─ ↪ app/lib/files/diff.ts (4) · import
+│  │  ├─ ↪ app/lib/review.ts (5) · type
+│  │  ├─ ↪ app/lib/session/types.ts (159) · type
+│  │  └─ ↪ app/utils/review.ts (3) · import
+│  ├─ ↪ app/lib/review.ts (5) · type
+│  ├─ ↪ app/lib/session/types.ts (159) · type
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
+│  └─ ◆ vue (211) · import
+├─ app/composables/review/useSessionDiff.ts (1) · import
+│  ├─ app/composables/review/useDiffFiles.ts (1) · import
+│  │  ├─ ↪ app/lib/files/diff.ts (4) · import
+│  │  ├─ ↪ app/lib/files/sessionDiff.ts (10) · type
+│  │  ├─ ↪ app/stores/connection.store.ts (71) · import
+│  │  ├─ ↪ app/stores/files.store.ts (8) · import
+│  │  ├─ ↪ app/utils/tools.ts (17) · type
+│  │  └─ ◆ vue (211) · import
+│  ├─ ↪ app/lib/files/diff.ts (4) · import
+│  ├─ ↪ app/lib/files/sessionDiff.ts (10) · import
+│  ├─ ↪ app/lib/session/types.ts (159) · type
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
+│  ├─ ↪ app/stores/files.store.ts (8) · import
+│  └─ ◆ vue (211) · import
+├─ app/composables/settings/useViewChoice.ts (2) · import
+│  ├─ ↪ app/lib/files/diff.mode.ts (3) · import
+│  └─ ◆ vue (211) · import
+├─ app/lib/files/diff.mode.ts (3) · import
+│  └─ ↪ modules/locales/runtime.ts (315) · import
+├─ ↪ app/lib/session/types.ts (159) · type
+├─ ↪ modules/locales/runtime.ts (315) · auto
+├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
+├─ ↪ modules/ui/components/feedback/empty/Empty.vue (19) · view
+├─ ↪ modules/ui/components/layout/panel/Panel.vue (12) · view
+├─ ↪ modules/ui/components/overlay/menu-item/MenuItem.vue (19) · view
+├─ ↪ modules/ui/components/overlay/menu/Menu.vue (16) · view
+├─ ↪ modules/ui/types.ts (31) · type
+└─ ◆ virtua/vue (7) · import
 ```
 
 </details>
@@ -3428,9 +3480,9 @@ app/components/extensions/Page.vue
 ├─ app/components/extensions/Discover.vue (1) · view ↓
 ├─ app/components/extensions/ProjectRow.vue (1) · view
 │  ├─ ↪ app/lib/extensions/types.ts (26) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-│  └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ app/components/extensions/Toolbar.vue (1) · view ↓
 ├─ app/components/extensions/YoursPlugins.vue (1) · view ↓
 ├─ app/components/extensions/YoursSkills.vue (1) · view ↓
@@ -3439,23 +3491,23 @@ app/components/extensions/Page.vue
 ├─ app/composables/extensions/useExtensionFolder.ts (3) · import
 │  ├─ app/composables/platform/useFolderPicker.ts (5) · import
 │  │  ├─ ↪ modules/platform/desktop.ts (29) · import
-│  │  └─ ◆ vue (206) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/lib/menu.ts (14) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · import
 │  ├─ ↪ modules/platform/desktop.ts (29) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/composables/settings/useSettingsModal.ts (8) · auto
 ├─ ↪ app/lib/error.ts (68) · import
 ├─ app/lib/extensions/types.ts (26) · type ↓
 ├─ app/lib/extensions/view.ts (14) · import
 │  ├─ ↪ app/gen/harness/agent/v1/slash_commands_pb.ts (9) · import
 │  ├─ app/gen/harness/skills/v1/search_pb.ts (4) · type
-│  │  ├─ ◆ @bufbuild/protobuf (106) · type
+│  │  ├─ ◆ @bufbuild/protobuf (107) · type
 │  │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  ├─ ↪ app/lib/extensions/types.ts (26) · import
-│  └─ ↪ modules/locales/runtime.ts (313) · import
-├─ app/stores/extensions.store.ts (19) · auto ↓
-├─ ↪ modules/locales/runtime.ts (313) · auto
+│  └─ ↪ modules/locales/runtime.ts (315) · import
+├─ app/stores/extensions.store.ts (18) · auto ↓
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/feedback/loader/Loader.vue (11) · view
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 └─ ◆ pinia (48) · import
@@ -3472,15 +3524,15 @@ app/components/extensions/Add.vue
 │  ├─ app/composables/extensions/useConnectorForm.ts (1) · import
 │  │  ├─ app/composables/extensions/useConnectorChanges.ts (2) · import
 │  │  │  ├─ ↪ app/composables/connections/useConnectionActions.ts (8) · import
-│  │  │  ├─ ↪ app/stores/connection.store.ts (70) · import
-│  │  │  └─ ◆ vue (206) · import
+│  │  │  ├─ ↪ app/stores/connection.store.ts (71) · import
+│  │  │  └─ ◆ vue (211) · import
 │  │  ├─ ↪ app/lib/extensions/types.ts (26) · type
 │  │  ├─ ↪ app/lib/mcp/types.ts (12) · import
-│  │  ├─ ↪ app/stores/extensions.store.ts (19) · auto
-│  │  └─ ◆ vue (206) · import
+│  │  ├─ ↪ app/stores/extensions.store.ts (18) · auto
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/lib/extensions/types.ts (26) · type
 │  ├─ ↪ app/lib/mcp/types.ts (12) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 │  ├─ ↪ modules/ui/components/form/field/Field.vue (17) · view
@@ -3488,13 +3540,13 @@ app/components/extensions/Add.vue
 │  ├─ ↪ modules/ui/components/form/toggle/Toggle.vue (25) · view
 │  └─ ↪ modules/ui/components/layout/settings-row/SettingsRow.vue (17) · view
 ├─ app/components/extensions/Sheet.vue (2) · view
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
-├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
+├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 ├─ ↪ app/lib/extensions/types.ts (26) · type
 ├─ ↪ app/lib/extensions/view.ts (14) · import
-├─ ↪ app/stores/extensions.store.ts (19) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ app/stores/extensions.store.ts (18) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 └─ ↪ modules/ui/components/form/input/Input.vue (57) · view
@@ -3508,20 +3560,20 @@ app/components/extensions/Add.vue
 ```text
 app/components/extensions/ConnectorTable.vue
 ├─ app/components/page/RowMenu.vue (4) · view
-│  ├─ app/composables/navigation/useRowMenuAction.ts (2) · import
+│  ├─ app/composables/navigation/useRowMenuAction.ts (3) · import
 │  │  ├─ ↪ app/lib/error.ts (68) · import
 │  │  ├─ ↪ app/lib/menu.ts (14) · type
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · import
-│  │  └─ ◆ vue (206) · type
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · import
+│  │  └─ ◆ vue (211) · type
 │  ├─ ↪ app/lib/menu.ts (14) · type
 │  ├─ ↪ modules/ui/components/overlay/menu-item/MenuItem.vue (19) · view
 │  └─ ↪ modules/ui/components/overlay/menu/Menu.vue (16) · view
 ├─ ↪ app/lib/extensions/types.ts (26) · type
 ├─ ↪ app/lib/extensions/view.ts (14) · import
 ├─ ↪ app/lib/menu.ts (14) · type
-├─ ↪ app/stores/extensions.store.ts (19) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
-└─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ app/stores/extensions.store.ts (18) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
+└─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ```
 
 </details>
@@ -3534,7 +3586,7 @@ app/components/extensions/Detail.vue
 ├─ app/components/extensions/Audits.vue (1) · view
 │  ├─ ↪ app/gen/harness/skills/v1/search_pb.ts (4) · type
 │  ├─ ↪ app/lib/extensions/view.ts (14) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  └─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 ├─ app/components/extensions/Contents.vue (1) · view
 │  ├─ ↪ app/components/extensions/Facts.vue (2) · import
@@ -3542,10 +3594,10 @@ app/components/extensions/Detail.vue
 │  │  ├─ ↪ app/lib/extensions/types.ts (26) · type
 │  │  ├─ ↪ app/lib/extensions/view.ts (14) · import
 │  │  ├─ ↪ app/lib/session/slashCommands.ts (10) · import
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · import
-│  │  └─ ◆ vue (206) · import
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/lib/plugins/types.ts (16) · import
-│  └─ ↪ modules/locales/runtime.ts (313) · auto
+│  └─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ app/components/extensions/Facts.vue (2) · import
 │  ├─ ↪ app/composables/extensions/useExtensionFacts.ts (3) · type
 │  └─ ↪ modules/platform/components/AppExternalLink.vue (13) · view
@@ -3557,16 +3609,16 @@ app/components/extensions/Detail.vue
 │  │  │  ├─ ↪ app/composables/connections/useConnectionActions.ts (8) · import
 │  │  │  ├─ ↪ app/lib/mcp/types.ts (12) · import
 │  │  │  ├─ ↪ app/lib/poll.ts (4) · import
-│  │  │  ├─ ↪ app/stores/connection.store.ts (70) · import
-│  │  │  ├─ ↪ app/stores/extensions.store.ts (19) · import
+│  │  │  ├─ ↪ app/stores/connection.store.ts (71) · import
+│  │  │  ├─ ↪ app/stores/extensions.store.ts (18) · import
 │  │  │  ├─ ↪ modules/platform/desktop.ts (29) · import
-│  │  │  └─ ◆ vue (206) · import
+│  │  │  └─ ◆ vue (211) · import
 │  │  ├─ ↪ app/gen/harness/mcp/v1/mcp_pb.ts (7) · import
 │  │  ├─ ↪ app/lib/mcp/types.ts (12) · import
-│  │  ├─ ↪ app/stores/extensions.store.ts (19) · auto
-│  │  └─ ◆ vue (206) · import
+│  │  ├─ ↪ app/stores/extensions.store.ts (18) · auto
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/lib/mcp/types.ts (12) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 │  ├─ ↪ modules/ui/components/form/select/Select.vue (39) · view
@@ -3580,27 +3632,27 @@ app/components/extensions/Detail.vue
 │  │  ├─ ↪ app/lib/extensions/types.ts (26) · type
 │  │  ├─ ↪ app/lib/mcp/types.ts (12) · import
 │  │  ├─ ↪ app/lib/plugins/types.ts (16) · type
-│  │  ├─ ↪ app/stores/connection.store.ts (70) · import
-│  │  ├─ ↪ app/stores/extensions.store.ts (19) · import
-│  │  └─ ◆ vue (206) · import
+│  │  ├─ ↪ app/stores/connection.store.ts (71) · import
+│  │  ├─ ↪ app/stores/extensions.store.ts (18) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/composables/extensions/usePluginActions.ts (2) · import
 │  ├─ ↪ app/composables/extensions/useSkillActions.ts (2) · import
 │  ├─ ↪ app/lib/extensions/commands.ts (5) · type
 │  ├─ ↪ app/lib/extensions/types.ts (26) · import
 │  ├─ ↪ app/lib/extensions/view.ts (14) · import
 │  ├─ ↪ app/lib/plugins/types.ts (16) · import
-│  ├─ ↪ app/stores/extensions.store.ts (19) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · import
-│  └─ ◆ vue (206) · import
+│  ├─ ↪ app/stores/extensions.store.ts (18) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/extensions/types.ts (26) · type
 ├─ ↪ app/lib/extensions/view.ts (14) · import
 ├─ app/lib/plugins/types.ts (16) · import
-│  └─ ↪ modules/locales/runtime.ts (313) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+│  └─ ↪ modules/locales/runtime.ts (315) · import
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 └─ modules/ui/components/layout/card/Card.vue (9) · view
-   ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+   ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
    └─ ↪ modules/ui/utils/icons.ts (29) · type
 ```
 
@@ -3614,15 +3666,15 @@ app/components/extensions/Discover.vue
 ├─ app/components/extensions/Card.vue (1) · view
 │  ├─ ↪ app/lib/extensions/types.ts (26) · import+type
 │  ├─ ↪ app/lib/extensions/view.ts (14) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  └─ ↪ modules/ui/utils/icons.ts (29) · type
 ├─ ↪ app/lib/extensions/types.ts (26) · type
 ├─ ↪ app/lib/extensions/view.ts (14) · import
-├─ ↪ app/stores/extensions.store.ts (19) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ app/stores/extensions.store.ts (18) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ modules/ui/components/feedback/empty/Empty.vue (19) · view
 ├─ ↪ modules/ui/components/feedback/loader/Loader.vue (11) · view
 └─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
@@ -3638,9 +3690,9 @@ app/components/extensions/Toolbar.vue
 ├─ ↪ app/components/page/RowMenu.vue (4) · view
 ├─ ↪ app/lib/extensions/types.ts (26) · type
 ├─ ↪ app/lib/menu.ts (14) · type
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 ├─ ↪ modules/ui/components/navigation/tabs/Tabs.vue (12) · view
 ├─ ↪ modules/ui/components/overlay/menu-item/MenuItem.vue (19) · view
@@ -3650,7 +3702,7 @@ app/components/extensions/Toolbar.vue
 </details>
 
 <details>
-<summary>app/components/extensions/YoursPlugins.vue · 30 edges</summary>
+<summary>app/components/extensions/YoursPlugins.vue · 29 edges</summary>
 
 ```text
 app/components/extensions/YoursPlugins.vue
@@ -3659,31 +3711,30 @@ app/components/extensions/YoursPlugins.vue
 │  ├─ ↪ app/components/page/RowMenu.vue (4) · view
 │  ├─ ↪ app/lib/extensions/view.ts (14) · import
 │  ├─ ↪ app/lib/menu.ts (14) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  └─ ↪ modules/ui/utils/icons.ts (29) · type
 ├─ app/composables/extensions/usePluginActions.ts (2) · import
 │  ├─ ↪ app/composables/extensions/useExtensionFolder.ts (3) · import
 │  ├─ app/composables/extensions/useExtensionRemoval.ts (2) · import
 │  │  ├─ ↪ app/lib/extensions/types.ts (26) · type
-│  │  ├─ ↪ app/stores/extensions.store.ts (19) · import
-│  │  └─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  ├─ ↪ app/stores/extensions.store.ts (18) · import
+│  │  └─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ app/composables/extensions/usePluginPane.ts (4) · auto
 │  ├─ ↪ app/lib/extensions/commands.ts (5) · import
 │  ├─ ↪ app/lib/extensions/types.ts (26) · type
 │  ├─ ↪ app/lib/extensions/view.ts (14) · import
 │  ├─ ↪ app/lib/plugins/types.ts (16) · import
-│  ├─ ↪ app/stores/extensions.store.ts (19) · import
-│  └─ ↪ modules/locales/runtime.ts (313) · import
+│  ├─ ↪ app/stores/extensions.store.ts (18) · import
+│  └─ ↪ modules/locales/runtime.ts (315) · import
 ├─ app/lib/extensions/commands.ts (5) · import
 │  ├─ ↪ app/lib/menu.ts (14) · type
-│  └─ ↪ modules/locales/runtime.ts (313) · import
+│  └─ ↪ modules/locales/runtime.ts (315) · import
 ├─ ↪ app/lib/extensions/types.ts (26) · type
 ├─ ↪ app/lib/extensions/view.ts (14) · import
 ├─ ↪ app/lib/menu.ts (14) · type
 ├─ ↪ app/lib/plugins/types.ts (16) · import
-├─ ↪ app/stores/extensions.store.ts (19) · auto
-└─ ↪ modules/locales/runtime.ts (313) · auto
+└─ ↪ modules/locales/runtime.ts (315) · auto
 ```
 
 </details>
@@ -3696,20 +3747,20 @@ app/components/extensions/YoursSkills.vue
 ├─ ↪ app/components/extensions/Group.vue (2) · view
 ├─ ↪ app/components/extensions/Row.vue (2) · view
 ├─ app/composables/extensions/useSkillActions.ts (2) · import
-│  ├─ ◆ @bufbuild/protobuf (106) · import
+│  ├─ ◆ @bufbuild/protobuf (107) · import
 │  ├─ ↪ app/composables/extensions/useExtensionDetail.ts (2) · type
 │  ├─ ↪ app/composables/extensions/useExtensionFolder.ts (3) · import
 │  ├─ ↪ app/composables/extensions/useExtensionRemoval.ts (2) · import
 │  ├─ ↪ app/gen/harness/agent/v1/extensions_pb.ts (4) · import
 │  ├─ ↪ app/lib/extensions/commands.ts (5) · import
 │  ├─ ↪ app/lib/extensions/types.ts (26) · type
-│  ├─ ↪ app/stores/extensions.store.ts (19) · import
-│  └─ ↪ modules/locales/runtime.ts (313) · import
+│  ├─ ↪ app/stores/extensions.store.ts (18) · import
+│  └─ ↪ modules/locales/runtime.ts (315) · import
 ├─ ↪ app/lib/extensions/commands.ts (5) · import
 ├─ ↪ app/lib/extensions/types.ts (26) · type
 ├─ ↪ app/lib/extensions/view.ts (14) · import
 ├─ ↪ app/lib/menu.ts (14) · type
-└─ ↪ modules/locales/runtime.ts (313) · auto
+└─ ↪ modules/locales/runtime.ts (315) · auto
 ```
 
 </details>
@@ -3722,14 +3773,14 @@ app/composables/extensions/useExtensionCatalog.ts
 ├─ app/composables/extensions/useExtensionFilters.ts (1) · import
 │  ├─ ↪ app/lib/extensions/types.ts (26) · import
 │  ├─ ↪ app/lib/extensions/view.ts (14) · import
-│  ├─ ↪ app/stores/extensions.store.ts (19) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · import
-│  └─ ◆ vue (206) · import
+│  ├─ ↪ app/stores/extensions.store.ts (18) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/error.ts (68) · import
 ├─ ↪ app/lib/extensions/types.ts (26) · type
-├─ ↪ app/stores/connection.store.ts (70) · import
-├─ ↪ app/stores/extensions.store.ts (19) · import
-└─ ◆ vue (206) · import
+├─ ↪ app/stores/connection.store.ts (71) · import
+├─ ↪ app/stores/extensions.store.ts (18) · import
+└─ ◆ vue (211) · import
 ```
 
 </details>
@@ -3740,11 +3791,11 @@ app/composables/extensions/useExtensionCatalog.ts
 ```text
 app/lib/extensions/types.ts
 ├─ app/gen/harness/agent/v1/extensions_pb.ts (4) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  ├─ ↪ app/gen/harness/agent/v1/mcp_pb.ts (5) · import+type
 │  ├─ app/gen/harness/agent/v1/plugins_pb.ts (3) · import+type
-│  │  ├─ ◆ @bufbuild/protobuf (106) · type
+│  │  ├─ ◆ @bufbuild/protobuf (107) · type
 │  │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  ├─ ↪ app/gen/harness/agent/v1/slash_commands_pb.ts (9) · import+type
 │  ├─ ↪ app/gen/harness/mcp/v1/mcp_pb.ts (7) · import+type
@@ -3755,33 +3806,35 @@ app/lib/extensions/types.ts
 </details>
 
 <details>
-<summary>app/stores/extensions.store.ts · 23 edges</summary>
+<summary>app/stores/extensions.store.ts · 25 edges</summary>
 
 ```text
 app/stores/extensions.store.ts
 ├─ app/lib/extensions/discovery.ts (1) · import
 │  ├─ ↪ app/lib/extensions/types.ts (26) · type
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/extensions/types.ts (26) · type
 ├─ app/lib/mcp/types.ts (12) · type
-│  ├─ ◆ @bufbuild/protobuf (106) · import
+│  ├─ ◆ @bufbuild/protobuf (107) · import
 │  ├─ ↪ app/gen/harness/agent/v1/mcp_pb.ts (5) · import+type
 │  ├─ ↪ app/gen/harness/mcp/v1/mcp_pb.ts (7) · import
-│  └─ ↪ modules/locales/runtime.ts (313) · import
+│  └─ ↪ modules/locales/runtime.ts (315) · import
 ├─ ↪ app/lib/operations.ts (22) · import
 ├─ app/lib/plugins/connect.ts (3) · import
-│  ├─ ◆ @connectrpc/connect (29) · import
+│  ├─ ◆ @connectrpc/connect (31) · type
 │  ├─ ↪ app/gen/harness/agent/v1/plugins_pb.ts (3) · import
-│  └─ ↪ app/lib/plugins/types.ts (16) · type
+│  ├─ ↪ app/lib/plugins/types.ts (16) · type
+│  └─ ↪ modules/rpc/runtime/client.ts (29) · import
 ├─ ↪ app/lib/plugins/types.ts (16) · type
 ├─ ↪ app/lib/session/client.ts (29) · import
 ├─ ↪ app/lib/session/slashCommands.ts (10) · type
 ├─ app/stores/environment.store.ts (9) · import
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
 │  ├─ ↪ app/lib/environment/types.ts (7) · type
 │  ├─ ↪ app/lib/session/client.ts (29) · import
 │  └─ ◆ pinia (48) · import
 ├─ ◆ pinia (48) · import
-└─ ◆ vue (206) · import
+└─ ◆ vue (211) · import
 ```
 
 </details>
@@ -3796,19 +3849,19 @@ app/pages/inbox.vue
 │  ├─ app/composables/inbox/useInboxActions.ts (1) · import
 │  │  ├─ ↪ app/composables/connections/useConnectionActions.ts (8) · import
 │  │  ├─ ↪ app/lib/inbox/types.ts (8) · import
-│  │  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  │  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  │  ├─ ↪ app/stores/inbox.store.ts (2) · import
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · import
-│  │  └─ ◆ vue (206) · import
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ app/composables/session/useSessionNavigation.ts (7) · import
-│  │  ├─ ↪ app/stores/session.store.ts (90) · auto
-│  │  └─ ◆ vue (206) · import
+│  │  ├─ ↪ app/stores/session.store.ts (91) · auto
+│  │  └─ ◆ vue (211) · import
 │  ├─ app/lib/inbox/types.ts (8) · import
-│  │  ├─ ◆ @bufbuild/protobuf (106) · type
+│  │  ├─ ◆ @bufbuild/protobuf (107) · type
 │  │  ├─ ↪ app/gen/harness/agent/v1/inbox_pb.ts (4) · import
 │  │  ├─ ↪ app/gen/harness/agent/v1/project_runs_pb.ts (8) · import
 │  │  ├─ ↪ app/gen/harness/agent/v1/subagents_pb.ts (12) · import
-│  │  └─ ↪ modules/locales/runtime.ts (313) · import
+│  │  └─ ↪ modules/locales/runtime.ts (315) · import
 │  ├─ app/stores/inbox.store.ts (2) · import
 │  │  ├─ ↪ app/lib/error.ts (68) · import
 │  │  ├─ app/lib/inbox/subscription.ts (1) · import
@@ -3818,8 +3871,8 @@ app/pages/inbox.vue
 │  │  ├─ ↪ app/lib/session/client.ts (29) · import
 │  │  ├─ ↪ app/lib/session/requests.ts (2) · import
 │  │  ├─ ◆ pinia (48) · import
-│  │  └─ ◆ vue (206) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  └─ ◆ vue (211) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ ↪ modules/ui/components/feedback/empty/Empty.vue (19) · view
 │  ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
@@ -3838,15 +3891,15 @@ app/pages/inbox.vue
 app/pages/index.vue
 ├─ app/components/account/Cloud.vue (1) · view
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ app/components/app/Sidebar.vue (2) · view ↓
 ├─ app/components/composer/Frame.vue (1) · view ↓
 ├─ app/components/page/Header.vue (4) · view
 │  ├─ app/composables/navigation/useSidebarControls.ts (2) · import
 │  │  ├─ ↪ modules/platform/desktop.ts (29) · import
-│  │  └─ ◆ vue (206) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  └─ ◆ vue (211) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  └─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
 ├─ app/components/pane/Host.vue (2) · view ↓
 ├─ app/components/pane/Layout.vue (1) · view
@@ -3857,10 +3910,10 @@ app/pages/index.vue
 │  └─ ◆ reka-ui (4) · import
 ├─ app/components/remote/Notice.vue (1) · view
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-│  └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ app/components/session/Create.vue (1) · view ↓
 ├─ app/components/session/Header.vue (1) · view ↓
 ├─ app/components/transcript/Frame.vue (1) · view ↓
@@ -3868,35 +3921,35 @@ app/pages/index.vue
 │  ├─ ↪ app/composables/panes/usePanes.ts (25) · auto
 │  ├─ ↪ app/composables/settings/useSettingsModal.ts (8) · auto
 │  ├─ ↪ app/lib/a11y/keyboard.ts (2) · import
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
-│  └─ ◆ vue (206) · import
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
+│  └─ ◆ vue (211) · import
 ├─ app/composables/composer/useSlashCommands.ts (4) · auto
 │  ├─ ↪ app/composables/hosts/useHostWork.ts (5) · auto
 │  ├─ app/gen/harness/agent/v1/slash_commands_pb.ts (9) · import
-│  │  ├─ ◆ @bufbuild/protobuf (106) · type
+│  │  ├─ ◆ @bufbuild/protobuf (107) · type
 │  │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  ├─ ↪ app/lib/session/slashCommands.ts (10) · import
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
-│  ├─ ↪ app/stores/extensions.store.ts (19) · import
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
+│  ├─ ↪ app/stores/extensions.store.ts (18) · import
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
 │  └─ ↪ app/utils/composer.ts (29) · type
 ├─ app/composables/panes/usePaneLayout.ts (2) · import ↓
 ├─ app/composables/panes/usePaneViewport.ts (1) · import
 │  ├─ ↪ modules/platform/desktop.ts (29) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/composables/panes/useShow.ts (9) · auto
 │  ├─ ↪ app/composables/panes/usePanes.ts (25) · auto
 │  ├─ ↪ app/lib/session/shown.ts (3) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
 │  ├─ app/utils/show.ts (3) · import
 │  │  ├─ ↪ app/lib/panes/registry.ts (11) · type
 │  │  └─ ↪ app/lib/session/types.ts (159) · type
 │  └─ ↪ modules/platform/ide.ts (5) · import
 ├─ app/lib/panes/layout.ts (5) · import
 │  └─ ↪ app/lib/panes/registry.ts (11) · import
-├─ ↪ app/stores/session.store.ts (90) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ app/stores/session.store.ts (91) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ modules/ui/components/layout/split-handle/SplitHandle.vue (2) · view
 │  └─ ◆ reka-ui (4) · import
 └─ ◆ reka-ui (4) · import
@@ -3916,32 +3969,32 @@ app/components/app/Sidebar.vue
 ├─ ↪ app/composables/platform/useAppUpdate.ts (3) · auto
 ├─ app/composables/session/useSidebarSections.ts (1) · import
 │  ├─ app/composables/settings/usePinnedKeys.ts (2) · import
-│  │  └─ ◆ vue (206) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/composables/settings/useViewChoice.ts (2) · import
 │  ├─ ↪ app/lib/session/tree.ts (3) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/lib/session/statusMark.ts (1) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  └─ ↪ modules/locales/runtime.ts (313) · import
+│  └─ ↪ modules/locales/runtime.ts (315) · import
 ├─ app/lib/session/tree.ts (3) · type
 │  ├─ ↪ app/lib/session/types.ts (159) · type
 │  └─ ↪ app/utils/format.ts (22) · import
 ├─ ↪ app/lib/session/types.ts (159) · type
-├─ ↪ app/stores/session.store.ts (90) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ app/stores/session.store.ts (91) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ modules/ui/components/navigation/keys/Keys.vue (8) · view
 ├─ modules/ui/components/overlay/menu-item/MenuItem.vue (19) · view
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  ├─ ↪ modules/ui/components/navigation/keys/Keys.vue (8) · view
 │  └─ ↪ modules/ui/utils/icons.ts (29) · type
 ├─ modules/ui/components/overlay/menu/Menu.vue (16) · view
 │  ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
 │  ├─ ↪ modules/ui/utils/icons.ts (29) · type
 │  ├─ ↪ modules/ui/utils/navigation.ts (5) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 └─ ↪ modules/ui/utils/icons.ts (29) · type
 ```
 
@@ -3956,9 +4009,9 @@ app/components/account/Menu.vue
 │  ├─ ↪ app/lib/account/recent.ts (2) · import
 │  ├─ ↪ app/lib/error.ts (68) · import
 │  ├─ ↪ app/stores/account.store.ts (6) · import
-│  ├─ ↪ app/stores/session.store.ts (90) · import
+│  ├─ ↪ app/stores/session.store.ts (91) · import
 │  ├─ ↪ modules/platform/desktop.ts (29) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/composables/settings/useSettingsModal.ts (8) · auto
 ├─ app/lib/account/types.ts (8) · import
 │  └─ ↪ app/lib/session/objects.ts (10) · import
@@ -3968,18 +4021,18 @@ app/components/account/Menu.vue
 │  ├─ ↪ app/lib/error.ts (68) · import
 │  ├─ ↪ app/lib/operations.ts (22) · import
 │  ├─ ↪ app/lib/session/client.ts (29) · import
-│  ├─ ↪ app/lib/sharedRead.ts (7) · import
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  ├─ ↪ app/lib/sharedRead.ts (8) · import
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  ├─ ◆ pinia (48) · import
-│  └─ ◆ vue (206) · import
-├─ ↪ app/stores/connection.store.ts (70) · import
-├─ ↪ app/stores/session.store.ts (90) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+│  └─ ◆ vue (211) · import
+├─ ↪ app/stores/connection.store.ts (71) · import
+├─ ↪ app/stores/session.store.ts (91) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ modules/ui/components/data/avatar/Avatar.vue (2) · view
 │  └─ ↪ modules/ui/utils/avatarColor.ts (3) · import
 ├─ modules/ui/components/data/group-chip/GroupChip.vue (2) · view
 │  └─ ↪ modules/ui/utils/avatarColor.ts (3) · import
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ modules/ui/components/overlay/menu-item/MenuItem.vue (19) · view
 ├─ ↪ modules/ui/components/overlay/menu/Menu.vue (16) · view
 └─ ◆ pinia (48) · import
@@ -3995,16 +4048,16 @@ app/components/session/GroupMenu.vue
 ├─ app/components/session/RowMenu.vue (2) · view
 │  ├─ ↪ app/composables/session/useSidebarMenu.ts (2) · import
 │  ├─ app/composables/settings/useActionConfirmation.ts (8) · import
-│  │  └─ ◆ vue (206) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  │  └─ ◆ vue (211) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  ├─ ↪ modules/ui/components/overlay/menu-item/MenuItem.vue (19) · view
 │  ├─ ↪ modules/ui/components/overlay/menu/Menu.vue (16) · view
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/lib/issues/folder.ts (2) · import
 │  └─ ↪ app/lib/issues/types.ts (27) · type
 ├─ ↪ app/lib/issues/types.ts (27) · type
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 └─ ↪ modules/ui/components/overlay/menu-item/MenuItem.vue (19) · view
 ```
 
@@ -4018,21 +4071,21 @@ app/components/session/Menu.vue
 ├─ ↪ app/components/session/RowMenu.vue (2) · view
 ├─ app/composables/session/useSidebarMenu.ts (2) · import
 │  ├─ ↪ app/composables/hosts/useHostWork.ts (5) · auto
+│  ├─ ↪ app/composables/navigation/useRowMenuAction.ts (3) · import
 │  ├─ ↪ app/composables/platform/useCopyText.ts (17) · import
 │  ├─ ↪ app/composables/session/useSessionNavigation.ts (7) · import
 │  ├─ ↪ app/lib/download.ts (4) · import
-│  ├─ ↪ app/lib/error.ts (68) · import
 │  ├─ ↪ app/lib/library/types.ts (21) · import
 │  ├─ ↪ app/lib/menu.ts (14) · type
 │  ├─ ↪ app/lib/session/types.ts (159) · type
 │  ├─ ↪ app/stores/library.store.ts (8) · auto
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · import
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · import
 │  ├─ ↪ modules/platform/desktop.ts (29) · import
 │  ├─ ↪ modules/ui/utils/icons.ts (29) · type
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/session/types.ts (159) · type
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 └─ ↪ modules/ui/components/overlay/menu-item/MenuItem.vue (19) · view
 ```
 
@@ -4047,17 +4100,17 @@ app/composables/navigation/useSidebarActions.ts
 │  ├─ ↪ app/lib/issues/folder.ts (2) · import
 │  ├─ ↪ app/lib/issues/types.ts (27) · type
 │  ├─ ↪ app/stores/issues.store.ts (11) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/composables/navigation/useSearch.ts (3) · auto
 ├─ ↪ app/composables/navigation/useSidebarControls.ts (2) · import
 ├─ ↪ app/composables/session/useSessionNavigation.ts (7) · import
 ├─ ↪ app/composables/settings/useSettingsModal.ts (8) · auto
 ├─ ↪ app/lib/error.ts (68) · import
 ├─ ↪ app/lib/session/types.ts (159) · type
-├─ ↪ app/stores/connection.store.ts (70) · import
-├─ ↪ app/stores/session.store.ts (90) · auto
-├─ ↪ modules/locales/runtime.ts (313) · import
-└─ ◆ vue (206) · import
+├─ ↪ app/stores/connection.store.ts (71) · import
+├─ ↪ app/stores/session.store.ts (91) · auto
+├─ ↪ modules/locales/runtime.ts (315) · import
+└─ ◆ vue (211) · import
 ```
 
 </details>
@@ -4074,18 +4127,18 @@ app/components/composer/Frame.vue
 ├─ app/components/limits/Banner.vue (1) · view
 │  ├─ ↪ app/lib/limits/format.ts (4) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
-│  └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ app/components/session/Delegate.vue (1) · view
 │  ├─ ↪ app/gen/harness/agent/v1/project_runs_pb.ts (8) · import
 │  ├─ ↪ app/gen/harness/agent/v1/teamwork_pb.ts (4) · import
 │  ├─ ↪ app/lib/inbox/types.ts (8) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ app/components/session/Goal.vue (1) · view
 │  ├─ ↪ app/composables/hosts/useHostWork.ts (5) · auto
 │  ├─ ↪ app/lib/error.ts (68) · import
@@ -4093,38 +4146,38 @@ app/components/composer/Frame.vue
 │  ├─ ↪ app/lib/session/teamwork.ts (4) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
 │  ├─ ↪ app/stores/hosts.store.ts (10) · auto
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  └─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ app/composables/composer/useComposerDraft.ts (1) · import
 │  ├─ ↪ app/utils/composer.ts (29) · type
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/composables/composer/useComposerInput.ts (2) · import
 │  ├─ app/composables/composer/useQuoteRequests.ts (3) · auto+import
 │  │  └─ ↪ app/composables/panes/usePanes.ts (25) · auto
 │  ├─ ↪ app/utils/composer.ts (29) · type
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/composables/composer/useComposerSubmission.ts (1) · import
 │  ├─ ↪ app/lib/error.ts (68) · import
 │  ├─ ↪ app/lib/session/attachments.ts (13) · import
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
 │  ├─ ↪ app/utils/composer.ts (29) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/composables/composer/useSlashCommands.ts (4) · auto
 ├─ app/lib/session/context.ts (7) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
 │  ├─ ↪ app/lib/session/catalog.ts (5) · type
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  └─ ↪ modules/locales/runtime.ts (313) · import
+│  └─ ↪ modules/locales/runtime.ts (315) · import
 ├─ app/lib/session/turnState.ts (8) · import
 │  └─ ↪ app/lib/session/types.ts (159) · type
 ├─ ↪ app/lib/session/types.ts (159) · type
-├─ ↪ app/stores/session.store.ts (90) · auto
+├─ ↪ app/stores/session.store.ts (91) · auto
 ├─ ↪ app/utils/composer.ts (29) · auto+type
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-└─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+└─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ```
 
 </details>
@@ -4139,7 +4192,7 @@ app/components/composer/Box.vue
 │  │  ├─ app/components/composer/AnnotateGlyph.vue (1) · view
 │  │  │  └─ ↪ app/lib/session/annotate.ts (3) · type
 │  │  ├─ app/lib/session/annotate.ts (3) · import
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  │  ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
 │  │  ├─ ↪ modules/ui/components/overlay/menu-item/MenuItem.vue (19) · view
 │  │  └─ ↪ modules/ui/components/overlay/menu/Menu.vue (16) · view
@@ -4147,21 +4200,21 @@ app/components/composer/Box.vue
 │  │  ├─ ↪ app/lib/files/preview.ts (5) · import
 │  │  ├─ ↪ app/lib/session/annotate.ts (3) · import
 │  │  ├─ ↪ app/lib/session/attachments.ts (13) · import
-│  │  └─ ◆ vue (206) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  └─ ◆ vue (211) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
 │  └─ ↪ modules/ui/components/overlay/modal/Modal.vue (7) · view
 ├─ app/components/composer/AttachmentThumb.vue (1) · view
 │  ├─ ↪ app/lib/session/attachments.ts (13) · import
 │  ├─ ↪ app/utils/composer.ts (29) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  └─ ↪ modules/ui/utils/icons.ts (29) · type
 ├─ app/components/composer/Menus.vue (1) · view
 │  ├─ ↪ app/utils/composer.ts (29) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  ├─ ↪ modules/ui/components/form/option/Option.vue (4) · view
 │  └─ ↪ modules/ui/components/navigation/keys/Keys.vue (8) · view
 ├─ ↪ app/components/environment/DirectoryPicker.vue (5) · view
@@ -4170,30 +4223,30 @@ app/components/composer/Box.vue
 │  ├─ app/composables/speech/useDictation.ts (1) · auto
 │  │  ├─ ↪ app/lib/speech/types.ts (10) · import
 │  │  ├─ ↪ app/stores/speech.store.ts (5) · import
-│  │  └─ ◆ vue (206) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/lib/error.ts (68) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  └─ ◆ vue (206) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  └─ ◆ vue (211) · import
 ├─ app/composables/composer/useComposerField.ts (1) · import
 │  ├─ app/composables/composer/useComposerAttachments.ts (1) · import
 │  │  ├─ ↪ app/lib/session/attachments.ts (13) · import
 │  │  ├─ ↪ app/utils/composer.ts (29) · import
-│  │  └─ ◆ vue (206) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ app/composables/composer/useComposerSuggestions.ts (1) · import
 │  │  ├─ ↪ app/lib/session/slashCommands.ts (10) · import
 │  │  ├─ ↪ app/utils/composer.ts (29) · type
 │  │  ├─ ↪ modules/ui/utils/navigation.ts (5) · import
-│  │  └─ ◆ vue (206) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/utils/composer.ts (29) · type
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/composables/composer/useFolderMention.ts (1) · import
 │  ├─ ↪ app/composables/platform/useFolderPicker.ts (5) · import
 │  ├─ ↪ app/utils/composer.ts (29) · import
-│  └─ ◆ vue (206) · type
+│  └─ ◆ vue (211) · type
 ├─ ↪ app/utils/composer.ts (29) · type
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ modules/ui/components/overlay/menu-item/MenuItem.vue (19) · view
 └─ ↪ modules/ui/components/overlay/menu/Menu.vue (16) · view
 ```
@@ -4212,10 +4265,10 @@ app/components/composer/Computer.vue
 │  ├─ ↪ app/lib/session/client.ts (29) · import
 │  ├─ ↪ app/stores/environment.store.ts (9) · import
 │  ├─ ◆ pinia (48) · import
-│  └─ ◆ vue (206) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+│  └─ ◆ vue (211) · import
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-└─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+└─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ```
 
 </details>
@@ -4229,45 +4282,45 @@ app/components/composer/Footer.vue
 │  ├─ ↪ app/composables/extensions/usePluginPane.ts (4) · auto
 │  ├─ ↪ app/lib/plugins/types.ts (16) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ app/stores/extensions.store.ts (19) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ app/stores/extensions.store.ts (18) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-│  └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ app/components/composer/SessionControls.vue (2) · view
 ├─ app/components/context/Breakdown.vue (2) · view
 │  ├─ ↪ app/lib/error.ts (68) · import
 │  ├─ ↪ app/lib/session/context.ts (7) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-│  └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ app/components/limits/Block.vue (1) · view
 │  ├─ ↪ app/composables/platform/useNow.ts (13) · auto
 │  ├─ ↪ app/composables/settings/useProviderLimits.ts (2) · import
 │  ├─ ↪ app/lib/limits/format.ts (4) · import
 │  ├─ ↪ app/lib/limits/types.ts (6) · type
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  └─ ↪ modules/locales/runtime.ts (313) · auto
+│  └─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ app/composables/settings/useProviderLimits.ts (2) · import
 │  ├─ ↪ app/lib/limits/types.ts (6) · type
 │  ├─ ↪ app/lib/session/types.ts (159) · type
 │  ├─ app/stores/limits.store.ts (2) · import
 │  │  ├─ ↪ app/lib/session/client.ts (29) · import
 │  │  └─ ◆ pinia (48) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/lib/acp/modelChoices.ts (4) · import
 │  ├─ ↪ app/gen/harness/agent/v1/acp_pb.ts (10) · import
 │  ├─ ↪ app/lib/session/catalog.ts (5) · type
 │  ├─ ↪ app/lib/session/types.ts (159) · type
 │  ├─ ↪ app/utils/composer.ts (29) · import
-│  └─ ↪ modules/locales/runtime.ts (313) · import
+│  └─ ↪ modules/locales/runtime.ts (315) · import
 ├─ app/lib/limits/format.ts (4) · import
 ├─ ↪ app/lib/session/context.ts (7) · import
 ├─ ↪ app/lib/session/types.ts (159) · type
-├─ ↪ app/stores/session.store.ts (90) · auto
+├─ ↪ app/stores/session.store.ts (91) · auto
 ├─ ↪ app/utils/composer.ts (29) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 └─ ↪ modules/ui/components/navigation/keys/Keys.vue (8) · view
 ```
 
@@ -4284,7 +4337,7 @@ app/components/composer/Recording.vue
 ├─ ↪ app/lib/session/demo.ts (2) · import
 ├─ ↪ app/lib/session/types.ts (159) · type
 ├─ ↪ app/stores/device.store.ts (13) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/rpc/runtime/types.ts (35) · type
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
@@ -4304,8 +4357,8 @@ app/components/pane/Host.vue
 ├─ app/composables/extensions/usePluginPane.ts (4) · auto
 │  ├─ ↪ app/composables/panes/usePanes.ts (25) · auto
 │  ├─ ↪ app/lib/plugins/types.ts (16) · type
-│  ├─ ↪ app/stores/extensions.store.ts (19) · import
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
+│  ├─ ↪ app/stores/extensions.store.ts (18) · import
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
 │  └─ ↪ modules/ui/utils/icons.ts (29) · import
 ├─ app/composables/panes/usePaneFullscreen.ts (2) · auto
 │  └─ ↪ app/lib/panes/registry.ts (11) · type
@@ -4313,11 +4366,11 @@ app/components/pane/Host.vue
 ├─ ↪ app/composables/panes/usePanes.ts (25) · auto
 ├─ app/lib/a11y/keyboard.ts (2) · import
 ├─ app/lib/panes/registry.ts (11) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · import
 │  └─ ↪ modules/ui/utils/icons.ts (29) · type
 ├─ app/lib/panes/views.ts (1) · import ↓
 ├─ ↪ app/lib/session/types.ts (159) · type
-└─ modules/ui/types.ts (30) · type
+└─ modules/ui/types.ts (31) · type
 ```
 
 </details>
@@ -4343,12 +4396,12 @@ app/lib/panes/views.ts
 │  ├─ ↪ app/composables/panes/useVisualFrame.ts (2) · import
 │  ├─ ↪ app/composables/panes/useVisualPane.ts (3) · auto
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/feedback/empty/Empty.vue (19) · view
 │  ├─ ↪ modules/ui/components/layout/panel/Panel.vue (12) · view
-│  └─ ↪ modules/ui/types.ts (30) · type
+│  └─ ↪ modules/ui/types.ts (31) · type
 ├─ ↪ app/lib/panes/registry.ts (11) · type
-└─ ◆ vue (206) · import
+└─ ◆ vue (211) · import
 ```
 
 </details>
@@ -4362,12 +4415,12 @@ app/components/agents/Pane.vue
 │  ├─ app/components/agents/Transcript.vue (1) · view
 │  │  ├─ ↪ app/components/markdown/Block.vue (11) · view
 │  │  ├─ ↪ app/gen/harness/agent/v1/subagents_pb.ts (12) · import
-│  │  └─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  └─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ app/gen/harness/agent/v1/subagents_pb.ts (12) · type
 │  ├─ ↪ app/lib/error.ts (68) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
 │  ├─ ↪ app/stores/tasks.store.ts (6) · auto
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/composables/platform/useNow.ts (13) · auto
 ├─ app/lib/panes/activity.ts (2) · import
 ├─ app/lib/session/activity.ts (4) · import
@@ -4375,18 +4428,18 @@ app/components/agents/Pane.vue
 ├─ ↪ app/lib/session/types.ts (159) · type
 ├─ ↪ app/stores/tasks.store.ts (6) · auto
 ├─ ↪ app/utils/format.ts (22) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ modules/ui/components/data/activity-panel/ActivityPanel.vue (2) · view
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  ├─ ↪ modules/ui/components/feedback/empty/Empty.vue (19) · view
 │  ├─ ↪ modules/ui/components/layout/panel/Panel.vue (12) · view
-│  ├─ ↪ modules/ui/types.ts (30) · type
+│  ├─ ↪ modules/ui/types.ts (31) · type
 │  ├─ ↪ modules/ui/utils/icons.ts (29) · type
-│  └─ ◆ vue (206) · import
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
-├─ ↪ modules/ui/types.ts (30) · type
+│  └─ ◆ vue (211) · import
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
+├─ ↪ modules/ui/types.ts (31) · type
 └─ ↪ modules/ui/utils/icons.ts (29) · type
 ```
 
@@ -4401,12 +4454,12 @@ app/components/artifacts/Pane.vue
 ├─ ↪ app/composables/artifacts/useArtifactList.ts (2) · import
 ├─ ↪ app/lib/library/types.ts (21) · import
 ├─ ↪ app/lib/session/types.ts (159) · type
-├─ ↪ app/stores/connection.store.ts (70) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ app/stores/connection.store.ts (71) · import
+├─ ↪ modules/locales/runtime.ts (315) · auto
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 ├─ ↪ modules/ui/components/layout/panel/Panel.vue (12) · view
-└─ ↪ modules/ui/types.ts (30) · type
+└─ ↪ modules/ui/types.ts (31) · type
 ```
 
 </details>
@@ -4421,18 +4474,18 @@ app/components/details/Pane.vue
 │  ├─ ↪ app/components/details/Section.vue (2) · view
 │  ├─ ↪ app/lib/session/context.ts (7) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ app/components/details/Section.vue (2) · view
 ├─ app/components/diff/PullRequest.vue (1) · view
 │  ├─ app/composables/review/usePullRequest.ts (1) · import
 │  │  ├─ ↪ app/lib/error.ts (68) · import
 │  │  ├─ ↪ app/stores/vcs.store.ts (6) · import
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  │  ├─ ↪ modules/platform/desktop.ts (29) · import
-│  │  └─ ◆ vue (206) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  └─ ◆ vue (211) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ ↪ modules/ui/components/feedback/loader/Loader.vue (11) · view
 │  └─ ↪ modules/ui/components/form/toggle/Toggle.vue (25) · view
@@ -4446,17 +4499,17 @@ app/components/details/Pane.vue
 │  │  ├─ ↪ app/lib/environment/types.ts (7) · import
 │  │  ├─ ↪ app/lib/error.ts (68) · import
 │  │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  │  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  │  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  │  ├─ ↪ app/stores/environment.store.ts (9) · import
 │  │  ├─ ↪ app/utils/format.ts (22) · import
-│  │  ├─ ↪ modules/ui/types.ts (30) · type
-│  │  └─ ◆ vue (206) · import
+│  │  ├─ ↪ modules/ui/types.ts (31) · type
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
 │  ├─ ↪ app/utils/format.ts (22) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  ├─ ↪ modules/ui/components/form/select/Select.vue (39) · view
 │  └─ ↪ modules/ui/components/overlay/modal/Modal.vue (7) · view
 ├─ ↪ app/components/page/RowMenu.vue (4) · view
@@ -4469,58 +4522,58 @@ app/components/details/Pane.vue
 │  │  ├─ ↪ app/lib/session/types.ts (159) · type
 │  │  ├─ ↪ app/utils/format.ts (22) · import
 │  │  ├─ ↪ app/utils/tools.ts (17) · import
-│  │  └─ ↪ modules/locales/runtime.ts (313) · import
+│  │  └─ ↪ modules/locales/runtime.ts (315) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
 │  ├─ ↪ app/stores/vcs.store.ts (6) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · import
-│  └─ ◆ vue (206) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · import
+│  └─ ◆ vue (211) · import
 ├─ app/composables/session/useSessionMenus.ts (1) · import
 │  ├─ ↪ app/composables/platform/useCopyText.ts (17) · import
 │  ├─ app/composables/session/useSessionDestinations.ts (1) · import
 │  │  ├─ app/composables/environment/useRecentFolders.ts (2) · import
-│  │  │  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · type
-│  │  │  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  │  │  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · type
+│  │  │  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  │  │  ├─ ↪ app/stores/environment.store.ts (9) · import
-│  │  │  └─ ◆ vue (206) · import
+│  │  │  └─ ◆ vue (211) · import
 │  │  ├─ ↪ app/lib/environment/types.ts (7) · import
 │  │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  │  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  │  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  │  ├─ ↪ app/stores/environment.store.ts (9) · import
-│  │  └─ ◆ vue (206) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/composables/session/useWorkingFolder.ts (2) · import
 │  ├─ app/composables/terminal/useTerminalRequests.ts (3) · import
 │  │  └─ ↪ app/composables/panes/usePanes.ts (25) · auto
 │  ├─ ↪ app/lib/menu.ts (14) · type
 │  ├─ ↪ app/lib/session/turnState.ts (8) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · import
 │  ├─ ↪ modules/platform/desktop.ts (29) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/session/types.ts (159) · type
 ├─ ↪ app/utils/format.ts (22) · auto
 ├─ app/utils/pr.ts (1) · auto
 │  └─ ↪ app/lib/session/types.ts (159) · type
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/platform/components/AppExternalLink.vue (13) · view
 ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 └─ ↪ modules/ui/components/form/toggle/Toggle.vue (25) · view
 ```
 
 </details>
 
 <details>
-<summary>app/components/files/Pane.vue · 80 edges</summary>
+<summary>app/components/files/Pane.vue · 84 edges</summary>
 
 ```text
 app/components/files/Pane.vue
 ├─ ↪ app/components/environment/DirectoryPicker.vue (5) · view
 ├─ app/components/files/FileTree.vue (1) · view
 │  ├─ ↪ app/lib/files/tree.ts (10) · import+type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  ├─ ↪ modules/ui/utils/icons.ts (29) · type
 │  └─ ◆ virtua/vue (7) · import
 ├─ app/components/files/FileViewer.vue (1) · view
@@ -4529,72 +4582,76 @@ app/components/files/Pane.vue
 │  ├─ ↪ app/lib/files/tree.ts (10) · import
 │  ├─ ↪ app/lib/files/types.ts (9) · import+type
 │  ├─ ↪ app/utils/highlight.ts (8) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  ├─ ↪ modules/ui/components/feedback/empty/Empty.vue (19) · view
 │  └─ ◆ virtua/vue (7) · import
 ├─ app/composables/files/useFileActions.ts (1) · import
 │  ├─ ↪ app/composables/files/useFileCommands.ts (3) · import
 │  ├─ ↪ app/composables/files/useFileWorkspace.ts (3) · type
-│  ├─ ↪ app/composables/navigation/useRowMenuAction.ts (2) · import
+│  ├─ ↪ app/composables/navigation/useRowMenuAction.ts (3) · import
 │  ├─ ↪ app/composables/panes/useShow.ts (9) · type
 │  ├─ ↪ app/composables/platform/useCopyText.ts (17) · import
 │  ├─ ↪ app/composables/terminal/useTerminalRequests.ts (3) · import
 │  ├─ ↪ app/lib/files/tree.ts (10) · import
 │  ├─ ↪ app/lib/menu.ts (14) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  └─ ◆ vue (206) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  └─ ◆ vue (211) · import
 ├─ app/composables/files/useFileNavigation.ts (1) · import
 │  ├─ ↪ app/composables/files/useFileWorkspace.ts (3) · type
 │  ├─ ↪ app/composables/panes/useShow.ts (9) · type
 │  ├─ ↪ app/lib/files/tree.ts (10) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  └─ ◆ vue (206) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  └─ ◆ vue (211) · import
 ├─ app/composables/files/useFileWorkspace.ts (3) · import
 │  ├─ app/composables/files/useFileFilter.ts (1) · import
 │  │  ├─ ↪ app/lib/files/tree.ts (10) · import
 │  │  ├─ ↪ app/lib/files/types.ts (9) · type
 │  │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  │  ├─ ↪ app/stores/connection.store.ts (70) · import
-│  │  ├─ ↪ app/stores/files.store.ts (7) · import
-│  │  └─ ◆ vue (206) · import
+│  │  ├─ ↪ app/stores/connection.store.ts (71) · import
+│  │  ├─ ↪ app/stores/files.store.ts (8) · import
+│  │  └─ ◆ vue (211) · import
+│  ├─ app/composables/files/useFileReads.ts (2) · import
+│  │  ├─ ↪ app/lib/sharedRead.ts (8) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ app/composables/files/useFileTabs.ts (1) · import
+│  │  ├─ ↪ app/composables/files/useFileReads.ts (2) · import
 │  │  ├─ ↪ app/lib/error.ts (68) · import
 │  │  ├─ ↪ app/lib/files/tree.ts (10) · import
 │  │  ├─ ↪ app/lib/files/types.ts (9) · type
-│  │  ├─ ↪ app/stores/files.store.ts (7) · import
-│  │  └─ ◆ vue (206) · import
+│  │  ├─ ↪ app/stores/files.store.ts (8) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/lib/error.ts (68) · import
 │  ├─ ↪ app/lib/files/tree.ts (10) · import
 │  ├─ ↪ app/lib/files/types.ts (9) · type
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ app/lib/sharedRead.ts (7) · import
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
-│  ├─ ↪ app/stores/files.store.ts (7) · import
-│  └─ ◆ vue (206) · import
+│  ├─ ↪ app/lib/sharedRead.ts (8) · import
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
+│  ├─ ↪ app/stores/files.store.ts (8) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/composables/panes/useShow.ts (9) · auto
 ├─ app/composables/session/useWorkingFolder.ts (2) · import
 │  ├─ ↪ app/lib/error.ts (68) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  ├─ ↪ app/stores/environment.store.ts (9) · import
 │  ├─ ↪ app/utils/format.ts (22) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/platform/desktop.ts (29) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/files/tree.ts (10) · import
 ├─ ↪ app/lib/session/types.ts (159) · type
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ modules/ui/components/feedback/empty/Empty.vue (19) · view
 ├─ ↪ modules/ui/components/layout/panel/Panel.vue (12) · view
 ├─ ↪ modules/ui/components/navigation/tabs/Tabs.vue (12) · view
 ├─ ↪ modules/ui/components/overlay/menu-item/MenuItem.vue (19) · view
 ├─ ↪ modules/ui/components/overlay/menu/Menu.vue (16) · view
-├─ ↪ modules/ui/types.ts (30) · type
+├─ ↪ modules/ui/types.ts (31) · type
 └─ ◆ virtua/vue (7) · import
 ```
 
@@ -4613,42 +4670,44 @@ app/components/files/Sent.vue
 │  ├─ ↪ app/lib/session/types.ts (159) · type
 │  ├─ ↪ app/lib/session/userTools.ts (6) · type
 │  ├─ ↪ app/lib/visual.ts (5) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · import
 │  ├─ ↪ modules/platform/identity.ts (5) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/session/types.ts (159) · type
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
 ├─ ↪ modules/ui/components/layout/panel/Panel.vue (12) · view
-└─ ↪ modules/ui/types.ts (30) · type
+└─ ↪ modules/ui/types.ts (31) · type
 ```
 
 </details>
 
 <details>
-<summary>app/components/plugin/Pane.vue · 18 edges</summary>
+<summary>app/components/plugin/Pane.vue · 20 edges</summary>
 
 ```text
 app/components/plugin/Pane.vue
 ├─ app/composables/extensions/usePluginFrame.ts (1) · import
 │  ├─ ↪ app/composables/extensions/usePluginPane.ts (4) · auto
+│  ├─ app/composables/extensions/usePluginPrompts.ts (1) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/composables/files/useFileCommands.ts (3) · import
 │  ├─ ↪ app/composables/settings/useAppearance.ts (8) · auto
 │  ├─ ↪ app/lib/plugins/types.ts (16) · type
 │  ├─ ↪ app/lib/plugins/ui.ts (2) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
 │  ├─ ↪ app/lib/visual.ts (5) · import
-│  ├─ ↪ app/stores/extensions.store.ts (19) · auto
+│  ├─ ↪ app/stores/extensions.store.ts (18) · auto
 │  ├─ ↪ modules/platform/identity.ts (5) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/plugins/types.ts (16) · import
 ├─ ↪ app/lib/session/types.ts (159) · type
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/feedback/empty/Empty.vue (19) · view
 ├─ ↪ modules/ui/components/layout/panel/Panel.vue (12) · view
-└─ ↪ modules/ui/types.ts (30) · type
+└─ ↪ modules/ui/types.ts (31) · type
 ```
 
 </details>
@@ -4669,27 +4728,27 @@ app/components/sideChat/Pane.vue
 │  │  ├─ ↪ app/lib/session/types.ts (159) · type
 │  │  ├─ ↪ app/lib/sidechat/types.ts (5) · type
 │  │  └─ ↪ app/utils/composer.ts (29) · import
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
 │  ├─ app/stores/sideChat.store.ts (1) · import
 │  │  ├─ ↪ app/lib/sidechat/controller.ts (2) · import
-│  │  ├─ ↪ app/stores/session.store.ts (90) · import
+│  │  ├─ ↪ app/stores/session.store.ts (91) · import
 │  │  └─ ◆ pinia (48) · import
 │  ├─ ↪ app/utils/composer.ts (29) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/session/types.ts (159) · type
 ├─ ↪ app/lib/sidechat/types.ts (5) · type
 ├─ ↪ app/utils/composer.ts (29) · auto
 ├─ ↪ app/utils/format.ts (22) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/locales/runtime.ts (315) · auto
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ modules/ui/components/feedback/empty/Empty.vue (19) · view
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 ├─ ↪ modules/ui/components/form/level-slider/LevelSlider.vue (2) · view
 ├─ ↪ modules/ui/components/layout/panel/Panel.vue (12) · view
 ├─ ↪ modules/ui/components/navigation/tabs/Tabs.vue (12) · view
 ├─ ↪ modules/ui/components/overlay/picker/Picker.vue (2) · view
-└─ ↪ modules/ui/types.ts (30) · type
+└─ ↪ modules/ui/types.ts (31) · type
 ```
 
 </details>
@@ -4705,17 +4764,17 @@ app/components/simulator/Pane.vue
 │  ├─ ↪ app/lib/session/types.ts (159) · type
 │  ├─ app/lib/simulator/input.ts (1) · import
 │  │  └─ ↪ modules/rpc/runtime/types.ts (35) · type
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  ├─ app/stores/simulator.store.ts (1) · import
-│  │  ├─ ↪ app/stores/session.store.ts (90) · import
+│  │  ├─ ↪ app/stores/session.store.ts (91) · import
 │  │  ├─ ↪ modules/rpc/runtime/types.ts (35) · type
 │  │  ├─ ◆ pinia (48) · import
-│  │  └─ ◆ vue (206) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  └─ ◆ vue (211) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/rpc/runtime/types.ts (35) · type
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/session/types.ts (159) · type
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
 ├─ ↪ modules/ui/components/feedback/empty/Empty.vue (19) · view
@@ -4723,7 +4782,7 @@ app/components/simulator/Pane.vue
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 ├─ ↪ modules/ui/components/form/select/Select.vue (39) · view
 ├─ ↪ modules/ui/components/layout/panel/Panel.vue (12) · view
-└─ ↪ modules/ui/types.ts (30) · type
+└─ ↪ modules/ui/types.ts (31) · type
 ```
 
 </details>
@@ -4742,13 +4801,13 @@ app/components/tasks/Pane.vue
 ├─ ↪ app/lib/session/types.ts (159) · type
 ├─ ↪ app/stores/tasks.store.ts (6) · auto
 ├─ ↪ app/utils/format.ts (22) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/data/activity-panel/ActivityPanel.vue (2) · view
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
-├─ ↪ modules/ui/types.ts (30) · type
-└─ ◆ vue (206) · import
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
+├─ ↪ modules/ui/types.ts (31) · type
+└─ ◆ vue (211) · import
 ```
 
 </details>
@@ -4770,7 +4829,7 @@ app/components/terminal/Pane.vue
 │  │  │  ├─ ↪ app/lib/terminal/screen.ts (4) · import
 │  │  │  ├─ ↪ app/themes/index.ts (10) · type
 │  │  │  ├─ ↪ modules/platform/desktop.ts (29) · import
-│  │  │  └─ ◆ vue (206) · import
+│  │  │  └─ ◆ vue (211) · import
 │  │  └─ ↪ app/lib/terminal/screen.ts (4) · type
 │  ├─ ↪ app/lib/terminal/connection.ts (6) · type
 │  ├─ ↪ app/lib/terminal/screen.ts (4) · type
@@ -4787,27 +4846,27 @@ app/components/terminal/Pane.vue
 │  ├─ ↪ app/lib/session/types.ts (159) · type
 │  ├─ ↪ app/lib/terminal/connection.ts (6) · type
 │  ├─ ↪ app/lib/terminal/types.ts (6) · type
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  ├─ ↪ app/stores/terminal.store.ts (2) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  └─ ◆ vue (206) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/session/types.ts (159) · type
 ├─ app/lib/terminal/screen.ts (4) · type
 │  └─ ◆ @xterm/xterm (2) · type
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ modules/ui/components/feedback/empty/Empty.vue (19) · view
 ├─ ↪ modules/ui/components/layout/panel/Panel.vue (12) · view
 ├─ ↪ modules/ui/components/navigation/tabs/Tabs.vue (12) · view
 ├─ ↪ modules/ui/components/overlay/menu-item/MenuItem.vue (19) · view
-└─ ↪ modules/ui/types.ts (30) · type
+└─ ↪ modules/ui/types.ts (31) · type
 ```
 
 </details>
 
 <details>
-<summary>app/components/session/Create.vue · 42 edges</summary>
+<summary>app/components/session/Create.vue · 45 edges</summary>
 
 ```text
 app/components/session/Create.vue
@@ -4816,38 +4875,41 @@ app/components/session/Create.vue
 ├─ ↪ app/components/composer/Box.vue (2) · view
 ├─ app/components/composer/SessionControls.vue (2) · view ↓
 ├─ app/components/environment/DirectoryPicker.vue (5) · view
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · type
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · type
 │  ├─ ↪ app/stores/environment.store.ts (9) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 │  ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 │  ├─ ↪ modules/ui/components/navigation/keys/Keys.vue (8) · view
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/components/environment/FolderMenu.vue (2) · view
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · type
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 │  ├─ ↪ modules/ui/components/overlay/menu-item/MenuItem.vue (19) · view
 │  ├─ ↪ modules/ui/components/overlay/menu/Menu.vue (16) · view
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/components/page/Header.vue (4) · view
 ├─ app/components/session/create/EnvMenu.vue (1) · view ↓
 ├─ app/components/session/create/ProjectImport.vue (1) · view ↓
 ├─ app/components/session/create/RemoteStart.vue (1) · view ↓
+├─ app/components/session/create/Worktree.vue (1) · view
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ app/composables/composer/useSlashCommands.ts (4) · auto
 ├─ app/composables/session/useSessionDraft.ts (1) · import ↓
 ├─ ↪ app/lib/hosts/types.ts (21) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ modules/ui/components/form/field/Field.vue (17) · view
 │  ├─ ↪ modules/ui/components/form/input/Input.vue (57) · import
 │  └─ ↪ modules/ui/components/form/textarea/Textarea.vue (15) · import
 ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 ├─ modules/ui/components/form/option/Option.vue (4) · view
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  ├─ ↪ modules/ui/utils/icons.ts (29) · type
 │  └─ ↪ modules/ui/utils/navigation.ts (5) · import
 ├─ ↪ modules/ui/components/form/select/Select.vue (39) · view
@@ -4866,26 +4928,26 @@ app/components/composer/SessionControls.vue
 │  ├─ ↪ app/composables/settings/usePinnedKeys.ts (2) · import
 │  ├─ ↪ app/lib/acp/modelChoices.ts (4) · import
 │  ├─ ↪ app/lib/providers/types.ts (31) · import
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 │  └─ ↪ modules/ui/components/form/option/Option.vue (4) · view
 ├─ ↪ app/composables/composer/useSlashCommands.ts (4) · auto
 ├─ ↪ app/gen/harness/agent/v1/acp_pb.ts (10) · type
 ├─ ↪ app/lib/acp/modelChoices.ts (4) · type
 ├─ ↪ app/lib/session/types.ts (159) · type
-├─ ↪ app/stores/session.store.ts (90) · auto
+├─ ↪ app/stores/session.store.ts (91) · auto
 ├─ ↪ app/utils/composer.ts (29) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ modules/ui/components/form/level-slider/LevelSlider.vue (2) · view
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  ├─ ↪ modules/ui/types.ts (30) · type
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  ├─ ↪ modules/ui/types.ts (31) · type
 │  ├─ ↪ modules/ui/utils/levels.ts (2) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ modules/ui/components/form/option/Option.vue (4) · view
 └─ modules/ui/components/overlay/picker/Picker.vue (2) · view
-   └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+   └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ```
 
 </details>
@@ -4896,17 +4958,17 @@ app/components/composer/SessionControls.vue
 ```text
 app/components/session/create/EnvMenu.vue
 ├─ app/components/ssh/ConnectModal.vue (2) · view
-│  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  ├─ ↪ app/lib/ssh/index.ts (7) · type
 │  ├─ ↪ app/stores/ssh.store.ts (5) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/platform/components/AppExternalLink.vue (13) · view
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  └─ ↪ modules/ui/components/overlay/modal/Modal.vue (7) · view
 ├─ ↪ app/lib/hosts/types.ts (21) · import
 ├─ ↪ app/lib/ssh/index.ts (7) · type
 ├─ ↪ app/stores/ssh.store.ts (5) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 └─ ↪ modules/ui/components/overlay/menu-item/MenuItem.vue (19) · view
 ```
@@ -4914,43 +4976,47 @@ app/components/session/create/EnvMenu.vue
 </details>
 
 <details>
-<summary>app/components/session/create/ProjectImport.vue · 19 edges</summary>
+<summary>app/components/session/create/ProjectImport.vue · 22 edges</summary>
 
 ```text
 app/components/session/create/ProjectImport.vue
+├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 ├─ app/lib/import/project.ts (6) · import
-│  ├─ ◆ @connectrpc/connect (29) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
+│  ├─ ◆ @connectrpc/connect (31) · type
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
 │  ├─ ↪ app/gen/harness/agent/v1/project_import_pb.ts (2) · type
-│  └─ app/lib/import/stream.ts (3) · import
-│     ├─ ◆ @connectrpc/connect (29) · import
-│     ├─ ↪ app/gen/harness/agent/v1/import_pb.ts (5) · import
-│     ├─ ↪ app/gen/harness/agent/v1/import_sources_pb.ts (3) · type
-│     ├─ ↪ app/lib/import/claudeCode.ts (6) · type
-│     └─ ↪ app/lib/import/types.ts (11) · type
+│  ├─ app/lib/import/stream.ts (3) · import
+│  │  ├─ ◆ @connectrpc/connect (31) · import
+│  │  ├─ ↪ app/gen/harness/agent/v1/import_pb.ts (5) · import
+│  │  ├─ ↪ app/gen/harness/agent/v1/import_sources_pb.ts (3) · type
+│  │  ├─ ↪ app/lib/import/claudeCode.ts (6) · type
+│  │  └─ ↪ app/lib/import/types.ts (11) · type
+│  └─ ↪ modules/rpc/runtime/client.ts (29) · import
 ├─ app/stores/imports.store.ts (4) · auto
 │  ├─ ↪ app/lib/import/claudeCode.ts (6) · type
 │  ├─ ↪ app/lib/import/project.ts (6) · type
 │  ├─ ↪ app/lib/operations.ts (22) · import
 │  ├─ ↪ app/lib/session/client.ts (29) · import
 │  └─ ◆ pinia (48) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-└─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
+├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
+└─ ◆ vue (211) · import
 ```
 
 </details>
 
 <details>
-<summary>app/components/session/create/RemoteStart.vue · 19 edges</summary>
+<summary>app/components/session/create/RemoteStart.vue · 21 edges</summary>
 
 ```text
 app/components/session/create/RemoteStart.vue
+├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 ├─ app/composables/hosts/useRemoteFolders.ts (2) · import
 │  ├─ ↪ app/lib/error.ts (68) · import
 │  ├─ ↪ app/lib/remote/types.ts (12) · type
 │  ├─ ↪ app/stores/remote.store.ts (5) · auto
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/error.ts (68) · import
 ├─ app/lib/remote/types.ts (12) · import
 ├─ ↪ app/stores/preferences.store.ts (8) · auto
@@ -4958,13 +5024,14 @@ app/components/session/create/RemoteStart.vue
 │  ├─ ↪ app/lib/operations.ts (22) · import
 │  ├─ ↪ app/lib/session/client.ts (29) · import
 │  └─ ◆ pinia (48) · import
-├─ ↪ app/stores/session.store.ts (90) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ app/stores/session.store.ts (91) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ modules/ui/components/form/select/Select.vue (39) · view
-└─ ↪ modules/ui/components/form/textarea/Textarea.vue (15) · view
+├─ ↪ modules/ui/components/form/textarea/Textarea.vue (15) · view
+└─ ↪ modules/ui/types.ts (31) · type
 ```
 
 </details>
@@ -4975,51 +5042,51 @@ app/components/session/create/RemoteStart.vue
 ```text
 app/composables/session/useSessionDraft.ts
 ├─ app/composables/session/useSessionFolder.ts (1) · import
-│  ├─ ◆ @bufbuild/protobuf (106) · import
+│  ├─ ◆ @bufbuild/protobuf (107) · import
 │  ├─ ↪ app/composables/platform/useFolderPicker.ts (5) · import
-│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  ├─ ↪ app/stores/environment.store.ts (9) · import
-│  ├─ ↪ app/stores/session.store.ts (90) · import
+│  ├─ ↪ app/stores/session.store.ts (91) · import
 │  ├─ ↪ app/utils/composer.ts (29) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · import
-│  └─ ◆ vue (206) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · import
+│  └─ ◆ vue (211) · import
 ├─ app/composables/session/useSessionHost.ts (1) · import
 │  ├─ ↪ app/lib/hosts/types.ts (21) · import
 │  ├─ ↪ app/stores/hosts.store.ts (10) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · import
-│  └─ ◆ vue (206) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · import
+│  └─ ◆ vue (211) · import
 ├─ app/composables/session/useSessionLaunch.ts (1) · import
 │  ├─ ↪ app/lib/hosts/types.ts (21) · import
 │  ├─ ↪ app/lib/poll.ts (4) · import
 │  ├─ ↪ app/lib/session/attachments.ts (13) · import
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  ├─ ↪ app/stores/hosts.store.ts (10) · import
-│  ├─ ↪ app/stores/session.store.ts (90) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · import
-│  └─ ◆ vue (206) · import
+│  ├─ ↪ app/stores/session.store.ts (91) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · import
+│  └─ ◆ vue (211) · import
 ├─ app/composables/session/useSessionOptions.ts (1) · import
 │  ├─ ↪ app/composables/session/useSessionDefaults.ts (4) · import
 │  ├─ ↪ app/gen/harness/agent/v1/acp_pb.ts (10) · import
 │  ├─ ↪ app/lib/acp/modelChoices.ts (4) · import
 │  ├─ ↪ app/lib/session/catalog.ts (5) · type
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ app/stores/session.store.ts (90) · import
+│  ├─ ↪ app/stores/session.store.ts (91) · import
 │  ├─ ↪ app/utils/composer.ts (29) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/composables/session/useSessionPrompt.ts (1) · import
 │  ├─ ↪ app/composables/composer/useComposerInput.ts (2) · import
 │  ├─ ↪ app/composables/navigation/useDeepLinks.ts (2) · auto
 │  ├─ ↪ app/lib/deeplink.ts (3) · type
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/error.ts (68) · import
 ├─ ↪ app/lib/session/types.ts (159) · type
 ├─ ↪ app/stores/issues.store.ts (11) · import
-├─ ↪ app/stores/session.store.ts (90) · import
+├─ ↪ app/stores/session.store.ts (91) · import
 ├─ ↪ app/utils/composer.ts (29) · import
-├─ ↪ modules/locales/runtime.ts (313) · import
+├─ ↪ modules/locales/runtime.ts (315) · import
 ├─ ↪ modules/platform/ide.ts (5) · import
-└─ ◆ vue (206) · import
+└─ ◆ vue (211) · import
 ```
 
 </details>
@@ -5036,19 +5103,19 @@ app/components/session/Header.vue
 │  │  ├─ ↪ app/lib/panes/registry.ts (11) · import
 │  │  ├─ ↪ app/lib/session/types.ts (159) · type
 │  │  ├─ ↪ app/stores/device.store.ts (13) · auto
-│  │  ├─ ↪ app/stores/session.store.ts (90) · auto
+│  │  ├─ ↪ app/stores/session.store.ts (91) · auto
 │  │  ├─ app/utils/keepAwake.ts (1) · import
 │  │  │  └─ ↪ app/lib/session/types.ts (159) · type
 │  │  ├─ ↪ modules/platform/desktop.ts (29) · import
-│  │  └─ ◆ vue (206) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  │  └─ ◆ vue (211) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  └─ ↪ modules/ui/components/overlay/menu-item/MenuItem.vue (19) · view
 ├─ ↪ app/composables/panes/usePanes.ts (25) · auto
 ├─ ↪ app/lib/panes/registry.ts (11) · import
 ├─ ↪ app/lib/session/types.ts (159) · type
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 └─ ↪ modules/ui/components/overlay/menu/Menu.vue (16) · view
 ```
 
@@ -5071,40 +5138,40 @@ app/components/transcript/Frame.vue
 │  ├─ ↪ app/composables/platform/useNow.ts (13) · auto
 │  ├─ ↪ app/lib/session/delivery.ts (5) · import
 │  ├─ ↪ app/utils/format.ts (22) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
-│  └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ app/components/transcript/message/Selection.vue (1) · view
 │  ├─ ↪ app/composables/composer/useQuoteRequests.ts (3) · auto
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
-│  └─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
+│  └─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ app/components/transcript/message/Thinking.vue (1) · view
-│  └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ app/components/transcript/message/User.vue (1) · view ↓
 ├─ app/components/transcript/output/Files.vue (1) · view ↓
 ├─ app/components/transcript/output/Findings.vue (1) · view
 │  ├─ ↪ app/composables/panes/useShow.ts (9) · auto
 │  ├─ ↪ app/lib/session/types.ts (159) · type
 │  ├─ ↪ app/lib/session/userTools.ts (6) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  └─ ↪ modules/ui/components/layout/card/Card.vue (9) · view
 ├─ app/components/transcript/output/Visual.vue (1) · view ↓
 ├─ app/components/transcript/request/Computer.vue (1) · view ↓
 ├─ app/components/transcript/request/Permission.vue (1) · view
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  └─ ↪ modules/ui/components/layout/card/Card.vue (9) · view
 ├─ app/components/transcript/request/Plan.vue (1) · view
 │  ├─ ↪ app/components/markdown/Block.vue (11) · view
 │  ├─ app/composables/session/useCardDraft.ts (2) · auto
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
 │  ├─ ↪ app/utils/composer.ts (29) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  └─ ↪ modules/ui/components/layout/card/Card.vue (9) · view
 ├─ app/components/transcript/request/Question.vue (1) · view ↓
@@ -5113,29 +5180,29 @@ app/components/transcript/Frame.vue
 │  ├─ ↪ app/components/transcript/request/Device.vue (2) · view
 │  ├─ ↪ app/composables/transcript/useDeviceRequest.ts (3) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 │  ├─ ↪ modules/ui/components/form/select/Select.vue (39) · view
 │  └─ ↪ modules/ui/components/form/textarea/Textarea.vue (15) · view
 ├─ app/components/transcript/session/Card.vue (1) · view ↓
 ├─ app/components/transcript/session/Chapters.vue (1) · view
 │  ├─ ↪ app/lib/session/links.ts (6) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  └─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
 ├─ app/components/transcript/session/Event.vue (1) · view
 │  ├─ ↪ app/components/markdown/Block.vue (11) · view
 │  ├─ ↪ app/components/transcript/session/Row.vue (2) · view
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
 │  ├─ ↪ app/utils/format.ts (22) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
-│  └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ app/components/transcript/session/Next.vue (1) · view
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  └─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
 ├─ app/components/transcript/tool/Call.vue (3) · view ↓
@@ -5153,44 +5220,44 @@ app/components/transcript/Frame.vue
 │  │  ├─ ↪ app/lib/session/client.ts (29) · import
 │  │  └─ ◆ pinia (48) · import
 │  ├─ ↪ app/utils/format.ts (22) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ app/components/transcript/tool/Todo.vue (1) · view
 │  ├─ ↪ app/composables/panes/usePanes.ts (25) · import
 │  ├─ app/lib/session/todoWork.ts (1) · import
 │  │  ├─ ↪ app/lib/session/activity.ts (4) · import
 │  │  └─ ↪ app/lib/session/types.ts (159) · type
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ app/components/transcript/tool/Worktree.vue (1) · view
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
 │  ├─ ↪ app/utils/format.ts (22) · auto
 │  ├─ ↪ app/utils/highlight.ts (8) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-│  └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ app/composables/panes/usePanes.ts (25) · auto
 ├─ app/composables/platform/useNow.ts (13) · auto
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/composables/transcript/useTranscriptActions.ts (1) · import ↓
 ├─ app/composables/transcript/useTranscriptViewport.ts (1) · import
 │  ├─ ↪ app/lib/session/links.ts (6) · import
 │  ├─ ↪ app/lib/session/transcript.ts (2) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/lib/session/delivery.ts (5) · import
 │  └─ ↪ app/lib/session/types.ts (159) · type
 ├─ app/lib/session/links.ts (6) · import
 │  └─ ↪ app/lib/session/types.ts (159) · type
 ├─ ↪ app/lib/session/turnState.ts (8) · import
 ├─ ↪ app/lib/session/types.ts (159) · type
-├─ ↪ app/stores/session.store.ts (90) · auto
+├─ ↪ app/stores/session.store.ts (91) · auto
 ├─ ↪ app/utils/format.ts (22) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/brand/mark/Mark.vue (3) · view
-└─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+└─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ```
 
 </details>
@@ -5210,7 +5277,7 @@ app/components/image/Viewer.vue
 │  ├─ ↪ app/utils/show.ts (3) · import
 │  ├─ ◆ diff (2) · import
 │  └─ ↪ modules/ui/utils/icons.ts (29) · type
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
 └─ ↪ modules/ui/components/overlay/modal/Modal.vue (7) · view
 ```
@@ -5224,13 +5291,13 @@ app/components/image/Viewer.vue
 app/components/transcript/message/User.vue
 ├─ app/components/transcript/message/Media.vue (1) · view
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  └─ ↪ modules/ui/utils/icons.ts (29) · type
 ├─ app/components/transcript/message/Review.vue (1) · view
 │  ├─ ↪ app/utils/review.ts (3) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
-│  └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
+│  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ app/composables/navigation/useImageViewer.ts (4) · auto
 ├─ app/lib/plugins/ui.ts (2) · import
 │  └─ ↪ app/lib/visual.ts (5) · import
@@ -5239,8 +5306,8 @@ app/components/transcript/message/User.vue
 ├─ ↪ app/lib/session/types.ts (159) · type
 ├─ app/lib/visual.ts (5) · import
 ├─ app/utils/review.ts (3) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
-└─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/locales/runtime.ts (315) · auto
+└─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ```
 
 </details>
@@ -5255,15 +5322,15 @@ app/components/transcript/output/Files.vue
 │  ├─ ↪ app/lib/download.ts (4) · import
 │  ├─ ↪ app/lib/session/objects.ts (10) · import
 │  ├─ ↪ app/lib/session/userTools.ts (6) · import
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
-│  ├─ ↪ app/stores/files.store.ts (7) · import
-│  └─ ↪ app/stores/session.store.ts (90) · auto
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
+│  ├─ ↪ app/stores/files.store.ts (8) · import
+│  └─ ↪ app/stores/session.store.ts (91) · auto
 ├─ ↪ app/lib/session/types.ts (159) · type
 ├─ ↪ app/lib/session/userTools.ts (6) · import
-├─ ↪ app/stores/session.store.ts (90) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ app/stores/session.store.ts (91) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 └─ ↪ modules/ui/components/layout/card/Card.vue (9) · view
 ```
 
@@ -5278,20 +5345,20 @@ app/components/transcript/output/Visual.vue
 │  ├─ ↪ app/composables/panes/useVisualPane.ts (3) · type
 │  ├─ ↪ app/composables/settings/useAppearance.ts (8) · auto
 │  ├─ ↪ app/lib/visual.ts (5) · import
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
 │  ├─ ↪ modules/platform/identity.ts (5) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/composables/panes/useVisualPane.ts (3) · auto
 │  └─ ↪ app/composables/panes/usePanes.ts (25) · auto
 ├─ ↪ app/composables/platform/useCopyText.ts (17) · import
 ├─ app/lib/download.ts (4) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · import
 │  ├─ ↪ modules/platform/desktop.ts (29) · import
 │  └─ modules/platform/download.ts (5) · import
 ├─ ↪ app/lib/session/types.ts (159) · type
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ modules/ui/components/overlay/menu-item/MenuItem.vue (19) · view
 └─ ↪ modules/ui/components/overlay/menu/Menu.vue (16) · view
 ```
@@ -5305,23 +5372,23 @@ app/components/transcript/output/Visual.vue
 app/components/transcript/request/Computer.vue
 ├─ app/components/transcript/request/Device.vue (2) · view
 │  ├─ ↪ app/composables/transcript/useDeviceRequest.ts (3) · type
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 │  ├─ ↪ modules/ui/components/layout/card/Card.vue (9) · view
 │  └─ ↪ modules/ui/utils/icons.ts (29) · type
 ├─ app/composables/transcript/useDeviceRequest.ts (3) · import
-│  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
 │  ├─ ↪ app/stores/device.store.ts (13) · auto
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · import
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · import
 │  ├─ ↪ modules/platform/desktop.ts (29) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/session/computer.ts (6) · import
 ├─ ↪ app/lib/session/types.ts (159) · type
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 └─ ↪ modules/platform/components/AppExternalLink.vue (13) · view
 ```
 
@@ -5332,14 +5399,14 @@ app/components/transcript/request/Computer.vue
 
 ```text
 app/components/transcript/request/Question.vue
-├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 ├─ ↪ app/composables/session/useCardDraft.ts (2) · auto
 ├─ ↪ app/lib/session/question.ts (2) · import
 ├─ ↪ app/lib/session/types.ts (159) · type
-├─ ↪ app/stores/session.store.ts (90) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ app/stores/session.store.ts (91) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 └─ ↪ modules/ui/components/layout/card/Card.vue (9) · view
 ```
@@ -5347,20 +5414,25 @@ app/components/transcript/request/Question.vue
 </details>
 
 <details>
-<summary>app/components/transcript/request/Site.vue · 13 edges</summary>
+<summary>app/components/transcript/request/Site.vue · 18 edges</summary>
 
 ```text
 app/components/transcript/request/Site.vue
-├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 ├─ app/lib/browser/types.ts (10) · type
 │  ├─ ↪ app/gen/harness/agent/v1/browser_pb.ts (6) · import+type
 │  ├─ ↪ app/gen/harness/agent/v1/preview_pb.ts (2) · import+type
-│  ├─ ↪ app/lib/browser/connection.ts (8) · type
+│  ├─ app/lib/browser/connection.ts (8) · type
+│  │  ├─ ◆ @bufbuild/protobuf (107) · import
+│  │  ├─ ↪ app/gen/harness/agent/v1/browser_pb.ts (6) · import
+│  │  ├─ ↪ app/lib/browser/state.ts (8) · import
+│  │  ├─ modules/rpc/runtime/socket.retry.ts (2) · import
+│  │  └─ modules/rpc/runtime/socket.ts (2) · import
 │  └─ ↪ app/lib/browser/state.ts (8) · import+type
 ├─ ↪ app/lib/session/types.ts (159) · type
-├─ ↪ app/stores/browser.store.ts (5) · import
-├─ ↪ app/stores/connection.store.ts (70) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ app/stores/browser.store.ts (6) · import
+├─ ↪ app/stores/connection.store.ts (71) · import
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 └─ ↪ modules/ui/components/layout/card/Card.vue (9) · view
@@ -5375,14 +5447,14 @@ app/components/transcript/request/Site.vue
 app/components/transcript/session/Card.vue
 ├─ app/components/transcript/session/Row.vue (2) · view
 │  ├─ ↪ app/composables/session/useSessionNavigation.ts (7) · import
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
-│  └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
+│  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ app/lib/session/links.ts (6) · import
 ├─ ↪ app/lib/session/types.ts (159) · type
-├─ ↪ app/stores/session.store.ts (90) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ app/stores/session.store.ts (91) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-└─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+└─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ```
 
 </details>
@@ -5398,34 +5470,34 @@ app/components/transcript/tool/Call.vue
 │  ├─ ↪ app/composables/panes/usePanes.ts (25) · import
 │  ├─ ↪ app/composables/platform/useNow.ts (13) · auto
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
 │  ├─ ↪ app/stores/tasks.store.ts (6) · auto
 │  ├─ ↪ app/utils/format.ts (22) · auto
 │  ├─ ↪ app/utils/tools.ts (17) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-│  └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ app/components/transcript/tool/Output.vue (2) · view
 │  └─ ↪ app/utils/highlight.ts (8) · type
 ├─ app/components/transcript/tool/OutputToggle.vue (2) · view
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  └─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
 ├─ ↪ app/composables/navigation/useImageViewer.ts (4) · auto
 ├─ ↪ app/composables/session/useSessionLinks.ts (3) · auto
 ├─ app/composables/transcript/useToolCall.ts (1) · import
 │  ├─ ↪ app/composables/panes/useShow.ts (9) · auto
 │  ├─ app/composables/transcript/useToolHeader.ts (2) · import
-│  │  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  │  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  │  ├─ ↪ app/composables/platform/useNow.ts (13) · auto
 │  │  ├─ ↪ app/lib/error.ts (68) · import
 │  │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  │  ├─ ↪ app/stores/session.store.ts (90) · auto
+│  │  ├─ ↪ app/stores/session.store.ts (91) · auto
 │  │  ├─ ↪ app/stores/tasks.store.ts (6) · auto
 │  │  ├─ ↪ app/utils/tools.ts (17) · import
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · import
-│  │  └─ ◆ vue (206) · import
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
 │  ├─ ↪ app/utils/highlight.ts (8) · import
 │  ├─ ↪ app/utils/show.ts (3) · import
 │  ├─ app/utils/toolOutput.ts (1) · import
@@ -5434,14 +5506,14 @@ app/components/transcript/tool/Call.vue
 │  │  └─ ↪ app/utils/tools.ts (17) · import
 │  ├─ ↪ app/utils/tools.ts (17) · import
 │  ├─ ↪ modules/platform/ide.ts (5) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/session/objects.ts (10) · import
 ├─ ↪ app/lib/session/types.ts (159) · type
 ├─ ↪ app/utils/highlight.ts (8) · auto
 ├─ ↪ app/utils/tools.ts (17) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-└─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+└─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ```
 
 </details>
@@ -5457,9 +5529,9 @@ app/components/transcript/tool/Cluster.vue
 │  ├─ ↪ app/composables/transcript/useToolHeader.ts (2) · import
 │  ├─ ↪ app/lib/session/types.ts (159) · type
 │  ├─ ↪ app/utils/tools.ts (17) · auto
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-│  └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ├─ ↪ app/composables/navigation/useImageViewer.ts (4) · auto
 ├─ ↪ app/composables/platform/useNow.ts (13) · auto
 ├─ ↪ app/lib/session/objects.ts (10) · import
@@ -5470,8 +5542,8 @@ app/components/transcript/tool/Cluster.vue
 ├─ ↪ app/lib/session/types.ts (159) · type
 ├─ ↪ app/utils/format.ts (22) · auto
 ├─ ↪ app/utils/tools.ts (17) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
-└─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/locales/runtime.ts (315) · auto
+└─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ```
 
 </details>
@@ -5485,12 +5557,12 @@ app/components/transcript/tool/Shell.vue
 ├─ ↪ app/components/transcript/tool/OutputToggle.vue (2) · view
 ├─ ↪ app/composables/platform/useNow.ts (13) · auto
 ├─ ↪ app/lib/session/types.ts (159) · type
-├─ ↪ app/stores/session.store.ts (90) · auto
+├─ ↪ app/stores/session.store.ts (91) · auto
 ├─ ↪ app/utils/format.ts (22) · auto
 ├─ ↪ app/utils/highlight.ts (8) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-└─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+└─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ```
 
 </details>
@@ -5512,9 +5584,9 @@ app/composables/transcript/useTranscriptActions.ts
 ├─ app/lib/session/turn.ts (1) · import
 │  └─ ↪ app/lib/session/types.ts (159) · type
 ├─ ↪ app/lib/session/types.ts (159) · type
-├─ ↪ app/stores/session.store.ts (90) · auto
-├─ ↪ modules/locales/runtime.ts (313) · import
-└─ ◆ vue (206) · import
+├─ ↪ app/stores/session.store.ts (91) · auto
+├─ ↪ modules/locales/runtime.ts (315) · import
+└─ ◆ vue (211) · import
 ```
 
 </details>
@@ -5527,15 +5599,15 @@ app/composables/panes/usePaneLayout.ts
 ├─ app/composables/panes/usePaneDrag.ts (1) · import
 │  ├─ ↪ app/lib/panes/layout.ts (5) · import
 │  ├─ ↪ app/lib/panes/registry.ts (11) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/composables/panes/usePanes.ts (25) · import
 ├─ ↪ app/lib/panes/layout.ts (5) · import+type
 ├─ ↪ app/lib/panes/registry.ts (11) · type
 ├─ app/lib/panes/storage.ts (2) · import
 │  ├─ ↪ app/lib/panes/layout.ts (5) · type
 │  └─ ↪ app/lib/panes/registry.ts (11) · import
-├─ ↪ app/stores/session.store.ts (90) · auto
-└─ ◆ vue (206) · import
+├─ ↪ app/stores/session.store.ts (91) · auto
+└─ ◆ vue (211) · import
 ```
 
 </details>
@@ -5563,7 +5635,7 @@ app/components/issues/Frame.vue
 ├─ app/composables/issues/useIssueWorkspace.ts (1) · import ↓
 ├─ app/lib/issues/types.ts (27) · import ↓
 ├─ app/stores/issues.store.ts (11) · import ↓
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/platform/components/AppExternalLink.vue (13) · view
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/feedback/empty/Empty.vue (19) · view
@@ -5583,8 +5655,8 @@ app/components/issues/Frame.vue
 ```text
 app/components/issues/BoardForm.vue
 ├─ app/components/issues/Editor.vue (2) · view
-│  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  └─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 ├─ app/components/issues/TrackerBinding.vue (1) · view
@@ -5592,22 +5664,22 @@ app/components/issues/BoardForm.vue
 │  ├─ ↪ app/lib/issues/types.ts (27) · type
 │  ├─ ↪ app/lib/library/types.ts (21) · import
 │  ├─ ↪ app/stores/issues.store.ts (11) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 │  ├─ ↪ modules/ui/components/feedback/empty/Empty.vue (19) · view
 │  ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 │  ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 │  ├─ ↪ modules/ui/components/form/select/Select.vue (39) · view
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/composables/issues/useTrackerChoices.ts (3) · import
 │  ├─ ↪ app/lib/issues/types.ts (27) · import
 │  ├─ ↪ app/stores/trackers.store.ts (5) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · import
-│  └─ ◆ vue (206) · import
+│  ├─ ↪ modules/locales/runtime.ts (315) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/issues/types.ts (27) · import
 ├─ ↪ app/lib/library/types.ts (21) · import
 ├─ ↪ app/stores/issues.store.ts (11) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/feedback/empty/Empty.vue (19) · view
 └─ ↪ modules/ui/components/form/input/Input.vue (57) · view
@@ -5621,21 +5693,21 @@ app/components/issues/BoardForm.vue
 ```text
 app/components/issues/Detail.vue
 ├─ app/composables/issues/useIssueDetail.ts (1) · import
-│  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  ├─ app/composables/issues/useIssueDrafts.ts (2) · import
-│  │  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  │  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  │  ├─ ↪ app/stores/issues.store.ts (11) · import
-│  │  └─ ◆ vue (206) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/composables/session/useSessionNavigation.ts (7) · import
 │  ├─ ↪ app/lib/error.ts (68) · import
 │  ├─ ↪ app/lib/issues/types.ts (27) · import
 │  ├─ ↪ app/stores/issues.store.ts (11) · import
-│  ├─ ↪ app/stores/session.store.ts (90) · auto
+│  ├─ ↪ app/stores/session.store.ts (91) · auto
 │  ├─ ◆ pinia (48) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/issues/types.ts (27) · import
 ├─ ↪ app/lib/library/types.ts (21) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/platform/components/AppExternalLink.vue (13) · view
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
@@ -5656,7 +5728,7 @@ app/components/issues/ProjectForm.vue
 ├─ ↪ app/lib/issues/types.ts (27) · import
 ├─ ↪ app/lib/library/types.ts (21) · import
 ├─ ↪ app/stores/issues.store.ts (11) · import
-├─ ↪ modules/locales/runtime.ts (313) · auto
+├─ ↪ modules/locales/runtime.ts (315) · auto
 ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
 ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
 ├─ ↪ modules/ui/components/form/select/Select.vue (39) · view
@@ -5675,15 +5747,15 @@ app/composables/issues/useIssueWorkspace.ts
 │  ├─ ↪ app/composables/issues/useIssueDrafts.ts (2) · import
 │  ├─ ↪ app/lib/issues/types.ts (27) · import
 │  ├─ ↪ app/stores/issues.store.ts (11) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ app/composables/issues/useIssueList.ts (1) · import
 │  ├─ ↪ app/lib/issues/types.ts (27) · type
 │  ├─ ↪ app/stores/issues.store.ts (11) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/error.ts (68) · import
 ├─ ↪ app/lib/issues/types.ts (27) · type
 ├─ ↪ app/stores/issues.store.ts (11) · import
-└─ ◆ vue (206) · import
+└─ ◆ vue (211) · import
 ```
 
 </details>
@@ -5694,28 +5766,28 @@ app/composables/issues/useIssueWorkspace.ts
 ```text
 app/lib/issues/types.ts
 ├─ app/gen/harness/agent/v1/trackers_pb.ts (4) · type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  ├─ ↪ app/gen/harness/library/v1/knowledge_connections_pb.ts (4) · import+type
 │  ├─ ↪ app/gen/harness/library/v1/knowledge_pb.ts (4) · import+type
 │  ├─ ↪ app/gen/harness/library/v1/projects_pb.ts (4) · import+type
 │  └─ ↪ app/gen/harness/library/v1/tracker_connections_pb.ts (7) · import+type
 ├─ app/gen/harness/library/v1/boards_pb.ts (3) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ ↪ app/gen/harness/library/v1/tracker_connections_pb.ts (7) · import+type
 ├─ app/gen/harness/library/v1/knowledge_connections_pb.ts (4) · type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ ↪ app/gen/harness/library/v1/tracker_connections_pb.ts (7) · import+type
 ├─ app/gen/harness/library/v1/projects_pb.ts (4) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 │  └─ ↪ app/gen/harness/library/v1/tracker_connections_pb.ts (7) · import+type
 ├─ app/gen/harness/library/v1/tracker_connections_pb.ts (7) · import+type
-│  ├─ ◆ @bufbuild/protobuf (106) · type
+│  ├─ ◆ @bufbuild/protobuf (107) · type
 │  └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
-└─ ↪ modules/locales/runtime.ts (313) · import
+└─ ↪ modules/locales/runtime.ts (315) · import
 ```
 
 </details>
@@ -5728,19 +5800,19 @@ app/stores/issues.store.ts
 ├─ app/lib/issues/selection.ts (1) · import
 │  ├─ ↪ app/lib/error.ts (68) · import
 │  ├─ ↪ app/lib/issues/types.ts (27) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ↪ app/lib/issues/types.ts (27) · type
 ├─ ↪ app/lib/operations.ts (22) · import
 ├─ ↪ app/lib/session/client.ts (29) · import
-├─ ↪ app/stores/connection.store.ts (70) · import
+├─ ↪ app/stores/connection.store.ts (71) · import
 ├─ app/stores/trackers.store.ts (5) · import
 │  ├─ ↪ app/lib/operations.ts (22) · import
 │  ├─ ↪ app/lib/session/client.ts (29) · import
-│  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  ├─ ◆ pinia (48) · import
-│  └─ ◆ vue (206) · import
+│  └─ ◆ vue (211) · import
 ├─ ◆ pinia (48) · import
-└─ ◆ vue (206) · import
+└─ ◆ vue (211) · import
 ```
 
 </details>
@@ -5754,21 +5826,21 @@ app/pages/knowledge.vue
 │  ├─ ↪ app/components/page/Shell.vue (6) · view
 │  ├─ app/composables/knowledge/useKnowledgeBrowser.ts (1) · import
 │  │  ├─ ↪ app/lib/library/types.ts (21) · import
-│  │  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  │  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  │  ├─ ↪ app/stores/library.store.ts (8) · import
-│  │  └─ ◆ vue (206) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ app/composables/knowledge/useKnowledgeEditor.ts (1) · import
-│  │  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+│  │  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
 │  │  ├─ ↪ app/lib/library/types.ts (21) · import
-│  │  ├─ ↪ app/stores/connection.store.ts (70) · import
+│  │  ├─ ↪ app/stores/connection.store.ts (71) · import
 │  │  ├─ ↪ app/stores/library.store.ts (8) · import
-│  │  ├─ ↪ modules/locales/runtime.ts (313) · import
-│  │  └─ ◆ vue (206) · import
+│  │  ├─ ↪ modules/locales/runtime.ts (315) · import
+│  │  └─ ◆ vue (211) · import
 │  ├─ ↪ app/lib/library/types.ts (21) · import
-│  ├─ ↪ modules/locales/runtime.ts (313) · auto
+│  ├─ ↪ modules/locales/runtime.ts (315) · auto
 │  ├─ ↪ modules/platform/components/AppExternalLink.vue (13) · view
 │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
-│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+│  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 │  ├─ ↪ modules/ui/components/feedback/empty/Empty.vue (19) · view
 │  ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
 │  ├─ ↪ modules/ui/components/form/input/Input.vue (57) · view
@@ -5789,14 +5861,14 @@ app/pages/scheduled.vue
    ├─ ↪ app/components/page/Shell.vue (6) · view
    ├─ app/components/scheduled/Modal.vue (1) · view
    │  ├─ app/composables/schedule/useScheduleForm.ts (1) · import
-   │  │  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+   │  │  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
    │  │  ├─ ↪ app/lib/schedule/types.ts (9) · import
    │  │  ├─ ↪ app/stores/schedule.store.ts (2) · import
-   │  │  ├─ ↪ modules/locales/runtime.ts (313) · import
-   │  │  ├─ ↪ modules/ui/types.ts (30) · type
-   │  │  └─ ◆ vue (206) · import
+   │  │  ├─ ↪ modules/locales/runtime.ts (315) · import
+   │  │  ├─ ↪ modules/ui/types.ts (31) · type
+   │  │  └─ ◆ vue (211) · import
    │  ├─ ↪ app/lib/schedule/types.ts (9) · import
-   │  ├─ ↪ modules/locales/runtime.ts (313) · auto
+   │  ├─ ↪ modules/locales/runtime.ts (315) · auto
    │  ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
    │  ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
    │  ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
@@ -5805,56 +5877,56 @@ app/pages/scheduled.vue
    │  ├─ ↪ modules/ui/components/form/select/Select.vue (39) · view
    │  ├─ ↪ modules/ui/components/form/textarea/Textarea.vue (15) · view
    │  ├─ modules/ui/components/layout/disclosure-row/DisclosureRow.vue (5) · view
-   │  │  └─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+   │  │  └─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
    │  ├─ modules/ui/components/layout/settings-select/SettingsSelect.vue (8) · view
    │  │  ├─ ↪ modules/ui/components/form/select/Select.vue (39) · import
    │  │  ├─ ↪ modules/ui/components/layout/settings-row/SettingsRow.vue (17) · import
-   │  │  └─ ↪ modules/ui/types.ts (30) · type
+   │  │  └─ ↪ modules/ui/types.ts (31) · type
    │  ├─ modules/ui/components/layout/settings-toggle/SettingsToggle.vue (19) · view
    │  │  ├─ ↪ modules/ui/components/form/toggle/Toggle.vue (25) · import
    │  │  └─ ↪ modules/ui/components/layout/settings-row/SettingsRow.vue (17) · import
    │  └─ ↪ modules/ui/components/overlay/modal/Modal.vue (7) · view
    ├─ app/composables/schedule/useScheduleList.ts (1) · import
-   │  ├─ ↪ app/composables/forms/useFormSubmission.ts (34) · import
+   │  ├─ ↪ app/composables/forms/useFormSubmission.ts (36) · import
    │  ├─ app/composables/settings/useSettingsAction.ts (17) · import
    │  │  ├─ ↪ app/lib/error.ts (68) · import
-   │  │  └─ ◆ vue (206) · import
+   │  │  └─ ◆ vue (211) · import
    │  ├─ ↪ app/lib/schedule/types.ts (9) · import
    │  ├─ app/stores/schedule.store.ts (2) · import
-   │  │  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · type
+   │  │  ├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · type
    │  │  ├─ ↪ app/lib/hosts/types.ts (21) · type
    │  │  ├─ ↪ app/lib/operations.ts (22) · import
    │  │  ├─ ↪ app/lib/schedule/types.ts (9) · import
    │  │  ├─ ↪ app/lib/session/client.ts (29) · import
-   │  │  ├─ ↪ app/lib/sharedRead.ts (7) · import
-   │  │  ├─ ↪ app/stores/connection.store.ts (70) · import
+   │  │  ├─ ↪ app/lib/sharedRead.ts (8) · import
+   │  │  ├─ ↪ app/stores/connection.store.ts (71) · import
    │  │  ├─ ↪ app/stores/environment.store.ts (9) · import
    │  │  ├─ ↪ app/stores/hosts.store.ts (10) · import
    │  │  ├─ ↪ app/stores/preferences.store.ts (8) · import
    │  │  ├─ ◆ pinia (48) · import
-   │  │  └─ ◆ vue (206) · import
-   │  ├─ ↪ modules/locales/runtime.ts (313) · import
+   │  │  └─ ◆ vue (211) · import
+   │  ├─ ↪ modules/locales/runtime.ts (315) · import
    │  ├─ ◆ pinia (48) · import
-   │  └─ ◆ vue (206) · import
+   │  └─ ◆ vue (211) · import
    ├─ ↪ app/composables/session/useSessionNavigation.ts (7) · import
    ├─ app/lib/schedule/templates.ts (1) · import
    │  ├─ ↪ app/lib/schedule/types.ts (9) · import
-   │  ├─ ↪ modules/locales/runtime.ts (313) · import
+   │  ├─ ↪ modules/locales/runtime.ts (315) · import
    │  └─ ↪ modules/ui/utils/icons.ts (29) · type
    ├─ app/lib/schedule/types.ts (9) · import
-   │  ├─ ◆ @bufbuild/protobuf (106) · import
+   │  ├─ ◆ @bufbuild/protobuf (107) · import
    │  ├─ ↪ app/gen/harness/agent/v1/schedules_pb.ts (3) · import
-   │  └─ ↪ modules/locales/runtime.ts (313) · import
-   ├─ ↪ app/stores/session.store.ts (90) · auto
-   ├─ ↪ modules/locales/runtime.ts (313) · auto
+   │  └─ ↪ modules/locales/runtime.ts (315) · import
+   ├─ ↪ app/stores/session.store.ts (91) · auto
+   ├─ ↪ modules/locales/runtime.ts (315) · auto
    ├─ modules/ui/components/brand/monogram/Monogram.vue (15) · view
-   │  ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+   │  ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
    │  ├─ ↪ modules/ui/utils/icons.ts (29) · type
    │  ├─ modules/ui/utils/providerLogos.ts (2) · import
-   │  └─ ◆ vue (206) · import
+   │  └─ ◆ vue (211) · import
    ├─ ↪ modules/ui/components/element/button/Button.vue (128) · view
    ├─ ↪ modules/ui/components/element/icon-button/IconButton.vue (41) · view
-   ├─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+   ├─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
    ├─ ↪ modules/ui/components/feedback/empty/Empty.vue (19) · view
    ├─ ↪ modules/ui/components/feedback/loader/Loader.vue (11) · view
    ├─ ↪ modules/ui/components/feedback/notice/Notice.vue (65) · view
@@ -5892,8 +5964,8 @@ These additional roots have no detected path from the Nuxt entry. They may be us
 ```text
 app/components/transcript/message/Link.vue
 ├─ ↪ app/composables/session/useSessionLinks.ts (3) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
-└─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/locales/runtime.ts (315) · auto
+└─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ```
 
 </details>
@@ -5904,8 +5976,8 @@ app/components/transcript/message/Link.vue
 ```text
 app/components/transcript/message/Reference.vue
 ├─ ↪ app/composables/panes/usePanes.ts (25) · auto
-├─ ↪ modules/locales/runtime.ts (313) · auto
-└─ ↪ modules/ui/components/element/icon/Icon.vue (111) · view
+├─ ↪ modules/locales/runtime.ts (315) · auto
+└─ ↪ modules/ui/components/element/icon/Icon.vue (112) · view
 ```
 
 </details>
@@ -5915,7 +5987,7 @@ app/components/transcript/message/Reference.vue
 
 ```text
 app/gen/harness/decision/v1/decision_pb.ts
-├─ ◆ @bufbuild/protobuf (106) · type
+├─ ◆ @bufbuild/protobuf (107) · type
 └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ```
 
@@ -5926,7 +5998,7 @@ app/gen/harness/decision/v1/decision_pb.ts
 
 ```text
 app/gen/harness/ide/v1/bridge_pb.ts
-├─ ◆ @bufbuild/protobuf (106) · type
+├─ ◆ @bufbuild/protobuf (107) · type
 └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ```
 
@@ -5937,7 +6009,7 @@ app/gen/harness/ide/v1/bridge_pb.ts
 
 ```text
 app/gen/harness/library/v1/transcripts_pb.ts
-├─ ◆ @bufbuild/protobuf (106) · type
+├─ ◆ @bufbuild/protobuf (107) · type
 └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ```
 
@@ -5948,7 +6020,7 @@ app/gen/harness/library/v1/transcripts_pb.ts
 
 ```text
 app/gen/harness/objects/v1/objects_pb.ts
-├─ ◆ @bufbuild/protobuf (106) · type
+├─ ◆ @bufbuild/protobuf (107) · type
 ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 └─ ↪ app/gen/harness/common/v1/object_pb.ts (6) · import+type
 ```
@@ -5960,7 +6032,7 @@ app/gen/harness/objects/v1/objects_pb.ts
 
 ```text
 app/gen/harness/prompts/v1/prompts_pb.ts
-├─ ◆ @bufbuild/protobuf (106) · type
+├─ ◆ @bufbuild/protobuf (107) · type
 └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ```
 
@@ -5971,7 +6043,7 @@ app/gen/harness/prompts/v1/prompts_pb.ts
 
 ```text
 app/gen/harness/search/v1/search_pb.ts
-├─ ◆ @bufbuild/protobuf (106) · type
+├─ ◆ @bufbuild/protobuf (107) · type
 └─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
 ```
 
@@ -5982,9 +6054,9 @@ app/gen/harness/search/v1/search_pb.ts
 
 ```text
 app/gen/harness/sync/v1/sync_pb.ts
-├─ ◆ @bufbuild/protobuf (106) · type
+├─ ◆ @bufbuild/protobuf (107) · type
 ├─ ◆ @bufbuild/protobuf/codegenv2 (87) · import+type
-├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (49) · import+type
+├─ ↪ app/gen/harness/agent/v1/agent_pb.ts (51) · import+type
 └─ ↪ app/gen/harness/common/v1/scope_pb.ts (4) · import+type
 ```
 
