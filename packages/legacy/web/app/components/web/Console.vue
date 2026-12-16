@@ -8,10 +8,12 @@ const { state, form, command, signInPath, signOut, connect } = useWebConsole()
 <template>
   <div class="flex h-svh min-h-0 flex-col bg-default">
     <header class="flex h-12 shrink-0 items-center gap-3 border-b border-line px-5">
-      <UiWordmark class="h-[18px] w-auto text-strong" />
+      <AppBrand>
+        <UiWordmark class="h-[18px] w-auto text-strong" />
+      </AppBrand>
       <span class="flex-1" />
       <template v-if="state.email !== undefined">
-        <span class="truncate text-[12px] text-muted">{{ state.email }}</span>
+        <span class="truncate text-[12px] text-muted select-all">{{ state.email }}</span>
         <UiButton
           size="sm"
           @click="signOut"
