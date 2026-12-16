@@ -17,7 +17,7 @@ function createLifecycle(owner: SessionOwner) {
   const deleting = new Set<string>()
   const watchdogs = new Map<string, Timer>()
   const retries = new Map<string, { attempt: number, timer?: Timer }>()
-  const resuming = new Map<string, Promise<void>>()
+  const resuming = new Map<string, { client: SessionOwner['transport'], request: Promise<void> }>()
   const listedIdleSince = new Map<string, number>()
   const deferred = new Set<Timer>()
   let stopTickets: (() => void) | undefined
@@ -71,13 +71,14 @@ function createLifecycle(owner: SessionOwner) {
     async resume(id: string, run: () => Promise<void>) {
       if (disposed) return
       const pending = resuming.get(id)
-      if (pending) return pending
+      const client = owner.transport
+      if (pending && pending.client === client) return pending.request
       const request = run()
-      resuming.set(id, request)
+      resuming.set(id, { client, request })
       try {
         await request
       } finally {
-        resuming.delete(id)
+        if (resuming.get(id)?.request === request) resuming.delete(id)
       }
     },
     defer(delay: number, run: () => void) {

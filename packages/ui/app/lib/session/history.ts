@@ -94,11 +94,15 @@ export const historyActions = defineHistory({
   // Runs a call that needs the session open on the client: a listed session that is not (the client restarted) is
   // reopened first, once.
   async whenOpen<T>(id: string, call: () => Promise<T>): Promise<T> {
+    const client = this.transport
+    const lifecycle = getLifecycle(this)
+    const current = () => !lifecycle.disposed && this.transport === client
     try {
       return await call()
     } catch (e) {
-      if (!/not open/i.test(e instanceof Error ? e.message : String(e))) throw e
+      if (!current() || !/not open/i.test(e instanceof Error ? e.message : String(e))) throw e
       await this.resume(id)
+      if (!current()) throw e
       return call()
     }
   },
@@ -111,8 +115,9 @@ export const historyActions = defineHistory({
   async doResume(id: string) {
     const s = this.sessions[id]
     if (!s || !this.transport) return
-    const info = await this.transport.createSession({ cwd: s.meta.cwd, resumeSessionId: id })
-    if (getLifecycle(this).disposed || this.sessions[id] !== s) return
+    const client = this.transport
+    const info = await client.createSession({ cwd: s.meta.cwd, resumeSessionId: id })
+    if (getLifecycle(this).disposed || client !== this.transport || this.sessions[id] !== s) return
     // Reopened, the session is idle whatever this state showed (a turn cut short by a client restart).
     applyLiveInfo(s, info)
     if (this.currentId === id) this.open(id, true)

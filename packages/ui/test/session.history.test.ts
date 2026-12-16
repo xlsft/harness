@@ -69,3 +69,54 @@ it('shares one resume between reads and retries each closed-session call once', 
   expect(second).toHaveBeenCalledTimes(2)
   store.$dispose()
 })
+
+it('does not retry a closed-session operation on a replacement client', async () => {
+  const { store, transport } = setup()
+  const pending = Promise.withResolvers<ReturnType<typeof sessionInfo>>()
+  const started = Promise.withResolvers<boolean>()
+  vi.spyOn(transport, 'createSession').mockImplementation(() => {
+    started.resolve(true)
+    return pending.promise
+  })
+  const call = vi.fn().mockRejectedValueOnce(new Error('not open')).mockResolvedValue('wrong client')
+  const result = store.whenOpen('root', call)
+  await started.promise
+  store.transport = new MockTransport()
+  pending.resolve(sessionInfo({ id: 'root', title: 'obsolete' }))
+  await expect(result).rejects.toThrow('not open')
+  expect(call).toHaveBeenCalledOnce()
+  expect(store.sessions.root?.meta.title).not.toBe('obsolete')
+  store.$dispose()
+})
+
+it('does not start a resume if the original client has already changed', async () => {
+  const { store } = setup()
+  const resume = vi.spyOn(store, 'resume').mockResolvedValue(undefined)
+  const call = vi.fn().mockRejectedValue(new Error('not open'))
+  const result = store.whenOpen('root', call)
+  store.transport = new MockTransport()
+  await expect(result).rejects.toThrow('not open')
+  expect(resume).not.toHaveBeenCalled()
+  store.$dispose()
+})
+
+it('shares recovery only within one client even for identical session IDs', async () => {
+  const { store, transport } = setup()
+  const old = Promise.withResolvers<ReturnType<typeof sessionInfo>>()
+  const next = Promise.withResolvers<ReturnType<typeof sessionInfo>>()
+  vi.spyOn(transport, 'createSession').mockReturnValue(old.promise)
+  const previous = store.resume('root')
+  const replacement = new MockTransport()
+  const create = vi.spyOn(replacement, 'createSession').mockReturnValue(next.promise)
+  store.transport = replacement
+  const active = store.resume('root')
+  expect(create).toHaveBeenCalledOnce()
+  old.resolve(sessionInfo({ id: 'root', title: 'old' }))
+  await previous
+  const joined = store.resume('root')
+  expect(create).toHaveBeenCalledOnce()
+  next.resolve(sessionInfo({ id: 'root', title: 'active' }))
+  await Promise.all([active, joined])
+  expect(store.sessions.root?.meta.title).toBe('active')
+  store.$dispose()
+})

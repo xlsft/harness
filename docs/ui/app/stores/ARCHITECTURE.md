@@ -175,3 +175,5 @@ On conversation rewind the transcript returns the removed suffix. Assistant mess
 Each [subscription](../../../../packages/ui/app/lib/session/subscription.ts) releases its own watchdog and registry entry by handle identity. [Stream trimming](../../../../packages/ui/app/lib/session/streams.ts) snapshots only the selected stop handles so synchronous cleanup cannot overwrite a replacement stream.
 
 Both [rewind modes](../../../../packages/ui/app/lib/session/turnActions.ts) check the originating client, session snapshot and lifecycle before surfacing a failure or restoring a draft. A failed conversation-only retry still reaches the active caller.
+
+[History](../../../../packages/ui/app/lib/session/history.ts) checks client identity before and after resuming a closed session. Operations on the same client share one reopen. Reusing the session ID on a different client starts a new recovery. An obsolete reply cannot update metadata, retry the original command on the new client or release the new lock. See [history tests](../../../../packages/ui/test/session.history.test.ts).
