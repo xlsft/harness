@@ -15,7 +15,7 @@ const props = defineProps<{
   provider?: string
   efforts: EffortLevel[]
   effort?: string
-  // The level the model or agent recommends, marked in the slider.
+  // The level the model or agent recommends.
   recommended?: string
   mode?: PermissionModeName
   scope?: ModelScope
@@ -29,7 +29,6 @@ const emit = defineEmits<{
 }>()
 const store = useSessionStore()
 const menu = ref<'' | 'model' | 'effort' | 'mode'>('')
-const effortLabel = computed<string>(() => props.efforts.find(l => l.id === props.effort)?.label ?? props.effort ?? '')
 const modeLabel = computed<string | undefined>(() => {
   const { acpModes, mode } = props
   if (!acpModes) return mode && MODE_LABEL[mode]
@@ -87,23 +86,16 @@ watch(picker, (p) => {
     />
   </UiMenu>
 
-  <UiPicker
+  <ComposerEffort
     v-if="effort && efforts.length"
     :open="menu === 'effort'"
-    layout="custom"
-    class="max-sm:hidden @max-[560px]:hidden"
     :label="tt('Effort')"
-    :value="effortLabel"
+    :value="effort"
+    :levels="efforts"
+    :recommended="recommended"
     @update:open="menu = $event ? 'effort' : ''"
-  >
-    <UiLevelSlider
-      :label="tt('Effort')"
-      :model-value="effort"
-      :levels="efforts"
-      :recommended="recommended"
-      @update:model-value="emit('update:effort', $event)"
-    />
-  </UiPicker>
+    @pick="emit('update:effort', $event)"
+  />
 
   <UiMenu
     v-if="modeLabel !== undefined"

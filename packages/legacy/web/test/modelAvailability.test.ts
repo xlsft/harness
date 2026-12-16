@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { create } from '@bufbuild/protobuf'
 import { AcpModeSchema } from '~/gen/harness/agent/v1/acp_pb'
 import { MODES } from '~/utils/composer'
-import UiPicker from '../modules/ui/components/overlay/picker/Picker.vue'
+import ComposerEffort from '~/components/composer/Effort.vue'
 import ComposerModels from '~/components/composer/Models.vue'
 import UiInput from '../modules/ui/components/form/input/Input.vue'
 import UiMenu from '../modules/ui/components/overlay/menu/Menu.vue'
@@ -155,7 +155,7 @@ describe('model selector availability', () => {
         scope: { kind: 'session', engine: 'harness', acp: null }
       },
       global: {
-        components: { UPopover: PopoverStub, UiMenu, UiPicker },
+        components: { UPopover: PopoverStub, UiMenu, ComposerEffort },
         mocks: { tt },
         stubs: { ComposerModels: true, UiLevelSlider: true }
       }
@@ -176,9 +176,9 @@ describe('model selector availability', () => {
 it('uses the active engine’s mode list and closes the picker after a selection', async () => {
   vi.stubGlobal('useSessionStore', () => ({ ...makeStore([]), availableModes: MODES }))
   wrapper = mount(ComposerSessionControls, {
-    props: { model: 'm', label: 'Model', efforts: [], mode: 'auto' },
+    props: { model: 'm', label: 'Model', efforts: [{ id: 'low', label: 'Low' }, { id: 'high', label: 'High' }], effort: 'low', recommended: 'high', mode: 'auto' },
     global: {
-      components: { UiPicker, UiMenu, UiMenuItem },
+      components: { ComposerEffort, UiMenu, UiMenuItem },
       mocks: { tt },
       stubs: {
         ComposerModels: true,
@@ -192,6 +192,13 @@ it('uses the active engine’s mode list and closes the picker after a selection
       }
     }
   })
+  await wrapper.get('button[aria-label="Effort"]').trigger('click')
+  expect(wrapper.get('[aria-checked="true"]').text()).toBe('Low')
+  const high = wrapper.get('[role="menuitemradio"][aria-checked="false"]')
+  expect(high.text()).toContain('Recommended')
+  await high.trigger('click')
+  expect(wrapper.emitted('update:effort')).toEqual([['high']])
+  expect(wrapper.find('[role="menu"]').exists()).toBe(false)
   await wrapper.get('button[aria-label="Permission mode"]').trigger('click')
   expect(wrapper.get('[aria-checked="true"]').text()).toContain('Auto')
   await wrapper.get('[role="menuitemradio"]').trigger('click')
@@ -213,7 +220,7 @@ it('filters model menu items and picks the matching server model', async () => {
   wrapper = mount(ComposerSessionControls, {
     props: { model: 'glm-4.6', label: 'GLM', scope: { kind: 'server' }, efforts: [] },
     global: {
-      components: { UiPicker, UiMenu, UiMenuItem, ComposerModels, UiInput },
+      components: { ComposerEffort, UiMenu, UiMenuItem, ComposerModels, UiInput },
       mocks: { tt },
       stubs: {
         UiIcon: true,

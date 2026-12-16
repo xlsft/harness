@@ -250,23 +250,16 @@ watch(() => chat.value?.messages.map(m => m.text.length).join(), () => {
           />
         </UiMenu>
 
-        <UiPicker
-          v-if="effort"
+        <ComposerEffort
+          v-if="effort && efforts.length"
           v-model:open="effortOpen"
           compact
-          layout="custom"
-          class="max-sm:hidden"
           :label="tt('Side chat effort')"
-          :value="EFFORT_LABEL[effort]"
-        >
-          <UiLevelSlider
-            :label="tt('Effort')"
-            :model-value="effort"
-            :levels="harnessEffortLevels(efforts)"
-            :recommended="model?.defaultEffort"
-            @update:model-value="ctl?.setEffort($event as EffortName)"
-          />
-        </UiPicker>
+          :value="effort"
+          :levels="harnessEffortLevels(efforts)"
+          :recommended="model?.defaultEffort"
+          @pick="ctl?.setEffort($event as EffortName)"
+        />
       </div>
     </div>
   </UiPanel>
