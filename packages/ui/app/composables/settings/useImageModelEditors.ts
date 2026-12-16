@@ -1,4 +1,4 @@
-import { computed, reactive, readonly, ref } from 'vue'
+import { computed, reactive, readonly, ref, shallowRef } from 'vue'
 import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 import type { AddImageModelInput, ImageModelPatch, ImageModelView, ImagePricingView, ImageProviderView, ImageSettingsView } from '~/lib/images/types'
 import { tt } from '~~/modules/locales/runtime'
@@ -34,7 +34,7 @@ function resolveGroups(catalog?: ImageSettingsView) {
  */
 export function useImageModelEditors() {
   const images = useImagesStore()
-  const view = ref<ImageSettingsView>()
+  const view = shallowRef<ImageSettingsView>()
   const adding = ref<string>()
   const pricing = ref<PriceDraft>()
   const groups = computed(() => resolveGroups(view.value))
@@ -45,7 +45,10 @@ export function useImageModelEditors() {
   ] as const
 
   async function loadModels() {
-    view.value = await images.settings()
+    const catalog = await images.settings()
+    view.value = catalog
+    const editor = pricing.value
+    if (editor && !catalog.models.some(model => model.id === editor.id && model.editable)) pricing.value = undefined
   }
 
   const submission = useFormSubmission(async () => {
@@ -59,7 +62,8 @@ export function useImageModelEditors() {
 
   async function update(id: string, patch: ImageModelPatch) {
     const next = await images.update(id, patch)
-    if (view.value) view.value.models = view.value.models.map(row => row.id === id ? next : row)
+    const catalog = view.value
+    if (catalog) view.value = { ...catalog, models: catalog.models.map(row => row.id === id ? next : row) }
   }
 
   const editors = {
@@ -87,7 +91,7 @@ export function useImageModelEditors() {
       pricing.value = undefined
     },
     set(id: string, key: keyof ImagePricingView, value = '') {
-      if (pricing.value?.id === id) pricing.value[key] = value
+      if (pricing.value?.id === id) pricing.value = { ...pricing.value, [key]: value }
     },
     save: submission.submit
   })

@@ -85,7 +85,7 @@ export function useImageSettings(props: { serverOnly?: boolean }) {
     setDefault(id: string) {
       return run(async () => {
         const selected = await images.setDefault(id)
-        if (view.value) view.value.defaultModel = selected
+        if (view.value) view.value = { ...view.value, defaultModel: selected }
       })
     },
     remove(id: string) {
