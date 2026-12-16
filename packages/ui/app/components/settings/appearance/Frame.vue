@@ -1,60 +1,22 @@
 <script setup lang="ts">
-// Settings > General > Appearance: the mode (follow the system, always light, always dark) and the theme used
-// for each kind, picked from previews; VS Code colour themes can be imported. Kept in this browser
-// (composables/settings/useAppearance.ts).
-import { CODE_SIZE_DEFAULT, DEFAULT_FONTS, DEFAULT_MATH_FONT, MATH_FONTS, MATH_FONT_LABELS, UI_SIZE_DEFAULT, isMathFont, themeById, type AppearanceMode, type ThemeKind } from '~/themes'
-import { themeFromVsCode } from '~/themes/vscode'
+import { nextTick, onMounted, useTemplateRef } from 'vue'
+import { useAppearanceSettings } from '~/composables/settings/useAppearanceSettings'
+import { CODE_SIZE_DEFAULT, type ThemeKind } from '~/themes'
 
-const { appearance, kind, themes, isCustom, importTheme, removeTheme, setMode, setTheme, setSizes } = useAppearance()
-
-// Text sizes: the interface scales the whole app; code has its own size and font.
-const UI_SIZES = [12, 13, 14, 15, 16].map(n => ({ value: String(n), label: `${n} px`, hint: n === UI_SIZE_DEFAULT ? 'default' : undefined }))
-const CODE_SIZES = [{ value: '0', label: tt('Default · {0} px', [CODE_SIZE_DEFAULT]) }, ...[11, 12, 13, 14, 15, 16].map(n => ({ value: String(n), label: `${n} px` }))]
-const uiSize = computed({ get: () => String(appearance.value.uiSize), set: (v: string) => setSizes({ uiSize: Number(v) }) })
-const codeSize = computed({ get: () => String(appearance.value.codeSize), set: (v: string) => setSizes({ codeSize: Number(v) }) })
-const codeFont = ref(appearance.value.codeFont)
-watch(codeFont, v => setSizes({ codeFont: v }))
-const terminalFont = ref(appearance.value.terminalFont)
-watch(terminalFont, v => setSizes({ terminalFont: v }))
-const mathFont = computed({
-  get: () => appearance.value.mathFont,
-  set: (v: string) => setSizes({ mathFont: isMathFont(v) ? v : '' })
-})
-// The terminal and formula fonts the current theme brings, for the placeholders.
-const themeTerminalFont = computed(() => (themeById(appearance.value[kind.value], kind.value, themes.value).fonts?.terminal ?? DEFAULT_FONTS.terminal).split(',')[0]!.replace(/['"]/g, '').trim())
-const themeMathFont = computed(() => themeById(appearance.value[kind.value], kind.value, themes.value).math ?? DEFAULT_MATH_FONT)
-const MATH_OPTIONS = computed(() => [
-  { value: '', label: tt('Theme default · {0}', [MATH_FONT_LABELS[themeMathFont.value]]) },
-  ...MATH_FONTS.map(f => ({ value: f, label: MATH_FONT_LABELS[f] }))
-])
-const previewThemes = computed(() => (['light', 'dark'] as const).map(k => themeById(appearance.value[k], k, themes.value)))
-const previewFont = (t: ReturnType<typeof themeById>) => {
-  const base = t.fonts?.mono ?? DEFAULT_FONTS.mono
-  const f = appearance.value.codeFont.trim()
-  return f ? `${/[,'"]/.test(f) ? f : `'${f}'`}, ${base}` : base
-}
-const toast = useToast()
-
+const {
+  appearance, kind, themes, isCustom, removeTheme, setTheme, mode, uiSize, codeSize,
+  uiSizes, codeSizes, mathFont, mathOptions, fontFields, saveFont, previews, importFile, locales, locale, pickLocale
+} = useAppearanceSettings()
 const screenReader = useScreenReader()
-const locales = availableLocales()
-function pickLocale(v: unknown) {
-  chooseLocale(String(v))
-  window.location.reload()
-}
+const picker = useTemplateRef<HTMLInputElement>('picker')
+const rows = useTemplateRef<HTMLElement[]>('rows')
 
-const picker = ref<HTMLInputElement | null>(null)
-async function onPick(e: Event) {
-  const input = e.target as HTMLInputElement
+function onPick() {
+  const input = picker.value
+  if (!input) return
   const file = input.files?.[0]
   input.value = ''
-  if (!file) return
-  try {
-    const t = themeFromVsCode(await file.text(), file.name)
-    importTheme(t)
-    toast.add({ title: tt('Imported {0}', [t.name]), description: tt('Now your {0} theme.', [t.kind]), color: 'neutral' })
-  } catch (err) {
-    toast.add({ title: tt('Could not import the theme'), description: err instanceof Error ? err.message : String(err), color: 'error' })
-  }
+  if (file) void importFile(file)
 }
 
 const MODES = [
@@ -62,15 +24,13 @@ const MODES = [
   { value: 'light', label: tt('Light') },
   { value: 'dark', label: tt('Dark') }
 ]
-const mode = computed({
-  get: () => appearance.value.mode,
-  set: (v: string) => setMode(v as AppearanceMode)
-})
 
-// The chosen theme may be further along its row.
-onMounted(() => nextTick(() => {
-  for (const el of document.querySelectorAll('[data-theme-row] [aria-checked="true"]')) el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-}))
+onMounted(async () => {
+  await nextTick()
+  for (const row of rows.value ?? []) {
+    row.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+})
 
 const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
   { kind: 'light', title: tt('Light theme'), desc: tt('Used in light mode, and in System mode while the OS is light.') },
@@ -123,9 +83,9 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
       <span class="set-desc">{{ k.desc }}</span>
     </div>
     <div
+      ref="rows"
       role="radiogroup"
       :aria-label="k.title"
-      data-theme-row
       class="-mx-(--set-gutter) flex snap-x scroll-px-(--set-gutter) gap-2.5 overflow-x-auto px-(--set-gutter) pb-2"
     >
       <button
@@ -169,13 +129,13 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
     v-model="uiSize"
     :label="tt('Text size')"
     :description="tt('The interface\'s text; everything else scales with it.')"
-    :options="UI_SIZES"
+    :options="uiSizes"
   />
   <UiSettingsSelect
     v-model="mathFont"
     :label="tt('Math font')"
     :description="tt('Formulas. The theme picks one; choose another to override it for this browser.')"
-    :options="MATH_OPTIONS"
+    :options="mathOptions"
   />
 
   <h2 class="set-h mt-8">
@@ -193,7 +153,7 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
   <UiSettingsSelect
     v-if="locales.length > 1"
     :label="tt('Language')"
-    :model-value="currentLocale()"
+    :model-value="locale"
     :options="locales"
     @update:model-value="pickLocale"
   />
@@ -206,7 +166,7 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
   </p>
   <div class="set-row !items-stretch gap-3 max-md:flex-col">
     <div
-      v-for="t in previewThemes"
+      v-for="{ theme: t, font } in previews"
       :key="t.id"
       class="flex min-w-0 flex-1 flex-col gap-1.5"
     >
@@ -214,44 +174,33 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
       <SettingsAppearanceCode
         :theme="t"
         :size="appearance.codeSize || CODE_SIZE_DEFAULT"
-        :font="previewFont(t)"
+        :font="font"
       />
     </div>
   </div>
   <UiSettingsRow
-    :label="tt('Code font')"
-    :description="tt('A monospace font installed on this computer; empty: the theme\'s.')"
+    v-for="field in fontFields"
+    :key="field.key"
+    :label="field.label"
+    :description="field.description"
   >
-    <input
-      v-model.lazy="codeFont"
-      placeholder="e.g. JetBrains Mono"
-      :aria-label="tt('Code font')"
+    <UiInput
+      :model-value="appearance[field.key]"
+      :placeholder="field.placeholder"
+      :aria-label="field.label"
       autocapitalize="off"
       autocorrect="off"
       spellcheck="false"
       maxlength="120"
-      class="h-8 w-[200px] border border-accented bg-default px-2.5 text-[12.5px] text-strong outline-none placeholder:text-muted focus:border-accent"
-    >
-  </UiSettingsRow>
-  <UiSettingsRow
-    :label="tt('Terminal font')"
-    :description="tt('Any installed font; empty: the theme\'s Nerd Font, with icons for prompts and tools.')"
-  >
-    <input
-      v-model.lazy="terminalFont"
-      :placeholder="themeTerminalFont"
-      :aria-label="tt('Terminal font')"
-      autocapitalize="off"
-      autocorrect="off"
-      spellcheck="false"
-      maxlength="120"
-      class="h-8 w-[200px] border border-accented bg-default px-2.5 text-[12.5px] text-strong outline-none placeholder:text-muted focus:border-accent"
-    >
+      size="regular"
+      class="w-50"
+      @change="saveFont(field.key, $event)"
+    />
   </UiSettingsRow>
   <UiSettingsSelect
     v-model="codeSize"
     :label="tt('Code font size')"
     :description="tt('Code and the terminal; independent of the text size.')"
-    :options="CODE_SIZES"
+    :options="codeSizes"
   />
 </template>

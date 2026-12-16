@@ -1,6 +1,7 @@
 // Appearance: the mode (system, light, dark) and the theme picked for each kind, kept in this browser. The
 // active theme's tokens go on <html> as --color-* variables with a `light` / `dark` class; the resolved
 // variables are cached for the head script (nuxt.config.ts) so the next load starts in the right theme.
+import { computed, readonly, ref, watch } from 'vue'
 import { setWindowGround } from '~~/modules/platform/desktop'
 import {
   APPEARANCE_KEY, CUSTOM_THEMES_KEY, DEFAULT_MATH_FONT, DEFAULT_THEME, THEME_CACHE_KEY, THEMES, UI_SIZE_DEFAULT, isMathFont, themeById, themeVars,
@@ -47,18 +48,13 @@ const theme = computed<Theme>(() => themeById(appearance.value[kind.value], kind
 // '' in the preference means "whatever the theme says"; the default covers imported themes that leave it out.
 const mathFont = computed<MathFont>(() => appearance.value.mathFont || theme.value.math || DEFAULT_MATH_FONT)
 
-// A font name as typed ("JetBrains Mono") quoted for font-family, unless the user wrote a list.
-const family = (f: string) => /[,'"]/.test(f) ? f : `'${f}'`
-
 function apply(t: Theme, a: Appearance) {
   const root = document.documentElement
-  const vars = themeVars(t)
+  const vars = themeVars(t, { mono: a.codeFont, terminal: a.terminalFont })
   // The interface size scales the whole app (main.css divides viewport heights by --app-zoom); code keeps its
   // own size, so it is divided back.
   const zoom = a.uiSize / UI_SIZE_DEFAULT
   vars['--app-zoom'] = String(zoom)
-  if (a.codeFont.trim()) vars['--font-mono'] = `${family(a.codeFont.trim())}, ${vars['--font-mono']}`
-  if (a.terminalFont.trim()) vars['--font-terminal'] = `${family(a.terminalFont.trim())}, ${vars['--font-terminal']}`
   if (a.codeSize) vars['--code-size'] = `${(a.codeSize / zoom).toFixed(3)}px`
   root.style.zoom = zoom === 1 ? '' : String(zoom)
   root.style.removeProperty('--code-size')
@@ -68,13 +64,14 @@ function apply(t: Theme, a: Appearance) {
   root.classList.toggle('dark', t.kind === 'dark')
   root.classList.toggle('light', t.kind === 'light')
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.tokens.ground)
-  void setWindowGround(t.tokens.ground).catch(() => {})
+  // Older desktop shells may lack window tinting. The document already has the selected colors.
+  void setWindowGround(t.tokens.ground).catch(() => undefined)
   try {
     localStorage.setItem(THEME_CACHE_KEY, JSON.stringify({ kind: t.kind, vars }))
   } catch { /* private mode: the next load starts from the defaults */ }
 }
 
-// Called once from the appearance plugin: reads the choice, follows the system setting and applies changes.
+/** Read the stored theme once, follow system changes and apply document tokens. */
 export function startAppearance() {
   if (started || !import.meta.client) return
   started = true
@@ -86,6 +83,7 @@ export function startAppearance() {
   watch([theme, appearance], ([t, a]) => apply(t, a), { immediate: true })
 }
 
+/** @returns Browser appearance, active theme and persistent theme and typography actions. */
 export function useAppearance() {
   function set(patch: Partial<Appearance>) {
     appearance.value = { ...appearance.value, ...patch }
