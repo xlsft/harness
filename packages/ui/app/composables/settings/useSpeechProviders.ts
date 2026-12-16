@@ -23,23 +23,42 @@ export function useSpeechProviders(props: {
   const progress = reactive(new Map<string, number>())
   let disposed = false
 
-  const local = computed<SpeechProviderView[]>(() => props.providers.filter(p => p.location === 'local'))
-  const global = computed<SpeechProviderView[]>(() => props.providers.filter(p => p.location === 'global'))
-  const providerRows = computed(() => {
-    const models = new Map<string, LocalSpeechModelView[]>()
-    for (const provider of local.value) models.set(provider.id, [])
+  const groups = computed(() => {
+    const local: SpeechProviderView[] = []
+    const global: SpeechProviderView[] = []
+    for (const provider of props.providers) {
+      if (provider.location === 'local') local.push(provider)
+      if (provider.location === 'global') global.push(provider)
+    }
+    return { local, global }
+  })
+
+  const localModels = computed(() => {
+    const models = new Map(groups.value.local.map(provider => [provider.id, [] as LocalSpeechModelView[]]))
     for (const model of props.models) {
       if (model.kind === props.kind) models.get(model.providerId)?.push(model)
     }
-    return [...local.value, ...global.value].map((provider) => {
-      const canManage = provider.location === 'global' && props.canManageGlobal
-      const status = provider.location === 'global' ? 'not set up' : 'not installed'
+    return models
+  })
+
+  const providerRows = computed(() => {
+    const { local, global } = groups.value
+    return [...local, ...global].map((provider) => {
+      const hosted = provider.location === 'global'
+      const canManage = hosted && props.canManageGlobal
+      const canSetKey = canManage && !provider.keySet
       return {
         provider,
-        models: models.get(provider.id) ?? [],
+        models: (localModels.value.get(provider.id) ?? []).map(model => ({
+          model,
+          busy: pending.models.has(model.id),
+          percent: progress.get(model.id) ?? (model.downloading ? 0 : undefined)
+        })),
         canManage,
-        status: provider.available ? 'ready' : status,
-        reason: provider.available || (canManage && !provider.keySet) ? '' : provider.unavailableReason
+        editing: canSetKey && draft.value?.id === provider.id,
+        saving: pending.keys.has(provider.id),
+        status: provider.available ? 'ready' : hosted ? 'not set up' : 'not installed',
+        reason: provider.available || canSetKey ? '' : provider.unavailableReason
       }
     })
   })
@@ -58,7 +77,7 @@ export function useSpeechProviders(props: {
     }
   }
 
-  const editable = computed<boolean>(() => props.canManageGlobal && global.value.some(p => p.id === draft.value?.id && !p.keySet))
+  const editable = computed<boolean>(() => providerRows.value.some(row => row.editing))
   watch(editable, (allowed) => {
     if (!allowed) draft.value = undefined
   })
@@ -100,5 +119,5 @@ export function useSpeechProviders(props: {
     draft.value = undefined
   })
 
-  return { providerRows, draft, keys, models, pending, progress }
+  return { groups, providerRows, draft, keys, models }
 }

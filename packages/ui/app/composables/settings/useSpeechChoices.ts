@@ -3,6 +3,7 @@ import { errorText } from '~/lib/error'
 import { createSpeechPlayer } from '~/lib/speech/player'
 import { BROWSER_SPEECH_PROVIDER, type SpeechKindName, type SpeechModelView, type SpeechProviderView, type SpeechSettings, type SpeechSettingsPatch, type SpeechVoiceView } from '~/lib/speech/types'
 import { tt } from '~~/modules/locales/runtime'
+import type { useSpeechProviders } from './useSpeechProviders'
 import type { UiSelectOption } from '~~/modules/ui/types'
 
 type ChoiceField = {
@@ -24,9 +25,9 @@ const SPEEDS: UiSelectOption[] = ['0.75', '1', '1.25', '1.5', '2'].map(v => ({ v
 
 const SPEECH_PREVIEW_TEXT = 'This is how answers will sound when read aloud.'
 
-function providerOptions(providers: SpeechProviderView[], location: 'local' | 'global', selected: string) {
-  return providers.filter(p => p.location === location && (p.available || p.id === selected))
-    .map(p => ({ value: p.id, label: p.name, hint: location === 'local' ? 'on this computer' : undefined }))
+function providerOptions(providers: SpeechProviderView[], selected: string) {
+  return providers.filter(p => p.available || p.id === selected)
+    .map(p => ({ value: p.id, label: p.name, hint: p.location === 'local' ? 'on this computer' : undefined }))
 }
 
 function installedOptions(provider: SpeechProviderView, items: (SpeechModelView | SpeechVoiceView)[], selected: string, fallback: string): UiSelectOption[] {
@@ -40,6 +41,7 @@ function installedOptions(provider: SpeechProviderView, items: (SpeechModelView 
 /**
  * Derive the controls for one speech direction and send edits to the selected scope.
  * @param props Speech settings and the current provider catalog for this direction.
+ * @param groups Provider lists shared with the management rows, in catalog order.
  * @param emit Persist a complete choice or display a preview failure.
  * @returns Fields, selection actions and playback for the active provider.
  */
@@ -47,7 +49,7 @@ export function useSpeechChoices(props: {
   kind: SpeechKindName
   providers: SpeechProviderView[]
   settings: SpeechSettings
-}, emit: {
+}, groups: ReturnType<typeof useSpeechProviders>['groups'], emit: {
   (event: 'update', patch: SpeechSettingsPatch): void
   (event: 'error', message: string): void
 }) {
@@ -65,26 +67,20 @@ export function useSpeechChoices(props: {
     const picking = key === 'device' || key === 'synced'
     const owner = device.value.providerId ? 'device' : 'synced'
     const scope = picking ? key : owner
-    const base = props.settings[scope]
-    if (stt.value) {
-      const next = { ...base.stt }
-      if (picking) {
-        next.providerId = value
-        next.model = ''
-      } else if (key === 'model' || key === 'language') next[key] = value
-      else return
-      emit('update', scope === 'device' ? { deviceStt: next } : { syncedStt: next })
-      return
-    }
-    const next = { ...base.tts }
+    // A patch replaces one complete choice. Provider changes reset only provider-specific fields.
+    const next = { ...props.settings[scope][props.kind] }
     if (picking) {
       next.providerId = value
       next.model = ''
-      next.voice = ''
-    } else if (key === 'speed') next.speed = Number(value)
-    else if (key === 'model' || key === 'voice') next[key] = value
+      if ('voice' in next) next.voice = ''
+    } else if (key === 'model') next.model = value
+    else if (key === 'language' && 'language' in next) next.language = value
+    else if (key === 'voice' && 'voice' in next) next.voice = value
+    else if (key === 'speed' && 'speed' in next) next.speed = Number(value)
     else return
-    emit('update', scope === 'device' ? { deviceTts: next } : { syncedTts: next })
+
+    if ('language' in next) emit('update', scope === 'device' ? { deviceStt: next } : { syncedStt: next })
+    else emit('update', scope === 'device' ? { deviceTts: next } : { syncedTts: next })
   }
 
   const discovered = shallowRef<SpeechVoiceView[]>()
@@ -106,11 +102,11 @@ export function useSpeechChoices(props: {
   const deviceOptions = computed<UiSelectOption[]>(() => [
     { value: '', label: tt('Same as all devices') },
     ...(browserOk.value ? [{ value: BROWSER_SPEECH_PROVIDER, label: stt.value ? tt('Browser dictation') : tt('Browser voice'), hint: 'built in' }] : []),
-    ...providerOptions(props.providers, 'local', device.value.providerId)
+    ...providerOptions(groups.value.local, device.value.providerId)
   ])
   const syncedOptions = computed<UiSelectOption[]>(() => [
     { value: '', label: tt('None') },
-    ...providerOptions(props.providers, 'global', synced.value.providerId)
+    ...providerOptions(groups.value.global, synced.value.providerId)
   ])
   const fields = computed<ChoiceField[]>(() => {
     const rows: ChoiceField[] = [

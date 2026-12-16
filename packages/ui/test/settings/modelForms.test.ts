@@ -369,3 +369,40 @@ it('keeps one voice discovery request across speed and voice edits on the same m
   expect(list).toHaveBeenCalledTimes(2)
   expect(list).toHaveBeenLastCalledWith(remote.id, 'changed')
 })
+
+it('keeps unavailable speech selections in their own scope and edits the effective local choice', async () => {
+  const { wrapper, settings } = await mountChoiceSettings(new MockSpeechApi(), 'stt')
+  const syncedStt = { ...settings.synced.stt, providerId: 'groq', model: 'whisper-large-v3-turbo' }
+  const deviceStt = { providerId: 'whisper', model: 'base', language: 'en' }
+  await wrapper.setProps({
+    settings: { ...settings, synced: { ...settings.synced, stt: syncedStt }, device: { ...settings.device, stt: deviceStt }, stt: deviceStt }
+  })
+  const field = (label: string) => wrapper.getComponent<ComponentPublicInstance>(`[aria-label="${label}"]`)
+  const options = (label: string) => field(label).props('options').map((option: { value: string }) => option.value)
+  expect(options('Provider for all devices')).toEqual(['', 'openai', 'groq'])
+  expect(options('Provider on this device')).toContain('whisper')
+  expect(options('Provider on this device')).not.toContain('groq')
+  expect(options('Model')).toEqual(['', 'base'])
+  field('Language').vm.$emit('update:modelValue', 'de')
+  field('Provider for all devices').vm.$emit('update:modelValue', 'openai')
+  field('Provider on this device').vm.$emit('update:modelValue', '')
+  expect(wrapper.emitted('update')).toEqual([
+    [{ deviceStt: { ...deviceStt, language: 'de' } }],
+    [{ syncedStt: { ...syncedStt, providerId: 'openai', model: '' } }],
+    [{ deviceStt: { ...deviceStt, providerId: '', model: '' } }]
+  ])
+  expect(deviceStt).toEqual({ providerId: 'whisper', model: 'base', language: 'en' })
+})
+
+it('shows catalog download progress before live updates without locking other speech rows', async () => {
+  const speech = new MockSpeechApi()
+  const models = await speech.listLocalModels()
+  const downloading = models.models.find(model => model.kind === 'stt' && !model.installed)!
+  downloading.downloading = true
+  vi.spyOn(speech, 'listLocalModels').mockResolvedValue(models)
+  const wrapper = await mountDictationSettings(speech)
+  const row = wrapper.findAll('li').find(item => item.text().includes(downloading.name))!
+  expect(row.text()).toContain('0%')
+  expect(row.find('button').exists()).toBe(false)
+  expect(wrapper.findAll('button').some(button => button.text() === 'Download' && !button.element.disabled)).toBe(true)
+})

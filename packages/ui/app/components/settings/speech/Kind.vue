@@ -13,8 +13,8 @@ const props = defineProps<{
 const emit = defineEmits<{ update: [patch: SpeechSettingsPatch], reload: [], error: [message: string] }>()
 
 const autoRead = useAutoReadAloud()
-const { stt, provider, fields, select, preview, previewing } = useSpeechChoices(props, emit)
-const { providerRows, draft, keys, models: modelActions, pending, progress } = useSpeechProviders(props, emit)
+const { groups, providerRows, draft, keys, models: modelActions } = useSpeechProviders(props, emit)
+const { stt, provider, fields, select, preview, previewing } = useSpeechChoices(props, groups, emit)
 
 const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`
 </script>
@@ -63,7 +63,7 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
 
     <div class="mt-3 overflow-hidden border border-default">
       <div
-        v-for="{ provider: p, models: localModels, canManage, status, reason } in providerRows"
+        v-for="{ provider: p, models: localModels, canManage, editing, saving, status, reason } in providerRows"
         :key="p.id"
         class="flex flex-col border-t border-default first:border-t-0"
       >
@@ -99,13 +99,13 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
               v-if="p.keySet"
               size="sm"
               tone="danger"
-              :disabled="pending.keys.has(p.id)"
+              :disabled="saving"
               @click="keys.clear(p.id)"
             >
               {{ tt('Remove key') }}
             </UiButton>
             <UiButton
-              v-else-if="draft?.id !== p.id"
+              v-else-if="!editing"
               size="sm"
               @click="keys.edit(p.id)"
             >
@@ -115,10 +115,10 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
         </div>
 
         <SettingsProviderForm
-          v-if="draft && draft.id === p.id && canManage && !p.keySet"
+          v-if="editing && draft"
           :shared="false"
           :can-share="false"
-          :busy="pending.keys.has(p.id)"
+          :busy="saving"
           :ready="!!draft.key.trim()"
           :action="tt('Save')"
           @submit="keys.save"
@@ -130,7 +130,7 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
             autocomplete="off"
             :label="tt('New API key for {0}', [p.name])"
             :placeholder="tt('New API key')"
-            :disabled="pending.keys.has(p.id)"
+            :disabled="saving"
           />
         </SettingsProviderForm>
         <p
@@ -145,7 +145,7 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
           class="m-0 flex list-none flex-col border-t border-default p-0"
         >
           <li
-            v-for="m in localModels"
+            v-for="{ model: m, busy, percent } in localModels"
             :key="m.id"
             class="flex items-center gap-3 py-2 pr-3 pl-[52px] text-[12px]"
           >
@@ -160,21 +160,21 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
               <span class="truncate text-[11.5px] text-muted">{{ [mb(m.sizeBytes), m.languages.slice(0, 4).join(', '), m.description].filter(Boolean).join(' · ') }}</span>
             </span>
             <span
-              v-if="progress.has(m.id) || m.downloading"
+              v-if="percent !== undefined"
               class="flex w-[110px] shrink-0 items-center gap-2 text-[11px] text-muted tabular-nums"
             >
               <span class="h-1 flex-1 bg-raised">
                 <span
                   class="block h-full bg-accent"
-                  :style="{ width: `${progress.get(m.id) ?? 0}%` }"
+                  :style="{ width: `${percent}%` }"
                 />
-              </span>{{ progress.get(m.id) ?? 0 }}%
+              </span>{{ percent }}%
             </span>
             <UiButton
               v-else-if="m.installed"
               size="sm"
               tone="danger"
-              :disabled="pending.models.has(m.id)"
+              :disabled="busy"
               @click="modelActions.remove(m.id)"
             >
               {{ tt('Delete') }}
@@ -182,7 +182,7 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
             <UiButton
               v-else
               size="sm"
-              :disabled="m.unsupported || pending.models.has(m.id)"
+              :disabled="m.unsupported || busy"
               :title="m.unsupported ? tt('Not available for this computer') : undefined"
               @click="modelActions.download(m.id)"
             >
