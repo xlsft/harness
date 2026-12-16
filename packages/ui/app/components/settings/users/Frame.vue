@@ -2,28 +2,16 @@
 import { formatAccountDate, formatDirectoryAge } from '~/lib/account/time'
 import { useUserActions } from '~/composables/users/useUserActions'
 import { useUserDirectory } from '~/composables/users/useUserDirectory'
-import type { UserRole, UserView } from '~/lib/users/types'
-
-const roles = useRoles()
-const roleOptions = roles.options
-const SOURCE_LABEL: Record<UserView['source'], string> = { local: 'Local password', ldap: 'LDAP directory', sso: 'Identity provider', scim: 'Provisioned, signs in through SSO' }
-
-const access = useAccess()
-// Auditors and billing see this list too; what they may not change, the screen does not offer.
-const writable = computed(() => access.can('users.write'))
-const canSeeSessions = computed(() => access.can('users.write') || access.can('sign_in.read'))
-const canReadQuotas = computed(() => access.can('quotas.read'))
-const canWriteQuotas = computed(() => access.can('quotas.write'))
+import type { UserView } from '~/lib/users/types'
 
 const directory = useUserDirectory()
-const { users, query, loading, searchError, load } = directory
-const { actions, error, form, saving, revealed, selection, confirming, busy } = useUserActions(directory)
+const { users, query, loading, searchError, load, refresh } = directory
+const {
+  actions, error, form, saving, revealed, selection, confirming, busy,
+  writable, permissions, roleOptions, roleHint
+} = useUserActions(directory)
 
-onMounted(async () => {
-  await access.load()
-  void roles.load()
-  await load()
-})
+const SOURCE_LABEL: Record<UserView['source'], string> = { local: 'Local password', ldap: 'LDAP directory', sso: 'Identity provider', scim: 'Provisioned, signs in through SSO' }
 </script>
 
 <template>
@@ -87,7 +75,7 @@ onMounted(async () => {
     </div>
 
     <form
-      v-if="form"
+      v-if="form && writable"
       class="mb-2 flex flex-col gap-3 border border-default p-3"
       :aria-label="tt('New user')"
       @submit.prevent="actions.create"
@@ -270,10 +258,10 @@ onMounted(async () => {
             :disabled="busy"
             :model-value="u.role"
             :aria-label="tt('Role of {0}', [u.name])"
-            :title="roles.hint(u.role)"
+            :title="roleHint(u.role)"
             :options="roleOptions"
             class="mr-2 w-[140px]"
-            @update:model-value="actions.setRole(u, $event as UserRole)"
+            @update:model-value="actions.setRole(u, $event)"
           />
           <UiButton
             v-if="!u.isSelf"
@@ -304,13 +292,13 @@ onMounted(async () => {
         </div>
 
         <SettingsUsersLimits
-          v-if="canReadQuotas"
+          v-if="permissions.quotas"
           :user-id="u.id"
           :name="u.name"
-          :readonly="!canWriteQuotas"
+          :readonly="!permissions.editQuotas"
           @error="error = $event"
         />
-        <div v-if="access.can('usage.read')">
+        <div v-if="permissions.usage">
           <UiButton
             size="xs"
             @click="actions.exportUsage(u)"
@@ -365,7 +353,7 @@ onMounted(async () => {
         </p>
 
         <SettingsUsersConnections
-          v-if="canSeeSessions"
+          v-if="permissions.sessions"
           :key="u.id"
           v-model:confirming="confirming"
           :user-id="u.id"
@@ -382,9 +370,9 @@ onMounted(async () => {
     </p>
 
     <SettingsUsersGroups
-      v-if="canReadQuotas || access.can('directory.read')"
+      v-if="permissions.groups"
       :users="users"
-      @changed="load"
+      @changed="refresh"
     />
   </UiSettingsSection>
 </template>

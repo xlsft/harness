@@ -8,6 +8,7 @@ import SettingsUsersFrame from '~/components/settings/users/Frame.vue'
 import { useAccess } from '~/composables/users/useAccess'
 import { useRoles } from '~/composables/users/useRoles'
 import type { UsersApi, UserView } from '~/lib/users/types'
+import { useAccessStore } from '~/stores/access.store'
 import { useConnectionStore } from '~/stores/connection.store'
 import { usePreferencesStore } from '~/stores/preferences.store'
 import { useSessionStore } from '~/stores/session.store'
@@ -213,4 +214,33 @@ it('keeps the newly selected row open when a confirmed deletion refreshes the di
   expect(list).toHaveBeenCalledTimes(2)
   expect(wrapper.get('[aria-expanded=true]').text()).toContain('Bob')
   expect(wrapper.get<HTMLInputElement>('input[type=password]').element.value).toBe('new draft')
+})
+
+it('submits an isolated account snapshot and leaves later form edits out of the request', async () => {
+  const transport = server()
+  const pending = Promise.withResolvers<Awaited<ReturnType<UsersApi['create']>>>()
+  const create = vi.spyOn(transport.users(), 'create').mockReturnValueOnce(pending.promise)
+  const { wrapper } = setup(transport)
+  await flushPromises()
+  await wrapper.findAll('button').find(button => button.text() === tt('Add user'))!.trigger('click')
+  const form = wrapper.get('form')
+  await form.get('input').setValue('Submitted')
+  await form.trigger('submit')
+  await form.get('input').setValue('Later')
+  expect(create.mock.calls[0]![0].name).toBe('Submitted')
+  pending.resolve({ user: (await transport.users().list())[0]!, generatedPassword: '' })
+  await flushPromises()
+})
+
+it('withdraws an open creation form when the active account loses write permission', async () => {
+  const transport = server()
+  const { wrapper } = setup(transport)
+  await flushPromises()
+  await wrapper.findAll('button').find(button => button.text() === tt('Add user'))!.trigger('click')
+  expect(wrapper.find('form').exists()).toBe(true)
+  vi.mocked(transport.enterprise().access).mockResolvedValue({ role: 'auditor', capabilities: ['users.read'] })
+  await useAccessStore().load({ force: true })
+  await flushPromises()
+  expect(wrapper.find('form').exists()).toBe(false)
+  expect(wrapper.text()).toContain('Bob')
 })

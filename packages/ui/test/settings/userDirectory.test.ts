@@ -51,3 +51,35 @@ it('discards late failures and cancels queued lookups on disposal', async () => 
   await directory.load()
   expect(list).toHaveBeenCalledTimes(2)
 })
+
+it('keeps accepted row changes when an older list settles and respects later server updates', async () => {
+  const accounts = await new MockUsersApi().list()
+  const { list, directory, scope } = setup()
+  const prior = Promise.withResolvers<UserView[]>()
+  list.mockResolvedValueOnce(accounts).mockReturnValueOnce(prior.promise).mockResolvedValueOnce(accounts)
+  await directory.load()
+  const reload = directory.load()
+  const updated = { ...accounts[0]!, role: 'billing' }
+  directory.replace(updated)
+  prior.resolve(accounts.slice(0, 1))
+  await reload
+  expect(directory.users.value).toEqual([updated])
+  await directory.load()
+  expect(directory.users.value).toEqual(accounts)
+  scope.stop()
+})
+
+it('joins overlapping reads but starts a new search after an account mutation', async () => {
+  const { list, directory, scope } = setup()
+  const prior = Promise.withResolvers<UserView[]>()
+  list.mockReturnValueOnce(prior.promise).mockResolvedValue([])
+  const first = directory.load()
+  const second = directory.load()
+  expect(list).toHaveBeenCalledOnce()
+  await directory.refresh()
+  expect(list).toHaveBeenCalledTimes(2)
+  prior.resolve(await new MockUsersApi().list())
+  await Promise.all([first, second])
+  expect(directory.users.value).toEqual([])
+  scope.stop()
+})

@@ -43,3 +43,5 @@ Group creation holds a submission lock through directory refresh. Users can type
 ## Account actions
 
 [useUserActions](../../../../../../packages/ui/app/composables/users/useUserActions.ts) serializes writes per account. Role and status changes patch directory rows. Creation, deletion and MFA reset reload the active search. A delayed reset clears only its original password draft. Deletion closes only the affected account. The directory retains ownership of filtering and pagination.
+
+[useUserActions](../../../../../../packages/ui/app/composables/users/useUserActions.ts) starts role and account reads together, derives row permissions and submits a detached creation snapshot. An open creation form hides when write permission disappears. [useUserDirectory](../../../../../../packages/ui/app/composables/users/useUserDirectory.ts) shares reads for the current query. Search changes retire the previous request immediately. Accepted role and status changes override matching rows of an older pending read without changing which users match. Creation, deletion, MFA reset and membership changes force a fresh search.
