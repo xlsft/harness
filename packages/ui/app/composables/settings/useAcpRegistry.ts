@@ -19,7 +19,7 @@ export function useAcpRegistry() {
   const filter = ref<string>('')
   const loading = ref<boolean>(true)
   const offline = ref<boolean>(false)
-  const pendingLogin = ref<{ agentId: string, line: string, env: string[] }>()
+  const logins = reactive(new Map<string, { line: string, env: string[] }>())
   const pending = reactive(new Set<string>())
   const progress = reactive(new Map<string, { percent: number, text: string }>())
   let disposed = false
@@ -43,7 +43,7 @@ export function useAcpRegistry() {
         const agent = await action()
         if (agent && version === connection.version) {
           session.putAcpAgent(agent)
-          if (!agent.installed && pendingLogin.value?.agentId === id) pendingLogin.value = undefined
+          if (!agent.installed) logins.delete(id)
         }
       } finally {
         if (version === connection.version) {
@@ -72,27 +72,32 @@ export function useAcpRegistry() {
       const result = await acp.authenticate(method ? { agentId, methodId: method.id } : { agentId, verify: true })
       if (version !== connection.version || disposed) return result.agent
       if (result.authenticated) {
-        if (pendingLogin.value?.agentId === agentId) pendingLogin.value = undefined
+        logins.delete(agentId)
         if (method) toast.add({ title: tt('Signed in to {0}', [name]), color: 'neutral' })
       } else if (!method) {
         toast.add({ title: tt('Not signed in yet'), description: tt('Finish the login, then check again.'), color: 'neutral' })
       } else if (result.terminal || result.envVars.length) {
-        pendingLogin.value = { agentId, line: result.terminal?.shellLine ?? '', env: result.envVars }
+        logins.set(agentId, { line: result.terminal?.shellLine ?? '', env: result.envVars })
       }
       return result.agent
     })
   }
 
-  const installed = computed<AcpAgent[]>(() => session.acpAgents.filter(a => a.installed))
-  const others = computed<AcpAgent[]>(() => {
+  function resolveRow(agent: AcpAgent) {
+    const { id } = agent
+    return { agent, busy: pending.has(id), progress: progress.get(id), login: logins.get(id) }
+  }
+
+  const installed = computed(() => session.acpAgents.filter(a => a.installed).map(resolveRow))
+  const others = computed(() => {
     const q = filter.value.trim().toLowerCase()
-    return session.acpAgents.filter(a => !a.installed && (!q || `${a.name} ${a.id} ${a.description}`.toLowerCase().includes(q)))
+    return session.acpAgents.filter(a => !a.installed && (!q || `${a.name} ${a.id} ${a.description}`.toLowerCase().includes(q))).map(resolveRow)
   })
 
   watch(() => connection.version, () => {
     progress.clear()
     pending.clear()
-    pendingLogin.value = undefined
+    logins.clear()
     loading.value = true
     offline.value = false
     void load()
@@ -102,7 +107,7 @@ export function useAcpRegistry() {
   })
 
   return {
-    filter, loading, offline, error, installed, others, pendingLogin, pending, progress,
+    filter, loading, offline, error, installed, others,
     load, install, authenticate, uninstall: (id: string) => change(id, () => acp.uninstallAgent(id))
   }
 }

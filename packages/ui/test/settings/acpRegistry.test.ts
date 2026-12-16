@@ -114,3 +114,26 @@ it('filters registry candidates without hiding installed agents', async () => {
   expect(wrapper.text()).toContain('Claude Agent')
   wrapper.unmount()
 })
+
+it('keeps sign-in instructions and verification independent for each installed agent', async () => {
+  const { wrapper, session, acp, click } = await mountRegistry()
+  const first = session.acpAgents.find(item => item.id === 'claude-acp')!
+  const second = { ...first, id: 'second', name: 'Second agent', authMethods: [{ ...first.authMethods[0]!, name: 'Second login' }] }
+  session.putAcpAgent(second)
+  await flushPromises()
+  const earlier = Promise.withResolvers<Awaited<ReturnType<typeof acp.authenticate>>>()
+  const authenticate = vi.spyOn(acp, 'authenticate').mockReturnValueOnce(earlier.promise)
+    .mockResolvedValueOnce({ authenticated: false, envVars: ['SECOND_KEY'] })
+    .mockResolvedValueOnce({ authenticated: true, envVars: [] })
+  await click('Log in in a terminal')
+  await click('Second login')
+  earlier.resolve({ authenticated: false, envVars: ['FIRST_KEY'] })
+  await flushPromises()
+  expect(wrapper.text()).toContain('FIRST_KEY')
+  expect(wrapper.text()).toContain('SECOND_KEY')
+  await click('Check again')
+  expect(authenticate).toHaveBeenLastCalledWith({ agentId: first.id, verify: true })
+  expect(wrapper.text()).not.toContain('FIRST_KEY')
+  expect(wrapper.text()).toContain('SECOND_KEY')
+  wrapper.unmount()
+})

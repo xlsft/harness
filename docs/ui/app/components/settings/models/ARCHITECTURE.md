@@ -105,3 +105,5 @@ Classifier and search settings retire pending reads when a newer read or optimis
 Local and Custom use UiField for endpoint inputs and SettingsProviderForm for cancellation, readiness and pending submissions. Local keeps credentials on the device and refreshes after a successful add. Custom validates extra headers and emits provider drafts or patches.
 
 [useLocalModels](../../../../../../packages/ui/app/composables/settings/useLocalModels.ts) owns device probes, the endpoint draft and Ollama progress. Mutations use one notice and hold the affected provider lock through refresh. Only the latest probe updates rows. A failed pull can retry with the same name. Closing cancels the pull and late completion cannot launch another probe.
+
+[useAcpRegistry](../../../../../../packages/ui/app/composables/settings/useAcpRegistry.ts) resolves installed and available agents into rows with separate pending states, progress and sign-in instructions. Verifying or uninstalling one agent leaves the others intact. Reconnecting clears all three collections.

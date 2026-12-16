@@ -6,7 +6,7 @@ import { formatPercent, formatResetIn } from '~/lib/limits/format'
 
 const copyText = useCopyText({ color: 'neutral' })
 const {
-  filter, loading, offline, error, installed, others, pendingLogin, pending, progress,
+  filter, loading, offline, error, installed, others,
   load, install, authenticate, uninstall
 } = useAcpRegistry()
 const browsing = ref<boolean>(false)
@@ -76,7 +76,7 @@ function resets(at: string) {
       class="overflow-hidden border border-default"
     >
       <div
-        v-for="(a, i) in installed"
+        v-for="({ agent: a, busy, progress, login }, i) in installed"
         :key="a.id"
         class="flex flex-col"
         :class="i > 0 && 'border-t border-default'"
@@ -110,9 +110,9 @@ function resets(at: string) {
             >{{ modelsText(a) }}</span>
           </span>
           <UiButton
-            v-if="a.updateAvailable && !progress.has(a.id)"
+            v-if="a.updateAvailable && !progress"
             size="sm"
-            :disabled="pending.has(a.id)"
+            :disabled="busy"
             @click="install(a.id, true)"
           >
             {{ tt('Update to {0}', [a.latestVersion]) }}
@@ -120,7 +120,7 @@ function resets(at: string) {
           <UiButton
             size="sm"
             tone="danger"
-            :disabled="pending.has(a.id)"
+            :disabled="busy"
             @click="uninstall(a.id)"
           >
             {{ tt('Uninstall') }}
@@ -128,13 +128,13 @@ function resets(at: string) {
         </div>
 
         <div
-          v-if="progress.has(a.id)"
+          v-if="progress"
           class="flex items-center gap-2 py-2 pr-3 pl-[52px] text-[11.5px] text-muted"
         >
-          <span class="min-w-0 flex-1 truncate">{{ progress.get(a.id)!.text }}</span>
+          <span class="min-w-0 flex-1 truncate">{{ progress.text }}</span>
           <span class="h-1 w-[110px] bg-raised"><span
             class="block h-full bg-accent"
-            :style="{ width: `${progress.get(a.id)!.percent}%` }"
+            :style="{ width: `${progress.percent}%` }"
           /></span>
         </div>
 
@@ -150,7 +150,7 @@ function resets(at: string) {
               :key="m.id"
               size="sm"
               :title="m.description"
-              :disabled="pending.has(a.id)"
+              :disabled="busy"
               @click="authenticate(a, m)"
             >
               {{ m.name }}<template v-if="m.kind === AcpAuthMethod_Kind.TERMINAL">
@@ -159,31 +159,31 @@ function resets(at: string) {
             </UiButton>
           </div>
           <div
-            v-if="pendingLogin?.agentId === a.id"
+            v-if="login"
             class="flex flex-col gap-1.5"
           >
-            <template v-if="pendingLogin.line">
+            <template v-if="login.line">
               <span class="text-muted">{{ tt('Run this in a terminal and finish the login there:') }}</span>
               <code class="flex items-center gap-2 border border-default bg-surface px-2.5 py-1.5 font-mono text-[11.5px] text-strong">
-                <span class="min-w-0 flex-1 truncate">{{ pendingLogin.line }}</span>
+                <span class="min-w-0 flex-1 truncate">{{ login.line }}</span>
                 <UiIconButton
                   icon="copy"
                   label="Copy command"
                   :size="26"
                   :icon-size="12"
-                  @click="copyText(pendingLogin.line, tt('Command copied'))"
+                  @click="copyText(login.line, tt('Command copied'))"
                 />
               </code>
             </template>
             <span
-              v-if="pendingLogin.env.length"
+              v-if="login.env.length"
               class="text-muted"
-            >{{ tt('Set {0} in the folder\'s environment (Edit environment).', [pendingLogin.env.join(', ')]) }}</span>
+            >{{ tt('Set {0} in the folder\'s environment (Edit environment).', [login.env.join(', ')]) }}</span>
             <div>
               <UiButton
                 size="sm"
                 variant="primary"
-                :disabled="pending.has(a.id)"
+                :disabled="busy"
                 @click="authenticate(a)"
               >
                 {{ tt('Check again') }}
@@ -244,7 +244,7 @@ function resets(at: string) {
         />
         <ul class="m-0 flex max-h-[320px] list-none flex-col overflow-y-auto p-0">
           <li
-            v-for="a in others"
+            v-for="{ agent: a, busy, progress } in others"
             :key="a.id"
             class="flex items-center gap-3 border-t border-default px-3 py-2 text-[12px]"
           >
@@ -264,16 +264,16 @@ function resets(at: string) {
               <span class="truncate text-[11.5px] text-muted">{{ a.available ? a.description : a.unavailableReason }}</span>
             </span>
             <span
-              v-if="progress.has(a.id)"
+              v-if="progress"
               class="h-1 w-[90px] shrink-0 bg-raised"
             ><span
               class="block h-full bg-accent"
-              :style="{ width: `${progress.get(a.id)!.percent}%` }"
+              :style="{ width: `${progress.percent}%` }"
             /></span>
             <UiButton
               v-else
               size="sm"
-              :disabled="!a.available || pending.has(a.id)"
+              :disabled="!a.available || busy"
               @click="install(a.id)"
             >
               {{ tt('Install') }}
