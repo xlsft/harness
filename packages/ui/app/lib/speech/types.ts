@@ -13,6 +13,9 @@
 // engine or 'browser', this machine only). On a device, its own choice, when set, overrides the synced one; `stt`
 // / `tts` are what applies here.
 
+import type { SttSettings, TranscribeAudioResponse, TtsSettings } from '~/gen/harness/agent/v1/speech_pb'
+import type { MessageFields } from '~~/modules/rpc/runtime/fields'
+
 export const BROWSER_SPEECH_PROVIDER = 'browser'
 
 export type SpeechKindName = 'stt' | 'tts'
@@ -86,22 +89,11 @@ export interface SpeechProvidersList {
   canManageGlobal: boolean
 }
 
-export interface SttChoice {
-  // '' when none.
-  providerId: string
-  // '' : the provider's default.
-  model: string
-  // ISO 639-1 / BCP 47 hint; '' detects.
-  language: string
-}
+/** Dictation choices shared by the device and account editors. */
+export type SttChoice = MessageFields<SttSettings>
 
-export interface TtsChoice {
-  providerId: string
-  model: string
-  voice: string
-  // 1 is normal; 0 means 1.
-  speed: number
-}
+/** Read-aloud model, voice and playback settings. */
+export type TtsChoice = MessageFields<TtsSettings>
 
 export interface SpeechSettings {
   // What applies on this device.
@@ -133,13 +125,8 @@ export interface TranscribeOptions {
   language?: string
 }
 
-export interface Transcription {
-  text: string
-  language: string
-  durationSeconds: number
-  providerId: string
-  model: string
-}
+/** Recognized speech and the model that processed it. */
+export type Transcription = MessageFields<TranscribeAudioResponse>
 
 export interface SynthesizeOptions {
   // The text is plain already (skip the Markdown cleanup).

@@ -4,6 +4,9 @@
 // leaves out what the user may not see, and rate limits are not shown at all. GetProviderLimits goes through the client
 // (AgentService.GetProviderLimits); budgets, estimates and the admin visibility policies through the client's core proxy.
 
+import type { LimitWindow, ProviderSpend } from '~/gen/harness/llm/v1/limits_pb'
+import type { MessageFields } from '~~/modules/rpc/runtime/fields'
+
 export interface ProviderBalanceView {
   // ISO 4217 ("USD", "CNY").
   currency: string
@@ -25,26 +28,11 @@ export interface ProviderBalanceView {
   estimatedSince?: string
 }
 
-export interface ProviderSpendView {
-  currency: string
-  // This calendar month (UTC), from the server's usage records.
-  spent: number
-  budget?: number
-  periodStart: string
-  // Some requests carried no price (plans count tokens only), so `spent` is a lower bound.
-  partial: boolean
-}
+/** Provider spend and budget in the reporting currency. */
+export type ProviderSpendView = MessageFields<ProviderSpend>
 
-export interface LimitWindowView {
-  // A plan's windows: "5h", "weekly", ...
-  label: string
-  // 0..100.
-  usedPercent: number
-  remaining?: number
-  limit?: number
-  // RFC 3339; empty when unknown.
-  resetsAt: string
-}
+/** Usage over one provider reporting interval. */
+export type LimitWindowView = MessageFields<LimitWindow>
 
 export interface ProviderLimitsView {
   providerId: string

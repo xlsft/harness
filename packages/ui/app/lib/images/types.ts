@@ -1,12 +1,11 @@
 // ImagesApi: what Settings > Images needs from harness.llm.v1.ImageService (docs/design/images.md). The server decides
 // who may see and change what; the views carry its answers (usable, editable, canManage).
 
-export interface ImagePricingView {
-  // USD per returned image, and per 1M input / output tokens.
-  perImage: number
-  input: number
-  output: number
-}
+/** Pricing for generation and editing in the image catalog. */
+import type { ImagePricing } from '~/gen/harness/llm/v1/images_pb'
+import type { MessageFields } from '~~/modules/rpc/runtime/fields'
+
+export type ImagePricingView = MessageFields<ImagePricing>
 
 export interface ImageModelView {
   id: string

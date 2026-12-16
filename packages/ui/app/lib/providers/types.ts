@@ -3,6 +3,8 @@
 // auto-mode classifier; the search provider in use). The client
 // forwards these calls to the server with the user's credentials, so the UI never holds server credentials.
 
+import type { ModelPriceCatalog, SearchSettings as SearchSettingsMessage, TestProviderResponse } from '~/gen/harness/llm/v1/providers_pb'
+import type { MessageFields } from '~~/modules/rpc/runtime/fields'
 import type { EffortName } from '~/lib/session/types'
 
 export type ProviderScopeName = 'global' | 'personal'
@@ -33,11 +35,8 @@ export interface ProviderModelView {
 
 export type PriceSourceName = 'hand' | 'list' | 'catalog' | 'preset'
 
-// The server's model price catalog; `updatedAt` is empty while it has no snapshot.
-export interface PriceCatalogView {
-  enabled: boolean
-  updatedAt: string
-}
+/** Server price snapshot. The update time is empty until the first snapshot. */
+export type PriceCatalogView = MessageFields<ModelPriceCatalog>
 
 export interface PriceRefreshResult {
   ok: boolean
@@ -219,11 +218,8 @@ export interface NewModel {
   id?: string
 }
 
-export interface TestResult {
-  ok: boolean
-  message: string
-  modelCount: number
-}
+/** Connection test outcome and number of models found. */
+export type TestResult = MessageFields<TestProviderResponse>
 
 export interface ClassifierSettings {
   enabled: boolean
@@ -254,15 +250,8 @@ export interface MyClassifier {
   defaultLlmModel: string
 }
 
-// The search provider serving web searches: the server default (admins set it; 'searxng' is the built-in
-// SearXNG, which also applies when nothing else is chosen) and the caller's own choice ('' follows it).
-export interface SearchSettings {
-  defaultProviderId: string
-  myProviderId: string
-  effectiveProviderId: string
-  // The caller may change the default (admins).
-  editable: boolean
-}
+/** Search defaults and the current personal override. */
+export type SearchSettings = MessageFields<SearchSettingsMessage>
 
 export const BUILTIN_SEARCH_ID = 'searxng'
 
