@@ -1,37 +1,37 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useBrowserNavigation } from './useBrowserNavigation'
-import { useBrowserSurface } from './useBrowserSurface'
+import { useBrowserStream } from './useBrowserStream'
 import { useBrowserStore } from '~/stores/browser.store'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useSessionStore } from '~/stores/session.store'
-import type { BrowserConnection, BrowserConnectionState } from '~/lib/browser/connection'
 import type { BrowserAvailabilityVM, BrowserInstallHandle } from '~/lib/browser/types'
 import type { SessionState } from '~/lib/session/types'
 import { errorText } from '~/lib/error'
 
-/** Owns the active session's browser connection and commands, independent of panel markup. */
+/**
+ * @param session Current pane session, including its location.
+ * @returns Browser controls, installation progress and commands for this session.
+ */
 export function useSessionBrowser(session: () => SessionState) {
   const store = useSessionStore()
   const browser = useBrowserStore()
   const connection = useConnectionStore()
 
-  const remote = computed(() => !!session().meta.remote)
-
+  const remote = computed<boolean>(() => !!session().meta.remote)
+  const connected = computed<boolean>(() => !!connection.version)
   const availability = ref<BrowserAvailabilityVM | null>(null)
   const installing = ref<number | null>(null)
-  const link = ref<BrowserConnectionState>('idle')
-  const error = ref('')
+  const error = ref<string>('')
+  const chromeAvailable = ref<boolean>(false)
   const stopPhase = ref<'pending' | 'failed'>()
   let request = 0
-  let conn: BrowserConnection | null = null
   let installation: BrowserInstallHandle | undefined
-  let listeners: (() => void)[] = []
-  const surface = useBrowserSurface(() => conn)
+  const stream = useBrowserStream(error)
+  const streamId = computed<string | undefined>(() =>
+    connected.value && !remote.value && availability.value?.available ? session().meta.id : undefined
+  )
 
-  const { accept, controls } = useBrowserNavigation(() => conn, surface.view.canvas)
-  const chromeAvailable = ref(false)
-
-  async function refreshChrome() {
+  async function openBrowser() {
+    void stream.connect(streamId.value)
     const id = request
     try {
       const chrome = await browser.realChrome(session().meta.id)
@@ -60,56 +60,11 @@ export function useSessionBrowser(session: () => SessionState) {
     const switched = await run(id => browser.useRealChrome(id, on))
     if (!switched || current !== request) return
     invalidateRequests()
-    void connect()
-    void refreshChrome()
+    void openBrowser()
   }
 
   function toggleRecording() {
-    return run(id => browser.record(id, !controls.recording.value))
-  }
-
-  async function connect(retryOpen = true) {
-    disconnect()
-    error.value = ''
-    if (remote.value || !connection.version || !availability.value?.available) return
-    let c: BrowserConnection
-    try {
-      c = browser.open(session().meta.id, surface.viewportOption())
-    } catch (e) {
-      error.value = errorText(e)
-      return
-    }
-    conn = c
-    listeners = [
-      c.onFrame(surface.render),
-      c.onState(accept),
-      c.onError(m => (error.value = m)),
-      c.onConnectionChange(s => (link.value = s))
-    ]
-    try {
-      await c.connect()
-    } catch (e) {
-      if (conn !== c) return
-      if (!retryOpen || !/not open/i.test(errorText(e))) {
-        error.value = errorText(e)
-        return
-      }
-      try {
-        await store.resume(session().meta.id)
-        if (conn === c) await connect(false)
-      } catch (err) {
-        if (conn === c) error.value = errorText(err)
-      }
-    }
-  }
-  function disconnect() {
-    for (const unsubscribe of listeners) unsubscribe()
-    listeners = []
-    conn?.close()
-    conn = null
-    link.value = 'idle'
-    accept(null)
-    surface.clear()
+    return run(id => browser.record(id, !stream.controls.recording.value))
   }
 
   function invalidateRequests() {
@@ -126,26 +81,22 @@ export function useSessionBrowser(session: () => SessionState) {
     availability.value = null
     chromeAvailable.value = false
     error.value = ''
-    disconnect()
+    stream.disconnect()
   }
 
   async function start() {
     reset()
     const id = request
-    if (remote.value || !connection.version) return
+    if (remote.value || !connected.value) return
     try {
       const available = await browser.availability()
       if (id !== request) return
       availability.value = available
-      void connect()
-      void refreshChrome()
+      void openBrowser()
     } catch (e) {
       if (id === request) error.value = errorText(e)
     }
   }
-  onMounted(start)
-  onBeforeUnmount(reset)
-  watch([() => session().meta.id, remote, () => connection.version], start, { flush: 'sync' })
 
   async function install() {
     if (installing.value !== null) return
@@ -158,7 +109,7 @@ export function useSessionBrowser(session: () => SessionState) {
       const available = await installation.done
       if (id !== request) return
       if (available) availability.value = available
-      await connect()
+      await stream.connect(streamId.value)
     } catch (e) {
       if (id === request) error.value = errorText(e)
     } finally {
@@ -184,9 +135,13 @@ export function useSessionBrowser(session: () => SessionState) {
     return closed
   }
 
+  onMounted(start)
+  onBeforeUnmount(reset)
+  watch([() => session().meta.id, remote, () => connection.version], start, { flush: 'sync' })
+
   return {
-    ...controls, remote, connected: computed<boolean>(() => !!connection.version), availability, installing, link, error,
-    chromeAvailable, view: surface.view, stopPhase, switchChrome, toggleRecording, start, install, clearData, stopBrowser,
+    ...stream.controls, remote, connected, availability, installing, error,
+    chromeAvailable, stopPhase, switchChrome, toggleRecording, start, install, clearData, stopBrowser,
     interrupt: () => store.interrupt(session().meta.id)
   }
 }

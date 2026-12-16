@@ -4,6 +4,7 @@ import { defineComponent, reactive, shallowRef } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSessionBrowser } from '~/composables/browser/useSessionBrowser'
 import { createSessionState } from '~/lib/session/reducer'
+import { BrowserConnection } from '~/lib/browser/connection'
 import { MockBrowserApi } from '~/lib/browser/mock'
 import type { BrowserApi, RealChromeVM } from '~/lib/browser/types'
 
@@ -13,6 +14,13 @@ const resume = vi.fn()
 vi.mock('~/stores/browser.store', () => ({ useBrowserStore: () => browser }))
 vi.mock('~/stores/connection.store', () => ({ useConnectionStore: () => connection }))
 vi.mock('~/stores/session.store', () => ({ useSessionStore: () => ({ resume }) }))
+
+function closedSession(id: string) {
+  return new BrowserConnection({
+    open: async () => { throw new Error('Session not open') },
+    socket: vi.fn()
+  }, id, { reconnect: false })
+}
 
 function openPane() {
   const session = shallowRef(createSessionState('first'))
@@ -28,6 +36,7 @@ function openPane() {
 
 beforeEach(() => {
   browser = new MockBrowserApi({ latencyMs: 1 })
+  resume.mockReset()
   connection.version = 1
   vi.stubGlobal('matchMedia', () => new EventTarget())
   vi.stubGlobal('ResizeObserver', class {
@@ -167,6 +176,34 @@ describe('session browser', () => {
     expect(pane.availability.value).toBeNull()
     pending.resolve(undefined)
     await attempt
+    wrapper.unmount()
+  })
+
+  it('resumes a closed session only once before surfacing a second opening failure', async () => {
+    const open = vi.spyOn(browser, 'open').mockImplementation(closedSession)
+    const { pane, wrapper } = openPane()
+    await flushPromises()
+    expect(resume).toHaveBeenCalledExactlyOnceWith('first')
+    expect(open).toHaveBeenCalledTimes(2)
+    expect(pane.error.value).toBe('Session not open')
+    wrapper.unmount()
+  })
+
+  it('keeps the replacement stream when an earlier session finishes resuming', async () => {
+    const pending = Promise.withResolvers<undefined>()
+    resume.mockReturnValueOnce(pending.promise)
+    const open = vi.spyOn(browser, 'open').mockImplementationOnce(closedSession)
+    const { pane, session, wrapper } = openPane()
+    await flushPromises()
+    expect(resume).toHaveBeenCalledExactlyOnceWith('first')
+    session.value = createSessionState('second')
+    await flushPromises()
+    pending.resolve(undefined)
+    await flushPromises()
+    expect(open.mock.calls.map(([id]) => id)).toEqual(['first', 'second'])
+    expect(pane.state.value?.sessionId).toBe('second')
+    expect(pane.link.value).toBe('open')
+    expect(pane.error.value).toBe('')
     wrapper.unmount()
   })
 
