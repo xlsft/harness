@@ -12,7 +12,10 @@ function createDraft(settings: LdapSettings) {
   }
 }
 
-function createRequest(form: ReturnType<typeof createDraft>): LdapSettings {
+/** Editable directory settings with multiline server URLs and recovery logins. */
+export type LdapDraft = ReturnType<typeof createDraft>
+
+function createRequest(form: LdapDraft): LdapSettings {
   const lines = (text: string) => text.split(/[\n,]/).map(line => line.trim()).filter(Boolean)
   return {
     ...form,
@@ -28,15 +31,13 @@ function createRequest(form: ReturnType<typeof createDraft>): LdapSettings {
  */
 export function useLdapForm() {
   const usersStore = useUsersStore()
-  const draft = ref<ReturnType<typeof createDraft>>(createDraft(emptyLdapSettings()))
-  const loaded = ref<boolean>(false)
+  const draft = ref<LdapDraft>(createDraft(emptyLdapSettings()))
   const saved = ref<boolean>(false)
   const test = ref<LdapTestResult>()
   const login = ref<string>('')
   const lookup = ref<LdapUserLookup | { found: false, message: string }>()
-  const { writable, roles, error, useAction, useSubmission } = useIdentitySettings(async () => {
+  const { loaded, writable, roles, error, useAction, useSubmission } = useIdentitySettings(async () => {
     draft.value = createDraft(await usersStore.getLdap())
-    loaded.value = true
   })
 
   const { submit: save, pending: saving } = useSubmission(async () => {

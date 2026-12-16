@@ -19,7 +19,9 @@ export function useIdentitySettings(read: () => Promise<void>) {
   const access = useAccess()
   const roles = useRoles()
   const { error, run } = useSettingsAction()
-  const loading = ref<boolean>(true)
+  const status = ref<'loading' | 'loaded' | 'failed'>('loading')
+  const loading = computed<boolean>(() => status.value === 'loading')
+  const loaded = computed<boolean>(() => status.value === 'loaded')
   const writable = computed<boolean>(() => access.can('sign_in.write'))
 
   function useAction<Args extends unknown[]>(action: (...args: Args) => Promise<unknown>) {
@@ -37,9 +39,8 @@ export function useIdentitySettings(read: () => Promise<void>) {
 
   onMounted(async () => {
     void roles.load()
-    await run(read)
-    loading.value = false
+    status.value = await run(read) ? 'loaded' : 'failed'
   })
 
-  return { roles, writable, error, run, loading, useAction, useSubmission }
+  return { roles, writable, error, run, loading, loaded, useAction, useSubmission }
 }

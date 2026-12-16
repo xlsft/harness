@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import UiField from '~~/modules/ui/components/form/field/Field.vue'
 import Ldap from '~/components/settings/identity/Ldap.vue'
+import SettingsIdentityLdapFields from '~/components/settings/identity/LdapFields.vue'
 import Provisioning from '~/components/settings/identity/Provisioning.vue'
 import SettingsIdentityProviderFields from '~/components/settings/identity/ProviderFields.vue'
 import Sso from '~/components/settings/identity/Sso.vue'
@@ -33,7 +34,7 @@ function setup(store: object, writable = true) {
   })) vi.stubGlobal(name, value)
   const global = {
     mocks: { tt },
-    components: { SettingsIdentityProviderFields, UiField, UiButton, UiInput, UiTextarea, UiToggle, UiSettingsRow, UiSettingsToggle },
+    components: { SettingsIdentityLdapFields, SettingsIdentityProviderFields, UiField, UiButton, UiInput, UiTextarea, UiToggle, UiSettingsRow, UiSettingsToggle },
     stubs: {
       UiSettingsSection: slot, UiNotice: slot, UiSelect: true,
       SettingsIdentityMappings: true, SettingsIdentityAttributes: true, UiIcon: true, SettingsSecret: true
@@ -41,6 +42,20 @@ function setup(store: object, writable = true) {
   }
   return { global, load }
 }
+
+it('keeps the LDAP editor closed when the initial directory read fails', async () => {
+  const pending = Promise.withResolvers<LdapSettings>()
+  const getLdap = vi.fn(() => pending.promise)
+  const { global, load } = setup({ getLdap })
+  const wrapper = mount(Ldap, { global })
+  expect(wrapper.find('form').exists()).toBe(false)
+  pending.reject(new Error('[unavailable] Directory unavailable'))
+  await flushPromises()
+  expect(wrapper.text()).toContain('Directory unavailable')
+  expect(wrapper.find('form').exists()).toBe(false)
+  expect(getLdap).toHaveBeenCalledOnce()
+  expect(load).toHaveBeenCalledOnce()
+})
 
 it('keeps LDAP draft parsing and save independent of the two mutually exclusive checks', async () => {
   const request = Promise.withResolvers<LdapSettings>()
