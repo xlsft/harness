@@ -1,5 +1,8 @@
 // View model of one session, built from harness.agent.v1 SessionEvents by the reducer (./reducer.ts).
 // It is plain data (no protobuf messages) so it can live in a Pinia store and be rendered directly.
+import type { QuestionAnswer, QuestionOption, SessionMoved } from '~/gen/harness/agent/v1/agent_pb'
+import type { ComputerUsePermission } from '~/gen/harness/agent/v1/computer_use_pb'
+import type { MessageFields } from '~~/modules/rpc/runtime/fields'
 import type { GoalVM, TaskNodeVM } from './teamwork'
 import type { SlashActionVM } from './slashCommands'
 import type { ObjectRef } from './objects'
@@ -216,16 +219,8 @@ export interface ComputerProfileVM {
   allowSettingsEdit: boolean
 }
 
-export interface ComputerPermissionVM {
-  id: string
-  name: string
-  granted: boolean
-  howToGrant: string
-  // What the agent needs it for.
-  description: string
-  // Opens the system settings pane where it is turned on; '' when there is none.
-  settingsUrl: string
-}
+/** One permission reported by the operating system. */
+export type ComputerPermissionVM = MessageFields<ComputerUsePermission>
 
 // The access card of computer use (ComputerAccessRequested).
 export interface ComputerAccessItem {
@@ -301,12 +296,8 @@ export interface PermissionItem {
   agentName: string
 }
 
-export interface QuestionOptionVM {
-  label: string
-  description: string
-  // Suggested by the model: shown first and highlighted.
-  recommended: boolean
-}
+/** A selectable answer offered by the agent. */
+export type QuestionOptionVM = MessageFields<QuestionOption>
 
 // single: one option; multi: min..max options; text: free text only; yes_no: the options Yes / No.
 export type QuestionType = 'single' | 'multi' | 'text' | 'yes_no'
@@ -323,12 +314,8 @@ export interface QuestionItemVM {
   allowOther: boolean
 }
 
-// One answer per question: chosen labels, the Other / text answer, or skipped.
-export interface QuestionAnswerVM {
-  selected: string[]
-  text: string
-  skipped: boolean
-}
+/** Selected labels, free text or an explicit skip for one question. */
+export type QuestionAnswerVM = MessageFields<QuestionAnswer>
 
 // pending → answered (in the card), skipped (whole card), message (answered with chat messages) or cancelled
 // (Stop, session closed, client restarted).
@@ -604,13 +591,8 @@ export interface SessionMeta {
   attempt: { groupId: string, index: number, count: number } | null
 }
 
-export interface SessionMovedVM {
-  hostId: string
-  hostName: string
-  workId: string
-  branch: string
-  movedAt: string
-}
+/** Destination details for a session handed to another host. */
+export type SessionMovedVM = MessageFields<SessionMoved>
 
 // The last run of an attempt's test command (AttemptChecked).
 export interface AttemptCheckVM {

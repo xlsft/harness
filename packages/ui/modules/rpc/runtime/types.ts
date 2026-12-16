@@ -1,17 +1,9 @@
 // SessionTransport: everything the UI needs from a harness client (harness.agent.v1.AgentService).
 // ConnectTransport binds the active client. Tests inject an isolated transport.
 
-import type { createServiceResolver } from './client'
-import type { AgentCommands } from '~/gen/harness/agent/v1/agent_commands'
-import type { HostsApi } from '~/lib/hosts/types'
-import type { DoctorReport } from '~/lib/doctor'
-import type { SshApi } from '~/lib/ssh'
-import type { VcsApi } from '~/lib/vcs/types'
-import type { RemoteApi } from '~/lib/remote/types'
-import type { OutgoingAttachment } from '~/lib/session/attachments'
-import type { ObjectTicket } from '~/lib/session/objects'
-import type { ComputerPermissionVM, ComputerProfileVM, ComputerTierName, QuestionReply } from '~/lib/session/types'
+import type { MessageFields } from './fields'
 import type {
+  ModelTuning,
   InitializeResponse,
   ListBranchesResponse,
   ListDirectoryResponse,
@@ -23,6 +15,20 @@ import type {
   SessionInfo,
   BackgroundTask
 } from '~/gen/harness/agent/v1/agent_pb'
+import type { DeviceSettings as DeviceSettingsMessage } from '~/gen/harness/agent/v1/device_settings_pb'
+import type { ManagedPolicyView as ManagedPolicyViewMessage } from '~/gen/harness/agent/v1/managed_policy_pb'
+import type { CreatePullRequestResponse, DraftPullRequestResponse } from '~/gen/harness/agent/v1/pr_create_pb'
+import type { GetSandboxStatusResponse, SandboxPreferences as SandboxPreferencesMessage } from '~/gen/harness/agent/v1/sandbox_pb'
+import type { createServiceResolver } from './client'
+import type { AgentCommands } from '~/gen/harness/agent/v1/agent_commands'
+import type { HostsApi } from '~/lib/hosts/types'
+import type { DoctorReport } from '~/lib/doctor'
+import type { SshApi } from '~/lib/ssh'
+import type { VcsApi } from '~/lib/vcs/types'
+import type { RemoteApi } from '~/lib/remote/types'
+import type { OutgoingAttachment } from '~/lib/session/attachments'
+import type { ObjectTicket } from '~/lib/session/objects'
+import type { ComputerPermissionVM, ComputerProfileVM, ComputerTierName, QuestionReply } from '~/lib/session/types'
 import type { Effort } from '~/gen/harness/llm/v1/content_pb'
 import type { SubagentTranscriptItem } from '~/gen/harness/agent/v1/subagents_pb'
 import type { ProvidersApi } from '~/lib/providers/types'
@@ -133,41 +139,8 @@ export interface NewSessionOptions {
   acpEffortId?: string
 }
 
-// Per-user preferences the client honours for every session (stored in the user's synced settings).
-// What the organization's managed policy imposes, as the client merged it. Read only.
-export interface ManagedPolicyView {
-  active: boolean
-  allowRules: string[]
-  askRules: string[]
-  denyRules: string[]
-  managedRulesOnly: boolean
-  sandboxRequired: boolean
-  sandboxOutsideRefused: boolean
-  disabledModes: string[]
-  restrictProviders: boolean
-  allowedProviders: string[]
-  personalProvidersDisabled: boolean
-  restrictMcpServers: boolean
-  allowedMcpServers: string[]
-  localModelsDisabled: boolean
-  restrictSkills: boolean
-  allowedSkills: string[]
-  blockedSkills: string[]
-  externalSkillSearchDisabled: boolean
-  // Built-in tool deferral forced on or off; undefined: the user chooses.
-  deferBuiltinTools?: boolean
-  // Plugins' panes and status-bar items are off; plugin panes reach no network.
-  pluginUiDisabled: boolean
-  pluginUiNetworkDisabled: boolean
-  // Chat apps start no sessions, and no session starts through the relay (phone, chat apps).
-  chatAppsDisabled: boolean
-  remoteStartsDisabled: boolean
-  // The client versions allowed (X.Y.Z); '' is no bound.
-  minClientVersion: string
-  maxClientVersion: string
-  // stable (default) or prerelease for desktop and harness-client updates.
-  releaseChannel: string
-}
+/** Effective organization rules after the client merges policy sources. */
+export type ManagedPolicyView = MessageFields<ManagedPolicyViewMessage>
 
 export interface UserPreferences {
   // The agent keeps memory files per project, and new sessions load their index (Settings > Memory).
@@ -225,14 +198,8 @@ export interface ChatDefaults {
   repositoryKey?: string
 }
 
-export interface ModelTuningPreferences {
-  // '', 'standard', 'fast' or 'flex'; a model without the tier runs as usual.
-  speedTier: string
-  // '', '5m', '1h' or '24h'; a model without the lifetime uses its own.
-  cacheTtl: string
-  // The model behind the Advisor tool; '': sessions have no such tool.
-  advisorModel: string
-}
+/** Saved speed, cache and advisor choices for the model. */
+export type ModelTuningPreferences = MessageFields<ModelTuning>
 
 // A hook as configured (ListHooks): read-only, edited in settings files.
 export interface ConfiguredHookVM {
@@ -249,38 +216,14 @@ export interface ConfiguredHookVM {
   trustHash: string
 }
 
-export interface SandboxPreferences {
-  enabled: boolean
-  // Absolute, or starting with ~/; added to the working directories and toolchain caches. Protected paths win over them.
-  allowedWritePaths: string[]
-  // example.com, *.example.com, either with :port; added to the built-in hosts.
-  allowedHosts: string[]
-  allowLocalhost: boolean
-  autoAllowBash: boolean
-  outsideWithoutPrompt: boolean
-}
+/** User choices for filesystem and network access. */
+export type SandboxPreferences = MessageFields<SandboxPreferencesMessage>
 
-// What this machine can do about the sandbox, which is not the user's choice.
-export interface SandboxStatus {
-  platform: string
-  // False on a platform without a driver yet: unavailable, not off.
-  supported: boolean
-  reason: string
-  requiredByPolicy: boolean
-  outsideRefusedByPolicy: boolean
-  builtinHosts: string[]
-}
+/** Capabilities reported by the current machine. */
+export type SandboxStatus = MessageFields<GetSandboxStatusResponse>
 
-// Preferences of this device, kept by the client on this machine and never synced.
-export interface DeviceSettings {
-  // 'system', 'light' or 'dark'; empty until something chose on this device.
-  theme: string
-  notifications: boolean
-  // This machine takes sessions started from the phone or a chat app, in its recent folders. Off by default.
-  allowRemoteStarts: boolean
-  // The device-local image model ("local:<provider>/<model>", '' none); never synced. It wins over imageModel here.
-  imageModel: string
-}
+/** Device settings retain the presence rules of the client contract. */
+export type DeviceSettings = MessageFields<DeviceSettingsMessage>
 
 // Per-user session state kept on the harness server; unset fields stay as they are.
 export interface SessionPatch {
@@ -309,21 +252,8 @@ export interface SubscribeHandlers {
   onEnd?: () => void
 }
 
-export interface PullRequestDraft {
-  title: string
-  body: string
-  headBranch: string
-  baseBranch: string
-  repositoryKey: string
-  commits: number
-  diffStat: string
-  dirty: boolean
-  needsPush: boolean
-  drafted: boolean
-  note: string
-  // "server", "gh" or "glab"; empty when nothing can open it (note says what to do).
-  provider: string
-}
+/** Proposed pull request and repository checks before submission. */
+export type PullRequestDraft = MessageFields<DraftPullRequestResponse>
 
 export interface PullRequestInput {
   title: string
@@ -333,13 +263,8 @@ export interface PullRequestInput {
   monitor: boolean
 }
 
-export interface CreatedPullRequest {
-  url: string
-  number: number
-  title: string
-  existed: boolean
-  pushed: boolean
-}
+/** Published or existing pull request returned by the selected provider. */
+export type CreatedPullRequest = MessageFields<CreatePullRequestResponse>
 
 type OptionalCommands = 'closeSession' | 'startDemoRecording' | 'stopDemoRecording' | 'bootSimulator' | 'shutdownSimulator'
 
