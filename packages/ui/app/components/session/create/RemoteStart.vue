@@ -1,26 +1,25 @@
 <script setup lang="ts">
+import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { useRemoteFolders } from '~/composables/hosts/useRemoteFolders'
 import { errorText } from '~/lib/error'
 // Start on a machine (phone dispatch, docs/design/chat.md): a new session on one of the user's other machines that is
 // online and takes remote starts, in one of its recent folders, in a chosen mode. The server and that machine decide
 // whether it may start; this only collects the choice and opens the session once it exists.
-import { REMOTE_MODES, type MachineView } from '~/lib/remote/types'
+import { REMOTE_MODES, type MachineView, type RemoteStartInput } from '~/lib/remote/types'
+import type { UiSelectOption } from '~~/modules/ui/types'
 
-const remoteStore = useRemoteStore()
 const emit = defineEmits<{ close: [], started: [id: string] }>()
+const remoteStore = useRemoteStore()
 const preferences = usePreferencesStore()
 const store = useSessionStore()
 
 const machines = ref<MachineView[]>([])
-const hostId = ref<string>('')
-const listing = useRemoteFolders(hostId)
-const folder = ref('')
-const mode = ref('default')
-const message = ref('')
-const loading = ref(true)
-const busy = ref(false)
-const error = ref('')
-const policyOff = ref(false)
+const draft = ref<RemoteStartInput>({ hostId: '', folder: '', mode: 'default', message: '' })
+const listing = useRemoteFolders(() => draft.value.hostId)
+const { pending: busy, run: submit } = useSubmissionLock()
+const loading = ref<boolean>(true)
+const error = ref<string>()
+const policyOff = ref<boolean>(false)
 
 const MODE_LABELS: Record<string, string> = {
   default: tt('Ask before edits and commands'),
@@ -33,7 +32,7 @@ const MODE_LABELS: Record<string, string> = {
 // A machine signed in again gets a new device, so one computer can be listed many times: keep one per name, the one that
 // can take the start, else the one online, else the one seen last.
 const rank = (m: MachineView) => (m.online && m.remoteStarts ? 2 : m.online ? 1 : 0)
-const distinct = computed(() => {
+const distinct = computed<MachineView[]>(() => {
   const best = new Map<string, MachineView>()
   for (const m of machines.value) {
     const key = m.name || m.hostId
@@ -42,19 +41,38 @@ const distinct = computed(() => {
   }
   return [...best.values()]
 })
-const usable = computed(() => distinct.value.filter(m => m.online && m.remoteStarts))
-const others = computed(() => distinct.value.filter(m => !(m.online && m.remoteStarts)).sort((a, b) => rank(b) - rank(a) || b.lastSeenAt.localeCompare(a.lastSeenAt)))
+const usable = computed<MachineView[]>(() => distinct.value.filter(m => m.online && m.remoteStarts))
+const others = computed<MachineView[]>(() => distinct.value.filter(m => !(m.online && m.remoteStarts)).sort((a, b) => rank(b) - rank(a) || b.lastSeenAt.localeCompare(a.lastSeenAt)))
 const OTHERS_SHOWN = 3
-const machineOptions = computed(() => usable.value.map(m => ({ value: m.hostId, label: m.name || tt('Unnamed machine') })))
-const folderOptions = computed(() => listing.value.folders.map(f => ({ value: f.path, label: f.name || f.path, hint: f.branch ? `${f.path} · ${f.branch}` : f.path })))
-const modeOptions = computed(() => REMOTE_MODES.filter(m => !(store.disabledModes as string[]).includes(m)).map(m => ({ value: m, label: MODE_LABELS[m] ?? m })))
-const canStart = computed(() => !!hostId.value && !!folder.value && !!message.value.trim() && !busy.value)
+const fields = computed<{
+  key: 'hostId' | 'folder' | 'mode'
+  label: string
+  options: UiSelectOption[]
+  disabled?: boolean
+  placeholder?: string
+}[]>(() => [
+  {
+    key: 'hostId', label: tt('Machine'),
+    options: usable.value.map(m => ({ value: m.hostId, label: m.name || tt('Unnamed machine') }))
+  },
+  {
+    key: 'folder', label: tt('Folder'),
+    options: listing.value.folders.map(f => ({ value: f.path, label: f.name || f.path, hint: f.branch ? `${f.path} · ${f.branch}` : f.path })),
+    disabled: listing.value.loading || !listing.value.folders.length,
+    placeholder: listing.value.loading ? tt('Asking the machine…') : tt('No recent folders')
+  },
+  {
+    key: 'mode', label: tt('Mode'),
+    options: REMOTE_MODES.filter(m => !(store.disabledModes as string[]).includes(m)).map(m => ({ value: m, label: MODE_LABELS[m] ?? m }))
+  }
+])
+const canStart = computed<boolean>(() => !!draft.value.hostId && !!draft.value.folder && !!draft.value.message.trim() && !busy.value)
 
 onMounted(async () => {
   try {
     policyOff.value = (await preferences.read().catch(() => undefined))?.managedPolicy?.remoteStartsDisabled ?? false
     machines.value = await remoteStore.machines()
-    hostId.value = usable.value[0]?.hostId ?? ''
+    draft.value.hostId = usable.value[0]?.hostId ?? ''
   } catch (e) {
     error.value = errorText(e)
   } finally {
@@ -63,23 +81,22 @@ onMounted(async () => {
 })
 
 watch(listing, (snapshot) => {
-  folder.value = snapshot.folders[0]?.path ?? ''
-  error.value = snapshot.error ?? ''
+  draft.value.folder = snapshot.folders[0]?.path ?? ''
+  error.value = snapshot.error
 }, { flush: 'sync' })
 
-async function start() {
+function start() {
   if (!canStart.value) return
-  busy.value = true
-  error.value = ''
-  try {
-    const id = await remoteStore.start({ hostId: hostId.value, folder: folder.value, mode: mode.value, message: message.value })
-    message.value = ''
-    emit('started', id)
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    busy.value = false
-  }
+  return submit(async () => {
+    error.value = undefined
+    try {
+      const id = await remoteStore.start({ ...draft.value })
+      draft.value.message = ''
+      emit('started', id)
+    } catch (cause) {
+      error.value = errorText(cause)
+    }
+  })
 }
 </script>
 
@@ -124,34 +141,22 @@ async function start() {
     </p>
 
     <template v-if="usable.length && !policyOff">
-      <label class="flex flex-col gap-1">
-        <span class="text-muted">{{ tt('Machine') }}</span>
+      <label
+        v-for="field in fields"
+        :key="field.key"
+        class="flex flex-col gap-1"
+      >
+        <span class="text-muted">{{ field.label }}</span>
         <UiSelect
-          v-model="hostId"
-          :options="machineOptions"
-          :aria-label="tt('Machine')"
-        />
-      </label>
-      <label class="flex flex-col gap-1">
-        <span class="text-muted">{{ tt('Folder') }}</span>
-        <UiSelect
-          v-model="folder"
-          :options="folderOptions"
-          :disabled="listing.loading || !listing.folders.length"
-          :placeholder="listing.loading ? tt('Asking the machine…') : tt('No recent folders')"
-          :aria-label="tt('Folder')"
-        />
-      </label>
-      <label class="flex flex-col gap-1">
-        <span class="text-muted">{{ tt('Mode') }}</span>
-        <UiSelect
-          v-model="mode"
-          :options="modeOptions"
-          :aria-label="tt('Mode')"
+          v-model="draft[field.key]"
+          :options="field.options"
+          :disabled="field.disabled"
+          :placeholder="field.placeholder"
+          :aria-label="field.label"
         />
       </label>
       <UiTextarea
-        v-model="message"
+        v-model="draft.message"
         :aria-label="tt('What should it do?')"
         :placeholder="tt('What should it do?')"
         rows="3"
