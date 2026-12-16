@@ -56,18 +56,54 @@ afterEach(() => {
 })
 
 describe('the row', () => {
-  it('holds tabs, the switch, search, filter, sort and Add', async () => {
+  it('opens a single catalog with discovery and installed items', async () => {
     await open({})
     const row = wrapper.get('[data-extensions-toolbar]')
-    expect(row.findAll('[role=tab]').map(t => t.text())).toEqual(['Skills', 'Connectors', 'Plugins'])
-    expect(row.text()).toContain('Yours')
-    expect(row.text()).toContain('Discover')
-    for (const label of ['Search', 'Filter', 'Sort', 'Add']) expect(row.find(`[aria-label="${label}"]`).exists(), label).toBe(true)
+    expect(row.findAll('[role=tab]').map(t => t.text())).toEqual(['All', 'Apps', 'Skills', 'Kits', expect.stringMatching(/^Added [0-9]+$/)])
+    expect(row.get('[aria-label="Search"]').exists()).toBe(true)
+    expect(wrapper.get('[aria-label="Add custom"]').exists()).toBe(true)
+    const grid = wrapper.get('[data-catalog]').text()
+    expect(grid).toContain('Connect')
+    expect(grid).toContain('Install')
+    expect(grid).toContain('Manage')
+  })
+
+  it('keeps the query across kinds and opens setup from the unified results', async () => {
+    await open({})
+    const search = wrapper.get('input[aria-label="Search"]')
+    await search.setValue('tickets')
+    await new Promise(r => setTimeout(r, 300))
+    await settle()
+    await click('Apps')
+    expect((search.element as HTMLInputElement).value).toBe('tickets')
+    await click('Connect Example tickets')
+    expect(wrapper.get('[data-option]').text()).toContain('EXAMPLE_TOKEN')
+  })
+
+  it('lists local skills when a public registry fails', async () => {
+    await open({}, 'offline')
+    expect(text()).toContain('can\'t be reached')
+    await click('Added')
+    await wrapper.get('input[aria-label="Search"]').setValue('standup')
+    await settle()
+    expect(wrapper.get('[data-catalog]').text()).toContain('standup')
+    expect(wrapper.findAll('[data-extension-tile]')).toHaveLength(1)
+  })
+
+  it('only reports a missing token for a server without skills.sh', async () => {
+    await open({}, 'first-run')
+    expect(text()).toContain('skills.sh not configured')
+    await click('Sources')
+    expect(wrapper.text() + document.body.textContent).toContain('SKILLS_SH_TOKEN')
+    wrapper.unmount()
+    await open({}, 'restricted')
+    expect(text()).toContain('skills.sh disabled')
+    expect(text()).not.toContain('skills.sh not configured')
   })
 
   it('Add offers each way in, and importing goes to Settings > Import', async () => {
     await open({})
-    await click('Add')
+    await click('Add custom')
     expect(text()).toContain('Create a skill')
     expect(text()).toContain('Install from a folder or URL')
     expect(text()).toContain('Add a connector')
@@ -76,11 +112,14 @@ describe('the row', () => {
     expect(openSettings).toHaveBeenCalledWith('import')
   })
 
-  it('tabs and the switch change what is shown', async () => {
+  it('keeps source filters and connector management reachable from the catalog', async () => {
     await open({})
-    await click('Connectors')
+    await click('Added')
+    await click('Manage apps')
+    for (const label of ['Search', 'Filter']) expect(wrapper.find(`[aria-label="${label}"]`).exists()).toBe(true)
     expect(wrapper.find('table[aria-label="Connectors"]').exists()).toBe(true)
-    await click('Discover')
+    await click('Apps')
+    await click('Browse by source')
     expect(wrapper.find('[data-discover-card]').exists()).toBe(true)
   })
 })
@@ -106,7 +145,7 @@ describe('Yours: skills', () => {
 
   it('creates a skill from the Add menu', async () => {
     await open({ type: 'skills' })
-    await click('Add')
+    await click('Add custom')
     await click('Create a skill')
     const form = wrapper.get('form[aria-label="Create a skill"]')
     const inputs = form.findAll('input')
@@ -247,7 +286,7 @@ describe('Discover', () => {
     await open({ type: 'plugins', view: 'discover' })
     await click('Show all')
     expect(wrapper.findAll('[data-section="market:acme"] [data-discover-card]')).toHaveLength(8)
-    await click('All')
+    await click('Back to sources')
     await click('Code quality')
     expect(wrapper.findAll('[data-discover-card]')).toHaveLength(1)
   })

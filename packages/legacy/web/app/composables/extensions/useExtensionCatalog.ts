@@ -19,7 +19,7 @@ export function useExtensionCatalog(type: Ref<ExtensionType>, view: Ref<Extensio
   const controls = useExtensionFilters(type, view)
   const { discoverOptions, query } = controls
   const context = computed(() => ({ version: connection.version, type: type.value, view: view.value, folder: cwd.value }))
-  const term = computed<string>(() => discoverOptions.value ? query.value : '')
+  const term = computed<string>(() => discoverOptions.value || view.value === 'catalog' ? query.value : '')
   const loading = ref<boolean>(false)
   const error = ref<string>('')
   const note = ref<string>('')
@@ -37,7 +37,7 @@ export function useExtensionCatalog(type: Ref<ExtensionType>, view: Ref<Extensio
     return () => !disposed && request === revision && scope === context.value
   }
 
-  async function load({ refresh, quiet = false }: { refresh?: boolean, quiet?: boolean } = {}) {
+  async function load({ refresh, quiet = false, searchOnly = false }: { refresh?: boolean, quiet?: boolean, searchOnly?: boolean } = {}) {
     clearTimeout(timer)
     if (disposed || !connection.version || (refresh && refreshing === revision)) return
     revision++
@@ -46,7 +46,9 @@ export function useExtensionCatalog(type: Ref<ExtensionType>, view: Ref<Extensio
     if (!quiet) loading.value = true
     const options = discoverOptions.value
     try {
-      await store.load(type.value, cwd.value, options ? { ...options, query: term.value, refresh } : undefined)
+      if (view.value === 'catalog' || view.value === 'added') {
+        await store.loadCatalog(cwd.value, term.value, view.value === 'added', refresh, searchOnly)
+      } else await store.load(type.value, cwd.value, options ? { ...options, query: term.value, refresh } : undefined)
       if (!current()) return
       visible.value = true
       error.value = ''
@@ -63,6 +65,7 @@ export function useExtensionCatalog(type: Ref<ExtensionType>, view: Ref<Extensio
   // Batch route changes with the control reset. Only typing on its own waits.
   watch([context, discoverOptions, term], ([scope, options], [previous, oldOptions]) => {
     clearTimeout(timer)
+    if (view.value === 'catalog') store.invalidateListings()
     visible.value = false
     error.value = ''
     loading.value = !!scope.version
@@ -73,7 +76,7 @@ export function useExtensionCatalog(type: Ref<ExtensionType>, view: Ref<Extensio
     }
     if (options !== oldOptions) return load({ quiet: true })
     revision++
-    timer = setTimeout(() => load({ quiet: true }), EXTENSION_SEARCH_DELAY_MS)
+    timer = setTimeout(() => load({ quiet: true, searchOnly: true }), EXTENSION_SEARCH_DELAY_MS)
   }, { immediate: true })
 
   watch(() => connection.version, async (version, _, invalidate) => {

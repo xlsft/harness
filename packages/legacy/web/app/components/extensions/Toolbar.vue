@@ -1,25 +1,25 @@
 <script setup lang="ts">
-// The pinned row: type tabs, Yours or Discover, search, filter, sort and Add.
-import type { RowMenuItem } from '~/lib/menu'
 import type { FilterMenu, ExtensionType, ExtensionView } from '~/lib/extensions/types'
-
-export type { FilterMenu } from '~/lib/extensions/types'
 
 const props = defineProps<{
   type: ExtensionType
   view: ExtensionView
+  selected: ExtensionType | 'all' | 'added'
+  count: number
   filters: FilterMenu[]
   filterValues: Record<string, string>
   sortOptions: { value: string, label: string }[]
-  addItems: (RowMenuItem | null)[]
 }>()
-const emit = defineEmits<{ 'update:type': [ExtensionType], 'update:view': [ExtensionView], 'filter': [string, string] }>()
+const emit = defineEmits<{ select: [ExtensionType | 'all' | 'added'], filter: [string, string] }>()
 const query = defineModel<string>('query', { default: '' })
 const sort = defineModel<string>('sort', { default: '' })
-
-const TYPES: { value: ExtensionType, label: string }[] = [{ value: 'skills', label: tt('Skills') }, { value: 'connectors', label: tt('Connectors') }, { value: 'plugins', label: tt('Plugins') }]
-const VIEWS: { value: ExtensionView, label: string }[] = [{ value: 'yours', label: tt('Yours') }, { value: 'discover', label: tt('Discover') }]
-
+const tabs = computed(() => [
+  { value: 'all', label: tt('All') },
+  { value: 'connectors', label: tt('Apps') },
+  { value: 'skills', label: tt('Skills') },
+  { value: 'plugins', label: tt('Kits') },
+  { value: 'added', label: props.count ? tt('Added {0}', [props.count]) : tt('Added') }
+] as const)
 const active = computed(() => props.filters.filter(f => props.filterValues[f.key]).length)
 </script>
 
@@ -28,42 +28,25 @@ const active = computed(() => props.filters.filter(f => props.filterValues[f.key
     data-extensions-toolbar
     class="flex flex-wrap items-center gap-x-2 gap-y-2"
   >
-    <UiTabs
-      :model-value="type"
-      :tabs="TYPES"
-      :label="tt('What to show')"
-      @update:model-value="emit('update:type', $event)"
+    <UiInput
+      v-model="query"
+      icon="search"
+      type="search"
+      :aria-label="tt('Search')"
+      :placeholder="tt('Search apps, skills or tasks…')"
+      spellcheck="false"
+      class="mb-1 w-full"
     />
-    <span class="mx-1 h-4 w-px bg-line max-sm:hidden" />
+    <UiTabs
+      :model-value="selected"
+      :tabs="tabs"
+      :label="tt('What to show')"
+      @update:model-value="emit('select', $event)"
+    />
     <div
-      role="group"
-      :aria-label="tt('Yours or Discover')"
-      class="flex items-center border border-default"
+      v-if="view === 'discover' || view === 'yours'"
+      class="ml-auto flex items-center gap-2"
     >
-      <button
-        v-for="v in VIEWS"
-        :key="v.value"
-        type="button"
-        :aria-pressed="view === v.value"
-        class="cursor-pointer px-2.5 py-[3px] text-[12.5px]"
-        :class="view === v.value ? 'bg-raised text-strong' : 'text-muted hover:text-strong'"
-        @click="emit('update:view', v.value)"
-      >
-        {{ v.label }}
-      </button>
-    </div>
-
-    <div class="ml-auto flex min-w-0 items-center gap-1.5 max-md:ml-0 max-md:w-full">
-      <UiInput
-        v-model="query"
-        icon="search"
-        type="search"
-        :aria-label="tt('Search')"
-        :placeholder="tt('Search')"
-        spellcheck="false"
-        class="w-[260px] min-w-0 max-md:w-auto max-md:flex-1"
-      />
-
       <UiMenu
         v-if="filters.length"
         :label="tt('Filter')"
@@ -138,28 +121,6 @@ const active = computed(() => props.filters.filter(f => props.filterValues[f.key
           {{ o.label }}
         </UiMenuItem>
       </UiMenu>
-
-      <PageRowMenu
-        :items="addItems"
-        :label="tt('Add')"
-        align="end"
-      >
-        <UiButton
-          variant="primary"
-          size="md"
-          :aria-label="tt('Add')"
-        >
-          <UiIcon
-            name="plus"
-            :size="13"
-          />
-          {{ tt('Add') }}
-          <UiIcon
-            name="down"
-            :size="11"
-          />
-        </UiButton>
-      </PageRowMenu>
     </div>
   </div>
 </template>

@@ -62,7 +62,7 @@ export type DetailTarget
     | { kind: 'marketplace', market: ExtensionMarketplace }
 
 export type ExtensionType = 'skills' | 'connectors' | 'plugins'
-export type ExtensionView = 'yours' | 'discover'
+export type ExtensionView = 'yours' | 'discover' | 'catalog' | 'added'
 
 /** Catalog row after checking for a plugin and normalizing its status. */
 export type ExtensionPluginVM = Omit<MessageFields<ExtensionPlugin>, 'plugin'> & { plugin: PluginVM }

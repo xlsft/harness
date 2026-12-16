@@ -23,10 +23,10 @@ export function useExtensionFilters(type: Ref<ExtensionType>, view: Ref<Extensio
   const sort = ref<string>('')
   const filter = reactive(createFilters())
 
-  watch([type, view], () => {
+  watch([type, view], ([, next], [, old]) => {
     Object.assign(filter, createFilters())
     sort.value = ''
-    query.value = ''
+    if (old !== 'catalog' && next !== 'catalog' && old !== 'added' && next !== 'added') query.value = ''
   })
 
   function setFilter(key: string, value: string) {

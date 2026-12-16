@@ -1,8 +1,5 @@
 <script setup lang="ts">
 import { errorText } from '~/lib/error'
-// Extensions: type tabs, Yours or Discover, and a row of search, filter, sort and Add. The
-// client joins and decides (ExtensionsService); this page keeps what is being looked at, in the URL so Back and links work, and sends
-// intent. The extensions store owns changes and approvals.
 import { storeToRefs } from 'pinia'
 import { useExtensionFolder } from '~/composables/extensions/useExtensionFolder'
 import { useExtensionCatalog } from '~/composables/extensions/useExtensionCatalog'
@@ -15,7 +12,23 @@ const store = useExtensionsStore()
 const settingsModal = useSettingsModal()
 
 const type = computed<ExtensionType>(() => parseType(route.query.type))
-const view = computed<ExtensionView>(() => parseView(route.query.view))
+const view = computed<ExtensionView>(() => {
+  if (route.query.view === 'added') return 'added'
+  if (!route.query.type || route.query.view === 'catalog') return 'catalog'
+  return parseView(route.query.view)
+})
+const selected = computed<ExtensionType | 'all' | 'added'>(() => {
+  if (view.value === 'added' || view.value === 'yours') return 'added'
+  return route.query.type ? type.value : 'all'
+})
+const info = ref<'sources' | 'help'>()
+function select(value: ExtensionType | 'all' | 'added') {
+  const query = { ...route.query }
+  delete query.type
+  if (value !== 'all' && value !== 'added') query.type = value
+  query.view = value === 'added' ? 'added' : 'catalog'
+  void router.replace({ query })
+}
 function go(next: { type?: ExtensionType, view?: ExtensionView }) {
   const { settings } = route.query
   void router.replace({ query: { type: next.type ?? type.value, view: next.view ?? view.value, ...(settings ? { settings } : {}) } })
@@ -33,6 +46,11 @@ const {
   query, sort, filter, filters, setFilter, sortOptions, skillGroups, pluginGroups, connectorRows, shownMarketplaces,
   folders, discover, loading, error, note, capture, load, quietly
 } = useExtensionCatalog(type, view, cwd)
+
+const count = computed<number>(() => (connectors.value?.connectors.length ?? 0)
+  + (plugins.value?.groups.reduce((n, group) => n + group.plugins.length, 0) ?? 0)
+  + (skills.value?.groups.reduce((n, group) => n + group.skills.length, 0) ?? 0)
+  + (skills.value?.waiting.length ?? 0))
 
 function trustFolder() {
   return quietly(() => store.setWorkspaceTrust({ path: cwd.value, trusted: true }), 'This folder is trusted now.')
@@ -108,6 +126,24 @@ function added(said: string) {
 
 <template>
   <PageShell :title="tt('Extensions')">
+    <template #actions>
+      <PageRowMenu
+        :items="addItems"
+        :label="tt('Add custom')"
+        align="end"
+      >
+        <UiButton
+          size="md"
+          :aria-label="tt('Add custom')"
+        >
+          <UiIcon
+            name="plus"
+            :size="14"
+          />
+          {{ tt('Add custom') }}
+        </UiButton>
+      </PageRowMenu>
+    </template>
     <ExtensionsToolbar
       v-model:query="query"
       v-model:sort="sort"
@@ -116,9 +152,9 @@ function added(said: string) {
       :filters="filters"
       :filter-values="filter"
       :sort-options="sortOptions"
-      :add-items="addItems"
-      @update:type="go({ type: $event })"
-      @update:view="go({ view: $event })"
+      :selected="selected"
+      :count="count"
+      @select="select"
       @filter="setFilter"
     />
 
@@ -135,7 +171,21 @@ function added(said: string) {
         {{ note }}
       </UiNotice>
 
-      <template v-if="view === 'yours'">
+      <ExtensionsCatalog
+        v-if="view === 'catalog' || view === 'added'"
+        :selected="selected"
+        :skills="skillGroups"
+        :plugins="pluginGroups"
+        :connectors="connectorRows"
+        :loading="loading"
+        :query="query"
+        @open="detail = $event"
+        @add="addFromDiscover"
+        @browse="go({ type: $event, view: 'discover' })"
+        @manage="go({ type: $event, view: 'yours' })"
+        @refresh="load({ refresh: true })"
+      />
+      <template v-else-if="view === 'yours'">
         <UiNotice
           v-if="type === 'skills' && skills?.policyNote"
           variant="warning"
@@ -216,6 +266,40 @@ function added(said: string) {
         @category="filter.category = $event"
         @section="filter.section = $event"
         @refresh="load({ refresh: true })"
+      />
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+        <button
+          type="button"
+          class="cursor-pointer hover:text-strong"
+          @click="info = 'sources'"
+        >
+          {{ tt('Sources') }}
+          <span
+            v-if="store.listings.skills?.externalBlockedByPolicy"
+            class="text-muted"
+          >{{ tt('· skills.sh disabled') }}</span>
+          <span
+            v-else-if="store.listings.skills?.externalProblem"
+            class="text-muted"
+          >{{ tt('· skills.sh unavailable') }}</span>
+          <span
+            v-else-if="store.listings.skills?.externalConfigured === false"
+            class="text-accent"
+          >{{ tt('· skills.sh not configured') }}</span>
+        </button>
+        <button
+          type="button"
+          class="cursor-pointer hover:text-strong"
+          @click="info = 'help'"
+        >
+          {{ tt('How it works') }}
+        </button>
+      </div>
+      <ExtensionsInfo
+        v-if="info"
+        :mode="info"
+        @close="info = undefined"
+        @markets="info = undefined; go({ type: 'plugins', view: 'yours' })"
       />
     </div>
 

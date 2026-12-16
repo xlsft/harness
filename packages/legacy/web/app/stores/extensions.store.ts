@@ -7,8 +7,9 @@ import { useEnvironmentStore } from '~/stores/environment.store'
 import { bindOperations } from '~/lib/operations'
 import { useSessionClient } from '~/lib/session/client'
 import { computed, shallowRef, watch } from 'vue'
+import { ExtensionKind, type DiscoverItem, type DiscoverQuery, type ExtensionPluginVM, type ExtensionPluginsVM, type ExtensionType, type ListExtensionConnectorsResponse, type ListExtensionSkillsResponse, type DiscoverExtensionsResponse } from '~/lib/extensions/types'
+import { errorText } from '~/lib/error'
 import { createDiscovery } from '~/lib/extensions/discovery'
-import type { DiscoverItem, DiscoverQuery, ExtensionPluginVM, ExtensionPluginsVM, ExtensionType, ListExtensionConnectorsResponse, ListExtensionSkillsResponse } from '~/lib/extensions/types'
 import { contentsFromProto, pluginFromProto } from '~/lib/plugins/connect'
 import type { McpSecretChanges, McpServerEntry, McpServerInput, McpServerSource, Server } from '~/lib/mcp/types'
 
@@ -23,6 +24,8 @@ export const useExtensionsStore = defineStore('extensions', () => {
   const agent = () => client().rpc(AgentService)
   const mcp = () => client().rpc(McpService)
   const catalog = () => client().rpc(ExtensionsService)
+  const listings = shallowRef<Partial<Record<ExtensionType, DiscoverExtensionsResponse>>>({})
+  const problems = shallowRef<string[]>([])
   const discovery = createDiscovery(query => catalog().discoverExtensions(query))
   const cwd = computed<string>(() => session.current?.meta.noFolder ? '' : session.current?.meta.cwd ?? '')
 
@@ -81,13 +84,59 @@ export const useExtensionsStore = defineStore('extensions', () => {
     clear() {
       revision++
       discovery.invalidate({ clear: true })
+      listings.value = {}
+      problems.value = []
       skills.value = undefined
       plugins.value = undefined
       connectors.value = undefined
     },
+    invalidateListings() {
+      revision++
+      listings.value = {}
+      discovery.invalidate({ clear: true })
+    },
+    async loadCatalog(folder: string, query: string, added: boolean, refresh = false, searchOnly = false) {
+      const version = ++revision
+      discovery.invalidate({ clear: true })
+      listings.value = {}
+      problems.value = []
+      const pending: Promise<void>[] = []
+      function read<T>(request: Promise<T>, publish: (result: T) => void) {
+        pending.push(request.then((result) => {
+          if (version === revision) publish(result)
+        }).catch((cause) => {
+          if (version === revision) problems.value = [...new Set([...problems.value, errorText(cause)])]
+        }))
+      }
+      if (!searchOnly || !skills.value || !connectors.value || !plugins.value) {
+        read(catalog().listExtensionSkills({ cwd: folder }), (result) => {
+          skills.value = result
+        })
+        read(catalog().listExtensionConnectors({ cwd: folder }), (result) => {
+          connectors.value = result
+        })
+        read(readPlugins(folder), (result) => {
+          plugins.value = result
+        })
+      }
+      if (!added) {
+        function discover(type: ExtensionType, kind: ExtensionKind) {
+          const request = { kind, cwd: folder, query, refresh, hideInstalled: true }
+          read(catalog().discoverExtensions(request), (result) => {
+            if (type === 'connectors') discovery.publish(request, result)
+            listings.value = { ...listings.value, [type]: result }
+          })
+        }
+        discover('connectors', ExtensionKind.CONNECTOR)
+        discover('skills', ExtensionKind.SKILL)
+        discover('plugins', ExtensionKind.PLUGIN)
+      }
+      await Promise.all(pending)
+    },
     async load(type: ExtensionType, folder: string, query?: DiscoverQuery) {
       const version = ++revision
       discovery.invalidate()
+      listings.value = {}
       if (query) {
         const request = { ...query, cwd: folder }
         const result = await catalog().discoverExtensions(request)
@@ -147,6 +196,8 @@ export const useExtensionsStore = defineStore('extensions', () => {
     skills: skills as Readonly<typeof skills>,
     plugins: plugins as Readonly<typeof plugins>,
     connectors: connectors as Readonly<typeof connectors>,
+    listings: computed(() => listings.value.connectors ? { ...listings.value, connectors: discovery.results.value } : listings.value),
+    problems,
     discover: discovery.results,
     ...methods
   }

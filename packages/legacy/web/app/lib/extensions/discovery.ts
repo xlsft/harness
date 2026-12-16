@@ -23,7 +23,7 @@ export function createDiscovery(read: (query: DiscoverQuery) => Promise<Discover
   }
 
   async function append(query: DiscoverQuery, section: DiscoverSection) {
-    const response = await read({ ...query, section: section.key, cursor: section.nextCursor })
+    const response = await read({ ...query, section: section.key === 'results' ? undefined : section.key, cursor: section.nextCursor })
     const catalog = results.value
     if (query !== active || !catalog?.sections.includes(section)) return
     const next = response.sections.find(item => item.key === section.key)

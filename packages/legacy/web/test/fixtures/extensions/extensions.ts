@@ -274,9 +274,11 @@ export class MockExtensionsApi {
       for (const s of sections) for (const i of s.items) if (i.category) counts.set(i.category, (counts.get(i.category) ?? 0) + 1)
       res.categories = [...counts].map(([name, count]) => ({ $typeName: 'harness.agent.v1.DiscoverCategory' as const, name, count })).sort((a, b) => b.count - a.count)
       if (skills) {
+        if (this.scenario === 'first-run') res.externalConfigured = false
         if (this.scenario === 'restricted') res.externalBlockedByPolicy = true
         else if (this.scenario === 'offline') res.externalProblem = 'Skill search can\'t be reached right now.'
         else if (this.scenario === 'default') {
+          res.externalConfigured = true
           const stored = new Set([...this.external.values()].map(e => e.id))
           sections.push(section('external', 'From skills.sh', FOUND.map(f => item({ id: `external:${f.id}`, kind: ExtensionKind.SKILL, name: f.name, publisher: f.source.split('/')[0]!, sourceLabel: 'skills.sh', installs: f.installs, audits: f.audits, externalId: f.id, installed: stored.has(f.id) }))))
         }
@@ -301,7 +303,7 @@ export class MockExtensionsApi {
     } else if (w.length || q.category || q.source || q.connectorType || q.hideInstalled) {
       res.featured = undefined
       const all = sort(filtered.flatMap(s => s.items))
-      res.sections = all.length ? [section('results', 'Results', all)] : []
+      res.sections = all.length ? [section('results', 'Results', all, filtered.find(s => s.nextCursor)?.nextCursor)] : []
     } else {
       res.sections = filtered.map(s => ({ ...s, items: sort(s.items).slice(0, OVERVIEW) }))
     }

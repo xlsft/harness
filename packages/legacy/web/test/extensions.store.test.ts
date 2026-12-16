@@ -112,6 +112,17 @@ describe('extension catalog', () => {
     expect(store.plugins).toBe(visible)
   })
 
+  it('paginates mixed results without requesting a nonexistent results source', async () => {
+    const store = useExtensionsStore()
+    const api = useSessionStore().transport!.rpc(ExtensionsService)
+    await store.loadCatalog('/first', '', false)
+    const read = vi.spyOn(api, 'discoverExtensions')
+    expect(store.listings.connectors?.sections[0]?.nextCursor).toBe('more')
+    await store.loadMore('more', 'results')
+    expect(read.mock.calls[0]![0]).toMatchObject({ cursor: 'more', hideInstalled: true, section: undefined })
+    expect(store.listings.connectors?.sections[0]?.nextCursor).toBe('')
+  })
+
   it('shares a pending section page and permits a retry after both readers see a failure', async () => {
     const store = useExtensionsStore()
     const api = useSessionStore().transport!.rpc(ExtensionsService)

@@ -85,7 +85,7 @@ async function loadMore(cursor: string, key: string) {
           name="arrow-left"
           :size="11"
         />
-        {{ tt('All') }}
+        {{ tt('Back to sources') }}
       </UiButton>
       <span
         v-if="category"

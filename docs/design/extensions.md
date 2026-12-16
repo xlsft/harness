@@ -1,12 +1,14 @@
 # Extensions
 
-The Extensions screen (`/extensions`) is where skills, connectors (MCP servers) and plugins are managed: **Yours** is what exists, **Discover** what could be added. Nothing of user-level management for these three stays in Settings. The client decides and joins (`packages/client/extensions`, `ExtensionsService` in `proto/harness/agent/v1/extensions.proto`); the frontend renders and sends intent. Plugin and server changes still go through `PluginService` and the MCP calls of `AgentService`, with their approvals.
+Extensions (`/extensions`) opens **All**. One search covers available and installed **Apps** (MCP connectors), **Skills** and **Kits** (plugins). **Added** lists installed items and links to the management views for each kind. Use **Browse by source** within a kind for categories and advanced filters. **Sources** shows marketplace and external search information.
+
+The client folds each kind in `packages/client/extensions`. The dashboard interleaves the results and keeps successful sources visible if another fails. Plugin and server changes still go through `PluginService` and the MCP calls of `AgentService`, with their approvals.
 
 ## What moved
 
 - **Settings > MCP and Settings > Plugins are gone.** Add, edit, tool rules, sign-in and approvals are in the Add menu and the detail view of Extensions. The manager of a server (device, account, admin, repository) is a badge and a filter, not a section. The repository's folder comes from the page's project row.
 - **The MCP audit log** moved under Settings > Audit log, for admins. **Managed policy** stays in Settings, and gained skill limits.
-- `/skills` opens Extensions, and `/plugin` its Plugins tab. There is no `/customize`.
+- `/skills` opens Extensions, and `/plugin` the kit management view. There is no `/customize`.
 - The wire enum `SlashCommandResult.ACTION_OPEN_CUSTOMIZE` keeps its name and number: users never see it, and `buf breaking` guards it.
 - Nothing is read from `.claude` here, and no such location is shown; "Import from Claude Code" in the Add menu opens Settings > Import. New skills go to `~/.harness/skills` or `<folder>/.harness/skills`.
 
@@ -28,7 +30,7 @@ The registry's only word on a publisher is the namespace of a name, so that is w
 
 Checked once by hand, without credentials, on 2026-11-06: `/api/v1/skills`, `/skills/search` and `/skills/curated` all answer `401 authentication_required`, asking for a Vercel OIDC token. So a token is really needed, whatever the terms say about a public API limited per IP.
 
-It is an optional server setting: `SKILLS_SH_TOKEN`, or `VERCEL_OIDC_TOKEN` on a Vercel deployment; `SKILLS_SH_URL` overrides the host. Without one, the source is hidden and nobody is asked. **Limit to decide on:** these tokens are minted by Vercel and rotate about every 12 hours, so outside a Vercel deployment a static value expires, and search then reports it can't be reached until someone replaces it. Real calls with a token have not been made; everything beyond that one check ran on fakes.
+It is an optional server setting: `SKILLS_SH_TOKEN`, or `VERCEL_OIDC_TOKEN` on a Vercel deployment; `SKILLS_SH_URL` overrides the host. Without one, Sources explains the missing configuration. An empty search alone never implies missing credentials. These tokens are minted by Vercel and rotate about every 12 hours, so outside a Vercel deployment a static value expires, and search then reports it can't be reached until someone replaces it. Real calls with a token have not been made; everything beyond that one check ran on fakes.
 
 ## Installing
 

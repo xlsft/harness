@@ -15,9 +15,12 @@ withDefaults(defineProps<{ title: string, scroll?: boolean }>(), { scroll: true 
       class="mx-auto flex w-full max-w-[1080px] flex-col gap-[22px] px-10 pt-[52px] max-sm:px-4"
       :class="scroll ? 'pb-10' : 'min-h-0 flex-1 pb-4'"
     >
-      <h1 class="m-0 font-display text-[26px] font-bold text-strong">
-        {{ title }}
-      </h1>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h1 class="m-0 font-display text-[26px] font-bold text-strong">
+          {{ title }}
+        </h1>
+        <slot name="actions" />
+      </div>
       <slot />
     </div>
   </section>
