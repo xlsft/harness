@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
+import { PopoverContent, PopoverRoot, PopoverTrigger } from 'reka-ui'
+import UiMenuItem from '../../overlay/menu-item/MenuItem.vue'
 import UiPanel from './Panel.vue'
 
 const global = {
@@ -115,4 +117,47 @@ it('places a controlled menu between feature actions and host controls without r
   await wrapper.setProps({ menuOpen: false })
   expect(buttons()).toEqual(['Save', 'Editor settings', 'Close'])
   expect(wrapper.get('textarea').element).toBe(editor)
+})
+
+it('owns an uncontrolled menu, skips disabled commands and restores trigger focus on Escape', async () => {
+  const wrapper = mount(UiPanel, {
+    attachTo: document.body,
+    global: {
+      ...global,
+      components: {
+        UiMenuItem,
+        UPopover: {
+          components: { PopoverRoot, PopoverTrigger, PopoverContent },
+          props: ['open'],
+          emits: ['update:open'],
+          template: `<PopoverRoot :open="open" @update:open="$emit('update:open', $event)">
+            <PopoverTrigger as-child><slot /></PopoverTrigger>
+            <PopoverContent><slot name="content" /></PopoverContent>
+          </PopoverRoot>`
+        }
+      }
+    },
+    props: { label: 'Editor', menuLabel: 'Editor settings' },
+    slots: {
+      menu: `<UiMenuItem>First</UiMenuItem>
+        <UiMenuItem disabled>Unavailable</UiMenuItem>
+        <UiMenuItem role="menuitemcheckbox">Last</UiMenuItem>`
+    }
+  })
+  try {
+    const trigger = wrapper.get('button')
+    trigger.element.focus()
+    await trigger.trigger('click')
+    const [first, disabled, last] = wrapper.findAll<HTMLButtonElement>('[role^=menuitem]')
+    await vi.waitFor(() => expect(document.activeElement).toBe(first!.element))
+    expect(disabled!.element.disabled).toBe(true)
+    await first!.trigger('keydown', { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(last!.element)
+    await last!.trigger('keydown', { key: 'Escape' })
+    await vi.waitFor(() => expect(document.activeElement).toBe(trigger.element))
+    expect(wrapper.find('[role=menu]').exists()).toBe(false)
+    expect(wrapper.emitted('update:menuOpen')).toEqual([[true], [false]])
+  } finally {
+    wrapper.unmount()
+  }
 })
