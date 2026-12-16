@@ -67,7 +67,7 @@ it('ignores the previous connector while a new sign-in completes', async () => {
   expect(auth.signingIn.value).toBe(true)
   await vi.advanceTimersByTimeAsync(4000)
   await second
-  expect(store.startOAuth).toHaveBeenLastCalledWith('second')
+  expect(store.startOAuth).toHaveBeenLastCalledWith({ serverId: 'second' })
   expect(changed).toHaveBeenCalledTimes(1)
   expect(failed).not.toHaveBeenCalled()
 })

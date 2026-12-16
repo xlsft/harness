@@ -17,7 +17,7 @@ function menu(c: ExtensionConnector): (RowMenuItem | null)[] {
     if (e.canEdit) items.push({ label: s.enabled ? tt('Turn off') : tt('Turn on'), run: () => props.act(() => store.setServerEnabled(s, !s.enabled)) })
     if (e.canRemove) {
       items.push(null, { label: tt('Remove'), run: () => {
-        if (window.confirm(tt('Remove the connector {0}?', [s.name]))) return props.act(() => store.removeServer(s.id))
+        if (window.confirm(tt('Remove the connector {0}?', [s.name]))) return props.act(() => store.deleteMcpServer({ serverId: s.id }))
       } })
     }
   }

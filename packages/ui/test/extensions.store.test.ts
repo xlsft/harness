@@ -19,6 +19,19 @@ describe('extension catalog', () => {
     useSessionStore().transport = markRaw(new MockTransport())
   })
 
+  it('applies the reviewed plugin hash to the current connection only', async () => {
+    const store = useExtensionsStore()
+    const id = 'format-tools@acme'
+    const read = async () => (await store.listPlugins('')).plugins.find(plugin => plugin.id === id)
+    const original = await read()
+    expect(original?.approved).toBe(false)
+    await expect(store.setPluginApproval({ id, approved: true, contentHash: 'stale' })).rejects.toThrow('changed')
+    await store.setPluginApproval({ id, approved: true, contentHash: original!.contentHash })
+    expect((await read())?.approved).toBe(true)
+    useSessionStore().transport = markRaw(new MockTransport())
+    expect((await read())?.approved).toBe(false)
+  })
+
   it('checks the same server version for form edits and connector toggles', async () => {
     const store = useExtensionsStore()
     const mcp = useSessionStore().transport!.rpc(AgentService)
@@ -46,11 +59,11 @@ describe('extension catalog', () => {
     const store = useExtensionsStore()
     const agent = useSessionStore().transport!.rpc(AgentService)
     const state = async () => (await agent.listMcpServers({})).servers.find(row => row.server?.id === 'mcp_docs')?.state
-    const flow = await store.startOAuth('mcp_docs')
-    expect(flow).toEqual({ flowId: expect.any(String), authorizationUrl: expect.stringContaining(flow.flowId) })
-    expect(await store.getOAuthFlow(flow.flowId)).toEqual({ state: GetOAuthFlowResponse_State.COMPLETED, errorMessage: '' })
+    const flow = await store.startOAuth({ serverId: 'mcp_docs' })
+    expect(flow).toMatchObject({ flowId: expect.any(String), authorizationUrl: expect.stringContaining(flow.flowId) })
+    expect(await store.getOAuthFlow({ flowId: flow.flowId })).toMatchObject({ state: GetOAuthFlowResponse_State.COMPLETED, errorMessage: '' })
     expect(await state()).toBe(McpServerState.READY)
-    await store.revokeAuth('mcp_docs')
+    await store.revokeAuth({ serverId: 'mcp_docs' })
     expect(await state()).toBe(McpServerState.NEEDS_AUTH)
   })
 

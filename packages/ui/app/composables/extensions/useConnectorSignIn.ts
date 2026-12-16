@@ -24,13 +24,13 @@ export function useConnectorSignIn(serverId: () => string, changed: () => void, 
   function signIn() {
     const id = serverId()
     return run(id, async (signal) => {
-      const flow = await store.startOAuth(id)
+      const flow = await store.startOAuth({ serverId: id })
       if (signal.aborted) return
       await openExternal(flow.authorizationUrl)
       while (!signal.aborted) {
         await waitForPoll(signal, CONNECTOR_POLL_MS)
         if (signal.aborted) return
-        const status = await store.getOAuthFlow(flow.flowId)
+        const status = await store.getOAuthFlow({ flowId: flow.flowId })
         if (signal.aborted) return
         if (status.state === Flow.COMPLETED) return changed()
         if (status.state !== Flow.PENDING) throw new Error(status.errorMessage || 'The sign-in did not finish')

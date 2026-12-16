@@ -39,14 +39,14 @@ export function useSkillActions(
       const shown = sheet?.detail.value.external
       if (!shown) return
       return run(async () => {
-        const external = await store.installExternal(externalId, shown.hash)
+        const { skill: external } = await store.installExternalSkill({ id: externalId, hash: shown.hash })
         if (external) sheet?.select(create(ExtensionSkillSchema, { folder: external.folder, external }))
       }, 'Stored. It doesn\'t load until you approve it below.')
     },
     setApproval(skill: InstalledExternalSkill, approved: boolean) {
       const current = sheet?.detail.value
       return run(async () => {
-        await store.setExternalApproval(skill.name, approved, approved ? skill.contentHash : '')
+        await store.setExternalSkillApproval({ name: skill.name, approved, contentHash: approved ? skill.contentHash : '' })
         if (current) current.approved = approved
       }, approved ? 'Approved on this device.' : 'It no longer loads here.')
     },

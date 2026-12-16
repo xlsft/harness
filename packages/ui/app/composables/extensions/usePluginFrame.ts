@@ -91,7 +91,7 @@ export function usePluginFrame(session: () => SessionState) {
     if (!page.value || !current.value || stopped.value) return false
     const request = revision
     try {
-      await store.setUiGrant(current.value.pluginId, name, true, page.value.doc.contentHash)
+      await store.setPluginUiGrant({ pluginId: current.value.pluginId, capability: name, granted: true, contentHash: page.value.doc.contentHash })
       if (request !== revision) return false
       refresh()
       return true

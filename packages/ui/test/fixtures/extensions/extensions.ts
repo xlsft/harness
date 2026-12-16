@@ -6,6 +6,7 @@ import type { ConnectRouter } from '@connectrpc/connect'
 import { create } from '@bufbuild/protobuf'
 import {
   ExtensionsService,
+  type CreateSkillRequest,
   ConnectorStatus,
   DiscoverExtensionsResponseSchema,
   ExtensionKind,
@@ -31,7 +32,7 @@ import type { MockMcpApi } from '~~/test/fixtures/extensions/mcp'
 import type { MockPluginsApi } from '~~/test/fixtures/extensions/plugins'
 import type { PluginStatusVM, PluginVM } from '~/lib/plugins/types'
 import type { SlashCatalog } from '~/lib/session/slashCommands'
-import type { DiscoverQuery, ExtensionPluginGroupVM, SkillDraft } from '~/lib/extensions/types'
+import type { DiscoverQuery, ExtensionPluginGroupVM } from '~/lib/extensions/types'
 
 export type MockScenario = 'default' | 'first-run' | 'offline' | 'restricted'
 
@@ -311,7 +312,7 @@ export class MockExtensionsApi {
     return create(GetSkillDetailResponseSchema, { body: 'Do the work this skill describes, one step at a time.\n\nThis text comes from the demo.', files: ['SKILL.md', 'scripts/run.sh'] })
   }
 
-  async createSkill(input: SkillDraft) {
+  async createSkill(input: CreateSkillRequest) {
     if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(input.name)) throw new Error('a skill\'s name uses letters, digits, "-" and "_", and starts with a letter or digit')
     const path = `~/.harness/skills/${input.name}/SKILL.md`
     this.created.push(this.skillRow({ name: input.name, description: input.description, source: 'personal', path }, { canRemove: true, folder: `~/.harness/skills/${input.name}`, updatedAt: new Date().toISOString() }))

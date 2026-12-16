@@ -1,17 +1,16 @@
+import { PluginService } from '~/gen/harness/agent/v1/plugins_pb'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import { McpService } from '~/gen/harness/mcp/v1/mcp_pb'
 import { ExtensionsService } from '~/gen/harness/agent/v1/extensions_pb'
-import type { SlashTarget } from '~/lib/session/slashCommands'
 import { defineStore } from 'pinia'
 import { useEnvironmentStore } from '~/stores/environment.store'
 import { bindOperations } from '~/lib/operations'
 import { useSessionClient } from '~/lib/session/client'
 import { computed, shallowRef, watch } from 'vue'
 import { createDiscovery } from '~/lib/extensions/discovery'
-import type { DiscoverItem, DiscoverQuery, ExtensionPluginVM, ExtensionPluginsVM, SkillDraft, ExtensionType, ListExtensionConnectorsResponse, ListExtensionSkillsResponse } from '~/lib/extensions/types'
+import type { DiscoverItem, DiscoverQuery, ExtensionPluginVM, ExtensionPluginsVM, ExtensionType, ListExtensionConnectorsResponse, ListExtensionSkillsResponse } from '~/lib/extensions/types'
 import { contentsFromProto, pluginFromProto } from '~/lib/plugins/connect'
-import type { PluginsApi } from '~/lib/plugins/types'
-import type { McpOAuthFlow, McpOAuthStart, McpRule, McpSecretChanges, McpServerEntry, McpServerInput, McpServerSource, Server } from '~/lib/mcp/types'
+import type { McpSecretChanges, McpServerEntry, McpServerInput, McpServerSource, Server } from '~/lib/mcp/types'
 
 /** Owns the extension catalog, marketplace actions and connector permissions for the current client. */
 export const useExtensionsStore = defineStore('extensions', () => {
@@ -46,44 +45,39 @@ export const useExtensionsStore = defineStore('extensions', () => {
     return entry
   }
 
-  async function updateServer(server: McpServerInput, secrets: McpSecretChanges, baseVersion: bigint) {
-    const { entry, conflict } = await agent().updateMcpServer({ server, secrets, baseVersion })
-    return { entry, conflict }
-  }
-
   async function saveServer(base: Server, next: McpServerInput, secrets: McpSecretChanges) {
-    const result = await updateServer(next, secrets, base.version)
+    const result = await agent().updateMcpServer({ server: next, secrets, baseVersion: base.version })
     if (result.conflict) {
       throw new Error('Someone else changed this server in the meantime. Close the form and open it again to see the change.')
     }
     return result.entry
   }
 
+  const { install: installPlugin, list: listPlugins, update: updatePlugin, ...panes } = bindOperations(
+    () => client().plugins(),
+    ['install', 'list', 'update', 'getPane', 'callUi', 'listUi']
+  )
+
   const methods = {
+    ...bindOperations(agent, ['inspectMcpServer', 'deleteMcpServer', 'setWorkspaceTrust', 'setMcpToolRule']),
+    ...bindOperations(mcp, ['startOAuth', 'getOAuthFlow', 'revokeAuth']),
+    ...bindOperations(catalog, [
+      'createSkill', 'getSkillDetail', 'removeSkill', 'getExternalSkill', 'installExternalSkill',
+      'setExternalSkillApproval', 'removeExternalSkill'
+    ]),
     saveServer,
     setServerEnabled(server: Server, enabled: boolean) {
       return saveServer(server, { ...server, enabled }, { set: {}, remove: [] })
     },
-    ...bindOperations(() => client().plugins(), [
-      'getPane', 'callUi', 'setUiGrant', 'addMarketplace', 'removeMarketplace', 'updateMarketplace'
+    ...panes,
+    installPlugin,
+    listPlugins,
+    updatePlugin,
+    ...bindOperations(() => client().rpc(PluginService), [
+      'removePlugin', 'setPluginApproval', 'setPluginEnabled', 'setPluginPinned', 'setPluginUiGrant',
+      'addPluginMarketplace', 'removePluginMarketplace', 'updatePluginMarketplace'
     ]),
-    async createSkill(draft: SkillDraft) {
-      return (await catalog().createSkill(draft)).path
-    },
-    async removeSkill(name: string, path: string, cwd: string) {
-      await catalog().removeSkill({ name, path, cwd })
-    },
-    async installExternal(id: string, hash: string) {
-      return (await catalog().installExternalSkill({ id, hash })).skill
-    },
-    async setExternalApproval(name: string, approved: boolean, contentHash: string) {
-      await catalog().setExternalSkillApproval({ name, approved, contentHash })
-    },
-    async removeExternal(name: string) {
-      await catalog().removeExternalSkill({ name })
-    },
-    listUi: (id: string) => client().plugins().listUi(id),
-    listSlashCommands: (target: SlashTarget) => client().listSlashCommands(target),
+    ...bindOperations(client, ['listSlashCommands', 'setSkillEnabled']),
     clear() {
       revision++
       discovery.invalidate({ clear: true })
@@ -135,47 +129,13 @@ export const useExtensionsStore = defineStore('extensions', () => {
       const cached = plugins.value?.cwd === folder ? find(plugins.value) : undefined
       return cached ?? find(await readPlugins(folder))
     },
-    setSkillEnabled: (name: string, enabled: boolean) => client().setSkillEnabled(name, enabled),
-    getSkill: (name: string, path: string, cwd: string) => catalog().getSkillDetail({ name, path, cwd }),
-    getExternal: (id: string) => catalog().getExternalSkill({ id }),
-    installPlugin: (...args: Parameters<PluginsApi['install']>) => client().plugins().install(...args),
-    listPlugins: (...args: Parameters<PluginsApi['list']>) => client().plugins().list(...args),
-    updatePlugin: (...args: Parameters<PluginsApi['update']>) => client().plugins().update(...args),
-    removePlugin: (...args: Parameters<PluginsApi['remove']>) => client().plugins().remove(...args),
-    setPluginApproval: (...args: Parameters<PluginsApi['setApproval']>) => client().plugins().setApproval(...args),
-    setPluginEnabled: (...args: Parameters<PluginsApi['setEnabled']>) => client().plugins().setEnabled(...args),
-    setPluginPinned: (...args: Parameters<PluginsApi['setPinned']>) => client().plugins().setPinned(...args),
-    inspectServer(serverId: string, folder = '') {
-      return agent().inspectMcpServer({ serverId, folder })
-    },
-    updateServer,
     async createServer(source: McpServerSource, server: McpServerInput, secrets: McpSecretChanges) {
       const { entry } = await agent().createMcpServer({ source, server, secrets })
       return requireServer(entry)
     },
-    async removeServer(serverId: string) {
-      await agent().deleteMcpServer({ serverId })
-    },
     async setServerApproval(serverId: string, folder: string, approved: boolean) {
       const { entry } = await agent().setMcpServerApproval({ serverId, folder, approved })
       return requireServer(entry)
-    },
-    async setTrust(path: string, trusted: boolean) {
-      await agent().setWorkspaceTrust({ path, trusted })
-    },
-    async setToolRule(server: string, tool: string, rule: McpRule, deviceLocal: boolean) {
-      await agent().setMcpToolRule({ server, tool, rule, deviceLocal })
-    },
-    async startOAuth(serverId: string): Promise<McpOAuthStart> {
-      const { flowId, authorizationUrl } = await mcp().startOAuth({ serverId })
-      return { flowId, authorizationUrl }
-    },
-    async getOAuthFlow(flowId: string): Promise<McpOAuthFlow> {
-      const { state, errorMessage } = await mcp().getOAuthFlow({ flowId })
-      return { state, errorMessage }
-    },
-    async revokeAuth(serverId: string) {
-      await mcp().revokeAuth({ serverId })
     }
   }
 

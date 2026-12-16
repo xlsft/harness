@@ -71,34 +71,6 @@ export class ConnectPluginsApi implements PluginsApi {
     return { plugin: res.plugin ? pluginFromProto(res.plugin) : undefined, changed: res.changed, note: res.note }
   }
 
-  async remove(id: string, keepData: boolean) {
-    await this.client.removePlugin({ id, keepData })
-  }
-
-  async setEnabled(id: string, enabled: boolean) {
-    await this.client.setPluginEnabled({ id, enabled })
-  }
-
-  async setApproval(id: string, approved: boolean, contentHash: string) {
-    await this.client.setPluginApproval({ id, approved, contentHash })
-  }
-
-  async setPinned(id: string, pinned: boolean) {
-    await this.client.setPluginPinned({ id, pinned })
-  }
-
-  async addMarketplace(source: string) {
-    return (await this.client.addPluginMarketplace({ source })).name
-  }
-
-  async updateMarketplace(name: string) {
-    await this.client.updatePluginMarketplace({ name })
-  }
-
-  async removeMarketplace(name: string) {
-    await this.client.removePluginMarketplace({ name })
-  }
-
   async listUi(sessionId: string) {
     const res = await this.client.listPluginUi({ sessionId })
     return { panes: res.panes.map(paneFromProto), statusItems: res.statusItems.map(statusItemFromProto), pluginNames: res.pluginNames, blocked: res.blocked, contentHashes: res.contentHashes }
@@ -113,9 +85,5 @@ export class ConnectPluginsApi implements PluginsApi {
   async callUi(pluginId: string, sessionId: string, method: string, paramsJson: string) {
     const res = await this.client.callPluginUi({ pluginId, sessionId, version: 1, method, paramsJson })
     return { resultJson: res.resultJson, needsApproval: res.needsApproval, openFile: res.openFile, theme: res.theme }
-  }
-
-  async setUiGrant(pluginId: string, capability: string, granted: boolean, contentHash: string) {
-    await this.client.setPluginUiGrant({ pluginId, capability, granted, contentHash })
   }
 }

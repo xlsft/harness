@@ -20,14 +20,14 @@ export function useExtensionRemoval(run: (action: () => Promise<void>) => Promis
   return {
     skill({ external, command, canRemove }: ExtensionSkill, cwd: string) {
       const prompt = (name: string) => tt('Delete {0} from this device? Its files go too.', [name])
-      if (external) return remove(prompt(external.name), () => store.removeExternal(external.name))
-      if (canRemove && command) return remove(prompt(command.name), () => store.removeSkill(command.name, command.path, cwd))
+      if (external) return remove(prompt(external.name), () => store.removeExternalSkill({ name: external.name }))
+      if (canRemove && command) return remove(prompt(command.name), () => store.removeSkill({ name: command.name, path: command.path, cwd }))
     },
     plugin({ plugin }: ExtensionPluginVM) {
-      return remove(tt('Remove {0} and its data folder?', [plugin.id]), () => store.removePlugin(plugin.id, false))
+      return remove(tt('Remove {0} and its data folder?', [plugin.id]), () => store.removePlugin({ id: plugin.id, keepData: false }))
     },
     marketplace({ name }: ExtensionMarketplace) {
-      return remove(tt('Remove the marketplace {0} and the plugins installed from it?', [name]), () => store.removeMarketplace(name))
+      return remove(tt('Remove the marketplace {0} and the plugins installed from it?', [name]), () => store.removePluginMarketplace({ name }))
     }
   }
 }

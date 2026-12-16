@@ -48,16 +48,16 @@ export function usePluginActions(
     },
     setApproval(row: ExtensionPluginVM, approved: boolean) {
       const { id, contentHash } = row.plugin
-      return change(row, () => store.setPluginApproval(id, approved, approved ? contentHash : ''), approved ? 'Approved on this device.' : '')
+      return change(row, () => store.setPluginApproval({ id, approved, contentHash: approved ? contentHash : '' }), approved ? 'Approved on this device.' : '')
     },
     revokeUi(row: ExtensionPluginVM, capability: string) {
-      return change(row, () => store.setUiGrant(row.plugin.id, capability, false, ''))
+      return change(row, () => store.setPluginUiGrant({ pluginId: row.plugin.id, capability, granted: false, contentHash: '' }))
     },
     toggleEnabled(row: ExtensionPluginVM) {
-      return change(row, () => store.setPluginEnabled(row.plugin.id, !row.plugin.enabled))
+      return change(row, () => store.setPluginEnabled({ id: row.plugin.id, enabled: !row.plugin.enabled }))
     },
     togglePinned(row: ExtensionPluginVM) {
-      return change(row, () => store.setPluginPinned(row.plugin.id, !row.plugin.pinned))
+      return change(row, () => store.setPluginPinned({ id: row.plugin.id, pinned: !row.plugin.pinned }))
     },
     update(row: ExtensionPluginVM) {
       return change(row, async () => {
@@ -94,7 +94,7 @@ export function usePluginActions(
   function forSuggestion(name: string, source: string): ExtensionAction {
     return {
       key: 'add', label: tt('Add'),
-      run: () => run(() => store.addMarketplace(source), resolveMarketplaceNotice(name))
+      run: () => run(() => store.addPluginMarketplace({ source }), resolveMarketplaceNotice(name))
     }
   }
 
@@ -103,7 +103,7 @@ export function usePluginActions(
     const done = sheet ? 'Up to date.' : `${market.name} is up to date.`
     const items: ExtensionAction[] = [{
       key: 'update', label: tt('Update'), disabled: market.builtin,
-      run: () => run(() => store.updateMarketplace(market.name), done)
+      run: () => run(() => store.updatePluginMarketplace({ name: market.name }), done)
     }]
     if (!market.managed && !market.builtin) items.push(extensionCommands.remove(() => actions.removeMarketplace(market)))
     return items

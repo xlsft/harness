@@ -1,5 +1,7 @@
 // A plugin store for the demo and tests: it behaves like the client's gates (nothing runs until this content is approved).
 
+import { Code, ConnectError, type ConnectRouter } from '@connectrpc/connect'
+import { PluginService, type SetPluginUiGrantRequest } from '~/gen/harness/agent/v1/plugins_pb'
 import { PANE_PAGE } from '~~/test/fixtures/extensions/pane'
 import type { PluginContentsVM, PluginPaneDocVM, PluginsApi, PluginsState, PluginUiCallVM, PluginUiListVM, PluginVM } from '~/lib/plugins/types'
 
@@ -116,7 +118,7 @@ export class MockPluginsApi implements PluginsApi {
 
   async setApproval(id: string, approved: boolean, contentHash: string) {
     const p = this.find(id)
-    if (approved && contentHash !== p.contentHash) throw new Error(`${id} changed since you looked at it; look again`)
+    if (approved && contentHash !== p.contentHash) throw new ConnectError(`${id} changed since you looked at it; look again`, Code.FailedPrecondition)
     p.approved = approved
     this.settle(p)
   }
@@ -183,7 +185,7 @@ export class MockPluginsApi implements PluginsApi {
     throw new Error(`unknown method ${method}`)
   }
 
-  async setUiGrant(pluginId: string, capability: string, granted: boolean, contentHash: string) {
+  async setPluginUiGrant({ pluginId, capability, granted, contentHash }: SetPluginUiGrantRequest) {
     const p = this.find(pluginId)
     if (granted && contentHash !== p.contentHash) throw new Error(`${pluginId} changed since you looked at it; look again`)
     const g = p.uiGrants.find(x => x.capability === capability)
@@ -191,4 +193,44 @@ export class MockPluginsApi implements PluginsApi {
     g.granted = granted
     g.grantedAt = granted ? new Date().toISOString() : ''
   }
+}
+
+/**
+ * @param router In-memory RPC router.
+ * @param resolve Current plugin catalog for this test connection.
+ */
+export function registerPlugins(router: ConnectRouter, resolve: () => MockPluginsApi) {
+  router.service(PluginService, {
+    async removePlugin({ id }) {
+      await resolve().remove(id)
+      return {}
+    },
+    async setPluginEnabled({ id, enabled }) {
+      await resolve().setEnabled(id, enabled)
+      return {}
+    },
+    async setPluginApproval({ id, approved, contentHash }) {
+      await resolve().setApproval(id, approved, contentHash)
+      return {}
+    },
+    async setPluginPinned({ id, pinned }) {
+      await resolve().setPinned(id, pinned)
+      return {}
+    },
+    async addPluginMarketplace({ source }) {
+      return { name: await resolve().addMarketplace(source) }
+    },
+    async updatePluginMarketplace() {
+      await resolve().updateMarketplace()
+      return {}
+    },
+    async removePluginMarketplace({ name }) {
+      await resolve().removeMarketplace(name)
+      return {}
+    },
+    async setPluginUiGrant(request) {
+      await resolve().setPluginUiGrant(request)
+      return {}
+    }
+  })
 }

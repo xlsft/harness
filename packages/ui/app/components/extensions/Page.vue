@@ -35,7 +35,7 @@ const {
 } = useExtensionCatalog(type, view, cwd)
 
 function trustFolder() {
-  return quietly(() => store.setTrust(cwd.value, true), 'This folder is trusted now.')
+  return quietly(() => store.setWorkspaceTrust({ path: cwd.value, trusted: true }), 'This folder is trusted now.')
 }
 
 // ---- what the page shows ----

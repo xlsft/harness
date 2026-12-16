@@ -22,12 +22,12 @@ export function useConnectorServer(props: { entry: McpServerEntry, folder: strin
 
   const actions = {
     toggle: (enabled: boolean) => change(() => store.setServerEnabled(server.value, enabled)),
-    remove: () => change(() => store.removeServer(server.value.id)),
+    remove: () => change(() => store.deleteMcpServer({ serverId: server.value.id })),
     approve: (approved: boolean) => change(() => store.setServerApproval(server.value.id, props.folder, approved)),
-    signOut: () => change(() => store.revokeAuth(server.value.id)),
+    signOut: () => change(() => store.revokeAuth({ serverId: server.value.id })),
     setRule(tool: string, value: string) {
       const rule = (value === 'none' ? '' : value) as McpRule
-      return change(() => store.setToolRule(server.value.name, tool, rule, props.entry.source === McpServerSource.DEVICE))
+      return change(() => store.setMcpToolRule({ server: server.value.name, tool, rule, deviceLocal: props.entry.source === McpServerSource.DEVICE }))
     }
   }
 

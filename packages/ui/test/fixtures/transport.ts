@@ -71,7 +71,7 @@ import type { DiffBaseChoice, DiffBases, SessionDiff, SessionFileDiff } from '~/
 import { MockSpeechApi } from '~~/test/fixtures/settings/speech'
 import { ACP_SWITCH_REFUSAL, acpUnsupported, MockAcpApi, registerAcp } from '~~/test/fixtures/settings/acp'
 import { MockMcpApi, registerMcp } from '~~/test/fixtures/extensions/mcp'
-import { MockPluginsApi } from '~~/test/fixtures/extensions/plugins'
+import { MockPluginsApi, registerPlugins } from '~~/test/fixtures/extensions/plugins'
 import { MockExtensionsApi, registerExtensions, type MockScenario } from '~~/test/fixtures/extensions/extensions'
 import { MockLibraryApi } from '~~/test/fixtures/workspace/library'
 import { MockIssuesApi, registerIssues } from '~~/test/fixtures/work/issues'
@@ -187,6 +187,7 @@ export class MockTransport implements SessionTransport {
   readonly kind = 'mock' as const
   readonly rpc = createServiceResolver(createRouterTransport((router) => {
     registerAccount(router, () => this.account())
+    registerPlugins(router, () => this.plugins())
     registerProviders(router, () => this.providers())
     registerRemote(router, () => this.remote())
     registerHosts(router, () => this.hosts())

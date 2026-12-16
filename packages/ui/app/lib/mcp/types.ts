@@ -12,7 +12,7 @@ import type {
   McpServerEntry
 } from '~/gen/harness/agent/v1/mcp_pb'
 import { McpServerSource, McpServerState } from '~/gen/harness/agent/v1/mcp_pb'
-import { ApprovalState, GetOAuthFlowResponse_State, ServerSchema, Transport, type AuditEntry, type GetOAuthFlowResponse, type ListAuditRequest, type SecretChanges, type Server, type StartOAuthResponse } from '~/gen/harness/mcp/v1/mcp_pb'
+import { ApprovalState, GetOAuthFlowResponse_State, ServerSchema, Transport, type AuditEntry, type ListAuditRequest, type SecretChanges, type Server } from '~/gen/harness/mcp/v1/mcp_pb'
 
 export { ApprovalState, GetOAuthFlowResponse_State, McpServerSource, McpServerState, Transport }
 export type { AuditEntry, InspectMcpServerResponse, ListMcpServersResponse, McpCommand, McpResourceMention, McpServerEntry, Server }
@@ -22,12 +22,6 @@ export type McpSecretChanges = MessageFields<SecretChanges>
 
 /** Editable server fields accepted by the generated MCP requests. */
 export type McpServerInput = MessageInitShape<typeof ServerSchema>
-
-/** Sign-in details used to open the authorization page. */
-export type McpOAuthStart = Pick<StartOAuthResponse, 'flowId' | 'authorizationUrl'>
-
-/** Polling result exposed to the connector editor. */
-export type McpOAuthFlow = Pick<GetOAuthFlowResponse, 'state' | 'errorMessage'>
 
 /** Audit filters supported by the settings page. */
 export type McpAuditQuery = Partial<Pick<ListAuditRequest, 'serverId' | 'action' | 'limit' | 'cursor'>>

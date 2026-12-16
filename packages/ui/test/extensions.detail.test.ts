@@ -22,21 +22,21 @@ vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: vi.fn(), revealInFold
 const connection = reactive({ version: 1 })
 const store = {
   get connected() { return connection.version !== 0 },
-  getSkill: vi.fn(),
-  getExternal: vi.fn(),
+  getSkillDetail: vi.fn(),
+  getExternalSkill: vi.fn(),
   resolveListingContents: vi.fn(),
   installListing: vi.fn(),
-  installExternal: vi.fn(),
+  installExternalSkill: vi.fn(),
   setPluginApproval: vi.fn(),
   setSkillEnabled: vi.fn(),
-  setExternalApproval: vi.fn(),
+  setExternalSkillApproval: vi.fn(),
   updatePlugin: vi.fn(),
   listPlugins: vi.fn(),
   removeSkill: vi.fn(),
-  removeExternal: vi.fn(),
-  addMarketplace: vi.fn(),
-  removeMarketplace: vi.fn(),
-  inspectServer: vi.fn()
+  removeExternalSkill: vi.fn(),
+  addPluginMarketplace: vi.fn(),
+  removePluginMarketplace: vi.fn(),
+  inspectMcpServer: vi.fn()
 }
 vi.mock('~/stores/extensions.store', () => ({ useExtensionsStore: () => store }))
 vi.mock('~/stores/connection.store', () => ({ useConnectionStore: () => connection }))
@@ -76,20 +76,20 @@ function listing(): DetailTarget {
 
 it('stores the inspected hash and selects the returned skill without approving it', async () => {
   const external = create(InstalledExternalSkillSchema, { name: 'one', folder: '/skills/one', contentHash: 'stored' })
-  store.getExternal.mockResolvedValueOnce(create(GetExternalSkillResponseSchema, { hash: 'shown' }))
-  store.installExternal.mockResolvedValueOnce(external)
+  store.getExternalSkill.mockResolvedValueOnce(create(GetExternalSkillResponseSchema, { hash: 'shown' }))
+  store.installExternalSkill.mockResolvedValueOnce({ skill: external })
   const sheet = mountDetail(listing())
   await flushPromises()
   await sheet.get('button').trigger('click')
   await flushPromises()
-  expect(store.installExternal).toHaveBeenCalledWith('one', 'shown')
+  expect(store.installExternalSkill).toHaveBeenCalledWith({ id: 'one', hash: 'shown' })
   expect(sheet.emitted('target')).toEqual([[{ kind: 'skill', row: create(ExtensionSkillSchema, { external, folder: external.folder }) }]])
-  expect(store.setExternalApproval).not.toHaveBeenCalled()
+  expect(store.setExternalSkillApproval).not.toHaveBeenCalled()
   expect(sheet.emitted('changed')).toHaveLength(1)
 })
 
 it('invalidates an inspected hash immediately on disconnect and fetches it from the next device', async () => {
-  store.getExternal
+  store.getExternalSkill
     .mockResolvedValueOnce(create(GetExternalSkillResponseSchema, { hash: 'first-hash' }))
     .mockResolvedValueOnce(create(GetExternalSkillResponseSchema, { hash: 'next-hash' }))
   const sheet = mountDetail(listing())
@@ -99,7 +99,7 @@ it('invalidates an inspected hash immediately on disconnect and fetches it from 
   await nextTick()
   expect(sheet.text()).not.toContain('first-hash')
   expect(sheet.get('button').attributes('disabled')).toBeDefined()
-  expect(store.getExternal).toHaveBeenCalledOnce()
+  expect(store.getExternalSkill).toHaveBeenCalledOnce()
   connection.version = 2
   await flushPromises()
   expect(sheet.text()).toContain('next-hash')
@@ -108,7 +108,7 @@ it('invalidates an inspected hash immediately on disconnect and fetches it from 
 
 it('drops a late response after replacing a connection without a disconnected interval', async () => {
   const stale = Promise.withResolvers<GetExternalSkillResponse>()
-  store.getExternal.mockReturnValueOnce(stale.promise).mockResolvedValueOnce(create(GetExternalSkillResponseSchema, { hash: 'fresh' }))
+  store.getExternalSkill.mockReturnValueOnce(stale.promise).mockResolvedValueOnce(create(GetExternalSkillResponseSchema, { hash: 'fresh' }))
   const sheet = mountDetail(listing())
   connection.version = 2
   await flushPromises()
@@ -121,11 +121,11 @@ it('drops a late response after replacing a connection without a disconnected in
 it('does not clear the current connector inspector or show an earlier folder’s failure', async () => {
   const stale = Promise.withResolvers<InspectMcpServerResponse>()
   const current = Promise.withResolvers<InspectMcpServerResponse>()
-  store.inspectServer.mockReturnValueOnce(stale.promise).mockReturnValueOnce(current.promise)
+  store.inspectMcpServer.mockReturnValueOnce(stale.promise).mockReturnValueOnce(current.promise)
   const row = create(ExtensionConnectorSchema, { entry: { server: { id: 'connector' }, state: McpServerState.READY } })
   const sheet = mountDetail({ kind: 'connector', row })
   await sheet.setProps({ cwd: '/new' })
-  expect(store.inspectServer).toHaveBeenLastCalledWith('connector', '/new')
+  expect(store.inspectMcpServer).toHaveBeenLastCalledWith({ serverId: 'connector', folder: '/new' })
   stale.reject(new Error('obsolete'))
   await flushPromises()
   expect(sheet.find('[role="alert"]').exists()).toBe(false)
@@ -156,7 +156,7 @@ it('replaces managed actions on selection and hides the footer when none are ava
 
 it('locks mutations during approval while keeping plugin navigation available', async () => {
   const delayed = Promise.withResolvers<undefined>()
-  store.setExternalApproval.mockReturnValueOnce(delayed.promise)
+  store.setExternalSkillApproval.mockReturnValueOnce(delayed.promise)
   const row = create(ExtensionSkillSchema, { external: { name: 'one', contentHash: 'shown' }, pluginId: 'test' })
   const sheet = mountDetail({ kind: 'skill', row })
   const buttons = sheet.get('footer').findAll('button')
@@ -216,7 +216,7 @@ it.each([
   const sheet = mountDetail({ kind: 'plugin', row })
   await sheet.findAll('button').find(button => button.text() === label)!.trigger('click')
   await flushPromises()
-  expect(store.setPluginApproval).toHaveBeenCalledWith('test', approved, hash)
+  expect(store.setPluginApproval).toHaveBeenCalledWith({ id: 'test', approved, contentHash: hash })
   expect(store.listPlugins).toHaveBeenCalledWith('/project')
   expect(sheet.emitted('target')).toEqual([[{ kind: 'plugin', row: { ...row, plugin } }]])
   expect(sheet.emitted('changed')).toHaveLength(1)
@@ -224,7 +224,7 @@ it.each([
 
 it('adds a suggested marketplace through the same command on the row and its menu', async () => {
   const act = vi.fn(async (action: () => Promise<unknown>) => action())
-  store.addMarketplace.mockResolvedValue('server-name')
+  store.addPluginMarketplace.mockResolvedValue({ name: 'server-name' })
   const list = mount(YoursPlugins, {
     props: { cwd: '/project', act, marketplaces: [], suggested: { acme: 'owner/catalog' }, groups: [] },
     global: {
@@ -244,7 +244,7 @@ it('adds a suggested marketplace through the same command on the row and its men
     await button.trigger('click')
     expect(act).toHaveBeenLastCalledWith(expect.any(Function), 'Added acme. Nothing was installed.')
   }
-  expect(store.addMarketplace.mock.calls).toEqual([['owner/catalog'], ['owner/catalog']])
+  expect(store.addPluginMarketplace.mock.calls).toEqual([[{ source: 'owner/catalog' }], [{ source: 'owner/catalog' }]])
 })
 
 it('returns the reapproval reminder to the catalog without reloading a detail sheet', async () => {
@@ -286,7 +286,7 @@ it('keeps the update result visible after refreshing the plugin', async () => {
 
 it('keeps skill files and instructions scoped to the latest selected command', async () => {
   const first = Promise.withResolvers<GetSkillDetailResponse>()
-  store.getSkill.mockReturnValueOnce(first.promise).mockResolvedValueOnce(create(GetSkillDetailResponseSchema, {
+  store.getSkillDetail.mockReturnValueOnce(first.promise).mockResolvedValueOnce(create(GetSkillDetailResponseSchema, {
     files: ['current.md'], body: 'Current instructions'
   }))
   const skill = (name: string): DetailTarget => ({
@@ -294,7 +294,7 @@ it('keeps skill files and instructions scoped to the latest selected command', a
     row: create(ExtensionSkillSchema, { command: { name, path: name + '/SKILL.md' } })
   })
   const sheet = mountDetail(skill('first'))
-  expect(store.getSkill).toHaveBeenCalledWith('first', 'first/SKILL.md', '/project')
+  expect(store.getSkillDetail).toHaveBeenCalledWith({ name: 'first', path: 'first/SKILL.md', cwd: '/project' })
   await sheet.setProps({ target: skill('next') })
   await flushPromises()
   first.resolve(create(GetSkillDetailResponseSchema, { files: ['old.md'], body: 'Old instructions' }))
@@ -305,7 +305,7 @@ it('keeps skill files and instructions scoped to the latest selected command', a
   connection.version = 0
   await nextTick()
   expect(sheet.text()).not.toContain('Current instructions')
-  expect(store.getSkill).toHaveBeenCalledTimes(2)
+  expect(store.getSkillDetail).toHaveBeenCalledTimes(2)
 })
 
 it('reveals the selected skill installation only when a folder is known', async () => {
@@ -329,12 +329,12 @@ it('removes only the selected skill source after confirmation, closing only on s
   expect(run).not.toHaveBeenCalled()
   store.removeSkill.mockRejectedValueOnce(new Error('denied'))
   await expect(removal.skill(local, '/project')).rejects.toThrow('denied')
-  expect(store.removeSkill).toHaveBeenCalledWith('one', 'one/SKILL.md', '/project')
+  expect(store.removeSkill).toHaveBeenCalledWith({ name: 'one', path: 'one/SKILL.md', cwd: '/project' })
   expect(close).not.toHaveBeenCalled()
 
   const external = create(ExtensionSkillSchema, { ...local, external: { name: 'stored' } })
   await removal.skill(external, '/project')
-  expect(store.removeExternal).toHaveBeenCalledWith('stored')
+  expect(store.removeExternalSkill).toHaveBeenCalledWith({ name: 'stored' })
   expect(store.removeSkill).toHaveBeenCalledOnce()
   expect(close).toHaveBeenCalledOnce()
 })
@@ -345,7 +345,7 @@ it('removes a marketplace through the catalog runner and leaves refresh to the c
   const run = vi.fn((action: () => Promise<void>) => action())
   await useExtensionRemoval(run).marketplace(create(ExtensionMarketplaceSchema, { name: 'acme' }))
   expect(confirm).toHaveBeenCalledWith('Remove the marketplace acme and the plugins installed from it?')
-  expect(store.removeMarketplace).toHaveBeenCalledWith('acme')
+  expect(store.removePluginMarketplace).toHaveBeenCalledWith({ name: 'acme' })
   expect(run).toHaveBeenCalledOnce()
   expect(store.listPlugins).not.toHaveBeenCalled()
 })
@@ -366,18 +366,18 @@ it('keeps confirmed skill changes in the current sheet without mutating the cata
   expect(sheet.text()).toContain('Turn on')
   expect(row.command?.enabled).toBe(true)
   await click('Approve on this device')
-  expect(store.setExternalApproval).toHaveBeenCalledWith('one', true, 'shown')
+  expect(store.setExternalSkillApproval).toHaveBeenCalledWith({ name: 'one', approved: true, contentHash: 'shown' })
   expect(sheet.text()).toContain('Take back approval')
   expect(row.external?.approved).toBe(false)
   await click('Take back approval')
-  expect(store.setExternalApproval).toHaveBeenLastCalledWith('one', false, '')
-  expect(store.getSkill).toHaveBeenCalledOnce()
+  expect(store.setExternalSkillApproval).toHaveBeenLastCalledWith({ name: 'one', approved: false, contentHash: '' })
+  expect(store.getSkillDetail).toHaveBeenCalledOnce()
   expect(sheet.emitted('changed')).toHaveLength(3)
 })
 
 it('does not apply a pending approval or its notice to a newly selected skill', async () => {
   const delayed = Promise.withResolvers<undefined>()
-  store.setExternalApproval.mockReturnValueOnce(delayed.promise)
+  store.setExternalSkillApproval.mockReturnValueOnce(delayed.promise)
   const skill = (name: string): DetailTarget => ({
     kind: 'skill', row: create(ExtensionSkillSchema, { external: { name, contentHash: name } })
   })
@@ -392,14 +392,14 @@ it('does not apply a pending approval or its notice to a newly selected skill', 
 
 it('keeps the replacement device selected when an earlier skill install finishes', async () => {
   const delayed = Promise.withResolvers<unknown>()
-  store.getExternal.mockResolvedValue(create(GetExternalSkillResponseSchema, { hash: 'shown' }))
-  store.installExternal.mockReturnValueOnce(delayed.promise)
+  store.getExternalSkill.mockResolvedValue(create(GetExternalSkillResponseSchema, { hash: 'shown' }))
+  store.installExternalSkill.mockReturnValueOnce(delayed.promise)
   const sheet = mountDetail(listing())
   await flushPromises()
   await sheet.get('button').trigger('click')
   connection.version++
   await nextTick()
-  delayed.resolve(create(InstalledExternalSkillSchema, { name: 'previous' }))
+  delayed.resolve({ skill: create(InstalledExternalSkillSchema, { name: 'previous' }) })
   await flushPromises()
   expect(sheet.emitted('target')).toBeUndefined()
   expect(sheet.text()).not.toContain('Stored. It')

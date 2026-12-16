@@ -72,12 +72,12 @@ export function useExtensionDetail(target: () => DetailTarget, cwd: () => string
     try {
       if (selected.kind === 'skill' && selected.row.command) {
         const { name, path } = selected.row.command
-        const skill = await store.getSkill(name, path, folder)
+        const skill = await store.getSkillDetail({ name, path, cwd: folder })
         if (active) detail.value.skill = skill
         return
       }
       if (selected.kind === 'discover' && selected.item.externalId) {
-        const external = await store.getExternal(selected.item.externalId)
+        const external = await store.getExternalSkill({ id: selected.item.externalId })
         if (active) detail.value.external = external
         return
       }
@@ -85,7 +85,7 @@ export function useExtensionDetail(target: () => DetailTarget, cwd: () => string
       const entry = selected.row.entry
       if (!entry?.server?.id || entry.state !== McpServerState.READY) return
       detail.value.inspecting = true
-      const inspection = await store.inspectServer(entry.server.id, folder)
+      const inspection = await store.inspectMcpServer({ serverId: entry.server.id, folder })
       if (active) detail.value.inspection = inspection
     } catch (cause) {
       if (active) detail.value.error = errorText(cause)

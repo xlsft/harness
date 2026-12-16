@@ -20,7 +20,7 @@ const key = (it: PluginStatusItemVM) => `${it.pluginId}/${it.id}`
 async function send(it: PluginStatusItemVM, approved = false) {
   problem.value = ''
   try {
-    if (approved) await store.setUiGrant(it.pluginId, 'session.prompt', true, list.value?.contentHashes[it.pluginId] ?? '')
+    if (approved) await store.setPluginUiGrant({ pluginId: it.pluginId, capability: 'session.prompt', granted: true, contentHash: list.value?.contentHashes[it.pluginId] ?? '' })
     const r = await store.callUi(it.pluginId, sid.value, 'session.prompt', JSON.stringify({ text: it.prompt }))
     asking.value = r.needsApproval && !approved ? it : null
   } catch (e) {

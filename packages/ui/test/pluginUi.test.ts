@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { create } from '@bufbuild/protobuf'
-import { PluginContentsSchema, PluginSchema } from '~/gen/harness/agent/v1/plugins_pb'
+import { PluginContentsSchema, PluginSchema, SetPluginUiGrantRequestSchema } from '~/gen/harness/agent/v1/plugins_pb'
 import { pluginFromProto } from '~/lib/plugins/connect'
 import { MockPluginsApi } from '~~/test/fixtures/extensions/plugins'
 import { PANE_PAGE } from '~~/test/fixtures/extensions/pane'
@@ -53,11 +53,12 @@ describe('plugin UI', () => {
     const id = 'session-cost@harness-catalog'
     expect((await api.callUi(id, 's1', 'session.read', '{}')).needsApproval).toBe('session.read')
     await expect(api.callUi(id, 's1', 'session.prompt', '{}')).rejects.toThrow('does not declare')
-    await expect(api.setUiGrant(id, 'session.read', true, 'sha256:other')).rejects.toThrow('changed')
-    await api.setUiGrant(id, 'session.read', true, list.contentHashes[id]!)
+    const request = create(SetPluginUiGrantRequestSchema, { pluginId: id, capability: 'session.read', granted: true, contentHash: 'sha256:other' })
+    await expect(api.setPluginUiGrant(request)).rejects.toThrow('changed')
+    await api.setPluginUiGrant({ ...request, contentHash: list.contentHashes[id]! })
     const r = await api.callUi(id, 's1', 'session.read', '{}')
     expect(JSON.parse(r.resultJson).costUsd).toBeGreaterThan(0)
-    await api.setUiGrant(id, 'session.read', false, '')
+    await api.setPluginUiGrant({ ...request, granted: false, contentHash: '' })
     expect((await api.callUi(id, 's1', 'session.read', '{}')).needsApproval).toBe('session.read')
   })
 

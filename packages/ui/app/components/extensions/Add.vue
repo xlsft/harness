@@ -27,14 +27,14 @@ const area = 'min-h-24 w-full min-w-0 border border-accented bg-default px-2.5 p
 const { submit, pending, error } = useFormSubmission(async () => {
   if (!canSubmit.value) return
   if (props.mode === 'skill') {
-    const where = await store.createSkill({ name: name.value.trim(), description: description.value.trim(), body: body.value, cwd: inProject.value ? props.cwd : '' })
-    emit('done', tt('Created {0}.', [where]))
+    const { path } = await store.createSkill({ name: name.value.trim(), description: description.value.trim(), body: body.value, cwd: inProject.value ? props.cwd : '' })
+    emit('done', tt('Created {0}.', [path]))
   } else if (props.mode === 'install') {
     const p = await store.installPlugin(spec.value.trim(), props.cwd)
     emit('done', resolveInstallNotice(p.id))
   } else if (props.mode === 'marketplace') {
-    const marketplace = await store.addMarketplace(source.value.trim())
-    emit('done', resolveMarketplaceNotice(marketplace))
+    const marketplace = await store.addPluginMarketplace({ source: source.value.trim() })
+    emit('done', resolveMarketplaceNotice(marketplace.name))
   } else if (props.mode === 'folder') {
     emit('folder', path.value.trim())
   }

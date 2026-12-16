@@ -3,7 +3,6 @@ import type { MessageFields } from '~~/modules/rpc/runtime/fields'
 // (ExtensionsService); this layer only carries the answers. The extensions store owns changes to plugins and servers.
 
 import type {
-  CreateSkillRequest,
   DiscoverExtensionsRequest,
   ExtensionPlugin,
   ExtensionPluginGroup,
@@ -79,6 +78,3 @@ export type ExtensionPluginsVM = Omit<MessageFields<ListExtensionPluginsResponse
 
 /** Discovery always starts with a kind. The server supplies defaults for omitted filters. */
 export type DiscoverQuery = Pick<DiscoverExtensionsRequest, 'kind'> & Partial<MessageFields<DiscoverExtensionsRequest>>
-
-/** A complete skill draft submitted by the editor. */
-export type SkillDraft = MessageFields<CreateSkillRequest>

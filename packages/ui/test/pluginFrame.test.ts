@@ -48,7 +48,7 @@ async function setup() {
 it('checks the frame and nonce, then answers concurrent calls through one host decision', async () => {
   const { api, bridge, send, post, refresh } = await setup()
   const calls = vi.spyOn(api, 'callUi')
-  const grant = vi.spyOn(api, 'setUiGrant')
+  const grant = vi.spyOn(api, 'setPluginUiGrant')
   send(1, 'session.read', { harnessPlugin: 'old' })
   send(2, 'session.read', {}, window)
   expect(calls).not.toHaveBeenCalled()
@@ -59,7 +59,7 @@ it('checks the frame and nonce, then answers concurrent calls through one host d
   await bridge.decide(true)
   await flushPromises()
   const { pane, contentHash } = bridge.page.value!.doc
-  expect(grant).toHaveBeenCalledExactlyOnceWith(pane.pluginId, 'session.read', true, contentHash)
+  expect(grant).toHaveBeenCalledExactlyOnceWith({ pluginId: pane.pluginId, capability: 'session.read', granted: true, contentHash })
   expect(refresh).toHaveBeenCalledOnce()
   expect(bridge.capability.value).toBeUndefined()
   expect(post.mock.calls.map(([message]) => message.id)).toEqual([3, 4])
@@ -112,7 +112,7 @@ it('retires in-flight method results and pending prompts when the frame reloads'
 it('keeps the new prompt independent of a decision made before reload', async () => {
   const { api, bridge, send, post } = await setup()
   const delayed = Promise.withResolvers<undefined>()
-  vi.spyOn(api, 'setUiGrant').mockReturnValueOnce(delayed.promise)
+  vi.spyOn(api, 'setPluginUiGrant').mockReturnValueOnce(delayed.promise)
   send(1, 'session.read')
   await flushPromises()
   const previous = bridge.decide(true)

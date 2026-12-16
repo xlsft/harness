@@ -83,3 +83,9 @@ All five target kinds produce one typed summary. Status, description, facts and 
 ## Catalog RPCs
 
 The [extensions store](../../../../../packages/ui/app/stores/extensions.store.ts) resolves [ExtensionsService](../../../../../packages/ui/app/gen/harness/agent/v1/extensions_pb.ts) from the active connection for each call. Discovery and skill operations consume generated requests directly. Plugin rows require an installed plugin and a normalized status before a view can use them. [Catalog tests](../../../../../packages/ui/test/extensions.store.test.ts) exercise paging, connection changes and matching folders through the generated client.
+
+## Requests from catalog actions
+
+The [extensions store](../../../../../packages/ui/app/stores/extensions.store.ts) resolves generated methods on the active connection when an action runs. PluginService owns approvals, grants, enablement, pinning, removal and marketplace changes. ExtensionsService owns skill details, installation and removal. AgentService inspects and deletes connector configurations, applies trust decisions and writes tool rules. McpService owns sign-in, polling and revocation.
+
+[Plugin commands](../../../../../packages/ui/app/composables/extensions/usePluginActions.ts) submit the hash the user reviewed. [Connector sign-in](../../../../../packages/ui/app/composables/extensions/useConnectorSignIn.ts) keeps the generated flow ID across polls. The store still checks the version supplied with a connector edit and reports conflicts before the caller refreshes the catalog.
