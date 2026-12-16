@@ -176,3 +176,5 @@ Open a transcript with an [error-level notice](../../packages/ui/app/lib/session
 - [ ] **Inherited project links** — Unlink removes only a direct folder binding. Decide whether an inherited binding should offer navigation to the parent or a local override.
 - [ ] **Unsaved knowledge documents** — Choosing another document or pressing Add can replace the current draft. Decide when to confirm or preserve edits.
 - [ ] **Active imported theme** — Removing the selected imported theme resets the choice immediately. Decide whether to request confirmation.
+- [ ] **Local model removal** — Custom endpoints and local Ollama models are removed immediately. Decide whether these actions need separate confirmation.
+- [ ] **Concurrent group memberships** — Each membership edit submits a complete list. Concurrent edits may overwrite each other. Decide whether to queue edits or disable other changes until the write completes.
