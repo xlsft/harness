@@ -101,3 +101,20 @@ it('never reopens a moved session on a replacement connection or with a missing 
   expect(reopen).not.toHaveBeenCalled()
   session.$dispose()
 })
+
+it('ignores a folder change completed after reconnecting the same client', async () => {
+  const { client, session, environment } = setup()
+  const reopen = vi.spyOn(session, 'reopen')
+  const result = create(SetSessionFolderResponseSchema, { session: { id: 'first', cwd: '/old' } })
+  const pending = Promise.withResolvers<typeof result>()
+  vi.spyOn(client.rpc(AgentService), 'setSessionFolder').mockReturnValueOnce(pending.promise)
+
+  const change = environment.changeFolder('first', '/old')
+  session.transport = null
+  session.transport = client
+  pending.resolve(result)
+  await change
+
+  expect(reopen).not.toHaveBeenCalled()
+  session.$dispose()
+})

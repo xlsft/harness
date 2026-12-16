@@ -16,10 +16,10 @@ export const useEnvironmentStore = defineStore('environment', () => {
       return session.whenOpen(id, async () => environmentView((await source.getEnvironment({ sessionId: id })).environment))
     },
     async changeFolder(id: string, path: string) {
-      const transport = client()
+      const version = session.connectionVersion
       const result = await agent().setSessionFolder({ sessionId: id, cwd: path })
       if (!result.session) throw new Error('the client returned no session')
-      if (transport === session.transport) session.reopen(result.session)
+      if (version === session.connectionVersion) session.reopen(result.session)
     },
     async addDirectory(id: string, path: string) {
       return environmentUpdate(await agent().addSessionDirectory({ sessionId: id, path }))
