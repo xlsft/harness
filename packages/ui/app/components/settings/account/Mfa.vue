@@ -1,49 +1,15 @@
 <script setup lang="ts">
-import { useFormSubmission } from '~/composables/forms/useFormSubmission'
+import { useAccountMfa } from '~/composables/account/useAccountMfa'
 import { useCopyText } from '~/composables/platform/useCopyText'
 
-// Settings > Account: two-factor sign-in with an authenticator app. Turning it on shows a QR code and the key, a code confirms it,
-// and the recovery codes show once. It is asked for on the sign-in page, which also covers approving new devices.
-import type { MfaEnrollment, MfaStatus } from '~/lib/enterprise/types'
-
-const enterpriseStore = useEnterpriseStore()
 const copyText = useCopyText()
-const status = ref<MfaStatus | null>(null)
-const enrollment = ref<MfaEnrollment | null>(null)
-const recovery = ref<string[]>([])
-const code = ref<string>('')
-const manage = ref<'' | 'disable' | 'regenerate'>('')
-
-async function load() {
-  status.value = await enterpriseStore.mfaStatus()
-}
-
-async function start() {
-  enrollment.value = await enterpriseStore.startMfa()
-  code.value = ''
-}
-
-const { pending, error, run, submit } = useFormSubmission(async () => {
-  const kind = enrollment.value ? 'enroll' : manage.value
-  if (!kind) return
-  const value = code.value.trim()
-  if (kind === 'enroll') recovery.value = await enterpriseStore.confirmMfa(value)
-  else if (kind === 'disable') await enterpriseStore.disableMfa(value)
-  else recovery.value = await enterpriseStore.regenerateRecoveryCodes(value)
-
-  code.value = ''
-  manage.value = ''
-  enrollment.value = null
-  await load()
-})
+const { status, action, enrollment, recovery, code, pending, error, start, select, submit } = useAccountMfa()
 
 const fields = computed(() => {
   if (enrollment.value) return { label: tt('Code from the authenticator'), placeholder: '123456', submit: tt('Turn on') }
-  if (manage.value === 'disable') return { label: tt('A current code or a recovery code'), placeholder: tt('Code or recovery code'), submit: tt('Turn off') }
+  if (action.value?.kind === 'disable') return { label: tt('A current code or a recovery code'), placeholder: tt('Code or recovery code'), submit: tt('Turn off') }
   return { label: tt('A current code'), placeholder: tt('Current code'), submit: tt('Replace codes') }
 })
-
-onMounted(() => run(load))
 </script>
 
 <template>
@@ -108,7 +74,7 @@ onMounted(() => run(load))
           v-if="!status.enabled"
           size="sm"
           :disabled="pending"
-          @click="run(start)"
+          @click="start"
         >
           {{ tt('Turn on') }}
         </UiButton>
@@ -116,7 +82,7 @@ onMounted(() => run(load))
           <UiButton
             size="sm"
             :disabled="pending"
-            @click="manage = manage === 'regenerate' ? '' : 'regenerate'"
+            @click="select('regenerate')"
           >
             {{ tt('New recovery codes') }}
           </UiButton>
@@ -125,7 +91,7 @@ onMounted(() => run(load))
             size="sm"
             tone="danger"
             :disabled="pending"
-            @click="manage = manage === 'disable' ? '' : 'disable'"
+            @click="select('disable')"
           >
             {{ tt('Turn off') }}
           </UiButton>
@@ -133,7 +99,7 @@ onMounted(() => run(load))
       </div>
     </UiSettingsRow>
     <form
-      v-if="enrollment || (status && manage)"
+      v-if="action"
       :class="enrollment ? 'flex flex-col gap-3 border border-default p-3' : 'mt-2'"
       :aria-label="enrollment ? tt('Set up an authenticator') : undefined"
       @submit.prevent="submit"
@@ -166,7 +132,7 @@ onMounted(() => run(load))
           :disabled="pending"
           type="submit"
           :variant="enrollment ? 'primary' : 'outline'"
-          :tone="manage === 'disable' ? 'danger' : 'default'"
+          :tone="action.kind === 'disable' ? 'danger' : 'default'"
         >
           {{ fields.submit }}
         </UiButton>
@@ -176,7 +142,7 @@ onMounted(() => run(load))
           variant="ghost"
           tone="muted"
           :disabled="pending"
-          @click="enrollment = null"
+          @click="select()"
         >
           {{ tt('Cancel') }}
         </UiButton>
