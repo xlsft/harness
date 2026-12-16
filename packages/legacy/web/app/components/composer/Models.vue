@@ -38,14 +38,15 @@ function pickFirst() {
     <UiInput
       ref="input"
       v-model="query"
-      variant="menu"
+      variant="plain"
+      class="w-full px-2.5 focus-within:ring-0!"
       icon="search"
       size="regular"
       :placeholder="tt('Search models')"
       :aria-label="tt('Search models')"
       @keydown.enter.prevent="pickFirst"
     />
-    <div class="max-h-[340px] overflow-y-auto py-1">
+    <div class="max-h-[min(340px,55dvh)] overflow-y-auto border-t border-line pt-1">
       <template
         v-for="sec in sections"
         :key="sec.key"
@@ -79,27 +80,13 @@ function pickFirst() {
             :checked="m.key === selectedKey"
             :disabled="!canPickModel(m)"
             :title="m.disabledReason || undefined"
-            class="min-h-8 min-w-0 flex-1"
+            :description="m.detail"
+            :value="m.offline ? tt('offline') : m.contextWindow ? contextLabel(m.contextWindow) + (m.price ? ' · ' + m.price : '') : ''"
+            :value-class="m.offline ? 'text-xs text-orange' : 'shrink-0 text-xs text-muted tabular-nums max-sm:hidden'"
+            class="min-w-0 flex-1"
             @click="emit('pick', m.id, m.engine)"
           >
-            <span class="flex min-w-0 flex-1 items-baseline gap-2.5">
-              <span
-                class="truncate"
-                :class="canPickModel(m) ? 'text-strong' : 'text-muted'"
-              >{{ m.name }}</span>
-              <span
-                v-if="m.detail"
-                class="min-w-0 truncate text-[11px] text-muted max-sm:hidden"
-              >{{ m.detail }}</span>
-            </span>
-            <span
-              v-if="m.offline"
-              class="text-[11px] text-orange"
-            >{{ tt('offline') }}</span>
-            <span
-              v-else-if="m.contextWindow"
-              class="shrink-0 text-[11px] text-muted tabular-nums"
-            >{{ contextLabel(m.contextWindow) }}{{ m.price ? ` · ${m.price}` : '' }}</span>
+            <span class="min-w-0 wrap-anywhere">{{ m.name }}</span>
           </UiMenuItem>
           <button
             type="button"
