@@ -3,7 +3,7 @@ import { useSkillActions } from '~/composables/extensions/useSkillActions'
 // Yours > Skills: rows under their sources. A skill's switch follows the user across machines; one stored from search also waits for this
 // device's approval, which is in its detail.
 import type { RowMenuItem } from '~/lib/menu'
-import { resolveExtensionFolderAction } from '~/composables/extensions/useExtensionFolder'
+import { extensionCommands } from '~/lib/extensions/commands'
 import type { ExtensionSkill, ExtensionSkillGroup } from '~/lib/extensions/types'
 import { auditSummary, shortDate, skillTags, type StatusView } from '~/lib/extensions/view'
 
@@ -23,19 +23,9 @@ function statusOf(s: ExtensionSkill): StatusView | null {
   return s.external ? auditSummary(s.external.audits) : null
 }
 
-function menu(s: ExtensionSkill): (RowMenuItem | null)[] {
-  const items: (RowMenuItem | null)[] = [{ label: tt('Open'), run: () => emit('open', s) }]
-  const c = s.command
-  if (c?.switchable && !s.blockedByPolicy) {
-    items.push({ label: c.enabled ? tt('Turn off') : tt('Turn on'), disabled: !!c.shadowedBy, run: () => skillActions.toggleEnabled(s) })
-  }
-  if (s.pluginId) items.push({ label: tt('Open its plugin'), run: () => emit('open-plugin', s.pluginId) })
-  const folder = resolveExtensionFolderAction(s.folder)
-  if (folder) items.push(folder)
-  if (s.external || (s.canRemove && c)) {
-    items.push(null, { label: tt('Remove'), run: () => skillActions.remove(s, props.cwd) })
-  }
-  return items
+function menu(row: ExtensionSkill): (RowMenuItem | null)[] {
+  const items = skillActions.forSkill(row, () => props.cwd, id => emit('open-plugin', id))
+  return extensionCommands.menu(() => emit('open', row), items)
 }
 </script>
 

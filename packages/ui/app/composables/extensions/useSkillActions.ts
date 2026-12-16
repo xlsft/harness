@@ -1,3 +1,6 @@
+import { tt } from '~~/modules/locales/runtime'
+import { extensionCommands, type ExtensionAction } from '~/lib/extensions/commands'
+import { resolveExtensionFolderAction } from './useExtensionFolder'
 import { create } from '@bufbuild/protobuf'
 import { ExtensionSkillSchema } from '~/gen/harness/agent/v1/extensions_pb'
 import type { ExtensionSkill, InstalledExternalSkill } from '~/lib/extensions/types'
@@ -22,7 +25,7 @@ export function useSkillActions(
   const store = useExtensionsStore()
   const removal = useExtensionRemoval(run, sheet?.close)
 
-  return {
+  const actions = {
     toggleEnabled({ command }: ExtensionSkill) {
       if (!command) return
       const current = sheet?.detail.value
@@ -49,4 +52,25 @@ export function useSkillActions(
     },
     remove: removal.skill
   }
+
+  function forSkill(row: ExtensionSkill, cwd: () => string, openPlugin: (id: string) => void): ExtensionAction[] {
+    const { command, external } = row
+    const items: ExtensionAction[] = []
+    const current = sheet?.detail.value
+    if (current && external && (current.approved || !external.changedOnDisk)) {
+      items.push(extensionCommands.approval(!!current.approved, value => actions.setApproval(external, value)))
+    }
+    if (command?.switchable && !row.blockedByPolicy) {
+      items.push(extensionCommands.toggle(current?.enabled ?? command.enabled, !!command.shadowedBy, () => actions.toggleEnabled(row)))
+    }
+    if (row.pluginId) items.push({
+      key: 'plugin', navigation: true, label: tt('Open its plugin'), run: () => openPlugin(row.pluginId)
+    })
+    const folder = resolveExtensionFolderAction(row.folder)
+    if (folder) items.push({ key: 'folder', navigation: true, ...folder })
+    if (external || (row.canRemove && (sheet || command))) items.push(extensionCommands.remove(() => actions.remove(row, cwd())))
+    return items
+  }
+
+  return { ...actions, forSkill }
 }

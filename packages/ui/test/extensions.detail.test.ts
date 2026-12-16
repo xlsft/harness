@@ -3,6 +3,9 @@ import { create } from '@bufbuild/protobuf'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { usePluginActions } from '~/composables/extensions/usePluginActions'
+import { useSkillActions } from '~/composables/extensions/useSkillActions'
+import { extensionCommands } from '~/lib/extensions/commands'
 import { useExtensionRemoval } from '~/composables/extensions/useExtensionRemoval'
 import YoursPlugins from '~/components/extensions/YoursPlugins.vue'
 import type { ExtensionPluginVM } from '~/lib/extensions/types'
@@ -402,4 +405,52 @@ it('keeps the current listing open when an older plugin install finishes', async
   await flushPromises()
   expect(sheet.emitted('target')).toBeUndefined()
   expect(sheet.emitted('changed')).toHaveLength(1)
+})
+
+it('applies the same managed plugin restrictions in menus and sheets while keeping approval in the sheet', async () => {
+  const plugins = usePluginActions(() => '/project', vi.fn())
+  const row = pluginRow(false)
+  row.plugin.enabled = true
+  row.plugin.managed = true
+  const menu = plugins.forPlugin(row)
+  expect(menu.map(item => item.key)).toEqual(['toggle', 'update', 'pin'])
+  expect(menu[0]?.disabled).toBe(true)
+
+  const sheet = mountDetail({ kind: 'plugin', row })
+  const buttons = sheet.get('footer').findAll('button')
+  expect(buttons[0]?.text()).toBe('Approve on this device')
+  expect(buttons[1]?.element.disabled).toBe(true)
+  expect(sheet.get('footer').text()).not.toContain('Remove')
+
+  const available = pluginRow(false)
+  available.plugin.status = 'not_installed'
+  await sheet.setProps({ target: { kind: 'plugin', row: available } })
+  expect(plugins.forPlugin(available).map(item => item.label)).toEqual(['Install'])
+  expect(sheet.get('footer').text()).toBe('Install')
+})
+
+it('shares skill navigation and removability while reserving separators for menus', async () => {
+  const skills = useSkillActions(vi.fn())
+  const openPlugin = vi.fn()
+  const row = create(ExtensionSkillSchema, {
+    pluginId: 'example', canRemove: true, blockedByPolicy: true,
+    command: { name: 'one', switchable: true }
+  })
+  const items = extensionCommands.menu(vi.fn(), skills.forSkill(row, () => '/project', openPlugin))
+  expect(items.map(item => item?.label)).toEqual(['Open', 'Open its plugin', undefined, 'Remove'])
+  items[1]!.run()
+  expect(openPlugin).toHaveBeenCalledExactlyOnceWith('example')
+  const sheet = mountDetail({ kind: 'skill', row })
+  const buttons = sheet.get('footer').findAll('button')
+  expect(buttons.map(item => item.text())).toEqual(['Open its plugin', 'Remove'])
+  await buttons[0]!.trigger('click')
+  expect(sheet.emitted('open-plugin')).toEqual([['example']])
+})
+
+it('keeps a builtin marketplace update disabled in the menu and absent in the sheet', () => {
+  const market = create(ExtensionMarketplaceSchema, { name: 'builtin', builtin: true })
+  const plugins = usePluginActions(() => '/project', vi.fn())
+  expect(plugins.forMarketplace(market)).toEqual([expect.objectContaining({ key: 'update', disabled: true })])
+  const sheet = mountDetail({ kind: 'marketplace', market })
+  expect(sheet.find('footer').exists()).toBe(false)
 })

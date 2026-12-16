@@ -1,6 +1,10 @@
+import { tt } from '~~/modules/locales/runtime'
+import { runsPrograms } from '~/lib/plugins/types'
+import { extensionCommands, type ExtensionAction } from '~/lib/extensions/commands'
+import { resolveExtensionFolderAction } from './useExtensionFolder'
 import { useExtensionRemoval } from '~/composables/extensions/useExtensionRemoval'
 import { resolveInstallNotice } from '~/lib/extensions/view'
-import type { ExtensionPluginVM } from '~/lib/extensions/types'
+import type { ExtensionMarketplace, ExtensionPluginVM } from '~/lib/extensions/types'
 import { useExtensionsStore } from '~/stores/extensions.store'
 
 /**
@@ -36,7 +40,7 @@ export function usePluginActions(
     }, done)
   }
 
-  return {
+  const actions = {
     install(row: ExtensionPluginVM) {
       const { id } = row.plugin
       const done = sheet ? undefined : resolveInstallNotice(id)
@@ -65,4 +69,38 @@ export function usePluginActions(
     remove: removal.plugin,
     removeMarketplace: removal.marketplace
   }
+
+  function forPlugin(row: ExtensionPluginVM): ExtensionAction[] {
+    const { plugin } = row
+    if (plugin.status === 'not_installed') {
+      return [{ key: 'install', label: tt('Install'), primary: true, run: () => actions.install(row) }]
+    }
+    const items: ExtensionAction[] = []
+    if (sheet) {
+      items.push(extensionCommands.approval(plugin.approved, value => actions.setApproval(row, value), runsPrograms(plugin.contents)))
+    }
+    const pin = sheet ? tt('Pin') : tt('Pin this version')
+    items.push(
+      extensionCommands.toggle(plugin.enabled, plugin.managed, () => actions.toggleEnabled(row)),
+      { key: 'update', label: tt('Update'), run: () => actions.update(row) },
+      { key: 'pin', label: plugin.pinned ? tt('Unpin') : pin, run: () => actions.togglePinned(row) }
+    )
+    const folder = !sheet && resolveExtensionFolderAction(row.folder)
+    if (folder) items.push({ key: 'folder', navigation: true, ...folder })
+    if (!plugin.managed) items.push(extensionCommands.remove(() => actions.remove(row)))
+    return items
+  }
+
+  function forMarketplace(market: ExtensionMarketplace): ExtensionAction[] {
+    if (market.builtin && sheet) return []
+    const done = sheet ? 'Up to date.' : `${market.name} is up to date.`
+    const items: ExtensionAction[] = [{
+      key: 'update', label: tt('Update'), disabled: market.builtin,
+      run: () => run(() => store.updateMarketplace(market.name), done)
+    }]
+    if (!market.managed && !market.builtin) items.push(extensionCommands.remove(() => actions.removeMarketplace(market)))
+    return items
+  }
+
+  return { ...actions, forPlugin, forMarketplace }
 }
