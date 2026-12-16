@@ -254,3 +254,18 @@ describe('composer field lifetime and submission', () => {
     expect(box.emitted('update:mode')?.at(-1)).toEqual(['normal'])
   })
 })
+
+it('shows the transcription placeholder only while the recorder is transcribing', async () => {
+  const state = ref('idle')
+  vi.stubGlobal('useDictation', () => ({ state, levels: ref([]), startedAt: ref(0), start: vi.fn(), stop: vi.fn() }))
+  const box = mountBox()
+  await box.setProps({ suggestion: '' })
+  const placeholder = () => box.get('textarea').attributes('placeholder')
+  expect(placeholder()).toBe('Message agent')
+  state.value = 'transcribing'
+  await nextTick()
+  expect(placeholder()).toBe('Transcribing…')
+  state.value = 'idle'
+  await nextTick()
+  expect(placeholder()).toBe('Message agent')
+})

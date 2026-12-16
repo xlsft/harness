@@ -61,7 +61,7 @@ const submitLabel = computed<string>(() => {
 })
 const fieldPlaceholder = computed(() => {
   if (showSuggestion.value) return ''
-  if (transcribing) return 'Transcribing…'
+  if (transcribing.value) return 'Transcribing…'
   if (mode.value === 'shell') return 'Run a command'
   if (mode.value === 'memory') return 'Something to remember'
   return props.placeholder
