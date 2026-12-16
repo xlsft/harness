@@ -374,13 +374,27 @@ func TestListedTranscriptFollowsTheFile(t *testing.T) {
 	if err := os.WriteFile(p, []byte(importLine(importIDA, "/w", "before")), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if title, _ := listedTranscript(p); title != "before" {
+	if title := listedTranscript(p).title; title != "before" {
 		t.Fatalf("title %q", title)
 	}
 	if err := os.WriteFile(p, []byte(importLine(importIDA, "/w", "afterwards")), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if title, _ := listedTranscript(p); title != "afterwards" {
+	if title := listedTranscript(p).title; title != "afterwards" {
 		t.Fatalf("title %q", title)
+	}
+}
+
+func TestListedTranscriptCreationTime(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "history.jsonl")
+	raw := `{"type":"user","timestamp":"2025-01-01T00:00:00Z"}
+{"type":"harness-meta","forkedFrom":"parent","timestamp":"2025-03-01T00:00:00Z"}
+{"type":"user","timestamp":"2025-04-01T00:00:00Z"}
+`
+	if err := os.WriteFile(path, []byte(raw), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := listedTranscript(path).createdAt; got != "2025-03-01T00:00:00Z" {
+		t.Fatalf("creation time = %q", got)
 	}
 }

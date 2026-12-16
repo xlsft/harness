@@ -177,7 +177,7 @@ func (l *acpLive) info() *agentv1.SessionInfo {
 	state := l.srv.acpSessionState(l.sess.Config(), st)
 	info := &agentv1.SessionInfo{
 		Id: l.id, Title: title, Cwd: m.Cwd, GitBranch: l.branch, Model: m.AgentName, Status: st.Status,
-		PermissionMode: acp.PermissionModeOf(st.CurrentMode), UpdatedAt: m.UpdatedAt.UTC().Format(time.RFC3339),
+		PermissionMode: acp.PermissionModeOf(st.CurrentMode), CreatedAt: m.CreatedAt.UTC().Format(time.RFC3339Nano), UpdatedAt: m.UpdatedAt.UTC().Format(time.RFC3339),
 		DiffStats: l.diff, NoFolder: m.NoFolder, Engine: m.Engine, UnsupportedFeatures: acp.UnsupportedFeatures(len(state.GetEfforts()) > 0),
 		Acp: state, DeviceId: l.srv.DeviceID,
 		UsageLimit: st.UsageLimit, KeepAwake: l.srv.keepAwake().Wanted(l.id),
@@ -224,7 +224,7 @@ func (s *Server) storedAcpInfo(m acpMeta) *agentv1.SessionInfo {
 		defaultEffort = acpDefaultEffort(c, acp.EffortsToProto(efforts))
 	}
 	info := &agentv1.SessionInfo{Id: m.ID, Title: m.Title, Cwd: m.Cwd, Model: m.AgentName, Status: agentv1.SessionStatus_SESSION_STATUS_IDLE,
-		UpdatedAt: m.UpdatedAt.UTC().Format(time.RFC3339), NoFolder: m.NoFolder, Engine: m.Engine, UnsupportedFeatures: acp.UnsupportedFeatures(len(efforts) > 0),
+		CreatedAt: m.CreatedAt.UTC().Format(time.RFC3339Nano), UpdatedAt: m.UpdatedAt.UTC().Format(time.RFC3339), NoFolder: m.NoFolder, Engine: m.Engine, UnsupportedFeatures: acp.UnsupportedFeatures(len(efforts) > 0),
 		Acp: &agentv1.AcpSessionState{AgentId: m.AgentID, AgentName: m.AgentName, AgentVersion: m.AgentVersion,
 			Efforts: acp.EffortsToProto(efforts), CurrentEffortId: m.Effort, DefaultEffortId: defaultEffort}, DeviceId: s.DeviceID}
 	s.applyState(info)

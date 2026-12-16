@@ -674,6 +674,8 @@ message SessionInfo {
   string effort = 60;
   // "Keep computer awake" is on for the session (SetKeepAwake). Live sessions only.
   bool keep_awake = 61;
+  // RFC 3339 creation time. Empty when the original timestamp is unknown.
+  string created_at = 62;
   // The session moved to an always-on host and is read-only here.
   SessionMoved moved = 360;
   // The session is an attempt of a best-of-N group.

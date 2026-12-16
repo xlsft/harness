@@ -569,6 +569,9 @@ func (s *Server) CreateSession(ctx context.Context, req *connect.Request[agentv1
 	ls.branch = workspace.GitBranch(ctx, sess.Cwd)
 	ls.hub.sessionID = sess.ID
 	entries := sess.Transcript.Entries()
+	if created := transcriptCreatedAt(entries); created != "" {
+		ls.createdAt = created
+	}
 	ls.initTitle(session.ReadTitles(entries))
 	ls.relayChoice = session.ReadRemoteControl(entries)
 	// A fork starts by itself: it continues nothing and keeps no messages of the session it came from.
@@ -682,9 +685,9 @@ func (s *Server) ListSessions(ctx context.Context, req *connect.Request[agentv1.
 			if err != nil {
 				continue
 			}
-			title, parent := listedTranscript(f)
-			out[id] = &agentv1.SessionInfo{Id: id, Cwd: cwd, Title: title, Status: agentv1.SessionStatus_SESSION_STATUS_IDLE,
-				UpdatedAt: st.ModTime().UTC().Format(time.RFC3339), ParentSessionId: parent, Worktree: transcriptWorktree(f)}
+			record := listedTranscript(f)
+			out[id] = &agentv1.SessionInfo{Id: id, Cwd: cwd, Title: record.title, CreatedAt: record.createdAt, Status: agentv1.SessionStatus_SESSION_STATUS_IDLE,
+				UpdatedAt: st.ModTime().UTC().Format(time.RFC3339), ParentSessionId: record.parent, Worktree: transcriptWorktree(f)}
 		}
 	} else {
 		// No cwd: the most recent sessions of every project, so a frontend's session list survives a
@@ -700,9 +703,9 @@ func (s *Server) ListSessions(ctx context.Context, req *connect.Request[agentv1.
 			if tcwd == "" {
 				continue // never used: no message, no folder
 			}
-			title, parent := listedTranscript(f.path)
-			out[id] = &agentv1.SessionInfo{Id: id, Cwd: tcwd, Title: title, Status: agentv1.SessionStatus_SESSION_STATUS_IDLE,
-				UpdatedAt: f.mod.UTC().Format(time.RFC3339), ParentSessionId: parent, Worktree: worktreeToProto(wt)}
+			record := listedTranscript(f.path)
+			out[id] = &agentv1.SessionInfo{Id: id, Cwd: tcwd, Title: record.title, CreatedAt: record.createdAt, Status: agentv1.SessionStatus_SESSION_STATUS_IDLE,
+				UpdatedAt: f.mod.UTC().Format(time.RFC3339), ParentSessionId: record.parent, Worktree: worktreeToProto(wt)}
 			listed++
 			if listed >= maxListedSessions {
 				break
@@ -748,41 +751,51 @@ var listedTranscripts = struct {
 }{byPath: map[string]listedTranscriptInfo{}}
 
 type listedTranscriptInfo struct {
-	size          int64
-	mod           time.Time
-	title, parent string
+	size                     int64
+	mod                      time.Time
+	title, parent, createdAt string
 }
 
-func listedTranscript(path string) (title, parent string) {
+func listedTranscript(path string) listedTranscriptInfo {
 	st, err := os.Stat(path)
 	if err != nil {
-		return sessionTitle(path), forkedFrom(path)
+		return listedTranscriptInfo{}
 	}
 	listedTranscripts.Lock()
 	info, ok := listedTranscripts.byPath[path]
 	listedTranscripts.Unlock()
 	if ok && info.size == st.Size() && info.mod.Equal(st.ModTime()) {
-		return info.title, info.parent
+		return info
 	}
-	title, parent = sessionTitle(path), forkedFrom(path)
-	listedTranscripts.Lock()
-	listedTranscripts.byPath[path] = listedTranscriptInfo{st.Size(), st.ModTime(), title, parent}
-	listedTranscripts.Unlock()
-	return title, parent
-}
-
-// sessionTitle returns the recorded custom or AI title of a transcript, else
-// the first user prompt (truncated) as a provisional title.
-func sessionTitle(path string) string {
 	entries, err := session.Load(path)
 	if err != nil {
-		return ""
+		return listedTranscriptInfo{}
 	}
-	t := session.ReadTitles(entries)
-	if b := t.Best(); b != "" {
-		return b
+	titles := session.ReadTitles(entries)
+	title := titles.Best()
+	if title == "" {
+		title = provisionalTitle(titles.FirstPrompt)
 	}
-	return provisionalTitle(t.FirstPrompt)
+	info = listedTranscriptInfo{size: st.Size(), mod: st.ModTime(), title: title, parent: session.ParentOf(entries), createdAt: transcriptCreatedAt(entries)}
+	listedTranscripts.Lock()
+	listedTranscripts.byPath[path] = info
+	listedTranscripts.Unlock()
+	return info
+}
+
+// Forks copy the source history before appending their own creation marker.
+func transcriptCreatedAt(entries []session.Entry) string {
+	var created string
+	for i := range entries {
+		e := &entries[i]
+		if e.Timestamp == "" || (created != "" && !(e.Type == session.TypeMeta && e.ForkedFrom != "")) {
+			continue
+		}
+		if t, err := time.Parse(time.RFC3339Nano, e.Timestamp); err == nil {
+			created = t.UTC().Format(time.RFC3339Nano)
+		}
+	}
+	return created
 }
 
 // titleOf is the provisional title of a prompt.
@@ -794,14 +807,6 @@ func titleOf(blocks []llm.ContentBlock) string {
 		}
 	}
 	return ""
-}
-
-func forkedFrom(path string) string {
-	entries, err := session.Load(path)
-	if err != nil {
-		return ""
-	}
-	return session.ParentOf(entries)
 }
 
 func (s *Server) get(id string) (*liveSession, error) {

@@ -195,7 +195,10 @@ func (s *Server) refreshStates(ctx context.Context, cwd string) {
 		for _, m := range resp.GetSessions() {
 			i := m.GetInfo()
 			got[i.GetId()] = userState{pinned: i.GetPinned(), unread: i.GetUnread(), archived: i.GetArchived()}
-			infos[i.GetId()] = i
+			if i != nil {
+				i.CreatedAt = m.GetCreatedAt()
+				infos[i.GetId()] = i
+			}
 		}
 		if token = resp.GetNextPageToken(); token == "" {
 			break
@@ -252,8 +255,9 @@ func (s *Server) locate(id string) (*liveSession, string) {
 func fileInfo(path string) *agentv1.SessionInfo {
 	id := strings.TrimSuffix(filepath.Base(path), ".jsonl")
 	cwd, wt := transcriptHead(path, false)
-	info := &agentv1.SessionInfo{Id: id, Cwd: cwd, Title: sessionTitle(path), Status: agentv1.SessionStatus_SESSION_STATUS_IDLE,
-		ParentSessionId: forkedFrom(path), Worktree: worktreeToProto(wt), NoFolder: isNoFolder(id, cwd)}
+	record := listedTranscript(path)
+	info := &agentv1.SessionInfo{Id: id, Cwd: cwd, Title: record.title, CreatedAt: record.createdAt, Status: agentv1.SessionStatus_SESSION_STATUS_IDLE,
+		ParentSessionId: record.parent, Worktree: worktreeToProto(wt), NoFolder: isNoFolder(id, cwd)}
 	if st, err := os.Stat(path); err == nil {
 		info.UpdatedAt = st.ModTime().UTC().Format(time.RFC3339)
 	}

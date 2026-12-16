@@ -78,6 +78,7 @@ type liveSession struct {
 	diffRunning, diffAgain bool
 	// history is the number of events replayed from the transcript at open.
 	history   int64
+	createdAt string
 	updatedAt time.Time
 	closed    bool
 	// env is the environment state of the session (environment.go).
@@ -134,7 +135,7 @@ var (
 
 func newLiveSession(s *Server) *liveSession {
 	ctx, cancel := context.WithCancel(s.ctx)
-	return &liveSession{srv: s, hub: newHub(), seen: map[string]bool{}, status: agentv1.SessionStatus_SESSION_STATUS_IDLE,
+	return &liveSession{createdAt: time.Now().UTC().Format(time.RFC3339Nano), srv: s, hub: newHub(), seen: map[string]bool{}, status: agentv1.SessionStatus_SESSION_STATUS_IDLE,
 		pendingPerm: map[string]*pendingPermission{}, pendingQ: map[string]*pendingQuestion{}, pendingPlan: map[string]chan planAnswer{},
 		ctx: ctx, cancel: cancel}
 }
@@ -149,7 +150,7 @@ func (ls *liveSession) info() *agentv1.SessionInfo {
 	info := &agentv1.SessionInfo{
 		Id: ls.sess.ID, Cwd: ls.sess.Dir(), Model: ls.sess.Agent.Model(), GitBranch: ls.branch, Title: ls.title,
 		PermissionMode: modeToProto(ls.sess.Permissions.Mode()), Status: ls.statusLocked(),
-		UpdatedAt: updated.UTC().Format(time.RFC3339), ParentSessionId: ls.sess.ParentSessionID,
+		CreatedAt: ls.createdAt, UpdatedAt: updated.UTC().Format(time.RFC3339), ParentSessionId: ls.sess.ParentSessionID,
 		OutputStyle: ls.sess.ActiveOutputStyle(), Worktree: worktreeToProto(ls.sess.CurrentWorktree()), DiffStats: ls.diff,
 		NoFolder:   isNoFolder(ls.sess.ID, ls.sess.Dir()),
 		UsageLimit: ls.usageLimit, AutoContinue: ls.autoContinue, PullRequest: ls.sess.PR.Info(),
