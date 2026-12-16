@@ -15,3 +15,5 @@
 The form snapshots its flat draft before submission. A successful response refreshes choices and normalizes only untouched fields. Values edited during the request survive for the next save. Any edit clears the saved indicator.
 
 Settings resolves access before opening the policy section. The form uses that access and serializes the initial read, retry and save. Retry fetches choices only when no draft has loaded. The tool deferral selector maps its three choices to null, true and false. UiField labels rule lists, cloud egress and version bounds. [Policy tests](../../../../../../packages/ui/test/settings/policy.test.ts) cover the round trip.
+
+[Policy definitions](../../../../../../packages/ui/app/lib/enterprise/policy.ts) keep the editor and summary in deny, ask, allow order. POLICY_PLUGIN_LISTS binds four plugin fields to the keys used by the request converter. resolvePolicyRows formats client-enforced restrictions for Organization rules and Sessions. Empty restricted lists mean none. False tool deferral means always loaded, while an absent choice has no row.

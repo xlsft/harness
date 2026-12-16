@@ -3,6 +3,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import SettingsPolicyEntries from '~/components/settings/policy/Entries.vue'
+import SettingsPolicyNotice from '~/components/settings/policy/Notice.vue'
 import Frame from '~/components/settings/policy/Frame.vue'
 import { emptyManagedPolicy, type ManagedPolicy, type ManagedPolicyState } from '~/lib/enterprise/types'
 import { tt } from '~~/modules/locales/runtime'
@@ -146,16 +147,31 @@ it('displays the effective policy already loaded by Settings without another pre
   vi.stubGlobal('usePreferencesStore', () => ({ read }))
   vi.stubGlobal('useEnterpriseStore', () => ({}))
   vi.stubGlobal('useAccess', () => ({ load: vi.fn(), can: () => false }))
-  const managed = { ...emptyManagedPolicy(), active: true, deferBuiltinTools: undefined }
+  const managed = {
+    ...emptyManagedPolicy(), active: true, deferBuiltinTools: undefined, disabledModes: [], localModelsDisabled: false,
+    denyRules: ['Write'], askRules: ['Read'], allowRules: ['List'], restrictProviders: true, restrictMcpServers: true,
+    restrictSkills: true, blockedSkills: ['build'], externalSkillSearchDisabled: true,
+    pluginUiDisabled: true, pluginUiNetworkDisabled: true, maxClientVersion: '0.9.0'
+  }
   const wrapper = mount(Frame, {
     props: { managed },
     global: {
-      mocks: { tt }, components: { UiSettingsSelect, UiSettingsSection, UiNotice },
-      stubs: { UiField: true, SettingsPolicyNotice: { props: ['policy'], template: '<span>{{ policy.active }}</span>' }, UiInput: true, UiSettingsRow: true, UiSettingsToggle: true, UiSettingsSelect: true, UiSelect: true, UiButton: true, SettingsPolicyEntries: true }
+      mocks: { tt }, components: { SettingsPolicyNotice, UiSettingsSelect, UiSettingsSection, UiNotice },
+      stubs: { UiField: true, UiInput: true, UiSettingsRow: true, UiSettingsToggle: true, UiSettingsSelect: true, UiSelect: true, UiButton: true, SettingsPolicyEntries: true }
     }
   })
   await flushPromises()
-  expect(wrapper.get('span').text()).toBe('true')
+  const rows = () => wrapper.findAll('dt').map(term => [term.text(), term.element.nextElementSibling?.textContent?.trim()])
+  expect(rows()).toEqual([
+    ['Denied', 'Write'], ['Always asks', 'Read'], ['Allowed', 'List'],
+    ['Providers', 'none'], ['Skills', 'Only none. Blocked: build. External skill search is off.'],
+    ['Plugin panes', 'Off.'], ['MCP servers', 'none'], ['Client versions', 'Up to 0.9.0']
+  ])
+  await wrapper.setProps({ managed: { ...managed, deferBuiltinTools: false, minClientVersion: '0.2.0' } })
+  expect(rows().slice(-2)).toEqual([['Rarely used tools', 'Always loaded.'], ['Client versions', '0.2.0 to 0.9.0']])
+  await wrapper.setProps({ managed: { ...managed, active: false } })
+  expect(rows()).toEqual([])
+  expect(wrapper.text()).toContain('Your administrator has set nothing here.')
   expect(read).not.toHaveBeenCalled()
 })
 
@@ -181,5 +197,26 @@ it('round trips forced and inherited tool deferral with the other rule fields', 
     await flushPromises()
     expect(save).toHaveBeenLastCalledWith({ ...policy, denyRules: ['Read'], deferBuiltinTools: expected })
     expect(defer.props('modelValue')).toBe(choice)
+  }
+})
+
+it('round trips each plugin list through the matching policy field', async () => {
+  const { wrapper, save, policy } = await setup()
+  const fields = [
+    ['Blocked plugin sources', 'blockedPluginSources', 'owner/*'],
+    ['Distributed marketplaces', 'distributedMarketplaces', 'market=owner/source'],
+    ['Distributed plugins', 'distributedPlugins', 'audit@market'],
+    ['Blocked plugins', 'blockedPlugins', 'other@market']
+  ] as const
+  for (const [label, , value] of fields) {
+    await wrapper.get(`textarea[aria-label="${label}"]`).setValue(` ${value} \n${value}`)
+  }
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(save).toHaveBeenCalledExactlyOnceWith({
+    ...policy, ...Object.fromEntries(fields.map(([, key, value]) => [key, [value]]))
+  })
+  for (const [label, , value] of fields) {
+    expect(wrapper.get<HTMLTextAreaElement>(`textarea[aria-label="${label}"]`).element.value).toBe(value)
   }
 })

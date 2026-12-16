@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { usePolicyForm } from '~/composables/settings/usePolicyForm'
+import { POLICY_PLUGIN_LISTS, POLICY_RULES } from '~/lib/enterprise/policy'
 import type { ManagedPolicyView } from '~~/modules/rpc/runtime/types'
 
 defineProps<{ managed?: ManagedPolicyView }>()
@@ -12,11 +13,6 @@ const CLOUD_LIMITS = [
 const VERSION_BOUNDS = [
   { key: 'minClientVersion', label: tt('Minimum'), placeholder: '0.2.0' },
   { key: 'maxClientVersion', label: tt('Maximum'), placeholder: '0.4.9' }
-] as const
-const RULES = [
-  { key: 'denyRules', label: tt('Deny') },
-  { key: 'askRules', label: tt('Ask') },
-  { key: 'allowRules', label: tt('Allow') }
 ] as const
 // Tool deferral: forced on, forced off, or each user's choice.
 const DEFER_CHOICES = [
@@ -96,7 +92,7 @@ const RESTRICTIONS = [
       </p>
       <div class="grid grid-cols-3 gap-3 max-md:grid-cols-1">
         <UiField
-          v-for="rule in RULES"
+          v-for="rule in POLICY_RULES"
           :key="rule.key"
           v-model="policy[rule.key]"
           :label="rule.label"
@@ -225,32 +221,13 @@ const RESTRICTIONS = [
         {{ tt('One per line:') }} <code>owner/repo</code>, <code>owner/*</code>{{ tt(', a git or') }} <code>marketplace.json</code> {{ tt('URL, an absolute path,') }} <code>host:regexp</code> {{ tt('or') }} <code>path:regexp</code>{{ tt('. An empty list allows none. Clients check before a download and again when a plugin would load.') }}
       </SettingsPolicyEntries>
       <SettingsPolicyEntries
-        v-model="policy.blockedPluginSources"
-        :label="tt('Blocked plugin sources')"
+        v-for="list in POLICY_PLUGIN_LISTS"
+        :key="list.key"
+        v-model="policy[list.key]"
+        :label="list.label"
         :disabled="!writable"
       >
-        {{ tt('The same forms, checked first.') }}
-      </SettingsPolicyEntries>
-      <SettingsPolicyEntries
-        v-model="policy.distributedMarketplaces"
-        :label="tt('Distributed marketplaces')"
-        :disabled="!writable"
-      >
-        <code>name=source</code>{{ tt(', one per line: registered on every device.') }}
-      </SettingsPolicyEntries>
-      <SettingsPolicyEntries
-        v-model="policy.distributedPlugins"
-        :label="tt('Distributed plugins')"
-        :disabled="!writable"
-      >
-        <code>name@marketplace</code>{{ tt(', one per line: fetched on every device and kept on. Each device still approves what runs on it.') }}
-      </SettingsPolicyEntries>
-      <SettingsPolicyEntries
-        v-model="policy.blockedPlugins"
-        :label="tt('Blocked plugins')"
-        :disabled="!writable"
-      >
-        <code>name@marketplace</code>{{ tt(', one per line.') }}
+        <code v-if="list.example">{{ list.example }}</code>{{ list.description }}
       </SettingsPolicyEntries>
 
       <SettingsPolicyEntries

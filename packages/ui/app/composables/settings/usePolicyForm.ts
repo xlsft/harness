@@ -1,11 +1,12 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useFormSubmission } from '~/composables/forms/useFormSubmission'
+import { POLICY_PLUGIN_LISTS, POLICY_RULES } from '~/lib/enterprise/policy'
 import { emptyManagedPolicy, lines, type ManagedPolicy, type ManagedPolicyState } from '~/lib/enterprise/types'
 
 const POLICY_LISTS = [
-  'allowRules', 'askRules', 'denyRules', 'allowedProviders', 'allowedMcpServers',
-  'allowedPluginSources', 'blockedPluginSources', 'distributedMarketplaces', 'distributedPlugins',
-  'blockedPlugins', 'allowedSkills', 'blockedSkills', 'cloudEgressAllow'
+  ...POLICY_RULES.map(rule => rule.key), 'allowedProviders', 'allowedMcpServers',
+  'allowedPluginSources', ...POLICY_PLUGIN_LISTS.map(list => list.key),
+  'allowedSkills', 'blockedSkills', 'cloudEgressAllow'
 ] as const
 
 type ListField = typeof POLICY_LISTS[number]
