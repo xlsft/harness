@@ -1,147 +1,56 @@
 // Extensions > Plugins works on the client's PluginService. The client decides what may run; this only shows it and sends intent.
 
+import type {
+  GetPluginPaneResponse, ListPluginsResponse, ListPluginUiResponse, Plugin, PluginContents, PluginMarketplace,
+  CallPluginUiResponse, PluginHook, PluginListing, PluginMcpServer, PluginPane, PluginStatusItem, PluginUiGrant
+} from '~/gen/harness/agent/v1/plugins_pb'
+import type { MessageFields } from '~~/modules/rpc/runtime/fields'
 import { tt } from '~~/modules/locales/runtime'
 
 export type PluginStatusVM = 'active' | 'needs_approval' | 'disabled' | 'untrusted_folder' | 'blocked_by_policy' | 'changed_on_disk' | 'broken' | 'not_installed'
 
-export interface PluginHookVM {
-  event: string
-  matcher: string
-  type: string
-  command: string
-  fromSkill: string
-}
+/** A hook contributed by an installed plugin. */
+export type PluginHookVM = MessageFields<PluginHook>
 
-export interface PluginMcpVM {
-  name: string
-  transport: string
-  command: string
-}
+/** An MCP server supplied by a plugin. */
+export type PluginMcpVM = MessageFields<PluginMcpServer>
 
-// Plugin UI (docs/design/plugin-ui.md): a pane is an HTML page of the plugin, a status-bar item opens one or sends a prompt.
-export interface PluginPaneVM {
-  pluginId: string
-  id: string
-  title: string
-  icon: string
-  page: string
-}
+/** A document the host can open for this plugin. */
+export type PluginPaneVM = MessageFields<PluginPane>
 
-export interface PluginStatusItemVM {
-  pluginId: string
-  id: string
-  text: string
-  icon: string
-  tooltip: string
-  pane: string
-  prompt: string
-}
+/** A status bar action that opens a pane or sends a prompt. */
+export type PluginStatusItemVM = MessageFields<PluginStatusItem>
 
-// A capability of a plugin's UI and whether this device approved it for the plugin's current content.
-export interface PluginUiGrantVM {
-  capability: string
-  granted: boolean
-  grantedAt: string
-}
+/** Approval for a capability on the current plugin content. */
+export type PluginUiGrantVM = MessageFields<PluginUiGrant>
 
-export interface PluginContentsVM {
-  skills: string[]
-  commands: string[]
-  agents: string[]
-  outputStyles: string[]
-  hooks: PluginHookVM[]
-  mcpServers: PluginMcpVM[]
-  allowedTools: string[]
-  skipped: string[]
-  panes: PluginPaneVM[]
-  statusItems: PluginStatusItemVM[]
-  uiCapabilities: string[]
-  uiNetwork: string[]
-}
+/** Installed contributions and UI capabilities for a plugin. */
+export type PluginContentsVM = MessageFields<PluginContents>
 
-export interface PluginVM {
-  id: string
-  name: string
-  marketplace: string
-  displayName: string
-  description: string
-  version: string
-  commit: string
-  contentHash: string
+/** The UI normalizes status names and provides empty contents for unavailable plugins. */
+export type PluginVM = Omit<MessageFields<Plugin>, 'status' | 'installedAt' | 'contents'> & {
   status: PluginStatusVM
-  reason: string
-  enabled: boolean
-  approved: boolean
-  pinned: boolean
-  managed: boolean
-  suggestedBy: string
-  source: string
   installedAt?: string
   contents: PluginContentsVM
-  problems: string[]
-  uiGrants: PluginUiGrantVM[]
-  // Why policy hides its panes and status-bar items.
-  uiBlocked: string
 }
 
-export interface PluginListingVM {
-  id: string
-  name: string
-  description: string
-  version: string
-  installed: boolean
-}
+/** An installable entry in a marketplace. */
+export type PluginListingVM = MessageFields<PluginListing>
 
-export interface PluginMarketplaceVM {
-  name: string
-  description: string
-  source: string
-  commit: string
-  updatedAt: string
-  managed: boolean
-  refusal: string
-  problem: string
-  plugins: PluginListingVM[]
-}
+/** Marketplace metadata and the listings it exposes. */
+export type PluginMarketplaceVM = MessageFields<PluginMarketplace>
 
-export interface PluginsState {
-  plugins: PluginVM[]
-  marketplaces: PluginMarketplaceVM[]
-  sourcesRestricted: boolean
-  folderTrusted: boolean
-  suggestedMarketplaces: Record<string, string>
-}
+/** Catalog response with normalized plugin rows. */
+export type PluginsState = Omit<MessageFields<ListPluginsResponse>, 'plugins'> & { plugins: PluginVM[] }
 
-// The panes and status-bar items of the plugins that may run in a session's folder.
-export interface PluginUiListVM {
-  panes: PluginPaneVM[]
-  statusItems: PluginStatusItemVM[]
-  pluginNames: Record<string, string>
-  // Set when policy hides all plugin UI.
-  blocked: string
-  // What a grant made from a status-bar item applies to, by plugin id.
-  contentHashes: Record<string, string>
-}
+/** Session contributions, policy restrictions and content hashes for grants. */
+export type PluginUiListVM = MessageFields<ListPluginUiResponse>
 
-// A pane's document, as the client built it: the CSP first in its head, then the host marker.
-export interface PluginPaneDocVM {
-  pane: PluginPaneVM
-  html: string
-  csp: string
-  // Declared origins this device hasn't approved.
-  networkPending: string[]
-  pluginName: string
-  contentHash: string
-}
+/** The host checks for a pane before accepting its document. */
+export type PluginPaneDocVM = Omit<MessageFields<GetPluginPaneResponse>, 'pane'> & { pane: PluginPaneVM }
 
-// One call of the message API, answered by the client.
-export interface PluginUiCallVM {
-  resultJson: string
-  // The capability to ask the user for; the call is made again after.
-  needsApproval: string
-  openFile: string
-  theme: boolean
-}
+/** A requested capability must be approved before repeating the call. */
+export type PluginUiCallVM = MessageFields<CallPluginUiResponse>
 
 export interface PluginsApi {
   list(cwd: string): Promise<PluginsState>
