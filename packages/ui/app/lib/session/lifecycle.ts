@@ -12,6 +12,7 @@ const lifecycles = new WeakMap<SessionOwner, ReturnType<typeof createLifecycle>>
 function createLifecycle(owner: SessionOwner) {
   const applied = { models: 0, agents: 0, modes: 0, sessions: 0, preferences: 0 }
   let sequence = 0
+  let selection = 0
   const listReads = new Set<Set<string>>()
   const deleting = new Set<string>()
   const watchdogs = new Map<string, Timer>()
@@ -25,6 +26,11 @@ function createLifecycle(owner: SessionOwner) {
   let disposed = false
 
   const methods = {
+    beginSelection() {
+      const client = owner.transport
+      const current = ++selection
+      return () => !disposed && owner.transport === client && current === selection
+    },
     // A later failure must not invalidate an older successful snapshot.
     beginRead(resource: keyof typeof applied) {
       const client = owner.transport

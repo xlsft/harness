@@ -165,3 +165,7 @@ The reducer decides when a conversation rewind applies and when an abandoned rep
 The next visible block closes a thinking interval. The final snapshot carries each measured interval by its original content index. A zero duration stays zero. Missing intervals remain unknown.
 
 On conversation rewind the transcript returns the removed suffix. Assistant messages clear timers and tool ownership for discarded groups. A surviving assistant or tool row keeps its group intact even when other calls fall beyond the checkpoint.
+
+## Selection and recovery across connections
+
+[Session selection](../../../../packages/ui/app/stores/session.store.ts) reserves a selection revision before refreshing a work link. A later selection, replacement client or disposed store invalidates that revision. [Selection tests](../../../../packages/ui/test/session.selection.test.ts) complete list reads out of order.

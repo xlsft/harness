@@ -5,6 +5,7 @@ import { creationActions } from '~/lib/session/creation'
 import { createCommandState, defineCommandActions } from '~/lib/session/commands'
 import { createOutboxState, defineOutboxActions } from '~/lib/session/outbox'
 import { defineStore } from 'pinia'
+import { getLifecycle } from '~/lib/session/lifecycle'
 import { sessionIndex } from '~/lib/session/list'
 import { streamActions } from '~/lib/session/streams'
 import { turnActions } from '~/lib/session/turnActions'
@@ -55,6 +56,7 @@ export const useSessionStore = defineStore('sessions', {
     open(id: string, resumed = false) {
       const s = this.sessions[id]
       if (!s) return
+      getLifecycle(this).beginSelection()
       // A remote session without a stream shows a snapshot (or its relay stream ended): read it again from the start.
       if (s.meta.remote && !this.unsubscribers[id]) this.sessions[id] = createSessionState(id, s.meta)
       this.currentId = id
@@ -86,8 +88,9 @@ export const useSessionStore = defineStore('sessions', {
 
     // Refresh work links even for listed IDs. Transcript references can reuse a known session.
     async openLinked(id: string, source: 'transcript' | 'work' = 'transcript') {
+      const current = getLifecycle(this).beginSelection()
       if (source === 'work' || !this.sessions[id]) await this.refreshList()
-      this.open(id)
+      if (current()) this.open(id)
     },
 
     async resolveProposal(id: string, proposalId: string, action: 'start' | 'dismiss') {
