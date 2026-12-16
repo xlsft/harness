@@ -50,10 +50,12 @@ export const sessionIndex = {
   },
   actions: {
     // Refresh work links even for listed IDs. Transcript references can reuse a known session.
-    async openLinked(id: string, source: 'transcript' | 'work' = 'transcript') {
+    async openLinked(id: string, source: 'transcript' | 'work' = 'transcript', signal?: AbortSignal) {
       const current = getLifecycle(this).beginSelection()
       if (source === 'work' || this.isSessionMissing(id)) await this.refreshList()
-      if (current()) this.open(id)
+      if (!current() || signal?.aborted) return false
+      this.open(id)
+      return true
     },
 
     async refreshList() {

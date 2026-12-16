@@ -67,23 +67,29 @@ describe('inline attempts comparison', () => {
     expect(wrapper.text()).not.toContain('Best of N…')
   })
 
-  it('keeps the new comparison open when a previous group finishes opening a session', async () => {
+  it.each(['switch', 'reconnect', 'accepted'])('respects the selection outcome after opening an attempt (%s)', async (operation) => {
     const original = await transport.hosts().getGroup(groupId)
     const first = { ...original, attempts: [{ ...original.attempts[0]!, sessionId: 'old' }] }
     const next = { ...original, id: 'next', prompt: 'another comparison' }
     vi.spyOn(useHostsStore(), 'getGroup').mockResolvedValueOnce(first).mockResolvedValue(next)
-    const delayed = Promise.withResolvers<undefined>()
-    const openLinked = vi.fn(() => delayed.promise)
+    const delayed = Promise.withResolvers<boolean>()
+    const openLinked = vi.fn((_id: string, _source: string, _signal: AbortSignal) => delayed.promise)
     vi.stubGlobal('useSessionStore', () => ({ sessions: {}, isSessionMissing: () => true, refreshList: vi.fn(), openLinked }))
     const page = await render()
     await page.findAll('button').find(button => button.text() === 'Open')!.trigger('click')
-    expect(openLinked).toHaveBeenCalledWith('old', 'work')
-    view.value = next.id
+    expect(openLinked).toHaveBeenCalledWith('old', 'work', expect.any(AbortSignal))
+    if (operation === 'switch') view.value = next.id
     await flushPromises()
-    delayed.resolve(undefined)
+    expect(openLinked.mock.calls[0]![2].aborted).toBe(operation === 'switch')
+    delayed.resolve(operation !== 'reconnect')
     await flushPromises()
-    expect(view.value).toBe(next.id)
-    expect(page.text()).toContain(next.prompt)
+    if (operation === 'accepted') {
+      expect(view.value).toBe('')
+      expect(navigateTo).toHaveBeenCalledWith('/')
+      return
+    }
+    expect(view.value).toBe(operation === 'switch' ? next.id : groupId)
+    if (operation === 'switch') expect(page.text()).toContain(next.prompt)
     expect(navigateTo).not.toHaveBeenCalled()
   })
 

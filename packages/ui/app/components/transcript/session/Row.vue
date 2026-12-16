@@ -8,8 +8,7 @@ const live = computed(() => store.sessions[props.id]?.meta)
 const label = computed(() => live.value?.title || props.title || props.name || props.id)
 const state = computed(() => (live.value?.status ?? props.state ?? '').replaceAll('_', ' '))
 async function open() {
-  await store.openLinked(props.id)
-  await showTranscript()
+  if (await store.openLinked(props.id)) await showTranscript()
 }
 </script>
 

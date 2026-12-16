@@ -15,9 +15,9 @@ function setup() {
 it('keeps the latest linked selection when list reads finish out of order', async () => {
   const { store, open, read } = setup()
   const first = store.openLinked('first', 'work')
-  await store.openLinked('next', 'work')
+  expect(await store.openLinked('next', 'work')).toBe(true)
   read.resolve(undefined)
-  await first
+  expect(await first).toBe(false)
   expect(open.mock.calls).toEqual([['next']])
   store.$dispose()
 })
@@ -28,7 +28,18 @@ it.each(['replace', 'dispose'])('retires pending work links on %s', async (opera
   if (operation === 'replace') store.transport = new MockTransport()
   else store.$dispose()
   read.resolve(undefined)
-  await first
+  expect(await first).toBe(false)
   expect(open).not.toHaveBeenCalled()
   if (operation === 'replace') store.$dispose()
+})
+
+it('leaves the current session alone when the comparison closes during a refresh', async () => {
+  const { store, open, read } = setup()
+  const comparison = new AbortController()
+  const selection = store.openLinked('old', 'work', comparison.signal)
+  comparison.abort()
+  read.resolve(undefined)
+  expect(await selection).toBe(false)
+  expect(open).not.toHaveBeenCalled()
+  store.$dispose()
 })
