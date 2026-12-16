@@ -5,19 +5,21 @@ import { esc } from "./result-page.ts";
 const ARTIFACT_STYLE = `
 :root{color-scheme:light dark;font:14px system-ui;--bg:light-dark(#fff,#191919);--fg:light-dark(#202020,#eee);--line:light-dark(#dedede,#383838);--raised:light-dark(#fff,#2d2d2d);--hover:light-dark(#f1f1f1,#414141);--muted:light-dark(#626262,#b4b4b4)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);display:flex;height:100dvh;flex-direction:column}
-header,section,form{display:flex;align-items:center;gap:6px;flex-wrap:wrap}header{padding:8px 12px;border-bottom:1px solid var(--line);position:relative}
-section{min-width:0;flex:1 1 130px;flex-wrap:nowrap}strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:550}
+header,section,form{display:flex;align-items:center;gap:6px}header{padding:8px 12px;border-bottom:1px solid var(--line);position:relative}
+section{min-width:0;flex:1}section svg,header details{flex:none}strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:550}
 button,summary,a,label,input{font:inherit;color:inherit;border:0;background:transparent;border-radius:8px;padding:7px 10px;cursor:pointer;text-decoration:none;display:block}
-summary{list-style:none}summary::-webkit-details-marker{display:none}summary:hover,details[open] summary,button:hover,a:hover,label:hover{background:var(--hover)}
+summary{list-style:none;white-space:nowrap}summary::-webkit-details-marker{display:none}summary:hover,details[open] summary,button:hover,a:hover,label:hover{background:var(--hover)}
 details{position:relative}aside,dialog{background:var(--raised);color:inherit;border:1px solid var(--line);box-shadow:0 10px 36px #0003;border-radius:14px;padding:6px}
-aside{position:absolute;z-index:2;right:0;top:calc(100% + 6px);width:min(260px,90vw);max-height:75dvh;overflow:auto}
+aside{position:absolute;z-index:2;right:0;top:calc(100% + 6px);width:min(280px,calc(100vw - 24px));max-height:calc(100dvh - 62px);overflow:auto}
 section details{position:static}section aside{left:12px;right:auto;top:calc(100% - 4px)}
-aside button,aside a{width:100%;text-align:left}small{color:var(--muted);display:block;padding:5px 10px}label small{padding:3px 0 0 24px}
-input[type=radio],input[type=checkbox]{vertical-align:middle;margin:0 10px 0 0}input[type=text]{border:1px solid var(--line);width:100%;cursor:text}
-dialog{width:min(380px,90vw);padding:18px}dialog::backdrop{background:#0007}form{justify-content:flex-end;gap:12px}form label{width:100%;padding:0}form label:hover{background:none}
+aside button,aside a{width:100%;text-align:left}small{color:var(--muted);display:block;padding:5px 10px}aside label{display:grid;grid-template-columns:16px 1fr;gap:2px 9px;align-items:center;line-height:20px}
+label small{grid-column:2;padding:0;line-height:16px}
+input[type=radio],input[type=checkbox]{margin:0;padding:0;width:14px;height:14px;justify-self:center}input[type=text]{border:1px solid var(--line);width:100%;cursor:text}
+dialog{width:min(380px,90vw);padding:18px}dialog::backdrop{background:#0007}form{flex-wrap:wrap;justify-content:flex-end;gap:12px}form label{width:100%;padding:0}form label:hover{background:none}
 .danger{color:light-dark(#aa2323,#ff9292)}.access{border:1px solid var(--line)}hr{border:0;border-top:1px solid var(--line)}
 iframe{border:0;width:100%;flex:1;min-height:0;background:white}output:not(:empty){padding:8px 16px;background:var(--raised)}[hidden]{display:none}
-@media(max-width:620px){header>details{position:static}aside{right:8px;top:100%}section{flex-basis:100%}header{gap:2px}}
+@media(max-width:620px){header>details{position:static}aside{right:8px;top:100%}header{gap:2px}}
+@media(max-width:400px){header{padding:6px}section{gap:2px}summary{padding:6px}section svg{display:none}}
 `;
 
 const ARTIFACT_SCRIPT = `
@@ -79,7 +81,7 @@ if (access) {
       const reload = (visibility === 'public') !== (saved.visibility === 'public')
       visibility = saved.visibility
       indexable = saved.indexable
-      document.title = get('title').textContent = saved.title
+      document.title = get('title').title = get('title').textContent = saved.title
       get('status').textContent = 'Saved'
       if (reload) get('page').src = get('page').src
       closeMenus()
