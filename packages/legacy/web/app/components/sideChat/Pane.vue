@@ -220,20 +220,35 @@ watch(() => chat.value?.messages.map(m => m.text.length).join(), () => {
       <div class="flex min-w-0 items-center gap-0.5 text-[11px] whitespace-nowrap text-muted">
         <span class="min-w-0 flex-1 truncate">{{ tt('read-only · sees the main session') }}</span>
 
-        <UiPicker
+        <UiMenu
           v-model:open="modelOpen"
-          compact
-          layout="wide"
+          size="xxl"
+          side="top"
           :label="tt('Side chat model')"
-          :value="modelId"
-          :detail="model?.provider?.toLowerCase().replace(' · local', '')"
         >
+          <template #trigger>
+            <button
+              type="button"
+              :aria-label="tt('Side chat model')"
+              class="flex min-w-0 items-center gap-1 border border-transparent px-1.5 py-0.5 text-[11px] text-muted aria-expanded:border-accent"
+            >
+              <span class="truncate text-strong">{{ modelId }}</span>
+              <span
+                v-if="model?.provider"
+                class="max-sm:hidden"
+              >· {{ model.provider.toLowerCase().replace(' · local', '') }}</span>
+              <UiIcon
+                name="down"
+                :size="11"
+              />
+            </button>
+          </template>
           <ComposerModels
             :selected="modelId"
             :scope="{ kind: 'server' }"
             @pick="pickModel"
           />
-        </UiPicker>
+        </UiMenu>
 
         <UiPicker
           v-if="effort"

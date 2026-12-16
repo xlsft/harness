@@ -61,22 +61,31 @@ watch(picker, (p) => {
 </script>
 
 <template>
-  <UiPicker
+  <UiMenu
     :open="menu === 'model'"
-    layout="wide"
+    side="top"
+    size="xxl"
     :label="tt('Model')"
-    :value="label"
-    :detail="provider"
-    :disabled="noModels"
     @update:open="menu = $event ? 'model' : ''"
   >
+    <template #trigger>
+      <button
+        type="button"
+        :aria-label="tt('Model')"
+        :title="provider"
+        :disabled="noModels"
+        class="truncate px-2 py-1 text-[11.5px] text-strong hover:bg-hover aria-expanded:bg-hover disabled:opacity-50"
+      >
+        {{ label }}
+      </button>
+    </template>
     <ComposerModels
       :selected="model"
       :selected-engine="modelEngine"
       :scope="scope"
       @pick="(id, engine) => { emit('update:model', id, engine); menu = '' }"
     />
-  </UiPicker>
+  </UiMenu>
 
   <UiPicker
     v-if="effort && efforts.length"
@@ -96,24 +105,34 @@ watch(picker, (p) => {
     />
   </UiPicker>
 
-  <UiPicker
+  <UiMenu
     v-if="modeLabel !== undefined"
     :open="menu === 'mode'"
+    side="top"
+    size="xl"
     :label="acpModes ? tt('Agent mode') : tt('Permission mode')"
-    :value="modeLabel"
     @update:open="menu = $event ? 'mode' : ''"
   >
-    <UiOption
+    <template #trigger>
+      <button
+        type="button"
+        :aria-label="acpModes ? tt('Agent mode') : tt('Permission mode')"
+        class="shrink-0 px-2 py-1 text-[11.5px] whitespace-nowrap text-strong hover:bg-hover aria-expanded:bg-hover"
+      >
+        {{ modeLabel }}
+      </button>
+    </template>
+    <UiMenuItem
       v-for="option in modeOptions"
       :key="option.key"
-      :selected="option.key === (acpModes?.current ?? mode)"
+      role="menuitemradio"
+      reserve
+      :checked="option.key === (acpModes?.current ?? mode)"
       :description="option.detail"
       :class="option.sep && 'border-t border-t-default'"
       @click="option.pick(); menu = ''"
     >
-      <template #label>
-        <span :class="option.cls">{{ option.label }}</span>
-      </template>
-    </UiOption>
-  </UiPicker>
+      <span :class="option.cls">{{ option.label }}</span>
+    </UiMenuItem>
+  </UiMenu>
 </template>

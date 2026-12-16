@@ -9,7 +9,7 @@ const props = withDefaults(defineProps<{
   side?: 'top' | 'right' | 'bottom' | 'left'
   align?: 'start' | 'center' | 'end'
   portal?: boolean
-  size?: 'sm' | 'md' | 'lg'
+  size?: 'sm' | 'md' | 'lg' | 'xl' | 'xxl'
   point?: { x: number, y: number }
 }>(), {
   icon: 'more',
@@ -68,8 +68,8 @@ function navigate(event: KeyboardEvent) {
       <div
         role="menu"
         :aria-label="label"
-        class="menu-panel max-w-full overflow-y-auto text-left"
-        :class="{ sm: 'w-44', md: 'w-56', lg: 'w-64' }[size]"
+        class="menu-panel max-w-[calc(100vw-16px)] overflow-y-auto text-left"
+        :class="{ sm: 'w-44', md: 'w-56', lg: 'w-64', xl: 'w-[340px]', xxl: 'w-[420px]' }[size]"
         @keydown="navigate"
       >
         <slot />

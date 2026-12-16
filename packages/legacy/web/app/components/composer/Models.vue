@@ -72,23 +72,24 @@ function pickFirst() {
           v-for="m in sec.rows"
           :key="m.key"
           class="group/model flex min-w-0 items-center"
-          :class="m.key === selectedKey && 'bg-raised'"
         >
-          <UiOption
-            :selected="m.key === selectedKey"
+          <UiMenuItem
+            role="menuitemradio"
+            reserve
+            :checked="m.key === selectedKey"
             :disabled="!canPickModel(m)"
             :title="m.disabledReason || undefined"
-            class="min-h-8 flex-1"
+            class="min-h-8 min-w-0 flex-1"
             @click="emit('pick', m.id, m.engine)"
           >
             <span class="flex min-w-0 flex-1 items-baseline gap-2.5">
               <span
-                class="shrink-0"
+                class="truncate"
                 :class="canPickModel(m) ? 'text-strong' : 'text-muted'"
               >{{ m.name }}</span>
               <span
                 v-if="m.detail"
-                class="min-w-0 truncate text-[11px] text-muted"
+                class="min-w-0 truncate text-[11px] text-muted max-sm:hidden"
               >{{ m.detail }}</span>
             </span>
             <span
@@ -99,7 +100,7 @@ function pickFirst() {
               v-else-if="m.contextWindow"
               class="shrink-0 text-[11px] text-muted tabular-nums"
             >{{ contextLabel(m.contextWindow) }}{{ m.price ? ` · ${m.price}` : '' }}</span>
-          </UiOption>
+          </UiMenuItem>
           <button
             type="button"
             :aria-label="sec.favorites ? tt('Remove {0} from favorites', [m.name]) : tt('Add {0} to favorites', [m.name])"

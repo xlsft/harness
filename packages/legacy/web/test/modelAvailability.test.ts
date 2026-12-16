@@ -1,12 +1,15 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { computed, defineComponent, h, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { create } from '@bufbuild/protobuf'
 import { AcpModeSchema } from '~/gen/harness/agent/v1/acp_pb'
 import { MODES } from '~/utils/composer'
 import UiPicker from '../modules/ui/components/overlay/picker/Picker.vue'
-import UiOption from '../modules/ui/components/form/option/Option.vue'
+import ComposerModels from '~/components/composer/Models.vue'
+import UiInput from '../modules/ui/components/form/input/Input.vue'
+import UiMenu from '../modules/ui/components/overlay/menu/Menu.vue'
+import UiMenuItem from '../modules/ui/components/overlay/menu-item/MenuItem.vue'
 import ComposerFrame from '~/components/composer/Frame.vue'
 import ComposerSessionControls from '~/components/composer/SessionControls.vue'
 import { createSessionState, sessionMeta } from '~/lib/session/reducer'
@@ -80,7 +83,7 @@ async function mountComposer() {
 beforeEach(async () => {
   states.clear()
   localStorage.clear()
-  for (const [name, fn] of Object.entries({ ref, computed, watch, nextTick, onBeforeUnmount })) vi.stubGlobal(name, fn)
+  for (const [name, fn] of Object.entries({ ref, computed, watch, nextTick, onBeforeUnmount, onMounted })) vi.stubGlobal(name, fn)
   vi.stubGlobal('tt', tt)
   vi.stubGlobal('useState', (key: string, init: () => unknown) => {
     if (!states.has(key)) states.set(key, ref(init()))
@@ -152,7 +155,7 @@ describe('model selector availability', () => {
         scope: { kind: 'session', engine: 'harness', acp: null }
       },
       global: {
-        components: { UPopover: PopoverStub, UiPicker },
+        components: { UPopover: PopoverStub, UiMenu, UiPicker },
         mocks: { tt },
         stubs: { ComposerModels: true, UiLevelSlider: true }
       }
@@ -175,7 +178,7 @@ it('uses the active engine’s mode list and closes the picker after a selection
   wrapper = mount(ComposerSessionControls, {
     props: { model: 'm', label: 'Model', efforts: [], mode: 'auto' },
     global: {
-      components: { UiPicker, UiOption },
+      components: { UiPicker, UiMenu, UiMenuItem },
       mocks: { tt },
       stubs: {
         ComposerModels: true,
@@ -190,17 +193,39 @@ it('uses the active engine’s mode list and closes the picker after a selection
     }
   })
   await wrapper.get('button[aria-label="Permission mode"]').trigger('click')
-  expect(wrapper.get('[aria-selected="true"]').text()).toContain('Auto')
-  await wrapper.get('[role="option"]').trigger('click')
+  expect(wrapper.get('[aria-checked="true"]').text()).toContain('Auto')
+  await wrapper.get('[role="menuitemradio"]').trigger('click')
   expect(wrapper.emitted('update:mode')).toEqual([['default']])
-  expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
+  expect(wrapper.find('[role="menu"]').exists()).toBe(false)
 
   await wrapper.setProps({ acpModes: { current: 'auto', modes: [create(AcpModeSchema, { id: 'auto', name: 'Agent auto' })] } })
   await wrapper.get('button[aria-label="Agent mode"]').trigger('click')
-  expect(wrapper.findAll('[role="option"]')).toHaveLength(1)
-  await wrapper.get('[aria-selected="true"]').trigger('click')
+  expect(wrapper.findAll('[role="menuitemradio"]')).toHaveLength(1)
+  await wrapper.get('[aria-checked="true"]').trigger('click')
   expect(wrapper.emitted('update:acpMode')).toEqual([['auto']])
-  expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
+  expect(wrapper.find('[role="menu"]').exists()).toBe(false)
   await wrapper.setProps({ acpModes: { current: '', modes: [] } })
   expect(wrapper.find('button[aria-label$="mode"]').exists()).toBe(false)
+})
+
+it('filters model menu items and picks the matching server model', async () => {
+  vi.stubGlobal('useSessionStore', () => makeStore(MODELS))
+  wrapper = mount(ComposerSessionControls, {
+    props: { model: 'glm-4.6', label: 'GLM', scope: { kind: 'server' }, efforts: [] },
+    global: {
+      components: { UiPicker, UiMenu, UiMenuItem, ComposerModels, UiInput },
+      mocks: { tt },
+      stubs: {
+        UiIcon: true,
+        UiLevelSlider: true,
+        UPopover: { template: '<div><slot /><slot name="content" /></div>' }
+      }
+    }
+  })
+  expect(wrapper.get('[role="menu"] [aria-checked="true"]').text()).toContain('glm-4.6')
+  await wrapper.get('input').setValue('sonnet')
+  const choices = wrapper.findAll('[role="menuitemradio"]')
+  expect(choices).toHaveLength(1)
+  await choices[0]!.trigger('click')
+  expect(wrapper.emitted('update:model')).toEqual([['claude-sonnet-5-5', '']])
 })
