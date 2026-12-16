@@ -49,7 +49,7 @@ function setup() {
     global: {
       mocks: { tt },
       stubs: {
-        UDashboardSidebar: { template: '<aside><slot /></aside>' },
+        UDashboardSidebar: { template: '<aside><slot /><footer><slot name="footer" /></footer></aside>' },
         NuxtLink: true, UiMenu: true, UiMenuItem: true, UiIcon: true, UiKeys: true, UiIconButton: { props: ['label'], template: '<button :aria-label="label" />' },
         AppBuild: true, AccountMenu: true, AccountServer: true, UiWordmark: true, UiMark: true,
         SessionGroupMenu: menuStub('folder'),
@@ -109,7 +109,7 @@ it('requests an explicitly empty directory from the Chats header', async () => {
   expect(navigate).toHaveBeenCalledWith({ path: '/', query: { new: '1', cwd: '' } })
 })
 
-it('places one search action next to the server and closes the sidebar overlay', async () => {
+it('keeps search in the header and puts the server next to settings', async () => {
   const { wrapper, open, openSearch } = setup()
   expect(wrapper.get('aside').attributes('min-size')).toBe('220')
   expect(wrapper.get('ui-wordmark-stub').classes()).toEqual(expect.arrayContaining(['h-3', 'w-auto']))
@@ -118,7 +118,8 @@ it('places one search action next to the server and closes the sidebar overlay',
   for (const button of [search, wrapper.get('[aria-label="Toggle sidebar"]')]) {
     expect(button.element.parentElement?.classList.contains('pr-3')).toBe(true)
   }
-  expect(search.element.previousElementSibling?.tagName).toBe('ACCOUNT-SERVER-STUB')
+  expect(wrapper.get('footer account-server-stub').element.nextElementSibling).toBe(wrapper.get('[aria-label="Settings"]').element)
+  expect(search.element.closest('footer')).toBeNull()
   await search.trigger('click')
   expect(openSearch).toHaveBeenCalledOnce()
   expect(open.value).toBe(false)

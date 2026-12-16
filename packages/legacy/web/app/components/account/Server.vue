@@ -16,26 +16,15 @@ watch(open, () => {
     v-model:open="open"
     :label="tt('Server')"
     size="lg"
+    side="top"
   >
     <template #trigger>
-      <button
-        type="button"
-        class="flex h-7 min-w-0 items-center gap-1 px-1.5 text-[11px] text-muted hover:bg-hover hover:text-strong"
-        :aria-label="host || tt('Server')"
-        :title="host || tt('Server')"
-      >
-        <UiIcon
-          class="shrink-0 @[150px]:hidden"
-          name="globe"
-          :size="14"
-        />
-        <span class="hidden truncate @[150px]:block">{{ host || tt('Server') }}</span>
-        <UiIcon
-          name="down"
-          :size="11"
-          class="shrink-0"
-        />
-      </button>
+      <UiIconButton
+        icon="server"
+        :label="tt('Server')"
+        :tooltip="host || tt('Server')"
+        :pressed="open"
+      />
     </template>
     <div class="truncate px-2.5 py-1 text-xs text-muted">
       {{ host || tt('Server') }}
