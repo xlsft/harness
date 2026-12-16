@@ -48,10 +48,6 @@ export class ConnectIssuesApi implements IssuesApi {
     return need((await this.projects.updateProject({ id, ...patch })).project, 'project')
   }
 
-  async deleteProject(id: string) {
-    await this.projects.deleteProject({ id })
-  }
-
   async setShares(id: string, shares: ShareInit[]) {
     return need((await this.projects.setProjectShares({ id, shares })).project, 'project')
   }
@@ -81,13 +77,17 @@ export class ConnectIssuesApi implements IssuesApi {
     return need((await this.boards.updateBoard({ id, name, stages })).board, 'board')
   }
 
-  async deleteBoard(id: string) {
-    await this.boards.deleteBoard({ id })
+  private async syncDevice() {
+    try {
+      await this.local.syncLocalTrackers({})
+    } catch {
+      // The device will retry on its next scheduled sync. The server mutation has already succeeded.
+    }
   }
 
   async syncBoard(id: string) {
     const r = await this.boards.syncBoard({ id })
-    await this.syncDevice().catch(() => {})
+    await this.syncDevice()
     return r.newCards
   }
 
@@ -121,26 +121,14 @@ export class ConnectIssuesApi implements IssuesApi {
   async moveCard(id: string, to: Parameters<IssuesApi['moveCard']>[1]) {
     const card = need((await this.boards.moveCard({ id, ...to })).card, 'card')
     // An output on this device's connection waits for its next tick otherwise.
-    if (card.output?.connection?.scope === TrackerConnectionScope.DEVICE) void this.syncDevice().catch(() => {})
+    if (card.output?.connection?.scope === TrackerConnectionScope.DEVICE) void this.syncDevice()
     return card
-  }
-
-  async deleteCard(id: string) {
-    await this.boards.deleteCard({ id })
   }
 
   async retryOutput(cardId: string) {
     const card = need((await this.boards.retryCardOutput({ cardId })).card, 'card')
-    if (card.output?.connection?.scope === TrackerConnectionScope.DEVICE) void this.syncDevice().catch(() => {})
+    if (card.output?.connection?.scope === TrackerConnectionScope.DEVICE) void this.syncDevice()
     return card
-  }
-
-  async comment(id: string, text: string) {
-    await this.boards.commentCard({ id, text })
-  }
-
-  async deleteComment(id: string) {
-    await this.boards.deleteCardComment({ id })
   }
 
   async relate(id: string, kind: CardRelationKind, other: string, remove = false) {
@@ -157,10 +145,6 @@ export class ConnectIssuesApi implements IssuesApi {
 
   async saveView(name: string, filter: CardFilterInit) {
     return need((await this.boards.saveView({ name, filter })).view, 'view')
-  }
-
-  async deleteView(id: string) {
-    await this.boards.deleteSavedView({ id })
   }
 
   async listConnections() {
@@ -200,10 +184,6 @@ export class ConnectIssuesApi implements IssuesApi {
     return { url: (await this.conns.startTrackerOAuth({ connectionId: id })).authorizeUrl, flowId: '' }
   }
 
-  async oauthStatus(flowId: string) {
-    return await this.local.getLocalTrackerOAuth({ flowId })
-  }
-
   async listKnowledgeConnections() {
     const device = await this.local.listLocalKnowledgeConnections({})
     const server = await this.knowledge.listKnowledgeConnections({}).catch(() => ({ connections: [], providers: [] }))
@@ -237,19 +217,7 @@ export class ConnectIssuesApi implements IssuesApi {
     return (await this.local.getLocalTrackerIssue({ connectionId, id })).issue
   }
 
-  async syncDevice() {
-    await this.local.syncLocalTrackers({})
-  }
-
   async listFolderLinks() {
     return (await this.local.listFolderProjects({})).links
-  }
-
-  async setFolderLink(folder: string, projectId: string) {
-    await this.local.setFolderProject({ folder, projectId })
-  }
-
-  async prepareSession(cardId: string) {
-    return await this.local.prepareIssueSession({ cardId })
   }
 }

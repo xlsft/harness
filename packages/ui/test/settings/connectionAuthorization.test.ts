@@ -5,7 +5,7 @@ import { useCodeHostAuthorization, useTrackerAuthorization } from '~/composables
 import { TrackerConnectionScope } from '~/lib/issues/types'
 
 const trackers = reactive({
-  connection: 1, startOAuth: vi.fn(), startKnowledgeOAuth: vi.fn(), oauthStatus: vi.fn(), testKnowledgeConnection: vi.fn()
+  connection: 1, startOAuth: vi.fn(), startKnowledgeOAuth: vi.fn(), getLocalTrackerOAuth: vi.fn(), testKnowledgeConnection: vi.fn()
 })
 const vcs = { startAuth: vi.fn(), authStatus: vi.fn(), gitHubManifest: vi.fn() }
 const browser = vi.hoisted(() => vi.fn())
@@ -45,7 +45,7 @@ it('opens company knowledge authorization without device polling and tests the s
   await auth.authorize(source)
   expect(trackers.startKnowledgeOAuth).toHaveBeenCalledWith(source.scope, source.id)
   expect(browser).toHaveBeenCalledWith('https://wiki.test')
-  expect(trackers.oauthStatus).not.toHaveBeenCalled()
+  expect(trackers.getLocalTrackerOAuth).not.toHaveBeenCalled()
   await auth.test(source)
   expect(trackers.testKnowledgeConnection).toHaveBeenCalledWith(source.scope, { id: source.id })
   expect(auth.notes.value.one).toContain('user')
@@ -54,7 +54,7 @@ it('opens company knowledge authorization without device polling and tests the s
 
 it('catches failures on later polls and keeps concurrent row feedback separate', async () => {
   trackers.startOAuth.mockImplementation((_, id) => ({ url: 'https://tracker.test', flowId: id }))
-  trackers.oauthStatus.mockResolvedValueOnce({ done: false }).mockResolvedValueOnce({ done: true }).mockRejectedValue(new Error('[internal] Offline'))
+  trackers.getLocalTrackerOAuth.mockResolvedValueOnce({ done: false }).mockResolvedValueOnce({ done: true }).mockRejectedValue(new Error('[internal] Offline'))
   const auth = scope.run(() => useTrackerAuthorization('tracker', refresh))!
   const first = auth.authorize(row)
   await auth.authorize({ ...row, id: 'two' })
@@ -66,7 +66,7 @@ it('catches failures on later polls and keeps concurrent row feedback separate',
 
 it('stops every pending row on disposal', async () => {
   trackers.startOAuth.mockResolvedValue({ url: 'https://tracker.test', flowId: 'device' })
-  trackers.oauthStatus.mockResolvedValue({ done: false })
+  trackers.getLocalTrackerOAuth.mockResolvedValue({ done: false })
   const auth = scope.run(() => useTrackerAuthorization('tracker', refresh))!
   const flows = [auth.authorize(row), auth.authorize({ ...row, id: 'two' })]
   await vi.advanceTimersByTimeAsync(0)
@@ -124,7 +124,7 @@ it('does not replace a newer authorization result with an earlier test failure',
   const other = Promise.withResolvers<{ ok: boolean, login: string }>()
   trackers.testKnowledgeConnection.mockReturnValueOnce(pending.promise).mockReturnValueOnce(other.promise)
   trackers.startKnowledgeOAuth.mockResolvedValue({ url: 'https://wiki.test', flowId: 'device' })
-  trackers.oauthStatus.mockResolvedValue({ done: true })
+  trackers.getLocalTrackerOAuth.mockResolvedValue({ done: true })
   const auth = scope.run(() => useTrackerAuthorization('knowledge', refresh))!
   const test = auth.test(row)
   const independent = auth.test({ ...row, id: 'two' })

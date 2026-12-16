@@ -1,3 +1,4 @@
+import { LocalTrackerService } from '~/gen/harness/agent/v1/trackers_pb'
 import { defineStore } from 'pinia'
 import { computed } from 'vue'
 import { useConnectionStore } from './connection.store'
@@ -11,11 +12,14 @@ export const useTrackersStore = defineStore('trackers', () => {
   const listConnections = useConnectionRead(() => client().issues().listConnections())
   const listKnowledgeConnections = useConnectionRead(() => client().issues().listKnowledgeConnections())
 
-  const methods = bindOperations(() => client().issues(), [
-    'deleteConnection', 'deleteKnowledgeConnection',
-    'oauthStatus', 'saveConnection', 'saveKnowledgeConnection',
-    'startKnowledgeOAuth', 'startOAuth', 'testConnection', 'testKnowledgeConnection'
-  ])
+  const methods = {
+    ...bindOperations(() => client().rpc(LocalTrackerService), ['getLocalTrackerOAuth']),
+    ...bindOperations(() => client().issues(), [
+      'deleteConnection', 'deleteKnowledgeConnection',
+      'saveConnection', 'saveKnowledgeConnection',
+      'startKnowledgeOAuth', 'startOAuth', 'testConnection', 'testKnowledgeConnection'
+    ])
+  }
 
   return { connected, connection: computed<number>(() => connection.version), listConnections, listKnowledgeConnections, ...methods }
 })

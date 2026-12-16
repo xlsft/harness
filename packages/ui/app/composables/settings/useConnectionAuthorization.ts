@@ -43,7 +43,7 @@ export function useTrackerAuthorization(kind: 'tracker' | 'knowledge', refresh: 
       // Company connections finish on the server without a local flow ID.
       if (!flowId) return
       while (!signal.aborted) {
-        const status = await store.oauthStatus(flowId)
+        const status = await store.getLocalTrackerOAuth({ flowId })
         if (signal.aborted) return
         if (status.done) {
           notes.value[id] = status.error || tt('Authorized')

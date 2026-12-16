@@ -112,7 +112,7 @@ export function useSessionDraft(closeMenu: () => void) {
       current = false
     })
     try {
-      const prepared = await issues.prepareSession(id)
+      const prepared = await issues.prepareIssueSession({ cardId: id })
       if (!current || !prepared) return
       issue = { id, branch: prepared.branch, connection }
       if (prepared.folder) choose(prepared.folder)

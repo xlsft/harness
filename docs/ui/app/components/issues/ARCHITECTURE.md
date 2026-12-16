@@ -10,6 +10,12 @@
 
 [useIssueDrafts](../../../../../packages/ui/app/composables/issues/useIssueDrafts.ts) provides independent locks for board, stage, saved view, comment and relation inputs. Comments preserve original whitespace. Successful requests clear only unchanged inputs. See [detail tests](../../../../../packages/ui/test/issues.detail.test.ts).
 
+## Generated workspace operations
+
+The [issue store](../../../../../packages/ui/app/stores/issues.store.ts) binds project deletion to ProjectService and board, card, comment and saved view mutations to BoardService. Folder links and session preparation use LocalTrackerService on the active client. The [tracker store](../../../../../packages/ui/app/stores/trackers.store.ts) uses the same generated service to inspect a local authorization flow. Callers pass generated request fields and receive the original responses.
+
+The [adapter](../../../../../packages/ui/app/lib/issues/connect.ts) still coordinates device and company connections. After a successful board sync it requests a device sync. A device failure leaves the successful board mutation intact and the next scheduled device sync retries.
+
 ## Project and filter changes
 
 [useIssueWorkspace](../../../../../packages/ui/app/composables/issues/useIssueWorkspace.ts) owns the selected project and board. It loads projects and saved views together, retains a valid selection, then requests boards and the selected board's cards. It checks the connection and navigation revision before starting each dependent read. Disposing the frame retires the sequence. This protects the new workspace even when it reuses IDs from the old connection.

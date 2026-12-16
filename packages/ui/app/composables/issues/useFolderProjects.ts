@@ -43,7 +43,7 @@ export function useFolderProjects() {
     const connection = issues.connection
     if (!connection) return
     try {
-      await issues.setFolderLink(cwd, projectId)
+      await issues.setFolderProject({ folder: cwd, projectId })
       if (connection === issues.connection) await refresh()
     } catch (error) {
       if (connection === issues.connection) throw error

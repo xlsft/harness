@@ -77,7 +77,6 @@ export interface IssuesApi {
   ensureDefaultProject(): Promise<Project>
   createProject(d: ProjectInit): Promise<Project>
   updateProject(id: string, patch: MetadataInit): Promise<Project>
-  deleteProject(id: string): Promise<void>
   setShares(id: string, shares: ShareInit[]): Promise<Project>
   listMembers(id: string): Promise<ProjectMember[]>
   listProviderProjects(connection: ConnectionRef): Promise<ProviderProject[]>
@@ -86,7 +85,6 @@ export interface IssuesApi {
   getBoard(id: string): Promise<{ board: Board, cards: Card[] }>
   createBoard(d: BoardInit): Promise<Board>
   updateBoard(id: string, name: string, stages: StageInit[]): Promise<Board>
-  deleteBoard(id: string): Promise<void>
   syncBoard(id: string): Promise<number>
 
   listCards(filter: CardFilterInit): Promise<Card[]>
@@ -94,16 +92,12 @@ export interface IssuesApi {
   createCard(d: CardInit): Promise<Card>
   updateCard(id: string, patch: CardPatch): Promise<Card>
   moveCard(id: string, to: CardMove): Promise<Card>
-  deleteCard(id: string): Promise<void>
   retryOutput(id: string): Promise<Card>
-  comment(id: string, text: string): Promise<void>
-  deleteComment(id: string): Promise<void>
   relate(id: string, kind: CardRelationKind, other: string, remove?: boolean): Promise<Card>
   linkSession(id: string, sessionId: string, branch: string): Promise<Card>
 
   listViews(): Promise<SavedView[]>
   saveView(name: string, filter: CardFilterInit): Promise<SavedView>
-  deleteView(id: string): Promise<void>
 
   // Admin connections on the server and personal ones on this device, together.
   listConnections(): Promise<{ connections: TrackerConnection[], providers: TrackerCapabilities[] }>
@@ -114,7 +108,6 @@ export interface IssuesApi {
   listFields(connection: ConnectionRef, project: string): Promise<TrackerField[]>
   // Where to send the browser. A flow id on a device connection, to ask how it went; '' when the server finishes it.
   startOAuth(scope: TrackerConnectionScope, id: string): Promise<{ url: string, flowId: string }>
-  oauthStatus(flowId: string): Promise<{ done: boolean, error: string }>
   deviceIssue(connectionId: string, id: string): Promise<TrackerIssue | undefined>
 
   // Knowledge source connections, company ones on the server and personal ones on this device. Each scope lists its own providers.
@@ -122,13 +115,10 @@ export interface IssuesApi {
   saveKnowledgeConnection(scope: TrackerConnectionScope, input: KnowledgeInputInit): Promise<KnowledgeConnection>
   deleteKnowledgeConnection(scope: TrackerConnectionScope, id: string): Promise<void>
   testKnowledgeConnection(scope: TrackerConnectionScope, target: { id: string } | { draft: KnowledgeInputInit }): Promise<TestOutcome>
-  // Like startOAuth; a device flow is polled with oauthStatus.
+  // Like startOAuth; a device flow is polled with getLocalTrackerOAuth.
   startKnowledgeOAuth(scope: TrackerConnectionScope, id: string): Promise<{ url: string, flowId: string }>
-  syncDevice(): Promise<void>
 
   listFolderLinks(): Promise<FolderProject[]>
-  setFolderLink(folder: string, projectId: string): Promise<void>
-  prepareSession(cardId: string): Promise<{ folder: string, branch: string, prompt: string }>
 }
 
 export const PRIORITIES: { value: CardPriority, label: string }[] = [

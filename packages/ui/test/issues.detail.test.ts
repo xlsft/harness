@@ -19,8 +19,9 @@ function mountDetail() {
   vi.stubGlobal('useRoute', () => ({ path: '/issues', query: {} }))
   for (const [name, value] of Object.entries({ ref, computed, useSessionStore, tt })) vi.stubGlobal(name, value)
   const session = useSessionStore()
-  session.transport = markRaw(new MockTransport())
-  const api = session.transport.issues()
+  const client = markRaw(new MockTransport())
+  session.transport = client
+  const api = client.issues()
   const issues = useIssuesStore()
   const selected = ref<string>('crd_1')
   const changed = vi.fn()
@@ -120,6 +121,7 @@ it('submits a comment once and preserves text entered during the request', async
     const form = wrapper.findAll('form').at(-1)!
     await field.setValue('  first  ')
     await Promise.all([form.trigger('submit'), form.trigger('submit')])
+    await flushPromises()
     expect(comment).toHaveBeenCalledExactlyOnceWith('crd_1', '  first  ')
     await field.setValue('next')
     pending.resolve(undefined)
@@ -141,6 +143,7 @@ it('does not close the next card when a confirmed deletion finishes late', async
     await button.trigger('click')
     expect(remove).not.toHaveBeenCalled()
     await Promise.all([button.trigger('click'), button.trigger('click')])
+    await flushPromises()
     expect(remove).toHaveBeenCalledExactlyOnceWith('crd_1')
     selected.value = 'crd_2'
     await flushPromises()

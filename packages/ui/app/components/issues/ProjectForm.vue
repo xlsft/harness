@@ -72,8 +72,8 @@ async function save() {
     await issues.updateProject(props.project.id, metadata)
     await issues.setShares(props.project.id, shares.value)
     const next = folder.value.trim()
-    if (linkedFolder.value && linkedFolder.value !== next) await issues.setFolderLink(linkedFolder.value, '')
-    if (next) await issues.setFolderLink(next, props.project.id)
+    if (linkedFolder.value && linkedFolder.value !== next) await issues.setFolderProject({ folder: linkedFolder.value, projectId: '' })
+    if (next) await issues.setFolderProject({ folder: next, projectId: props.project.id })
     linkedFolder.value = next
     state.value.saved = tt('Saved')
     emit('changed')
@@ -94,7 +94,7 @@ function addShare() {
 }
 
 async function remove() {
-  await issues.deleteProject(props.project!.id)
+  await issues.deleteProject({ id: props.project!.id })
   emit('changed')
   emit('close')
 }

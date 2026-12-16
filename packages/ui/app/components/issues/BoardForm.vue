@@ -51,7 +51,7 @@ async function save() {
 }
 
 async function remove() {
-  await issues.deleteBoard(props.board.id)
+  await issues.deleteBoard({ id: props.board.id })
   emit('changed')
 }
 

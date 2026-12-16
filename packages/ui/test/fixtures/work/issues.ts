@@ -1,10 +1,11 @@
 // A scripted IssuesApi for the mock transport and tests: one project with a board like the owner's example, kept in memory.
 
+import type { ConnectRouter } from '@connectrpc/connect'
 import { create } from '@bufbuild/protobuf'
-import { BoardSchema, BoardStageSchema, CardCommentSchema, CardOutputSchema, CardSchema, ExternalLinkSchema, SavedViewSchema, StageInputSchema, StageOutputSchema } from '~/gen/harness/library/v1/boards_pb'
-import { ProjectMemberSchema, ProjectMetadataSchema, ProjectSchema, ProviderProjectSchema } from '~/gen/harness/library/v1/projects_pb'
+import { BoardService, BoardSchema, BoardStageSchema, CardCommentSchema, CardOutputSchema, CardSchema, ExternalLinkSchema, SavedViewSchema, StageInputSchema, StageOutputSchema } from '~/gen/harness/library/v1/boards_pb'
+import { ProjectService, ProjectMemberSchema, ProjectMetadataSchema, ProjectSchema, ProviderProjectSchema } from '~/gen/harness/library/v1/projects_pb'
 import { TrackerCapabilitiesSchema, TrackerConnectionSchema, TrackerFieldSchema, TrackerIssueSchema } from '~/gen/harness/library/v1/tracker_connections_pb'
-import { FolderProjectSchema } from '~/gen/harness/agent/v1/trackers_pb'
+import { LocalTrackerService, FolderProjectSchema } from '~/gen/harness/agent/v1/trackers_pb'
 import { KnowledgeCapabilitiesSchema, KnowledgeConnectionSchema } from '~/gen/harness/library/v1/knowledge_connections_pb'
 import {
   BoardScope,
@@ -353,8 +354,6 @@ export class MockIssuesApi implements IssuesApi {
     return undefined
   }
 
-  async syncDevice() {}
-
   async listFolderLinks() {
     return [...this.links]
   }
@@ -368,4 +367,46 @@ export class MockIssuesApi implements IssuesApi {
     const c = this.card(cardId)
     return { folder: this.links.find(l => l.projectId === c.projectId)?.folder ?? '', branch: `issue/${c.key.toLowerCase()}`, prompt: `Work on ${c.key}: ${c.title}` }
   }
+}
+
+/**
+ * Register workspace operations on the in-memory client.
+ * @param router Test router for this connection.
+ * @param resolve Current workspace fixture.
+ */
+export function registerIssues(router: ConnectRouter, resolve: () => MockIssuesApi) {
+  router.rpc(ProjectService.method.deleteProject, async ({ id }) => {
+    await resolve().deleteProject(id)
+    return {}
+  })
+  router.service(BoardService, {
+    async deleteBoard({ id }) {
+      await resolve().deleteBoard(id)
+      return {}
+    },
+    async deleteCard({ id }) {
+      await resolve().deleteCard(id)
+      return {}
+    },
+    async commentCard({ id, text }) {
+      await resolve().comment(id, text)
+      return {}
+    },
+    async deleteCardComment({ id }) {
+      await resolve().deleteComment(id)
+      return {}
+    },
+    async deleteSavedView({ id }) {
+      await resolve().deleteView(id)
+      return {}
+    }
+  })
+  router.service(LocalTrackerService, {
+    async setFolderProject({ folder, projectId }) {
+      await resolve().setFolderLink(folder, projectId)
+      return {}
+    },
+    prepareIssueSession: ({ cardId }) => resolve().prepareSession(cardId),
+    getLocalTrackerOAuth: () => resolve().oauthStatus()
+  })
 }

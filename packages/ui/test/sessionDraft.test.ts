@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { create as createMessage } from '@bufbuild/protobuf'
+import { PrepareIssueSessionResponseSchema } from '~/gen/harness/agent/v1/trackers_pb'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { markRaw, reactive, ref } from 'vue'
@@ -44,7 +46,7 @@ function setup(query: Record<string, string> = {}) {
 
 it('prepares the issue once, keeps a failed worktree draft and links the in-place retry', async () => {
   const { open, create, send, link, issues } = setup({ issue: 'crd_1' })
-  const prepare = vi.spyOn(issues, 'prepareSession').mockResolvedValue({ folder: '/repo', branch: 'issue/1', prompt: ' Work on issue ' })
+  const prepare = vi.spyOn(issues, 'prepareIssueSession').mockResolvedValue(createMessage(PrepareIssueSessionResponseSchema, { folder: '/repo', branch: 'issue/1', prompt: ' Work on issue ' }))
   const draft = open()
   await flushPromises()
   expect(draft.folder.cwd.value).toBe('/repo')
@@ -118,18 +120,18 @@ it('abandons local creation when the connection changes while reading a file', a
 
 it('ignores a superseded issue response even after reopening the same issue', async () => {
   const { open, issues, route } = setup({ issue: 'first' })
-  const old = Promise.withResolvers<Awaited<ReturnType<typeof issues.prepareSession>>>()
+  const old = Promise.withResolvers<Awaited<ReturnType<typeof issues.prepareIssueSession>>>()
   const failed = Promise.withResolvers<never>()
-  vi.spyOn(issues, 'prepareSession')
+  vi.spyOn(issues, 'prepareIssueSession')
     .mockReturnValueOnce(old.promise)
     .mockReturnValueOnce(failed.promise)
-    .mockResolvedValueOnce({ folder: '/current', branch: 'current', prompt: 'Current' })
+    .mockResolvedValueOnce(createMessage(PrepareIssueSessionResponseSchema, { folder: '/current', branch: 'current', prompt: 'Current' }))
   const draft = open()
   route.query.issue = 'second'
   await flushPromises()
   route.query.issue = 'first'
   await flushPromises()
-  old.resolve({ folder: '/old', branch: 'old', prompt: 'Old' })
+  old.resolve(createMessage(PrepareIssueSessionResponseSchema, { folder: '/old', branch: 'old', prompt: 'Old' }))
   failed.reject(new Error('Previous issue'))
   await flushPromises()
   expect(draft.prompt.text.value).toBe('Current')
@@ -139,7 +141,7 @@ it('ignores a superseded issue response even after reopening the same issue', as
 
 it('drops an old branch and link when the issue leaves the creation route', async () => {
   const { open, issues, route, link, create } = setup({ issue: 'crd_1' })
-  vi.spyOn(issues, 'prepareSession').mockResolvedValue({ folder: '/repo', branch: 'issue/1', prompt: 'Work' })
+  vi.spyOn(issues, 'prepareIssueSession').mockResolvedValue(createMessage(PrepareIssueSessionResponseSchema, { folder: '/repo', branch: 'issue/1', prompt: 'Work' }))
   const draft = open()
   await flushPromises()
   delete route.query.issue
@@ -152,7 +154,7 @@ it('drops an old branch and link when the issue leaves the creation route', asyn
 
 it('does not attach an accepted issue to a replacement server with the same issue ID', async () => {
   const { open, issues, session, link, create } = setup({ issue: 'crd_1' })
-  vi.spyOn(issues, 'prepareSession').mockResolvedValue({ folder: '/repo', branch: 'issue/1', prompt: 'Work' })
+  vi.spyOn(issues, 'prepareIssueSession').mockResolvedValue(createMessage(PrepareIssueSessionResponseSchema, { folder: '/repo', branch: 'issue/1', prompt: 'Work' }))
   const draft = open()
   await flushPromises()
   draft.prompt.text.value = 'Edited draft'
@@ -166,7 +168,7 @@ it('does not attach an accepted issue to a replacement server with the same issu
 
 it('links the issue submitted with the session even when creation clears the route', async () => {
   const { open, issues, route, link, create } = setup({ issue: 'crd_1' })
-  vi.spyOn(issues, 'prepareSession').mockResolvedValue({ folder: '/repo', branch: 'issue/1', prompt: 'Work' })
+  vi.spyOn(issues, 'prepareIssueSession').mockResolvedValue(createMessage(PrepareIssueSessionResponseSchema, { folder: '/repo', branch: 'issue/1', prompt: 'Work' }))
   const draft = open()
   await flushPromises()
   create.mockImplementationOnce(async () => {

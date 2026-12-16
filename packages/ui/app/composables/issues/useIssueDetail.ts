@@ -67,7 +67,7 @@ export function useIssueDetail(selection: string, events: { changed: () => void,
   }
 
   const createDraft = useIssueDrafts(act)
-  const comment = createDraft((_, raw) => card.value && issues.comment(card.value.id, raw), refresh)
+  const comment = createDraft((_, raw) => card.value && issues.commentCard({ id: card.value.id, text: raw }), refresh)
   const relation = createDraft(other => card.value && issues.relate(card.value.id, Number(relKind.value), other), refresh)
   const actions = {
     save: (patch: CardPatch) => change(row => issues.updateCard(row.id, patch)),
@@ -78,7 +78,7 @@ export function useIssueDetail(selection: string, events: { changed: () => void,
     },
     retryOutput: () => change(row => issues.retryOutput(row.id)),
     unlink: (link: Card['relations'][number]) => change(row => issues.relate(row.id, link.kind, link.cardId, true)),
-    deleteComment: (id: string) => change(() => issues.deleteComment(id)),
+    deleteComment: (id: string) => change(() => issues.deleteCardComment({ id })),
     remove() {
       if (!state.value.confirming) {
         state.value.confirming = true
@@ -86,7 +86,7 @@ export function useIssueDetail(selection: string, events: { changed: () => void,
       }
       return deleteOnce(() => act(async () => {
         if (!card.value) return
-        await issues.deleteCard(card.value.id)
+        await issues.deleteCard({ id: card.value.id })
         if (!current() || !card.value) return
         active = false
         events.changed()

@@ -74,7 +74,7 @@ import { MockMcpApi, registerMcp } from '~~/test/fixtures/extensions/mcp'
 import { MockPluginsApi } from '~~/test/fixtures/extensions/plugins'
 import { MockExtensionsApi, registerExtensions, type MockScenario } from '~~/test/fixtures/extensions/extensions'
 import { MockLibraryApi } from '~~/test/fixtures/workspace/library'
-import { MockIssuesApi } from '~~/test/fixtures/work/issues'
+import { MockIssuesApi, registerIssues } from '~~/test/fixtures/work/issues'
 import { MockSchedulesApi, registerSchedules } from '~~/test/fixtures/work/schedule'
 import { MockInboxApi, MockProjectRunsApi } from '~~/test/fixtures/work/inbox'
 import { EventBuilder, type UsageLimitInit } from '~~/test/fixtures/session/events'
@@ -187,6 +187,7 @@ export class MockTransport implements SessionTransport {
   readonly kind = 'mock' as const
   readonly rpc = createServiceResolver(createRouterTransport((router) => {
     registerAccount(router, () => this.account())
+    registerIssues(router, () => this.issues())
     registerUsers(router, () => this.users())
     registerAcp(router, () => this.acp())
     registerSsh(router)

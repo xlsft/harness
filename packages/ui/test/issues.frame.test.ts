@@ -19,8 +19,9 @@ async function setup(mode: 'list' | 'board' = 'list') {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   const pinia = createPinia()
   setActivePinia(pinia)
-  useSessionStore().transport = markRaw(new MockTransport())
-  const api = useSessionStore().transport!.issues()
+  const client = markRaw(new MockTransport())
+  useSessionStore().transport = client
+  const api = client.issues()
   const project = await api.createProject({ scope: ProjectScope.PERSONAL, metadata: { name: 'Second', ticker: 'NEXT' } })
   await api.saveView('Second view', {
     projectId: project.id, query: 'new', labels: ['bug'], sort: 'created', assigneeIds: ['me'], priorities: [CardPriority.HIGH]
@@ -242,6 +243,7 @@ it('locks a saved view during removal and allows retry after failure', async () 
   const remove = vi.spyOn(api, 'deleteView').mockReturnValueOnce(delayed.promise)
   const button = wrapper.get('[aria-label="Remove Second view"]')
   await Promise.all([button.trigger('click'), button.trigger('click')])
+  await flushPromises()
   expect(remove).toHaveBeenCalledOnce()
   expect(button.attributes('disabled')).toBeDefined()
   delayed.reject(new Error('Try again'))
@@ -259,6 +261,7 @@ it.each(['success', 'failure'])('ignores late removal %s from a previous connect
   const delayed = Promise.withResolvers<undefined>()
   vi.spyOn(api, 'deleteView').mockReturnValueOnce(delayed.promise)
   await wrapper.get('[aria-label="Remove Second view"]').trigger('click')
+  await flushPromises()
   const active = markRaw(new MockTransport())
   const views = vi.spyOn(active.issues(), 'listViews')
   useSessionStore().transport = active

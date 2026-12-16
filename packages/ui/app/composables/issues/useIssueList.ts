@@ -70,7 +70,7 @@ export function useIssueList(context: {
     pending.add(id)
     return context.act(async () => {
       try {
-        await issues.deleteView(id)
+        await issues.deleteSavedView({ id })
         if (pending === removing.value) await issues.loadViews()
       } catch (error) {
         if (pending === removing.value) throw error

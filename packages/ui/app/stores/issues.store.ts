@@ -1,3 +1,6 @@
+import { LocalTrackerService } from '~/gen/harness/agent/v1/trackers_pb'
+import { BoardService } from '~/gen/harness/library/v1/boards_pb'
+import { ProjectService } from '~/gen/harness/library/v1/projects_pb'
 import { bindOperations } from '~/lib/operations'
 import { defineStore } from 'pinia'
 import { computed, shallowRef, watch } from 'vue'
@@ -41,12 +44,15 @@ export const useIssuesStore = defineStore('issues', () => {
   }
 
   const methods = {
+    ...bindOperations(() => client().rpc(ProjectService), ['deleteProject']),
+    ...bindOperations(() => client().rpc(BoardService), ['deleteBoard', 'deleteCard', 'commentCard', 'deleteCardComment', 'deleteSavedView']),
+    ...bindOperations(() => client().rpc(LocalTrackerService), ['setFolderProject', 'prepareIssueSession']),
     ...bindOperations(api, [
-      'listProjects', 'createProject', 'updateProject', 'deleteProject', 'setShares',
-      'listProviderProjects', 'searchConnection', 'listFolderLinks', 'setFolderLink',
-      'createBoard', 'updateBoard', 'deleteBoard', 'syncBoard', 'listFields',
-      'createCard', 'updateCard', 'deleteCard', 'moveCard', 'relate', 'comment', 'deleteComment',
-      'prepareSession', 'linkSession', 'retryOutput', 'saveView', 'deleteView'
+      'listProjects', 'createProject', 'updateProject', 'setShares',
+      'listProviderProjects', 'searchConnection', 'listFolderLinks',
+      'createBoard', 'updateBoard', 'syncBoard', 'listFields',
+      'createCard', 'updateCard', 'moveCard', 'relate',
+      'linkSession', 'retryOutput', 'saveView'
     ]),
     listConnections: useTrackersStore().listConnections,
     loadProjects() {
