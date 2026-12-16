@@ -1,3 +1,4 @@
+import { onBeforeUnmount, ref } from 'vue'
 import { useSpeechStore } from '~/stores/speech.store'
 // Dictation: records the microphone and turns it into text with the speech-to-text provider of Settings › Speech
 // (an engine on this computer, the server's, or the browser's own recognition). Records what the provider takes
@@ -11,12 +12,17 @@ const WAV_RATE = 16_000
 
 type Recognition = { lang: string, continuous: boolean, interimResults: boolean, start(): void, stop(): void, abort(): void, onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null, onerror: ((e: { error: string }) => void) | null, onend: (() => void) | null }
 
+/**
+ * Capture microphone audio for the mounted composer and release it when the composer closes.
+ * @returns Recording state, waveform samples, start time and the start and stop controls.
+ */
 export function useDictation() {
   const speech = useSpeechStore()
   const state = ref<'idle' | 'starting' | 'recording' | 'transcribing'>('idle')
   const levels = ref<number[]>(Array(BARS).fill(0))
   const startedAt = ref(0)
 
+  let disposed = false
   let stream: MediaStream | null = null
   let ctx: AudioContext | null = null
   let timer: ReturnType<typeof setInterval> | null = null
@@ -58,12 +64,15 @@ export function useDictation() {
   }
 
   async function start() {
-    if (state.value !== 'idle') return
+    if (disposed || state.value !== 'idle') return
     state.value = 'starting'
     try {
       mimeType = await choose()
+      if (disposed) return
       if (mimeType === BROWSER_SPEECH_PROVIDER) return startBrowser()
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+      // A browser permission prompt can outlive the composer.
+      if (disposed) return cleanup()
       ctx = new AudioContext()
       const source = ctx.createMediaStreamSource(stream)
       const analyser = ctx.createAnalyser()
@@ -94,6 +103,7 @@ export function useDictation() {
     } catch (e) {
       cleanup()
       state.value = 'idle'
+      if (disposed) return
       throw e instanceof DOMException && e.name === 'NotAllowedError' ? new Error('Microphone access was denied.') : e
     }
   }
@@ -135,7 +145,7 @@ export function useDictation() {
       })
       cleanup()
       state.value = 'idle'
-      return keep ? recognized.trim() : ''
+      return keep && !disposed ? recognized.trim() : ''
     }
     const audio = await new Promise<Blob>((resolve) => {
       if (recorder && recorder.state !== 'inactive') {
@@ -146,20 +156,22 @@ export function useDictation() {
       }
     })
     cleanup()
-    if (!keep) {
+    if (!keep || disposed) {
       state.value = 'idle'
       return ''
     }
     state.value = 'transcribing'
     try {
       const res = await speech.transcribe(audio, { mimeType })
-      return res.text.trim()
+      return disposed ? '' : res.text.trim()
     } finally {
       state.value = 'idle'
     }
   }
 
   onBeforeUnmount(() => {
+    disposed = true
+    state.value = 'idle'
     recognition?.abort()
     cleanup()
   })
