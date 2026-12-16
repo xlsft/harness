@@ -220,7 +220,9 @@ describe('the artifacts catalog', () => {
     await page.find('[data-artifact="art_page"]').trigger('click')
     await flushPromises()
     expect(openArtifact).toHaveBeenCalledWith({ id: 'art_page' })
-    expect(openBrowser).toHaveBeenCalledWith({ sessionId: 's1', url: 'https://server.test/api/artifacts/art_page/view?launch=once' })
+    expect(openBrowser).toHaveBeenCalledWith({
+      sessionId: 's1', url: expect.stringMatching(/^https:\/\/server\.test\/api\/artifacts\/art_page\/view\?launch=once#harness-theme=scheme=dark&/)
+    })
     expect(openPane).toHaveBeenCalledWith('browser')
     expect(pushed).not.toHaveBeenCalled()
   })

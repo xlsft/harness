@@ -1,4 +1,6 @@
-import { ref, type Ref } from 'vue'
+import { ref, watch, type Ref } from 'vue'
+import { useAppearance } from '~/composables/settings/useAppearance'
+import { resolveArtifactThemeUrl } from '~/lib/library/artifactTheme'
 import { useBrowserNavigation } from './useBrowserNavigation'
 import { useBrowserSurface } from './useBrowserSurface'
 import type { BrowserConnection, BrowserConnectionState } from '~/lib/browser/connection'
@@ -19,6 +21,17 @@ export function useBrowserStream(error: Ref<string>) {
   let listeners: (() => void)[] = []
   const surface = useBrowserSurface(() => active)
   const { accept, controls } = useBrowserNavigation(() => active, surface.view.canvas)
+
+  const { theme } = useAppearance()
+  watch(theme, (next) => {
+    const tab = controls.tab.value
+    if (!active || link.value !== 'open' || !tab || tab.loading || controls.realChrome.value) return
+    if (!URL.canParse(tab.url) || !URL.canParse(sessions.account?.server)) return
+    const url = new URL(tab.url)
+    const base = new URL(sessions.account.server)
+    if (url.origin !== base.origin || url.search || !/\/api\/artifacts\/[^/]+\/view$/.test(url.pathname)) return
+    active.navigate(resolveArtifactThemeUrl(tab.url, next))
+  })
 
   function disconnect() {
     for (const unsubscribe of listeners) unsubscribe()

@@ -3,6 +3,8 @@ import { useLibraryStore } from '~/stores/library.store'
 import { useBrowserStore } from '~/stores/browser.store'
 import { openExternal } from '~~/modules/platform/desktop'
 import { errorText } from '~/lib/library/types'
+import { useAppearance } from '~/composables/settings/useAppearance'
+import { resolveArtifactThemeUrl } from '~/lib/library/artifactTheme'
 import { httpLink } from '~/composables/session/useSessionLinks'
 
 /** @returns Browser availability and a server-authorized launch action for the current account. */
@@ -11,6 +13,7 @@ export function useArtifactOpen() {
   const connection = useConnectionStore()
   const library = useLibraryStore()
   const browser = useBrowserStore()
+  const { theme } = useAppearance()
   const toast = useToast()
   const { openPane } = usePanes()
 
@@ -35,7 +38,7 @@ export function useArtifactOpen() {
       if (!current()) return
       if (target === 'auto' && embedded.value && sessionId) {
         try {
-          await browser.openBrowser({ sessionId, url })
+          await browser.openBrowser({ sessionId, url: resolveArtifactThemeUrl(url, theme.value) })
           if (current()) openPane('browser')
           return
         } catch {

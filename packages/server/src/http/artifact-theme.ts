@@ -19,3 +19,30 @@ export const ARTIFACT_THEME = `
 }
 :focus-visible{outline:2px solid var(--color-accent);outline-offset:1px}
 `;
+
+/** Apply only presentation tokens, retaining them for reloads of this history entry. */
+export const ARTIFACT_THEME_SCRIPT = String.raw`
+function applyTheme() {
+  const prefix = '#harness-theme='
+  const supplied = location.hash.startsWith(prefix)
+  const raw = supplied ? location.hash.slice(prefix.length) : history.state?.artifactTheme
+  if (typeof raw !== 'string' || raw.length > 2048) return
+  const theme = new URLSearchParams(raw)
+  if (supplied) history.replaceState({artifactTheme: raw}, '', location.pathname + location.search)
+  const style = document.documentElement.style
+  const scheme = theme.get('scheme')
+  if (scheme === 'light' || scheme === 'dark') style.colorScheme = scheme
+  for (const name of ['ground','surface','hover','raised','line','line-strong','text','strong','muted','accent','bad']) {
+    const color = theme.get(name)
+    if (/^#[a-f0-9]{6}([a-f0-9]{2})?$/i.test(color)) style.setProperty('--color-' + name, color)
+  }
+  for (const name of ['control','box','panel']) {
+    const radius = theme.get(name)
+    if (/^\d{1,2}(?:\.\d+)?px$/.test(radius)) style.setProperty('--radius-' + name, radius)
+  }
+  const font = theme.get('font')
+  if (font && /^[a-z0-9 ,.'"_-]{1,256}$/i.test(font)) style.setProperty('--font-sans', font)
+}
+applyTheme()
+addEventListener('hashchange', applyTheme)
+`;

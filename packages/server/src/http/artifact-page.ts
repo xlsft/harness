@@ -1,4 +1,4 @@
-import { ARTIFACT_THEME } from "./artifact-theme.ts";
+import { ARTIFACT_THEME, ARTIFACT_THEME_SCRIPT } from "./artifact-theme.ts";
 import { randomBytes } from "node:crypto";
 import type { artifactPage } from "../services/artifacts.ts";
 import { esc } from "./result-page.ts";
@@ -137,7 +137,7 @@ export function renderArtifact({ row, versions, mine }: Awaited<ReturnType<typeo
   ] as const;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
-<style nonce="${nonce}">${ARTIFACT_STYLE}</style></head><body>
+<style nonce="${nonce}">${ARTIFACT_STYLE}</style><script nonce="${nonce}">${ARTIFACT_THEME_SCRIPT}</script></head><body>
 <header><section><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-accent)" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path d="M8 17v2q0 2 2 2h9q2 0 2-2V10q0-2-2-2h-2"/></svg>
 <strong id="title" title="${title}">${title}</strong>
 <details><summary aria-label="Artifact actions">•••</summary><aside>
