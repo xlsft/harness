@@ -1,6 +1,10 @@
-Asks the user one or more questions in a card and waits for the answers.
+Ask the user one to four related questions in one card.
 
-Use it only when you cannot continue without a decision that belongs to the user and that you cannot settle from the request, the code or a sensible default: an ambiguous requirement, a choice between approaches with real trade-offs, a preference that changes what you build. Do not use it for:
+By default the card joins the session queue and the tool returns a pending receipt immediately. The user sees one queued card at a time. Continue independent work while the user decides. A later <question_reply> identifies the request and carries the response. Apply it when it arrives. Never poll, repeat a pending question or treat silence as approval. If you run out of independent work, say which decision is pending and end the turn. The reply resumes the session.
+
+Set waitForAnswer to true only when you need the answer before any further useful work. The tool then waits and returns the response directly. Group related decisions in one call. Do not ask again in blocking mode to wait for a card already posted.
+
+Ask only about decisions the user owns, such as an ambiguous requirement, a consequential trade-off or a preference that changes the result. Do not use it for:
 - facts you can find out by reading code or running a command;
 - choices with an obvious conventional answer (take it and mention it);
 - permission to run a tool (the permission system handles that).
@@ -15,12 +19,10 @@ How to ask:
 - Each option has a `label` of 1 to 5 words and optionally a `description` of what choosing it means. Set `recommended` on the option you suggest instead of writing it into the label.
 - Questions with options always offer the user a free-text "Other" answer, so do not add an "Other" option. Set `allowOther` to false only when an answer outside the options makes no sense.
 
-The answer:
-- The result lists one entry per question, in order: the chosen labels in `selected`, free text in `other` (or `text` for text questions), or `skipped` when the user left it unanswered. Decide skipped questions yourself and say what you chose.
-- The user may skip the whole card: then make reasonable choices yourself, state them and continue.
-- The user may explicitly answer with chat messages that were already queued when the card opened; the result then carries those messages as the free-form answer.
-- A new ordinary chat message while the question is open skips the whole card and starts a new turn with that message. Respond to the new message rather than deciding the skipped questions yourself.
+Responses:
+- Answers follow question order. Check selected labels, free text and explicit skips. A recommended option is a suggestion only.
+- A skip permits reasonable defaults for optional preferences. State your assumption. Required consent must still be explicit.
+- An ordinary chat message leaves queued nonblocking cards open. During a blocking wait a new chat message skips the waiting card and starts a new turn. The user can also explicitly use queued messages as a free-form answer.
+- If no user is attached, continue only with safe independent work and explain what remains undecided.
 
-If the session has no user attached, the call fails: make a reasonable assumption, say what it is, and continue.
-
-In plan mode, use it to settle requirements before you finish the plan. Never use it to ask whether the plan is good or whether to proceed: the plan stays invisible to the user until ExitPlanMode shows it, and that call is the approval step.
+In plan mode, resolve requirements that affect the plan before ExitPlanMode. Use ExitPlanMode itself for approval.

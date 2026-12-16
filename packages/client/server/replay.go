@@ -205,6 +205,13 @@ func (r *replayer) entry(e session.Entry) {
 			}
 		case session.SubtypeUserShell:
 			r.userShell(e, at)
+		case session.SubtypeQuestionReply:
+			for _, ev := range questionCard(e.Content, nil, e.ToolUseResult, false) {
+				if card := ev.GetQuestion(); card != nil {
+					card.NonBlocking = true
+				}
+				r.emit(at, ev)
+			}
 		case session.SubtypeSessionNote:
 			if e.SessionNote != nil {
 				r.emit(at, sessionNoteEvent(*e.SessionNote))

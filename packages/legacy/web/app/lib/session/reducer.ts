@@ -315,6 +315,7 @@ function clearTurn(s: SessionState, reason: TurnItem['result'] | 'recovery') {
       if (reason === 'recovery' || (reason === 'interrupted' && !isSubagent(it))) it.status = 'interrupted'
     }
     if (it.kind === 'assistant') it.streaming = false
+    if (it.kind === 'question' && it.id === s.postedQuestion) continue
     if (it.kind === 'question' || it.kind === 'computerAccess' || it.kind === 'demoSkillReview' || it.kind === 'browserSite') {
       if (it.state === 'pending') it.state = 'cancelled'
     }
@@ -527,6 +528,10 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
           message: ''
         })
       }
+      if (q.nonBlocking) {
+        s.postedQuestion = q.requestId
+        break
+      }
       s.pendingQuestion = q.requestId
       setStatus(s, 'needs_input')
       break
@@ -539,6 +544,10 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
         item.resolvedBy = e.value.resolvedBy
         item.answers = e.value.answers.map(answerVM)
         item.message = e.value.message
+      }
+      if (s.postedQuestion === e.value.requestId) {
+        s.postedQuestion = undefined
+        break
       }
       if (s.pendingQuestion === e.value.requestId) s.pendingQuestion = null
       if (s.meta.status === 'needs_input') setStatus(s, blockingStatus(s))

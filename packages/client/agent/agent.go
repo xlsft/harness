@@ -1446,6 +1446,10 @@ func (a *Agent) executeTools(ctx context.Context, uses []llm.ContentBlock, ratio
 		comment string
 	}
 	readOnly := func(u llm.ContentBlock) bool {
+		// Submit asynchronous cards in model order, independently of parallel tool completion.
+		if u.Name == "AskUserQuestion" && !tools.WaitForAnswer(u.Input) {
+			return false
+		}
 		t, ok := a.cfg.Tools.Get(u.Name)
 		return ok && !a.cfg.DisabledTools[u.Name] && t.ReadOnly(u.Input)
 	}

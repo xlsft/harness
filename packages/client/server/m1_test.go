@@ -330,7 +330,7 @@ func TestUserModeSwitchMidTurn(t *testing.T) {
 
 func TestAskUserQuestion(t *testing.T) {
 	h := startHarness(t, fg.Sequence(func(r *llm.Request) fg.Reply {
-		return fg.Reply{Events: fg.Message("m", fg.ToolUse("q", "AskUserQuestion", map[string]any{"questions": []any{
+		return fg.Reply{Events: fg.Message("m", fg.ToolUse("q", "AskUserQuestion", map[string]any{"waitForAnswer": true, "questions": []any{
 			map[string]any{"question": "Which database?", "header": "DB", "multiSelect": false, "options": []any{
 				map[string]any{"label": "Postgres", "description": "server"}, map[string]any{"label": "SQLite", "description": "embedded"}}},
 			map[string]any{"question": "Which features?", "header": "Features", "multiSelect": true, "options": []any{

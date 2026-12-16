@@ -156,6 +156,7 @@ describe("bundle builder", () => {
       agent_type_general: [],
       agent_type_explore: [],
       agent_type_plan: [],
+      question_reply: ["id", "response"],
       session_message: ["from_id", "from_name", "from_title", "message"],
       session_report: ["session_id", "name", "title", "status", "report"],
       pr_activity: ["number", "url", "events", "external", "marker"],
@@ -335,6 +336,7 @@ describe("bundle builder", () => {
     expect(Object.keys(todo.properties)).toEqual(["content", "activeForm", "status"]);
     expect(todo.properties.status.enum).toEqual(["pending", "in_progress", "completed"]);
     expect(todo.additionalProperties).toBe(false);
+    expect((b.tools.AskUserQuestion!.input_schema.properties as any).waitForAnswer).toMatchObject({ type: "boolean", default: false });
     const qs = (b.tools.AskUserQuestion!.input_schema.properties as any).questions;
     expect([qs.minItems, qs.maxItems]).toEqual([1, 4]);
     expect(Object.keys(qs.items.properties)).toEqual(["question", "header", "type", "options", "min", "max", "allowOther"]);

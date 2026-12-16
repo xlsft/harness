@@ -1389,6 +1389,8 @@ message Question {
   string request_id = 1;
   string tool_use_id = 2;
   repeated QuestionItem items = 3;
+  // The request remains answerable across turns and does not suspend work.
+  bool non_blocking = 4;
 }
 
 message QuestionItem {

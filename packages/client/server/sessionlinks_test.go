@@ -410,7 +410,7 @@ func TestSessionSendCarriesNoUserAuthority(t *testing.T) {
 	}
 
 	// An open question keeps waiting, and the message cannot be used to answer it.
-	h.send(to, callText("AskUserQuestion", map[string]any{"questions": []any{map[string]any{"question": "Ship?", "header": "Ship", "type": "yes_no"}}}))
+	h.send(to, callText("AskUserQuestion", map[string]any{"waitForAnswer": true, "questions": []any{map[string]any{"question": "Ship?", "header": "Ship", "type": "yes_no"}}}))
 	var q *agentv1.Question
 	h.until(toCh, func(ev *agentv1.SessionEvent) bool {
 		q = ev.GetQuestion()

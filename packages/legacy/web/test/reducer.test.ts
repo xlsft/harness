@@ -376,6 +376,23 @@ describe('permission, question and plan cards', () => {
     expect(s.meta.status).toBe('working')
   })
 
+  it('keeps a queued question answerable while work continues and after the turn ends', () => {
+    const { b, s } = setup()
+    b.turnStarted('u1', 'model')
+    const card = b.question('q1', 't1', [{ question: 'Which colour?', header: 'Theme', type: 'text' }])
+    if (card.event.case !== 'question') throw new Error('Expected question')
+    card.event.value.nonBlocking = true
+    reduceAll(s, b.events)
+    expect(s.meta.status).toBe('working')
+    expect(s.pendingQuestion).toBeNull()
+    expect(s.postedQuestion).toBe('q1')
+    reduce(s, b.turnFinished('success'))
+    expect(s.items.find(it => it.kind === 'question')?.state).toBe('pending')
+    reduce(s, b.questionResolved('q1'))
+    expect(s.postedQuestion).toBeUndefined()
+    expect(s.meta.status).toBe('idle')
+  })
+
   it('resolves question and plan cards', () => {
     const { b, s } = setup()
     b.turnStarted('u1', 'glm-4.6')

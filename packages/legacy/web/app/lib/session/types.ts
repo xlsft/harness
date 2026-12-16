@@ -686,6 +686,8 @@ export interface SessionState {
   usage: Usage
   costUsd: number
   contextTokens: number
+  // The queue head stays answerable across turns without blocking the composer.
+  postedQuestion?: string
   // Pending requests that block the turn.
   pendingPermission: string | null
   pendingQuestion: string | null

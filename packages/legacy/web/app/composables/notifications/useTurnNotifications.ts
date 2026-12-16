@@ -5,7 +5,7 @@
 import { notify } from '~~/modules/platform/desktop'
 import { limitSound, turnSound } from '~/lib/session/notificationSound'
 import { playSound } from '~/lib/sound'
-import { resolveNotificationBody } from '~/lib/session/notification'
+import { resolveNotificationBody, resolvePostedQuestion } from '~/lib/session/notification'
 
 const COOLDOWN_MS = 30_000
 const LIMIT_COOLDOWN_MS = 10 * 60_000
@@ -16,16 +16,20 @@ export function useTurnNotifications() {
   const last: Record<string, number> = {}
   const lastLimit: Record<string, number> = {}
 
-  watch(() => store.sessionList.map(s => [s.meta.id, s.meta.status] as const), (now, before) => {
+  watch(() => store.sessionList.map(s => [s.meta.id, { status: s.meta.status, posted: s.postedQuestion }] as const), (now, before) => {
     const prev = new Map(before ?? [])
-    for (const [id, status] of now) {
+    for (const [id, { status, posted }] of now) {
       const was = prev.get(id)
-      if (!store.deviceSettings.notifications || !was || was === status || document.hasFocus()) continue
-      const sound = turnSound(was, status)
+      if (!store.deviceSettings.notifications || !was || document.hasFocus()) continue
+      const asking = posted && posted !== was.posted
+      if (!asking && was.status === status) continue
+      const sound = asking ? 'question' : turnSound(was.status, status)
       const session = store.sessions[id]
       if (!session || !sound || Date.now() - (last[id] ?? 0) < COOLDOWN_MS) continue
+      const body = asking ? resolvePostedQuestion(session) : resolveNotificationBody(session)
+      if (!body) continue
       last[id] = Date.now()
-      void notify(session.meta.title || 'xlsft`s harness', resolveNotificationBody(session), sound).catch(() => {
+      void notify(session.meta.title || 'xlsft`s harness', body, sound).catch(() => {
         console.warn('Could not display the turn notification')
       })
     }

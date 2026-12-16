@@ -55,6 +55,8 @@ const (
 	// SubtypeUserShell records a command the user ran in the composer's shell mode (userShell holds it); it is
 	// shown in replays. What the model saw is the user_shell_command reminder, a meta user entry.
 	SubtypeUserShell = "user_shell_command"
+	// SubtypeQuestionReply records a response delivered after the original tool returned.
+	SubtypeQuestionReply = "question_reply"
 	// SubtypeSessionNote records a message or report from another session (sessionNote holds it), replayed as a notice.
 	// The model got it as a reminder.
 	SubtypeSessionNote = "session_note"

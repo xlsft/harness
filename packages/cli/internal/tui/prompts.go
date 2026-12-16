@@ -287,6 +287,9 @@ func (m *Model) questionView(p *questionPrompt, width int) render.Prompt {
 	if it.GetMultiSelect() {
 		pr.Hint = "Space to toggle · Enter to confirm · Esc to cancel"
 	}
+	if p.req.GetNonBlocking() {
+		pr.Hint = strings.Replace(pr.Hint, "Esc to cancel", "Esc to skip", 1)
+	}
 	p.opts.apply(&pr)
 	if p.typing {
 		pr.Commenting, pr.Comment, pr.CommentAt = true, p.free.text, p.free.cursor
@@ -317,7 +320,15 @@ func (m *Model) questionKey(p *questionPrompt, k tea.KeyPressMsg) tea.Cmd {
 		id := p.req.GetRequestId()
 		m.question = nil
 		ctx := m.ctx
-		return func() tea.Msg { _ = m.conn.Interrupt(ctx); _ = id; return nil }
+		if p.req.GetNonBlocking() {
+			return func() tea.Msg {
+				if err := m.conn.SkipQuestion(ctx, id); err != nil {
+					return errMsg{err}
+				}
+				return nil
+			}
+		}
+		return func() tea.Msg { _ = m.conn.Interrupt(ctx); return nil }
 	}
 	if chosen < 0 {
 		return nil

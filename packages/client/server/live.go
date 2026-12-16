@@ -58,6 +58,7 @@ type liveSession struct {
 	status           agentv1.SessionStatus
 	pendingPerm      map[string]*pendingPermission
 	pendingQ         map[string]*pendingQuestion
+	questions        questionQueue
 	questionAutoSkip bool
 	pendingPlan      map[string]chan planAnswer
 	// pendingAccess are the open access cards of computer use (computeruse.go).
@@ -255,6 +256,7 @@ func (ls *liveSession) close(reason string) {
 	ls.sess.Subagents.Shutdown()
 	ls.driver.Stop()
 	ls.driver.Wait()
+	ls.cancelQuestions()
 	ls.bg.Wait()
 	ls.usage.stop()
 	ls.sess.Agent.SetInteractor(nil)
@@ -418,6 +420,7 @@ func (ls *liveSession) onResult(res agent.TurnResult) {
 	}
 	switch {
 	case res.Interrupted:
+		ls.cancelQuestions()
 		tf.Result = agentv1.TurnFinished_RESULT_INTERRUPTED
 	case res.Subtype == agent.SubtypeSuccess:
 		tf.Result = agentv1.TurnFinished_RESULT_SUCCESS

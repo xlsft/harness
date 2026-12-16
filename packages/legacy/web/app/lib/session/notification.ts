@@ -10,6 +10,15 @@ function resolvePreview(source: string) {
   return speakable(source.slice(0, NOTIFICATION_SOURCE_LIMIT)).replace(/\s+/g, ' ')
 }
 
+/**
+ * @param session Session with a newly visible asynchronous card.
+ * @returns The visible question text for a system banner.
+ */
+export function resolvePostedQuestion(session: SessionState) {
+  const card = session.postedQuestion && transcriptItems.find(session, 'question', session.postedQuestion)
+  return card ? resolveBanner(resolvePreview(card.items.map(item => item.question).join(' '))) : ''
+}
+
 function resolveRequest(session: SessionState) {
   const question = session.pendingQuestion && transcriptItems.find(session, 'question', session.pendingQuestion)
   if (question) return question.items.map(item => item.question).join(' ')
@@ -66,7 +75,10 @@ export function resolveNotificationBody(session: SessionState): string {
     if (status === 'needs_input') return tt('Needs your input')
     return status === 'error' ? tt('Stopped with an error') : tt('Finished')
   }
-  const body = status === 'error' ? tt('Failed · {0}', [text]) : text
+  return resolveBanner(status === 'error' ? tt('Failed · {0}', [text]) : text)
+}
+
+function resolveBanner(body: string) {
   const chars = Array.from(body)
   if (chars.length <= NOTIFICATION_LENGTH) return body
   const start = chars.slice(0, NOTIFICATION_LENGTH - 1).join('')

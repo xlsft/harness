@@ -163,6 +163,7 @@ type Model struct {
 	// Modals (at most one is shown; permissions queue up).
 	perms    []*permPrompt
 	question *questionPrompt
+	posted   *questionPrompt
 	plan     *planPrompt
 	choice   *choicePrompt
 

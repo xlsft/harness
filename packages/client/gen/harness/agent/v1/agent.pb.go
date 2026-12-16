@@ -6986,10 +6986,12 @@ func (x *SessionEnded) GetReason() string {
 }
 
 type Question struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	ToolUseId     string                 `protobuf:"bytes,2,opt,name=tool_use_id,json=toolUseId,proto3" json:"tool_use_id,omitempty"`
-	Items         []*QuestionItem        `protobuf:"bytes,3,rep,name=items,proto3" json:"items,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	RequestId string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	ToolUseId string                 `protobuf:"bytes,2,opt,name=tool_use_id,json=toolUseId,proto3" json:"tool_use_id,omitempty"`
+	Items     []*QuestionItem        `protobuf:"bytes,3,rep,name=items,proto3" json:"items,omitempty"`
+	// The request remains answerable across turns and does not suspend work.
+	NonBlocking   bool `protobuf:"varint,4,opt,name=non_blocking,json=nonBlocking,proto3" json:"non_blocking,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7043,6 +7045,13 @@ func (x *Question) GetItems() []*QuestionItem {
 		return x.Items
 	}
 	return nil
+}
+
+func (x *Question) GetNonBlocking() bool {
+	if x != nil {
+		return x.NonBlocking
+	}
+	return false
 }
 
 type QuestionItem struct {
@@ -12906,12 +12915,13 @@ const file_harness_agent_v1_agent_proto_rawDesc = "" +
 	"\aanswers\x18\x04 \x03(\v2 .harness.agent.v1.QuestionAnswerR\aanswers\x12\x18\n" +
 	"\amessage\x18\x05 \x01(\tR\amessage\"&\n" +
 	"\fSessionEnded\x12\x16\n" +
-	"\x06reason\x18\x01 \x01(\tR\x06reason\"\x7f\n" +
+	"\x06reason\x18\x01 \x01(\tR\x06reason\"\xa2\x01\n" +
 	"\bQuestion\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12\x1e\n" +
 	"\vtool_use_id\x18\x02 \x01(\tR\ttoolUseId\x124\n" +
-	"\x05items\x18\x03 \x03(\v2\x1e.harness.agent.v1.QuestionItemR\x05items\"\xfe\x02\n" +
+	"\x05items\x18\x03 \x03(\v2\x1e.harness.agent.v1.QuestionItemR\x05items\x12!\n" +
+	"\fnon_blocking\x18\x04 \x01(\bR\vnonBlocking\"\xfe\x02\n" +
 	"\fQuestionItem\x12\x1a\n" +
 	"\bquestion\x18\x01 \x01(\tR\bquestion\x12\x16\n" +
 	"\x06header\x18\x02 \x01(\tR\x06header\x12!\n" +
