@@ -18,7 +18,7 @@ export function useSsoSettings() {
   const settings = ref<ReturnType<typeof createDraft>>({ requireSso: false, breakGlass: '' })
   const mfaPolicy = ref<MfaPolicy>({ required: false, roles: [], exemptSso: false })
   let accepted = { ...settings.value }
-  const { roles, writable, loading, error, run, useSubmission } = useIdentitySettings(() => load('initial'))
+  const { roles, writable, loading, error, run, useAction, useSubmission } = useIdentitySettings(() => load('initial'))
   const editor = useSsoProviderForm(useSubmission, () => load('providers'))
   const roleIds = computed<UserRole[]>(() => roles.roles.value.map(role => role.id))
 
@@ -52,14 +52,14 @@ export function useSsoSettings() {
     await load('requirements')
   })
 
-  async function saveMfa(patch: Partial<MfaPolicy>) {
+  const { submit: saveMfa, pending: savingMfa } = useAction(async (patch: Partial<MfaPolicy>) => {
     const before = mfaPolicy.value
     mfaPolicy.value = { ...before, ...patch }
     const ok = await run(async () => {
       mfaPolicy.value = await enterprise.setMfaPolicy(mfaPolicy.value)
     })
     if (!ok) mfaPolicy.value = before
-  }
+  })
 
   function toggleMfaRole(role: UserRole) {
     const selected = mfaPolicy.value.roles
@@ -68,6 +68,6 @@ export function useSsoSettings() {
 
   return {
     providers, ...editor, roles, roleIds, writable, loading, error,
-    settings, saveSettings, savingSettings, mfaPolicy, saveMfa, toggleMfaRole
+    settings, saveSettings, savingSettings, mfaPolicy, saveMfa, savingMfa, toggleMfaRole
   }
 }
