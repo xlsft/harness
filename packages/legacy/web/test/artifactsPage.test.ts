@@ -148,7 +148,13 @@ describe('the artifacts catalog', () => {
     expect(presets[0]!.element.parentElement!.classList.contains('@4xl:grid-cols-6')).toBe(true)
     for (const preset of presets) expect(preset.get('span').classes()).toContain('rounded-box')
     expect(presets.map(p => p.attributes('data-preset'))).toEqual(['page', 'docs', 'sheets', 'slides', 'design', 'dashboard'])
-    for (const preset of presets) expect(preset.get('svg').attributes('aria-hidden')).toBe('true')
+    for (const preset of presets) {
+      const drawing = preset.get('svg')
+      expect(drawing.attributes('aria-hidden')).toBe('true')
+      expect(drawing.attributes('viewBox')).toBe('0 0 320 174')
+      expect(drawing.attributes('stroke-width')).toBe('2.3')
+      expect(drawing.find('path').exists()).toBe(true)
+    }
     expect(page.findAll('[data-preset="sheets"] rect').length).toBeGreaterThan(1)
     expect(presets[0]!.attributes('disabled')).toBeUndefined()
     for (const p of presets.slice(1)) expect(p.attributes('disabled')).toBeDefined()

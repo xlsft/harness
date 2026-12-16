@@ -1,14 +1,6 @@
-<script lang="ts">
+<script setup lang="ts">
 import type { ArtifactPreset } from '~/lib/library/presets'
 
-// The grid surrounds the icon. All instances share the same cell coordinates.
-const SHEET_COLS = [-10, 36, 82, 128, 174, 220, 266, 312]
-const SHEET_ROWS = [-6, 36, 78, 120, 162]
-const SHEET_HOLE = new Set(['128,36', '174,36', '128,78', '174,78', '128,120', '174,120', '82,78'])
-const SHEET_CELLS = SHEET_COLS.flatMap(x => SHEET_ROWS.map(y => ({ x, y }))).filter(c => !SHEET_HOLE.has(`${c.x},${c.y}`))
-</script>
-
-<script setup lang="ts">
 defineProps<{ preset: ArtifactPreset }>()
 </script>
 
@@ -26,162 +18,115 @@ defineProps<{ preset: ArtifactPreset }>()
       :style="{ background: preset.tint }"
     >
       <svg
-        class="pointer-events-none absolute inset-0 size-full text-white/[0.09]"
-        viewBox="0 0 320 180"
+        class="pointer-events-none absolute inset-0 size-full text-white opacity-[.23]"
+        viewBox="0 0 320 174"
         preserveAspectRatio="xMidYMid slice"
         fill="none"
         stroke="currentColor"
-        stroke-width="3.2"
+        stroke-width="2.3"
         stroke-linecap="round"
         stroke-linejoin="round"
         aria-hidden="true"
       >
         <template v-if="preset.key === 'page'">
-          <!-- A page layout: rules, a hero block and text beside it. -->
-          <path d="M-30 34H350" />
-          <circle
-            cx="16"
-            cy="20"
-            r="3.2"
-            fill="currentColor"
-            stroke="none"
-          />
-          <circle
-            cx="30"
-            cy="20"
-            r="3.2"
-            fill="currentColor"
-            stroke="none"
-          />
-          <circle
-            cx="44"
-            cy="20"
-            r="3.2"
-            fill="currentColor"
-            stroke="none"
-          />
           <rect
             x="-24"
-            y="56"
-            width="110"
-            height="66"
-            rx="4"
+            y="28"
+            width="114"
+            height="132"
+            rx="10"
           />
-          <path d="M106 60h140M106 76h108M106 92h126M106 108h80" />
-          <path d="M-20 148h216M-20 168h364" />
-          <path d="M14 60v58" />
+          <path d="M0 51H90M16 39h1m10 0h1m10 0h1M0 68h67v46H0m0 15h44M245 107h75m-75 14h55m-55 14h32" />
         </template>
-
         <template v-else-if="preset.key === 'docs'">
-          <!-- Two columns of text, rows given air, and a pen at the foot. -->
-          <path d="M-20 22h226" />
-          <path d="M-20 54h158M-20 96h140M-20 138h152" />
-          <path d="M170 54h160M170 96h140M170 138h170" />
-          <path d="M286 160l16-16 9 9-16 16-9-2z" />
+          <path d="M-10 23H65L89 47V188M65 23v19q0 5 5 5h19M12 65h41M12 82h56M12 98h48M12 114h31M236 140h89" />
+          <path d="M245 124l6-17 42-42q5-5 10 0l3 3q5 5 0 10l-42 42-19 4ZM251 107l13 13M286 72l13 13" />
         </template>
-
         <template v-else-if="preset.key === 'sheets'">
-          <!-- A field of cells around the icon's place, no fills. -->
+          <path d="M0 35H75q10 0 10 10v134M0 61h85M0 92h34M0 123h85M0 154h85M34 35v140M237 176v-63q0-8 8-8h75m-83 32h83m-37-32v69" />
           <rect
-            v-for="c in SHEET_CELLS"
-            :key="`${c.x},${c.y}`"
-            :x="c.x"
-            :y="c.y"
-            width="38"
-            height="30"
+            x="34"
+            y="61"
+            width="51"
+            height="31"
             rx="3"
           />
+          <rect
+            x="81"
+            y="88"
+            width="8"
+            height="8"
+            fill="currentColor"
+          />
         </template>
-
         <template v-else-if="preset.key === 'slides'">
-          <!-- A big empty slide in front, two smaller ones outside it. The title rules stop inside the frames. -->
           <rect
             x="-46"
-            y="56"
-            width="112"
-            height="62"
-            rx="5"
+            y="44"
+            width="133"
+            height="86"
+            rx="8"
           />
-          <path d="M-40 74H60" />
-          <path d="M-30 88H24" />
-          <rect
-            x="86"
-            y="26"
-            width="148"
-            height="128"
-            rx="6"
+          <path d="M0 112l29-31 17 17 10-10 18 24H0M0 141H69" />
+          <circle
+            cx="56"
+            cy="71"
+            r="7"
           />
           <rect
-            x="248"
-            y="18"
-            width="112"
-            height="62"
-            rx="5"
+            x="236"
+            y="69"
+            width="122"
+            height="80"
+            rx="7"
           />
-          <path d="M254 36h100" />
-          <path d="M264 50h54" />
+          <path d="M253 89h42m-42 14h70m-70 12h51" />
         </template>
-
         <template v-else-if="preset.key === 'design'">
-          <!-- Two bezier lines with their drag handles as one stroke each, and a circle and a square in the free corners. -->
-          <path d="M-5 37L12 54C34 22 68 22 90 54L107 37" />
+          <path d="M-16 140C68 140 9 41 87 41M34 41h53M232 139c61 0 24-71 101-71M232 139h54" />
           <circle
-            cx="-12"
-            cy="30"
-            r="4.5"
-          />
-          <circle
-            cx="114"
-            cy="30"
-            r="4.5"
-          />
-          <path d="M213 107L230 126C252 156 286 156 308 126L325 107" />
-          <circle
-            cx="206"
-            cy="100"
-            r="4.5"
-          />
-          <circle
-            cx="332"
-            cy="100"
-            r="4.5"
+            cx="34"
+            cy="41"
+            r="4"
           />
           <circle
             cx="286"
-            cy="54"
-            r="16"
+            cy="139"
+            r="4"
           />
           <rect
-            x="34"
-            y="132"
-            width="32"
-            height="32"
+            x="81"
+            y="35"
+            width="12"
+            height="12"
+            rx="2"
+          />
+          <rect
+            x="226"
+            y="133"
+            width="12"
+            height="12"
             rx="2"
           />
         </template>
-
         <template v-else-if="preset.key === 'dashboard'">
-          <!-- Bars on the left, a pie chart running off the right edge with its small slice facing the centre. Nothing meets. -->
-          <path d="M20 156V110M42 156V78M64 156V124M86 156V56" />
-          <path d="M8 156h8M24 156h14M46 156h14M68 156h14M90 156h8" />
+          <path d="M0 145h91M13 145v-33h15v33m12 0V83h15v62m12 0V98h15v47M0 91l26-22 20 4 35-40" />
           <circle
-            cx="304"
-            cy="92"
-            r="62"
+            cx="83"
+            cy="31"
+            r="4"
           />
-          <path d="M245 92H304L249 73" />
-        </template>
-
-        <template v-else>
-          <!-- Something not drawn yet: a simple page with text. -->
-          <rect
-            x="60"
-            y="26"
-            width="200"
-            height="128"
-            rx="6"
+          <circle
+            cx="302"
+            cy="135"
+            r="64"
           />
-          <path d="M84 56h130M84 82h152M84 108h110" />
+          <circle
+            cx="302"
+            cy="135"
+            r="39"
+          />
+          <path d="M238 135h25m13-29-16-19" />
         </template>
       </svg>
       <UiIcon
