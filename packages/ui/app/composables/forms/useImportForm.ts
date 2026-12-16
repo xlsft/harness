@@ -1,4 +1,4 @@
-import { onMounted, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import type { ImportHandle, ImportHandlers } from '~/lib/import/types'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useImportRun } from './useImportRun'
@@ -9,14 +9,14 @@ type Imports = ReturnType<typeof useImportsStore>
 /**
  * Coordinate previews and streamed submissions for computer and folder imports.
  * @param source Source-specific preview, selection, request and completion rules.
- * @returns Preview and run state, explicit folder scan and retry actions.
+ * @returns Editable selection, readiness, preview and run state, explicit folder scan and retry actions.
  */
-export function useImportForm<Scan>(source: {
+export function useImportForm<Scan, Selection>(source: {
   target?: () => string | undefined
   read: (imports: Imports, folder?: string) => Promise<Scan>
-  ready: () => boolean
+  ready: (scan: Scan) => boolean
   execute: (imports: Imports, handlers: ImportHandlers) => ImportHandle
-  clear: () => void
+  createSelection: () => Selection
   settled?: () => void
 }) {
   const imports = useImportsStore()
@@ -26,9 +26,11 @@ export function useImportForm<Scan>(source: {
     if (!imports.connected) throw new Error('not connected to the client')
     return source.read(imports, folder)
   })
+  const selection = ref<Selection>(source.createSelection())
+  const ready = computed<boolean>(() => !!scan.value && source.ready(scan.value))
   let version = connection.version
   const { run, start, cancel, reset } = useImportRun(
-    () => imports.connected && !!scan.value && source.ready(),
+    () => imports.connected && ready.value,
     (handlers) => {
       version = connection.version
       return source.execute(imports, handlers)
@@ -45,7 +47,7 @@ export function useImportForm<Scan>(source: {
   function again() {
     if (run.value.phase === 'running') return
     reset()
-    source.clear()
+    selection.value = source.createSelection()
     return load()
   }
 
@@ -55,5 +57,5 @@ export function useImportForm<Scan>(source: {
 
   onMounted(loadComputer)
   watch(() => connection.version, loadComputer)
-  return { scan, scanning, error, load, run, start, cancel, again }
+  return { selection, ready, scan, scanning, error, load, run, start, cancel, again }
 }

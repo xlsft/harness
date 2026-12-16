@@ -74,6 +74,9 @@ it.each(['Claude', 'Source'])('submits %s choices and warns only when including 
   expect(scan).toHaveBeenCalledTimes(2)
   expect(wrapper.get('[aria-label="Overwrite existing"]').attributes('aria-checked')).toBe('false')
   expect(wrapper.get('[aria-label="Include secrets"]').attributes('aria-checked')).toBe('false')
+  const retry = wrapper.findAll('button').find(button => button.text() === 'Import')!
+  expect(retry.element.disabled).toBe(screen === 'Claude')
+  expect(wrapper.get(screen === 'Claude' ? '[aria-label="Settings"]' : '[aria-label="Config"]').attributes('aria-checked')).toBe(screen === 'Claude' ? 'false' : 'true')
   expect(run).toHaveBeenCalledOnce()
   await back.trigger('click')
   expect(wrapper.emitted('back')).toEqual([[]])

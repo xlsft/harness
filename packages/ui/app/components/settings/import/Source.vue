@@ -11,8 +11,11 @@ import {
   toggleSection,
   type ImportSourceInfo,
   type SourceItem,
+  type SourceRunRequest,
   type SourceScan
 } from '~/lib/import/sources'
+
+type SourceSelection = Pick<SourceRunRequest, 'force' | 'includeSecrets'> & { picked: Set<string> }
 
 const props = defineProps<{ source: ImportSourceInfo }>()
 defineEmits<{ back: [] }>()
@@ -25,10 +28,8 @@ const levels = [
 const level = ref<'user' | 'folder'>(props.source.userLevel ? 'user' : 'folder')
 const folder = ref<string>('')
 const target = () => level.value === 'folder' ? folder.value.trim() : undefined
-const picked = ref<Set<string>>(new Set())
-const force = ref<boolean>(false)
-const secrets = ref<boolean>(false)
-const { scan, scanning, error, load, run, start, cancel, again } = useImportForm<SourceScan>({
+const { selection, ready, scan, scanning, error, load, run, start, cancel, again } = useImportForm<SourceScan, SourceSelection>({
+  createSelection: () => ({ picked: new Set(), force: false, includeSecrets: false }),
   target,
   read: (imports, folder) => imports.scan(props.source.id, folder),
   ready: (): boolean => ids.value.length > 0,
@@ -36,17 +37,13 @@ const { scan, scanning, error, load, run, start, cancel, again } = useImportForm
     sourceId: props.source.id,
     folder: target(),
     itemIds: ids.value,
-    includeSecrets: secrets.value,
-    force: force.value
-  }, handlers),
-  clear: () => {
-    force.value = false
-    secrets.value = false
-  }
+    includeSecrets: selection.value.includeSecrets,
+    force: selection.value.force
+  }, handlers)
 })
 
 watch(scan, (preview) => {
-  picked.value = defaultChoice(preview?.items ?? [])
+  selection.value.picked = defaultChoice(preview?.items ?? [])
 }, { flush: 'sync' })
 
 function setLevel(l: 'user' | 'folder') {
@@ -55,12 +52,12 @@ function setLevel(l: 'user' | 'folder') {
 }
 
 const sections = computed(() => sourceSections(scan.value?.items ?? []).map((section) => {
-  const eligible = section.items.filter(item => choosable(item, force.value))
-  return { ...section, disabled: !eligible.length, all: !!eligible.length && eligible.every(item => picked.value.has(item.id)) }
+  const eligible = section.items.filter(item => choosable(item, selection.value.force))
+  return { ...section, disabled: !eligible.length, all: !!eligible.length && eligible.every(item => selection.value.picked.has(item.id)) }
 }))
-const ids = computed<string[]>(() => chosenIds(scan.value?.items ?? [], picked.value, force.value))
+const ids = computed<string[]>(() => chosenIds(scan.value?.items ?? [], selection.value.picked, selection.value.force))
 const anySecrets = computed(() => (scan.value?.items ?? []).some(i => i.hasSecrets))
-const secretsChosen = computed(() => secretsMatter(scan.value?.items ?? [], picked.value))
+const secretsChosen = computed(() => secretsMatter(scan.value?.items ?? [], selection.value.picked))
 const empty = computed<string | undefined>(() => {
   if (!scan.value || scan.value.items.length) return
   return scan.value.root ? tt('Nothing to import in {0}.', [scan.value.root]) : tt('Nothing to import on this computer.')
@@ -136,7 +133,7 @@ const STATUS_WORD: Record<SourceItem['status'], string> = {
           :title="s.label"
           :all="s.all"
           :disabled="s.disabled"
-          @toggle="picked = toggleSection(s, picked, force)"
+          @toggle="selection.picked = toggleSection(s, selection.picked, selection.force)"
         />
         <div
           v-for="i in s.items"
@@ -145,12 +142,12 @@ const STATUS_WORD: Record<SourceItem['status'], string> = {
         >
           <div class="flex items-baseline justify-between gap-4">
             <SettingsCheckSwitch
-              :checked="picked.has(i.id) && choosable(i, force)"
+              :checked="selection.picked.has(i.id) && choosable(i, selection.force)"
               :label="i.name"
-              :disabled="!choosable(i, force)"
+              :disabled="!choosable(i, selection.force)"
               class="min-w-0 flex-1"
               :description="i.target ? `${i.source} → ${i.target}` : i.source"
-              @toggle="picked = toggled(picked, i.id)"
+              @toggle="selection.picked = toggled(selection.picked, i.id)"
             />
             <span
               class="shrink-0 text-[11.5px]"
@@ -167,13 +164,13 @@ const STATUS_WORD: Record<SourceItem['status'], string> = {
       </section>
 
       <SettingsImportActions
-        v-model:force="force"
-        v-model:secrets="secrets"
+        v-model:force="selection.force"
+        v-model:secrets="selection.includeSecrets"
         :overwrite-description="tt('Replace what is already there with the same name. Off, it stays as it is.')"
         :secrets-description="anySecrets ? tt('Brings values that look like API keys or tokens. Off leaves them empty, to fill in later.') : undefined"
         :secrets-disabled="!secretsChosen"
         :summary="ids.length ? tt('{0} chosen', [ids.length]) : tt('Nothing chosen yet')"
-        :ready="!!ids.length"
+        :ready="ready"
         @start="start"
       />
     </template>

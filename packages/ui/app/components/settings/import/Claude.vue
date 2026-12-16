@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { VList } from 'virtua/vue'
-import { toggled } from '~/lib/import/types'
+import { toggled, type ImportHandle } from '~/lib/import/types'
 import {
   EMPTY_SELECTION,
   canImport,
@@ -14,22 +14,21 @@ import {
   selectionTotal,
   toggleAll,
   type ClaudeImportProject,
-  type ClaudeImportScan
+  type ClaudeImportScan,
+  type ClaudeSelection,
+  type ClaudeSectionRow
 } from '~/lib/import/claudeCode'
 import { useImportForm } from '~/composables/forms/useImportForm'
 
 defineEmits<{ back: [] }>()
 
 const store = useSessionStore()
-const selection = ref({ ...EMPTY_SELECTION })
 const query = ref<string>('')
-const { scan, scanning, error, run, start, cancel, again } = useImportForm<ClaudeImportScan>({
+const { selection, ready, scan, scanning, error, run, start, cancel, again } = useImportForm<ClaudeImportScan, ClaudeSelection>({
+  createSelection: () => ({ ...EMPTY_SELECTION, sections: new Set(), projects: new Set() }),
   read: imports => imports.scanClaude(),
-  ready: (): boolean => ready.value,
-  execute: (imports, handlers) => imports.runClaude(importRequest(selection.value), handlers),
-  clear: () => {
-    selection.value = { ...EMPTY_SELECTION }
-  },
+  ready: (preview): boolean => canImport(preview, selection.value),
+  execute: (imports, handlers): ImportHandle => imports.runClaude(importRequest(selection.value), handlers),
   settled: () => store.quietly(store.refreshList())
 })
 
@@ -38,7 +37,6 @@ const manual = computed(() => (scan.value ? manualItems(scan.value) : []))
 const visible = computed(() => filterProjects(scan.value?.projects ?? [], query.value))
 const allState = computed(() => selectAllState(visible.value, selection.value.projects))
 const total = computed(() => (scan.value ? selectionTotal(scan.value, selection.value) : { items: 0, sessions: 0, bytes: 0 }))
-const ready = computed<boolean>(() => !!scan.value && canImport(scan.value, selection.value))
 const secretsMatter = computed(() => selection.value.sections.has('settings') || selection.value.sections.has('mcp'))
 const totalLine = computed(() => {
   const parts = []
@@ -58,7 +56,7 @@ function projectLine(p: ClaudeImportProject) {
   const state = fresh === 0 ? 'nothing new' : p.importedCount ? `${p.importedCount} already imported` : ''
   return [sessions, formatBytes(p.totalBytes), date, state].filter(Boolean).join(' · ')
 }
-function itemsLine(r: { fresh: number, exists: number, items: unknown[] }) {
+function itemsLine(r: ClaudeSectionRow) {
   if (!r.items.length) return 'None found'
   return [r.fresh && `${r.fresh} new`, r.exists && `${r.exists} already there`, r.items.length - r.fresh - r.exists > 0 && `${r.items.length - r.fresh - r.exists} skipped`].filter(Boolean).join(', ')
 }
