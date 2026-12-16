@@ -67,6 +67,26 @@ describe('inline attempts comparison', () => {
     expect(wrapper.text()).not.toContain('Best of N…')
   })
 
+  it('keeps the new comparison open when a previous group finishes opening a session', async () => {
+    const original = await transport.hosts().getGroup(groupId)
+    const first = { ...original, attempts: [{ ...original.attempts[0]!, sessionId: 'old' }] }
+    const next = { ...original, id: 'next', prompt: 'another comparison' }
+    vi.spyOn(useHostsStore(), 'getGroup').mockResolvedValueOnce(first).mockResolvedValue(next)
+    const delayed = Promise.withResolvers<undefined>()
+    const openLinked = vi.fn(() => delayed.promise)
+    vi.stubGlobal('useSessionStore', () => ({ sessions: {}, refreshList: vi.fn(), openLinked }))
+    const page = await render()
+    await page.findAll('button').find(button => button.text() === 'Open')!.trigger('click')
+    expect(openLinked).toHaveBeenCalledWith('old', 'work')
+    view.value = next.id
+    await flushPromises()
+    delayed.resolve(undefined)
+    await flushPromises()
+    expect(view.value).toBe(next.id)
+    expect(page.text()).toContain(next.prompt)
+    expect(navigateTo).not.toHaveBeenCalled()
+  })
+
   it.each(['success', 'failure'])('drops late reads after switching groups (%s)', async (outcome) => {
     const original = await transport.hosts().getGroup(groupId)
     const delayed = Promise.withResolvers<typeof original>()

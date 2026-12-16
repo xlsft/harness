@@ -14,6 +14,7 @@ const group = ref<AttemptGroupView | null>(null)
 const confirmDiscard = ref(false)
 const ATTEMPT_POLL_MS = 3000
 let active: symbol | undefined
+let opening: symbol | undefined
 
 // A mutation supersedes any outstanding poll. Only its owner can release the next poll.
 async function updateGroup(
@@ -56,6 +57,7 @@ watch(view, (id, _, onCleanup) => {
   const timer = setInterval(loadGroup, ATTEMPT_POLL_MS)
   onCleanup(() => {
     active = undefined
+    opening = undefined
     clearInterval(timer)
   })
 }, { immediate: true, flush: 'sync' })
@@ -80,7 +82,10 @@ function discard() {
 }
 
 async function openSession(id: string) {
+  const token = Symbol()
+  opening = token
   await store.openLinked(id, 'work')
+  if (opening !== token) return
   view.value = ''
   await navigateTo('/')
 }
