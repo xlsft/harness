@@ -18,19 +18,6 @@ export type { Schedule, ScheduleRun }
 
 export type ScheduleList = Pick<ListSchedulesResponse, 'schedules' | 'deviceId' | 'deviceName' | 'synced' | 'enabled'>
 
-export interface SchedulesApi {
-  list(): Promise<ScheduleList>
-  create(s: Schedule): Promise<Schedule>
-  update(s: Schedule): Promise<Schedule>
-  remove(id: string): Promise<void>
-  setPaused(id: string, paused: boolean): Promise<Schedule>
-  // queued: asked of the schedule's own machine, which runs it when it has seen the request.
-  runNow(id: string): Promise<{ schedule?: Schedule, queued: boolean }>
-  runs(id: string): Promise<ScheduleRun[]>
-  trust(id: string): Promise<Schedule>
-  rotateWebhook(id: string): Promise<Schedule>
-}
-
 export type TriggerChoice = 'once' | 'interval' | 'cron' | 'file' | 'webhook'
 
 const CHOICE_KIND: Record<TriggerChoice, ScheduleTriggerKind> = {

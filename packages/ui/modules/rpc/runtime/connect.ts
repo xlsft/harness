@@ -5,7 +5,6 @@
 import { ConnectSshApi } from '~/lib/ssh'
 import { doctorReport } from '~/lib/doctor'
 import { ResolveSessionProposalRequest_Action } from '~/gen/harness/agent/v1/session_links_pb'
-import type { SchedulesApi } from '~/lib/schedule/types'
 import type { InboxApi, ProjectRunsApi } from '~/lib/inbox/types'
 import type { ComputerUseStatus } from '~/gen/harness/agent/v1/computer_use_pb'
 import { permissionVM, profileMessage, profileVM, tierName } from '~/lib/session/computer'
@@ -149,26 +148,6 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
   private environmentApi: ConnectEnvironmentApi
   environment() {
     return this.environmentApi
-  }
-
-  schedules(): SchedulesApi {
-    const c = this.client
-    return {
-      list: async () => c.listSchedules({}),
-      create: async s => (await c.createSchedule({ schedule: s })).schedule!,
-      update: async s => (await c.updateSchedule({ schedule: s })).schedule!,
-      remove: async (id) => {
-        await c.deleteSchedule({ id })
-      },
-      setPaused: async (id, paused) => (await c.setSchedulePaused({ id, paused })).schedule!,
-      runNow: async (id) => {
-        const res = await c.runScheduleNow({ id })
-        return { schedule: res.schedule, queued: res.queuedOnOtherDevice }
-      },
-      runs: async id => (await c.listScheduleRuns({ id })).runs,
-      trust: async id => (await c.trustSchedule({ id })).schedule!,
-      rotateWebhook: async id => (await c.rotateScheduleWebhook({ id })).schedule!
-    }
   }
 
   inbox(): InboxApi {

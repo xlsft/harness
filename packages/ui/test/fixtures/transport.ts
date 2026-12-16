@@ -76,7 +76,7 @@ import { MockPluginsApi } from '~~/test/fixtures/extensions/plugins'
 import { MockExtensionsApi, registerExtensions, type MockScenario } from '~~/test/fixtures/extensions/extensions'
 import { MockLibraryApi } from '~~/test/fixtures/workspace/library'
 import { MockIssuesApi } from '~~/test/fixtures/work/issues'
-import { MockSchedulesApi } from '~~/test/fixtures/work/schedule'
+import { MockSchedulesApi, registerSchedules } from '~~/test/fixtures/work/schedule'
 import { MockInboxApi, MockProjectRunsApi } from '~~/test/fixtures/work/inbox'
 import { EventBuilder, type UsageLimitInit } from '~~/test/fixtures/session/events'
 import { MAIN_SESSION, MODELS, mainHistory, otherHistory, sessionList } from '~~/test/fixtures/session/scenario'
@@ -188,6 +188,7 @@ export class MockTransport implements SessionTransport {
   readonly kind = 'mock' as const
   readonly rpc = createServiceResolver(createRouterTransport((router) => {
     registerAccount(router, () => this.account())
+    registerSchedules(router, () => this.schedules())
     registerExtensions(router, () => this.extensions())
     router.rpc(AgentService.method.listRecentFolders, async () => ({ folders: await this.listRecentFolders() }))
     router.rpc(AgentService.method.listDirectory, ({ path }) => this.listDirectory(path))

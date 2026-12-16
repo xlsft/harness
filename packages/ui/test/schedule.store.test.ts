@@ -1,13 +1,21 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { markRaw } from 'vue'
+import { Code } from '@connectrpc/connect'
 import { create } from '@bufbuild/protobuf'
-import { ScheduleRunSchema } from '~/gen/harness/agent/v1/schedules_pb'
+import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
+import {
+  ListScheduleRunsResponseSchema,
+  ListSchedulesResponseSchema,
+  ScheduleRunSchema,
+  type ListScheduleRunsResponse,
+  type ListSchedulesResponse
+} from '~/gen/harness/agent/v1/schedules_pb'
 import { useSessionStore } from '~/stores/session.store'
 import { usePreferencesStore } from '~/stores/preferences.store'
 import { useScheduleStore } from '~/stores/schedule.store'
 import { MockTransport } from '~~/test/fixtures/transport'
-import type { ScheduleList, ScheduleRun } from '~/lib/schedule/types'
+import { emptyScheduleDraft, scheduleDraftOf } from '~/lib/schedule/types'
 
 describe('schedule history', () => {
   beforeEach(() => {
@@ -30,12 +38,48 @@ describe('schedule history', () => {
     expect((await fresh).schedulesEnabled).toBe(true)
   })
 
+  it('preserves validation and missing-schedule errors across the router', async () => {
+    const schedules = useScheduleStore()
+    await expect(schedules.save(emptyScheduleDraft())).rejects.toMatchObject({
+      code: Code.InvalidArgument, rawMessage: 'a schedule needs a prompt'
+    })
+    await expect(schedules.remove('absent')).rejects.toMatchObject({
+      code: Code.NotFound, rawMessage: 'no schedule absent'
+    })
+  })
+
+  it('uses the same agent for schedule edits, device commands and run history', async () => {
+    const schedules = useScheduleStore()
+    const created = await schedules.save({ ...emptyScheduleDraft(), prompt: 'check releases', trigger: 'webhook' })
+    const { id } = created
+    expect(created.trigger?.webhookUrl).toBeTruthy()
+    const updated = await schedules.save({ ...scheduleDraftOf(created), name: 'Releases' })
+    expect(updated).toMatchObject({ id, name: 'Releases' })
+    const rotated = await schedules.rotateWebhook(id)
+    expect(rotated.trigger?.webhookUrl).toBeTruthy()
+    expect(rotated.trigger?.webhookUrl).not.toBe(created.trigger?.webhookUrl)
+    expect((await schedules.trust(id)).needsTrust).toBe(false)
+    await schedules.load()
+    const moved = await schedules.moveHere(id)
+    expect(moved.deviceId).toBe(schedules.data?.deviceId)
+    expect(moved.trigger?.webhookUrl).toBe(rotated.trigger?.webhookUrl)
+    const result = await schedules.runNow(id)
+    expect(result.queued).toBe(false)
+    expect(result.schedule?.id).toBe(id)
+    await schedules.loadRuns(id)
+    expect(schedules.runs).toMatchObject([{ scheduleId: id }])
+    await schedules.loadRuns()
+    await expect(schedules.remove(id)).resolves.toBeUndefined()
+    await schedules.load({ force: true })
+    expect(schedules.data?.schedules.some(row => row.id === id)).toBe(false)
+  })
+
   it('shares a slow poll but lets a mutation refresh replace it', async () => {
     const schedules = useScheduleStore()
-    const api = useSessionStore().transport!.schedules()
-    const initial = await api.list()
-    const delayed = Promise.withResolvers<ScheduleList>()
-    const list = vi.spyOn(api, 'list').mockReturnValueOnce(delayed.promise)
+    const api = useSessionStore().transport!.rpc(AgentService)
+    const initial = await api.listSchedules({})
+    const delayed = Promise.withResolvers<ListSchedulesResponse>()
+    const list = vi.spyOn(api, 'listSchedules').mockReturnValueOnce(delayed.promise)
     const readers = [schedules.load(), schedules.load()]
     await schedules.setPaused(initial.schedules[0]!.id, true)
     await schedules.load({ force: true })
@@ -48,27 +92,27 @@ describe('schedule history', () => {
   it('allows retry after failure and drops pending reads on reconnect', async () => {
     const schedules = useScheduleStore()
     const session = useSessionStore()
-    const delayed = Promise.withResolvers<ScheduleList>()
-    vi.spyOn(session.transport!.schedules(), 'list').mockReturnValueOnce(delayed.promise)
+    const delayed = Promise.withResolvers<ListSchedulesResponse>()
+    vi.spyOn(session.transport!.rpc(AgentService), 'listSchedules').mockReturnValueOnce(delayed.promise)
     const old = schedules.load()
     session.transport = markRaw(new MockTransport())
-    vi.spyOn(session.transport.schedules(), 'list').mockRejectedValueOnce(new Error('offline'))
+    vi.spyOn(session.transport.rpc(AgentService), 'listSchedules').mockRejectedValueOnce(new Error('offline'))
     await expect(schedules.load()).rejects.toThrow('offline')
     await schedules.load()
-    delayed.resolve({ ...schedules.data!, deviceId: 'old' })
+    delayed.resolve(create(ListSchedulesResponseSchema, { ...schedules.data!, deviceId: 'old' }))
     await old
     expect(schedules.data?.deviceId).toBe('dev_mock')
   })
 
   it('ignores late history from another schedule', async () => {
     const schedules = useScheduleStore()
-    const api = useSessionStore().transport!.schedules()
-    const delayed = Promise.withResolvers<ScheduleRun[]>()
+    const api = useSessionStore().transport!.rpc(AgentService)
+    const delayed = Promise.withResolvers<ListScheduleRunsResponse>()
     const latest = [create(ScheduleRunSchema)]
-    vi.spyOn(api, 'runs').mockReturnValueOnce(delayed.promise).mockResolvedValueOnce(latest)
+    vi.spyOn(api, 'listScheduleRuns').mockReturnValueOnce(delayed.promise).mockResolvedValueOnce(create(ListScheduleRunsResponseSchema, { runs: latest }))
     const pending = schedules.loadRuns('old')
     await schedules.loadRuns('new')
-    delayed.resolve([])
+    delayed.resolve(create(ListScheduleRunsResponseSchema))
     await pending
     expect(schedules.openRuns).toBe('new')
     expect(schedules.runs).toEqual(latest)
@@ -77,7 +121,7 @@ describe('schedule history', () => {
   it('drops schedule history when changing machines', async () => {
     const schedules = useScheduleStore()
     await schedules.load()
-    vi.spyOn(useSessionStore().transport!.schedules(), 'runs').mockResolvedValue([create(ScheduleRunSchema)])
+    vi.spyOn(useSessionStore().transport!.rpc(AgentService), 'listScheduleRuns').mockResolvedValue(create(ListScheduleRunsResponseSchema, { runs: [{}] }))
     const pending = schedules.loadRuns('old')
     useSessionStore().transport = markRaw(new MockTransport())
     await pending

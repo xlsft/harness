@@ -53,7 +53,6 @@ import type { LibraryApi } from '~/lib/library/types'
 import type { IssuesApi } from '~/lib/issues/types'
 import type { BrowserApi } from '~/lib/browser/types'
 import type { SlashCatalog, SlashTarget } from '~/lib/session/slashCommands'
-import type { SchedulesApi } from '~/lib/schedule/types'
 import type { InboxApi, ProjectRunsApi } from '~/lib/inbox/types'
 
 // Computer use on this device (GetComputerUseStatus).
@@ -353,9 +352,6 @@ export interface SessionTransport extends Omit<AgentCommands, OptionalCommands>,
   // This device's preferences; an update changes only the fields it sets and returns them all.
   getDeviceSettings(): Promise<DeviceSettings>
   updateDeviceSettings(patch: Partial<DeviceSettings>): Promise<DeviceSettings>
-
-  // Scheduled tasks (the Scheduled screen).
-  schedules(): SchedulesApi
 
   // The inbox across machines and the project runs (the Inbox and Projects screens, docs/design/coordinator.md).
   inbox(): InboxApi

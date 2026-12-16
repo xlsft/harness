@@ -1,9 +1,12 @@
 // The mock client's schedules: what the screen needs to be used without a client behind it.
 import { clone, create } from '@bufbuild/protobuf'
+import { Code, ConnectError, type ConnectRouter } from '@connectrpc/connect'
+import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import { ScheduleRunSchema, ScheduleSchema } from '~/gen/harness/agent/v1/schedules_pb'
-import { ScheduleOrigin, ScheduleRunSource, ScheduleRunStatus, ScheduleTriggerKind, type Schedule, type ScheduleList, type ScheduleRun, type SchedulesApi } from '~/lib/schedule/types'
+import { ScheduleOrigin, ScheduleRunSource, ScheduleRunStatus, ScheduleTriggerKind, type Schedule, type ScheduleList, type ScheduleRun } from '~/lib/schedule/types'
 
-export class MockSchedulesApi implements SchedulesApi {
+/** In-memory schedules and run history for a single test device. */
+export class MockSchedulesApi {
   private items = new Map<string, Schedule>()
   private history = new Map<string, ScheduleRun[]>()
   private n = 0
@@ -25,12 +28,12 @@ export class MockSchedulesApi implements SchedulesApi {
   }
 
   private checked(s: Schedule) {
-    if (!s.prompt.trim()) throw new Error('[invalid_argument] a schedule needs a prompt')
+    if (!s.prompt.trim()) throw new ConnectError('a schedule needs a prompt', Code.InvalidArgument)
     const t = s.trigger
-    if (t?.kind === ScheduleTriggerKind.INTERVAL && t.everySeconds < 60n) throw new Error('[invalid_argument] the shortest repeat is 1m0s')
-    if (t?.kind === ScheduleTriggerKind.ONCE && !t.at) throw new Error('[invalid_argument] a one-off needs a time (RFC 3339)')
-    if (t?.kind === ScheduleTriggerKind.CRON && t.cron.trim().split(/\s+/).length !== 5 && !t.cron.startsWith('@')) throw new Error('[invalid_argument] a cron expression has five fields')
-    if (t?.kind === ScheduleTriggerKind.FILE_CHANGED && !t.paths.length) throw new Error('[invalid_argument] a file trigger needs between 1 and 32 patterns')
+    if (t?.kind === ScheduleTriggerKind.INTERVAL && t.everySeconds < 60n) throw new ConnectError('the shortest repeat is 1m0s', Code.InvalidArgument)
+    if (t?.kind === ScheduleTriggerKind.ONCE && !t.at) throw new ConnectError('a one-off needs a time (RFC 3339)', Code.InvalidArgument)
+    if (t?.kind === ScheduleTriggerKind.CRON && t.cron.trim().split(/\s+/).length !== 5 && !t.cron.startsWith('@')) throw new ConnectError('a cron expression has five fields', Code.InvalidArgument)
+    if (t?.kind === ScheduleTriggerKind.FILE_CHANGED && !t.paths.length) throw new ConnectError('a file trigger needs between 1 and 32 patterns', Code.InvalidArgument)
   }
 
   async create(s: Schedule) {
@@ -51,7 +54,7 @@ export class MockSchedulesApi implements SchedulesApi {
 
   private get(id: string): Schedule {
     const s = this.items.get(id)
-    if (!s) throw new Error(`[not_found] no schedule ${id}`)
+    if (!s) throw new ConnectError(`no schedule ${id}`, Code.NotFound)
     return s
   }
 
@@ -109,4 +112,34 @@ export class MockSchedulesApi implements SchedulesApi {
     if (s.trigger) s.trigger.webhookUrl = `https://harness.example/api/schedules/webhook/doc_${id}.secret${++this.n}`
     return clone(ScheduleSchema, s)
   }
+}
+
+/**
+ * Register only the scheduling methods of the shared agent service.
+ * @param router In-memory router for this test connection.
+ * @param resolve Get the fixture associated with the current device.
+ */
+export function registerSchedules(router: ConnectRouter, resolve: () => MockSchedulesApi) {
+  const { method } = AgentService
+  router.rpc(method.listSchedules, () => resolve().list())
+  router.rpc(method.createSchedule, async ({ schedule }) => {
+    if (!schedule) throw new ConnectError('Missing schedule', Code.InvalidArgument)
+    return { schedule: await resolve().create(schedule) }
+  })
+  router.rpc(method.updateSchedule, async ({ schedule }) => {
+    if (!schedule) throw new ConnectError('Missing schedule', Code.InvalidArgument)
+    return { schedule: await resolve().update(schedule) }
+  })
+  router.rpc(method.deleteSchedule, async ({ id }) => {
+    await resolve().remove(id)
+    return {}
+  })
+  router.rpc(method.setSchedulePaused, async ({ id, paused }) => ({ schedule: await resolve().setPaused(id, paused) }))
+  router.rpc(method.runScheduleNow, async ({ id }) => {
+    const { schedule, queued } = await resolve().runNow(id)
+    return { schedule, queuedOnOtherDevice: queued }
+  })
+  router.rpc(method.listScheduleRuns, async ({ id }) => ({ runs: await resolve().runs(id) }))
+  router.rpc(method.trustSchedule, async ({ id }) => ({ schedule: await resolve().trust(id) }))
+  router.rpc(method.rotateScheduleWebhook, async ({ id }) => ({ schedule: await resolve().rotateWebhook(id) }))
 }

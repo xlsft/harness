@@ -4,7 +4,14 @@ import { createPinia, setActivePinia } from 'pinia'
 import { computed, h, markRaw, ref, Suspense, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import Page from '~/components/scheduled/Page.vue'
-import type { SchedulesApi } from '~/lib/schedule/types'
+import { create } from '@bufbuild/protobuf'
+import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
+import {
+  ListScheduleRunsResponseSchema,
+  RunScheduleNowResponseSchema,
+  type ListScheduleRunsResponse,
+  type RunScheduleNowResponse
+} from '~/gen/harness/agent/v1/schedules_pb'
 import { SCHEDULE_REFRESH, useScheduleStore } from '~/stores/schedule.store'
 import { useSessionStore } from '~/stores/session.store'
 import { tt } from '~~/modules/locales/runtime'
@@ -23,8 +30,8 @@ async function setup() {
   setActivePinia(pinia)
   const session = useSessionStore()
   session.transport = markRaw(new MockTransport())
-  const api: SchedulesApi = session.transport.schedules()
-  const list = vi.spyOn(api, 'list')
+  const api = session.transport.rpc(AgentService)
+  const list = vi.spyOn(api, 'listSchedules')
   for (const [key, value] of Object.entries({ useSessionStore, useRoute: () => ({ path: '/scheduled' }), computed, ref, watch, tt })) vi.stubGlobal(key, value)
   const slot = { template: '<div><slot /></div>' }
   const wrapper = mount({ render: () => h(Suspense, null, { default: () => h(Page) }) }, {
@@ -45,13 +52,13 @@ async function setup() {
 
 it('keeps explicit history reads separate from polling and releases the selection when leaving', async () => {
   const { button, api, list, wrapper } = await setup()
-  const pending = Promise.withResolvers<[]>()
-  vi.spyOn(api, 'runs').mockReturnValueOnce(pending.promise)
+  const pending = Promise.withResolvers<ListScheduleRunsResponse>()
+  vi.spyOn(api, 'listScheduleRuns').mockReturnValueOnce(pending.promise)
   await button('History').trigger('click')
   expect(button('History').element.disabled).toBe(true)
   await vi.advanceTimersByTimeAsync(SCHEDULE_REFRESH)
   expect(list).toHaveBeenCalledOnce()
-  pending.resolve([])
+  pending.resolve(create(ListScheduleRunsResponseSchema))
   await flushPromises()
   expect(button('History').attributes('aria-pressed')).toBe('true')
   await vi.advanceTimersByTimeAsync(SCHEDULE_REFRESH)
@@ -64,7 +71,7 @@ it('keeps explicit history reads separate from polling and releases the selectio
 
 it('refreshes once per accepted command and retries a rejected change without a reload', async () => {
   const { button, api, list, wrapper } = await setup()
-  vi.spyOn(api, 'setPaused').mockRejectedValueOnce(new Error('[unavailable] Try later'))
+  vi.spyOn(api, 'setSchedulePaused').mockRejectedValueOnce(new Error('[unavailable] Try later'))
   await button('Pause').trigger('click')
   await flushPromises()
   expect(wrapper.text()).toContain('Try later')
@@ -78,25 +85,25 @@ it('refreshes once per accepted command and retries a rejected change without a 
 
 it('isolates late run notices, refreshes and locks from the next server', async () => {
   const { button, session, api, wrapper } = await setup()
-  const previous = Promise.withResolvers<{ queued: boolean }>()
-  vi.spyOn(api, 'runNow').mockReturnValueOnce(previous.promise)
+  const previous = Promise.withResolvers<RunScheduleNowResponse>()
+  vi.spyOn(api, 'runScheduleNow').mockReturnValueOnce(previous.promise)
   await button('Run now').trigger('click')
   expect(button('Delete').element.disabled).toBe(true)
   const next = markRaw(new MockTransport())
-  const nextApi: SchedulesApi = next.schedules()
-  const list = vi.spyOn(nextApi, 'list')
+  const nextApi = next.rpc(AgentService)
+  const list = vi.spyOn(nextApi, 'listSchedules')
   session.transport = next
   await flushPromises()
   expect(button('Run now').element.disabled).toBe(false)
-  const current = Promise.withResolvers<{ queued: boolean }>()
-  vi.spyOn(nextApi, 'runNow').mockReturnValueOnce(current.promise)
+  const current = Promise.withResolvers<RunScheduleNowResponse>()
+  vi.spyOn(nextApi, 'runScheduleNow').mockReturnValueOnce(current.promise)
   await button('Run now').trigger('click')
-  previous.resolve({ queued: true })
+  previous.resolve(create(RunScheduleNowResponseSchema, { queuedOnOtherDevice: true }))
   await flushPromises()
   expect(wrapper.text()).not.toContain('Asked')
   expect(button('Run now').element.disabled).toBe(true)
   expect(list).toHaveBeenCalledOnce()
-  current.resolve({ queued: true })
+  current.resolve(create(RunScheduleNowResponseSchema, { queuedOnOtherDevice: true }))
   await flushPromises()
   expect(list).toHaveBeenCalledTimes(2)
   expect(wrapper.text()).toContain('Asked this machine to run it')
