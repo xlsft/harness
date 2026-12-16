@@ -54,7 +54,7 @@ if (web) {
     <div
       v-if="desktop && dev"
       aria-hidden="true"
-      class="pointer-events-none fixed inset-0 z-[100] rounded-[22px] shadow-[inset_0_0_18px_var(--color-warn)] opacity-35"
+      class="pointer-events-none fixed inset-0 z-[100] rounded-[14px] shadow-[inset_0_0_18px_var(--color-warn)] opacity-35"
     />
     <AppBuild
       v-if="desktop"
