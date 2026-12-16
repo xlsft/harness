@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Transcript (Main.dc.html): bottom-anchored column (column-reverse keeps it pinned to the newest item),
 // 790px max, 15px between items. Parallel tool calls of one message collapse into a ToolGroup.
+import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { isBusyStatus } from '~/lib/session/turnState'
 import { useTranscriptActions } from '~/composables/transcript/useTranscriptActions'
 import type { SessionState, UserItem } from '~/lib/session/types'
@@ -41,6 +42,14 @@ const lastUser = computed(() => {
 })
 
 const { messages, turns, speaking, speechLoading } = useTranscriptActions(() => props.session)
+const { pending: retrying, run: submitRetry } = useSubmissionLock()
+const canTryAgain = computed(() => {
+  const { meta, items } = props.session
+  if (readOnly.value || queued.value.length || (meta.status !== 'error' && meta.status !== 'idle')) return false
+  const last = items.findLast(item => item.kind === 'turn' || item.kind === 'user' || item.kind === 'assistant')
+  return last?.kind === 'turn' && (last.result === 'error' || last.result === 'max_turns')
+})
+
 // The agent opens a page: the Browser pane shows it.
 const { openPane } = usePanes()
 watch(() => props.session.browserAction, (a) => {
@@ -54,7 +63,7 @@ watch(linkedKey, (k) => {
 // The box of the last turn (WrapUp), once the turn is over and until the user moves on.
 const dismissedBoxes = useState<Record<string, boolean>>('next-step-dismissed', () => ({}))
 const nextStep = computed(() => {
-  if (props.session.meta.status !== 'idle') return null
+  if (canTryAgain.value || props.session.meta.status !== 'idle') return null
   const items = props.session.items
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i]!
@@ -288,6 +297,21 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
             </div>
           </template>
         </template>
+
+        <div v-if="canTryAgain">
+          <UiButton
+            size="md"
+            :disabled="retrying"
+            :aria-busy="retrying"
+            @click="submitRetry(turns.tryAgain)"
+          >
+            <UiIcon
+              name="retry"
+              :size="14"
+            />
+            {{ tt('Try again') }}
+          </UiButton>
+        </div>
 
         <div
           v-for="q in queued"

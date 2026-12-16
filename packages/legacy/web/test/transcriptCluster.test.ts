@@ -5,6 +5,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import TranscriptSessionChapters from '~/components/transcript/session/Chapters.vue'
+import UiButton from '~~/modules/ui/components/element/button/Button.vue'
 import TranscriptFrame from '~/components/transcript/Frame.vue'
 import { createSessionState } from '~/lib/session/reducer'
 import type { AssistantItem, SessionState, ToolItem, TurnItem } from '~/lib/session/types'
@@ -77,7 +78,7 @@ function mountTranscript(session: SessionState) {
   wrapper = mount(TranscriptFrame, {
     props: { session },
     global: {
-      components: { TranscriptSessionChapters, TranscriptToolCluster: ToolClusterStub, MarkdownBlock: MarkdownBlockStub, TranscriptMessageThinking: ThinkingBlockStub },
+      components: { UiButton, TranscriptSessionChapters, TranscriptToolCluster: ToolClusterStub, MarkdownBlock: MarkdownBlockStub, TranscriptMessageThinking: ThinkingBlockStub },
       stubs: {
         UiIcon: true, UiMark: true, TranscriptMessageSelection: true, ImageViewer: true, TranscriptToolGroup: true, TranscriptOutputVisual: true,
         TranscriptOutputFiles: true, TranscriptOutputFindings: true, TranscriptMessageUser: true, TranscriptMessageActions: true,
@@ -143,6 +144,31 @@ describe('answer text around tool calls', () => {
 })
 
 describe('turn commands', () => {
+  it('sends one follow-up after a failed turn and hides it when the conversation moves on', async () => {
+    const store = useSessionStore()
+    vi.stubGlobal('useSessionStore', () => store)
+    const session = sessionWith([
+      { kind: 'user', id: 'u1', text: 'first', attachments: [] },
+      {
+        kind: 'turn', id: 't1', model: 'm', result: 'error', durationMs: 1, costUsd: 0, errorMessage: 'unexpected EOF',
+        usage: { inputTokens: 1, outputTokens: 2, cacheReadTokens: 0, cacheCreationTokens: 0 }
+      }
+    ])
+    session.meta.status = 'error'
+    const page = mountTranscript(session)
+    const retry = page.getComponent(UiButton)
+    expect(retry.text()).toBe(tt('Try again'))
+    await Promise.all([retry.trigger('click'), retry.trigger('click')])
+    await flushPromises()
+    expect(store.send).toHaveBeenCalledExactlyOnceWith('s1', 'Try again')
+    for (const meta of [{ remote: true }, { status: 'working' as const }]) {
+      await page.setProps({ session: { ...session, meta: { ...session.meta, ...meta } } })
+      expect(page.findComponent(UiButton).exists()).toBe(false)
+    }
+    await page.setProps({ session: sessionWith([...session.items, { kind: 'user', id: 'u2', text: 'next', attachments: [] }]) })
+    expect(page.findComponent(UiButton).exists()).toBe(false)
+  })
+
   it('uses the preceding prompt for retry and the following prompt as the fork boundary', async () => {
     const store = useSessionStore()
     vi.stubGlobal('useSessionStore', () => store)

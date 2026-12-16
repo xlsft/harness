@@ -66,6 +66,9 @@ export function useTranscriptActions(session: () => SessionState) {
       const { prompt } = resolveTurn(session().items, turnId)
       if (prompt) return run(tt('Could not retry'), () => store.send(id.value, prompt.text))
     },
+    tryAgain() {
+      return run(tt('Could not retry'), () => store.send(id.value, 'Try again'))
+    },
     read(turnId: string) {
       return speech.toggle(turnId, resolveTurn(session().items, turnId).answer)
     }
