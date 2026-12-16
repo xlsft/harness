@@ -4,11 +4,11 @@ Read the nearest package instructions too. These rules govern new and migrated c
 
 ## TypeScript and UI scope
 
-Read and apply the complete [dashboard contribution rules](packages/ui/AGENTS.md) for every TypeScript and UI change in this repository, including tests, tools, the SDK and the editor extension. Apply the framework-specific sections to their corresponding framework. Read the package instructions for local ownership, integration and checks.
+Read and apply the complete [dashboard contribution rules](packages/legacy/web/AGENTS.md) for every TypeScript and UI change in this repository, including tests, tools, the SDK and the editor extension. Apply the framework-specific sections to their corresponding framework. Read the package instructions for local ownership, integration and checks.
 
 Harness uses Nuxt's path-derived component names such as SessionHeader for feature components. Keep MDC Prose components global. The shared kit uses the Ui prefix. The dashboard examples use the IORI project names. Preserve the existing PR branch for in-progress work.
 
-- Keep generated contracts in packages/ui/app/gen. Use generated messages directly, including nested messages, enums and bigint fields. Use the generator's request or initializer type for forms. Do not copy fields into view records, strip metadata with mapped types or maintain parallel contract aliases. Derive labels at the display site.
+- Keep generated contracts in packages/legacy/web/app/gen. Use generated messages directly, including nested messages, enums and bigint fields. Use the generator's request or initializer type for forms. Do not copy fields into view records, strip metadata with mapped types or maintain parallel contract aliases. Derive labels at the display site.
 - Keep app.vue responsible for bootstrapping. modules/rpc/runtime owns the connected transport, modules/platform owns host bridges, modules/locales owns translation and modules/stores registers Pinia. Scripted backend responses belong exclusively in test/fixtures. Resolve the active service inside the owning store for each action.
 - Keep required stream heartbeats, reconnect recovery and protocol timers in their owning service. Invalidate reads when the connection changes. Preserve explicit presence, including a protocol null that requests deletion.
 - Translate copy with tt and failures with the domain error mapper. Run the UI localization check, affected Nuxt builds and integration checks for changed host boundaries.

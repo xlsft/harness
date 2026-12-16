@@ -50,7 +50,7 @@ export type KnowledgeCapabilities = Message<"harness.library.v1.KnowledgeCapabil
   docsUrl: string;
 
   /**
-   * Key of the logo in packages/ui/app/utils/providerLogos.ts.
+   * Key of the logo in packages/legacy/web/app/utils/providerLogos.ts.
    *
    * @generated from field: string logo = 6;
    */

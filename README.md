@@ -81,7 +81,7 @@ The agent loop and every tool run in the client, on your machine. The server nev
 |---|---|---|
 | [`packages/server`](packages/server) | The server: LLM gateway, auth, sessions, relay | Node, [Nitro](https://nitro.build), SQLite |
 | [`packages/client`](packages/client) | `harness-client`: agent loop, tools, permissions, sandbox | Go |
-| [`packages/ui`](packages/ui) | The interface | [Nuxt](https://nuxt.com), [Nuxt UI](https://ui.nuxt.com) |
+| [`packages/legacy/web`](packages/legacy/web) | The interface | [Nuxt](https://nuxt.com), [Nuxt UI](https://ui.nuxt.com) |
 | [`packages/desktop`](packages/desktop) | The macOS app, with the client as a sidecar | [Tauri](https://tauri.app) |
 | [`proto`](proto) | Contracts between them, over gRPC and Connect | [Buf](https://buf.build) |
 

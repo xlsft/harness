@@ -87,7 +87,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: |
             packages/desktop/pnpm-lock.yaml
-            packages/ui/pnpm-lock.yaml
+            packages/legacy/web/pnpm-lock.yaml
 
       - name: Install the Rust target
         run: rustup target add "$TARGET"
@@ -100,7 +100,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pnpm --dir packages/ui install --frozen-lockfile
+          pnpm --dir packages/legacy/web install --frozen-lockfile
           pnpm --dir packages/desktop install --frozen-lockfile
 
       # Only for the architecture the runner can run. The fake release server of these tests is real HTTP on loopback.

@@ -65,7 +65,7 @@ harness-client -p --permission-mode plan "plan the refactor"
 harness-client -p --output-style explanatory "walk me through the parser"
 harness-client -p --permission-mode auto "run the tests and fix what fails"
 harness-client serve --socket /tmp/harness.sock     # AgentService for frontends
-harness-client serve --listen 127.0.0.1:7801       # ... for browsers (see packages/ui/README.md)
+harness-client serve --listen 127.0.0.1:7801       # ... for browsers (see packages/legacy/web/README.md)
 harness-client import claude --dry-run              # preview the ~/.claude import (add --sessions for transcripts)
 harness-client import --project [folder] --dry-run  # preview bringing a folder's CLAUDE.md and .claude into AGENTS.md and .harness
 harness-client sync --watch                         # catch up the sync cache, upload sessions, follow changes

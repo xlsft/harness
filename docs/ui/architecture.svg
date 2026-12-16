@@ -6275,7 +6275,7 @@
 <text x="3505" y="7911" font-size="25" fill="#006e67" text-anchor="end" font-weight="bold">33</text>
 <rect x="0" y="8020" width="3600" height="92" rx="0" fill="#112d45"/>
 <text x="60" y="8078" font-size="27" fill="#ffffff" text-anchor="start" font-weight="bold">HARNESS   /   UI</text>
-<text x="3540" y="8078" font-size="26" fill="#ffffff" text-anchor="end">Source paths relative to packages/ui     •     docs/ui/ARCHITECTURE.md     •     docs/ui/dependencies.html</text>
+<text x="3540" y="8078" font-size="26" fill="#ffffff" text-anchor="end">Source paths relative to packages/legacy/web     •     docs/ui/ARCHITECTURE.md     •     docs/ui/dependencies.html</text>
 </g>
 </g>
 </g>

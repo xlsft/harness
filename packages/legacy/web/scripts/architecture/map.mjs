@@ -381,7 +381,7 @@ function layers(c, graph, paths) {
   })
   c.rect(0, 8020, 3600, 92, INK)
   c.text(60, 8078, 'HARNESS   /   UI', 27, WHITE, true)
-  c.text(3540, 8078, 'Source paths relative to packages/ui     •     docs/ui/ARCHITECTURE.md     •     docs/ui/dependencies.html', 26, WHITE, false, 'end')
+  c.text(3540, 8078, 'Source paths relative to packages/legacy/web     •     docs/ui/ARCHITECTURE.md     •     docs/ui/dependencies.html', 26, WHITE, false, 'end')
 }
 
 /**

@@ -60,7 +60,7 @@ export interface Capabilities {
   optionFields?: OptionField[];
   /** Where the vendor documents the credentials the form asks for. */
   docsUrl?: string;
-  /** Key in packages/ui/app/utils/providerLogos.ts. */
+  /** Key in packages/legacy/web/app/utils/providerLogos.ts. */
   logo?: string;
   baseUrlPlaceholder?: string;
   /** Used when the form leaves the address empty (a hosted-only service). Unset: the address is required. */

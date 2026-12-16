@@ -2,7 +2,7 @@
 // plain Node in tests.
 
 export interface PageOptions {
-  /** index.html of the IDE build of packages/ui. */
+  /** index.html of the IDE build of packages/legacy/web. */
   html: string
   /** The webview URI of the folder it came from, without a trailing slash. */
   assets: string

@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { collectDependencies } from './graph.mjs'
 import { renderTree } from './tree.mjs'
 
-const guide = new URL('../../../../docs/ui/ARCHITECTURE.md', import.meta.url)
+const guide = new URL('../../../../../docs/ui/ARCHITECTURE.md', import.meta.url)
 const marker = '<!-- Generated dependency tree -->'
 const current = readFileSync(guide, 'utf8')
 const start = current.indexOf(marker)

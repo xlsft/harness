@@ -9,7 +9,7 @@ A monorepo **without monorepo tooling**: every package builds on its own. Packag
 | `packages/server` | Server (Nitro v3) | Node 24, pnpm |
 | `packages/client` | Agent client, Go library + `harness-client` binary | Go 1.26 |
 | `packages/cli` | Terminal frontend | Go 1.26, charm.land |
-| `packages/ui` | Desktop / mobile frontend | Node 24, pnpm, Nuxt 4 |
+| `packages/legacy/web` | Desktop / mobile frontend | Node 24, pnpm, Nuxt 4 |
 | `packages/legacy/sdk-ts` | TypeScript SDK over headless `harness-client` | Node 24, no dependencies |
 | `packages/extensions/vscode` | Extension for VS Code and compatible editors; the design is in [docs/design/ide.md](docs/design/ide.md) | Node 24, pnpm, no runtime dependencies |
 | `ci/` | GitHub Action and GitLab CI template running `harness-client ci` | — |

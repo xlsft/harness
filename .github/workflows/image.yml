@@ -17,7 +17,7 @@ on:
     paths:
       - 'deploy/**'
       - 'packages/server/**'
-      - 'packages/ui/**'
+      - 'packages/legacy/web/**'
       - '.dockerignore'
       - 'scripts/e2e/image-smoke.sh'
       - '.github/workflows/image.yml'
@@ -25,7 +25,7 @@ on:
     paths:
       - 'deploy/**'
       - 'packages/server/**'
-      - 'packages/ui/**'
+      - 'packages/legacy/web/**'
       - '.dockerignore'
       - 'scripts/e2e/image-smoke.sh'
       - '.github/workflows/image.yml'

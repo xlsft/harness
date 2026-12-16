@@ -1,6 +1,6 @@
 # xlsft\`s harness for VS Code
 
-The xlsft\`s harness agent in VS Code and compatible editors. The session panel is the same UI as the desktop app (`packages/ui`); what the extension adds is what an editor can give. The design and its decisions are in [docs/design/ide.md](../../../docs/design/ide.md).
+The xlsft\`s harness agent in VS Code and compatible editors. The session panel is the same UI as the desktop app (`packages/legacy/web`); what the extension adds is what an editor can give. The design and its decisions are in [docs/design/ide.md](../../../docs/design/ide.md).
 
 ## What it does
 
@@ -22,7 +22,7 @@ Not signed in? `Sign In` runs the device flow in a terminal.
 
 ## Developing
 
-Node 24, pnpm and Go. `--ui` needs `pnpm install` in `packages/ui`.
+Node 24, pnpm and Go. `--ui` needs `pnpm install` in `packages/legacy/web`.
 
 ```bash
 pnpm install --ignore-workspace

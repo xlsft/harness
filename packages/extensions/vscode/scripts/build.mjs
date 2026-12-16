@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Builds the extension. Plain: bundles src/ into dist/extension.cjs. --ui: also builds the panel from packages/ui into
-// media/ui (needs `pnpm install` in packages/ui). --vsix: also packs dist/harness-<version>.vsix from what media/ui holds. Nothing here publishes.
+// Builds the extension. Plain: bundles src/ into dist/extension.cjs. --ui: also builds the panel from packages/legacy/web into
+// media/ui (needs `pnpm install` in packages/legacy/web). --vsix: also packs dist/harness-<version>.vsix from what media/ui holds. Nothing here publishes.
 import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -9,7 +9,7 @@ import { build } from 'esbuild'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const repo = join(root, '..', '..', '..')
-const ui = join(repo, 'packages', 'ui')
+const ui = join(repo, 'packages', 'legacy', 'web')
 const args = new Set(process.argv.slice(2))
 
 function run(command, argv, options) {

@@ -7,7 +7,7 @@ on:
     branches: [main]
     paths:
       - 'packages/extensions/vscode/**'
-      - 'packages/ui/**'
+      - 'packages/legacy/web/**'
       - 'packages/client/ide/**'
       - 'packages/client/server/ide*.go'
       - 'proto/harness/ide/**'
@@ -16,7 +16,7 @@ on:
   pull_request:
     paths:
       - 'packages/extensions/vscode/**'
-      - 'packages/ui/**'
+      - 'packages/legacy/web/**'
       - 'packages/client/ide/**'
       - 'packages/client/server/ide*.go'
       - 'proto/harness/ide/**'
@@ -48,7 +48,7 @@ jobs:
           cache-dependency-path: packages/client/go.sum
       - name: Install
         run: |
-          (cd packages/ui && pnpm install --frozen-lockfile)
+          (cd packages/legacy/web && pnpm install --frozen-lockfile)
           (cd packages/extensions/vscode && pnpm install --frozen-lockfile)
       - name: Typecheck and unit tests
         working-directory: packages/extensions/vscode

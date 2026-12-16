@@ -1,4 +1,4 @@
-//! harness desktop shell: the shared web UI (packages/ui) in a native window, talking to a
+//! harness desktop shell: the shared web UI (packages/legacy/web) in a native window, talking to a
 //! `harness-client` sidecar on this machine.
 //!
 //! The shell owns the sidecar. It asks it whether the user is signed in (`whoami --json`), runs the

@@ -3,10 +3,10 @@
 #
 # It builds harness-client and the fake gateway, starts the client's TCP listener on a random loopback
 # port with a generated token, checks the access rules with curl (CORS preflight, Origin, Host, token),
-# then runs packages/ui/test/connect.live.test.ts: the UI's ConnectTransport (connect-web over fetch,
+# then runs packages/legacy/web/test/connect.live.test.ts: the UI's ConnectTransport (connect-web over fetch,
 # HTTP/1.1) initializes, creates a session and streams a turn through Subscribe.
 #
-# Usage: scripts/e2e/ui-connect.sh     (needs go, node, pnpm, curl; run `pnpm install` in packages/ui first)
+# Usage: scripts/e2e/ui-connect.sh     (needs go, node, pnpm, curl; run `pnpm install` in packages/legacy/web first)
 # Env:   E2E_KEEP=1 keeps the temp dir.
 set -euo pipefail
 
@@ -90,7 +90,7 @@ grep -qi "^access-control-allow-origin: $ORIGIN" <<<"$headers" || fail "no CORS 
 log "running the UI's ConnectTransport against the client"
 PROJ="$WORK/proj"
 mkdir -p "$PROJ"
-(cd "$ROOT/packages/ui" && HARNESS_AGENT_URL="$AGENT_URL" HARNESS_AGENT_TOKEN="$TOKEN" HARNESS_AGENT_CWD="$PROJ" \
+(cd "$ROOT/packages/legacy/web" && HARNESS_AGENT_URL="$AGENT_URL" HARNESS_AGENT_TOKEN="$TOKEN" HARNESS_AGENT_CWD="$PROJ" \
   HARNESS_AGENT_ORIGIN="$ORIGIN" pnpm exec vitest run test/connect.live.test.ts) >"$WORK/vitest.log" 2>&1 \
   || fail "connect-web live test"
 grep -q '2 passed' "$WORK/vitest.log" || fail "live test was skipped or incomplete"

@@ -84,7 +84,7 @@ const tests = {
     assert.equal(statSync(api.lockFile).mode & 0o777, 0o600)
   },
 
-  async 'the panel runs packages/ui and connects to the client'(api) {
+  async 'the panel runs packages/legacy/web and connects to the client'(api) {
     await vscode.commands.executeCommand('harness.open')
     const ready = await api.panelReady
     assert.deepEqual(ready, { connected: true, error: '' })

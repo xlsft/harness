@@ -1,5 +1,5 @@
 /**
- * Serves the built web UI (packages/ui, `nuxt generate`) at `/` when HARNESS_WEB_DIR names its directory, as the image does,
+ * Serves the built web UI (packages/legacy/web, `nuxt generate`) at `/` when HARNESS_WEB_DIR names its directory, as the image does,
  * unless HARNESS_WEB_UI is off. The UI is a single page app, so any path that is no file gets its entry page. Without the
  * directory, or switched off, nothing changes: 404, and /api/health says no web UI.
  *

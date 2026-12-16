@@ -9,9 +9,9 @@ A session worktree (`.harness/worktrees/<name>`) is a fresh checkout: no `node_m
 ```json
 {
   "shareDependencies": true,
-  "clone": ["packages/ui/.nuxt"],
+  "clone": ["packages/legacy/web/.nuxt"],
   "setup": [
-    { "run": "pnpm --dir packages/ui exec nuxt prepare", "timeoutSeconds": 300 },
+    { "run": "pnpm --dir packages/legacy/web exec nuxt prepare", "timeoutSeconds": 300 },
     { "run": "make generate", "dir": "tools" }
   ]
 }
@@ -21,7 +21,7 @@ A session worktree (`.harness/worktrees/<name>`) is a fresh checkout: no `node_m
 |---|---|
 | `shareDependencies` | Give every folder with a tracked lockfile its dependencies, before `setup`: cloned copy-on-write from the source checkout where it has them installed, else installed from the package manager's cache. See below |
 | `cloneDependencies` | `false` turns the cloning off: `shareDependencies` then always installs. Default `true` |
-| `clone` | More folders, relative to the root, to clone copy-on-write from the source checkout when it has them (build caches, generated code: `packages/ui/.nuxt`). Before everything else |
+| `clone` | More folders, relative to the root, to clone copy-on-write from the source checkout when it has them (build caches, generated code: `packages/legacy/web/.nuxt`). Before everything else |
 | `setup[].run` | A command line, run by the session's shell (the Bash tool's shell, environment and snapshot) |
 | `setup[].dir` | Where it runs, relative to the worktree's root (default the root). An absolute path, a path out of the worktree, or a folder that leaves it through a symbolic link is refused |
 | `setup[].timeoutSeconds` | Its time limit: default 600, at most 3600. It is killed with what it started when the limit passes |
@@ -117,6 +117,6 @@ On temporary repositories and fixtures; no network and no real package registry.
 - `worktree/setup_test.go`: `TestCloneFolder` clones a folder in a temporary directory (skipped where the file system can't clone; on the Mac's APFS it runs) and checks contents, relative and re-pointed absolute links, that writing the clone leaves the original as it was, and that it never clones over a folder; `TestDependencyStepsClone` checks clone, reconcile-only-when-the-lockfiles-differ, no clone without an installed source or for a virtualenv, `clone` folders, and the fallback to the install. Also the file format and its errors, never replacing a file, lockfile detection and the command per manager, planning, the runner (order, a failure that stops nothing, a timeout, a folder that leaves the worktree, cancelation, throttled progress), and `TestShareDependenciesPnpm`: a real pnpm install, offline, of a `file:` dependency into a worktree with a store of the test's own, once installed from the store and once cloned from the main checkout, checking that the worktree's `node_modules` is its own and that writes into it (a vite cache, a changed file) leave the main checkout's unchanged. It skips without pnpm.
 - `server/worktreesetup_test.go`: a setup that runs before the first turn and reaches the first request; a suggestion accepted (with a fake `pnpm` on `PATH`), the file written, the reminder after it, and the next worktree set up without asking; a suggestion dismissed and not offered again; `EnterWorktree`; an isolated subagent; a timeout.
 - `server/worktreesetup_darwin_test.go`: under Seatbelt, a setup step cannot write into the main checkout; the default setup clones the main checkout's `node_modules` into a session's worktree.
-- `packages/ui/test/reducer.test.ts`: one card per worktree from the offer to the end of the run.
+- `packages/legacy/web/test/reducer.test.ts`: one card per worktree from the offer to the end of the run.
 
 What only fixtures have seen: pnpm against a real registry with a warm store (expected to take seconds; the offline fixture took about ten on a cold store), bun, Yarn, npm and uv installs (only their commands are tested), Linux's sandbox around a setup, and reflinks on btrfs or XFS (only the fallback path is exercised off APFS).

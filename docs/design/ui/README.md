@@ -1,6 +1,6 @@
 # harness desktop UI design
 
-Source of truth for `packages/ui` (Nuxt 4 + Nuxt UI v4). The design lives in the "harness desktop" canvas; this folder is a snapshot of its artboards (`*.dc.html`, Design Component pages) plus the canvas index (`canvas.json`). Open a file in a text editor: the markup is plain HTML with inline styles; `{{…}}` holes and `<sc-for>`/`<sc-if>` blocks are filled by the small `Component` class at the bottom of each file (it holds the sample data).
+Source of truth for `packages/legacy/web` (Nuxt 4 + Nuxt UI v4). The design lives in the "harness desktop" canvas; this folder is a snapshot of its artboards (`*.dc.html`, Design Component pages) plus the canvas index (`canvas.json`). Open a file in a text editor: the markup is plain HTML with inline styles; `{{…}}` holes and `<sc-for>`/`<sc-if>` blocks are filled by the small `Component` class at the bottom of each file (it holds the sample data).
 
 The UI follows the same principle as the CLI: **Claude Code's structure and behavior, harness's own identity** ([brand.md](../brand.md)).
 
@@ -64,7 +64,7 @@ Selection: white text on accent. The accent is themable (the artboards offer blu
 - **Right pane:** one of Terminal, Browser, Files, Artifact, Side chat, Background tasks, Agents, toggled from the header's tools menu.
 - **Artifacts page:** grid and list views.
 
-## Implementation notes for `packages/ui`
+## Implementation notes for `packages/legacy/web`
 
 - Nuxt UI theme: map the tokens above to CSS variables (`--ui-bg`, `--ui-border`, `--ui-text-*`, `--ui-primary` = accent) and set `radius` to 0. Status colors: `primary: blue`, `success: emerald`, `error: rose`, `warning: amber`, `info: cyan`, `neutral` built from the greys above (not stock zinc).
 - Icons in the artboards are inline SVG paths; reuse them as an icon component set (one SVG per name) rather than an icon font.

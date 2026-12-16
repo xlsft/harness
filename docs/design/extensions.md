@@ -46,4 +46,4 @@ It is an optional server setting: `SKILLS_SH_TOKEN`, or `VERCEL_OIDC_TOKEN` on a
 
 ## Trying it
 
-The mock transport shows the whole screen: `pnpm exec nuxt dev` in `packages/ui`, then `/extensions`. `?scenario=first-run|offline|restricted` shows those states.
+The mock transport shows the whole screen: `pnpm exec nuxt dev` in `packages/legacy/web`, then `/extensions`. `?scenario=first-run|offline|restricted` shows those states.

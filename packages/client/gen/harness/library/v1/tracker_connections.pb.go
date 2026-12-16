@@ -157,7 +157,7 @@ type TrackerCapabilities struct {
 	OptionFields []*ProviderOptionField `protobuf:"bytes,9,rep,name=option_fields,json=optionFields,proto3" json:"option_fields,omitempty"`
 	// Where the vendor documents the credentials the form asks for.
 	DocsUrl string `protobuf:"bytes,10,opt,name=docs_url,json=docsUrl,proto3" json:"docs_url,omitempty"`
-	// Key of the logo in packages/ui/app/utils/providerLogos.ts; empty: a monogram of display_name.
+	// Key of the logo in packages/legacy/web/app/utils/providerLogos.ts; empty: a monogram of display_name.
 	Logo string `protobuf:"bytes,11,opt,name=logo,proto3" json:"logo,omitempty"`
 	// Placeholder of the address field, such as https://youtrack.example.com.
 	BaseUrlPlaceholder string `protobuf:"bytes,12,opt,name=base_url_placeholder,json=baseUrlPlaceholder,proto3" json:"base_url_placeholder,omitempty"`

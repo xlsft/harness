@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 #
 # harness server: one container, four processes under s6-overlay (docs/PLAN.md §1.7):
-#   core      Nitro server (packages/server), Node 24, public :3000; also serves the web UI (packages/ui)
+#   core      Nitro server (packages/server), Node 24, public :3000; also serves the web UI (packages/legacy/web)
 #   postgres  Postgres 17, unix socket /run/postgresql only, data in /data/postgres
 #   searxng   SearXNG under granian, 127.0.0.1:8888 only
 #   objects   Garage, the S3 object store, 127.0.0.1:3900 only, data in /data/objects
@@ -35,14 +35,14 @@ RUN pnpm build
 # web UI: static files from `nuxt generate`, in the "web" transport (a client to connect to, or the console for what needs
 # none). No scripts at install: postinstall's `nuxt prepare` needs the sources, copied after the install for its cache.
 FROM node:${NODE_VERSION}-trixie-slim AS ui-build
-# packages/ui pins a newer pnpm than core, with a different lockfile format and fewer install flags.
+# packages/legacy/web pins a newer pnpm than core, with a different lockfile format and fewer install flags.
 ARG PNPM_UI_VERSION=12.15.0
 RUN npm install -g --no-fund --no-audit pnpm@${PNPM_UI_VERSION}
 WORKDIR /src
-COPY packages/ui/package.json packages/ui/pnpm-lock.yaml packages/ui/pnpm-workspace.yaml ./
+COPY packages/legacy/web/package.json packages/legacy/web/pnpm-lock.yaml packages/legacy/web/pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts
-COPY packages/ui/ ./
+COPY packages/legacy/web/ ./
 RUN NUXT_PUBLIC_TRANSPORT=web pnpm generate
 
 # ---------------------------------------------------------------------------------------------

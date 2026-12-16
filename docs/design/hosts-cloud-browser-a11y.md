@@ -7,7 +7,7 @@ Decisions behind this work, and how to continue it.
 The string extraction touches almost every component, so it is applied last, by script, never merged by hand:
 
 1. Revert the extraction commit (`git revert`, no history rewrite), merge `main`, resolve what is left, commit.
-2. `cd packages/ui && node scripts/i18n-extract.mjs --apply`, restore `test/i18n.test.ts` if the revert removed it, `pnpm exec eslint --fix app`, `node scripts/i18n-extract.mjs`, commit.
+2. `cd packages/legacy/web && node scripts/i18n-extract.mjs --apply`, restore `test/i18n.test.ts` if the revert removed it, `pnpm exec eslint --fix app`, `node scripts/i18n-extract.mjs`, commit.
 
 `--check` fails on a stale catalog or plain text in a template, and `test/i18n.test.ts` runs it.
 

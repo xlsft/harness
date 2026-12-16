@@ -1,4 +1,4 @@
-// The session panel: packages/ui in a webview. Its messages are modules/platform/ide.ts on the UI's side.
+// The session panel: packages/legacy/web in a webview. Its messages are modules/platform/ide.ts on the UI's side.
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import * as vscode from 'vscode'

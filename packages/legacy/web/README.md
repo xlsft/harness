@@ -1,6 +1,6 @@
 # harness ui
 
-The desktop and mobile frontend for harness, built with [Nuxt 4](https://nuxt.com) and [Nuxt UI v4](https://ui.nuxt.com). It implements the "harness desktop" design in [`docs/design/ui`](../../docs/design/ui).
+The desktop and mobile frontend for harness, built with [Nuxt 4](https://nuxt.com) and [Nuxt UI v4](https://ui.nuxt.com). It implements the "harness desktop" design in [`docs/design/ui`](../../../docs/design/ui).
 
 The application connects to a running [Harness client](#running-against-a-real-client). Without an endpoint, the browser opens the connection console.
 
@@ -80,7 +80,7 @@ Scripted sessions exist only in [Vitest fixtures](test/fixtures). Reference scre
 
 ## Where to change the UI
 
-Follow the [architecture map](../../docs/ui/ARCHITECTURE.md) for module boundaries, state lifetimes and focused tests.
+Follow the [architecture map](../../../docs/ui/ARCHITECTURE.md) for module boundaries, state lifetimes and focused tests.
 
 | Change | Owner | Example |
 |---|---|---|

@@ -48,7 +48,7 @@ export function renderTree(files) {
   const lines = [
     '## Full dependency tree', '',
     '**' + files.size + ' source files · ' + internal + ' internal edges · ' + (direct - internal) + ' edges to packages and assets.**', '',
-    'Paths start at `packages/ui`. Expand a branch to follow its dependencies. Every source expands once, on its first shortest path from a root. A ↪ marks another edge to a source already expanded elsewhere, including cycles. A ◆ ends at an external import or asset. The count in parentheses is the number of source files that reference that target.', '',
+    'Paths start at `packages/legacy/web`. Expand a branch to follow its dependencies. Every source expands once, on its first shortest path from a root. A ↪ marks another edge to a source already expanded elsewhere, including cycles. A ◆ ends at an external import or asset. The count in parentheses is the number of source files that reference that target.', '',
     '| Edge | Meaning |', '| --- | --- |',
     '| entry | Nuxt startup, file-based routing, client plugins or globally registered Prose components |',
     '| config | Module or stylesheet named in Nuxt configuration |',
@@ -62,7 +62,7 @@ export function renderTree(files) {
     '| Source | Direct consumers |', '| --- | ---: |'
   ]
   const ranked = targets(files).sort((a, b) => (readers.get(b) ?? 0) - (readers.get(a) ?? 0))
-  for (const path of ranked.slice(0, 15)) lines.push('| [' + path + '](../../packages/ui/' + path + ') | ' + readers.get(path) + ' |')
+  for (const path of ranked.slice(0, 15)) lines.push('| [' + path + '](../../packages/legacy/web/' + path + ') | ' + readers.get(path) + ' |')
   lines.push('', '### Entry points and descendants', '')
 
   function branch(file) {

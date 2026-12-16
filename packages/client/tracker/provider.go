@@ -71,7 +71,7 @@ type Capabilities struct {
 	OptionFields []OptionField
 	// DocsURL is where the vendor documents the credentials the form asks for.
 	DocsURL string
-	// Logo is the key in packages/ui/app/utils/providerLogos.ts; empty: a monogram.
+	// Logo is the key in packages/legacy/web/app/utils/providerLogos.ts; empty: a monogram.
 	Logo               string
 	BaseURLPlaceholder string
 	// DefaultBaseURL is used when the form leaves the address empty (a hosted-only service). Empty: the address is required.

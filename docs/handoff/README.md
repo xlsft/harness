@@ -13,7 +13,7 @@ The earlier handoff of 2026-11-07, with the task briefs behind the branches stil
 | Import readers, first wave (Codex, Gemini, Cursor, Copilot, Windsurf) | `worktree-agent-a9355fb33803dac6b` | Research only, no code | [note](worktree-agent-a9355fb33803dac6b.md) |
 | Import readers, second wave (Cline, Roo, Kilo, Kiro, OpenCode, Continue, Zed, Junie) | `worktree-agent-a75fefe6129441adc` | Research only, no code | [note](worktree-agent-a75fefe6129441adc.md) |
 
-Logos for the import sources are already in `main` (`packages/ui/app/utils/providerLogos.ts`: cursor, cline, roo, kilo,
+Logos for the import sources are already in `main` (`packages/legacy/web/app/utils/providerLogos.ts`: cursor, cline, roo, kilo,
 kiro, junie, windsurf, codex, opencode, zed). Continue and Aider have no logo in a free set yet and show a monogram.
 
 ## Rules for every agent
@@ -24,12 +24,12 @@ kiro, junie, windsurf, codex, opencode, zed). Continue and Aider have no logo in
   `Co-Authored-By: <model> <noreply@anthropic.com>`. Never push to or merge into `main`, never rebase, force-push or
   rewrite history. Update with `git fetch origin && git merge origin/main`, before you start and before you finish.
 - Logic lives in the client (Go) and the server (core), not the UI. UI text goes through `tt()`, then
-  `node scripts/i18n-extract.mjs --apply` in `packages/ui`. Settings sections use the list style of Settings > VCS.
+  `node scripts/i18n-extract.mjs --apply` in `packages/legacy/web`. Settings sections use the list style of Settings > VCS.
 - Nothing is read from `.claude/` or `CLAUDE.md` at runtime. Device-local data never syncs. Never read the real config
   of any tool on the machine and never import from the real home: tests use a temp home and fixtures.
 - Secrets: never log or print them, never put them in URLs. Import turns secret-looking values into `${secret:NAME}`.
 - Use unique scratch prefixes. Never run `go clean -cache`. Codegen: `buf format -w proto && buf generate` from the
-  repo root. If `node_modules` is missing in a worktree, symlink `packages/{ui,server}/node_modules` to the main
+  repo root. If `node_modules` is missing in a worktree, symlink `packages/{legacy/web,server}/node_modules` to the main
   checkout's; never commit the links.
 - Checks: gofmt, go vet, go test (server package with `-timeout 40m`); core `npx tsc --noEmit -p .` and
   `vitest run --maxWorkers=2 --hookTimeout=200000 --testTimeout=100000`; UI eslint on changed files,
@@ -69,7 +69,7 @@ format details. Then:
 3. Codex sessions: the engine first needs session support (the note has the design: session fields on found items and
    engine options, wiring in `server/import_sources.go`). Status goes by file time, not size. Session items start
    unchecked in the UI.
-4. Fixtures and tests in their own folders, entries in `packages/ui/test/fixtures/import/sources.ts`, the per-tool table in
+4. Fixtures and tests in their own folders, entries in `packages/legacy/web/test/fixtures/import/sources.ts`, the per-tool table in
    `docs/design/import.md`.
 
 ## 3. Import readers, second wave (continue `worktree-agent-a75fefe6129441adc`)

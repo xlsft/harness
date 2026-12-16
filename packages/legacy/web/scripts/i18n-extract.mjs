@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Extracts the web UI's strings. Run from packages/ui:
+// Extracts the web UI's strings. Run from packages/legacy/web:
 //
 //   node scripts/i18n-extract.mjs --apply    wraps English text in components and label-like fields in tt(...), then writes the catalog
 //   node scripts/i18n-extract.mjs            only (re)writes app/i18n/catalog.json from the tt(...) calls in the code

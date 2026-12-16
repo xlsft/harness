@@ -81,7 +81,7 @@ export type TrackerCapabilities = Message<"harness.library.v1.TrackerCapabilitie
   docsUrl: string;
 
   /**
-   * Key of the logo in packages/ui/app/utils/providerLogos.ts; empty: a monogram of display_name.
+   * Key of the logo in packages/legacy/web/app/utils/providerLogos.ts; empty: a monogram of display_name.
    *
    * @generated from field: string logo = 11;
    */

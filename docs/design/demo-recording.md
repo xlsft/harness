@@ -121,7 +121,7 @@ machine, and nothing is read from `.claude/` or `CLAUDE.md`.
   its own throwaway device, boots it, drives it and deletes it, and skips without Xcode or without an iOS runtime (on
   the development machine it skipped: no iOS runtime installed). The helper's `sim_*` operations type-check
   (`swiftc -typecheck`) but have not run against a booted device.
-- UI: reducer and label tests (`packages/ui/test/demoRecording.test.ts`) and a look through the mock transport.
+- UI: reducer and label tests (`packages/legacy/web/test/demoRecording.test.ts`) and a look through the mock transport.
 
 ## Manual checklist (needs the owner, on a Mac)
 

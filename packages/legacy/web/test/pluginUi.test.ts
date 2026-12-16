@@ -8,7 +8,7 @@ import { PANE_PAGE } from '~~/test/fixtures/extensions/pane'
 import { capabilityLabel } from '~/lib/plugins/types'
 import { FROM_PLUGIN, HOST_MARKER, pluginPaneDocument } from '~/lib/plugins/ui'
 
-const catalog = (rel: string) => readFileSync(new URL(`../../../catalog/plugins/session-cost/${rel}`, import.meta.url), 'utf8')
+const catalog = (rel: string) => readFileSync(new URL(`../../../../catalog/plugins/session-cost/${rel}`, import.meta.url), 'utf8')
 
 describe('plugin UI', () => {
   it('puts the theme and the bridge where the client left room, after the CSP', () => {

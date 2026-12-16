@@ -23,13 +23,13 @@ plugins:
   - local: packages/server/node_modules/.bin/protoc-gen-es
     out: packages/server/src/gen
     opt: target=ts
-  # TypeScript for packages/ui (the AgentService client over connect-web). Needs `(cd packages/ui && pnpm install)`.
-  - local: packages/ui/node_modules/.bin/protoc-gen-es
-    out: packages/ui/app/gen
+  # TypeScript for packages/legacy/web (the AgentService client over connect-web). Needs `(cd packages/legacy/web && pnpm install)`.
+  - local: packages/legacy/web/node_modules/.bin/protoc-gen-es
+    out: packages/legacy/web/app/gen
     opt: target=ts
   # Preserve positional UI calls using the same AgentService descriptors and field numbers.
-  - local: [node, packages/ui/scripts/protoc-gen-commands.mjs]
-    out: packages/ui/app/gen
+  - local: [node, packages/legacy/web/scripts/protoc-gen-commands.mjs]
+    out: packages/legacy/web/app/gen
     strategy: all
 inputs:
   - directory: proto

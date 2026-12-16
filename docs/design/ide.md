@@ -12,7 +12,7 @@ How xlsft`s harness works inside an editor. VS Code and compatible editors (Curs
  |   IdeService calls (Connect JSON) ------------+--------->| serve --listen   |
  |   editor bridge on 127.0.0.1:<port> <---------+----------| ide.Manager      |
  |                                               |          +------------------+
- | webview: packages/ui, built for the IDE ------+--Connect-->  (same listener)
+ | webview: packages/legacy/web (IDE build) ------+--Connect-->  (same listener)
  +-----------------------------------------------+
 ```
 
@@ -28,7 +28,7 @@ Three channels, each with one job:
 
 **The client decides, the extension shows.** What needs review, what a rejection means, how a mention expands and what a file's baseline is all live in the client (`packages/client/ide`, `packages/client/server/ide*.go`). The extension renders and reports. The UI has one small adapter, `lib/ide.ts`.
 
-**The panel is `packages/ui`, loaded directly in the webview.** It is not in an iframe on a local server. An iframe would need another port and would swallow keystrokes meant for the editor. The cost is that assets must load from webview URIs, which a dedicated build handles (`NUXT_PUBLIC_TRANSPORT=ide`: hash routing, no app manifest) together with `app.cdnURL`, set when the HTML is rendered.
+**The panel is `packages/legacy/web`, loaded directly in the webview.** It is not in an iframe on a local server. An iframe would need another port and would swallow keystrokes meant for the editor. The cost is that assets must load from webview URIs, which a dedicated build handles (`NUXT_PUBLIC_TRANSPORT=ide`: hash routing, no app manifest) together with `app.cdnURL`, set when the HTML is rendered.
 
 **The webview's origin is allowed by scheme.** A webview's origin is `vscode-webview://<random>`, and the extension cannot name it in advance. The CORS allowlist therefore accepts one wildcard form, `<scheme>://*`, and only for non-web schemes. `http://*` and `https://*` are refused at startup, because they would admit any web page. `vscode-webview://*` is in the default list so that a client started by hand can serve the panel. No web page can carry that origin, and the bearer token is still required.
 
@@ -81,7 +81,7 @@ Not built. The client side needs no change: the bridge, lock files and IdeServic
 |---|---|
 | Client process | Port the find-or-start logic to Kotlin (about 200 lines) |
 | Bridge | Serve the same six methods with the platform's built-in HTTP server or Ktor, and write the same lock file |
-| Panel | Host `packages/ui` in JCEF. JCEF has no `vscode-webview` origin, so serve the assets through a custom scheme handler and add that scheme to the allowlist. Replace `acquireVsCodeApi` with a `JBCefJSQuery`, behind the `post` function the page already receives |
+| Panel | Host `packages/legacy/web` in JCEF. JCEF has no `vscode-webview` origin, so serve the assets through a custom scheme handler and add that scheme to the allowlist. Replace `acquireVsCodeApi` with a `JBCefJSQuery`, behind the `post` function the page already receives |
 | Diffs | `DiffManager` with `SimpleDiffRequest`, plus Accept and Reject actions in the diff toolbar |
 | Diagnostics | No public equivalent of a global problems list. `DaemonCodeAnalyzerImpl.getHighlights` per open file, or `WolfTheProblemSolver` for files with errors. Expect less coverage than VS Code unless an inspection pass is run |
 | Selection, mentions | `SelectionModel`, and an action with a keymap entry |

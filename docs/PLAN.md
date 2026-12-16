@@ -47,7 +47,7 @@
 | A4 | User data | **The server is the source of truth**, the client is a cache with sync (document versions, push of local changes) | "The client pulls everything from the server." The same environment on any machine |
 | A5 | Contracts and transport | **All interaction is gRPC-compatible RPC defined in protobuf** (`/proto`, buf). Transport is **ConnectRPC**: one endpoint speaks gRPC, gRPC-Web and Connect, so Go uses plain gRPC and browsers use Connect over HTTP/1.1. Only unary + server-streaming RPCs (no bidi) so every method works from a browser. Frontend ↔ client uses `AgentService` over a local socket (or the SSH stdio stream); headless `-p` text/json stays for scripting | Strict typed contracts with codegen for TS and Go, compatibility checks via `buf breaking`, one schema for server, client, CLI, desktop and web |
 | A6 | Relay | Outbound client connection to the server (server-streaming RPC for downstream + unary RPCs for upstream), envelope `{seq, session_id, epoch, uuid, payload}` with `AgentService` events as the payload | Works behind NAT. CC Remote Control patterns: epoch, dedup, FlushGate, heartbeat |
-| A7 | UI | One Nuxt app `packages/ui` for desktop and mobile (and web) with a `SessionTransport`: `ipc` (desktop → local Go client over stdio), `relay` (web/mobile → server → client on the machine) | All GUI clients look the same, as in CC |
+| A7 | UI | One Nuxt app `packages/legacy/web` for desktop and mobile (and web) with a `SessionTransport`: `ipc` (desktop → local Go client over stdio), `relay` (web/mobile → server → client on the machine) | All GUI clients look the same, as in CC |
 | A8 | Canonical message model | **Anthropic-like content blocks** (`text`, `thinking`+`signature`, `tool_use`, `tool_result`, `image`) — in both the client and the gateway API | Reducing rich to poor is easier. tool_use/tool_result pairs and thinking signatures are respected |
 | A9 | Auth | **Better Auth** on the server (login, password, optional OAuth and 2FA, roles). `harness login` — device-flow → device token (revocable) + short-lived access token with refresh | Ordinary client login, like `claude login` |
 | A10 | Storage | **Server:** Postgres (Drizzle, pg dialect) running inside the single harness container, data in the `/data` volume; an external `DATABASE_URL` is optional; tests use PGlite. User files in the object store (Garage, same container, §1.7). **Client:** cache in `~/.harness/` + local CC-format JSONL (offline writes, synced to the server) | One container, nothing to configure, a real Postgres under the hood. A session is not lost when the connection drops |
@@ -249,14 +249,14 @@ The `harness-client` binary (from `packages/client`) is the headless core. The `
 
 ---
 
-## 3. Desktop and mobile (shells around `packages/ui`)
-- **Desktop:** a native shell (Tauri 2 or Electron) + `packages/ui` with the `ipc` transport. The Go client ships as a sidecar binary. Same login (device-flow or embedded browser).
-- **Mobile:** the same `packages/ui`. No local execution, only the `relay` transport: viewing and controlling sessions, answering permissions and questions, push.
+## 3. Desktop and mobile (shells around `packages/legacy/web`)
+- **Desktop:** a native shell (Tauri 2 or Electron) + `packages/legacy/web` with the `ipc` transport. The Go client ships as a sidecar binary. Same login (device-flow or embedded browser).
+- **Mobile:** the same `packages/legacy/web`. No local execution, only the `relay` transport: viewing and controlling sessions, answering permissions and questions, push.
 - **Client process:** the shell runs `harness-client serve --socket …` (one process with a session per subprocess-like worker, or a process per session) and the UI talks `AgentService` to it. Health check, a single stdio-MCP registry per host.
 - **SSH:** client keys (`~/.ssh/config`, agent, ProxyJump) → bootstrap the binary on the remote → stdio over the SSH channel. The remote runner reaches the gateway with the session token issued by desktop.
 - Native: folder picker, notifications, tray, deep links, auto-update, open in editor.
 
-## 4. UI (`packages/ui`, Nuxt 4 + Nuxt UI v4) — shared by desktop, mobile and web (design to be provided separately)
+## 4. UI (`packages/legacy/web`, Nuxt 4 + Nuxt UI v4) — shared by desktop, mobile and web (design to be provided separately)
 
 The skeleton is `UDashboardGroup` + `UDashboardSidebar` + resizable `UDashboardPanel`. Chat — `UChatMessages` / `UChatPrompt`, markdown — MDC + Shiki.
 

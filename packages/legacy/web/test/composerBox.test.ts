@@ -21,8 +21,8 @@ describe('the composer box before a session exists', () => {
   })
 
   it('names mention rows after the last part of the path', () => {
-    expect(fileMentionOptions(['packages/ui/', 'docs/PLAN.md']).map(o => [o.label, o.detail, o.icon])).toEqual([
-      ['ui/', 'packages', 'folder'],
+    expect(fileMentionOptions(['packages/legacy/web/', 'docs/PLAN.md']).map(o => [o.label, o.detail, o.icon])).toEqual([
+      ['web/', 'packages/legacy', 'folder'],
       ['PLAN.md', 'docs', 'file']
     ])
   })

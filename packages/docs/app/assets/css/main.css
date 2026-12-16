@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
 
-/* Tokents identical to packages/ui (xlsft's dark / xlsft's light). */
+/* Tokents identical to packages/legacy/web (xlsft's dark / xlsft's light). */
 @theme static {
   --font-sans: 'Cascadia Code', 'Cascadia Mono', 'JetBrains Mono', ui-monospace, monospace;
   --font-mono: 'Cascadia Code', 'Cascadia Mono', 'JetBrains Mono', ui-monospace, monospace;

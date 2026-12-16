@@ -390,7 +390,7 @@ For a tracker `acme` (and/or a knowledge provider `acme-wiki`):
 3. **TS**: `packages/server/src/tracker/acme.ts` exporting a `TrackerModule`, and/or `packages/server/src/knowledge/acme-wiki.ts` exporting a
    `KnowledgeModule`.
 4. **TS registry line**: append to `TRACKERS` or `KNOWLEDGE` in `packages/server/src/tracker/registry.ts`.
-5. **Logo**: one entry in `packages/ui/app/utils/providerLogos.ts` under the key you put in `Capabilities.Logo` / `logo` (an SVG from a
+5. **Logo**: one entry in `packages/legacy/web/app/utils/providerLogos.ts` under the key you put in `Capabilities.Logo` / `logo` (an SVG from a
    CC0 or MIT set, with the source in the comment). Without one the UI shows two letters.
 6. **Tests with a fake HTTP server** on both sides (below).
 

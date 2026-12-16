@@ -2,7 +2,7 @@
 # of the build context.
 *
 !packages/server/
-!packages/ui/
+!packages/legacy/web/
 !deploy/
 
 packages/server/node_modules
@@ -11,12 +11,12 @@ packages/server/.nitro
 packages/server/.data
 packages/server/.cache
 packages/server/test
-packages/ui/node_modules
-packages/ui/.output
-packages/ui/.nuxt
-packages/ui/.data
-packages/ui/test
-packages/ui/testdata
+packages/legacy/web/node_modules
+packages/legacy/web/.output
+packages/legacy/web/.nuxt
+packages/legacy/web/.data
+packages/legacy/web/test
+packages/legacy/web/testdata
 **/.DS_Store
 **/*.log
 **/.env

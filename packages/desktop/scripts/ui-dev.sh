@@ -9,4 +9,4 @@ if curl -s -o /dev/null -m 2 http://localhost:3210/; then
   echo "using the UI dev server on :3210"
   exit 0
 fi
-exec pnpm --dir "$(dirname "$0")/../../ui" exec nuxt dev --port 3210
+exec pnpm --dir "$(dirname "$0")/../../legacy/web" exec nuxt dev --port 3210

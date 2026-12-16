@@ -42,7 +42,7 @@ message TrackerCapabilities {
   repeated ProviderOptionField option_fields = 9;
   // Where the vendor documents the credentials the form asks for.
   string docs_url = 10;
-  // Key of the logo in packages/ui/app/utils/providerLogos.ts; empty: a monogram of display_name.
+  // Key of the logo in packages/legacy/web/app/utils/providerLogos.ts; empty: a monogram of display_name.
   string logo = 11;
   // Placeholder of the address field, such as https://youtrack.example.com.
   string base_url_placeholder = 12;

@@ -348,7 +348,7 @@ export class MockTransport implements SessionTransport {
     if ([...this.setupSuggestions.values()].some(p => p.path.startsWith(repo))) return
     const id = `wts-${sessionId}`
     const steps = [{ command: 'pnpm install --frozen-lockfile --prefer-offline --ignore-workspace', dir: 'packages/server' },
-      { command: 'pnpm install --frozen-lockfile --prefer-offline --ignore-workspace', dir: 'packages/ui' }]
+      { command: 'pnpm install --frozen-lockfile --prefer-offline --ignore-workspace', dir: 'packages/legacy/web' }]
     this.setupSuggestions.set(id, { sessionId, path, steps })
     this.emit(this.get(sessionId), b => b.worktreeSetup(id, WorktreeSetup_State.SUGGESTED, steps.map(st => ({ ...st, status: WorktreeSetupStep_Status.PENDING })),
       { worktreePath: path, suggestedConfig: '{\n  "shareDependencies": true\n}\n' }))
