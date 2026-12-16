@@ -1,87 +1,9 @@
 <script setup lang="ts">
-import { useFormSubmission } from '~/composables/forms/useFormSubmission'
-import { useSettingsAction } from '~/composables/settings/useSettingsAction'
-import { errorText } from '~/lib/error'
+import { useLocalModels } from '~/composables/settings/useLocalModels'
+import type { LocalModel } from '~~/modules/rpc/runtime/localModels'
 
-// Settings > Models, "On this computer": model servers running on this machine (Ollama, LM Studio, llama.cpp,
-// MLX, vLLM, Jan, custom OpenAI-compatible endpoints) that the client calls directly. Found on their default
-// ports; custom endpoints are added here. Everything stays on this computer: nothing is synced. Ollama models can
-// be pulled and deleted here.
-import type { LocalModel, LocalProvider, LocalProvidersState } from '~~/modules/rpc/runtime/localModels'
+const { state, loading, refreshing, error, reachable, offline, adding, draft, addingPending, busy, pullName, pulling, methods } = useLocalModels()
 
-const modelsStore = useModelsStore()
-const deviceStore = useDeviceStore()
-const state = ref<LocalProvidersState>({ providers: [], disabledByPolicy: false })
-const loading = ref(true)
-const refreshing = ref(false)
-const { run, error } = useSettingsAction()
-
-async function load(refresh = false) {
-  refreshing.value = refresh
-  await run(async () => {
-    try {
-      state.value = await modelsStore.list({ refresh })
-    } finally {
-      loading.value = false
-      refreshing.value = false
-      // A failed local probe can still leave new models available to the session pickers.
-      if (refresh && modelsStore.connected) await deviceStore.refreshModels()
-    }
-  })
-}
-onMounted(() => load())
-
-const reachable = computed(() => state.value.providers.filter(p => p.reachable || !p.builtin))
-const offline = computed(() => state.value.providers.filter(p => !p.reachable && p.builtin))
-
-async function change(mutate: () => Promise<unknown>) {
-  if (await run(mutate)) await load(true)
-}
-
-const methods = {
-  toggle: (p: LocalProvider) => change(() => modelsStore.update(p.id, { enabled: !p.enabled })),
-  remove: (p: LocalProvider) => change(() => modelsStore.remove(p.id)),
-  deleteModel: (p: LocalProvider, m: LocalModel) => change(() => modelsStore.deleteOllamaModel(m.name, p.id))
-}
-
-// Custom endpoint.
-const adding = ref(false)
-const createDraft = () => ({ name: '', baseUrl: 'http://', apiKey: '' })
-const draft = ref<ReturnType<typeof createDraft>>(createDraft())
-const { submit: add, pending, error: failure } = useFormSubmission(async () => {
-  const { name, baseUrl, apiKey } = draft.value
-  await modelsStore.add({ kind: 'custom', name: name.trim() || undefined, baseUrl: baseUrl.trim(), apiKey: apiKey.trim() || undefined })
-  adding.value = false
-  draft.value = createDraft()
-  await load(true)
-})
-watch(failure, message => error.value = message ?? '')
-
-// Ollama pulls.
-const pullName = ref('')
-const pulling = ref<{ provider: string, model: string, status: string, pct: number } | null>(null)
-let pullHandle: { cancel(): void } | null = null
-function pull(p: LocalProvider) {
-  const model = pullName.value.trim()
-  if (!model || pulling.value) return
-  pulling.value = { provider: p.id, model, status: 'starting', pct: 0 }
-  const h = modelsStore.pullOllamaModel(model, {
-    onProgress: (pr) => {
-      if (pulling.value) pulling.value = { ...pulling.value, status: pr.status, pct: pr.total ? pr.completed / pr.total : pulling.value.pct }
-    }
-  }, p.id)
-  pullHandle = h
-  h.done.then(() => {
-    pullName.value = ''
-    return load(true)
-  }).catch((e) => {
-    error.value = errorText(e)
-  }).finally(() => {
-    pulling.value = null
-    pullHandle = null
-  })
-}
-onBeforeUnmount(() => pullHandle?.cancel())
 const gb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`
 const ctx = (n: number) => n >= 1000 ? `${Math.round(n / 1000)}k context` : ''
 function details(m: LocalModel) {
@@ -101,7 +23,7 @@ function details(m: LocalModel) {
       <UiButton
         size="sm"
         :disabled="refreshing || state.disabledByPolicy"
-        @click="load(true)"
+        @click="methods.refresh"
       >
         {{ refreshing ? tt('Looking…') : tt('Look again') }}
       </UiButton>
@@ -168,6 +90,7 @@ function details(m: LocalModel) {
             v-if="!p.builtin"
             size="sm"
             tone="danger"
+            :disabled="busy(p.id)"
             @click="methods.remove(p)"
           >
             {{ tt('Remove') }}
@@ -175,6 +98,7 @@ function details(m: LocalModel) {
           <UiToggle
             :model-value="p.enabled"
             :label="tt('Use {0}', [p.name])"
+            :disabled="busy(p.id)"
             @update:model-value="methods.toggle(p)"
           />
         </div>
@@ -196,6 +120,7 @@ function details(m: LocalModel) {
               v-if="p.kind === 'ollama'"
               size="sm"
               tone="danger"
+              :disabled="busy(p.id)"
               @click="methods.deleteModel(p, m)"
             >
               {{ tt('Delete') }}
@@ -206,7 +131,7 @@ function details(m: LocalModel) {
         <form
           v-if="p.kind === 'ollama' && p.enabled && p.reachable"
           class="flex items-center gap-2 border-t border-default py-2 pr-3 pl-[52px]"
-          @submit.prevent="pull(p)"
+          @submit.prevent="methods.pull(p)"
         >
           <template v-if="pulling?.provider === p.id">
             <span class="min-w-0 flex-1 truncate text-[12px] text-muted">{{ pulling.model }} · {{ pulling.status }}</span>
@@ -214,9 +139,9 @@ function details(m: LocalModel) {
               <span class="h-1 flex-1 bg-raised">
                 <span
                   class="block h-full bg-accent"
-                  :style="{ width: `${Math.round(pulling.pct * 100)}%` }"
+                  :style="{ width: `${pulling.percent}%` }"
                 />
-              </span>{{ Math.round(pulling.pct * 100) }}%
+              </span>{{ pulling.percent }}%
             </span>
           </template>
           <template v-else>
@@ -233,7 +158,7 @@ function details(m: LocalModel) {
             <UiButton
               size="md"
               type="submit"
-              :disabled="!pullName.trim()"
+              :disabled="!!pulling || !pullName.trim()"
             >
               {{ tt('Pull') }}
             </UiButton>
@@ -253,12 +178,12 @@ function details(m: LocalModel) {
         <SettingsProviderForm
           :shared="false"
           :can-share="false"
-          :busy="pending"
+          :busy="addingPending"
           :ready="/^https?:\/\/.+/.test(draft.baseUrl.trim())"
           :action="tt('Add')"
           :aria-label="tt('Custom endpoint')"
           class="pl-[52px]"
-          @submit="add"
+          @submit="methods.add"
           @cancel="adding = false"
         >
           <div class="flex gap-2 max-sm:flex-col">
