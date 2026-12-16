@@ -1,17 +1,28 @@
 <script setup lang="ts">
 import { formatAccountDate, formatDirectoryAge } from '~/lib/account/time'
-import { useUserActions } from '~/composables/users/useUserActions'
+import { USER_PASSWORD_MIN_LENGTH, useUserActions } from '~/composables/users/useUserActions'
 import { useUserDirectory } from '~/composables/users/useUserDirectory'
 import type { UserView } from '~/lib/users/types'
 
 const directory = useUserDirectory()
 const { users, query, loading, searchError, load, refresh } = directory
 const {
-  actions, error, form, saving, revealed, selection, confirming, busy,
+  actions, error, form, saving, revealed, open, reset, confirming, busy,
   writable, permissions, roleOptions, roleHint
 } = useUserActions(directory)
 
 const SOURCE_LABEL: Record<UserView['source'], string> = { local: 'Local password', ldap: 'LDAP directory', sso: 'Identity provider', scim: 'Provisioned, signs in through SSO' }
+
+function resolveDetails(user: UserView) {
+  const details = [
+    { label: tt('Created'), value: formatAccountDate(user.createdAt, 'en-US') },
+    { label: tt('Last sign-in'), value: user.lastSignInAt ? formatAccountDate(user.lastSignInAt, 'en-US') : 'never' },
+    { label: tt('Last seen'), value: formatDirectoryAge(user.lastSeenAt) },
+    { label: tt('Sign-in'), value: SOURCE_LABEL[user.source] }
+  ]
+  if (user.groups.length) details.push({ label: tt('Groups'), value: user.groups.join(', ') })
+  return details
+}
 </script>
 
 <template>
@@ -80,65 +91,7 @@ const SOURCE_LABEL: Record<UserView['source'], string> = { local: 'Local passwor
       :aria-label="tt('New user')"
       @submit.prevent="actions.create"
     >
-      <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-        <UiField
-          v-model="form.name"
-          :label="tt('Name')"
-          required
-          autocomplete="off"
-        />
-        <UiField
-          v-model="form.username"
-          :label="tt('Username{0}', [form.ldap ? ' (directory)' : ' (optional)'])"
-          :required="form.ldap"
-          autocomplete="off"
-          autocapitalize="none"
-          spellcheck="false"
-          pattern="[a-zA-Z0-9_.]{3,30}"
-          title="3-30 letters, digits, _ or ."
-        />
-        <UiField
-          v-model="form.email"
-          :label="tt('Email')"
-          type="email"
-          required
-          autocomplete="off"
-        />
-        <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Role') }}
-          <UiSelect
-            v-model="form.role"
-            :aria-label="tt('Role')"
-            :options="roleOptions"
-          />
-        </label>
-      </div>
-      <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] text-toned">
-        <label class="flex items-center gap-2">
-          <UiToggle
-            v-model="form.ldap"
-            :label="tt('Directory user')"
-          />{{ tt('Signs in through LDAP (no local password)') }}
-        </label>
-        <label
-          v-if="!form.ldap"
-          class="flex items-center gap-2"
-        >
-          <UiToggle
-            v-model="form.generatePassword"
-            :label="tt('Generate a password')"
-          />{{ tt('Generate a password and show it once') }}
-        </label>
-      </div>
-      <UiField
-        v-if="!form.ldap && !form.generatePassword"
-        v-model="form.password"
-        :label="tt('Password')"
-        type="password"
-        minlength="8"
-        required
-        autocomplete="new-password"
-        class="max-w-[320px]"
-      />
+      <SettingsUsersFields v-model="form" />
       <div class="flex justify-end gap-2">
         <UiButton
           size="md"
@@ -172,7 +125,7 @@ const SOURCE_LABEL: Record<UserView['source'], string> = { local: 'Local passwor
       <UiDisclosureRow
         v-for="u in users"
         :key="u.id"
-        :expanded="selection.id === u.id"
+        :expanded="open === u.id"
         wrap
         @toggle="actions.toggle(u)"
       >
@@ -197,7 +150,7 @@ const SOURCE_LABEL: Record<UserView['source'], string> = { local: 'Local passwor
               <span
                 v-if="u.source !== 'local'"
                 class="border border-default px-1 text-[10.5px] text-muted"
-              >{{ u.source === 'ldap' ? 'LDAP' : u.source === 'sso' ? 'SSO' : 'SCIM' }}</span>
+              >{{ u.source.toUpperCase() }}</span>
               <span
                 v-if="u.mfaEnabled"
                 class="border border-default px-1 text-[10.5px] text-muted"
@@ -214,31 +167,15 @@ const SOURCE_LABEL: Record<UserView['source'], string> = { local: 'Local passwor
           <span class="text-[11.5px] text-dimmed">{{ tt('signed in {0}', [formatDirectoryAge(u.lastSignInAt)]) }}</span>
         </template>
         <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[11.5px]">
-          <dt class="text-muted">
-            {{ tt('Created') }}
-          </dt><dd class="m-0 text-toned">
-            {{ formatAccountDate(u.createdAt, 'en-US') }}
-          </dd>
-          <dt class="text-muted">
-            {{ tt('Last sign-in') }}
-          </dt><dd class="m-0 text-toned">
-            {{ u.lastSignInAt ? formatAccountDate(u.lastSignInAt, 'en-US') : 'never' }}
-          </dd>
-          <dt class="text-muted">
-            {{ tt('Last seen') }}
-          </dt><dd class="m-0 text-toned">
-            {{ formatDirectoryAge(u.lastSeenAt) }}
-          </dd>
-          <dt class="text-muted">
-            {{ tt('Sign-in') }}
-          </dt><dd class="m-0 text-toned">
-            {{ SOURCE_LABEL[u.source] }}
-          </dd>
-          <template v-if="u.groups.length">
+          <template
+            v-for="detail in resolveDetails(u)"
+            :key="detail.label"
+          >
             <dt class="text-muted">
-              {{ tt('Groups') }}
-            </dt><dd class="m-0 text-toned">
-              {{ u.groups.join(', ') }}
+              {{ detail.label }}
+            </dt>
+            <dd class="m-0 text-toned">
+              {{ detail.value }}
             </dd>
           </template>
           <template v-if="u.disabled">
@@ -264,30 +201,14 @@ const SOURCE_LABEL: Record<UserView['source'], string> = { local: 'Local passwor
             @update:model-value="actions.setRole(u, $event)"
           />
           <UiButton
-            v-if="!u.isSelf"
+            v-for="action in actions.resolveActions(u)"
+            :key="action.id"
             size="sm"
-            :tone="u.disabled ? 'default' : 'danger'"
+            :tone="action.danger ? 'danger' : 'default'"
             :disabled="busy"
-            @click="actions.setDisabled(u)"
+            @click="action.run"
           >
-            {{ u.disabled ? tt('Enable') : confirming === `disable:${u.id}` ? tt('Confirm disable') : tt('Disable') }}
-          </UiButton>
-          <UiButton
-            v-if="!u.isSelf"
-            size="sm"
-            tone="danger"
-            :disabled="busy"
-            @click="actions.remove(u)"
-          >
-            {{ confirming === `delete:${u.id}` ? tt('Confirm delete {0}', [u.email]) : tt('Delete') }}
-          </UiButton>
-          <UiButton
-            v-if="u.mfaEnabled"
-            size="sm"
-            :disabled="busy"
-            @click="actions.resetMfa(u)"
-          >
-            {{ confirming === `mfa:${u.id}` ? tt('Confirm: remove their authenticator') : tt('Reset 2FA') }}
+            {{ action.label }}
           </UiButton>
         </div>
 
@@ -320,10 +241,10 @@ const SOURCE_LABEL: Record<UserView['source'], string> = { local: 'Local passwor
             @submit.prevent="actions.resetPassword(u, false)"
           >
             <UiInput
-              v-model="selection.password"
+              v-model="reset.password"
               :disabled="busy"
               type="password"
-              minlength="8"
+              :minlength="USER_PASSWORD_MIN_LENGTH"
               autocomplete="new-password"
               :aria-label="tt('New password for {0}', [u.name])"
               :placeholder="tt('New password')"
@@ -332,7 +253,7 @@ const SOURCE_LABEL: Record<UserView['source'], string> = { local: 'Local passwor
             <UiButton
               size="sm"
               type="submit"
-              :disabled="busy || selection.password.length < 8"
+              :disabled="busy || reset.password.length < USER_PASSWORD_MIN_LENGTH"
             >
               {{ tt('Set') }}
             </UiButton>

@@ -1,12 +1,15 @@
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
-import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
+import { useDirectorySelection } from './useDirectorySelection'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import type { useUserDirectory } from './useUserDirectory'
 import type { NewUser, UserRole, UserView } from '~/lib/users/types'
 import { useEnterpriseStore } from '~/stores/enterprise.store'
 import { useUsersStore } from '~/stores/users.store'
 import { downloadCsv } from '~~/modules/platform/download'
+
+/** Minimum length for local passwords in account creation and reset forms. */
+export const USER_PASSWORD_MIN_LENGTH = 8
 
 /**
  * Coordinate the active server’s role picker, account permissions and directory updates.
@@ -20,12 +23,13 @@ export function useUserActions(directory: Pick<ReturnType<typeof useUserDirector
   const enterprise = useEnterpriseStore()
   const { error, run } = useSettingsAction()
   const { pending: saving, run: submit } = useSubmissionLock()
-  const { confirming, confirmAction } = useActionConfirmation()
+  const selection = useDirectorySelection()
+  const { open, confirming, confirmAction } = selection
   const form = ref<NewUser>()
   const revealed = ref<{ email: string, password: string }>()
-  const selection = ref({ id: '', password: '' })
-  const pending = reactive(new Set<string>())
-  const busy = computed<boolean>(() => pending.has(selection.value.id))
+  const reset = ref<{ password: string }>({ password: '' })
+  const pending = ref<Set<string>>(new Set())
+  const busy = computed<boolean>(() => pending.value.has(open.value))
 
   const writable = computed<boolean>(() => access.can('users.write'))
   const permissions = computed(() => ({
@@ -43,18 +47,18 @@ export function useUserActions(directory: Pick<ReturnType<typeof useUserDirector
   })
 
   function toggle(user: UserView) {
-    confirming.value = ''
-    selection.value = { id: selection.value.id === user.id ? '' : user.id, password: '' }
+    selection.toggle(user.id)
+    reset.value = { password: '' }
   }
 
-  async function change(user: UserView, action: () => Promise<void>, confirmation?: 'delete' | 'disable' | 'mfa') {
-    if (!writable.value || selection.value.id !== user.id || pending.has(user.id)) return
-    if (confirmation && !confirmAction(`${confirmation}:${user.id}`)) return
-    pending.add(user.id)
+  async function change(user: UserView, action: () => Promise<void>, confirmation?: string) {
+    if (!writable.value || open.value !== user.id || pending.value.has(user.id)) return
+    if (confirmation && !confirmAction(confirmation)) return
+    pending.value.add(user.id)
     try {
       await run(action)
     } finally {
-      pending.delete(user.id)
+      pending.value.delete(user.id)
     }
   }
 
@@ -77,30 +81,45 @@ export function useUserActions(directory: Pick<ReturnType<typeof useUserDirector
       if (role === user.role) return
       return change(user, async () => directory.replace(await users.setRole(user.id, role)))
     },
-    setDisabled(user: UserView) {
-      return change(user, async () => directory.replace(await users.setDisabled(user.id, !user.disabled)), user.disabled ? undefined : 'disable')
-    },
     resetPassword(user: UserView, generate: boolean) {
       // A pending reset belongs to this draft even if the same account is reopened.
-      const draft = selection.value
+      const submitted = reset.value
       return change(user, async () => {
-        const password = await users.resetPassword(user.id, generate ? { generate: true } : { password: draft.password })
-        draft.password = ''
-        revealed.value = generate ? { email: user.email, password } : undefined
+        const generated = await users.resetPassword(user.id, generate ? { generate: true } : { password: submitted.password })
+        submitted.password = ''
+        revealed.value = generate ? { email: user.email, password: generated } : undefined
       })
     },
-    remove(user: UserView) {
-      return change(user, async () => {
-        await users.remove(user.id)
-        if (selection.value.id === user.id) toggle(user)
-        await directory.refresh()
-      }, 'delete')
-    },
-    resetMfa(user: UserView) {
-      return change(user, async () => {
-        await enterprise.resetUserMfa(user.id)
-        await directory.refresh()
-      }, 'mfa')
+    resolveActions(user: UserView) {
+      function createAction(id: 'enable' | 'disable' | 'delete' | 'mfa', label: string, action: () => Promise<void>, confirmation?: string) {
+        const key = `${id}:${user.id}`
+        return {
+          id,
+          danger: id === 'delete' || id === 'disable',
+          label: confirmation !== undefined && confirming.value === key ? confirmation : label,
+          run: () => change(user, action, confirmation === undefined ? undefined : key)
+        }
+      }
+
+      const buttons = []
+      if (!user.isSelf) {
+        const changeStatus = async () => directory.replace(await users.setDisabled(user.id, !user.disabled))
+        buttons.push(user.disabled
+          ? createAction('enable', tt('Enable'), changeStatus)
+          : createAction('disable', tt('Disable'), changeStatus, tt('Confirm disable')))
+        buttons.push(createAction('delete', tt('Delete'), async () => {
+          await users.remove(user.id)
+          if (open.value === user.id) toggle(user)
+          await directory.refresh()
+        }, tt('Confirm delete {0}', [user.email])))
+      }
+      if (user.mfaEnabled) {
+        buttons.push(createAction('mfa', tt('Reset 2FA'), async () => {
+          await enterprise.resetUserMfa(user.id)
+          await directory.refresh()
+        }, tt('Confirm: remove their authenticator')))
+      }
+      return buttons
     },
     exportUsage(user: UserView) {
       if (!permissions.value.usage) return
@@ -112,7 +131,7 @@ export function useUserActions(directory: Pick<ReturnType<typeof useUserDirector
   }
 
   return {
-    actions, error, form, saving, revealed, selection, confirming, busy,
+    actions, error, form, saving, revealed, open, reset, confirming, busy,
     writable, permissions, roleOptions: roles.options, roleHint: roles.hint
   }
 }

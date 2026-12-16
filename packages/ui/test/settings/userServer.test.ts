@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { computed, markRaw, onMounted, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import SettingsPage from '~/components/settings/Page.vue'
+import SettingsUsersFields from '~/components/settings/users/Fields.vue'
 import SettingsUsersFrame from '~/components/settings/users/Frame.vue'
 import { useAccess } from '~/composables/users/useAccess'
 import { useRoles } from '~/composables/users/useRoles'
@@ -46,7 +47,7 @@ function setup(transport: MockTransport) {
   })) vi.stubGlobal(name, value)
   const wrapper = mount(SettingsPage, {
     global: {
-      components: { UiButton, UiDisclosureRow, UiField, UiInput, UiToggle, SettingsUsersFrame },
+      components: { UiButton, UiDisclosureRow, UiField, UiInput, UiToggle, SettingsUsersFields, SettingsUsersFrame },
       mocks: { tt },
       stubs: {
         UiSettingsSection: { template: '<section><slot /></section>' },
@@ -243,4 +244,27 @@ it('withdraws an open creation form when the active account loses write permissi
   await flushPromises()
   expect(wrapper.find('form').exists()).toBe(false)
   expect(wrapper.text()).toContain('Bob')
+})
+
+it('expires a destructive action on a different action or a new selection and enables without confirmation', async () => {
+  const transport = server()
+  const change = vi.spyOn(transport.users(), 'setDisabled')
+  const { wrapper, select } = setup(transport)
+  await flushPromises()
+  const click = (label: string) => wrapper.findAll('button').find(button => button.text() === label)!.trigger('click')
+  await select('Ada Lovelace')
+  await click(tt('Delete'))
+  await click(tt('Disable'))
+  expect(wrapper.text()).not.toContain(tt('Confirm delete {0}', ['ada@example.com']))
+  expect(wrapper.text()).toContain(tt('Confirm disable'))
+  await select('Ada Lovelace')
+  await select('Ada Lovelace')
+  await click(tt('Disable'))
+  expect(change).not.toHaveBeenCalled()
+  await click(tt('Confirm disable'))
+  await flushPromises()
+  await click(tt('Enable'))
+  expect(change.mock.calls).toEqual([['usr_ada', true], ['usr_ada', false]])
+  await select('You')
+  expect(wrapper.findAll('button').map(button => button.text())).not.toContain(tt('Delete'))
 })

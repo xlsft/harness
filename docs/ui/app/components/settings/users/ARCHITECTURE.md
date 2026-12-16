@@ -20,7 +20,7 @@ After a mutation [useRoles](../../../../../../packages/ui/app/composables/users/
 
 ## Expand an account, group or role
 
-[UiDisclosureRow](../../../../../../packages/ui/modules/ui/components/layout/disclosure-row/DisclosureRow.vue) renders a native button, the expansion indicator and the details only while expanded. Put noninteractive labels in the summary slot and editor controls in the default slot. Each list owns one open ID and decides how to handle a toggle.
+[UiDisclosureRow](../../../../../../packages/ui/modules/ui/components/layout/disclosure-row/DisclosureRow.vue) renders a native button, the expansion indicator and the details only while expanded. Put noninteractive labels in the summary slot and editor controls in the default slot. [useDirectorySelection](../../../../../../packages/ui/app/composables/users/useDirectorySelection.ts) keeps one expanded ID per list and clears confirmation whenever a row opens or closes.
 
 - The account action controller clears the password draft and pending confirmation on every toggle. Closing a row disposes its connections reader.
 - [Groups](../../../../../../packages/ui/app/components/settings/users/Groups.vue) selects a group independently of the account above it.
@@ -34,7 +34,7 @@ Run `pnpm exec vitest run modules/ui/components/layout/disclosure-row test/setti
 
 Account creation uses a submission lock. Failed requests keep the draft available for retry. A completed request refreshes the directory and closes only the submitted draft. Cancelling and opening a replacement while the first request is pending preserves the replacement.
 
-UiField renders the four labeled inputs. The creation form owns the username pattern, LDAP requirement and visibility of the local password field.
+[Fields](../../../../../../packages/ui/app/components/settings/users/Fields.vue) binds UiField controls to the creator’s NewUser draft and reads role choices from the shared directory. It owns the username pattern, LDAP requirement and visibility of the local password field. Creation and reset use the same minimum password length.
 
 Missing role and group limits share a stable empty value. Rendering a save error leaves the first quota draft intact for correction or retry.
 
@@ -44,7 +44,7 @@ Group creation holds a submission lock through directory refresh. Users can type
 
 ## Account actions
 
-[useUserActions](../../../../../../packages/ui/app/composables/users/useUserActions.ts) serializes writes per account. Role and status changes patch directory rows. Creation, deletion and MFA reset reload the active search. A delayed reset clears only its original password draft. Deletion closes only the affected account. The directory retains ownership of filtering and pagination.
+[useUserActions](../../../../../../packages/ui/app/composables/users/useUserActions.ts) serializes writes per account. Each account action uses the same key for its confirmation label and execution guard. Enabling an account takes one click. Role and status changes patch directory rows. Creation, deletion and MFA reset reload the active search. A delayed reset clears only its original password draft. Deletion closes only the affected account. The directory retains ownership of filtering and pagination.
 
 [useUserActions](../../../../../../packages/ui/app/composables/users/useUserActions.ts) starts role and account reads together, derives row permissions and submits a detached creation snapshot. An open creation form hides when write permission disappears. [useUserDirectory](../../../../../../packages/ui/app/composables/users/useUserDirectory.ts) shares reads for the current query. Search changes retire the previous request immediately. Accepted role and status changes override matching rows of an older pending read without changing which users match. Creation, deletion, MFA reset and membership changes force a fresh search.
 

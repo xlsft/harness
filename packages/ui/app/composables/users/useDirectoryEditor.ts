@@ -1,6 +1,6 @@
 import { onMounted, onScopeDispose, ref } from 'vue'
 import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
-import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
+import { useDirectorySelection } from './useDirectorySelection'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 
 /**
@@ -16,8 +16,7 @@ export function useDirectoryEditor<Snapshot>(directory: {
 }) {
   const { error, run } = useSettingsAction()
   const { pending, run: submit } = useSubmissionLock()
-  const { confirming, confirmAction } = useActionConfirmation()
-  const open = ref<string>('')
+  const { open, confirming, confirmAction, select, toggle } = useDirectorySelection()
   const loading = ref<boolean>(true)
   let revision = 0
   let disposed = false
@@ -31,15 +30,6 @@ export function useDirectoryEditor<Snapshot>(directory: {
       if (!disposed && current === revision) directory.apply(snapshot)
     })
     if (!disposed && current === revision) loading.value = false
-  }
-
-  function select(id: string) {
-    confirming.value = ''
-    open.value = id
-  }
-
-  function toggle(id: string) {
-    select(open.value === id ? '' : id)
   }
 
   async function update(action: () => Promise<unknown>) {
