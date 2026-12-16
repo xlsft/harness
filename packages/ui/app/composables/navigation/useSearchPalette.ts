@@ -1,7 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { useSearchResults } from './useSearchResults'
 import { useSessionNavigation } from '~/composables/session/useSessionNavigation'
-import { ARTIFACT_VIEW } from '~/lib/library/types'
+import { ARTIFACT_VIEW, type TranscriptHit } from '~/lib/library/types'
 import { parseSearchQuery, type SearchKind } from '~/lib/search'
 import { basename } from '~/utils/format'
 import { tt } from '~~/modules/locales/runtime'
@@ -71,13 +71,17 @@ export function useSearchPalette() {
     { key: 'a:settings', icon: 'settings', label: tt('Settings'), run: () => settings.open() }
   ])
 
-  function sessionItem({ meta }: (typeof store.orderedSessions)[number]): Item {
+  function createSessionItem(result: (typeof store.orderedSessions)[number] | TranscriptHit): Item {
+    const source = 'meta' in result ? result.meta : result
+    const transcript = 'sessionId' in source
+    const id = transcript ? source.sessionId : source.id
+    const savedTitle = transcript && store.sessions[id]?.meta.title
     return {
-      key: `s:${meta.id}`,
-      icon: meta.remote ? 'monitor' : 'chat',
-      label: meta.title || 'Untitled session',
-      hint: meta.noFolder ? tt('No folder') : basename(meta.cwd),
-      run: () => openSession(meta.id)
+      key: transcript ? `t:${id}` : `s:${id}`,
+      icon: source.remote ? 'monitor' : 'chat',
+      label: savedTitle || source.title || 'Untitled session',
+      hint: transcript ? source.snippet : source.noFolder ? tt('No folder') : basename(source.cwd),
+      run: () => openSession(id)
     }
   }
 
@@ -93,19 +97,13 @@ export function useSearchPalette() {
       const sessions = store.orderedSessions
       if (needle) {
         const hits = sessions.filter(({ meta }) => matches(`${meta.title} ${basename(meta.cwd)}`, needle))
-        add(tt('Sessions'), hits.slice(0, all ? SEARCH_SESSION_PREVIEW : scopeLimit).map(sessionItem))
-        add(tt('In transcripts'), transcripts.value.map(hit => ({
-          key: `t:${hit.sessionId}`,
-          icon: hit.remote ? 'monitor' : 'chat',
-          label: store.sessions[hit.sessionId]?.meta.title || hit.title || 'Untitled session',
-          hint: hit.snippet,
-          run: () => openSession(hit.sessionId)
-        })))
+        add(tt('Sessions'), hits.slice(0, all ? SEARCH_SESSION_PREVIEW : scopeLimit).map(createSessionItem))
+        add(tt('In transcripts'), transcripts.value.map(createSessionItem))
       } else {
         const attention = sessions.filter(({ meta }) => meta.status === 'needs_input' || meta.status === 'error' || meta.unread).slice(0, SEARCH_ATTENTION_LIMIT)
         const seen = new Set(attention.map(({ meta }) => meta.id))
-        add(tt('Needs attention'), attention.map(sessionItem))
-        add(tt('Recents'), sessions.filter(({ meta }) => !seen.has(meta.id)).slice(0, all ? SEARCH_SESSION_PREVIEW : SEARCH_RECENT_LIMIT).map(sessionItem))
+        add(tt('Needs attention'), attention.map(createSessionItem))
+        add(tt('Recents'), sessions.filter(({ meta }) => !seen.has(meta.id)).slice(0, all ? SEARCH_SESSION_PREVIEW : SEARCH_RECENT_LIMIT).map(createSessionItem))
       }
     }
     if (kind.value === 'code' && !needle) add(tt('Files'), [], tt('Type to find files in this session.'))

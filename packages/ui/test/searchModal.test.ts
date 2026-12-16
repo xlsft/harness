@@ -219,3 +219,24 @@ it('leaves composing Enter and focused tab keys to their controls', async () => 
     wrapper.unmount()
   }
 })
+
+it('keeps separate keyboard targets for a session title and a transcript hit in the same session', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  connection.version = 1
+  search.findTranscripts.mockResolvedValueOnce([{ sessionId: 's', title: 'Search title', snippet: 'Transcript excerpt' }])
+  const { wrapper, open, select, navigate } = setup('@sessions existing')
+  try {
+    open.value = true
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(200)
+    const input = wrapper.get('input[type=search]')
+    expect(wrapper.get('[data-search-active=true]').text()).toContain('Existing')
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    expect(wrapper.get('[data-search-active=true]').text()).toContain('Transcript excerpt')
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(select).toHaveBeenCalledExactlyOnceWith('s')
+    expect(navigate).toHaveBeenCalledWith({ path: '/', query: { session: 's' } })
+  } finally {
+    wrapper.unmount()
+  }
+})
