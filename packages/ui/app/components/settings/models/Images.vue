@@ -1,55 +1,16 @@
 <script setup lang="ts">
-import { useImageModelEditors } from '~/composables/settings/useImageModelEditors'
+import { useImageSettings } from '~/composables/settings/useImageSettings'
 import type { ImageModelView, ImagePricingView, ImageProviderView } from '~/lib/images/types'
 import { providerTile } from '~/lib/issues/types'
 import { PROVIDER_LOGOS } from '~/utils/providerLogos'
 import { imageApiLabel } from '~/lib/images/types'
-import type { LocalProvider } from '~~/modules/rpc/runtime/localModels'
 
-const imagesStore = useImagesStore()
-const modelsStore = useModelsStore()
-const providersStore = useProvidersStore()
 const props = defineProps<{ serverOnly?: boolean }>()
-const preferences = usePreferencesStore()
-const store = useSessionStore()
-
 const {
-  view, loadModels, draft, provider: draftProvider, pricing, priceFields, editors,
-  submit, run, pending: busy, error
-} = useImageModelEditors()
-const mine = ref('')
-const localProviders = ref<LocalProvider[]>([])
-const localOff = ref(false)
-const deviceProvider = ref('')
-const deviceModel = ref('')
-// Provider id → logo key in providerLogos, from the preset each Models provider was connected from.
-const icons = ref<Record<string, string>>({})
+  view, draft, provider: draftProvider, pricing, priceFields, editors, submit, pending: busy, error,
+  mine, icons, localProviders, localOff, device, activeDeviceModel, actions
+} = useImageSettings(props)
 
-async function load() {
-  await loadModels()
-  void loadIcons()
-  if (props.serverOnly || !imagesStore.connected) return
-  mine.value = (await preferences.read()).imageModel
-  await store.refreshDeviceSettings()
-  const local = await modelsStore.list().catch(() => ({ providers: [], disabledByPolicy: true }))
-  localOff.value = local.disabledByPolicy
-  // Ollama has no image API.
-  localProviders.value = local.providers.filter(p => p.enabled && p.kind !== 'ollama')
-  const m = /^local:([^/]+)\/(.+)$/.exec(store.deviceSettings.imageModel)
-  deviceProvider.value = m?.[1] ?? ''
-  deviceModel.value = m?.[2] ?? ''
-}
-onMounted(() => run(load))
-
-async function loadIcons() {
-  try {
-    const [list, presets] = await providersStore.readCatalog()
-    const byPreset = Object.fromEntries(presets.presets.map(x => [x.id, x.icon]))
-    icons.value = Object.fromEntries(list.providers.map(x => [x.id, byPreset[x.presetId] ?? '']))
-  } catch {
-    // Monograms of the names, then.
-  }
-}
 function resolveImageApi(api?: string) {
   if (api === 'gemini') return { kind: tt('Gemini and Imagen image models'), example: 'gemini-2.5-flash-image' }
   if (api === 'openrouter') return { kind: tt('Image models through OpenRouter'), example: 'google/gemini-2.5-flash-image' }
@@ -57,61 +18,39 @@ function resolveImageApi(api?: string) {
 }
 
 const tileOf = (p: ImageProviderView) => providerTile(icons.value[p.id] ?? '', p.name, PROVIDER_LOGOS)
-const modelsOf = (providerId: string) => (view.value?.models ?? []).filter(m => m.providerId === providerId)
-// Models of a provider the list no longer has (removed in Settings > Models) still show, under their provider's name.
-// One row per provider that can make images, then models whose provider is gone; each with its models under it.
 const groups = computed(() => {
-  const v = view.value
-  if (!v) return []
-  const out = v.providers.map((p) => {
-    const models = modelsOf(p.id)
+  const catalog = view.value
+  if (!catalog) return []
+  const rows = new Map(catalog.providers.map(p => [p.id, [] as ImageModelView[]]))
+  const orphans: ImageModelView[] = []
+  for (const model of catalog.models) {
+    const group = rows.get(model.providerId) ?? orphans
+    group.push(model)
+  }
+  const out = catalog.providers.map((p) => {
+    const models = rows.get(p.id)!
     const { kind } = resolveImageApi(p.api)
     return { key: p.id, provider: p as ImageProviderView | null, name: p.name, models, about: models.length ? tt('{0} · {1} added', [kind, models.length]) : tt('{0} · none added yet', [kind]) }
   })
-  if (orphans.value.length) out.push({ key: '', provider: null, name: orphans.value[0]!.providerName || tt('Removed provider'), models: orphans.value, about: tt('Its provider is no longer in Settings > Models') })
+  if (orphans.length) out.push({ key: '', provider: null, name: orphans[0]!.providerName || tt('Removed provider'), models: orphans, about: tt('Its provider is no longer in Settings > Models') })
   return out
 })
-const orphans = computed(() => (view.value?.models ?? []).filter(m => !view.value?.providers.some(p => p.id === m.providerId)))
 
-const usable = computed(() => (view.value?.models ?? []).filter(m => m.usable && m.enabled))
+const modelOption = (model: ImageModelView) => ({ value: model.id, label: model.name, hint: model.providerName })
 const nameOf = (id: string) => view.value?.models.find(m => m.id === id)?.name ?? id
 const defaultName = computed(() => view.value?.defaultModel ? nameOf(view.value.defaultModel) : '')
 const myOptions = computed(() => [
   { value: '', label: tt('Server default'), hint: defaultName.value || tt('none') },
-  ...usable.value.map(m => ({ value: m.id, label: m.name, hint: m.providerName }))
+  ...(view.value?.models ?? []).filter(m => m.usable && m.enabled).map(modelOption)
 ])
 const defaultOptions = computed(() => [
   { value: '', label: tt('None') },
-  ...(view.value?.models ?? []).filter(m => !m.personal && m.enabled).map(m => ({ value: m.id, label: m.name, hint: m.providerName }))
+  ...(view.value?.models ?? []).filter(m => !m.personal && m.enabled).map(modelOption)
 ])
-const deviceProviderOptions = computed(() => [
+const localOptions = computed(() => [
   { value: '', label: tt('None') },
   ...localProviders.value.map(p => ({ value: p.id, label: p.name || p.id, hint: p.baseUrl }))
 ])
-
-async function setMine(id: string) {
-  await run(async () => {
-    mine.value = (await preferences.update({ imageModel: id })).imageModel
-  })
-}
-
-async function setDevice(clear = false) {
-  await run(async () => {
-    const id = clear || !deviceProvider.value || !deviceModel.value.trim() ? '' : `local:${deviceProvider.value}/${deviceModel.value.trim()}`
-    await store.updateDeviceSettings({ imageModel: id })
-    if (clear) {
-      deviceProvider.value = ''
-      deviceModel.value = ''
-    }
-  })
-}
-
-async function setDefault(id: string) {
-  await run(async () => {
-    const d = await imagesStore.setDefault(id)
-    if (view.value) view.value.defaultModel = d
-  })
-}
 
 function priceText(p: ImagePricingView | null) {
   if (!p) return tt('No price: requests count no cost')
@@ -122,13 +61,6 @@ function priceText(p: ImagePricingView | null) {
 }
 function rolesText(m: ImageModelView) {
   return m.roles.length ? tt('Only {0}', [m.roles.join(', ')]) : tt('Everyone')
-}
-
-async function remove(m: ImageModelView) {
-  await run(async () => {
-    await imagesStore.remove(m.id)
-    await load()
-  })
 }
 
 const addFields = computed(() => [
@@ -164,7 +96,7 @@ const addFields = computed(() => [
             :options="myOptions"
             :aria-label="tt('Your image model')"
             :disabled="busy"
-            @update:model-value="setMine(String($event ?? ''))"
+            @update:model-value="actions.setMine(String($event ?? ''))"
           />
         </div>
       </UiSettingsRow>
@@ -177,14 +109,14 @@ const addFields = computed(() => [
       >
         <div class="flex w-[300px] shrink-0 flex-col gap-2 max-sm:w-full">
           <UiSelect
-            v-model="deviceProvider"
-            :options="deviceProviderOptions"
+            v-model="device.provider"
+            :options="localOptions"
             :aria-label="tt('Local provider')"
             :disabled="busy"
           />
           <UiInput
-            v-if="deviceProvider"
-            v-model="deviceModel"
+            v-if="device.provider"
+            v-model="device.model"
             size="regular"
             class="w-full bg-default"
             :placeholder="tt('Model name on that server')"
@@ -193,25 +125,25 @@ const addFields = computed(() => [
           <div class="flex gap-2">
             <UiButton
               size="sm"
-              :disabled="busy || (!!deviceProvider && !deviceModel.trim())"
-              @click="setDevice()"
+              :disabled="busy || (!!device.provider && !device.model.trim())"
+              @click="actions.setDevice()"
             >
               {{ tt('Save') }}
             </UiButton>
             <UiButton
-              v-if="store.deviceSettings.imageModel"
+              v-if="activeDeviceModel"
               size="sm"
               tone="muted"
               :disabled="busy"
-              @click="setDevice(true)"
+              @click="actions.setDevice(true)"
             >
               {{ tt('Clear') }}
             </UiButton>
           </div>
           <span
-            v-if="store.deviceSettings.imageModel"
+            v-if="activeDeviceModel"
             class="set-desc"
-          >{{ tt('In use here: {0}', [store.deviceSettings.imageModel]) }}</span>
+          >{{ tt('In use here: {0}', [activeDeviceModel]) }}</span>
         </div>
       </UiSettingsRow>
 
@@ -229,7 +161,7 @@ const addFields = computed(() => [
             :options="defaultOptions"
             :aria-label="tt('Server default image model')"
             :disabled="busy"
-            @update:model-value="setDefault(String($event ?? ''))"
+            @update:model-value="actions.setDefault(String($event ?? ''))"
           />
         </div>
         <span
@@ -410,7 +342,7 @@ const addFields = computed(() => [
                 :label="tt('Remove {0}', [m.name])"
                 :size="26"
                 :disabled="busy"
-                @click="remove(m)"
+                @click="actions.remove(m.id)"
               />
             </div>
           </div>
