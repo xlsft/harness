@@ -12,8 +12,8 @@ it('distinguishes omitted fields, explicit resets and zero prices on the wire', 
   setActivePinia(createPinia())
   const session = useSessionStore()
   const requests: UpdateImageModelRequest[] = []
-  const transport = createRouterTransport(router => {
-    router.rpc(ImageService.method.updateImageModel, request => {
+  const transport = createRouterTransport((router) => {
+    router.rpc(ImageService.method.updateImageModel, (request) => {
       requests.push(request)
       return { model: { id: request.modelId, pricing: request.pricing } }
     })
@@ -33,5 +33,32 @@ it('distinguishes omitted fields, explicit resets and zero prices on the wire', 
   expect(requests[1]?.clearPricing).toBe(true)
   expect(requests[2]?.clearPricing).toBe(false)
   expect(updated.pricing).toEqual(pricing)
+  session.$dispose()
+})
+
+it('resolves the catalog and its mutations again after switching servers', async () => {
+  setActivePinia(createPinia())
+  const session = useSessionStore()
+  const images = useImagesStore()
+  for (const id of ['a', 'b']) {
+    const removed: string[] = []
+    const transport = createRouterTransport((router) => {
+      router.service(ImageService, {
+        getImageSettings: () => ({ models: [{ id, imageApi: 'imagen' }], defaultModel: id }),
+        addImageModel: request => ({ model: { id, displayName: request.displayName } }),
+        setImageDefault: () => ({ defaultModel: id }),
+        removeImageModel({ modelId }) {
+          removed.push(modelId)
+          return {}
+        }
+      })
+    })
+    session.transport = markRaw(Object.assign(new MockTransport(), { rpc: createServiceResolver(transport) }))
+    expect((await images.settings()).models[0]).toMatchObject({ id, name: id, api: 'imagen', pricing: null })
+    expect(await images.add({ providerId: 'provider', upstreamModel: 'model', name: 'New' })).toMatchObject({ id, name: 'New' })
+    expect(await images.setDefault(id)).toBe(id)
+    await images.remove(id)
+    expect(removed).toEqual([id])
+  }
   session.$dispose()
 })
