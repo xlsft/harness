@@ -1,50 +1,9 @@
 <script setup lang="ts">
 import { useAboutActions } from '~/composables/settings/useAboutActions'
-import { RELEASES_URL, isDevVersion, isNewer, latestReleaseTag, serverUpgradeCommands } from '~/lib/releases'
+import { useAboutVersions } from '~/composables/settings/useAboutVersions'
 
-const usersStore = useUsersStore()
-const store = useSessionStore()
 const { desktop, copied, diagCopied, diagError, copyCommands, diagnostics } = useAboutActions()
-const update = useAppUpdate()
-const config = useRuntimeConfig()
-
-// Looked up when this page opens: the server's version compared with the newest release. The server has no part in it.
-const latestTag = ref('')
-const isAdmin = ref(store.account.role === 'admin')
-
-onMounted(async () => {
-  void update.check()
-  try {
-    if (usersStore.connected) isAdmin.value = await usersStore.isAdmin()
-  } catch {
-    // Keep what the shell said.
-  }
-  try {
-    latestTag.value = await latestReleaseTag()
-  } catch {
-    // Offline, or no release yet: nothing to compare with, and nothing worth saying.
-  }
-})
-const serverBehind = computed(() => {
-  const v = store.serverVersion
-  return !!v && !isDevVersion(v) && !!latestTag.value && isNewer(latestTag.value, v)
-})
-const upgradeCommands = computed(() => serverUpgradeCommands(latestTag.value))
-
-const host = computed(() => {
-  try {
-    return store.account.server ? new URL(store.account.server).host : ''
-  } catch {
-    return store.account.server
-  }
-})
-
-const facts = computed(() => [
-  { label: tt('App'), value: `${desktop ? 'Desktop' : 'Web'} ${update.current.value || String(config.public.version)}` },
-  { label: tt('Client'), value: store.clientVersion || '—' },
-  { label: tt('Server'), value: [host.value || (desktop ? '' : 'this page\'s server'), store.serverVersion].filter(Boolean).join(' · ') || '—' },
-  { label: tt('Models'), value: store.models.length ? `${store.models.length} available` : '—' }
-])
+const { update, facts, release, connected } = useAboutVersions()
 
 const LINKS = [
   { label: tt('Website'), detail: 'harness.xlsft.com', url: 'https://harness.xlsft.com', icon: 'globe' },
@@ -143,28 +102,28 @@ const LINKS = [
     </p>
 
     <div
-      v-if="serverBehind"
+      v-if="release"
       class="flex flex-col gap-3 border border-default px-4 py-3"
     >
       <div class="flex items-center gap-3">
         <span class="min-w-0 flex-1 truncate text-[12.5px] text-strong">
-          {{ tt('Server {0} · {1} is available', [store.serverVersion, latestTag]) }}
+          {{ tt('Server {0} · {1} is available', [release.version, release.tag]) }}
         </span>
         <AppExternalLink
           as="button"
           class="text-[11.5px] text-muted hover:text-strong"
-          :href="`${RELEASES_URL}/tag/${latestTag}`"
+          :href="release.url"
         >
           {{ tt('What\'s new') }}
         </AppExternalLink>
       </div>
-      <template v-if="isAdmin">
+      <template v-if="release.commands">
         <p class="m-0 text-[11.5px] text-muted">
           {{ tt('The server doesn\'t update itself. On its host:') }}
         </p>
-        <pre class="m-0 overflow-x-auto bg-surface p-3 text-[11.5px] leading-[1.6] text-strong">{{ upgradeCommands }}</pre>
+        <pre class="m-0 overflow-x-auto bg-surface p-3 text-[11.5px] leading-[1.6] text-strong">{{ release.commands }}</pre>
         <div>
-          <UiButton @click="copyCommands(upgradeCommands)">
+          <UiButton @click="copyCommands(release.commands)">
             {{ copied ? tt('Copied') : tt('Copy commands') }}
           </UiButton>
         </div>
@@ -178,7 +137,7 @@ const LINKS = [
     </div>
 
     <div
-      v-if="usersStore.connected"
+      v-if="connected"
       class="flex flex-col"
     >
       <h3 class="m-0 mb-2 text-[11px] font-normal text-muted">

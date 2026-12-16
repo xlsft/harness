@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from '@vue/test-utils'
-import { computed, effectScope, onMounted, ref, watch } from 'vue'
+import { computed, effectScope, onMounted, reactive, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import Secret from '~/components/settings/Secret.vue'
 import { useAboutActions } from '~/composables/settings/useAboutActions'
@@ -8,6 +8,11 @@ import About from '~/components/settings/about/Frame.vue'
 import { serverUpgradeCommands } from '~/lib/releases'
 import { tt } from '~~/modules/locales/runtime'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
+
+const connection = reactive({ version: 1 })
+const sessionStore = vi.hoisted(() => vi.fn())
+vi.mock('~/stores/session.store', () => ({ useSessionStore: sessionStore }))
+vi.mock('~/stores/connection.store', () => ({ useConnectionStore: () => connection }))
 
 const openWithDefaultApp = vi.hoisted(() => vi.fn())
 vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: () => false, openExternal: vi.fn(), openWithDefaultApp }))
@@ -21,7 +26,9 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('only confirms successful copies and keeps clipboard errors out of diagnostics', async () => {
+function mountAbout(isAdmin = async () => true, role = 'user') {
+  connection.version = 1
+  sessionStore.mockReturnValue(reactive({ models: [], serverVersion: '1.0.0', account: { role, server: 'https://first.example:8443/' } }))
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   const add = vi.fn()
   const writeText = vi.fn()
@@ -29,8 +36,8 @@ it('only confirms successful copies and keeps clipboard errors out of diagnostic
     computed, onMounted, ref, watch, tt,
     navigator: { clipboard: { writeText } },
     useToast: () => ({ add }),
-    useUsersStore: () => ({ connected: true, isAdmin: async () => true }),
-    useSessionStore: () => ({ models: [], serverVersion: '1.0.0', account: { role: 'admin' } }),
+    useUsersStore: () => ({ connected: true, isAdmin }),
+    useSessionStore: sessionStore,
     useDeviceStore: () => ({ getDiagnostics: async () => ({ text: 'local report' }) }),
     useRuntimeConfig: () => ({ public: { version: '1.0.0' } }),
     useAppUpdate: () => ({ check: vi.fn(), current: ref('1.0.0') })
@@ -43,6 +50,42 @@ it('only confirms successful copies and keeps clipboard errors out of diagnostic
       stubs: { AppMascot: true, UiWordmark: true, AppBuild: true, MarkdownBlock: true, SettingsAboutDoctor: true, UiIcon: true }
     }
   })
+  return { wrapper, writeText, add }
+}
+
+it('ignores an old admin result and reads the current connection before offering upgrade commands', async () => {
+  const previous = Promise.withResolvers<boolean>()
+  const check = vi.fn().mockReturnValueOnce(previous.promise).mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+  const { wrapper } = mountAbout(check)
+  await flushPromises()
+  expect(wrapper.text()).toContain('first.example:8443')
+  connection.version++
+  await flushPromises()
+  previous.resolve(true)
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('Copy commands')
+  expect(wrapper.text()).toContain('Your server\'s admin updates it.')
+  connection.version++
+  await flushPromises()
+  expect(wrapper.text()).toContain('Copy commands')
+  expect(check).toHaveBeenCalledTimes(3)
+  wrapper.unmount()
+})
+
+it('uses the current shell role when the server cannot answer the admin check', async () => {
+  const check = vi.fn().mockRejectedValue(new Error('not supported'))
+  const { wrapper } = mountAbout(check, 'admin')
+  await flushPromises()
+  expect(wrapper.text()).toContain('Copy commands')
+  sessionStore().account.role = 'user'
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('Copy commands')
+  expect(check).toHaveBeenCalledTimes(2)
+  wrapper.unmount()
+})
+
+it('only confirms successful copies and keeps clipboard errors out of diagnostics', async () => {
+  const { wrapper, writeText, add } = mountAbout()
   await flushPromises()
   const commands = wrapper.findAll('button').find(button => button.text() === 'Copy commands')!
   const report = wrapper.findAll('button').find(button => button.text() === 'Copy diagnostics')!
