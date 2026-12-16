@@ -6,13 +6,14 @@ import { modifierMask, type BrowserFrame } from '~/lib/browser/state'
 /** Owns screencast rendering and input dispatch for a browser surface. */
 export function useBrowserSurface(connection: () => BrowserConnection | null) {
   const frame = ref<Pick<BrowserFrame, 'width' | 'height'> | null>(null)
-  const { point, cancelResize, viewportOption, view } = useBrowserViewport(connection, frame)
+  const { point, checkFrame, cancelResize, viewportOption, view } = useBrowserViewport(connection, frame)
   const { canvas } = view
   let drawing: symbol | undefined
   let moveRequest: number | undefined
   let latest: BrowserFrame | null = null
 
   function render(incoming: BrowserFrame) {
+    checkFrame(incoming)
     latest = incoming
     void draw()
   }

@@ -23,6 +23,7 @@ export function useBrowserViewport(
   const stageSize = ref<{ width: number, height: number }>({ width: 0, height: 0 })
   const preset = ref<ViewportPreset>('custom')
   let resizeTimer: ReturnType<typeof setTimeout> | undefined
+  let refittedTab: string | undefined
   let observer: ResizeObserver | undefined
   let display: MediaQueryList | undefined
 
@@ -66,19 +67,35 @@ export function useBrowserViewport(
   function viewportOption(): OpenBrowserOptions {
     if (preset.value !== 'custom') return { viewport: { preset: preset.value } }
     const size = resolveFit()
-    return size.width > VIEWPORT_MIN_WIDTH ? { viewport: { preset: 'custom', ...size } } : {}
+    return stageSize.value.width && stageSize.value.height ? { viewport: { preset: 'custom', ...size } } : {}
   }
 
   function cancelResize() {
     clearTimeout(resizeTimer)
     resizeTimer = undefined
+    refittedTab = undefined
   }
 
   function fit() {
     cancelResize()
-    if (preset.value !== 'custom') return
+    if (preset.value !== 'custom' || connection()?.browser?.realChrome || !stageSize.value.width || !stageSize.value.height) return
     const { width, height, deviceScaleFactor } = resolveFit()
     connection()?.setViewport('custom', width, height, deviceScaleFactor)
+  }
+
+  // A newly attached tab can keep its launch dimensions without another panel resize.
+  // Retry once per mismatch so a slow or fixed-size stream cannot cause a resize loop.
+  function checkFrame(image: BrowserFrame) {
+    if (preset.value !== 'custom' || resizeTimer !== undefined || !stageSize.value.width || !stageSize.value.height) return
+    const { width, height } = resolveFit()
+    if (image.width === width && image.height === height) {
+      refittedTab = undefined
+      return
+    }
+    const browser = connection()?.browser
+    if (browser?.realChrome || (browser?.activeTabId && browser.activeTabId !== image.tabId) || refittedTab === image.tabId) return
+    fit()
+    refittedTab = image.tabId
   }
 
   function pickViewport(next: ViewportPreset) {
@@ -117,5 +134,5 @@ export function useBrowserViewport(
     cancelResize()
   })
 
-  return { point, cancelResize, viewportOption, view: { canvas, stage, drawn, preset, pickViewport, resolveTarget } }
+  return { point, checkFrame, cancelResize, viewportOption, view: { canvas, stage, drawn, preset, pickViewport, resolveTarget } }
 }

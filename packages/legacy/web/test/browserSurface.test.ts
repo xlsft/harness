@@ -111,6 +111,27 @@ describe('browser surface', () => {
     expect(viewport).toHaveBeenCalledOnce()
   })
 
+  it('refits a tab stuck at its launch size only once and respects a device preset', () => {
+    vi.useFakeTimers()
+    const { connection, decode, screen, resize, wrapper } = surface()
+    decode.mockResolvedValue({ width: 800, height: 600, close: vi.fn() })
+    const viewport = vi.spyOn(connection, 'setViewport')
+    resize()
+    vi.advanceTimersByTime(200)
+    viewport.mockClear()
+    const stale = { ...frame, width: 1280, height: 714 }
+    screen.render(stale)
+    screen.render(stale)
+    expect(viewport).toHaveBeenCalledExactlyOnceWith('custom', 400, 300, window.devicePixelRatio || 1)
+    screen.render({ ...frame, width: 400, height: 300, scale: 2 })
+    expect(viewport).toHaveBeenCalledOnce()
+    screen.view.pickViewport('mobile')
+    viewport.mockClear()
+    screen.render(stale)
+    expect(viewport).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('aligns the agent overlay with the painted page and clears it on disconnect', async () => {
     const { screen, decode, resize, wrapper } = surface()
     const rect = { x: 320, y: 240, width: 160, height: 48 }
