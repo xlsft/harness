@@ -2,7 +2,7 @@ import { computed, proxyRefs, ref, shallowRef, watch } from 'vue'
 import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { useSettingsAction } from './useSettingsAction'
 import { usePreferenceFields } from './usePreferenceFields'
-import { errorText } from '~/lib/error'
+import { useSettingsRead } from './useSettingsRead'
 import type { AutoMemoryProject } from '~/lib/library/types'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useMemoryStore } from '~/stores/memory.store'
@@ -17,8 +17,10 @@ export function useMemorySettings() {
   const connection = useConnectionStore()
   const preference = usePreferenceFields({ autoMemoryEnabled: true })
   const writes = new Map<string, ReturnType<typeof useSubmissionLock>>()
-  const projects = shallowRef<AutoMemoryProject[]>()
-  const failure = ref<string>()
+  const { data: projects, failure } = useSettingsRead(() => {
+    const meta = session.current?.meta
+    return memory.listMemory(meta && !meta.remote && !meta.noFolder ? meta.cwd : '')
+  }, preference.loaded)
   const key = ref<string>('')
   const editor = shallowRef<ReturnType<typeof createEditor>>()
   const project = computed(() => projects.value?.find(item => item.projectKey === key.value))
@@ -31,22 +33,11 @@ export function useMemorySettings() {
     editor.value = undefined
   }
 
-  watch([() => connection.version, preference.loaded], async ([version, ready]) => {
+  watch(projects, (list, previous) => {
+    // A write replaces a project in the loaded list without changing the selection.
+    if (list && previous) return
     writes.clear()
-    select('')
-    projects.value = undefined
-    failure.value = undefined
-    if (!version || !ready) return
-    const meta = session.current?.meta
-    const folder = meta && !meta.remote && !meta.noFolder ? meta.cwd : ''
-    try {
-      const list = await memory.listMemory(folder)
-      if (!list || connection.version !== version) return
-      projects.value = list
-      select(list.find(item => item.current)?.projectKey ?? list[0]?.projectKey ?? '')
-    } catch (cause) {
-      if (connection.version === version) failure.value = errorText(cause)
-    }
+    select(list?.find(item => item.current)?.projectKey ?? list?.[0]?.projectKey ?? '')
   })
 
   function createEditor(projectKey: string, file?: AutoMemoryProject['files'][number]) {

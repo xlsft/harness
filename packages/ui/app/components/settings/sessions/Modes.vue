@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { proxyRefs } from 'vue'
+import { useSettingsRead } from '~/composables/settings/useSettingsRead'
 import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 
@@ -27,27 +29,21 @@ const isOff = (k: PermissionModeName) => store.disabledModes.includes(k)
 // The saved default, or the first allowed mode when the policy disables it.
 const defaultMode = computed(() => fitMode(prefs.value.mode ?? 'auto', store.disabledModes))
 
-// Admins can read the policy; anyone else is refused, which is how this screen knows.
-const admin = ref(false)
-const { pending: saving, run: submit } = useSubmissionLock()
-const { error, run } = useSettingsAction()
+// Only administrators can read the policy. Other users keep the modes from Initialize.
+const { data: admin } = useSettingsRead(async (current) => {
+  await usersStore.loadModePolicy()
+  const { pending, run: submit } = useSubmissionLock()
+  const { error, run } = useSettingsAction()
 
-onMounted(async () => {
-  if (!usersStore.connected) return
-  try {
-    await usersStore.loadModePolicy()
-    admin.value = true
-  } catch {
-    // Not an admin (or a client too old to forward the call): the list from Initialize stays.
+  function setAllowed(key: PermissionModeName, allowed: boolean) {
+    if (!current() || key === 'default') return
+    const disabled = store.disabledModes
+    const next = allowed ? disabled.filter(mode => mode !== key) : [...disabled, key]
+    return submit(() => run(() => usersStore.saveModePolicy(next)))
   }
-})
 
-async function setAllowed(k: PermissionModeName, on: boolean) {
-  if (!usersStore.connected || k === 'default') return
-  const prev = store.disabledModes
-  const next = on ? prev.filter(m => m !== k) : [...prev, k]
-  await submit(() => run(() => usersStore.saveModePolicy(next)))
-}
+  return proxyRefs({ pending, error, setAllowed })
+})
 </script>
 
 <template>
@@ -62,12 +58,12 @@ async function setAllowed(k: PermissionModeName, on: boolean) {
       </template>
     </template>
     <UiNotice
-      v-if="error"
+      v-if="admin?.error"
       variant="error"
       appearance="outline"
       class="mb-3"
     >
-      {{ error }}
+      {{ admin.error }}
     </UiNotice>
     <div class="overflow-hidden border border-default">
       <div
@@ -127,9 +123,9 @@ async function setAllowed(k: PermissionModeName, on: boolean) {
           {{ tt('allowed') }}
           <UiToggle
             :model-value="!isOff(m.key)"
-            :disabled="m.key === 'default' || saving"
+            :disabled="m.key === 'default' || admin.pending"
             :label="tt('Allow {0} mode for everyone', [m.label])"
-            @update:model-value="setAllowed(m.key, $event)"
+            @update:model-value="admin.setAllowed(m.key, $event)"
           />
         </span>
       </div>

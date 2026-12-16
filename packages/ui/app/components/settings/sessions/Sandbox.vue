@@ -1,36 +1,16 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { useSettingsRead } from '~/composables/settings/useSettingsRead'
 import { usePreferenceFields } from '~/composables/settings/usePreferenceFields'
-import { useConnectionStore } from '~/stores/connection.store'
-import { errorText } from '~/lib/error'
 
 // Settings > Sandbox: the OS sandbox of the commands the model runs. The choice is the user's and synced (UserPreferences);
 // what this machine can do comes from the client (SandboxStatus). Saves at once; a failed save puts the values back.
-import type { SandboxPreferences, SandboxStatus } from '~~/modules/rpc/runtime/types'
+import type { SandboxPreferences } from '~~/modules/rpc/runtime/types'
 
 const deviceStore = useDeviceStore()
-const connection = useConnectionStore()
 const { form, loaded, pending, save, error } = usePreferenceFields({
   sandbox: { enabled: true, allowedWritePaths: [], allowedHosts: [], allowLocalhost: true, autoAllowBash: false, outsideWithoutPrompt: false }
 })
-const status = ref<SandboxStatus>()
-const statusError = ref<string>('')
-
-watch(() => connection.version, async (version, _, cleanup) => {
-  status.value = undefined
-  statusError.value = ''
-  if (!version) return
-  let active = true
-  cleanup(() => {
-    active = false
-  })
-  try {
-    const current = await deviceStore.getSandboxStatus()
-    if (active) status.value = current
-  } catch (cause) {
-    if (active) statusError.value = errorText(cause)
-  }
-}, { immediate: true })
+const { data: status, failure: statusError } = useSettingsRead(() => deviceStore.getSandboxStatus())
 
 function update(patch: Partial<SandboxPreferences>) {
   return save('sandbox', { ...form.sandbox, ...patch })

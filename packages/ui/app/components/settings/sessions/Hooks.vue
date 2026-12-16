@@ -1,47 +1,11 @@
 <script setup lang="ts">
-import { usePreferenceSwitch } from '~/composables/settings/usePreferenceFields'
-
-// Settings > Hooks: the switch that turns hooks off (a user preference, synced) and a read-only list of what is configured for
-// the open session or the levels that do not depend on a folder. The client works out whether each runs; trusting what the
-// server delivered is a choice of this device and never syncs.
+import { useHookSettings } from '~/composables/settings/useHookSettings'
 import type { ConfiguredHookVM } from '~~/modules/rpc/runtime/types'
 
-const deviceStore = useDeviceStore()
-const store = useSessionStore()
-
-const hooks = ref<ConfiguredHookVM[]>([])
-const loaded = ref<boolean>(false)
-const { enabled, read, setEnabled, error, run } = usePreferenceSwitch('hooksEnabled', refresh)
-const trusting = ref<Set<string>>(new Set())
-let revision = 0
-
-// Sessions of an external agent run no hooks of ours: their folder's list says what a session of this client would run.
-const session = computed(() => store.current?.meta)
-const scope = computed(() => session.value?.cwd
-  ? `What runs in ${session.value.cwd}. Files changed since the session opened apply from its next start.`
+const { data: settings, failure, cwd } = useHookSettings()
+const scope = computed<string>(() => cwd.value
+  ? `What runs in ${cwd.value}. Files changed since the session opened apply from its next start.`
   : 'What runs whatever the folder. Open a session to see the hooks of its project too.')
-
-async function refresh() {
-  if (!deviceStore.connected) return
-  const current = ++revision
-  const rows = await deviceStore.listHooks({ sessionId: session.value?.id, cwd: session.value?.cwd })
-  if (current === revision) hooks.value = rows
-}
-
-onMounted(async () => {
-  if (!deviceStore.connected) return
-  loaded.value = await run(read)
-})
-
-async function trust({ trustHash }: ConfiguredHookVM) {
-  if (!deviceStore.connected || !trustHash || trusting.value.has(trustHash)) return
-  trusting.value.add(trustHash)
-  try {
-    await run(() => deviceStore.setHooksTrust(trustHash, true))
-  } finally {
-    trusting.value.delete(trustHash)
-  }
-}
 
 const STATUS_LABEL: Record<ConfiguredHookVM['status'], string> = {
   active: 'Runs',
@@ -66,19 +30,19 @@ function statusClass(h: ConfiguredHookVM) {
       {{ tt('Programs your settings run at points of a session: they can refuse a tool call, rewrite its input, add context or keep the agent working. They are defined under') }} <code>hooks</code> {{ tt('in') }} <code>.harness/settings*.json</code> {{ tt('and your user settings, and run with your own rights, outside the sandbox. Sessions of an external ACP agent run none of these: that agent runs its own.') }}
     </template>
     <UiNotice
-      v-if="error"
+      v-if="failure || settings?.error"
       variant="error"
       appearance="outline"
       class="mb-3"
     >
-      {{ error }}
+      {{ failure || settings?.error }}
     </UiNotice>
     <UiSettingsToggle
-      :model-value="enabled"
+      :model-value="settings?.enabled ?? true"
       :label="tt('Run hooks')"
       :description="tt('Saved to your account, so it applies on every machine, and to running sessions from their next hook. Hooks in an organization policy keep running.')"
-      :disabled="!loaded"
-      @update:model-value="setEnabled"
+      :disabled="!settings || settings.pending"
+      @update:model-value="settings?.setEnabled($event)"
     />
     <h3 class="mt-5 mb-1 text-[12.5px] text-strong">
       {{ tt('Configured') }}
@@ -87,7 +51,7 @@ function statusClass(h: ConfiguredHookVM) {
       {{ scope }}
     </p>
     <p
-      v-if="loaded && !hooks.length"
+      v-if="settings && !settings.hooks.length"
       class="m-0 text-[12px] text-muted"
     >
       {{ tt('No hooks are configured.') }}
@@ -97,7 +61,7 @@ function statusClass(h: ConfiguredHookVM) {
       class="m-0 flex list-none flex-col p-0"
     >
       <li
-        v-for="(h, i) in hooks"
+        v-for="(h, i) in settings?.hooks"
         :key="i"
         data-hook-row
       >
@@ -126,8 +90,8 @@ function statusClass(h: ConfiguredHookVM) {
             <UiButton
               v-if="h.status === 'needs_device_trust'"
               size="sm"
-              :disabled="!h.trustHash || trusting.has(h.trustHash)"
-              @click="trust(h)"
+              :disabled="!h.trustHash || settings?.trusting.has(h.trustHash)"
+              @click="settings?.trust(h)"
             >
               {{ tt('Trust on this machine') }}
             </UiButton>

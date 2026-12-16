@@ -86,6 +86,25 @@ it('keeps hook details and refreshes device trust in the matching row', async ()
   expect(rows[2]!.text()).toContain('Does not run')
 })
 
+it('retires pending trust actions without refreshing hooks on the new machine', async () => {
+  const device = useDeviceStore()
+  const pending = Promise.withResolvers<undefined>()
+  vi.spyOn(device, 'setHooksTrust').mockReturnValueOnce(pending.promise)
+  const read = vi.spyOn(device, 'listHooks')
+  wrapper = mount(Hooks, {
+    global: { components, mocks: { tt }, stubs: { UiNotice: true, UiButton: { template: '<button><slot /></button>' } } }
+  })
+  await flushPromises()
+  await wrapper.get('[data-hook-row] button').trigger('click')
+  expect(wrapper.get('[data-hook-row] button').attributes('disabled')).toBeDefined()
+  useSessionStore().transport = markRaw(new MockTransport())
+  await flushPromises()
+  expect(wrapper.get('[data-hook-row] button').attributes('disabled')).toBeUndefined()
+  pending.resolve(undefined)
+  await flushPromises()
+  expect(read).toHaveBeenCalledTimes(2)
+})
+
 it('locks matching hook hashes through refresh and ignores an older trust snapshot', async () => {
   const device = useDeviceStore()
   const hook = (await device.listHooks({}))[1]!
@@ -321,12 +340,30 @@ it('rolls back refused hook changes without refreshing the device list', async (
   expect(wrapper.get('[role="alert"]').text()).toBe('List unavailable')
 })
 
-it('locks policy changes through failure and lets the administrator retry', async () => {
+function mountModes() {
   for (const [key, value] of Object.entries({ DONT_ASK_MODE, fitMode, MODE_ORDER, MODES, useUsersStore })) vi.stubGlobal(key, value)
   vi.stubGlobal('useSessionDefaults', () => ({ prefs: ref({}), save: vi.fn() }))
+  return mount(Modes, { global: { components: { ...components, UiToggle, UiNotice }, mocks: { tt }, stubs: { UiIcon: true, UiIconButton: true } } })
+}
+
+it('keeps policy controls hidden when a previous connection grants access late', async () => {
+  const old = Promise.withResolvers<undefined>()
+  const read = vi.spyOn(useUsersStore(), 'loadModePolicy')
+    .mockReturnValueOnce(old.promise)
+    .mockRejectedValueOnce(new Error('Permission denied'))
+  wrapper = mountModes()
+  useSessionStore().transport = markRaw(new MockTransport())
+  await flushPromises()
+  old.resolve(undefined)
+  await flushPromises()
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(wrapper.find('[aria-label="Allow Plan mode for everyone"]').exists()).toBe(false)
+})
+
+it('locks policy changes through failure and lets the administrator retry', async () => {
   const deferred = Promise.withResolvers<never>()
   const save = vi.spyOn(useUsersStore(), 'saveModePolicy').mockReturnValueOnce(deferred.promise)
-  wrapper = mount(Modes, { global: { components: { ...components, UiToggle, UiNotice }, mocks: { tt }, stubs: { UiIcon: true, UiIconButton: true } } })
+  wrapper = mountModes()
   await flushPromises()
   const toggle = wrapper.get<HTMLButtonElement>('[aria-label="Allow Plan mode for everyone"]')
   await toggle.trigger('click')
