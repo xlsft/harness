@@ -2,10 +2,11 @@
 // client's proxy), connections on this device and folder links are the client's (harness.agent.v1.LocalTrackerService). Both decide
 // what exists and who may do what; this only names things for the screens.
 
+import type { MessageFields } from '~~/modules/rpc/runtime/fields'
 import { tt } from '~~/modules/locales/runtime'
-import type { Board, BoardStage, Card, CardActivity, CardComment, CardFilter, SavedView } from '~/gen/harness/library/v1/boards_pb'
+import type { Board, BoardStage, Card, CardActivity, CardComment, CardFilter, CreateBoardRequest, CreateCardRequest, MoveCardRequest, SavedView, StageInput, StageOutput, UpdateCardRequest } from '~/gen/harness/library/v1/boards_pb'
 import { BoardScope, CardOutputStatus, CardPriority, CardRelationKind, ExternalState } from '~/gen/harness/library/v1/boards_pb'
-import type { Project, ProjectMember, ProjectMetadata, ProjectShare, ProviderProject } from '~/gen/harness/library/v1/projects_pb'
+import type { CreateProjectRequest, Project, ProjectMember, ProjectMetadata, ProjectShare, ProviderProject } from '~/gen/harness/library/v1/projects_pb'
 import { ProjectLevel, ProjectScope, ProjectShareSubject } from '~/gen/harness/library/v1/projects_pb'
 import type { ProviderAuthHint, ProviderOptionField, TrackerCapabilities, TrackerConnection, TrackerConnectionInput, TrackerConnectionRef, TrackerField, TrackerIssue } from '~/gen/harness/library/v1/tracker_connections_pb'
 import { TrackerAuthMethod, TrackerConnectionScope } from '~/gen/harness/library/v1/tracker_connections_pb'
@@ -16,13 +17,45 @@ export type { Board, BoardStage, Card, CardActivity, CardComment, CardFilter, Fo
 export type { KnowledgeCapabilities, KnowledgeConnection, KnowledgeConnectionInput, ProviderAuthHint, ProviderOptionField }
 export { BoardScope, CardOutputStatus, CardPriority, CardRelationKind, ExternalState, ProjectLevel, ProjectScope, ProjectShareSubject, TrackerAuthMethod, TrackerConnectionScope }
 
-export type ConnectionInputInit = Partial<Omit<TrackerConnectionInput, '$typeName' | '$unknown'>>
-export type KnowledgeInputInit = Partial<Omit<KnowledgeConnectionInput, '$typeName' | '$unknown'>>
-export type MetadataInit = Partial<Omit<ProjectMetadata, '$typeName' | '$unknown'>>
-export type ShareInit = { subject: ProjectShareSubject, subjectId: string, level: ProjectLevel }
-export type CardFilterInit = Partial<Omit<CardFilter, '$typeName' | '$unknown'>>
-export type StageInit = { id?: string, name: string, inputs?: { id?: string, connection: { scope: TrackerConnectionScope, id: string }, query: string, intervalSeconds?: number }[], outputs?: { id?: string, connection: { scope: TrackerConnectionScope, id: string }, fields: { name: string, value: string }[], comment?: string }[] }
-export type CardPatch = { title?: string, description?: string, priority?: CardPriority, labels?: string[], assigneeIds?: string[], dueAt?: string }
+/** Editable tracker fields. Missing credentials leave existing secrets unchanged. */
+export type ConnectionInputInit = Partial<MessageFields<TrackerConnectionInput>>
+
+/** Editable knowledge connection fields, including optional credentials. */
+export type KnowledgeInputInit = Partial<MessageFields<KnowledgeConnectionInput>>
+
+/** Only metadata supplied by the project editor or provider. */
+export type MetadataInit = Partial<MessageFields<ProjectMetadata>>
+
+/** A project grant excludes the server-resolved subject name. */
+export type ShareInit = Pick<ProjectShare, 'subject' | 'subjectId' | 'level'>
+
+/** Filters supplied by the active issue list or saved view. */
+export type CardFilterInit = Partial<MessageFields<CardFilter>>
+
+type ConnectionRef = MessageFields<TrackerConnectionRef>
+type ProjectInit = Pick<CreateProjectRequest, 'scope'> & Partial<Pick<CreateProjectRequest, 'externalKey'>> & {
+  metadata: MetadataInit
+  connection?: ConnectionRef
+  provider?: MetadataInit
+}
+
+type StageInputInit = Pick<StageInput, 'query'> & Partial<Pick<StageInput, 'id' | 'intervalSeconds'>> & { connection: ConnectionRef }
+type StageOutputInit = Pick<MessageFields<StageOutput>, 'fields'> & Partial<Pick<StageOutput, 'id' | 'comment'>> & { connection: ConnectionRef }
+
+/** New stages and tracker rules omit IDs. Existing ones retain their identity on save. */
+export type StageInit = Pick<BoardStage, 'name'> & Partial<Pick<BoardStage, 'id'>> & {
+  inputs?: StageInputInit[]
+  outputs?: StageOutputInit[]
+}
+
+/** Absent lists preserve existing values. Empty lists explicitly clear them. */
+export type CardPatch = {
+  [Key in 'title' | 'description' | 'priority' | 'labels' | 'assigneeIds' | 'dueAt']?: Exclude<UpdateCardRequest[Key], undefined>
+}
+
+type BoardInit = Pick<CreateBoardRequest, 'projectId' | 'scope' | 'name'>
+type CardInit = Pick<CreateCardRequest, 'boardId' | 'title'> & Partial<Pick<CreateCardRequest, 'stageId'>>
+type CardMove = Pick<MoveCardRequest, 'stageId'> & Partial<Pick<MoveCardRequest, 'beforeCardId' | 'expectedVersion'>>
 
 export interface TestOutcome {
   ok: boolean
@@ -42,25 +75,25 @@ export interface CardDetail {
 export interface IssuesApi {
   listProjects(): Promise<Project[]>
   ensureDefaultProject(): Promise<Project>
-  createProject(d: { scope: ProjectScope, metadata: MetadataInit, connection?: { scope: TrackerConnectionScope, id: string }, externalKey?: string, provider?: MetadataInit }): Promise<Project>
+  createProject(d: ProjectInit): Promise<Project>
   updateProject(id: string, patch: MetadataInit): Promise<Project>
   deleteProject(id: string): Promise<void>
   setShares(id: string, shares: ShareInit[]): Promise<Project>
   listMembers(id: string): Promise<ProjectMember[]>
-  listProviderProjects(connection: { scope: TrackerConnectionScope, id: string }): Promise<ProviderProject[]>
+  listProviderProjects(connection: ConnectionRef): Promise<ProviderProject[]>
 
   listBoards(projectId: string): Promise<Board[]>
   getBoard(id: string): Promise<{ board: Board, cards: Card[] }>
-  createBoard(d: { projectId: string, scope: BoardScope, name: string }): Promise<Board>
+  createBoard(d: BoardInit): Promise<Board>
   updateBoard(id: string, name: string, stages: StageInit[]): Promise<Board>
   deleteBoard(id: string): Promise<void>
   syncBoard(id: string): Promise<number>
 
   listCards(filter: CardFilterInit): Promise<Card[]>
   getCard(id: string): Promise<CardDetail>
-  createCard(d: { boardId: string, stageId?: string, title: string }): Promise<Card>
+  createCard(d: CardInit): Promise<Card>
   updateCard(id: string, patch: CardPatch): Promise<Card>
-  moveCard(id: string, to: { stageId: string, beforeCardId?: string, expectedVersion?: number }): Promise<Card>
+  moveCard(id: string, to: CardMove): Promise<Card>
   deleteCard(id: string): Promise<void>
   retryOutput(id: string): Promise<Card>
   comment(id: string, text: string): Promise<void>
@@ -77,8 +110,8 @@ export interface IssuesApi {
   saveConnection(scope: TrackerConnectionScope, input: ConnectionInputInit): Promise<TrackerConnection>
   deleteConnection(scope: TrackerConnectionScope, id: string): Promise<void>
   testConnection(scope: TrackerConnectionScope, target: { id: string } | { draft: ConnectionInputInit }): Promise<TestOutcome>
-  searchConnection(connection: { scope: TrackerConnectionScope, id: string }, query: string): Promise<TrackerIssue[]>
-  listFields(connection: { scope: TrackerConnectionScope, id: string }, project: string): Promise<TrackerField[]>
+  searchConnection(connection: ConnectionRef, query: string): Promise<TrackerIssue[]>
+  listFields(connection: ConnectionRef, project: string): Promise<TrackerField[]>
   // Where to send the browser. A flow id on a device connection, to ask how it went; '' when the server finishes it.
   startOAuth(scope: TrackerConnectionScope, id: string): Promise<{ url: string, flowId: string }>
   oauthStatus(flowId: string): Promise<{ done: boolean, error: string }>

@@ -8,7 +8,7 @@ import { BoardService } from '~/gen/harness/library/v1/boards_pb'
 import { ProjectService } from '~/gen/harness/library/v1/projects_pb'
 import { TrackerConnectionService } from '~/gen/harness/library/v1/tracker_connections_pb'
 import { KnowledgeConnectionService } from '~/gen/harness/library/v1/knowledge_connections_pb'
-import { TrackerConnectionScope, type BoardScope, type CardFilterInit, type CardPatch, type CardRelationKind, type ConnectionInputInit, type IssuesApi, type KnowledgeInputInit, type MetadataInit, type ProjectScope, type ShareInit, type StageInit } from './types'
+import { TrackerConnectionScope, type CardFilterInit, type CardPatch, type CardRelationKind, type ConnectionInputInit, type IssuesApi, type KnowledgeInputInit, type MetadataInit, type ShareInit, type StageInit } from './types'
 
 function need<T>(v: T | undefined, what: string): T {
   if (v === undefined) throw new Error(`the server returned no ${what}`)
@@ -40,7 +40,7 @@ export class ConnectIssuesApi implements IssuesApi {
     return need((await this.projects.ensureDefaultProject({})).project, 'project')
   }
 
-  async createProject(d: { scope: ProjectScope, metadata: MetadataInit, connection?: { scope: TrackerConnectionScope, id: string }, externalKey?: string, provider?: MetadataInit }) {
+  async createProject(d: Parameters<IssuesApi['createProject']>[0]) {
     return need((await this.projects.createProject({ scope: d.scope, metadata: d.metadata, connection: d.connection, externalKey: d.externalKey ?? '', provider: d.provider })).project, 'project')
   }
 
@@ -60,7 +60,7 @@ export class ConnectIssuesApi implements IssuesApi {
     return (await this.projects.listProjectMembers({ id })).members
   }
 
-  async listProviderProjects(c: { scope: TrackerConnectionScope, id: string }) {
+  async listProviderProjects(c: Parameters<IssuesApi['listProviderProjects']>[0]) {
     return isDevice(c.scope) ? (await this.local.listLocalProviderProjects({ connectionId: c.id })).projects : (await this.projects.listProviderProjects({ connectionId: c.id })).projects
   }
 
@@ -73,7 +73,7 @@ export class ConnectIssuesApi implements IssuesApi {
     return { board: need(r.board, 'board'), cards: r.cards }
   }
 
-  async createBoard(d: { projectId: string, scope: BoardScope, name: string }) {
+  async createBoard(d: Parameters<IssuesApi['createBoard']>[0]) {
     return need((await this.boards.createBoard(d)).board, 'board')
   }
 
@@ -100,7 +100,7 @@ export class ConnectIssuesApi implements IssuesApi {
     return { card: need(r.card, 'card'), issue: r.issue, issueError: r.issueError, comments: r.comments, activity: r.activity }
   }
 
-  async createCard(d: { boardId: string, stageId?: string, title: string }) {
+  async createCard(d: Parameters<IssuesApi['createCard']>[0]) {
     return need((await this.boards.createCard(d)).card, 'card')
   }
 
@@ -118,7 +118,7 @@ export class ConnectIssuesApi implements IssuesApi {
     })).card, 'card')
   }
 
-  async moveCard(id: string, to: { stageId: string, beforeCardId?: string, expectedVersion?: number }) {
+  async moveCard(id: string, to: Parameters<IssuesApi['moveCard']>[1]) {
     const card = need((await this.boards.moveCard({ id, ...to })).card, 'card')
     // An output on this device's connection waits for its next tick otherwise.
     if (card.output?.connection?.scope === TrackerConnectionScope.DEVICE) void this.syncDevice().catch(() => {})
@@ -179,16 +179,16 @@ export class ConnectIssuesApi implements IssuesApi {
     else await this.conns.deleteTrackerConnection({ id })
   }
 
-  async testConnection(scope: TrackerConnectionScope, target: { id: string } | { draft: ConnectionInputInit }) {
+  async testConnection(scope: TrackerConnectionScope, target: Parameters<IssuesApi['testConnection']>[1]) {
     const msg = 'id' in target ? { id: target.id } : { draft: target.draft }
     return isDevice(scope) ? await this.local.testLocalTrackerConnection(msg) : await this.conns.testTrackerConnection(msg)
   }
 
-  async searchConnection(c: { scope: TrackerConnectionScope, id: string }, query: string) {
+  async searchConnection(c: Parameters<IssuesApi['searchConnection']>[0], query: string) {
     return isDevice(c.scope) ? (await this.local.searchLocalTrackerIssues({ connectionId: c.id, query })).issues : (await this.conns.searchConnectionIssues({ connectionId: c.id, query })).issues
   }
 
-  async listFields(c: { scope: TrackerConnectionScope, id: string }, project: string) {
+  async listFields(c: Parameters<IssuesApi['listFields']>[0], project: string) {
     return isDevice(c.scope) ? (await this.local.listLocalTrackerFields({ connectionId: c.id, project })).fields : (await this.conns.listConnectionFields({ connectionId: c.id, project })).fields
   }
 
@@ -220,7 +220,7 @@ export class ConnectIssuesApi implements IssuesApi {
     else await this.knowledge.deleteKnowledgeConnection({ id })
   }
 
-  async testKnowledgeConnection(scope: TrackerConnectionScope, target: { id: string } | { draft: KnowledgeInputInit }) {
+  async testKnowledgeConnection(scope: TrackerConnectionScope, target: Parameters<IssuesApi['testKnowledgeConnection']>[1]) {
     const msg = 'id' in target ? { id: target.id } : { draft: target.draft }
     return isDevice(scope) ? await this.local.testLocalKnowledgeConnection(msg) : await this.knowledge.testKnowledgeConnection(msg)
   }
