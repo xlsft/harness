@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useUsageReport } from '~/composables/settings/useUsageReport'
+import { createUsageSeries } from '~/lib/usage/series'
 import { tokens, money, cost } from '~/lib/usage/format'
 import type { UsageBucketPoint, UsageReport, UsageTotals } from '~/lib/usage/types'
 
@@ -34,28 +35,8 @@ const summary = computed(() => {
   ]
 })
 
-// Series: the five largest models get the chart colours, the rest fold into "Other". A model keeps its colour
-// while the range or scope changes (colour follows the model, not its rank).
-const SLOTS = 5
-const colourOf = new Map<string, number>()
-const series = computed(() => {
-  const models = report.value?.models ?? []
-  const top = models.slice(0, SLOTS)
-  const used = new Set<number>()
-  for (const m of top) if (colourOf.has(m.key)) used.add(colourOf.get(m.key)!)
-  for (const m of top) {
-    if (colourOf.has(m.key) && !used.has(-1)) continue
-    let slot = 0
-    while (used.has(slot)) slot++
-    if (slot < SLOTS) {
-      colourOf.set(m.key, slot)
-      used.add(slot)
-    }
-  }
-  const out = top.map(m => ({ key: m.key, name: m.displayName, colour: `var(--color-chart-${(colourOf.get(m.key) ?? 0) + 1})` }))
-  if (models.length > SLOTS) out.push({ key: '__other', name: 'Other', colour: 'var(--color-dimmed)' })
-  return out
-})
+const resolveSeries = createUsageSeries()
+const series = computed(() => resolveSeries(report.value?.models ?? []))
 const seriesKey = (modelKey: string) => series.value.some(s => s.key === modelKey) ? modelKey : '__other'
 
 // Bars: tokens (or cost) per bucket, stacked by series.

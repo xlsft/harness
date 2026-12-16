@@ -24,11 +24,13 @@ Run `pnpm exec vitest run test/account.session.test.ts test/account.recent.test.
 
 ## Usage breakdowns
 
-[Usage](../../../../../packages/ui/app/components/settings/account/Usage.vue) renders the filter controls and owns the chart palette. Its model and user breakdowns share [UsageTable](../../../../../packages/ui/app/components/settings/account/UsageTable.vue). Each instance receives one nonempty collection. Model rows look up their chart colour and show pricing hints. User rows add last activity and emit the selected user ID back to the report. The table never fetches a report or resolves export permissions.
+[Usage](../../../../../packages/ui/app/components/settings/account/Usage.vue) renders the filter controls. [createUsageSeries](../../../../../packages/ui/app/lib/usage/series.ts) assigns five distinct chart colours. Visible models keep their slots across ranking changes. Returning models reclaim only unused slots. Further models share the dimmed Other series. [Palette tests](../../../../../packages/ui/test/usageSeries.test.ts) merge disjoint ranges and change ranks. Its model and user breakdowns share [UsageTable](../../../../../packages/ui/app/components/settings/account/UsageTable.vue). Each instance receives one nonempty collection. Model rows look up their chart colour and show pricing hints. User rows add last activity and emit the selected user ID back to the report. The table never fetches a report or resolves export permissions.
 
 The chart and both tables use [shared formatters](../../../../../packages/ui/app/lib/usage/format.ts). A plus sign means part of the total has no price. An unpriced model shows tokens only. Run `pnpm exec vitest run test/settings/usageTable.test.ts test/usage.test.ts`.
 
 Changing the report range or scope supersedes earlier report reads. Only the latest read can publish totals, rows, an error or completion. The [ordering test](../../../../../packages/ui/test/settings/usageReport.test.ts) resolves and rejects older reads after the current report has rendered.
+
+[useUsageReport](../../../../../packages/ui/app/composables/settings/useUsageReport.ts) waits for access and shares outstanding reads by scope and range across filters and the directory. Settled reads leave the map so subsequent visits fetch fresh data. The picker never repeats a failed 90-day Everyone request during that refresh. CSV uses its own submission lock and error notice. Report updates preserve export feedback, and a truncated download raises a warning. The settings page keys the report by connection version. A narrower range can replace the picker directory even when empty. Report, export and picker use the same range calculation.
 
 ## Authenticator codes
 
@@ -42,8 +44,6 @@ The menu watches the [connection version](../../../../../packages/ui/app/stores/
 
 The menu accepts a cached profile. Opening settings bypasses a completed snapshot but joins a pending request. Only an explicit force replaces that request. The [mount tests](../../../../../packages/ui/test/settings/accountProfile.test.ts) cover initial sharing, reopening settings and switching servers with an old request still in flight. The [store tests](../../../../../packages/ui/test/account.store.test.ts) cover forced reads and edits.
 
-Usage shares one pending 90-day Everyone read with the account picker. A later range-specific directory wins even when empty. Report, export and picker use the same range calculation. The settings page keys the report by connection version. Disposing it retires pending reads before the replacement directory starts.
-
 Profile reads and edits use separate counters. Reopening settings during a write can start a second read against the previous profile. A successful update retires that read, even if it finishes after the edit. A replacement edit or a connection change still invalidates the older write. [Profile tests](../../../../../packages/ui/test/account.store.test.ts) cover both completion orders.
 
 [useAccountProfile](../../../../../packages/ui/app/composables/account/useAccountProfile.ts) owns the display name draft and one write lock per connection. Name and avatar updates return full profiles and cannot overlap. Late replies preserve further edits. Closing the panel or changing servers retires unfinished avatar preparation. [useAccountDevices](../../../../../packages/ui/app/composables/account/useAccountDevices.ts) reloads per connection and after password changes. Sign-out requires a second activation and locks one device. A late device list cannot resurrect a revoked row. See [profile integration tests](../../../../../packages/ui/test/settings/accountProfile.test.ts).
@@ -51,7 +51,3 @@ Profile reads and edits use separate counters. Reopening settings during a write
 Password and MFA use independent instances of useFormSubmission. MFA serializes enrollment and code operations through the status refresh. A rejected code stays editable. Once accepted, the code form closes and issued recovery codes stay visible even if reading the new status fails.
 
 [Account timestamps](../../../../../packages/ui/app/lib/account/time.ts) use the browser locale in Profile and en-US in directory rows. Profiles show “just now” under 90 seconds and a date after 30 days. Usage keeps rounded elapsed units. Directory accounts and devices use compact ages. [Time tests](../../../../../packages/ui/test/account.time.test.ts) cover the boundaries.
-
-[useUsageReport](../../../../../packages/ui/app/composables/settings/useUsageReport.ts) owns scope, range, CSV export and the report snapshot. A single watcher waits for permissions and reads the latest filters. The administrator picker and the 90-day report share an outstanding directory read. A narrower selection can replace the report without dropping the picker directory.
-
-[useUsageReport](../../../../../packages/ui/app/composables/settings/useUsageReport.ts) shares outstanding reads by scope and range across filters and the directory. Settled reads leave the map so subsequent visits fetch fresh data. The picker never repeats a failed 90-day Everyone request during that refresh. CSV uses its own submission lock and error notice. Report updates preserve export feedback, and a truncated download raises a warning.
