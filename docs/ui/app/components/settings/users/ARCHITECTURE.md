@@ -12,9 +12,11 @@ A revocation refreshes sessions. Removing a provider refreshes providers. Keep t
 
 Run `pnpm exec vitest run test/settings/userConnections.test.ts test/settings/userServer.test.ts` from the UI package. Include a server switch to an account without directory access.
 
-## Refresh the role directory
+## Refresh group and role directories
 
-[Roles](../../../../../../packages/ui/app/components/settings/users/Roles.vue) shares selection, confirmation and refresh with Groups through [useDirectoryEditor](../../../../../../packages/ui/app/composables/users/useDirectoryEditor.ts). After a mutation [useRoles](../../../../../../packages/ui/app/composables/users/useRoles.ts) asks the [access store](../../../../../../packages/ui/app/stores/access.store.ts) for one fresh read. The editor gets the server's exact rows or an error. Pickers reuse this read and retain built-in options if the directory is empty or unavailable. A response from before the mutation cannot replace its result. Run `pnpm exec vitest run test/access.store.test.ts test/settings/roleEditor.test.ts`.
+[Roles](../../../../../../packages/ui/app/components/settings/users/Roles.vue) shares selection, confirmation and refresh with Groups through [useDirectoryEditor](../../../../../../packages/ui/app/composables/users/useDirectoryEditor.ts). The editor starts the initial read on mount and reloads after successful changes. Each component supplies a paired read and applies both results together. Only the latest read can update a mounted editor. Closing Roles during its initial access check skips the subsequent requests for roles and permissions.
+
+After a mutation [useRoles](../../../../../../packages/ui/app/composables/users/useRoles.ts) asks the [access store](../../../../../../packages/ui/app/stores/access.store.ts) for one fresh read. The editor gets the server's exact rows or an error. Pickers reuse this read and retain built-in options if the directory is empty or unavailable. A response from before the mutation cannot replace its result. Run `pnpm exec vitest run test/access.store.test.ts test/settings/roleEditor.test.ts`.
 
 ## Expand an account, group or role
 

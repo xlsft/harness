@@ -19,7 +19,7 @@ import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
 enableAutoUnmount(afterEach)
 afterEach(() => vi.unstubAllGlobals())
 
-async function setup() {
+function mountRoles() {
   const pinia = createPinia()
   const transport = markRaw(new MockTransport())
   useSessionStore(pinia).transport = transport
@@ -34,11 +34,17 @@ async function setup() {
       stubs: { UiSettingsSection: { template: '<section><slot /></section>' }, UiIcon: true, UiIconButton: true }
     }
   })
+  return { api, wrapper, read, access: useAccessStore(pinia) }
+}
+
+async function setup() {
+  const editor = mountRoles()
+  const { wrapper } = editor
   await flushPromises()
   const button = (name: string) => wrapper.findAll('button').find(item => item.text() === name)!
   await button('New role').trigger('click')
   await wrapper.get('[aria-label="Role name"]').setValue('Reporter')
-  return { api, read, button, wrapper, access: useAccessStore(pinia) }
+  return { ...editor, button }
 }
 
 it('refreshes the role editor and all pickers with a single read after each mutation', async () => {
@@ -94,4 +100,13 @@ it('keeps a different role expanded while a confirmed deletion settles', async (
   pending.resolve(undefined)
   await flushPromises()
   expect(other.attributes('aria-expanded')).toBe('true')
+})
+
+it('skips directory reads if the role editor closes while resolving access', async () => {
+  const { wrapper, read, api } = mountRoles()
+  const permissions = vi.spyOn(api, 'listPermissions')
+  wrapper.unmount()
+  await flushPromises()
+  expect(read).not.toHaveBeenCalled()
+  expect(permissions).not.toHaveBeenCalled()
 })

@@ -15,12 +15,17 @@ const roles = useRoles()
 const EMPTY_LIMITS: QuotaLimits = {}
 const groups = ref<GroupView[]>([])
 const quotas = ref<Quotas>({ users: {}, groups: {}, roles: {} })
-const { open, confirming, pending, error, toggle, save, remove, update, refresh } = useDirectoryEditor(
-  load, id => enterpriseStore.deleteGroup(id)
-)
+const { open, confirming, pending, error, toggle, save, remove, update } = useDirectoryEditor({
+  read: () => Promise.all([enterpriseStore.listGroups(), enterpriseStore.getQuotas()]),
+  apply([directory, limits]) {
+    if (sessionBudget.value === limitText(quotas.value.sessionUsd)) sessionBudget.value = limitText(limits.sessionUsd)
+    groups.value = directory
+    quotas.value = limits
+  },
+  destroy: id => enterpriseStore.deleteGroup(id)
+})
 const newName = ref<string>('')
 const sessionBudget = ref<string>('')
-let revision = 0
 
 const canGroups = computed(() => access.can('directory.write'))
 const canQuotas = computed(() => access.can('quotas.write'))
@@ -29,15 +34,6 @@ const roleRows = computed(() => roles.roles.value.map(({ id }) => ({ id, label: 
 const SOURCE: Record<string, string> = { scim: 'SCIM', sso: 'identity provider', ldap: 'LDAP' }
 
 const memberNames = (group: GroupView) => group.memberIds.map(id => props.users.find(user => user.id === id)?.name ?? id)
-
-async function load() {
-  const current = ++revision
-  const [directory, limits] = await Promise.all([enterpriseStore.listGroups(), enterpriseStore.getQuotas()])
-  if (current !== revision) return
-  if (sessionBudget.value === limitText(quotas.value.sessionUsd)) sessionBudget.value = limitText(limits.sessionUsd)
-  groups.value = directory
-  quotas.value = limits
-}
 
 function create() {
   const name = newName.value
@@ -66,7 +62,6 @@ function saveBudget() {
   })
 }
 
-onMounted(refresh)
 onMounted(() => roles.load())
 </script>
 

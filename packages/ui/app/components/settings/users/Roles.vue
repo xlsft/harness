@@ -11,10 +11,21 @@ const shared = useRoles()
 
 const roles = ref<RoleView[]>([])
 const permissions = ref<PermissionView[]>([])
-const loading = ref<boolean>(true)
-const { save, remove, select, toggle, refresh, error, pending: busy, open, confirming } = useDirectoryEditor(
-  load, id => enterpriseStore.deleteRole(id, true)
-)
+const { save, remove, select, toggle, loading, error, pending: busy, open, confirming } = useDirectoryEditor({
+  prepare: access.load,
+  async read() {
+    if (!enterpriseStore.connected) return
+    return Promise.all([shared.refresh(), enterpriseStore.listPermissions()])
+  },
+  apply(snapshot) {
+    if (!snapshot) return
+    const [rows, catalog] = snapshot
+    if (!rows) return
+    roles.value = rows
+    permissions.value = catalog
+  },
+  destroy: id => enterpriseStore.deleteRole(id, true)
+})
 const draft = ref<RoleInput>({ name: '', description: '', permissions: [] })
 const canWrite = computed(() => access.can('roles.write'))
 
@@ -27,20 +38,6 @@ const areas = computed(() => {
     else groups.set(area, { area, label: areaLabel, permissions: [permission] })
   }
   return [...groups.values()]
-})
-
-async function load() {
-  if (!enterpriseStore.connected) return
-  const [rows, catalog] = await Promise.all([shared.refresh(), enterpriseStore.listPermissions()])
-  if (!rows) return
-  roles.value = rows
-  permissions.value = catalog
-}
-
-onMounted(async () => {
-  await access.load()
-  await refresh()
-  loading.value = false
 })
 
 function edit(role?: RoleView) {
