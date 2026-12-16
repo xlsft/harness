@@ -3,13 +3,13 @@
 // Configure opens a panel under the row: the server default (admins pick it, everyone else reads it) and the
 // caller's own choice, both for the classifier (another one or none) and for the model, each able to follow
 // the server default. Saved at once.
-import type { ClassifierChoiceName, ProviderView } from '~/lib/providers/types'
+import { slotModelOptions, type ClassifierChoiceName, type ProviderView } from '~/lib/providers/types'
 
 const props = defineProps<{ providers: ProviderView[], canManageGlobal: boolean }>()
 const state = useClassifierStore()
 const open = ref(false)
 
-const models = computed(() => props.providers.filter(p => p.scope === 'global' && p.group === 'llm').flatMap(p => p.models.map(m => ({ value: m.id, label: m.name, group: p.name }))))
+const models = computed(() => slotModelOptions(props.providers).map(({ value, label, group }) => ({ value, label, group })))
 const classifiers = computed(() => props.providers.filter(p => p.scope === 'global' && p.group === 'classifier' && p.enabled))
 
 // An empty server-default model means the classifier / small slot (the Models page's background tasks).

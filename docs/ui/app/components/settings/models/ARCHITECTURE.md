@@ -36,7 +36,7 @@ The [provider store](../../../../../../packages/ui/app/stores/providers.store.ts
 
 ## Connected provider actions
 
-[Header](../../../../../../packages/ui/app/components/settings/provider/Header.vue) renders status and actions around a slot for the card's own content. [useProviderCard](../../../../../../packages/ui/app/composables/settings/useProviderCard.ts) runs Test, Enable and Disconnect. The four-second confirmation belongs to the selected provider. Model discovery and credential modes stay in the model card. The [search card](../../../../../../packages/ui/app/components/settings/search/Card.vue) retains its own key, URL and query options. Verify actions with `pnpm exec vitest run test/settings/providerActions.test.ts`.
+[Header](../../../../../../packages/ui/app/components/settings/provider/Header.vue) renders status and actions around a slot for the card's own content. [useProviderCard](../../../../../../packages/ui/app/composables/settings/useProviderCard.ts) runs Test, Enable and Disconnect. The four-second confirmation belongs to the selected provider. The model card coordinates the discovery and credential editors. The [search card](../../../../../../packages/ui/app/components/settings/search/Card.vue) retains its own key, URL and query options. Verify actions with `pnpm exec vitest run test/settings/providerActions.test.ts`.
 
 Model and search cards use [useProviderCard](../../../../../../packages/ui/app/composables/settings/useProviderCard.ts) to notify their section once after a successful write. Saving connection details or the primary key closes the editor and clears its last test. The model card also invalidates discovery and reloads an open list. Additional credentials leave discovery intact. Failed writes keep the draft and display an error.
 
@@ -44,13 +44,15 @@ A provider test belongs to the primary credentials it started with. [Connection 
 
 ## Model discovery and manual entries
 
+[Discovery](../../../../../../packages/ui/app/components/settings/models/Discovery.vue) stays mounted when the list closes. It preserves the search filter, manual ID and current offers. The card can toggle the list and invalidate it after a primary edit.
+
 [useProviderModels](../../../../../../packages/ui/app/composables/settings/useProviderModels.ts) runs the same discovery operation when opening the list and after a primary credential change. It indexes enabled catalog IDs by upstream model and compares saved entries with the full discovery response before filtering. The first 80 matching offers appear above the saved entries absent from discovery. Both use the same switch, which adds a model by upstream name or removes the first matching catalog ID. An offer outside the filter or display limit never reappears as a manual entry. Check this ordering and both switch directions in `test/settings/providerActions.test.ts`.
 
 Reopening a provider joins its active discovery. Saving the primary key retires the previous list and refreshes an open card. Manual IDs and offered switches share a lock per upstream. Model and search cards track pending work by action so a header test cannot unlock level or pricing writes. Session defaults remain local. Supported levels and recommendations go through the provider store. See [provider model tests](../../../../../../packages/ui/test/settings/providerModels.test.ts).
 
 ## Model defaults and effort levels
 
-[Enabled](../../../../../../packages/ui/app/components/settings/models/Enabled.vue) uses the controller to match each enabled model to its session catalog entry. [CheckSwitch](../../../../../../packages/ui/app/components/settings/CheckSwitch.vue) chooses the default model. [Efforts](../../../../../../packages/ui/app/components/settings/models/Efforts.vue) renders the same compact choices for three distinct operations.
+[Enabled](../../../../../../packages/ui/app/components/settings/models/Enabled.vue) uses [useEnabledModels](../../../../../../packages/ui/app/composables/settings/useEnabledModels.ts) to match each enabled model to its session catalog entry. [CheckSwitch](../../../../../../packages/ui/app/components/settings/CheckSwitch.vue) chooses the default model. [Efforts](../../../../../../packages/ui/app/components/settings/models/Efforts.vue) renders the same compact choices for three distinct operations.
 
 | Control | Where the value comes from | What a click changes |
 | --- | --- | --- |
@@ -66,9 +68,11 @@ Both provider edits share the pending state for that model and request a catalog
 
 A completed price change refreshes the list and closes only the editor instance associated with that request. Switching models or reopening an editor while a save is pending preserves the new draft.
 
-Card coordinates discovery, credentials and billing. [Enabled](../../../../../../packages/ui/app/components/settings/models/Enabled.vue) keeps one price editor and one effort editor per provider while discovery is visible. useEnabledModels matches session defaults by model ID and owns the recommendation and effort write keys. [useModelPricing](../../../../../../packages/ui/app/composables/settings/useModelPricing.ts) checks pending manual and held rates. Success closes a draft only when its fields still match. Losing edit access hides both editors and keeps browser defaults available.
+Opening discovery hides the price and effort editors while preserving their drafts. Removing a model retires both editors for that model. Losing edit access hides both editors and keeps browser defaults available.
 
 ## Default models
+
+[slotModelOptions](../../../../../../packages/ui/app/lib/providers/types.ts) selects global language models for defaults, the advisor and the classifier. The classifier keeps provider groups and omits context window hints.
 
 [Slots](../../../../../../packages/ui/app/components/settings/models/Slots.vue) loads the selected models, server defaults and edit access together. An edit replaces one role in a copy of the full selection, preserving the hidden plan role. The submission lock spans the write and model catalog refresh. A failure restores the prior selection and releases the lock for retry. [Slot tests](../../../../../../packages/ui/test/settings/modelSlots.test.ts) cover duplicate events, failed writes and read-only access.
 

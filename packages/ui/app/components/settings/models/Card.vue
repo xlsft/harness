@@ -2,9 +2,9 @@
 import { useTemplateRef } from 'vue'
 import type Balance from './Balance.vue'
 import type Credentials from './Credentials.vue'
-import { useProviderModels } from '~/composables/settings/useProviderModels'
+import type Discovery from './Discovery.vue'
+import { useProviderCard } from '~/composables/settings/useProviderCard'
 import type { PresetView, ProtocolView, ProviderView } from '~/lib/providers/types'
-import { contextLabel } from '~/lib/providers/types'
 
 const props = defineProps<{
   provider: ProviderView
@@ -16,22 +16,17 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ changed: [], error: [message: string] }>()
 
+const balance = useTemplateRef<InstanceType<typeof Balance>>('balance')
+const credentials = useTemplateRef<InstanceType<typeof Credentials>>('credentials')
+const discovery = useTemplateRef<InstanceType<typeof Discovery>>('discovery')
 const connection = useConnectionStore()
-const {
-  card, classifier,
-  open, openModels, discovering, candidates, filter, manual, shown, enabledIds, setModel, addManual
-} = useProviderModels(props, emit)
-const { provider: p, actions, busy, mutate, editing, save, commit } = card
+const { provider: p, actions, busy, mutate, editing, save, commit } = useProviderCard(props, emit, () => discovery.value?.refresh())
+const classifier = computed<boolean>(() => p.value.group === 'classifier')
 const needsKey = computed<boolean>(() => !!props.preset?.fields.some(field =>
   field.name === 'api_key' && field.required && (!field.modes?.length || field.modes.includes(p.value.options?.credential_mode ?? ''))
 ))
 // Decision models of a classifier provider (the preset's list; a custom one is set in the classifier).
 const decisionModels = computed(() => props.preset?.defaultModels ?? [])
-
-// --- Edit / key / disconnect -----------------------------------------------------------------------
-
-const balance = useTemplateRef<InstanceType<typeof Balance>>('balance')
-const credentials = useTemplateRef<InstanceType<typeof Credentials>>('credentials')
 
 const meta = computed(() => {
   const parts: string[] = []
@@ -71,8 +66,8 @@ const meta = computed(() => {
         <UiButton
           v-if="!classifier"
           size="sm"
-          :aria-expanded="open"
-          @click="openModels"
+          :aria-expanded="!!discovery?.open"
+          @click="discovery?.toggle()"
         >
           {{ tt('Models{0}', [p.models.length ? ` · ${p.models.length}` : '']) }}
         </UiButton>
@@ -132,7 +127,7 @@ const meta = computed(() => {
     <SettingsModelsEnabled
       v-if="!classifier && p.models.length"
       :provider="p"
-      :visible="!editing && !open"
+      :visible="!editing && !discovery?.open"
       :busy="busy"
       :mutate="mutate"
     />
@@ -155,68 +150,19 @@ const meta = computed(() => {
           class="border border-default px-1.5 font-mono text-[11px] text-toned"
         >{{ m.upstream }}</span>
       </div>
-
-      <!-- Discovery and manual model entry -->
-      <div
-        v-if="!classifier && open"
-        class="flex flex-col pr-3 pb-2.5 pl-[52px] max-sm:pl-3"
-      >
-        <div class="flex flex-col gap-1.5 border border-default p-2">
-          <div class="flex items-center gap-2 text-[11.5px] text-muted">
-            <span v-if="discovering">{{ tt('Asking the service for its models…') }}</span>
-            <span v-else-if="candidates">{{ tt('{0} {1} · {2} on', [candidates.length, preset && !preset.discoversModels ? 'models in the preset' : 'models offered', p.models.length]) }}</span>
-            <span class="flex-1" />
-            <UiInput
-              v-if="(candidates?.length ?? 0) > 10"
-              v-model="filter"
-              :aria-label="tt('Filter models')"
-              :placeholder="tt('Filter')"
-              class="w-full bg-default max-w-[200px]"
-            />
-          </div>
-          <div class="max-h-[260px] overflow-y-auto">
-            <label
-              v-for="model in shown"
-              :key="'id' in model ? `saved:${model.id}` : `offered:${model.upstream}`"
-              class="flex cursor-pointer items-center gap-2 py-[3px] text-[11.5px] hover:bg-hover"
-            >
-              <UiToggle
-                :model-value="enabledIds.has(model.upstream)"
-                :disabled="busy.has(`m:${model.upstream}`)"
-                :label="tt('Use {0}', [model.upstream])"
-                @update:model-value="setModel(model, $event)"
-              />
-              <span class="truncate text-toned">{{ model.name || model.upstream }}</span>
-              <span
-                v-if="'id' in model || (model.name && model.name !== model.upstream)"
-                class="truncate font-mono text-[11px] text-dimmed"
-              >{{ model.upstream }}</span>
-              <span
-                v-if="'modelIds' in model"
-                class="ml-auto text-dimmed"
-              >{{ contextLabel(model.contextWindow) }}</span>
-            </label>
-          </div>
-          <form
-            class="flex gap-2"
-            @submit.prevent="addManual"
-          >
-            <UiInput
-              v-model="manual"
-              :aria-label="tt('Model id for {0}', [p.name])"
-              :placeholder="tt('Another model by its id')"
-              class="w-full bg-default"
-            />
-            <UiButton
-              size="sm"
-              type="submit"
-              :disabled="!manual.trim() || busy.has(`m:${manual.trim()}`)"
-            >
-              {{ tt('Add') }}
-            </UiButton>
-          </form>
-        </div>
-      </div>
     </template>
+
+    <SettingsModelsDiscovery
+      v-if="!classifier"
+      ref="discovery"
+      :provider="p"
+      :preset="preset"
+      :auto-open="autoOpen"
+      :hidden="editing"
+      :busy="busy"
+      :mutate="mutate"
+      @changed="emit('changed')"
+      @error="emit('error', $event)"
+    />
   </div>
 </template>

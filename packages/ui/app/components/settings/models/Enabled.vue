@@ -2,7 +2,7 @@
 import { watch } from 'vue'
 import type { ProviderMutations } from '~/composables/settings/useProviderCard'
 import { useModelPricing } from '~/composables/settings/useModelPricing'
-import { useEnabledModels } from '~/composables/settings/useProviderModels'
+import { useEnabledModels } from '~/composables/settings/useEnabledModels'
 import type { ModelPriceView, PriceSourceName, ProviderModelView, ProviderView } from '~/lib/providers/types'
 
 const props = defineProps<{

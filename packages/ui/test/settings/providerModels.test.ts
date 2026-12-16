@@ -107,3 +107,24 @@ it.each(['success', 'failure'])('retires a pending provider test after replacing
   await flushPromises()
   expect(wrapper.get('[role=status]').text()).toBe('New key accepted')
 })
+
+it('keeps manual entries visible and the search draft intact across catalog toggles', async () => {
+  const { wrapper, provider, store, click } = mountProviderCard()
+  const model = { id: 'custom', name: 'Custom', upstream: 'manual', contextWindow: 0, efforts: [] }
+  await wrapper.setProps({ provider: { ...provider, models: [model] } })
+  store.discover.mockResolvedValue(Array.from({ length: 12 }, (_, index) => candidate(`offer-${index}`)))
+  await click('Models · 1')
+  await flushPromises()
+  const filter = 'input[aria-label="Filter models"]'
+  await wrapper.get(filter).setValue('OFFER-11')
+  await wrapper.get('input[aria-label="Model id for One"]').setValue('next')
+  await click('Models · 1')
+  await click('Models · 1')
+  expect(store.discover).toHaveBeenCalledOnce()
+  expect(wrapper.get<HTMLInputElement>(filter).element.value).toBe('OFFER-11')
+  expect(wrapper.get<HTMLInputElement>('input[aria-label="Model id for One"]').element.value).toBe('next')
+  expect(wrapper.find('[aria-label="Use offer-1"]').exists()).toBe(false)
+  expect(wrapper.find('[aria-label="Use offer-11"]').exists()).toBe(true)
+  await wrapper.get('[aria-label="Use manual"]').trigger('click')
+  expect(store.removeModel).toHaveBeenCalledExactlyOnceWith('custom')
+})
