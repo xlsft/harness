@@ -14,3 +14,5 @@
 | Export | Capture the current filters independently. Export has its own pending state and error. |
 
 [Tests](../../../../../../packages/ui/test/settings/auditLog.test.ts) cover old replies, server changes, delayed filters and duplicate pagination.
+
+[useAuditEvents](../../../../../../packages/ui/app/composables/settings/useAuditLog.ts) clears the previous success notice when a CSV submission acquires the lock, keeping feedback scoped to the latest attempt.

@@ -84,6 +84,7 @@ export function useAuditEvents() {
   watch(filter, () => log.refresh(true), { deep: true, flush: 'sync' })
 
   const { pending: exporting, submit: exportCsv, error: exportError } = useFormSubmission(async () => {
+    note.value = undefined
     const result = await enterprise.exportAudit(snapshot())
     downloadCsv('harness-audit.csv', result.csv)
     note.value = result.truncated ? `Exported the newest ${result.rows} events: the export is limited. Narrow the dates for the rest.` : `Exported ${result.rows} events.`

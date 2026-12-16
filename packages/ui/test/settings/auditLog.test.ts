@@ -134,3 +134,21 @@ it('filters decisions locally until a session query is submitted', async () => {
   expect(read).toHaveBeenLastCalledWith({ sessionId: 'current' })
   scope.stop()
 })
+
+it('clears the last CSV success as soon as a new export starts even if it fails', async () => {
+  const { enterprise, scope } = setupSession()
+  const retry = Promise.withResolvers<never>()
+  vi.spyOn(enterprise, 'exportAudit')
+    .mockResolvedValueOnce({ csv: new Uint8Array([65]), rows: 1, truncated: false })
+    .mockReturnValueOnce(retry.promise)
+  const events = scope.run(useAuditEvents)!
+  await events.exportCsv()
+  expect(events.note.value).toBeTruthy()
+  const exporting = events.exportCsv()
+  expect(events.note.value).toBeUndefined()
+  retry.reject(new Error('Export failed'))
+  await exporting
+  expect(events.exportError.value).toContain('Export failed')
+  expect(events.note.value).toBeUndefined()
+  scope.stop()
+})
