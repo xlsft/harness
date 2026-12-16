@@ -27,5 +27,9 @@ plugins:
   - local: packages/ui/node_modules/.bin/protoc-gen-es
     out: packages/ui/app/gen
     opt: target=ts
+  # Preserve positional UI calls using the same AgentService descriptors and field numbers.
+  - local: [node, packages/ui/scripts/protoc-gen-commands.mjs]
+    out: packages/ui/app/gen
+    strategy: all
 inputs:
   - directory: proto

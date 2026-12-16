@@ -15,15 +15,13 @@ import type { SlashCatalog, SlashTarget } from '~/lib/session/slashCommands'
 import { ConfiguredHook_Status } from '~/gen/harness/agent/v1/hooks_pb'
 import type { ConfiguredHookVM, DeviceSettings, ComputerUseStatusVM, SimulatorInputVM, SimulatorFrameVM, ModelInfo, NewSessionOptions, PullRequestInput, SandboxStatus, SessionPatch, SessionTransport, SubscribeHandlers, UserPreferences } from './types'
 import type { Interceptor, Transport } from '@connectrpc/connect'
+import { AgentCommands } from '~/gen/harness/agent/v1/agent_commands'
 import { getServiceClient } from './client'
 import { createConnectTransport } from '@connectrpc/connect-web'
 import {
   AgentService,
   QuestionOutcome,
   type InitializeResponse,
-  type PermissionMode,
-  type RespondToPermissionRequest_Decision,
-  type RespondToPlanRequest_Decision,
   type RewindRequest_Mode,
   type SendUserMessageRequest_Delivery,
   type UserPreferences as UserPreferences_pb
@@ -92,9 +90,8 @@ function computerStatusVM(s: ComputerUseStatus | undefined): ComputerUseStatusVM
     activeProfileId: s.activeProfileId, profiles: s.profiles.map(profileVM), blockEntries: s.blockEntries.map(e => ({ id: e.id, label: e.label, warning: e.warning })), appPath: s.appPath }
 }
 
-export class ConnectTransport implements SessionTransport {
+export class ConnectTransport extends AgentCommands implements SessionTransport {
   readonly kind = 'connect' as const
-  private client
   private transport: Transport
 
   private providersApi: ConnectProvidersApi
@@ -109,8 +106,8 @@ export class ConnectTransport implements SessionTransport {
   constructor(private readonly baseUrl: string, token = '') {
     const interceptors: Interceptor[] = token ? [bearer(token)] : []
     const transport = createConnectTransport({ baseUrl, interceptors })
+    super(getServiceClient(AgentService, transport))
     this.transport = transport
-    this.client = getServiceClient(AgentService, transport)
     this.providersApi = new ConnectProvidersApi(transport)
     this.imagesApi = new ConnectImagesApi(transport)
     this.usersApi = new ConnectUsersApi(transport)
@@ -313,27 +310,15 @@ export class ConnectTransport implements SessionTransport {
     return { restoredPrompt: res.result?.restoredPrompt ?? '', filesRestored: res.result?.filesRestored ?? 0 }
   }
 
-  async closeSession(sessionId: string) {
-    await this.client.closeSession({ sessionId })
-  }
-
   async updateSession(sessionId: string, patch: SessionPatch) {
     const res = await this.client.updateSession({ sessionId, ...patch })
     if (!res.session) throw new Error('the client returned no session')
     return res.session
   }
 
-  async deleteSession(sessionId: string) {
-    await this.client.deleteSession({ sessionId })
-  }
-
   async interrupt(sessionId: string) {
     const res = await this.client.interrupt({ sessionId })
     return { idle: res.idle }
-  }
-
-  async respondToPermission(sessionId: string, requestId: string, decision: RespondToPermissionRequest_Decision, rule = '', comment = '') {
-    await this.client.respondToPermission({ sessionId, requestId, decision, rule, comment })
   }
 
   async answerQuestion(sessionId: string, requestId: string, reply: QuestionReply) {
@@ -347,22 +332,6 @@ export class ConnectTransport implements SessionTransport {
       case 'message':
         await this.client.answerQuestion({ sessionId, requestId, outcome: QuestionOutcome.MESSAGE, messageUuids: reply.messageUuids ?? [] })
     }
-  }
-
-  async respondToPlan(sessionId: string, requestId: string, decision: RespondToPlanRequest_Decision, feedback = '') {
-    await this.client.respondToPlan({ sessionId, requestId, decision, feedback })
-  }
-
-  async setModel(sessionId: string, model: string, engine?: string) {
-    await this.client.setModel({ sessionId, model, engine: engine ?? '' })
-  }
-
-  async setEffort(sessionId: string, effort: Effort, levelId?: string) {
-    await this.client.setEffort({ sessionId, effort, levelId: levelId ?? '' })
-  }
-
-  async setPermissionMode(sessionId: string, mode: PermissionMode) {
-    await this.client.setPermissionMode({ sessionId, mode })
   }
 
   async getComputerUseStatus() {
@@ -385,25 +354,9 @@ export class ConnectTransport implements SessionTransport {
     return (await this.client.listComputerUseApps({})).apps.map(a => ({ id: a.id, name: a.name, tier: tierName(a.tier) }))
   }
 
-  async respondToComputerAccess(sessionId: string, requestId: string, approvedAppIds: string[]) {
-    await this.client.respondToComputerAccess({ sessionId, requestId, approvedAppIds })
-  }
-
-  async stopComputerUse(sessionId: string) {
-    await this.client.stopComputerUse({ sessionId })
-  }
-
   async listDemoRecordingApps() {
     const r = await this.client.listDemoRecordingApps({})
     return { apps: r.apps.map(a => ({ id: a.id, name: a.name, tier: tierName(a.tier), note: a.tierNote })), unavailable: r.unavailableReason }
-  }
-
-  async startDemoRecording(sessionId: string, appIds: string[]) {
-    await this.client.startDemoRecording({ sessionId, appIds })
-  }
-
-  async stopDemoRecording(sessionId: string, discard: boolean) {
-    await this.client.stopDemoRecording({ sessionId, discard })
   }
 
   async respondToDemoSkillReview(sessionId: string, requestId: string, a: { save: boolean, content: string, scope: 'project' | 'personal', note: string }) {
@@ -413,14 +366,6 @@ export class ConnectTransport implements SessionTransport {
   async listSimulators() {
     const r = await this.client.listSimulators({})
     return { devices: r.devices.map(d => ({ udid: d.udid, name: d.name, state: d.state, runtimeName: d.runtimeName })), unavailable: r.unavailableReason }
-  }
-
-  async bootSimulator(udid: string) {
-    await this.client.bootSimulator({ udid })
-  }
-
-  async shutdownSimulator(udid: string) {
-    await this.client.shutdownSimulator({ udid })
   }
 
   // Each frame is a blob URL; the caller revokes the one it no longer shows.
@@ -454,16 +399,8 @@ export class ConnectTransport implements SessionTransport {
     }
   }
 
-  async setAutoContinue(sessionId: string, enabled: boolean) {
-    await this.client.setAutoContinue({ sessionId, enabled })
-  }
-
   async resolveSessionProposal(sessionId: string, proposalId: string, action: 'start' | 'dismiss') {
     await this.client.resolveSessionProposal({ sessionId, proposalId, action: action === 'start' ? ResolveSessionProposalRequest_Action.START : ResolveSessionProposalRequest_Action.DISMISS })
-  }
-
-  async setPrMonitor(sessionId: string, enabled: boolean) {
-    await this.client.setPrMonitor({ sessionId, enabled })
   }
 
   async draftPullRequest(sessionId: string, baseBranch = '') {
@@ -474,10 +411,6 @@ export class ConnectTransport implements SessionTransport {
   async createPullRequest(sessionId: string, input: PullRequestInput) {
     const r = await this.client.createPullRequest({ sessionId, ...input })
     return { url: r.url, number: r.number, title: r.title, existed: r.existed, pushed: r.pushed }
-  }
-
-  async setKeepAwake(sessionId: string, enabled: boolean) {
-    await this.client.setKeepAwake({ sessionId, enabled })
   }
 
   async runDoctor(o?: { skipMcp?: boolean }) {
@@ -508,10 +441,6 @@ export class ConnectTransport implements SessionTransport {
     return (await this.client.suggestNextPrompt({ sessionId })).suggestion
   }
 
-  async compact(sessionId: string, instructions = '') {
-    await this.client.compact({ sessionId, instructions })
-  }
-
   async getContextUsage(sessionId: string) {
     const res = await this.client.getContextUsage({ sessionId })
     if (!res.usage) throw new Error('the client returned no context usage')
@@ -532,10 +461,6 @@ export class ConnectTransport implements SessionTransport {
     const res = await this.client.listHooks({ sessionId: o.sessionId ?? '', cwd: o.cwd ?? '' })
     return res.hooks.map(h => ({ event: h.event, matcher: h.matcher, handlerType: h.handlerType, command: h.command, timeoutSeconds: h.timeoutSeconds, async: h.async,
       source: h.source, sourcePath: h.sourcePath, status: CONFIGURED_HOOK_STATUS[h.status] ?? 'unsupported', reason: h.reason, trustHash: h.trustHash }))
-  }
-
-  async setHooksTrust(hash: string, trusted: boolean) {
-    await this.client.setHooksTrust({ hash, trusted })
   }
 
   async updateUserPreferences(patch: Partial<UserPreferences>): Promise<UserPreferences> {
@@ -560,18 +485,6 @@ export class ConnectTransport implements SessionTransport {
     return (await this.client.listTasks({ sessionId })).tasks
   }
 
-  async stopTask(sessionId: string, taskId: string) {
-    await this.client.stopTask({ sessionId, taskId })
-  }
-
-  async stopSubagent(sessionId: string, agentId: string) {
-    await this.client.stopSubagent({ sessionId, agentId })
-  }
-
-  async stopWorkflow(sessionId: string, workflowId: string) {
-    await this.client.stopWorkflow({ sessionId, workflowId })
-  }
-
   async subagentTranscript(sessionId: string, agentId: string) {
     return (await this.client.getSubagentTranscript({ sessionId, agentId })).items
   }
@@ -582,14 +495,6 @@ export class ConnectTransport implements SessionTransport {
 
   async runShellCommand(sessionId: string, uuid: string, command: string) {
     return (await this.client.runShellCommand({ sessionId, uuid, command })).commandId
-  }
-
-  async stopShellCommand(sessionId: string, commandId: string) {
-    await this.client.stopShellCommand({ sessionId, commandId })
-  }
-
-  async answerWorktreeSetup(sessionId: string, setupId: string, accept: boolean) {
-    await this.client.answerWorktreeSetup({ sessionId, setupId, accept })
   }
 
   async listModels(initial?: InitializeResponse): Promise<ModelInfo[]> {
@@ -631,10 +536,6 @@ export class ConnectTransport implements SessionTransport {
 
   async listDiffBases(sessionId: string) {
     return diffBasesView(await this.client.listDiffBases({ sessionId }))
-  }
-
-  async updateViewerPresence(sessionId: string, viewerId: string, focused: boolean) {
-    await this.client.updateViewerPresence({ sessionId, viewerId, focused })
   }
 
   async createObjectTicket() {

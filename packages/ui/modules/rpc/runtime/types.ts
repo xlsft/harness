@@ -1,6 +1,7 @@
 // SessionTransport: everything the UI needs from a harness client (harness.agent.v1.AgentService).
 // Two implementations: MockTransport (scripted events, the default) and ConnectTransport (connect-web).
 
+import type { AgentCommands } from '~/gen/harness/agent/v1/agent_commands'
 import type { HostsApi } from '~/lib/hosts/types'
 import type { DoctorReport } from '~/lib/doctor'
 import type { SshApi } from '~/lib/ssh'
@@ -15,8 +16,6 @@ import type {
   ListDirectoryResponse,
   RecentFolder,
   PermissionMode,
-  RespondToPermissionRequest_Decision,
-  RespondToPlanRequest_Decision,
   RewindRequest_Mode,
   SendUserMessageRequest_Delivery,
   SessionEvent,
@@ -341,7 +340,10 @@ export interface CreatedPullRequest {
   pushed: boolean
 }
 
-export interface SessionTransport {
+type OptionalCommands = 'closeSession' | 'startDemoRecording' | 'stopDemoRecording' | 'bootSimulator' | 'shutdownSimulator'
+
+/** Domain operations and generated commands supported by the connected and mock clients. */
+export interface SessionTransport extends Omit<AgentCommands, OptionalCommands>, Partial<Pick<AgentCommands, OptionalCommands>> {
   readonly kind: 'mock' | 'connect'
 
   initialize(): Promise<InitializeResponse>
@@ -364,13 +366,8 @@ export interface SessionTransport {
   rewind(sessionId: string, checkpointId: string, mode: RewindRequest_Mode): Promise<{ restoredPrompt: string, filesRestored: number }>
   // idle: no turn was running, so nothing was interrupted (an older client always says false).
   interrupt(sessionId: string): Promise<{ idle: boolean }>
-  // Stops a live session on the client (its transcript stays, so it can be resumed).
-  closeSession?(sessionId: string): Promise<void>
   // Pin, mark unread, archive or rename; returns the session as it is now.
   updateSession(sessionId: string, patch: SessionPatch): Promise<SessionInfo>
-  // Deletes the session for good: stops it, removes its transcript and the server copy.
-  deleteSession(sessionId: string): Promise<void>
-  respondToPermission(sessionId: string, requestId: string, decision: RespondToPermissionRequest_Decision, rule?: string, comment?: string): Promise<void>
   answerQuestion(sessionId: string, requestId: string, reply: QuestionReply): Promise<void>
   // Computer use (device-local). The status is only read, which never makes the system prompt.
   getComputerUseStatus(): Promise<ComputerUseStatusVM>
@@ -380,38 +377,20 @@ export interface SessionTransport {
   // Picks the security profile; with `custom`, replaces the custom profile too.
   setComputerUseProfile(activeProfileId: string, custom?: ComputerProfileVM): Promise<ComputerUseStatusVM>
   listComputerUseApps(): Promise<ComputerUseAppVM[]>
-  respondToComputerAccess(sessionId: string, requestId: string, approvedAppIds: string[]): Promise<void>
-  stopComputerUse(sessionId: string): Promise<void>
   // Recording a demo into a skill (device-local, only from this machine). `unavailable` says why none can start now.
   listDemoRecordingApps?(): Promise<{ apps: DemoRecordingAppVM[], unavailable: string }>
-  startDemoRecording?(sessionId: string, appIds: string[]): Promise<void>
-  // Stops the session's recording; discarded, it is deleted and the agent is not told.
-  stopDemoRecording?(sessionId: string, discard: boolean): Promise<void>
   respondToDemoSkillReview?(sessionId: string, requestId: string, answer: { save: boolean, content: string, scope: 'project' | 'personal', note: string }): Promise<void>
   // The iOS Simulators of this Mac (device-local). `unavailable` says why there are none (no Xcode, not a Mac).
   listSimulators?(): Promise<{ devices: SimulatorDeviceVM[], unavailable: string }>
-  bootSimulator?(udid: string): Promise<void>
-  shutdownSimulator?(udid: string): Promise<void>
   // Streams frames until `signal` aborts; resolves when the stream ends.
   watchSimulator?(udid: string, onFrame: (f: SimulatorFrameVM) => void, signal: AbortSignal): Promise<void>
   simulatorInput?(udid: string, input: SimulatorInputVM): Promise<void>
-  respondToPlan(sessionId: string, requestId: string, decision: RespondToPlanRequest_Decision, feedback?: string): Promise<void>
 
-  // engine: the engine the picked model belongs to; omitted means the session's own. The client refuses any other.
-  setModel(sessionId: string, model: string, engine?: string): Promise<void>
-  // On a session on an ACP agent `levelId` is one of AcpSessionState.efforts, and `effort` says nothing.
-  setEffort(sessionId: string, effort: Effort, levelId?: string): Promise<void>
-  setPermissionMode(sessionId: string, mode: PermissionMode): Promise<void>
   // Turns remote control (mirroring to the harness server) on or off for an open local session; returns the
   // session as it is now (relayEnabled). Refused when remote control is not available.
   setSessionRelay(sessionId: string, enabled: boolean): Promise<SessionInfo>
-  // "Continue when limits return": when the limit resets and the last turn was cut off by it, the client continues the
-  // work by itself. Off by default; held messages go out at the reset either way.
-  setAutoContinue(sessionId: string, enabled: boolean): Promise<void>
   // The user's click on a proposal's card; a SessionProposal event follows.
   resolveSessionProposal(sessionId: string, proposalId: string, action: 'start' | 'dismiss'): Promise<void>
-  // The auto-fix switch: the client watches the session's pull request and wakes the session.
-  setPrMonitor(sessionId: string, enabled: boolean): Promise<void>
   // The Create PR button: the client reads the branch and has the agent draft the text, then pushes and opens the PR.
   draftPullRequest(sessionId: string, baseBranch?: string): Promise<PullRequestDraft>
   createPullRequest(sessionId: string, input: PullRequestInput): Promise<CreatedPullRequest>
@@ -419,13 +398,9 @@ export interface SessionTransport {
   suggestFiles(sessionId: string, query: string, limit: number): Promise<string[]>
   // A short next-prompt suggestion from the small-slot model; empty when there is no useful next step.
   suggestNextPrompt(sessionId: string): Promise<string>
-  compact(sessionId: string, instructions?: string): Promise<void>
   // What fills the session's context window, by category (local sessions only).
   getContextUsage(sessionId: string): Promise<ContextUsageVM>
   listTasks(sessionId: string): Promise<BackgroundTask[]>
-  stopTask(sessionId: string, taskId: string): Promise<void>
-  stopSubagent(sessionId: string, agentId: string): Promise<void>
-  stopWorkflow(sessionId: string, workflowId: string): Promise<void>
   subagentTranscript(sessionId: string, agentId: string): Promise<SubagentTranscriptItem[]>
   // Moves the running foreground Bash command of a tool call to the background without stopping it (the "Run in
   // background" button: reason 'user'; delivering a queued message now: 'queued_message'). The call then
@@ -436,10 +411,6 @@ export interface SessionTransport {
   // streams UserShellStarted / Output / Finished; the model sees the result on its next request. `uuid`
   // deduplicates and becomes the command id. Remote sessions refuse it.
   runShellCommand(sessionId: string, uuid: string, command: string): Promise<string>
-  stopShellCommand(sessionId: string, commandId: string): Promise<void>
-  // Answers a suggested worktree setup: accept writes .harness/worktree.json and runs it, dismiss stops offering it
-  // for the repository on this device.
-  answerWorktreeSetup(sessionId: string, setupId: string, accept: boolean): Promise<void>
 
   // Not part of AgentService yet: the model catalog (provider, context, price) comes from the server in M1+.
   // Connect falls back to InitializeResponse.model_ids.
@@ -457,8 +428,6 @@ export interface SessionTransport {
   getSandboxStatus(): Promise<SandboxStatus>
   // The hooks of an open session as it runs them, or of a folder, or (neither) those that do not depend on a folder.
   listHooks(o: { sessionId?: string, cwd?: string }): Promise<ConfiguredHookVM[]>
-  // Trusts on this machine hooks the server delivered (device-local, never synced); applies from the next session.
-  setHooksTrust(hash: string, trusted: boolean): Promise<void>
 
   // The checks of `harness-client doctor` on the machine of this client (Settings > About). skipMcp: don't start MCP
   // servers, which takes the longest.
@@ -466,8 +435,6 @@ export interface SessionTransport {
   // This device's preferences; an update changes only the fields it sets and returns them all.
   getDeviceSettings(): Promise<DeviceSettings>
   updateDeviceSettings(patch: Partial<DeviceSettings>): Promise<DeviceSettings>
-  // "Keep computer awake" for a session; SessionInfo.keep_awake reports it.
-  setKeepAwake(sessionId: string, enabled: boolean): Promise<void>
 
   // Scheduled tasks (the Scheduled screen).
   schedules(): SchedulesApi
@@ -525,8 +492,6 @@ export interface SessionTransport {
   // What sessionDiff can compare with: branches, the default base, the commits since it (AgentService ListDiffBases).
   listDiffBases(sessionId: string): Promise<DiffBases>
 
-  // Whether the user is looking at a session in this frontend (AgentService UpdateViewerPresence); renewed while focused.
-  updateViewerPresence(sessionId: string, viewerId: string, focused: boolean): Promise<void>
   // The bytes of a file in the session's scope, for SendUserFile cards (AgentService ReadSentFile). Fails for a session
   // of another machine.
   readSentFile(sessionId: string, path: string): Promise<{ bytes: Uint8Array<ArrayBuffer>, mime: string, sha256: string }>
