@@ -222,12 +222,12 @@ it('locks each speech model independently and clears progress after a failed dow
   expect(deleteButton.element.disabled).toBe(false)
 })
 
-async function mountVoiceSettings(speech: MockSpeechApi) {
+async function mountChoiceSettings(speech: MockSpeechApi, kind: 'tts' | 'stt' = 'tts') {
   vi.stubGlobal('useSpeechStore', () => speech)
-  const { providers } = await speech.listProviders('tts')
+  const { providers } = await speech.listProviders(kind)
   const settings = await speech.getSettings()
   const wrapper = mount(Kind, {
-    props: { providers, kind: 'tts', settings, models: [], canManageGlobal: false },
+    props: { providers, kind, settings, models: [], canManageGlobal: false },
     global: {
       ...global,
       stubs: {
@@ -241,10 +241,19 @@ async function mountVoiceSettings(speech: MockSpeechApi) {
   return { wrapper, settings, providers }
 }
 
+it('preserves dictation language and sends only dictation fields on provider changes', async () => {
+  const { wrapper, settings } = await mountChoiceSettings(new MockSpeechApi(), 'stt')
+  const stt = { ...settings.synced.stt, language: 'fr' }
+  await wrapper.setProps({ settings: { ...settings, synced: { ...settings.synced, stt }, stt } })
+  wrapper.getComponent<ComponentPublicInstance>('[aria-label="Provider for all devices"]').vm.$emit('update:modelValue', 'groq')
+  expect(wrapper.emitted('update')).toEqual([[{ syncedStt: { providerId: 'groq', model: '', language: 'fr' } }]])
+  expect(stt.providerId).toBe('openai')
+})
+
 it('changes automatic reading locally without updating the speech provider', async () => {
   const autoRead = ref(false)
   vi.stubGlobal('useAutoReadAloud', () => autoRead)
-  const { wrapper } = await mountVoiceSettings(new MockSpeechApi())
+  const { wrapper } = await mountChoiceSettings(new MockSpeechApi())
   await wrapper.get('[aria-label="Read answers automatically"]').trigger('click')
   expect(autoRead.value).toBe(true)
   expect(wrapper.emitted('update')).toBeUndefined()
@@ -254,7 +263,7 @@ it('ignores a voice list returned after switching back to another provider', asy
   const speech = new MockSpeechApi()
   const delayed = Promise.withResolvers<Awaited<ReturnType<typeof speech.listVoices>>>()
   const list = vi.spyOn(speech, 'listVoices').mockReturnValueOnce(delayed.promise)
-  const { wrapper, settings, providers } = await mountVoiceSettings(speech)
+  const { wrapper, settings, providers } = await mountChoiceSettings(speech)
   const remote = providers.find(item => item.listsVoices)!
   const tts = { ...settings.tts, providerId: remote.id }
   await wrapper.setProps({ settings: { ...settings, tts } })
@@ -268,7 +277,7 @@ it('ignores a voice list returned after switching back to another provider', asy
 })
 
 it('targets the active speech scope while provider selection resets only the selected scope', async () => {
-  const { wrapper, settings } = await mountVoiceSettings(new MockSpeechApi())
+  const { wrapper, settings } = await mountChoiceSettings(new MockSpeechApi())
   const choose = (label: string, value: string) => wrapper.getComponent<ComponentPublicInstance>(`[aria-label="${label}"]`).vm.$emit('update:modelValue', value)
   choose('Speed', '1.25')
   choose('Voice', 'ash')
@@ -305,7 +314,7 @@ async function setupPreview() {
   const create = vi.fn(() => 'blob:preview')
   const revoke = vi.fn()
   vi.stubGlobal('URL', { createObjectURL: create, revokeObjectURL: revoke })
-  const { wrapper } = await mountVoiceSettings(speech)
+  const { wrapper } = await mountChoiceSettings(speech)
   const click = (label: string) => wrapper.findAll('button').find(button => button.text() === label)!.trigger('click')
   await click('Preview')
   async function finish() {
@@ -339,4 +348,22 @@ it.each(['stop', 'unmount', 'ended', 'error', 'rejected'])('releases the voice p
   if (action === 'rejected') expect(wrapper.emitted('error')).toEqual([['blocked']])
   players[0]!.onended!()
   expect(revoke).toHaveBeenCalledOnce()
+})
+
+it('keeps one voice discovery request across speed and voice edits on the same model', async () => {
+  const speech = new MockSpeechApi()
+  const delayed = Promise.withResolvers<Awaited<ReturnType<typeof speech.listVoices>>>()
+  const list = vi.spyOn(speech, 'listVoices').mockReturnValue(delayed.promise)
+  const { wrapper, settings, providers } = await mountChoiceSettings(speech)
+  const remote = providers.find(item => item.listsVoices)!
+  const tts = { ...settings.tts, providerId: remote.id }
+  await wrapper.setProps({ settings: { ...settings, tts } })
+  await wrapper.setProps({ settings: { ...settings, tts: { ...tts, speed: 1.5 } } })
+  await wrapper.setProps({ settings: { ...settings, tts: { ...tts, voice: 'other' } } })
+  expect(list).toHaveBeenCalledExactlyOnceWith(remote.id, tts.model)
+  delayed.resolve(remote.voices)
+  await flushPromises()
+  await wrapper.setProps({ settings: { ...settings, tts: { ...tts, model: 'changed' } } })
+  expect(list).toHaveBeenCalledTimes(2)
+  expect(list).toHaveBeenLastCalledWith(remote.id, 'changed')
 })

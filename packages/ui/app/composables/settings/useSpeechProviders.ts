@@ -25,13 +25,23 @@ export function useSpeechProviders(props: {
 
   const local = computed<SpeechProviderView[]>(() => props.providers.filter(p => p.location === 'local'))
   const global = computed<SpeechProviderView[]>(() => props.providers.filter(p => p.location === 'global'))
-  const providerRows = computed<{ provider: SpeechProviderView, models: LocalSpeechModelView[] }[]>(() => {
+  const providerRows = computed(() => {
     const models = new Map<string, LocalSpeechModelView[]>()
     for (const provider of local.value) models.set(provider.id, [])
     for (const model of props.models) {
       if (model.kind === props.kind) models.get(model.providerId)?.push(model)
     }
-    return [...local.value, ...global.value].map(provider => ({ provider, models: models.get(provider.id) ?? [] }))
+    return [...local.value, ...global.value].map((provider) => {
+      const canManage = provider.location === 'global' && props.canManageGlobal
+      const status = provider.location === 'global' ? 'not set up' : 'not installed'
+      return {
+        provider,
+        models: models.get(provider.id) ?? [],
+        canManage,
+        status: provider.available ? 'ready' : status,
+        reason: provider.available || (canManage && !provider.keySet) ? '' : provider.unavailableReason
+      }
+    })
   })
 
   async function change(scope: keyof typeof pending, id: string, action: () => Promise<unknown>) {
@@ -54,6 +64,9 @@ export function useSpeechProviders(props: {
   })
 
   const keys = {
+    edit(id?: string) {
+      draft.value = id ? { id, key: '' } : undefined
+    },
     save() {
       const current = draft.value
       const key = current?.key.trim()
@@ -87,5 +100,5 @@ export function useSpeechProviders(props: {
     draft.value = undefined
   })
 
-  return { local, global, providerRows, draft, keys, models, pending, progress }
+  return { providerRows, draft, keys, models, pending, progress }
 }
