@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import Remote from '~/components/settings/hosts/Remote.vue'
 import type { FolderView, MachineView, RemoteApi } from '~/lib/remote/types'
 import { tt } from '~~/modules/locales/runtime'
+import UiSettingsSelect from '~~/modules/ui/components/layout/settings-select/SettingsSelect.vue'
 import UiSettingsToggle from '~~/modules/ui/components/layout/settings-toggle/SettingsToggle.vue'
 import UiSelect from '~~/modules/ui/components/form/select/Select.vue'
 
@@ -41,7 +42,7 @@ async function mountSettings(policyOff = false) {
   const wrapper = mount(Remote, {
     global: {
       mocks: { tt },
-      components: { UiSelect, UiSettingsToggle },
+      components: { UiSettingsSelect, UiSelect, UiSettingsToggle },
       stubs: {
         UiIcon: true, UiButton: true, UiNotice: true, UiSettingsRow: { template: '<div><slot /></div>' }, UiInput: true,
         UiMonogram: true, SettingsChatBotForm: true,

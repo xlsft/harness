@@ -7,6 +7,8 @@ import SettingsChatEditor from '~/components/settings/chat/Editor.vue'
 import SettingsChatBotForm from '~/components/settings/chat/BotForm.vue'
 import type { ChatAppInput, ChatAppView, ChatKind } from '~/lib/remote/types'
 import { tt } from '~~/modules/locales/runtime'
+import UiSettingsSelect from '~~/modules/ui/components/layout/settings-select/SettingsSelect.vue'
+import UiSettingsToggle from '~~/modules/ui/components/layout/settings-toggle/SettingsToggle.vue'
 import UiButton from '../modules/ui/components/element/button/Button.vue'
 import UiInput from '../modules/ui/components/form/input/Input.vue'
 import UiToggle from '../modules/ui/components/form/toggle/Toggle.vue'
@@ -16,7 +18,7 @@ import UiSettingsSection from '../modules/ui/components/layout/settings-section/
 
 const global = {
   mocks: { tt },
-  components: { SettingsChatBotForm, SettingsChatEditor, UiButton, UiInput, UiToggle, UiNotice, UiSettingsRow, UiSettingsSection },
+  components: { UiSettingsSelect, UiSettingsToggle, SettingsChatBotForm, SettingsChatEditor, UiButton, UiInput, UiToggle, UiNotice, UiSettingsRow, UiSettingsSection },
   stubs: { UiSelect: true, UiIcon: true }
 }
 

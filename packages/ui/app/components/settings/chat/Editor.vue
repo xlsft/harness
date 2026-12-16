@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
+import { useChatActions, useChatBotForm } from '~/composables/settings/useChatBotForm'
 import type { ChatAppInput, ChatAppView, ChatKind } from '~/lib/remote/types'
 
 type AppDraft = Required<Omit<ChatAppInput, 'provider'>>
@@ -8,7 +8,7 @@ const props = defineProps<{ provider: ChatKind }>()
 const remoteStore = useRemoteStore()
 const app = ref<ChatAppView>()
 const form = ref<AppDraft>({ botToken: '', signingSecret: '', enabled: true, matchByEmail: true, delivery: 'auto' })
-const state = ref<{ error?: string, pending?: 'save' | 'remove', saved?: boolean }>({})
+const { error, run } = useChatActions()
 
 function show(value: ChatAppView) {
   app.value = value
@@ -22,46 +22,23 @@ function show(value: ChatAppView) {
 }
 
 async function refresh() {
-  try {
-    show(await remoteStore.chatApp(props.provider))
-  } catch (e) {
-    state.value.error = errorText(e)
-  }
+  show(await remoteStore.chatApp(props.provider))
 }
 
-async function save() {
-  if (state.value.pending) return
-  state.value = { pending: 'save' }
+const { pending, saved, save, remove } = useChatBotForm(run, async () => {
   const { botToken, signingSecret, enabled, matchByEmail, delivery } = form.value
-  try {
-    show(await remoteStore.putChatApp({
-      provider: props.provider,
-      enabled,
-      botToken: botToken.trim() || undefined,
-      ...(props.provider === 'slack'
-        ? { matchByEmail, signingSecret: signingSecret.trim() || undefined }
-        : { matchByEmail: false, delivery })
-    }))
-    state.value.saved = true
-  } catch (e) {
-    state.value.error = errorText(e)
-  } finally {
-    state.value.pending = undefined
-  }
-}
-
-async function remove() {
-  if (state.value.pending) return
-  state.value = { pending: 'remove' }
-  try {
-    await remoteStore.deleteChatApp(props.provider)
-    await refresh()
-  } catch (e) {
-    state.value.error = errorText(e)
-  } finally {
-    state.value.pending = undefined
-  }
-}
+  show(await remoteStore.putChatApp({
+    provider: props.provider,
+    enabled,
+    botToken: botToken.trim() || undefined,
+    ...(props.provider === 'slack'
+      ? { matchByEmail, signingSecret: signingSecret.trim() || undefined }
+      : { matchByEmail: false, delivery })
+  }))
+}, async () => {
+  await remoteStore.deleteChatApp(props.provider)
+  await refresh()
+})
 
 const slack = computed<boolean>(() => props.provider === 'slack')
 const title = computed<string>(() => slack.value ? tt('Slack') : tt('Telegram'))
@@ -76,18 +53,18 @@ const status = computed<string>(() => {
   return tt('Connected to @{0} by {1}; last update {2}', [current.teamName, activeLabel, last])
 })
 
-onMounted(refresh)
+onMounted(() => run(refresh))
 </script>
 
 <template>
   <div class="flex flex-col">
     <UiNotice
-      v-if="state.error"
+      v-if="error"
       variant="error"
       appearance="outline"
       class="mb-3"
     >
-      {{ state.error }}
+      {{ error }}
     </UiNotice>
     <UiNotice
       v-if="slack && app?.disabledByPolicy"
@@ -105,7 +82,7 @@ onMounted(refresh)
           v-if="app.configured"
           size="sm"
           tone="danger"
-          :disabled="!!state.pending"
+          :disabled="!!pending"
           @click="remove"
         >
           {{ tt('Remove') }}
@@ -132,8 +109,8 @@ onMounted(refresh)
         :aria-label="title"
         :provider="provider"
         :configured="app.configured"
-        :pending="state.pending"
-        :saved="state.saved"
+        :pending="pending"
+        :saved="saved"
         @submit="save"
       />
     </template>

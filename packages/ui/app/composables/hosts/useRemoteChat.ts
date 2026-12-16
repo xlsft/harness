@@ -1,4 +1,5 @@
 import { ref, shallowRef } from 'vue'
+import { useChatBotForm } from '~/composables/settings/useChatBotForm'
 import type { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import type { ChatBotInput, ChatBotView, ChatIdentities, ChatIdentityView, ChatKind, ChatLink } from '~/lib/remote/types'
 
@@ -13,7 +14,7 @@ export function useRemoteChat(run: ReturnType<typeof useSettingsAction>['run']) 
   const links = ref<Partial<Record<ChatKind, ChatLink>>>({})
   const bot = shallowRef<ChatBotView>()
   const botForm = ref<Required<ChatBotInput>>({ botToken: '', enabled: true, delivery: 'auto' })
-  const editor = ref<{ allowed?: boolean, open?: boolean, saved?: boolean, pending?: 'save' | 'remove' }>({})
+  const editor = ref<{ allowed?: boolean, open?: boolean }>({})
   let revision = 0
 
   function showBot(value: ChatBotView) {
@@ -27,14 +28,25 @@ export function useRemoteChat(run: ReturnType<typeof useSettingsAction>['run']) 
     if (current === revision) directory.value = result
   }
 
-  function change(action: () => Promise<void>) {
+  function change(action: () => Promise<unknown>) {
     return run(async () => {
       await action()
       await loadDirectory()
     })
   }
 
+  const { pending, saved, save, remove } = useChatBotForm(change, async () => {
+    const { botToken, enabled, delivery } = botForm.value
+    showBot(await remote.putMyBot({ botToken: botToken.trim() || undefined, enabled, delivery }))
+    editor.value.open = undefined
+  }, async () => {
+    await remote.deleteMyBot()
+    bot.value = undefined
+  })
+
   const chat = {
+    save,
+    remove,
     async load() {
       await loadDirectory()
       const mine = await remote.myBot().catch(() => undefined)
@@ -48,28 +60,8 @@ export function useRemoteChat(run: ReturnType<typeof useSettingsAction>['run']) 
     },
     unlink(identity: ChatIdentityView) {
       return change(() => remote.unlink(identity))
-    },
-    async updateBot(action: 'save' | 'remove') {
-      if (editor.value.pending) return
-      editor.value.pending = action
-      editor.value.saved = undefined
-      try {
-        await change(async () => {
-          if (action === 'remove') {
-            await remote.deleteMyBot()
-            bot.value = undefined
-            return
-          }
-          const { botToken, enabled, delivery } = botForm.value
-          showBot(await remote.putMyBot({ botToken: botToken.trim() || undefined, enabled, delivery }))
-          editor.value.saved = true
-          editor.value.open = undefined
-        })
-      } finally {
-        editor.value.pending = undefined
-      }
     }
   }
 
-  return { directory, links, bot, botForm, editor, chat }
+  return { directory, links, bot, botForm, editor, chat, pending, saved }
 }

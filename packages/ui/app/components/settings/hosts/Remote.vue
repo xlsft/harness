@@ -1,36 +1,19 @@
 <script setup lang="ts">
-import { useRemoteFolders } from '~/composables/hosts/useRemoteFolders'
-import { useSettingsAction } from '~/composables/settings/useSettingsAction'
-import { useRemoteChat } from '~/composables/hosts/useRemoteChat'
+import { useRemoteSettings } from '~/composables/hosts/useRemoteSettings'
+import type { ChatKind } from '~/lib/remote/types'
 
-// Settings > Remote: whether this machine takes sessions started elsewhere (device-local, never synced), the chat
-// identities linked to this account and the user's own Telegram bot (only this account sees them), and where sessions a
-// chat app starts run (synced).
-import type { HostView } from '~/lib/hosts/types'
-import { REMOTE_MODES, type ChatKind, type MachineView } from '~/lib/remote/types'
-import type { ChatDefaults } from '~~/modules/rpc/runtime/types'
-
-const remoteStore = useRemoteStore()
-const hostsStore = useHostsStore()
-const preferences = usePreferencesStore()
-const store = useSessionStore()
-
-const policyOff = ref(false)
-const chatPolicyOff = ref(false)
-const machines = ref<MachineView[]>([])
-const agentHosts = ref<HostView[]>([])
-const defaults = reactive<Required<ChatDefaults>>({ deviceId: '', folder: '', mode: '', agentHostId: '', repositoryKey: '' })
-const { error, run: execute } = useSettingsAction()
-const { directory, links, bot, botForm, editor, chat } = useRemoteChat(run)
-const saved = ref<boolean>(false)
-
-function run(action: () => Promise<unknown>) {
-  error.value = ''
-  return execute(action)
-}
+const {
+  remoteChat, allowed, policyOff, chatPolicyOff, error, methods, defaults, saved, saving,
+  agentHosts, machineOptions, hostOptions, folderOptions, modeOptions
+} = useRemoteSettings()
+const { directory, links, bot, botForm, editor, chat, pending: botPending, saved: botSaved } = remoteChat
 
 const PROVIDER_NAMES: Record<ChatKind, string> = { slack: 'Slack', telegram: 'Telegram' }
-const CHAT_KINDS: ChatKind[] = ['slack', 'telegram']
+const providers = computed(() => (Object.keys(PROVIDER_NAMES) as ChatKind[]).map(kind => ({
+  kind,
+  configured: directory.value.providers.includes(kind),
+  identities: directory.value.identities.filter(identity => identity.provider === kind)
+})))
 // Admins set the organization's apps up here too: the button opens Chat apps.
 const access = useAccess()
 const modal = useSettingsModal()
@@ -38,54 +21,15 @@ const canSetUp = computed(() => access.can('policy.write'))
 onMounted(() => access.load())
 
 // The provider row's line: whether the organization's app is there to link to.
-function about(p: ChatKind) {
-  const { providers, telegramBot } = directory.value
-  if (providers.includes(p)) {
+function about(p: ChatKind, configured: boolean) {
+  const { telegramBot } = directory.value
+  if (configured) {
     if (p === 'slack') return tt('Your organization\'s Slack app')
     return telegramBot ? tt('Your organization\'s bot @{0}', [telegramBot]) : tt('Your organization\'s bot')
   }
   if (p === 'telegram' && editor.value.allowed) return tt('Not connected on this server; your own bot works without it')
   return canSetUp.value ? tt('Not connected on this server yet') : tt('Not connected on this server. An admin connects it under Chat apps.')
 }
-
-async function load() {
-  if (!remoteStore.connected) return
-  await run(async () => {
-    await store.refreshDeviceSettings()
-    const prefs = await preferences.read().catch(() => undefined)
-    policyOff.value = prefs?.managedPolicy?.remoteStartsDisabled ?? false
-    chatPolicyOff.value = prefs?.managedPolicy?.chatAppsDisabled ?? false
-    if (prefs?.chatDefaults) Object.assign(defaults, { agentHostId: '', repositoryKey: '', ...prefs.chatDefaults })
-    await chat.load()
-    machines.value = await remoteStore.machines().catch(() => [])
-    agentHosts.value = await hostsStore.list().catch(() => [])
-  })
-}
-
-const methods = {
-  setAllow(allowRemoteStarts: boolean) {
-    return run(() => store.updateDeviceSettings({ allowRemoteStarts }))
-  },
-  async saveDefaults() {
-    saved.value = false
-    const repositoryKey = defaults.agentHostId ? defaults.repositoryKey.trim() : ''
-    saved.value = await run(() => preferences.update({ chatDefaults: { ...defaults, repositoryKey } }))
-  }
-}
-
-const machine = computed(() => machines.value.find(m => m.deviceId === defaults.deviceId))
-const listing = useRemoteFolders(() => machine.value?.online && machine.value.remoteStarts ? machine.value.hostId : undefined)
-const machineOptions = computed(() => [{ value: '', label: tt('The most recently seen machine that takes remote starts') }, ...machines.value.filter(m => m.remoteStarts || m.daemon).map(m => ({ value: m.deviceId, label: m.name || tt('Unnamed machine'), hint: m.online ? '' : tt('offline') }))])
-const hostOptions = computed(() => [{ value: '', label: tt('None: one of my machines') }, ...agentHosts.value.map(h => ({ value: h.id, label: h.name, hint: h.unavailableReason || (h.online ? '' : tt('offline')) }))])
-const folderOptions = computed(() => {
-  const { folders } = listing.value
-  const opts = [{ value: '', label: tt('Its most recent folder') }, ...folders.map(f => ({ value: f.path, label: f.name || f.path, hint: f.path }))]
-  if (defaults.folder && !folders.some(f => f.path === defaults.folder)) opts.push({ value: defaults.folder, label: defaults.folder, hint: '' })
-  return opts
-})
-const modeOptions = [{ value: '', label: tt('Default') }, ...REMOTE_MODES.filter(m => m !== 'default').map(m => ({ value: m, label: m }))]
-
-onMounted(load)
 </script>
 
 <template>
@@ -105,7 +49,7 @@ onMounted(load)
     <UiSettingsToggle
       :label="tt('Allow remote starts')"
       :description="policyOff ? tt('Your organization\'s policy turned remote starts off.') : tt('This machine only: the setting stays here and is never synced. Sessions start in one of its recent folders.')"
-      :model-value="store.deviceSettings.allowRemoteStarts && !policyOff"
+      :model-value="allowed"
       :disabled="policyOff"
       @update:model-value="methods.setAllow"
     />
@@ -121,7 +65,7 @@ onMounted(load)
       class="overflow-hidden border border-default"
     >
       <div
-        v-for="(p, pi) in CHAT_KINDS"
+        v-for="({ kind: p, configured, identities }, pi) in providers"
         :key="p"
         class="flex flex-col"
         :class="{ 'border-t border-default': pi > 0 }"
@@ -129,20 +73,20 @@ onMounted(load)
         <div class="flex items-center gap-3 px-3 py-2.5">
           <UiMonogram
             :text="p"
-            :dim="!directory.providers.includes(p) && !(p === 'telegram' && bot)"
+            :dim="!configured && !(p === 'telegram' && bot)"
           />
           <span class="flex min-w-0 flex-1 flex-col gap-0.5">
             <span class="flex items-center gap-2 text-[12.5px] text-strong">
               {{ PROVIDER_NAMES[p] }}
               <span
-                v-if="directory.identities.some(i => i.provider === p)"
+                v-if="identities.length"
                 class="text-[11px] text-ok"
               >{{ tt('linked') }}</span>
             </span>
-            <span class="truncate text-[11.5px] text-muted">{{ about(p) }}</span>
+            <span class="truncate text-[11.5px] text-muted">{{ about(p, configured) }}</span>
           </span>
           <UiButton
-            v-if="directory.providers.includes(p)"
+            v-if="configured"
             size="sm"
             @click="chat.newLink(p, p === 'telegram' && !directory.telegramBot)"
           >
@@ -153,7 +97,7 @@ onMounted(load)
             size="sm"
             @click="modal.setSection('chat')"
           >
-            {{ directory.providers.includes(p) ? tt('Settings') : tt('Set up') }}
+            {{ configured ? tt('Settings') : tt('Set up') }}
           </UiButton>
         </div>
 
@@ -177,7 +121,7 @@ onMounted(load)
         </div>
 
         <div
-          v-for="i in directory.identities.filter(x => x.provider === p)"
+          v-for="i in identities"
           :key="`${i.provider}/${i.teamId}/${i.externalUserId}`"
           class="flex items-center gap-3 border-t border-default py-2.5 pr-3 pl-[52px]"
         >
@@ -231,8 +175,8 @@ onMounted(load)
               v-if="bot"
               size="sm"
               tone="danger"
-              :disabled="!!editor.pending"
-              @click="chat.updateBot('remove')"
+              :disabled="!!botPending"
+              @click="chat.remove"
             >
               {{ tt('Remove') }}
             </UiButton>
@@ -255,12 +199,12 @@ onMounted(load)
             provider="telegram"
             personal
             :configured="!!bot"
-            :pending="editor.pending"
-            :saved="editor.saved"
+            :pending="botPending"
+            :saved="botSaved"
             :aria-label="tt('Your own Telegram bot')"
             class="border-t border-default px-3 py-3 pl-[52px]"
             @cancel="editor.open = false"
-            @submit="chat.updateBot('save')"
+            @submit="chat.save"
           />
         </template>
       </div>
@@ -275,56 +219,41 @@ onMounted(load)
           class="flex flex-col gap-2"
           @submit.prevent="methods.saveDefaults"
         >
-          <label
+          <UiSettingsSelect
             v-if="agentHosts.length"
-            class="flex flex-col gap-1 text-[12px]"
-          >
-            <span class="text-muted">{{ tt('Always-on machine') }}</span>
-            <UiSelect
-              v-model="defaults.agentHostId"
-              :options="hostOptions"
-              :aria-label="tt('Always-on machine')"
-            />
-          </label>
-          <label
+            v-model="defaults.agentHostId"
+            :label="tt('Always-on machine')"
+            :options="hostOptions"
+            wide
+          />
+          <UiField
             v-if="defaults.agentHostId"
-            class="flex flex-col gap-1 text-[12px]"
-          >
-            <span class="text-muted">{{ tt('Repository') }}</span>
-            <UiInput
-              v-model="defaults.repositoryKey"
-              autocomplete="off"
-              :aria-label="tt('Repository')"
-              :placeholder="tt('host/owner/name, e.g. github.com/acme/widgets')"
-            />
-          </label>
+            v-model="defaults.repositoryKey"
+            autocomplete="off"
+            :label="tt('Repository')"
+            :placeholder="tt('host/owner/name, e.g. github.com/acme/widgets')"
+          />
           <template v-else>
-            <label class="flex flex-col gap-1 text-[12px]">
-              <span class="text-muted">{{ tt('Machine') }}</span>
-              <UiSelect
-                v-model="defaults.deviceId"
-                :options="machineOptions"
-                :aria-label="tt('Machine')"
-              />
-            </label>
-            <label class="flex flex-col gap-1 text-[12px]">
-              <span class="text-muted">{{ tt('Folder') }}</span>
-              <UiSelect
-                v-model="defaults.folder"
-                :options="folderOptions"
-                :disabled="!defaults.deviceId"
-                :aria-label="tt('Folder')"
-              />
-            </label>
-          </template>
-          <label class="flex flex-col gap-1 text-[12px]">
-            <span class="text-muted">{{ tt('Mode') }}</span>
-            <UiSelect
-              v-model="defaults.mode"
-              :options="modeOptions"
-              :aria-label="tt('Mode')"
+            <UiSettingsSelect
+              v-model="defaults.deviceId"
+              :label="tt('Machine')"
+              :options="machineOptions"
+              wide
             />
-          </label>
+            <UiSettingsSelect
+              v-model="defaults.folder"
+              :label="tt('Folder')"
+              :options="folderOptions"
+              :disabled="!defaults.deviceId"
+              wide
+            />
+          </template>
+          <UiSettingsSelect
+            v-model="defaults.mode"
+            :label="tt('Mode')"
+            :options="modeOptions"
+            wide
+          />
           <div class="flex items-center justify-end gap-3">
             <span
               v-if="saved"
@@ -335,6 +264,7 @@ onMounted(load)
               size="md"
               variant="primary"
               type="submit"
+              :disabled="saving"
             >
               {{ tt('Save') }}
             </UiButton>

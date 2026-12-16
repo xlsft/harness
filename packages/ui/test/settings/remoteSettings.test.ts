@@ -6,6 +6,8 @@ import { MockRemoteApi } from '~/lib/remote/mock'
 import Remote from '~/components/settings/hosts/Remote.vue'
 import SettingsChatBotForm from '~/components/settings/chat/BotForm.vue'
 import { tt } from '~~/modules/locales/runtime'
+import UiField from '~~/modules/ui/components/form/field/Field.vue'
+import UiSettingsSelect from '~~/modules/ui/components/layout/settings-select/SettingsSelect.vue'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
@@ -21,6 +23,7 @@ async function setup(configured = false) {
   if (configured) await remote.putMyBot({ botToken: token, enabled: true, delivery: 'auto' })
   const refreshDeviceSettings = vi.fn()
   const list = vi.fn(async () => [])
+  const update = vi.fn()
   const read = vi.fn(async () => ({ chatDefaults: { deviceId: '', folder: '', mode: '', agentHostId: 'host', repositoryKey: 'saved' } }))
   const machines = vi.spyOn(remote, 'machines')
   const myBot = vi.spyOn(remote, 'myBot')
@@ -31,17 +34,17 @@ async function setup(configured = false) {
     useSettingsModal: vi.fn(),
     useRemoteStore: () => remote,
     useHostsStore: () => ({ list }),
-    usePreferencesStore: () => ({ read }),
+    usePreferencesStore: () => ({ read, update }),
     useSessionStore: () => ({ refreshDeviceSettings, deviceSettings: {} })
   })) vi.stubGlobal(name, value)
   const wrapper = mount(Remote, {
     global: {
       mocks: { tt },
-      components: { SettingsChatBotForm, UiButton, UiInput, UiNotice, UiSettingsSection },
+      components: { UiSettingsSelect, UiField, SettingsChatBotForm, UiButton, UiInput, UiNotice, UiSettingsSection },
       stubs: { UiIcon: true, UiSelect: true, UiSettingsToggle: true, UiMonogram: true }
     }
   })
-  return { remote, wrapper, identities, myBot, machines, refreshDeviceSettings, list, read }
+  return { remote, wrapper, identities, myBot, machines, refreshDeviceSettings, list, read, update }
 }
 
 it('refreshes remote settings only after accepting a personal bot and allows retry with the draft', async () => {
@@ -85,4 +88,26 @@ it('keeps the destination draft while bot changes refresh chat availability', as
   expect(wrapper.find('input[aria-label="Repository"]').exists()).toBe(false)
   expect(identities).toHaveBeenCalledTimes(3)
   for (const load of [myBot, machines, refreshDeviceSettings, list, read]) expect(load).toHaveBeenCalledOnce()
+})
+
+it('saves a destination once and only acknowledges the submitted draft', async () => {
+  const { wrapper, update } = await setup(true)
+  const pending = Promise.withResolvers<undefined>()
+  update.mockReturnValueOnce(pending.promise)
+  await flushPromises()
+  const repository = wrapper.get('input[aria-label="Repository"]')
+  await repository.setValue('  first  ')
+  const form = wrapper.get('form')
+  await Promise.all([form.trigger('submit'), form.trigger('submit')])
+  expect(update).toHaveBeenCalledExactlyOnceWith({ chatDefaults: { deviceId: '', folder: '', mode: '', agentHostId: 'host', repositoryKey: 'first' } })
+  await repository.setValue('second')
+  pending.resolve(undefined)
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('Saved')
+  await form.trigger('submit')
+  await flushPromises()
+  expect(update).toHaveBeenCalledTimes(2)
+  expect(wrapper.text()).toContain('Saved')
+  await repository.setValue('third')
+  expect(wrapper.text()).not.toContain('Saved')
 })

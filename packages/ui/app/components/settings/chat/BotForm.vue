@@ -17,6 +17,10 @@ const emit = defineEmits<{ submit: [], cancel: [] }>()
 const form = defineModel<BotDraft>({ required: true })
 
 const slack = computed<boolean>(() => props.provider === 'slack')
+const onDescription = computed<string | undefined>(() => {
+  if (props.personal) return
+  return slack.value ? tt('Off keeps the app connected and answers people with a short notice.') : tt('Off keeps the bot connected and answers people with a short notice.')
+})
 const tokenLabel = computed<string>(() => {
   if (props.personal) return tt('Your bot\'s token')
   return slack.value ? tt('Bot token') : tt('Telegram bot token')
@@ -60,48 +64,28 @@ const deliveryOptions = computed(() => [
       :aria-label="tt('Signing secret')"
       :placeholder="configured ? tt('Signing secret (stored; leave empty to keep)') : tt('Signing secret')"
     />
-    <label
+    <UiSettingsSelect
       v-else
-      class="flex flex-col gap-1 text-[12px]"
-    >
-      <span class="text-muted">{{ tt('Updates') }}</span>
-      <UiSelect
-        v-model="form.delivery"
-        :options="deliveryOptions"
-        :disabled="!!pending"
-        :aria-label="tt('Updates')"
-      />
-    </label>
-    <div class="flex items-center justify-between gap-4">
-      <span class="set-label">
-        <span>{{ tt('On') }}</span>
-        <span
-          v-if="!personal"
-          class="set-desc"
-        >
-          {{ slack ? tt('Off keeps the app connected and answers people with a short notice.') : tt('Off keeps the bot connected and answers people with a short notice.') }}
-        </span>
-      </span>
-      <UiToggle
-        v-model="form.enabled"
-        :disabled="!!pending"
-        :label="tt('On')"
-      />
-    </div>
-    <div
+      v-model="form.delivery"
+      :options="deliveryOptions"
+      :disabled="!!pending"
+      :label="tt('Updates')"
+      wide
+    />
+    <UiSettingsToggle
+      v-model="form.enabled"
+      :disabled="!!pending"
+      :label="tt('On')"
+      :description="onDescription"
+    />
+    <UiSettingsToggle
       v-if="slack"
-      class="flex items-center justify-between gap-4"
-    >
-      <span class="set-label">
-        <span>{{ tt('Link by email') }}</span>
-        <span class="set-desc">{{ tt('A Slack user whose profile email matches an account from the directory, or with a verified email, is linked to it. Otherwise people link with a code from Settings > Remote.') }}</span>
-      </span>
-      <UiToggle
-        v-model="form.matchByEmail"
-        :disabled="!!pending"
-        :label="tt('Link by email')"
-      />
-    </div>
+      :model-value="!!form.matchByEmail"
+      :disabled="!!pending"
+      :label="tt('Link by email')"
+      :description="tt('A Slack user whose profile email matches an account from the directory, or with a verified email, is linked to it. Otherwise people link with a code from Settings > Remote.')"
+      @update:model-value="form.matchByEmail = $event"
+    />
     <div class="flex items-center justify-end gap-3">
       <span
         v-if="saved"
