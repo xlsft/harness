@@ -4,6 +4,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import TranscriptSessionChapters from '~/components/transcript/session/Chapters.vue'
 import TranscriptFrame from '~/components/transcript/Frame.vue'
 import { createSessionState } from '~/lib/session/reducer'
 import type { AssistantItem, SessionState, ToolItem, TurnItem } from '~/lib/session/types'
@@ -75,13 +76,13 @@ function mountTranscript(session: SessionState) {
   wrapper = mount(TranscriptFrame, {
     props: { session },
     global: {
-      components: { TranscriptToolCluster: ToolClusterStub, MarkdownBlock: MarkdownBlockStub, TranscriptMessageThinking: ThinkingBlockStub },
+      components: { TranscriptSessionChapters, TranscriptToolCluster: ToolClusterStub, MarkdownBlock: MarkdownBlockStub, TranscriptMessageThinking: ThinkingBlockStub },
       stubs: {
         UiIcon: true, UiMark: true, TranscriptMessageSelection: true, ImageViewer: true, TranscriptToolGroup: true, TranscriptOutputVisual: true,
         TranscriptOutputFiles: true, TranscriptOutputFindings: true, TranscriptMessageUser: true, TranscriptMessageActions: true,
         TranscriptSessionCard: true, TranscriptToolCall: true, TranscriptRequestPermission: true, TranscriptRequestQuestion: true, TranscriptRequestSite: true,
         TranscriptRequestComputer: true, TranscriptRequestSkill: true, TranscriptRequestPlan: true, TranscriptToolTodo: true, TranscriptToolTask: true,
-        TranscriptToolShell: true, TranscriptSessionEvent: true, TranscriptToolWorktree: true, TranscriptSessionNext: true, TranscriptSessionChapters: true
+        TranscriptToolShell: true, TranscriptSessionEvent: true, TranscriptToolWorktree: true, TranscriptSessionNext: true, UiIconButton: { template: '<button data-chapters />' }
       },
       mocks: { tt, formatDuration: () => '1m 00s', formatTokens: (n: number) => String(n) }
     }
@@ -165,5 +166,53 @@ describe('automatic speech in the transcript', () => {
       ]
     } })
     expect(toggle).toHaveBeenCalledExactlyOnceWith('t3', 'New answer')
+  })
+})
+
+describe('transcript viewport', () => {
+  it('distinguishes sessions and queued messages even when ids contain colons', async () => {
+    const first = createSessionState('host:one')
+    first.items.push(assistant('assistant:1', [{ type: 'text', text: 'First' }]))
+    const w = mountTranscript(first)
+    const log = w.get<HTMLElement>('[role="log"]')
+    const scrollTo = vi.fn()
+    log.element.scrollTo = scrollTo
+    log.element.scrollTop = -250
+    await log.trigger('scroll')
+    const items = [...first.items, assistant('assistant:2', [{ type: 'text', text: 'Next' }])]
+    await w.setProps({ session: { ...first, items } })
+    await nextTick()
+    expect(scrollTo).not.toHaveBeenCalled()
+    await w.setProps({ session: { ...first, items, queue: [{ id: 'q', text: 'Here' }] } })
+    await nextTick()
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0, behavior: 'smooth' })
+    await w.setProps({ session: createSessionState('host:two') })
+    await nextTick()
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 0, behavior: 'auto' })
+    expect(w.find('[aria-label="Scroll to the latest"]').exists()).toBe(false)
+  })
+
+  it('mounts a chapter before jumping and restores paging when switching sessions', async () => {
+    const chapter = { ...tool('chapter:1', 'a'), name: 'MarkChapter', input: { title: 'Start' } }
+    const messages = Array.from({ length: 122 }, (_, i) => assistant(String(i), [{ type: 'text', text: String(i) }]))
+    const w = mountTranscript(sessionWith([chapter, ...messages]))
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {})
+    try {
+      expect(w.find('[data-chapter]').exists()).toBe(false)
+      await w.get('[data-chapters]').trigger('click')
+      await w.get('nav button').trigger('click')
+      await nextTick()
+      expect(w.get('[data-chapter]').text()).toBe('Start')
+      expect(scroll).toHaveBeenCalledExactlyOnceWith({ behavior: 'smooth', block: 'center' })
+      expect(w.find('nav').exists()).toBe(false)
+      const next = createSessionState('second')
+      next.items = [chapter, ...messages]
+      await w.setProps({ session: next })
+      expect(w.find('[data-chapter]').exists()).toBe(false)
+      await w.get('[role="log"]').trigger('scroll')
+      expect(w.get('[data-chapter]').text()).toBe('Start')
+    } finally {
+      scroll.mockRestore()
+    }
   })
 })

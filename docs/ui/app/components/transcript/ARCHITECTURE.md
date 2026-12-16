@@ -1,0 +1,11 @@
+# Transcript viewport and message actions
+
+[UI architecture](../../../ARCHITECTURE.md) · [Source directory](../../../../../packages/ui/app/components/transcript) · [Tool output](tool/ARCHITECTURE.md) · [Approval cards](request/ARCHITECTURE.md)
+
+![Transcript viewport and actions. Each transcript owns its scroll position and resolves chapter jumps within its own rows.](architecture.svg)
+
+[Frame](../../../../../packages/ui/app/components/transcript/Frame.vue) connects the active session to message actions. It handles marking messages read, opening the browser, refreshing linked sessions, retrying a turn and forking.
+
+[useTranscriptViewport](../../../../../packages/ui/app/composables/transcript/useTranscriptViewport.ts) owns the reverse scroll container, paged history, pinned plan and chapter jumps. It reveals 120 blocks at a time within 800 pixels of the history edge. The latest edge has a separate 120 pixel threshold. Independent session, message and queue signals preserve the reading position during assistant output and bring locally queued messages into view.
+
+[Chapters](../../../../../packages/ui/app/components/transcript/session/Chapters.vue) emits the selected ID. The viewport expands only its mounted transcript and checks session identity after rendering before scrolling. [Regression tests](../../../../../packages/ui/test/transcriptCluster.test.ts) cover independent containers and changes during navigation.

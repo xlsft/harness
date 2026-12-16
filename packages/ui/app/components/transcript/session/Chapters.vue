@@ -2,15 +2,13 @@
 // The floating table of contents of a transcript: its chapters (MarkChapter); a click scrolls to the divider.
 import type { Chapter } from '~/lib/session/links'
 
-const props = defineProps<{ chapters: Chapter[], root: HTMLElement | null }>()
-const open = ref(false)
-// A divider may be above what the transcript has mounted so far.
-const showAll = useState<boolean>('transcript-show-all', () => false)
-async function jump(id: string) {
-  showAll.value = true
-  await nextTick()
-  props.root?.querySelector(`[data-chapter="${CSS.escape(id)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+defineProps<{ chapters: Chapter[] }>()
+const emit = defineEmits<{ jump: [id: string] }>()
+const open = ref<boolean>(false)
+
+function jump(id: string) {
   open.value = false
+  emit('jump', id)
 }
 </script>
 

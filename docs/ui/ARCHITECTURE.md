@@ -121,6 +121,7 @@ The [development guide](../../packages/ui/README.md#development) covers running 
 | Shared panel, control or interaction | [UI kit](modules/ui/ARCHITECTURE.md) |
 | Artifact catalog, previews and access | [Artifacts](app/components/artifacts/ARCHITECTURE.md) |
 | Task and agent counts, plan progress | [Panel activity](app/components/pane/ARCHITECTURE.md) |
+| History, scrolling and chapter jumps | [Transcript](app/components/transcript/ARCHITECTURE.md) |
 | Commands, controls and streamed output | [Transcript tools](app/components/transcript/tool/ARCHITECTURE.md) |
 | Device approvals, site access and questions | [Transcript requests](app/components/transcript/request/ARCHITECTURE.md) |
 | Host registration, runner limits and group visibility | [Machines](app/components/settings/hosts/ARCHITECTURE.md) |

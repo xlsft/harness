@@ -5,16 +5,14 @@ import { isBusyStatus } from '~/lib/session/turnState'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import type { SessionState, UserItem } from '~/lib/session/types'
 import { hasActions, pendingMessages } from '~/lib/session/delivery'
-import { chaptersOf, linkedSessionIds, SESSION_CARD_TOOLS } from '~/lib/session/links'
-import { buildTranscript } from '~/lib/session/transcript'
+import { linkedSessionIds, SESSION_CARD_TOOLS } from '~/lib/session/links'
+import { useTranscriptViewport } from '~/composables/transcript/useTranscriptViewport'
 import { resolveTurn } from '~/lib/session/turn'
 
 const props = defineProps<{ session: SessionState }>()
 const store = useSessionStore()
 // Markdown images of the transcript read local files through this session (ProseImg).
 provide('md-session-id', computed(() => props.session.meta.id))
-
-const transcript = computed(() => buildTranscript(props.session.items))
 
 // Messages not read by the agent yet: handed to the client (sending, sent), in the client's queue, then in this
 // browser's queue (lib/session/delivery.ts).
@@ -76,7 +74,6 @@ const { openPane } = usePanes()
 watch(() => props.session.browserAction, (a) => {
   if (a?.phase === 'started' && a.kind === 'navigate') openPane('browser')
 })
-const chapters = computed(() => chaptersOf(props.session.items))
 // A session started from this one: the session list catches up.
 const linkedKey = computed(() => linkedSessionIds(props.session.items).filter(id => !store.sessions[id]).join())
 watch(linkedKey, (k) => {
@@ -107,45 +104,9 @@ watch([sid, lastTurn], ([id, turn], [previousId, before]) => {
   if (text.trim()) void readAloud.toggle(turn.id, text)
 })
 const edit = (id: string) => act('Could not edit the message', () => store.editQueued(sid.value, id))
-// A long history mounts from the newest end, more as the view nears the top; column-reverse keeps the position.
-const BLOCKS_STEP = 120
-const blockLimit = ref(BLOCKS_STEP)
-const showAll = useState<boolean>('transcript-show-all', () => false)
-watch(() => props.session.meta.id, () => {
-  blockLimit.value = BLOCKS_STEP
-  showAll.value = false
-})
-const blocks = computed(() => showAll.value ? transcript.value.blocks : transcript.value.blocks.slice(-blockLimit.value))
-
-// A new message brings the view down only when it is yours (sent or queued), when the view already sits at
-// the newest edge, or on a session switch; the model's next message never yanks a scrolled-up view down.
-// column-reverse puts the newest edge at scrollTop 0. Streaming into the same message does not change the key.
-const scroller = ref<HTMLElement | null>(null)
-const scrolledUp = ref(false)
-const lastKey = computed(() => {
-  const last = props.session.items.findLast(i => i.kind === 'user' || i.kind === 'assistant')
-  return `${props.session.meta.id}:${last?.kind}:${last?.id}:${queued.value.length}`
-})
-watch(lastKey, (now, before) => {
-  const [id, kind, , count] = now.split(':')
-  const beforeParts = before?.split(':') ?? []
-  const sameSession = id === beforeParts[0]
-  const own = kind === 'user' || Number(count) > Number(beforeParts[3] ?? 0)
-  if (!sameSession || own || !scrolledUp.value) {
-    nextTick(() => scroller.value?.scrollTo({ top: 0, behavior: sameSession ? 'smooth' : 'auto' }))
-  }
-  if (!sameSession) scrolledUp.value = false
-})
-
-// column-reverse: the newest edge is scrollTop 0, scrolling up goes negative.
-function onScroll() {
-  const el = scroller.value
-  scrolledUp.value = (el?.scrollTop ?? 0) < -120
-  if (el && blockLimit.value < transcript.value.blocks.length && el.scrollHeight - el.clientHeight + el.scrollTop < 800) blockLimit.value += BLOCKS_STEP
-}
-function toBottom() {
-  scroller.value?.scrollTo({ top: 0, behavior: 'smooth' })
-}
+const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBottom } = useTranscriptViewport(
+  () => props.session, () => queued.value.length
+)
 </script>
 
 <template>
@@ -399,8 +360,8 @@ function toBottom() {
         </div>
 
         <TranscriptToolTodo
-          v-if="transcript.pinnedPlan"
-          :todos="transcript.pinnedPlan.todos"
+          v-if="pinnedPlan"
+          :todos="pinnedPlan.todos"
           :subagents="session.subagents"
           :tasks="session.tasks"
         />
@@ -424,8 +385,9 @@ function toBottom() {
     </div>
     <TranscriptSessionChapters
       v-if="chapters.length"
+      :key="sid"
       :chapters="chapters"
-      :root="scroller"
+      @jump="jump"
     />
     <!-- Scrolled up: back to the newest message; the mark animates while the session is working. -->
     <button
@@ -434,7 +396,7 @@ function toBottom() {
       :aria-label="working ? tt('Working · scroll to the latest') : tt('Scroll to the latest')"
       :title="working ? tt('Working · scroll to the latest') : tt('Scroll to the latest')"
       class="absolute bottom-9 left-1/2 flex h-9 -translate-x-1/2 items-center gap-2 rounded-box border border-line-strong bg-hover px-3 text-[12px] text-muted hover:text-strong"
-      @click="toBottom"
+      @click="toBottom()"
     >
       <UiMark
         v-if="working"
