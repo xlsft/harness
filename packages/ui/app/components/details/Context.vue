@@ -16,31 +16,33 @@ watch(() => props.session.meta.id, () => (usage.value = null))
 </script>
 
 <template>
-  <section class="flex flex-col border-b border-default px-[13px] py-3">
-    <button
-      type="button"
-      class="-mx-[9px] -my-1 flex items-center gap-2 rounded-none px-[9px] py-1 text-left hover:bg-hover"
-      :aria-expanded="context.breakdown ? open : undefined"
-      :disabled="!context.breakdown"
-      @click="open = !open"
-    >
-      <span class="text-[12px] text-muted">{{ tt('Context') }}</span>
-      <UiIcon
-        v-if="context.breakdown"
-        name="right"
-        :size="12"
-        class="shrink-0 text-muted transition-transform"
-        :class="open && 'rotate-90'"
-      />
-      <span class="flex-1" />
-      <span class="shrink-0 text-[12px] text-strong tabular-nums">{{ pct }}%</span>
-      <span class="flex h-1 w-12 shrink-0 bg-raised">
-        <span
-          class="bg-accent"
-          :style="{ width: `${pct}%` }"
+  <DetailsSection :title="tt('Context')">
+    <template #header>
+      <button
+        type="button"
+        class="-mx-[9px] -my-1 flex items-center gap-2 rounded-none px-[9px] py-1 text-left hover:bg-hover"
+        :aria-expanded="context.breakdown ? open : undefined"
+        :disabled="!context.breakdown"
+        @click="open = !open"
+      >
+        <span class="text-[12px] text-muted">{{ tt('Context') }}</span>
+        <UiIcon
+          v-if="context.breakdown"
+          name="right"
+          :size="12"
+          class="shrink-0 text-muted transition-transform"
+          :class="open && 'rotate-90'"
         />
-      </span>
-    </button>
+        <span class="flex-1" />
+        <span class="shrink-0 text-[12px] text-strong tabular-nums">{{ pct }}%</span>
+        <span class="flex h-1 w-12 shrink-0 bg-raised">
+          <span
+            class="bg-accent"
+            :style="{ width: `${pct}%` }"
+          />
+        </span>
+      </button>
+    </template>
 
     <div
       v-if="open && context.breakdown"
@@ -51,5 +53,5 @@ watch(() => props.session.meta.id, () => (usage.value = null))
         :session="session"
       />
     </div>
-  </section>
+  </DetailsSection>
 </template>

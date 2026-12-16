@@ -1,66 +1,13 @@
 <script setup lang="ts">
-import { sessionActivity } from '~/lib/session/activity'
-import { errorText } from '~/lib/error'
+import { useSessionDetails } from '~/composables/session/useSessionDetails'
 import { useSessionMenus } from '~/composables/session/useSessionMenus'
-// Session details (the right panel of Main.dc.html): environment, context, outputs, changes,
-// agents and background tasks of the current session.
-import type { SessionState, ToolItem } from '~/lib/session/types'
+import type { SessionState } from '~/lib/session/types'
 
 const props = defineProps<{ session: SessionState }>()
-const store = useSessionStore()
-const vcs = useVcsStore()
 const now = useNow()
-// The session relay switch (remote control): on mirrors the session to the harness server. A remote session's
-// switch belongs to its machine (read-only here).
-const relay = computed({
-  get: () => props.session.meta.relayEnabled,
-  set: async (on: boolean) => {
-    try {
-      await store.setSessionRelay(props.session.meta.id, on)
-    } catch (e) {
-      toast.add({ title: on ? tt('Could not turn on remote control') : tt('Could not turn off remote control'), description: errorText(e), color: 'error' })
-    }
-  }
-})
-// The auto-fix switch: on, the client watches the session's pull request and wakes the session when CI fails, the branch
-// conflicts or a comment arrives. The client decides everything; a refusal (no PR, no gh or glab) comes back as an error.
-const autoFix = computed({
-  get: () => props.session.meta.pullRequest?.monitoring ?? false,
-  set: async (on: boolean) => {
-    try {
-      await vcs.setPrMonitor(props.session.meta.id, on)
-    } catch (e) {
-      toast.add({ title: on ? tt('Could not turn on auto-fix') : tt('Could not turn off auto-fix'), description: errorText(e), color: 'error' })
-    }
-  }
-})
-const showAutoFix = computed(() => !props.session.meta.noFolder && !props.session.meta.remote && props.session.meta.engine === 'harness')
+const { outputs, activity, controls, pending, update, showAutoFix } = useSessionDetails(() => props.session)
 const pr = computed(() => props.session.meta.pullRequest)
-const creatingPr = ref(false)
-const relayLocked = computed(() => props.session.meta.remote ? tt('Switched on {0}', [props.session.meta.deviceName || 'its own machine']) : props.session.meta.relayAvailable ? '' : props.session.meta.relayReason || 'Remote control is not available')
-
-const tools = computed(() => props.session.items.filter((i): i is ToolItem => i.kind === 'tool'))
-const outputs = computed(() => {
-  const files = new Set<string>()
-  for (const t of tools.value) {
-    if ((t.name === 'Write' || t.name === 'Edit' || t.name === 'NotebookEdit' || t.name === 'DocumentEdit') && editedPath(t)) files.add(basename(editedPath(t)))
-  }
-  return [...files].slice(-3)
-})
-
-const activity = computed(() => [
-  { capability: 'sub_sessions', title: tt('Agents'), icon: 'agent' as const, duration: age, items: sessionActivity.resolveAgents(props.session) },
-  { capability: 'background_tasks', title: tt('Background tasks'), icon: 'term' as const, duration: formatDuration, items: sessionActivity.resolveTasks(props.session) }
-].filter(group => !props.session.meta.unsupported.includes(group.capability)).map(({ items, ...group }) => {
-  const running = items.filter(sessionActivity.isRunning).map(item => ({
-    id: item.id,
-    startedAt: item.startedAt,
-    label: 'command' in item ? item.command : item.name,
-    port: 'command' in item ? sessionActivity.resolvePort(item) : undefined
-  }))
-  return { ...group, running, finished: items.length - running.length }
-}))
-
+const creatingPr = ref<boolean>(false)
 const repoName = computed(() => basename(props.session.meta.repo || props.session.meta.cwd))
 const cwdParent = computed(() => props.session.meta.cwd.replace(/\/[^/]+$/, ''))
 // Started without a folder: its private directory is shown as "No folder", without repository rows. Its
@@ -70,14 +17,9 @@ const device = computed<string>(() => props.session.meta.remote
   ? tt('remote · {0}', [props.session.meta.deviceName || 'another machine'])
   : tt('local · {0}', [props.session.meta.deviceName || 'this machine']))
 
-const toast = useToast()
-const editing = ref(false)
+const editing = ref<boolean>(false)
 const { openPane } = usePanes()
 const { assigning, recent, assign, browsing, choose, changeDisabled, branch, folderMenu, branchMenu, relayMenu } = useSessionMenus(() => props.session.meta)
-
-function age(ms: number) {
-  return `${Math.max(1, Math.round(ms / 60_000))}m`
-}
 </script>
 
 <template>
@@ -85,12 +27,11 @@ function age(ms: number) {
     :aria-label="tt('Session details')"
     class="flex h-full min-w-0 flex-col overflow-x-hidden overflow-y-auto bg-default whitespace-nowrap"
   >
-    <section class="flex flex-col border-b border-default px-[13px] py-3">
-      <div
-        data-panel-header
-        class="flex items-center pb-1"
-      >
-        <span class="flex-1 text-[12px] text-muted">{{ tt('Environment') }}</span>
+    <DetailsSection
+      :title="tt('Environment')"
+      handle
+    >
+      <template #actions>
         <UiIconButton
           v-if="!session.meta.remote && !noFolder"
           icon="settings"
@@ -100,7 +41,7 @@ function age(ms: number) {
           class="-my-1"
           @click="editing = true"
         />
-      </div>
+      </template>
       <div class="nav-row">
         <UiIcon name="monitor" />
         <span class="min-w-0 truncate">{{ device }}</span>
@@ -171,13 +112,17 @@ function age(ms: number) {
         <UiIcon name="diff" /><span class="min-w-0 truncate">{{ tt('Worktree') }}</span><span class="min-w-0 truncate text-[11px] text-muted">{{ tt('from {0}', [session.meta.worktree.baseRef]) }}</span>
       </div>
       <div
+        v-for="control in controls"
+        :key="control.key"
         class="nav-row"
-        :title="tt('Follow and answer this session from your phone or the web')"
+        :title="control.title"
       >
-        <UiIcon name="relay" /><span class="min-w-0 truncate">{{ tt('Remote control') }}</span><span class="flex-1" /><PageRowMenu
-          v-if="relayMenu.length"
+        <UiIcon :name="control.icon" />
+        <span class="min-w-0 flex-1 truncate">{{ control.label }}</span>
+        <PageRowMenu
+          v-if="control.key === 'relay' && relayMenu.length"
           :items="relayMenu"
-          :label="tt('Remote control')"
+          :label="control.label"
           align="end"
         >
           <UiIconButton
@@ -186,48 +131,40 @@ function age(ms: number) {
             :size="26"
             :icon-size="13"
           />
-        </PageRowMenu><UTooltip
-          :text="relayLocked"
-          :disabled="!relayLocked"
+        </PageRowMenu>
+        <UTooltip
+          :text="control.locked"
+          :disabled="!control.locked"
           :delay-duration="300"
           :content="{ side: 'bottom', sideOffset: 4 }"
         >
-          <span class="flex"><UiToggle
-            v-model="relay"
-            :label="tt('Remote control')"
-            :disabled="!!relayLocked"
-          /></span>
+          <span class="flex">
+            <UiToggle
+              :model-value="control.value"
+              :label="control.label"
+              :disabled="!!control.locked || pending.has(control.key)"
+              @update:model-value="update(control, $event)"
+            />
+          </span>
         </UTooltip>
       </div>
-      <div
-        v-if="showAutoFix"
-        class="nav-row"
-        :title="tt('Watch this session\'s pull request: a CI failure, a conflict or a new comment wakes the session')"
-      >
-        <UiIcon name="pull-request" /><span class="min-w-0 truncate">{{ tt('Auto-fix') }}</span><span class="flex-1" /><span class="flex"><UiToggle
-          v-model="autoFix"
-          :label="tt('Auto-fix')"
-        /></span>
-      </div>
-    </section>
+    </DetailsSection>
 
     <DetailsContext :session="session" />
 
-    <section
+    <DetailsSection
       v-if="outputs.length"
-      class="flex flex-col border-b border-default px-[13px] py-3"
+      :title="tt('Outputs')"
     >
-      <span class="pb-1 text-[12px] text-muted">{{ tt('Outputs') }}</span>
       <a
         v-for="f in outputs"
         :key="f"
         href="#"
         class="nav-row hover:bg-hover"
       ><UiIcon name="file" />{{ f }}</a>
-    </section>
+    </DetailsSection>
 
-    <section class="flex flex-col gap-[7px] border-b border-default px-[13px] py-3">
-      <span class="text-[12px] text-muted">{{ tt('Changes') }}</span>
+    <DetailsSection :title="tt('Changes')">
       <div class="flex items-center gap-[9px] text-[12.5px]">
         <button
           type="button"
@@ -249,7 +186,7 @@ function age(ms: number) {
           {{ tt('PR {0}', [pr.number]) }} <span :class="prChip(pr).cls">{{ prChip(pr).text }}</span>
         </AppExternalLink>
         <button
-          v-else-if="!noFolder && showAutoFix"
+          v-else-if="showAutoFix"
           type="button"
           class="shrink-0 border border-default px-2.5 py-1 text-[11.5px] text-strong hover:bg-hover"
           @click="creatingPr = true"
@@ -257,18 +194,16 @@ function age(ms: number) {
           {{ tt('Create PR') }}
         </button>
       </div>
-    </section>
+    </DetailsSection>
 
-    <section
+    <DetailsSection
       v-for="{ capability, title, icon, duration, running, finished } in activity"
       :key="capability"
-      class="flex flex-col px-[13px] py-3"
-      :class="capability === 'sub_sessions' && 'border-b border-default'"
+      :title="title"
     >
-      <div class="flex items-center pb-1">
-        <span class="truncate text-[12px] text-muted">{{ title }}</span><span class="flex-1" />
+      <template #actions>
         <span class="shrink-0 pl-2 text-[10.5px] text-muted">{{ tt('{0} running', [running.length]) }}</span>
-      </div>
+      </template>
       <div
         v-for="item in running"
         :key="item.id"
@@ -288,7 +223,7 @@ function age(ms: number) {
       <div class="nav-row text-muted">
         <UiIcon name="check" />{{ tt('{0} finished', [finished]) }}
       </div>
-    </section>
+    </DetailsSection>
     <EnvironmentModal
       v-model:open="editing"
       :session="session"
