@@ -288,7 +288,7 @@ func (r *Registry) Refresh(ctx context.Context, id string) {
 	r.mu.Lock()
 	var targets []ProviderConfig
 	for _, c := range r.configs() {
-		if c.Enabled && (id == "" || c.ID == id) {
+		if c.Kind != KindImages && c.Enabled && (id == "" || c.ID == id) {
 			targets = append(targets, c)
 		}
 	}
@@ -369,6 +369,9 @@ func (r *Registry) resolve(ctx context.Context, id string) (ProviderConfig, Mode
 	r.mu.Unlock()
 	if !found {
 		return cfg, Model{}, &llm.APIError{Type: "invalid_request", Message: fmt.Sprintf("unknown local provider %q on this machine", pid)}
+	}
+	if cfg.Kind == KindImages {
+		return cfg, Model{}, &llm.APIError{Type: "invalid_request", Message: "image providers cannot serve chat models"}
 	}
 	if !cfg.Enabled {
 		return cfg, Model{}, &llm.APIError{Type: "invalid_request", Message: fmt.Sprintf("local provider %s is disabled", cfg.Name)}

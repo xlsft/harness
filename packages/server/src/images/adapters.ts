@@ -7,7 +7,8 @@
  *               Any OpenAI-compatible server (OpenAI, xAI, Together, a local LocalAI...) speaks this.
  *   gemini      POST {root}/models/{m}:generateContent  responseModalities TEXT+IMAGE, inlineData   x-goog-api-key
  *   imagen      POST {root}/models/{m}:predict   instances[{prompt}], parameters{sampleCount, aspectRatio}
- *   openrouter  POST {base}/chat/completions     modalities ["image","text"], message.images[]   Bearer
+ *   openrouter  POST {base}/images   JSON {model, prompt, input_references}   Bearer
+ *   proxies     POST {base}/chat/completions     modalities ["image","text"], message.images[]   Bearer
  *
  * {root} is the Gemini API root: the Gemini preset's OpenAI-compatible base URL without its "/openai" suffix. Every
  * request goes through the SSRF guard; error messages never carry the key and upstream bodies are cut short.
@@ -38,6 +39,7 @@ export interface ImageInput {
 
 export interface ImageRequest {
   api: ImageApi;
+  nativeImages?: boolean;
   model: string;
   prompt: string;
   /** "WxH", or "" for the API's default. */
@@ -67,6 +69,10 @@ export interface ProviderShape {
 
 /** Which image API a provider speaks, "" when it has none (Anthropic and the cloud platforms of Anthropic models). */
 export function providerImageApi(p: ProviderShape): "openai" | "gemini" | "openrouter" | "" {
+  if (p.type === "openai-images") return "openai";
+  if (p.type === "gemini-images") return "gemini";
+  if (p.type === "openrouter-images") return "openrouter";
+  // Previously saved models may still reference a chat connection.
   const host = hostOf(p.baseUrl);
   if (p.presetId === "gemini" || host === "generativelanguage.googleapis.com") return "gemini";
   if (p.presetId === "openrouter" || host === "openrouter.ai") return "openrouter";
@@ -338,6 +344,21 @@ async function gemini(t: ImageTarget, req: ImageRequest): Promise<ImageOutput> {
 
 // --- OpenRouter -----------------------------------------------------------------------------------------------
 
+async function routerImage(t: ImageTarget, req: ImageRequest): Promise<ImageOutput> {
+  const body: Json = { model: req.model, prompt: req.prompt };
+  if (req.size) body.aspect_ratio = aspectOf(req.size);
+  if (req.inputs.length) body.input_references = req.inputs.map(img => ({
+    type: "image_url", image_url: { url: `data:${img.mediaType};base64,${Buffer.from(img.data).toString("base64")}` },
+  }));
+  const j = await call(t, "openrouter", join(t.baseUrl, "/images"), {
+    headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: req.signal,
+  });
+  const output = await openaiResult(t, j, req.signal);
+  const cost = j.usage?.cost;
+  if (typeof cost === "number" && Number.isFinite(cost) && cost >= 0) output.reportedCostUsd = cost;
+  return output;
+}
+
 async function openrouterOnce(t: ImageTarget, req: ImageRequest): Promise<ImageOutput> {
   const content: Json[] = [{ type: "text", text: req.prompt }];
   for (const img of req.inputs) content.push({ type: "image_url", image_url: { url: `data:${img.mediaType};base64,${Buffer.from(img.data).toString("base64")}` } });
@@ -366,7 +387,7 @@ async function openrouterOnce(t: ImageTarget, req: ImageRequest): Promise<ImageO
 
 /** Chat completions answer one message: several images take several requests. */
 async function openrouter(t: ImageTarget, req: ImageRequest): Promise<ImageOutput> {
-  return repeat(req, () => openrouterOnce(t, req));
+  return repeat(req, () => req.nativeImages ? routerImage(t, req) : openrouterOnce(t, req));
 }
 
 /** Requests one after another (so a failure stops early) until `count` images came back. */

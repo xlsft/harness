@@ -28,12 +28,14 @@ const (
 	KindJan      Kind = "jan"
 	// KindCustom is any server speaking OpenAI chat completions.
 	KindCustom Kind = "custom"
+	// KindImages is an OpenAI-compatible image endpoint, excluded from chat discovery.
+	KindImages Kind = "images"
 )
 
 // Valid reports whether k is a known kind.
 func (k Kind) Valid() bool {
 	switch k {
-	case KindOllama, KindLMStudio, KindLlamaCpp, KindMLX, KindVLLM, KindJan, KindCustom:
+	case KindOllama, KindLMStudio, KindLlamaCpp, KindMLX, KindVLLM, KindJan, KindCustom, KindImages:
 		return true
 	}
 	return false
@@ -52,6 +54,8 @@ func (k Kind) DisplayName() string {
 		return "MLX"
 	case KindVLLM:
 		return "vLLM"
+	case KindImages:
+		return "OpenAI Images"
 	case KindJan:
 		return "Jan"
 	}

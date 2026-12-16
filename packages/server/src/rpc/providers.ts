@@ -8,6 +8,8 @@ import { serverPolicyFor } from "../services/managed-policy.ts";
 import type { ConnectRouter, HandlerContext } from "@connectrpc/connect";
 import { ClassifierChoice, ProviderScope, ProviderService, type Classifier, type ClassifierOverride as ClassifierOverrideMsg } from "../gen/harness/llm/v1/providers_pb.ts";
 import {
+  decisionModelsFor,
+  setDecisionModels,
   getClassifier,
   getClassifierOverride,
   setClassifier,
@@ -90,6 +92,13 @@ function modelToProto(m: ModelEntry) {
 
 async function providerToProto(p: PublicProvider, user: PublicUser) {
   const editable = p.scope === "personal" || can(user, "providers.write");
+  const typed = p.group === "classifier" && p.type === "decision-model";
+  const defaults = typed ? PRESETS.find(item => item.id === p.preset_id)?.default_models ?? [] : [];
+  const models = typed
+    ? (await decisionModelsFor(p, defaults.map(item => item.upstream_model))).map(id => ({
+        id, upstreamModel: id, displayName: defaults.find(item => item.upstream_model === id)?.display_name ?? id, enabled: true,
+      }))
+    : (await listProviderModels(p.id, user)).map(modelToProto);
   const credentials = await listProviderCredentials(p.id);
   const active = credentials.find((c) => c.status === "active") ?? credentials[0];
   return {
@@ -105,13 +114,13 @@ async function providerToProto(p: PublicProvider, user: PublicUser) {
     enabled: p.enabled,
     allowPrivateNetwork: p.allow_private_network,
     editable,
-    models: (await listProviderModels(p.id, user)).map(modelToProto),
+    models,
     createdAt: p.created_at,
     updatedAt: p.updated_at,
     presetId: p.preset_id ?? "",
     group: p.group,
     // A cloud provider's options name its account (access key id, tenant): those who cannot change it have no use for them.
-    options: p.group === "search" || editable ? p.options : {},
+    options: !typed && (p.group === "search" || editable) ? p.options : {},
     billing: p.group === "llm" ? p.billing : "",
   };
 }
@@ -276,6 +285,12 @@ export function registerProviderService(router: ConnectRouter): void {
       if (req.enabled !== undefined) input.enabled = req.enabled;
       if (req.allowPrivateNetwork !== undefined) input.allow_private_network = req.allowPrivateNetwork;
       if (req.options !== undefined) input.options = req.options.values;
+      if (req.decisionModels) {
+        requireAdmin(user);
+        if (Object.keys(input).length) throw new ApiError("invalid_request", "Update decision models separately from the connection");
+        await setDecisionModels(req.id, req.decisionModels.ids, user.id);
+        return { provider: await providerToProto(await getProvider(req.id, owner), user) };
+      }
       const p = await updateProvider(req.id, input, owner);
       if (providerConnectionChanged(input)) await invalidateProviderDiscovery(req.id);
       return { provider: await providerToProto(p, user) };
@@ -357,6 +372,7 @@ export function registerProviderService(router: ConnectRouter): void {
       }
       const { row, writable } = await providerForUser(req.providerId, p.user);
       if (!writable) throw new ApiError("permission", "Only admins can change global providers");
+      if (row.kind === "image") throw new ApiError("invalid_request", "Image providers do not support chat tests");
       const r =
         row.kind === "classifier" ? await testClassifierProvider(row.id, p) : row.kind === "search" ? await testSearchProvider(row.id) : await testLlmProvider(row.id);
       return { ok: r.ok, message: r.message, modelCount: r.model_count };

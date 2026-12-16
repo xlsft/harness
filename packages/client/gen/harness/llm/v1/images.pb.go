@@ -85,6 +85,51 @@ func (x *ImagePricing) GetOutput() float64 {
 	return 0
 }
 
+// Public list rates are display metadata. They are not additive across tiers or providers.
+type ImageRateCard struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Rates         []*ImageRateCard_Rate  `protobuf:"bytes,1,rep,name=rates,proto3" json:"rates,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ImageRateCard) Reset() {
+	*x = ImageRateCard{}
+	mi := &file_harness_llm_v1_images_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ImageRateCard) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ImageRateCard) ProtoMessage() {}
+
+func (x *ImageRateCard) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_llm_v1_images_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ImageRateCard.ProtoReflect.Descriptor instead.
+func (*ImageRateCard) Descriptor() ([]byte, []int) {
+	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ImageRateCard) GetRates() []*ImageRateCard_Rate {
+	if x != nil {
+		return x.Rates
+	}
+	return nil
+}
+
 type ImageModel struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The id GenerateImages takes: an admin's alias for a global model, "<provider id>/<upstream model>" for a personal one.
@@ -102,19 +147,20 @@ type ImageModel struct {
 	Enabled bool     `protobuf:"varint,9,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	// The caller may change or remove it.
 	Editable bool `protobuf:"varint,10,opt,name=editable,proto3" json:"editable,omitempty"`
-	// Absent: no price known, so its requests cost nothing in the usage records.
+	// Optional manual or preset estimate. Reported cost takes precedence.
 	Pricing *ImagePricing `protobuf:"bytes,11,opt,name=pricing,proto3,oneof" json:"pricing,omitempty"`
 	// A personal model (of the caller's own provider).
 	Personal bool `protobuf:"varint,12,opt,name=personal,proto3" json:"personal,omitempty"`
 	// The caller may use it (admins see global models outside their own role too).
-	Usable        bool `protobuf:"varint,13,opt,name=usable,proto3" json:"usable,omitempty"`
+	Usable        bool           `protobuf:"varint,13,opt,name=usable,proto3" json:"usable,omitempty"`
+	RateCard      *ImageRateCard `protobuf:"bytes,14,opt,name=rate_card,json=rateCard,proto3,oneof" json:"rate_card,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ImageModel) Reset() {
 	*x = ImageModel{}
-	mi := &file_harness_llm_v1_images_proto_msgTypes[1]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -126,7 +172,7 @@ func (x *ImageModel) String() string {
 func (*ImageModel) ProtoMessage() {}
 
 func (x *ImageModel) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_images_proto_msgTypes[1]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -139,7 +185,7 @@ func (x *ImageModel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImageModel.ProtoReflect.Descriptor instead.
 func (*ImageModel) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{1}
+	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ImageModel) GetId() string {
@@ -233,6 +279,13 @@ func (x *ImageModel) GetUsable() bool {
 	return false
 }
 
+func (x *ImageModel) GetRateCard() *ImageRateCard {
+	if x != nil {
+		return x.RateCard
+	}
+	return nil
+}
+
 // A provider image models can be added to.
 type ImageProvider struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
@@ -249,7 +302,7 @@ type ImageProvider struct {
 
 func (x *ImageProvider) Reset() {
 	*x = ImageProvider{}
-	mi := &file_harness_llm_v1_images_proto_msgTypes[2]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -261,7 +314,7 @@ func (x *ImageProvider) String() string {
 func (*ImageProvider) ProtoMessage() {}
 
 func (x *ImageProvider) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_images_proto_msgTypes[2]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -274,7 +327,7 @@ func (x *ImageProvider) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImageProvider.ProtoReflect.Descriptor instead.
 func (*ImageProvider) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{2}
+	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ImageProvider) GetId() string {
@@ -320,7 +373,7 @@ type GetImageSettingsRequest struct {
 
 func (x *GetImageSettingsRequest) Reset() {
 	*x = GetImageSettingsRequest{}
-	mi := &file_harness_llm_v1_images_proto_msgTypes[3]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -332,7 +385,7 @@ func (x *GetImageSettingsRequest) String() string {
 func (*GetImageSettingsRequest) ProtoMessage() {}
 
 func (x *GetImageSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_images_proto_msgTypes[3]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -345,7 +398,7 @@ func (x *GetImageSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetImageSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetImageSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{3}
+	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{4}
 }
 
 type GetImageSettingsResponse struct {
@@ -366,7 +419,7 @@ type GetImageSettingsResponse struct {
 
 func (x *GetImageSettingsResponse) Reset() {
 	*x = GetImageSettingsResponse{}
-	mi := &file_harness_llm_v1_images_proto_msgTypes[4]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -378,7 +431,7 @@ func (x *GetImageSettingsResponse) String() string {
 func (*GetImageSettingsResponse) ProtoMessage() {}
 
 func (x *GetImageSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_images_proto_msgTypes[4]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -391,7 +444,7 @@ func (x *GetImageSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetImageSettingsResponse.ProtoReflect.Descriptor instead.
 func (*GetImageSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{4}
+	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetImageSettingsResponse) GetModels() []*ImageModel {
@@ -438,7 +491,7 @@ type SetImageDefaultRequest struct {
 
 func (x *SetImageDefaultRequest) Reset() {
 	*x = SetImageDefaultRequest{}
-	mi := &file_harness_llm_v1_images_proto_msgTypes[5]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -450,7 +503,7 @@ func (x *SetImageDefaultRequest) String() string {
 func (*SetImageDefaultRequest) ProtoMessage() {}
 
 func (x *SetImageDefaultRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_images_proto_msgTypes[5]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -463,7 +516,7 @@ func (x *SetImageDefaultRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetImageDefaultRequest.ProtoReflect.Descriptor instead.
 func (*SetImageDefaultRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{5}
+	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *SetImageDefaultRequest) GetModelId() string {
@@ -482,7 +535,7 @@ type SetImageDefaultResponse struct {
 
 func (x *SetImageDefaultResponse) Reset() {
 	*x = SetImageDefaultResponse{}
-	mi := &file_harness_llm_v1_images_proto_msgTypes[6]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -494,7 +547,7 @@ func (x *SetImageDefaultResponse) String() string {
 func (*SetImageDefaultResponse) ProtoMessage() {}
 
 func (x *SetImageDefaultResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_images_proto_msgTypes[6]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -507,7 +560,7 @@ func (x *SetImageDefaultResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetImageDefaultResponse.ProtoReflect.Descriptor instead.
 func (*SetImageDefaultResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{6}
+	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *SetImageDefaultResponse) GetDefaultModel() string {
@@ -534,7 +587,7 @@ type AddImageModelRequest struct {
 
 func (x *AddImageModelRequest) Reset() {
 	*x = AddImageModelRequest{}
-	mi := &file_harness_llm_v1_images_proto_msgTypes[7]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -546,7 +599,7 @@ func (x *AddImageModelRequest) String() string {
 func (*AddImageModelRequest) ProtoMessage() {}
 
 func (x *AddImageModelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_images_proto_msgTypes[7]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -559,7 +612,7 @@ func (x *AddImageModelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddImageModelRequest.ProtoReflect.Descriptor instead.
 func (*AddImageModelRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{7}
+	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *AddImageModelRequest) GetProviderId() string {
@@ -613,7 +666,7 @@ type AddImageModelResponse struct {
 
 func (x *AddImageModelResponse) Reset() {
 	*x = AddImageModelResponse{}
-	mi := &file_harness_llm_v1_images_proto_msgTypes[8]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -625,7 +678,7 @@ func (x *AddImageModelResponse) String() string {
 func (*AddImageModelResponse) ProtoMessage() {}
 
 func (x *AddImageModelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_images_proto_msgTypes[8]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -638,7 +691,7 @@ func (x *AddImageModelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddImageModelResponse.ProtoReflect.Descriptor instead.
 func (*AddImageModelResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{8}
+	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *AddImageModelResponse) GetModel() *ImageModel {
@@ -664,7 +717,7 @@ type UpdateImageModelRequest struct {
 
 func (x *UpdateImageModelRequest) Reset() {
 	*x = UpdateImageModelRequest{}
-	mi := &file_harness_llm_v1_images_proto_msgTypes[9]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -676,7 +729,7 @@ func (x *UpdateImageModelRequest) String() string {
 func (*UpdateImageModelRequest) ProtoMessage() {}
 
 func (x *UpdateImageModelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_images_proto_msgTypes[9]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -689,7 +742,7 @@ func (x *UpdateImageModelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateImageModelRequest.ProtoReflect.Descriptor instead.
 func (*UpdateImageModelRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{9}
+	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *UpdateImageModelRequest) GetModelId() string {
@@ -743,7 +796,7 @@ type RoleList struct {
 
 func (x *RoleList) Reset() {
 	*x = RoleList{}
-	mi := &file_harness_llm_v1_images_proto_msgTypes[10]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -755,7 +808,7 @@ func (x *RoleList) String() string {
 func (*RoleList) ProtoMessage() {}
 
 func (x *RoleList) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_images_proto_msgTypes[10]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -768,7 +821,7 @@ func (x *RoleList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RoleList.ProtoReflect.Descriptor instead.
 func (*RoleList) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{10}
+	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RoleList) GetRoles() []string {
@@ -787,7 +840,7 @@ type UpdateImageModelResponse struct {
 
 func (x *UpdateImageModelResponse) Reset() {
 	*x = UpdateImageModelResponse{}
-	mi := &file_harness_llm_v1_images_proto_msgTypes[11]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -799,7 +852,7 @@ func (x *UpdateImageModelResponse) String() string {
 func (*UpdateImageModelResponse) ProtoMessage() {}
 
 func (x *UpdateImageModelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_images_proto_msgTypes[11]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -812,7 +865,7 @@ func (x *UpdateImageModelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateImageModelResponse.ProtoReflect.Descriptor instead.
 func (*UpdateImageModelResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{11}
+	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *UpdateImageModelResponse) GetModel() *ImageModel {
@@ -831,7 +884,7 @@ type RemoveImageModelRequest struct {
 
 func (x *RemoveImageModelRequest) Reset() {
 	*x = RemoveImageModelRequest{}
-	mi := &file_harness_llm_v1_images_proto_msgTypes[12]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -843,7 +896,7 @@ func (x *RemoveImageModelRequest) String() string {
 func (*RemoveImageModelRequest) ProtoMessage() {}
 
 func (x *RemoveImageModelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_images_proto_msgTypes[12]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -856,7 +909,7 @@ func (x *RemoveImageModelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveImageModelRequest.ProtoReflect.Descriptor instead.
 func (*RemoveImageModelRequest) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{12}
+	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *RemoveImageModelRequest) GetModelId() string {
@@ -874,7 +927,7 @@ type RemoveImageModelResponse struct {
 
 func (x *RemoveImageModelResponse) Reset() {
 	*x = RemoveImageModelResponse{}
-	mi := &file_harness_llm_v1_images_proto_msgTypes[13]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -886,7 +939,7 @@ func (x *RemoveImageModelResponse) String() string {
 func (*RemoveImageModelResponse) ProtoMessage() {}
 
 func (x *RemoveImageModelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_llm_v1_images_proto_msgTypes[13]
+	mi := &file_harness_llm_v1_images_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -899,7 +952,83 @@ func (x *RemoveImageModelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveImageModelResponse.ProtoReflect.Descriptor instead.
 func (*RemoveImageModelResponse) Descriptor() ([]byte, []int) {
-	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{13}
+	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{14}
+}
+
+type ImageRateCard_Rate struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Billable      string                 `protobuf:"bytes,1,opt,name=billable,proto3" json:"billable,omitempty"`
+	Unit          string                 `protobuf:"bytes,2,opt,name=unit,proto3" json:"unit,omitempty"`
+	CostUsd       float64                `protobuf:"fixed64,3,opt,name=cost_usd,json=costUsd,proto3" json:"cost_usd,omitempty"`
+	Variant       string                 `protobuf:"bytes,4,opt,name=variant,proto3" json:"variant,omitempty"`
+	Provider      string                 `protobuf:"bytes,5,opt,name=provider,proto3" json:"provider,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ImageRateCard_Rate) Reset() {
+	*x = ImageRateCard_Rate{}
+	mi := &file_harness_llm_v1_images_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ImageRateCard_Rate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ImageRateCard_Rate) ProtoMessage() {}
+
+func (x *ImageRateCard_Rate) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_llm_v1_images_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ImageRateCard_Rate.ProtoReflect.Descriptor instead.
+func (*ImageRateCard_Rate) Descriptor() ([]byte, []int) {
+	return file_harness_llm_v1_images_proto_rawDescGZIP(), []int{1, 0}
+}
+
+func (x *ImageRateCard_Rate) GetBillable() string {
+	if x != nil {
+		return x.Billable
+	}
+	return ""
+}
+
+func (x *ImageRateCard_Rate) GetUnit() string {
+	if x != nil {
+		return x.Unit
+	}
+	return ""
+}
+
+func (x *ImageRateCard_Rate) GetCostUsd() float64 {
+	if x != nil {
+		return x.CostUsd
+	}
+	return 0
+}
+
+func (x *ImageRateCard_Rate) GetVariant() string {
+	if x != nil {
+		return x.Variant
+	}
+	return ""
+}
+
+func (x *ImageRateCard_Rate) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
 }
 
 var File_harness_llm_v1_images_proto protoreflect.FileDescriptor
@@ -910,7 +1039,15 @@ const file_harness_llm_v1_images_proto_rawDesc = "" +
 	"\fImagePricing\x12\x1b\n" +
 	"\tper_image\x18\x01 \x01(\x01R\bperImage\x12\x14\n" +
 	"\x05input\x18\x02 \x01(\x01R\x05input\x12\x16\n" +
-	"\x06output\x18\x03 \x01(\x01R\x06output\"\xa8\x03\n" +
+	"\x06output\x18\x03 \x01(\x01R\x06output\"\xd3\x01\n" +
+	"\rImageRateCard\x128\n" +
+	"\x05rates\x18\x01 \x03(\v2\".harness.llm.v1.ImageRateCard.RateR\x05rates\x1a\x87\x01\n" +
+	"\x04Rate\x12\x1a\n" +
+	"\bbillable\x18\x01 \x01(\tR\bbillable\x12\x12\n" +
+	"\x04unit\x18\x02 \x01(\tR\x04unit\x12\x19\n" +
+	"\bcost_usd\x18\x03 \x01(\x01R\acostUsd\x12\x18\n" +
+	"\avariant\x18\x04 \x01(\tR\avariant\x12\x1a\n" +
+	"\bprovider\x18\x05 \x01(\tR\bprovider\"\xf7\x03\n" +
 	"\n" +
 	"ImageModel\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
@@ -927,9 +1064,12 @@ const file_harness_llm_v1_images_proto_rawDesc = "" +
 	" \x01(\bR\beditable\x12;\n" +
 	"\apricing\x18\v \x01(\v2\x1c.harness.llm.v1.ImagePricingH\x00R\apricing\x88\x01\x01\x12\x1a\n" +
 	"\bpersonal\x18\f \x01(\bR\bpersonal\x12\x16\n" +
-	"\x06usable\x18\r \x01(\bR\x06usableB\n" +
+	"\x06usable\x18\r \x01(\bR\x06usable\x12?\n" +
+	"\trate_card\x18\x0e \x01(\v2\x1d.harness.llm.v1.ImageRateCardH\x01R\brateCard\x88\x01\x01B\n" +
 	"\n" +
-	"\b_pricing\"\xb0\x01\n" +
+	"\b_pricingB\f\n" +
+	"\n" +
+	"_rate_card\"\xb0\x01\n" +
 	"\rImageProvider\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x123\n" +
@@ -1000,49 +1140,53 @@ func file_harness_llm_v1_images_proto_rawDescGZIP() []byte {
 	return file_harness_llm_v1_images_proto_rawDescData
 }
 
-var file_harness_llm_v1_images_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_harness_llm_v1_images_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_harness_llm_v1_images_proto_goTypes = []any{
 	(*ImagePricing)(nil),             // 0: harness.llm.v1.ImagePricing
-	(*ImageModel)(nil),               // 1: harness.llm.v1.ImageModel
-	(*ImageProvider)(nil),            // 2: harness.llm.v1.ImageProvider
-	(*GetImageSettingsRequest)(nil),  // 3: harness.llm.v1.GetImageSettingsRequest
-	(*GetImageSettingsResponse)(nil), // 4: harness.llm.v1.GetImageSettingsResponse
-	(*SetImageDefaultRequest)(nil),   // 5: harness.llm.v1.SetImageDefaultRequest
-	(*SetImageDefaultResponse)(nil),  // 6: harness.llm.v1.SetImageDefaultResponse
-	(*AddImageModelRequest)(nil),     // 7: harness.llm.v1.AddImageModelRequest
-	(*AddImageModelResponse)(nil),    // 8: harness.llm.v1.AddImageModelResponse
-	(*UpdateImageModelRequest)(nil),  // 9: harness.llm.v1.UpdateImageModelRequest
-	(*RoleList)(nil),                 // 10: harness.llm.v1.RoleList
-	(*UpdateImageModelResponse)(nil), // 11: harness.llm.v1.UpdateImageModelResponse
-	(*RemoveImageModelRequest)(nil),  // 12: harness.llm.v1.RemoveImageModelRequest
-	(*RemoveImageModelResponse)(nil), // 13: harness.llm.v1.RemoveImageModelResponse
-	(ProviderScope)(0),               // 14: harness.llm.v1.ProviderScope
+	(*ImageRateCard)(nil),            // 1: harness.llm.v1.ImageRateCard
+	(*ImageModel)(nil),               // 2: harness.llm.v1.ImageModel
+	(*ImageProvider)(nil),            // 3: harness.llm.v1.ImageProvider
+	(*GetImageSettingsRequest)(nil),  // 4: harness.llm.v1.GetImageSettingsRequest
+	(*GetImageSettingsResponse)(nil), // 5: harness.llm.v1.GetImageSettingsResponse
+	(*SetImageDefaultRequest)(nil),   // 6: harness.llm.v1.SetImageDefaultRequest
+	(*SetImageDefaultResponse)(nil),  // 7: harness.llm.v1.SetImageDefaultResponse
+	(*AddImageModelRequest)(nil),     // 8: harness.llm.v1.AddImageModelRequest
+	(*AddImageModelResponse)(nil),    // 9: harness.llm.v1.AddImageModelResponse
+	(*UpdateImageModelRequest)(nil),  // 10: harness.llm.v1.UpdateImageModelRequest
+	(*RoleList)(nil),                 // 11: harness.llm.v1.RoleList
+	(*UpdateImageModelResponse)(nil), // 12: harness.llm.v1.UpdateImageModelResponse
+	(*RemoveImageModelRequest)(nil),  // 13: harness.llm.v1.RemoveImageModelRequest
+	(*RemoveImageModelResponse)(nil), // 14: harness.llm.v1.RemoveImageModelResponse
+	(*ImageRateCard_Rate)(nil),       // 15: harness.llm.v1.ImageRateCard.Rate
+	(ProviderScope)(0),               // 16: harness.llm.v1.ProviderScope
 }
 var file_harness_llm_v1_images_proto_depIdxs = []int32{
-	0,  // 0: harness.llm.v1.ImageModel.pricing:type_name -> harness.llm.v1.ImagePricing
-	14, // 1: harness.llm.v1.ImageProvider.scope:type_name -> harness.llm.v1.ProviderScope
-	1,  // 2: harness.llm.v1.GetImageSettingsResponse.models:type_name -> harness.llm.v1.ImageModel
-	2,  // 3: harness.llm.v1.GetImageSettingsResponse.providers:type_name -> harness.llm.v1.ImageProvider
-	0,  // 4: harness.llm.v1.AddImageModelRequest.pricing:type_name -> harness.llm.v1.ImagePricing
-	1,  // 5: harness.llm.v1.AddImageModelResponse.model:type_name -> harness.llm.v1.ImageModel
-	10, // 6: harness.llm.v1.UpdateImageModelRequest.roles:type_name -> harness.llm.v1.RoleList
-	0,  // 7: harness.llm.v1.UpdateImageModelRequest.pricing:type_name -> harness.llm.v1.ImagePricing
-	1,  // 8: harness.llm.v1.UpdateImageModelResponse.model:type_name -> harness.llm.v1.ImageModel
-	3,  // 9: harness.llm.v1.ImageService.GetImageSettings:input_type -> harness.llm.v1.GetImageSettingsRequest
-	5,  // 10: harness.llm.v1.ImageService.SetImageDefault:input_type -> harness.llm.v1.SetImageDefaultRequest
-	7,  // 11: harness.llm.v1.ImageService.AddImageModel:input_type -> harness.llm.v1.AddImageModelRequest
-	9,  // 12: harness.llm.v1.ImageService.UpdateImageModel:input_type -> harness.llm.v1.UpdateImageModelRequest
-	12, // 13: harness.llm.v1.ImageService.RemoveImageModel:input_type -> harness.llm.v1.RemoveImageModelRequest
-	4,  // 14: harness.llm.v1.ImageService.GetImageSettings:output_type -> harness.llm.v1.GetImageSettingsResponse
-	6,  // 15: harness.llm.v1.ImageService.SetImageDefault:output_type -> harness.llm.v1.SetImageDefaultResponse
-	8,  // 16: harness.llm.v1.ImageService.AddImageModel:output_type -> harness.llm.v1.AddImageModelResponse
-	11, // 17: harness.llm.v1.ImageService.UpdateImageModel:output_type -> harness.llm.v1.UpdateImageModelResponse
-	13, // 18: harness.llm.v1.ImageService.RemoveImageModel:output_type -> harness.llm.v1.RemoveImageModelResponse
-	14, // [14:19] is the sub-list for method output_type
-	9,  // [9:14] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	15, // 0: harness.llm.v1.ImageRateCard.rates:type_name -> harness.llm.v1.ImageRateCard.Rate
+	0,  // 1: harness.llm.v1.ImageModel.pricing:type_name -> harness.llm.v1.ImagePricing
+	1,  // 2: harness.llm.v1.ImageModel.rate_card:type_name -> harness.llm.v1.ImageRateCard
+	16, // 3: harness.llm.v1.ImageProvider.scope:type_name -> harness.llm.v1.ProviderScope
+	2,  // 4: harness.llm.v1.GetImageSettingsResponse.models:type_name -> harness.llm.v1.ImageModel
+	3,  // 5: harness.llm.v1.GetImageSettingsResponse.providers:type_name -> harness.llm.v1.ImageProvider
+	0,  // 6: harness.llm.v1.AddImageModelRequest.pricing:type_name -> harness.llm.v1.ImagePricing
+	2,  // 7: harness.llm.v1.AddImageModelResponse.model:type_name -> harness.llm.v1.ImageModel
+	11, // 8: harness.llm.v1.UpdateImageModelRequest.roles:type_name -> harness.llm.v1.RoleList
+	0,  // 9: harness.llm.v1.UpdateImageModelRequest.pricing:type_name -> harness.llm.v1.ImagePricing
+	2,  // 10: harness.llm.v1.UpdateImageModelResponse.model:type_name -> harness.llm.v1.ImageModel
+	4,  // 11: harness.llm.v1.ImageService.GetImageSettings:input_type -> harness.llm.v1.GetImageSettingsRequest
+	6,  // 12: harness.llm.v1.ImageService.SetImageDefault:input_type -> harness.llm.v1.SetImageDefaultRequest
+	8,  // 13: harness.llm.v1.ImageService.AddImageModel:input_type -> harness.llm.v1.AddImageModelRequest
+	10, // 14: harness.llm.v1.ImageService.UpdateImageModel:input_type -> harness.llm.v1.UpdateImageModelRequest
+	13, // 15: harness.llm.v1.ImageService.RemoveImageModel:input_type -> harness.llm.v1.RemoveImageModelRequest
+	5,  // 16: harness.llm.v1.ImageService.GetImageSettings:output_type -> harness.llm.v1.GetImageSettingsResponse
+	7,  // 17: harness.llm.v1.ImageService.SetImageDefault:output_type -> harness.llm.v1.SetImageDefaultResponse
+	9,  // 18: harness.llm.v1.ImageService.AddImageModel:output_type -> harness.llm.v1.AddImageModelResponse
+	12, // 19: harness.llm.v1.ImageService.UpdateImageModel:output_type -> harness.llm.v1.UpdateImageModelResponse
+	14, // 20: harness.llm.v1.ImageService.RemoveImageModel:output_type -> harness.llm.v1.RemoveImageModelResponse
+	16, // [16:21] is the sub-list for method output_type
+	11, // [11:16] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_harness_llm_v1_images_proto_init() }
@@ -1051,16 +1195,16 @@ func file_harness_llm_v1_images_proto_init() {
 		return
 	}
 	file_harness_llm_v1_providers_proto_init()
-	file_harness_llm_v1_images_proto_msgTypes[1].OneofWrappers = []any{}
-	file_harness_llm_v1_images_proto_msgTypes[7].OneofWrappers = []any{}
-	file_harness_llm_v1_images_proto_msgTypes[9].OneofWrappers = []any{}
+	file_harness_llm_v1_images_proto_msgTypes[2].OneofWrappers = []any{}
+	file_harness_llm_v1_images_proto_msgTypes[8].OneofWrappers = []any{}
+	file_harness_llm_v1_images_proto_msgTypes[10].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_harness_llm_v1_images_proto_rawDesc), len(file_harness_llm_v1_images_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   14,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

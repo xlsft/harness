@@ -180,6 +180,11 @@ describe("multiple provider credentials", () => {
     expect(up.requests[0]!.headers["x-api-key"]).toBe(ALICE_KEY);
     expect(up.requests[1]!.headers["x-api-key"]).toBe(BOB_KEY);
 
+    up.enqueue({ status: 402, json: { error: { message: "Insufficient credits" } } });
+    up.enqueue({ sse: anthropicThinkingText });
+    expect((await stream(alice, `${id}/claude-failover`)).error).toBeUndefined();
+    expect(up.requests.slice(-2).map(r => r.headers["x-api-key"])).toEqual([ALICE_KEY, BOB_KEY]);
+
     const active = withSecond.provider!.credentials[0]!;
     const afterDelete = await alice.providers.deleteProviderCredential({ providerId: id, credentialId: active.id });
     expect(afterDelete.provider!.credentials).toHaveLength(1);

@@ -41,6 +41,7 @@ var kindToProto = map[localmodels.Kind]agentv1.LocalProviderKind{
 	localmodels.KindMLX:      agentv1.LocalProviderKind_LOCAL_PROVIDER_KIND_MLX,
 	localmodels.KindVLLM:     agentv1.LocalProviderKind_LOCAL_PROVIDER_KIND_VLLM,
 	localmodels.KindJan:      agentv1.LocalProviderKind_LOCAL_PROVIDER_KIND_JAN,
+	localmodels.KindImages:   agentv1.LocalProviderKind_LOCAL_PROVIDER_KIND_IMAGES,
 	localmodels.KindCustom:   agentv1.LocalProviderKind_LOCAL_PROVIDER_KIND_CUSTOM,
 }
 

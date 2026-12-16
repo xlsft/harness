@@ -4,6 +4,7 @@
  * the persistent external catalog fills only limits and capabilities still missing. Also the LLM half of
  * TestProvider. A list that gives prices is the provider's own word on them: services/model-prices.ts applies it.
  */
+import { imageCandidates } from "../images/discovery.ts";
 import { authorize, CloudAuthError } from "../gateway/cloud/credentials.ts";
 import { eq } from "drizzle-orm";
 import { ensureDb, getDb, schema } from "../db/index.ts";
@@ -119,6 +120,8 @@ function headersFor(p: ProviderRuntime): Record<string, string> {
   if (p.type === "anthropic" || p.type === "bedrock-invoke" || p.type === "vertex-anthropic") {
     h["anthropic-version"] = ANTHROPIC_VERSION;
     if (p.apiKey) h["x-api-key"] = p.apiKey;
+  } else if (p.kind === "image" && String(p.type) === "gemini-images" && p.apiKey) {
+    h["x-goog-api-key"] = p.apiKey;
   } else if (p.apiKey) {
     h.authorization = `Bearer ${p.apiKey}`;
   }
@@ -334,7 +337,29 @@ export async function discoverModels(providerId: string, globalOnly = false): Pr
   if (!row || row.kind === "speech" || (globalOnly && row.ownerUserId)) throw new ApiError("not_found", `Provider ${providerId} not found`);
   if (row.kind === "search") throw new ApiError("invalid_request", "Search providers serve no models");
   const p = await loadProviderRuntime(providerId);
+  if (row.kind === "image") {
+    const nativeImages = row.type === "openrouter-images" && p.baseUrl.replace(/\/+$/, "") === "https://openrouter.ai/api/v1";
+    const url = new URL(joinUrl(p.baseUrl, nativeImages ? "/images/models" : "/models"));
+    const rows: unknown[] = [];
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const result = await fetchJson(p, url.toString());
+      const entries = result.data ?? result.models;
+      if (Array.isArray(entries)) rows.push(...entries);
+      if (row.type !== "gemini-images" || typeof result.nextPageToken !== "string" || !result.nextPageToken) break;
+      url.searchParams.set("pageToken", result.nextPageToken);
+    }
+    return { provider_id: providerId, models: imageCandidates(row.type, rows), prices: { updated: 0, held: 0 } };
+  }
   const preset = presetOf(row);
+  if (row.kind === "classifier" && preset?.id === "openrouter-decisions") {
+    const result = await fetchJsonOnce({ ...p, apiKey: undefined, headers: {}, cloud: undefined }, "https://openrouter.ai/api/v1/models?output_modalities=decisions");
+    const listed = Array.isArray(result.data) ? result.data.filter(m =>
+      typeof m?.id === "string" && m.id && Array.isArray(m.architecture?.output_modalities) && m.architecture.output_modalities.includes("decisions")) : [];
+    const models = mergeRawModels(curatedModels(preset), listed).map(m => ({
+      upstream_model: m.id, display_name: m.display_name ?? m.name ?? m.id, context_window: num(m.context_length), catalog_ids: [],
+    }));
+    return { provider_id: providerId, models, prices: { updated: 0, held: 0 } };
+  }
   // Before the service is asked: a list that fails or gives no prices must not keep what else is known from a model.
   const known = await applyModelPrices({ providerId });
 

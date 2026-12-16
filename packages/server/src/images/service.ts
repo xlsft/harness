@@ -1,12 +1,13 @@
 /**
- * Image generation (proto/harness/llm/v1/images.proto, docs/design/images.md): the image models of the LLM providers,
+ * Image generation (proto/harness/llm/v1/images.proto, docs/design/images.md): dedicated image providers,
  * the Images settings section and GatewayService.GenerateImages.
  *
- * An image model is a row of the model table with kind "image" on an LLM provider: the provider's key, scope and policy
+ * An image model is a row of the model table with kind "image" on an image provider: the provider's key, scope and policy
  * apply as for chat models, and so does the allowlist of a global model (its `roles`). Image models never enter the
  * chat catalog, and the chat gateway refuses them (services/models.ts resolveModelForUser). The server default is the
  * "image" slot; each user may pick another model for themselves in their synced settings (the client reads that).
  */
+import { acquireCredential } from "../services/credentialPool.ts";
 import { and, asc, eq, isNull, or } from "drizzle-orm";
 import { can, need, ROLES } from "../auth/roles.ts";
 import { ensureDb, getDb, schema } from "../db/index.ts";
@@ -15,12 +16,14 @@ import { ApiError } from "../lib/errors.ts";
 import { newId } from "../lib/ids.ts";
 import type { Principal, PublicUser } from "../services/devices.ts";
 import { providerAllowed, serverPolicyFor } from "../services/managed-policy.ts";
-import { findModel, getSlots, insertModel, resolveModelForUser, setSlots, type ModelEntry } from "../services/models.ts";
+import { getSlots, resolveModelForUser, setSlots, type ModelEntry } from "../services/models.ts";
+import { resolveImageName } from "./providers.ts";
 import { billingOf, presetOf } from "../services/presets.ts";
 import { loadProviderRuntime, PERSONAL_PREFIX, providerForUser } from "../services/providers.ts";
 import { enforceQuotas } from "../services/quotas.ts";
 import { countMetric, recordMetric } from "../telemetry/metrics.ts";
 import { apiTakesInputs, generateImages, imageApiOf, providerImageApi, sniffImage, type ImageApi, type ImageInput, type ImageOutput } from "./adapters.ts";
+import { loadImageRates } from "./rates.ts";
 import { defaultImagePricing, imageCost, validImagePricing, type ImagePricing } from "./pricing.ts";
 
 export const MAX_COUNT = 4;
@@ -46,6 +49,7 @@ export interface ImageModelView {
   enabled: boolean;
   editable: boolean;
   pricing: ImagePricing | null;
+  rateCard?: Awaited<ReturnType<typeof loadImageRates>>;
   personal: boolean;
   usable: boolean;
 }
@@ -59,7 +63,7 @@ export interface ImageProviderView {
 }
 
 function providerName(p: ProviderRow): string {
-  return p.displayName || presetOf(p)?.display_name || p.id;
+  return resolveImageName(p) || presetOf(p)?.display_name || p.id;
 }
 
 function usableBy(m: ModelRow, p: ProviderRow, user: PublicUser): boolean {
@@ -69,7 +73,7 @@ function usableBy(m: ModelRow, p: ProviderRow, user: PublicUser): boolean {
   return !roles || roles.length === 0 || roles.includes(user.role);
 }
 
-function view(m: ModelRow, p: ProviderRow, user: PublicUser, usable: boolean): ImageModelView {
+async function view(m: ModelRow, p: ProviderRow, user: PublicUser, usable: boolean): Promise<ImageModelView> {
   const api = imageApiOf(p, m.upstreamModel);
   const admin = can(user, "providers.write");
   return {
@@ -83,6 +87,8 @@ function view(m: ModelRow, p: ProviderRow, user: PublicUser, usable: boolean): I
     roles: admin && !p.ownerUserId ? ((m.roles as string[] | null) ?? []) : [],
     enabled: m.enabled,
     editable: p.ownerUserId ? p.ownerUserId === user.id : admin,
+    rateCard: !m.pricing && m.pricingSource !== "hand" && p.type === "openrouter-images" && p.baseUrl.replace(/\/+$/, "") === "https://openrouter.ai/api/v1" && billingOf(p) !== "plan"
+      ? await loadImageRates(m.upstreamModel) : undefined,
     pricing: (m.pricing as ImagePricing | null) ?? null,
     personal: !!p.ownerUserId,
     usable,
@@ -100,16 +106,17 @@ export async function getImageSettings(user: PublicUser) {
     .innerJoin(schema.provider, eq(schema.provider.id, schema.model.providerId))
     .where(and(eq(schema.model.kind, "image"), or(isNull(schema.provider.ownerUserId), eq(schema.provider.ownerUserId, user.id))))
     .orderBy(asc(schema.model.sortOrder), asc(schema.model.createdAt));
-  const models: ImageModelView[] = [];
+  const pending: Promise<ImageModelView>[] = [];
   for (const { model, provider } of rows) {
     const usable = usableBy(model, provider, user) && providerAllowed(policy, provider);
-    if (usable || (admin && !provider.ownerUserId)) models.push(view(model, provider, user, usable));
+    if (usable || provider.ownerUserId === user.id || (admin && !provider.ownerUserId)) pending.push(view(model, provider, user, usable));
   }
+  const models = await Promise.all(pending);
   models.sort((a, b) => Number(a.personal) - Number(b.personal));
   const providerRows = await getDb()
     .select()
     .from(schema.provider)
-    .where(and(eq(schema.provider.kind, "llm"), or(isNull(schema.provider.ownerUserId), eq(schema.provider.ownerUserId, user.id))))
+    .where(and(eq(schema.provider.kind, "image"), or(isNull(schema.provider.ownerUserId), eq(schema.provider.ownerUserId, user.id))))
     .orderBy(asc(schema.provider.createdAt));
   const providers: ImageProviderView[] = [];
   for (const p of providerRows) {
@@ -174,7 +181,7 @@ export async function addImageModel(user: PublicUser, input: AddImageModelInput)
   await ensureDb();
   const { row, writable } = await providerForUser(input.provider_id, user);
   if (!writable) throw new ApiError("permission", "Only admins can change global providers");
-  if (row.kind !== "llm") throw new ApiError("invalid_request", `Provider ${row.id} serves no models`);
+  if (row.kind !== "image") throw new ApiError("invalid_request", "This connection has no image generation API. Connect an image provider in Images.");
   const upstream = input.upstream_model?.trim();
   if (!upstream) throw new ApiError("invalid_request", "upstream_model is required");
   if (upstream.length > 200) throw new ApiError("invalid_request", "upstream_model is too long");
@@ -192,14 +199,16 @@ export async function addImageModel(user: PublicUser, input: AddImageModelInput)
   const roles = row.ownerUserId ? null : validRoles(input.roles);
   const given = input.pricing ? pricingOf(input.pricing) : null;
   const pricing = billingOf(row) === "plan" ? null : (given ?? defaultImagePricing(api, upstream));
-  await insertModel({ id, provider_id: row.id, upstream_model: upstream, display_name: input.display_name?.trim() || upstream, roles, kind: "image", price_source: "hand" });
-  const m = await findModel(id);
-  await getDb()
-    .update(schema.model)
-    .set({ pricing, pricingSource: given ? "hand" : pricing ? "preset" : null, pricingUpdatedAt: pricing ? new Date() : null, capabilities: handPriced(m ? { ...m.capabilities, set_by_hand: m.setByHand } : {}) })
-    .where(eq(schema.model.id, id));
-  const r = await rowsOf(id);
-  return view(r.model, r.provider, user, usableBy(r.model, r.provider, user));
+  const now = new Date();
+  const [model] = await getDb().insert(schema.model).values({
+    id, providerId: row.id, upstreamModel: upstream, displayName: input.display_name?.trim() || upstream,
+    kind: "image", roles, pricing, pricingSource: given ? "hand" : pricing ? "preset" : null,
+    pricingUpdatedAt: pricing ? now : null, createdAt: now, updatedAt: now,
+    // Chat limits are required columns but have no meaning for an image request.
+    contextWindow: 0, maxOutputTokens: 0, capabilities: handPriced({}),
+  }).onConflictDoNothing().returning();
+  if (!model) throw new ApiError("invalid_request", `Model ${id} already exists`, { status: 409 });
+  return view(model, row, user, usableBy(model, row, user));
 }
 
 async function writableImageModel(user: PublicUser, modelId: string) {
@@ -329,18 +338,31 @@ export async function generateForUser(principal: Principal, input: GenerateInput
   let cost = 0;
   let priced = false;
   try {
+    let candidates = provider.credentials;
+    if (candidates && !candidates.length) throw new ApiError("invalid_request", "Enable an API key for this image provider");
     for (;;) {
+      const lease = candidates?.length ? acquireCredential(candidates) : undefined;
       try {
         out = await generateImages(
-          { displayName: provider.id, baseUrl: provider.baseUrl, apiKey: provider.apiKey, headers: provider.headers, allowPrivateNetwork: provider.allowPrivateNetwork },
-          { api, model: model.upstreamModel, prompt, size, count, quality: quality || undefined, inputs, signal: input.signal },
+          { displayName: provider.id, baseUrl: provider.baseUrl, apiKey: lease?.credential.key ?? provider.apiKey, headers: provider.headers, allowPrivateNetwork: provider.allowPrivateNetwork },
+          { api, nativeImages: api === "openrouter" && provider.baseUrl.replace(/\/+$/, "") === "https://openrouter.ai/api/v1", model: model.upstreamModel, prompt, size, count, quality: quality || undefined, inputs, signal: input.signal },
         );
         break;
       } catch (err) {
+        lease?.release();
+        if (input.signal?.aborted) throw err;
+        const statusCode = err instanceof ApiError ? err.upstreamStatus : undefined;
+        if (lease && candidates && candidates.length > 1 && statusCode && ([401, 402, 403, 429].includes(statusCode) || statusCode >= 500)) {
+          candidates = candidates.filter(key => key.id !== lease.credential.id);
+          retries++;
+          continue;
+        }
         const wait = retryable(err);
         if (wait === undefined || retries >= RETRIES || input.signal?.aborted) throw err;
         await new Promise((r) => setTimeout(r, Math.max(wait, backoffDelay(retries))));
         retries++;
+      } finally {
+        lease?.release();
       }
     }
     status = "ok";

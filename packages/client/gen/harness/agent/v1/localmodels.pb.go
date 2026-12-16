@@ -33,6 +33,8 @@ const (
 	LocalProviderKind_LOCAL_PROVIDER_KIND_JAN         LocalProviderKind = 6
 	// Any server speaking OpenAI chat completions (/v1/models, /v1/chat/completions).
 	LocalProviderKind_LOCAL_PROVIDER_KIND_CUSTOM LocalProviderKind = 7
+	// OpenAI-compatible image generation and editing only.
+	LocalProviderKind_LOCAL_PROVIDER_KIND_IMAGES LocalProviderKind = 8
 )
 
 // Enum value maps for LocalProviderKind.
@@ -46,6 +48,7 @@ var (
 		5: "LOCAL_PROVIDER_KIND_VLLM",
 		6: "LOCAL_PROVIDER_KIND_JAN",
 		7: "LOCAL_PROVIDER_KIND_CUSTOM",
+		8: "LOCAL_PROVIDER_KIND_IMAGES",
 	}
 	LocalProviderKind_value = map[string]int32{
 		"LOCAL_PROVIDER_KIND_UNSPECIFIED": 0,
@@ -56,6 +59,7 @@ var (
 		"LOCAL_PROVIDER_KIND_VLLM":        5,
 		"LOCAL_PROVIDER_KIND_JAN":         6,
 		"LOCAL_PROVIDER_KIND_CUSTOM":      7,
+		"LOCAL_PROVIDER_KIND_IMAGES":      8,
 	}
 )
 
@@ -1230,7 +1234,7 @@ const file_harness_agent_v1_localmodels_proto_rawDesc = "" +
 	"\vprovider_id\x18\x01 \x01(\tR\n" +
 	"providerId\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\"\x1b\n" +
-	"\x19DeleteOllamaModelResponse*\x96\x02\n" +
+	"\x19DeleteOllamaModelResponse*\xb6\x02\n" +
 	"\x11LocalProviderKind\x12#\n" +
 	"\x1fLOCAL_PROVIDER_KIND_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aLOCAL_PROVIDER_KIND_OLLAMA\x10\x01\x12!\n" +
@@ -1239,7 +1243,8 @@ const file_harness_agent_v1_localmodels_proto_rawDesc = "" +
 	"\x17LOCAL_PROVIDER_KIND_MLX\x10\x04\x12\x1c\n" +
 	"\x18LOCAL_PROVIDER_KIND_VLLM\x10\x05\x12\x1b\n" +
 	"\x17LOCAL_PROVIDER_KIND_JAN\x10\x06\x12\x1e\n" +
-	"\x1aLOCAL_PROVIDER_KIND_CUSTOM\x10\aB\xd1\x01\n" +
+	"\x1aLOCAL_PROVIDER_KIND_CUSTOM\x10\a\x12\x1e\n" +
+	"\x1aLOCAL_PROVIDER_KIND_IMAGES\x10\bB\xd1\x01\n" +
 	"\x14com.harness.agent.v1B\x10LocalmodelsProtoP\x01ZEgithub.com/xlsft/harness/packages/client/gen/harness/agent/v1;agentv1\xa2\x02\x03HAX\xaa\x02\x10Harness.Agent.V1\xca\x02\x10Harness\\Agent\\V1\xe2\x02\x1cHarness\\Agent\\V1\\GPBMetadata\xea\x02\x12Harness::Agent::V1b\x06proto3"
 
 var (

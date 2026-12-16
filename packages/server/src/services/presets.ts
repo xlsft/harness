@@ -29,9 +29,10 @@
  */
 
 import type { ListedCapabilities, ModelPricing } from "./models.ts";
+import { IMAGE_PRESETS, IMAGE_PROTOCOLS } from "../images/providers.ts";
 import { CLOUD_PRESETS } from "./presets-cloud.ts";
 
-export type ProviderGroup = "llm" | "classifier" | "search";
+export type ProviderGroup = "image" | "llm" | "classifier" | "search";
 /** How an LLM provider charges: "metered" (pay as you go) or "plan" (flat-rate subscription / coding plan). */
 export type Billing = "metered" | "plan";
 
@@ -430,7 +431,7 @@ const LOCAL_AND_API_PRESETS: readonly ProviderPreset[] = [
   {
     id: "openrouter-decisions",
     group: "classifier",
-    display_name: "OpenRouter decisions",
+    display_name: "OpenRouter (Decisions)",
     description: "Decision model through OpenRouter's decisions endpoint.",
     type: "decision-model",
     base_url: "https://openrouter.ai/api/alpha/decisions",
@@ -438,7 +439,7 @@ const LOCAL_AND_API_PRESETS: readonly ProviderPreset[] = [
     key_url: "https://openrouter.ai/settings/keys",
     default_models: [{ upstream_model: "typesafe/jev-1.13", display_name: "Jev 1.13" }],
     icon: "openrouter",
-    discovers_models: false,
+    discovers_models: true,
   },
   {
     id: "typesafe",
@@ -562,6 +563,7 @@ const LOCAL_AND_API_PRESETS: readonly ProviderPreset[] = [
 export const PRESETS: readonly ProviderPreset[] = [
   ...LOCAL_AND_API_PRESETS.filter((p) => p.group === "llm"),
   ...CLOUD_PRESETS,
+  ...IMAGE_PRESETS,
   ...LOCAL_AND_API_PRESETS.filter((p) => p.group !== "llm"),
 ];
 
@@ -571,6 +573,7 @@ export const PROTOCOLS: readonly ProviderProtocol[] = [
   { id: "anthropic", group: "llm", label: "Anthropic Messages", base_url_hint: "https://api.example.com" },
   { id: "decision-model", group: "classifier", label: "Typed decision model", base_url_hint: "https://decisions.example.com/v1/decide" },
   { id: "decision-http", group: "classifier", label: "HTTP policy webhook", base_url_hint: "https://policy.example.com/decide" },
+  ...IMAGE_PROTOCOLS,
   { id: "searxng", group: "search", label: "SearXNG-compatible", base_url_hint: "https://searx.example.com" },
 ];
 
@@ -620,6 +623,7 @@ export function findPreset(id: string): ProviderPreset | undefined {
 }
 
 export function groupOfType(type: string): ProviderGroup | undefined {
+  if (IMAGE_PROTOCOLS.some(protocol => protocol.id === type)) return "image";
   if ((LLM_TYPES as readonly string[]).includes(type)) return "llm";
   if ((CLASSIFIER_TYPES as readonly string[]).includes(type)) return "classifier";
   if ((SEARCH_TYPES as readonly string[]).includes(type)) return "search";

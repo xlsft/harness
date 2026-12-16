@@ -13,7 +13,7 @@
  * Anything that does not belong to the caller's scope answers "not found", never "forbidden", so the
  * existence of another user's provider does not leak.
  *
- * Two groups: "llm" providers serve the gateway's models; "classifier" providers are auto-mode decision
+ * "image" providers serve image generation; "llm" providers serve chat; "classifier" providers are auto-mode decision
  * services (a typed decision model or a policy webhook) that the server-wide decision chain uses, so they are
  * global only and serve no chat models; "search" providers are web search APIs (SearchService), global or personal
  * like LLM providers, with a few plain-text options (result count, safe search, country, language) that their
@@ -35,7 +35,9 @@ import { decryptSecret, deriveKey, encryptSecret } from "../lib/crypto.ts";
 import { can } from "../auth/roles.ts";
 import { ApiError } from "../lib/errors.ts";
 import { assertResolvesPublic } from "../lib/ssrf.ts";
+import { forgetCredential } from "./credentialPool.ts";
 import { clearBalanceCache } from "../limits/balance.ts";
+import { IMAGE_PROTOCOLS, resolveImageName } from "../images/providers.ts";
 import { forgetRateLimits } from "../limits/headers.ts";
 import { clearPlanUsageCache } from "../limits/plan-usage.ts";
 import { setBalanceEstimate } from "../limits/settings.ts";
@@ -132,7 +134,7 @@ export function publicProvider(r: Row) {
     preset_id: presetOf(r)?.id ?? null,
     billing: billingOf(r),
     type: r.type,
-    display_name: r.displayName,
+    display_name: r.presetId === "openrouter-decisions" && r.displayName === "OpenRouter decisions" ? presetOf(r)?.display_name ?? r.displayName : resolveImageName(r),
     base_url: r.baseUrl,
     api_key_set: !!r.apiKeyEnc,
     api_key_hint: r.apiKeyHint,
@@ -362,7 +364,8 @@ export async function updateProviderCredential(providerId: string, credentialIdV
 
 export async function deleteProviderCredential(providerId: string, credentialIdValue: string, owner: ProviderOwner = null) {
   await findInScope(providerId, owner);
-  await getDb().delete(schema.providerCredential).where(and(eq(schema.providerCredential.id, credentialIdValue), eq(schema.providerCredential.providerId, providerId)));
+  const deleted = await getDb().delete(schema.providerCredential).where(and(eq(schema.providerCredential.id, credentialIdValue), eq(schema.providerCredential.providerId, providerId))).returning({ id: schema.providerCredential.id });
+  for (const row of deleted) forgetCredential(row.id);
   await syncLegacyCredential(providerId);
   return listProviderCredentials(providerId);
 }
@@ -393,7 +396,7 @@ async function freeGlobalId(base: string): Promise<string> {
 const CUSTOM_SEARCH_TYPES = ["searxng"] as const;
 
 function checkType(kind: ProviderGroup, type: string | undefined, custom = false): string {
-  const allowed: readonly string[] = kind === "classifier" ? CLASSIFIER_TYPES : kind === "search" ? (custom ? CUSTOM_SEARCH_TYPES : SEARCH_TYPES) : LLM_TYPES;
+  const allowed: readonly string[] = kind === "image" ? IMAGE_PROTOCOLS.map(protocol => protocol.id) : kind === "classifier" ? CLASSIFIER_TYPES : kind === "search" ? (custom ? CUSTOM_SEARCH_TYPES : SEARCH_TYPES) : LLM_TYPES;
   if (!type || !allowed.includes(type)) throw new ApiError("invalid_request", `type must be one of ${allowed.join(", ")}`);
   return type;
 }
@@ -403,6 +406,7 @@ export async function createProvider(input: ProviderInput, owner: ProviderOwner 
   const db = getDb();
   const preset = input.preset_id ? findPreset(input.preset_id) : undefined;
   if (input.preset_id && !preset) throw new ApiError("invalid_request", `Unknown preset ${input.preset_id}`);
+  if (preset && input.kind && input.kind !== preset.group) throw new ApiError("invalid_request", "Provider group does not match its preset");
   if (preset?.builtin) throw new ApiError("invalid_request", `${preset.display_name} is built in: there is nothing to connect`);
   let kind: ProviderGroup;
   let type: string;
@@ -433,8 +437,8 @@ export async function createProvider(input: ProviderInput, owner: ProviderOwner 
       throw new ApiError("invalid_request", `${preset.display_name} needs an API key`);
     }
   } else {
-    if (input.kind && input.kind !== "llm" && input.kind !== "classifier" && input.kind !== "search") {
-      throw new ApiError("invalid_request", 'group must be "llm", "classifier" or "search"');
+    if (input.kind && input.kind !== "image" && input.kind !== "llm" && input.kind !== "classifier" && input.kind !== "search") {
+      throw new ApiError("invalid_request", 'group must be "image", "llm", "classifier" or "search"');
     }
     kind = (input.kind as ProviderGroup | undefined) || groupOfType(input.type ?? "") || "llm";
     type = checkType(kind, input.type, true);
@@ -551,6 +555,7 @@ export async function updateProvider(id: string, input: ProviderInput, owner: Pr
       else await getDb().insert(schema.providerCredential).values({ id: cid, providerId: id, label: "", ...values, priority: 0, enabled: true, createdAt: new Date() });
     } else {
       await getDb().delete(schema.providerCredential).where(eq(schema.providerCredential.providerId, id));
+      for (const row of rows) forgetCredential(row.id);
     }
     await syncLegacyCredential(id);
   }
@@ -573,6 +578,7 @@ export async function deleteProvider(id: string, owner: ProviderOwner = null) {
     const used = await db.query.model.findFirst({ where: eq(schema.model.providerId, id) });
     if (used) throw new ApiError("invalid_request", `Provider is used by model ${used.id}`, { status: 409 });
   }
+  for (const row of await credentialRows(id)) forgetCredential(row.id);
   await db.delete(schema.provider).where(eq(schema.provider.id, id));
   forgetRateLimits(id);
   clearBalanceCache(id);
@@ -623,7 +629,7 @@ export async function loadProviderRuntime(id: string): Promise<ProviderRuntime> 
         const keyEnc = encryptSecret(key, credentialAad(row.id), secretKey(r.ownerUserId));
         await getDb().update(schema.providerCredential).set({ keyEnc, keyAad: credentialAad(row.id) }).where(eq(schema.providerCredential.id, row.id));
       }
-      credentials.push({ id: row.id, key });
+      if (!credentials.some(c => c.key === key)) credentials.push({ id: row.id, key });
     }
     secret = credentials[0]?.key;
   }

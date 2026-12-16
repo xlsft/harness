@@ -231,7 +231,7 @@ export async function listModelsForUser(user: PublicUser) {
   const ids = new Set(visible.map((m) => m.id));
   const slots = await getSlots();
   const effective: Slots = {};
-  // The image slot never falls back: a session without an image model has no ImageGenerate tool.
+  // The image slot never falls back: a session without an image model has no ImageGeneration tool.
   if (slots.image && images.some((m) => m.id === slots.image)) effective.image = slots.image;
   for (const name of SLOT_NAMES) {
     if (name === "image") continue;
@@ -448,9 +448,10 @@ export async function createModel(input: ModelInput) {
   return getModelAdmin(input.id);
 }
 
-export async function insertModel(input: ModelInput & { id: string; provider_id: string; upstream_model: string; listed?: ListedCapabilities; price_source: "list" | "hand"; kind?: ModelKind }) {
+export async function insertModel(input: ModelInput & { id: string; provider_id: string; upstream_model: string; listed?: ListedCapabilities; price_source: "list" | "hand" }) {
   if (await findModel(input.id)) throw new ApiError("invalid_request", `Model ${input.id} already exists`, { status: 409 });
   const provider = await getDb().query.provider.findFirst({ where: eq(schema.provider.id, input.provider_id) });
+  if (provider?.kind === "image") throw new ApiError("invalid_request", "Image providers only serve image models");
   if (provider?.kind === "classifier") throw new ApiError("invalid_request", "Classifier providers serve no chat models");
   if (provider?.kind === "search") throw new ApiError("invalid_request", "Search providers serve no chat models");
   if (provider?.kind === "speech") throw new ApiError("invalid_request", `Unknown provider ${input.provider_id}`);
@@ -471,7 +472,7 @@ export async function insertModel(input: ModelInput & { id: string; provider_id:
       displayName: input.display_name ?? input.id,
       providerId: input.provider_id,
       upstreamModel: input.upstream_model,
-      kind: input.kind ?? "chat",
+      kind: "chat",
       contextWindow: positiveInt(input.context_window ?? 128_000, "context_window"),
       maxOutputTokens: positiveInt(input.max_output_tokens ?? DEFAULT_MAX_OUTPUT_TOKENS, "max_output_tokens"),
       capabilities: pricingSource === "hand" ? withPriceSetByHand(stored) : stored,
@@ -607,7 +608,7 @@ export async function addProviderModel(providerId: string, input: ProviderModelI
 /** A model of a provider the user may change (a global one only as admin). */
 async function writableModel(modelId: string, user: PublicUser): Promise<ModelEntry> {
   const m = await findModel(modelId);
-  if (!m) throw new ApiError("not_found", `Model ${modelId} not found`);
+  if (!m || m.kind !== "chat") throw new ApiError("not_found", `Model ${modelId} not found`);
   // Throws not_found for another user's provider.
   const { writable } = await providerForUser(m.providerId, user).catch(() => {
     throw new ApiError("not_found", `Model ${modelId} not found`);

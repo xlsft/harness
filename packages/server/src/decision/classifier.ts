@@ -125,7 +125,7 @@ async function globalProvider(id: string) {
     rt = undefined;
   }
   // Same answer for a missing and a personal provider: the chain only uses global keys.
-  if (!rt || rt.ownerUserId) throw new ApiError("invalid_request", `Unknown global provider ${id}`);
+  if (!rt || rt.ownerUserId || rt.kind === "image") throw new ApiError("invalid_request", `Unknown global provider ${id}`);
   return rt;
 }
 
@@ -142,11 +142,45 @@ function httpStep(rt: ProviderRuntime, providerId: string, id: string, timeoutMs
   };
 }
 
-/** The decision model a classifier provider uses by default: its preset's first model. */
+function configuredIds(options: Record<string, string> | null): string[] | undefined {
+  if (!options?.decision_models) return undefined;
+  return JSON.parse(options.decision_models) as string[];
+}
+
+/** @returns The configured decision model IDs, active model first, without exposing them to the chat gateway. */
+export async function decisionModelsFor(provider: { id: string; options: Record<string, string> }, defaults: string[]) {
+  const ids = configuredIds(provider.options) ?? defaults;
+  const current = await getClassifier();
+  if (current.provider_id !== provider.id || !current.model) return ids;
+  return [current.model, ...ids.filter(id => id !== current.model)];
+}
+
+/** Store the provider's typed models without selecting a different classifier or changing its thresholds. */
+export async function setDecisionModels(providerId: string, values: string[], userId: string) {
+  const rt = await globalProvider(providerId);
+  if (rt.kind !== "classifier" || String(rt.type) !== "decision-model") throw new ApiError("invalid_request", "Only decision models can be configured here");
+  const ids = values.map(value => value.trim());
+  if (ids.length > 100 || new Set(ids).size !== ids.length || ids.some(id => !id || id.length > 200 || /\s/.test(id))) {
+    throw new ApiError("invalid_request", "Choose up to 100 distinct model IDs of at most 200 characters without spaces");
+  }
+  const current = await getClassifier();
+  if (current.provider_id === providerId && current.model !== ids[0]) {
+    if (!ids.length) throw new ApiError("invalid_request", "Choose a different server default before removing the last model");
+    await setClassifier({ ...current, model: ids[0] }, userId);
+  }
+  await getDb().update(schema.provider).set({
+    options: { decision_models: JSON.stringify(ids) }, updatedAt: new Date(),
+  }).where(eq(schema.provider.id, providerId));
+  clearClassifierOverrideCache();
+}
+
 async function defaultModelOf(providerId: string): Promise<string | undefined> {
   await ensureDb();
   const row = await getDb().query.provider.findFirst({ where: eq(schema.provider.id, providerId) });
-  return row ? presetOf(row)?.default_models[0]?.upstream_model : undefined;
+  if (!row) return;
+  const ids = configuredIds(row.options as Record<string, string> | null);
+  if (ids && !ids.length) throw new ApiError("invalid_request", "Add a decision model before using this provider");
+  return ids?.[0] ?? presetOf(row)?.default_models[0]?.upstream_model;
 }
 
 export async function setClassifier(input: Partial<ClassifierSettings>, updatedBy?: string): Promise<ClassifierSettings> {

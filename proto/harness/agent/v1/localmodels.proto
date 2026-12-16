@@ -39,6 +39,8 @@ enum LocalProviderKind {
   LOCAL_PROVIDER_KIND_JAN = 6;
   // Any server speaking OpenAI chat completions (/v1/models, /v1/chat/completions).
   LOCAL_PROVIDER_KIND_CUSTOM = 7;
+  // OpenAI-compatible image generation and editing only.
+  LOCAL_PROVIDER_KIND_IMAGES = 8;
 }
 
 // A model a local provider serves.

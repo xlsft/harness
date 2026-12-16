@@ -14,7 +14,7 @@ import {
   type LocalProvider as LocalProviderPb
 } from '~/gen/harness/agent/v1/localmodels_pb'
 
-export type LocalProviderKindName = 'ollama' | 'lmstudio' | 'llamacpp' | 'mlx' | 'vllm' | 'jan' | 'custom'
+export type LocalProviderKindName = 'ollama' | 'lmstudio' | 'llamacpp' | 'mlx' | 'vllm' | 'jan' | 'custom' | 'images'
 
 export interface LocalModel {
   // "local:<provider id>/<name>"
@@ -126,6 +126,7 @@ const KIND_NAME: Record<LocalProviderKind, LocalProviderKindName> = {
   [LocalProviderKind.MLX]: 'mlx',
   [LocalProviderKind.VLLM]: 'vllm',
   [LocalProviderKind.JAN]: 'jan',
+  [LocalProviderKind.IMAGES]: 'images',
   [LocalProviderKind.CUSTOM]: 'custom'
 }
 
@@ -136,6 +137,7 @@ const KIND_PB: Record<LocalProviderKindName, LocalProviderKind> = {
   mlx: LocalProviderKind.MLX,
   vllm: LocalProviderKind.VLLM,
   jan: LocalProviderKind.JAN,
+  images: LocalProviderKind.IMAGES,
   custom: LocalProviderKind.CUSTOM
 }
 

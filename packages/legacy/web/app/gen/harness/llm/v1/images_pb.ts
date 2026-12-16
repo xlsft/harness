@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file harness/llm/v1/images.proto.
  */
 export const file_harness_llm_v1_images: GenFile = /*@__PURE__*/
-  fileDesc("ChtoYXJuZXNzL2xsbS92MS9pbWFnZXMucHJvdG8SDmhhcm5lc3MubGxtLnYxIkAKDEltYWdlUHJpY2luZxIRCglwZXJfaW1hZ2UYASABKAESDQoFaW5wdXQYAiABKAESDgoGb3V0cHV0GAMgASgBIqgCCgpJbWFnZU1vZGVsEgoKAmlkGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRITCgtwcm92aWRlcl9pZBgDIAEoCRIVCg1wcm92aWRlcl9uYW1lGAQgASgJEhYKDnVwc3RyZWFtX21vZGVsGAUgASgJEhEKCWltYWdlX2FwaRgGIAEoCRINCgVlZGl0cxgHIAEoCBINCgVyb2xlcxgIIAMoCRIPCgdlbmFibGVkGAkgASgIEhAKCGVkaXRhYmxlGAogASgIEjIKB3ByaWNpbmcYCyABKAsyHC5oYXJuZXNzLmxsbS52MS5JbWFnZVByaWNpbmdIAIgBARIQCghwZXJzb25hbBgMIAEoCBIOCgZ1c2FibGUYDSABKAhCCgoIX3ByaWNpbmcihAEKDUltYWdlUHJvdmlkZXISCgoCaWQYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEiwKBXNjb3BlGAMgASgOMh0uaGFybmVzcy5sbG0udjEuUHJvdmlkZXJTY29wZRIRCglpbWFnZV9hcGkYBCABKAkSEAoIZWRpdGFibGUYBSABKAgiGQoXR2V0SW1hZ2VTZXR0aW5nc1JlcXVlc3QisgEKGEdldEltYWdlU2V0dGluZ3NSZXNwb25zZRIqCgZtb2RlbHMYASADKAsyGi5oYXJuZXNzLmxsbS52MS5JbWFnZU1vZGVsEjAKCXByb3ZpZGVycxgCIAMoCzIdLmhhcm5lc3MubGxtLnYxLkltYWdlUHJvdmlkZXISFQoNZGVmYXVsdF9tb2RlbBgDIAEoCRISCgpjYW5fbWFuYWdlGAQgASgIEg0KBXJvbGVzGAUgAygJIioKFlNldEltYWdlRGVmYXVsdFJlcXVlc3QSEAoIbW9kZWxfaWQYASABKAkiMAoXU2V0SW1hZ2VEZWZhdWx0UmVzcG9uc2USFQoNZGVmYXVsdF9tb2RlbBgBIAEoCSK0AQoUQWRkSW1hZ2VNb2RlbFJlcXVlc3QSEwoLcHJvdmlkZXJfaWQYASABKAkSFgoOdXBzdHJlYW1fbW9kZWwYAiABKAkSCgoCaWQYAyABKAkSFAoMZGlzcGxheV9uYW1lGAQgASgJEg0KBXJvbGVzGAUgAygJEjIKB3ByaWNpbmcYBiABKAsyHC5oYXJuZXNzLmxsbS52MS5JbWFnZVByaWNpbmdIAIgBAUIKCghfcHJpY2luZyJCChVBZGRJbWFnZU1vZGVsUmVzcG9uc2USKQoFbW9kZWwYASABKAsyGi5oYXJuZXNzLmxsbS52MS5JbWFnZU1vZGVsIogCChdVcGRhdGVJbWFnZU1vZGVsUmVxdWVzdBIQCghtb2RlbF9pZBgBIAEoCRIZCgxkaXNwbGF5X25hbWUYAiABKAlIAIgBARIUCgdlbmFibGVkGAMgASgISAGIAQESLAoFcm9sZXMYBCABKAsyGC5oYXJuZXNzLmxsbS52MS5Sb2xlTGlzdEgCiAEBEjIKB3ByaWNpbmcYBSABKAsyHC5oYXJuZXNzLmxsbS52MS5JbWFnZVByaWNpbmdIA4gBARIVCg1jbGVhcl9wcmljaW5nGAYgASgIQg8KDV9kaXNwbGF5X25hbWVCCgoIX2VuYWJsZWRCCAoGX3JvbGVzQgoKCF9wcmljaW5nIhkKCFJvbGVMaXN0Eg0KBXJvbGVzGAEgAygJIkUKGFVwZGF0ZUltYWdlTW9kZWxSZXNwb25zZRIpCgVtb2RlbBgBIAEoCzIaLmhhcm5lc3MubGxtLnYxLkltYWdlTW9kZWwiKwoXUmVtb3ZlSW1hZ2VNb2RlbFJlcXVlc3QSEAoIbW9kZWxfaWQYASABKAkiGgoYUmVtb3ZlSW1hZ2VNb2RlbFJlc3BvbnNlMoUECgxJbWFnZVNlcnZpY2USZQoQR2V0SW1hZ2VTZXR0aW5ncxInLmhhcm5lc3MubGxtLnYxLkdldEltYWdlU2V0dGluZ3NSZXF1ZXN0GiguaGFybmVzcy5sbG0udjEuR2V0SW1hZ2VTZXR0aW5nc1Jlc3BvbnNlEmIKD1NldEltYWdlRGVmYXVsdBImLmhhcm5lc3MubGxtLnYxLlNldEltYWdlRGVmYXVsdFJlcXVlc3QaJy5oYXJuZXNzLmxsbS52MS5TZXRJbWFnZURlZmF1bHRSZXNwb25zZRJcCg1BZGRJbWFnZU1vZGVsEiQuaGFybmVzcy5sbG0udjEuQWRkSW1hZ2VNb2RlbFJlcXVlc3QaJS5oYXJuZXNzLmxsbS52MS5BZGRJbWFnZU1vZGVsUmVzcG9uc2USZQoQVXBkYXRlSW1hZ2VNb2RlbBInLmhhcm5lc3MubGxtLnYxLlVwZGF0ZUltYWdlTW9kZWxSZXF1ZXN0GiguaGFybmVzcy5sbG0udjEuVXBkYXRlSW1hZ2VNb2RlbFJlc3BvbnNlEmUKEFJlbW92ZUltYWdlTW9kZWwSJy5oYXJuZXNzLmxsbS52MS5SZW1vdmVJbWFnZU1vZGVsUmVxdWVzdBooLmhhcm5lc3MubGxtLnYxLlJlbW92ZUltYWdlTW9kZWxSZXNwb25zZUK+AQoSY29tLmhhcm5lc3MubGxtLnYxQgtJbWFnZXNQcm90b1ABWkFnaXRodWIuY29tL3hsc2Z0L2hhcm5lc3MvcGFja2FnZXMvY2xpZW50L2dlbi9oYXJuZXNzL2xsbS92MTtsbG12MaICA0hMWKoCDkhhcm5lc3MuTGxtLlYxygIOSGFybmVzc1xMbG1cVjHiAhpIYXJuZXNzXExsbVxWMVxHUEJNZXRhZGF0YeoCEEhhcm5lc3M6OkxsbTo6VjFiBnByb3RvMw", [file_harness_llm_v1_providers]);
+  fileDesc("ChtoYXJuZXNzL2xsbS92MS9pbWFnZXMucHJvdG8SDmhhcm5lc3MubGxtLnYxIkAKDEltYWdlUHJpY2luZxIRCglwZXJfaW1hZ2UYASABKAESDQoFaW5wdXQYAiABKAESDgoGb3V0cHV0GAMgASgBIp8BCg1JbWFnZVJhdGVDYXJkEjEKBXJhdGVzGAEgAygLMiIuaGFybmVzcy5sbG0udjEuSW1hZ2VSYXRlQ2FyZC5SYXRlGlsKBFJhdGUSEAoIYmlsbGFibGUYASABKAkSDAoEdW5pdBgCIAEoCRIQCghjb3N0X3VzZBgDIAEoARIPCgd2YXJpYW50GAQgASgJEhAKCHByb3ZpZGVyGAUgASgJIu0CCgpJbWFnZU1vZGVsEgoKAmlkGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRITCgtwcm92aWRlcl9pZBgDIAEoCRIVCg1wcm92aWRlcl9uYW1lGAQgASgJEhYKDnVwc3RyZWFtX21vZGVsGAUgASgJEhEKCWltYWdlX2FwaRgGIAEoCRINCgVlZGl0cxgHIAEoCBINCgVyb2xlcxgIIAMoCRIPCgdlbmFibGVkGAkgASgIEhAKCGVkaXRhYmxlGAogASgIEjIKB3ByaWNpbmcYCyABKAsyHC5oYXJuZXNzLmxsbS52MS5JbWFnZVByaWNpbmdIAIgBARIQCghwZXJzb25hbBgMIAEoCBIOCgZ1c2FibGUYDSABKAgSNQoJcmF0ZV9jYXJkGA4gASgLMh0uaGFybmVzcy5sbG0udjEuSW1hZ2VSYXRlQ2FyZEgBiAEBQgoKCF9wcmljaW5nQgwKCl9yYXRlX2NhcmQihAEKDUltYWdlUHJvdmlkZXISCgoCaWQYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEiwKBXNjb3BlGAMgASgOMh0uaGFybmVzcy5sbG0udjEuUHJvdmlkZXJTY29wZRIRCglpbWFnZV9hcGkYBCABKAkSEAoIZWRpdGFibGUYBSABKAgiGQoXR2V0SW1hZ2VTZXR0aW5nc1JlcXVlc3QisgEKGEdldEltYWdlU2V0dGluZ3NSZXNwb25zZRIqCgZtb2RlbHMYASADKAsyGi5oYXJuZXNzLmxsbS52MS5JbWFnZU1vZGVsEjAKCXByb3ZpZGVycxgCIAMoCzIdLmhhcm5lc3MubGxtLnYxLkltYWdlUHJvdmlkZXISFQoNZGVmYXVsdF9tb2RlbBgDIAEoCRISCgpjYW5fbWFuYWdlGAQgASgIEg0KBXJvbGVzGAUgAygJIioKFlNldEltYWdlRGVmYXVsdFJlcXVlc3QSEAoIbW9kZWxfaWQYASABKAkiMAoXU2V0SW1hZ2VEZWZhdWx0UmVzcG9uc2USFQoNZGVmYXVsdF9tb2RlbBgBIAEoCSK0AQoUQWRkSW1hZ2VNb2RlbFJlcXVlc3QSEwoLcHJvdmlkZXJfaWQYASABKAkSFgoOdXBzdHJlYW1fbW9kZWwYAiABKAkSCgoCaWQYAyABKAkSFAoMZGlzcGxheV9uYW1lGAQgASgJEg0KBXJvbGVzGAUgAygJEjIKB3ByaWNpbmcYBiABKAsyHC5oYXJuZXNzLmxsbS52MS5JbWFnZVByaWNpbmdIAIgBAUIKCghfcHJpY2luZyJCChVBZGRJbWFnZU1vZGVsUmVzcG9uc2USKQoFbW9kZWwYASABKAsyGi5oYXJuZXNzLmxsbS52MS5JbWFnZU1vZGVsIogCChdVcGRhdGVJbWFnZU1vZGVsUmVxdWVzdBIQCghtb2RlbF9pZBgBIAEoCRIZCgxkaXNwbGF5X25hbWUYAiABKAlIAIgBARIUCgdlbmFibGVkGAMgASgISAGIAQESLAoFcm9sZXMYBCABKAsyGC5oYXJuZXNzLmxsbS52MS5Sb2xlTGlzdEgCiAEBEjIKB3ByaWNpbmcYBSABKAsyHC5oYXJuZXNzLmxsbS52MS5JbWFnZVByaWNpbmdIA4gBARIVCg1jbGVhcl9wcmljaW5nGAYgASgIQg8KDV9kaXNwbGF5X25hbWVCCgoIX2VuYWJsZWRCCAoGX3JvbGVzQgoKCF9wcmljaW5nIhkKCFJvbGVMaXN0Eg0KBXJvbGVzGAEgAygJIkUKGFVwZGF0ZUltYWdlTW9kZWxSZXNwb25zZRIpCgVtb2RlbBgBIAEoCzIaLmhhcm5lc3MubGxtLnYxLkltYWdlTW9kZWwiKwoXUmVtb3ZlSW1hZ2VNb2RlbFJlcXVlc3QSEAoIbW9kZWxfaWQYASABKAkiGgoYUmVtb3ZlSW1hZ2VNb2RlbFJlc3BvbnNlMoUECgxJbWFnZVNlcnZpY2USZQoQR2V0SW1hZ2VTZXR0aW5ncxInLmhhcm5lc3MubGxtLnYxLkdldEltYWdlU2V0dGluZ3NSZXF1ZXN0GiguaGFybmVzcy5sbG0udjEuR2V0SW1hZ2VTZXR0aW5nc1Jlc3BvbnNlEmIKD1NldEltYWdlRGVmYXVsdBImLmhhcm5lc3MubGxtLnYxLlNldEltYWdlRGVmYXVsdFJlcXVlc3QaJy5oYXJuZXNzLmxsbS52MS5TZXRJbWFnZURlZmF1bHRSZXNwb25zZRJcCg1BZGRJbWFnZU1vZGVsEiQuaGFybmVzcy5sbG0udjEuQWRkSW1hZ2VNb2RlbFJlcXVlc3QaJS5oYXJuZXNzLmxsbS52MS5BZGRJbWFnZU1vZGVsUmVzcG9uc2USZQoQVXBkYXRlSW1hZ2VNb2RlbBInLmhhcm5lc3MubGxtLnYxLlVwZGF0ZUltYWdlTW9kZWxSZXF1ZXN0GiguaGFybmVzcy5sbG0udjEuVXBkYXRlSW1hZ2VNb2RlbFJlc3BvbnNlEmUKEFJlbW92ZUltYWdlTW9kZWwSJy5oYXJuZXNzLmxsbS52MS5SZW1vdmVJbWFnZU1vZGVsUmVxdWVzdBooLmhhcm5lc3MubGxtLnYxLlJlbW92ZUltYWdlTW9kZWxSZXNwb25zZUK+AQoSY29tLmhhcm5lc3MubGxtLnYxQgtJbWFnZXNQcm90b1ABWkFnaXRodWIuY29tL3hsc2Z0L2hhcm5lc3MvcGFja2FnZXMvY2xpZW50L2dlbi9oYXJuZXNzL2xsbS92MTtsbG12MaICA0hMWKoCDkhhcm5lc3MuTGxtLlYxygIOSGFybmVzc1xMbG1cVjHiAhpIYXJuZXNzXExsbVxWMVxHUEJNZXRhZGF0YeoCEEhhcm5lc3M6OkxsbTo6VjFiBnByb3RvMw", [file_harness_llm_v1_providers]);
 
 /**
  * USD prices of an image model. Any part may be zero; a request costs per_image for every image it returns plus its
@@ -46,6 +46,62 @@ export type ImagePricing = Message<"harness.llm.v1.ImagePricing"> & {
  */
 export const ImagePricingSchema: GenMessage<ImagePricing> = /*@__PURE__*/
   messageDesc(file_harness_llm_v1_images, 0);
+
+/**
+ * Public list rates are display metadata. They are not additive across tiers or providers.
+ *
+ * @generated from message harness.llm.v1.ImageRateCard
+ */
+export type ImageRateCard = Message<"harness.llm.v1.ImageRateCard"> & {
+  /**
+   * @generated from field: repeated harness.llm.v1.ImageRateCard.Rate rates = 1;
+   */
+  rates: ImageRateCard_Rate[];
+};
+
+/**
+ * Describes the message harness.llm.v1.ImageRateCard.
+ * Use `create(ImageRateCardSchema)` to create a new message.
+ */
+export const ImageRateCardSchema: GenMessage<ImageRateCard> = /*@__PURE__*/
+  messageDesc(file_harness_llm_v1_images, 1);
+
+/**
+ * @generated from message harness.llm.v1.ImageRateCard.Rate
+ */
+export type ImageRateCard_Rate = Message<"harness.llm.v1.ImageRateCard.Rate"> & {
+  /**
+   * @generated from field: string billable = 1;
+   */
+  billable: string;
+
+  /**
+   * @generated from field: string unit = 2;
+   */
+  unit: string;
+
+  /**
+   * @generated from field: double cost_usd = 3;
+   */
+  costUsd: number;
+
+  /**
+   * @generated from field: string variant = 4;
+   */
+  variant: string;
+
+  /**
+   * @generated from field: string provider = 5;
+   */
+  provider: string;
+};
+
+/**
+ * Describes the message harness.llm.v1.ImageRateCard.Rate.
+ * Use `create(ImageRateCard_RateSchema)` to create a new message.
+ */
+export const ImageRateCard_RateSchema: GenMessage<ImageRateCard_Rate> = /*@__PURE__*/
+  messageDesc(file_harness_llm_v1_images, 1, 0);
 
 /**
  * @generated from message harness.llm.v1.ImageModel
@@ -112,7 +168,7 @@ export type ImageModel = Message<"harness.llm.v1.ImageModel"> & {
   editable: boolean;
 
   /**
-   * Absent: no price known, so its requests cost nothing in the usage records.
+   * Optional manual or preset estimate. Reported cost takes precedence.
    *
    * @generated from field: optional harness.llm.v1.ImagePricing pricing = 11;
    */
@@ -131,6 +187,11 @@ export type ImageModel = Message<"harness.llm.v1.ImageModel"> & {
    * @generated from field: bool usable = 13;
    */
   usable: boolean;
+
+  /**
+   * @generated from field: optional harness.llm.v1.ImageRateCard rate_card = 14;
+   */
+  rateCard?: ImageRateCard | undefined;
 };
 
 /**
@@ -138,7 +199,7 @@ export type ImageModel = Message<"harness.llm.v1.ImageModel"> & {
  * Use `create(ImageModelSchema)` to create a new message.
  */
 export const ImageModelSchema: GenMessage<ImageModel> = /*@__PURE__*/
-  messageDesc(file_harness_llm_v1_images, 1);
+  messageDesc(file_harness_llm_v1_images, 2);
 
 /**
  * A provider image models can be added to.
@@ -181,7 +242,7 @@ export type ImageProvider = Message<"harness.llm.v1.ImageProvider"> & {
  * Use `create(ImageProviderSchema)` to create a new message.
  */
 export const ImageProviderSchema: GenMessage<ImageProvider> = /*@__PURE__*/
-  messageDesc(file_harness_llm_v1_images, 2);
+  messageDesc(file_harness_llm_v1_images, 3);
 
 /**
  * @generated from message harness.llm.v1.GetImageSettingsRequest
@@ -194,7 +255,7 @@ export type GetImageSettingsRequest = Message<"harness.llm.v1.GetImageSettingsRe
  * Use `create(GetImageSettingsRequestSchema)` to create a new message.
  */
 export const GetImageSettingsRequestSchema: GenMessage<GetImageSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_harness_llm_v1_images, 3);
+  messageDesc(file_harness_llm_v1_images, 4);
 
 /**
  * @generated from message harness.llm.v1.GetImageSettingsResponse
@@ -240,7 +301,7 @@ export type GetImageSettingsResponse = Message<"harness.llm.v1.GetImageSettingsR
  * Use `create(GetImageSettingsResponseSchema)` to create a new message.
  */
 export const GetImageSettingsResponseSchema: GenMessage<GetImageSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_harness_llm_v1_images, 4);
+  messageDesc(file_harness_llm_v1_images, 5);
 
 /**
  * @generated from message harness.llm.v1.SetImageDefaultRequest
@@ -257,7 +318,7 @@ export type SetImageDefaultRequest = Message<"harness.llm.v1.SetImageDefaultRequ
  * Use `create(SetImageDefaultRequestSchema)` to create a new message.
  */
 export const SetImageDefaultRequestSchema: GenMessage<SetImageDefaultRequest> = /*@__PURE__*/
-  messageDesc(file_harness_llm_v1_images, 5);
+  messageDesc(file_harness_llm_v1_images, 6);
 
 /**
  * @generated from message harness.llm.v1.SetImageDefaultResponse
@@ -274,7 +335,7 @@ export type SetImageDefaultResponse = Message<"harness.llm.v1.SetImageDefaultRes
  * Use `create(SetImageDefaultResponseSchema)` to create a new message.
  */
 export const SetImageDefaultResponseSchema: GenMessage<SetImageDefaultResponse> = /*@__PURE__*/
-  messageDesc(file_harness_llm_v1_images, 6);
+  messageDesc(file_harness_llm_v1_images, 7);
 
 /**
  * @generated from message harness.llm.v1.AddImageModelRequest
@@ -322,7 +383,7 @@ export type AddImageModelRequest = Message<"harness.llm.v1.AddImageModelRequest"
  * Use `create(AddImageModelRequestSchema)` to create a new message.
  */
 export const AddImageModelRequestSchema: GenMessage<AddImageModelRequest> = /*@__PURE__*/
-  messageDesc(file_harness_llm_v1_images, 7);
+  messageDesc(file_harness_llm_v1_images, 8);
 
 /**
  * @generated from message harness.llm.v1.AddImageModelResponse
@@ -339,7 +400,7 @@ export type AddImageModelResponse = Message<"harness.llm.v1.AddImageModelRespons
  * Use `create(AddImageModelResponseSchema)` to create a new message.
  */
 export const AddImageModelResponseSchema: GenMessage<AddImageModelResponse> = /*@__PURE__*/
-  messageDesc(file_harness_llm_v1_images, 8);
+  messageDesc(file_harness_llm_v1_images, 9);
 
 /**
  * @generated from message harness.llm.v1.UpdateImageModelRequest
@@ -385,7 +446,7 @@ export type UpdateImageModelRequest = Message<"harness.llm.v1.UpdateImageModelRe
  * Use `create(UpdateImageModelRequestSchema)` to create a new message.
  */
 export const UpdateImageModelRequestSchema: GenMessage<UpdateImageModelRequest> = /*@__PURE__*/
-  messageDesc(file_harness_llm_v1_images, 9);
+  messageDesc(file_harness_llm_v1_images, 10);
 
 /**
  * @generated from message harness.llm.v1.RoleList
@@ -402,7 +463,7 @@ export type RoleList = Message<"harness.llm.v1.RoleList"> & {
  * Use `create(RoleListSchema)` to create a new message.
  */
 export const RoleListSchema: GenMessage<RoleList> = /*@__PURE__*/
-  messageDesc(file_harness_llm_v1_images, 10);
+  messageDesc(file_harness_llm_v1_images, 11);
 
 /**
  * @generated from message harness.llm.v1.UpdateImageModelResponse
@@ -419,7 +480,7 @@ export type UpdateImageModelResponse = Message<"harness.llm.v1.UpdateImageModelR
  * Use `create(UpdateImageModelResponseSchema)` to create a new message.
  */
 export const UpdateImageModelResponseSchema: GenMessage<UpdateImageModelResponse> = /*@__PURE__*/
-  messageDesc(file_harness_llm_v1_images, 11);
+  messageDesc(file_harness_llm_v1_images, 12);
 
 /**
  * @generated from message harness.llm.v1.RemoveImageModelRequest
@@ -436,7 +497,7 @@ export type RemoveImageModelRequest = Message<"harness.llm.v1.RemoveImageModelRe
  * Use `create(RemoveImageModelRequestSchema)` to create a new message.
  */
 export const RemoveImageModelRequestSchema: GenMessage<RemoveImageModelRequest> = /*@__PURE__*/
-  messageDesc(file_harness_llm_v1_images, 12);
+  messageDesc(file_harness_llm_v1_images, 13);
 
 /**
  * @generated from message harness.llm.v1.RemoveImageModelResponse
@@ -449,7 +510,7 @@ export type RemoveImageModelResponse = Message<"harness.llm.v1.RemoveImageModelR
  * Use `create(RemoveImageModelResponseSchema)` to create a new message.
  */
 export const RemoveImageModelResponseSchema: GenMessage<RemoveImageModelResponse> = /*@__PURE__*/
-  messageDesc(file_harness_llm_v1_images, 13);
+  messageDesc(file_harness_llm_v1_images, 14);
 
 /**
  * ImageService: image generation models (docs/design/images.md) and the Images settings section.

@@ -10,6 +10,9 @@ import { createConnectTransport } from "@connectrpc/connect-node";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { Role } from "../src/gen/harness/llm/v1/content_pb.ts";
 import { ImageService } from "../src/gen/harness/llm/v1/images_pb.ts";
+import { resolveRates } from "../src/images/rates.ts";
+import { imageCandidates } from "../src/images/discovery.ts";
+import { resolveImageName } from "../src/images/providers.ts";
 import { aspectOf, generateImages, imageApiOf, type ImageTarget } from "../src/images/adapters.ts";
 import { defaultImagePricing, imageCost } from "../src/images/pricing.ts";
 import { adminApi, createUserAndLogin, deviceLogin, startTestServer, type TestServer } from "./helpers/server.ts";
@@ -193,6 +196,18 @@ describe("adapters", () => {
     expect(err.type).toBe("invalid_request");
   });
 
+  it("uses OpenRouter Images for dedicated models, references and reported charges", async () => {
+    fallback = { status: 200, body: { data: [{ b64_json: PNG64 }], usage: { cost: 0.04 } } };
+    const out = await generateImages(target("/api/v1"), {
+      api: "openrouter", nativeImages: true, model: "recraft/recraft-v4", prompt: "a fox", size: "1024x1024", count: 1,
+      inputs: [{ data: PNG, mediaType: "image/png" }],
+    });
+    expect(seen[0]?.path).toBe("/api/v1/images");
+    expect(seen[0]?.json.input_references[0].image_url.url).toBe(`data:image/png;base64,${PNG64}`);
+    expect(out.reportedCostUsd).toBe(0.04);
+    expect(out.images).toHaveLength(1);
+  });
+
   it("openrouter: chat completions with image output and its reported cost", async () => {
     fallback = {
       status: 200,
@@ -237,6 +252,7 @@ describe("ImageService and GenerateImages", () => {
     adminCookie = login.cookie;
     images = imagesAs(adminToken);
     const api = (method: string, path: string, body?: unknown) => adminApi(ts.url, adminToken, method, path, body);
+    expect((await api("POST", "/api/admin/providers", { id: "image-fake", type: "openai-images", base_url: `${base}/v1`, api_key: KEY, allow_private_network: true })).status).toBe(201);
     expect((await api("POST", "/api/admin/providers", { id: "oai-fake", type: "openai-chat", base_url: `${base}/v1`, api_key: KEY, allow_private_network: true })).status).toBe(201);
     expect((await api("POST", "/api/admin/providers", { id: "ant-fake", type: "anthropic", base_url: base, api_key: KEY, allow_private_network: true })).status).toBe(201);
     expect((await api("POST", "/api/admin/models", { id: "chat-t", provider_id: "oai-fake", upstream_model: "gpt-up", context_window: 100000, max_output_tokens: 1000 })).status).toBe(201);
@@ -249,14 +265,16 @@ describe("ImageService and GenerateImages", () => {
   it("lists the providers with an image API, and admins add image models with an allowlist", async () => {
     const s = await images.getImageSettings({});
     expect(s.canManage).toBe(true);
-    expect(s.providers.map((p) => p.id)).toEqual(["oai-fake"]);
+    expect(s.providers.map((p) => p.id)).toEqual(["image-fake"]);
     expect(s.roles).toContain("billing");
-    const added = await images.addImageModel({ providerId: "oai-fake", upstreamModel: "dall-e-3", id: "img-std", displayName: "Images" });
+    await expect(images.addImageModel({ providerId: "oai-fake", upstreamModel: "x" })).rejects.toThrow(/no image generation API/);
+    await expect(ts.as(adminToken).providers.addModel({ providerId: "image-fake", upstreamModel: "wrong-kind" })).rejects.toThrow(/only serve image models/);
+    const added = await images.addImageModel({ providerId: "image-fake", upstreamModel: "dall-e-3", id: "img-std", displayName: "Images" });
     expect(added.model).toMatchObject({ id: "img-std", imageApi: "openai", edits: true, usable: true, editable: true });
     expect(added.model!.pricing).toMatchObject({ perImage: 0.04 });
-    await images.addImageModel({ providerId: "oai-fake", upstreamModel: "gpt-image-1", id: "img-admins", roles: ["admin"] });
+    await images.addImageModel({ providerId: "image-fake", upstreamModel: "gpt-image-1", id: "img-admins", roles: ["admin"] });
     await expect(images.addImageModel({ providerId: "ant-fake", upstreamModel: "x" })).rejects.toThrow(/no image generation API/);
-    await expect(images.addImageModel({ providerId: "oai-fake", upstreamModel: "y", roles: ["wizard"] })).rejects.toThrow(/Unknown role/);
+    await expect(images.addImageModel({ providerId: "image-fake", upstreamModel: "y", roles: ["wizard"] })).rejects.toThrow(/Unknown role/);
   });
 
   it("keeps image models out of the chat catalog and the chat gateway, and sets the default", async () => {
@@ -296,6 +314,21 @@ describe("ImageService and GenerateImages", () => {
     expect(rec.cost_usd).toBeCloseTo(0.08);
   });
 
+  it("switches image keys on exhausted credit without touching chat credentials", async () => {
+    const client = ts.as(adminToken);
+    const providerId = "image-fake";
+    const second = "sk-image-second-test-key";
+    const result = await client.providers.addProviderCredential({ providerId, apiKey: second, label: "backup" });
+    const credentialId = result.provider!.credentials.find(c => c.label === "backup")!.id;
+    try {
+      replies = [{ status: 402, body: {} }, { status: 200, body: { data: [{ b64_json: PNG64 }] } }];
+      await client.gateway.generateImages({ model: "img-std", prompt: "a fox" });
+      expect(seen.map(s => s.headers.authorization).sort()).toEqual([KEY, second].sort().map(key => "Bearer " + key));
+    } finally {
+      await client.providers.deleteProviderCredential({ providerId, credentialId });
+    }
+  });
+
   it("validates the request before any upstream call", async () => {
     const gw = ts.as(adminToken).gateway;
     seen = [];
@@ -329,4 +362,32 @@ describe("ImageService and GenerateImages", () => {
     expect(s.defaultModel).toBe("");
     expect(s.models.map((m) => m.id)).toEqual(["img-admins"]);
   });
+});
+
+it("offers output-capable image models without listing vision chat models", () => {
+  expect(imageCandidates("openrouter-images", [
+    { id: "vision", architecture: { input_modalities: ["image"], output_modalities: ["text"] } },
+    { id: "google/image", name: "Studio", architecture: { output_modalities: ["text", "image"] } },
+    null, { id: "text" }
+  ])).toEqual([{ upstream_model: "google/image", display_name: "Studio", catalog_ids: [] }]);
+  expect(imageCandidates("gemini-images", [{ name: "models/imagen-4" }, { name: "models/gemini-2.5-flash-image" }, { name: "models/gemini-pro" }]).map(m => m.upstream_model)).toEqual(["gemini-2.5-flash-image", "imagen-4"]);
+  expect(imageCandidates("openai-images", [{ id: "gpt-image-1" }, { id: "gpt-4" }])).toHaveLength(1);
+  expect(resolveImageName({ presetId: "openrouter-images", displayName: "OpenRouter Images" })).toBe("OpenRouter (Images)");
+  expect(resolveImageName({ presetId: "openrouter-images", displayName: "Studio" })).toBe("Studio");
+});
+
+it("preserves native image tiers and fees instead of summing normalized tokens", () => {
+  const card = resolveRates({ image: "0.008", image_output: "0.00001" }, [{ pricing: [
+    { billable: "output_image", unit: "image", cost_usd: 0.02 },
+    { billable: "output_image", unit: "image", cost_usd: 0.035, variant: "high_resolution" },
+    { billable: "input_reference", unit: "request", cost_usd: 0.005 },
+    { billable: "input_image", unit: "megapixel", cost_usd: 0.03 },
+  ] }]);
+  expect(card?.rates.map(r => [r.unit, r.costUsd, r.variant])).toEqual([
+    ["image", 0.02, ""], ["image", 0.035, "high_resolution"], ["request", 0.005, ""], ["megapixel", 0.03, ""],
+  ]);
+  expect(resolveRates({ prompt: "-1", completion: "-1" }, [])).toBeUndefined();
+  expect(resolveRates({ prompt: "0.000000125", completion: "0.00000075", image_output: "0.000015" }, [])?.rates.map(r => [r.billable, r.costUsd])).toEqual([
+    ["output_image", 0.000015], ["input_text", 0.000000125], ["output_text", 0.00000075],
+  ]);
 });

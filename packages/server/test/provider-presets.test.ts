@@ -4,8 +4,12 @@
  * classifier providers are global only and feed the decision chain, and rows created before presets
  * existed are matched to a preset by base URL.
  */
-import { Code, ConnectError } from "@connectrpc/connect";
+import { createConnectTransport } from "@connectrpc/connect-node";
+import { ImageService } from "../src/gen/harness/llm/v1/images_pb.ts";
+import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { Response } from "undici";
+import * as ssrf from "../src/lib/ssrf.ts";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "../src/db/index.ts";
 import { findModel } from "../src/services/models.ts";
@@ -303,6 +307,34 @@ describe("classifier providers", () => {
     expect(JSON.stringify(chain.body)).not.toContain(KEY);
   });
 
+  it("lists Decision models alongside the preset without forwarding credentials", async () => {
+    const fetch = vi.spyOn(ssrf, "guardedFetch").mockResolvedValueOnce(Response.json({ data: [
+      { id: "other/reviewer", name: "Reviewer", architecture: { output_modalities: ["decisions"] } },
+      { id: "chat", architecture: { output_modalities: ["text"] } },
+    ] }));
+    try {
+      const result = await admin.providers.discoverModels({ providerId: "openrouter-decisions" });
+      expect(fetch).toHaveBeenCalledWith("https://openrouter.ai/api/v1/models?output_modalities=decisions", expect.objectContaining({ headers: { accept: "application/json" } }));
+      expect(result.models.map(m => m.upstreamModel)).toEqual(["typesafe/jev-1.13", "other/reviewer"]);
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+
+  it("keeps typed model choices per connection without switching the active provider", async () => {
+    const id = "openrouter-decisions";
+    const ids = ["typesafe/alternate", "typesafe/jev-1.13"];
+    const changed = await admin.providers.updateProvider({ id, decisionModels: { ids } });
+    expect(changed.provider?.displayName).toBe("OpenRouter (Decisions)");
+    expect(changed.provider?.models.map(m => m.upstreamModel)).toEqual(ids);
+    expect((await admin.providers.getClassifier({})).classifier).toMatchObject({ providerId: id, model: ids[0] });
+    expect(await code(admin.providers.updateProvider({ id, decisionModels: { ids: [] } }))).toBe(Code.InvalidArgument);
+    await admin.providers.updateProvider({ id: "typesafe", decisionModels: { ids: ["alternate"] } });
+    expect((await admin.providers.getClassifier({})).classifier?.providerId).toBe(id);
+    expect((await admin.providers.setClassifier({ classifier: { enabled: true, providerId: "typesafe" } })).classifier?.model).toBe("alternate");
+    expect(await code(alice.providers.updateProvider({ id, decisionModels: { ids } }))).toBe(Code.PermissionDenied);
+  });
+
   it("test a custom decision model with one sample decision", async () => {
     await admin.providers.createProvider({
       scope: ProviderScope.GLOBAL,
@@ -348,5 +380,29 @@ describe("classifier providers", () => {
     await admin.providers.setClassifier({ classifier: { enabled: true, providerId: "typesafe" } });
     const after = await adminApi(ts.url, adminToken, "GET", "/api/admin/decision");
     expect(after.body.config.providers.map((p: { type: string }) => p.type)).toEqual(["rules", "decision_model", "llm"]);
+  });
+});
+
+describe("image providers", () => {
+  it("returns tiered prices for saved OpenRouter image models until manually priced", async () => {
+    const id = "openrouter-images";
+    await admin.providers.createProvider({ scope: ProviderScope.GLOBAL, presetId: id, apiKey: KEY });
+    const client = createClient(ImageService, createConnectTransport({ baseUrl: ts.url, httpVersion: "1.1" }));
+    const options = { headers: { authorization: `Bearer ${adminToken}` } };
+    const upstreamModel = "studio/draw";
+    const fetch = vi.spyOn(ssrf, "guardedFetch")
+      .mockResolvedValueOnce(Response.json({ data: [{ id: upstreamModel, endpoints: ["/api/v1/images"] }] }))
+      .mockResolvedValueOnce(Response.json({ endpoints: [{ pricing: [{ billable: "output_image", unit: "image", cost_usd: 0.04 }] }] }));
+    try {
+      await client.addImageModel({ providerId: id, upstreamModel }, options);
+      const saved = await client.getImageSettings({}, options);
+      expect(saved.models.find(m => m.upstreamModel === upstreamModel)?.rateCard?.rates[0]).toMatchObject({ unit: "image", costUsd: 0.04 });
+      expect(fetch).toHaveBeenCalledTimes(2);
+      const updated = await client.updateImageModel({ modelId: upstreamModel, pricing: { perImage: 0.01 } }, options);
+      expect(updated.model?.pricing?.perImage).toBe(0.01);
+      expect(updated.model?.rateCard).toBeUndefined();
+    } finally {
+      fetch.mockRestore();
+    }
   });
 });
