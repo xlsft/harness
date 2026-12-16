@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Capacity from './Capacity.vue'
 import { useRunnerDirectory } from '~/composables/hosts/useRunnerDirectory'
 import type { HostView } from '~/lib/hosts/types'
 import type { UiSelectOption } from '~~/modules/ui/types'
@@ -74,17 +75,11 @@ const audiences = computed<UiSelectOption[]>(() => [{ value: '', label: tt('Ever
       </div>
       <template v-if="canWrite && forms[r.id]">
         <div class="flex flex-wrap items-center gap-3">
-          <label class="flex items-center gap-1.5 text-muted">
-            {{ tt('Containers at once') }}
-            <UiInput
-              :model-value="String(r.maxSessions)"
-              type="number"
-              min="1"
-              size="regular"
-              class="w-16"
-              @change="setLimit(r.id, 'maxSessions', ($event.target as HTMLInputElement).value)"
-            />
-          </label>
+          <Capacity
+            :label="tt('Containers at once')"
+            :value="r.maxSessions"
+            @change="setLimit(r.id, 'maxSessions', $event)"
+          />
           <label class="flex items-center gap-1.5 text-muted">
             {{ tt('For') }}
             <UiSelect

@@ -4,6 +4,8 @@ import { computed, onMounted, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import SettingsAddRow from '~/components/settings/AddRow.vue'
 import Ssh from '~/components/settings/hosts/Ssh.vue'
+import Machine from '~/components/settings/hosts/Machine.vue'
+import { MockHostsApi } from '~/lib/hosts/mock'
 import Registration from '~/components/settings/hosts/Registration.vue'
 import { tt } from '~~/modules/locales/runtime'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
@@ -61,5 +63,26 @@ it('keeps the SSH draft on cancel and closes the editor after saving', async () 
   expect(wrapper.find('form').exists()).toBe(false)
   await wrapper.get('button').trigger('click')
   expect(wrapper.get<HTMLInputElement>('input').element.value).toBe('')
+  wrapper.unmount()
+})
+
+it('keeps team capacity read-only without write access and emits the changed limit', async () => {
+  vi.stubGlobal('computed', computed)
+  const [machine] = await new MockHostsApi().list()
+  const host = { ...machine!, scope: 'team' as const }
+  const wrapper = mount(Machine, {
+    props: { host, canAll: false, canWrite: false, confirming: false },
+    global: {
+      mocks: { tt }, components: { UiInput, UiButton },
+      stubs: { UiMonogram: true, UiToggle: true, UiTextarea: true }
+    }
+  })
+  const limits = wrapper.findAll('input')
+  expect(limits.map(field => field.element.min)).toEqual(['1', '0'])
+  expect(limits.every(field => field.element.disabled)).toBe(true)
+  await wrapper.setProps({ canWrite: true })
+  await limits[1]!.setValue('7')
+  expect(wrapper.emitted('limit')).toEqual([['maxSessionsPerUser', '7']])
+  expect(host.maxSessionsPerUser).toBe(machine!.maxSessionsPerUser)
   wrapper.unmount()
 })

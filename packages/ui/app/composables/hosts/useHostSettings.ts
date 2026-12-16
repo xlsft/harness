@@ -1,9 +1,10 @@
-import { computed, ref, type Ref } from 'vue'
+import { computed, getCurrentScope, ref, shallowRef, watch, type Ref } from 'vue'
 import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import { useAccess } from '~/composables/users/useAccess'
 import { runnerConfigFromForm, type HostChanges, type NewHost, type RunnerConfigForm } from '~/lib/hosts/types'
+import { useConnectionStore } from '~/stores/connection.store'
 import { useHostsStore } from '~/stores/hosts.store'
 
 /**
@@ -14,16 +15,29 @@ import { useHostsStore } from '~/stores/hosts.store'
 export function useHostSettings(refresh: () => void | Promise<void>, runner?: Ref<RunnerConfigForm>) {
   const hosts = useHostsStore()
   const access = useAccess()
-  const { error, run } = useSettingsAction()
+  const connection = useConnectionStore()
+  const scope = getCurrentScope()
+  const actions = shallowRef(useSettingsAction())
+  const error = computed<string>(() => actions.value.error.value)
   const { confirming, confirmAction } = useActionConfirmation()
-  const registration = useSubmissionLock()
+  const registration = shallowRef(useSubmissionLock())
+  const creating = computed<boolean>(() => registration.value.pending.value)
   const token = ref<string>('')
   const adding = ref<boolean>(false)
   const draft = ref({ name: '', team: false, groupId: '', maxSessions: runner ? '8' : '4', maxSessionsPerUser: '0' })
-  const canAdd = computed<boolean>(() => !registration.pending.value && (!draft.value.team || !!draft.value.groupId))
+  const canAdd = computed<boolean>(() => !creating.value && (!draft.value.team || !!draft.value.groupId))
 
-  async function change(action: () => Promise<unknown>, saved?: () => void) {
-    if (!await run(action)) return
+  function current(version: number) {
+    return scope?.active !== false && version === connection.version
+  }
+
+  function run(action: () => Promise<unknown>) {
+    return actions.value.run(action)
+  }
+
+  async function change(action: (version: number) => Promise<unknown>, saved?: () => void) {
+    const version = connection.version
+    if (!await run(() => action(version)) || !current(version)) return
     saved?.()
     await refresh()
   }
@@ -31,8 +45,10 @@ export function useHostSettings(refresh: () => void | Promise<void>, runner?: Re
   const methods = {
     loadAccess: access.load,
     create(input: NewHost, reset: () => void) {
-      return registration.run(() => change(async () => {
-        token.value = (await hosts.create(input)).deviceToken
+      return registration.value.run(() => change(async (version) => {
+        const result = await hosts.create(input)
+        if (!current(version)) return
+        token.value = result.deviceToken
         reset()
       }))
     },
@@ -63,5 +79,15 @@ export function useHostSettings(refresh: () => void | Promise<void>, runner?: Re
   }
   const canAll = computed<boolean>(() => access.can('hosts.read'))
   const canWrite = computed<boolean>(() => access.can('hosts.write'))
-  return { adding, draft, canAdd, error, run, creating: registration.pending, confirming, token, canAll, canWrite, ...methods }
+
+  watch(() => connection.version, () => {
+    actions.value = useSettingsAction()
+    registration.value = useSubmissionLock()
+    confirming.value = ''
+    token.value = ''
+    draft.value.team = false
+    draft.value.groupId = ''
+  }, { flush: 'sync' })
+
+  return { adding, draft, canAdd, error, run, creating, confirming, token, canAll, canWrite, ...methods }
 }

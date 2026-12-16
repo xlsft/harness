@@ -1,17 +1,13 @@
 <script setup lang="ts">
 import { useHostDirectory } from '~/composables/hosts/useHostDirectory'
 
-// Settings > Hosts: always-on hosts (docs/design/hosts.md). Everyone sees and registers their own; roles that read hosts see
-// all of them with load and workers, and admins register team hosts and set their limits. The server decides all of it.
-import { formatBytes, hostLoadText, isolationText, workStateText, type HostWorkView } from '~/lib/hosts/types'
+import Machine from './Machine.vue'
+import Work from './Work.vue'
 
 const {
   hosts, runners, work, groups, refresh, error, confirming, token, canAll, canWrite,
   adding, draft, canAdd, addMachine, update, setLimit, remove, setAway, cancel
 } = useHostDirectory()
-const lines = (s: string) => s.split('\n').map(x => x.trim()).filter(Boolean)
-
-const liveStates: HostWorkView['state'][] = ['queued', 'preparing', 'running']
 </script>
 
 <template>
@@ -46,121 +42,18 @@ const liveStates: HostWorkView['state'][] = ['queued', 'preparing', 'running']
       class="mb-8 flex flex-col"
     >
       <div class="overflow-hidden border border-default text-[12.5px]">
-        <div
-          v-for="h in hosts"
-          :key="h.id"
-          class="flex flex-col border-b border-default"
-        >
-          <div class="flex items-center gap-3 px-3 py-2.5">
-            <UiMonogram
-              icon="box"
-              :dim="!h.online"
-            />
-            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span class="flex flex-wrap items-center gap-2 text-[12.5px] text-strong">
-                {{ h.name }}
-                <span class="border border-default px-1 text-[10px] leading-[14px] text-muted">{{ h.scope === 'team' ? tt('Team: {0}', [h.groupName || 'no group']) : tt('Personal') }}</span>
-                <span
-                  class="text-[11px]"
-                  :class="h.online ? 'text-ok' : 'text-dimmed'"
-                >{{ hostLoadText(h) }}</span>
-                <span
-                  v-if="h.draining"
-                  class="text-[11px] text-warn"
-                >{{ tt('draining') }}</span>
-              </span>
-              <span class="truncate text-[11.5px] text-muted">
-                {{ isolationText(h) }} · {{ tt('Sandbox: {0}', [h.sandboxDriver || 'none on this host']) }}<template v-if="h.os"> · {{ h.os }}/{{ h.arch }}<template v-if="h.cpuCount">{{ tt(', {0} CPUs, load {1}', [h.cpuCount, h.loadAverage.toFixed(1)]) }}</template></template><template v-if="h.diskFreeBytes"> · {{ tt('{0} free', [formatBytes(h.diskFreeBytes)]) }}</template><template v-if="h.clientVersion"> · {{ h.clientVersion }}</template>
-              </span>
-            </span>
-            <span
-              v-if="h.ownerName && canAll"
-              class="text-[11px] text-muted max-sm:hidden"
-            >{{ h.ownerName }}</span>
-            <UiButton
-              size="sm"
-              tone="danger"
-              :aria-label="tt('Remove {0}', [h.name])"
-              @click="remove(h.id)"
-            >
-              {{ confirming === h.id ? tt('Remove: sure?') : tt('Remove') }}
-            </UiButton>
-          </div>
-          <div class="flex flex-col gap-2 pr-3 pb-3 pl-[52px] text-[12px]">
-            <p
-              v-if="h.unavailableReason"
-              class="m-0 text-warn"
-            >
-              {{ h.unavailableReason }}
-            </p>
-            <div
-              v-if="h.workers.length"
-              class="flex flex-wrap gap-x-4 gap-y-1 text-muted"
-            >
-              <span
-                v-for="w in h.workers"
-                :key="w.userId"
-              >{{ w.userName }}: {{ w.online ? `${w.workingSessions} working` : 'offline' }}</span>
-            </div>
-            <div class="flex flex-wrap items-center gap-3">
-              <label class="flex items-center gap-1.5 text-muted">
-                {{ tt('Sessions at once') }}
-                <UiInput
-                  :model-value="String(h.maxSessions)"
-                  :disabled="h.scope === 'team' && !canWrite"
-                  type="number"
-                  min="1"
-                  size="regular"
-                  class="w-16"
-                  @change="setLimit(h.id, 'maxSessions', ($event.target as HTMLInputElement).value)"
-                />
-              </label>
-              <label
-                v-if="h.scope === 'team'"
-                class="flex items-center gap-1.5 text-muted"
-              >
-                {{ tt('Per user') }}
-                <UiInput
-                  :model-value="String(h.maxSessionsPerUser)"
-                  :disabled="!canWrite"
-                  type="number"
-                  min="0"
-                  size="regular"
-                  class="w-16"
-                  @change="setLimit(h.id, 'maxSessionsPerUser', ($event.target as HTMLInputElement).value)"
-                />
-              </label>
-              <span class="flex items-center gap-1.5 text-muted">
-                <UiToggle
-                  :model-value="h.awayHost"
-                  :label="tt('Takes my work while my machines are away')"
-                  @update:model-value="setAway($event ? h.id : '')"
-                />
-                {{ tt('Takes my work while my machines are away') }}
-              </span>
-              <span class="flex items-center gap-1.5 text-muted">
-                <UiToggle
-                  :model-value="h.draining"
-                  :label="tt('Takes no new work')"
-                  @update:model-value="update(h.id, { draining: $event })"
-                />
-                {{ tt('Takes no new work') }}
-              </span>
-            </div>
-            <label
-              v-if="canWrite"
-              class="flex flex-col gap-1 text-muted"
-            >
-              {{ tt('Repositories it may use the connection\'s own identity on, one per line, like github.com/acme/*. Elsewhere each user needs their own account connected.') }}
-              <UiTextarea
-                :model-value="h.allowedRepositories.join('\n')"
-                rows="2"
-                variant="plain"
-                @change="update(h.id, { allowedRepositories: lines(($event.target as HTMLTextAreaElement).value) })"
-              />
-            </label>
-          </div>
-        </div>
+        <Machine
+          v-for="host in hosts"
+          :key="host.id"
+          :host="host"
+          :can-all="canAll"
+          :can-write="canWrite"
+          :confirming="confirming === host.id"
+          @remove="remove(host.id)"
+          @away="setAway($event ? host.id : '')"
+          @update="update(host.id, $event)"
+          @limit="(key, value) => setLimit(host.id, key, value)"
+        />
 
         <SettingsAddRow
           v-model:open="adding"
@@ -225,40 +118,9 @@ const liveStates: HostWorkView['state'][] = ['queued', 'preparing', 'running']
       @changed="refresh"
     />
 
-    <section
-      v-if="work.length"
-      :aria-label="tt('Your work on always-on machines')"
-      class="mb-8 flex flex-col"
-    >
-      <h3 class="m-0 mb-3 text-[13px] font-semibold text-strong">
-        {{ tt('Your work on always-on machines') }}
-      </h3>
-      <div class="overflow-hidden border border-default text-[12.5px]">
-        <div
-          v-for="(w, i) in work.slice(0, 20)"
-          :key="w.id"
-          class="flex flex-wrap items-center gap-2 px-3 py-2"
-          :class="{ 'border-t border-default': i > 0 }"
-        >
-          <span class="min-w-0 flex-1 truncate text-toned">{{ w.title || w.repositoryKey }}</span>
-          <span class="text-muted">{{ w.hostName }}</span>
-          <span class="text-muted">{{ workStateText(w) }}</span>
-          <a
-            v-if="w.pullRequestUrl"
-            :href="w.pullRequestUrl"
-            target="_blank"
-            rel="noopener"
-            class="text-accent"
-          >{{ tt('Pull request') }}</a>
-          <UiButton
-            v-if="liveStates.includes(w.state)"
-            size="sm"
-            @click="cancel(w.id)"
-          >
-            {{ tt('Cancel') }}
-          </UiButton>
-        </div>
-      </div>
-    </section>
+    <Work
+      :work="work"
+      @cancel="cancel"
+    />
   </UiSettingsSection>
 </template>

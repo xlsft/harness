@@ -57,3 +57,24 @@ it('retires a directory on disconnect and starts fresh on reconnect', async () =
   expect(directory.groups.value).toEqual([])
   scope.stop()
 })
+
+it('discards a late registration token and releases the lock on a server switch', async () => {
+  const { scope, session, directory, list } = setup()
+  const input = { name: 'server', team: false, groupId: '', maxSessions: 4, maxSessionsPerUser: 0, allowedRepositories: [] }
+  const machines = useHostsStore()
+  const result = Promise.withResolvers<Awaited<ReturnType<typeof machines.create>>>()
+  vi.spyOn(machines, 'create').mockReturnValueOnce(result.promise)
+  const reset = vi.fn()
+  const registration = directory.create(input, reset)
+  expect(directory.creating.value).toBe(true)
+  session.transport = markRaw(new MockTransport())
+  await vi.advanceTimersByTimeAsync(0)
+  expect(directory.creating.value).toBe(false)
+  const calls = list.mock.calls.length
+  result.resolve(await session.transport.hosts().create(input))
+  await registration
+  expect(reset).not.toHaveBeenCalled()
+  expect(directory.token.value).toBe('')
+  expect(list).toHaveBeenCalledTimes(calls)
+  scope.stop()
+})
