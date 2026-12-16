@@ -225,31 +225,35 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
               class="shrink-0 text-[10.5px] text-muted"
             >{{ resolveProject(g.cwd)!.local!.ticker }}</span>
           </button>
+          <div
+            v-if="!('pin' in g) && (g.cwd || g.chats)"
+            class="size-5 shrink-0"
+          >
+            <SessionGroupMenu
+              :name="g.name"
+              :folder="g.cwd"
+              :pinned="g.pinned"
+              :projects="projects"
+              :links="links"
+              :open="row.menu?.group === g.key"
+              @update:open="actions.setMenu('group', g.key, $event)"
+              @toggle-pin="togglePinGroup(g.key)"
+              @bind="actions.bindFolder(g.cwd, $event)"
+            />
+          </div>
           <button
             v-if="g.cwd || g.chats"
             type="button"
             :aria-label="g.chats ? tt('New session without a folder') : tt('New session in {0}', [g.name])"
             :title="g.chats ? tt('New session without a folder') : tt('New session in {0}', [g.cwd])"
             class="flex size-5 shrink-0 items-center justify-center text-muted hover:bg-hover hover:text-strong"
-            @click="actions.create(g.cwd || undefined)"
+            @click="actions.create(g.cwd)"
           >
             <UiIcon
               name="plus"
               :size="13"
             />
           </button>
-          <SessionGroupMenu
-            v-if="!('pin' in g) && (g.cwd || g.chats)"
-            :name="g.name"
-            :folder="g.cwd"
-            :pinned="g.pinned"
-            :projects="projects"
-            :links="links"
-            :open="row.menu?.group === g.key"
-            @update:open="actions.setMenu('group', g.key, $event)"
-            @toggle-pin="togglePinGroup(g.key)"
-            @bind="actions.bindFolder(g.cwd, $event)"
-          />
         </div>
         <template
           v-for="{ session: s, depth, children, collapsed: isFolded } in g.rows"

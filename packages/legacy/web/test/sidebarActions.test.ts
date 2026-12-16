@@ -13,7 +13,7 @@ vi.mock('~/composables/issues/useFolderProjects', () => ({
 }))
 vi.mock('~/composables/session/useSidebarSections', () => ({
   useSidebarSections: () => ({
-    sections: [{ key: 'group', name: 'Project', cwd: '/project', rows: [{ depth: 0, session: { meta: { id: 'same', title: 'Original' } } }] }]
+    sections: [{ key: 'group', name: 'Project', cwd: '/project', rows: [{ depth: 0, session: { meta: { id: 'same', title: 'Original' } } }] }, { key: 'chats', name: 'Chats', chats: true, cwd: '', rows: [] }]
   })
 }))
 
@@ -98,4 +98,10 @@ it('gives the row menu to a single session or folder at a time', async () => {
   expect(session.attributes('aria-expanded')).toBe('true')
   await folder.trigger('click')
   expect(session.attributes('aria-expanded')).toBe('false')
+})
+
+it('requests an explicitly empty directory from the Chats header', async () => {
+  const { wrapper, navigate } = setup()
+  await wrapper.get('[aria-label="New session without a folder"]').trigger('click')
+  expect(navigate).toHaveBeenCalledWith({ path: '/', query: { new: '1', cwd: '' } })
 })

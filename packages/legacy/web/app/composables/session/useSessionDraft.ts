@@ -25,7 +25,8 @@ export function useSessionDraft(closeMenu: () => void) {
   const route = useRoute()
   const toast = useToast()
   const forkOf = computed<SessionState | undefined>(() => typeof route.query.fork === 'string' ? store.sessions[route.query.fork] : undefined)
-  const folder = useSessionFolder(newSessionFolder(route.query) || (ideHost()?.folder ?? ''), browse)
+  const initial = route.query.cwd === undefined ? ideHost()?.folder ?? '' : newSessionFolder(route.query)
+  const folder = useSessionFolder(initial, browse)
   const options = useSessionOptions(() => !!forkOf.value)
   const prompt = useSessionPrompt(() => route.query.draft)
   const launch = useSessionLaunch(prompt.text)
@@ -124,7 +125,9 @@ export function useSessionDraft(closeMenu: () => void) {
   }, { immediate: true, flush: 'sync' })
 
   watch(() => route.query.cwd, () => {
-    if (route.query.new) choose(newSessionFolder(route.query))
+    if (!route.query.new) return
+    pickHost('')
+    choose(newSessionFolder(route.query))
   })
 
   onMounted(async () => {

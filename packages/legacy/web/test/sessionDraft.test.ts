@@ -224,3 +224,16 @@ it('does not send to another connection when creation resolves after reconnect',
   expect(send).not.toHaveBeenCalled()
   expect(draft.prompt.text.value).toBe('First message')
 })
+
+it('switches from a hosted project draft to a local folderless chat', async () => {
+  const { open, route, create } = setup({ new: '1', cwd: '/repo' })
+  const draft = open()
+  draft.destination.host.value = 'remote'
+  draft.prompt.text.value = 'Hello'
+  route.query.cwd = ''
+  await flushPromises()
+  expect(draft.folder.cwd.value).toBe('')
+  expect(draft.destination.host.value).toBe('')
+  await draft.start()
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({ cwd: '', worktree: undefined }))
+})
