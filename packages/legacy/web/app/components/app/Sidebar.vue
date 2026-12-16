@@ -184,6 +184,19 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
     <div class="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-[5px] py-[11px]">
       <div class="flex items-center gap-1 px-[9px] pb-1 text-muted">
         <span class="text-[12px] text-strong">{{ tt('Recent') }}</span>
+        <button
+          v-if="grouping === 'none'"
+          type="button"
+          :aria-label="tt('New session without a folder')"
+          :title="tt('New session without a folder')"
+          class="flex size-5 shrink-0 items-center justify-center hover:bg-hover hover:text-strong"
+          @click="actions.create('')"
+        >
+          <UiIcon
+            name="plus"
+            :size="13"
+          />
+        </button>
         <span class="flex-1" />
         <button
           v-for="o in GROUPING_OPTIONS"
@@ -201,14 +214,6 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
             :size="13"
           />
         </button>
-        <UiIconButton
-          v-if="grouping === 'none'"
-          icon="plus"
-          :size="24"
-          :icon-size="13"
-          :label="tt('New session without a folder')"
-          @click="actions.create('')"
-        />
       </div>
       <section
         v-for="g in sections"

@@ -125,7 +125,8 @@ it('creates a folderless session from the flat history header', async () => {
   await wrapper.get('[aria-label="None"]').trigger('click')
   const header = wrapper.get('[aria-label="None"]').element.parentElement!
   const plus = header.querySelector<HTMLButtonElement>('[aria-label="New session without a folder"]')
-  expect(plus).toBeTruthy()
+  expect(plus?.previousElementSibling?.textContent).toBe('Recent')
+  expect(plus?.nextElementSibling?.classList.contains('flex-1')).toBe(true)
   plus!.click()
   expect(navigate).toHaveBeenCalledWith({ path: '/', query: { new: '1', cwd: '' } })
 })
