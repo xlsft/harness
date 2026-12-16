@@ -14,6 +14,7 @@ export const useIssuesStore = defineStore('issues', () => {
   const api = () => client().issues()
   const revisions = { projects: 0, boards: 0, board: 0, list: 0, views: 0 }
   const projects = shallowRef<Project[]>([])
+  let boardProject = ''
   const boards = shallowRef<Board[]>([])
   const board = shallowRef<Board>()
   const cards = shallowRef<Card[]>([])
@@ -59,6 +60,13 @@ export const useIssuesStore = defineStore('issues', () => {
       })
     },
     loadBoards(projectId: string) {
+      if (boardProject !== projectId) {
+        boardProject = projectId
+        revisions.board++
+        boards.value = []
+        board.value = undefined
+        cards.value = []
+      }
       return readWorkspace('boards', () => projectId ? api().listBoards(projectId) : undefined, (rows) => {
         boards.value = rows ?? []
       })
@@ -95,6 +103,7 @@ export const useIssuesStore = defineStore('issues', () => {
   watch(() => connection.version, () => {
     for (const key of Object.keys(revisions) as (keyof typeof revisions)[]) revisions[key]++
     projects.value = []
+    boardProject = ''
     boards.value = []
     board.value = undefined
     cards.value = []

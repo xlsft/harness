@@ -35,7 +35,7 @@ async function setup(mode: 'list' | 'board' = 'list') {
         UiTabs: { template: `<button @click="$emit('update:modelValue', 'list')">List</button>` },
         UiSelect: { template: `<button @click="$emit('update:modelValue', '${project.id}')" />` },
         UiInput: { props: ['modelValue'], template: `<input :value="modelValue" @input="$emit('update:modelValue', $event.target.value)">` },
-        UiButton: true, UiToggle: true, UiEmpty: true, UiNotice: { template: '<div role="alert"><slot /></div>' },
+        UiButton: { template: '<button><slot /></button>' }, UiToggle: true, UiEmpty: true, UiNotice: { template: '<div role="alert"><slot /></div>' },
         AppExternalLink: true, IssuesProjectForm: true, IssuesBoardForm: true,
         IssuesDetail: { template: `<button aria-label="Update issue" @click="$emit('changed')" />` }
       }
@@ -268,5 +268,51 @@ it.each(['success', 'failure'])('ignores late removal %s from a previous connect
   else delayed.reject(new Error('Previous workspace'))
   await flushPromises()
   expect(views).toHaveBeenCalledOnce()
+  expect(wrapper.find('[role=alert]').exists()).toBe(false)
+})
+
+it('retires the previous board immediately while another project loads', async () => {
+  const { wrapper, api } = await setup('board')
+  const pending = Promise.withResolvers<Awaited<ReturnType<typeof api.listBoards>>>()
+  vi.spyOn(api, 'listBoards').mockReturnValueOnce(pending.promise)
+  expect(wrapper.find('article').exists()).toBe(true)
+  await wrapper.get('[aria-label="Project"]').trigger('click')
+  expect(wrapper.find('article').exists()).toBe(false)
+  expect(wrapper.text()).not.toContain('Sync now')
+  pending.resolve([])
+  await flushPromises()
+})
+
+it('locks board synchronization until the resulting card refresh finishes', async () => {
+  const { wrapper, api } = await setup('board')
+  const snapshot = await api.getBoard('brd_flow')
+  const delayed = Promise.withResolvers<typeof snapshot>()
+  const sync = vi.spyOn(api, 'syncBoard').mockResolvedValue(0)
+  const read = vi.spyOn(api, 'getBoard').mockReturnValueOnce(delayed.promise)
+  const button = wrapper.findAll('button').find(row => row.text() === 'Sync now')!
+  await Promise.all([button.trigger('click'), button.trigger('click')])
+  await flushPromises()
+  expect(sync).toHaveBeenCalledOnce()
+  expect(read).toHaveBeenCalledOnce()
+  expect(button.attributes('disabled')).toBeDefined()
+  delayed.resolve(snapshot)
+  await flushPromises()
+  expect(button.attributes('disabled')).toBeUndefined()
+})
+
+it.each(['success', 'failure'])('ignores delayed board sync %s after reconnecting to a matching board ID', async (outcome) => {
+  const { wrapper, api } = await setup('board')
+  const pending = Promise.withResolvers<number>()
+  vi.spyOn(api, 'syncBoard').mockReturnValueOnce(pending.promise)
+  await wrapper.findAll('button').find(row => row.text() === 'Sync now')!.trigger('click')
+  const active = markRaw(new MockTransport())
+  const read = vi.spyOn(active.issues(), 'getBoard')
+  useSessionStore().transport = active
+  await flushPromises()
+  expect(read).toHaveBeenCalledOnce()
+  if (outcome === 'success') pending.resolve(1)
+  else pending.reject(new Error('Previous board failed'))
+  await flushPromises()
+  expect(read).toHaveBeenCalledOnce()
   expect(wrapper.find('[role=alert]').exists()).toBe(false)
 })

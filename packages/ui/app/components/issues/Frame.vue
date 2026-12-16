@@ -1,10 +1,7 @@
 <script setup lang="ts">
-import { useIssueCreation } from '~/composables/issues/useIssueCreation'
-import { useIssueList } from '~/composables/issues/useIssueList'
 import { useIssueWorkspace } from '~/composables/issues/useIssueWorkspace'
 import { useIssuesStore } from '~/stores/issues.store'
 import { storeToRefs } from 'pinia'
-import { errorText } from '~/lib/library/types'
 import {
   BoardScope,
   cardsByStage,
@@ -21,53 +18,37 @@ import {
 
 const issues = useIssuesStore()
 const state = ref<{
-  error?: string
   openId?: string
   editing?: 'board' | 'newProject' | 'project'
   over?: string
   dragging?: Card
-  newBoardShared: boolean
-}>({ newBoardShared: false })
+}>({})
 const route = useRoute()
 const { projects, boards, board, cards, list, views } = storeToRefs(issues)
-const { projectId, boardId, project, loaded, loadProjects, loadBoards } = useIssueWorkspace(act)
+const {
+  projectId, boardId, project, loaded, loadingBoards, error, shared, syncing,
+  loadProjects, selectProject, selectBoard, drafts, commands,
+  mode, fields, applyView, removeView, removing
+} = useIssueWorkspace()
 
-const { mode, fields, filter, loadList, applyView, removeView, removing } = useIssueList({ projectId, loaded, selectProject, act })
-
-function selectProject(id: string) {
+function openCreatedProject(id: string) {
   projectId.value = id
-  void act(() => loadBoards())
+  state.value.editing = undefined
+  return loadProjects()
 }
 
-async function act(fn: () => Promise<unknown>) {
-  // Board and list reads can finish independently. A success must not clear the other's failure.
-  state.value.error = undefined
-  try {
-    await fn()
-  } catch (e) {
-    state.value.error = errorText(e)
-  }
+function clearDrag() {
+  state.value.dragging = undefined
+  state.value.over = undefined
 }
 
-async function refreshCards() {
-  await Promise.all([issues.loadBoard(boardId.value), loadList()])
-}
-
+watch([boardId, mode], clearDrag)
 watch(() => issues.connection, () => {
   state.value.openId = undefined
   state.value.editing = undefined
 })
 
 const canManage = computed(() => project.value?.level === ProjectLevel.MANAGE)
-const drafts = useIssueCreation({
-  act,
-  projectId: () => projectId.value,
-  shared: () => state.value.newBoardShared,
-  filter: () => filter.value,
-  loadBoards,
-  refreshCards
-})
-
 const columns = computed(() => {
   const current = board.value
   if (!current) return []
@@ -87,20 +68,10 @@ function onDragStart(e: DragEvent, c: Card) {
   }
 }
 
-const moveTo = (c: Card, stageId: string, beforeCardId = '') => act(async () => {
-  if (c.id === beforeCardId) return
-  try {
-    await issues.moveCard(c.id, { stageId, beforeCardId, expectedVersion: c.version })
-  } finally {
-    await refreshCards()
-  }
-})
-
 function onDrop(stageId: string, beforeCardId = '') {
   const c = state.value.dragging
-  state.value.dragging = undefined
-  state.value.over = undefined
-  if (c) void moveTo(c, stageId, beforeCardId)
+  clearDrag()
+  if (c) void commands.move(c, stageId, beforeCardId)
 }
 
 const priorityOptions = [{ value: '', label: tt('Any priority') }, ...PRIORITIES.map(p => ({ value: String(p.value), label: p.label }))]
@@ -175,10 +146,10 @@ await loadProjects()
       </div>
 
       <UiNotice
-        v-if="state.error"
+        v-if="error"
         variant="error"
       >
-        {{ state.error }}
+        {{ error }}
         <button
           type="button"
           class="underline"
@@ -198,7 +169,7 @@ await loadProjects()
       <IssuesProjectForm
         v-else-if="state.editing === 'newProject'"
         @close="state.editing = undefined"
-        @created="(id: string) => { projectId = id; state.editing = undefined; loadProjects() }"
+        @created="openCreatedProject"
       />
 
       <div
@@ -213,7 +184,7 @@ await loadProjects()
             :model-value="boardId"
             :options="boardOptions"
             :aria-label="tt('Board')"
-            @update:model-value="(id: string) => { boardId = id; act(refreshCards) }"
+            @update:model-value="selectBoard"
           />
         </div>
         <UiButton
@@ -228,7 +199,8 @@ await loadProjects()
           v-if="board"
           size="sm"
           variant="ghost"
-          @click="act(async () => { await issues.syncBoard(board!.id); await refreshCards() })"
+          :disabled="syncing"
+          @click="commands.sync"
         >
           {{ tt('Sync now') }}
         </UiButton>
@@ -248,7 +220,7 @@ await loadProjects()
             class="flex items-center gap-1.5 text-[12px] text-toned"
           >
             <UiToggle
-              v-model="state.newBoardShared"
+              v-model="shared"
               :label="tt('Shared with the project')"
             />
             {{ tt('Shared') }}
@@ -361,7 +333,7 @@ await loadProjects()
       class="flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2"
     >
       <UiEmpty
-        v-if="loaded && !board"
+        v-if="loaded && !loadingBoards && !board"
         :title="tt('This project has no board you can see yet. Add one above.')"
       />
       <div
@@ -394,10 +366,11 @@ await loadProjects()
           <article
             v-for="c in rows"
             :key="c.id"
-            :draggable="board?.canEdit"
+            :draggable="board?.canEdit && !commands.moving(c.id)"
             class="relative flex cursor-pointer flex-col gap-1 border border-line bg-default p-2 hover:border-line-strong"
             :class="state.dragging?.id === c.id ? 'opacity-50' : ''"
             @dragstart="onDragStart($event, c)"
+            @dragend="clearDrag"
             @dragover.prevent
             @drop.prevent.stop="onDrop(s.id, c.id)"
           >
@@ -447,7 +420,8 @@ await loadProjects()
                 v-if="c.output?.status === CardOutputStatus.FAILED"
                 type="button"
                 class="relative z-10 text-accent hover:underline"
-                @click.stop="act(async () => { await issues.retryOutput(c.id); await refreshCards() })"
+                :disabled="commands.retrying(c.id)"
+                @click.stop="commands.retryOutput(c.id)"
               >{{ tt('Retry') }}</button>
             </span>
           </article>
@@ -501,7 +475,7 @@ await loadProjects()
       :key="state.openId"
       :project-scope="project?.scope ?? ProjectScope.PERSONAL"
       @close="state.openId = undefined"
-      @changed="act(refreshCards)"
+      @changed="commands.refresh"
     />
   </PageShell>
 </template>

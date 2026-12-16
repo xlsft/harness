@@ -63,3 +63,5 @@ Board keys, tracker actions and pull request buttons use the shared opener. Keys
 An immediate refresh after a card edit consumes the pending filter change and cancels its timer. The next search edit schedules a fresh delay. Closing the workspace also cancels the timer.
 
 Saved view removal locks only the selected ID. Failure releases it for retry. Switching connections or unmounting the frame retires the pending removals so their completions cannot refresh a different workspace or display an obsolete error.
+
+[useIssueWorkspace](../../../../../packages/ui/app/composables/issues/useIssueWorkspace.ts) coordinates project and board selection, list filters and creation drafts. Project changes immediately invalidate the previous board and cards in the issues store. Sync, output retry and card moves share a scoped refresh of the board and filtered list. Each command stays locked until refresh completes. Rejected moves also refresh to reconcile version conflicts. Leaving a board retires pending feedback and follow-up reads, even when the new server reuses its ID. Drag state stays in Frame and clears on drag end.
