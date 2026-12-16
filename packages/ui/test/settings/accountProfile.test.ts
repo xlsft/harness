@@ -6,6 +6,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import AccountMenu from '~/components/account/Menu.vue'
 import Profile from '~/components/settings/account/Profile.vue'
 import { useAccountStore } from '~/stores/account.store'
+import { useConnectionStore } from '~/stores/connection.store'
+import { useAccountProfile } from '~/composables/account/useAccountProfile'
 import { useSessionStore } from '~/stores/session.store'
 import { tt } from '~~/modules/locales/runtime'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
@@ -170,4 +172,21 @@ it('retires device confirmations on disconnect and reads once on reconnect', asy
   expect(me).toHaveBeenCalledOnce()
   expect(wrapper.text()).toContain('build-box')
   expect(wrapper.text()).not.toContain('Sign out?')
+})
+
+it('reloads a standalone profile when the connection store was initialized before the account store', async () => {
+  setActivePinia(createPinia())
+  vi.stubGlobal('useToast', vi.fn())
+  const session = useSessionStore()
+  session.transport = markRaw(new MockTransport())
+  useConnectionStore()
+  const wrapper = mount({ setup: useAccountProfile, template: '<div>{{ profile?.name }}</div>' })
+  await flushPromises()
+  const next = markRaw(new MockTransport())
+  await next.account().update({ name: 'Next account' })
+  const read = vi.spyOn(next.account(), 'me')
+  session.transport = next
+  await flushPromises()
+  expect(read).toHaveBeenCalledOnce()
+  expect(wrapper.text()).toBe('Next account')
 })

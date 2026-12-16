@@ -3,12 +3,14 @@ import { defineStore } from 'pinia'
 import { shallowRef, watch } from 'vue'
 import { createSharedRead } from '~/lib/sharedRead'
 import { bindOperations } from '~/lib/operations'
+import { useConnectionStore } from './connection.store'
 import { useSessionClient } from '~/lib/session/client'
 import type { AccountPatch, AccountProfile } from '~/lib/account/types'
 
 /** Provides account operations for the active session connection. */
 export const useAccountStore = defineStore('account', () => {
-  const { session, client, connected } = useSessionClient()
+  const { client, connected } = useSessionClient()
+  const connection = useConnectionStore()
 
   const state = { read: 0, edit: 0 }
   const profile = shallowRef<AccountProfile>()
@@ -32,7 +34,8 @@ export const useAccountStore = defineStore('account', () => {
     state.read++
   }
 
-  watch(() => session.transport, () => {
+  // Invalidate on the same version the profile panel watches, before it starts its next read.
+  watch(() => connection.version, () => {
     invalidateReads()
     state.edit++
     profile.value = undefined
