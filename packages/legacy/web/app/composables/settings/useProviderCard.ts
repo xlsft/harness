@@ -1,11 +1,8 @@
 import { computed, onScopeDispose, reactive, ref } from 'vue'
 import { useConnectionActions } from '~/composables/connections/useConnectionActions'
-import { useActionConfirmation } from './useActionConfirmation'
 import type { TestProviderResponse } from '~/gen/harness/llm/v1/providers_pb'
 import type { ProviderPatch, ProviderView } from '~/lib/providers/types'
 import { errorText } from '~/lib/error'
-
-const PROVIDER_CONFIRM_MS = 4000
 
 /**
  * Keep test results and disconnect confirmation local to one connected provider.
@@ -24,12 +21,9 @@ export function useProviderCard(props: { provider: ProviderView }, emit: {
   const editing = ref<boolean>(false)
   const test = ref<TestProviderResponse>()
   const checks = useConnectionActions(() => provider.value.id, (_, message) => emit('error', message))
-  const { confirming, confirmAction } = useActionConfirmation()
-  let timer: ReturnType<typeof setTimeout> | undefined
   let disposed = false
   onScopeDispose(() => {
     disposed = true
-    clearTimeout(timer)
   })
 
   async function run(key: string | undefined, operation: () => Promise<unknown>) {
@@ -71,7 +65,6 @@ export function useProviderCard(props: { provider: ProviderView }, emit: {
 
   const actions = reactive({
     testing: computed(() => checks.busy(provider.value.id, 'test')),
-    confirming: computed(() => confirming.value === provider.value.id),
     test,
     async check() {
       const { id } = provider.value
@@ -87,12 +80,7 @@ export function useProviderCard(props: { provider: ProviderView }, emit: {
     },
     async disconnect() {
       const { id } = provider.value
-      clearTimeout(timer)
-      if (!confirmAction(id)) {
-        timer = setTimeout(() => (confirming.value = ''), PROVIDER_CONFIRM_MS)
-        return
-      }
-      await mutate('remove', () => providersStore.deleteProvider({ id }))
+      return mutate('remove', () => providersStore.deleteProvider({ id }))
     }
   })
   return { provider, providersStore, actions, run, mutate, busy, editing, save, commit }

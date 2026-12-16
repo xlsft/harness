@@ -2,17 +2,20 @@ import { mount } from '@vue/test-utils'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { vi } from 'vitest'
 import SettingsCheckSwitch from '~/components/settings/CheckSwitch.vue'
+import SettingsModelsResults from '~/components/settings/models/Results.vue'
 import SettingsModelsDiscovery from '~/components/settings/models/Discovery.vue'
 import SettingsModelsEnabled from '~/components/settings/models/Enabled.vue'
 import SettingsModelsEfforts from '~/components/settings/models/Efforts.vue'
 import { ALL_EFFORTS, modelEfforts } from '~/utils/composer'
 import SettingsModelsBalance from '~/components/settings/models/Balance.vue'
 import SettingsModelsCredentials from '~/components/settings/models/Credentials.vue'
+import SettingsProviderRemove from '~/components/settings/provider/Remove.vue'
 import SettingsProviderHeader from '~/components/settings/provider/Header.vue'
 import Card from '~/components/settings/models/Card.vue'
 import type { PresetView, ProviderModelView, ProviderView } from '~/lib/providers/types'
 import { tt } from '~~/modules/locales/runtime'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
+import UiLevelSlider from '~~/modules/ui/components/form/level-slider/LevelSlider.vue'
 import UiToggle from '~~/modules/ui/components/form/toggle/Toggle.vue'
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 
@@ -55,8 +58,8 @@ export function mountProviderCard(readProvider = vi.fn()) {
     props: { provider, preset, protocols: [], canManageGlobal: false },
     global: {
       mocks: { tt, ALL_EFFORTS },
-      components: { SettingsModelsDiscovery, SettingsModelsEnabled, SettingsCheckSwitch, SettingsModelsEfforts, UiToggle, UiInput, UiButton, SettingsProviderHeader, SettingsModelsCredentials, SettingsModelsBalance },
-      stubs: { SettingsModelsCustom: true, SettingsProviderChoice: true, UiIcon: true }
+      components: { SettingsModelsResults, UiLevelSlider, SettingsModelsDiscovery, SettingsModelsEnabled, SettingsCheckSwitch, SettingsModelsEfforts, UiToggle, UiInput, UiButton, SettingsProviderRemove, SettingsProviderHeader, SettingsModelsCredentials, SettingsModelsBalance },
+      stubs: { UiMonogram: true, UiMenu: { template: '<div><slot name="trigger"/><slot/></div>' }, UiMenuItem: { template: '<button><slot/></button>' }, UiIconButton: { props: ['label'], template: '<button :aria-label="label" />' }, UiTabs: true, UiModal: { template: '<div role="dialog"><slot /></div>' }, SettingsModelsCustom: true, SettingsProviderChoice: true, UiIcon: true }
     }
   })
   const click = (name: string) => wrapper.findAll('button').find(button => button.text() === name)!.trigger('click')

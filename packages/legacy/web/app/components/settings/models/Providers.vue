@@ -1,17 +1,12 @@
 <script setup lang="ts">
 import { errorText } from '~/lib/error'
 
-// Settings > Models or Settings > Classifiers (`group`): where models, or auto-mode decisions, come from.
-// Lists the presets the server offers (connect with just a key) and then custom providers; on Models each
-// enabled model carries its default effort, under a Defaults block (the model per role). A connection is the user's own, or, for admins who choose so, everyone's; classifier
-// providers are server-wide (admins), and so is the default classifier, which each user may override for
-// themselves. Keys are write-only. Changes refresh the model catalog, so the Models section follows.
 import { useProviderCatalog } from '~/composables/settings/useProviderCatalog'
 import type { ProviderGroupName, ProviderList } from '~/lib/providers/types'
 
 const providersStore = useProvidersStore()
 const deviceStore = useDeviceStore()
-const props = defineProps<{ group: Exclude<ProviderGroupName, 'search'> }>()
+const props = defineProps<{ serverOnly?: boolean, group: Exclude<ProviderGroupName, 'search'> }>()
 const emit = defineEmits<{ changed: [list: ProviderList] }>()
 
 const { list, presets, loading, error, refresh } = useProviderCatalog(props.group, value => emit('changed', value))
@@ -50,19 +45,7 @@ const pricesLine = computed(() => {
   return `Model prices follow the catalog at models.dev once a day; last fetched ${new Date(c.updatedAt).toLocaleString()}.`
 })
 
-const PAGES = {
-  llm: {
-    title: tt('Models'),
-    sub: 'Services whose models you chat with. Connect one with its API key, switch on the models you want, and set each model\'s default effort. Keys are stored encrypted and never shown again; admins can see that a key is set but cannot read or use yours.'
-  },
-  classifier: {
-    title: tt('Auto mode checks'),
-    sub: 'In auto mode, these decide whether a command or edit is safe to run without asking you. Admins connect them and choose the default for everyone; you can pick another one for yourself.'
-  }
-} as const
-
 const page = computed(() => ({
-  ...PAGES[props.group],
   presets: presets.value.presets.filter(p => p.group === props.group),
   protocols: presets.value.protocols.filter(p => p.group === props.group),
   providers: list.value.providers.filter(p => p.group === props.group)
@@ -71,8 +54,8 @@ const page = computed(() => ({
 
 <template>
   <UiSettingsSection
-    :title="page.title"
-    :description="page.sub"
+    :title="group === 'llm' ? tt('Models') : tt('Auto mode checks')"
+    :description="group === 'classifier' ? tt('Choose who reviews commands and edits before Auto mode runs them.') : tt('Connect providers and choose which models handle chats, titles and background work.')"
   >
     <UiNotice
       v-if="error"
@@ -84,51 +67,28 @@ const page = computed(() => ({
     >
       {{ error }}
     </UiNotice>
-    <p
-      v-if="loading"
-      class="m-0 py-4 text-[12.5px] text-muted"
-    >
-      {{ tt('Loading…') }}
-    </p>
+    <SettingsLoader v-if="loading" />
 
     <template v-else>
-      <SettingsModelsTuning
-        v-if="group === 'llm'"
-        :providers="page.providers"
-      />
-      <SettingsModelsSlots
-        v-if="group === 'llm'"
-        :providers="list.providers"
-      />
-      <div
-        v-if="group === 'llm' && list.canManageGlobal"
-        class="mb-3 flex flex-wrap items-center gap-2 text-[11.5px] text-muted"
-      >
-        <span class="flex-1">{{ pricesResult || pricesLine }}</span>
-        <UiButton
-          size="sm"
-          :disabled="pricesBusy"
-          @click="refreshPrices"
-        >
-          {{ tt('Refresh prices') }}
-        </UiButton>
-      </div>
       <SettingsProviderGroup
+        :error="error"
+        :device="group === 'llm' && !serverOnly"
         :group="group"
         :presets="page.presets"
         :providers="page.providers"
         :can-manage-global="list.canManageGlobal"
         :custom-description="group === 'llm' ? tt('Any compatible API: you set the protocol, URL, key and headers.') : tt('A decision model or policy webhook of your own.')"
-        :refresh="() => void changed()"
+        :refresh="changed"
         @error="error = $event"
       >
-        <template #card="{ provider, preset, fresh }">
+        <template #card="{ provider, preset, fresh, close }">
           <SettingsModelsCard
             :provider="provider"
             :preset="preset"
             :protocols="page.protocols"
             :can-manage-global="list.canManageGlobal"
             :auto-open="fresh"
+            @close="close"
             @changed="changed"
             @error="error = $event"
           />
@@ -154,6 +114,24 @@ const page = computed(() => ({
           />
         </template>
       </SettingsProviderGroup>
+      <template v-if="group === 'llm'">
+        <SettingsModelsTuning
+          :providers="page.providers"
+        />
+        <div
+          v-if="list.canManageGlobal"
+          class="my-3 flex flex-wrap items-center gap-2 text-[11.5px] text-muted"
+        >
+          <span class="flex-1">{{ pricesResult || pricesLine }}</span>
+          <UiButton
+            size="md"
+            :disabled="pricesBusy"
+            @click="refreshPrices"
+          >
+            {{ tt('Refresh prices') }}
+          </UiButton>
+        </div>
+      </template>
     </template>
   </UiSettingsSection>
 </template>

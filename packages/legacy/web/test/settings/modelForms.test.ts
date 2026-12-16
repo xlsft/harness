@@ -1,4 +1,20 @@
 // @vitest-environment happy-dom
+import { createPinia, setActivePinia } from 'pinia'
+import { markRaw } from 'vue'
+import { useProvidersStore } from '~/stores/providers.store'
+import { useSessionStore } from '~/stores/session.store'
+import { useConnectionStore } from '~/stores/connection.store'
+import { MockTransport } from '~~/test/fixtures/transport'
+import SettingsImagesProviders from '~/components/settings/images/Providers.vue'
+import SettingsProviderGroup from '~/components/settings/provider/Group.vue'
+import SettingsModelsResults from '~/components/settings/models/Results.vue'
+import SettingsModelsCard from '~/components/settings/models/Card.vue'
+import SettingsModelsCredentials from '~/components/settings/models/Credentials.vue'
+import SettingsAddDialog from '~/components/settings/AddDialog.vue'
+import SettingsAddButton from '~/components/settings/AddButton.vue'
+import SettingsProviderFilter from '~/components/settings/provider/Filter.vue'
+import SettingsProviderTile from '~/components/settings/provider/Tile.vue'
+import SettingsProviderEntry from '~/components/settings/provider/Entry.vue'
 import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { type ComponentPublicInstance, computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -11,7 +27,6 @@ import Kind from '~/components/settings/speech/Kind.vue'
 import { MockImagesApi } from '~~/test/fixtures/settings/images'
 import { MockSpeechApi } from '~~/test/fixtures/settings/speech'
 import { tt } from '~~/modules/locales/runtime'
-import SettingsAddRow from '~/components/settings/AddRow.vue'
 import SettingsProviderForm from '~/components/settings/provider/Form.vue'
 import UiField from '~~/modules/ui/components/form/field/Field.vue'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
@@ -20,10 +35,14 @@ import UiSettingsToggle from '~~/modules/ui/components/layout/settings-toggle/Se
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 
 const global = {
-  components: { SettingsAddRow, SettingsModelsImageAdd, SettingsModelsImageRow, SettingsModelsImageRoles, SettingsProviderForm, UiButton, UiField, UiInput, UiSettingsSelect, UiSettingsToggle },
+  components: { SettingsModelsResults, SettingsProviderTile, SettingsAddButton, SettingsAddDialog, SettingsProviderEntry, SettingsProviderFilter, SettingsModelsImageAdd, SettingsModelsImageRow, SettingsModelsImageRoles, SettingsProviderForm, UiButton, UiField, UiInput, UiSettingsSelect, UiSettingsToggle },
   mocks: { tt },
   stubs: {
-    UiSettingsSection: { template: '<section><slot /></section>' },
+    SettingsImagesProviders: { props: ['groups'], template: '<div><div v-for="group in groups" :key="group.key"><slot :group="group" /></div></div>' },
+    UiModal: { template: '<div role="dialog"><slot /></div>' },
+    UiSettingsSection: { template: '<section><slot name="actions" /><slot /></section>' },
+    UiMenu: { template: '<div><slot name="trigger"/><slot/></div>' },
+    UiMenuItem: { template: '<button><slot/></button>' },
     UiSettingsRow: true, UiIcon: true, UiIconButton: true, UiToggle: true, UiSelect: true, UiNotice: true,
     AppExternalLink: true, UiMonogram: true
   }
@@ -33,14 +52,21 @@ afterEach(() => vi.unstubAllGlobals())
 beforeEach(() => {
   for (const [key, value] of Object.entries({
     tt, computed, onBeforeUnmount, onMounted, reactive, ref, watch,
-    useDeviceStore: () => ({}), useProvidersStore: () => ({}), useModelsStore: () => ({}),
+    useDeviceStore: () => ({}), useProvidersStore: () => ({ discover: async () => [] }), useModelsStore: () => ({}),
     usePreferencesStore: () => ({}), useSessionStore: () => ({}), useAutoReadAloud: () => ref(false)
   })) vi.stubGlobal(key, value)
 })
 
 async function open(wrapper: VueWrapper, label: string) {
   await flushPromises()
-  await wrapper.findAll('button').find(button => button.text() === label)!.trigger('click')
+  const click = (name: string) => wrapper.findAll('button').find(button => button.text() === name)!.trigger('click')
+  if (label === 'Custom endpoint' || label === 'Add model') await click(label)
+  else {
+    await click('Add provider')
+    if (label === 'Set key') await click('Groq')
+    else await wrapper.get('[role=dialog] button').trigger('click')
+  }
+  if (label === 'Add model') await click('Add by model ID')
   return wrapper.get('form')
 }
 
@@ -81,6 +107,7 @@ it('stages roles on a draft and waits for approval on an existing image model', 
   await flushPromises()
   expect(add).toHaveBeenCalledWith(expect.objectContaining({ roles: ['admin'] }))
 
+  await wrapper.get('[aria-label="Configure GPT Image"]').trigger('click')
   const saved = wrapper.get('[aria-label="Who may use it"] button')
   const pending = Promise.withResolvers<never>()
   update.mockReturnValueOnce(pending.promise)
@@ -112,7 +139,7 @@ it('keeps image creation and price updates distinct, including omitted and zero 
   expect(add).toHaveBeenCalledWith(expect.objectContaining({ name: 'Second', upstreamModel: 'second', pricing: undefined }))
 
   const click = (label: string) => wrapper.findAll('button').find(button => button.text() === label)!.trigger('click')
-  await click('Price')
+  await click('Edit pricing')
   const prices = wrapper.findAll<HTMLInputElement>('input[inputmode=decimal]')
   expect(prices.map(input => input.element.value)).toEqual(['0', '5', '40'])
   await prices[0]!.setValue('0.25')
@@ -125,7 +152,8 @@ it('keeps image creation and price updates distinct, including omitted and zero 
   await flushPromises()
   expect(update).toHaveBeenLastCalledWith('gpt-image', { pricing: { perImage: 0.25, input: 0, output: 0 } })
   expect(wrapper.find('input[inputmode=decimal]').exists()).toBe(false)
-  await wrapper.findAll('button').filter(button => button.text() === 'Add model').at(-1)!.trigger('click')
+  await wrapper.findAllComponents(SettingsAddButton).at(-1)!.trigger('click')
+  await wrapper.findAll('button').find(button => button.text() === 'Add by model ID')!.trigger('click')
   expect(wrapper.get('form input').attributes('placeholder')).toBe('gemini-2.5-flash-image')
 })
 
@@ -134,7 +162,7 @@ it('refreshes local providers once after a custom endpoint is added', async () =
   const add = vi.fn(() => pending.promise)
   const list = vi.fn(async () => ({ providers: [], disabledByPolicy: false }))
   vi.stubGlobal('useModelsStore', () => ({ list, add }))
-  const form = await open(mount(Local, { global }), 'Add')
+  const form = await open(mount(Local, { global }), 'Custom endpoint')
   expect(form.get('button[type=submit]').attributes('disabled')).toBeDefined()
   expect(form.find('ui-toggle-stub').exists()).toBe(false)
   await form.get('input[aria-label="Name"]').setValue(' Home ')
@@ -192,6 +220,8 @@ it('keeps speech credentials on failure and discards the draft when editing righ
   await wrapper.setProps({ canManageGlobal: false })
   expect(wrapper.find('form').exists()).toBe(false)
   await wrapper.setProps({ canManageGlobal: true })
+  wrapper.getComponent(SettingsAddDialog).vm.$emit('close')
+  await flushPromises()
   expect((await open(wrapper, 'Set key')).get('input').element.value).toBe('')
 })
 
@@ -207,6 +237,7 @@ it('locks each speech model independently and clears progress after a failed dow
   const wrapper = await mountDictationSettings(speech)
   const button = (label: string) => wrapper.findAll('button').find(item => item.text() === label)!
   expect(wrapper.text()).not.toContain('Lessac')
+  await wrapper.findAllComponents(SettingsProviderTile).find(row => row.props('name') === 'NVIDIA Parakeet')!.trigger('click')
   const deleteButton = button('Delete')
   await Promise.all([deleteButton.trigger('click'), deleteButton.trigger('click')])
   expect(remove).toHaveBeenCalledOnce()
@@ -401,8 +432,61 @@ it('shows catalog download progress before live updates without locking other sp
   downloading.downloading = true
   vi.spyOn(speech, 'listLocalModels').mockResolvedValue(models)
   const wrapper = await mountDictationSettings(speech)
+  await wrapper.getComponent(SettingsProviderTile).trigger('click')
   const row = wrapper.findAll('li').find(item => item.text().includes(downloading.name))!
   expect(row.text()).toContain('0%')
   expect(row.find('button').exists()).toBe(false)
+  wrapper.getComponent(SettingsAddDialog).vm.$emit('close')
+  await flushPromises()
+  await wrapper.getComponent(SettingsAddButton).trigger('click')
+  await wrapper.findAll('button').find(button => button.text() === 'Whisper')!.trigger('click')
   expect(wrapper.findAll('button').some(button => button.text() === 'Download' && !button.element.disabled)).toBe(true)
+})
+
+it('opens the built-in macOS voice provider from the connected list', async () => {
+  const { wrapper } = await mountChoiceSettings(new MockSpeechApi())
+  const voices = wrapper.findAllComponents(SettingsProviderTile).find(row => row.props('name') === 'macOS voices')!
+  await voices.trigger('click')
+  expect(wrapper.get('[role=dialog] h2').text()).toBe('macOS voices')
+  expect(wrapper.get('[role=dialog]').text()).toContain('Use on this device')
+})
+
+it('opens only image connections and manages models and keys inside the same provider', async () => {
+  setActivePinia(createPinia())
+  const session = useSessionStore()
+  session.transport = markRaw(new MockTransport())
+  const api = session.transport.providers()
+  const image = await api.create({ scope: 'global', name: 'OpenAI', type: 'openai-images', group: 'image', baseUrl: 'https://example.org/v1', apiKey: 'first' })
+  const addCredential = vi.spyOn(api, 'addCredential')
+  vi.stubGlobal('useProvidersStore', useProvidersStore)
+  vi.stubGlobal('useConnectionStore', useConnectionStore)
+  const images = new MockImagesApi()
+  const catalog = await images.settings()
+  catalog.providers[0]!.id = image.id
+  catalog.models[0]!.providerId = image.id
+  vi.spyOn(images, 'settings').mockResolvedValue(catalog)
+  vi.stubGlobal('useImagesStore', () => images)
+  const wrapper = mount(Images, {
+    props: { serverOnly: true },
+    global: {
+      ...global,
+      components: { ...global.components, SettingsImagesProviders, SettingsProviderGroup, SettingsModelsCard, SettingsModelsCredentials },
+      stubs: { ...global.stubs, SettingsImagesProviders: false, SettingsModelsCustom: true, SettingsProviderRemove: true, SettingsLoader: true, UiMenu: true }
+    }
+  })
+  await flushPromises()
+  expect(wrapper.findAllComponents(SettingsProviderTile).map(row => row.props('name'))).toEqual(['OpenAI'])
+  expect(wrapper.text()).not.toContain('GPT Image')
+  await wrapper.get('[aria-haspopup="dialog"]').trigger('click')
+  expect(wrapper.get('[role=dialog]').text()).toContain('GPT Image')
+  await wrapper.getComponent(SettingsModelsCard).getComponent(SettingsAddButton).trigger('click')
+  await wrapper.findAll('button').find(button => button.text() === 'Add by model ID')!.trigger('click')
+  expect(wrapper.get('form input').attributes('placeholder')).toBe('gpt-image-1')
+  await wrapper.findAll('button').find(button => button.text() === 'Back to models')!.trigger('click')
+  await wrapper.get('[aria-label="API keys"]').trigger('click')
+  await wrapper.findAll('button').find(button => button.text() === 'Add key')!.trigger('click')
+  await wrapper.get('input[type=password]').setValue('second')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(addCredential).toHaveBeenCalledWith(image.id, 'second', '')
 })

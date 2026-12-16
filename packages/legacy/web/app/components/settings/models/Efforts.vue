@@ -22,12 +22,12 @@ function checked(level?: EffortName) {
   <div
     :role="multiple ? 'group' : 'radiogroup'"
     :aria-label="label"
-    class="flex gap-0.5 text-[11px]"
-    :class="{ 'flex-wrap items-center border-b border-default px-2.5 py-1 last:border-b-0': heading }"
+    class="flex gap-2 text-xs"
+    :class="{ 'flex-wrap items-center': heading }"
   >
     <span
       v-if="heading"
-      class="mr-1.5 text-muted"
+      class="w-full text-muted"
     >{{ heading }}</span>
     <button
       v-for="level in choices"
@@ -36,8 +36,8 @@ function checked(level?: EffortName) {
       :role="multiple ? 'switch' : 'radio'"
       :aria-checked="checked(level)"
       :disabled="disabled"
-      class="border px-1.5 py-px"
-      :class="checked(level) ? 'border-line bg-raised text-strong' : 'border-transparent text-muted hover:text-strong'"
+      class="min-h-8 rounded-control border px-3 py-1 hover:bg-hover"
+      :class="checked(level) ? 'border-accent bg-raised text-accent' : 'border-line bg-default text-muted hover:text-strong'"
       @click="level ? emit('select', level) : emit('clear')"
     >
       {{ level ?? tt('none') }}

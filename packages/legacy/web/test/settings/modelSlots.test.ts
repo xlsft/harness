@@ -23,7 +23,7 @@ async function setup(editable = true) {
       stubs: {
         UiSettingsRow: { template: '<div><slot /></div>' },
         UiNotice: { template: '<p role="alert"><slot /></p>' },
-        UiSelect: { props: ['modelValue'], template: '<button @click="$emit(\'update:modelValue\', \'two\')">{{ modelValue }}</button>' }
+        SettingsModelsPicker: { props: ['modelValue'], template: '<button @click="$emit(\'update:modelValue\', \'two\')">{{ modelValue }}</button>' }
       }
     }
   })

@@ -21,7 +21,7 @@ const type = computed<'password' | 'url' | 'text'>(() => {
         :href="keyUrl"
       >{{ tt('Get a key') }}</AppExternalLink>
     </span>
-    <textarea
+    <UiTextarea
       v-if="field.multiline"
       v-model="model"
       rows="5"
@@ -29,7 +29,7 @@ const type = computed<'password' | 'url' | 'text'>(() => {
       spellcheck="false"
       :required="field.required"
       :placeholder="field.placeholder"
-      class="w-full border border-accented bg-default px-2 py-1 font-mono text-[11.5px] text-strong outline-none [-webkit-text-security:disc] focus:border-accent"
+      class="[-webkit-text-security:disc]"
     />
     <UiInput
       v-else

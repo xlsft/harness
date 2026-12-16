@@ -34,7 +34,7 @@ export function useLocalModels() {
     refreshing.value = refresh
     try {
       const result = await models.list({ refresh })
-      if (current === revision) state.value = result
+      if (current === revision) state.value = { ...result, providers: result.providers.filter(p => p.kind !== 'images') }
     } finally {
       if (current === revision) {
         loading.value = false

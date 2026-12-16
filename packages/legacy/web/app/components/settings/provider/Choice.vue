@@ -43,36 +43,43 @@ const choice = computed(() => {
 </script>
 
 <template>
-  <div
+  <section
     v-if="choice"
-    class="flex flex-wrap items-center gap-x-4 gap-y-1.5 pr-3 pb-2 pl-[52px] text-[11.5px] max-sm:pl-3"
+    class="flex flex-col gap-3 px-5 py-4"
   >
-    <template v-if="shared">
-      <SettingsCheckSwitch
-        v-if="choice.canSetDefault"
-        :checked="choice.isDefault"
-        :disabled="choice.locked"
-        :label="tt('Use {0} by default for everyone', [provider.name])"
-        @toggle="choice.toggleDefault"
+    <div>
+      <h3 class="text-[13px] font-semibold text-strong">
+        {{ provider.group === 'classifier' ? tt('Auto mode checks') : tt('Web search') }}
+      </h3>
+      <p class="set-desc mt-1">
+        {{ provider.group === 'classifier' ? tt('Choose whose commands this provider reviews.') : tt('Your own search preference takes priority over the server default.') }}
+      </p>
+    </div>
+    <div class="set-list">
+      <UiSettingsRow
+        v-if="enabled"
+        :label="tt('Use for my sessions')"
+        :description="choice.status ? tt('This provider is currently {0}.', [choice.status]) : tt('Overrides the server default for your account.')"
       >
-        {{ tt('default for everyone') }}
-      </SettingsCheckSwitch>
-      <span
-        v-else-if="choice.isDefault"
-        class="text-muted"
-      >{{ tt('default for everyone') }}</span>
-    </template>
-    <SettingsCheckSwitch
-      v-if="enabled"
-      :checked="choice.mine"
-      :label="tt('Use {0} for me', [provider.name])"
-      @toggle="choice.toggleMine"
-    >
-      {{ tt('use for me') }}
-    </SettingsCheckSwitch>
-    <span
-      v-if="choice.status"
-      class="text-ok"
-    >{{ choice.status }}</span>
-  </div>
+        <UiToggle
+          :model-value="choice.mine"
+          :label="tt('Use {0} for me', [provider.name])"
+          @update:model-value="choice.toggleMine"
+        />
+      </UiSettingsRow>
+      <UiSettingsRow
+        v-if="shared && (choice.canSetDefault || choice.isDefault)"
+        :label="tt('Server default')"
+        :description="tt('Use as the default for everyone without a personal choice.')"
+      >
+        <UiToggle
+          v-if="choice.canSetDefault"
+          :model-value="choice.isDefault"
+          :disabled="choice.locked"
+          :label="tt('Use {0} by default for everyone', [provider.name])"
+          @update:model-value="choice.toggleDefault"
+        />
+      </UiSettingsRow>
+    </div>
+  </section>
 </template>

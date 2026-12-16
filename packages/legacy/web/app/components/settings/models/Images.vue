@@ -1,22 +1,29 @@
 <script setup lang="ts">
+import { watch } from 'vue'
 import { useImageSettings } from '~/composables/settings/useImageSettings'
-import type { ImageProviderView } from '~/lib/images/types'
-import { providerTile } from '~/lib/issues/types'
-import { PROVIDER_LOGOS } from '~/utils/providerLogos'
 
 const props = defineProps<{ serverOnly?: boolean }>()
 const {
   view, groups, adding, price, editors, pending: busy, error,
-  mine, icons, myOptions, defaultOptions, defaultName, localOptions, localOff, device, activeDeviceModel, actions
+  devicePending, deviceError, mine, myOptions, defaultOptions, defaultName, localOptions, localProviders, localOff, device, activeDeviceModel, actions
 } = useImageSettings(props)
+const selectedId = ref<string>()
+const selected = computed(() => view.value?.models.find(model => model.id === selectedId.value))
 
-const tileOf = (p: ImageProviderView) => providerTile(icons.value[p.id] ?? '', p.name, PROVIDER_LOGOS)
+watch(selected, (model) => {
+  if (!model) selectedId.value = undefined
+})
+
+function backToModels() {
+  selectedId.value = undefined
+  price.cancel()
+}
 </script>
 
 <template>
   <UiSettingsSection
     :title="tt('Images')"
-    :description="tt('The model the agent uses to make images (the ImageGenerate tool). Without one, sessions have no such tool.')"
+    :description="tt('Connect image providers to create and edit images in chat with ImageGeneration.')"
   >
     <UiNotice
       v-if="error"
@@ -27,6 +34,101 @@ const tileOf = (p: ImageProviderView) => providerTile(icons.value[p.id] ?? '', p
       {{ error }}
     </UiNotice>
     <template v-if="view">
+      <SettingsImagesProviders
+        :groups="groups"
+        :local="serverOnly || localOff ? undefined : localProviders"
+        @connected="actions.connected"
+        @disconnected="actions.disconnected"
+        @changed="actions.refresh"
+        @close="adding = undefined; backToModels()"
+      >
+        <template #default="{ group }">
+          <div class="flex flex-col gap-3 px-5 py-4">
+            <UiNotice
+              v-if="error"
+              variant="error"
+            >
+              {{ error }}
+            </UiNotice>
+            <div
+              v-if="selected?.providerId !== group.key"
+              class="flex items-center justify-between gap-3"
+            >
+              <div>
+                <h3 class="text-[13px] font-semibold text-strong">
+                  {{ tt('Models') }}
+                </h3>
+                <p class="set-desc mt-1">
+                  {{ adding === group.key ? tt('Select the image models you want to use.') : tt('Choose which models can create images in chat.') }}
+                </p>
+              </div>
+              <SettingsAddButton
+                v-if="group.provider && !adding"
+                :label="tt('Add model')"
+                :disabled="busy"
+                @click="adding = group.key"
+              />
+              <UiButton
+                v-if="adding === group.key"
+                size="md"
+                :disabled="busy"
+                @click="adding = undefined"
+              >
+                <UiIcon
+                  name="arrow-left"
+                  :size="14"
+                />{{ tt('Back to models') }}
+              </UiButton>
+            </div>
+            <SettingsModelsImageAdd
+              v-if="group.provider && adding === group.key"
+              :provider="group.provider"
+              :roles="view.roles"
+              :example="group.example"
+              :models="group.models"
+              :busy="busy"
+              @toggle="editors.toggle(group.key, $event)"
+              @submit="editors.add"
+            />
+            <p
+              v-else-if="!group.models.length"
+              class="set-tile p-4 text-center text-xs text-muted"
+            >
+              {{ tt('No image models added yet.') }}
+            </p>
+            <div
+              v-if="adding !== group.key && group.models.length"
+              :class="selected?.providerId === group.key ? 'min-w-0' : 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,245px),1fr))] gap-2.5'"
+            >
+              <SettingsModelsImageRow
+                v-for="model in selected?.providerId === group.key ? [selected] : group.models"
+                :key="model.id"
+                :model="model"
+                :details="selected === model"
+                :personal-default="serverOnly ? undefined : mine === model.id"
+                :is-default="model.id === (mine || view.defaultModel)"
+                :roles="view.roles"
+                :can-manage="view.canManage"
+                :busy="busy"
+                :price="price"
+                @open="selectedId = model.id"
+                @back="backToModels"
+                @prefer="actions.setMine($event ? model.id : '')"
+                @patch="editors.patch(model.id, $event)"
+                @remove="actions.remove(model.id)"
+              />
+            </div>
+          </div>
+        </template>
+      </SettingsImagesProviders>
+      <h3 class="text-[13px] font-semibold text-strong">
+        {{ tt('Defaults') }}
+      </h3>
+      <p class="set-sub">
+        {{ !serverOnly && !mine && !view.defaultModel && !activeDeviceModel
+          ? tt('Choose an image model to enable image generation in new chats.')
+          : tt('Choose which model creates images on each device.') }}
+      </p>
       <UiSettingsRow
         v-if="!serverOnly"
         variant="wide"
@@ -52,39 +154,30 @@ const tileOf = (p: ImageProviderView) => providerTile(icons.value[p.id] ?? '', p
       >
         <div class="flex w-[300px] shrink-0 flex-col gap-2 max-sm:w-full">
           <UiSelect
-            v-model="device.provider"
+            :model-value="device.provider"
             :options="localOptions"
             :aria-label="tt('Local provider')"
-            :disabled="busy"
+            :disabled="busy || devicePending"
+            @update:model-value="actions.chooseDevice(String($event ?? ''))"
           />
           <UiInput
             v-if="device.provider"
             v-model="device.model"
+            :disabled="devicePending"
             size="regular"
             class="w-full bg-default"
             :placeholder="tt('Model name on that server')"
             :aria-label="tt('Local image model')"
+            @change="actions.setDevice()"
+            @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
           />
-          <div class="flex gap-2">
-            <UiButton
-              size="sm"
-              :disabled="busy || (!!device.provider && !device.model.trim())"
-              @click="actions.setDevice()"
-            >
-              {{ tt('Save') }}
-            </UiButton>
-            <UiButton
-              v-if="activeDeviceModel"
-              size="sm"
-              tone="muted"
-              :disabled="busy"
-              @click="actions.setDevice(true)"
-            >
-              {{ tt('Clear') }}
-            </UiButton>
-          </div>
           <span
-            v-if="activeDeviceModel"
+            v-if="deviceError"
+            role="alert"
+            class="text-xs text-bad"
+          >{{ deviceError }}</span>
+          <span
+            v-if="activeDeviceModel && !device.model.trim()"
             class="set-desc"
           >{{ tt('In use here: {0}', [activeDeviceModel]) }}</span>
         </div>
@@ -113,78 +206,6 @@ const tileOf = (p: ImageProviderView) => providerTile(icons.value[p.id] ?? '', p
           :class="defaultName ? 'text-strong' : 'text-muted'"
         >{{ defaultName || tt('None') }}</span>
       </UiSettingsRow>
-
-      <h3 class="m-0 mt-6 text-[13px] font-semibold text-strong">
-        {{ tt('Image models') }}
-      </h3>
-      <p class="m-0 mt-1 mb-3 text-[12px] text-muted">
-        {{ tt('They run on the providers you connected in Settings > Models, with the same keys. Prices are approximate until you set them.') }}
-      </p>
-      <p
-        v-if="!groups.length"
-        class="m-0 text-[12px] text-muted"
-      >
-        {{ tt('Connect an OpenAI, Gemini, OpenRouter or other OpenAI-compatible provider in Settings > Models to add image models.') }}
-      </p>
-      <div
-        v-else
-        class="overflow-hidden border border-default"
-      >
-        <div
-          v-for="(g, gi) in groups"
-          :key="g.key"
-          class="flex flex-col"
-          :class="{ 'border-t border-default': gi > 0 }"
-        >
-          <div class="flex items-center gap-3 px-3 py-2.5">
-            <UiMonogram
-              :text="g.provider ? tileOf(g.provider) : 'PR'"
-              :dim="!g.models.length"
-            />
-            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span class="flex items-center gap-2 text-[12.5px] text-strong">
-                {{ g.name }}
-                <span
-                  v-if="g.provider?.personal"
-                  class="text-[11px] text-muted"
-                >{{ tt('yours') }}</span>
-              </span>
-              <span class="truncate text-[11.5px] text-muted">{{ g.about }}</span>
-            </span>
-            <UiButton
-              v-if="g.provider && adding !== g.provider.id"
-              size="sm"
-              :disabled="busy"
-              @click="adding = g.provider.id"
-            >
-              <UiIcon
-                name="plus"
-                :size="12"
-              />{{ tt('Add model') }}
-            </UiButton>
-          </div>
-          <SettingsModelsImageAdd
-            v-if="g.provider && adding === g.provider.id"
-            :provider="g.provider"
-            :roles="view.roles"
-            :example="g.example"
-            :busy="busy"
-            @submit="editors.add"
-            @cancel="adding = undefined"
-          />
-          <SettingsModelsImageRow
-            v-for="model in g.models"
-            :key="model.id"
-            :model="model"
-            :roles="view.roles"
-            :can-manage="view.canManage"
-            :busy="busy"
-            :price="price"
-            @patch="editors.patch(model.id, $event)"
-            @remove="actions.remove(model.id)"
-          />
-        </div>
-      </div>
     </template>
   </UiSettingsSection>
 </template>

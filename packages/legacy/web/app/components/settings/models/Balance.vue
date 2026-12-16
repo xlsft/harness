@@ -57,8 +57,14 @@ const estimate = computed<number | undefined>(() => limits.value?.balance?.estim
 
 onMounted(methods.load)
 defineExpose({
+  remaining: computed(() => {
+    const amount = limits.value?.balance
+    if (!amount || amount.error || amount.balance === undefined) return
+    const value = new Intl.NumberFormat(undefined, { style: 'currency', currency: /^[a-z]{3}$/i.test(amount.currency) ? amount.currency : 'USD' }).format(Math.max(0, amount.balance))
+    return amount.estimated ? tt('About {0} left', [value]) : tt('{0} left', [value])
+  }),
   available: computed<boolean>(() => !!limits.value?.balanceEntry),
-  label: computed<string>(() => estimate.value === undefined ? tt('Balance') : tt('Balance ~${0}', [estimate.value.toFixed(2)])),
+  label: computed<string>(() => estimate.value === undefined ? tt('Balance') : tt('Balance ~${0}', [Math.max(0, estimate.value).toFixed(2)])),
   editing: computed<boolean>(() => !!draft.value),
   pending: computed<boolean>(() => !!draft.value?.pending),
   toggle: methods.toggle
@@ -68,11 +74,12 @@ defineExpose({
 <template>
   <form
     v-if="draft && !hidden"
-    class="flex flex-wrap items-center gap-2 pr-3 pb-2.5 pl-[52px] text-[11.5px] text-muted max-sm:pl-3"
+    class="flex flex-wrap items-center gap-2 px-5 pb-4 text-[11.5px] text-muted max-sm:pl-3"
     @submit.prevent="methods.save()"
   >
     <UiInput
       v-model="draft.amount"
+      size="regular"
       :disabled="draft.pending"
       inputmode="decimal"
       :aria-label="tt('Balance of {0} in USD', [provider.name])"
@@ -81,6 +88,7 @@ defineExpose({
     />
     <UiInput
       v-model="draft.date"
+      size="regular"
       :disabled="draft.pending"
       type="date"
       :max="today()"
@@ -89,7 +97,7 @@ defineExpose({
       class="w-full bg-default max-w-[140px]"
     />
     <UiButton
-      size="sm"
+      size="md"
       type="submit"
       variant="primary"
       :disabled="!draft.amount.trim() || draft.pending"
@@ -98,12 +106,12 @@ defineExpose({
     </UiButton>
     <UiButton
       v-if="estimate !== undefined"
-      size="sm"
+      size="md"
       :disabled="draft.pending"
       @click="methods.save('clear')"
     >
       {{ tt('Clear') }}
     </UiButton>
-    <span class="min-w-[200px] flex-1">{{ tt('An estimate: this amount minus what requests through harness cost from then on. Spending elsewhere isn\'t seen; after a top-up, enter it again.') }}</span>
+    <span class="min-w-[200px] flex-1">{{ tt('This estimate subtracts spending through all keys on this provider. Update it after a top-up or spending outside Harness.') }}</span>
   </form>
 </template>

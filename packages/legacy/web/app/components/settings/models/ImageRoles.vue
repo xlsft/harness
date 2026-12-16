@@ -20,16 +20,17 @@ const choices = computed(() => {
     role="group"
     :aria-label="label"
   >
-    <span class="text-[11px] text-muted">{{ label }}</span>
+    <span class="set-desc mb-1 w-full">{{ label }}</span>
     <UiButton
       v-for="{ role, checked } in choices"
       :key="role"
+      size="md"
       :variant="checked ? 'primary' : 'outline'"
       :aria-pressed="checked"
       :disabled="disabled"
       @click="toggle(role, checked)"
     >
-      {{ role }}
+      {{ role.charAt(0).toUpperCase() + role.slice(1) }}
     </UiButton>
   </div>
 </template>

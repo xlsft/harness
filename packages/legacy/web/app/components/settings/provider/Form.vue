@@ -15,7 +15,7 @@ function submit() {
 
 <template>
   <form
-    class="flex flex-col gap-3 border-t border-default px-3 py-3"
+    class="flex flex-col gap-3 border-t border-default px-5 py-4"
     @submit.prevent="submit"
   >
     <slot />

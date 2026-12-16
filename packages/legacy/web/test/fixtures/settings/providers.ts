@@ -141,7 +141,7 @@ const PRESETS: PresetView[] = [
   {
     id: 'openrouter-decisions',
     group: 'classifier',
-    name: 'OpenRouter decisions',
+    name: 'OpenRouter (Decisions)',
     description: 'Decision model through OpenRouter\'s decisions endpoint.',
     type: 'decision-model',
     baseUrl: 'https://openrouter.ai/api/alpha/decisions',
@@ -291,7 +291,7 @@ export class MockProvidersApi implements ProvidersApi {
         group: 'classifier',
         presetId: 'openrouter-decisions',
         type: 'decision-model',
-        name: 'OpenRouter decisions',
+        name: 'OpenRouter (Decisions)',
         baseUrl: 'https://openrouter.ai/api/alpha/decisions',
         keySet: true,
         keyHint: '…c3d4',

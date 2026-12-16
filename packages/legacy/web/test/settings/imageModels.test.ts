@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
+import SettingsAddButton from '~/components/settings/AddButton.vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, onMounted, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import Images from '~/components/settings/models/Images.vue'
+import SettingsModelsResults from '~/components/settings/models/Results.vue'
 import SettingsModelsImageAdd from '~/components/settings/models/ImageAdd.vue'
 import SettingsModelsImageRow from '~/components/settings/models/ImageRow.vue'
 import SettingsModelsImageRoles from '~/components/settings/models/ImageRoles.vue'
@@ -18,28 +20,37 @@ afterEach(() => vi.unstubAllGlobals())
 function setup(images: MockImagesApi, device?: { imageModel: string }) {
   const refreshDeviceSettings = vi.fn()
   const updateDeviceSettings = vi.fn()
+  const discover = vi.fn(async () => [
+    { upstream: 'art/new', name: 'Studio Image', contextWindow: 0, modelIds: [] },
+    { upstream: 'gpt-image-1', name: 'GPT Image', contextWindow: 0, modelIds: [] }
+  ])
   const readCatalog = vi.fn(async () => [{ providers: [] }, { presets: [] }])
   const list = vi.fn(async () => ({ providers: [{ id: 'host', enabled: true, kind: 'openai' }], disabledByPolicy: false }))
+  const update = vi.fn(async (value: { imageModel: string }) => value)
   const read = vi.fn(async () => ({ imageModel: '' }))
   for (const [key, value] of Object.entries({
     tt, computed, onMounted, ref,
-    useImagesStore: () => Object.assign(images, { connected: true }), useProvidersStore: () => ({ readCatalog }), useModelsStore: () => ({ list }),
-    usePreferencesStore: () => ({ read }), useSessionStore: () => ({ deviceSettings: device, refreshDeviceSettings, updateDeviceSettings })
+    useImagesStore: () => Object.assign(images, { connected: true }), useProvidersStore: () => ({ readCatalog, discover }), useModelsStore: () => ({ list }),
+    usePreferencesStore: () => ({ read, update }), useSessionStore: () => ({ deviceSettings: device, refreshDeviceSettings, updateDeviceSettings })
   })) vi.stubGlobal(key, value)
   const wrapper = mount(Images, {
     props: { serverOnly: !device },
     global: {
-      components: { SettingsModelsImageAdd, SettingsModelsImageRow, SettingsModelsImageRoles, UiButton, UiField, UiInput },
+      components: { SettingsModelsResults, SettingsAddButton, SettingsModelsImageAdd, SettingsModelsImageRow, SettingsModelsImageRoles, UiButton, UiField, UiInput },
       mocks: { tt },
       stubs: {
-        UiSettingsSection: { template: '<section><slot /></section>' },
+        SettingsImagesProviders: { props: ['groups'], template: '<div><div v-for="group in groups" :key="group.key"><slot :group="group" /></div></div>' },
+        UiModal: { template: '<div role="dialog"><slot /></div>' },
+        UiSettingsSection: { template: '<section><slot name="actions" /><slot /></section>' },
         UiSettingsRow: { template: '<div><slot /></div>' }, UiIcon: true, UiSelect: true,
         UiIconButton: { props: ['label'], template: '<button :aria-label="label" />' },
+        UiMenu: { template: '<div><slot name="trigger"/><slot/></div>' },
+        UiMenuItem: { template: '<button><slot/></button>' },
         UiToggle: true, UiNotice: true, UiMonogram: true
       }
     }
   })
-  return { wrapper, refreshDeviceSettings, updateDeviceSettings, readCatalog, list, read }
+  return { wrapper, discover, refreshDeviceSettings, updateDeviceSettings, readCatalog, list, read, update }
 }
 
 it('keeps an image price draft when a competing role update holds the form lock', async () => {
@@ -49,7 +60,7 @@ it('keeps an image price draft when a competing role update holds the form lock'
   const { wrapper } = setup(images)
   await flushPromises()
   const click = (label: string) => wrapper.findAll('button').find(button => button.text() === label)!.trigger('click')
-  await click('Price')
+  await click('Edit pricing')
   const price = 'input[inputmode=decimal]'
   await wrapper.get('input[inputmode=decimal]').setValue('0.12')
   await Promise.all([wrapper.get('[aria-label="Who may use it"] button').trigger('click'), click('Save price')])
@@ -71,15 +82,16 @@ it('keeps a device model draft when removing a server model and refreshes only a
   const selector = '[aria-label="Local image model"]'
   expect(wrapper.get<HTMLInputElement>(selector).element.value).toBe('team/original')
   await wrapper.get(selector).setValue(' team/changed ')
+  expect(updateDeviceSettings).toHaveBeenCalledExactlyOnceWith({ imageModel: 'local:host/team/changed' })
   await wrapper.get('[aria-label="Remove GPT Image"]').trigger('click')
   await flushPromises()
   expect(wrapper.get<HTMLInputElement>(selector).element.value).toBe(' team/changed ')
   expect(settings).toHaveBeenCalledTimes(2)
   expect(read).toHaveBeenCalledTimes(2)
-  expect(readCatalog).toHaveBeenCalledOnce()
+  expect(readCatalog).not.toHaveBeenCalled()
   expect(refreshDeviceSettings).toHaveBeenCalledOnce()
   expect(list).toHaveBeenCalledOnce()
-  await wrapper.findAll('button').find(button => button.text() === 'Save')!.trigger('click')
+  expect(wrapper.findAll('button').some(button => button.text() === 'Save')).toBe(false)
   expect(updateDeviceSettings).toHaveBeenCalledExactlyOnceWith({ imageModel: 'local:host/team/changed' })
 })
 
@@ -97,7 +109,7 @@ it('keeps edits typed while the device override is being cleared', async () => {
   await flushPromises()
   const pending = Promise.withResolvers<undefined>()
   updateDeviceSettings.mockReturnValueOnce(pending.promise)
-  await wrapper.findAll('button').find(button => button.text() === 'Clear')!.trigger('click')
+  wrapper.getComponent('[aria-label="Local provider"]').vm.$emit('update:modelValue', '')
   expect(updateDeviceSettings).toHaveBeenCalledExactlyOnceWith({ imageModel: '' })
   const selector = '[aria-label="Local image model"]'
   await wrapper.get(selector).setValue('team/new')
@@ -114,11 +126,14 @@ it('discards the previous creation draft and omits access roles for personal pro
   const add = vi.spyOn(images, 'add')
   const { wrapper } = setup(images)
   await flushPromises()
-  const buttons = wrapper.findAll('button').filter(button => button.text() === 'Add model')
-  await buttons[0]!.trigger('click')
+  await wrapper.getComponent(SettingsAddButton).trigger('click')
+  await wrapper.findAll('button').find(button => button.text() === 'Add by model ID')!.trigger('click')
   await wrapper.get('form input').setValue('shared')
   await wrapper.get('form [aria-pressed]').trigger('click')
-  await buttons[1]!.trigger('click')
+  await wrapper.findAll('button').find(button => button.text() === 'Back to models')!.trigger('click')
+  await flushPromises()
+  await wrapper.findAllComponents(SettingsAddButton)[1]!.trigger('click')
+  await wrapper.findAll('button').find(button => button.text() === 'Add by model ID')!.trigger('click')
   const form = wrapper.get('form')
   expect(form.find('[aria-pressed]').exists()).toBe(false)
   expect(form.get<HTMLInputElement>('input').element.value).toBe('')
@@ -139,11 +154,15 @@ it('keeps a single price editor across providers including rows whose provider w
   const { wrapper } = setup(images)
   await flushPromises()
   expect(wrapper.text()).toContain('Legacy')
+  expect(wrapper.findAll('[aria-label="Who may use it"]')).toHaveLength(0)
+  await wrapper.get('[aria-label="Configure GPT Image"]').trigger('click')
   expect(wrapper.findAll('[aria-label="Who may use it"]')).toHaveLength(1)
-  const prices = wrapper.findAll('button').filter(button => button.text() === 'Price')
-  await prices[0]!.trigger('click')
+  const edit = () => wrapper.findAll('button').find(button => button.text() === 'Edit pricing')!.trigger('click')
+  await edit()
   await wrapper.get('input[inputmode=decimal]').setValue('3')
-  await prices[1]!.trigger('click')
+  await wrapper.get('[aria-label="Configure Legacy"]').trigger('click')
+  expect(wrapper.find('[aria-label="Who may use it"]').exists()).toBe(false)
+  await wrapper.findAll('button').filter(button => button.text() === 'Edit pricing').at(-1)!.trigger('click')
   const fields = wrapper.findAll<HTMLInputElement>('input[inputmode=decimal]')
   expect(fields.map(field => field.element.value)).toEqual(['0', '0', '0'])
 })
@@ -156,7 +175,7 @@ it('keeps later edits when the first image price save finishes', async () => {
   const { wrapper } = setup(images)
   await flushPromises()
   const click = (label: string) => wrapper.findAll('button').find(button => button.text() === label)!.trigger('click')
-  await click('Price')
+  await click('Edit pricing')
   const field = 'input[inputmode=decimal]'
   await wrapper.get(field).setValue('0.1')
   await click('Save price')
@@ -178,6 +197,7 @@ it('applies confirmed role and default changes without writing into the catalog 
   vi.spyOn(images, 'settings').mockResolvedValue(catalog)
   const { wrapper } = setup(images)
   await flushPromises()
+  await wrapper.get('[aria-label="Configure GPT Image"]').trigger('click')
   const role = '[aria-label="Who may use it"] button'
   await wrapper.get(role).trigger('click')
   await flushPromises()
@@ -192,16 +212,83 @@ it('retires an image price draft when a removed model id is reused', async () =>
   const { wrapper } = setup(new MockImagesApi())
   await flushPromises()
   const click = (label: string) => wrapper.findAll('button').find(button => button.text() === label)!.trigger('click')
-  await click('Price')
+  await click('Edit pricing')
   const price = 'input[inputmode=decimal]'
   await wrapper.get(price).setValue('7')
   await wrapper.get('[aria-label="Remove GPT Image"]').trigger('click')
   await flushPromises()
   await click('Add model')
+  await click('Add by model ID')
   await wrapper.get('form input').setValue('gpt-image')
   await wrapper.get('form').trigger('submit')
   await flushPromises()
   expect(wrapper.find(price).exists()).toBe(false)
-  await click('Price')
+  await click('Edit pricing')
   expect(wrapper.get<HTMLInputElement>(price).element.value).toBe('0')
+})
+
+it('filters by image model name and ID and toggles without creating duplicates', async () => {
+  const images = new MockImagesApi()
+  const add = vi.spyOn(images, 'add')
+  const update = vi.spyOn(images, 'update')
+  const { wrapper, discover } = setup(images)
+  await flushPromises()
+  await wrapper.getComponent(SettingsAddButton).trigger('click')
+  await flushPromises()
+  expect(discover).toHaveBeenCalledWith('openai')
+  const results = wrapper.getComponent(SettingsModelsResults)
+  const search = results.get('input')
+  await search.setValue('STUDIO')
+  expect(results.props('shown').map(row => row.upstream)).toEqual(['art/new'])
+  await search.setValue('art/new')
+  const model = results.props('shown')[0]!
+  results.vm.$emit('toggle', model, true)
+  await flushPromises()
+  expect(add).toHaveBeenCalledWith({ providerId: 'openai', upstreamModel: 'art/new', name: 'Studio Image' })
+  results.vm.$emit('toggle', model, false)
+  await flushPromises()
+  expect(update).toHaveBeenCalledWith('art/new', { enabled: false })
+  expect(add).toHaveBeenCalledOnce()
+})
+
+it('shows the image rate on the tile and separates text and resolution prices in details', async () => {
+  const images = new MockImagesApi()
+  const catalog = await images.settings()
+  const model = catalog.models[0]!
+  model.pricing = null
+  model.rateCard = { rates: [
+    { billable: 'output_image', unit: 'token', costUsd: 0.000015, variant: '', provider: '' },
+    { billable: 'input_text', unit: 'token', costUsd: 0.000000125, variant: '', provider: '' },
+    { billable: 'output_text', unit: 'token', costUsd: 0.00000075, variant: '', provider: '' }
+  ] }
+  catalog.models.push({ ...model, id: 'tiers', name: 'Tiers', rateCard: { rates: [
+    { billable: 'output_image', unit: 'image', costUsd: 0.035, variant: 'high_resolution', provider: '' },
+    { billable: 'output_image', unit: 'image', costUsd: 0.02, variant: '', provider: '' }
+  ] } })
+  vi.spyOn(images, 'settings').mockResolvedValue(catalog)
+  const { wrapper } = setup(images)
+  await flushPromises()
+  const tile = wrapper.get('[aria-label="Configure GPT Image"]')
+  expect(tile.text()).toContain('$0.125 / $15 / 1M tokens')
+  expect(wrapper.text()).toContain('From $0.02 per image')
+  await tile.trigger('click')
+  expect(wrapper.text()).toContain('$0.75 / 1M tokens')
+  expect(wrapper.find('[aria-label="Configure Tiers"]').exists()).toBe(false)
+  expect(wrapper.text()).not.toContain('$0.125 / $15 / 1M tokens')
+  await wrapper.get('[aria-label="Back to models"]').trigger('click')
+  expect(wrapper.find('[aria-label="Configure GPT Image"]').exists()).toBe(true)
+  await wrapper.get('[aria-label="Configure Tiers"]').trigger('click')
+  expect(wrapper.text()).toContain('high resolution')
+  expect(wrapper.text()).toContain('$0.035 per image')
+})
+
+it('changes the personal image default only on explicit selection', async () => {
+  const { wrapper, update } = setup(new MockImagesApi(), { imageModel: '' })
+  await flushPromises()
+  await wrapper.get('[aria-label="Configure GPT Image"]').trigger('click')
+  expect(update).not.toHaveBeenCalled()
+  await wrapper.findAll('button').find(button => button.text() === 'Set as my default')!.trigger('click')
+  await flushPromises()
+  expect(update).toHaveBeenCalledExactlyOnceWith({ imageModel: 'gpt-image' })
+  expect(wrapper.text()).toContain('Use server default')
 })

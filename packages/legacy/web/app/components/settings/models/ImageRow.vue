@@ -1,112 +1,263 @@
 <script setup lang="ts">
 import type { useImageModelEditors } from '~/composables/settings/useImageModelEditors'
-import { imageApiLabel, type ImageModelPatch, type ImageModelView, type ImagePricingView } from '~/lib/images/types'
+import type { ImageModelPatch, ImageModelView } from '~/lib/images/types'
 
-defineProps<{
+const props = defineProps<{
   model: ImageModelView
+  details: boolean
+  personalDefault: boolean | undefined
+  isDefault: boolean
   roles: string[]
   canManage: boolean
   busy: boolean
   price: ReturnType<typeof useImageModelEditors>['price']
 }>()
-const emit = defineEmits<{ patch: [patch: ImageModelPatch], remove: [] }>()
+const emit = defineEmits<{ open: [], back: [], prefer: [value: boolean], patch: [patch: ImageModelPatch], remove: [] }>()
 
-function priceText(p: ImagePricingView | null) {
-  if (!p) return tt('No price: requests count no cost')
-  const parts: string[] = []
-  if (p.perImage) parts.push(tt('${0} per image', [p.perImage]))
-  if (p.input || p.output) parts.push(tt('${0} in / ${1} out per 1M tokens', [p.input, p.output]))
-  return parts.join(' + ') || tt('Free')
+const menu = ref(false)
+
+const editing = computed(() => props.price.draft?.id === props.model.id)
+const rates = computed(() => props.model.rateCard?.rates ?? [])
+type Rate = NonNullable<ImageModelView['rateCard']>['rates'][number]
+
+function usd(value: number) {
+  return '$' + Number(value.toPrecision(6))
 }
-function rolesText(m: ImageModelView) {
-  return m.roles.length ? tt('Only {0}', [m.roles.join(', ')]) : tt('Everyone')
+
+function rateText(rate: Rate) {
+  const cost = usd(rate.costUsd)
+  switch (rate.unit) {
+    case 'image': return tt('{0} per image', [cost])
+    case 'megapixel': return tt('{0} per MP', [cost])
+    case 'request': return tt('{0} per request', [cost])
+    case 'token': return tt('{0} / 1M tokens', [usd(rate.costUsd * 1e6)])
+    default: return cost + ' / ' + rate.unit.replaceAll('_', ' ')
+  }
 }
+
+function rateLabel(rate: Rate) {
+  const labels: Record<string, string> = {
+    output_image: tt('Image output'), input_image: tt('Image input'), input_reference: tt('Reference image'),
+    input_text: tt('Text input'), output_text: tt('Text output')
+  }
+  return [labels[rate.billable] ?? rate.billable, rate.variant, rate.provider].filter(Boolean).join(' · ').replaceAll('_', ' ')
+}
+
+const summary = computed(() => {
+  const price = props.model.pricing
+  if (price) {
+    const parts = []
+    if (price.perImage) parts.push(tt('{0} per image', [usd(price.perImage)]))
+    if (price.input || price.output) parts.push(tt('{0} / 1M tokens', [usd(price.input) + ' / ' + usd(price.output)]))
+    return parts.join(' + ') || tt('Free')
+  }
+  const outputs = rates.value.filter(rate => rate.billable === 'output_image')
+  const first = outputs[0]
+  if (!first) return tt('Price unavailable')
+  if (outputs.some(rate => rate.unit !== first.unit)) return tt('View pricing')
+  if (outputs.length > 1) return tt('From {0}', [rateText(outputs.reduce((a, b) => a.costUsd < b.costUsd ? a : b))])
+  const input = rates.value.find(rate => rate.billable === 'input_text' && rate.unit === 'token')
+  return first.unit === 'token' && input ? usd(input.costUsd * 1e6) + ' / ' + rateText(first) : rateText(first)
+})
 </script>
 
 <template>
   <div
-    class="flex items-start gap-3 border-t border-default py-2.5 pr-3 pl-[52px] max-sm:flex-col max-sm:pl-3"
+    class="relative min-w-0"
+    :class="details ? 'flex flex-col gap-4' : 'set-tile hover:bg-hover'"
   >
-    <div class="set-label min-w-0 flex-1">
-      <span class="flex items-center gap-2">
-        <UiIcon
-          name="image"
-          :size="13"
-        />
+    <div
+      v-if="details"
+      class="flex items-center gap-2 pr-9"
+    >
+      <UiIconButton
+        icon="arrow-left"
+        :label="tt('Back to models')"
+        @click="emit('back')"
+      />
+      <div class="min-w-0">
+        <h3 class="break-words text-sm font-semibold text-strong">
+          {{ model.name }}
+        </h3>
+        <p
+          v-if="model.upstreamModel !== model.name"
+          class="set-desc select-text break-all"
+        >
+          {{ model.upstreamModel }}
+        </p>
+      </div>
+    </div>
+    <button
+      v-else
+      type="button"
+      class="flex h-full min-h-20 w-full flex-col justify-between gap-3 rounded-box px-3.5 py-3 text-left"
+      :aria-label="tt('Configure {0}', [model.name])"
+      @click="emit('open')"
+    >
+      <span class="w-full break-words pr-7 text-[13px] font-medium text-strong">
         {{ model.name }}
         <span
-          v-if="!model.usable && model.enabled"
-          class="text-[11px] text-muted"
-        >{{ tt('(not for your role)') }}</span>
+          v-if="isDefault"
+          class="text-xs text-accent"
+        >{{ tt('Default') }}</span>
       </span>
-      <span class="set-desc">{{ model.providerName }} · {{ model.upstreamModel }} · {{ imageApiLabel(model.api) }}{{ model.edits ? '' : ` · ${tt('text only')}` }}</span>
-      <span class="set-desc">{{ priceText(model.pricing) }}<template v-if="!model.personal"> · {{ rolesText(model) }}</template></span>
-      <div
-        v-if="price.draft?.id === model.id"
-        class="mt-2 grid grid-cols-3 gap-2"
+      <span class="flex w-full flex-wrap items-end justify-between gap-1 text-xs text-muted">
+        <span v-if="!model.enabled">{{ tt('Disabled') }}</span>
+        <span v-else-if="!model.usable">{{ tt('(not for your role)') }}</span>
+        <span v-else-if="!model.edits">{{ tt('text only') }}</span>
+        <span
+          v-else-if="model.roles.length"
+          class="truncate"
+        >{{ model.roles.join(', ') }}</span>
+        <span class="ml-auto text-right tabular-nums">{{ summary }}</span>
+      </span>
+    </button>
+    <div
+      v-if="model.editable || (personalDefault !== undefined && model.usable && model.enabled)"
+      class="absolute"
+      :class="details ? 'top-0 right-0' : 'top-1.5 right-1.5'"
+    >
+      <UiMenu
+        v-model:open="menu"
+        :label="tt('Actions for {0}', [model.name])"
       >
-        <UiField
-          v-for="field in price.fields"
-          :key="field.key"
-          :model-value="price.draft[field.key]"
-          :label="field.label"
-          inputmode="decimal"
-          @update:model-value="price.set(model.id, field.key, $event)"
-        />
-        <div class="col-span-3 flex gap-2">
-          <UiButton
-            size="sm"
-            variant="primary"
+        <template #trigger>
+          <UiIconButton
+            icon="more"
+            class="[&_svg]:rotate-90"
+            :label="tt('Actions for {0}', [model.name])"
+            :size="30"
+          />
+        </template>
+        <UiMenuItem
+          v-if="personalDefault !== undefined && model.usable && model.enabled"
+          :disabled="busy"
+          @click="menu = false; emit('prefer', !personalDefault)"
+        >
+          {{ personalDefault ? tt('Use server default') : tt('Set as my default') }}
+        </UiMenuItem>
+        <UiMenuItem
+          v-if="!details"
+          @click="menu = false; emit('open')"
+        >
+          {{ tt('Model settings') }}
+        </UiMenuItem>
+        <template v-if="model.editable">
+          <UiMenuItem
+            v-if="!details"
+            @click="menu = false; emit('open'); price.edit(model)"
+          >
+            {{ tt('Edit pricing') }}
+          </UiMenuItem>
+          <UiMenuItem
             :disabled="busy"
-            @click="price.save"
+            @click="menu = false; emit('patch', { enabled: !model.enabled })"
           >
-            {{ tt('Save price') }}
-          </UiButton>
+            {{ model.enabled ? tt('Disable') : tt('Enable') }}
+          </UiMenuItem>
+          <UiMenuItem
+            icon="trash"
+            danger
+            :disabled="busy"
+            :aria-label="tt('Remove {0}', [model.name])"
+            @click="menu = false; emit('remove')"
+          >
+            {{ tt('Remove model') }}
+          </UiMenuItem>
+        </template>
+      </UiMenu>
+    </div>
+    <template v-if="details">
+      <UiSettingsRow
+        v-if="personalDefault !== undefined && model.usable && model.enabled"
+        :label="tt('Use by default')"
+        :description="tt('Use this model for new chats across your devices unless a local model is selected.')"
+      >
+        <UiToggle
+          :model-value="personalDefault"
+          :disabled="busy"
+          :label="tt('Use {0} by default', [model.name])"
+          @update:model-value="emit('prefer', $event)"
+        />
+      </UiSettingsRow>
+      <div class="set-tile grid min-w-0 gap-3 p-4 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <h4 class="text-[13px] font-medium text-strong">
+            {{ tt('Pricing') }}
+          </h4>
           <UiButton
-            size="sm"
-            tone="muted"
-            @click="price.cancel()"
+            v-if="model.editable && !editing"
+            size="md"
+            :disabled="busy"
+            @click="price.edit(model)"
           >
-            {{ tt('Cancel') }}
+            {{ tt('Edit pricing') }}
           </UiButton>
+        </div>
+        <p
+          v-if="!editing && (model.pricing || !rates.length)"
+          class="tabular-nums"
+        >
+          {{ summary }}
+        </p>
+        <dl
+          v-if="rates.length && !editing"
+          class="grid gap-1.5"
+        >
+          <div
+            v-for="(rate, index) in rates"
+            :key="index"
+            class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 break-words"
+          >
+            <dt class="text-muted">
+              {{ rateLabel(rate) }}
+            </dt>
+            <dd class="tabular-nums">
+              {{ rateText(rate) }}
+            </dd>
+          </div>
+        </dl>
+        <div
+          v-if="price.draft && editing"
+          class="grid grid-cols-3 gap-2 max-sm:grid-cols-1"
+        >
+          <UiField
+            v-for="field in price.fields"
+            :key="field.key"
+            :model-value="price.draft[field.key]"
+            :label="field.label"
+            inputmode="decimal"
+            @update:model-value="price.set(model.id, field.key, $event)"
+          />
+          <div class="col-span-full flex gap-2">
+            <UiButton
+              size="md"
+              variant="primary"
+              :disabled="busy"
+              @click="price.save"
+            >
+              {{ tt('Save price') }}
+            </UiButton>
+            <UiButton
+              size="md"
+              tone="muted"
+              @click="price.cancel()"
+            >
+              {{ tt('Cancel') }}
+            </UiButton>
+          </div>
         </div>
       </div>
       <SettingsModelsImageRoles
         v-if="model.editable && canManage && !model.personal"
-        class="mt-2"
+        class="set-tile p-4"
         :roles="roles"
-        :label="tt('Who may use it:')"
+        :label="tt('Everyone can use this model unless you select specific roles.')"
         :aria-label="tt('Who may use it')"
         :model-value="model.roles"
         :disabled="busy"
         @update:model-value="emit('patch', { roles: $event })"
       />
-    </div>
-    <div
-      v-if="model.editable"
-      class="flex shrink-0 items-center gap-2"
-    >
-      <UiButton
-        size="sm"
-        tone="muted"
-        :disabled="busy"
-        @click="price.edit(model)"
-      >
-        {{ tt('Price') }}
-      </UiButton>
-      <UiToggle
-        :model-value="model.enabled"
-        :label="tt('Enabled')"
-        :disabled="busy"
-        @update:model-value="emit('patch', { enabled: $event })"
-      />
-      <UiIconButton
-        icon="x"
-        :label="tt('Remove {0}', [model.name])"
-        :size="26"
-        :disabled="busy"
-        @click="emit('remove')"
-      />
-    </div>
+    </template>
   </div>
 </template>

@@ -35,11 +35,12 @@ export function useProviderModels(props: { provider: ProviderView, autoOpen?: bo
     const offered = new Set(candidates.value?.map(model => model.upstream))
     return props.provider.models.filter(model => !offered.has(model.upstream))
   })
-  const canFilter = computed<boolean>(() => (candidates.value?.length ?? 0) > MODEL_FILTER_THRESHOLD)
+  const canFilter = computed<boolean>(() => props.provider.group === 'classifier' || (candidates.value?.length ?? 0) > MODEL_FILTER_THRESHOLD)
   const shown = computed<(ProviderModelView | ModelCandidateView)[]>(() => {
-    const q = canFilter.value ? filter.value.toLowerCase() : ''
-    const matches = (candidates.value ?? []).filter(c => !q || c.upstream.toLowerCase().includes(q) || c.name.toLowerCase().includes(q))
-    return [...matches.slice(0, MODEL_RESULT_LIMIT), ...unlisted.value]
+    const q = canFilter.value ? filter.value.trim().toLowerCase() : ''
+    const matches = (c: ProviderModelView | ModelCandidateView) => !q || c.upstream.toLowerCase().includes(q) || c.name.toLowerCase().includes(q)
+    const manual = props.provider.group === 'classifier' ? unlisted.value.filter(matches) : unlisted.value
+    return [...(candidates.value ?? []).filter(matches).slice(0, MODEL_RESULT_LIMIT), ...manual]
   })
 
   async function discover(refreshCatalog: boolean) {
@@ -75,12 +76,17 @@ export function useProviderModels(props: { provider: ProviderView, autoOpen?: bo
   }
 
   function pending(upstream: string) {
-    return props.busy.has(resolveModelKey(upstream))
+    return props.busy.has('decision-models') || props.busy.has(resolveModelKey(upstream))
   }
 
   function setModel({ upstream, name, contextWindow }: NewModel, on: boolean) {
     const id = enabledIds.value.get(upstream)
     if (!props.provider.editable || on === !!id) return
+    if (props.provider.group === 'classifier') {
+      const ids = [...enabledIds.value.keys()]
+      const decisionModels = on ? [...ids, upstream] : ids.filter(value => value !== upstream)
+      return props.mutate('decision-models', () => providersStore.update(props.provider.id, { decisionModels }))
+    }
     return props.mutate(resolveModelKey(upstream), () => id
       ? providersStore.removeModel({ modelId: id })
       : providersStore.addModel(props.provider.id, { upstream, name: name && name !== upstream ? name : undefined, contextWindow: contextWindow || undefined }))

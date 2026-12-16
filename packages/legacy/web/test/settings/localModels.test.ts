@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import SettingsProviderFilter from '~/components/settings/provider/Filter.vue'
+import SettingsProviderEntry from '~/components/settings/provider/Entry.vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -23,10 +25,10 @@ function setup(list = vi.fn().mockResolvedValue(initial)) {
   const wrapper = mount(Local, {
     global: {
       mocks: { tt },
-      components: { UiButton, UiInput },
+      components: { SettingsProviderEntry, SettingsProviderFilter, UiButton, UiInput },
       stubs: {
-        UiIcon: true, UiMonogram: true, UiToggle: true, UiNotice: { template: '<div role="alert"><slot /></div>' },
-        SettingsAddRow: true, SettingsProviderForm: true, UiField: true
+        UiIconButton: { props: ['label'], template: '<button>{{ label }}</button>' }, UiIcon: true, UiMonogram: true, UiToggle: true, UiNotice: { template: '<div role="alert"><slot /></div>' },
+        SettingsProviderForm: true, UiField: true
       }
     }
   })
@@ -37,7 +39,7 @@ function setup(list = vi.fn().mockResolvedValue(initial)) {
 it('keeps the forced probe result when startup finishes last', async () => {
   const startup = Promise.withResolvers<typeof initial>()
   const { wrapper, click, refreshModels } = setup(vi.fn().mockReturnValueOnce(startup.promise).mockResolvedValue(initial))
-  await click('Look again')
+  await click('Refresh')
   await flushPromises()
   startup.resolve({ providers: [], disabledByPolicy: true })
   await flushPromises()
@@ -49,6 +51,7 @@ it('locks a provider through its mutation and the following probe', async () => 
   const probe = Promise.withResolvers<typeof initial>()
   const { models, click } = setup(vi.fn().mockResolvedValueOnce(initial).mockReturnValueOnce(probe.promise))
   await flushPromises()
+  await click('Home')
   await Promise.all([click('Remove'), click('Remove')])
   await flushPromises()
   await click('Remove')
@@ -64,6 +67,7 @@ it('cancels a pull on disposal without launching another probe on late completio
   const cancel = vi.fn()
   models.pullOllamaModel.mockReturnValue({ done: pending.promise, cancel })
   await flushPromises()
+  await wrapper.findAll('button').find(button => button.text() === 'Home')!.trigger('click')
   await wrapper.get('input').setValue('example:latest')
   await wrapper.get('form').trigger('submit')
   wrapper.unmount()
@@ -80,6 +84,7 @@ it('unlocks a pull after a synchronous startup failure and refreshes once on ret
     throw new Error('[unavailable] Offline')
   }).mockReturnValueOnce({ done: Promise.resolve(), cancel: vi.fn() })
   await flushPromises()
+  await wrapper.findAll('button').find(button => button.text() === 'Home')!.trigger('click')
   await wrapper.get('input').setValue('example:latest')
   await wrapper.get('form').trigger('submit')
   await flushPromises()

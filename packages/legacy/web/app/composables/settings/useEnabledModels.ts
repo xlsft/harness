@@ -13,16 +13,22 @@ export function useEnabledModels(props: { provider: ProviderView } & ProviderMut
   const sessions = useSessionStore()
   const defaults = useSessionDefaults()
   const providers = useProvidersStore()
+  const decision = computed(() => props.provider.group === 'classifier')
   const preferredModel = computed<string | undefined>(() => defaults.prefs.value.engine ? undefined : defaults.prefs.value.model)
-  const defaultModel = computed<string | undefined>(() => preferredModel.value || sessions.defaultModel || sessions.models[0]?.id)
+  const defaultModel = computed<string | undefined>(() => decision.value ? props.provider.models[0]?.id : preferredModel.value || sessions.defaultModel || sessions.models[0]?.id)
   const catalog = computed(() => new Map(sessions.models.map(model => [model.id, model])))
   const levelsKey = (id: string) => `levels:${id}`
   const enabledModels = computed(() => props.provider.models.map((model) => {
-    const entry = catalog.value.get(model.id)
+    const entry = decision.value ? undefined : catalog.value.get(model.id)
     return { model, savingLevels: props.busy.has(levelsKey(model.id)), levels: entry ? modelEfforts(entry) : [], selected: entry && defaults.effortOf(entry) }
   }))
 
   function toggleDefault(id: string) {
+    if (decision.value) {
+      if (!props.provider.editable || id === defaultModel.value) return
+      const decisionModels = [id, ...props.provider.models.filter(model => model.id !== id).map(model => model.upstream)]
+      return props.mutate('decision-models', () => providers.update(props.provider.id, { decisionModels }))
+    }
     defaults.save('model', preferredModel.value === id ? '' : id)
   }
 
@@ -41,5 +47,5 @@ export function useEnabledModels(props: { provider: ProviderView } & ProviderMut
     return saveLevels(model.id, [...model.efforts], level)
   }
 
-  return { enabledModels, defaultModel, toggleDefault, setEffort: defaults.setEffort, toggleLevel, recommend }
+  return { preferredModel, enabledModels, defaultModel, toggleDefault, setEffort: defaults.setEffort, toggleLevel, recommend }
 }

@@ -1,4 +1,4 @@
-// ProvidersApi: what the settings screens need from harness.llm.v1.ProviderService (providers in three groups,
+// ProvidersApi: what the settings screens need from harness.llm.v1.ProviderService (providers in groups,
 // LLM models, classifiers and web search; the presets to connect; their models; the default model per role; the
 // auto-mode classifier; the search provider in use). The client
 // forwards these calls to the server with the user's credentials, so the UI never holds server credentials.
@@ -9,6 +9,7 @@ import type {
   Classifier,
   ClassifierOverride as ClassifierOverrideMessage,
   CreateProviderRequest,
+  DecisionModels,
   Headers,
   ModelPriceCatalog,
   ProviderOptions,
@@ -20,7 +21,7 @@ import type { MessageFields } from '~~/modules/rpc/runtime/fields'
 import type { EffortName } from '~/lib/session/types'
 
 export type ProviderScopeName = 'global' | 'personal'
-export type ProviderGroupName = 'llm' | 'classifier' | 'search'
+export type ProviderGroupName = 'llm' | 'classifier' | 'search' | 'image'
 // LLM providers: 'metered' (pay as you go: priced models count cost) or 'plan' (a subscription / coding plan:
 // tokens only, never cost). Other groups: ''.
 export type BillingName = 'metered' | 'plan' | ''
@@ -187,6 +188,7 @@ export type ProviderDraft = Partial<Pick<CreateProviderRequest,
 export type ProviderPatch = Pick<UpdateProviderRequest, 'type' | 'baseUrl' | 'apiKey' | 'enabled' | 'allowPrivateNetwork'> & {
   name?: UpdateProviderRequest['displayName']
   headers?: Headers['values']
+  decisionModels?: DecisionModels['ids']
   options?: ProviderOptions['values']
 }
 

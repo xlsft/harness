@@ -4,11 +4,11 @@
 // choices follow the models the catalog says have them; sessions opened from then on use them.
 import { usePreferenceFields } from '~/composables/settings/usePreferenceFields'
 import type { ProviderView } from '~/lib/providers/types'
-import { slotModelOptions } from '~/lib/providers/types'
 import type { ModelTuningPreferences } from '~~/modules/rpc/runtime/types'
 
-const props = defineProps<{ providers: ProviderView[] }>()
+defineProps<{ providers: ProviderView[] }>()
 const store = useSessionStore()
+const menu = ref<keyof ModelTuningPreferences>()
 
 const { form, loaded, pending, save, retry, error } = usePreferenceFields({
   modelTuning: { speedTier: '', cacheTtl: '', advisorModel: '' }
@@ -24,57 +24,92 @@ const TTLS = [
   { value: '1h', label: '1 hour', hint: tt('Costs more to write; worth it with long pauses') },
   { value: '24h', label: '24 hours' }
 ]
-const advisors = computed(() => [{ value: '', label: tt('None') }, ...slotModelOptions(props.providers)])
 
 // What the models here take, so a choice nothing has is not offered (unless it is already set).
 const speedOptions = computed(() => SPEEDS.filter(o => !o.value || o.value === form.modelTuning.speedTier || store.models.some(m => m.speedTiers?.includes(o.value))))
 const ttlOptions = computed(() => TTLS.filter(o => !o.value || o.value === form.modelTuning.cacheTtl || store.models.some(m => m.cacheTtls?.includes(o.value))))
 
 const fields = computed(() => [
-  { key: 'speedTier', label: tt('Speed'), name: tt('Speed tier'), options: speedOptions.value },
-  { key: 'cacheTtl', label: tt('Prompt cache lifetime'), name: undefined, options: ttlOptions.value },
-  { key: 'advisorModel', label: tt('Advisor'), name: tt('Advisor model'), options: advisors.value }
+  { key: 'speedTier', label: tt('Speed'), description: tt('Balance response time and cost for new sessions.'), options: speedOptions.value },
+  { key: 'cacheTtl', label: tt('Prompt cache lifetime'), description: tt('How long a provider can reuse the same prompt between requests.'), options: ttlOptions.value }
 ] as const)
 
 function update(key: keyof ModelTuningPreferences, value: string) {
+  menu.value = undefined
   return save('modelTuning', { ...form.modelTuning, [key]: value })
 }
 </script>
 
 <template>
-  <section
-    v-if="loaded || error"
-    class="flex flex-col gap-3"
-    :aria-label="tt('How requests run')"
-  >
-    <h3 class="text-[12.5px] font-medium text-strong">
-      {{ tt('How requests run') }}
-    </h3>
-    <div
-      v-if="loaded"
-      class="grid gap-3 sm:grid-cols-3"
-    >
-      <label
+  <template v-if="loaded || error">
+    <SettingsModelsSlots :providers="providers">
+      <UiSettingsRow
+        v-if="loaded"
+        variant="wide"
+        :label="tt('Advisor')"
+        :description="tt('Only for you. A second model can read your conversation and offer advice at an extra cost.')"
+      >
+        <div class="w-[300px] shrink-0 max-sm:w-full">
+          <SettingsModelsPicker
+            :providers="providers"
+            :disabled="pending.has('modelTuning')"
+            :model-value="form.modelTuning.advisorModel"
+            :label="tt('Advisor model')"
+            :fallback="tt('None')"
+            @update:model-value="update('advisorModel', $event)"
+          />
+        </div>
+      </UiSettingsRow>
+    </SettingsModelsSlots>
+    <template v-if="loaded">
+      <h3 class="text-[13px] font-semibold text-strong">
+        {{ tt('Request settings') }}
+      </h3>
+      <p class="set-desc mb-3">
+        {{ tt('Tune speed and cost for new chats. Available options depend on the model.') }}
+      </p>
+      <UiSettingsRow
         v-for="field in fields"
         :key="field.key"
-        class="flex flex-col gap-1 text-[11.5px] text-muted"
+        variant="wide"
+        :label="field.label"
+        :description="field.description"
       >
-        {{ field.label }}
-        <UiSelect
-          :disabled="pending.has('modelTuning')"
-          :model-value="form.modelTuning[field.key]"
-          :options="field.options"
-          :aria-label="field.name ?? field.label"
-          @update:model-value="update(field.key, String($event ?? ''))"
-        />
-      </label>
-    </div>
-    <p
-      v-if="loaded"
-      class="text-[11.5px] text-muted"
-    >
-      {{ tt('New sessions use these. Speed and cache apply only where the model has them. The advisor is a second model the agent can consult: it reads the conversation and costs what that model costs.') }}
-    </p>
+        <UiMenu
+          :label="field.label"
+          size="xl"
+          :open="menu === field.key"
+          @update:open="menu = $event ? field.key : undefined"
+        >
+          <template #trigger>
+            <button
+              type="button"
+              class="flex min-h-8 w-[300px] shrink-0 items-center justify-between gap-2 rounded-control border border-accented bg-default px-3 text-xs text-strong hover:border-line focus-visible:border-accent aria-expanded:border-accent max-sm:w-full"
+              :aria-label="field.label"
+              :disabled="pending.has('modelTuning')"
+            >
+              {{ field.options.find(option => option.value === form.modelTuning[field.key])?.label }}
+              <UiIcon
+                name="down"
+                :size="14"
+                class="text-muted"
+              />
+            </button>
+          </template>
+          <UiMenuItem
+            v-for="option in field.options"
+            :key="option.value"
+            role="menuitemradio"
+            reserve
+            :checked="form.modelTuning[field.key] === option.value"
+            :description="option.hint"
+            @click="update(field.key, option.value)"
+          >
+            {{ option.label }}
+          </UiMenuItem>
+        </UiMenu>
+      </UiSettingsRow>
+    </template>
     <UiNotice
       v-if="error"
       variant="error"
@@ -85,10 +120,13 @@ function update(key: keyof ModelTuningPreferences, value: string) {
         v-if="!loaded"
         #actions
       >
-        <UiButton @click="retry">
+        <UiButton
+          size="md"
+          @click="retry"
+        >
           {{ tt('Try again') }}
         </UiButton>
       </template>
     </UiNotice>
-  </section>
+  </template>
 </template>

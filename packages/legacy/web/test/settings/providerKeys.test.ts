@@ -9,6 +9,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 it('never carries a key or label between the primary, additional and named replacement forms', async () => {
   const { wrapper, click, store } = mountProviderCard()
+  await wrapper.get('[aria-label="API keys"]').trigger('click')
   await click('Add key')
   await wrapper.get('[aria-label="Key label"]').setValue('label')
   await wrapper.get('input[type=password]').setValue('extra-key')
@@ -18,7 +19,7 @@ it('never carries a key or label between the primary, additional and named repla
   await wrapper.get('form').trigger('submit')
   expect(store.update).not.toHaveBeenCalled()
   await wrapper.get('input[type=password]').setValue('main-key')
-  await click('Replace')
+  await wrapper.get('[aria-label="Replace Extra"]').trigger('click')
   expect(wrapper.get<HTMLInputElement>('[aria-label="Replacement API key"]').element.value).toBe('')
   await wrapper.get('input[type=password]').setValue(' replacement ')
   await wrapper.get('form').trigger('submit')
@@ -32,6 +33,7 @@ it('never carries a key or label between the primary, additional and named repla
 
 it('guards repeated submits and keeps a failed draft available only for the original target', async () => {
   const { wrapper, click, store } = mountProviderCard()
+  await wrapper.get('[aria-label="API keys"]').trigger('click')
   const pending = Promise.withResolvers<ProviderView>()
   store.addCredential.mockReturnValueOnce(pending.promise)
   await click('Add key')
@@ -54,7 +56,8 @@ it('guards repeated submits and keeps a failed draft available only for the orig
 
 it('clears drafts on permission loss or when the selected credential disappears', async () => {
   const { wrapper, click, provider } = mountProviderCard()
-  await click('Replace')
+  await wrapper.get('[aria-label="API keys"]').trigger('click')
+  await wrapper.get('[aria-label="Replace Extra"]').trigger('click')
   await wrapper.get('input[type=password]').setValue('old-secret')
   await wrapper.setProps({ provider: { ...provider, credentials: [] } })
   expect(wrapper.find('form').exists()).toBe(false)
@@ -69,6 +72,7 @@ it('clears drafts on permission loss or when the selected credential disappears'
 
 it('updates the primary key as a provider patch and respects cloud restrictions', async () => {
   const { wrapper, click, store, preset } = mountProviderCard()
+  await wrapper.get('[aria-label="API keys"]').trigger('click')
   await wrapper.setProps({ preset: { ...preset, cloud: 'aws' } })
   expect(wrapper.text()).not.toContain('Add key')
   await click('Replace key')
@@ -85,16 +89,20 @@ it('updates the primary key as a provider patch and respects cloud restrictions'
 
 it('limits additional key controls to editors while preserving the read-only status', async () => {
   const { wrapper, store, click, provider } = mountProviderCard()
+  await wrapper.get('[aria-label="API keys"]').trigger('click')
   await wrapper.setProps({ provider: { ...provider, scope: 'global', editable: false } })
   expect(wrapper.text()).toContain('Extra')
   expect(wrapper.text()).toContain('789')
-  expect(wrapper.findAll('button')).toHaveLength(0)
+  expect(wrapper.getComponent(SettingsModelsCredentials).findAll('button')).toHaveLength(0)
   await wrapper.setProps({ provider })
   const editor = wrapper.getComponent(SettingsModelsCredentials)
-  await editor.findAll('button').find(button => button.text() === 'Disable')!.trigger('click')
+  await editor.get('[aria-label="Enable Extra"]').trigger('click')
   await flushPromises()
   expect(store.updateCredential.mock.calls).toEqual([['one', 'extra', { enabled: false }]])
-  await click('Delete')
+  await wrapper.get('[aria-label="Delete Extra"]').trigger('click')
+  expect(store.deleteCredential).not.toHaveBeenCalled()
+  await wrapper.get('[aria-label="Confirm name"]').setValue('Extra')
+  await click('Confirm')
   await flushPromises()
   expect(store.deleteCredential.mock.calls).toEqual([['one', 'extra']])
   expect(wrapper.emitted('changed')).toHaveLength(2)

@@ -2,23 +2,25 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { computed, h, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import SettingsProviderTile from '~/components/settings/provider/Tile.vue'
+import SettingsProviderEntry from '~/components/settings/provider/Entry.vue'
+import SettingsProviderFilter from '~/components/settings/provider/Filter.vue'
 import ProviderConnect from '~/components/settings/provider/Connect.vue'
 import ModelsCustom from '~/components/settings/models/Custom.vue'
 import SettingsProviderField from '~/components/settings/provider/Field.vue'
 import SettingsProviderForm from '~/components/settings/provider/Form.vue'
 import Group from '~/components/settings/provider/Group.vue'
-import SettingsProviderPreset from '~/components/settings/provider/Preset.vue'
 import type { PresetView, ProviderView } from '~/lib/providers/types'
 import { tt } from '~~/modules/locales/runtime'
-import SettingsAddRow from '~/components/settings/AddRow.vue'
 import UiButton from '../modules/ui/components/element/button/Button.vue'
 import UiField from '../modules/ui/components/form/field/Field.vue'
+import UiTextarea from '~~/modules/ui/components/form/textarea/Textarea.vue'
 import UiInput from '../modules/ui/components/form/input/Input.vue'
 import UiToggle from '../modules/ui/components/form/toggle/Toggle.vue'
 
 const global = {
   mocks: { tt },
-  components: { SettingsAddRow, SettingsProviderField, SettingsProviderForm, UiButton, UiField, UiInput, UiToggle },
+  components: { SettingsProviderTile, SettingsProviderEntry, SettingsProviderFilter, SettingsProviderField, SettingsProviderForm, UiButton, UiField, UiInput, UiTextarea, UiToggle },
   stubs: { UiSelect: true, AppExternalLink: true, UiIcon: true }
 }
 const preset: PresetView = {
@@ -47,19 +49,23 @@ describe('provider settings forms', () => {
         refresh, canManageGlobal: false, customDescription: 'Add a search endpoint'
       },
       global: {
-        ...global, components: { ...global.components, SettingsProviderConnect: ProviderConnect, SettingsProviderPreset },
-        stubs: { ...global.stubs, UiMonogram: true }
+        ...global, components: { ...global.components, SettingsProviderConnect: ProviderConnect },
+        stubs: { ...global.stubs, UiTabs: true, UiMonogram: true, UiModal: { template: '<div role="dialog"><slot /></div>' }, UiIconButton: true }
       },
       slots: { card: ({ provider, preset, fresh }) => h('output', [provider.id, preset?.id, String(fresh)].join('/')) }
     })
-    const row = wrapper.getComponent(SettingsProviderPreset)
-    await row.get('button').trigger('click')
+    const click = (label: string) => wrapper.findAll('button').find(button => button.text() === label)!.trigger('click')
+    expect(wrapper.text()).not.toContain('Example')
+    await click('Add provider')
+    await wrapper.get('input[type=search]').setValue('absent')
+    expect(wrapper.text()).not.toContain('Example')
+    await wrapper.get('input[type=search]').setValue('example')
+    await click('Example')
     await wrapper.get('input[type=password]').setValue('secret')
-    await wrapper.findAll('button').find(button => button.text() === 'Add custom')!.trigger('click')
-    expect(wrapper.findAll('form')).toHaveLength(2)
+    expect(wrapper.findAll('form')).toHaveLength(1)
     await wrapper.get('form').trigger('submit')
     await flushPromises()
-    expect(wrapper.emitted('error')).toHaveLength(1)
+    expect(wrapper.get('[role=dialog] [role=alert]').text()).toContain('offline')
     expect(wrapper.get<HTMLInputElement>('input[type=password]').element.value).toBe('secret')
     expect(refresh).not.toHaveBeenCalled()
     await wrapper.get('form').trigger('submit')
@@ -67,14 +73,32 @@ describe('provider settings forms', () => {
     expect(refresh).toHaveBeenCalledOnce()
     expect(wrapper.find('form').exists()).toBe(false)
     await wrapper.setProps({ providers: [{ ...connection, id: 'custom', presetId: 'removed' }, connection] })
-    expect(wrapper.findAll('output').map(card => card.text())).toEqual(['one/example/true', 'custom//false'])
-    expect(row.find('button').exists()).toBe(false)
+    expect(wrapper.get('[role=dialog] output').text()).toBe('one/example/true')
+    const entry = wrapper.findAll('button[aria-haspopup=dialog]')[1]!
+    await entry.trigger('click')
+    expect(wrapper.get('[role=dialog] output').text()).toBe('custom//false')
+    await wrapper.setProps({ providers: [connection] })
+    await click('Add provider')
+    expect(wrapper.findAll('button').some(button => button.text() === 'Example')).toBe(false)
     await wrapper.setProps({ canManageGlobal: true })
-    expect(row.find('button').exists()).toBe(true)
-    await wrapper.setProps({ group: 'llm', presets: [{ ...preset, local: true }] })
-    expect(row.find('button').exists()).toBe(false)
+    await click('Example')
+    await wrapper.get('input[type=password]').setValue('new-key')
+    await wrapper.get('form').trigger('submit')
+    expect(create).toHaveBeenCalledTimes(2)
+    await wrapper.get('[role=switch]').trigger('click')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(create).toHaveBeenLastCalledWith(expect.objectContaining({ scope: 'global', apiKey: 'new-key' }))
+    await click('Add provider')
+    await click('Custom provider')
+    expect(wrapper.find('input[type=password]').exists()).toBe(false)
+    await click('Cancel')
+    await wrapper.setProps({ group: 'llm', presets: [{ ...preset, local: true }], providers: [{ ...connection, scope: 'global' }] })
+    await click('Add provider')
+    expect(wrapper.findAll('button').some(button => button.text() === 'Example')).toBe(false)
     await wrapper.setProps({ group: 'classifier', canManageGlobal: false })
-    expect(wrapper.text()).not.toContain('Add custom')
+    expect(wrapper.text()).not.toContain('Add provider')
+    expect(wrapper.text()).not.toContain('Custom provider')
   })
 
   it('guards invalid and pending submissions and keeps local presets global', async () => {

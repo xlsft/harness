@@ -14,9 +14,10 @@ function resolveImageApi(api?: string) {
 function resolveGroups(catalog?: ImageSettingsView) {
   if (!catalog) return []
   const rows = new Map(catalog.providers.map(p => [p.id, [] as ImageModelView[]]))
-  const orphans: ImageModelView[] = []
+  const orphans = new Map<string, ImageModelView[]>()
   for (const model of catalog.models) {
-    const group = rows.get(model.providerId) ?? orphans
+    const group = rows.get(model.providerId) ?? orphans.get(model.providerId) ?? []
+    if (!rows.has(model.providerId)) orphans.set(model.providerId, group)
     group.push(model)
   }
   const out = catalog.providers.map((p) => {
@@ -24,7 +25,9 @@ function resolveGroups(catalog?: ImageSettingsView) {
     const { kind, example } = resolveImageApi(p.api)
     return { key: p.id, example, provider: p as ImageProviderView | null, name: p.name, models, about: models.length ? tt('{0} · {1} added', [kind, models.length]) : tt('{0} · none added yet', [kind]) }
   })
-  if (orphans.length) out.push({ key: '', example: '', provider: null, name: orphans[0]!.providerName || tt('Removed provider'), models: orphans, about: tt('Its provider is no longer in Settings > Models') })
+  for (const [key, models] of orphans) {
+    out.push({ key, example: '', provider: null, name: models[0]!.providerName || tt('Removed provider'), models, about: tt('Existing image models') })
+  }
   return out
 }
 
@@ -67,6 +70,15 @@ export function useImageModelEditors() {
   }
 
   const editors = {
+    toggle(providerId: string, change: { upstream: string, name: string, enabled: boolean }) {
+      return submission.run(async () => {
+        const existing = view.value?.models.find(model => model.providerId === providerId && model.upstreamModel === change.upstream)
+        if (existing) return update(existing.id, { enabled: change.enabled })
+        if (!change.enabled) return
+        await images.add({ providerId, upstreamModel: change.upstream, name: change.name })
+        await loadModels()
+      })
+    },
     add(input: AddImageModelInput) {
       return submission.run(async () => {
         await images.add(input)

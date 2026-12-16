@@ -58,8 +58,8 @@ const keys = {
     return props.commit(() => store.updateCredential(props.provider.id, credential.id, { enabled: !credential.enabled }), 'credential')
   },
 
-  remove(credential: ProviderCredentialView) {
-    if (!props.provider.editable) return
+  async remove(credential: ProviderCredentialView) {
+    if (!props.provider.editable) return false
     return props.commit(() => store.deleteCredential(props.provider.id, credential.id), 'credential')
   }
 }
@@ -71,82 +71,149 @@ watch(() => {
   if (expired) keyForm.value = undefined
 })
 
-defineExpose({
-  edit: keys.edit,
-  mode: computed(() => keyForm.value?.kind),
-  pending: computed(() => keyForm.value?.pending)
-})
+const primaryListed = computed<boolean>(() => !!props.provider.keyHint && !!props.provider.credentials?.some(c => c.hint === props.provider.keyHint))
 </script>
 
 <template>
-  <div
-    v-if="provider.credentials?.length"
-    class="flex flex-col gap-1 pr-3 pb-2.5 pl-[52px] max-sm:pl-3"
+  <section
+    v-if="provider.editable || provider.credentials?.length"
+    class="flex flex-col gap-2 border-t border-line px-5 py-3"
   >
-    <div
-      v-for="c in provider.credentials"
-      :key="c.id"
-      class="flex flex-wrap items-center gap-2 text-[11.5px]"
-    >
-      <span class="text-strong">{{ c.label || tt('API key') }}</span>
-      <span class="font-mono text-muted">{{ c.hint }}</span>
-      <span :class="c.status === 'active' ? 'text-ok' : 'text-muted'">{{ tt(c.status) }}</span>
-      <template v-if="provider.editable">
-        <UiButton
-          size="sm"
-          :disabled="keyForm?.pending"
-          :aria-expanded="keyForm?.kind === 'replace' && keyForm.id === c.id"
-          @click="keys.edit({ kind: 'replace', id: c.id })"
-        >
-          {{ tt('Replace') }}
-        </UiButton>
-        <UiButton
-          size="sm"
-          @click="keys.toggle(c)"
-        >
-          {{ c.enabled ? tt('Disable') : tt('Enable') }}
-        </UiButton>
-        <UiButton
-          size="sm"
-          tone="danger"
-          @click="keys.remove(c)"
-        >
-          {{ tt('Delete') }}
-        </UiButton>
-      </template>
+    <div class="flex items-center gap-2">
+      <h3 class="flex-1 text-[13px] font-semibold text-strong">
+        {{ tt('API keys') }}
+      </h3>
+      <UiButton
+        v-if="provider.editable && preset && (!primaryListed || preset.cloud)"
+        size="md"
+        :disabled="keyForm?.pending"
+        @click="keys.edit({ kind: 'primary' })"
+      >
+        {{ provider.keySet ? tt('Replace key') : tt('Set key') }}
+      </UiButton>
+      <UiButton
+        v-if="provider.editable && !preset?.cloud"
+        size="md"
+        :disabled="keyForm?.pending"
+        @click="keys.edit({ kind: 'add' })"
+      >
+        <UiIcon
+          name="plus"
+          :size="13"
+        />{{ tt('Add key') }}
+      </UiButton>
     </div>
-  </div>
-
-  <form
-    v-if="keyForm"
-    class="flex gap-2 pr-3 pb-2.5 pl-[52px] max-sm:pl-3"
-    :class="{ 'flex-wrap': keyForm.kind === 'add' }"
-    @submit.prevent="keys.submit"
-  >
-    <UiInput
-      v-if="keyForm.kind === 'add'"
-      v-model="keyForm.label"
-      :disabled="keyForm.pending"
-      :aria-label="tt('Key label')"
-      :placeholder="tt('Label (optional)')"
-      class="w-full bg-default"
-    />
-    <UiInput
-      v-model="keyForm.apiKey"
-      type="password"
-      autocomplete="off"
-      :disabled="keyForm.pending"
-      :aria-label="keyLabel"
-      :placeholder="tt('New API key')"
-      class="w-full bg-default"
-    />
-    <UiButton
-      size="sm"
-      type="submit"
-      variant="primary"
-      :disabled="!keyForm.apiKey.trim() || keyForm.pending"
+    <p
+      v-if="provider.group === 'image'"
+      class="set-desc"
     >
-      {{ keyForm.kind === 'add' ? tt('Add key') : tt('Save') }}
-    </UiButton>
-  </form>
+      {{ tt('Image requests use the least busy key. If a key runs out of credit, reaches a limit or fails, another enabled key takes over.') }}
+    </p>
+    <p
+      v-if="!preset?.cloud && provider.group === 'llm'"
+      class="set-desc"
+    >
+      {{ tt('Chats use the least busy key and retry with another if access is denied, a rate limit is reached or the service fails.') }}
+    </p>
+    <p
+      v-if="(provider.credentials?.length ?? 0) > 1 && provider.group === 'llm'"
+      class="set-desc"
+    >
+      {{ tt('Remaining balances and plan allowances are added across enabled keys. Keys sharing an account may report the same funds. Spending and budgets apply to the whole provider.') }}
+    </p>
+    <div
+      v-if="provider.credentials?.length"
+      class="flex flex-col gap-1"
+    >
+      <div
+        v-for="(c, index) in provider.credentials"
+        :key="c.id"
+        class="set-tile flex items-center gap-2 px-3 py-2 text-xs"
+      >
+        <span class="min-w-0 truncate text-strong">{{ c.label || tt('Key {0}', [index + 1]) }}</span>
+        <span class="font-mono text-muted">{{ c.hint }}</span>
+        <span class="flex-1" />
+        <template v-if="provider.editable">
+          <UiToggle
+            :model-value="c.enabled"
+            :label="tt('Enable {0}', [c.label || c.hint])"
+            @update:model-value="keys.toggle(c)"
+          />
+          <UiIconButton
+            icon="edit"
+            :size="30"
+            :label="tt('Replace {0}', [c.label || c.hint])"
+            :disabled="keyForm?.pending"
+            @click="keys.edit({ kind: 'replace', id: c.id })"
+          />
+          <SettingsProviderRemove
+            icon
+            :target="c.label || c.hint || tt('API key')"
+            :action="tt('Delete {0}', [c.label || c.hint])"
+            :warning="provider.scope === 'global' ? tt('This key will stop working for everyone on this server.') : tt('This removes this key from your provider.')"
+            :remove="() => keys.remove(c)"
+          />
+        </template>
+        <span
+          v-else
+          class="text-muted"
+        >{{ c.enabled ? tt('Enabled') : tt('Disabled') }}</span>
+      </div>
+    </div>
+
+    <form
+      v-if="keyForm"
+      class="flex flex-col gap-3 rounded-box border border-line bg-surface p-3"
+      :aria-label="tt('Edit API key')"
+      @submit.prevent="keys.submit"
+    >
+      <label class="flex flex-col gap-1.5 text-xs text-toned">
+        {{ keyLabel }}
+        <UiInput
+          v-model="keyForm.apiKey"
+          size="regular"
+          type="password"
+          autocomplete="off"
+          :disabled="keyForm.pending"
+          :aria-label="keyLabel"
+          :placeholder="tt('Paste API key')"
+          class="w-full bg-default"
+          autofocus
+        />
+      </label>
+      <label
+        v-if="keyForm.kind === 'add'"
+        class="flex flex-col gap-1.5 text-xs text-toned"
+      >
+        {{ tt('Label (optional)') }}
+        <UiInput
+          v-model="keyForm.label"
+          size="regular"
+          maxlength="64"
+          :disabled="keyForm.pending"
+          :aria-label="tt('Key label')"
+          :placeholder="tt('e.g. Backup')"
+          class="w-full bg-default"
+        />
+      </label>
+      <div class="flex justify-end gap-2">
+        <UiButton
+          size="md"
+          variant="ghost"
+          :disabled="keyForm.pending"
+          @click="keyForm = undefined"
+        >
+          {{ tt('Cancel') }}
+        </UiButton>
+        <UiButton
+          size="md"
+          type="submit"
+          variant="primary"
+          :disabled="!keyForm.apiKey.trim() || keyForm.pending"
+        >
+          {{ keyForm.kind === 'add' ? tt('Add key') : tt('Save') }}
+        </UiButton>
+      </div>
+    </form>
+  </section>
 </template>

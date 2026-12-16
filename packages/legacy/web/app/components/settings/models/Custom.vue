@@ -77,7 +77,7 @@ function submit() {
 <template>
   <SettingsProviderForm
     v-model:shared="form.shared"
-    :can-share="!provider && canManageGlobal && group === 'llm'"
+    :can-share="!provider && canManageGlobal && (group === 'llm' || group === 'image')"
     :busy="busy"
     :ready="!!form.baseUrl && !!form.type"
     :action="provider ? tt('Save') : tt('Add')"

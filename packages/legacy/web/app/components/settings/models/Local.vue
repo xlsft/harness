@@ -2,8 +2,12 @@
 import { useLocalModels } from '~/composables/settings/useLocalModels'
 import type { LocalModel } from '~~/modules/rpc/runtime/localModels'
 
-const { state, loading, refreshing, error, reachable, offline, adding, draft, addingPending, busy, pullName, pulling, methods } = useLocalModels()
+const { state, loading, refreshing, error, adding, draft, addingPending, busy, pullName, pulling, methods } = useLocalModels()
 
+const query = ref<string>()
+const selected = ref<string>()
+const current = computed(() => state.value.providers.find(p => p.id === selected.value))
+const matches = computed(() => state.value.providers.filter(p => p.name.toLowerCase().includes(query.value?.trim().toLowerCase() ?? '')))
 const gb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`
 const ctx = (n: number) => n >= 1000 ? `${Math.round(n / 1000)}k context` : ''
 function details(m: LocalModel) {
@@ -14,24 +18,15 @@ function details(m: LocalModel) {
 <template>
   <section
     :aria-label="tt('Models on this computer')"
-    class="mb-8 flex flex-col"
+    class="flex min-h-0 flex-1 flex-col"
   >
-    <div class="mb-1 flex items-center gap-2">
-      <h3 class="m-0 flex-1 text-[13px] font-semibold text-strong">
-        {{ tt('On this computer') }}
-      </h3>
-      <UiButton
-        size="sm"
-        :disabled="refreshing || state.disabledByPolicy"
-        @click="methods.refresh"
-      >
-        {{ refreshing ? tt('Looking…') : tt('Look again') }}
-      </UiButton>
-    </div>
-    <p class="m-0 mb-3 text-[12px] text-muted">
-      {{ tt('Model servers running on this machine, called directly by this computer. Free, offline, and never synced to your other devices.') }}
-    </p>
-
+    <SettingsProviderFilter
+      v-if="!current && !adding"
+      v-model="query"
+      refreshable
+      :refreshing="refreshing || state.disabledByPolicy"
+      @refresh="methods.refresh"
+    />
     <UiNotice
       v-if="error"
       variant="error"
@@ -42,12 +37,10 @@ function details(m: LocalModel) {
     >
       {{ error }}
     </UiNotice>
-    <p
+    <SettingsLoader
       v-if="loading"
-      class="m-0 py-2 text-[12.5px] text-muted"
-    >
-      {{ tt('Looking for model servers…') }}
-    </p>
+      inline
+    />
     <p
       v-else-if="state.disabledByPolicy"
       class="m-0 border border-default px-3 py-2.5 text-[12px] text-muted"
@@ -55,19 +48,58 @@ function details(m: LocalModel) {
       {{ tt('Your administrator turned off local models.') }}
     </p>
 
+    <template v-else-if="!current && !adding">
+      <div class="min-h-0 flex-1 overflow-y-auto px-3 pb-2">
+        <SettingsProviderEntry
+          v-for="p in matches"
+          :key="p.id"
+          :name="p.name"
+          :logo="p.name"
+          icon="server"
+          @click="selected = p.id"
+        />
+        <p
+          v-if="!matches.length"
+          class="p-3 text-xs text-muted"
+        >
+          {{ tt('No available providers match.') }}
+        </p>
+      </div>
+      <SettingsProviderEntry
+        footer
+        icon="plus"
+        :name="tt('Custom endpoint')"
+        @click="adding = true"
+      />
+    </template>
     <div
       v-else
-      class="overflow-hidden border border-default"
+      class="min-h-0 flex-1 overflow-y-auto"
     >
+      <div class="flex items-center gap-2 px-5 py-3">
+        <UiIconButton
+          icon="arrow-left"
+          :label="tt('Back')"
+          :disabled="addingPending"
+          @click="selected = undefined; adding = false"
+        />
+        <span class="flex-1 text-sm text-strong">{{ adding ? tt('Custom endpoint') : tt('Local providers') }}</span>
+        <UiIconButton
+          v-if="current"
+          icon="refresh"
+          :label="tt('Refresh')"
+          :disabled="refreshing"
+          @click="methods.refresh"
+        />
+      </div>
       <div
-        v-for="(p, i) in reachable"
+        v-for="p in current ? [current] : []"
         :key="p.id"
         class="flex flex-col"
-        :class="i > 0 && 'border-t border-default'"
       >
-        <div class="flex items-center gap-3 px-3 py-2.5">
+        <div class="flex items-center gap-3 px-5 py-2">
           <UiMonogram
-            :text="p.name.slice(0, 2).toUpperCase()"
+            icon="server"
             :dim="!p.enabled || !p.reachable"
           />
           <span class="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -88,7 +120,7 @@ function details(m: LocalModel) {
           </span>
           <UiButton
             v-if="!p.builtin"
-            size="sm"
+            size="md"
             tone="danger"
             :disabled="busy(p.id)"
             @click="methods.remove(p)"
@@ -118,7 +150,7 @@ function details(m: LocalModel) {
             </span>
             <UiButton
               v-if="p.kind === 'ollama'"
-              size="sm"
+              size="md"
               tone="danger"
               :disabled="busy(p.id)"
               @click="methods.deleteModel(p, m)"
@@ -166,61 +198,51 @@ function details(m: LocalModel) {
         </form>
       </div>
 
-      <!-- Custom endpoint -->
-      <SettingsAddRow
-        v-model:open="adding"
-        :class="reachable.length > 0 && 'border-t border-default'"
-        :title="tt('Custom endpoint')"
-        :description="tt('Any OpenAI-compatible server, on this machine or your network.')"
-        :action="tt('Add')"
-        dim
+      <p
+        v-if="current && !current.reachable"
+        class="px-5 py-3 text-xs text-muted"
       >
-        <SettingsProviderForm
-          :shared="false"
-          :can-share="false"
-          :busy="addingPending"
-          :ready="/^https?:\/\/.+/.test(draft.baseUrl.trim())"
-          :action="tt('Add')"
-          :aria-label="tt('Custom endpoint')"
-          class="pl-[52px]"
-          @submit="methods.add"
-          @cancel="adding = false"
-        >
-          <div class="flex gap-2 max-sm:flex-col">
-            <div class="w-40 max-sm:w-full">
-              <UiField
-                v-model="draft.name"
-                compact
-                :label="tt('Name')"
-                :placeholder="tt('Name')"
-              />
-            </div>
+        {{ tt('Start {0} on this computer, then refresh.', [current.name]) }}
+      </p>
+      <SettingsProviderForm
+        v-if="adding"
+        :shared="false"
+        :can-share="false"
+        :busy="addingPending"
+        :ready="/^https?:\/\/.+/.test(draft.baseUrl.trim())"
+        :action="tt('Add')"
+        :aria-label="tt('Custom endpoint')"
+
+        @submit="methods.add"
+        @cancel="adding = false"
+      >
+        <div class="flex gap-2 max-sm:flex-col">
+          <div class="w-40 max-sm:w-full">
             <UiField
-              v-model="draft.baseUrl"
+              v-model="draft.name"
               compact
-              :label="tt('Base URL')"
-              placeholder="http://192.168.1.10:8000/v1"
-              autocapitalize="off"
-              spellcheck="false"
+              :label="tt('Name')"
+              :placeholder="tt('Name')"
             />
           </div>
           <UiField
-            v-model="draft.apiKey"
+            v-model="draft.baseUrl"
             compact
-            :label="tt('API key')"
-            type="password"
-            autocomplete="off"
-            :placeholder="tt('API key (optional, kept on this computer)')"
+            :label="tt('Base URL')"
+            placeholder="http://192.168.1.10:8000/v1"
+            autocapitalize="off"
+            spellcheck="false"
           />
-        </SettingsProviderForm>
-      </SettingsAddRow>
-
-      <p
-        v-if="offline.length"
-        class="m-0 border-t border-default px-3 py-2 text-[11.5px] text-muted"
-      >
-        {{ tt('Not running: {0}. Start one and press Look again.', [offline.map(p => p.name).join(', ')]) }}
-      </p>
+        </div>
+        <UiField
+          v-model="draft.apiKey"
+          compact
+          :label="tt('API key')"
+          type="password"
+          autocomplete="off"
+          :placeholder="tt('API key (optional, kept on this computer)')"
+        />
+      </SettingsProviderForm>
     </div>
   </section>
 </template>

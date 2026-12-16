@@ -2,7 +2,8 @@
 import { mount } from '@vue/test-utils'
 import { computed, reactive } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import SettingsCheckSwitch from '~/components/settings/CheckSwitch.vue'
+import UiSettingsRow from '~~/modules/ui/components/layout/settings-row/SettingsRow.vue'
+import UiToggle from '~~/modules/ui/components/form/toggle/Toggle.vue'
 import Choice from '~/components/settings/provider/Choice.vue'
 import type { ClassifierOverride, PresetView, ProviderView } from '~/lib/providers/types'
 import { tt } from '~~/modules/locales/runtime'
@@ -35,7 +36,7 @@ function setup(provider: ProviderView | PresetView, admin = false) {
   vi.stubGlobal('useSearchSettingsStore', () => search)
   const wrapper = mount(Choice, {
     props: { provider },
-    global: { mocks: { tt }, components: { SettingsCheckSwitch }, stubs: { UiIcon: true } }
+    global: { mocks: { tt }, components: { UiToggle, UiSettingsRow }, stubs: { UiIcon: true } }
   })
   return { classifier, search, wrapper }
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ProviderMutations } from '~/composables/settings/useProviderCard'
 import { useProviderModels } from '~/composables/settings/useProviderModels'
-import { contextLabel, type PresetView, type ProviderView } from '~/lib/providers/types'
+import type { PresetView, ProviderView } from '~/lib/providers/types'
 
 const props = defineProps<{
   provider: ProviderView
@@ -21,61 +21,49 @@ defineExpose({ open, toggle, refresh })
 <template>
   <div
     v-if="!hidden && open"
-    class="flex flex-col pr-3 pb-2.5 pl-[52px] max-sm:pl-3"
+    class="flex flex-col px-5 py-4"
   >
-    <div class="flex flex-col gap-1.5 border border-default p-2">
-      <div class="flex items-center gap-2 text-[11.5px] text-muted">
-        <span v-if="discovering">{{ tt('Asking the service for its models…') }}</span>
-        <span v-else-if="candidates">{{ tt('{0} {1} · {2} on', [candidates.length, preset && !preset.discoversModels ? 'models in the preset' : 'models offered', provider.models.length]) }}</span>
-        <span class="flex-1" />
-        <UiInput
-          v-if="canFilter"
-          v-model="filter"
-          :aria-label="tt('Filter models')"
-          :placeholder="tt('Filter')"
-          class="w-full bg-default max-w-[200px]"
-        />
-      </div>
-      <div class="max-h-[260px] overflow-y-auto">
-        <label
-          v-for="model in shown"
-          :key="'id' in model ? `saved:${model.id}` : `offered:${model.upstream}`"
-          class="flex cursor-pointer items-center gap-2 py-[3px] text-[11.5px] hover:bg-hover"
-        >
-          <UiToggle
-            :model-value="enabledIds.has(model.upstream)"
-            :disabled="pending(model.upstream)"
-            :label="tt('Use {0}', [model.upstream])"
-            @update:model-value="setModel(model, $event)"
-          />
-          <span class="truncate text-toned">{{ model.name || model.upstream }}</span>
-          <span
-            v-if="'id' in model || (model.name && model.name !== model.upstream)"
-            class="truncate font-mono text-[11px] text-dimmed"
-          >{{ model.upstream }}</span>
-          <span
-            v-if="'modelIds' in model"
-            class="ml-auto text-dimmed"
-          >{{ contextLabel(model.contextWindow) }}</span>
-        </label>
-      </div>
+    <div class="flex flex-col gap-3">
+      <SettingsModelsResults
+        v-model="filter"
+        :discovering="discovering"
+        :count="candidates?.length"
+        :shown="shown"
+        :enabled-ids="enabledIds"
+        :can-filter="canFilter"
+        :pending="pending"
+        @toggle="setModel"
+      />
       <form
-        class="flex gap-2"
+        class="flex flex-col gap-2"
         @submit.prevent="addManual"
       >
-        <UiInput
-          v-model="manual"
-          :aria-label="tt('Model id for {0}', [provider.name])"
-          :placeholder="tt('Another model by its id')"
-          class="w-full bg-default"
-        />
-        <UiButton
-          size="sm"
-          type="submit"
-          :disabled="!manual.trim() || pending(manual.trim())"
+        <span class="text-xs text-toned">{{ tt('Add by model ID') }}</span>
+        <div class="flex items-center gap-2">
+          <UiInput
+            v-model="manual"
+            size="regular"
+            spellcheck="false"
+            autocapitalize="off"
+            :aria-label="tt('Model id for {0}', [provider.name])"
+            :placeholder="tt('Paste the exact ID from your provider')"
+            class="w-full bg-default"
+          />
+          <UiButton
+            size="md"
+            type="submit"
+            :disabled="!manual.trim() || enabledIds.has(manual.trim()) || pending(manual.trim())"
+          >
+            {{ tt('Add') }}
+          </UiButton>
+        </div>
+        <p
+          v-if="enabledIds.has(manual.trim())"
+          role="status"
+          class="text-xs text-muted"
         >
-          {{ tt('Add') }}
-        </UiButton>
+          {{ tt('This model is already enabled.') }}
+        </p>
       </form>
     </div>
   </div>

@@ -20,7 +20,7 @@ import type { BillingName, ClassifierOverride, ClassifierSettings, ModelPriceVie
 
 const EFFORT_PB: Record<EffortName, Effort> = { low: Effort.LOW, medium: Effort.MEDIUM, high: Effort.HIGH, xhigh: Effort.XHIGH, max: Effort.MAX }
 const EFFORT_NAME = Object.fromEntries(Object.entries(EFFORT_PB).map(([k, v]) => [v, k as EffortName])) as Partial<Record<Effort, EffortName>>
-const group = (g: string): ProviderGroupName => g === 'classifier' || g === 'search' ? g : 'llm'
+const group = (g: string): ProviderGroupName => g === 'classifier' || g === 'search' || g === 'image' ? g : 'llm'
 const billing = (b: string): BillingName => b === 'metered' || b === 'plan' ? b : ''
 
 function priceView(p: { input: number, output: number, cacheRead: number, cacheWrite: number }): ModelPriceView {
@@ -176,6 +176,7 @@ export class ConnectProvidersApi implements ProvidersApi {
       headers: p.headers ? { values: p.headers } : undefined,
       enabled: p.enabled,
       allowPrivateNetwork: p.allowPrivateNetwork,
+      decisionModels: p.decisionModels ? { ids: p.decisionModels } : undefined,
       options: p.options ? { values: p.options } : undefined
     })
     return providerView(r.provider!)

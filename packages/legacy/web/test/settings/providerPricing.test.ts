@@ -15,6 +15,7 @@ async function setup() {
     priceChangeHeld: { source: 'catalog', proposed: { input: 3, output: 7 }, heldAt: '2026-11-06T09:00:00Z' }
   }
   await card.wrapper.setProps({ provider: { ...card.provider, models: [model] } })
+  await card.wrapper.get('[aria-label="Configure Alpha"]').trigger('click')
   await card.wrapper.get('button[aria-label="Price of Alpha"]').trigger('click')
   return { ...card, model, form: card.wrapper.get('form[aria-label="Price of Alpha"]') }
 }
@@ -67,6 +68,8 @@ it('keeps a newly opened editor when a previous model finishes saving', async ()
   const reply = Promise.withResolvers<undefined>()
   store.setModelPricing.mockReturnValueOnce(reply.promise)
   await form.trigger('submit')
+  await wrapper.get('[aria-label="Back to models"]').trigger('click')
+  await wrapper.get('[aria-label="Configure Beta"]').trigger('click')
   await wrapper.get('button[aria-label="Price of Beta"]').trigger('click')
   const editor = 'form[aria-label="Price of Beta"] input'
   await wrapper.get(editor).setValue('4')
@@ -93,16 +96,18 @@ it('preserves the open price draft while switching between enabled and offered m
   const { form, click, wrapper, store } = await setup()
   store.discover.mockResolvedValue([])
   await form.get('input').setValue('8')
-  await click('Models · 1')
+  await wrapper.get('[aria-label="Back to models"]').trigger('click')
+  await click('Add model')
   await flushPromises()
   expect(wrapper.find('form[aria-label="Price of Alpha"]').exists()).toBe(false)
-  await click('Models · 1')
+  await click('Back to models')
+  await wrapper.get('[aria-label="Configure Alpha"]').trigger('click')
   expect(wrapper.get<HTMLInputElement>('form[aria-label="Price of Alpha"] input').element.value).toBe('8')
 })
 
 it('withdraws open provider editors after losing edit permission', async () => {
   const { wrapper, click, provider, model } = await setup()
-  await click('levels')
+  await click('Effort levels')
   await wrapper.setProps({ provider: { ...provider, models: [model], editable: false } })
   expect(wrapper.find('form[aria-label="Price of Alpha"]').exists()).toBe(false)
   expect(wrapper.find('[aria-label="Effort levels Alpha takes"]').exists()).toBe(false)
@@ -113,11 +118,26 @@ it('retires both editors when their model leaves a populated provider', async ()
   const { wrapper, click, form, provider, model } = await setup()
   const other = { ...model, id: 'b', name: 'Beta', upstream: 'beta' }
   await form.get('input').setValue('8')
-  await click('levels')
+  await click('Effort levels')
   await wrapper.setProps({ provider: { ...provider, models: [other] } })
   await wrapper.setProps({ provider: { ...provider, models: [model, other] } })
   expect(wrapper.find('form[aria-label="Price of Alpha"]').exists()).toBe(false)
+  await wrapper.get('[aria-label="Configure Alpha"]').trigger('click')
   expect(wrapper.get('button[aria-label="Effort levels Alpha takes"]').attributes('aria-expanded')).toBe('false')
   await wrapper.get('button[aria-label="Price of Alpha"]').trigger('click')
   expect(wrapper.get<HTMLInputElement>('form[aria-label="Price of Alpha"] input').element.value).toBe('0')
+})
+
+it('keeps free input visible and opens pricing directly from model actions', async () => {
+  const { wrapper, provider, click } = mountProviderCard()
+  const model: ProviderModelView = {
+    id: 'free', name: 'Free input', upstream: 'free', contextWindow: 1024, efforts: [],
+    pricing: { input: 0, output: 0.5 }
+  }
+  await wrapper.setProps({ provider: { ...provider, models: [model] } })
+  const tile = wrapper.get('[aria-label="Configure Free input"]')
+  expect(tile.text()).toContain('$0 / $0.5')
+  expect(wrapper.find('form').exists()).toBe(false)
+  await click('Edit pricing')
+  expect(wrapper.find('form[aria-label="Price of Free input"]').exists()).toBe(true)
 })

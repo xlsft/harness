@@ -14,21 +14,18 @@ const props = defineProps<{ providers: ProviderView[] }>()
 
 const ROWS: { key: keyof ModelSlots, label: string, desc: string }[] = [
   { key: 'main', label: tt('Default model'), desc: tt('New sessions start with it.') },
-  { key: 'title', label: tt('Chat titles'), desc: tt('Short model is enough; falls back to the small model.') },
+  { key: 'title', label: tt('Chat titles'), desc: tt('Uses the background model if left unset.') },
   { key: 'small', label: tt('Background tasks'), desc: tt('Summaries, web fetch and compaction.') }
 ]
 
 const slots = ref<ModelSlots>(emptySlots())
+const defaults = ref<ModelSlots>(emptySlots())
 const editable = ref(false)
 const loaded = ref(false)
 const { pending: saving, run: submit } = useSubmissionLock()
 const { error, run } = useSettingsAction()
 
 const models = computed(() => slotModelOptions(props.providers))
-// Per row: "Server default" names the model it currently resolves to.
-const defaults = ref<ModelSlots>(emptySlots())
-const optionsFor = (key: keyof ModelSlots) => [{ value: '', label: tt('Server default'), hint: name(defaults.value[key]) }, ...models.value]
-
 // A slot's model by name; an id the catalog no longer has is shown as it is.
 function name(id: string) {
   return id ? models.value.find(m => m.value === id)?.label ?? id : ''
@@ -70,7 +67,7 @@ function set(key: keyof ModelSlots, id: string) {
       {{ tt('Defaults') }}
     </h3>
     <p class="m-0 mt-1 mb-2 text-[12px] text-muted">
-      {{ tt('Models used when nothing else is chosen. Applies to every user{0}.', [editable ? '' : '; admins change them']) }}
+      {{ tt('Chat, title and background models apply to everyone. Choose your own advisor.') }}
     </p>
     <UiNotice
       v-if="error"
@@ -92,10 +89,11 @@ function set(key: keyof ModelSlots, id: string) {
           v-if="editable"
           class="w-[300px] shrink-0 max-sm:w-full"
         >
-          <UiSelect
+          <SettingsModelsPicker
+            :providers="providers"
             :model-value="slots[row.key]"
-            :options="optionsFor(row.key)"
-            :aria-label="row.label"
+            :fallback="defaults[row.key] ? tt('Server default ({0})', [name(defaults[row.key])]) : tt('Server default')"
+            :label="row.label"
             :disabled="saving"
             @update:model-value="set(row.key, $event)"
           />
@@ -107,5 +105,6 @@ function set(key: keyof ModelSlots, id: string) {
         >{{ label(slots[row.key], row.key) }}</span>
       </UiSettingsRow>
     </template>
+    <slot />
   </section>
 </template>

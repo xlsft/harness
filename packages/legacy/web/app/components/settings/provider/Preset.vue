@@ -12,8 +12,9 @@ const emit = defineEmits<{ connect: [] }>()
 </script>
 
 <template>
-  <div class="flex items-center gap-3 px-3 py-2.5">
+  <div class="flex items-center gap-3 px-4 py-3">
     <UiMonogram
+      icon="box"
       :text="monogram"
       :dim="!connected"
     />
@@ -25,7 +26,7 @@ const emit = defineEmits<{ connect: [] }>()
           class="text-[11px] text-ok"
         >{{ tt('connected') }}</span>
       </span>
-      <span class="truncate text-[11.5px] text-muted">{{ description }}</span>
+      <span class="set-desc break-words">{{ description }}</span>
     </span>
     <AppExternalLink
       v-if="docsUrl"
@@ -41,7 +42,7 @@ const emit = defineEmits<{ connect: [] }>()
       >{{ tt('admins connect it') }}</span>
       <UiButton
         v-else-if="canConnect"
-        size="sm"
+        size="md"
         @click="emit('connect')"
       >
         {{ tt('Connect') }}

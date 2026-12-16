@@ -20,6 +20,7 @@ function imageModelView(m: ImageModel): ImageModelView {
     roles: m.roles,
     enabled: m.enabled,
     editable: m.editable,
+    rateCard: m.rateCard,
     pricing: pricingView(m.pricing),
     personal: m.personal,
     usable: m.usable

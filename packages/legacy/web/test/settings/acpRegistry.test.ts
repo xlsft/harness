@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import SettingsProviderFilter from '~/components/settings/provider/Filter.vue'
+import SettingsProviderEntry from '~/components/settings/provider/Entry.vue'
 import { create } from '@bufbuild/protobuf'
 import { AuthenticateAcpAgentResponseSchema } from '~/gen/harness/agent/v1/acp_pb'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -15,7 +17,7 @@ import { MockTransport } from '~~/test/fixtures/transport'
 
 afterEach(() => vi.unstubAllGlobals())
 
-async function mountRegistry() {
+async function mountRegistry(select = true) {
   setActivePinia(createPinia())
   const session = useSessionStore()
   session.transport = markRaw(new MockTransport({ tick: 0 }))
@@ -23,9 +25,9 @@ async function mountRegistry() {
   for (const [name, value] of Object.entries({ computed, onMounted, reactive, ref, tt, useToast, useAcpStore, useSessionStore })) vi.stubGlobal(name, value)
   const wrapper = mount(Acp, {
     global: {
-      components: { UiInput, UiDisclosureRow },
+      components: { SettingsProviderEntry, SettingsProviderFilter, UiInput, UiDisclosureRow },
       mocks: { tt },
-      stubs: { UiButton: { template: '<button><slot /></button>' }, UiMonogram: true, UiIcon: true, UiIconButton: true, UiNotice: { template: '<div role="alert"><slot /></div>' } }
+      stubs: { UiButton: { template: '<button><slot /></button>' }, UiMonogram: true, UiIcon: true, UiIconButton: { props: ['label'], template: '<button>{{ label }}</button>' }, UiNotice: { template: '<div role="alert"><slot /></div>' } }
     }
   })
   await flushPromises()
@@ -33,6 +35,7 @@ async function mountRegistry() {
     await wrapper.findAll('button').find(button => button.text().includes(label))!.trigger('click')
     await flushPromises()
   }
+  if (select) await click('Claude Agent')
   return { wrapper, click, session, acp: useAcpStore() }
 }
 
@@ -67,6 +70,7 @@ it('releases failed updates and applies agent changes without reloading the regi
   await click('Uninstall')
   expect(session.acpAgents.find(item => item.id === agent.id)?.installed).toBe(false)
   expect(refresh).not.toHaveBeenCalled()
+  await click('Back')
   await click('Refresh')
   expect(refresh).toHaveBeenCalledExactlyOnceWith({ refresh: true })
   expect(wrapper.find('[role=alert]').exists()).toBe(false)
@@ -106,14 +110,13 @@ it('retires pending progress and ignores an old update when reconnecting to the 
   wrapper.unmount()
 })
 
-it('filters registry candidates without hiding installed agents', async () => {
-  const { wrapper, click } = await mountRegistry()
-  await click('Add an agent')
+it('filters installed and available ACP providers together', async () => {
+  const { wrapper } = await mountRegistry(false)
   expect(wrapper.text()).toContain('Gemini CLI')
   await wrapper.get('input').setValue(' GOOSE ')
   expect(wrapper.text()).not.toContain('Gemini CLI')
   expect(wrapper.text().toLowerCase()).toContain('goose')
-  expect(wrapper.text()).toContain('Claude Agent')
+  expect(wrapper.text()).not.toContain('Claude Agent')
   wrapper.unmount()
 })
 
@@ -128,14 +131,20 @@ it('keeps sign-in instructions and verification independent for each installed a
     .mockResolvedValueOnce(create(AuthenticateAcpAgentResponseSchema, { authenticated: false, envVars: ['SECOND_KEY'] }))
     .mockResolvedValueOnce(create(AuthenticateAcpAgentResponseSchema, { authenticated: true, envVars: [] }))
   await click('Log in in a terminal')
+  await click('Back')
+  await click('Second agent')
   await click('Second login')
   earlier.resolve(create(AuthenticateAcpAgentResponseSchema, { authenticated: false, envVars: ['FIRST_KEY'] }))
   await flushPromises()
-  expect(wrapper.text()).toContain('FIRST_KEY')
   expect(wrapper.text()).toContain('SECOND_KEY')
+  await click('Back')
+  await click('Claude Agent')
+  expect(wrapper.text()).toContain('FIRST_KEY')
   await click('Check again')
   expect(authenticate).toHaveBeenLastCalledWith({ agentId: first.id, verify: true })
   expect(wrapper.text()).not.toContain('FIRST_KEY')
+  await click('Back')
+  await click('Second agent')
   expect(wrapper.text()).toContain('SECOND_KEY')
   wrapper.unmount()
 })

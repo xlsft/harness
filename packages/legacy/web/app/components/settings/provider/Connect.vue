@@ -2,7 +2,7 @@
 import { requiresGlobalScope, type PresetFieldView, type PresetView, type ProviderDraft } from '~/lib/providers/types'
 
 // Search can connect a custom SearXNG instance without a preset. Custom model protocols use their own editor.
-const props = defineProps<{ preset?: PresetView, canManageGlobal: boolean, busy: boolean }>()
+const props = defineProps<{ preset?: PresetView, occupied?: ProviderDraft['scope'], canManageGlobal: boolean, busy: boolean }>()
 const emit = defineEmits<{ submit: [draft: ProviderDraft], cancel: [] }>()
 
 const search = computed<boolean>(() => !props.preset || props.preset.group === 'search')
@@ -23,8 +23,9 @@ const fields = computed(() => search.value ? specs.value : specs.value.filter(ap
 const options = computed(() => cloud.value ? (props.preset?.options ?? []).filter(applies) : [])
 // Local model servers are global. A local search preset still allows a personal connection.
 const forcedGlobal = computed<boolean>(() => requiresGlobalScope(props.preset))
-const shared = ref(forcedGlobal.value)
-const ready = computed(() => fields.value.every(f => !f.required || values.value[f.name]?.trim())
+const shared = ref<boolean>(forcedGlobal.value)
+const ready = computed<boolean>(() => (props.occupied !== 'personal' || (props.canManageGlobal && shared.value))
+  && fields.value.every(f => !f.required || values.value[f.name]?.trim())
   && options.value.every(o => !o.required || optionValues.value[o.name]?.trim()))
 
 // Sharing off takes the server's own identity away.
@@ -55,7 +56,7 @@ function submit() {
 <template>
   <SettingsProviderForm
     v-model:shared="shared"
-    :can-share="canManageGlobal && !forcedGlobal"
+    :can-share="canManageGlobal && !forcedGlobal && occupied !== 'global' "
     :busy="busy"
     :ready="ready"
     :aria-label="preset ? tt('Connect {0}', [preset.name]) : tt('Add a custom search provider')"
@@ -105,7 +106,11 @@ function submit() {
         />{{ tt('Private network') }}
       </label>
       <span
-        v-if="search && (!shared || !canManageGlobal)"
+        v-if="occupied === 'personal'"
+        class="text-xs font-medium text-strong"
+      >{{ tt('You already have a personal connection. Enable sharing to add a separate server connection.') }}</span>
+      <span
+        v-else-if="search && (!shared || !canManageGlobal)"
         class="text-[11.5px] text-muted"
       >{{ tt('Only you will see and use it{0}.', [!preset || preset.local ? '; it must be reachable from the internet' : '']) }}</span>
       <span
@@ -113,7 +118,7 @@ function submit() {
         class="text-[11.5px] text-muted"
       >{{ preset?.group === 'classifier' ? tt('Server-wide: auto mode uses it for every user.') : tt('Shared with everyone: it runs on the server\'s network.') }}</span>
       <span
-        v-else-if="!canManageGlobal"
+        v-else-if="!canManageGlobal || occupied === 'global'"
         class="text-[11.5px] text-muted"
       >{{ tt('Only you will see and use it.') }}</span>
     </template>
