@@ -38,7 +38,7 @@ export function mountProviderCard(readProvider = vi.fn()) {
   const sessions = reactive<{ models: ProviderModelView[] }>({ models: [] })
   const store = {
     setModelEfforts: vi.fn(),
-    discover: vi.fn(), addModel: vi.fn(), removeModel: vi.fn(), test: vi.fn(), remove: vi.fn(),
+    discover: vi.fn(), addModel: vi.fn(), removeModel: vi.fn(), testProvider: vi.fn(), deleteProvider: vi.fn(),
     addCredential: vi.fn(), updateCredential: vi.fn(), deleteCredential: vi.fn(), update: vi.fn(),
     setModelPricing: vi.fn(), acceptModelPriceChange: vi.fn()
   }

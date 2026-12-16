@@ -13,7 +13,6 @@ import type {
   ModelPriceCatalog,
   ProviderOptions,
   SearchSettings as SearchSettingsMessage,
-  TestProviderResponse,
   UpdateProviderCredentialRequest,
   UpdateProviderRequest
 } from '~/gen/harness/llm/v1/providers_pb'
@@ -50,14 +49,6 @@ export type PriceSourceName = 'hand' | 'list' | 'catalog' | 'preset'
 
 /** Server price snapshot. The update time is empty until the first snapshot. */
 export type PriceCatalogView = MessageFields<ModelPriceCatalog>
-
-export interface PriceRefreshResult {
-  ok: boolean
-  message: string
-  updated: number
-  held: number
-  catalog: PriceCatalogView
-}
 
 /**
  * Model rates in USD per million tokens. Cache rates may be absent in the editor.
@@ -217,9 +208,6 @@ export type NewModel = Partial<Pick<AddModelRequest, 'id'>> & {
   contextWindow?: number
 }
 
-/** Connection test outcome and number of models found. */
-export type TestResult = MessageFields<TestProviderResponse>
-
 /** Server classifier settings with the uncertainty choices supported by the editor. */
 export type ClassifierSettings = Omit<MessageFields<Classifier>, 'onUncertain'> & {
   onUncertain: 'next' | 'ask'
@@ -274,20 +262,11 @@ export interface ProvidersApi {
   addCredential(id: string, apiKey: string, label?: string): Promise<ProviderView>
   updateCredential(id: string, credentialId: string, patch: ProviderCredentialPatch): Promise<ProviderView>
   deleteCredential(id: string, credentialId: string): Promise<ProviderView>
-  remove(id: string): Promise<void>
   discover(id: string): Promise<ModelCandidateView[]>
-  test(id: string): Promise<TestResult>
   addModel(providerId: string, model: NewModel): Promise<void>
   // Sets by hand the levels a model takes, for lists that do not say. `defaultEffort`: the level to recommend, '' for
   // none; omitted: unchanged, unless `efforts` drops that level.
   setModelEfforts(modelId: string, efforts: EffortName[], defaultEffort?: EffortName | ''): Promise<void>
-  // By hand and kept from then on; null: no price. Same access as setModelEfforts; refused on a plan provider.
-  setModelPricing(modelId: string, pricing: ModelPriceView | null): Promise<void>
-  // Takes the change held back on a model; the model goes on following that source. Same access as setModelPricing.
-  acceptModelPriceChange(modelId: string): Promise<void>
-  // Admin only: fetches the price catalog now and applies it.
-  refreshModelPrices(): Promise<PriceRefreshResult>
-  removeModel(modelId: string): Promise<void>
   getSlots(): Promise<SlotSettings>
   // Admin only: replaces main, small, plan and title.
   setSlots(s: ModelSlots): Promise<ModelSlots>

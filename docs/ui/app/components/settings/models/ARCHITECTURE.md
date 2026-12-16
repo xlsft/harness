@@ -121,3 +121,7 @@ Local and Custom use UiField for endpoint inputs and SettingsProviderForm for ca
 [Images](../../../../../../packages/ui/app/components/settings/models/Images.vue) owns the draft. The [image store](../../../../../../packages/ui/app/stores/images.store.ts) resolves the generated ImageService on the active connection for each operation. [Editor types](../../../../../../packages/ui/app/lib/images/types.ts) derive the shared fields from the generated messages.
 
 Omitting pricing keeps the current price. A null draft sets `clearPricing`. A zero price sends a present pricing message. An empty role selection sends a present list with no entries. The [store test](../../../../../../packages/ui/test/images.store.test.ts) checks these distinctions after Connect serialization.
+
+## Provider actions
+
+The [provider store](../../../../../../packages/ui/app/stores/providers.store.ts) resolves generated ProviderService operations on the active connection for each test, deletion, model removal and price change. The card passes its cancellation signal when checking a key. The price editor sends an absent pricing message to clear a price and a present message for explicit zero rates. [Catalog tests](../../../../../../packages/ui/test/settings/providerCatalog.test.ts) verify both operations across a server switch.

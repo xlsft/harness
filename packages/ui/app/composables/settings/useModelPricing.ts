@@ -50,8 +50,8 @@ export function useModelPricing(card: ProviderMutations) {
       const before = editor && { ...editor }
       if (action === 'save' && (editor?.id !== id || value === undefined)) return
       await card.mutate(priceKey(id), () => action === 'accept'
-        ? providers.acceptModelPriceChange(id)
-        : providers.setModelPricing(id, value ?? null), () => {
+        ? providers.acceptModelPriceChange({ modelId: id })
+        : providers.setModelPricing({ modelId: id, pricing: value ?? undefined }), () => {
         if (!before || editor?.id !== id || editor !== draft.value) return
         if (fields.every(({ key }) => editor[key] === before[key])) draft.value = undefined
       })

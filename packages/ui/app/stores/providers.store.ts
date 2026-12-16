@@ -1,3 +1,4 @@
+import { ProviderService } from '~/gen/harness/llm/v1/providers_pb'
 import { watch } from 'vue'
 import { defineStore } from 'pinia'
 import { createSharedRead } from '~/lib/sharedRead'
@@ -29,10 +30,12 @@ export const useProvidersStore = defineStore('providers', () => {
 
   const methods = {
     ...bindOperations(() => client().providers(), [
-      'list', 'presets', 'discover', 'create', 'update', 'remove', 'test',
+      'list', 'presets', 'discover', 'create', 'update',
       'addCredential', 'updateCredential', 'deleteCredential', 'getSlots', 'setSlots',
-      'addModel', 'removeModel', 'setModelEfforts', 'setModelPricing',
-      'refreshModelPrices', 'acceptModelPriceChange'
+      'addModel', 'setModelEfforts'
+    ]),
+    ...bindOperations(() => client().rpc(ProviderService), [
+      'deleteProvider', 'testProvider', 'removeModel', 'setModelPricing', 'refreshModelPrices', 'acceptModelPriceChange'
     ]),
     readCatalog: catalog.read
   }

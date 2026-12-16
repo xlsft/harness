@@ -5,6 +5,8 @@
 // default until an admin picks another, and everyone may pick their own. The preset list is a sample of the
 // server's.
 
+import type { ConnectRouter } from '@connectrpc/connect'
+import { ProviderService } from '~/gen/harness/llm/v1/providers_pb'
 import type {
   ClassifierOverride,
   ClassifierSettings,
@@ -624,4 +626,34 @@ export class MockProvidersApi implements ProvidersApi {
     this.mySearch = providerId
     return this.getSearch()
   }
+}
+
+/**
+ * @param router In-process Connect router for provider settings tests.
+ * @param resolve Current catalog owned by the test connection.
+ */
+export function registerProviders(router: ConnectRouter, resolve: () => MockProvidersApi) {
+  router.service(ProviderService, {
+    testProvider: ({ providerId }) => resolve().test(providerId),
+    async deleteProvider({ id }) {
+      await resolve().remove(id)
+      return {}
+    },
+    async removeModel({ modelId }) {
+      await resolve().removeModel(modelId)
+      return {}
+    },
+    async setModelPricing({ modelId, pricing }) {
+      await resolve().setModelPricing(modelId, pricing ?? null)
+      return {}
+    },
+    async acceptModelPriceChange({ modelId }) {
+      await resolve().acceptModelPriceChange(modelId)
+      return {}
+    },
+    async refreshModelPrices() {
+      const { catalog, ...result } = await resolve().refreshModelPrices()
+      return { ...result, priceCatalog: catalog }
+    }
+  })
 }

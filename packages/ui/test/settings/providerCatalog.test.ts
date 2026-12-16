@@ -65,3 +65,23 @@ it('ignores late results after mutation, connection replacement or leaving the s
   await last
   expect(changed).toHaveBeenCalledTimes(2)
 })
+
+it('uses generated provider actions on each active connection and preserves price presence', async () => {
+  const { session, store } = setup()
+  for (const id of ['first', 'next']) {
+    const transport = markRaw(new MockTransport())
+    session.transport = transport
+    const api = transport.providers()
+    const remove = vi.spyOn(api, 'remove').mockResolvedValue(undefined)
+    const price = vi.spyOn(api, 'setModelPricing').mockResolvedValue(undefined)
+    const test = vi.spyOn(api, 'test').mockResolvedValue({ ok: true, message: id, modelCount: 0 })
+    expect((await store.testProvider({ providerId: id })).message).toBe(id)
+    expect(test).toHaveBeenCalledExactlyOnceWith(id)
+    await store.setModelPricing({ modelId: id, pricing: { input: 0, output: 0 } })
+    await store.setModelPricing({ modelId: id })
+    expect(price).toHaveBeenNthCalledWith(1, id, expect.objectContaining({ input: 0, output: 0 }))
+    expect(price).toHaveBeenNthCalledWith(2, id, null)
+    await store.deleteProvider({ id })
+    expect(remove).toHaveBeenCalledExactlyOnceWith(id)
+  }
+})

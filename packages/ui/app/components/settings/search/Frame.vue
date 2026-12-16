@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { TestProviderResponse } from '~/gen/harness/llm/v1/providers_pb'
 import { errorText } from '~/lib/error'
 
 // Settings > Search: where the WebSearch tool's results come from. The built-in SearXNG first (nothing to
@@ -22,12 +23,12 @@ const searxngOptions = computed(() => presets.value.find(p => p.id === 'searxng-
 const specsOf = (p: ProviderView, preset?: PresetView) => preset?.options ?? (p.type === 'searxng' ? searxngOptions.value : [])
 
 // The built-in's own Test.
-const builtinTest = ref<{ ok: boolean, message: string } | null>(null)
+const builtinTest = ref<TestProviderResponse>()
 const testingBuiltin = ref(false)
 async function testBuiltin() {
   testingBuiltin.value = true
   try {
-    builtinTest.value = await providersStore.test(BUILTIN_SEARCH_ID)
+    builtinTest.value = await providersStore.testProvider({ providerId: BUILTIN_SEARCH_ID })
   } catch (e) {
     error.value = errorText(e)
   } finally {

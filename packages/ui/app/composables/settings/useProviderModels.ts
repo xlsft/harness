@@ -82,7 +82,7 @@ export function useProviderModels(props: { provider: ProviderView, autoOpen?: bo
     const id = enabledIds.value.get(upstream)
     if (!props.provider.editable || on === !!id) return
     return props.mutate(resolveModelKey(upstream), () => id
-      ? providersStore.removeModel(id)
+      ? providersStore.removeModel({ modelId: id })
       : providersStore.addModel(props.provider.id, { upstream, name: name && name !== upstream ? name : undefined, contextWindow: contextWindow || undefined }))
   }
 

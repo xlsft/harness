@@ -1,7 +1,8 @@
 import { computed, onScopeDispose, reactive, ref } from 'vue'
 import { useConnectionActions } from '~/composables/connections/useConnectionActions'
 import { useActionConfirmation } from './useActionConfirmation'
-import type { ProviderPatch, ProviderView, TestResult } from '~/lib/providers/types'
+import type { TestProviderResponse } from '~/gen/harness/llm/v1/providers_pb'
+import type { ProviderPatch, ProviderView } from '~/lib/providers/types'
 import { errorText } from '~/lib/error'
 
 const PROVIDER_CONFIRM_MS = 4000
@@ -21,7 +22,7 @@ export function useProviderCard(props: { provider: ProviderView }, emit: {
   const provider = computed<ProviderView>(() => props.provider)
   const busy = reactive(new Set<string>())
   const editing = ref<boolean>(false)
-  const test = ref<TestResult>()
+  const test = ref<TestProviderResponse>()
   const checks = useConnectionActions(() => provider.value.id, (_, message) => emit('error', message))
   const { confirming, confirmAction } = useActionConfirmation()
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -76,7 +77,7 @@ export function useProviderCard(props: { provider: ProviderView }, emit: {
       const { id } = provider.value
       if (disposed || checks.busy(id, 'test')) return
       await checks.run(id, async (signal) => {
-        const result = await providersStore.test(id)
+        const result = await providersStore.testProvider({ providerId: id }, { signal })
         if (!signal.aborted) test.value = result
       }, 'test')
     },
@@ -91,7 +92,7 @@ export function useProviderCard(props: { provider: ProviderView }, emit: {
         timer = setTimeout(() => (confirming.value = ''), PROVIDER_CONFIRM_MS)
         return
       }
-      await mutate('remove', () => providersStore.remove(id))
+      await mutate('remove', () => providersStore.deleteProvider({ id }))
     }
   })
   return { provider, providersStore, actions, run, mutate, busy, editing, save, commit }

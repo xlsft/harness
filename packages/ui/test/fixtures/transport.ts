@@ -55,7 +55,7 @@ import { create } from '@bufbuild/protobuf'
 import type { Effort } from '~/gen/harness/llm/v1/content_pb'
 import type { OutgoingAttachment } from '~/lib/session/attachments'
 import { runMockShell } from '~~/test/fixtures/session/shell'
-import { MockProvidersApi } from '~~/test/fixtures/settings/providers'
+import { MockProvidersApi, registerProviders } from '~~/test/fixtures/settings/providers'
 import { MockUsersApi, registerUsers } from '~~/test/fixtures/settings/users'
 import { MockEnterpriseApi, registerEnterprise } from '~~/test/fixtures/settings/enterprise'
 import { MockAccountApi, registerAccount } from '~~/test/fixtures/settings/account'
@@ -187,6 +187,7 @@ export class MockTransport implements SessionTransport {
   readonly kind = 'mock' as const
   readonly rpc = createServiceResolver(createRouterTransport((router) => {
     registerAccount(router, () => this.account())
+    registerProviders(router, () => this.providers())
     registerRemote(router, () => this.remote())
     registerHosts(router, () => this.hosts())
     registerEnterprise(router, () => this.enterprise())

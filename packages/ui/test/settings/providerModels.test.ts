@@ -91,7 +91,7 @@ it('does not restart discovery when a primary key save outlives the provider car
 it.each(['success', 'failure'])('retires a pending provider test after replacing the key even on late %s', async (result) => {
   const { wrapper, store, click } = mountProviderCard()
   const prior = Promise.withResolvers<{ ok: boolean, message: string }>()
-  store.test.mockReturnValueOnce(prior.promise).mockResolvedValue({ ok: true, message: 'New key accepted' })
+  store.testProvider.mockReturnValueOnce(prior.promise).mockResolvedValue({ ok: true, message: 'New key accepted' })
   await click('Test')
   await click('Replace key')
   await wrapper.get('input[type=password]').setValue('replacement')
@@ -126,7 +126,7 @@ it('keeps manual entries visible and the search draft intact across catalog togg
   expect(wrapper.find('[aria-label="Use offer-1"]').exists()).toBe(false)
   expect(wrapper.find('[aria-label="Use offer-11"]').exists()).toBe(true)
   await wrapper.get('[aria-label="Use manual"]').trigger('click')
-  expect(store.removeModel).toHaveBeenCalledExactlyOnceWith('custom')
+  expect(store.removeModel).toHaveBeenCalledExactlyOnceWith({ modelId: 'custom' })
 })
 
 it('shows a smaller replacement catalog when the previous search box disappears', async () => {

@@ -193,18 +193,9 @@ export class ConnectProvidersApi implements ProvidersApi {
     return providerView((await this.client.deleteProviderCredential({ providerId: id, credentialId })).provider!)
   }
 
-  async remove(id: string) {
-    await this.client.deleteProvider({ id })
-  }
-
   async discover(id: string) {
     const r = await this.client.discoverModels({ providerId: id })
     return r.models.map(m => ({ upstream: m.upstreamModel, name: m.displayName, contextWindow: Number(m.contextWindow), modelIds: m.modelIds }))
-  }
-
-  async test(id: string) {
-    const r = await this.client.testProvider({ providerId: id })
-    return { ok: r.ok, message: r.message, modelCount: r.modelCount }
   }
 
   async addModel(providerId: string, m: Parameters<ProvidersApi['addModel']>[1]) {
@@ -223,23 +214,6 @@ export class ConnectProvidersApi implements ProvidersApi {
       efforts: efforts.map(e => EFFORT_PB[e]),
       ...(defaultEffort !== undefined && { defaultEffort: defaultEffort ? EFFORT_PB[defaultEffort] : Effort.UNSPECIFIED })
     })
-  }
-
-  async setModelPricing(modelId: string, pricing: ModelPriceView | null) {
-    await this.client.setModelPricing({ modelId, pricing: pricing ? { input: pricing.input, output: pricing.output, cacheRead: pricing.cacheRead ?? 0, cacheWrite: pricing.cacheWrite ?? 0 } : undefined })
-  }
-
-  async acceptModelPriceChange(modelId: string) {
-    await this.client.acceptModelPriceChange({ modelId })
-  }
-
-  async refreshModelPrices() {
-    const r = await this.client.refreshModelPrices({})
-    return { ok: r.ok, message: r.message, updated: r.updated, held: r.held, catalog: priceCatalogView(r.priceCatalog) }
-  }
-
-  async removeModel(modelId: string) {
-    await this.client.removeModel({ modelId })
   }
 
   async getSlots() {

@@ -33,7 +33,7 @@ async function refreshPrices() {
   pricesBusy.value = true
   pricesResult.value = ''
   try {
-    const r = await providersStore.refreshModelPrices()
+    const r = await providersStore.refreshModelPrices({})
     const held = r.held ? `, ${r.held} held for review` : ''
     pricesResult.value = r.ok ? `${r.message}: ${r.updated} updated${held}` : r.message
     await changed()
