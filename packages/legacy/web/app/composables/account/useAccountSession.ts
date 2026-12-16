@@ -1,5 +1,6 @@
 import { computed, ref, watch, watchEffect, type Ref } from 'vue'
 import { recentAccounts, rememberAccount, signInServer, type RecentAccount } from '~/lib/account/recent'
+import { forgetClientEndpoint } from '~~/modules/platform/endpoint'
 import { errorText } from '~/lib/error'
 import { useAccountStore } from '~/stores/account.store'
 import { useSessionStore } from '~/stores/session.store'
@@ -24,7 +25,13 @@ export function useAccountSession() {
     window.location.reload()
   }
 
-  return { desktop: isDesktop(), host, signOut }
+  function disconnect() {
+    if (isDesktop()) return signOut()
+    forgetClientEndpoint()
+    window.location.reload()
+  }
+
+  return { desktop: isDesktop(), host, signOut, disconnect }
 }
 
 /**

@@ -89,3 +89,13 @@ it('remembers only the first destination while logout is in flight and permits r
   expect(takeAutoSignIn()).toBe(true)
   expect(reload).toHaveBeenCalledTimes(1)
 })
+
+it('disconnects a browser tab without signing the device out', async () => {
+  bridge.isDesktop.mockReturnValue(false)
+  const removeItem = vi.fn()
+  vi.stubGlobal('window', { location: { reload }, sessionStorage: { removeItem } })
+  await scope.run(useAccountSession)!.disconnect()
+  expect(removeItem).toHaveBeenCalledTimes(2)
+  expect(bridge.logout).not.toHaveBeenCalled()
+  expect(reload).toHaveBeenCalledOnce()
+})

@@ -74,6 +74,7 @@ if (web) {
       :error="webConsole.error"
     />
     <template v-else>
+      <AppReconnect :web="web" />
       <NuxtPage />
       <AppRegions />
       <SshHostBar />

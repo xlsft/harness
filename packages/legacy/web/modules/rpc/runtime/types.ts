@@ -171,7 +171,7 @@ export interface UserPreferences {
   bestOfNBudgetUsd: number
   // How requests use the models; sessions opened from then on follow it. An update replaces it whole.
   modelTuning: ModelTuningPreferences
-  // The image model of the ImageGenerate tool on every device ('' the server default); Settings > Images.
+  // The image model of the ImageGeneration tool on every device ('' the server default); Settings > Images.
   imageModel: string
   // Where sessions a chat app starts run (synced; the server reads it). Empty fields: the server picks.
   chatDefaults: ChatDefaults
@@ -259,6 +259,7 @@ type OptionalCommands = 'closeSession' | 'startDemoRecording' | 'stopDemoRecordi
 /** Domain operations and generated commands supported by the connected and mock clients. */
 export interface SessionTransport extends Omit<AgentCommands, OptionalCommands>, Partial<Pick<AgentCommands, OptionalCommands>> {
   readonly kind: 'mock' | 'connect'
+  monitorServer?(report: (offline: boolean) => void): () => void
   readonly rpc: ReturnType<typeof createServiceResolver>
 
   initialize(): Promise<InitializeResponse>

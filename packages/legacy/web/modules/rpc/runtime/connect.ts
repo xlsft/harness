@@ -2,6 +2,8 @@
 // The base URL comes from runtime config (NUXT_PUBLIC_AGENT_URL): `harness-client serve --listen 127.0.0.1:<port>`
 // serves it. Every call carries `Authorization: Bearer <token>` when a token is given (see token.ts).
 
+import { DeviceAuthService } from '~/gen/harness/auth/v1/auth_pb'
+import { createServerMonitor } from './server.monitor'
 import { doctorReport } from '~/lib/doctor'
 import { ResolveSessionProposalRequest_Action } from '~/gen/harness/agent/v1/session_links_pb'
 import type { InboxApi, ProjectRunsApi } from '~/lib/inbox/types'
@@ -84,6 +86,12 @@ function computerStatusVM(s: ComputerUseStatus | undefined): ComputerUseStatusVM
 export class ConnectTransport extends AgentCommands implements SessionTransport {
   readonly kind = 'connect' as const
   readonly rpc
+  private readonly monitor: ReturnType<typeof createServerMonitor>
+
+  monitorServer(report: (offline: boolean) => void) {
+    return this.monitor.start(options => this.rpc(DeviceAuthService).getMe({}, options), report)
+  }
+
   private transport: Transport
 
   private providersApi: ConnectProvidersApi
@@ -95,9 +103,12 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
 
   constructor(private readonly baseUrl: string, token = '') {
     const interceptors: Interceptor[] = token ? [bearer(token)] : []
+    const monitor = createServerMonitor()
+    interceptors.push(monitor.intercept)
     const transport = createConnectTransport({ baseUrl, interceptors })
     const rpc = createServiceResolver(transport)
     super(rpc(AgentService))
+    this.monitor = monitor
     this.rpc = rpc
     this.transport = transport
     this.providersApi = new ConnectProvidersApi(transport)
