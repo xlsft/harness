@@ -49,7 +49,10 @@ export class ConnectLibraryApi implements LibraryApi {
     if (opts.version) q.set('version', String(opts.version))
     if (opts.download) q.set('download', '1')
     if (opts.thumbnail) q.set('thumbnail', '1')
-    const base = isolatedArtifactBase(this.baseUrl, id)
+    // Only standalone Chromium pages need a separate storage origin. WebKit may not resolve *.localhost.
+    const base = opts.thumbnail || opts.download || opts.version !== undefined
+      ? new URL(this.baseUrl)
+      : isolatedArtifactBase(this.baseUrl, id)
     const path = `${base.pathname.replace(/\/+$/, '')}/artifacts/${encodeURIComponent(id)}`
     return `${base.origin}${path}?${q}`
   }

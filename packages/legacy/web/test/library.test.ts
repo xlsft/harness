@@ -1,3 +1,6 @@
+import { createRouterTransport } from '@connectrpc/connect'
+import { LibraryService } from '~/gen/harness/agent/v1/library_pb'
+import { ConnectLibraryApi } from '~/lib/library/connect'
 import { describe, expect, it } from 'vitest'
 import { MockLibraryApi } from '~~/test/fixtures/workspace/library'
 import { ArtifactFilter, ArtifactKind, ArtifactVisibility, errorText, ExportFormat, formatSize, Scope, scopeLabel, timeAgo } from '~/lib/library/types'
@@ -35,6 +38,19 @@ describe('artifacts', () => {
     expect((await api.setArtifactAccess(a!.id, ArtifactVisibility.PRIVATE, true)).indexable).toBe(false)
     expect((await api.setArtifactAccess(a!.id, ArtifactVisibility.PUBLIC, true)).indexable).toBe(true)
     expect((await api.setArtifactAccess(a!.id, ArtifactVisibility.SHARED)).indexable).toBe(false)
+  })
+
+  it('keeps thumbnails and sandboxed frames on the reachable client address', async () => {
+    const transport = createRouterTransport((router) => {
+      router.service(LibraryService, {
+        createArtifactTicket: () => ({ available: true, ticket: 'read' })
+      })
+    })
+    const api = new ConnectLibraryApi(transport, 'http://127.0.0.1:8790/client/')
+    const path = 'http://127.0.0.1:8790/client/artifacts/art_page?ticket=read'
+    expect(await api.artifactUrl('art_page', { thumbnail: true })).toBe(path + '&thumbnail=1')
+    expect(await api.artifactUrl('art_page', { version: 0 })).toBe(path)
+    expect(new URL(await api.artifactUrl('art_page')).hostname).toBe(artifactHost('art_page') + '.localhost')
   })
 
   it('gives each page an origin of its own on this machine', () => {

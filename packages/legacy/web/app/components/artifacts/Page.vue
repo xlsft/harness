@@ -6,7 +6,7 @@ import { ARTIFACT_PRESETS, type ArtifactPreset } from '~/lib/library/presets'
 const props = defineProps<{ view: 'grid' | 'list' }>()
 const emit = defineEmits<{ 'update:view': [view: 'grid' | 'list'] }>()
 
-const { items, loaded, error, filter, thumbnail, selected, load, close, deleted } = useArtifactCatalog()
+const { items, loaded, error, filter, thumbnail, discardThumbnail, selected, load, close, deleted } = useArtifactCatalog()
 const store = useSessionStore()
 const { openSearch } = useSearch()
 const { embedded, openArtifact } = useArtifactOpen()
@@ -115,9 +115,11 @@ const subtitle = (a: Artifact) => {
           >
             <img
               v-if="thumbnail(a)"
+              :key="thumbnail(a)"
               :src="thumbnail(a)"
               alt=""
               class="size-full object-cover object-top"
+              @error="discardThumbnail(a, $event)"
             >
             <UiIcon
               v-else

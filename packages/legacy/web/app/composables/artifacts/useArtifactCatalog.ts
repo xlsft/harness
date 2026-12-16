@@ -16,7 +16,7 @@ export function useArtifactCatalog() {
   const filter = ref<ArtifactFilter>(ArtifactFilter.ALL)
   const selected = computed<string>(() => typeof route.query.id === 'string' ? route.query.id : '')
   const { items, loaded, error, load, reset } = useArtifactList(() => ({ filter: filter.value }), schedule)
-  const urls = ref<Record<string, string>>({})
+  const urls = ref<Record<string, string | undefined>>({})
   const pending = new Set<string>()
   const attempted = new Set<string>()
   let queue: { id: string, version: number }[] = []
@@ -26,6 +26,15 @@ export function useArtifactCatalog() {
   function thumbnail(page: Artifact) {
     if (page.kind !== ArtifactKind.PAGE || !page.current) return
     return urls.value[`${page.id}:${page.current.number}`] ?? urls.value[`${page.id}:${page.thumbnailVersion}`]
+  }
+
+  function discardThumbnail(page: Artifact, event: Event) {
+    const image = event.currentTarget
+    if (!(image instanceof HTMLImageElement)) return
+    for (const version of [page.current?.number, page.thumbnailVersion]) {
+      const key = `${page.id}:${version}`
+      if (urls.value[key] === image.getAttribute('src')) urls.value[key] = undefined
+    }
   }
 
   async function ticket(id: string, version: number) {
@@ -97,5 +106,5 @@ export function useArtifactCatalog() {
     queue = []
   })
 
-  return { items, loaded, error, filter, thumbnail, selected, load, close, deleted }
+  return { items, loaded, error, filter, thumbnail, discardThumbnail, selected, load, close, deleted }
 }

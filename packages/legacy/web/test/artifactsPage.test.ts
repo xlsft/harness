@@ -187,6 +187,9 @@ describe('the artifacts catalog', () => {
     const img = page.findAll('img')
     expect(img).toHaveLength(1)
     expect(img[0]!.attributes('src')).toBe(thumbUrl)
+    await img[0]!.trigger('error')
+    expect(page.find('img').exists()).toBe(false)
+    expect(page.get('[data-artifact="art_page"]').find('i').exists()).toBe(true)
     expect(page.find('[data-artifact="art_bare"]').find('i').exists()).toBe(true)
   })
 
