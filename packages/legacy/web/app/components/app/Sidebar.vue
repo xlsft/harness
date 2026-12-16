@@ -59,8 +59,8 @@ const nav = [
 // Under More, a dropdown: pages people open less often. The row reads as current while one of them is open.
 const more = [
   { label: tt('Inbox'), icon: 'chat' as const, to: '/inbox' },
-  { label: tt('Issues'), icon: 'tasks' as const, to: '/issues' },
-  { label: tt('Knowledge'), icon: 'page' as const, to: '/knowledge' }
+  { label: tt('Issues'), icon: 'tasks' as const, to: '/issues', beta: true },
+  { label: tt('Knowledge'), icon: 'page' as const, to: '/knowledge', beta: true }
 ]
 const isCurrent = (to?: string) => !!to && route.path.startsWith(to)
 const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
@@ -184,7 +184,7 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
           :key="item.to"
           :icon="item.icon"
           :active="isCurrent(item.to)"
-          :value="tt('Beta')"
+          :value="item.beta ? tt('Beta') : undefined"
           value-class="rounded-chip border border-accent px-1 text-[10px] leading-[14px] text-accent"
           @click="actions.navigate(item.to)"
         >

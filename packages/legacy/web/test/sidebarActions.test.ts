@@ -60,7 +60,7 @@ function setup() {
       mocks: { tt },
       stubs: {
         UDashboardSidebar: { template: '<aside><slot /><footer><slot name="footer" /></footer></aside>' },
-        NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' }, UiMenu: true, UiMenuItem: true, UiIcon: true, UiKeys: true, UiIconButton: { props: ['label'], template: '<button :aria-label="label" />' },
+        NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' }, UiMenu: { template: '<div><slot /></div>' }, UiMenuItem: { props: ['value'], template: '<div data-menu-item><slot />{{ value }}</div>' }, UiIcon: true, UiKeys: true, UiIconButton: { props: ['label'], template: '<button :aria-label="label" />' },
         AppBuild: true, AccountMenu: true, AccountServer: true, UiWordmark: true, UiMark: true,
         SessionGroupMenu: menuStub('folder'),
         SessionMenu: menuStub('session')
@@ -73,6 +73,11 @@ function setup() {
 it('shows Artifacts without a beta badge', () => {
   const { wrapper } = setup()
   expect(wrapper.get('a[href="/artifacts"]').text()).toBe('Artifacts')
+})
+
+it('shows Inbox without the beta badge and keeps it on experimental pages', () => {
+  const { wrapper } = setup()
+  expect(wrapper.findAll('[data-menu-item]').map(item => item.text())).toEqual(['Inbox', 'IssuesBeta', 'KnowledgeBeta'])
 })
 
 it('retires an inline rename before the same session ID appears on another connection', async () => {
