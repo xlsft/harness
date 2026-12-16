@@ -3,6 +3,7 @@ import type { SessionMeta } from '~/lib/session/types'
 import type { TerminalConnectionState } from '~/lib/terminal/connection'
 import type { TerminalInfo } from '~/lib/terminal/types'
 import { errorText } from '~/lib/error'
+import { useConnectionStore } from '~/stores/connection.store'
 import { useTerminalStore } from '~/stores/terminal.store'
 import { usePanes } from '~/composables/panes/usePanes'
 import { useTerminalRequests } from './useTerminalRequests'
@@ -39,6 +40,7 @@ function createState(): TerminalState {
  */
 export function useTerminalTabs(session: () => Pick<SessionMeta, 'id' | 'remote'>) {
   const store = useTerminalStore()
+  const connection = useConnectionStore()
   const toast = useToast()
   const { closePane } = usePanes()
   const { request } = useTerminalRequests()
@@ -63,7 +65,7 @@ export function useTerminalTabs(session: () => Pick<SessionMeta, 'id' | 'remote'
     },
     async load() {
       state.value = createState()
-      if (!store.connected || remote.value) return
+      if (!connection.version || remote.value) return
       const current = state.value
       current.loading = true
       try {
@@ -85,7 +87,7 @@ export function useTerminalTabs(session: () => Pick<SessionMeta, 'id' | 'remote'
       }
     },
     async create(cwd?: string) {
-      if (!store.connected || remote.value) return
+      if (!connection.version || remote.value) return
       const current = state.value
       const revision = ++current.revision
       current.wanted = undefined
@@ -106,7 +108,7 @@ export function useTerminalTabs(session: () => Pick<SessionMeta, 'id' | 'remote'
       }
     },
     async reveal(id: string) {
-      if (!store.connected || remote.value) return
+      if (!connection.version || remote.value) return
       const current = state.value
       if (current.loading) {
         current.wanted = id
@@ -166,7 +168,8 @@ export function useTerminalTabs(session: () => Pick<SessionMeta, 'id' | 'remote'
   })
 
   onMounted(() => {
-    watch([() => session().id, remote, () => store.connected], methods.load, { immediate: true })
+    // A new client can reuse both session and terminal IDs without a disconnected render.
+    watch([() => session().id, remote, () => connection.version], methods.load, { immediate: true, flush: 'sync' })
     watch(target, (value) => {
       if (value?.kind !== 'terminal') return
       target.value = null

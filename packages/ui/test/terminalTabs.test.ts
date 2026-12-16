@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from '@vue/test-utils'
-import { defineComponent, ref } from 'vue'
+import { defineComponent, reactive, ref } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useTerminalTabs } from '~/composables/terminal/useTerminalTabs'
 import type { TerminalInfo, TerminalTicket } from '~/lib/terminal/types'
@@ -10,13 +10,14 @@ const request = ref<{ cwd: string, n: number } | null>(null)
 const target = ref<ShowTarget | null>(null)
 const closePane = vi.fn()
 const notify = vi.fn()
+const connection = reactive({ version: 1 })
 const store = {
-  connected: true,
   list: vi.fn<(sessionId: string) => Promise<TerminalInfo[]>>(),
   create: vi.fn<(sessionId: string, cwd?: string) => Promise<TerminalTicket>>(),
   close: vi.fn<(id: string) => Promise<void>>()
 }
 
+vi.mock('~/stores/connection.store', () => ({ useConnectionStore: () => connection }))
 vi.mock('~/stores/terminal.store', () => ({ useTerminalStore: () => store }))
 vi.mock('~/composables/panes/useShow', () => ({ useShow: () => ({ target }) }))
 vi.mock('~/composables/terminal/useTerminalRequests', () => ({ useTerminalRequests: () => ({ request }) }))
@@ -41,6 +42,7 @@ function mountTabs() {
 }
 
 beforeEach(() => {
+  connection.version = 1
   vi.stubGlobal('useToast', () => ({ add: notify }))
   vi.stubGlobal('tt', (label: string) => label)
   store.list.mockResolvedValue([])
@@ -249,4 +251,34 @@ it('deduplicates restart and preserves the exited shell after a failed replaceme
   expect(tab.value?.info.id).toBe('old')
   expect(tab.value?.restarting).toBeUndefined()
   expect(state.value.error).toBe('unavailable')
+})
+
+it('retires pending creates and old tab IDs when the client changes without a disconnected render', async () => {
+  store.list.mockResolvedValueOnce([terminal('before')]).mockResolvedValueOnce([terminal('after')])
+  const created = Promise.withResolvers<TerminalTicket>()
+  store.create.mockReturnValueOnce(created.promise)
+  const { state, tab, create, closeTab } = mountTabs()
+  await flushPromises()
+  const pending = create('/previous')
+  connection.version++
+  await closeTab('before')
+  expect(store.close).not.toHaveBeenCalled()
+  created.resolve({ terminal: terminal('old'), ticket: 'obsolete' })
+  await pending
+  await flushPromises()
+  expect(tab.value?.info.id).toBe('after')
+  expect(state.value.tabs.map(item => item.info.id)).toEqual(['after'])
+  expect(closePane).not.toHaveBeenCalled()
+})
+
+it('discards an old empty list before it can start a shell on the replacement connection', async () => {
+  const pending = Promise.withResolvers<TerminalInfo[]>()
+  store.list.mockReturnValueOnce(pending.promise).mockResolvedValueOnce([terminal('restored')])
+  const { tab } = mountTabs()
+  connection.version = 0
+  connection.version = 2
+  pending.resolve([])
+  await flushPromises()
+  expect(store.create).not.toHaveBeenCalled()
+  expect(tab.value?.info.id).toBe('restored')
 })
