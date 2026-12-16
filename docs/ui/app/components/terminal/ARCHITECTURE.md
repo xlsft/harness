@@ -1,0 +1,9 @@
+# Terminal replay and rendering
+
+![Terminal replay and rendering. The view owns the connection. The renderer releases its own observers and subscriptions.](architecture.svg)
+
+[UI architecture](../../../ARCHITECTURE.md) · [Panel host](../pane/ARCHITECTURE.md) · [Source directory](../../../../../packages/ui/app/components/terminal)
+
+View owns the connection. [Emulator](../../../../../packages/ui/app/components/terminal/Emulator.vue) binds its host to [useTerminalScreen](../../../../../packages/ui/app/composables/terminal/useTerminalScreen.ts), which loads xterm and fonts, maps appearance and opens links through the desktop adapter. A fresh attach clears queued replay before rendering. Closing the pane releases input, resize and title subscriptions, the observer and pending animation frame. Only xterm disposal waits for the initial viewport tick. [Renderer tests](../../../../../packages/ui/test/terminalEmulator.test.ts) cover early replay and cleanup.
+
+See [socket ownership](../pane/ARCHITECTURE.md#streaming-connections) for ticket renewal and retry timing.

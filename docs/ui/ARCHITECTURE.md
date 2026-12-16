@@ -120,6 +120,12 @@ The [development guide](../../packages/ui/README.md#development) covers running 
 | --- | --- |
 | Shared panel, control or interaction | [UI kit](modules/ui/ARCHITECTURE.md) |
 | Artifact catalog, previews and access | [Artifacts](app/components/artifacts/ARCHITECTURE.md) |
+| Browser navigation and tabs | [Browser](app/components/browser/ARCHITECTURE.md) |
+| Session details and destinations | [Details](app/components/details/ARCHITECTURE.md) |
+| File tabs and previews | [Files](app/components/files/ARCHITECTURE.md) |
+| Simulator input and frames | [Simulator](app/components/simulator/ARCHITECTURE.md) |
+| Side chat selection and streams | [Side chat](app/components/sideChat/ARCHITECTURE.md) |
+| Terminal replay and rendering | [Terminal](app/components/terminal/ARCHITECTURE.md) |
 | Task and agent counts, plan progress | [Panel activity](app/components/pane/ARCHITECTURE.md) |
 | Grouped requests, paging and live updates | [Inbox](app/components/inbox/ARCHITECTURE.md) |
 | History, scrolling and chapter jumps | [Transcript](app/components/transcript/ARCHITECTURE.md) |
