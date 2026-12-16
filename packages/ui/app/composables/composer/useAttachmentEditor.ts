@@ -11,7 +11,7 @@ const EDITOR_TEXT_LEADING = 0.125
  * Draw on a single attachment in image pixels. Only committed shapes enter the undo history and export.
  * @param source The original file and its thumbnail URL, owned by the composer.
  * @returns Stage bindings, drawing controls and an export operation. Save returns null on encoding failure
- * or undefined when there is no edit to save or another export is pending.
+ * or undefined when there is no edit to save, another export is pending or the image changed during export.
  */
 export function useAttachmentEditor(source: { file: File, url: string }) {
   const stage = ref<HTMLElement | null>(null)
@@ -111,6 +111,8 @@ export function useAttachmentEditor(source: { file: File, url: string }) {
       if (!current?.active || !el || saving.value) return
       methods.commitText()
       if (!dirty.value) return
+      // Each commit and undo replaces the shape list. A pending stroke or text box is newer too.
+      const exported = shapes.value
       const file = source.file
       saving.value = true
       try {
@@ -118,7 +120,7 @@ export function useAttachmentEditor(source: { file: File, url: string }) {
         repaint()
         const type = savedType(attachmentMediaType(file))
         const blob = await new Promise<Blob | null>(resolve => el.toBlob(resolve, type, EDITOR_QUALITY))
-        if (!current.active) return
+        if (!current.active || shapes.value !== exported || draft || textBox.value) return
         return blob && new File([blob], savedName(file.name, blob.type), { type: blob.type })
       } catch {
         // A browser may throw synchronously instead of delivering a null blob.

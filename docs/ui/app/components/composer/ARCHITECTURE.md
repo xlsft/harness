@@ -60,7 +60,7 @@ The composer warning, footer ring and Details meter use [resolveSessionContext](
 
 ## Fullscreen previews
 
-[AnnotationToolbar](../../../../../packages/ui/app/components/composer/AnnotationToolbar.vue) edits the selected tool, stroke, colour and size. [useAttachmentEditor](../../../../../packages/ui/app/composables/composer/useAttachmentEditor.ts) owns the canvas, undo state, image loading and resize observer. Changing attachments or closing the stage invalidates the previous export. Only the composer releases the shared thumbnail URL.
+[AnnotationToolbar](../../../../../packages/ui/app/components/composer/AnnotationToolbar.vue) edits the selected tool, stroke, colour and size. [useAttachmentEditor](../../../../../packages/ui/app/composables/composer/useAttachmentEditor.ts) owns the canvas, undo state, image loading and resize observer. Changing attachments or closing the stage invalidates the previous export. If a user undoes a shape, adds another annotation or starts a new stroke or text box during encoding, the editor drops the outdated result and stays open for another save. Only the composer releases the shared thumbnail URL.
 
 The gallery and attachment editor share [UiModal](../../../../../packages/ui/modules/ui/components/overlay/modal/Modal.vue). Its focus scope keeps Tab inside the preview and restores the opener after dismissal. Nested popovers can handle Escape first. Arrow navigation stays inside the gallery. The attachment editor handles undo, text cancellation and discard confirmation, then emits close after the leave transition. [Preview tests](../../../../../packages/ui/test/imagePreview.test.ts) exercise these boundaries.
 

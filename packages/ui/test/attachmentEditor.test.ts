@@ -138,3 +138,38 @@ it('allows retry when the canvas encoder throws synchronously', async () => {
     scope.stop()
   }
 })
+
+it.each(['undo', 'text', 'stroke', 'commit'])('keeps a later %s edit when encoding finishes', async (change) => {
+  const { editor, scope, encode } = await setup()
+  try {
+    const point = new PointerEvent('pointerdown', { clientX: 15, clientY: 25 })
+    editor.tool.value = 'text'
+    editor.start(point)
+    editor.textBox.value!.value = 'First'
+    const first = editor.save()
+    if (change === 'undo') editor.undo()
+    else if (change === 'stroke') {
+      editor.tool.value = 'redact'
+      editor.start(point)
+      editor.move(new PointerEvent('pointermove', { clientX: 50, clientY: 50 }))
+    } else {
+      editor.start(point)
+      editor.textBox.value!.value = 'Second'
+      if (change === 'commit') editor.commitText()
+    }
+    encode.mock.calls[0]![0](new Blob(['first'], { type: 'image/png' }))
+    expect(await first).toBeUndefined()
+    expect(editor.saving.value).toBe(false)
+    if (change === 'undo') {
+      expect(editor.dirty.value).toBe(false)
+      return
+    }
+    if (change === 'stroke') editor.finish()
+    if (change === 'text') expect(editor.textBox.value?.value).toBe('Second')
+    const second = editor.save()
+    encode.mock.calls[1]![0](new Blob(['latest'], { type: 'image/png' }))
+    expect(await (await second)?.text()).toBe('latest')
+  } finally {
+    scope.stop()
+  }
+})
