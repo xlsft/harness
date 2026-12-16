@@ -12,6 +12,8 @@ export function useHookSettings() {
   const session = useSessionStore()
   const cwd = computed<string | undefined>(() => session.current?.meta.cwd)
 
+  const sessionId = computed<string | undefined>(() => session.current?.meta.id)
+  const scope = computed(() => ({ sessionId: sessionId.value, cwd: cwd.value }))
   const settings = useSettingsRead(async (current) => {
     const hooks = shallowRef<ConfiguredHookVM[]>([])
     const trusting = ref<Set<string>>(new Set())
@@ -21,7 +23,7 @@ export function useHookSettings() {
     async function refresh() {
       if (!current()) return
       const request = ++revision
-      const rows = await device.listHooks({ sessionId: session.current?.meta.id, cwd: cwd.value })
+      const rows = await device.listHooks(scope.value)
       if (current() && request === revision) hooks.value = rows
     }
 
@@ -44,7 +46,7 @@ export function useHookSettings() {
     }
 
     return proxyRefs({ hooks, trusting, trust, setEnabled, pending: lock.pending, enabled: preference.enabled, error: preference.error })
-  })
+  }, undefined, scope)
 
   return { ...settings, cwd }
 }

@@ -15,6 +15,7 @@ import { useUsersStore } from '~/stores/users.store'
 import { DONT_ASK_MODE, fitMode, MODE_ORDER, MODES } from '~/utils/composer'
 import { useDeviceStore } from '~/stores/device.store'
 import { usePreferencesStore } from '~/stores/preferences.store'
+import { createSessionState } from '~/lib/session/reducer'
 import { useSessionStore } from '~/stores/session.store'
 import { tt } from '~~/modules/locales/runtime'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
@@ -377,4 +378,24 @@ it('locks policy changes through failure and lets the administrator retry', asyn
   expect(save).toHaveBeenLastCalledWith(['plan'])
   expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   expect(wrapper.get<HTMLButtonElement>('[aria-label="Allow Ask mode for everyone"]').element.disabled).toBe(true)
+})
+
+it('reloads hooks for the selected session and ignores the previous folder response', async () => {
+  const session = useSessionStore()
+  const device = useDeviceStore()
+  const old = Promise.withResolvers<Awaited<ReturnType<typeof device.listHooks>>>()
+  const rows = await device.listHooks({})
+  const read = vi.spyOn(device, 'listHooks').mockReturnValueOnce(old.promise).mockResolvedValueOnce([])
+  wrapper = mount(Hooks, { global: { components, mocks: { tt }, stubs: { UiNotice: true, UiButton: true } } })
+  await flushPromises()
+  const next = createSessionState('next')
+  next.meta.cwd = '/next'
+  session.sessions.next = next
+  session.currentId = 'next'
+  await flushPromises()
+  expect(read).toHaveBeenLastCalledWith({ sessionId: 'next', cwd: '/next' })
+  old.resolve(rows)
+  await flushPromises()
+  expect(wrapper.text()).toContain('No hooks are configured.')
+  expect(wrapper.find('[data-hook-row]').exists()).toBe(false)
 })
