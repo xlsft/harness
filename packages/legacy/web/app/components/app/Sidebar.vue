@@ -109,7 +109,7 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
       />
     </div>
 
-    <div class="@container flex h-10 shrink-0 items-center gap-1 pr-2 pl-3.5">
+    <div class="@container flex h-9 shrink-0 items-center gap-0.5 pr-2 pl-3.5">
       <UiWordmark class="hidden h-3 w-auto shrink-0 text-strong @[250px]:block" />
       <UiMark
         :width="18"
@@ -125,7 +125,7 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
       />
     </div>
 
-    <div class="flex flex-col border-b border-default px-[5px] py-1.5">
+    <div class="flex flex-col border-b border-default px-[5px] pb-1.5">
       <a
         href="#"
         class="nav-row px-[9px] hover:bg-hover text-strong"
