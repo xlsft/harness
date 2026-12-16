@@ -72,11 +72,14 @@ describe("library", () => {
       expect(a.visibility).toBe(ArtifactVisibility.PRIVATE);
       expect(a.kind).toBe(ArtifactKind.PAGE);
       expect(a.mine).toBe(true);
+      expect(a.shareUrl).toContain(`/api/artifacts/${a.id}/content`);
+      expect((await content(a.id, aliceToken)).status).toBe(200);
+      expect((await content(a.id, bobToken, "?version=1&download=1")).status).toBe(403);
       expect(a.current!.number).toBe(1);
 
       expect((await bob.artifacts.listArtifacts({ filter: Filter.ALL })).artifacts).toEqual([]);
       await expectCode(bob.artifacts.getArtifact({ id: a.id }), Code.NotFound);
-      expect((await content(a.id, bobToken)).status).toBe(404);
+      expect((await content(a.id, bobToken)).status).toBe(403);
       await expectCode(bob.artifacts.updateArtifact({ id: a.id, visibility: ArtifactVisibility.SHARED }), Code.NotFound);
 
       await alice.artifacts.updateArtifact({ id: a.id, visibility: ArtifactVisibility.SHARED });
@@ -92,8 +95,9 @@ describe("library", () => {
       expect((await bob.artifacts.listArtifacts({ filter: Filter.MINE })).artifacts).toEqual([]);
 
       await alice.artifacts.updateArtifact({ id: a.id, visibility: ArtifactVisibility.PRIVATE });
-      expect((await content(a.id, bobToken)).status).toBe(404);
+      expect((await content(a.id, bobToken)).status).toBe(403);
       await alice.artifacts.deleteArtifact({ id: a.id });
+      expect((await content(a.id, bobToken)).status).toBe(404);
     });
 
     it("serves a page in a sandbox with no way to reach the app or the network", async () => {
@@ -114,8 +118,7 @@ describe("library", () => {
       expect(res.headers.get("cache-control")).toContain("no-store");
       // The runtime carries a token, so the answer is never cached and has no ETag.
       expect(res.headers.get("etag")).toBeNull();
-      // Anonymous callers get a 404, not a 401: an artifact they may not see does not exist for them.
-      expect((await fetch(`${ts.url}/api/artifacts/${artifact!.id}/content`)).status).toBe(404);
+      expect((await fetch(`${ts.url}/api/artifacts/${artifact!.id}/content`)).status).toBe(403);
       const attached = await content(artifact!.id, aliceToken, "?download=1");
       expect(attached.headers.get("content-disposition")).toMatch(/^attachment/);
       expect(attached.headers.get("content-security-policy")).toMatch(/^sandbox/);
@@ -126,7 +129,7 @@ describe("library", () => {
       const sum = await upload(alice, "<h1>Public</h1>", "pub.html");
       const { artifact } = await alice.artifacts.publishArtifact({ title: "Pub", sha256: sum, name: "pub.html" });
       const id = artifact!.id;
-      expect((await fetch(`${ts.url}/api/artifacts/${id}/content`)).status).toBe(404);
+      expect((await fetch(`${ts.url}/api/artifacts/${id}/content`)).status).toBe(403);
       const pub = await alice.artifacts.updateArtifact({ id, visibility: ArtifactVisibility.PUBLIC });
       expect(pub.artifact!.visibility).toBe(ArtifactVisibility.PUBLIC);
       expect(pub.artifact!.shareUrl).toContain(`/api/artifacts/${id}/content`);
@@ -140,7 +143,7 @@ describe("library", () => {
       // Another visibility clears the flag and the anonymous access.
       const priv = await alice.artifacts.updateArtifact({ id, visibility: ArtifactVisibility.PRIVATE });
       expect(priv.artifact!.indexable).toBe(false);
-      expect((await fetch(`${ts.url}/api/artifacts/${id}/content`)).status).toBe(404);
+      expect((await fetch(`${ts.url}/api/artifacts/${id}/content`)).status).toBe(403);
       await alice.artifacts.deleteArtifact({ id });
     });
 
@@ -161,7 +164,7 @@ describe("library", () => {
       expect(res.status).toBe(200);
       expect(res.headers.get("content-type")).toBe("image/jpeg");
       expect(new Uint8Array(await res.arrayBuffer())).toEqual(jpg);
-      expect((await content(id, bobToken, "?thumbnail=1")).status).toBe(404);
+      expect((await content(id, bobToken, "?thumbnail=1")).status).toBe(403);
       await alice.artifacts.deleteArtifact({ id });
     });
 

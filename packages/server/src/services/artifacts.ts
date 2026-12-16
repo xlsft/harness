@@ -138,12 +138,13 @@ function view(row: ArtifactRow, version: VersionRow, me: string, names: Map<stri
   return { row, version, kind: artifactKind(version.contentType), mine, ownerName: mine ? "" : (names.get(row.ownerId) ?? "") };
 }
 
-/** The artifact if the caller may see it. Anything else does not exist for them. A public one needs no caller at all. */
-async function readable(p: Principal | null, id: string): Promise<ArtifactRow> {
+/** Direct content links distinguish denied access from missing files. RPC lookups hide inaccessible records. */
+async function readable(p: Principal | null, id: string, target: "metadata" | "content" = "metadata"): Promise<ArtifactRow> {
   if (!id) throw new ApiError("invalid_request", "id is required");
   await ensureDb();
   const row = await getDb().query.artifact.findFirst({ where: eq(schema.artifact.id, id) });
   const allowed = row && (row.visibility === "public" || (p && (row.ownerId === p.user.id || row.visibility === "shared")));
+  if (row && !allowed && target === "content") throw new ApiError("permission", "You do not have access to this artifact");
   if (!allowed) throw new ApiError("not_found", `Artifact ${id} not found`);
   return row;
 }
@@ -398,7 +399,7 @@ export async function deleteArtifactData(userId: string, id: string, key: string
 
 /** Answers GET and HEAD /api/artifacts/<id>/content. Anonymous callers reach a public artifact only. */
 export async function serveArtifact(p: Principal | null, id: string, opts: { version: number; download: boolean; method: string; ifNoneMatch: string | null; thumbnail?: boolean }): Promise<Response> {
-  const row = await readable(p, id);
+  const row = await readable(p, id, "content");
   // Crawlers may keep a public page only when the owner asked for it; everything else stays out of indexes.
   const robots: Record<string, string> = row.visibility === "public" && row.indexable ? {} : { "x-robots-tag": "noindex" };
   if (opts.thumbnail) {
