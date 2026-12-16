@@ -2,6 +2,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import ComposerAnnotationToolbar from '~/components/composer/AnnotationToolbar.vue'
 import AttachmentPreview from '~/components/composer/AttachmentPreview.vue'
 import ImageViewer from '~/components/image/Viewer.vue'
 import { createSessionState } from '~/lib/session/reducer'
@@ -19,7 +20,7 @@ afterEach(() => {
 
 const global = {
   mocks: { tt },
-  components: { UiModal },
+  components: { UiModal, ComposerAnnotationToolbar },
   stubs: {
     teleport: true, UiMenu: true, UiMenuItem: true, UiButton: true, ComposerAnnotateGlyph: true,
     UiIconButton: { props: ['label'], template: '<button :aria-label="label">{{ label }}</button>' }
@@ -75,4 +76,22 @@ it('ignores clicks on the editing surface and dismisses a clean attachment on Es
   popup.remove()
   await dialog.trigger('keydown', { key: 'Escape' })
   expect(editor.find('[role=dialog]').exists()).toBe(false)
+})
+
+it('keeps tool selection in the editor and dismisses the menu before closing the preview', async () => {
+  const file = new File([''], 'chart.png', { type: 'image/png' })
+  const editor = mount(AttachmentPreview, { attachTo: document.body, props: { file, url: 'blob:image' }, global })
+  await flushPromises()
+  await editor.get('[aria-label=Edit]').trigger('click')
+  const toolbar = editor.getComponent(ComposerAnnotationToolbar)
+  await toolbar.get('[aria-label=Text]').trigger('click')
+  expect(toolbar.props('tool')).toBe('text')
+  toolbar.vm.$emit('update:menu', 'color')
+  await nextTick()
+  expect(toolbar.props('menu')).toBe('color')
+  await editor.get('[role=dialog]').trigger('keydown', { key: 'Escape' })
+  expect(toolbar.props('menu')).toBeUndefined()
+  expect(editor.find('[role=dialog]').exists()).toBe(true)
+  await editor.setProps({ file: new File([''], 'other.png'), url: 'blob:other' })
+  expect(editor.find('[role=toolbar]').exists()).toBe(false)
 })

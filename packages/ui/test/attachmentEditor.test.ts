@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { effectScope, nextTick } from 'vue'
+import { effectScope, nextTick, shallowReactive } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import { useAttachmentEditor } from '~/composables/composer/useAttachmentEditor'
 
@@ -32,12 +32,13 @@ async function setup() {
   canvas.getBoundingClientRect = () => new DOMRect(10, 20, 400, 300)
   const file = new File(['original'], 'chart.webp', { type: 'image/webp' })
   const scope = effectScope()
-  const editor = scope.run(() => useAttachmentEditor({ file, url: 'blob:chart' }))!
+  const source = shallowReactive({ file, url: 'blob:chart' })
+  const editor = scope.run(() => useAttachmentEditor(source))!
   editor.stage.value = stage
   await nextTick()
   editor.canvas.value = canvas
   await nextTick()
-  return { editor, context, encode, disconnect, scope }
+  return { editor, context, encode, disconnect, scope, source }
 }
 
 it('maps a fitted canvas to image pixels and undoes only committed redactions', async () => {
@@ -87,6 +88,52 @@ it('commits text before encoding, rejects duplicate saves and names the file aft
     expect(await retry).toMatchObject({ name: 'chart.png', type: 'image/png' })
     editor.undo()
     expect(editor.dirty.value).toBe(false)
+  } finally {
+    scope.stop()
+  }
+})
+
+it('drops pending exports and drawing history when another image takes over the stage', async () => {
+  const { editor, scope, source, encode, disconnect } = await setup()
+  try {
+    editor.tool.value = 'text'
+    editor.start(new PointerEvent('pointerdown'))
+    editor.textBox.value!.value = 'First'
+    const first = editor.save()
+    source.file = new File(['second'], 'second.png', { type: 'image/png' })
+    source.url = 'blob:second'
+    await nextTick()
+    expect(disconnect).toHaveBeenCalledOnce()
+    expect(editor.dirty.value).toBe(false)
+    expect(editor.saving.value).toBe(false)
+    editor.start(new PointerEvent('pointerdown'))
+    editor.textBox.value!.value = 'Second'
+    const second = editor.save()
+    encode.mock.calls[0]![0](new Blob(['first']))
+    expect(await first).toBeUndefined()
+    expect(editor.saving.value).toBe(true)
+    scope.stop()
+    encode.mock.calls[1]![0](new Blob(['second']))
+    expect(await second).toBeUndefined()
+    expect(editor.fit.value).toBeUndefined()
+    expect(disconnect).toHaveBeenCalledTimes(2)
+  } finally {
+    scope.stop()
+  }
+})
+
+it('allows retry when the canvas encoder throws synchronously', async () => {
+  const { editor, scope, encode } = await setup()
+  try {
+    editor.tool.value = 'text'
+    editor.start(new PointerEvent('pointerdown'))
+    editor.textBox.value!.value = 'Hello'
+    encode.mockImplementationOnce(() => {
+      throw new DOMException('Encoding failed')
+    })
+    expect(await editor.save()).toBeNull()
+    expect(editor.saving.value).toBe(false)
+    expect(editor.dirty.value).toBe(true)
   } finally {
     scope.stop()
   }

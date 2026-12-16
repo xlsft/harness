@@ -1,4 +1,5 @@
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
+import { createFilePreview } from '~/lib/files/preview'
 import { attachmentMediaType } from '~/lib/session/attachments'
 import { COLORS, drawsSomething, flatten, nextStep, savedName, savedType, STROKES, type Point, type Shape, type Tool } from '~/lib/session/annotate'
 
@@ -24,6 +25,7 @@ export function useAttachmentEditor(source: { file: File, url: string }) {
   const shapes = shallowRef<Shape[]>([])
   const textBox = ref<{ at: Point, value: string }>()
   const saving = ref<boolean>(false)
+  let preview: ReturnType<typeof createFilePreview> | undefined
   let draft: Extract<Shape, { width: number }> | undefined
 
   const dirty = computed<boolean>(() => shapes.value.length > 0)
@@ -104,34 +106,53 @@ export function useAttachmentEditor(source: { file: File, url: string }) {
       shapes.value = shapes.value.slice(0, -1)
     },
     async save() {
-      methods.commitText()
+      const current = preview
       const el = canvas.value
-      if (!el || !dirty.value || saving.value) return
+      if (!current?.active || !el || saving.value) return
+      methods.commitText()
+      if (!dirty.value) return
+      const file = source.file
       saving.value = true
-      draft = undefined
-      repaint()
-      const type = savedType(attachmentMediaType(source.file))
-      const blob = await new Promise<Blob | null>(resolve => el.toBlob(resolve, type, EDITOR_QUALITY))
-      saving.value = false
-      return blob && new File([blob], savedName(source.file.name, blob.type), { type: blob.type })
+      try {
+        draft = undefined
+        repaint()
+        const type = savedType(attachmentMediaType(file))
+        const blob = await new Promise<Blob | null>(resolve => el.toBlob(resolve, type, EDITOR_QUALITY))
+        if (!current.active) return
+        return blob && new File([blob], savedName(file.name, blob.type), { type: blob.type })
+      } catch {
+        // A browser may throw synchronously instead of delivering a null blob.
+        if (current.active) return null
+      } finally {
+        if (current.active) saving.value = false
+      }
     }
   }
 
-  watch(stage, (element, _, cleanup) => {
+  watch([stage, () => source.file, () => source.url], ([element, , url], _, cleanup) => {
     if (!element) return
+    const current = createFilePreview(cleanup)
+    preview = current
     const img = new Image()
     img.onload = () => {
-      image.value = img
+      if (current.active) image.value = img
     }
-    img.src = source.url
+    // The composer owns the thumbnail URL and may still display it after this modal closes.
+    img.src = url
     bounds.value = element.getBoundingClientRect()
     const observer = new ResizeObserver(([entry]) => {
-      if (entry) bounds.value = entry.contentRect
+      if (current.active && entry) bounds.value = entry.contentRect
     })
     observer.observe(element)
     cleanup(() => {
       img.onload = null
       observer.disconnect()
+      image.value = undefined
+      bounds.value = undefined
+      draft = undefined
+      shapes.value = []
+      textBox.value = undefined
+      saving.value = false
     })
   })
   watch([canvas, shapes], repaint, { flush: 'post' })
