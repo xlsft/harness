@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ImportHandle } from '~/lib/import/types'
 import { useImportForm } from '~/composables/forms/useImportForm'
 
 import {
@@ -30,8 +31,8 @@ const secrets = ref<boolean>(false)
 const { scan, scanning, error, load, run, start, cancel, again } = useImportForm<SourceScan>({
   target,
   read: (imports, folder) => imports.scan(props.source.id, folder),
-  ready: () => ids.value.length > 0,
-  execute: (imports, handlers) => imports.run({
+  ready: (): boolean => ids.value.length > 0,
+  execute: (imports, handlers): ImportHandle => imports.run({
     sourceId: props.source.id,
     folder: target(),
     itemIds: ids.value,
