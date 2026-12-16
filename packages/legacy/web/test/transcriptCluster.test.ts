@@ -6,6 +6,7 @@ import { computed, defineComponent, h, nextTick, onBeforeUnmount, provide, ref, 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import TranscriptSessionChapters from '~/components/transcript/session/Chapters.vue'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
+import TranscriptMessageThinking from '~/components/transcript/message/Thinking.vue'
 import TranscriptFrame from '~/components/transcript/Frame.vue'
 import { createSessionState } from '~/lib/session/reducer'
 import type { AssistantItem, SessionState, ToolItem, TurnItem } from '~/lib/session/types'
@@ -21,12 +22,6 @@ const MarkdownBlockStub = defineComponent({
   props: ['text', 'streaming'],
   setup: () => () => h('div')
 })
-const ThinkingBlockStub = defineComponent({
-  name: 'TranscriptMessageThinking',
-  props: ['text', 'durationMs', 'streaming'],
-  setup: () => () => h('div')
-})
-
 let wrapper: VueWrapper | undefined
 
 beforeEach(() => {
@@ -78,7 +73,7 @@ function mountTranscript(session: SessionState) {
   wrapper = mount(TranscriptFrame, {
     props: { session },
     global: {
-      components: { UiButton, TranscriptSessionChapters, TranscriptToolCluster: ToolClusterStub, MarkdownBlock: MarkdownBlockStub, TranscriptMessageThinking: ThinkingBlockStub },
+      components: { UiButton, TranscriptSessionChapters, TranscriptToolCluster: ToolClusterStub, MarkdownBlock: MarkdownBlockStub, TranscriptMessageThinking },
       stubs: {
         UiIcon: true, UiMark: true, TranscriptMessageSelection: true, ImageViewer: true, TranscriptToolGroup: true, TranscriptOutputVisual: true,
         TranscriptOutputFiles: true, TranscriptOutputFindings: true, TranscriptMessageUser: true, TranscriptMessageActions: true,
@@ -93,6 +88,16 @@ function mountTranscript(session: SessionState) {
 }
 
 describe('answer text around tool calls', () => {
+  it('preserves line breaks in streaming and completed thinking', async () => {
+    const text = 'First line\nSecond line\n\nNext paragraph'
+    const session = (streaming: boolean) => sessionWith([assistant('a1', [{ type: 'thinking', text, durationMs: 5 }], streaming)])
+    const page = mountTranscript(session(true))
+    const content = () => page.getComponent(TranscriptMessageThinking).get('.whitespace-pre-wrap').element.textContent
+    expect(content()).toBe(text)
+    await page.setProps({ session: session(false) })
+    expect(content()).toBe(text)
+  })
+
   it('stays a full block between calls; the thinking before it stays a TranscriptMessageThinking', async () => {
     const w = mountTranscript(sessionWith([
       { kind: 'user', id: 'u1', text: 'go', attachments: [], at: 1 },
@@ -120,7 +125,7 @@ describe('answer text around tool calls', () => {
     ]))
     await flushPromises()
     // Thinking before the first call stays a collapsed TranscriptMessageThinking of its own.
-    expect(w.findAllComponents(ThinkingBlockStub).map(c => c.props('text'))).toEqual(['first thought'])
+    expect(w.findAllComponents(TranscriptMessageThinking).map(c => c.props('text'))).toEqual(['first thought'])
     const clusters = w.findAllComponents(ToolClusterStub)
     expect(clusters).toHaveLength(1)
     const entries = clusters[0]!.props('entries') as { kind: string, text?: string, thinking?: boolean }[]

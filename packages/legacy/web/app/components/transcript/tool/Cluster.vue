@@ -139,7 +139,10 @@ const time = computed(() => {
             v-if="notes[e.key]"
             class="border-t border-default bg-surface px-3 py-2 text-[13px]"
           >
-            <MarkdownBlock :text="e.text" />
+            <MarkdownBlock
+              :text="e.text"
+              :class="e.thinking && 'whitespace-pre-wrap wrap-anywhere'"
+            />
           </div>
         </template>
       </template>
