@@ -20,6 +20,7 @@ const { open, confirming, pending, error, toggle, save, remove, update, refresh 
 )
 const newName = ref<string>('')
 const sessionBudget = ref<string>('')
+let revision = 0
 
 const canGroups = computed(() => access.can('directory.write'))
 const canQuotas = computed(() => access.can('quotas.write'))
@@ -30,10 +31,12 @@ const SOURCE: Record<string, string> = { scim: 'SCIM', sso: 'identity provider',
 const memberNames = (group: GroupView) => group.memberIds.map(id => props.users.find(user => user.id === id)?.name ?? id)
 
 async function load() {
+  const current = ++revision
   const [directory, limits] = await Promise.all([enterpriseStore.listGroups(), enterpriseStore.getQuotas()])
+  if (current !== revision) return
+  if (sessionBudget.value === limitText(quotas.value.sessionUsd)) sessionBudget.value = limitText(limits.sessionUsd)
   groups.value = directory
   quotas.value = limits
-  sessionBudget.value = limitText(limits.sessionUsd)
 }
 
 function create() {
@@ -55,7 +58,12 @@ function saveQuota(scope: 'group' | 'role', id: string, limits: QuotaLimits) {
 }
 
 function saveBudget() {
-  return update(() => enterpriseStore.setSessionBudget(parseLimit(sessionBudget.value.trim())))
+  const submitted = sessionBudget.value
+  return update(async () => {
+    const amount = parseLimit(submitted.trim())
+    await enterpriseStore.setSessionBudget(amount)
+    if (sessionBudget.value === submitted) sessionBudget.value = limitText(amount)
+  })
 }
 
 onMounted(refresh)

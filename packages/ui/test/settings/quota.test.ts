@@ -129,3 +129,27 @@ it('expires group removal confirmation when a row closes', async () => {
   expect(remove).not.toHaveBeenCalled()
   wrapper.unmount()
 })
+
+it('keeps the latest directory and unsaved budget when role refreshes overlap', async () => {
+  const stale = Promise.withResolvers<{ roles: object, sessionUsd: number }>()
+  const api = {
+    listGroups: async () => [],
+    getQuotas: vi.fn().mockResolvedValueOnce({ roles: {}, sessionUsd: 1 })
+      .mockReturnValueOnce(stale.promise).mockResolvedValue({ roles: { user: { dailyUsd: 20 } }, sessionUsd: 3 }),
+    setRoleQuota: vi.fn()
+  }
+  const wrapper = await mountGroups(api)
+  const budget = wrapper.get<HTMLInputElement>('[aria-label="Budget of one session in USD"]')
+  await budget.setValue('4')
+  for (const form of wrapper.findAll('form').slice(0, 2)) {
+    await form.get('input').setValue('20')
+    await form.trigger('submit')
+    await flushPromises()
+  }
+  expect(api.getQuotas).toHaveBeenCalledTimes(3)
+  stale.resolve({ roles: { user: { dailyUsd: 10 } }, sessionUsd: 2 })
+  await flushPromises()
+  expect(wrapper.get<HTMLInputElement>('[aria-label="Daily limit of Member in USD"]').element.value).toBe('20')
+  expect(budget.element.value).toBe('4')
+  wrapper.unmount()
+})
