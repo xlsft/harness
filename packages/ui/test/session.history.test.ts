@@ -120,3 +120,15 @@ it('shares recovery only within one client even for identical session IDs', asyn
   expect(store.sessions.root?.meta.title).toBe('active')
   store.$dispose()
 })
+
+it('preserves subscriptions created synchronously while forgetting another session', () => {
+  const { store } = setup()
+  const next = vi.fn()
+  store.unsubscribers.root = () => {
+    store.unsubscribers.child = next
+  }
+  store.forget('root')
+  expect(store.unsubscribers.root).toBeUndefined()
+  expect(store.unsubscribers.child).toBe(next)
+  store.$dispose()
+})

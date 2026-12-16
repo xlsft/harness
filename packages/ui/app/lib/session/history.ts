@@ -47,9 +47,9 @@ export const historyActions = defineHistory({
     const lifecycle = getLifecycle(this)
     lifecycle.clearRetry(id)
     lifecycle.listedIdleSince.delete(id)
-    const { [id]: stop, ...rest } = this.unsubscribers
+    const stop = this.unsubscribers[id]
     stop?.(true)
-    this.unsubscribers = rest
+    if (this.unsubscribers[id] === stop) Reflect.deleteProperty(this.unsubscribers, id)
     if (this.currentId === id) this.currentId = ''
   },
 

@@ -177,3 +177,5 @@ Each [subscription](../../../../packages/ui/app/lib/session/subscription.ts) rel
 Both [rewind modes](../../../../packages/ui/app/lib/session/turnActions.ts) check the originating client, session snapshot and lifecycle before surfacing a failure or restoring a draft. A failed conversation-only retry still reaches the active caller.
 
 [History](../../../../packages/ui/app/lib/session/history.ts) checks client identity before and after resuming a closed session. Operations on the same client share one reopen. Reusing the session ID on a different client starts a new recovery. An obsolete reply cannot update metadata, retry the original command on the new client or release the new lock. See [history tests](../../../../packages/ui/test/session.history.test.ts).
+
+Forgetting an archived or deleted conversation removes only its original stop handle. Subscriptions created during synchronous cleanup stay in the live registry. [History tests](../../../../packages/ui/test/session.history.test.ts) cover the case where stopping a parent opens a child stream.
