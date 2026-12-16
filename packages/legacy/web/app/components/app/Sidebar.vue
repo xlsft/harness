@@ -69,7 +69,7 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
     resizable
     :collapsed-size="0"
     :default-size="240"
-    :min-size="0"
+    :min-size="220"
     :max-size="440"
     :toggle="false"
     :ui="{
@@ -105,10 +105,10 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
     </div>
 
     <div class="@container flex h-10 shrink-0 items-center gap-1 pr-2 pl-3.5">
-      <UiWordmark class="hidden h-auto w-[100px] shrink-0 text-strong @[218px]:block @[300px]:w-[126px]" />
+      <UiWordmark class="hidden h-3 w-auto shrink-0 text-strong @[250px]:block" />
       <UiMark
-        :width="21"
-        class="shrink-0 @[218px]:hidden"
+        :width="18"
+        class="shrink-0 @[250px]:hidden"
       />
       <span class="flex-1" />
       <AccountServer />

@@ -109,6 +109,9 @@ it('requests an explicitly empty directory from the Chats header', async () => {
 
 it('places one search action next to the server and closes the sidebar overlay', async () => {
   const { wrapper, open, openSearch } = setup()
+  expect(wrapper.get('aside').attributes('min-size')).toBe('220')
+  expect(wrapper.get('ui-wordmark-stub').classes()).toEqual(expect.arrayContaining(['h-3', 'w-auto']))
+  expect(wrapper.get('ui-mark-stub').attributes('width')).toBe('18')
   const search = wrapper.get('[aria-label="Search"]')
   expect(search.element.previousElementSibling?.tagName).toBe('ACCOUNT-SERVER-STUB')
   await search.trigger('click')
