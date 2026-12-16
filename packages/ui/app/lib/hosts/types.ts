@@ -1,6 +1,9 @@
 // Always-on hosts (docs/design/hosts.md), as the screens see them. What a host may do is the server's to say; here are
 // only the words for it.
 
+import type { SessionMoveProblem } from '~/gen/harness/agent/v1/agent_pb'
+import type { CloudRunnerStats } from '~/gen/harness/relay/v1/hosts_pb'
+import type { MessageFields } from '~~/modules/rpc/runtime/fields'
 import { tt } from '~~/modules/locales/runtime'
 import type { AttemptCheckVM, SessionMovedVM, CloudEnvironmentName } from '~/lib/session/types'
 
@@ -23,13 +26,8 @@ export interface RunnerConfigView {
   storageOptSize: boolean
 }
 
-export interface CloudStatsView {
-  starting: number
-  running: number
-  idle: number
-  removed: number
-  failed: number
-}
+/** Resource usage of a hosted runner. */
+export type CloudStatsView = MessageFields<CloudRunnerStats>
 
 export interface CloudSessionView {
   id: string
@@ -139,12 +137,8 @@ export interface StartWork {
   idempotencyKey: string
 }
 
-// Moving a live session to a host (decisions 21 to 27): what the client found, for the confirmation.
-export interface MoveProblem {
-  code: string
-  message: string
-  paths: string[]
-}
+/** A reason the target host may refuse a session move. */
+export type MoveProblem = MessageFields<SessionMoveProblem>
 
 export interface MoveCheck {
   ok: boolean

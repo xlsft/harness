@@ -3,6 +3,9 @@
 // identities through harness.chat.v1.ChatService; the client forwards both to the server with the user's credentials.
 // The server and the target machine decide what may start where; this only shows it.
 
+import type { StartChatLinkResponse } from '~/gen/harness/chat/v1/chat_pb'
+import type { MessageFields } from '~~/modules/rpc/runtime/fields'
+
 export interface MachineView {
   hostId: string
   deviceId: string
@@ -79,12 +82,8 @@ export interface ChatIdentities {
   telegramBot: string
 }
 
-export interface ChatLink {
-  code: string
-  expiresAt: string
-  // Telegram: a t.me link that sends the code to the bot.
-  deepLink: string
-}
+/** One-time code and deep link for linking a chat account. */
+export type ChatLink = MessageFields<StartChatLinkResponse>
 
 // A Telegram bot of the user's own; only its owner sees it. Never carries the token.
 export interface ChatBotView {

@@ -2,17 +2,16 @@
 // authorization from harness.vcs.v1.VcsService, which the client forwards to the server with the user's credentials.
 // The server keeps connections admin-only and their secrets write-only.
 
+import type { VcsDeviceCliHost } from '~/gen/harness/agent/v1/pr_create_pb'
+import type { StartUserAuthResponse } from '~/gen/harness/vcs/v1/vcs_pb'
+import type { MessageFields } from '~~/modules/rpc/runtime/fields'
+
 export type CodeHostKind = 'github' | 'gitlab'
 
 export type UserAuthState = 'not_connected' | 'pending' | 'connected' | 'error'
 
-export interface CliHostView {
-  host: string
-  // Empty when the CLI is not signed in there or could not check.
-  login: string
-  // Why the host could not be checked (the API refused, it did not answer in time); empty when it is fine.
-  problem: string
-}
+/** A host known to the local version control CLI. */
+export type CliHostView = MessageFields<VcsDeviceCliHost>
 
 export interface CliView {
   name: string
@@ -46,10 +45,8 @@ export interface ConnectionView {
   webhooksOk: boolean
 }
 
-export interface AuthStart {
-  authorizationUrl: string
-  flowId: string
-}
+/** Personal sign-in URL and the flow to poll. */
+export type AuthStart = MessageFields<StartUserAuthResponse>
 
 export interface AuthStatus {
   state: UserAuthState
