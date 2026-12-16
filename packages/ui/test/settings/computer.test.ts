@@ -15,7 +15,9 @@ import UiSettingsSelect from '~~/modules/ui/components/layout/settings-select/Se
 import type { ComputerUseAppVM, ComputerUseStatusVM } from '~~/modules/rpc/runtime/types'
 import UiSettingsToggle from '~~/modules/ui/components/layout/settings-toggle/SettingsToggle.vue'
 
-vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: () => false }))
+const openExternal = vi.hoisted(() => vi.fn())
+const isDesktop = vi.hoisted(() => vi.fn(() => false))
+vi.mock('~~/modules/platform/desktop', () => ({ isDesktop, openExternal }))
 enableAutoUnmount(afterEach)
 afterEach(() => vi.unstubAllGlobals())
 
@@ -37,7 +39,9 @@ async function setup() {
   const write = vi.fn(async (enabled: boolean) => ({ ...status, enabled }))
   const apps = vi.fn(async (): Promise<ComputerUseAppVM[]> => [])
   const apply = vi.fn(async (id: string, profile: ComputerProfileVM) => ({ ...status, activeProfileId: id, profiles: [profile] }))
+  const requestComputerUsePermission = vi.fn()
   const useDeviceStore = () => ({
+    requestComputerUsePermission,
     connected: true, getComputerUseStatus: read, setComputerUseEnabled: write, listComputerUseApps: apps, setComputerUseProfile: apply
   })
   for (const [name, value] of Object.entries({ computed, onBeforeUnmount, onMounted, ref, watch, tt, useDeviceStore })) vi.stubGlobal(name, value)
@@ -52,7 +56,7 @@ async function setup() {
     }
   })
   await flushPromises()
-  return { session, wrapper, toggle: wrapper.get('[role="switch"]'), read, write, apps, apply }
+  return { session, wrapper, requestComputerUsePermission, toggle: wrapper.get('[role="switch"]'), read, write, apps, apply }
 }
 
 function focus() {
@@ -218,4 +222,22 @@ it('keeps the replacement Chrome list when an old revocation completes', async (
   await flushPromises()
   expect(wrapper.text()).toContain('new.test')
   expect(wrapper.text()).not.toContain('two.test')
+})
+
+it('does not open system settings for a retired computer permission request', async () => {
+  isDesktop.mockReturnValueOnce(true)
+  const { session, wrapper, read, requestComputerUsePermission } = await setup()
+  const permission = { id: 'screen_recording', name: 'Screen recording', granted: false, description: '', howToGrant: '', settingsUrl: 'settings:test' }
+  const old = Promise.withResolvers<ComputerUseStatusVM>()
+  requestComputerUsePermission.mockReturnValueOnce(old.promise)
+  read.mockResolvedValueOnce({ ...status, permissions: [permission] })
+  focus()
+  await flushPromises()
+  await wrapper.findAll('button').find(button => button.text() === 'Open Settings')!.trigger('click')
+  expect(requestComputerUsePermission).toHaveBeenCalledWith(permission.id)
+  session.transport = markRaw(new MockTransport())
+  await flushPromises()
+  old.resolve(status)
+  await flushPromises()
+  expect(openExternal).not.toHaveBeenCalled()
 })

@@ -1,4 +1,5 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useConnectionStore } from '~/stores/connection.store'
 import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import { isDesktop, openExternal, revealInFolder } from '~~/modules/platform/desktop'
@@ -11,6 +12,9 @@ import type { ComputerUseAppVM, ComputerUseStatusVM } from '~~/modules/rpc/runti
  */
 export function useComputerSettings() {
   const deviceStore = useDeviceStore()
+  const connection = useConnectionStore()
+  const version = connection.version
+  let disposed = false
   const { pending: saving, run: submit } = useSubmissionLock()
   const appList = useSubmissionLock()
   const { error, run } = useSettingsAction()
@@ -53,7 +57,7 @@ export function useComputerSettings() {
     } catch {
       // The user can still add the app by hand in System Settings.
     }
-    await openExternal(p.settingsUrl)
+    if (!disposed && connection.version === version) await openExternal(p.settingsUrl)
   }
 
   function setEnabled(enabled: boolean) {
@@ -110,6 +114,7 @@ export function useComputerSettings() {
     window.addEventListener('focus', load)
   })
   onBeforeUnmount(() => {
+    disposed = true
     revision++
     refreshPending = false
     window.removeEventListener('focus', load)
