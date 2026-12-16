@@ -1,7 +1,8 @@
 // VcsApi over AgentService and the VcsService calls the client forwards to the server
 // (packages/client/server/coreproxy.go), on the same connect transport (and agent token).
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import { GetUserAuthStatusResponse_State, ProviderType, VcsService, type Connection } from '~/gen/harness/vcs/v1/vcs_pb'
 import type { AuthStatus, CodeHostKind, ConnectionView, GitLabConnectionInput, UserAuthState, VcsApi } from './types'
@@ -22,12 +23,12 @@ function connectionView(c: Connection): ConnectionView {
 }
 
 export class ConnectVcsApi implements VcsApi {
-  private agent: Client<typeof AgentService>
-  private core: Client<typeof VcsService>
+  private agent
+  private core
 
   constructor(transport: Transport) {
-    this.agent = createClient(AgentService, transport)
-    this.core = createClient(VcsService, transport)
+    this.agent = getServiceClient(AgentService, transport)
+    this.core = getServiceClient(VcsService, transport)
   }
 
   async clis() {

@@ -2,7 +2,8 @@
 // (and agent token) as the rest of AgentService. Search reuses SuggestFiles (the composer's @-mentions).
 
 import type { MessageInitShape } from '@bufbuild/protobuf'
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import { FileKind, GitFileStatus, type FileEntry as FileEntryPb } from '~/gen/harness/agent/v1/files_pb'
 import { DiffBaseKind as DiffBaseKindPb, FileDiffStatus, type DiffBaseSchema, type FileDiff, type GetSessionDiffResponse, type ListDiffBasesResponse } from '~/gen/harness/agent/v1/session_diff_pb'
@@ -117,10 +118,10 @@ export function diffBasesView(r: ListDiffBasesResponse): DiffBases {
 }
 
 export class ConnectFilesApi implements FilesApi {
-  private client: Client<typeof AgentService>
+  private client
 
   constructor(transport: Transport) {
-    this.client = createClient(AgentService, transport)
+    this.client = getServiceClient(AgentService, transport)
   }
 
   async roots(sessionId: string) {

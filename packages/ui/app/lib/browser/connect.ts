@@ -2,7 +2,8 @@
 // AgentService; the live view goes over the client's browser WebSocket (./connection.ts).
 
 import { create } from '@bufbuild/protobuf'
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import { BrowserViewportSchema } from '~/gen/harness/agent/v1/browser_pb'
 import { BrowserSiteDecision, RealBrowserService } from '~/gen/harness/agent/v1/real_browser_pb'
@@ -10,14 +11,14 @@ import { BrowserConnection, webSocketOpener, type BrowserLink } from './connecti
 import { availabilityView, presetPb, previewServerView, stateView, type BrowserApi, type BrowserAvailabilityVM, type BrowserSiteAnswer, type BrowserInstallHandle, type OpenBrowserOptions } from './types'
 
 export class ConnectBrowserApi implements BrowserApi {
-  private client: Client<typeof AgentService>
-  private real: Client<typeof RealBrowserService>
+  private client
+  private real
   private openSocket: BrowserLink['socket']
 
   // agentUrl is the client's base URL (the socket is served next to AgentService); WS is for tests.
   constructor(transport: Transport, agentUrl: string, WS?: typeof WebSocket) {
-    this.client = createClient(AgentService, transport)
-    this.real = createClient(RealBrowserService, transport)
+    this.client = getServiceClient(AgentService, transport)
+    this.real = getServiceClient(RealBrowserService, transport)
     this.openSocket = webSocketOpener(agentUrl, WS)
   }
 

@@ -1,7 +1,8 @@
 // SideChatsApi over AgentService's side chat RPCs, on the same connect transport (and agent token) as the rest of
 // AgentService.
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import type { SideChatInfo as SideChatInfoPb, SideChatMessage as SideChatMessagePb } from '~/gen/harness/agent/v1/sidechat_pb'
 import { Effort } from '~/gen/harness/llm/v1/content_pb'
@@ -49,10 +50,10 @@ export function sideMessageView(m: SideChatMessagePb): SideChatMessage {
 }
 
 export class ConnectSideChatsApi implements SideChatsApi {
-  private client: Client<typeof AgentService>
+  private client
 
   constructor(transport: Transport) {
-    this.client = createClient(AgentService, transport)
+    this.client = getServiceClient(AgentService, transport)
   }
 
   async list(sessionId: string) {

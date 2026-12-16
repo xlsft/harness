@@ -2,7 +2,8 @@
 // AgentService; the admin key methods go to harness.speech.v1.SpeechService, which the client forwards to the
 // server (packages/client/server/coreproxy.go).
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import type { LocalSpeechModel, SpeechSettings as SpeechSettingsPb, SttSettings, TtsSettings } from '~/gen/harness/agent/v1/speech_pb'
 import { SpeechKind, SpeechLocation, SpeechService, type SpeechProvider, type SpeechVoice } from '~/gen/harness/speech/v1/speech_pb'
@@ -111,12 +112,12 @@ async function bytesOf(audio: Blob | Uint8Array): Promise<Uint8Array> {
 }
 
 export class ConnectSpeechApi implements SpeechApi {
-  private client: Client<typeof AgentService>
-  private core: Client<typeof SpeechService>
+  private client
+  private core
 
   constructor(transport: Transport) {
-    this.client = createClient(AgentService, transport)
-    this.core = createClient(SpeechService, transport)
+    this.client = getServiceClient(AgentService, transport)
+    this.core = getServiceClient(SpeechService, transport)
   }
 
   async listProviders(kind?: SpeechKindName) {

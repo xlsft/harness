@@ -1,7 +1,8 @@
 // UsageApi over harness.llm.v1.UsageService, on the same connect transport (and agent token) as AgentService:
 // the client forwards these calls to the server (packages/client/server/coreproxy.go).
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import {
   UsageBucket,
   UsageService,
@@ -61,10 +62,10 @@ export function rangePb(r: UsageRangeInput = {}) {
 }
 
 export class ConnectUsageApi implements UsageApi {
-  private client: Client<typeof UsageService>
+  private client
 
   constructor(transport: Transport) {
-    this.client = createClient(UsageService, transport)
+    this.client = getServiceClient(UsageService, transport)
   }
 
   async getMyUsage(range?: UsageRangeInput) {

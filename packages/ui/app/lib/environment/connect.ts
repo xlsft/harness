@@ -1,7 +1,8 @@
 // EnvironmentApi over AgentService on the same connect transport (and agent token) as the rest of the client
 // calls (packages/client/server/environment.go).
 
-import { ConnectError, createClient, type Client, type Transport } from '@connectrpc/connect'
+import { ConnectError, type Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import {
   AgentService,
   EnvironmentErrorsSchema,
@@ -64,10 +65,10 @@ export function parseErrorOf(err: unknown): unknown {
 }
 
 export class ConnectEnvironmentApi implements EnvironmentApi {
-  private client: Client<typeof AgentService>
+  private client
 
   constructor(transport: Transport) {
-    this.client = createClient(AgentService, transport)
+    this.client = getServiceClient(AgentService, transport)
   }
 
   async get(target: { folder: string } | { sessionId: string }) {

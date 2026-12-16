@@ -1,7 +1,8 @@
 // IssuesApi over the client: projects, boards and admin connections through its proxy to the server, device connections and folder
 // links its own. All on the same connect transport and agent token.
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { LocalTrackerService } from '~/gen/harness/agent/v1/trackers_pb'
 import { BoardService } from '~/gen/harness/library/v1/boards_pb'
 import { ProjectService } from '~/gen/harness/library/v1/projects_pb'
@@ -17,18 +18,18 @@ function need<T>(v: T | undefined, what: string): T {
 const isDevice = (s: TrackerConnectionScope) => s === TrackerConnectionScope.DEVICE
 
 export class ConnectIssuesApi implements IssuesApi {
-  private projects: Client<typeof ProjectService>
-  private boards: Client<typeof BoardService>
-  private conns: Client<typeof TrackerConnectionService>
-  private local: Client<typeof LocalTrackerService>
-  private knowledge: Client<typeof KnowledgeConnectionService>
+  private projects
+  private boards
+  private conns
+  private local
+  private knowledge
 
   constructor(transport: Transport) {
-    this.knowledge = createClient(KnowledgeConnectionService, transport)
-    this.projects = createClient(ProjectService, transport)
-    this.boards = createClient(BoardService, transport)
-    this.conns = createClient(TrackerConnectionService, transport)
-    this.local = createClient(LocalTrackerService, transport)
+    this.knowledge = getServiceClient(KnowledgeConnectionService, transport)
+    this.projects = getServiceClient(ProjectService, transport)
+    this.boards = getServiceClient(BoardService, transport)
+    this.conns = getServiceClient(TrackerConnectionService, transport)
+    this.local = getServiceClient(LocalTrackerService, transport)
   }
 
   async listProjects() {

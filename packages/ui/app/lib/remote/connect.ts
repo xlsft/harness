@@ -1,7 +1,8 @@
 // RemoteApi over the RelayService and ChatService calls the client forwards to the server
 // (packages/client/server/coreproxy.go), on the same connect transport (and agent token).
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { PermissionMode } from '~/gen/harness/agent/v1/agent_pb'
 import { ChatDelivery, ChatProvider, ChatService, type ChatApp, type ChatBot } from '~/gen/harness/chat/v1/chat_pb'
 import { RelayService } from '~/gen/harness/relay/v1/relay_pb'
@@ -56,12 +57,12 @@ function botView(b: ChatBot): ChatBotView {
 }
 
 export class ConnectRemoteApi implements RemoteApi {
-  private relay: Client<typeof RelayService>
-  private chat: Client<typeof ChatService>
+  private relay
+  private chat
 
   constructor(transport: Transport) {
-    this.relay = createClient(RelayService, transport)
-    this.chat = createClient(ChatService, transport)
+    this.relay = getServiceClient(RelayService, transport)
+    this.chat = getServiceClient(ChatService, transport)
   }
 
   async machines() {

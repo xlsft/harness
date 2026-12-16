@@ -1,7 +1,8 @@
 // AccountApi over harness.auth.v1.DeviceAuthService, on the same connect transport (and agent token) as
 // AgentService: the client forwards these methods to the server (packages/client/server/coreproxy.go).
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { DeviceAuthService, User_Role, UserSource, type Device, type User } from '~/gen/harness/auth/v1/auth_pb'
 import type { AccountApi, AccountDevice, AccountPatch, AccountProfile } from './types'
 
@@ -35,10 +36,10 @@ export function deviceView(d: Device): AccountDevice {
 }
 
 export class ConnectAccountApi implements AccountApi {
-  private client: Client<typeof DeviceAuthService>
+  private client
 
   constructor(transport: Transport) {
-    this.client = createClient(DeviceAuthService, transport)
+    this.client = getServiceClient(DeviceAuthService, transport)
   }
 
   async me() {

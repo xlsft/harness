@@ -1,7 +1,8 @@
 // EnterpriseApi over the server's services, on the same connect transport as everything else: through the client, which
 // forwards them with the user's credentials (packages/client/server/coreproxy.go), or directly in the web console.
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { AuditService, type AuditEvent } from '~/gen/harness/auth/v1/audit_pb'
 import { DecisionLogService } from '~/gen/harness/auth/v1/decision_log_pb'
 import { User_Role } from '~/gen/harness/auth/v1/auth_pb'
@@ -123,24 +124,24 @@ export function roleView(r: Role): RoleView {
 }
 
 export class ConnectEnterpriseApi implements EnterpriseApi {
-  private audit: Client<typeof AuditService>
-  private decisionLog: Client<typeof DecisionLogService>
-  private billing: Client<typeof BillingService>
-  private directory: Client<typeof DirectoryService>
-  private roles: Client<typeof RoleService>
-  private mfa: Client<typeof MfaService>
-  private policy: Client<typeof PolicyService>
-  private sso: Client<typeof SsoService>
+  private audit
+  private decisionLog
+  private billing
+  private directory
+  private roles
+  private mfa
+  private policy
+  private sso
 
   constructor(transport: Transport) {
-    this.audit = createClient(AuditService, transport)
-    this.decisionLog = createClient(DecisionLogService, transport)
-    this.billing = createClient(BillingService, transport)
-    this.directory = createClient(DirectoryService, transport)
-    this.roles = createClient(RoleService, transport)
-    this.mfa = createClient(MfaService, transport)
-    this.policy = createClient(PolicyService, transport)
-    this.sso = createClient(SsoService, transport)
+    this.audit = getServiceClient(AuditService, transport)
+    this.decisionLog = getServiceClient(DecisionLogService, transport)
+    this.billing = getServiceClient(BillingService, transport)
+    this.directory = getServiceClient(DirectoryService, transport)
+    this.roles = getServiceClient(RoleService, transport)
+    this.mfa = getServiceClient(MfaService, transport)
+    this.policy = getServiceClient(PolicyService, transport)
+    this.sso = getServiceClient(SsoService, transport)
   }
 
   async access() {

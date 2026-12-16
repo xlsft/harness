@@ -1,15 +1,16 @@
 // AcpApi over AgentService's ACP RPCs, on the same connect transport (and agent token) as the rest of AgentService.
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import type { AcpAgent } from '~/gen/harness/agent/v1/acp_pb'
 import type { AcpApi, AcpAuthRequest, AcpAuthResult, AcpInstallProgress } from './types'
 
 export class ConnectAcpApi implements AcpApi {
-  private client: Client<typeof AgentService>
+  private client
 
   constructor(transport: Transport) {
-    this.client = createClient(AgentService, transport)
+    this.client = getServiceClient(AgentService, transport)
   }
 
   async listAgents(opts: { refresh?: boolean, cachedOnly?: boolean } = {}) {

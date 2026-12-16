@@ -14,7 +14,8 @@ import { messageContent, type OutgoingAttachment } from '~/lib/session/attachmen
 import type { SlashCatalog, SlashTarget } from '~/lib/session/slashCommands'
 import { ConfiguredHook_Status } from '~/gen/harness/agent/v1/hooks_pb'
 import type { ConfiguredHookVM, DeviceSettings, ComputerUseStatusVM, SimulatorInputVM, SimulatorFrameVM, ModelInfo, NewSessionOptions, PullRequestInput, SandboxStatus, SessionPatch, SessionTransport, SubscribeHandlers, UserPreferences } from './types'
-import { createClient, type Client, type Interceptor, type Transport } from '@connectrpc/connect'
+import type { Interceptor, Transport } from '@connectrpc/connect'
+import { getServiceClient } from './client'
 import { createConnectTransport } from '@connectrpc/connect-web'
 import {
   AgentService,
@@ -93,7 +94,7 @@ function computerStatusVM(s: ComputerUseStatus | undefined): ComputerUseStatusVM
 
 export class ConnectTransport implements SessionTransport {
   readonly kind = 'connect' as const
-  private client: Client<typeof AgentService>
+  private client
   private transport: Transport
 
   private providersApi: ConnectProvidersApi
@@ -109,7 +110,7 @@ export class ConnectTransport implements SessionTransport {
     const interceptors: Interceptor[] = token ? [bearer(token)] : []
     const transport = createConnectTransport({ baseUrl, interceptors })
     this.transport = transport
-    this.client = createClient(AgentService, transport)
+    this.client = getServiceClient(AgentService, transport)
     this.providersApi = new ConnectProvidersApi(transport)
     this.imagesApi = new ConnectImagesApi(transport)
     this.usersApi = new ConnectUsersApi(transport)

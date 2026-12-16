@@ -3,7 +3,8 @@
 // item is, where it goes and whether it is already there; this only renders the answer and sends back the ids the user
 // chose. The Claude Code imports are listed too, with their own screens (`screen`).
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import type { ImportSourceInfo as InfoPb, ScanImportSourceResponse } from '~/gen/harness/agent/v1/import_sources_pb'
 import { tt } from '~~/modules/locales/runtime'
@@ -135,10 +136,10 @@ export function sourceScanView(r: ScanImportSourceResponse): SourceScan {
 }
 
 export class ConnectImportSourcesApi implements ImportSourcesApi {
-  private client: Client<typeof AgentService>
+  private client
 
   constructor(transport: Transport) {
-    this.client = createClient(AgentService, transport)
+    this.client = getServiceClient(AgentService, transport)
   }
 
   async list() {

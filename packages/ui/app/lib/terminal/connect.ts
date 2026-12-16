@@ -1,7 +1,8 @@
 // TerminalsApi over AgentService's terminal RPCs, on the same connect transport (and agent token) as the rest of
 // AgentService; the I/O goes over the client's terminal WebSocket (./connection.ts).
 
-import { Code, ConnectError, createClient, type Client, type Transport } from '@connectrpc/connect'
+import { Code, ConnectError, type Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import type { TerminalInfo as TerminalInfoPb } from '~/gen/harness/agent/v1/terminal_pb'
 import { TerminalConnection, TerminalGoneError, webSocketOpener, type TerminalConnectionOptions, type TerminalLink } from './connection'
@@ -25,12 +26,12 @@ export function terminalView(t: TerminalInfoPb | undefined): TerminalInfo {
 }
 
 export class ConnectTerminalsApi implements TerminalsApi {
-  private client: Client<typeof AgentService>
+  private client
   private link: TerminalLink
 
   // agentUrl is the client's base URL (the socket is served next to AgentService); WS is for tests.
   constructor(transport: Transport, agentUrl: string, WS?: typeof WebSocket) {
-    this.client = createClient(AgentService, transport)
+    this.client = getServiceClient(AgentService, transport)
     this.link = { attach: id => this.attach(id), open: webSocketOpener(agentUrl, WS) }
   }
 

@@ -2,7 +2,8 @@
 // DismissProjectImport, proto/harness/agent/v1/project_import.proto). The client decides what there is and whether to offer it,
 // and remembers a dismissal on this device: this only renders the answer.
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import { IMPORT_STATUS } from './stream'
 import type { ProjectImportItem as ItemPb } from '~/gen/harness/agent/v1/project_import_pb'
@@ -79,10 +80,10 @@ export function projectItemView(item: ItemPb): ProjectImportItem {
 }
 
 export class ConnectProjectImportApi implements ProjectImportApi {
-  private client: Client<typeof AgentService>
+  private client
 
   constructor(transport: Transport) {
-    this.client = createClient(AgentService, transport)
+    this.client = getServiceClient(AgentService, transport)
   }
 
   async scan(path: string): Promise<ProjectImportScan> {

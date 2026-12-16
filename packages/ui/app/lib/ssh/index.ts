@@ -3,7 +3,8 @@
 // host's client through the tunnel as it would to a local one, so every screen just works; the window reloads to switch.
 // Device-local: nothing here is synced. Keys never pass through: ssh uses the user's own agent and config.
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { SshHostKeyStatus, SshHostService, type SshConnection } from '~/gen/harness/agent/v1/ssh_hosts_pb'
 
 export interface SshHostVM {
@@ -67,10 +68,10 @@ const KEY_STATUS: Partial<Record<SshHostKeyStatus, SshKeyStatus>> = {
 }
 
 export class ConnectSshApi implements SshApi {
-  private client: Client<typeof SshHostService>
+  private client
 
   constructor(transport: Transport) {
-    this.client = createClient(SshHostService, transport)
+    this.client = getServiceClient(SshHostService, transport)
   }
 
   async list() {

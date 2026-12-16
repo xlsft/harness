@@ -5,7 +5,8 @@
 //
 // Local model ids are "local:<provider id>/<model name>"; they also appear in listModels() with `local: true`.
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from './client'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import {
   LocalProviderKind,
@@ -179,10 +180,10 @@ export function localProviderView(p: LocalProviderPb | undefined): LocalProvider
 export const isLocalModelId = (id: string) => /^local:[^/]+\/.+/.test(id)
 
 export class ConnectLocalModelsApi implements LocalModelsApi {
-  private client: Client<typeof AgentService>
+  private client
 
   constructor(transport: Transport) {
-    this.client = createClient(AgentService, transport)
+    this.client = getServiceClient(AgentService, transport)
   }
 
   async list(opts: { refresh?: boolean } = {}) {

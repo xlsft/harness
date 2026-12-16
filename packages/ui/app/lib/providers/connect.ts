@@ -1,7 +1,8 @@
 // ProvidersApi over harness.llm.v1.ProviderService, on the same connect transport (and agent token) as
 // AgentService: the client forwards these calls to the server (packages/client/server/coreproxy.go).
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { Effort } from '~/gen/harness/llm/v1/content_pb'
 import type { EffortName } from '~/lib/session/types'
 import {
@@ -130,10 +131,10 @@ export function slotsView(s: Slots | undefined): ModelSlots {
 }
 
 export class ConnectProvidersApi implements ProvidersApi {
-  private client: Client<typeof ProviderService>
+  private client
 
   constructor(transport: Transport) {
-    this.client = createClient(ProviderService, transport)
+    this.client = getServiceClient(ProviderService, transport)
   }
 
   async presets() {

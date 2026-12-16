@@ -1,18 +1,19 @@
 // McpApi over AgentService's MCP RPCs and the McpService calls the client forwards to the server (OAuth, the audit
 // log; packages/client/server/coreproxy.go), on the same connect transport (and agent token).
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import { McpService } from '~/gen/harness/mcp/v1/mcp_pb'
 import type { McpApi, McpAuditQuery, McpRule, McpSecretChanges, McpServerSource } from './types'
 
 export class ConnectMcpApi implements McpApi {
-  private agent: Client<typeof AgentService>
-  private core: Client<typeof McpService>
+  private agent
+  private core
 
   constructor(transport: Transport) {
-    this.agent = createClient(AgentService, transport)
-    this.core = createClient(McpService, transport)
+    this.agent = getServiceClient(AgentService, transport)
+    this.core = getServiceClient(McpService, transport)
   }
 
   list(folder = '') {

@@ -1,7 +1,8 @@
 // LibraryApi over the client: harness.library.v1 goes through its proxy to the server, memory, export and search are its
 // own (LibraryService), all on the same connect transport and agent token.
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { LibraryService } from '~/gen/harness/agent/v1/library_pb'
 import type { ArtifactVisibility } from '~/gen/harness/library/v1/artifacts_pb'
 import { ArtifactService } from '~/gen/harness/library/v1/artifacts_pb'
@@ -16,16 +17,16 @@ function need<T>(v: T | undefined, what: string): T {
 }
 
 export class ConnectLibraryApi implements LibraryApi {
-  private artifacts: Client<typeof ArtifactService>
-  private knowledge: Client<typeof KnowledgeService>
-  private device: Client<typeof LocalTrackerService>
-  private local: Client<typeof LibraryService>
+  private artifacts
+  private knowledge
+  private device
+  private local
 
   constructor(transport: Transport, private readonly baseUrl: string) {
-    this.artifacts = createClient(ArtifactService, transport)
-    this.knowledge = createClient(KnowledgeService, transport)
-    this.device = createClient(LocalTrackerService, transport)
-    this.local = createClient(LibraryService, transport)
+    this.artifacts = getServiceClient(ArtifactService, transport)
+    this.knowledge = getServiceClient(KnowledgeService, transport)
+    this.device = getServiceClient(LocalTrackerService, transport)
+    this.local = getServiceClient(LibraryService, transport)
   }
 
   async listArtifacts(q: { filter: ArtifactFilter, query?: string, sessionId?: string }) {

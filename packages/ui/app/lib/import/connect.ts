@@ -1,6 +1,7 @@
 // ClaudeImportApi on the agent transport. Cancelling aborts the call, which stops the run on the client.
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import type { ClaudeImportProject as ProjectPb, ScanClaudeImportResponse } from '~/gen/harness/agent/v1/import_pb'
 import type { ClaudeImportApi, ClaudeImportProject, ClaudeImportRequest, ClaudeImportScan } from './claudeCode'
@@ -26,10 +27,10 @@ export function importScanView(r: ScanClaudeImportResponse): ClaudeImportScan {
 }
 
 export class ConnectClaudeImportApi implements ClaudeImportApi {
-  private client: Client<typeof AgentService>
+  private client
 
   constructor(transport: Transport) {
-    this.client = createClient(AgentService, transport)
+    this.client = getServiceClient(AgentService, transport)
   }
 
   async scan(claudeDir?: string) {

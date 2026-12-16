@@ -1,15 +1,16 @@
 // ExtensionsApi over the client's ExtensionsService, on the same connect transport (and agent token) as AgentService.
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { ExtensionsService } from '~/gen/harness/agent/v1/extensions_pb'
 import { pluginFromProto } from '~/lib/plugins/connect'
 import type { DiscoverQuery, ExtensionsApi } from './types'
 
 export class ConnectExtensionsApi implements ExtensionsApi {
-  private client: Client<typeof ExtensionsService>
+  private client
 
   constructor(transport: Transport) {
-    this.client = createClient(ExtensionsService, transport)
+    this.client = getServiceClient(ExtensionsService, transport)
   }
 
   skills(cwd: string) {

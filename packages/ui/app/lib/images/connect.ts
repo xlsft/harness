@@ -1,6 +1,7 @@
 // ImagesApi over harness.llm.v1.ImageService, on the agent transport: the client forwards it to the server
 // (packages/client/server/coreproxy.go).
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { ImageService, type ImageModel, type ImagePricing } from '~/gen/harness/llm/v1/images_pb'
 import { ProviderScope } from '~/gen/harness/llm/v1/providers_pb'
 import type { AddImageModelInput, ImageModelPatch, ImageModelView, ImagePricingView, ImagesApi, ImageSettingsView } from './types'
@@ -28,10 +29,10 @@ export function imageModelView(m: ImageModel): ImageModelView {
 }
 
 export class ConnectImagesApi implements ImagesApi {
-  private client: Client<typeof ImageService>
+  private client
 
   constructor(transport: Transport) {
-    this.client = createClient(ImageService, transport)
+    this.client = getServiceClient(ImageService, transport)
   }
 
   async settings(): Promise<ImageSettingsView> {

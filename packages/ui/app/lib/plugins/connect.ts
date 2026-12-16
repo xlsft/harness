@@ -1,6 +1,7 @@
 // PluginsApi over the client's PluginService, on the same connect transport (and agent token) as AgentService.
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { PluginService, PluginStatus, type Plugin, type PluginContents, type PluginPane, type PluginStatusItem } from '~/gen/harness/agent/v1/plugins_pb'
 import type { PluginContentsVM, PluginPaneVM, PluginsApi, PluginsState, PluginStatusItemVM, PluginStatusVM, PluginVM } from './types'
 
@@ -41,10 +42,10 @@ export function pluginFromProto(p: Plugin): PluginVM {
 }
 
 export class ConnectPluginsApi implements PluginsApi {
-  private client: Client<typeof PluginService>
+  private client
 
   constructor(transport: Transport) {
-    this.client = createClient(PluginService, transport)
+    this.client = getServiceClient(PluginService, transport)
   }
 
   async list(cwd: string): Promise<PluginsState> {

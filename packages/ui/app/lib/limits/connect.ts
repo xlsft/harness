@@ -2,7 +2,8 @@
 // AgentService method the client forwards; budgets (ProviderLimitsService) and the visibility policies
 // (AdminService) go through the client's core proxy (packages/client/server/coreproxy.go).
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import { AdminService } from '~/gen/harness/auth/v1/admin_pb'
 import {
@@ -67,14 +68,14 @@ export function policyPb(p: ProviderLimitsPolicy) {
 }
 
 export class ConnectLimitsApi implements LimitsApi {
-  private agent: Client<typeof AgentService>
-  private limits: Client<typeof ProviderLimitsService>
-  private admin: Client<typeof AdminService>
+  private agent
+  private limits
+  private admin
 
   constructor(transport: Transport) {
-    this.agent = createClient(AgentService, transport)
-    this.limits = createClient(ProviderLimitsService, transport)
-    this.admin = createClient(AdminService, transport)
+    this.agent = getServiceClient(AgentService, transport)
+    this.limits = getServiceClient(ProviderLimitsService, transport)
+    this.admin = getServiceClient(AdminService, transport)
   }
 
   async getProviderLimits(opts: { modelId?: string, providerIds?: string[] } = {}): Promise<ProviderLimitsResult> {

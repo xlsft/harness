@@ -1,7 +1,8 @@
 // UsersApi over harness.auth.v1.AdminService, on the same connect transport (and agent token) as AgentService:
 // the client forwards these calls to the server (packages/client/server/coreproxy.go).
 
-import { Code, ConnectError, createClient, type Client, type Transport } from '@connectrpc/connect'
+import { Code, ConnectError, type Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import {
   AdminService,
   LdapLocalLogin,
@@ -100,10 +101,10 @@ export function ldapConfig(s: LdapSettings) {
 }
 
 export class ConnectUsersApi implements UsersApi {
-  private client: Client<typeof AdminService>
+  private client
 
   constructor(transport: Transport) {
-    this.client = createClient(AdminService, transport)
+    this.client = getServiceClient(AdminService, transport)
   }
 
   async isAdmin() {

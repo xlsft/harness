@@ -1,7 +1,8 @@
 // HostsApi over the server's HostsService: through the client, which forwards it (packages/client/server/coreproxy.go), or
 // directly in the web console.
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { AgentService, PermissionMode, type AttemptCheck } from '~/gen/harness/agent/v1/agent_pb'
 import { Effort } from '~/gen/harness/llm/v1/content_pb'
 import { AgentHostIsolation, AgentHostScope, AttemptState as PbAttemptState, HostsService, HostWorkLanding, HostWorkState, LocalAttemptsService, type AgentHost, type AttemptGroup, type CloudRunnerConfig, type CloudSession, type HostWork } from '~/gen/harness/relay/v1/hosts_pb'
@@ -182,14 +183,14 @@ export function groupView(g: AttemptGroup | undefined): AttemptGroupView {
 }
 
 export class ConnectHostsApi implements HostsApi {
-  private rpc: Client<typeof HostsService>
-  private agent: Client<typeof AgentService>
-  private local: Client<typeof LocalAttemptsService>
+  private rpc
+  private agent
+  private local
 
   constructor(transport: Transport) {
-    this.rpc = createClient(HostsService, transport)
-    this.agent = createClient(AgentService, transport)
-    this.local = createClient(LocalAttemptsService, transport)
+    this.rpc = getServiceClient(HostsService, transport)
+    this.agent = getServiceClient(AgentService, transport)
+    this.local = getServiceClient(LocalAttemptsService, transport)
   }
 
   async checkMove(sessionId: string, hostId: string) {
