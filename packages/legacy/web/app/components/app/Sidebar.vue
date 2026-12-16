@@ -52,9 +52,9 @@ function deviceTitle(s: SessionState) {
 const NuxtLink = resolveComponent('NuxtLink')
 
 const nav = [
-  { label: tt('Artifacts'), icon: 'copy' as const, to: '/artifacts', beta: true },
-  { label: tt('Scheduled'), icon: 'clock' as const, to: '/scheduled', beta: false },
-  { label: tt('Extensions'), icon: 'sliders' as const, to: '/extensions', beta: false }
+  { label: tt('Artifacts'), icon: 'copy' as const, to: '/artifacts' },
+  { label: tt('Scheduled'), icon: 'clock' as const, to: '/scheduled' },
+  { label: tt('Extensions'), icon: 'sliders' as const, to: '/extensions' }
 ]
 // Under More, a dropdown: pages people open less often. The row reads as current while one of them is open.
 const more = [
@@ -157,10 +157,7 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
         :class="isCurrent(item.to) ? 'nav-row-current' : ''"
         :aria-current="isCurrent(item.to) ? 'page' : undefined"
       >
-        <UiIcon :name="item.icon" />{{ item.label }}<span class="flex-1" /><span
-          v-if="item.beta"
-          class="rounded-chip border border-accent px-1 text-[10px] leading-[14px] text-accent"
-        >{{ tt('Beta') }}</span>
+        <UiIcon :name="item.icon" />{{ item.label }}
       </component>
       <UiMenu
         v-model:open="moreOpen"

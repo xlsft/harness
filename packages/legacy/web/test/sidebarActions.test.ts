@@ -60,7 +60,7 @@ function setup() {
       mocks: { tt },
       stubs: {
         UDashboardSidebar: { template: '<aside><slot /><footer><slot name="footer" /></footer></aside>' },
-        NuxtLink: true, UiMenu: true, UiMenuItem: true, UiIcon: true, UiKeys: true, UiIconButton: { props: ['label'], template: '<button :aria-label="label" />' },
+        NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' }, UiMenu: true, UiMenuItem: true, UiIcon: true, UiKeys: true, UiIconButton: { props: ['label'], template: '<button :aria-label="label" />' },
         AppBuild: true, AccountMenu: true, AccountServer: true, UiWordmark: true, UiMark: true,
         SessionGroupMenu: menuStub('folder'),
         SessionMenu: menuStub('session')
@@ -69,6 +69,11 @@ function setup() {
   })
   return { wrapper, store, open, navigate, openSearch, router, refresh }
 }
+
+it('shows Artifacts without a beta badge', () => {
+  const { wrapper } = setup()
+  expect(wrapper.get('a[href="/artifacts"]').text()).toBe('Artifacts')
+})
 
 it('retires an inline rename before the same session ID appears on another connection', async () => {
   const { wrapper, store } = setup()
