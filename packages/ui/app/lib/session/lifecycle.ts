@@ -3,13 +3,14 @@ type Timer = ReturnType<typeof setTimeout>
 /** Session subscriptions and the window lifetime that bounds them. */
 export interface SessionOwner {
   readonly transport: object | null
+  readonly connectionVersion: number
   unsubscribers: Record<string, (replaced?: boolean) => void>
   $dispose(): void
 }
 
 const lifecycles = new WeakMap<SessionOwner, ReturnType<typeof createLifecycle>>()
 
-function createMembership(client: SessionOwner['transport']) {
+function createMembership(version: number) {
   const reads = new Set<Set<string>>()
   const deleting = new Set<string>()
 
@@ -18,7 +19,7 @@ function createMembership(client: SessionOwner['transport']) {
   }
 
   return {
-    client,
+    version,
     changed,
     beginRead() {
       const pending = new Set(deleting)
@@ -37,10 +38,10 @@ function createLifecycle(owner: SessionOwner) {
   const applied = { models: 0, agents: 0, modes: 0, sessions: 0, preferences: 0 }
   let sequence = 0
   let selection = 0
-  let membership = createMembership(owner.transport)
+  let membership = createMembership(owner.connectionVersion)
   const watchdogs = new Map<string, Timer>()
   const retries = new Map<string, { attempt: number, timer?: Timer }>()
-  const resuming = new Map<string, { client: SessionOwner['transport'], request: Promise<void> }>()
+  const resuming = new Map<string, { version: number, request: Promise<void> }>()
   const listedIdleSince = new Map<string, number>()
   const deferred = new Set<Timer>()
   let stopTickets: (() => void) | undefined
@@ -48,18 +49,24 @@ function createLifecycle(owner: SessionOwner) {
   let probing = false
   let disposed = false
 
+  function observeConnection() {
+    const version = owner.connectionVersion
+    return () => !disposed && version === owner.connectionVersion
+  }
+
   const methods = {
+    observeConnection,
     beginSelection() {
-      const client = owner.transport
+      const connected = observeConnection()
       const current = ++selection
-      return () => !disposed && owner.transport === client && current === selection
+      return () => connected() && current === selection
     },
     // A later failure must not invalidate an older successful snapshot.
     beginRead(resource: keyof typeof applied) {
-      const client = owner.transport
+      const current = observeConnection()
       const request = ++sequence
       return function accept() {
-        if (disposed || client !== owner.transport || request <= applied[resource]) return false
+        if (!current() || request <= applied[resource]) return false
         applied[resource] = request
         return true
       }
@@ -91,10 +98,10 @@ function createLifecycle(owner: SessionOwner) {
     async resume(id: string, run: () => Promise<void>) {
       if (disposed) return
       const pending = resuming.get(id)
-      const client = owner.transport
-      if (pending && pending.client === client) return pending.request
+      const version = owner.connectionVersion
+      if (pending?.version === version) return pending.request
       const request = run()
-      resuming.set(id, { client, request })
+      resuming.set(id, { version, request })
       try {
         await request
       } finally {
@@ -150,7 +157,7 @@ function createLifecycle(owner: SessionOwner) {
   return {
     ...methods,
     get membership() {
-      if (membership.client !== owner.transport) membership = createMembership(owner.transport)
+      if (membership.version !== owner.connectionVersion) membership = createMembership(owner.connectionVersion)
       return membership
     },
     listedIdleSince,

@@ -184,3 +184,17 @@ it.each(['accepted', 'refused'])('isolates a late deletion from a new server lis
   expect(store.order).toEqual(rows.map(row => row.id))
   store.$dispose()
 })
+
+it('does not continue a delete across a reconnect that reuses the transport', async () => {
+  const { store, update, remove } = setup()
+  const original = store.transport
+  const detached = Promise.withResolvers<ReturnType<typeof sessionInfo>>()
+  update.mockReturnValueOnce(detached.promise)
+  const deletion = store.deleteSession('root')
+  store.transport = null
+  store.transport = original
+  detached.resolve(sessionInfo({ id: 'child' }))
+  await deletion
+  expect(remove).not.toHaveBeenCalled()
+  store.$dispose()
+})

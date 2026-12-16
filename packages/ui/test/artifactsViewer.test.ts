@@ -23,7 +23,7 @@ const api = {
   setArtifactAccess: vi.fn(),
   deleteArtifact: vi.fn()
 }
-vi.mock('~/stores/session.store', () => ({ useSessionStore: () => ({ transport: { library: () => api } }) }))
+vi.mock('~/stores/session.store', () => ({ useSessionStore: () => ({ connectionVersion: 1, transport: { library: () => api } }) }))
 
 afterEach(() => {
   vi.restoreAllMocks()

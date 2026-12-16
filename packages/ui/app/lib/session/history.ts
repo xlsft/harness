@@ -18,9 +18,8 @@ type HistoryOwner = SessionOwner & {
 
 function observeSession(owner: HistoryOwner, id: string) {
   const session = owner.sessions[id]
-  const lifecycle = getLifecycle(owner)
-  const membership = lifecycle.membership
-  return () => !lifecycle.disposed && membership === lifecycle.membership && owner.sessions[id] === session
+  const current = getLifecycle(owner).observeConnection()
+  return () => current() && owner.sessions[id] === session
 }
 
 function defineHistory<Actions>(actions: Actions & ThisType<HistoryOwner & Actions>) {
@@ -108,9 +107,7 @@ export const historyActions = defineHistory({
   // Runs a call that needs the session open on the client: a listed session that is not (the client restarted) is
   // reopened first, once.
   async whenOpen<T>(id: string, call: () => Promise<T>): Promise<T> {
-    const client = this.transport
-    const lifecycle = getLifecycle(this)
-    const current = () => !lifecycle.disposed && this.transport === client
+    const current = getLifecycle(this).observeConnection()
     try {
       return await call()
     } catch (e) {
@@ -129,9 +126,9 @@ export const historyActions = defineHistory({
   async doResume(id: string) {
     const s = this.sessions[id]
     if (!s || !this.transport) return
-    const client = this.transport
-    const info = await client.createSession({ cwd: s.meta.cwd, resumeSessionId: id })
-    if (getLifecycle(this).disposed || client !== this.transport || this.sessions[id] !== s) return
+    const current = observeSession(this, id)
+    const info = await this.transport.createSession({ cwd: s.meta.cwd, resumeSessionId: id })
+    if (!current()) return
     // Reopened, the session is idle whatever this state showed (a turn cut short by a client restart).
     applyLiveInfo(s, info)
     if (this.currentId === id) this.open(id, true)

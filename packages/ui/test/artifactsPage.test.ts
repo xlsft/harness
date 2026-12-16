@@ -53,6 +53,7 @@ const captureScreenshot = vi.fn(async () => ({ jpeg: new Uint8Array([0xff, 0xd8,
 const session = { meta: { id: 's1', remote: false, engine: 'harness' } }
 const store = shallowReactive({
   current: session,
+  connectionVersion: 1,
   currentId: 's1',
   transport: { library: () => api, browser: () => ({ openUrl, captureScreenshot }) }
 })
@@ -267,6 +268,7 @@ it('starts captures on a new connection without waiting for the old browser', as
   const page = mountPage()
   await flushPromises()
   store.transport = { ...store.transport }
+  store.connectionVersion++
   await flushPromises()
   expect(captureScreenshot).toHaveBeenCalledTimes(2)
   expect(page.get('[data-artifact="art_page"] img').attributes('src')).toBe(thumbUrl)

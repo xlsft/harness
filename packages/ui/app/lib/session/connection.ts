@@ -10,8 +10,16 @@ const MODES_POLL_MS = 30_000
 
 /** @returns The active transport, connection status and identity for one session store. */
 export function createConnectionState() {
+  const transport = shallowRef<SessionTransport | null>(null)
+  const connectionVersion = shallowRef(0)
+  let sequence = 0
+  watch(transport, (client) => {
+    connectionVersion.value = client ? ++sequence : 0
+  }, { flush: 'sync' })
+
   return {
-    transport: null as SessionTransport | null,
+    transport,
+    connectionVersion,
     ready: false,
     error: '',
     // The client stopped answering (network error, process gone); the desktop app reconnects on this.
@@ -24,7 +32,8 @@ export function createConnectionState() {
   }
 }
 
-type Owner = SessionOwner & ReturnType<typeof createConnectionState> & {
+type Owner = SessionOwner & Omit<ReturnType<typeof createConnectionState>, 'transport' | 'connectionVersion'> & {
+  transport: SessionTransport | null
   defaultModel: string
   init(transport?: SessionTransport): Promise<void>
   applyModes(init: InitializeResponse): void
@@ -57,12 +66,13 @@ export const connectionActions = {
     const ssh = useSshStore()
     ssh.attach(local.ssh())
     if (import.meta.client) {
+      const current = lifecycle.observeConnection()
       const live = await ssh.restore()
-      if (lifecycle.disposed || this.transport !== local) return
+      if (!current()) return
       if (live) this.transport = markRaw(new ConnectTransport(live.url, live.token))
     }
     const client = this.transport
-    const active = () => !lifecycle.disposed && this.transport === client
+    const active = lifecycle.observeConnection()
     const release = setObjectTicketSource(() => client.createObjectTicket(), shallowRef(null))
     const stop = watch(() => this.transport, release, { flush: 'sync', once: true })
     lifecycle.bindTickets(() => {

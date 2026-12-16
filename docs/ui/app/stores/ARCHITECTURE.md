@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | Active transport | [Session store](../../../../packages/ui/app/stores/session.store.ts) | Reconnect or teardown |
 | Local SSH client | [SSH store](../../../../packages/ui/app/stores/ssh.store.ts) | Replace when the original client changes. [Host operations](../components/ssh/ARCHITECTURE.md) stay local across a tunnel switch. |
-| Connection identity | [Connection store](../../../../packages/ui/app/stores/connection.store.ts) | Every transport change, zero while disconnected |
+| Connection identity | [Connection state](../../../../packages/ui/app/lib/session/connection.ts) | Each transport change synchronously updates the version exposed by the [connection store](../../../../packages/ui/app/stores/connection.store.ts). Zero means disconnected. |
 | Issue workspace | [Issues store](../../../../packages/ui/app/stores/issues.store.ts) | Workspace replacement clears lists, active board and selected card |
 | Catalog operations | [Extensions store](../../../../packages/ui/app/stores/extensions.store.ts) | The detail reader additionally tracks selection and directory |
 | Account queries | [Users store](../../../../packages/ui/app/stores/users.store.ts) | The settings page remounts the directory on server change |
@@ -82,7 +82,7 @@ Both callers wait for stream updates before clearing pending requests. Inbox int
 
 ## Follow a session across actions
 
-[Lifecycle](../../../../packages/ui/app/lib/session/lifecycle.ts) captures the current client when a model, agent, mode, session or preference request starts. Only a successful response advances that resource's sequence. A later failure leaves an earlier success eligible. A client change or disposal invalidates the response regardless of order. Preference loading also records the first valid read when a newer save has already supplied the displayed values.
+[Lifecycle](../../../../packages/ui/app/lib/session/lifecycle.ts) captures the connection version when a model, agent, mode, session or preference request starts. Only a successful response advances that resource's sequence. A later failure leaves an earlier success eligible. A disconnect or disposal invalidates the response even when the same client object returns. Selection, list membership and history operations share this boundary. Preference loading also records the first valid read when a newer save has already supplied the displayed values.
 
 | Intent | Owner | Handoff and invariant |
 | --- | --- | --- |

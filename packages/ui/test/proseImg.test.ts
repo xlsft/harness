@@ -11,6 +11,7 @@ let readSentFile: ReturnType<typeof vi.fn>
 
 vi.mock('~/stores/session.store', () => ({
   useSessionStore: () => ({
+    connectionVersion: 1,
     transport: { readSentFile },
     whenOpen: (_id: string, fn: () => unknown) => fn()
   })

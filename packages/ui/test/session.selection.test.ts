@@ -43,3 +43,15 @@ it('leaves the current session alone when the comparison closes during a refresh
   expect(open).not.toHaveBeenCalled()
   store.$dispose()
 })
+
+it('retires an outstanding selection if the same client reconnects', async () => {
+  const { store, open, read } = setup()
+  const client = store.transport
+  const request = store.openLinked('old', 'work')
+  store.transport = null
+  store.transport = client
+  read.resolve(undefined)
+  expect(await request).toBe(false)
+  expect(open).not.toHaveBeenCalled()
+  store.$dispose()
+})
