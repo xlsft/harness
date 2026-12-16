@@ -115,12 +115,15 @@ it('never retries a conversation rewind against a replacement client', async () 
   store.$dispose()
 })
 
-it.each(['snapshot', 'disposal'])('discards a late restored prompt after %s invalidation', async (change) => {
+it.each(['snapshot', 'disposal', 'reconnect'])('discards a late restored prompt after %s invalidation', async (change) => {
   const { store, transport } = setup()
   vi.spyOn(transport, 'rewind').mockResolvedValue({ restoredPrompt: 'Old draft', filesRestored: 0 })
   const pending = store.rewind(ID, 'checkpoint')
   if (change === 'snapshot') store.sessions[ID] = createSessionState(ID)
-  else store.$dispose()
+  else if (change === 'reconnect') {
+    store.transport = null
+    store.transport = transport
+  } else store.$dispose()
   await pending
   expect(store.drafts[ID]).toBeUndefined()
   if (change !== 'disposal') store.$dispose()

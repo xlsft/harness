@@ -23,7 +23,8 @@ function captureSession(owner: Owner, id: string) {
   if (!client) return
   const lifecycle = getLifecycle(owner)
   const session = owner.sessions[id]
-  const current = () => !lifecycle.disposed && owner.transport === client && owner.sessions[id] === session
+  const connected = lifecycle.observeConnection()
+  const current = () => connected() && owner.sessions[id] === session
   return { client, lifecycle, session, current }
 }
 
