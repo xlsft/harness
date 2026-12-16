@@ -67,8 +67,9 @@ export function useSidebarSections(sessions: () => SessionState[], scope: () => 
   )
 
   function resolveGroup({ key, name, chats, sessions }: SessionGroup) {
-    // A remote path belongs to another device. Project groups start locally in the main checkout.
-    const local = chats ? undefined : sessions.find(item => !item.meta.remote)?.meta
+    // The agent marks other profiles on this host as remote with the "this computer" device label.
+    const local = chats ? undefined : (sessions.find(item => !item.meta.remote && item.meta.cwd)
+      ?? sessions.find(item => item.meta.deviceName === 'this computer' && item.meta.cwd))?.meta
     const cwd = local && grouping.value !== 'directory' ? local.worktree?.repositoryPath || local.cwd : local?.cwd || ''
     const header = { key, name, chats, cwd, pinned: pins.has(key) }
     if (closed.value[key]) return { ...header, closed: true, rows: [], more: false }

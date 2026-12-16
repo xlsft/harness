@@ -55,8 +55,8 @@ watch(shown, (visible, _, cleanup) => {
         :aria-label="tt('More for {0}', [label])"
         class="flex size-5 shrink-0 items-center justify-center text-muted hover:bg-hover hover:text-strong"
         :class="[
-          open ? 'flex bg-hover text-strong' : 'hidden',
-          kind === 'group' ? 'group-hover/head:flex' : 'group-hover/row:flex'
+          open && 'bg-hover text-strong',
+          kind === 'session' && !open && 'hidden group-hover/row:flex'
         ]"
         @click.stop.prevent
       >

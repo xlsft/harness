@@ -254,7 +254,7 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
             >{{ resolveProject(g.cwd)!.local!.ticker }}</span>
           </button>
           <div
-            v-if="!('pin' in g) && (g.cwd || g.chats)"
+            v-if="!('pin' in g)"
             class="size-5 shrink-0"
           >
             <SessionGroupMenu

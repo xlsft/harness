@@ -121,3 +121,13 @@ it('persists sibling drops across polls and remounts without moving chats betwee
   expect(move('b', 'c', true)).toBe(true)
   expect(ids()).toEqual(['a', 'c', 'b', 'child'])
 })
+
+it('restores folder actions for sessions of another profile on this computer', () => {
+  const other = createSessionState('other', { cwd: '/elsewhere/app', remote: true, deviceName: 'remote' })
+  const here = createSessionState('here', { cwd: '/local/app', remote: true, deviceName: 'this computer' })
+  const sidebar = useSidebarSections(() => [other, here])
+  expect(sidebar.sections.value.find(group => group.key === '/local/app')?.cwd).toBe('/local/app')
+  expect(sidebar.sections.value.find(group => group.key === '/elsewhere/app')?.cwd).toBe('')
+  sidebar.grouping.value = 'project'
+  expect(sidebar.sections.value[0]?.cwd).toBe('/local/app')
+})
