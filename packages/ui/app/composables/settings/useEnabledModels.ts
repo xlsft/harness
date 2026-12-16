@@ -13,10 +13,8 @@ export function useEnabledModels(props: { provider: ProviderView } & ProviderMut
   const sessions = useSessionStore()
   const defaults = useSessionDefaults()
   const providers = useProvidersStore()
-  const defaultModel = computed(() => {
-    const { engine, model } = defaults.prefs.value
-    return (!engine && model) || sessions.defaultModel || sessions.models[0]?.id
-  })
+  const preferredModel = computed<string | undefined>(() => defaults.prefs.value.engine ? undefined : defaults.prefs.value.model)
+  const defaultModel = computed<string | undefined>(() => preferredModel.value || sessions.defaultModel || sessions.models[0]?.id)
   const catalog = computed(() => new Map(sessions.models.map(model => [model.id, model])))
   const levelsKey = (id: string) => `levels:${id}`
   const enabledModels = computed(() => props.provider.models.map((model) => {
@@ -25,7 +23,7 @@ export function useEnabledModels(props: { provider: ProviderView } & ProviderMut
   }))
 
   function toggleDefault(id: string) {
-    defaults.save('model', defaults.prefs.value.model === id ? '' : id)
+    defaults.save('model', preferredModel.value === id ? '' : id)
   }
 
   // Omitting the recommendation keeps it. An empty string explicitly clears it.

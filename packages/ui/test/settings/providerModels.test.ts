@@ -144,3 +144,13 @@ it('shows a smaller replacement catalog when the previous search box disappears'
   expect(wrapper.find(filter).exists()).toBe(false)
   expect(wrapper.find('[aria-label="Use new"]').exists()).toBe(true)
 })
+
+it('selects a server model even if the remembered agent uses the same model id', async () => {
+  const { wrapper, provider, defaults, sessions } = mountProviderCard()
+  const model = { id: 'alpha', name: 'Alpha', upstream: 'alpha', contextWindow: 1024, efforts: [] }
+  sessions.models.push({ ...model, id: 'first' }, model)
+  defaults.prefs.value = { model: 'alpha', engine: 'acp:other' }
+  await wrapper.setProps({ provider: { ...provider, models: [model] } })
+  await wrapper.get('[aria-label="Use Alpha by default"]').trigger('click')
+  expect(defaults.save).toHaveBeenCalledExactlyOnceWith('model', 'alpha')
+})
