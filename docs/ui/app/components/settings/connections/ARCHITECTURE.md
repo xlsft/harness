@@ -20,7 +20,7 @@ Saving GitLab and deleting a connection share one refresh path. A failed mutatio
 
 ## Browser authorization
 
-[Connection authorization](../../../../../../packages/ui/app/composables/settings/useConnectionAuthorization.ts) scopes browser sign-in and status checks to each mounted settings page. Changing the active connection or closing the page cancels every scheduled check. A late start response cannot open the old account's URL. A new attempt replaces the previous poll for that row without interrupting other rows.
+[Connection authorization](../../../../../../packages/ui/app/composables/settings/useConnectionAuthorization.ts) scopes browser sign-in and status checks to each mounted settings page. Changing the active connection or closing the page cancels every scheduled check. A late start response cannot open the old account's URL. A new attempt replaces the previous poll for that row without interrupting other rows. Starting tracker or knowledge authorization also retires any test of that row’s previous credentials, so a delayed test cannot replace the authorization result.
 
 | Caller | Start and completion |
 | --- | --- |
@@ -40,13 +40,13 @@ Saving GitLab and deleting a connection share one refresh path. A failed mutatio
 
 [useConnectionForm](../../../../../../packages/ui/app/composables/settings/useConnectionForm.ts) builds the save and test requests. Editing a field cancels a pending test and clears the previous result. Explicit option choices take precedence over provider defaults. Rendering preserves an unlisted saved connection and an explicit empty string.
 
-[useCodeHostForms](../../../../../../packages/ui/app/composables/settings/useCodeHostForms.ts) owns both presets and their drafts. Closing an editor keeps its draft. GitHub registration locks only its own form. [GitLab](../../../../../../packages/ui/app/components/settings/connections/GitLab.vue) binds credential fields to the local draft. A blank server URL blocks submission. If a user edits fields during a save, success clears the submitted credentials and keeps later edits open.
+[useCodeHostForms](../../../../../../packages/ui/app/composables/settings/useCodeHostForms.ts) owns both presets and their drafts. Closing an editor does not erase its draft. [Draft retention](../../../../inactive-actions.md) on cancellation or a server switch remains a product decision. GitHub registration locks only its own form. [GitLab](../../../../../../packages/ui/app/components/settings/connections/GitLab.vue) binds credential fields to the local draft. A blank server URL blocks submission. If a user edits fields during a save, success clears the submitted credentials and keeps later edits open.
 
 ## Directory lifetime
 
 [useConnectionDirectory](../../../../../../packages/ui/app/composables/settings/useConnectionDirectory.ts) scopes requests to the mounted page and server revision. A refresh replaces the previous read for each group. A successful write holds its lock through refresh. A server change releases locks and resets the directory before reloading. Late responses cannot trigger follow-up requests after the page closes.
 
 - [useCodeHosts](../../../../../../packages/ui/app/composables/settings/useCodeHosts.ts) reads CLI tools and accounts independently. GitLab creation and code host removal share the global write lock.
-- Tracker and knowledge rows lock changes per row. Switching servers clears the selected editor and removal confirmation. The tracker store shares pending reads with issue editors until a forced refresh replaces them.
+- Tracker and knowledge rows lock changes per row. Switching servers retires removal confirmation. Selection belongs to the catalog view. The tracker store shares pending reads with issue editors until a forced refresh replaces them.
 
 Run `pnpm exec vitest run test/settings/connectionForm.test.ts test/settings/connectionAuthorization.test.ts test/trackers.store.test.ts test/vcs.test.ts` from the UI package. At phone width, verify that Test, Change, Disable and both removal labels fit. Check OAuth and a borrowed sign-in separately.

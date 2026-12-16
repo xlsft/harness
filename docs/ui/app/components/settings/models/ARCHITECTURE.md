@@ -44,7 +44,7 @@ A provider test belongs to the primary credentials it started with. [Connection 
 
 ## Model discovery and manual entries
 
-[Discovery](../../../../../../packages/ui/app/components/settings/models/Discovery.vue) stays mounted when the list closes. It preserves the search filter, manual ID and current offers. The card can toggle the list and invalidate it after a primary edit.
+[Discovery](../../../../../../packages/ui/app/components/settings/models/Discovery.vue) stays mounted when the list closes. It preserves the search filter, manual ID and current offers. The filter applies only while the search field is visible. If replacing credentials returns ten or fewer models, every offer is visible. The card can toggle the list and invalidate it after a primary edit.
 
 [useProviderModels](../../../../../../packages/ui/app/composables/settings/useProviderModels.ts) runs the same discovery operation when opening the list and after a primary credential change. It indexes enabled catalog IDs by upstream model and compares saved entries with the full discovery response before filtering. The first 80 matching offers appear above the saved entries absent from discovery. Both use the same switch, which adds a model by upstream name or removes the first matching catalog ID. An offer outside the filter or display limit never reappears as a manual entry. Check this ordering and both switch directions in `test/settings/providerActions.test.ts`.
 
@@ -52,7 +52,7 @@ Reopening a provider joins its active discovery. Saving the primary key retires 
 
 ## Model defaults and effort levels
 
-[Enabled](../../../../../../packages/ui/app/components/settings/models/Enabled.vue) uses [useEnabledModels](../../../../../../packages/ui/app/composables/settings/useEnabledModels.ts) to match each enabled model to its session catalog entry. [CheckSwitch](../../../../../../packages/ui/app/components/settings/CheckSwitch.vue) chooses the default model. [Efforts](../../../../../../packages/ui/app/components/settings/models/Efforts.vue) renders the same compact choices for three distinct operations.
+[Enabled](../../../../../../packages/ui/app/components/settings/models/Enabled.vue) uses [useEnabledModels](../../../../../../packages/ui/app/composables/settings/useEnabledModels.ts) to match each enabled model to its session catalog entry. [CheckSwitch](../../../../../../packages/ui/app/components/settings/CheckSwitch.vue) chooses the default model. A stored ACP model belongs to its agent, so choosing a server model with the same ID still saves that server model. [Efforts](../../../../../../packages/ui/app/components/settings/models/Efforts.vue) renders the same compact choices for three distinct operations.
 
 | Control | Where the value comes from | What a click changes |
 | --- | --- | --- |
@@ -96,7 +96,7 @@ Classifier and search settings retire pending reads when a newer read or optimis
 
 [ImageRoles](../../../../../../packages/ui/app/components/settings/models/ImageRoles.vue) emits a new role list for each toggle. An empty list allows everyone. ImageAdd stages the selection until submission. [ImageRow](../../../../../../packages/ui/app/components/settings/models/ImageRow.vue) sends role and enablement changes immediately and renders the acknowledged result. Only administrators can edit access to a shared model. Personal models omit the role picker and creation sends no roles. See [model form tests](../../../../../../packages/ui/test/settings/modelForms.test.ts).
 
-[useImageModelEditors](../../../../../../packages/ui/app/composables/settings/useImageModelEditors.ts) groups models by provider, keeps orphan rows visible and derives both descriptions and example IDs from the provider API. One price editor serves the whole catalog. Its fields drive initial values, inputs and submission. Saving sends all three rates with empty fields converted to zero. A skipped or failed write preserves the draft. Each accepted change replaces the saved row. Creating a model reloads the catalog.
+[useImageModelEditors](../../../../../../packages/ui/app/composables/settings/useImageModelEditors.ts) groups models by provider, keeps orphan rows visible and derives both descriptions and example IDs from the provider API. One price editor serves the whole catalog. Its fields drive initial values, inputs and submission. Saving sends all three rates with empty fields converted to zero. A skipped or failed write preserves the draft. A successful save closes only the submitted draft. Edits typed while the request runs remain available for another save. A catalog refresh retires the editor if its model disappears or loses edit access. Confirmed changes to a row or the server default produce a new local snapshot and leave the original settings response intact. Creating a model reloads the catalog.
 
 [useImageSettings](../../../../../../packages/ui/app/composables/settings/useImageSettings.ts) derives eligible account, server and device choices and shares the catalog submission lock. Removing a server model refreshes only the catalog and personal choice. Clear preserves input typed during a pending request. Server-only screens skip device and account lookups. The [image tests](../../../../../../packages/ui/test/settings/imageModels.test.ts) cover concurrent writes, switching providers, orphan rows and device drafts.
 
