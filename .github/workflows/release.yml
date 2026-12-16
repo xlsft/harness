@@ -220,6 +220,9 @@ jobs:
           current="$(gh release view --json tagName --jq .tagName 2>/dev/null || true)"
           echo "newest=$(scripts/release/is-newest.sh "$TAG" "$current")" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          # Hosted runners share Docker Hub rate limits; pull BuildKit through the public mirror.
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
       - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
         with:
           registry: ghcr.io
