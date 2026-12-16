@@ -4,7 +4,7 @@
 
 ![Settings delegates policy, access, role refresh and preference updates to their owners.](architecture.svg)
 
-[Page](../../../../../packages/ui/app/components/settings/Page.vue) resolves the selected section against the caller's access. When the connection version changes, it clears the managed policy and reloads access. Only the [user directory](users/ARCHITECTURE.md) is keyed by that version. Remounting the whole page would also discard unrelated form drafts.
+[Page](../../../../../packages/ui/app/components/settings/Page.vue) renders the selected section. Usage, the [user directory](users/ARCHITECTURE.md) and policy are keyed by connection version. Remounting the whole page would also discard unrelated form drafts.
 
 ## Choose the update boundary
 
@@ -86,3 +86,5 @@ An existing device theme takes precedence on first load. An unset device inherit
 ## External commands
 
 About supplies release, project and author destinations. The panel keeps release selection and row layout local. See [external destinations](../app/ARCHITECTURE.md#external-destinations) for the host behavior.
+
+[useSettingsNavigation](../../../../../packages/ui/app/composables/settings/useSettingsNavigation.ts) projects one permission-filtered catalog into grouped desktop search and the complete mobile menu. It preserves deep links while access loads, scopes managed policy reads to the current connection and host, and stops pending work on dismissal. [useSettingsModal](../../../../../packages/ui/app/composables/settings/useSettingsModal.ts) owns URL history.

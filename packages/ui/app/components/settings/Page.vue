@@ -1,49 +1,9 @@
 <script setup lang="ts">
-import type { UiSelectOption } from '~~/modules/ui/types'
-import { createSettings } from '~/lib/settings'
-import type { ManagedPolicyView } from '~~/modules/rpc/runtime/types'
+import { useSettingsNavigation } from '~/composables/settings/useSettingsNavigation'
 
-const props = defineProps<{
-  // The web console without a client: only what talks to the server itself.
-  serverOnly?: boolean
-}>()
+const props = defineProps<{ serverOnly?: boolean }>()
 
-const connection = useConnectionStore()
-const preferences = usePreferencesStore()
-const modal = useSettingsModal()
-const access = useAccess()
-
-const catalog = createSettings()
-type Section = ReturnType<typeof catalog.allowed>[number]
-
-const query = ref<string>('')
-const managed = ref<ManagedPolicyView>()
-
-const allowed = computed<Section[]>(() => catalog.allowed({
-  serverOnly: props.serverOnly,
-  managed: managed.value?.active,
-  can: access.can
-}))
-const sections = computed<readonly Section[]>(() => catalog.search(allowed.value, query.value))
-const options = computed<UiSelectOption[]>(() => allowed.value.map(({ key, label, keywords }) => ({
-  value: key, label, keywords
-})))
-const section = computed<Section['key']>(() =>
-  allowed.value.find(item => item.key === modal.section.value)?.key ?? (props.serverOnly ? 'account' : 'appearance')
-)
-
-watch(() => connection.version, async (version) => {
-  managed.value = undefined
-  if (!version) return
-  await access.load()
-  if (version !== connection.version || props.serverOnly) return
-  try {
-    const preferencesForServer = await preferences.read()
-    if (version === connection.version) managed.value = preferencesForServer.managedPolicy
-  } catch {
-    // The client still enforces its policy when the settings summary is unavailable.
-  }
-}, { immediate: true })
+const { query, groups, options, section, select, managed, version } = useSettingsNavigation(() => props.serverOnly)
 </script>
 
 <template>
@@ -56,7 +16,7 @@ watch(() => connection.version, async (version) => {
         :model-value="section"
         :options="options"
         :aria-label="tt('Settings sections')"
-        @update:model-value="modal.setSection"
+        @update:model-value="select"
       />
     </nav>
     <nav
@@ -73,25 +33,27 @@ watch(() => connection.version, async (version) => {
         class="mb-2 shrink-0"
       />
       <template
-        v-for="(s, i) in sections"
-        :key="s.key"
+        v-for="(group, index) in groups"
+        :key="group.name"
       >
         <div
-          v-if="i > 0 && sections[i - 1]!.group !== s.group"
+          v-if="index > 0"
           class="-mx-3 my-1.5 h-px shrink-0 bg-line"
         />
         <button
+          v-for="item in group.items"
+          :key="item.key"
           type="button"
           class="nav-row px-[9px] hover:bg-hover"
-          :class="section === s.key ? 'nav-row-current' : ''"
-          :aria-current="section === s.key ? 'page' : undefined"
-          @click="modal.setSection(s.key)"
+          :class="section === item.key ? 'nav-row-current' : ''"
+          :aria-current="section === item.key ? 'page' : undefined"
+          @click="select(item.key)"
         >
-          <UiIcon :name="s.icon" />{{ s.label }}
+          <UiIcon :name="item.icon" />{{ item.label }}
         </button>
       </template>
       <p
-        v-if="!sections.length"
+        v-if="!groups.length"
         class="m-0 px-[9px] py-2 text-[12px] text-muted"
       >
         {{ tt('Nothing matches.') }}
@@ -103,7 +65,7 @@ watch(() => connection.version, async (version) => {
 
       <SettingsAccountUsage
         v-else-if="section === 'usage'"
-        :key="connection.version"
+        :key="version"
       />
 
       <SettingsSessionsSandbox v-else-if="section === 'sandbox'" />
@@ -166,7 +128,7 @@ watch(() => connection.version, async (version) => {
 
       <SettingsUsersFrame
         v-else-if="section === 'users'"
-        :key="connection.version"
+        :key="version"
       />
 
       <SettingsUsersRoles v-else-if="section === 'roles'" />
@@ -181,7 +143,7 @@ watch(() => connection.version, async (version) => {
 
       <SettingsPolicyFrame
         v-else-if="section === 'policy'"
-        :key="connection.version"
+        :key="version"
         :managed="managed"
       />
 

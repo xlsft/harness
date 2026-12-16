@@ -1,22 +1,26 @@
-// Settings open as a modal over whatever page is shown; `?settings=<section>` in the URL keeps it open across
-// reloads, links straight to a section, and Back closes it.
+import { computed } from 'vue'
+import { SETTINGS_DEFAULT_SECTION } from '~/lib/settings'
+
+/** @returns URL-backed settings actions that keep section changes in one history entry. */
 export function useSettingsModal() {
   const route = useRoute()
   const router = useRouter()
 
-  const isOpen = computed(() => typeof route.query.settings === 'string')
-  const section = computed(() => String(route.query.settings || 'appearance'))
+  const isOpen = computed<boolean>(() => typeof route.query.settings === 'string')
+  const section = computed<string>(() => String(route.query.settings || SETTINGS_DEFAULT_SECTION))
 
-  function open(s = 'appearance') {
-    if (isOpen.value) router.replace({ query: { ...route.query, settings: s } })
-    else router.push({ query: { ...route.query, settings: s } })
+  const methods = {
+    open(destination: string = SETTINGS_DEFAULT_SECTION) {
+      if (isOpen.value) return methods.setSection(destination)
+      router.push({ query: { ...route.query, settings: destination } })
+    },
+    setSection(destination: string) {
+      router.replace({ query: { ...route.query, settings: destination } })
+    },
+    close() {
+      const { settings: _, ...query } = route.query
+      router.replace({ query })
+    }
   }
-  function setSection(s: string) {
-    router.replace({ query: { ...route.query, settings: s } })
-  }
-  function close() {
-    const { settings: _, ...query } = route.query
-    router.replace({ query })
-  }
-  return { isOpen, section, open, setSection, close }
+  return { isOpen, section, ...methods }
 }

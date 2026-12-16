@@ -1,6 +1,9 @@
 import { tt } from '~~/modules/locales/runtime'
 import type { IconName } from '~~/modules/ui/utils/icons'
 
+/** Default destination when opening settings in the client. */
+export const SETTINGS_DEFAULT_SECTION = 'appearance'
+
 type Entry = {
   key: string
   label: string
@@ -144,6 +147,9 @@ export function createSettings() {
         if (section.key === 'policy' && options.managed) return true
         return options.can(section.capability)
       })
+    },
+    resolveSection(available: readonly typeof sections[number][], requested: string, serverOnly?: boolean) {
+      return available.find(section => section.key === requested)?.key ?? (serverOnly ? 'account' : SETTINGS_DEFAULT_SECTION)
     },
     search(available: readonly typeof sections[number][], query: string) {
       const term = query.trim().toLowerCase()
