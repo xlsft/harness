@@ -3,108 +3,68 @@
 // identities through harness.chat.v1.ChatService; the client forwards both to the server with the user's credentials.
 // The server and the target machine decide what may start where; this only shows it.
 
-import type { StartChatLinkResponse } from '~/gen/harness/chat/v1/chat_pb'
+import type { RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
+import type {
+  ChatApp, ChatBot, ChatIdentity, ListMyChatIdentitiesResponse, PutChatAppRequest, PutMyChatBotRequest, StartChatLinkResponse
+} from '~/gen/harness/chat/v1/chat_pb'
+import type { Host, SpawnSessionRequest } from '~/gen/harness/relay/v1/relay_pb'
 import type { MessageFields } from '~~/modules/rpc/runtime/fields'
 
-export interface MachineView {
-  hostId: string
-  deviceId: string
-  name: string
-  online: boolean
-  // Takes remote starts in its recent folders (its own setting), or is an always-on daemon host.
-  remoteStarts: boolean
-  daemon: boolean
-  lastSeenAt: string
+/** Relay machine with a display name and the device's remote start policy. */
+export type MachineView = Pick<Host, 'hostId' | 'deviceId' | 'online' | 'remoteStarts' | 'daemon' | 'lastSeenAt'> & {
+  name: Host['deviceName']
 }
 
-export interface FolderView {
-  path: string
-  name: string
-  branch: string
-}
+/** An existing folder on a remote machine. */
+export type FolderView = Pick<RecentFolder, 'path' | 'name'> & { branch: RecentFolder['gitBranch'] }
 
-export interface RemoteStartInput {
-  hostId: string
+/** The relay adapter builds a nested spawn command from these form fields. */
+export type RemoteStartInput = Pick<SpawnSessionRequest, 'hostId'> & {
   folder: string
-  // A permission mode name ('default', 'acceptEdits', 'plan', 'auto', 'dontAsk').
   mode: string
   message: string
 }
 
+/** Chat integrations supported by the client. */
 export type ChatKind = 'slack' | 'telegram'
 
-// How a Telegram bot gets its updates: 'auto' is a webhook when the server's public URL is HTTPS, polling otherwise.
+/** Automatic delivery uses a webhook on public HTTPS servers and polling elsewhere. */
 export type DeliveryKind = 'auto' | 'webhook' | 'polling'
 
-export interface ChatAppView {
+type Delivery = { delivery: DeliveryKind, activeDelivery: DeliveryKind }
+
+/** Workspace configuration with named provider and delivery modes. */
+export type ChatAppView = Omit<MessageFields<ChatApp>, 'provider' | keyof Delivery> & Delivery & {
   provider: ChatKind
-  configured: boolean
-  enabled: boolean
-  // Slack: the workspace. Telegram: the bot's id and username.
-  teamId: string
-  teamName: string
-  botUserId: string
-  requestUrl: string
-  matchByEmail: boolean
-  lastEventAt: string
-  lastError: string
-  disabledByPolicy: boolean
-  // Telegram only.
-  delivery: DeliveryKind
-  activeDelivery: DeliveryKind
 }
 
-export interface ChatAppInput {
-  provider?: ChatKind
-  // Empty keeps the stored value.
-  botToken?: string
-  signingSecret?: string
-  enabled: boolean
-  matchByEmail: boolean
-  delivery?: DeliveryKind
-}
+/** Omitted credentials keep the stored values. */
+export type ChatAppInput = Pick<PutChatAppRequest, 'enabled' | 'matchByEmail'>
+  & Partial<Pick<PutChatAppRequest, 'botToken' | 'signingSecret'>>
+  & { provider?: ChatKind, delivery?: DeliveryKind }
 
-export interface ChatIdentityView {
-  provider: ChatKind
-  teamId: string
-  externalUserId: string
-  displayName: string
-  linkedVia: string
-  linkedAt: string
-}
+/** Linked account with the named chat provider. */
+export type ChatIdentityView = Omit<MessageFields<ChatIdentity>, 'provider'> & { provider: ChatKind }
 
-export interface ChatIdentities {
+/** Available integrations and the organization's Telegram bot name without @. */
+export type ChatIdentities = Pick<ListMyChatIdentitiesResponse, 'available'> & {
   identities: ChatIdentityView[]
-  // Some chat app can be used.
-  available: boolean
   providers: ChatKind[]
-  // The organization's Telegram bot, without @ ('' when none).
-  telegramBot: string
+  telegramBot: ListMyChatIdentitiesResponse['telegramBotUsername']
 }
 
 /** One-time code and deep link for linking a chat account. */
 export type ChatLink = MessageFields<StartChatLinkResponse>
 
-// A Telegram bot of the user's own; only its owner sees it. Never carries the token.
-export interface ChatBotView {
-  id: string
-  enabled: boolean
-  botUserId: string
-  botUsername: string
-  delivery: DeliveryKind
-  activeDelivery: DeliveryKind
-  requestUrl: string
-  lastEventAt: string
-  lastError: string
-}
+/** Personal Telegram bot without a token or provider selector. */
+export type ChatBotView = Omit<MessageFields<ChatBot>, 'provider' | keyof Delivery> & Delivery
 
-export interface ChatBotInput {
-  // Empty keeps the stored token.
-  botToken?: string
-  enabled: boolean
-  delivery: DeliveryKind
-}
+/** Omit the token to keep the current credential. */
+export type ChatBotInput = Pick<PutMyChatBotRequest, 'enabled'>
+  & Partial<Pick<PutMyChatBotRequest, 'botToken'>>
+  & { delivery: DeliveryKind }
 
+/** Remote sessions and chat integrations available to the signed-in user. */
 export interface RemoteApi {
   machines(): Promise<MachineView[]>
   folders(hostId: string): Promise<FolderView[]>
