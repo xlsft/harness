@@ -15,7 +15,9 @@ import { useUsersStore } from '~/stores/users.store'
 import { DONT_ASK_MODE, fitMode, MODE_ORDER, MODES } from '~/utils/composer'
 import { useDeviceStore } from '~/stores/device.store'
 import { usePreferencesStore } from '~/stores/preferences.store'
+import type { PermissionModeName } from '~/lib/session/types'
 import { createSessionState } from '~/lib/session/reducer'
+import { useConnectionStore } from '~/stores/connection.store'
 import { useSessionStore } from '~/stores/session.store'
 import { tt } from '~~/modules/locales/runtime'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
@@ -398,4 +400,27 @@ it('reloads hooks for the selected session and ignores the previous folder respo
   await flushPromises()
   expect(wrapper.text()).toContain('No hooks are configured.')
   expect(wrapper.find('[data-hook-row]').exists()).toBe(false)
+})
+
+it.each(['read', 'save', 'rollback'])('retires an old mode policy %s when the same transport reconnects', async (operation) => {
+  const session = useSessionStore()
+  const client = session.transport!
+  const connection = useConnectionStore()
+  const version = connection.version
+  const users = useUsersStore()
+  const pending = Promise.withResolvers<PermissionModeName[]>()
+  vi.spyOn(client.users(), operation === 'read' ? 'getModePolicy' : 'setModePolicy').mockReturnValueOnce(pending.promise)
+  const request = operation === 'read' ? users.loadModePolicy() : users.saveModePolicy(['plan'])
+  session.transport = null
+  session.transport = client
+  expect(connection.version).toBeGreaterThan(version)
+  session.disabledModes = ['auto']
+  if (operation === 'rollback') {
+    pending.reject(new Error('Refused'))
+    await expect(request).rejects.toThrow('Refused')
+  } else {
+    pending.resolve(['plan'])
+    await request
+  }
+  expect(session.disabledModes).toEqual(['auto'])
 })
