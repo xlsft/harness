@@ -104,6 +104,22 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
       />
     </div>
 
+    <div class="@container flex h-10 shrink-0 items-center gap-1 pr-2 pl-3.5">
+      <UiWordmark class="hidden h-auto w-[100px] shrink-0 text-strong @[218px]:block @[300px]:w-[126px]" />
+      <UiMark
+        :width="21"
+        class="shrink-0 @[218px]:hidden"
+      />
+      <span class="flex-1" />
+      <AccountServer />
+      <UiIconButton
+        icon="search"
+        :label="tt('Search')"
+        kbd="meta+k"
+        @click="actions.search"
+      />
+    </div>
+
     <div class="flex flex-col border-b border-default px-[5px] py-1.5">
       <a
         href="#"
@@ -111,13 +127,6 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
         @click.prevent="actions.create()"
       >
         <UiIcon name="plus" />{{ tt('New session') }}<span class="flex-1" /><UiKeys keys="meta+n" />
-      </a>
-      <a
-        href="#"
-        class="nav-row px-[9px] hover:bg-hover text-strong"
-        @click.prevent="actions.search"
-      >
-        <UiIcon name="search" />{{ tt('Search') }}<span class="flex-1" /><UiKeys keys="meta+k" />
       </a>
       <component
         :is="NuxtLink"

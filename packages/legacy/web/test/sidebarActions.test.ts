@@ -30,6 +30,7 @@ function menuStub(id: string) {
 function setup() {
   const open = ref(true)
   const navigate = vi.fn()
+  const openSearch = vi.fn()
   const store = { childrenOf: () => [], rename: vi.fn(), quietly: vi.fn(), open: vi.fn() }
   for (const [key, value] of Object.entries({
     ref, computed, nextTick, resolveComponent, tt,
@@ -38,7 +39,7 @@ function setup() {
     useRoute: () => ({ path: '/issues', query: {} }),
     navigateTo: navigate,
     useSettingsModal: () => ({ isOpen: ref(false) }),
-    useSearch: () => ({ openSearch: vi.fn() }),
+    useSearch: () => ({ openSearch }),
     useToast: () => ({}),
     useAppUpdate: () => ({ phase: ref('idle') })
   })) vi.stubGlobal(key, value)
@@ -47,14 +48,14 @@ function setup() {
       mocks: { tt },
       stubs: {
         UDashboardSidebar: { template: '<aside><slot /></aside>' },
-        NuxtLink: true, UiMenu: true, UiMenuItem: true, UiIcon: true, UiKeys: true, UiIconButton: true,
-        AccountMenu: true,
+        NuxtLink: true, UiMenu: true, UiMenuItem: true, UiIcon: true, UiKeys: true, UiIconButton: { props: ['label'], template: '<button :aria-label="label" />' },
+        AccountMenu: true, AccountServer: true, UiWordmark: true, UiMark: true,
         SessionGroupMenu: menuStub('folder'),
         SessionMenu: menuStub('session')
       }
     }
   })
-  return { wrapper, store, open, navigate }
+  return { wrapper, store, open, navigate, openSearch }
 }
 
 it('retires an inline rename before the same session ID appears on another connection', async () => {
@@ -104,4 +105,13 @@ it('requests an explicitly empty directory from the Chats header', async () => {
   const { wrapper, navigate } = setup()
   await wrapper.get('[aria-label="New session without a folder"]').trigger('click')
   expect(navigate).toHaveBeenCalledWith({ path: '/', query: { new: '1', cwd: '' } })
+})
+
+it('places one search action next to the server and closes the sidebar overlay', async () => {
+  const { wrapper, open, openSearch } = setup()
+  const search = wrapper.get('[aria-label="Search"]')
+  expect(search.element.previousElementSibling?.tagName).toBe('ACCOUNT-SERVER-STUB')
+  await search.trigger('click')
+  expect(openSearch).toHaveBeenCalledOnce()
+  expect(open.value).toBe(false)
 })

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
 import { useConnectionStore } from '~/stores/connection.store'
-import { useAccountSwitcher } from '~/composables/account/useAccountSession'
+import { useAccountSession } from '~/composables/account/useAccountSession'
 import { User_Role } from '~/gen/harness/auth/v1/auth_pb'
 import { resolveAvatar } from '~/lib/account/avatar'
 import { errorText } from '~/lib/error'
@@ -15,16 +15,14 @@ const account = useAccountStore()
 const connection = useConnectionStore()
 const { profile } = storeToRefs(account)
 const state = ref<{ open?: boolean, confirmSignOut?: boolean }>({})
-const server = ref<string>()
 const open = computed<boolean>({
   get: () => !!state.value.open,
   set(visible) {
     state.value.open = visible || undefined
-    if (visible) server.value = undefined
-    else state.value.confirmSignOut = undefined
+    if (!visible) state.value.confirmSignOut = undefined
   }
 })
-const { desktop, host, choices, managed, state: switching, switchTo, openServer, signOut } = useAccountSwitcher(open)
+const { desktop, host, signOut } = useAccountSession()
 
 const methods = {
   openSettings(section?: string) {
@@ -72,14 +70,7 @@ watch(() => connection.version, () => account.load(), { immediate: true })
           :name="displayName"
           :seed="profile?.username || store.userEmail"
         />
-        <span class="flex min-w-0 items-baseline gap-1.5">
-          <!-- The host gives way first, then the name. -->
-          <span class="min-w-[4ch] truncate text-[12px] text-strong">{{ displayName }}</span>
-          <span
-            v-if="host"
-            class="min-w-0 shrink-[9999] truncate text-[10.5px] text-muted"
-          >{{ host }}</span>
-        </span>
+        <span class="min-w-0 truncate text-[12px] text-strong">{{ displayName }}</span>
         <UiIcon
           name="down"
           :size="11"
@@ -137,13 +128,6 @@ watch(() => connection.version, () => account.load(), { immediate: true })
     </UiMenuItem>
     <div class="my-1 h-px bg-line-strong" />
     <UiMenuItem
-      v-if="store.account.server"
-      icon="arrow-up-right"
-      @click="openServer"
-    >
-      {{ tt('Open in browser') }}
-    </UiMenuItem>
-    <UiMenuItem
       icon="info"
       @click="methods.openSettings('about')"
     >
@@ -151,61 +135,6 @@ watch(() => connection.version, () => account.load(), { immediate: true })
     </UiMenuItem>
     <template v-if="desktop">
       <div class="my-1 h-px bg-line-strong" />
-      <div
-        v-if="!managed && choices.length"
-        role="group"
-        :aria-label="tt('Accounts')"
-      >
-        <button
-          v-for="a in choices"
-          :key="a.server + a.email"
-          type="button"
-          role="menuitemradio"
-          :aria-checked="a.current"
-          :disabled="switching.pending || a.current"
-          class="flex w-full items-center gap-2 px-[9px] py-1.5 text-left enabled:hover:bg-raised disabled:cursor-default"
-          @click="switchTo(a.server)"
-        >
-          <UiAvatar
-            :name="a.name || a.email"
-            :seed="a.email"
-          />
-          <span class="flex min-w-0 flex-1 flex-col">
-            <span class="truncate text-strong">{{ a.name || a.email }}</span>
-            <span class="truncate text-[11px] text-muted">{{ a.name ? `${a.email} · ${a.host}` : a.host }}</span>
-          </span>
-          <UiIcon
-            v-if="a.current"
-            name="check"
-            :size="14"
-            class="shrink-0 text-accent"
-          />
-        </button>
-      </div>
-      <form
-        v-if="!managed"
-        class="px-[9px] py-1"
-        @submit.prevent="switchTo(server ?? '')"
-      >
-        <input
-          v-model="server"
-          type="text"
-          inputmode="url"
-          spellcheck="false"
-          autocomplete="url"
-          :disabled="switching.pending"
-          :aria-label="tt('Sign in to another server')"
-          :placeholder="tt('Another server, then Enter')"
-          class="h-7 w-full border border-accented bg-surface px-2 text-[12px] text-strong outline-none placeholder:text-dimmed focus:border-accent"
-        >
-      </form>
-      <p
-        v-if="switching.error"
-        role="alert"
-        class="m-0 px-[9px] py-1 text-[11.5px] text-bad"
-      >
-        {{ switching.error }}
-      </p>
       <UiMenuItem
         icon="arrow-left"
         danger
