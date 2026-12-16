@@ -114,3 +114,18 @@ it('submits a group name once and keeps a different draft typed during the reque
   expect(submit.element.disabled).toBe(false)
   wrapper.unmount()
 })
+
+it('expires group removal confirmation when a row closes', async () => {
+  const api = new MockEnterpriseApi()
+  const remove = vi.spyOn(api, 'deleteGroup')
+  const wrapper = await mountGroups(api)
+  const group = wrapper.get('[aria-expanded=false]')
+  await group.trigger('click')
+  await wrapper.findAll('button').find(button => button.text() === 'Delete group')!.trigger('click')
+  expect(wrapper.text()).toContain('Confirm delete Engineering')
+  await group.trigger('click')
+  await group.trigger('click')
+  expect(wrapper.text()).not.toContain('Confirm delete Engineering')
+  expect(remove).not.toHaveBeenCalled()
+  wrapper.unmount()
+})

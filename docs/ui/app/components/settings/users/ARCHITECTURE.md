@@ -14,7 +14,7 @@ Run `pnpm exec vitest run test/settings/userConnections.test.ts test/settings/us
 
 ## Refresh the role directory
 
-[Roles](../../../../../../packages/ui/app/components/settings/users/Roles.vue) serializes save and remove with [useFormSubmission](../../../../../../packages/ui/app/composables/forms/useFormSubmission.ts). After a mutation [useRoles](../../../../../../packages/ui/app/composables/users/useRoles.ts) asks the [access store](../../../../../../packages/ui/app/stores/access.store.ts) for one fresh read. The editor gets the server's exact rows or an error. Pickers reuse this read and retain built-in options if the directory is empty or unavailable. A response from before the mutation cannot replace its result. Run `pnpm exec vitest run test/access.store.test.ts test/settings/roleEditor.test.ts`.
+[Roles](../../../../../../packages/ui/app/components/settings/users/Roles.vue) shares selection, confirmation and refresh with Groups through [useDirectoryEditor](../../../../../../packages/ui/app/composables/users/useDirectoryEditor.ts). After a mutation [useRoles](../../../../../../packages/ui/app/composables/users/useRoles.ts) asks the [access store](../../../../../../packages/ui/app/stores/access.store.ts) for one fresh read. The editor gets the server's exact rows or an error. Pickers reuse this read and retain built-in options if the directory is empty or unavailable. A response from before the mutation cannot replace its result. Run `pnpm exec vitest run test/access.store.test.ts test/settings/roleEditor.test.ts`.
 
 ## Expand an account, group or role
 
@@ -36,7 +36,7 @@ UiField renders the four labeled inputs. The creation form owns the username pat
 
 Missing role and group limits share a stable empty value. Rendering a save error leaves the first quota draft intact for correction or retry.
 
-Groups owns one save and reload sequence for six operations. Rejected edits leave the directory untouched. A confirmed membership edit still notifies the user list when the subsequent group refresh fails. Role and group limits share one dispatcher. Quota owns amount editing and validation.
+Changing rows expires deletion confirmation. A late save cannot reopen a dismissed role and a deletion leaves another selection intact. Rejected edits leave the directory untouched. A confirmed membership edit still notifies the user list when the subsequent group refresh fails. Role and group limits share one dispatcher. Quota owns amount editing and validation.
 
 Group creation holds a submission lock through directory refresh. Users can type the next group name during that request. Completion clears only the submitted name.
 
@@ -45,3 +45,5 @@ Group creation holds a submission lock through directory refresh. Users can type
 [useUserActions](../../../../../../packages/ui/app/composables/users/useUserActions.ts) serializes writes per account. Role and status changes patch directory rows. Creation, deletion and MFA reset reload the active search. A delayed reset clears only its original password draft. Deletion closes only the affected account. The directory retains ownership of filtering and pagination.
 
 [useUserActions](../../../../../../packages/ui/app/composables/users/useUserActions.ts) starts role and account reads together, derives row permissions and submits a detached creation snapshot. An open creation form hides when write permission disappears. [useUserDirectory](../../../../../../packages/ui/app/composables/users/useUserDirectory.ts) shares reads for the current query. Search changes retire the previous request immediately. Accepted role and status changes override matching rows of an older pending read without changing which users match. Creation, deletion, MFA reset and membership changes force a fresh search.
+
+UiField binds the role name and description to a detached RoleInput. [Role editor tests](../../../../../../packages/ui/test/settings/roleEditor.test.ts) cover selection during saves. [Group tests](../../../../../../packages/ui/test/settings/quota.test.ts) exercise confirmation and refresh after membership changes.

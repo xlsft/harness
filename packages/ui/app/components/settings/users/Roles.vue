@@ -2,8 +2,8 @@
 // Roles (docs/design/roles.md): the built-ins and the organization's custom roles, each a set of permissions from the
 // server's fixed catalog. Built-ins are shown read-only; a custom role can be changed by whoever holds roles.write and
 // every permission it grants. The server enforces all of it; this only offers what it would accept.
-import { useFormSubmission } from '~/composables/forms/useFormSubmission'
-import type { PermissionView, RoleView } from '~/lib/enterprise/types'
+import { useDirectoryEditor } from '~/composables/users/useDirectoryEditor'
+import type { PermissionView, RoleInput, RoleView } from '~/lib/enterprise/types'
 
 const enterpriseStore = useEnterpriseStore()
 const access = useAccess()
@@ -12,22 +12,21 @@ const shared = useRoles()
 const roles = ref<RoleView[]>([])
 const permissions = ref<PermissionView[]>([])
 const loading = ref<boolean>(true)
-const { submit: save, run, error, pending: busy } = useFormSubmission(saveRole)
-const open = ref('')
-const confirming = ref('')
-
-// The role being edited: '' is a new one.
-const draft = reactive({ id: '', name: '', description: '', permissions: [] as string[] })
-
+const { save, remove, select, toggle, refresh, error, pending: busy, open, confirming } = useDirectoryEditor(
+  load, id => enterpriseStore.deleteRole(id, true)
+)
+const draft = ref<RoleInput>({ name: '', description: '', permissions: [] })
 const canWrite = computed(() => access.can('roles.write'))
 
 const areas = computed(() => {
-  const out: { area: string, label: string, permissions: PermissionView[] }[] = []
-  for (const p of permissions.value) {
-    const a = out.find(x => x.area === p.area) ?? out[out.push({ area: p.area, label: p.areaLabel, permissions: [] }) - 1]!
-    a.permissions.push(p)
+  const groups = new Map<string, { area: string, label: string, permissions: PermissionView[] }>()
+  for (const permission of permissions.value) {
+    const { area, areaLabel } = permission
+    const group = groups.get(area)
+    if (group) group.permissions.push(permission)
+    else groups.set(area, { area, label: areaLabel, permissions: [permission] })
   }
-  return out
+  return [...groups.values()]
 })
 
 async function load() {
@@ -40,48 +39,32 @@ async function load() {
 
 onMounted(async () => {
   await access.load()
-  await run(load)
+  await refresh()
   loading.value = false
 })
 
-function edit(r?: RoleView) {
-  confirming.value = ''
-  if (r && open.value === r.id) {
-    open.value = ''
-    return
+function edit(role?: RoleView) {
+  if (role) toggle(role.id)
+  else select('new')
+  draft.value = {
+    name: role?.name ?? '',
+    description: role?.description ?? '',
+    permissions: [...(role?.permissions ?? [])]
   }
-  open.value = r?.id ?? 'new'
-  draft.id = r?.id ?? ''
-  draft.name = r?.name ?? ''
-  draft.description = r?.description ?? ''
-  draft.permissions = [...(r?.permissions ?? [])]
 }
 
-function toggle(id: string) {
-  draft.permissions = draft.permissions.includes(id) ? draft.permissions.filter(p => p !== id) : [...draft.permissions, id]
+function togglePermission(id: string) {
+  const ids = draft.value.permissions
+  draft.value.permissions = ids.includes(id) ? ids.filter(key => key !== id) : [...ids, id]
 }
 
-// The caller can only grant what they hold themselves.
-const grantable = (id: string) => access.can(id)
-
-async function saveRole() {
-  const input = { name: draft.name, description: draft.description, permissions: draft.permissions }
-  const saved = draft.id ? await enterpriseStore.updateRole(draft.id, input) : await enterpriseStore.createRole(input)
-  open.value = saved.id
-  draft.id = saved.id
-  await load()
-}
-
-function remove(r: RoleView) {
-  if (confirming.value !== r.id) {
-    confirming.value = r.id
-    return
-  }
-  void run(async () => {
-    await enterpriseStore.deleteRole(r.id, true)
-    open.value = ''
-    confirming.value = ''
-    await load()
+function saveRole() {
+  const id = open.value
+  const current = draft.value
+  const input = { ...current, permissions: [...current.permissions] }
+  return save(async () => {
+    const saved = id === 'new' ? await enterpriseStore.createRole(input) : await enterpriseStore.updateRole(id, input)
+    if (draft.value === current) select(saved.id)
   })
 }
 
@@ -90,7 +73,8 @@ const rows = computed<RoleView[]>(() => open.value === 'new'
   ? [...roles.value, { id: 'new', name: tt('New role'), description: '', builtin: false, editable: true, permissions: [], memberCount: 0 }]
   : roles.value)
 
-const has = (r: RoleView, id: string) => r.permissions.includes(id)
+const editable = (role: RoleView) => role.editable && canWrite.value
+const grantable = (id: string) => access.can(id) || draft.value.permissions.includes(id)
 </script>
 
 <template>
@@ -113,7 +97,7 @@ const has = (r: RoleView, id: string) => r.permissions.includes(id)
     >
       <UiButton
         size="sm"
-        :disabled="busy"
+        :disabled="busy || loading"
         @click="edit()"
       >
         {{ tt('New role') }}
@@ -134,7 +118,7 @@ const has = (r: RoleView, id: string) => r.permissions.includes(id)
         v-for="r in rows"
         :key="r.id"
         :expanded="open === r.id"
-        @toggle="r.id === 'new' ? (open = '') : edit(r)"
+        @toggle="edit(r)"
       >
         <template #summary>
           <span class="min-w-0 flex-1 truncate text-strong">{{ r.name }}</span>
@@ -147,21 +131,18 @@ const has = (r: RoleView, id: string) => r.permissions.includes(id)
             class="text-[11.5px] text-dimmed"
           >{{ tt('{0} permissions', [r.permissions.length]) }} · {{ r.memberCount }} {{ r.memberCount === 1 ? tt('member') : tt('members') }}</span>
         </template>
-        <template v-if="r.editable && canWrite">
-          <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Name') }}
-            <input
-              v-model="draft.name"
-              :aria-label="tt('Role name')"
-              class="h-8 max-w-[320px] border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent"
-            >
-          </label>
-          <label class="flex flex-col gap-1 text-[11.5px] text-muted">{{ tt('Description') }}
-            <input
-              v-model="draft.description"
-              :aria-label="tt('Role description')"
-              class="h-8 border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent"
-            >
-          </label>
+        <template v-if="editable(r)">
+          <UiField
+            v-model="draft.name"
+            :label="tt('Name')"
+            :aria-label="tt('Role name')"
+            class="max-w-[320px]"
+          />
+          <UiField
+            v-model="draft.description"
+            :label="tt('Description')"
+            :aria-label="tt('Role description')"
+          />
         </template>
         <p
           v-else-if="r.description"
@@ -185,9 +166,9 @@ const has = (r: RoleView, id: string) => r.permissions.includes(id)
             <input
               type="checkbox"
               class="mt-[3px]"
-              :checked="r.editable && canWrite ? draft.permissions.includes(p.id) : has(r, p.id)"
-              :disabled="!(r.editable && canWrite) || busy || (!grantable(p.id) && !draft.permissions.includes(p.id))"
-              @change="toggle(p.id)"
+              :checked="editable(r) ? draft.permissions.includes(p.id) : r.permissions.includes(p.id)"
+              :disabled="!editable(r) || busy || !grantable(p.id)"
+              @change="togglePermission(p.id)"
             >
             <span>{{ p.label }}<span
               v-if="p.description"
@@ -197,24 +178,24 @@ const has = (r: RoleView, id: string) => r.permissions.includes(id)
         </div>
 
         <div
-          v-if="r.editable && canWrite"
+          v-if="editable(r)"
           class="flex flex-wrap items-center gap-2"
         >
           <UiButton
             size="sm"
             variant="primary"
             :disabled="busy || !draft.name.trim()"
-            @click="save"
+            @click="saveRole"
           >
-            {{ draft.id ? tt('Save') : tt('Create role') }}
+            {{ r.id === 'new' ? tt('Create role') : tt('Save') }}
           </UiButton>
           <span class="flex-1" />
           <UiButton
-            v-if="draft.id"
+            v-if="r.id !== 'new'"
             size="sm"
             tone="danger"
             :disabled="busy"
-            @click="remove(r)"
+            @click="remove(r.id)"
           >
             {{ confirming === r.id ? (r.memberCount ? tt('Confirm: {0} members become users', [r.memberCount]) : tt('Confirm delete {0}', [r.name])) : tt('Delete role') }}
           </UiButton>

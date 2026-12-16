@@ -12,6 +12,7 @@ import { useSessionStore } from '~/stores/session.store'
 import { tt } from '~~/modules/locales/runtime'
 import UiDisclosureRow from '~~/modules/ui/components/layout/disclosure-row/DisclosureRow.vue'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import UiField from '~~/modules/ui/components/form/field/Field.vue'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
 import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
 
@@ -29,7 +30,7 @@ async function setup() {
     global: {
       plugins: [pinia],
       mocks: { tt },
-      components: { UiDisclosureRow, UiButton, UiNotice },
+      components: { UiField, UiDisclosureRow, UiButton, UiNotice },
       stubs: { UiSettingsSection: { template: '<section><slot /></section>' }, UiIcon: true, UiIconButton: true }
     }
   })
@@ -66,4 +67,31 @@ it('keeps the draft editable when the server refuses creation and skips the refr
   await flushPromises()
   expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   expect(read).toHaveBeenCalledTimes(2)
+})
+
+it('does not reopen a new role after its editor closes during creation', async () => {
+  const { api, button, wrapper } = await setup()
+  const pending = Promise.withResolvers<Awaited<ReturnType<typeof api.createRole>>>()
+  vi.spyOn(api, 'createRole').mockReturnValueOnce(pending.promise)
+  await button('Create role').trigger('click')
+  await wrapper.get('[aria-expanded=true]').trigger('click')
+  pending.resolve(await api.createRole({ name: 'Reporter', description: '', permissions: [] }))
+  await flushPromises()
+  expect(wrapper.text()).toContain('Reporter')
+  expect(wrapper.find('[aria-expanded=true]').exists()).toBe(false)
+})
+
+it('keeps a different role expanded while a confirmed deletion settles', async () => {
+  const { api, button, wrapper } = await setup()
+  await button('Create role').trigger('click')
+  await flushPromises()
+  const pending = Promise.withResolvers<undefined>()
+  vi.spyOn(api, 'deleteRole').mockReturnValueOnce(pending.promise)
+  await button('Delete role').trigger('click')
+  await button('Confirm delete Reporter').trigger('click')
+  const other = wrapper.get('[aria-expanded=false]')
+  await other.trigger('click')
+  pending.resolve(undefined)
+  await flushPromises()
+  expect(other.attributes('aria-expanded')).toBe('true')
 })

@@ -1,8 +1,5 @@
 <script setup lang="ts">
-import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
-import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
-import { useSettingsAction } from '~/composables/settings/useSettingsAction'
-
+import { useDirectoryEditor } from '~/composables/users/useDirectoryEditor'
 // Settings > Users, under the list: groups and the quotas per group and per role, and the budget of one session. Local groups
 // are edited here; those from SCIM, an identity provider or LDAP follow their source, but can carry a quota all the same.
 import { limitText, parseLimit, type GroupView, type QuotaLimits, type Quotas } from '~/lib/enterprise/types'
@@ -18,11 +15,10 @@ const roles = useRoles()
 const EMPTY_LIMITS: QuotaLimits = {}
 const groups = ref<GroupView[]>([])
 const quotas = ref<Quotas>({ users: {}, groups: {}, roles: {} })
-const { error, run } = useSettingsAction()
-const { pending: creating, run: submit } = useSubmissionLock()
+const { open, confirming, pending, error, toggle, save, remove, update, refresh } = useDirectoryEditor(
+  load, id => enterpriseStore.deleteGroup(id)
+)
 const newName = ref<string>('')
-const open = ref<string>('')
-const { confirming, confirmAction } = useActionConfirmation()
 const sessionBudget = ref<string>('')
 
 const canGroups = computed(() => access.can('directory.write'))
@@ -40,24 +36,13 @@ async function load() {
   sessionBudget.value = limitText(limits.sessionUsd)
 }
 
-async function update(action: () => Promise<unknown>) {
-  const saved = await run(action)
-  if (saved) await run(load)
-  // A membership change still needs to reach the user list if this refresh fails.
-  return saved
-}
-
-async function create() {
+function create() {
   const name = newName.value
   if (!name.trim()) return
-  await update(async () => {
+  return save(async () => {
     await enterpriseStore.createGroup(name)
     if (newName.value === name) newName.value = ''
   })
-}
-
-function remove(id: string) {
-  if (confirmAction(id)) return update(() => enterpriseStore.deleteGroup(id))
 }
 
 async function toggleMember({ id, memberIds }: GroupView, userId: string) {
@@ -73,7 +58,7 @@ function saveBudget() {
   return update(() => enterpriseStore.setSessionBudget(parseLimit(sessionBudget.value.trim())))
 }
 
-onMounted(() => run(load))
+onMounted(refresh)
 onMounted(() => roles.load())
 </script>
 
@@ -141,7 +126,7 @@ onMounted(() => roles.load())
       v-if="canGroups"
       :aria-label="tt('Add group')"
       class="mb-2 flex items-center gap-2"
-      @submit.prevent="submit(create)"
+      @submit.prevent="create"
     >
       <UiInput
         v-model="newName"
@@ -153,7 +138,7 @@ onMounted(() => roles.load())
       <UiButton
         size="sm"
         type="submit"
-        :disabled="creating || !newName.trim()"
+        :disabled="pending || !newName.trim()"
       >
         {{ tt('Add group') }}
       </UiButton>
@@ -167,7 +152,7 @@ onMounted(() => roles.load())
         v-for="g in groups"
         :key="g.id"
         :expanded="open === g.id"
-        @toggle="open = open === g.id ? '' : g.id"
+        @toggle="toggle(g.id)"
       >
         <template #summary>
           <span class="min-w-0 flex-1 truncate text-strong">{{ g.name }}</span>
@@ -212,6 +197,7 @@ onMounted(() => roles.load())
           <UiButton
             size="xs"
             tone="danger"
+            :disabled="pending"
             @click="remove(g.id)"
           >
             {{ confirming === g.id ? tt('Confirm delete {0}', [g.name]) : tt('Delete group') }}
