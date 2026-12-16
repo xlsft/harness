@@ -21,7 +21,7 @@ defineProps<{ preset: ArtifactPreset }>()
     :title="preset.hint"
   >
     <span
-      class="relative flex aspect-[16/8.7] w-full items-center justify-center overflow-hidden rounded-2xl transition-transform"
+      class="relative flex aspect-[16/8.7] w-full items-center justify-center overflow-hidden rounded-box transition-transform"
       :class="preset.soon ? 'grayscale brightness-[.88]' : 'group-hover:scale-[1.015]'"
       :style="{ background: preset.tint }"
     >
@@ -191,7 +191,7 @@ defineProps<{ preset: ArtifactPreset }>()
       />
       <span
         v-if="preset.soon"
-        class="absolute top-2.5 right-2.5 rounded-md border border-white/20 bg-black/20 px-1.5 py-[2px] text-[10px] tracking-wide text-white/80"
+        class="absolute top-2.5 right-2.5 rounded-chip border border-white/20 bg-black/20 px-1.5 py-[2px] text-[10px] tracking-wide text-white/80"
       >{{ tt('soon') }}</span>
     </span>
     <span

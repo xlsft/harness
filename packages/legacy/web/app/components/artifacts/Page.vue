@@ -105,7 +105,7 @@ const subtitle = (a: Artifact) => {
           type="button"
           :data-artifact="a.id"
           class="flex border-line text-left text-toned"
-          :class="grid ? 'flex-col border bg-surface hover:border-line-strong' : 'items-center gap-3 border-b px-1 py-2.5 hover:bg-hover'"
+          :class="grid ? 'flex-col overflow-hidden border bg-surface hover:border-line-strong' : 'items-center gap-3 border-b px-1 py-2.5 hover:bg-hover'"
           @click="openArtifact(a.id)"
         >
           <span

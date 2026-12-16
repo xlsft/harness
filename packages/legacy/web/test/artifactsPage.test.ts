@@ -135,6 +135,7 @@ describe('the artifacts catalog', () => {
   it('offers Page and names the shapes that are still coming', () => {
     const page = mountPage()
     const presets = page.findAll('[data-preset]')
+    for (const preset of presets) expect(preset.get('span').classes()).toContain('rounded-box')
     expect(presets.map(p => p.attributes('data-preset'))).toEqual(['page', 'docs', 'sheets', 'slides', 'design', 'dashboard'])
     for (const preset of presets) expect(preset.get('svg').attributes('aria-hidden')).toBe('true')
     expect(page.findAll('[data-preset="sheets"] rect').length).toBeGreaterThan(1)
