@@ -6,6 +6,7 @@ import { ArtifactVisibility, type Artifact } from '~/lib/library/types'
 const props = defineProps<{ item: Artifact }>()
 const emit = defineEmits<{ changed: [] }>()
 const open = ref(false)
+const { openArtifact } = useArtifactOpen()
 const toast = useToast()
 const copy = useCopyText({ color: 'neutral' })
 const refresh = () => emit('changed')
@@ -51,6 +52,12 @@ async function run(action: () => unknown) {
     :label="tt('Actions for {0}', [item.title])"
     size="lg"
   >
+    <UiMenuItem
+      icon="external"
+      @click="run(() => openArtifact(item.id, 'external'))"
+    >
+      {{ tt('Open in external browser') }}
+    </UiMenuItem>
     <UiMenuItem
       v-if="item.mine"
       icon="edit"

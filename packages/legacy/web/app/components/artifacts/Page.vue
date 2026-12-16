@@ -6,11 +6,19 @@ import { ARTIFACT_PRESETS, type ArtifactPreset } from '~/lib/library/presets'
 const props = defineProps<{ view: 'grid' | 'list' }>()
 const emit = defineEmits<{ 'update:view': [view: 'grid' | 'list'] }>()
 
-const { items, loaded, error, filter, thumbnail, discardThumbnail, selected, load, close, deleted } = useArtifactCatalog()
+const { items, loaded, error, filter, thumbnail, discardThumbnail, load } = useArtifactCatalog()
 const store = useSessionStore()
 const { openSearch } = useSearch()
 const { embedded, openArtifact } = useArtifactOpen()
 const { isOpen, closePane } = usePanes()
+
+const route = useRoute()
+const router = useRouter()
+watch([() => route.query.id, loaded], ([id, ready]) => {
+  if (!ready || typeof id !== 'string' || !id) return
+  void router.replace({ query: { ...route.query, id: undefined } })
+  void openArtifact(id)
+}, { immediate: true })
 
 const FILTERS = [
   { label: tt('All'), value: ArtifactFilter.ALL },
@@ -36,18 +44,7 @@ const subtitle = (a: Artifact) => {
 </script>
 
 <template>
-  <ArtifactsViewer
-    v-if="selected"
-    :id="selected"
-    class="pt-11"
-    @close="close"
-    @changed="load"
-    @deleted="deleted"
-  />
-  <div
-    v-else
-    class="flex h-full min-h-0"
-  >
+  <div class="flex h-full min-h-0">
     <PageShell
       class="min-w-0 flex-1"
       :title="tt('Artifacts')"

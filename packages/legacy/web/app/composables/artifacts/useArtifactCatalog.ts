@@ -1,4 +1,4 @@
-import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
+import { onMounted, onScopeDispose, ref, watch } from 'vue'
 import { useArtifactList } from './useArtifactList'
 import { ArtifactFilter, ArtifactKind, type Artifact } from '~/lib/library/types'
 import { useConnectionStore } from '~/stores/connection.store'
@@ -6,15 +6,12 @@ import { useLibraryStore } from '~/stores/library.store'
 
 /**
  * Run one screenshot at a time for the visible catalog, sharing version tickets across filters.
- * @returns Filter, current list, versioned thumbnails and viewer selection actions.
+ * @returns Filter, current list, versioned thumbnails and refresh actions.
  */
 export function useArtifactCatalog() {
   const connection = useConnectionStore()
   const library = useLibraryStore()
-  const route = useRoute()
-  const router = useRouter()
   const filter = ref<ArtifactFilter>(ArtifactFilter.ALL)
-  const selected = computed<string>(() => typeof route.query.id === 'string' ? route.query.id : '')
   const { items, loaded, error, load, reset } = useArtifactList(() => ({ filter: filter.value }), schedule)
   const urls = ref<Record<string, string | undefined>>({})
   const pending = new Set<string>()
@@ -89,15 +86,6 @@ export function useArtifactCatalog() {
     }
   }
 
-  function close() {
-    void router.replace({ query: { ...route.query, id: undefined } })
-  }
-
-  function deleted() {
-    close()
-    return load()
-  }
-
   onMounted(load)
   watch([filter, () => connection.version], ([, source], [, previous]) => {
     queue = []
@@ -112,5 +100,5 @@ export function useArtifactCatalog() {
     queue = []
   })
 
-  return { items, loaded, error, filter, thumbnail, discardThumbnail, selected, load, close, deleted }
+  return { items, loaded, error, filter, thumbnail, discardThumbnail, load }
 }

@@ -5,10 +5,10 @@ import { useLibraryStore } from '~/stores/library.store'
 
 /**
  * @param query Read the current catalog filter or session scope.
- * @param accept Start previews or select a single artifact after accepting a response.
+ * @param accept Start previews after accepting a response.
  * @returns An independent list with refresh and scope reset operations.
  */
-export function useArtifactList(query: () => Parameters<LibraryApi['listArtifacts']>[0], accept: (list: Artifact[]) => void) {
+export function useArtifactList(query: () => Parameters<LibraryApi['listArtifacts']>[0], accept?: (list: Artifact[]) => void) {
   const connection = useConnectionStore()
   const library = useLibraryStore()
   const items = ref<Artifact[]>([])
@@ -29,7 +29,7 @@ export function useArtifactList(query: () => Parameters<LibraryApi['listArtifact
       if (!current()) return
       items.value = list
       error.value = ''
-      accept(list)
+      accept?.(list)
     } catch (cause) {
       if (current()) error.value = errorText(cause)
     } finally {

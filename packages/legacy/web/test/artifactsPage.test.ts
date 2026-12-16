@@ -17,6 +17,11 @@ import { ArtifactFilter, ArtifactKind, ArtifactVisibility } from '~/lib/library/
 import { tt } from '~~/modules/locales/runtime'
 
 let wrapper: VueWrapper | undefined
+const external = vi.hoisted(() => vi.fn())
+vi.mock('~~/modules/platform/desktop', async importOriginal => ({
+  ...await importOriginal<typeof import('~~/modules/platform/desktop')>(),
+  openExternal: external
+}))
 const openPane = vi.fn()
 const openSearch = vi.fn()
 const navigateTo = vi.fn()
@@ -53,7 +58,7 @@ const api = {
   setArtifactThumbnail: vi.fn(async (id: string, version: number) => artifact({ id, thumbnail: { sha256: `thumb-${id}` }, thumbnailVersion: version }))
 }
 const captureScreenshot = vi.fn(async () => ({ jpeg: new Uint8Array([0xff, 0xd8, 0xff]), width: 1280, height: 800 }))
-const session = { meta: { id: 's1', remote: false, engine: 'harness' } }
+const session = reactive({ meta: { id: 's1', remote: false, engine: 'harness' } })
 const store = shallowReactive({
   current: session,
   connectionVersion: 1,
@@ -101,7 +106,6 @@ function mountPage() {
         UiInput: true,
         UiButton: true,
         ArtifactsPreset,
-        ArtifactsViewer: true,
         BrowserPane
       },
       mocks: { tt }
@@ -221,6 +225,27 @@ describe('the artifacts catalog', () => {
     expect(pushed).not.toHaveBeenCalled()
   })
 
+  it('forces an external launch from the card menu even with a local session', async () => {
+    items = [artifact()]
+    const page = mountPage()
+    await flushPromises()
+    await page.getComponent(ArtifactsActions).findAll('button').find(b => b.text() === 'Open in external browser')!.trigger('click')
+    await flushPromises()
+    expect(external).toHaveBeenCalledExactlyOnceWith('https://server.test/api/artifacts/art_page/view?launch=once')
+    expect(openBrowser).not.toHaveBeenCalled()
+  })
+
+  it('renews a consumed ticket on browser failure and clears legacy deep links', async () => {
+    route.query = { id: 'a', other: 'keep' }
+    openBrowser.mockRejectedValueOnce(new Error('Unavailable'))
+    openArtifact.mockResolvedValueOnce({ url: 'https://server.test/first' })
+    mountPage()
+    await flushPromises()
+    expect(external).toHaveBeenCalledExactlyOnceWith('https://server.test/api/artifacts/a/view?launch=once')
+    expect(route.query).toEqual({ other: 'keep', id: undefined })
+    expect(openPane).not.toHaveBeenCalled()
+  })
+
   it('shows a page preview when one was taken, and the icon while there is none', async () => {
     items = [artifact({ thumbnail: { sha256: 'abc' } }), artifact({ id: 'art_bare', title: 'Plain', kind: ArtifactKind.MARKDOWN })]
     const page = mountPage()
@@ -260,10 +285,9 @@ describe('the artifacts catalog', () => {
   })
 })
 
-it('keeps server order, ignores late session results and opens a lone artifact only when unselected', async () => {
+it('keeps server order, ignores late session results and only opens a browser on demand', async () => {
   const late = Promise.withResolvers<typeof items>()
   api.listArtifacts.mockReturnValueOnce(late.promise)
-  const ArtifactsViewer = defineComponent({ props: { id: String }, emits: ['changed'], template: '<article>{{ id }}</article>' })
   const pane = mount(ArtifactsPane, {
     props: { session: createSessionState('first') },
     global: {
@@ -271,7 +295,7 @@ it('keeps server order, ignores late session results and opens a lone artifact o
       mocks: { tt },
       stubs: {
         UiPanel: { template: '<section><slot /></section>' },
-        UiIcon, UiNotice, ArtifactsViewer
+        UiIcon, UiNotice
       }
     }
   })
@@ -286,13 +310,21 @@ it('keeps server order, ignores late session results and opens a lone artifact o
   const rows = pane.findAll('button')
   expect(rows.map(row => row.text().slice(0, 3))).toEqual(['Zed', 'Ada'])
   await rows[0]!.trigger('click')
-  items = [artifact({ id: 'only' })]
-  pane.getComponent(ArtifactsViewer).vm.$emit('changed')
   await flushPromises()
-  expect(pane.get('article').text()).toBe('z')
+  expect(openArtifact).toHaveBeenCalledExactlyOnceWith({ id: 'z' })
+  items = [artifact({ id: 'only' })]
   await pane.setProps({ session: createSessionState('next') })
   await flushPromises()
-  expect(pane.get('article').text()).toBe('only')
+  expect(pane.get('button').text()).toContain('Report')
+  expect(openArtifact).toHaveBeenCalledOnce()
+  session.meta.remote = true
+  try {
+    await pane.get('button').trigger('click')
+    await flushPromises()
+    expect(external).toHaveBeenCalledExactlyOnceWith('https://server.test/api/artifacts/only/view?launch=once')
+  } finally {
+    session.meta.remote = false
+  }
 })
 
 it('shares a pending preview across filters and keeps the latest catalog metadata', async () => {
