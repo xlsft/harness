@@ -1,30 +1,7 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
+import { useChromeSettings } from '~/composables/settings/useChromeSettings'
 
-// Settings > Computer use: the sites the agent may use in the user's own Chrome without asking, on this device. They come from
-// the session's question ("Always on this device"); here they can only be taken back. Device-local, never synced.
-const deviceStore = useDeviceStore()
-const available = ref(false)
-const sites = ref<string[]>([])
-const error = ref('')
-
-onMounted(async () => {
-  try {
-    const r = await deviceStore.realChrome()
-    available.value = r?.available ?? false
-    sites.value = r?.allowedSites ?? []
-  } catch (e) {
-    error.value = errorText(e)
-  }
-})
-
-async function revoke(site: string) {
-  try {
-    sites.value = await deviceStore.revokeSite(site) ?? []
-  } catch (e) {
-    error.value = errorText(e)
-  }
-}
+const { data: chrome, failure } = useChromeSettings()
 </script>
 
 <template>
@@ -32,21 +9,22 @@ async function revoke(site: string) {
     :title="tt('Your Chrome')"
   >
     <p class="text-[12px] text-muted">
-      {{ tt('A session\'s browser can use your own Chrome, with your sign-ins, from the Browser pane\'s menu. {0} Every site asks once; these never ask again on this device.', [available ? tt('Chrome is ready to connect.') : 'Turn on remote debugging at chrome://inspect/#remote-debugging first.']) }}
+      {{ tt('A session\'s browser can use your own Chrome, with your sign-ins, from the Browser pane\'s menu. {0} Every site asks once; these never ask again on this device.', [chrome?.available ? tt('Chrome is ready to connect.') : 'Turn on remote debugging at chrome://inspect/#remote-debugging first.']) }}
     </p>
     <ul
-      v-if="sites.length"
+      v-if="chrome?.sites.length"
       class="mt-2 flex flex-col"
     >
       <li
-        v-for="s in sites"
-        :key="s"
+        v-for="site in chrome.sites"
+        :key="site"
         class="flex items-center gap-2 border-b border-line py-1.5 text-[12.5px] text-strong"
       >
-        <span class="min-w-0 flex-1 truncate">{{ s }}</span>
+        <span class="min-w-0 flex-1 truncate">{{ site }}</span>
         <UiButton
           tone="danger"
-          @click="revoke(s)"
+          :disabled="chrome.pending"
+          @click="chrome.revoke(site)"
         >
           {{ tt('Revoke') }}
         </UiButton>
@@ -59,11 +37,11 @@ async function revoke(site: string) {
       {{ tt('No site is always allowed.') }}
     </p>
     <p
-      v-if="error"
+      v-if="failure || chrome?.error"
       role="alert"
       class="mt-2 text-[12px] text-bad"
     >
-      {{ error }}
+      {{ failure || chrome?.error }}
     </p>
   </UiSettingsSection>
 </template>

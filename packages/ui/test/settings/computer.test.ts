@@ -1,6 +1,12 @@
 // @vitest-environment happy-dom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, markRaw, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
+import { useSessionStore } from '~/stores/session.store'
+import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import SettingsComputerProfile from '~/components/settings/computer/Profile.vue'
+import Chrome from '~/components/settings/computer/Chrome.vue'
+import { useDeviceStore } from '~/stores/device.store'
 import { afterEach, expect, it, vi } from 'vitest'
 import Frame from '~/components/settings/computer/Frame.vue'
 import { tt } from '~~/modules/locales/runtime'
@@ -18,7 +24,15 @@ const status: ComputerUseStatusVM = {
   activeProfileId: 'strict', profiles: [], blockEntries: [], appPath: ''
 }
 
+function connect() {
+  setActivePinia(createPinia())
+  const session = useSessionStore()
+  session.transport = markRaw(new MockTransport({ tick: 0 }))
+  return session
+}
+
 async function setup() {
+  const session = connect()
   const read = vi.fn(async () => status)
   const write = vi.fn(async (enabled: boolean) => ({ ...status, enabled }))
   const apps = vi.fn(async (): Promise<ComputerUseAppVM[]> => [])
@@ -30,7 +44,7 @@ async function setup() {
   const wrapper = mount(Frame, {
     global: {
       mocks: { tt },
-      components: { UiSettingsToggle, UiSettingsSelect },
+      components: { UiSettingsToggle, UiSettingsSelect, SettingsComputerProfile },
       stubs: {
         SettingsComputerChrome: true, UiSettingsSection: { template: '<section><slot /></section>' },
         UiSettingsRow: { template: '<div><slot /></div>' }, UiSelect: true, UiButton: { template: '<button><slot /></button>' }, UiIcon: true, UiMonogram: true
@@ -38,7 +52,7 @@ async function setup() {
     }
   })
   await flushPromises()
-  return { wrapper, toggle: wrapper.get('[role="switch"]'), read, write, apps, apply }
+  return { session, wrapper, toggle: wrapper.get('[role="switch"]'), read, write, apps, apply }
 }
 
 function focus() {
@@ -134,4 +148,74 @@ it('keeps a single in-flight app list across focus checks and preserves an exist
   await editor.get('button').trigger('click')
   expect(apply).toHaveBeenLastCalledWith('custom', { ...profile, apps: [] })
   expect(profile.apps[0]?.tier).toBe('read')
+})
+
+it('retires a profile save and its deferred focus read when switching machines', async () => {
+  const { wrapper, toggle, read, write, session } = await setup()
+  const old = Promise.withResolvers<ComputerUseStatusVM>()
+  write.mockReturnValueOnce(old.promise)
+  await toggle.trigger('click')
+  focus()
+  session.transport = markRaw(new MockTransport())
+  await flushPromises()
+  const current = wrapper.get('[role="switch"]')
+  expect(current.attributes('disabled')).toBeUndefined()
+  old.resolve({ ...status, enabled: true })
+  await flushPromises()
+  expect(current.attributes('aria-checked')).toBe('false')
+  expect(read).toHaveBeenCalledTimes(2)
+  focus()
+  await flushPromises()
+  expect(read).toHaveBeenCalledTimes(3)
+})
+
+function setupChrome() {
+  const session = connect()
+  const device = useDeviceStore()
+  const read = vi.spyOn(device, 'realChrome').mockResolvedValue({ available: true, inUse: false, allowedSites: ['one.test', 'two.test'] })
+  const revoke = vi.spyOn(device, 'revokeSite')
+  const wrapper = mount(Chrome, {
+    global: {
+      mocks: { tt },
+      stubs: { UiSettingsSection: { template: '<section><slot /></section>' }, UiButton: { template: '<button><slot /></button>' } }
+    }
+  })
+  return { session, wrapper, read, revoke }
+}
+
+it('locks the entire Chrome list while revoking a site and clears a failed attempt on retry', async () => {
+  const { wrapper, revoke } = setupChrome()
+  await flushPromises()
+  const pending = Promise.withResolvers<string[]>()
+  revoke.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(['two.test'])
+  await wrapper.get('button').trigger('click')
+  const second = wrapper.findAll('button')[1]!
+  expect(second.attributes('disabled')).toBeDefined()
+  await second.trigger('click')
+  expect(revoke).toHaveBeenCalledExactlyOnceWith('one.test')
+  pending.reject(new Error('[unavailable] Try later'))
+  await flushPromises()
+  expect(wrapper.get('[role="alert"]').text()).toBe('Try later')
+  expect(wrapper.findAll('li')).toHaveLength(2)
+  await wrapper.get('button').trigger('click')
+  await flushPromises()
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  expect(wrapper.findAll('li')).toHaveLength(1)
+  expect(wrapper.text()).toContain('two.test')
+})
+
+it('keeps the replacement Chrome list when an old revocation completes', async () => {
+  const { wrapper, session, read, revoke } = setupChrome()
+  await flushPromises()
+  const old = Promise.withResolvers<string[]>()
+  revoke.mockReturnValueOnce(old.promise)
+  await wrapper.get('button').trigger('click')
+  read.mockResolvedValueOnce({ available: true, inUse: false, allowedSites: ['new.test'] })
+  session.transport = markRaw(new MockTransport())
+  await flushPromises()
+  expect(wrapper.get('button').attributes('disabled')).toBeUndefined()
+  old.resolve(['two.test'])
+  await flushPromises()
+  expect(wrapper.text()).toContain('new.test')
+  expect(wrapper.text()).not.toContain('two.test')
 })
