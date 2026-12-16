@@ -151,3 +151,23 @@ it('does not resurrect a revoked device from an older password refresh', async (
   expect(wrapper.text()).not.toContain('build-box')
   expect(wrapper.text()).toContain('old-laptop')
 })
+
+it('retires device confirmations on disconnect and reads once on reconnect', async () => {
+  const { wrapper } = await mountProfile()
+  const session = useSessionStore()
+  await wrapper.findAll('button').find(button => button.text() === 'Sign out')!.trigger('click')
+  expect(wrapper.text()).toContain('Sign out?')
+  session.transport = null
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('build-box')
+  expect(wrapper.find('[aria-label="Edit name"]').exists()).toBe(false)
+  const next = markRaw(new MockTransport())
+  const devices = vi.spyOn(next.account(), 'devices')
+  const me = vi.spyOn(next.account(), 'me')
+  session.transport = next
+  await flushPromises()
+  expect(devices).toHaveBeenCalledOnce()
+  expect(me).toHaveBeenCalledOnce()
+  expect(wrapper.text()).toContain('build-box')
+  expect(wrapper.text()).not.toContain('Sign out?')
+})

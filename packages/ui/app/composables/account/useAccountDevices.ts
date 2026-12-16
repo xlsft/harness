@@ -1,14 +1,13 @@
-import { reactive, ref, shallowRef, watch } from 'vue'
+import { reactive, ref, shallowRef } from 'vue'
 import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
 import type { AccountDevice } from '~/lib/account/types'
 import { errorText } from '~/lib/error'
 import { useAccountStore } from '~/stores/account.store'
-import { useConnectionStore } from '~/stores/connection.store'
+import { useAccountConnection } from './useAccountConnection'
 
 /** @returns The current account's device list, refresh and confirmed sign-out actions. */
 export function useAccountDevices() {
   const account = useAccountStore()
-  const connection = useConnectionStore()
   const toast = useToast()
   const devices = shallowRef<AccountDevice[]>([])
   const devicesError = ref<string>()
@@ -49,17 +48,13 @@ export function useAccountDevices() {
     }
   }
 
-  watch(() => connection.version, (version, _, cleanup) => {
-    if (!version) return
-    cleanup(() => {
-      reading = undefined
-      devices.value = []
-      devicesError.value = undefined
-      confirming.value = ''
-      revoking.clear()
-    })
-    void loadDevices()
-  }, { immediate: true, flush: 'sync' })
+  const connection = useAccountConnection(loadDevices, () => {
+    reading = undefined
+    devices.value = []
+    devicesError.value = undefined
+    confirming.value = ''
+    revoking.clear()
+  })
 
   return { devices, devicesError, loadDevices, revoke, revoking, confirming }
 }

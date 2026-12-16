@@ -3,7 +3,7 @@ import { useAccountDevices } from '~/composables/account/useAccountDevices'
 import { useAccountProfile } from '~/composables/account/useAccountProfile'
 import { useAccountSession } from '~/composables/account/useAccountSession'
 import { formatAccountActivity, formatAccountDate } from '~/lib/account/time'
-import { AVATAR_TYPES, avatarUrl } from '~/lib/account/types'
+import { AVATAR_TYPES, avatarUrl, type AccountProfile } from '~/lib/account/types'
 import { avatarColor } from '~~/modules/ui/utils/avatarColor'
 
 const ROLE_NAME: Record<string, string> = { admin: 'Admin', auditor: 'Auditor', billing: 'Billing' }
@@ -14,11 +14,16 @@ const { profile, error, draft, busy, editName, saveName, changeAvatar } = useAcc
 const { devices, devicesError, loadDevices, revoke, revoking, confirming } = useAccountDevices()
 const picker = ref<HTMLInputElement | null>(null)
 
-const initial = computed(() => (profile.value?.name || profile.value?.username || store.userEmail || '?').charAt(0).toUpperCase())
-const ldap = computed(() => profile.value?.source === 'ldap')
-// Who manages the name and password when it is not this server.
-const signInLabel = computed(() => ({ ldap: 'LDAP', sso: 'SSO', scim: 'SSO' } as Record<string, string>)[profile.value?.source ?? ''] ?? 'Password')
-const managedBy = computed(() => ({ ldap: 'The directory (LDAP)', sso: 'Your identity provider' } as Record<string, string>)[profile.value?.source ?? ''] ?? '')
+const displayName = computed<string>(() => profile.value?.name || profile.value?.username || store.userEmail)
+const initial = computed<string>(() => (displayName.value || '?').charAt(0).toUpperCase())
+const ldap = computed<boolean>(() => profile.value?.source === 'ldap')
+const SIGN_IN: Record<AccountProfile['source'], { label: string, description: string }> = {
+  local: { label: 'Password', description: tt('A password stored on this server.') },
+  ldap: { label: 'LDAP', description: 'The directory (LDAP) manages your name and password.' },
+  sso: { label: 'SSO', description: 'Your identity provider manages your name and password.' },
+  scim: { label: 'SSO', description: tt('Provisioned by your organization. You sign in through SSO.') }
+}
+const signIn = computed<typeof SIGN_IN.local>(() => SIGN_IN[profile.value?.source ?? 'local'] ?? SIGN_IN.local)
 
 function onPick(event: Event) {
   const input = event.target as HTMLInputElement
@@ -112,7 +117,7 @@ function onPick(event: Event) {
         v-else
         class="flex items-center gap-2"
       >
-        <span class="truncate text-[15px] font-semibold text-strong">{{ profile?.name || profile?.username || store.userEmail }}</span>
+        <span class="truncate text-[15px] font-semibold text-strong">{{ displayName }}</span>
         <button
           v-if="profile && !ldap"
           type="button"
@@ -158,9 +163,9 @@ function onPick(event: Event) {
   </div>
   <UiSettingsRow
     :label="tt('Signs in with')"
-    :description="managedBy ? `${managedBy} manages your name and password.` : profile?.source === 'scim' ? tt('Provisioned by your organization. You sign in through SSO.') : tt('A password stored on this server.')"
+    :description="signIn.description"
   >
-    <span class="text-[12.5px] text-strong">{{ signInLabel }}</span>
+    <span class="text-[12.5px] text-strong">{{ signIn.label }}</span>
   </UiSettingsRow>
   <UiSettingsRow
     :label="tt('Member since')"

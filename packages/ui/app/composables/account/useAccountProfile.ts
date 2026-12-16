@@ -1,10 +1,10 @@
 import { storeToRefs } from 'pinia'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { AVATAR_MAX_BYTES, AVATAR_MAX_SIDE, type AccountPatch } from '~/lib/account/types'
 import { errorText } from '~/lib/error'
 import { useAccountStore } from '~/stores/account.store'
-import { useConnectionStore } from '~/stores/connection.store'
+import { useAccountConnection } from './useAccountConnection'
 
 /**
  * Keep profile edits separate from the shared menu snapshot.
@@ -12,7 +12,6 @@ import { useConnectionStore } from '~/stores/connection.store'
  */
 export function useAccountProfile() {
   const account = useAccountStore()
-  const connection = useConnectionStore()
   const toast = useToast()
   const { profile, error } = storeToRefs(account)
   const draft = ref<{ name: string }>()
@@ -59,14 +58,12 @@ export function useAccountProfile() {
     })
   }
 
-  watch(() => connection.version, (version, _, cleanup) => {
-    if (!version) return
+  useAccountConnection(() => {
     writes.value = useSubmissionLock()
-    cleanup(() => {
-      writes.value = undefined
-    })
     void account.load({ cached: false })
-  }, { immediate: true, flush: 'sync' })
+  }, () => {
+    writes.value = undefined
+  })
 
   return { profile, error, draft, busy, editName, saveName, changeAvatar }
 }

@@ -1,7 +1,7 @@
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 import type { MfaEnrollment, MfaStatus } from '~/lib/enterprise/types'
-import { useConnectionStore } from '~/stores/connection.store'
+import { useAccountConnection } from './useAccountConnection'
 
 type Management = 'disable' | 'regenerate'
 type Action = { kind: 'enroll', enrollment: MfaEnrollment } | { kind: Management }
@@ -12,7 +12,6 @@ type Action = { kind: 'enroll', enrollment: MfaEnrollment } | { kind: Management
  */
 export function useAccountMfa() {
   const enterprise = useEnterpriseStore()
-  const connection = useConnectionStore()
   const status = shallowRef<MfaStatus>()
   const action = shallowRef<Action>()
   const enrollment = computed<MfaEnrollment | undefined>(() => action.value?.kind === 'enroll' ? action.value.enrollment : undefined)
@@ -61,18 +60,16 @@ export function useAccountMfa() {
     await load()
   }
 
-  watch(() => connection.version, (version, _, cleanup) => {
-    if (!version) return
+  useAccountConnection(() => {
     form.value = useFormSubmission(verify)
-    cleanup(() => {
-      form.value = undefined
-      status.value = undefined
-      action.value = undefined
-      recovery.value = []
-      code.value = ''
-    })
     void form.value.run(load)
-  }, { immediate: true, flush: 'sync' })
+  }, () => {
+    form.value = undefined
+    status.value = undefined
+    action.value = undefined
+    recovery.value = []
+    code.value = ''
+  })
 
   return { status, action, enrollment, recovery, code, pending, error, start, select, submit: () => form.value?.submit() }
 }
