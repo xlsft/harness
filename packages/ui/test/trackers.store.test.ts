@@ -82,3 +82,44 @@ it('shares knowledge discovery but starts a fresh read on refresh and rejects st
   await flushPromises()
   expect(wrapper.vm.error).toBe('')
 })
+
+it('locks repeated row writes until refresh and retires late writes on reconnect', async () => {
+  const session = useSessionStore()
+  const api = session.transport!.issues()
+  const delayed = Promise.withResolvers<undefined>()
+  const remove = vi.spyOn(api, 'deleteConnection').mockReturnValueOnce(delayed.promise)
+  const wrapper = mount({ setup: () => useConnectionCatalog('tracker'), template: '<div />' })
+  await flushPromises()
+  const catalog = wrapper.vm
+  const row = catalog.trackers.connections[0]!
+  catalog.editor = { scope: row.scope, provider: row.provider, connection: row }
+  catalog.remove(row)
+  const first = catalog.remove(row)
+  await catalog.remove(row)
+  expect(remove).toHaveBeenCalledOnce()
+  expect(catalog.pending(row.id)).toBe(true)
+  session.transport = null
+  expect(catalog.pending(row.id)).toBe(false)
+  expect(catalog.trackers.connections).toEqual([])
+  expect(catalog.confirming).toBeUndefined()
+  expect(catalog.editor).toBeUndefined()
+  const next = markRaw(new MockTransport())
+  const list = vi.spyOn(next.issues(), 'listConnections')
+  session.transport = next
+  await flushPromises()
+  delayed.resolve(undefined)
+  await first
+  expect(list).toHaveBeenCalledOnce()
+})
+
+it('skips tracker discovery when a knowledge read outlives its page', async () => {
+  const api = useSessionStore().transport!.issues()
+  const delayed = Promise.withResolvers<Awaited<ReturnType<typeof api.listKnowledgeConnections>>>()
+  vi.spyOn(api, 'listKnowledgeConnections').mockReturnValueOnce(delayed.promise)
+  const read = vi.spyOn(api, 'listConnections')
+  const wrapper = mount({ setup: () => useConnectionCatalog('knowledge'), template: '<div />' })
+  wrapper.unmount()
+  delayed.resolve({ connections: [], deviceProviders: [], companyProviders: [] })
+  await flushPromises()
+  expect(read).not.toHaveBeenCalled()
+})

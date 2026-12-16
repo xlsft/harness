@@ -7,9 +7,8 @@ import { PROVIDER_LOGOS } from '~/utils/providerLogos'
 type Connection = TrackerConnection | KnowledgeConnection
 
 const props = defineProps<{ variant: 'tracker' | 'knowledge' }>()
-const { groups, trackers, confirming, error, refresh, toggle, remove } = useConnectionCatalog(props.variant)
+const { groups, trackers, editor, pending, confirming, error, refresh, toggle, remove } = useConnectionCatalog(props.variant)
 const { notes, authorize, test } = useTrackerAuthorization(props.variant, refresh)
-const editor = ref<{ scope: TrackerConnectionScope, provider: string, connection?: Connection }>()
 const knowledge = props.variant === 'knowledge'
 
 function describeProvider(capability?: TrackerCapabilities | KnowledgeCapabilities) {
@@ -110,6 +109,7 @@ const sections = computed(() => groups.value.map(({ scope, editable, providers }
           :status="status(c)"
           :editable="group.editable"
           :confirming="confirming === c.id"
+          :pending="pending(c.id)"
           @authorize="authorize(c)"
           @test="test(c)"
           @edit="editor = { scope: c.scope, provider: c.provider, connection: c }"

@@ -1,5 +1,5 @@
-import { computed, onMounted, ref, watch } from 'vue'
-import { useSettingsAction } from './useSettingsAction'
+import { computed, ref } from 'vue'
+import { useConnectionDirectory } from './useConnectionDirectory'
 import { TrackerConnectionScope, type IssuesApi, type KnowledgeCapabilities, type KnowledgeConnection, type TrackerCapabilities, type TrackerConnection } from '~/lib/issues/types'
 
 type Connection = TrackerConnection | KnowledgeConnection
@@ -25,53 +25,62 @@ function groupProviders(scope: TrackerConnectionScope, offered: Capability[], co
 export function useConnectionCatalog(variant: 'tracker' | 'knowledge') {
   const store = useTrackersStore()
   const users = useUsersStore()
-  const { run, error } = useSettingsAction()
   const trackers = ref<Awaited<ReturnType<IssuesApi['listConnections']>>>({ connections: [], providers: [] })
   const sources = ref<Awaited<ReturnType<IssuesApi['listKnowledgeConnections']>>>()
   const isAdmin = ref<boolean>(false)
   const confirming = ref<string>()
   const knowledge = variant === 'knowledge'
-  let revision = 0
+  const editor = ref<{ scope: TrackerConnectionScope, provider: string, connection?: Connection }>()
+  const directory = useConnectionDirectory(() => store.connection, load, reset)
 
-  const refresh = () => load(true)
+  function reset() {
+    trackers.value = { connections: [], providers: [] }
+    sources.value = undefined
+    isAdmin.value = false
+    confirming.value = undefined
+    editor.value = undefined
+  }
 
   async function load(force: boolean) {
-    const request = ++revision
-    await run(async () => {
-      if (!store.connected) return
+    if (!store.connected) return
+    await directory.read('catalog', async (signal) => {
       if (knowledge) {
         const result = await store.listKnowledgeConnections({ force })
-        if (request !== revision) return
+        if (signal.aborted) return
         sources.value = result
       }
       const list = store.listConnections({ force })
       // A missing tracker catalog only disables borrowed sign-in for knowledge sources.
       const result = await (knowledge ? list.catch(() => ({ connections: [], providers: [] })) : list)
-      if (request !== revision) return
+      if (signal.aborted) return
       trackers.value = result
       const admin = await users.isAdmin().catch(() => false)
-      if (request === revision) isAdmin.value = admin
+      if (!signal.aborted) isAdmin.value = admin
     })
   }
 
-  async function toggle(connection: Connection) {
+  function toggle(connection: Connection) {
     const { id, scope, provider, name, baseUrl, auth, login, oauthClientId, enabled, allowPrivateNetwork, options } = connection
     const input = { id, provider, name, baseUrl, auth, login, oauthClientId, enabled: !enabled, allowPrivateNetwork, options: { ...options } }
-    const saved = await run(() => 'query' in connection
-      ? store.saveKnowledgeConnection(scope, { ...input, query: connection.query, borrowConnectionId: connection.borrow?.id ?? '' })
-      : store.saveConnection(scope, input))
-    if (saved) await refresh()
+    return directory.change(id, async () => {
+      if ('query' in connection) {
+        await store.saveKnowledgeConnection(scope, { ...input, query: connection.query, borrowConnectionId: connection.borrow?.id ?? '' })
+        return
+      }
+      await store.saveConnection(scope, input)
+    })
   }
 
-  async function remove({ id, scope }: Connection) {
+  function remove({ id, scope }: Connection) {
     if (confirming.value !== id) {
       confirming.value = id
       return
     }
-    const deleted = await run(() => knowledge ? store.deleteKnowledgeConnection(scope, id) : store.deleteConnection(scope, id))
-    if (!deleted) return
-    confirming.value = undefined
-    await refresh()
+    return directory.change(id, async (signal) => {
+      if (knowledge) await store.deleteKnowledgeConnection(scope, id)
+      else await store.deleteConnection(scope, id)
+      if (!signal.aborted && confirming.value === id) confirming.value = undefined
+    })
   }
 
   const groups = computed(() => {
@@ -87,7 +96,6 @@ export function useConnectionCatalog(variant: 'tracker' | 'knowledge') {
     return result
   })
 
-  onMounted(() => load(false))
-  watch(() => store.connection, () => load(false), { flush: 'sync' })
-  return { groups, trackers, confirming, error, refresh, toggle, remove }
+  const { error, refresh, pending } = directory
+  return { groups, trackers, editor, confirming, error, refresh, pending, toggle, remove }
 }

@@ -8,6 +8,7 @@ defineProps<{
   status: string
   editable: boolean
   confirming: boolean
+  pending?: boolean
 }>()
 const emit = defineEmits<{ authorize: [], test: [], edit: [], toggle: [], remove: [] }>()
 </script>
@@ -61,6 +62,7 @@ const emit = defineEmits<{ authorize: [], test: [], edit: [], toggle: [], remove
       </UiButton>
       <UiButton
         size="sm"
+        :disabled="pending"
         @click="emit('toggle')"
       >
         {{ connection.enabled ? tt('Disable') : tt('Enable') }}
@@ -69,6 +71,7 @@ const emit = defineEmits<{ authorize: [], test: [], edit: [], toggle: [], remove
         size="sm"
         tone="danger"
         :aria-label="tt('Remove {0}', [connection.name])"
+        :disabled="pending"
         @click="emit('remove')"
       >
         {{ confirming ? tt('Remove for good') : tt('Remove') }}

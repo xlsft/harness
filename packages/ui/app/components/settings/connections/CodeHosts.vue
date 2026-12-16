@@ -3,7 +3,7 @@ import { useCodeHosts } from '~/composables/settings/useCodeHosts'
 import type { UserConnectionView } from '~/lib/vcs/types'
 
 const {
-  clis, presets, accounts, connections, isAdmin, error, loaded, open, gitlab, github, authorization, pending, methods, refresh
+  clis, presets, accounts, connections, isAdmin, error, loaded, open, gitlab, github, authorization, pending, removeConnection, refresh
 } = useCodeHosts()
 
 const MONO: Record<string, string> = { github: 'github', gitlab: 'gitlab', gh: 'github', glab: 'gitlab' }
@@ -183,7 +183,7 @@ function describeAccount(account: UserConnectionView) {
           tone="danger"
           :aria-label="tt('Remove {0}', [c.name || c.baseUrl])"
           :disabled="pending"
-          @click="methods.removeConnection(c.id)"
+          @click="removeConnection(c.id)"
         >
           {{ tt('Remove') }}
         </UiButton>
