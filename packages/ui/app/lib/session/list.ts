@@ -29,7 +29,8 @@ export const sessionIndex = {
   state: createListState,
   getters: {
     defaultSessionId(state: ListState): string | undefined {
-      return state.currentId || (state.sessions[MAIN_SESSION] ? MAIN_SESSION : state.order[0])
+      // Cached transcripts can outlive list membership, including during a pending deletion.
+      return state.currentId || (state.order.includes(MAIN_SESSION) ? MAIN_SESSION : state.order[0])
     },
     current(state: ListState): SessionState | undefined {
       return state.sessions[state.currentId]
