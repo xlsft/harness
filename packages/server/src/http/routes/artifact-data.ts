@@ -5,22 +5,19 @@
  *   GET  /api/artifacts/:id/data?token=…&prefix=P     the items under a prefix
  *   POST /api/artifacts/:id/data?token=…              {op:"set"|"delete", key, value}
  *
- * The token (lib/artifact-token.ts) names the artifact and the viewer; access is re-checked against the artifact on
- * every call, so taking sharing back also takes the data away. The page runs in an opaque origin with no cookies, so
- * the token is the credential: it travels in the query, a GET and a text/plain POST are simple requests (no
- * preflight), and the answer is open to any origin. Public pages keep their data in the viewer's browser instead and
- * never call this route.
+ * Sandboxed pages omit cookies and send a signed scope in the authorization header.
+ * Older callers may supply the same credential as a query parameter.
  */
 import { defineHandler, type H3Event } from "h3";
 import { readDataToken } from "../../lib/artifact-token.ts";
 import { ApiError, asApiError } from "../../lib/errors.ts";
-import { deleteArtifactData, getArtifactData, listArtifactData, setArtifactData } from "../../services/artifacts.ts";
+import { accessArtifactData } from "../../services/artifact-data.ts";
 import { json, param } from "../util.ts";
 
 const CORS: Record<string, string> = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET, POST, OPTIONS",
-  "access-control-allow-headers": "content-type",
+  "access-control-allow-headers": "content-type, authorization",
   "cache-control": "no-store",
   "x-content-type-options": "nosniff",
 };
@@ -31,14 +28,13 @@ const MAX_BODY = (256 << 10) + 4096;
 async function handle(event: H3Event) {
   if (event.req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const id = param(event, "id");
-  const claims = readDataToken(event.url.searchParams.get("token") ?? "");
+  const claims = readDataToken(event.req.headers.get("authorization")?.replace(/^Bearer /i, "") ?? event.url.searchParams.get("token") ?? "");
   if (!claims || claims.artifactId !== id) throw new ApiError("authentication", "Missing or invalid data token");
   const method = event.req.method;
   if (method === "GET") {
     const key = event.url.searchParams.get("key");
-    if (key) return json({ item: (await getArtifactData(claims.userId, id, key)) ?? null }, 200, CORS);
     const prefix = event.url.searchParams.get("prefix") ?? "";
-    return json({ items: await listArtifactData(claims.userId, id, prefix) }, 200, CORS);
+    return json(await accessArtifactData(claims, key === null ? { op: "list", prefix } : { op: "get", key }), 200, CORS);
   }
   if (method === "POST") {
     if (!claims.canWrite) throw new ApiError("permission", "This page may not write its data");
@@ -51,11 +47,8 @@ async function handle(event: H3Event) {
     } catch {
       throw new ApiError("invalid_request", "Body must be valid JSON");
     }
-    const key = typeof body.key === "string" ? body.key : "";
-    if (body.op === "set") await setArtifactData(claims.userId, id, key, body.value);
-    else if (body.op === "delete") await deleteArtifactData(claims.userId, id, key);
-    else throw new ApiError("invalid_request", "Unknown operation");
-    return json({ ok: true }, 200, CORS);
+    if (!body || typeof body.key !== "string" || (body.op !== "set" && body.op !== "delete")) throw new ApiError("invalid_request", "Invalid operation");
+    return json(await accessArtifactData(claims, { op: body.op, key: body.key, value: body.value }), 200, CORS);
   }
   throw new ApiError("invalid_request", "Method not allowed", { status: 405 });
 }

@@ -79,7 +79,7 @@ if (access) {
         return
       }
       const saved = await response.json()
-      const reload = (visibility === 'public') !== (saved.visibility === 'public')
+      const reload = visibility !== saved.visibility
       visibility = saved.visibility
       indexable = saved.indexable
       document.title = get('title').title = get('title').textContent = saved.title

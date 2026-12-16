@@ -2,7 +2,7 @@ import { config } from "../../env.ts";
 import { ApiError } from "../../lib/errors.ts";
 import { exchangeArtifactLaunch, resolveArtifactLink } from "../../services/artifact-access.ts";
 import { artifactPage, deleteArtifact, updateArtifact } from "../../services/artifacts.ts";
-import { artifactPrincipal } from "../artifact.ts";
+import { artifactBrowser, artifactPrincipal } from "../artifact.ts";
 import { renderArtifactDenied } from "../artifact-denied.ts";
 import { renderArtifact } from "../artifact-page.ts";
 import { api, param, readJson } from "../util.ts";
@@ -27,7 +27,8 @@ export default api(async (event) => {
       }
       const p = await artifactPrincipal(event, id);
       const page = await artifactPage(p, id);
-      return renderArtifact(page, method);
+      const response = renderArtifact(page, method);
+      return page.row.visibility === "public" ? artifactBrowser(event, id).attach(response) : response;
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 403 || event.req.headers.get("accept")?.includes("application/json")) throw error;
       return renderArtifactDenied(method, !!launch);

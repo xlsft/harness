@@ -30,7 +30,7 @@ const (
 	ArtifactVisibility_ARTIFACT_VISIBILITY_PRIVATE ArtifactVisibility = 1
 	// Every signed-in user of this server sees it under Shared and can open it (the "organisation" of a self-hosted server).
 	ArtifactVisibility_ARTIFACT_VISIBILITY_SHARED ArtifactVisibility = 2
-	// Anyone the link reaches, signed in or not. The page's data (window.harness) stays in each viewer's browser.
+	// Anyone the link reaches, signed in or not. The server stores separate page data for each browser profile.
 	ArtifactVisibility_ARTIFACT_VISIBILITY_PUBLIC ArtifactVisibility = 3
 )
 

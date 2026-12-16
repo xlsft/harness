@@ -5,9 +5,11 @@
  *
  * What protects the app from a page is on the bytes themselves: every answer carries a CSP `sandbox` without
  * allow-same-origin, so a page runs in an opaque origin however it is reached, a frame or a pasted link, and it has no
- * network to send anything anywhere.
+ * network access except to the artifact data route.
  */
-import { and, desc, eq, ilike, inArray, like, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, ne, or, sql } from "drizzle-orm";
+import { removeArtifactDatabases } from "../db/artifact.ts";
+import { migrateArtifactData } from "./artifact-data.ts";
 import { ensureDb, getDb, schema } from "../db/index.ts";
 import { config } from "../env.ts";
 import { mintDataToken } from "../lib/artifact-token.ts";
@@ -76,7 +78,7 @@ export function artifactKind(type: string): ArtifactKindName {
 }
 
 /**
- * The policy of every answer: scripts may run, in an opaque origin (no allow-same-origin), with nothing to reach: no
+ * The baseline policy before granting the injected runtime its data endpoint: scripts may run, in an opaque origin (no allow-same-origin), with nothing to reach: no
  * cookies, no storage of the app, no requests. Inline code and data: URLs are all a published page can use.
  */
 export const ARTIFACT_CSP =
@@ -291,6 +293,7 @@ export async function updateArtifact(p: Principal, id: string, patch: { title?: 
   // Indexing is a public-page thing only: any other visibility clears it.
   const visibility = patch.visibility ?? row.visibility;
   if (patch.indexable !== undefined || patch.visibility !== undefined) set.indexable = visibility === "public" && (patch.indexable ?? row.indexable);
+  if (visibility !== row.visibility) await migrateArtifactData(id);
   const [updated] = await getDb().update(a).set(set).where(eq(a.id, row.id)).returning();
   const version = await versionOf(row.id, updated!.currentVersion);
   if (!version) throw new ApiError("not_found", `Artifact ${id} not found`);
@@ -323,6 +326,7 @@ export async function deleteArtifact(p: Principal, id: string): Promise<void> {
   const v = schema.artifactVersion;
   const versions = await db.select({ sha256: v.sha256 }).from(v).where(eq(v.artifactId, id));
   await db.delete(a).where(eq(a.id, id));
+  removeArtifactDatabases(id);
   // Bytes another artifact of the owner's still shows stay.
   const shas = [...new Set(versions.map((x) => x.sha256))];
   const others = shas.length
@@ -336,82 +340,8 @@ export async function deleteArtifact(p: Principal, id: string): Promise<void> {
   await deleteObjectRecords(row.ownerId, "artifact", shas.filter((s) => !kept.has(s)));
 }
 
-/** The artifact, for a page whose data token names the viewer by id only. */
-async function dataReader(userId: string, id: string): Promise<ArtifactRow> {
-  return readable(userId ? ({ user: { id: userId } } as Principal) : null, id);
-}
-
-export interface ArtifactDataItem {
-  key: string;
-  value: unknown;
-}
-
-const DATA_KEY_MAX = 200;
-const DATA_VALUE_MAX = 256 << 10;
-const DATA_KEYS_MAX = 1000;
-const DATA_KEY_RE = /^[A-Za-z0-9][A-Za-z0-9._:/-]*$/;
-const DATA_PREFIX_RE = /^[A-Za-z0-9._:/-]*$/;
-
-function checkDataKey(key: string): string {
-  if (typeof key !== "string" || key.length === 0 || key.length > DATA_KEY_MAX || !DATA_KEY_RE.test(key)) {
-    throw new ApiError("invalid_request", `Keys are 1-${DATA_KEY_MAX} characters of letters, digits, ".", "_", ":", "/" and "-"`);
-  }
-  return key;
-}
-
-function checkPrefix(prefix: string): string {
-  if (prefix.length > DATA_KEY_MAX || !DATA_PREFIX_RE.test(prefix)) throw new ApiError("invalid_request", "Invalid prefix");
-  return prefix;
-}
-
-/** The keys of an artifact's own database, under a prefix, in key order. */
-export async function listArtifactData(userId: string, id: string, prefix = ""): Promise<ArtifactDataItem[]> {
-  const row = await dataReader(userId, id);
-  const p = checkPrefix(prefix);
-  const d = schema.artifactData;
-  const where = p ? and(eq(d.artifactId, row.id), like(d.key, `${p}%`)) : eq(d.artifactId, row.id);
-  return getDb().select({ key: d.key, value: d.value }).from(d).where(where).orderBy(d.key);
-}
-
-export async function getArtifactData(userId: string, id: string, key: string): Promise<ArtifactDataItem | undefined> {
-  const row = await dataReader(userId, id);
-  const k = checkDataKey(key);
-  const d = schema.artifactData;
-  const [found] = await getDb().select({ key: d.key, value: d.value }).from(d).where(and(eq(d.artifactId, row.id), eq(d.key, k)));
-  return found;
-}
-
-/** Writes one key. The value is JSON; an artifact holds at most DATA_KEYS_MAX keys of at most DATA_VALUE_MAX bytes. */
-export async function setArtifactData(userId: string, id: string, key: string, value: unknown): Promise<void> {
-  const row = await dataReader(userId, id);
-  const k = checkDataKey(key);
-  const json = JSON.stringify(value ?? null);
-  if (json === undefined) throw new ApiError("invalid_request", "The value must be JSON");
-  if (Buffer.byteLength(json, "utf8") > DATA_VALUE_MAX) throw new ApiError("invalid_request", "The value is too large");
-  const d = schema.artifactData;
-  const db = getDb();
-  const [existing] = await db.select({ key: d.key }).from(d).where(and(eq(d.artifactId, row.id), eq(d.key, k)));
-  if (!existing) {
-    const [n] = await db.select({ n: sql<number>`count(*)::int` }).from(d).where(eq(d.artifactId, row.id));
-    if ((n?.n ?? 0) >= DATA_KEYS_MAX) throw new ApiError("invalid_request", `An artifact holds at most ${DATA_KEYS_MAX} keys`);
-  }
-  await db
-    .insert(d)
-    .values({ artifactId: row.id, key: k, value, updatedAt: new Date() })
-    .onConflictDoUpdate({ target: [d.artifactId, d.key], set: { value, updatedAt: new Date() } });
-}
-
-/** Deletes one key; true when there was one. */
-export async function deleteArtifactData(userId: string, id: string, key: string): Promise<boolean> {
-  const row = await dataReader(userId, id);
-  const k = checkDataKey(key);
-  const d = schema.artifactData;
-  const gone = await getDb().delete(d).where(and(eq(d.artifactId, row.id), eq(d.key, k))).returning({ key: d.key });
-  return gone.length > 0;
-}
-
 /** Answers GET and HEAD /api/artifacts/<id>/content. Anonymous callers reach a public artifact only. */
-export async function serveArtifact(p: Principal | null, id: string, opts: { version: number; download: boolean; method: string; ifNoneMatch: string | null; thumbnail?: boolean }): Promise<Response> {
+export async function serveArtifact(p: Principal | null, id: string, opts: { browser: () => string; version: number; download: boolean; method: string; ifNoneMatch: string | null; thumbnail?: boolean }): Promise<Response> {
   const row = await readable(p, id, "content");
   // Crawlers may keep a public page only when the owner asked for it; everything else stays out of indexes.
   const robots: Record<string, string> = row.visibility === "public" && row.indexable ? {} : { "x-robots-tag": "noindex" };
@@ -423,7 +353,7 @@ export async function serveArtifact(p: Principal | null, id: string, opts: { ver
   }
   const version = await versionOf(row.id, opts.version || row.currentVersion);
   if (!version) throw new ApiError("not_found", `Artifact ${id} has no version ${opts.version}`);
-  // A page carries its window.harness runtime and, when it is not public, a data token for the viewer. The injected
+  // A page carries its window.harness runtime and a scoped data token for the viewer. The injected
   // body differs from the stored bytes (and the token expires), so it is never cached and has no ETag.
   const inject = artifactKind(bareType(version.contentType)) === "page" && !opts.download;
   const headers: Record<string, string> = { ...artifactHeaders(version, opts.download), ...robots };
@@ -435,29 +365,15 @@ export async function serveArtifact(p: Principal | null, id: string, opts: { ver
   if (!body) throw new ApiError("not_found", `Artifact ${id} has lost its bytes`);
   if (!inject) return new Response(body, { status: 200, headers });
   const html = typeof body === "string" ? body : await new Response(body).text();
-  const mode = row.visibility === "public" ? "local" : "remote";
-  const token = mode === "remote" && p ? mintDataToken(row.id, p.user.id, true) : "";
+  const visibility = row.visibility as ArtifactVisibility;
+  const base = `${config().publicUrl}/api/artifacts/${row.id}/data`;
   const out = injectHarness(html, {
-    id: row.id,
-    mode,
-    token,
-    base: `${config().publicUrl}/api/artifacts/${row.id}/data`,
+    id: row.id, mode: "remote", visibility, base,
+    token: mintDataToken(row.id, visibility, visibility === "public" ? opts.browser() : p!.user.id),
   });
-  headers["content-security-policy"] = pageCSP(mode);
+  headers["content-security-policy"] = ARTIFACT_CSP.replace("connect-src 'none'", `connect-src ${base}`);
   headers["content-length"] = String(Buffer.byteLength(out, "utf8"));
   return new Response(out, { status: 200, headers });
-}
-
-/** The artifact page's policy: scripts in an opaque origin; the data route only when the page keeps its data remotely. */
-function pageCSP(mode: "local" | "remote"): string {
-  if (mode === "local") return ARTIFACT_CSP;
-  let origin = "";
-  try {
-    origin = new URL(config().publicUrl).origin;
-  } catch {
-    origin = "";
-  }
-  return ARTIFACT_CSP.replace("connect-src 'none'", origin ? `connect-src ${origin}` : "connect-src 'none'");
 }
 
 /** Number of artifacts of a user, for tests and reports. */

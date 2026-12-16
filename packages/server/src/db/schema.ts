@@ -1353,7 +1353,7 @@ export const artifact = pgTable(
   (t) => [index("artifact_owner_idx").on(t.ownerId, t.updatedAt), index("artifact_visibility_idx").on(t.visibility, t.updatedAt)],
 );
 
-/** The small per-artifact database a page reaches through window.harness.db (private and organisation artifacts; a public one's data stays in each viewer's browser). */
+/** Legacy rows imported once into the server SQLite context on first use or a visibility change. */
 export const artifactData = pgTable(
   "artifact_data",
   {

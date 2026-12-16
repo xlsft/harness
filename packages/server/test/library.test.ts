@@ -235,7 +235,7 @@ describe("library", () => {
       await alice.artifacts.deleteArtifact({ id });
     });
 
-    it("gives a page its own database, and a public page keeps it in the viewer's browser", async () => {
+    it("isolates SQLite contexts by artifact audience and browser", async () => {
       const html = "<!doctype html><html><head><title>Todo</title></head><body><h1>Todo</h1></body></html>";
       const sum = await upload(alice, html, "todo.html");
       const { artifact } = await alice.artifacts.publishArtifact({ title: "Todo", sha256: sum, name: "todo.html" });
@@ -260,13 +260,43 @@ describe("library", () => {
       expect((await write({ op: "delete", key: "todo/a" })).status).toBe(200);
       expect(await (await data(`?token=${encodeURIComponent(token)}&prefix=todo/`)).json()).toEqual({ items: [] });
 
-      // Public pages never send their data anywhere: no token, and no network in the policy.
+      await write({ op: "set", key: "secret", value: "owner" });
+      async function runtime(headers: Record<string, string> = {}) {
+        const response = await fetch(`${ts.url}/api/artifacts/${id}/content`, { headers });
+        const html = await response.text();
+        expect(html).toContain('"mode":"remote"');
+        expect(html).not.toContain("indexedDB");
+        const scope = /"token":"([^"]+)"/.exec(html)![1]!;
+        return (value?: string) => fetch(`${ts.url}/api/artifacts/${id}/data`, {
+          headers: { authorization: "Bearer " + scope },
+          method: value ? "POST" : "GET",
+          body: value ? JSON.stringify({ op: "set", key: "secret", value }) : undefined,
+        });
+      }
+      await alice.artifacts.updateArtifact({ id, visibility: ArtifactVisibility.SHARED });
+      expect((await write({ op: "set", key: "secret", value: "stale" })).status).toBe(403);
+      const team = await runtime({ authorization: "Bearer " + bobToken });
+      expect(await (await team()).json()).toEqual({ items: [] });
+      expect((await team("team")).status).toBe(200);
+      const owner = await runtime({ authorization: "Bearer " + aliceToken });
+      expect(await (await owner()).json()).toEqual({ items: [{ key: "secret", value: "team" }] });
+
       await alice.artifacts.updateArtifact({ id, visibility: ArtifactVisibility.PUBLIC });
-      const pub = await content(id, aliceToken);
-      const pubBody = await pub.text();
-      expect(pubBody).toContain('"mode":"local"');
-      expect(pubBody).toContain('"token":""');
-      expect(pub.headers.get("content-security-policy")).toContain("connect-src 'none'");
+      expect((await team()).status).toBe(403);
+      const viewer = await fetch(artifact!.shareUrl);
+      const cookie = viewer.headers.get("set-cookie")!.split(";")[0]!;
+      expect(cookie).toMatch(/^harness-browser=/);
+      const first = await runtime({ cookie });
+      expect(await (await first()).json()).toEqual({ items: [] });
+      expect((await first("browser")).status).toBe(200);
+      const again = await runtime({ cookie, authorization: "Bearer " + aliceToken });
+      expect(await (await again()).json()).toEqual({ items: [{ key: "secret", value: "browser" }] });
+      const second = await runtime();
+      expect(await (await second()).json()).toEqual({ items: [] });
+      await alice.artifacts.updateArtifact({ id, visibility: ArtifactVisibility.PRIVATE });
+      expect((await first()).status).toBe(403);
+      const personal = await runtime({ authorization: "Bearer " + aliceToken });
+      expect(await (await personal()).json()).toEqual({ items: [{ key: "secret", value: "owner" }] });
       await alice.artifacts.deleteArtifact({ id });
     });
 

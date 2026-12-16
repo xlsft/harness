@@ -16,7 +16,7 @@ Hold back, and write a local file for the user to decide about instead, when the
 - Pass either `file_path`, a file in the session's working directories or scratchpad, or `content` with `name`, a file name whose extension says what it is (`report.html`, `notes.md`).
 - `title` is what the screen lists: a short name, not a sentence. It is required for a new artifact.
 - `artifact_id`, from an earlier result, publishes a new version of that artifact instead of a new one. Earlier versions stay readable. Update rather than republishing under a new title.
-- HTML opens as a page. It runs sandboxed, with its own opaque origin and no network: everything it needs must be inside the one file, with inline scripts and styles and images as data URLs. It cannot load CDNs, web fonts, call APIs, or submit forms. Markdown, text, images and PDFs open in a viewer; anything else is a download.
+- HTML opens as a page. It runs sandboxed, with its own opaque origin and only the built-in data API for network access. Everything it needs must be inside the one file, with inline scripts and styles and images as data URLs. It cannot load CDNs, web fonts, call external APIs, or submit forms. Markdown, text, images and PDFs open in a viewer; anything else is a download.
 
 Designing a page:
 - Design it for what it is about and who will see it, not for this app. It doesn't receive the app's theme and shouldn't imitate it: a page selling cucumbers looks like a farm's shop, a report for a team looks plain and readable, and neither looks like a developer tool. Follow any look the user asks for.
@@ -24,4 +24,21 @@ Designing a page:
 - Use system font stacks (`system-ui`, `ui-serif`, `ui-monospace` and their fallbacks); there are no web fonts. Pick one or two families and a clear size scale.
 - Make it work from 360 px wide up: fluid widths, no horizontal scroll, a readable line length on wide screens, tap targets of at least 40 px.
 - Draw images as inline SVG or CSS. Keep motion short and respect `prefers-reduced-motion`.
-- Interactive pages keep their state in memory or `localStorage` wrapped in try/catch, and still render when storage is unavailable.
+- Use memory for temporary UI state. For persistent state follow the built-in API below.
+
+### Persistent data in HTML pages
+
+Harness injects `window.harness` before page scripts. Use `harness.db` for durable JSON, with one SQLite database on the server per artifact and context. Read `harness.visibility` at runtime. In private mode only the owner's user context is available. In shared mode everyone signed in on this server reads and writes the same data. In public mode each browser profile has independent server data, including for the owner. Clearing cookies or switching profiles loses access to that browser's context. Versions share data within a context. Changing visibility switches databases and never copies records. Never publish private data as initial HTML or seed a wider context with it.
+
+```js
+async function saveTask(id, title) {
+  const { db } = window.harness
+  const key = 'task/' + id
+  await db.set(key, { title, done: false })
+  return await db.get(key)
+}
+const tasks = await window.harness.db.list('task/')
+await window.harness.db.delete('task/finished')
+```
+
+Run top-level await in an inline module. A missing key returns undefined. list() returns sorted {key, value} pairs and accepts a literal prefix. Use stable ASCII keys of 1–200 characters starting with a letter or digit, then letters, digits or . _ : / -. Allow up to 1,000 keys per context and 256 KiB of JSON per value. Use one key per record, especially for shared data. Concurrent writes to one key replace each other. Treat stored strings as untrusted text. Never store credentials. Await writes before showing success. On failure preserve edits, display a retry action and suggest reopening after access changes or expiration. A downloaded file has no injected API.

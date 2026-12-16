@@ -563,7 +563,7 @@ export enum ArtifactVisibility {
   SHARED = 2,
 
   /**
-   * Anyone the link reaches, signed in or not. The page's data (window.harness) stays in each viewer's browser.
+   * Anyone the link reaches, signed in or not. The server stores separate page data for each browser profile.
    *
    * @generated from enum value: ARTIFACT_VISIBILITY_PUBLIC = 3;
    */
