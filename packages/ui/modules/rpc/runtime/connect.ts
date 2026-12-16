@@ -34,7 +34,6 @@ import { ConnectImagesApi } from '~/lib/images/connect'
 import { ConnectUsersApi } from '~/lib/users/connect'
 import { ConnectEnterpriseApi } from '~/lib/enterprise/connect'
 import { ConnectHostsApi } from '~/lib/hosts/connect'
-import { ConnectAccountApi } from '~/lib/account/connect'
 import { ConnectUsageApi } from '~/lib/usage/connect'
 import { ConnectTerminalsApi } from '~/lib/terminal/connect'
 import { ConnectSideChatsApi } from '~/lib/sidechat/connect'
@@ -99,7 +98,6 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
   private usersApi: ConnectUsersApi
   private enterpriseApi: ConnectEnterpriseApi
   private hostsApi: ConnectHostsApi
-  private accountApi: ConnectAccountApi
   private usageApi: ConnectUsageApi
   private terminalsApi: ConnectTerminalsApi
 
@@ -115,7 +113,6 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
     this.usersApi = new ConnectUsersApi(transport)
     this.enterpriseApi = new ConnectEnterpriseApi(transport)
     this.hostsApi = new ConnectHostsApi(transport)
-    this.accountApi = new ConnectAccountApi(transport)
     this.usageApi = new ConnectUsageApi(transport)
     this.terminalsApi = new ConnectTerminalsApi(transport, baseUrl)
     this.sideChatsApi = new ConnectSideChatsApi(transport)
@@ -225,10 +222,6 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
 
   users() {
     return this.usersApi
-  }
-
-  account() {
-    return this.accountApi
   }
 
   usage() {

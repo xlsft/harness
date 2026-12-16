@@ -18,6 +18,10 @@ A switch records the normalized destination and a one-time login request before 
 
 Run `pnpm exec vitest run test/account.session.test.ts test/account.recent.test.ts test/desktopSignIn.test.ts` from the UI package. Include unavailable storage, bare host names and a second visit after the request was consumed.
 
+## Profile and device requests
+
+The [account store](../../../../../packages/ui/app/stores/account.store.ts) resolves the generated DeviceAuthService on the active session client for each operation. [Profile views](../../../../../packages/ui/app/lib/account/profile.ts) map user roles, sign-in sources, avatar references and device fields for the UI. Updating a name leaves the avatar untouched. Sending an empty image clears it. The [account fixture](../../../../../packages/ui/test/fixtures/settings/account.ts) registers these RPCs with the test router so store tests exercise request presence and password revocation through the same service.
+
 ## Password changes
 
 [Profile](../../../../../packages/ui/app/components/settings/account/Profile.vue) mounts [Password](../../../../../packages/ui/app/components/settings/account/Password.vue) for a local account and keys it by user ID. The form owns its three fields, revocation choice, validation and submission lock. A refusal leaves the draft for correction. Success clears the draft and requests a device refresh from Profile. Leaving the form suppresses late notifications. Run `pnpm exec vitest run test/settings/accountPassword.test.ts`.

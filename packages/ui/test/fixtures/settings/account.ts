@@ -2,10 +2,13 @@
 // page: directory users keep their name and have no local password, avatars must be small PNG/JPEG/WebP data
 // URLs, the current device cannot be revoked. The mock's password is 'password-123'.
 
-import type { AccountApi, AccountDevice, AccountPatch, AccountProfile } from '~/lib/account/types'
+import type { ConnectRouter } from '@connectrpc/connect'
+import { DeviceAuthService, User_Role, UserSource } from '~/gen/harness/auth/v1/auth_pb'
+import type { AccountDevice, AccountPatch, AccountProfile } from '~/lib/account/types'
 import { AVATAR_MAX_BYTES } from '~/lib/account/types'
 
-export class MockAccountApi implements AccountApi {
+/** In-memory user and device state for account service tests. */
+export class MockAccountApi {
   private profile: AccountProfile
   private list: AccountDevice[]
   private password = 'password-123'
@@ -74,4 +77,46 @@ export class MockAccountApi implements AccountApi {
     if (d.current) throw new Error('This is the device you are using; sign out on it instead')
     this.list = this.list.filter(x => x.id !== deviceId)
   }
+}
+
+const ACCOUNT_ROLE = { admin: User_Role.ADMIN, user: User_Role.USER, auditor: User_Role.AUDITOR, billing: User_Role.BILLING }
+const ACCOUNT_SOURCE = { local: UserSource.LOCAL, ldap: UserSource.LDAP, sso: UserSource.SSO, scim: UserSource.SCIM }
+
+function createUser({ role, source, imageObject, ...profile }: AccountProfile) {
+  return {
+    ...profile,
+    role: ACCOUNT_ROLE[role],
+    source: ACCOUNT_SOURCE[source],
+    imageObject: imageObject && { ...imageObject, size: BigInt(imageObject.size) }
+  }
+}
+
+/**
+ * Register the signed-in user's profile and device operations.
+ * @param router In-process Connect router for the test transport.
+ * @param resolve Resolve the account for this transport on each call.
+ */
+export function registerAccount(router: ConnectRouter, resolve: () => MockAccountApi) {
+  router.service(DeviceAuthService, {
+    async getMe() {
+      return { user: createUser(await resolve().me()) }
+    },
+    async updateMe({ name, image }) {
+      const patch: AccountPatch = {}
+      if (name !== undefined) patch.name = name
+      if (image !== undefined) patch.image = image
+      return { user: createUser(await resolve().update(patch)) }
+    },
+    async changePassword({ currentPassword, newPassword, revokeOtherSessions }) {
+      await resolve().changePassword(currentPassword, newPassword, revokeOtherSessions)
+      return {}
+    },
+    async listDevices() {
+      return { devices: await resolve().devices() }
+    },
+    async revokeDevice({ deviceId }) {
+      await resolve().revokeDevice(deviceId)
+      return {}
+    }
+  })
 }

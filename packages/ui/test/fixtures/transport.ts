@@ -59,7 +59,7 @@ import { MockProvidersApi } from '~~/test/fixtures/settings/providers'
 import { MockImagesApi } from '~~/test/fixtures/settings/images'
 import { MockUsersApi } from '~~/test/fixtures/settings/users'
 import { MockEnterpriseApi } from '~~/test/fixtures/settings/enterprise'
-import { MockAccountApi } from '~~/test/fixtures/settings/account'
+import { MockAccountApi, registerAccount } from '~~/test/fixtures/settings/account'
 import { MockUsageApi } from '~~/test/fixtures/settings/usage'
 import { MockLimitsApi } from '~~/test/fixtures/settings/limits'
 import { MockTerminalsApi } from '~~/test/fixtures/workspace/terminal'
@@ -187,6 +187,7 @@ const MOCK_BRANCHES = [
 export class MockTransport implements SessionTransport {
   readonly kind = 'mock' as const
   readonly rpc = createServiceResolver(createRouterTransport((router) => {
+    registerAccount(router, () => this.account())
     registerExtensions(router, () => this.extensions())
     router.rpc(AgentService.method.listRecentFolders, async () => ({ folders: await this.listRecentFolders() }))
     router.rpc(AgentService.method.listDirectory, ({ path }) => this.listDirectory(path))

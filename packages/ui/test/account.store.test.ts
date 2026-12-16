@@ -7,14 +7,16 @@ import { MockTransport } from '~~/test/fixtures/transport'
 import type { AccountProfile } from '~/lib/account/types'
 
 describe('account profile', () => {
+  let transport: MockTransport
   beforeEach(() => {
     setActivePinia(createPinia())
-    useSessionStore().transport = markRaw(new MockTransport())
+    transport = markRaw(new MockTransport())
+    useSessionStore().transport = transport
   })
 
   it('shares concurrent profile loads and lets a forced refresh replace them', async () => {
     const account = useAccountStore()
-    const api = useSessionStore().transport!.account()
+    const api = transport.account()
     const before = await api.me()
     const delayed = Promise.withResolvers<AccountProfile>()
     const me = vi.spyOn(api, 'me').mockReturnValueOnce(delayed.promise).mockResolvedValue({ ...before, name: 'New' })
@@ -29,7 +31,7 @@ describe('account profile', () => {
 
   it('ignores a stale profile read after an edit succeeds', async () => {
     const account = useAccountStore()
-    const api = useSessionStore().transport!.account()
+    const api = transport.account()
     const before = await api.me()
     const delayed = Promise.withResolvers<AccountProfile>()
     vi.spyOn(api, 'me').mockReturnValueOnce(delayed.promise)
@@ -42,7 +44,7 @@ describe('account profile', () => {
 
   it.each([true, false])('keeps a successful edit when a later profile read finishes first = %s', async (readFirst) => {
     const account = useAccountStore()
-    const api = useSessionStore().transport!.account()
+    const api = transport.account()
     const before = await api.me()
     const edit = Promise.withResolvers<AccountProfile>()
     const read = Promise.withResolvers<AccountProfile>()
@@ -67,5 +69,21 @@ describe('account profile', () => {
     expect(account.profile).toBeDefined()
     useSessionStore().transport = markRaw(new MockTransport())
     expect(account.profile).toBeUndefined()
+  })
+
+  it('preserves omitted profile fields, clears an empty avatar and forwards password revocation', async () => {
+    const account = useAccountStore()
+    const image = 'data:image/png;base64,AAAA'
+    await account.update({ image })
+    await account.update({ name: 'Ada' })
+    expect(account.profile).toMatchObject({ image, name: 'Ada', role: 'admin', source: 'local' })
+    await account.update({ image: '' })
+    expect(await account.me()).toMatchObject({ name: 'Ada', image: '' })
+    await account.changePassword('password-123', 'first-password')
+    expect(await account.devices()).toHaveLength(3)
+    await account.revokeDevice('dev_ws')
+    expect((await account.devices()).map(device => device.id)).toEqual(['dev_this', 'dev_old'])
+    await account.changePassword('first-password', 'second-password', true)
+    expect((await account.devices()).map(device => device.id)).toEqual(['dev_this'])
   })
 })

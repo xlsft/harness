@@ -2,6 +2,7 @@ import { bindOperations } from '~/lib/operations'
 import { createPinia } from 'pinia'
 import { markRaw } from 'vue'
 import { expect, it, vi } from 'vitest'
+import { DeviceAuthService } from '~/gen/harness/auth/v1/auth_pb'
 import { useAccountStore } from '~/stores/account.store'
 import { useSessionStore } from '~/stores/session.store'
 import { useVcsStore } from '~/stores/vcs.store'
@@ -18,11 +19,11 @@ it('resolves the current transport of the original window on every domain call',
   await vcs.setPrMonitor('s', true)
 
   session.transport = markRaw(new MockTransport())
-  const first = vi.spyOn(session.transport.account(), 'me')
+  const first = vi.spyOn(session.transport.rpc(DeviceAuthService), 'getMe')
   await account.me()
   expect(vcs.connected).toBe(true)
   session.transport = markRaw(new MockTransport())
-  const second = vi.spyOn(session.transport.account(), 'me')
+  const second = vi.spyOn(session.transport.rpc(DeviceAuthService), 'getMe')
   useSessionStore(createPinia())
   await account.me()
   expect(first).toHaveBeenCalledOnce()

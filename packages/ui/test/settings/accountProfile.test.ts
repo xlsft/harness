@@ -123,6 +123,7 @@ it('does not remove a device from the next account after a delayed revocation', 
   const button = wrapper.findAll('button').find(row => row.text() === 'Sign out')!
   await button.trigger('click')
   await button.trigger('click')
+  await flushPromises()
   expect(revoke).toHaveBeenCalledExactlyOnceWith('dev_ws')
   const next = markRaw(new MockTransport())
   const devices = await next.account().devices()
@@ -142,6 +143,7 @@ it('does not resurrect a revoked device from an older password refresh', async (
   const pending = Promise.withResolvers<typeof previous>()
   const read = vi.spyOn(api, 'devices').mockReturnValueOnce(pending.promise)
   wrapper.getComponent({ name: 'Password' }).vm.$emit('changed')
+  await flushPromises()
   expect(read).toHaveBeenCalledOnce()
   const button = wrapper.findAll('button').find(row => row.text() === 'Sign out')!
   await button.trigger('click')

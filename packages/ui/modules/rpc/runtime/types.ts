@@ -32,7 +32,6 @@ import type { ProvidersApi } from '~/lib/providers/types'
 import type { ImagesApi } from '~/lib/images/types'
 import type { UsersApi } from '~/lib/users/types'
 import type { EnterpriseApi } from '~/lib/enterprise/types'
-import type { AccountApi } from '~/lib/account/types'
 import type { UsageApi } from '~/lib/usage/types'
 import type { TerminalsApi } from '~/lib/terminal/types'
 import type { SideChatsApi } from '~/lib/sidechat/types'
@@ -376,10 +375,6 @@ export interface SessionTransport extends Omit<AgentCommands, OptionalCommands>,
   remote(): RemoteApi
   enterprise(): EnterpriseApi
   hosts(): HostsApi
-
-  // The signed-in user's own profile, avatar, password and devices (harness.auth.v1.DeviceAuthService account
-  // methods, forwarded to the server by the client).
-  account(): AccountApi
 
   // LLM usage reports for the Usage tab (harness.llm.v1.UsageService, forwarded to the server by the client).
   usage(): UsageApi
