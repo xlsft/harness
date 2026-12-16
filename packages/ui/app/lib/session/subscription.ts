@@ -61,26 +61,35 @@ export function subscribeSession(owner: SessionOwner & {
     replay.flush()
   }
 
+  function release() {
+    // Stopping a transport may synchronously finish or replace other subscriptions.
+    if (owner.unsubscribers[id] !== unsubscribe) return
+    lifecycle.clearWatchdog(id)
+    Reflect.deleteProperty(owner.unsubscribers, id)
+  }
+
   function finish() {
     drain()
     if (phase !== 'open') return false
     phase = 'closed'
-    lifecycle.clearWatchdog(id)
-    if (owner.unsubscribers[id] === unsubscribe) Reflect.deleteProperty(owner.unsubscribers, id)
+    release()
     return true
   }
 
   let stopped = false
   let stop: (() => void) | undefined
   function unsubscribe(replaced?: boolean) {
-    if (stopped) return
+    if (stopped || phase === 'closed') return
     stopped = true
     if (replaced) phase = 'closed'
     drain()
     // Publishing a replay can replace the snapshot, so capture its identity after draining.
     if (!replaced) phase = { trimmed: replay.state }
-    lifecycle.clearWatchdog(id)
-    stop?.()
+    try {
+      stop?.()
+    } finally {
+      release()
+    }
   }
 
   const handlers: SubscribeHandlers = {

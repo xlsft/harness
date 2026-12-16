@@ -60,13 +60,7 @@ export const streamActions = defineStreamActions({
 
   // Opens the session's stream again (after lastSeq, or from the start with `reset`, for another event log).
   restartStream(id: string, reset = false) {
-    const stop = this.unsubscribers[id]
-    if (stop) {
-      stop(true)
-      const rest = { ...this.unsubscribers }
-      Reflect.deleteProperty(rest, id)
-      this.unsubscribers = rest
-    }
+    this.unsubscribers[id]?.(true)
     const s = this.sessions[id]
     if (!s) return
     if (reset) this.sessions[id] = createSessionState(id, s.meta)
@@ -89,13 +83,9 @@ export const streamActions = defineStreamActions({
     const kept = ids.filter(id => needed(id) && id !== this.currentId)
     const available = MAX_STREAMS - (reserve ? 1 : 0) - (this.unsubscribers[this.currentId] ? 1 : 0)
     while (kept.length > available) drop.push(kept.shift()!)
-    if (!drop.length) return
-    const rest = { ...this.unsubscribers }
-    for (const id of drop) {
-      rest[id]?.()
-      Reflect.deleteProperty(rest, id)
-    }
-    this.unsubscribers = rest
+    // Capture only the selected handles. A stop callback can open a new stream for the same ID.
+    const stops = drop.map(id => this.unsubscribers[id])
+    for (const stop of stops) stop?.()
   },
 
   // Opens the session's event stream (no-op while one is open).

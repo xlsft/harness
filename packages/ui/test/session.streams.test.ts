@@ -73,3 +73,41 @@ it('protects the visible session when a background retry needs a slot', () => {
   expect(Object.keys(store.unsubscribers)).toEqual(['visible', 'b', 'c', 'retry'])
   store.$dispose()
 })
+
+it('preserves sibling completion and replacement subscriptions during synchronous trim cleanup', () => {
+  const { store, subscribe } = setup()
+  store.currentId = 'visible'
+  store.sessions.visible = createSessionState('visible')
+  store.sessions.old = createSessionState('old')
+  store.sessions.old.meta.status = 'idle'
+  store.subscribe('visible')
+  const visible = subscribe.mock.calls[0]![2]
+  const stop = vi.fn(() => {
+    visible.onEnd?.()
+    store.subscribe('visible')
+  })
+  subscribe.mockImplementationOnce(() => stop)
+  store.subscribe('old')
+  store.trimStreams()
+  expect(stop).toHaveBeenCalledOnce()
+  expect(subscribe).toHaveBeenCalledTimes(3)
+  expect(Object.keys(store.unsubscribers)).toEqual(['visible'])
+  store.$dispose()
+  expect(subscribe.mock.results[2]!.value).toHaveBeenCalledOnce()
+})
+
+it('prevents reentrant subscriptions until restart finishes stopping the old stream', () => {
+  const { store, subscribe } = setup()
+  store.sessions.first = createSessionState('first')
+  const stop = vi.fn(() => {
+    store.subscribe('first')
+    expect(subscribe).toHaveBeenCalledOnce()
+  })
+  subscribe.mockImplementationOnce(() => stop)
+  store.subscribe('first')
+  store.restartStream('first')
+  expect(stop).toHaveBeenCalledOnce()
+  expect(subscribe).toHaveBeenCalledTimes(2)
+  store.$dispose()
+  expect(subscribe.mock.results[1]!.value).toHaveBeenCalledOnce()
+})

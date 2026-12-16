@@ -171,3 +171,5 @@ On conversation rewind the transcript returns the removed suffix. Assistant mess
 [Session selection](../../../../packages/ui/app/stores/session.store.ts) reserves a selection revision before refreshing a work link. A later selection, replacement client or disposed store invalidates that revision. [Selection tests](../../../../packages/ui/test/session.selection.test.ts) complete list reads out of order.
 
 [Session list](../../../../packages/ui/app/lib/session/list.ts) gives an explicit selection priority. Otherwise the main session is preferred only while listed. A cached transcript cannot restore a removed row during navigation. Failed deletion restores the original preference.
+
+Each [subscription](../../../../packages/ui/app/lib/session/subscription.ts) releases its own watchdog and registry entry by handle identity. [Stream trimming](../../../../packages/ui/app/lib/session/streams.ts) snapshots only the selected stop handles so synchronous cleanup cannot overwrite a replacement stream.
