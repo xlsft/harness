@@ -24,7 +24,6 @@ a{background:var(--color-strong);color:var(--color-ground);font-weight:550;font-
 a:hover{opacity:.86}
 </style></head><body><main>
 <svg viewBox="0 0 112 94" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
-<circle cx="56" cy="47" r="45" fill="currentColor" fill-opacity=".06" stroke-opacity=".12"/>
 <rect x="28" y="16" width="44" height="46" rx="9" stroke-opacity=".35"/>
 <rect x="40" y="30" width="44" height="46" rx="9" fill="var(--color-ground)"/>
 <path d="M55 49v-4a7 7 0 0 1 14 0v4"/><rect x="50" y="49" width="24" height="17" rx="4" fill="currentColor"/>
