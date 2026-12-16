@@ -1,4 +1,4 @@
-// An editor extension hosting this UI (packages/vscode). The extension puts `window.__HARNESS_IDE__` in the page before
+// An editor extension hosting this UI (packages/extensions/vscode). The extension puts `window.__HARNESS_IDE__` in the page before
 // the app starts, with the client's endpoint and a way to post messages; everything else about the editor stays on its
 // side. In a browser or the desktop shell none of this exists and ideHost() is null. docs/design/ide.md has the design.
 

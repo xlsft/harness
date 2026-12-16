@@ -243,7 +243,7 @@ func TestDiagnosticsTool(t *testing.T) {
 	}
 }
 
-// The wire format the extension implements: packages/vscode/test checks the same files from its side, so neither can
+// The wire format the extension implements: packages/extensions/vscode/test checks the same files from its side, so neither can
 // change alone.
 func TestBridgeGoldenFiles(t *testing.T) {
 	cases := map[string]proto.Message{

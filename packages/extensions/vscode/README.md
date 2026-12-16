@@ -1,6 +1,6 @@
 # xlsft\`s harness for VS Code
 
-The xlsft\`s harness agent in VS Code and compatible editors. The session panel is the same UI as the desktop app (`packages/ui`); what the extension adds is what an editor can give. The design and its decisions are in [docs/design/ide.md](../../docs/design/ide.md).
+The xlsft\`s harness agent in VS Code and compatible editors. The session panel is the same UI as the desktop app (`packages/ui`); what the extension adds is what an editor can give. The design and its decisions are in [docs/design/ide.md](../../../docs/design/ide.md).
 
 ## What it does
 

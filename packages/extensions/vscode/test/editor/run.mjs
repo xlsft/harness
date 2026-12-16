@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { runTests } from '@vscode/test-electron'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const clientDir = join(root, '..', 'client')
+const clientDir = join(root, '..', '..', 'client')
 const vsix = process.env.HARNESS_TEST_VSIX
 if (!vsix && !existsSync(join(root, 'media', 'ui', 'index.html'))) throw new Error('media/ui is missing: run node scripts/build.mjs --ui')
 

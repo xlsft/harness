@@ -44,7 +44,7 @@ Open a transcript with an [error-level notice](../../packages/ui/app/lib/session
 
 ## Related behavior across clients and services
 
-- [ ] **Stale VS Code review count** — Select a session with changes and switch to another while its diff request fails. The [review status](../../packages/vscode/src/editor/session.status.ts) can retain the previous count while the command targets the new session. Decide whether to hide the count or indicate that changes are unavailable.
+- [ ] **Stale VS Code review count** — Select a session with changes and switch to another while its diff request fails. The [review status](../../packages/extensions/vscode/src/editor/session.status.ts) can retain the previous count while the command targets the new session. Decide whether to hide the count or indicate that changes are unavailable.
 - [ ] **Unknown SDK messages** — The [headless protocol](../protocol/headless.md) tells readers to skip unknown message types. The [TypeScript session](../../packages/sdk-ts/src/session.ts) forwards any object with a string type. Decide how to expose new message types to existing SDK consumers before changing delivery.
 - [ ] **Merged board stages** — Remove two stages with one card each in a single board edit. The [board service](../../packages/core/src/services/boards.ts) can assign both cards the same position in the first remaining stage. Decide how to order cards from different source stages before changing persisted ordering.
 

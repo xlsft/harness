@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const repo = join(root, '..', '..')
+const repo = join(root, '..', '..', '..')
 const ui = join(repo, 'packages', 'ui')
 const args = new Set(process.argv.slice(2))
 

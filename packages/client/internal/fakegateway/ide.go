@@ -8,7 +8,7 @@ import (
 	"github.com/xlsft/harness/packages/client/llm"
 )
 
-// IDEScript is the model of the editor extension's tests (packages/vscode/test/editor). A message says what to do:
+// IDEScript is the model of the editor extension's tests (packages/extensions/vscode/test/editor). A message says what to do:
 //
 //	ide:write <name> <text>   Write the text to a file in the working directory
 //	ide:diagnostics           call EditorDiagnostics

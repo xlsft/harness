@@ -82,7 +82,7 @@ export class SessionPanel implements vscode.Disposable {
     const request = ++this.revision
     const index = vscode.Uri.joinPath(ui, 'index.html')
     if (!existsSync(index.fsPath)) {
-      panel.webview.html = this.message('The UI is missing from this build. Run <code>node scripts/build.mjs --ui</code> in packages/vscode.')
+      panel.webview.html = this.message('The UI is missing from this build. Run <code>node scripts/build.mjs --ui</code> in packages/extensions/vscode.')
       return
     }
     let ep: Endpoint

@@ -8,7 +8,7 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/xlsft/harness.git",
-    "directory": "packages/vscode"
+    "directory": "packages/extensions/vscode"
   },
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",

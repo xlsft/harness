@@ -20,7 +20,7 @@ import (
 )
 
 // DefaultCORSOrigins are the browser origins allowed by default on the TCP
-// listener: the UI dev server (packages/ui, `pnpm dev --port 3210`), and an editor's webview (packages/vscode), whose
+// listener: the UI dev server (packages/ui, `pnpm dev --port 3210`), and an editor's webview (packages/extensions/vscode), whose
 // host is random per panel and whose scheme no web page can have (package origins).
 var DefaultCORSOrigins = []string{"http://localhost:3210", "http://127.0.0.1:3210", "vscode-webview://*"}
 

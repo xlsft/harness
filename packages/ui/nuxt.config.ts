@@ -15,7 +15,7 @@ if(v['--app-zoom']&&v['--app-zoom']!=='1')r.style.zoom=v['--app-zoom'];if(v['--c
 
 const STORYBOOK = process.env.STORYBOOK === 'true'
 
-// The build an editor extension loads in a webview (packages/vscode/scripts/build.mjs): no address bar to route on, no
+// The build an editor extension loads in a webview (packages/extensions/vscode/scripts/build.mjs): no address bar to route on, no
 // server to read an app manifest from, and fonts stay with the page's own stack rather than a request to the web.
 const IDE_BUILD = process.env.HARNESS_UI_TARGET === 'ide'
 

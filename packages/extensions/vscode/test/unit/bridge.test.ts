@@ -8,7 +8,7 @@ import { lockPath, removeLock, writeLock } from '../../src/bridge/lock.ts'
 import { hostAllowed, startBridge, type BridgeServer } from '../../src/bridge/server.ts'
 import type { BridgeHandlers, GetDiagnosticsResponse, PingResponse, ReadBufferResponse, ShowDiffRequest, ShowDiffResponse } from '../../src/protocol.ts'
 
-const GOLDEN = join(import.meta.dirname, '..', '..', '..', 'client', 'ide', 'testdata', 'bridge')
+const GOLDEN = join(import.meta.dirname, '..', '..', '..', '..', 'client', 'ide', 'testdata', 'bridge')
 const golden = <T>(name: string): T => JSON.parse(readFileSync(join(GOLDEN, name), 'utf8')) as T
 
 interface Answer {

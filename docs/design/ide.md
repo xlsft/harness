@@ -1,13 +1,13 @@
 # IDE integration
 
-How xlsft`s harness works inside an editor. VS Code and compatible editors (Cursor, Windsurf, VSCodium) come first, in `packages/vscode`. This page records the decisions as they were made; the JetBrains section says what a second host would take.
+How xlsft`s harness works inside an editor. VS Code and compatible editors (Cursor, Windsurf, VSCodium) come first, in `packages/extensions/vscode`. This page records the decisions as they were made; the JetBrains section says what a second host would take.
 
 ## Shape
 
 ```
  editor window
  +-----------------------------------------------+
- | extension host (packages/vscode)              |          +------------------+
+ | extension host (packages/extensions/vscode)   |          +------------------+
  |   finds or starts the client  ----------------+--spawn-->| harness-client   |
  |   IdeService calls (Connect JSON) ------------+--------->| serve --listen   |
  |   editor bridge on 127.0.0.1:<port> <---------+----------| ide.Manager      |
