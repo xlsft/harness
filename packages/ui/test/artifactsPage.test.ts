@@ -3,7 +3,7 @@
 // opening in the session's browser pane, and a page preview when the server has one.
 import { createPinia } from 'pinia'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowReactive, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import UiEmpty from '~~/modules/ui/components/feedback/empty/Empty.vue'
 import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
@@ -51,11 +51,11 @@ const api = {
 }
 const captureScreenshot = vi.fn(async () => ({ jpeg: new Uint8Array([0xff, 0xd8, 0xff]), width: 1280, height: 800 }))
 const session = { meta: { id: 's1', remote: false, engine: 'harness' } }
-const store = {
+const store = shallowReactive({
   current: session,
   currentId: 's1',
   transport: { library: () => api, browser: () => ({ openUrl, captureScreenshot }) }
-}
+})
 
 const PageShell = defineComponent({
   setup(_, { slots }) {
@@ -223,4 +223,54 @@ it('keeps server order, ignores late session results and opens a lone artifact o
   await pane.setProps({ session: createSessionState('next') })
   await flushPromises()
   expect(pane.get('article').text()).toBe('only')
+})
+
+it('shares a pending preview across filters and keeps the latest catalog metadata', async () => {
+  const pending = Promise.withResolvers<Awaited<ReturnType<typeof captureScreenshot>>>()
+  captureScreenshot.mockReturnValueOnce(pending.promise)
+  items = [artifact()]
+  const page = mountPage()
+  await flushPromises()
+  items = [artifact({ title: 'New title' }), artifact({ id: 'second' })]
+  page.getComponent({ name: 'UiTabs' }).vm.$emit('update:modelValue', ArtifactFilter.MINE)
+  await flushPromises()
+  expect(api.listArtifacts).toHaveBeenLastCalledWith({ filter: ArtifactFilter.MINE })
+  expect(captureScreenshot).toHaveBeenCalledOnce()
+  pending.resolve({ jpeg: new Uint8Array([1]), width: 1, height: 1 })
+  await flushPromises()
+  expect(captureScreenshot).toHaveBeenCalledTimes(2)
+  expect(page.get('[data-artifact="art_page"]').text()).toContain('New title')
+  expect(page.get('[data-artifact="art_page"] img').attributes('src')).toBe(thumbUrl)
+})
+
+it('shows a new thumbnail ticket when the same page publishes a new version', async () => {
+  const pageVersion = (number: number) => artifact({ current: { number }, thumbnail: { sha256: String(number) }, thumbnailVersion: number })
+  items = [pageVersion(1)]
+  const page = mountPage()
+  await flushPromises()
+  expect(page.get('[data-artifact="art_page"] img').attributes('src')).toBe(thumbUrl)
+  items = [pageVersion(2)]
+  api.artifactUrl.mockResolvedValueOnce('second.png')
+  page.getComponent({ name: 'UiTabs' }).vm.$emit('update:modelValue', ArtifactFilter.MINE)
+  await flushPromises()
+  expect(page.get('[data-artifact="art_page"] img').attributes('src')).toBe('second.png')
+  await page.setProps({ view: 'list' })
+  expect(page.get('[data-artifact="art_page"] img').attributes('src')).toBe('second.png')
+  await page.get('[data-artifact="art_page"]').trigger('click')
+  expect(api.artifactUrl).toHaveBeenLastCalledWith('art_page')
+})
+
+it('starts captures on a new connection without waiting for the old browser', async () => {
+  const pending = Promise.withResolvers<Awaited<ReturnType<typeof captureScreenshot>>>()
+  captureScreenshot.mockReturnValueOnce(pending.promise)
+  items = [artifact()]
+  const page = mountPage()
+  await flushPromises()
+  store.transport = { ...store.transport }
+  await flushPromises()
+  expect(captureScreenshot).toHaveBeenCalledTimes(2)
+  expect(page.get('[data-artifact="art_page"] img').attributes('src')).toBe(thumbUrl)
+  pending.resolve({ jpeg: new Uint8Array([1]), width: 1, height: 1 })
+  await flushPromises()
+  expect(api.setArtifactThumbnail).toHaveBeenCalledOnce()
 })

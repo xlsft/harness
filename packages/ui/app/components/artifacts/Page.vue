@@ -1,22 +1,13 @@
 <script setup lang="ts">
-import { useArtifactList } from '~/composables/artifacts/useArtifactList'
-import { useConnectionStore } from '~/stores/connection.store'
-import { useLibraryStore } from '~/stores/library.store'
-// Artifacts: what sessions published, in a grid or a list (`view`). A preset starts a session that builds a new one.
-// An artifact opens in the session's built-in browser beside this screen (the Artifacts pane), or in the viewer (?id=)
-// when there is no browser to drive. The server says what the user may see: their own, private until they share it,
-// and what others shared on this server.
-import { ArtifactFilter, ArtifactKind, ArtifactVisibility, ARTIFACT_VIEW, formatSize, timeAgo, type Artifact } from '~/lib/library/types'
+import { useArtifactCatalog } from '~/composables/artifacts/useArtifactCatalog'
+import { ArtifactFilter, ArtifactVisibility, ARTIFACT_VIEW, formatSize, timeAgo, type Artifact } from '~/lib/library/types'
 import { ARTIFACT_PRESETS, type ArtifactPreset } from '~/lib/library/presets'
 
 const props = defineProps<{ view: 'grid' | 'list' }>()
 const emit = defineEmits<{ 'update:view': [view: 'grid' | 'list'] }>()
 
-const connection = useConnectionStore()
-const library = useLibraryStore()
+const { items, loaded, error, filter, thumbnail, selected, load, close, deleted } = useArtifactCatalog()
 const store = useSessionStore()
-const route = useRoute()
-const router = useRouter()
 const { openSearch } = useSearch()
 const { embedded, openArtifact } = useArtifactOpen()
 const { isOpen, closePane } = usePanes()
@@ -26,88 +17,12 @@ const FILTERS = [
   { label: tt('Yours'), value: ArtifactFilter.MINE },
   { label: tt('Shared'), value: ArtifactFilter.SHARED }
 ]
-const filter = ref(ArtifactFilter.ALL)
-const { items, loaded, error, load, reset } = useArtifactList(() => ({ filter: filter.value }), loadPreviews)
-const thumbs = ref<Record<string, string>>({})
-
-const openId = computed(() => (typeof route.query.id === 'string' ? route.query.id : ''))
-// The browser pane shows beside the catalog when this session has one open (it opened from here, or before).
+const grid = computed<boolean>(() => props.view === 'grid')
 const paneSession = computed(() => embedded.value && isOpen('browser') ? store.current : undefined)
 
-// Beside the catalog on a wide screen; on a narrow one it covers it, as the session's panes do.
-const wide = ref(true)
-let widthQuery: MediaQueryList | undefined
-const onWidth = (e: MediaQueryListEvent) => (wide.value = e.matches)
-onMounted(() => {
-  widthQuery = window.matchMedia('(min-width: 1024px)')
-  wide.value = widthQuery.matches
-  widthQuery.addEventListener('change', onWidth)
-})
-onBeforeUnmount(() => widthQuery?.removeEventListener('change', onWidth))
-
-function close() {
-  router.replace({ query: { ...route.query, id: undefined } })
-}
-
-onMounted(load)
-watch(() => connection.version, () => {
-  previewRun++
-  previewTried.clear()
-  thumbs.value = {}
-  void reset()
-})
-onBeforeUnmount(() => {
-  previewRun++
-})
-watch(filter, load)
-
-// A page's picture of the version on the card. The server keeps one per version; a missing or stale one is taken by
-// the client's browser (never in this origin), one artifact at a time, and the icon stands in until it arrives.
-const previewTried = new Set<string>()
-let previewRun = 0
-
-async function thumbUrl(a: Artifact) {
-  if (!connection.version || thumbs.value[a.id]) return
-  try {
-    const run = previewRun
-    const url = await library.artifactUrl(a.id, { thumbnail: true })
-    if (run === previewRun && url) thumbs.value = { ...thumbs.value, [a.id]: url }
-  } catch {
-    // The icon stays.
-  }
-}
-
-async function loadPreviews(list: Artifact[]) {
-  if (!connection.version) return
-  const run = ++previewRun
-  for (const a of list) {
-    if (run !== previewRun) return
-    if (a.kind !== ArtifactKind.PAGE || !a.current) continue
-    if (a.thumbnail) void thumbUrl(a)
-    if (a.thumbnailVersion === a.current.number) continue
-    const key = `${a.id}:${a.current.number}`
-    if (previewTried.has(key)) continue
-    previewTried.add(key)
-    try {
-      const updated = await library.capturePreview(a.id, a.current.number)
-      if (run !== previewRun) return
-      if (!updated) continue
-      items.value = items.value.map(x => x.id === updated.id ? updated : x)
-      await thumbUrl(updated)
-    } catch {
-      // No browser on this machine, or the server refused: the icon stays.
-    }
-  }
-}
-
-// A preset starts a session whose first prompt is the command, waiting for what to build.
 function make(p: ArtifactPreset) {
   if (p.soon || !p.prompt) return
   void navigateTo({ path: '/', query: { new: '1', draft: p.prompt } })
-}
-
-async function open(a: Artifact) {
-  await openArtifact(a.id)
 }
 
 function look(a: Artifact) {
@@ -118,21 +33,16 @@ const subtitle = (a: Artifact) => {
   const who = a.mine ? '' : `${a.ownerName || 'Someone else'} · `
   return `${who}${timeAgo(a.updatedAt)}`
 }
-
-function onDeleted() {
-  close()
-  load()
-}
 </script>
 
 <template>
   <ArtifactsViewer
-    v-if="openId"
-    :id="openId"
+    v-if="selected"
+    :id="selected"
     class="pt-11"
     @close="close"
     @changed="load"
-    @deleted="onDeleted"
+    @deleted="deleted"
   />
   <div
     v-else
@@ -168,18 +78,13 @@ function onDeleted() {
           :label="tt('Search artifacts')"
           @click="openSearch('artifacts')"
         />
-        <button
-          type="button"
-          :aria-label="props.view === 'grid' ? tt('Show as list') : tt('Show as grid')"
-          :title="props.view === 'grid' ? tt('Show as list') : tt('Show as grid')"
-          class="flex size-8 items-center justify-center text-toned hover:text-strong"
-          @click="emit('update:view', props.view === 'grid' ? 'list' : 'grid')"
-        >
-          <UiIcon
-            :name="props.view === 'grid' ? 'list' : 'grid'"
-            :size="16"
-          />
-        </button>
+        <UiIconButton
+          :icon="grid ? 'list' : 'grid'"
+          :label="grid ? tt('Show as list') : tt('Show as grid')"
+          :size="32"
+          :icon-size="16"
+          @click="emit('update:view', grid ? 'list' : 'grid')"
+        />
       </div>
 
       <UiNotice
@@ -193,92 +98,61 @@ function onDeleted() {
         :title="filter !== ArtifactFilter.ALL ? tt('Nothing matches.') : tt('Nothing published yet. Ask an agent to publish a report or a page as an artifact and it stays here after the session, private until you share it.')"
       />
 
-      <div
-        v-if="props.view === 'grid'"
-        class="grid grid-cols-3 gap-3.5 max-md:grid-cols-2 max-sm:grid-cols-1"
-      >
+      <div :class="grid ? 'grid grid-cols-3 gap-3.5 max-md:grid-cols-2 max-sm:grid-cols-1' : 'flex flex-col'">
         <button
           v-for="a in items"
           :key="a.id"
           type="button"
           :data-artifact="a.id"
-          class="flex flex-col border border-line bg-surface text-left text-toned hover:border-line-strong"
-          @click="open(a)"
+          class="flex border-line text-left text-toned"
+          :class="grid ? 'flex-col border bg-surface hover:border-line-strong' : 'items-center gap-3 border-b px-1 py-2.5 hover:bg-hover'"
+          @click="openArtifact(a.id)"
         >
           <span
-            class="flex h-[110px] w-full items-center justify-center overflow-hidden border-b border-line"
+            class="flex items-center justify-center overflow-hidden"
+            :class="grid ? 'h-[110px] w-full border-b border-line' : 'size-8 shrink-0'"
             :style="{ background: look(a).tint, color: look(a).color }"
           >
             <img
-              v-if="thumbs[a.id]"
-              :src="thumbs[a.id]"
+              v-if="thumbnail(a)"
+              :src="thumbnail(a)"
               alt=""
               class="size-full object-cover object-top"
             >
             <UiIcon
               v-else
               :name="look(a).icon"
-              :size="34"
+              :size="grid ? 34 : undefined"
             />
           </span>
-          <span class="flex w-full items-center gap-3 px-3.5 py-3">
+          <span
+            class="flex min-w-0 items-center gap-3"
+            :class="grid ? 'w-full px-3.5 py-3' : 'flex-1'"
+          >
             <span class="flex min-w-0 flex-1 flex-col gap-[2px]">
               <span class="truncate text-[13px] text-strong">{{ a.title }}</span>
-              <span class="truncate text-[11.5px] text-muted">{{ look(a).label }} · {{ subtitle(a) }}</span>
+              <span
+                v-if="grid"
+                class="truncate text-[11.5px] text-muted"
+              >{{ look(a).label }} · {{ subtitle(a) }}</span>
             </span>
+            <template v-if="!grid">
+              <span class="w-[70px] shrink-0 text-[11.5px] text-muted max-sm:hidden">{{ formatSize(a.current?.ref?.size ?? 0n) }}</span>
+              <span class="w-[150px] shrink-0 truncate text-[11.5px] text-muted">{{ subtitle(a) }}</span>
+            </template>
             <UiIcon
               v-if="isShared(a)"
               name="globe-share"
-              class="text-toned"
+              class="shrink-0 text-toned"
               :aria-label="tt('Shared')"
             />
           </span>
         </button>
       </div>
-
-      <div
-        v-else
-        class="flex flex-col"
-      >
-        <button
-          v-for="a in items"
-          :key="a.id"
-          type="button"
-          :data-artifact="a.id"
-          class="flex items-center gap-3 border-b border-line px-1 py-2.5 text-left text-toned hover:bg-hover"
-          @click="open(a)"
-        >
-          <span
-            class="flex size-8 shrink-0 items-center justify-center overflow-hidden"
-            :style="{ background: look(a).tint, color: look(a).color }"
-          >
-            <img
-              v-if="thumbs[a.id]"
-              :src="thumbs[a.id]"
-              alt=""
-              class="size-full object-cover object-top"
-            >
-            <UiIcon
-              v-else
-              :name="look(a).icon"
-            />
-          </span>
-          <span class="min-w-0 flex-1 truncate text-[13px] text-strong">{{ a.title }}</span>
-          <span class="w-[70px] shrink-0 text-[11.5px] text-muted max-sm:hidden">{{ formatSize(a.current?.ref?.size ?? 0n) }}</span>
-          <span class="w-[150px] shrink-0 truncate text-[11.5px] text-muted">{{ subtitle(a) }}</span>
-          <UiIcon
-            v-if="isShared(a)"
-            name="globe-share"
-            class="shrink-0 text-toned"
-            :aria-label="tt('Shared')"
-          />
-        </button>
-      </div>
     </PageShell>
     <div
       v-if="paneSession"
-      class="shrink-0 border-line"
-      :class="wide ? 'h-full w-[min(600px,50%)] border-l' : 'fixed inset-x-0 top-11 bottom-0 z-20 border-t bg-default'"
+      class="shrink-0 border-line lg:h-full lg:w-[min(600px,50%)] lg:border-l max-lg:fixed max-lg:inset-x-0 max-lg:top-11 max-lg:bottom-0 max-lg:z-20 max-lg:border-t max-lg:bg-default"
     >
       <BrowserPane
         :session="paneSession"

@@ -10,7 +10,9 @@
 
 ## From list to viewer
 
-[Page](../../../../../packages/ui/app/components/artifacts/Page.vue) owns the catalog filter, grid and list layouts. [Pane](../../../../../packages/ui/app/components/artifacts/Pane.vue) asks for the current session's artifacts with the Mine filter. They each create an independent [useArtifactList](../../../../../packages/ui/app/composables/artifacts/useArtifactList.ts) reader backed by the [library store](../../../../../packages/ui/app/stores/library.store.ts).
+[Page](../../../../../packages/ui/app/components/artifacts/Page.vue) uses one item template for grid and list layouts. [useArtifactCatalog](../../../../../packages/ui/app/composables/artifacts/useArtifactCatalog.ts) owns filters, route selection and thumbnails. [Pane](../../../../../packages/ui/app/components/artifacts/Pane.vue) requests the current session's artifacts with the Mine filter. Each surface creates its own [useArtifactList](../../../../../packages/ui/app/composables/artifacts/useArtifactList.ts) reader backed by the [library store](../../../../../packages/ui/app/stores/library.store.ts).
+
+A filter change replaces queued pages while the current capture finishes. Each catalog processes one capture at a time per connection. Tickets follow artifact ID and version. Late captures supply only thumbnails, preserving newer titles and visibility. A replacement connection starts its own queue immediately.
 
 A refresh keeps existing rows until the latest request succeeds. Changing the connection or session resets the list and hides the empty message until the read settles. The request revision and connection version protect both the rows and the callbacks from stale responses. Disposal invalidates the last request.
 
