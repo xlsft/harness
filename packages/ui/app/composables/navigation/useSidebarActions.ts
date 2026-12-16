@@ -20,7 +20,7 @@ export function useSidebarActions() {
   const settings = useSettingsModal()
   const search = useSearch()
   const toast = useToast()
-  const row = ref<{ menu?: string, group?: string, rename?: { id: string, title: string } }>({})
+  const row = ref<{ menu?: { session?: string, group?: string }, rename?: { id: string, title: string } }>({})
   const moreOpen = ref<boolean>(false)
   const selected = computed<string | undefined>(() => inTranscript.value ? store.currentId : undefined)
 
@@ -31,6 +31,10 @@ export function useSidebarActions() {
 
   const actions = {
     close,
+    setMenu(kind: 'session' | 'group', id: string, visible: boolean) {
+      if (visible) row.value.menu = { [kind]: id }
+      else if (row.value.menu?.[kind] === id) row.value.menu = undefined
+    },
     toggle() {
       collapsed.value = !collapsed.value
       close()

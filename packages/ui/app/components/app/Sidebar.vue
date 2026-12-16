@@ -245,8 +245,8 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
             :pinned="g.pinned"
             :projects="projects"
             :links="links"
-            :open="row.group === g.key"
-            @update:open="row.group = $event ? g.key : undefined"
+            :open="row.menu?.group === g.key"
+            @update:open="actions.setMenu('group', g.key, $event)"
             @toggle-pin="togglePinGroup(g.key)"
             @bind="actions.bindFolder(g.cwd, $event)"
           />
@@ -271,11 +271,11 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
             v-else
             href="#"
             class="group/row nav-row relative pr-[9px] [contain-intrinsic-size:auto_28px] [content-visibility:auto] hover:bg-hover"
-            :class="[s.meta.id === selected ? 'nav-row-current' : '', row.menu === s.meta.id ? 'bg-hover' : '']"
+            :class="[s.meta.id === selected ? 'nav-row-current' : '', row.menu?.session === s.meta.id ? 'bg-hover' : '']"
             :style="indent(depth)"
             :data-depth="depth"
             @click.prevent="actions.select(s.meta.id)"
-            @contextmenu.prevent="row.menu = s.meta.id"
+            @contextmenu.prevent="actions.setMenu('session', s.meta.id, true)"
             @dblclick.prevent="actions.startRename(s.meta)"
           >
             <!-- └ connector of a sub-session -->
@@ -304,7 +304,7 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
             >{{ s.meta.title }}</span>
             <span class="flex-1" />
             <span
-              v-if="s.meta.remote && row.menu !== s.meta.id"
+              v-if="s.meta.remote && row.menu?.session !== s.meta.id"
               :title="deviceTitle(s)"
               class="max-w-[84px] shrink-0 truncate text-[10.5px] text-muted group-hover/row:hidden"
               :class="s.meta.deviceOnline === false && 'opacity-60'"
@@ -312,12 +312,12 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
             <SessionMenu
               :session="s"
               :sub="depth > 0"
-              :children="row.menu === s.meta.id ? store.childrenOf(s.meta.id).length : 0"
-              :open="row.menu === s.meta.id"
-              @update:open="row.menu = $event ? s.meta.id : undefined"
+              :children="row.menu?.session === s.meta.id ? store.childrenOf(s.meta.id).length : 0"
+              :open="row.menu?.session === s.meta.id"
+              @update:open="actions.setMenu('session', s.meta.id, $event)"
               @rename="actions.startRename(s.meta)"
             />
-            <template v-if="row.menu !== s.meta.id">
+            <template v-if="row.menu?.session !== s.meta.id">
               <span
                 v-if="s.meta.unread"
                 class="mr-1 size-1.5 shrink-0 rounded-full bg-accent group-hover/row:hidden"

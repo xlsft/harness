@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useSidebarMenu } from '~/composables/session/useSidebarMenu'
 import { resolveFolderLink } from '~/lib/issues/folder'
 import type { FolderProject, Project } from '~/lib/issues/types'
 
@@ -14,51 +13,29 @@ const props = defineProps<{
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ togglePin: [], bind: [projectId: string] }>()
 
-const { run, folderActions } = useSidebarMenu(open, 'group', () => props.folder)
 const linked = computed(() => resolveFolderLink(props.links, props.folder))
 const linkedId = computed(() => linked.value?.projectId ?? '')
 const linkedHere = computed(() => linked.value?.folder === props.folder)
-
-const pick = (projectId: string) => run(() => emit('bind', projectId))
 </script>
 
 <template>
-  <UiMenu
+  <SessionRowMenu
     v-model:open="open"
+    kind="group"
     :label="name"
-    align="start"
+    :folder="folder || undefined"
   >
-    <template #trigger>
-      <button
-        type="button"
-        :aria-label="tt('More for {0}', [name])"
-        class="flex size-5 shrink-0 items-center justify-center text-muted hover:bg-hover hover:text-strong"
-        :class="open ? 'flex bg-hover text-strong' : 'hidden group-hover/head:flex'"
-        @click.stop.prevent
-      >
-        <UiIcon
-          name="more"
-          :size="13"
-        />
-      </button>
-    </template>
-    <UiMenuItem
-      icon="pin"
-      @click="run(() => emit('togglePin'))"
-    >
-      {{ pinned ? tt('Unpin') : tt('Pin') }}
-    </UiMenuItem>
-    <template v-if="folder">
+    <template #leading="{ run }">
       <UiMenuItem
-        v-for="item in folderActions"
-        :key="item.icon"
-        :icon="item.icon"
-        @click="run(item.run)"
+        icon="pin"
+        @click="run(() => emit('togglePin'))"
       >
-        {{ item.label }}
+        {{ pinned ? tt('Unpin') : tt('Pin') }}
       </UiMenuItem>
-      <div class="my-1 h-px bg-line-strong" />
+    </template>
+    <template #default="{ run }">
       <UPopover
+        v-if="folder"
         mode="hover"
         :open-delay="0"
         :content="{ side: 'right', align: 'start', sideOffset: 2 }"
@@ -87,13 +64,13 @@ const pick = (projectId: string) => run(() => emit('bind', projectId))
               role="menuitemradio"
               :checked="p.id === linkedId"
               :title="linked && p.id === linkedId && !linkedHere ? tt('Linked to the parent folder {0}', [linked.folder]) : undefined"
-              @click="pick(p.id)"
+              @click="run(() => emit('bind', p.id))"
             >
               <span class="truncate">{{ p.local?.ticker }}<span class="text-muted"> · {{ p.local?.name }}</span></span>
             </UiMenuItem>
             <template v-if="linkedId">
               <div class="my-1 h-px bg-line-strong" />
-              <UiMenuItem @click="pick('')">
+              <UiMenuItem @click="run(() => emit('bind', ''))">
                 {{ tt('Unlink') }}
               </UiMenuItem>
             </template>
@@ -101,5 +78,5 @@ const pick = (projectId: string) => run(() => emit('bind', projectId))
         </template>
       </UPopover>
     </template>
-  </UiMenu>
+  </SessionRowMenu>
 </template>

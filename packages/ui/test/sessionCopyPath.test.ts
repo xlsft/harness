@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import GroupMenu from '~/components/session/GroupMenu.vue'
+import SessionRowMenu from '~/components/session/RowMenu.vue'
 import SessionMenu from '~/components/session/Menu.vue'
 import { useSessionTargets, useSidebarMenu } from '~/composables/session/useSidebarMenu'
 import { ExportFormat } from '~/lib/library/types'
@@ -40,7 +41,7 @@ it.each(['group', 'session'])('closes the %s menu and only reports a clipboard e
   for (const [name, value] of Object.entries(dependencies)) vi.stubGlobal(name, value)
   const global = {
     mocks: { tt },
-    components: { UiMenuItem },
+    components: { UiMenuItem, SessionRowMenu },
     stubs: {
       UiMenu: { template: '<div><slot /></div>' },
       UiIcon: true, UiKeys: true, UPopover: true
@@ -100,4 +101,42 @@ it('opens a clean session link only in the browser and uses the current row for 
   await expect(saveFile.mock.calls[0]![1]()).resolves.toBe(file.content)
   host.isDesktop.mockReturnValue(true)
   expect(useSessionTargets(id, openHere).openTargets.value).toEqual([{ label: 'This window', run: openHere }])
+})
+
+it('requires a distinct second activation to delete a session from the visible menu', async () => {
+  const session = createSessionState('session')
+  const deleteSession = vi.fn()
+  for (const [name, value] of Object.entries({
+    tt, computed, onBeforeUnmount, ref, watch,
+    useSessionStore: () => ({ sessions: {}, deleteSession }),
+    useLibraryStore: () => ({}),
+    useMoveSession: () => ref(''),
+    useRoute: () => ({}),
+    useToast: () => ({ add: vi.fn() })
+  })) vi.stubGlobal(name, value)
+  const wrapper = mount(SessionMenu, {
+    props: { open: false, session },
+    global: {
+      mocks: { tt },
+      components: { UiMenuItem, SessionRowMenu },
+      stubs: {
+        UiMenu: { template: '<div><slot name="trigger" /><slot /></div>' },
+        UiIcon: true, UiKeys: true, UPopover: true
+      }
+    }
+  })
+  try {
+    Object.defineProperty(wrapper.get('button').element, 'offsetParent', { value: document.body })
+    await wrapper.setProps({ open: true })
+    const press = (options: KeyboardEventInit = {}) => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', ...options }))
+    press()
+    press({ repeat: true })
+    press({ isComposing: true })
+    await flushPromises()
+    expect(deleteSession).not.toHaveBeenCalled()
+    await wrapper.findAll('button').find(row => row.text().includes('Delete for good?'))!.trigger('click')
+    expect(deleteSession).toHaveBeenCalledExactlyOnceWith('session')
+  } finally {
+    wrapper.unmount()
+  }
 })

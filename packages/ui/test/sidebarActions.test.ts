@@ -20,10 +20,17 @@ vi.mock('~/composables/session/useSidebarSections', () => ({
 enableAutoUnmount(afterEach)
 afterEach(() => vi.unstubAllGlobals())
 
+function menuStub(id: string) {
+  return {
+    props: ['open'],
+    template: `<button id="${id}" :aria-expanded="open" @click.stop="$emit('update:open', true)" @blur="$emit('update:open', false)" />`
+  }
+}
+
 function setup() {
   const open = ref(true)
   const navigate = vi.fn()
-  const store = { rename: vi.fn(), quietly: vi.fn(), open: vi.fn() }
+  const store = { childrenOf: () => [], rename: vi.fn(), quietly: vi.fn(), open: vi.fn() }
   for (const [key, value] of Object.entries({
     ref, computed, nextTick, resolveComponent, tt,
     useState: (name: string) => name === 'sidebar-open' ? open : ref(false),
@@ -41,7 +48,9 @@ function setup() {
       stubs: {
         UDashboardSidebar: { template: '<aside><slot /></aside>' },
         NuxtLink: true, UiMenu: true, UiMenuItem: true, UiIcon: true, UiKeys: true, UiIconButton: true,
-        SessionGroupMenu: true, SessionMenu: true, AccountMenu: true
+        AccountMenu: true,
+        SessionGroupMenu: menuStub('folder'),
+        SessionMenu: menuStub('session')
       }
     }
   })
@@ -75,4 +84,18 @@ it('closes the overlay and starts a new session in the chosen folder', async () 
   await wrapper.get('[aria-label="New session in Project"]').trigger('click')
   expect(open.value).toBe(false)
   expect(navigate).toHaveBeenCalledWith({ path: '/', query: { new: '1', cwd: '/project' } })
+})
+
+it('gives the row menu to a single session or folder at a time', async () => {
+  const { wrapper } = setup()
+  const session = wrapper.get('#session')
+  const folder = wrapper.get('#folder')
+  await folder.trigger('click')
+  expect(folder.attributes('aria-expanded')).toBe('true')
+  await wrapper.get('[data-depth]').trigger('contextmenu')
+  expect(folder.attributes('aria-expanded')).toBe('false')
+  await folder.trigger('blur')
+  expect(session.attributes('aria-expanded')).toBe('true')
+  await folder.trigger('click')
+  expect(session.attributes('aria-expanded')).toBe('false')
 })
