@@ -36,17 +36,20 @@ export const turnActions = {
   async rewind(id: string, messageId: string) {
     const scope = captureSession(this, id)
     if (!scope) return
-    let result: Awaited<ReturnType<SessionTransport['rewind']>>
-    try {
-      result = await scope.client.rewind(id, messageId, RewindMode.CODE_AND_CONVERSATION)
-    } catch (cause) {
-      if (!scope.current()) return
-      const message = cause instanceof Error ? cause.message : String(cause)
-      if (/in progress|busy|not open|not found/i.test(message)) throw cause
-      // Injected messages and sessions without file history can lack a code checkpoint.
-      result = await scope.client.rewind(id, messageId, RewindMode.CONVERSATION)
+    // Injected messages and sessions without file history can lack a code checkpoint.
+    for (const mode of [RewindMode.CODE_AND_CONVERSATION, RewindMode.CONVERSATION]) {
+      let result: Awaited<ReturnType<SessionTransport['rewind']>>
+      try {
+        result = await scope.client.rewind(id, messageId, mode)
+      } catch (cause) {
+        if (!scope.current()) return
+        const message = cause instanceof Error ? cause.message : String(cause)
+        if (mode === RewindMode.CONVERSATION || /in progress|busy|not open|not found/i.test(message)) throw cause
+        continue
+      }
+      if (scope.current() && result.restoredPrompt) this.drafts[id] = result.restoredPrompt
+      return
     }
-    if (scope.current() && result.restoredPrompt) this.drafts[id] = result.restoredPrompt
   },
 
   async interrupt(id: string) {

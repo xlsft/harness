@@ -173,3 +173,5 @@ On conversation rewind the transcript returns the removed suffix. Assistant mess
 [Session list](../../../../packages/ui/app/lib/session/list.ts) gives an explicit selection priority. Otherwise the main session is preferred only while listed. A cached transcript cannot restore a removed row during navigation. Failed deletion restores the original preference.
 
 Each [subscription](../../../../packages/ui/app/lib/session/subscription.ts) releases its own watchdog and registry entry by handle identity. [Stream trimming](../../../../packages/ui/app/lib/session/streams.ts) snapshots only the selected stop handles so synchronous cleanup cannot overwrite a replacement stream.
+
+Both [rewind modes](../../../../packages/ui/app/lib/session/turnActions.ts) check the originating client, session snapshot and lifecycle before surfacing a failure or restoring a draft. A failed conversation-only retry still reaches the active caller.

@@ -125,3 +125,28 @@ it.each(['snapshot', 'disposal'])('discards a late restored prompt after %s inva
   expect(store.drafts[ID]).toBeUndefined()
   if (change !== 'disposal') store.$dispose()
 })
+
+it.each(['client', 'snapshot', 'disposal', 'current'])('reports a conversation-only rewind failure only for the original scope (%s)', async (change) => {
+  const { store, transport } = setup()
+  const fallback = Promise.withResolvers<never>()
+  const started = Promise.withResolvers<undefined>()
+  const rewind = vi.spyOn(transport, 'rewind')
+    .mockRejectedValueOnce(new Error('No file history'))
+    .mockImplementationOnce(() => {
+      started.resolve(undefined)
+      return fallback.promise
+    })
+  store.drafts[ID] = 'Unsent'
+  const pending = store.rewind(ID, 'checkpoint')
+  await started.promise
+  expect(rewind).toHaveBeenLastCalledWith(ID, 'checkpoint', RewindMode.CONVERSATION)
+  if (change === 'client') store.transport = new MockTransport({ tick: 0 })
+  if (change === 'snapshot') store.sessions[ID] = createSessionState(ID)
+  if (change === 'disposal') store.$dispose()
+  fallback.reject(new Error('Checkpoint unavailable'))
+  if (change === 'current') await expect(pending).rejects.toThrow('Checkpoint unavailable')
+  else await expect(pending).resolves.toBeUndefined()
+  expect(rewind).toHaveBeenCalledTimes(2)
+  expect(store.drafts[ID]).toBe('Unsent')
+  if (change !== 'disposal') store.$dispose()
+})
