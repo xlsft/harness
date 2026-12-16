@@ -365,7 +365,17 @@ function interactions(c) {
     ['Transcript · inspect a tool', 'Expand a standalone call or grouped row', 'useToolHeader', 'Share command locks, labels and timing', 'useToolCall', 'Choose a body and resolve the target', 'useShow', 'Open a supported pane or IDE file'],
     ['Sent file · preview', 'Select a session and file', 'useSentFilePreview', 'Bind the reader to both selections', 'useSentFiles', 'Read and decode the selected object', 'Preview cleanup', 'Release old URLs and reject late bytes'],
     ['Terminal · attach a screen', 'View starts a new replay', 'useTerminalScreen', 'Clear buffered output before reattach', 'xterm renderer', 'Write only the current replay', 'Pane teardown', 'Release subscriptions and pending paint'],
-    ['Audit · export events', 'Choose filters and request CSV', 'useAuditEvents', 'Capture a separate filter snapshot', 'Enterprise store', 'Return CSV and truncation status', 'Download adapter', 'Save CSV without moving the page cursor']
+    ['Audit · export events', 'Choose filters and request CSV', 'useAuditEvents', 'Capture a separate filter snapshot', 'Enterprise store', 'Return CSV and truncation status', 'Download adapter', 'Save CSV without moving the page cursor'],
+    ['Browser · switch tabs', 'An agent switches tabs during editing', 'useBrowserNavigation', 'Match the address draft to the active tab', 'useSessionBrowser', 'Resolve the current browser connection', 'Toolbar', 'Copy the real URL or submit edited text'],
+    ['Side chat · first question', 'First message or model selection', 'useSideChat', 'Bind a controller to the active session', 'SideChatController', 'Join one initial creation request', 'Tab strip', 'Preserve new tabs on late list replies'],
+    ['Simulator · send input', 'Press or type on the active image', 'createSimulatorInput', 'Track pointer identity and text batches', 'useSessionSimulator', 'Dispatch through the active device', 'Stream teardown', 'Drop partial input on device change'],
+    ['Artifacts · change versions', 'Viewer selects an artifact and version', 'useArtifactViewer', 'Clear stale text and PDF URLs', 'Library store', 'Read content for the selected version', 'Preview', 'Retain acknowledged title and access'],
+    ['Diff · anchor a review', 'Select a line or edit an existing note', 'useDiffComments', 'Match side and text by nearest line', 'locateAnchor', 'Resolve equal distance by original hunk', 'View.vue', 'Keep unmatched drafts above the patch'],
+    ['Issues · save a comment', 'Edit one card in the detail panel', 'useIssueDrafts', 'Lock the input and capture its text', 'useIssueDetail', 'Check selection after write and refresh', 'Issue panel', 'Keep edits typed during submission'],
+    ['Code hosts · refresh', 'Edit GitLab or reconnect', 'useCodeHosts', 'Load CLI and personal rows independently', 'useConnectionActions', 'Retire stale role and directory reads', 'VCS store', 'Fetch global rows only for active admins'],
+    ['ACP · sign in', 'Choose an installed agent', 'useAcpRegistry', 'Lock commands per agent and connection', 'ACP store', 'Authenticate or verify the login', 'Session registry', 'Accept the agent and track model probes'],
+    ['Models · discover offers', 'Open a catalog or replace its primary key', 'useProviderModels', 'Share discovery and lock each upstream', 'Provider store', 'Add an offer or a manual ID once', 'Model card', 'Keep later text after a completed add'],
+    ['Providers · replace credentials', 'Submit a model or search connection', 'useProviderCard', 'Clear the check after an accepted save', 'useConnectionActions', 'Retire late test results and errors', 'Provider header', 'Allow testing the new key immediately']
   ]
   const start = 2362
   const step = 129
