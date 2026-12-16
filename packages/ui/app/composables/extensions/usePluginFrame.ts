@@ -1,10 +1,15 @@
-import { computed, onBeforeUnmount, onMounted, ref, shallowReactive, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useOpenFile } from '~/composables/files/useFileCommands'
 import type { SessionState } from '~/lib/session/types'
 import type { PluginPaneDocVM } from '~/lib/plugins/types'
 import { pluginPaneDocument, themeStyle, PLUGIN_UI_VERSION, type PaneRequest } from '~/lib/plugins/ui'
 import { themeTokens } from '~/lib/visual'
+import { usePluginPrompts } from './usePluginPrompts'
 import { newUuid } from '~~/modules/platform/identity'
+
+function resolveMessage(cause: unknown): string {
+  return cause instanceof Error ? cause.message : String(cause)
+}
 
 class CallError extends Error {
   constructor(public code: string, message: string) {
@@ -35,20 +40,15 @@ export function usePluginFrame(session: () => SessionState) {
   let revision = 0
 
   const granted = new Set<string>()
-  const denied = new Set<string>()
+  const prompts = usePluginPrompts(grant)
   let sessionListener = false
-
-  const asks = shallowReactive(new Map<string, ((allow: boolean) => void)[]>())
-  const capability = computed<string | undefined>(() => asks.keys().next().value)
 
   function retire() {
     // Frame request IDs restart at one. Retire pending work before waking denied calls.
     revision++
     granted.clear()
-    denied.clear()
+    prompts.retire()
     sessionListener = false
-    for (const waiting of asks.values()) for (const resolve of waiting) resolve(false)
-    asks.clear()
   }
 
   async function load() {
@@ -67,7 +67,7 @@ export function usePluginFrame(session: () => SessionState) {
       const nonce = newUuid()
       page.value = { doc, nonce, srcdoc: pluginPaneDocument(doc.html, nonce) }
     } catch (e) {
-      if (request === revision) problem.value = e instanceof Error ? e.message : String(e)
+      if (request === revision) problem.value = resolveMessage(e)
     }
   }
   watch(() => [current.value?.pluginId, current.value?.paneId, sid.value], load, { immediate: true })
@@ -87,14 +87,6 @@ export function usePluginFrame(session: () => SessionState) {
     frame.value?.contentWindow?.postMessage({ harnessHost: PLUGIN_UI_VERSION, ...message }, '*')
   }
 
-  function askFor(name: string): Promise<boolean> {
-    return new Promise((resolve) => {
-      const waiting = asks.get(name)
-      if (waiting) waiting.push(resolve)
-      else asks.set(name, [resolve])
-    })
-  }
-
   async function grant(name: string) {
     if (!page.value || !current.value || stopped.value) return false
     const request = revision
@@ -104,20 +96,9 @@ export function usePluginFrame(session: () => SessionState) {
       refresh()
       return true
     } catch (cause) {
-      if (request === revision) problem.value = cause instanceof Error ? cause.message : String(cause)
+      if (request === revision) problem.value = resolveMessage(cause)
       return false
     }
-  }
-
-  async function decide(allow: boolean) {
-    const name = capability.value
-    if (!name) return
-    const waiting = asks.get(name)
-    if (!waiting) return
-    const allowed = allow && await grant(name)
-    if (asks.get(name) !== waiting) return
-    for (const resolve of waiting) resolve(allowed)
-    asks.delete(name)
   }
 
   async function allowNetwork() {
@@ -135,11 +116,11 @@ export function usePluginFrame(session: () => SessionState) {
       if (request !== revision) return
       if (reply.needsApproval) {
         const cap = reply.needsApproval
-        if (!attempt && !denied.has(cap)) {
-          const allowed = await askFor(cap)
+        const decision = !attempt && prompts.ask(cap)
+        if (decision) {
+          const allowed = await decision
           if (request !== revision) return
           if (allowed) continue
-          denied.add(cap)
         }
         throw new CallError('denied', `${cap} was not allowed`)
       }
@@ -169,7 +150,7 @@ export function usePluginFrame(session: () => SessionState) {
       post({ id, result }, request)
     } catch (cause) {
       const code = cause instanceof CallError ? cause.code : 'failed'
-      post({ id, error: { code, message: cause instanceof Error ? cause.message : String(cause) } }, request)
+      post({ id, error: { code, message: resolveMessage(cause) } }, request)
     }
   }
   onMounted(() => window.addEventListener('message', onMessage))
@@ -198,5 +179,5 @@ export function usePluginFrame(session: () => SessionState) {
     } catch { /* the next change tries again */ }
   })
 
-  return { frame, page, current, capability, problem, stopped, networkLater, load, onLoad, decide, allowNetwork }
+  return { frame, page, current, capability: prompts.capability, problem, stopped, networkLater, load, onLoad, decide: prompts.decide, allowNetwork }
 }
