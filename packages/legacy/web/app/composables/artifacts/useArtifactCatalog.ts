@@ -31,10 +31,16 @@ export function useArtifactCatalog() {
   function discardThumbnail(page: Artifact, event: Event) {
     const image = event.currentTarget
     if (!(image instanceof HTMLImageElement)) return
-    for (const version of [page.current?.number, page.thumbnailVersion]) {
+    const src = image.getAttribute('src')
+    if (!page.current || !src || src !== thumbnail(page)) return
+    for (const version of [page.current.number, page.thumbnailVersion]) {
       const key = `${page.id}:${version}`
-      if (urls.value[key] === image.getAttribute('src')) urls.value[key] = undefined
+      if (urls.value[key] === src) urls.value[key] = undefined
     }
+    // The catalog can still reference a missing blob. Capture at most once per version.
+    if (attempted.has(`${page.id}:${page.current.number}`)) return
+    queue.push({ id: page.id, version: page.current.number })
+    if (capturing !== connection.version) void capture(connection.version)
   }
 
   async function ticket(id: string, version: number) {

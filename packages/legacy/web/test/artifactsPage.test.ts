@@ -195,6 +195,20 @@ describe('the artifacts catalog', () => {
     expect(page.find('[data-artifact="art_bare"]').find('i').exists()).toBe(true)
   })
 
+  it('recaptures a broken stored preview once without looping on image errors', async () => {
+    items = [artifact({ thumbnail: { sha256: 'lost' }, thumbnailVersion: 1 })]
+    const page = mountPage()
+    await flushPromises()
+    expect(captureScreenshot).not.toHaveBeenCalled()
+    await page.get('img').trigger('error')
+    await flushPromises()
+    expect(captureScreenshot).toHaveBeenCalledOnce()
+    await page.get('img').trigger('error')
+    await flushPromises()
+    expect(captureScreenshot).toHaveBeenCalledOnce()
+    expect(page.find('img').exists()).toBe(false)
+  })
+
   it('takes a preview of a page whose picture is missing, and shows it', async () => {
     items = [artifact()]
     const page = mountPage()
