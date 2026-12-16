@@ -40,7 +40,6 @@ export interface ProjectImportReport {
 export interface ProjectImportApi {
   scan(path: string): Promise<ProjectImportScan>
   run(path: string, force?: boolean): Promise<ProjectImportReport>
-  dismiss(path: string, dismissed?: boolean): Promise<void>
 }
 
 // What an import would bring, for the offer's list.
@@ -94,9 +93,5 @@ export class ConnectProjectImportApi implements ProjectImportApi {
   async run(path: string, force = false): Promise<ProjectImportReport> {
     const r = await this.client.runProjectImport({ path, force })
     return { root: r.root, items: r.items.map(projectItemView), imported: r.imported, exists: r.exists, skipped: r.skipped, errors: r.errors }
-  }
-
-  async dismiss(path: string, dismissed = true): Promise<void> {
-    await this.client.dismissProjectImport({ path, dismissed })
   }
 }

@@ -20,7 +20,7 @@ async function dismiss() {
   if (!scan.value || busy.value) return
   scan.value = undefined
   try {
-    await store.dismiss(props.cwd)
+    await store.dismissProjectImport({ path: props.cwd, dismissed: true })
   } catch {
     // The folder can offer the import again if the device could not remember the dismissal.
   }

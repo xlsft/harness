@@ -36,9 +36,9 @@ async function mountOffer() {
   const api = new MockProjectImportApi(() => true)
   const scanProject = vi.spyOn(api, 'scan')
   const runProject = vi.spyOn(api, 'run')
-  const dismiss = vi.spyOn(api, 'dismiss')
+  const dismiss = vi.spyOn(api, 'dismissProjectImport')
   vi.stubGlobal('useImportsStore', () => ({
-    scanProject: api.scan.bind(api), runProject: api.run.bind(api), dismiss: api.dismiss.bind(api)
+    scanProject: api.scan.bind(api), runProject: api.run.bind(api), dismissProjectImport: api.dismissProjectImport.bind(api)
   }))
   const wrapper = mount({
     components: { ProjectImport },
@@ -73,7 +73,7 @@ it('keeps the import opt-in and leaves another folder untouched by an older repo
   expect(scanProject.mock.calls).toEqual([['/first'], ['/second']])
   expect(wrapper.get('[aria-expanded]').attributes('aria-expanded')).toBe('false')
   await wrapper.get('[aria-label="Dismiss"]').trigger('click')
-  expect(dismiss).toHaveBeenCalledExactlyOnceWith('/second')
+  expect(dismiss).toHaveBeenCalledExactlyOnceWith({ path: '/second', dismissed: true })
   expect(wrapper.text()).toBe('')
 })
 

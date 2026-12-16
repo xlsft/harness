@@ -80,7 +80,7 @@ import { MockInboxApi, MockProjectRunsApi } from '~~/test/fixtures/work/inbox'
 import { EventBuilder, type UsageLimitInit } from '~~/test/fixtures/session/events'
 import { MAIN_SESSION, MODELS, mainHistory, otherHistory, sessionList } from '~~/test/fixtures/session/scenario'
 import { MockClaudeImportApi, type MockImportedSession } from '~~/test/fixtures/import/claude'
-import { MockProjectImportApi } from '~~/test/fixtures/import/project'
+import { MockProjectImportApi, registerProject } from '~~/test/fixtures/import/project'
 import { MockImportSourcesApi } from '~~/test/fixtures/import/sources'
 import type { AddLocalProviderInput, LocalModel, LocalModelsApi, LocalProvider, LocalProviderKindName, LocalProviderPatch, LocalProvidersState, PullHandle, PullHandlers, PullProgress } from '~~/modules/rpc/runtime/localModels'
 import { contextUsageFromProto } from '~/lib/session/context'
@@ -187,6 +187,7 @@ export class MockTransport implements SessionTransport {
   readonly kind = 'mock' as const
   readonly rpc = createServiceResolver(createRouterTransport((router) => {
     registerAccount(router, () => this.account())
+    registerProject(router, () => this.projectImport())
     registerVcs(router)
     registerBrowser(router, () => this.browser())
     registerLibrary(router, () => this.library())

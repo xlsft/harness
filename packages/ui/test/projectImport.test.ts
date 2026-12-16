@@ -29,10 +29,10 @@ describe('the offer of a project import', () => {
   it('stops once dismissed, and comes back when asked', async () => {
     const api = new MockProjectImportApi(() => true)
     expect((await api.scan('/a')).offer).toBe(true)
-    await api.dismiss('/a')
+    await api.dismissProjectImport({ path: '/a', dismissed: true })
     expect(await api.scan('/a')).toMatchObject({ offer: false, dismissed: true })
     expect((await api.scan('/b')).offer).toBe(true)
-    await api.dismiss('/a', false)
+    await api.dismissProjectImport({ path: '/a', dismissed: false })
     expect((await api.scan('/a')).offer).toBe(true)
   })
 
