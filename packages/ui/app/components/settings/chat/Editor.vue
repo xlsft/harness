@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useChatActions, useChatBotForm } from '~/composables/settings/useChatBotForm'
-import type { ChatAppInput, ChatAppView, ChatKind } from '~/lib/remote/types'
+import { CHAT_PROVIDER, type ChatAppInput, type ChatAppView, type ChatKind } from '~/lib/remote/types'
 
 type AppDraft = Required<Omit<ChatAppInput, 'provider'>>
 
@@ -36,7 +36,7 @@ const { pending, saved, save, remove } = useChatBotForm(run, async () => {
       : { matchByEmail: false, delivery })
   }))
 }, async () => {
-  await remoteStore.deleteChatApp(props.provider)
+  await remoteStore.deleteChatApp({ provider: CHAT_PROVIDER[props.provider] })
   await refresh()
 })
 

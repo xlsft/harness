@@ -1,3 +1,4 @@
+import { ChatProvider } from '~/gen/harness/chat/v1/chat_pb'
 // RemoteApi: starting sessions on the user's other machines and chat apps (docs/design/chat.md). Machines, their recent
 // folders and the start itself go through harness.relay.v1.RelayService, the chat apps, personal bots and linked
 // identities through harness.chat.v1.ChatService; the client forwards both to the server with the user's credentials.
@@ -5,7 +6,7 @@
 
 import type { RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
 import type {
-  ChatApp, ChatBot, ChatIdentity, ListMyChatIdentitiesResponse, PutChatAppRequest, PutMyChatBotRequest, StartChatLinkResponse
+  ChatApp, ChatBot, ChatIdentity, ListMyChatIdentitiesResponse, PutChatAppRequest, PutMyChatBotRequest
 } from '~/gen/harness/chat/v1/chat_pb'
 import type { Host, SpawnSessionRequest } from '~/gen/harness/relay/v1/relay_pb'
 import type { MessageFields } from '~~/modules/rpc/runtime/fields'
@@ -27,6 +28,9 @@ export type RemoteStartInput = Pick<SpawnSessionRequest, 'hostId'> & {
 
 /** Chat integrations supported by the client. */
 export type ChatKind = 'slack' | 'telegram'
+
+/** Connect provider values for the chat settings tabs. */
+export const CHAT_PROVIDER: Record<ChatKind, ChatProvider> = { slack: ChatProvider.SLACK, telegram: ChatProvider.TELEGRAM }
 
 /** Automatic delivery uses a webhook on public HTTPS servers and polling elsewhere. */
 export type DeliveryKind = 'auto' | 'webhook' | 'polling'
@@ -53,9 +57,6 @@ export type ChatIdentities = Pick<ListMyChatIdentitiesResponse, 'available'> & {
   telegramBot: ListMyChatIdentitiesResponse['telegramBotUsername']
 }
 
-/** One-time code and deep link for linking a chat account. */
-export type ChatLink = MessageFields<StartChatLinkResponse>
-
 /** Personal Telegram bot without a token or provider selector. */
 export type ChatBotView = Omit<MessageFields<ChatBot>, 'provider' | keyof Delivery> & Delivery
 
@@ -73,14 +74,10 @@ export interface RemoteApi {
 
   chatApp(provider?: ChatKind): Promise<ChatAppView>
   putChatApp(input: ChatAppInput): Promise<ChatAppView>
-  deleteChatApp(provider?: ChatKind): Promise<void>
   identities(): Promise<ChatIdentities>
-  startLink(provider?: ChatKind, personalBot?: boolean): Promise<ChatLink>
-  unlink(id: ChatIdentityView): Promise<void>
 
   myBot(): Promise<{ bot?: ChatBotView, allowed: boolean }>
   putMyBot(input: ChatBotInput): Promise<ChatBotView>
-  deleteMyBot(): Promise<void>
 }
 
 /** The modes a remote start may use: never bypassPermissions. */

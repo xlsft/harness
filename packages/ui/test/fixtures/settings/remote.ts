@@ -1,3 +1,7 @@
+import type { ConnectRouter } from '@connectrpc/connect'
+import type { MessageInitShape } from '@bufbuild/protobuf'
+import { ChatProvider, ChatService, type DeleteChatAppRequest, type StartChatLinkRequestSchema, type UnlinkChatIdentityRequest, type DeleteMyChatBotRequestSchema } from '~/gen/harness/chat/v1/chat_pb'
+import { CHAT_PROVIDER } from '~/lib/remote/types'
 // In-memory RemoteApi for the mock transport. Like the server, it keeps the apps' and bots' secrets write-only.
 
 import type { ChatAppInput, ChatAppView, ChatBotInput, ChatBotView, ChatIdentityView, ChatKind, FolderView, MachineView, RemoteApi, RemoteStartInput } from '~/lib/remote/types'
@@ -61,8 +65,10 @@ export class MockRemoteApi implements RemoteApi {
     return { ...this.apps.slack }
   }
 
-  async deleteChatApp(provider: ChatKind = 'slack') {
-    this.apps[provider] = emptyApp(provider)
+  async deleteChatApp({ provider }: DeleteChatAppRequest) {
+    const kind = provider === ChatProvider.TELEGRAM ? 'telegram' : 'slack'
+    this.apps[kind] = emptyApp(kind)
+    return {}
   }
 
   async identities() {
@@ -72,14 +78,15 @@ export class MockRemoteApi implements RemoteApi {
     return { identities: [...this.ids], available: providers.length > 0, providers, telegramBot: this.apps.telegram.configured ? this.apps.telegram.teamName : '' }
   }
 
-  async startLink(provider: ChatKind = 'slack', personalBot = false) {
+  async startChatLink({ provider, personalBot }: MessageInitShape<typeof StartChatLinkRequestSchema>) {
     const code = 'ABCD-2345'
     const bot = personalBot ? this.bot?.botUsername : this.apps.telegram.teamName
-    return { code, expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(), deepLink: provider === 'telegram' && bot ? `https://t.me/${bot}?start=${code}` : '' }
+    return { code, expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(), deepLink: provider === ChatProvider.TELEGRAM && bot ? `https://t.me/${bot}?start=${code}` : '' }
   }
 
-  async unlink(id: ChatIdentityView) {
-    this.ids = this.ids.filter(x => x.provider !== id.provider || x.externalUserId !== id.externalUserId || x.teamId !== id.teamId)
+  async unlinkChatIdentity(id: UnlinkChatIdentityRequest) {
+    this.ids = this.ids.filter(x => CHAT_PROVIDER[x.provider] !== id.provider || x.externalUserId !== id.externalUserId || x.teamId !== id.teamId)
+    return {}
   }
 
   async myBot() {
@@ -94,9 +101,23 @@ export class MockRemoteApi implements RemoteApi {
     return { ...this.bot }
   }
 
-  async deleteMyBot() {
-    if (!this.bot) throw new Error('You have no bot connected')
+  async deleteMyChatBot({ provider }: MessageInitShape<typeof DeleteMyChatBotRequestSchema>) {
+    if (provider !== ChatProvider.TELEGRAM || !this.bot) throw new Error('You have no bot connected')
     this.ids = this.ids.filter(x => x.provider !== 'telegram' || x.teamId !== this.bot!.botUserId)
     this.bot = undefined
+    return {}
   }
+}
+
+/**
+ * @param router In-memory connection for chat settings.
+ * @param resolve Active app and bot state for the connection.
+ */
+export function registerRemote(router: ConnectRouter, resolve: () => MockRemoteApi) {
+  router.service(ChatService, {
+    deleteChatApp: request => resolve().deleteChatApp(request),
+    startChatLink: request => resolve().startChatLink(request),
+    unlinkChatIdentity: request => resolve().unlinkChatIdentity(request),
+    deleteMyChatBot: request => resolve().deleteMyChatBot(request)
+  })
 }

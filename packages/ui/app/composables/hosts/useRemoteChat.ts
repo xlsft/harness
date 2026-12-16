@@ -1,7 +1,9 @@
+import { ChatProvider, type StartChatLinkResponse } from '~/gen/harness/chat/v1/chat_pb'
+import { CHAT_PROVIDER } from '~/lib/remote/types'
 import { ref, shallowRef } from 'vue'
 import { useChatBotForm } from '~/composables/settings/useChatBotForm'
 import type { useSettingsAction } from '~/composables/settings/useSettingsAction'
-import type { ChatBotInput, ChatBotView, ChatIdentities, ChatIdentityView, ChatKind, ChatLink } from '~/lib/remote/types'
+import type { ChatBotInput, ChatBotView, ChatIdentities, ChatIdentityView, ChatKind } from '~/lib/remote/types'
 
 /**
  * Manage linked accounts and the personal Telegram bot independently of destination preferences.
@@ -12,7 +14,7 @@ import type { ChatBotInput, ChatBotView, ChatIdentities, ChatIdentityView, ChatK
 export function useRemoteChat(run: ReturnType<typeof useSettingsAction>['run'], current: () => boolean) {
   const remote = useRemoteStore()
   const directory = shallowRef<ChatIdentities>({ identities: [], providers: [], telegramBot: '', available: false })
-  const links = ref<Partial<Record<ChatKind, ChatLink>>>({})
+  const links = ref<Partial<Record<ChatKind, StartChatLinkResponse>>>({})
   const bot = shallowRef<ChatBotView>()
   const botForm = ref<Required<ChatBotInput>>({ botToken: '', enabled: true, delivery: 'auto' })
   const editor = ref<{ allowed?: boolean, open?: boolean }>({})
@@ -45,7 +47,7 @@ export function useRemoteChat(run: ReturnType<typeof useSettingsAction>['run'], 
     showBot(result)
     editor.value.open = undefined
   }, async () => {
-    await remote.deleteMyBot()
+    await remote.deleteMyChatBot({ provider: ChatProvider.TELEGRAM })
     bot.value = undefined
   })
 
@@ -64,12 +66,12 @@ export function useRemoteChat(run: ReturnType<typeof useSettingsAction>['run'], 
       return run(async () => {
         const request = Symbol()
         requests.set(provider, request)
-        const link = await remote.startLink(provider, personalBot)
+        const link = await remote.startChatLink({ provider: CHAT_PROVIDER[provider], personalBot })
         if (current() && requests.get(provider) === request) links.value[provider] = link
       })
     },
-    unlink(identity: ChatIdentityView) {
-      return change(() => remote.unlink(identity))
+    unlink({ provider, teamId, externalUserId }: ChatIdentityView) {
+      return change(() => remote.unlinkChatIdentity({ provider: CHAT_PROVIDER[provider], teamId, externalUserId }))
     }
   }
 

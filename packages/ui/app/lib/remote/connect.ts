@@ -1,3 +1,4 @@
+import { CHAT_PROVIDER } from './types'
 // RemoteApi over the RelayService and ChatService calls the client forwards to the server
 // (packages/client/server/coreproxy.go), on the same connect transport (and agent token).
 
@@ -6,7 +7,7 @@ import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { PermissionMode } from '~/gen/harness/agent/v1/agent_pb'
 import { ChatDelivery, ChatProvider, ChatService, type ChatApp, type ChatBot } from '~/gen/harness/chat/v1/chat_pb'
 import { RelayService } from '~/gen/harness/relay/v1/relay_pb'
-import type { ChatAppInput, ChatAppView, ChatBotInput, ChatBotView, ChatIdentityView, ChatKind, DeliveryKind, RemoteApi, RemoteStartInput } from './types'
+import type { ChatAppInput, ChatAppView, ChatBotInput, ChatBotView, ChatKind, DeliveryKind, RemoteApi, RemoteStartInput } from './types'
 
 const MODES: Record<string, PermissionMode> = {
   default: PermissionMode.DEFAULT,
@@ -18,7 +19,6 @@ const MODES: Record<string, PermissionMode> = {
 
 const frontend = { headers: { 'X-Harness-Frontend': 'mobile' } }
 
-const PROVIDERS: Record<ChatKind, ChatProvider> = { slack: ChatProvider.SLACK, telegram: ChatProvider.TELEGRAM }
 const kindOf = (p: ChatProvider): ChatKind => (p === ChatProvider.TELEGRAM ? 'telegram' : 'slack')
 
 const DELIVERIES: Record<DeliveryKind, ChatDelivery> = { auto: ChatDelivery.UNSPECIFIED, webhook: ChatDelivery.WEBHOOK, polling: ChatDelivery.POLLING }
@@ -89,13 +89,13 @@ export class ConnectRemoteApi implements RemoteApi {
   }
 
   async chatApp(provider: ChatKind = 'slack') {
-    return appView(provider, (await this.chat.getChatApp({ provider: PROVIDERS[provider] })).app)
+    return appView(provider, (await this.chat.getChatApp({ provider: CHAT_PROVIDER[provider] })).app)
   }
 
   async putChatApp(input: ChatAppInput) {
     const provider = input.provider ?? 'slack'
     const res = await this.chat.putChatApp({
-      provider: PROVIDERS[provider],
+      provider: CHAT_PROVIDER[provider],
       botToken: input.botToken ?? '',
       signingSecret: input.signingSecret ?? '',
       enabled: input.enabled,
@@ -103,10 +103,6 @@ export class ConnectRemoteApi implements RemoteApi {
       delivery: DELIVERIES[input.delivery ?? 'auto']
     })
     return appView(provider, res.app)
-  }
-
-  async deleteChatApp(provider: ChatKind = 'slack') {
-    await this.chat.deleteChatApp({ provider: PROVIDERS[provider] })
   }
 
   async identities() {
@@ -119,15 +115,6 @@ export class ConnectRemoteApi implements RemoteApi {
     }
   }
 
-  async startLink(provider: ChatKind = 'slack', personalBot = false) {
-    const res = await this.chat.startChatLink({ provider: PROVIDERS[provider], personalBot })
-    return { code: res.code, expiresAt: res.expiresAt, deepLink: res.deepLink }
-  }
-
-  async unlink(id: ChatIdentityView) {
-    await this.chat.unlinkChatIdentity({ provider: PROVIDERS[id.provider], teamId: id.teamId, externalUserId: id.externalUserId })
-  }
-
   async myBot() {
     const res = await this.chat.getMyChatBot({ provider: ChatProvider.TELEGRAM })
     return { bot: res.bot ? botView(res.bot) : undefined, allowed: res.allowed }
@@ -137,9 +124,5 @@ export class ConnectRemoteApi implements RemoteApi {
     const res = await this.chat.putMyChatBot({ provider: ChatProvider.TELEGRAM, botToken: input.botToken ?? '', enabled: input.enabled, delivery: DELIVERIES[input.delivery] })
     if (!res.bot) throw new Error('The server returned no bot')
     return botView(res.bot)
-  }
-
-  async deleteMyBot() {
-    await this.chat.deleteMyChatBot({ provider: ChatProvider.TELEGRAM })
   }
 }

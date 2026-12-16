@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { ChatProvider } from '~/gen/harness/chat/v1/chat_pb'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -75,7 +76,7 @@ it('refreshes remote settings only after accepting a personal bot and allows ret
 
 it('keeps the destination draft while bot changes refresh chat availability', async () => {
   const { remote, wrapper, identities, myBot, machines, refreshDeviceSettings, list, read } = await setup(true)
-  const deleteMyBot = vi.spyOn(remote, 'deleteMyBot')
+  const deleteMyChatBot = vi.spyOn(remote, 'deleteMyChatBot')
   await flushPromises()
   const repository = wrapper.get<HTMLInputElement>('input[aria-label="Repository"]')
   await repository.setValue('draft')
@@ -85,7 +86,7 @@ it('keeps the destination draft while bot changes refresh chat availability', as
   expect(repository.element.value).toBe('draft')
   const remove = wrapper.findAll('button').find(button => button.text() === 'Remove')!
   await Promise.all([remove.trigger('click'), remove.trigger('click')])
-  expect(deleteMyBot).toHaveBeenCalledOnce()
+  expect(deleteMyChatBot).toHaveBeenCalledExactlyOnceWith({ provider: ChatProvider.TELEGRAM })
   await flushPromises()
   expect(wrapper.find('input[aria-label="Repository"]').exists()).toBe(false)
   expect(identities).toHaveBeenCalledTimes(3)
@@ -136,9 +137,9 @@ it('retires a pending bot save and discards credentials when the server changes'
 it('keeps the newest personal link when an earlier request completes last', async () => {
   const { remote, wrapper } = await setup(true)
   await flushPromises()
-  const first = Promise.withResolvers<Awaited<ReturnType<typeof remote.startLink>>>()
-  const link = await remote.startLink('telegram', true)
-  vi.spyOn(remote, 'startLink').mockReturnValueOnce(first.promise).mockResolvedValueOnce(link)
+  const first = Promise.withResolvers<Awaited<ReturnType<typeof remote.startChatLink>>>()
+  const link = await remote.startChatLink({ provider: ChatProvider.TELEGRAM, personalBot: true })
+  vi.spyOn(remote, 'startChatLink').mockReturnValueOnce(first.promise).mockResolvedValueOnce(link)
   const create = wrapper.findAll('button').find(button => button.text() === 'Create link')!
   await create.trigger('click')
   await create.trigger('click')

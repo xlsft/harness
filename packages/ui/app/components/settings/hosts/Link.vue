@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { ChatLink } from '~/lib/remote/types'
+import type { StartChatLinkResponse } from '~/gen/harness/chat/v1/chat_pb'
 
-defineProps<{ link: ChatLink, personal?: boolean }>()
+defineProps<{ link: StartChatLinkResponse, personal?: boolean }>()
 </script>
 
 <template>

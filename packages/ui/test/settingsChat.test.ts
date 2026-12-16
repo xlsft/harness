@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { ChatProvider } from '~/gen/harness/chat/v1/chat_pb'
 import { flushPromises, mount } from '@vue/test-utils'
 import { computed, onMounted, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -92,7 +93,7 @@ describe('chat bot editors', () => {
     expect(wrapper.get('[role=status]').text()).toBe('Saved')
     await wrapper.get('button[type=button]').trigger('click')
     await flushPromises()
-    expect(deleteChatApp).toHaveBeenCalledWith('telegram')
+    expect(deleteChatApp).toHaveBeenCalledWith({ provider: ChatProvider.TELEGRAM })
     expect(wrapper.find('[role=status]').exists()).toBe(false)
     expect(token.element.value).toBe('')
   })

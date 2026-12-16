@@ -1,3 +1,4 @@
+import { ChatService } from '~/gen/harness/chat/v1/chat_pb'
 import { defineStore } from 'pinia'
 import { bindOperations } from '~/lib/operations'
 import { useSessionClient } from '~/lib/session/client'
@@ -7,9 +8,12 @@ export const useRemoteStore = defineStore('remote', () => {
   const { client, connected } = useSessionClient()
 
   const methods = bindOperations(() => client().remote(), [
-    'chatApp', 'deleteChatApp', 'deleteMyBot', 'folders', 'identities', 'machines', 'myBot',
-    'putChatApp', 'putMyBot', 'start', 'startLink', 'unlink'
+    'chatApp', 'folders', 'identities', 'machines', 'myBot',
+    'putChatApp', 'putMyBot', 'start'
   ])
 
-  return { connected, ...methods }
+  return {
+    connected, ...methods,
+    ...bindOperations(() => client().rpc(ChatService), ['deleteChatApp', 'startChatLink', 'unlinkChatIdentity', 'deleteMyChatBot'])
+  }
 })
