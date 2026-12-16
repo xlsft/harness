@@ -22,8 +22,7 @@ const NOTICE_STYLES = {
     :role="variant === 'error' ? 'alert' : 'status'"
     class="m-0 min-w-0 text-xs wrap-anywhere"
     :class="[
-      $slots.actions && 'flex items-center gap-2',
-      dismissLabel && !$slots.actions && 'flex items-start gap-2',
+      ($slots.actions || dismissLabel) && 'flex items-center gap-2',
       NOTICE_STYLES[props.variant][props.appearance],
       appearance === 'bar' && 'max-h-1/2 shrink-0 overflow-auto border-b border-line px-3 py-1.5',
       appearance === 'accent' && 'border border-l-2 border-default px-2.5 py-1.5 text-toned',

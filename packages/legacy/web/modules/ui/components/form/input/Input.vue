@@ -33,6 +33,7 @@ defineExpose({ focus })
 
 <template>
   <span
+    :data-ui-outline="variant === 'outline' ? 'input' : undefined"
     class="inline-flex max-w-full items-center gap-2 text-muted has-disabled:opacity-50"
     :class="[
       sizes[size],

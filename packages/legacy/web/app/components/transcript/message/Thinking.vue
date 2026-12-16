@@ -23,7 +23,7 @@ const label = computed(() => props.streaming ? 'Thinking' : props.durationMs ? `
     </button>
     <div
       v-if="open"
-      class="border-l-2 border-default py-0.5 pl-3.5 text-[12.5px] leading-[1.6] text-muted italic whitespace-pre-wrap wrap-anywhere"
+      class="border-l-2 border-default py-0.5 pl-3.5 text-[12.5px] leading-[1.6] text-muted italic whitespace-pre-wrap wrap-anywhere select-text"
     >
       {{ text }}
     </div>

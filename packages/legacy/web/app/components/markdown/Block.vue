@@ -10,7 +10,7 @@ const parserOptions = computed(() => ({
 </script>
 
 <template>
-  <div class="md-body">
+  <div class="md-body select-text">
     <MDC
       :key="mathFont"
       :value="value"

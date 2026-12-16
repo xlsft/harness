@@ -120,29 +120,51 @@ async function run(action: () => unknown) {
     v-if="item.mine && (draft || confirming)"
     open
     as="form"
-    class="w-full max-w-sm gap-4 bg-surface p-4"
+    data-settings-controls
+    class="max-h-full w-full max-w-sm overflow-hidden bg-default"
     :label="draft ? tt('Rename') : tt('Delete')"
-    :initial-focus="draft ? 'first' : 'dialog'"
     @dismiss="dismiss"
     @submit.prevent="draft ? actions.saveTitle() : actions.remove()"
   >
-    <h2 class="wrap-anywhere text-sm font-medium text-strong">
-      {{ draft ? tt('Rename') : tt('Delete') }} · {{ item.title }}
-    </h2>
-    <UiInput
-      v-if="draft"
-      v-model="draft.title"
-      :aria-label="tt('Title')"
-      :disabled="saving"
-      maxlength="200"
-    />
-    <UiNotice
-      v-if="error"
-      variant="error"
-    >
-      {{ error }}
-    </UiNotice>
-    <div class="flex justify-end gap-2">
+    <header class="dialog-head">
+      <h2 class="dialog-title">
+        {{ draft ? tt('Rename') : tt('Delete') }} · {{ item.title }}
+      </h2>
+      <UiIconButton
+        icon="close"
+        :label="tt('Close')"
+        :disabled="saving"
+        @click="dismiss"
+      />
+    </header>
+    <div class="dialog-body flex flex-col gap-3">
+      <label
+        v-if="draft"
+        class="dialog-field"
+      >
+        {{ tt('Title') }}
+        <UiInput
+          v-model="draft.title"
+          size="regular"
+          :aria-label="tt('Title')"
+          :disabled="saving"
+          maxlength="200"
+        />
+      </label>
+      <p
+        v-else
+        class="set-desc"
+      >
+        {{ tt('This permanently deletes the artifact.') }}
+      </p>
+      <UiNotice
+        v-if="error"
+        variant="error"
+      >
+        {{ error }}
+      </UiNotice>
+    </div>
+    <div class="dialog-actions">
       <UiButton
         size="md"
         :disabled="saving"
@@ -153,6 +175,7 @@ async function run(action: () => unknown) {
       <UiButton
         size="md"
         type="submit"
+        :variant="draft ? 'primary' : 'outline'"
         :tone="draft ? 'default' : 'danger'"
         :disabled="saving || !!(draft && !draft.title.trim())"
       >

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { usePinnedKeys } from '~/composables/settings/usePinnedKeys'
 import { canPickModel, firstPickable, modelKey, modelSections, type ModelScope } from '~/lib/acp/modelChoices'
+import type { ModelInfo } from '~/lib/session/catalog'
 import { contextLabel } from '~/lib/providers/types'
 
-const props = withDefaults(defineProps<{ selected: string, selectedEngine?: string, scope?: ModelScope }>(), { selectedEngine: '', scope: () => ({ kind: 'new' }) })
+const props = withDefaults(defineProps<{ selected: string, catalog?: ModelInfo[], selectedEngine?: string, scope?: ModelScope }>(), { selectedEngine: '', scope: () => ({ kind: 'new' }) })
 const emit = defineEmits<{ pick: [id: string, engine: string] }>()
 
 const store = useSessionStore()
@@ -18,7 +19,7 @@ onMounted(() => {
 const { keys: favorites, toggle: toggleFavorite } = usePinnedKeys('models')
 
 const sections = computed(() => modelSections({
-  models: store.models,
+  models: props.catalog ?? store.models,
   agents: store.acpAgents,
   refusal: store.acpSwitchRefusal,
   scope: props.scope,
@@ -47,6 +48,7 @@ function pickFirst() {
       @keydown.enter.prevent="pickFirst"
     />
     <div class="max-h-[min(340px,55dvh)] overflow-y-auto border-t border-line pt-1">
+      <slot v-if="!query.trim()" />
       <template
         v-for="sec in sections"
         :key="sec.key"

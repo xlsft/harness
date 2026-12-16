@@ -45,11 +45,11 @@ async function run() {
 
 <template>
   <div class="border border-default bg-surface">
-    <div class="flex items-center gap-2.5 border-b border-default py-1.5 pr-2 pl-3 text-[11.5px] text-muted">
+    <div class="flex items-center gap-2.5 border-b border-default py-1.5 pr-2 pl-3 text-[11.5px] text-muted select-none">
       <span class="border border-default px-[5px] text-strong">{{ lang }}</span>
       <span
         v-if="filename"
-        class="truncate"
+        class="truncate select-all"
       >{{ filename }}</span>
       <span class="flex-1" />
       <button

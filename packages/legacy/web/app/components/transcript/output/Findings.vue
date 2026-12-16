@@ -84,10 +84,10 @@ function openFile(f: Finding) {
         v-if="expanded[f.id]"
         class="flex flex-col gap-1.5 px-3 pb-2.5 leading-[1.55] text-muted"
       >
-        <p class="m-0 whitespace-pre-wrap text-strong">
+        <p class="m-0 whitespace-pre-wrap text-strong select-text">
           {{ f.summary }}
         </p>
-        <p class="m-0 whitespace-pre-wrap">
+        <p class="m-0 whitespace-pre-wrap select-text">
           {{ f.failure_scenario }}
         </p>
         <p

@@ -21,13 +21,13 @@ function onReplyKey(event: KeyboardEvent) {
       >
         <div class="flex items-start gap-2">
           <span class="w-10 shrink-0 text-[11px] text-muted">{{ tt('you') }}</span>
-          <span class="min-w-0 flex-1 text-strong">{{ entry.text }}</span>
+          <span class="min-w-0 flex-1 text-strong select-text">{{ entry.text }}</span>
         </div>
         <div class="flex items-start gap-2">
           <span class="w-10 shrink-0 text-[11px] text-accent">{{ tt('agent') }}</span>
           <span
             v-if="entry.reply?.text"
-            class="max-h-60 min-w-0 flex-1 overflow-y-auto"
+            class="max-h-60 min-w-0 flex-1 overflow-y-auto select-text"
           >{{ entry.reply.text }}</span>
           <span
             v-else
@@ -55,7 +55,7 @@ function onReplyKey(event: KeyboardEvent) {
       v-else
       class="flex items-start gap-2"
     >
-      <span class="min-w-0 flex-1">{{ comment.text }}</span>
+      <span class="min-w-0 flex-1 select-text">{{ comment.text }}</span>
       <span
         v-if="comment.sent"
         class="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted"

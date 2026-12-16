@@ -30,7 +30,7 @@ function openWork(work: TodoWork) {
       class="flex flex-col gap-0.5"
     >
       <div
-        class="flex items-center gap-[9px] text-[12.5px]"
+        class="flex items-center gap-[9px] text-[12.5px] select-text"
         :class="t.status === 'completed' ? 'text-muted' : t.status === 'in_progress' ? 'text-strong' : 'text-toned'"
       >
         <UiIcon
@@ -58,7 +58,7 @@ function openWork(work: TodoWork) {
       <button
         v-if="line"
         type="button"
-        class="ml-6 w-fit text-[11.5px] text-muted hover:text-toned"
+        class="ml-6 w-fit text-[11.5px] text-muted hover:text-toned select-text"
         @click="openWork(work)"
       >
         {{ line }}

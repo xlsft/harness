@@ -94,7 +94,7 @@ const { server, managed, state, start, cancel } = useDesktopSignIn(() => props.e
 
         <p
           v-if="state.error"
-          class="m-0 border border-bad px-2.5 py-1.5 text-[12px] text-bad"
+          class="m-0 border border-bad px-2.5 py-1.5 text-[12px] text-bad select-text"
         >
           {{ state.error }}
         </p>

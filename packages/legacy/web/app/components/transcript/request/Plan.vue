@@ -40,7 +40,7 @@ const label = computed(() => ({
       <span class="border border-cyan px-[5px] text-[11px] text-cyan">{{ tt('plan') }}</span>
       <span class="text-strong">{{ pending ? tt('Ready to code?') : label }}</span>
       <span class="flex-1" />
-      <span class="truncate text-[11px] text-muted">{{ item.planFilePath }}</span>
+      <span class="truncate text-[11px] text-muted select-all">{{ item.planFilePath }}</span>
     </template>
     <MarkdownBlock :text="item.plan" />
     <template

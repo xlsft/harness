@@ -235,7 +235,7 @@ const workspaceTabs = computed<UiTab<string>[]>(() => vs.value.tabs.map(item => 
           class="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center text-[12.5px]"
         >
           <span class="text-strong">{{ tt('This folder doesn\'t seem to exist anymore') }}</span>
-          <span class="break-all text-muted">{{ session.meta.cwd }}</span>
+          <span class="break-all text-muted select-all">{{ session.meta.cwd }}</span>
           <UiButton
             size="md"
             :disabled="pending"

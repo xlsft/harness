@@ -169,12 +169,12 @@ watch([() => props.file, () => props.url], () => {
       <div
         role="alertdialog"
         :aria-label="tt('Discard your changes?')"
-        class="flex w-[320px] flex-col gap-3 border border-accented bg-surface p-4 text-[12.5px]"
+        class="flex w-80 max-w-full flex-col overflow-hidden rounded-panel border border-line-strong bg-default text-xs"
       >
-        <p class="m-0 text-strong">
+        <p class="dialog-body m-0 text-sm font-medium text-strong">
           {{ tt('Discard your changes to this image?') }}
         </p>
-        <div class="flex justify-end gap-2">
+        <div class="dialog-actions">
           <UiButton
             size="md"
             @click="state.asking = undefined"

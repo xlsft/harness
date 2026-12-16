@@ -46,7 +46,7 @@ function escape(event: KeyboardEvent) {
           'z-40 bg-ground/60': placement !== 'fullscreen',
           'items-start px-6 pt-[12vh]': placement === 'top',
           'items-center px-6 pt-[52px] pb-6 max-sm:p-0': placement === 'window',
-          'items-center p-6': !placement || placement === 'center'
+          'items-center p-3 sm:p-6': !placement || placement === 'center'
         }"
         @pointerdown.self="emit('dismiss', 'backdrop')"
       >
@@ -59,8 +59,8 @@ function escape(event: KeyboardEvent) {
           role="dialog"
           aria-modal="true"
           :aria-label="label"
-          class="flex flex-col"
-          :class="placement === 'fullscreen' ? 'relative size-full outline-none' : 'rounded-panel border border-line-strong'"
+          class="flex min-w-0 flex-col outline-none"
+          :class="placement === 'fullscreen' ? 'relative size-full outline-none' : 'rounded-panel border border-line-strong bg-default'"
           v-bind="$attrs"
           @mount-auto-focus="focus"
           @keydown.esc="escape"

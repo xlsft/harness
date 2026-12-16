@@ -132,7 +132,7 @@ const { open: openImage } = useImageViewer()
     <!-- Under a row that shows the model's label: the call itself -->
     <p
       v-if="concrete"
-      class="m-0 truncate bg-surface px-3 pt-[7px] pb-[3px] font-mono text-[12px] text-muted last:pb-[7px]"
+      class="m-0 truncate bg-surface px-3 pt-[7px] pb-[3px] font-mono text-[12px] text-muted last:pb-[7px] select-text"
       :title="concrete"
     >
       {{ concrete }}
@@ -159,7 +159,7 @@ const { open: openImage } = useImageViewer()
         :size="14"
         class="mt-[3px] shrink-0"
       />
-      <span class="min-w-0 whitespace-pre-wrap">{{ errorText.charAt(0).toUpperCase() + errorText.slice(1) }}</span>
+      <span class="min-w-0 whitespace-pre-wrap select-text">{{ errorText.charAt(0).toUpperCase() + errorText.slice(1) }}</span>
     </p>
 
     <TranscriptToolOutput
@@ -188,7 +188,7 @@ const { open: openImage } = useImageViewer()
         :key="i"
       >
         <div
-          class="px-3 text-strong"
+          class="px-3 text-strong select-all"
           :class="i > 0 ? 'pt-1' : ''"
         >
           {{ f.file }}
@@ -199,7 +199,7 @@ const { open: openImage } = useImageViewer()
           class="flex gap-3 overflow-hidden px-3 font-mono whitespace-pre"
         >
           <span class="w-[22px] text-right text-dimmed">{{ line.number }}</span>
-          <span><template
+          <span class="select-text"><template
             v-for="(part, k) in line.parts"
             :key="k"
           ><span
@@ -213,7 +213,7 @@ const { open: openImage } = useImageViewer()
         <div
           v-for="line in grep.plain"
           :key="line"
-          class="truncate px-3 font-mono text-toned"
+          class="truncate px-3 font-mono text-toned select-text"
         >
           {{ line }}
         </div>
@@ -234,7 +234,7 @@ const { open: openImage } = useImageViewer()
       <!-- WebFetch: the answer from the page (no result list) -->
       <p
         v-if="!webResults.length && webText"
-        class="m-0 line-clamp-6 px-1.5 py-[3px] font-mono whitespace-pre-wrap text-toned"
+        class="m-0 line-clamp-6 px-1.5 py-[3px] font-mono whitespace-pre-wrap text-toned select-text"
       >
         {{ webText }}
       </p>

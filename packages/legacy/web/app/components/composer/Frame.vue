@@ -225,7 +225,7 @@ const { memoryTarget, error, submit, retry } = useComposerSubmission(
     <template #bottom>
       <div
         v-if="error"
-        class="text-[11.5px] text-bad"
+        class="text-[11.5px] text-bad select-text"
       >
         {{ tt('{0} Your message wasn\'t sent.', [error]) }}
       </div>

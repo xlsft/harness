@@ -33,7 +33,7 @@ const failed = computed(() => !started.value && !['running', 'done', 'stopped'].
       >{{ label }}</span>
       <button
         type="button"
-        class="min-w-0 truncate text-left font-mono text-[12px] text-toned hover:text-strong"
+        class="min-w-0 truncate text-left font-mono text-[12px] text-toned hover:text-strong select-text"
         :title="`${task.command} · open the Background tasks pane`"
         @click="openPane('tasks')"
       >
@@ -54,7 +54,7 @@ const failed = computed(() => !started.value && !['running', 'done', 'stopped'].
     </div>
     <span
       v-if="failed && lastLine"
-      class="truncate pl-6 font-mono text-[12px] text-dimmed"
+      class="truncate pl-6 font-mono text-[12px] text-dimmed select-text"
     >{{ lastLine }}</span>
   </div>
 </template>

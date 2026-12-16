@@ -35,19 +35,13 @@ function pickEffort(level: string) {
   if (onAgent.value) void store.setAcpEffort(id.value, level)
   else void store.setEffort(id.value, level as EffortName)
 }
-// The ring shows what runs out first: the fullest limit window of the plan, else how much of the balance is spent
-// (an estimate too: `total` is the amount entered), else the session's context.
+// Money is shown as remaining funds in the popover. The ring tracks a plan or context.
 const providerLimits = useProviderLimits(() => props.session, () => onAgent.value)
 const usage = computed<{ label: string, pct: number, tone?: UsageTone }>(() => {
   const windows = acp.value?.limits?.windows ?? providerLimits.value?.windows ?? []
   if (windows.length) {
     const pct = Math.min(100, Math.max(...windows.map(w => w.usedPercent)))
     return { label: tt('Limit'), pct, tone: usageTone(pct) }
-  }
-  const b = providerLimits.value?.balance
-  if (b && !b.error && b.balance !== undefined && b.total) {
-    const pct = Math.min(100, Math.max(0, 100 - (b.balance / b.total) * 100))
-    return { label: tt('Balance'), pct, tone: usageTone(pct) }
   }
   return { label: tt('Context'), pct: context.value.ringPercent }
 })
@@ -129,7 +123,7 @@ const BTN = 'flex shrink-0 items-center gap-[5px] px-2 py-1 text-[11.5px] whites
         <div
           role="dialog"
           :aria-label="tt('Context')"
-          class="w-[340px] max-w-[calc(100vw-32px)] overflow-hidden border border-accented bg-hover px-[13px] py-3 text-[12.5px]"
+          class="w-[340px] max-w-[calc(100vw-32px)] overflow-hidden rounded-panel border border-line-strong bg-default p-4 text-xs"
         >
           <div class="mb-2.5 text-[12px] text-muted">
             {{ tt('Context') }}

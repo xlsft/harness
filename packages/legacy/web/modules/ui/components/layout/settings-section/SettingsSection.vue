@@ -10,7 +10,19 @@ defineProps<{
     :aria-label="title"
     class="flex flex-col"
   >
-    <h2 class="set-h">
+    <div
+      v-if="$slots.actions"
+      class="flex items-center justify-between gap-3"
+    >
+      <h2 class="set-h">
+        {{ title }}
+      </h2>
+      <slot name="actions" />
+    </div>
+    <h2
+      v-else
+      class="set-h"
+    >
       {{ title }}
     </h2>
     <p

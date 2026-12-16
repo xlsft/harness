@@ -68,7 +68,7 @@ function click(it: PluginStatusItemVM) {
         <div
           role="dialog"
           :aria-label="tt('Allow {0}?', [list.pluginNames[it.pluginId] ?? it.pluginId])"
-          class="flex w-[320px] max-w-[calc(100vw-32px)] flex-col gap-2 border border-accented bg-hover px-[13px] py-3 text-[12.5px]"
+          class="flex w-[320px] max-w-[calc(100vw-32px)] flex-col gap-2 rounded-panel border border-line-strong bg-default p-4 text-xs"
         >
           <p class="m-0 text-toned">
             {{ tt('{0} asks to:', [list.pluginNames[it.pluginId] ?? it.pluginId]) }} <span class="text-strong">{{ capabilityLabel('session.prompt') }}</span>
@@ -82,16 +82,16 @@ function click(it: PluginStatusItemVM) {
           >
             {{ problem }}
           </p>
-          <div class="flex gap-1.5">
+          <div class="flex flex-row-reverse flex-wrap gap-2">
             <UiButton
               variant="primary"
-              size="sm"
+              size="md"
               @click="send(it, true)"
             >
               {{ tt('Allow and send') }}
             </UiButton>
             <UiButton
-              size="sm"
+              size="md"
               @click="asking = null"
             >
               {{ tt('Cancel') }}

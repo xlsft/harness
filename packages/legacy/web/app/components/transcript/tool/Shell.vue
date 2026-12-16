@@ -54,7 +54,7 @@ async function stop() {
       />
       <span class="shrink-0">{{ tt('You ran') }}</span>
       <span
-        class="min-w-0 truncate font-mono text-strong"
+        class="min-w-0 truncate font-mono text-strong select-text"
         :title="item.cwd ? `${item.command}\nin ${item.cwd}` : item.command"
       >{{ item.command }}</span>
       <span class="flex-1" />
@@ -100,7 +100,7 @@ async function stop() {
       v-if="open && item.cwd && !running"
       class="border-t border-default px-3 py-1 text-[11px] text-dimmed"
     >
-      <span class="font-mono">{{ item.cwd }}</span>
+      <span class="font-mono select-all">{{ item.cwd }}</span>
     </div>
   </div>
 </template>

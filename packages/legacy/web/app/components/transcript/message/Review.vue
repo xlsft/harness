@@ -28,7 +28,7 @@ const ROW = {
       class="flex flex-col"
       :class="i > 0 && 'border-t border-default'"
     >
-      <div class="truncate px-3 pt-1.5 text-[11.5px] text-muted">
+      <div class="truncate px-3 pt-1.5 text-[11.5px] text-muted select-all">
         {{ c.path }}:{{ c.line }}
       </div>
       <div
@@ -40,9 +40,9 @@ const ROW = {
           class="w-3.5 shrink-0"
           :style="{ color: ROW[c.sign].sc }"
         >{{ ROW[c.sign].s }}</span>
-        <span class="text-strong">{{ c.code }}</span>
+        <span class="text-strong select-text">{{ c.code }}</span>
       </div>
-      <div class="px-3 pb-2 leading-[1.55] whitespace-pre-wrap text-strong">
+      <div class="px-3 pb-2 leading-[1.55] whitespace-pre-wrap text-strong select-text">
         {{ c.text }}
       </div>
     </div>

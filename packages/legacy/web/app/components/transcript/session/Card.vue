@@ -54,7 +54,7 @@ const STATE_TEXT = { dismissed: 'Dismissed', expired: 'Expired' } as const
     data-session-proposal
   >
     <span class="text-strong">{{ card.title }}</span>
-    <p class="m-0 line-clamp-3 leading-[1.55] whitespace-pre-wrap text-muted">
+    <p class="m-0 line-clamp-3 leading-[1.55] whitespace-pre-wrap text-muted select-text">
       {{ card.prompt }}
     </p>
     <TranscriptSessionRow
@@ -91,7 +91,7 @@ const STATE_TEXT = { dismissed: 'Dismissed', expired: 'Expired' } as const
   </div>
   <div
     v-else-if="card.kind === 'status'"
-    class="flex items-center gap-2 text-[12px]"
+    class="flex items-center gap-2 text-[12px] select-text"
     :class="card.error ? 'text-warn' : 'text-muted'"
   >
     <UiIcon

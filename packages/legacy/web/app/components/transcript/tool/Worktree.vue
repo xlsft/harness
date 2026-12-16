@@ -79,7 +79,7 @@ async function answer(accept: boolean) {
         class="shrink-0 text-[11px]"
       >{{ tt('agent {0}', [item.agentId]) }}</span>
       <span
-        class="min-w-0 truncate font-mono text-[11px] text-dimmed"
+        class="min-w-0 truncate font-mono text-[11px] text-dimmed select-all"
         :title="item.worktreePath"
       >{{ item.worktreePath }}</span>
       <span class="flex-1" />
@@ -97,7 +97,7 @@ async function answer(accept: boolean) {
     </p>
     <p
       v-if="item.error"
-      class="border-t border-default px-3 py-[7px] text-[12px] text-bad"
+      class="border-t border-default px-3 py-[7px] text-[12px] text-bad select-text"
     >
       {{ item.error }}
     </p>
@@ -167,7 +167,7 @@ async function answer(accept: boolean) {
       </UiButton>
       <span
         v-if="failure"
-        class="text-[12px] text-bad"
+        class="text-[12px] text-bad select-text"
       >{{ failure }}</span>
     </div>
   </div>

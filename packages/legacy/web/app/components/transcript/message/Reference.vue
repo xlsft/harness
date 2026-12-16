@@ -81,7 +81,7 @@ const fileName = computed(() => props.label)
     />
     <a
       href="#"
-      class="link"
+      class="link select-all"
     >{{ sha }}</a>
     <span class="min-w-0 flex-1 truncate text-strong">{{ label }}</span>
     <span class="text-[11px] text-ok">+{{ add }}</span><span class="text-[11px] text-bad">−{{ del }}</span>

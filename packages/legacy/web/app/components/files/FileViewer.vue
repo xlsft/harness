@@ -209,7 +209,7 @@ const gutter = computed(() => `${Math.max(2, String(lineCount.value).length) + 2
             :style="{ width: gutter }"
           >{{ i + 1 }}</span>
           <span
-            class="min-w-0 flex-1 pr-2.5"
+            class="min-w-0 flex-1 pr-2.5 select-text"
             :class="wrap ? 'break-words whitespace-pre-wrap' : 'whitespace-pre'"
             :style="{ tabSize }"
           ><span

@@ -31,6 +31,7 @@ const cls = computed<(string | false)[]>(() => [
 <template>
   <button
     :type="type"
+    :data-ui-outline="variant === 'outline' ? 'button' : undefined"
     :class="cls"
   >
     <slot />

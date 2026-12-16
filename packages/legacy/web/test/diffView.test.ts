@@ -27,6 +27,14 @@ function patch(comments: DiffComment[] = []) {
   })
 }
 
+it('selects the path as a unit and only code within each diff row', async () => {
+  const view = patch()
+  expect(view.get('.select-all').text()).toBe('file')
+  expect(view.findAll('.select-text').map(node => node.text())).toEqual(['old', 'removed', 'new', 'same', 'last', 'first'])
+  await view.setProps({ mode: 'split' })
+  expect(view.findAll('.select-text').map(node => node.text())).toEqual(['old', 'new', 'removed', 'same', 'same', 'last', 'first'])
+})
+
 it('pairs only adjacent changes inside each hunk and keeps both context coordinates', async () => {
   const view = patch()
   await view.setProps({ mode: 'split' })

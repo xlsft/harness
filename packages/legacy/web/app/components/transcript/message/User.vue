@@ -125,11 +125,11 @@ const parsed = computed(() => {
       >
         <span
           v-if="b.kind === 'quote'"
-          class="border-l-2 border-accented pl-2.5 text-[12px] whitespace-pre-wrap text-muted"
+          class="border-l-2 border-accented pl-2.5 text-[12px] whitespace-pre-wrap text-muted select-text"
         >{{ b.text }}</span>
         <span
           v-else
-          class="whitespace-pre-wrap"
+          class="whitespace-pre-wrap select-text"
         ><template
           v-for="(p, i) in b.parts"
           :key="i"
@@ -153,11 +153,11 @@ const parsed = computed(() => {
       >
         <span
           v-if="b.kind === 'quote'"
-          class="border-l-2 border-accented pl-2.5 text-[12px] whitespace-pre-wrap text-muted"
+          class="border-l-2 border-accented pl-2.5 text-[12px] whitespace-pre-wrap text-muted select-text"
         >{{ b.text }}</span>
         <span
           v-else
-          class="whitespace-pre-wrap"
+          class="whitespace-pre-wrap select-text"
         ><template
           v-for="(p, i) in b.parts"
           :key="i"
@@ -211,11 +211,11 @@ const parsed = computed(() => {
       >
         <span
           v-if="b.kind === 'quote'"
-          class="border-l-2 border-accented pl-2.5 text-[12px] whitespace-pre-wrap text-muted"
+          class="border-l-2 border-accented pl-2.5 text-[12px] whitespace-pre-wrap text-muted select-text"
         >{{ b.text }}</span>
         <span
           v-else
-          class="whitespace-pre-wrap"
+          class="whitespace-pre-wrap select-text"
         ><template
           v-for="(p, i) in b.parts"
           :key="i"

@@ -1,10 +1,13 @@
 <script setup lang="ts">
-defineProps<{ expanded: boolean, wrap?: boolean }>()
+defineProps<{ expanded: boolean, wrap?: boolean, standalone?: boolean }>()
 const emit = defineEmits<{ toggle: [] }>()
 </script>
 
 <template>
-  <div class="flex flex-col border-b border-default last:border-b-0">
+  <div
+    class="flex flex-col"
+    :class="standalone ? 'overflow-hidden rounded-box' : 'border-b border-default last:border-b-0'"
+  >
     <button
       type="button"
       class="flex items-center rounded-none px-3 text-left text-[12.5px] hover:bg-hover focus-visible:ring-inset focus-visible:ring-2 focus-visible:ring-accent"

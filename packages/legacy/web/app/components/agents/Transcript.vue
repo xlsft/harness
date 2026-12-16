@@ -9,7 +9,7 @@ defineProps<{ items: SubagentTranscriptItem[], error: string }>()
   <div class="flex max-h-[420px] flex-col gap-2 overflow-y-auto border-t border-muted px-2.5 py-2 text-[12px]">
     <span
       v-if="error"
-      class="text-bad"
+      class="text-bad select-text"
     >{{ error }}</span>
     <span
       v-else-if="!items.length"

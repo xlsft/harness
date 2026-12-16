@@ -72,11 +72,11 @@ const usageLine = computed(() => {
       ({{ hook.toolName }})
     </template>
     <span
-      class="max-w-full truncate text-toned"
+      class="max-w-full truncate text-toned select-text"
       :title="`${hook.command} (${hook.source} settings)`"
     >{{ hook.command }}</span>
     <span
-      class="min-w-0 break-words whitespace-pre-wrap"
+      class="min-w-0 break-words whitespace-pre-wrap select-text"
       :class="hookTone"
     >{{ hookResult }}</span>
     <span class="flex-1" />{{ hook.durationMs ? formatSeconds(hook.durationMs) : '' }}
@@ -90,10 +90,10 @@ const usageLine = computed(() => {
     <span class="flex items-center gap-[9px]"><UiIcon
       name="warn"
       class="text-bad"
-    /><span class="text-strong">{{ error.title }}</span></span>
+    /><span class="text-strong select-text">{{ error.title }}</span></span>
     <span
       v-if="error.detail"
-      class="text-[12px] text-muted"
+      class="text-[12px] text-muted select-text"
     >{{ error.detail }}</span>
     <div class="flex gap-2">
       <UiButton
@@ -117,7 +117,7 @@ const usageLine = computed(() => {
     class="flex flex-col gap-1.5 text-[12px] text-muted"
     data-session-note
   >
-    <span class="whitespace-pre-wrap">{{ notice.text }}</span>
+    <span class="whitespace-pre-wrap select-text">{{ notice.text }}</span>
     <TranscriptSessionRow
       :id="notice.session.id"
       :name="notice.session.name"
@@ -128,7 +128,7 @@ const usageLine = computed(() => {
   <!-- info / warning notice -->
   <div
     v-else-if="notice"
-    class="flex items-center gap-2 text-[12px]"
+    class="flex items-center gap-2 text-[12px] select-text"
     :class="notice.level === 'warning' ? 'text-warn' : 'text-muted'"
   >
     <UiIcon
@@ -207,7 +207,7 @@ const usageLine = computed(() => {
     <span class="flex-1" />
     <span
       v-if="turn.result === 'error' || turn.result === 'max_turns'"
-      class="text-bad"
+      class="text-bad select-text"
     >{{ turn.errorMessage || 'turn failed' }} ·</span>
     {{ usageLine }}
   </div>

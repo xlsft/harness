@@ -80,7 +80,7 @@ const resolved = computed(() => ({
   >
     <template #header>
       <span class="shrink-0 border border-default px-[5px] text-[11px] text-muted">{{ q.header }}</span>
-      <span class="min-w-0 text-strong">{{ q.question }}</span>
+      <span class="min-w-0 text-strong select-text">{{ q.question }}</span>
       <span class="flex-1" />
       <span
         v-if="item.items.length > 1"
@@ -220,12 +220,12 @@ const resolved = computed(() => ({
         class="flex gap-[9px] pl-[23px]"
       >
         <span class="shrink-0">{{ it.header }}</span>
-        <span class="truncate text-toned">{{ answerSummary(it, item.answers[i]) }}</span>
+        <span class="truncate text-toned select-text">{{ answerSummary(it, item.answers[i]) }}</span>
       </div>
     </template>
     <div
       v-else-if="item.state === 'message' && item.message"
-      class="truncate pl-[23px] text-toned"
+      class="truncate pl-[23px] text-toned select-text"
     >
       {{ item.message }}
     </div>

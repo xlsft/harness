@@ -35,6 +35,8 @@ it('offers a labeled dismiss action only on request and waits for its owner to c
   })
   expect(wrapper.find('button').exists()).toBe(false)
   await wrapper.setProps({ dismissLabel: 'Dismiss' })
+  expect(wrapper.classes()).toContain('items-center')
+  expect(wrapper.classes()).not.toContain('items-start')
   await wrapper.get('button[aria-label="Dismiss"]').trigger('click')
   expect(wrapper.emitted('dismiss')).toEqual([[]])
   expect(wrapper.get('[role=alert]').text()).toBe('Connection failed')

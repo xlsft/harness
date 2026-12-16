@@ -51,7 +51,9 @@ export default defineAppConfig({
     // Important, because tailwind-merge doesn't see rounded-box as replacing Nuxt UI's rounded-lg.
     toast: {
       slots: {
-        root: 'rounded-box!'
+        root: 'rounded-box!',
+        title: 'select-text',
+        description: 'select-text'
       }
     },
     modal: {

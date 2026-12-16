@@ -38,7 +38,7 @@ const summary = computed(() => {
     role="group"
     :aria-label="tt('Allow {0} in your Chrome?', [item.site])"
   >
-    <span class="break-all text-muted">{{ item.url }}</span>
+    <span class="break-all text-muted select-all">{{ item.url }}</span>
     <span class="text-toned">{{ tt('It would act there with your sign-ins, as you. Other sites still ask.') }}</span>
     <div class="flex flex-wrap gap-2">
       <UiButton

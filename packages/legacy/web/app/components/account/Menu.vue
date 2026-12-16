@@ -82,7 +82,7 @@ watch(() => connection.version, () => account.load(), { immediate: true })
       <span class="truncate text-strong">{{ displayName }}</span>
       <span
         v-if="store.userEmail"
-        class="truncate text-[11.5px] text-muted"
+        class="truncate text-[11.5px] text-muted select-all"
       >{{ store.userEmail }}</span>
       <span
         v-if="host"

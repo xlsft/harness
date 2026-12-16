@@ -59,7 +59,7 @@ const { draft, draftRow, replies, commentsByLine, hasComments, actions } = useDi
         class="shrink-0"
       />
       <span class="shrink-0">{{ verb }}</span><span
-        class="min-w-0 truncate text-strong"
+        class="min-w-0 truncate text-strong select-all"
         :title="path"
       >{{ path }}</span>
       <span class="flex-1" />
@@ -122,7 +122,10 @@ const { draft, draftRow, replies, commentsByLine, hasComments, actions } = useDi
                 class="w-3.5 shrink-0"
                 :style="{ color: PATCH_STYLE[r.sign].marker }"
               >{{ r.sign === '-' ? '−' : r.sign }}</span>
-              <span :style="{ color: PATCH_STYLE[r.sign].color }">{{ r.code }}</span>
+              <span
+                class="select-text"
+                :style="{ color: PATCH_STYLE[r.sign].color }"
+              >{{ r.code }}</span>
             </div>
             <template v-if="commentable">
               <DiffThread
@@ -175,6 +178,7 @@ const { draft, draftRow, replies, commentsByLine, hasComments, actions } = useDi
           <span class="w-9 shrink-0 pr-2.5 text-right text-dimmed">{{ column === 0 ? cell?.oldLine : cell?.newLine }}</span>
           <span
             v-if="cell"
+            class="select-text"
             :style="{ color: PATCH_STYLE[cell.sign].color }"
           >{{ cell.code }}</span>
         </div>
