@@ -306,7 +306,7 @@ func optionKind(it *agentv1.DiscoverItem, want string) bool {
 
 func keep(it *agentv1.DiscoverItem, req *agentv1.DiscoverExtensionsRequest) bool {
 	// What the registry or the skill search matched for the query may match on what isn't shown; it stays.
-	if it.GetSourceLabel() != LabelRegistry && it.GetSourceLabel() != LabelExternal && !matches(it, req.GetQuery()) {
+	if it.GetSourceLabel() != LabelRegistry && it.GetExternalId() == "" && !matches(it, req.GetQuery()) {
 		return false
 	}
 	if c := req.GetCategory(); c != "" && !strings.EqualFold(it.GetCategory(), c) {
@@ -356,6 +356,13 @@ func Discover(ctx context.Context, req *agentv1.DiscoverExtensionsRequest, in In
 		sections = pluginSections(ctx, req, in, res)
 	}
 	res.Sources = sourcesOf(sections)
+	if res.GetExternalConfigured() {
+		for _, label := range []string{LabelExternal, LabelOpenAI} {
+			if !slices.Contains(res.Sources, label) {
+				res.Sources = append(res.Sources, label)
+			}
+		}
+	}
 	searching := req.GetQuery() != "" || req.GetCategory() != "" || req.GetSource() != "" || req.GetConnectorType() != "" || req.GetHideInstalled()
 
 	kept := make([]*agentv1.DiscoverSection, 0, len(sections))
@@ -546,7 +553,11 @@ func externalSection(ctx context.Context, req *agentv1.DiscoverExtensionsRequest
 		return nil
 	}
 	var found []*skillsv1.ExternalSkill
-	if q := strings.TrimSpace(req.GetQuery()); len(q) >= 2 {
+	q := strings.TrimSpace(req.GetQuery())
+	if req.GetSource() == LabelOpenAI {
+		q = strings.TrimSpace("openai/plugins " + q)
+	}
+	if len(q) >= 2 {
 		found, err = in.Search.Search(ctx, q, 50)
 	} else if req.GetQuery() == "" {
 		found, err = in.Search.Curated(ctx, 50)
@@ -555,10 +566,14 @@ func externalSection(ctx context.Context, req *agentv1.DiscoverExtensionsRequest
 		res.ExternalProblem = "Skill search can't be reached right now."
 		return nil
 	}
-	s := &agentv1.DiscoverSection{Key: sectionExternal, Title: "From skills.sh"}
+	s := &agentv1.DiscoverSection{Key: sectionExternal, Title: "From the skill catalog"}
 	for _, f := range found {
 		owner, _, _ := strings.Cut(f.GetSource(), "/")
-		s.Items = append(s.Items, &agentv1.DiscoverItem{Id: "external:" + f.GetId(), Kind: agentv1.ExtensionKind_EXTENSION_KIND_SKILL, Name: f.GetName(), Publisher: owner, SourceLabel: LabelExternal,
+		label := LabelExternal
+		if f.GetSource() == "openai/plugins" {
+			label = LabelOpenAI
+		}
+		s.Items = append(s.Items, &agentv1.DiscoverItem{Id: "external:" + f.GetId(), Kind: agentv1.ExtensionKind_EXTENSION_KIND_SKILL, Name: f.GetName(), Publisher: owner, SourceLabel: label,
 			Homepage: f.GetUrl(), Installs: f.GetInstalls(), Audits: f.GetAudits(), ExternalId: f.GetId(), Installed: in.ExternalInstalled[f.GetId()]})
 	}
 	return s

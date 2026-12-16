@@ -63,7 +63,7 @@ export async function skillSnapshot(id: string, signal?: AbortSignal): Promise<S
   if (hit && Date.now() - hit.at < DETAIL_TTL_MS) return hit.value;
   const entry = await findListing(id);
   if (!entry) throw new SkillSearchError("Skill not found in the bundled catalog.", "not_found");
-  const value = await githubSnapshot(entry, signal);
+  const value = await githubSnapshot(entry.skill, signal, entry.pin);
   snapshots.delete(id);
   if (snapshots.size >= MAX_SNAPSHOTS) snapshots.delete(snapshots.keys().next().value!);
   snapshots.set(id, { at: Date.now(), value });

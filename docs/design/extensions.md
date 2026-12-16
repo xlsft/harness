@@ -51,3 +51,9 @@ Only the manual refresh script contacts skills.sh. The running server needs no V
 ## Trying it
 
 The mock transport shows the whole screen: `pnpm exec nuxt dev` in `packages/legacy/web`, then `/extensions`. `?scenario=first-run|offline|restricted` shows those states.
+
+### OpenAI Plugins
+
+The Git submodule at `third_party/openai-plugins` supplies the plugin skill paths. Run `git submodule update --init third_party/openai-plugins` and `node scripts/catalog/index-openai.mjs` to reproduce the index. When updating, commit the submodule pointer and generated index together. Server builds consume the index without checking out or executing any plugin code.
+
+Only skills under a plugin with a manifest are indexed. A skill preview uses the recorded directory and commit. The skills.sh snapshot supplies counts for matching IDs. Skills with duplicate names use plugin-qualified IDs. The text-only installer excludes Codex launcher metadata and matching PNG icons. Binary resources and oversized directories remain unsupported.

@@ -12,10 +12,13 @@ import (
 	"github.com/xlsft/harness/packages/client/rpc"
 )
 
-// LabelExternal is the source label of what external search finds.
+// LabelExternal identifies listings from the skills.sh snapshot.
 const LabelExternal = "skills.sh"
 
-// SkillSearch is external skill search. The server holds the token and the cache; a client only asks it.
+// LabelOpenAI identifies skills from the pinned plugin submodule.
+const LabelOpenAI = "OpenAI Plugins"
+
+// SkillSearch searches the server's bundled indexes and retrieves files for review.
 type SkillSearch interface {
 	// Available says whether it can be used; reason is the server's when not.
 	Available(ctx context.Context) (ok bool, reason string, err error)

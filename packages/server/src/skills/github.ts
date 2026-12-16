@@ -21,14 +21,20 @@ async function download(url: string, limit: number, signal: AbortSignal, accept 
   return Buffer.concat(chunks);
 }
 
-function selectFiles(tree: Entry[], skill: ExternalSkillView) {
-  const locations = tree.filter(entry => entry.path.endsWith("/" + skill.slug + "/SKILL.md") || entry.path === skill.slug + "/SKILL.md");
-  if (locations.length === 0 && tree.some(entry => entry.path === "SKILL.md")) {
+function selectFiles(tree: Entry[], skill: ExternalSkillView, folder?: string) {
+  const locations = folder ? tree.filter(entry => entry.path === folder + "/SKILL.md") : tree.filter(entry => entry.path.endsWith("/" + skill.slug + "/SKILL.md") || entry.path === skill.slug + "/SKILL.md");
+  if (!folder && locations.length === 0 && tree.some(entry => entry.path === "SKILL.md")) {
     if (!tree.some(entry => entry.path.endsWith("/SKILL.md"))) locations.push(tree.find(entry => entry.path === "SKILL.md")!);
   }
   if (locations.length !== 1) throw new SkillSearchError("Could not identify a unique skill folder in this repository.", "not_found");
   const prefix = locations[0]!.path.slice(0, -"SKILL.md".length);
-  const files = tree.filter(entry => entry.path.startsWith(prefix) && entry.type !== "tree");
+  // Codex launcher icons are outside the text-only SkillFile contract. Keep skill resources intact.
+  const files = tree.filter(entry => {
+    if (!entry.path.startsWith(prefix) || entry.type === "tree") return false;
+    if (!folder) return true;
+    const relative = entry.path.slice(prefix.length);
+    return relative !== "agents/openai.yaml" && relative !== "assets/" + skill.slug + ".png" && relative !== "assets/" + skill.slug + "-small.png";
+  });
   let total = 0;
   for (const file of files) {
     if (file.type !== "blob" || !["100644", "100755"].includes(file.mode) || !Number.isSafeInteger(file.size) || file.size < 0 ||
@@ -42,17 +48,17 @@ function selectFiles(tree: Entry[], skill: ExternalSkillView) {
 }
 
 /** Fetch text files from one immutable revision and verify each Git blob before returning a reviewable snapshot. */
-export async function githubSnapshot(skill: ExternalSkillView, signal?: AbortSignal): Promise<SkillSnapshot> {
+export async function githubSnapshot(skill: ExternalSkillView, signal?: AbortSignal, pin?: { commit: string; folder: string }): Promise<SkillSnapshot> {
   const stop = new AbortController();
   const timeout = AbortSignal.timeout(30_000);
   const active = AbortSignal.any([stop.signal, timeout, ...(signal ? [signal] : [])]);
   try {
     const api = "https://api.github.com/repos/" + skill.source;
-    const commit = (await download(api + "/commits/HEAD", 128, active, "application/vnd.github.sha")).toString().trim();
+    const commit = pin?.commit ?? (await download(api + "/commits/HEAD", 128, active, "application/vnd.github.sha")).toString().trim();
     if (!/^[a-f0-9]{40}$/.test(commit)) throw new Error("Invalid commit");
     const tree = JSON.parse((await download(api + "/git/trees/" + commit + "?recursive=1", MAX_TREE_BYTES, active)).toString());
     if (tree.truncated || !Array.isArray(tree.tree)) throw new Error("Incomplete repository tree");
-    const { prefix, files } = selectFiles(tree.tree, skill);
+    const { prefix, files } = selectFiles(tree.tree, skill, pin?.folder);
     const result: SkillSnapshot = { skill, hash: commit, files: [] };
     let next = 0;
     async function worker() {
