@@ -104,7 +104,7 @@ it('gives the row menu to a single session or folder at a time', async () => {
 
 it('requests an explicitly empty directory from the Chats header', async () => {
   const { wrapper, navigate } = setup()
-  await wrapper.get('[aria-label="New session without a folder"]').trigger('click')
+  await wrapper.get('section [aria-label="New session without a folder"]').trigger('click')
   expect(navigate).toHaveBeenCalledWith({ path: '/', query: { new: '1', cwd: '' } })
 })
 
@@ -120,9 +120,9 @@ it('places one search action next to the server and closes the sidebar overlay',
   expect(open.value).toBe(false)
 })
 
-it('creates a folderless session from the flat history header', async () => {
+it.each(['Directory', 'Project', 'None'])('creates a folderless session from the %s history header', async (mode) => {
   const { wrapper, navigate } = setup()
-  await wrapper.get('[aria-label="None"]').trigger('click')
+  await wrapper.get(`[aria-label="${mode}"]`).trigger('click')
   const header = wrapper.get('[aria-label="None"]').element.parentElement!
   const plus = header.querySelector<HTMLButtonElement>('[aria-label="New session without a folder"]')
   expect(plus?.previousElementSibling?.textContent).toBe('Recent')

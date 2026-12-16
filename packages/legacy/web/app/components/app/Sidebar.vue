@@ -185,7 +185,6 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
       <div class="flex items-center gap-1 px-[9px] pb-1 text-muted">
         <span class="text-[12px] text-strong">{{ tt('Recent') }}</span>
         <button
-          v-if="grouping === 'none'"
           type="button"
           :aria-label="tt('New session without a folder')"
           :title="tt('New session without a folder')"
