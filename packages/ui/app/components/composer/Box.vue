@@ -3,10 +3,9 @@
 // attachments, drop target, voice, `/` and `@` menus and the send button. What the text means is the parent's: it owns
 // the draft (text, mode, files), gets `submit` and says what the screen has. `busy` is a running turn (queue and stop),
 // `sending` a send under way; the #top, #instead (in place of the field) and #bottom slots sit in the same column.
-import { useComposerSuggestions } from '~/composables/composer/useComposerSuggestions'
+import { useComposerField } from '~/composables/composer/useComposerField'
 import type { ComposerFile, ComposerMode, ComposerPreset, MenuOption } from '~/utils/composer'
 import { useFolderMention } from '~/composables/composer/useFolderMention'
-import { useComposerAttachments } from '~/composables/composer/useComposerAttachments'
 
 const props = withDefaults(defineProps<{
   commands: MenuOption[]
@@ -32,47 +31,35 @@ const mode = defineModel<ComposerMode>('mode', { default: 'normal' })
 const files = defineModel<ComposerFile[]>('files', { required: true })
 const suggestion = defineModel<string>('suggestion', { default: '' })
 const now = useNow()
-const { dragging, previewing, uploading, rejected, ...attachments } = useComposerAttachments(files, mode, focusEnd, props.preset?.drop)
+const {
+  input, focused, focusEnd, onInput, onKeydown, send, canSend, hasContent, dragging, previewing, attachments,
+  hasText, showSuggestion, menu, menuIndex, options, pick, acceptSuggestion
+} = useComposerField(props, { text, mode, files, suggestion }, () => emit('submit'))
+defineExpose({ focusEnd })
 
 // The "+" menu: attach files, mention a folder, start a slash command, or a shell command.
-const plusOpen = ref(false)
+const plusOpen = ref<boolean>(false)
 const { browsingFolder, chooseFolder, mentionFolder } = useFolderMention(() => props.cwd, text, focusEnd)
-function focusEnd() {
-  nextTick(() => {
-    const el = input.value
-    if (!el) return
-    el.focus()
-    el.setSelectionRange(el.value.length, el.value.length)
-  })
-}
-defineExpose({ focusEnd })
 async function plus(action: 'files' | 'folder' | 'slash' | 'shell') {
   plusOpen.value = false
   if (action === 'files') fileInput.value?.click()
   else if (action === 'folder') await chooseFolder()
-  else if (action === 'slash') {
-    mode.value = 'normal'
-    text.value = '/'
-    focusEnd()
-  } else {
-    mode.value = 'shell'
+  else {
+    mode.value = action === 'slash' ? 'normal' : 'shell'
+    if (action === 'slash') text.value = '/'
     focusEnd()
   }
 }
 defineShortcuts({ meta_u: () => previewing.value || plus('files') })
-const focused = ref(!!props.preset?.focused)
 const recording = ref(!!props.preset?.recording)
 const recordStart = ref(Date.now())
-const input = ref<HTMLTextAreaElement | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
 
-const { hasText, showSuggestion, menu, menuIndex, options, pick, acceptSuggestion, handleKey } = useComposerSuggestions(
-  props, { text, mode, suggestion, input, focusEnd }
-)
 const multiline = computed(() => text.value.includes('\n'))
-// A message of files alone goes too; shell and memory are text.
-const hasContent = computed(() => hasText.value || (mode.value === 'normal' && files.value.length > 0))
-
+const submitLabel = computed<string>(() => {
+  if (props.busy) return tt('Queue')
+  return mode.value === 'shell' ? tt('Run') : props.sendLabel
+})
 const fieldPlaceholder = computed(() => {
   if (showSuggestion.value) return ''
   if (dictation.state.value === 'transcribing') return 'Transcribing…'
@@ -91,61 +78,12 @@ const frame = computed(() => {
   return 'border-accented'
 })
 
-function autosize() {
-  const el = input.value
-  if (!el) return
-  el.style.height = 'auto'
-  // Empty: one line (a narrow composer would otherwise grow to fit the wrapped placeholder).
-  // Otherwise the field is as tall as its text; the surrounding box caps it at 8 lines (167px) and scrolls,
-  // so the field and the quote mirror always share one scroll position.
-  el.style.height = text.value ? `${el.scrollHeight}px` : ''
-}
-watch(text, () => nextTick(autosize))
-// Re-measure when the composer is resized (window, sidebar or pane splits).
-let resizeObserver: ResizeObserver | undefined
-onBeforeUnmount(() => resizeObserver?.disconnect())
-onMounted(() => {
-  if (input.value) {
-    resizeObserver = new ResizeObserver(() => autosize())
-    resizeObserver.observe(input.value)
-  }
-  autosize()
-  if (props.preset?.focused) input.value?.focus()
-})
-
-function send() {
-  if (!rejected.value) emit('submit')
-}
-
-function onKeydown(e: KeyboardEvent) {
-  if (e.isComposing) return
-  if (!handleKey(e)) {
-    if (e.key === 'Enter' && !e.shiftKey) send()
-    else if (mode.value !== 'normal' && (e.key === 'Escape' || (e.key === 'Backspace' && !text.value))) mode.value = 'normal'
-    else return
-  }
-  e.preventDefault()
-  if (e.key === 'Escape') e.stopPropagation()
-}
-
 // Quote lines of the text ("> …"), drawn under the field.
 const quoteLines = computed(() => text.value.split('\n').map((l) => {
   const mark = l.match(/^>\s?/)?.[0] ?? ''
   return { text: l, quote: !!mark, mark }
 }))
 const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.some(l => l.quote))
-
-function onInput(e: Event) {
-  suggestion.value = ''
-  const v = (e.target as HTMLTextAreaElement).value
-  // A leading $ (or !) switches to a shell command, # to memory.
-  if (mode.value === 'normal' && ((props.hasMemory && v === '#') || (props.hasShell && (v === '$' || v === '!')))) {
-    mode.value = v === '#' ? 'memory' : 'shell'
-    text.value = ''
-    return
-  }
-  text.value = v
-}
 
 const wave = [4, 8, 14, 10, 18, 22, 16, 9, 6, 12, 20, 24, 18, 11, 7, 5, 9, 15, 21, 17, 12, 8, 6, 10, 16, 22, 19, 13, 8, 5, 7, 12, 18, 23, 20, 14, 9, 6, 4, 8, 13, 19, 24, 18, 12, 7, 5, 9, 14, 20, 16, 10, 6, 4, 7, 11, 15, 10, 6, 4]
 function mmss(ms: number) {
@@ -170,7 +108,7 @@ async function stopRecording(keep: boolean, thenSend = false) {
   try {
     const said = await dictation.stop(keep)
     if (said) text.value = (text.value ? text.value.replace(/\s*$/, ' ') : '') + said
-    if (said && thenSend) send()
+    if (said && thenSend) await nextTick(send)
   } catch (e) {
     toast.add({ title: tt('Could not transcribe'), description: e instanceof Error ? e.message : String(e), color: 'error' })
   }
@@ -418,10 +356,13 @@ async function stopRecording(keep: boolean, thenSend = false) {
             @click="startRecording"
           />
           <UiIconButton
-            v-if="busy && hasContent"
-            icon="up"
-            :label="tt('Queue')"
+            v-if="!busy || hasContent"
+            :icon="sending ? 'loading' : 'up'"
+            :label="submitLabel"
             variant="primary"
+            :class="!busy && { 'enabled:bg-orange! enabled:text-black!': mode === 'shell', 'enabled:bg-pink!': mode === 'memory' }"
+            :disabled="!canSend"
+            :spin="sending"
             @click="send"
           />
           <UiIconButton
@@ -432,16 +373,6 @@ async function stopRecording(keep: boolean, thenSend = false) {
             :icon-size="13"
             white
             @click="emit('stop')"
-          />
-          <UiIconButton
-            v-else
-            :icon="sending ? 'loading' : 'up'"
-            :label="mode === 'shell' ? tt('Run') : sendLabel"
-            variant="primary"
-            :class="{ 'enabled:bg-orange! enabled:text-black!': mode === 'shell', 'enabled:bg-pink!': mode === 'memory' }"
-            :disabled="!hasContent || uploading || rejected || sending"
-            :spin="sending"
-            @click="send"
           />
         </template>
       </div>

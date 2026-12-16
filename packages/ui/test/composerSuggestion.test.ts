@@ -192,3 +192,65 @@ describe('composer menu navigation', () => {
     expect(box.emitted('update:text')?.at(-1)).toEqual(['/help '])
   })
 })
+
+describe('composer field lifetime and submission', () => {
+  it('shares submission guards across Enter, queue and send controls', async () => {
+    const box = mountBox('draft')
+    const input = box.get('textarea')
+    await box.setProps({ busy: true, files: [{ name: 'notes', size: 2, progress: 15 }] })
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(box.emitted('submit')).toBeUndefined()
+    expect(box.get('button[aria-label="Queue"]').attributes('disabled')).toBeDefined()
+    await box.setProps({ busy: false, files: [], sending: true })
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(box.emitted('submit')).toBeUndefined()
+    await box.setProps({ sending: false })
+    await input.trigger('keydown', { key: 'Enter', ctrlKey: true })
+    expect(box.emitted('submit')).toHaveLength(1)
+  })
+
+  it('submits attachments alone only in message mode', async () => {
+    const box = mountBox()
+    const input = box.get('textarea')
+    await box.setProps({ files: [{ name: 'notes', size: 2 }], mode: 'shell' })
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(box.emitted('submit')).toBeUndefined()
+    await box.setProps({ mode: 'normal' })
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(box.emitted('submit')).toHaveLength(1)
+  })
+
+  it('reconnects size observation when a drop target replaces the field', async () => {
+    const observe = vi.fn()
+    const disconnect = vi.fn()
+    vi.stubGlobal('ResizeObserver', class {
+      observe = observe
+      disconnect = disconnect
+    })
+    const box = mountBox('draft')
+    await nextTick()
+    const first = box.get('textarea').element
+    expect(observe).toHaveBeenCalledWith(first)
+    await box.trigger('dragenter')
+    expect(disconnect).toHaveBeenCalledOnce()
+    await box.get('.border-dashed').trigger('dragleave')
+    const next = box.get('textarea').element
+    expect(next).not.toBe(first)
+    expect(observe).toHaveBeenLastCalledWith(next)
+    box.unmount()
+    expect(disconnect).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not activate an input mode on a partial composition', async () => {
+    const box = mountBox()
+    await box.setProps({ hasMemory: true, hasShell: true })
+    const input = box.get('textarea')
+    input.element.value = '#'
+    input.element.dispatchEvent(new InputEvent('input', { isComposing: true, bubbles: true }))
+    expect(box.emitted('update:mode')).toBeUndefined()
+    await input.setValue('!')
+    expect(box.emitted('update:mode')?.at(-1)).toEqual(['shell'])
+    await input.trigger('keydown', { key: 'Backspace' })
+    expect(box.emitted('update:mode')?.at(-1)).toEqual(['normal'])
+  })
+})
