@@ -52,9 +52,9 @@ function from(source: string) {
         {{ tt('Today {0} of {1}', [usd(status.dailySpentUsd), usd(status.effective.dailyUsd)]) }}<template v-if="from(status.dailySource)"> ({{ from(status.dailySource) }})</template>{{ tt('. This month {0} of {1}', [usd(status.monthlySpentUsd), usd(status.effective.monthlyUsd)]) }}<template v-if="from(status.monthlySource)"> ({{ from(status.monthlySource) }})</template>{{ tt('. Personal providers do not count.') }}
       </span>
     </template>
-    <span
+    <SettingsLoader
       v-else
-      class="text-[11.5px] text-dimmed"
-    >{{ tt('Loading…') }}</span>
+      inline
+    />
   </div>
 </template>

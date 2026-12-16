@@ -7,7 +7,7 @@ const { draft, loaded, saved, test, login, lookup, writable, roles, error, save,
 <template>
   <UiSettingsSection
     :title="tt('LDAP')"
-    :description="tt('Sign in with directory accounts (OpenLDAP, Active Directory). The sign-in page checks the directory; a successful sign-in creates or updates the account here, without a local password.')"
+    :description="tt('Let people sign in with their existing OpenLDAP or Active Directory account. Their profile updates each time they sign in.')"
   >
     <UiNotice
       v-if="error"
@@ -32,9 +32,9 @@ const { draft, loaded, saved, test, login, lookup, writable, roles, error, save,
           :label="tt('Test')"
           :description="tt('Uses the form as it is, before saving.')"
         >
-          <div class="flex w-[300px] flex-col gap-2 max-sm:w-full">
+          <div class="flex w-[300px] shrink-0 flex-col gap-2 max-sm:w-full">
             <UiButton
-              size="sm"
+              size="md"
               :disabled="testing"
               class="self-start"
               @click="check('connection')"
@@ -52,6 +52,7 @@ const { draft, loaded, saved, test, login, lookup, writable, roles, error, save,
             <div class="flex gap-2">
               <UiInput
                 v-model="login"
+                size="regular"
                 :aria-label="tt('Login to look up')"
                 :placeholder="tt('Username or email')"
                 autocapitalize="none"
@@ -60,7 +61,7 @@ const { draft, loaded, saved, test, login, lookup, writable, roles, error, save,
                 @keydown.enter.prevent="check('user')"
               />
               <UiButton
-                size="sm"
+                size="md"
                 :disabled="testing || !login.trim()"
                 @click="check('user')"
               >

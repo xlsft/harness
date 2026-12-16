@@ -15,10 +15,10 @@ const when = (at: string) => new Date(at).toLocaleString()
   >
     <div class="mb-1 flex items-center gap-2">
       <h3 class="m-0 flex-1 text-[13px] font-semibold text-strong">
-        {{ tt('Audit log') }}
+        {{ tt('MCP activity') }}
       </h3>
       <UiButton
-        size="sm"
+        size="md"
         :aria-expanded="open"
         @click="open = !open"
       >
@@ -26,10 +26,10 @@ const when = (at: string) => new Date(at).toLocaleString()
       </UiButton>
     </div>
     <p class="m-0 mb-2 text-[12px] text-muted">
-      {{ tt('Calls through the server, local server starts and sign-ins, for everyone. No secrets, no tool arguments. Servers added on a device are not in it: they never reach the server.') }}
+      {{ tt('Review server calls, starts and sign-ins across the team. Device-only servers, secrets and tool arguments are excluded.') }}
     </p>
     <template v-if="open">
-      <div class="mb-2 flex items-center gap-2">
+      <div class="set-tile mb-2 flex items-center gap-2 p-4">
         <UiSelect
           v-model="action"
           :options="actions"
@@ -37,6 +37,10 @@ const when = (at: string) => new Date(at).toLocaleString()
           class="w-[220px]"
         />
       </div>
+      <SettingsLoader
+        v-if="loading && !entries.length"
+        inline
+      />
       <UiNotice
         v-if="error"
         variant="error"
@@ -47,7 +51,7 @@ const when = (at: string) => new Date(at).toLocaleString()
       </UiNotice>
       <p
         v-if="!entries.length && !loading && !error"
-        class="m-0 border border-default px-3 py-2.5 text-[12px] text-muted"
+        class="set-tile m-0 p-5 text-center text-xs text-muted"
       >
         {{ tt('Nothing yet.') }}
       </p>
@@ -110,7 +114,7 @@ const when = (at: string) => new Date(at).toLocaleString()
       </table>
       <UiButton
         v-if="cursor"
-        size="sm"
+        size="md"
         class="mt-2 self-start"
         :disabled="loading"
         @click="more"

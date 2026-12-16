@@ -3,23 +3,32 @@
 // server's fixed catalog. Built-ins are shown read-only; a custom role can be changed by whoever holds roles.write and
 // every permission it grants. The server enforces all of it; this only offers what it would accept.
 import { useDirectoryEditor } from '~/composables/users/useDirectoryEditor'
-import type { PermissionView, RoleInput, RoleView } from '~/lib/enterprise/types'
+import { limitText, type QuotaLimits, type Quotas, type PermissionView, type RoleInput, type RoleView } from '~/lib/enterprise/types'
 
 const enterpriseStore = useEnterpriseStore()
 const access = useAccess()
 const shared = useRoles()
 
+const limits = ref<Quotas['roles']>({})
+const EMPTY_LIMITS: QuotaLimits = {}
+const canReadLimits = computed(() => access.can('quotas.read'))
+const canReadRoles = computed(() => access.can('roles.read'))
 const roles = ref<RoleView[]>([])
 const permissions = ref<PermissionView[]>([])
-const { save, remove, select, toggle, loading, error, pending: busy, open, confirming } = useDirectoryEditor({
+const { save, remove, select, toggle, update, loading, error, pending: busy, open, confirming } = useDirectoryEditor({
   prepare: access.load,
   async read() {
     if (!enterpriseStore.connected) return
-    return Promise.all([shared.refresh(), enterpriseStore.listPermissions()])
+    return Promise.all([
+      shared.refresh(),
+      canReadRoles.value ? enterpriseStore.listPermissions() : [],
+      canReadLimits.value ? enterpriseStore.getQuotas() : undefined
+    ])
   },
   apply(snapshot) {
     if (!snapshot) return
-    const [rows, catalog] = snapshot
+    const [rows, catalog, quotas] = snapshot
+    limits.value = quotas?.roles ?? {}
     if (!rows) return
     roles.value = rows
     permissions.value = catalog
@@ -61,26 +70,37 @@ function saveRole() {
   const input = { ...current, permissions: [...current.permissions] }
   return save(async () => {
     const saved = id === 'new' ? await enterpriseStore.createRole(input) : await enterpriseStore.updateRole(id, input)
-    if (draft.value === current) select(saved.id)
+    if (open.value === id && draft.value === current) select(saved.id)
   })
 }
 
-// A new role shows as a last row until it is created.
-const rows = computed<RoleView[]>(() => open.value === 'new'
-  ? [...roles.value, { id: 'new', name: tt('New role'), description: '', builtin: false, editable: true, permissions: [], memberCount: 0 }]
-  : roles.value)
+const current = computed(() => roles.value.find(role => role.id === open.value))
+function describeLimit(value?: number) {
+  return value === undefined ? tt('Unlimited') : '$' + limitText(value)
+}
 
-const editable = (role: RoleView) => role.editable && canWrite.value
+function saveLimits(id: string, value: QuotaLimits) {
+  return update(() => enterpriseStore.setRoleQuota(id, value))
+}
+const editable = computed(() => canWrite.value && (current.value?.editable ?? open.value === 'new'))
 const grantable = (id: string) => access.can(id) || draft.value.permissions.includes(id)
 </script>
 
 <template>
   <UiSettingsSection
-    :title="tt('Roles')"
-    :description="tt('A role is a set of administration permissions. Everyone uses the product the same way; roles decide who administers the server. Built-in roles cannot be changed. You can grant only permissions you hold yourself.')"
+    :title="tt('Permissions')"
+    :description="tt('Choose what each role can do and how much it can spend. Assign roles to people in Users.')"
   >
+    <template #actions>
+      <SettingsAddButton
+        v-if="canWrite"
+        :label="tt('Add role')"
+        :disabled="busy || loading"
+        @click="edit()"
+      />
+    </template>
     <UiNotice
-      v-if="error"
+      v-if="error && !open"
       variant="error"
       appearance="outline"
       class="mb-3"
@@ -88,116 +108,145 @@ const grantable = (id: string) => access.can(id) || draft.value.permissions.incl
       {{ error }}
     </UiNotice>
 
-    <div
-      v-if="canWrite"
-      class="mb-2"
-    >
-      <UiButton
-        size="sm"
-        :disabled="busy || loading"
-        @click="edit()"
-      >
-        {{ tt('New role') }}
-      </UiButton>
-    </div>
-
-    <p
+    <SettingsLoader
       v-if="loading"
-      class="m-0 text-[12px] text-muted"
-    >
-      {{ tt('Loading…') }}
-    </p>
+      inline
+    />
     <div
       v-else
-      class="overflow-hidden border border-default"
+      class="set-list [&>*]:set-tile [&>*]:overflow-hidden"
     >
-      <UiDisclosureRow
-        v-for="r in rows"
-        :key="r.id"
-        :expanded="open === r.id"
-        @toggle="edit(r)"
+      <button
+        v-for="role in roles"
+        :key="role.id"
+        type="button"
+        class="flex items-center gap-3 p-4 text-left hover:bg-hover"
+        :aria-expanded="open === role.id"
+        @click="edit(role)"
       >
-        <template #summary>
-          <span class="min-w-0 flex-1 truncate text-strong">{{ r.name }}</span>
-          <span
-            v-if="r.builtin"
-            class="border border-default px-1 text-[10.5px] text-muted"
-          >{{ tt('Built-in') }}</span>
-          <span
-            v-if="r.id !== 'new'"
-            class="text-[11.5px] text-dimmed"
-          >{{ tt('{0} permissions', [r.permissions.length]) }} · {{ r.memberCount }} {{ r.memberCount === 1 ? tt('member') : tt('members') }}</span>
-        </template>
-        <template v-if="editable(r)">
-          <UiField
-            v-model="draft.name"
-            :label="tt('Name')"
-            :aria-label="tt('Role name')"
-            class="max-w-[320px]"
-          />
-          <UiField
-            v-model="draft.description"
-            :label="tt('Description')"
-            :aria-label="tt('Role description')"
-          />
-        </template>
-        <p
-          v-else-if="r.description"
-          class="m-0 text-toned"
+        <span class="min-w-0 flex-1">
+          <span class="flex items-center gap-2 text-[13px] font-medium text-strong">
+            <span class="truncate">{{ role.name }}</span>
+            <span
+              v-if="role.builtin"
+              class="text-xs font-normal text-muted"
+            >{{ tt('Built-in') }}</span>
+          </span>
+          <span class="set-desc">{{ tt('{0} permissions', [role.permissions.length]) }} · {{ role.memberCount }} {{ role.memberCount === 1 ? tt('member') : tt('members') }}</span>
+        </span>
+        <span
+          v-if="canReadLimits && limits[role.id]?.dailyUsd == null && limits[role.id]?.monthlyUsd == null"
+          class="text-xs text-muted"
+        >{{ tt('Unlimited') }}</span>
+        <span
+          v-else-if="canReadLimits"
+          class="text-right text-xs text-muted tabular-nums"
         >
-          {{ r.description }}
-        </p>
-
-        <div
-          v-for="a in areas"
-          :key="a.area"
-          class="flex flex-col gap-1"
-        >
-          <span class="text-[11.5px] font-semibold text-strong">{{ a.label }}</span>
-          <label
-            v-for="p in a.permissions"
-            :key="p.id"
-            class="flex items-start gap-2 text-toned"
-            :title="p.id"
-          >
-            <input
-              type="checkbox"
-              class="mt-[3px]"
-              :checked="editable(r) ? draft.permissions.includes(p.id) : r.permissions.includes(p.id)"
-              :disabled="!editable(r) || busy || !grantable(p.id)"
-              @change="togglePermission(p.id)"
-            >
-            <span>{{ p.label }}<span
-              v-if="p.description"
-              class="text-dimmed"
-            > · {{ p.description }}</span></span>
-          </label>
-        </div>
-
-        <div
-          v-if="editable(r)"
-          class="flex flex-wrap items-center gap-2"
-        >
-          <UiButton
-            size="sm"
-            variant="primary"
-            :disabled="busy || !draft.name.trim()"
-            @click="saveRole"
-          >
-            {{ r.id === 'new' ? tt('Create role') : tt('Save') }}
-          </UiButton>
-          <span class="flex-1" />
-          <UiButton
-            v-if="r.id !== 'new'"
-            size="sm"
-            tone="danger"
-            :disabled="busy"
-            @click="remove(r.id)"
-          >
-            {{ confirming === r.id ? (r.memberCount ? tt('Confirm: {0} members become users', [r.memberCount]) : tt('Confirm delete {0}', [r.name])) : tt('Delete role') }}
-          </UiButton>
-        </div>
-      </UiDisclosureRow>
+          <span class="block">{{ tt('Daily {0}', [describeLimit(limits[role.id]?.dailyUsd)]) }}</span>
+          <span>{{ tt('Monthly {0}', [describeLimit(limits[role.id]?.monthlyUsd)]) }}</span>
+        </span>
+        <UiIcon
+          name="right"
+          :size="14"
+          class="text-muted"
+        />
+      </button>
     </div>
+    <SettingsAddDialog
+      v-if="current || (open === 'new' && canWrite)"
+      :title="current?.name ?? tt('Add role')"
+      :error="error"
+      @close="select('')"
+    >
+      <template #default>
+        <div class="flex flex-col gap-4 text-xs">
+          <div
+            v-if="current && canReadLimits"
+            class="set-tile flex flex-col gap-3 p-4"
+          >
+            <h3 class="text-[13px] font-semibold text-strong">
+              {{ tt('Spending limits') }}
+            </h3>
+            <p class="set-desc">
+              {{ tt('USD per UTC day and calendar month. Leave a field blank for unlimited use.') }}
+            </p>
+            <SettingsUsersQuota
+              :key="current.id"
+              :limits="limits[current.id] ?? EMPTY_LIMITS"
+              :name="current.name"
+              :readonly="!access.can('quotas.write')"
+              @save="saveLimits(current.id, $event)"
+            />
+          </div>
+          <template v-if="editable">
+            <UiField
+              v-model="draft.name"
+              :label="tt('Name')"
+              :aria-label="tt('Role name')"
+              class="w-full"
+            />
+            <UiField
+              v-model="draft.description"
+              :label="tt('Description')"
+              :aria-label="tt('Role description')"
+            />
+          </template>
+          <p
+            v-else-if="current?.description"
+            class="m-0 text-toned"
+          >
+            {{ current?.description }}
+          </p>
+
+          <div
+            v-for="a in areas"
+            :key="a.area"
+            class="set-tile flex flex-col gap-3 p-4"
+          >
+            <span class="text-[13px] font-semibold text-strong">{{ a.label }}</span>
+            <label
+              v-for="p in a.permissions"
+              :key="p.id"
+              class="flex items-center justify-between gap-3 text-strong"
+              :title="p.id"
+            >
+              <span class="flex flex-col gap-0.5">{{ p.label }}<span
+                v-if="p.description"
+                class="text-muted"
+              >{{ p.description }}</span></span>
+              <UiToggle
+                :label="p.label"
+                :model-value="editable ? draft.permissions.includes(p.id) : !!current?.permissions.includes(p.id)"
+                :disabled="!editable || busy || !grantable(p.id)"
+                @update:model-value="togglePermission(p.id)"
+              />
+            </label>
+          </div>
+        </div>
+      </template>
+      <template
+        v-if="editable"
+        #footer
+      >
+        <UiButton
+          v-if="current"
+          size="md"
+          tone="danger"
+          :disabled="busy"
+          @click="remove(current.id)"
+        >
+          {{ confirming === current.id ? (current.memberCount ? tt('Confirm: {0} members become users', [current.memberCount]) : tt('Confirm delete {0}', [current.name])) : tt('Delete role') }}
+        </UiButton>
+        <span class="flex-1" />
+        <UiButton
+          size="md"
+          variant="primary"
+          :disabled="busy || !draft.name.trim()"
+          @click="saveRole"
+        >
+          {{ !current ? tt('Create role') : tt('Save') }}
+        </UiButton>
+      </template>
+    </SettingsAddDialog>
   </UiSettingsSection>
 </template>

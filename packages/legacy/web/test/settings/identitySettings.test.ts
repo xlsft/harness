@@ -5,8 +5,12 @@ import { afterEach, expect, it, vi } from 'vitest'
 import UiField from '~~/modules/ui/components/form/field/Field.vue'
 import Ldap from '~/components/settings/identity/Ldap.vue'
 import SettingsIdentityLdapFields from '~/components/settings/identity/LdapFields.vue'
+import SettingsAddButton from '~/components/settings/AddButton.vue'
+import SettingsAddDialog from '~/components/settings/AddDialog.vue'
 import Provisioning from '~/components/settings/identity/Provisioning.vue'
 import SettingsIdentityProviderFields from '~/components/settings/identity/ProviderFields.vue'
+import SettingsProviderEntry from '~/components/settings/provider/Entry.vue'
+import SettingsProviderTile from '~/components/settings/provider/Tile.vue'
 import Sso from '~/components/settings/identity/Sso.vue'
 import { emptySsoProvider } from '~/lib/enterprise/types'
 import { emptyLdapSettings, type LdapSettings } from '~/lib/users/types'
@@ -34,9 +38,9 @@ function setup(store: object, writable = true) {
   })) vi.stubGlobal(name, value)
   const global = {
     mocks: { tt },
-    components: { SettingsIdentityLdapFields, SettingsIdentityProviderFields, UiField, UiButton, UiInput, UiTextarea, UiToggle, UiSettingsRow, UiSettingsToggle },
+    components: { SettingsProviderTile, SettingsProviderEntry, SettingsAddButton, SettingsAddDialog, SettingsIdentityLdapFields, SettingsIdentityProviderFields, UiField, UiButton, UiInput, UiTextarea, UiToggle, UiSettingsRow, UiSettingsToggle },
     stubs: {
-      UiSettingsSection: slot, UiNotice: slot, UiSelect: true,
+      UiMonogram: true, UiModal: slot, UiIconButton: true, UiSettingsSection: slot, UiNotice: slot, UiSelect: true,
       SettingsIdentityMappings: true, SettingsIdentityAttributes: true, UiIcon: true, SettingsSecret: true
     }
   }
@@ -135,6 +139,8 @@ it('blocks repeated token submissions and releases the lock on refusal', async (
   const { global } = setup({ getScim, createScimToken })
   const wrapper = mount(Provisioning, { global })
   await flushPromises()
+  expect(wrapper.find('form').exists()).toBe(false)
+  await wrapper.findAll('button').find(button => button.text() === 'Add token')!.trigger('click')
   await wrapper.get('input').setValue('One')
   const form = wrapper.get('form')
   await form.trigger('submit')
@@ -163,6 +169,8 @@ it('keeps newer SCIM names and rule edits across token refresh and rule save', a
   })
   const wrapper = mount(Provisioning, { global })
   await flushPromises()
+  expect(wrapper.find('form').exists()).toBe(false)
+  await wrapper.findAll('button').find(button => button.text() === 'Add token')!.trigger('click')
   const name = wrapper.get<HTMLInputElement>('input')
   const mappings = wrapper.getComponent('settings-identity-mappings-stub')
   await name.setValue('First')
@@ -194,7 +202,14 @@ it('opens the SSO editor after loading the provider list and policy together', a
   await flushPromises()
   expect(load).toHaveBeenCalledOnce()
   expect(wrapper.get('textarea[aria-label="Break-glass logins"]').element).toMatchObject({ value: 'root' })
-  await wrapper.findAll('button').find(button => button.text() === 'Add OIDC provider')!.trigger('click')
+  await wrapper.getComponent(SettingsAddButton).trigger('click')
+  expect(wrapper.find('form').exists()).toBe(false)
+  await wrapper.findAllComponents(SettingsProviderEntry)[1]!.trigger('click')
+  expect(wrapper.getComponent(SettingsAddDialog).find('form[aria-label="SAML provider"]').exists()).toBe(true)
+  wrapper.getComponent(SettingsAddDialog).vm.$emit('back')
+  await flushPromises()
+  await wrapper.getComponent(SettingsProviderEntry).trigger('click')
+  expect(wrapper.getComponent(SettingsAddDialog).props('title')).toBe('Add OIDC provider')
   const editor = wrapper.get('form[aria-label="OIDC provider"]')
   const name = editor.get<HTMLInputElement>('input[aria-label="Name on the sign-in button"]')
   expect(name.element.required).toBe(true)
@@ -277,7 +292,8 @@ it('preserves unsaved recovery settings while changing providers without editing
     await wrapper.findAll('button').find(button => button.text() === label)!.trigger('click')
     await flushPromises()
   }
-  await click('Add OIDC provider')
+  await click('Add provider')
+  await click('OpenID Connect (OIDC)')
   await wrapper.get('[aria-label="Name on the sign-in button"]').setValue(provider.name)
   const logins = wrapper.get<HTMLTextAreaElement>('[aria-label="Break-glass logins"]')
   await logins.setValue('new admin')
@@ -416,11 +432,16 @@ it('isolates ordered SCIM mapping requests from the directory and accepted rows'
   const { global } = setup({ getScim: async () => ({ roleMappings: original, tokens: [] }), setScimMappings })
   const wrapper = mount(Provisioning, { global })
   await flushPromises()
-  const save = wrapper.findAll('button').find(button => button.text() === 'Save rules')!
-  await save.trigger('click')
-  await flushPromises()
-  await save.trigger('click')
-  await flushPromises()
+  const mappings = wrapper.getComponent('settings-identity-mappings-stub')
+  const submit = async (rules: typeof original) => {
+    expect(wrapper.text()).not.toContain('Save rules')
+    mappings.vm.$emit('update:modelValue', rules)
+    await flushPromises()
+    await wrapper.findAll('button').find(button => button.text() === 'Save rules')!.trigger('click')
+    await flushPromises()
+  }
+  await submit(original)
+  await submit(accepted)
   const [first, second] = setScimMappings.mock.calls
   expect(first![0]).toEqual(original)
   expect(first![0][0]).not.toBe(original[0])

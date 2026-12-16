@@ -5,6 +5,8 @@ import { computed, markRaw, onMounted, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import SettingsPage from '~/components/settings/Page.vue'
 import SettingsUsersFields from '~/components/settings/users/Fields.vue'
+import SettingsAddButton from '~/components/settings/AddButton.vue'
+import SettingsAddDialog from '~/components/settings/AddDialog.vue'
 import SettingsUsersFrame from '~/components/settings/users/Frame.vue'
 import { useAccess } from '~/composables/users/useAccess'
 import { useRoles } from '~/composables/users/useRoles'
@@ -47,9 +49,10 @@ function setup(transport: MockTransport) {
   })) vi.stubGlobal(name, value)
   const wrapper = mount(SettingsPage, {
     global: {
-      components: { UiButton, UiDisclosureRow, UiField, UiInput, UiToggle, SettingsUsersFields, SettingsUsersFrame },
+      components: { SettingsAddButton, SettingsAddDialog, UiButton, UiDisclosureRow, UiField, UiInput, UiToggle, SettingsUsersFields, SettingsUsersFrame },
       mocks: { tt },
       stubs: {
+        UiModal: { template: '<div role="dialog"><slot /></div>' }, UiIconButton: true,
         UiSettingsSection: { template: '<section><slot /></section>' },
         UiIcon: true, UiAvatar: true, UiSelect: true, UiNotice: true,
         SettingsSecret: true, SettingsUsersLimits: true, SettingsUsersGroups: true, SettingsUsersConnections: true,

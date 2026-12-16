@@ -28,10 +28,10 @@ function resolveDetails(user: UserView) {
 <template>
   <UiSettingsSection
     :title="tt('Users')"
-    :description="tt('Everyone with an account on this server. {0}', [writable ? '' : tt('Your role can read this; only admins change it.')])"
+    :description="tt('Review accounts, roles and access to this server. {0}', [writable ? '' : tt('You have read-only access.')])"
   >
     <UiNotice
-      v-if="error"
+      v-if="error && !form"
       variant="error"
       appearance="outline"
       class="mb-3"
@@ -47,7 +47,10 @@ function resolveDetails(user: UserView) {
     >
       {{ searchError }}
       <template #actions>
-        <UiButton @click="load">
+        <UiButton
+          size="md"
+          @click="load"
+        >
           {{ tt('Try again') }}
         </UiButton>
       </template>
@@ -70,61 +73,60 @@ function resolveDetails(user: UserView) {
         :aria-label="tt('Search users')"
         :placeholder="tt('Search by name, username or email')"
         size="regular"
-        class="w-full bg-default max-w-[320px]"
+        class="min-w-0 flex-1 bg-default"
       />
-      <span class="flex-1" />
-      <UiButton
-        v-if="!form && writable"
-        size="sm"
+      <SettingsAddButton
+        v-if="writable"
+        :label="tt('Add user')"
         @click="actions.add"
-      >
-        <UiIcon
-          name="plus"
-          :size="12"
-        />{{ tt('Add user') }}
-      </UiButton>
+      />
     </div>
 
-    <form
+    <SettingsAddDialog
       v-if="form && writable"
-      class="mb-2 flex flex-col gap-3 border border-default p-3"
-      :aria-label="tt('New user')"
-      @submit.prevent="actions.create"
+      :title="tt('Add user')"
+      :error="error"
+      @close="form = undefined"
     >
-      <SettingsUsersFields v-model="form" />
-      <div class="flex justify-end gap-2">
-        <UiButton
-          size="md"
-          variant="ghost"
-          tone="muted"
-          @click="form = undefined"
-        >
-          {{ tt('Cancel') }}
-        </UiButton>
-        <UiButton
-          size="md"
-          variant="primary"
-          type="submit"
-          :disabled="saving"
-        >
-          {{ tt('Add') }}
-        </UiButton>
-      </div>
-    </form>
+      <form
+        class="flex flex-col gap-4"
+        :aria-label="tt('New user')"
+        @submit.prevent="actions.create"
+      >
+        <SettingsUsersFields v-model="form" />
+        <div class="flex justify-end gap-2">
+          <UiButton
+            size="md"
+            variant="ghost"
+            tone="muted"
+            @click="form = undefined"
+          >
+            {{ tt('Cancel') }}
+          </UiButton>
+          <UiButton
+            size="md"
+            variant="primary"
+            type="submit"
+            :disabled="saving"
+          >
+            {{ tt('Add') }}
+          </UiButton>
+        </div>
+      </form>
+    </SettingsAddDialog>
 
-    <p
+    <SettingsLoader
       v-if="loading"
-      class="m-0 py-4 text-[12.5px] text-muted"
-    >
-      {{ tt('Loading…') }}
-    </p>
+      inline
+    />
     <div
       v-else-if="users.length"
-      class="overflow-hidden border border-default"
+      class="set-list [&>*]:set-tile [&>*]:overflow-hidden"
     >
       <UiDisclosureRow
         v-for="u in users"
         :key="u.id"
+        standalone
         :expanded="open === u.id"
         wrap
         @toggle="actions.toggle(u)"
@@ -203,7 +205,7 @@ function resolveDetails(user: UserView) {
           <UiButton
             v-for="action in actions.resolveActions(u)"
             :key="action.id"
-            size="sm"
+            size="md"
             :tone="action.danger ? 'danger' : 'default'"
             :disabled="busy"
             @click="action.run"
@@ -221,7 +223,7 @@ function resolveDetails(user: UserView) {
         />
         <div v-if="permissions.usage">
           <UiButton
-            size="xs"
+            size="md"
             @click="actions.exportUsage(u)"
           >
             <UiIcon
@@ -242,6 +244,7 @@ function resolveDetails(user: UserView) {
           >
             <UiInput
               v-model="reset.password"
+              size="regular"
               :disabled="busy"
               type="password"
               :minlength="USER_PASSWORD_MIN_LENGTH"
@@ -251,14 +254,14 @@ function resolveDetails(user: UserView) {
               class="w-full bg-default max-w-[220px]"
             />
             <UiButton
-              size="sm"
+              size="md"
               type="submit"
               :disabled="busy || reset.password.length < USER_PASSWORD_MIN_LENGTH"
             >
               {{ tt('Set') }}
             </UiButton>
             <UiButton
-              size="sm"
+              size="md"
               :disabled="busy"
               @click="actions.resetPassword(u, true)"
             >

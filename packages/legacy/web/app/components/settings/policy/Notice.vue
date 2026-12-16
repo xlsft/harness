@@ -11,7 +11,7 @@ const rows = computed(() => resolvePolicyRows(props.policy))
   <dl
     v-if="policy.active"
     :aria-label="tt('Set by your administrator')"
-    class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 border border-default px-3 py-3 text-[12px]"
+    class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 set-tile px-3 py-3 text-[12px]"
   >
     <template
       v-for="row in rows"

@@ -62,9 +62,9 @@ const copyText = useCopyText()
       class="flex items-center gap-2 text-[11.5px] text-muted"
     >
       <span>{{ tt('Redirect URI to register') }}</span>
-      <code class="min-w-0 flex-1 truncate border border-default bg-raised px-2 py-1 text-[11.5px] text-strong select-all">{{ form.redirectUri }}</code>
+      <code class="min-w-0 flex-1 truncate border border-default bg-default px-2 py-1 text-[11.5px] text-strong select-all">{{ form.redirectUri }}</code>
       <UiButton
-        size="xs"
+        size="md"
         @click="copyText(form.redirectUri)"
       >
         {{ tt('Copy') }}

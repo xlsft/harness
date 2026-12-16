@@ -30,13 +30,17 @@ function add(id: string) {
     </template>
   </UiSettingsToggle>
   <div
-    v-else-if="$slots.default"
-    class="set-label mt-2"
+    v-if="!restriction || restricted"
+    class="set-tile flex flex-col gap-2 p-4"
   >
-    <span>{{ label }}</span>
-    <span class="set-desc"><slot /></span>
-  </div>
-  <template v-if="!restriction || restricted">
+    <div
+      v-if="!restriction"
+      class="set-label"
+    >
+      <span>{{ label }}</span>
+      <span class="set-desc"><slot /></span>
+    </div>
+
     <UiTextarea
       v-model="text"
       :aria-label="label"
@@ -50,11 +54,15 @@ function add(id: string) {
       <UiButton
         v-for="choice in choices"
         :key="choice.id"
-        size="xs"
+        :aria-label="tt('Add {0}', [choice.label])"
+        size="md"
         @click="add(choice.id)"
       >
-        + {{ choice.label }}
+        <UiIcon
+          name="plus"
+          :size="13"
+        />{{ choice.label }}
       </UiButton>
     </div>
-  </template>
+  </div>
 </template>

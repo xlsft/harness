@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
+import SettingsAddButton from '~/components/settings/AddButton.vue'
+import SettingsAddDialog from '~/components/settings/AddDialog.vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
-import { computed, markRaw, onMounted, reactive, ref } from 'vue'
+import { watch, computed, markRaw, onMounted, reactive, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import Roles from '~/components/settings/users/Roles.vue'
 import { useAccess } from '~/composables/users/useAccess'
@@ -10,7 +12,8 @@ import { useAccessStore } from '~/stores/access.store'
 import { useEnterpriseStore } from '~/stores/enterprise.store'
 import { useSessionStore } from '~/stores/session.store'
 import { tt } from '~~/modules/locales/runtime'
-import UiDisclosureRow from '~~/modules/ui/components/layout/disclosure-row/DisclosureRow.vue'
+import SettingsUsersQuota from '~/components/settings/users/Quota.vue'
+import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 import { MockTransport } from '~~/test/fixtures/transport'
 import UiField from '~~/modules/ui/components/form/field/Field.vue'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
@@ -25,13 +28,13 @@ function mountRoles() {
   useSessionStore(pinia).transport = transport
   const api = transport.enterprise()
   const read = vi.spyOn(api, 'listRoles')
-  for (const [name, value] of Object.entries({ computed, onMounted, reactive, ref, tt, useAccess, useRoles, useEnterpriseStore })) vi.stubGlobal(name, value)
+  for (const [name, value] of Object.entries({ watch, computed, onMounted, reactive, ref, tt, useAccess, useRoles, useEnterpriseStore })) vi.stubGlobal(name, value)
   const wrapper = mount(Roles, {
     global: {
       plugins: [pinia],
       mocks: { tt },
-      components: { UiField, UiDisclosureRow, UiButton, UiNotice },
-      stubs: { UiSettingsSection: { template: '<section><slot /></section>' }, UiIcon: true, UiIconButton: true }
+      components: { SettingsAddButton, SettingsAddDialog, UiField, SettingsUsersQuota, UiInput, UiButton, UiNotice },
+      stubs: { UiToggle: true, UiModal: { template: '<div role="dialog"><slot /><slot name="footer" /></div>' }, UiSettingsSection: { template: '<section><slot name="actions" /><slot /></section>' }, UiIcon: true, UiIconButton: true }
     }
   })
   return { api, wrapper, read, access: useAccessStore(pinia) }
@@ -42,7 +45,7 @@ async function setup() {
   const { wrapper } = editor
   await flushPromises()
   const button = (name: string) => wrapper.findAll('button').find(item => item.text() === name)!
-  await button('New role').trigger('click')
+  await button('Add role').trigger('click')
   await wrapper.get('[aria-label="Role name"]').setValue('Reporter')
   return { ...editor, button }
 }
@@ -80,7 +83,7 @@ it('does not reopen a new role after its editor closes during creation', async (
   const pending = Promise.withResolvers<Awaited<ReturnType<typeof api.createRole>>>()
   vi.spyOn(api, 'createRole').mockReturnValueOnce(pending.promise)
   await button('Create role').trigger('click')
-  await wrapper.get('[aria-expanded=true]').trigger('click')
+  wrapper.getComponent(SettingsAddDialog).vm.$emit('close')
   pending.resolve(await api.createRole({ name: 'Reporter', description: '', permissions: [] }))
   await flushPromises()
   expect(wrapper.text()).toContain('Reporter')
@@ -109,4 +112,19 @@ it('skips directory reads if the role editor closes while resolving access', asy
   await flushPromises()
   expect(read).not.toHaveBeenCalled()
   expect(permissions).not.toHaveBeenCalled()
+})
+
+it('allows editing a built-in role budget independently of permission changes', async () => {
+  const { wrapper, api } = mountRoles()
+  await flushPromises()
+  const save = vi.spyOn(api, 'setRoleQuota')
+  await wrapper.get('[aria-expanded=false]').trigger('click')
+  expect(wrapper.find('[aria-label="Role name"]').exists()).toBe(false)
+  const form = wrapper.get('form')
+  expect(form.find('button').exists()).toBe(false)
+  await form.get('input').setValue('0')
+  await form.trigger('submit')
+  await flushPromises()
+  expect(save).toHaveBeenCalledExactlyOnceWith(expect.any(String), { dailyUsd: 0 })
+  expect(wrapper.text()).toContain('Daily $0')
 })

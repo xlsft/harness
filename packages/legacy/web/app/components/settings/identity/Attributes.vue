@@ -26,7 +26,7 @@ const fields = computed(() => {
 </script>
 
 <template>
-  <div :class="protocol ? 'grid grid-cols-2 gap-3 max-sm:grid-cols-1' : 'flex w-[300px] gap-2 max-sm:w-full'">
+  <div :class="protocol ? 'grid grid-cols-2 gap-3 max-sm:grid-cols-1' : 'flex w-[300px] shrink-0 gap-2 max-sm:w-full'">
     <UiField
       v-for="field in fields"
       :key="field.label"

@@ -23,7 +23,7 @@ const draft = defineModel<LdapDraft>({ required: true })
       placeholder="ldaps://ldap.example.com"
       spellcheck="false"
       size="sm"
-      class="sm:w-75"
+      class="shrink-0 sm:w-75"
     />
   </UiSettingsRow>
   <UiSettingsToggle
@@ -42,7 +42,7 @@ const draft = defineModel<LdapDraft>({ required: true })
       placeholder="-----BEGIN CERTIFICATE-----"
       spellcheck="false"
       size="sm"
-      class="sm:w-75"
+      class="shrink-0 sm:w-75"
     />
   </UiSettingsRow>
   <UiSettingsToggle
@@ -60,11 +60,17 @@ const draft = defineModel<LdapDraft>({ required: true })
     {{ tt('Insecure: anyone between this server and the directory can read passwords. Use it only to test, then add the CA certificate instead.') }}
   </UiNotice>
 
+  <h3 class="mt-6 text-[13px] font-semibold text-strong">
+    {{ tt('Directory lookup') }}
+  </h3>
+  <p class="set-sub">
+    {{ tt('Choose how Harness finds a person and reads their profile when they sign in.') }}
+  </p>
   <UiSettingsRow
     :label="tt('Search account')"
     :description="tt('Bind DN to search users with. Empty: anonymous search.')"
   >
-    <div class="flex w-75 flex-col gap-2 max-sm:w-full">
+    <div class="flex w-75 shrink-0 flex-col gap-2 max-sm:w-full">
       <UiField
         v-model="draft.bindDn"
         compact
@@ -95,7 +101,7 @@ const draft = defineModel<LdapDraft>({ required: true })
     :label="tt('User search')"
     :description="tt('Base DN and filter; {0} is the login, escaped.', ['{' + '{username}' + '}'])"
   >
-    <div class="flex w-75 flex-col gap-2 max-sm:w-full">
+    <div class="flex w-75 shrink-0 flex-col gap-2 max-sm:w-full">
       <UiField
         v-model="draft.userBaseDn"
         compact
@@ -123,11 +129,17 @@ const draft = defineModel<LdapDraft>({ required: true })
       v-model:name="draft.nameAttribute"
     />
   </UiSettingsRow>
+  <h3 class="mt-6 text-[13px] font-semibold text-strong">
+    {{ tt('Account access') }}
+  </h3>
+  <p class="set-sub">
+    {{ tt('Choose who can sign in and which role each group receives.') }}
+  </p>
   <UiSettingsRow
     :label="tt('Groups')"
     :description="tt('Allowed: only its members sign in. Admins: its members become admins, everyone else users.')"
   >
-    <div class="flex w-75 flex-col gap-2 max-sm:w-full">
+    <div class="flex w-75 shrink-0 flex-col gap-2 max-sm:w-full">
       <UiField
         v-model="draft.allowedGroupDn"
         compact
@@ -177,7 +189,7 @@ const draft = defineModel<LdapDraft>({ required: true })
         :placeholder="tt('Usernames or emails, one per line')"
         spellcheck="false"
         size="sm"
-        class="sm:w-75"
+        class="shrink-0 sm:w-75"
       />
     </div>
   </UiSettingsRow>

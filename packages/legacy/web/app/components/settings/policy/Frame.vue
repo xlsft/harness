@@ -26,7 +26,7 @@ const RELEASE_CHANNELS = [
 <template>
   <UiSettingsSection
     :title="tt('Organization rules')"
-    :description="tt('Rules an administrator sets for everyone on this server. They win over anything people set for themselves or in a project, on every device. The server also refuses providers and MCP servers they don\'t allow.')"
+    :description="tt('Set boundaries for all users and projects. Server rules override personal and project settings on every device.')"
   >
     <UiNotice
       v-if="error"
@@ -40,7 +40,7 @@ const RELEASE_CHANNELS = [
         #actions
       >
         <UiButton
-          size="sm"
+          size="md"
           :disabled="pending"
           @click="load"
         >
@@ -63,7 +63,7 @@ const RELEASE_CHANNELS = [
           <p class="m-0 text-[12px] text-muted">
             {{ tt('One per line, in the settings syntax:') }} <code>Bash(rm:*)</code>, <code>Read</code>, <code>WebFetch(domain:example.com)</code>{{ tt('. Deny beats ask beats allow.') }}
           </p>
-          <div class="grid grid-cols-3 gap-3 max-md:grid-cols-1">
+          <div class="set-tile grid p-4 grid-cols-3 gap-3 max-md:grid-cols-1">
             <UiField
               v-for="rule in POLICY_RULES"
               :key="rule.key"
@@ -92,29 +92,40 @@ const RELEASE_CHANNELS = [
         <template #limits>
           <UiSettingsRow
             :label="tt('Cloud sessions at once')"
-            :description="tt('How many cloud sessions can be running at once, per user and per group. 0: no limit.')"
+            :description="tt('Set how many sessions can run at the same time. Use 0 for unlimited sessions.')"
           >
             <div class="flex gap-2">
-              <UiInput
+              <label
                 v-for="limit in POLICY_CLOUD_LIMITS"
                 :key="limit.key"
-                v-model="policy[limit.key]"
-                type="number"
-                min="0"
-                :disabled="!writable"
-                :aria-label="limit.label"
-                size="regular"
-                class="w-16"
-              />
+                class="flex flex-col gap-1 text-xs text-muted"
+              >
+                {{ limit.label }}
+                <UiInput
+                  v-model="policy[limit.key]"
+                  type="number"
+                  min="0"
+                  :disabled="!writable"
+                  :aria-label="limit.label"
+                  size="regular"
+                  class="w-28 shrink-0 tabular-nums"
+                />
+              </label>
             </div>
           </UiSettingsRow>
-          <UiField
-            v-model="policy.cloudEgressAllow"
-            :label="tt('Hosts a cloud session may reach, one per line (example.com, *.example.com, example.com:8443). Empty: the package registries and your code hosts. Your server is always reachable.')"
-            multiline
-            size="regular"
-            :disabled="!writable"
-          />
+          <div class="set-tile p-4">
+            <label class="flex flex-col gap-2">
+              <span class="text-[13px] font-medium text-strong">{{ tt('Allowed hosts') }}</span>
+              <span class="set-desc">{{ tt('Enter one host per line. Leave blank to allow package registries and your code hosts. This server is always reachable.') }}</span>
+              <UiTextarea
+                v-model="policy.cloudEgressAllow"
+                :aria-label="tt('Allowed hosts')"
+                placeholder="example.com&#10;*.example.com&#10;example.com:8443"
+                :disabled="!writable"
+                spellcheck="false"
+              />
+            </label>
+          </div>
         </template>
 
         <template #extensions>
@@ -178,9 +189,9 @@ const RELEASE_CHANNELS = [
 
         <template #versions>
           <p class="m-0 text-[11.5px] text-muted">
-            {{ tt('The versions of the app and harness-client people may run, as X.Y.Z. Outside them clients warn and keep working, and their updates go no further than the maximum. Empty: no bound.') }}
+            {{ tt('Use X.Y.Z to set the supported version range. Other versions show a warning and keep working. Updates stop at the maximum. Leave either end blank to skip that limit.') }}
           </p>
-          <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
+          <div class="set-tile grid p-4 grid-cols-2 gap-3 max-sm:grid-cols-1">
             <UiField
               v-for="bound in VERSION_BOUNDS"
               :key="bound.key"
@@ -227,11 +238,6 @@ const RELEASE_CHANNELS = [
       v-else-if="managed && !pending && !error"
       :policy="managed"
     />
-    <p
-      v-else-if="!error"
-      class="m-0 py-4 text-[12.5px] text-muted"
-    >
-      {{ tt('Loading…') }}
-    </p>
+    <SettingsLoader v-else-if="!error" />
   </UiSettingsSection>
 </template>

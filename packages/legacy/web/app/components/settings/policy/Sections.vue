@@ -7,6 +7,7 @@ const policy = defineModel<PolicyDraft>({ required: true })
 const POLICY_SECTIONS = {
   permissions: {
     title: tt('Permission rules'),
+    description: tt('Set which actions always require approval, are allowed or are blocked.'),
     switches: [
       {
         key: 'managedRulesOnly', label: tt('Only these rules'),
@@ -17,6 +18,7 @@ const POLICY_SECTIONS = {
   },
   sandbox: {
     title: tt('Sandbox'),
+    description: tt('Choose which commands must run in isolation.'),
     switches: [
       {
         key: 'sandboxRequired', label: tt('Require the sandbox'),
@@ -31,6 +33,7 @@ const POLICY_SECTIONS = {
   },
   providers: {
     title: tt('Providers'),
+    description: tt('Control which services people can connect to their chats.'),
     switches: [
       {
         key: 'personalProvidersDisabled', label: tt('No personal providers'),
@@ -40,6 +43,7 @@ const POLICY_SECTIONS = {
   },
   machines: {
     title: tt('Always-on machines'),
+    description: tt('Choose who can connect machines for background work.'),
     switches: [
       {
         key: 'personalHostsDisabled', label: tt('Only machines an admin added'),
@@ -49,6 +53,7 @@ const POLICY_SECTIONS = {
   },
   cloud: {
     title: tt('Cloud sessions'),
+    description: tt('Decide whether sessions can run in the cloud and when to ask for approval.'),
     switches: [
       {
         key: 'cloudDisabled', label: tt('No cloud sessions'),
@@ -62,6 +67,7 @@ const POLICY_SECTIONS = {
   },
   extensions: {
     title: tt('MCP servers'),
+    description: tt('Control which external tools are available through MCP.'),
     switches: [
       {
         key: 'externalSkillSearchDisabled', label: tt('Turn off external skill search'),
@@ -91,10 +97,12 @@ const POLICY_SECTIONS = {
   },
   tools: {
     title: tt('Tool definitions'),
+    description: tt('Choose which tool definitions people can use.'),
     switches: []
   },
   versions: {
     title: tt('Client versions'),
+    description: tt('Set the oldest client version allowed to connect.'),
     switches: []
   }
 } as const
@@ -105,9 +113,12 @@ const POLICY_SECTIONS = {
     v-for="(section, key) in POLICY_SECTIONS"
     :key="key"
   >
-    <h3 class="m-0 mt-2 text-[12.5px] font-semibold text-strong">
+    <h3 class="m-0 mt-2 text-[13px] font-semibold text-strong">
       {{ section.title }}
     </h3>
+    <p class="set-sub">
+      {{ section.description }}
+    </p>
     <slot :name="key" />
     <UiSettingsToggle
       v-for="field in section.switches"

@@ -40,6 +40,7 @@ const methods = {
     {{ error }}
     <template #actions>
       <UiButton
+        size="md"
         :disabled="pending"
         @click="connections.load"
       >
@@ -55,7 +56,7 @@ const methods = {
       <span class="flex-1" />
       <UiButton
         v-if="writable && sessions && (sessions.devices.length || sessions.webSessions)"
-        size="xs"
+        size="md"
         tone="danger"
         :disabled="pending"
         @click="methods.revoke()"
@@ -63,10 +64,10 @@ const methods = {
         {{ confirming === `revoke:${userId}` ? tt('Confirm sign out everywhere') : tt('Sign out everywhere') }}
       </UiButton>
     </div>
-    <span
+    <SettingsLoader
       v-if="!sessions && !error"
-      class="text-[11.5px] text-dimmed"
-    >{{ tt('Loading…') }}</span>
+      inline
+    />
     <template v-else-if="sessions">
       <div
         v-for="d in sessions.devices"
@@ -108,7 +109,7 @@ const methods = {
       <span class="flex-1" />
       <UiButton
         v-if="writable"
-        size="xs"
+        size="md"
         tone="danger"
         :disabled="pending"
         @click="methods.removeProvider(p.id)"

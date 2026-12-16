@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import { useDirectoryEditor } from '~/composables/users/useDirectoryEditor'
-// Settings > Users, under the list: groups and the quotas per group and per role, and the budget of one session. Local groups
-// are edited here; those from SCIM, an identity provider or LDAP follow their source, but can carry a quota all the same.
 import { limitText, parseLimit, type GroupView, type QuotaLimits, type Quotas } from '~/lib/enterprise/types'
 import type { UserView } from '~/lib/users/types'
 
@@ -9,7 +7,7 @@ const props = defineProps<{ users: UserView[] }>()
 const emit = defineEmits<{ changed: [] }>()
 const enterpriseStore = useEnterpriseStore()
 const access = useAccess()
-const roles = useRoles()
+const adding = ref(false)
 
 // Quota watches the limits object to distinguish an incoming value from a local edit.
 const EMPTY_LIMITS: QuotaLimits = {}
@@ -30,7 +28,6 @@ const sessionBudget = ref<string>('')
 const canGroups = computed(() => access.can('directory.write'))
 const canQuotas = computed(() => access.can('quotas.write'))
 
-const roleRows = computed(() => roles.roles.value.map(({ id }) => ({ id, label: roles.label(id) })))
 const SOURCE: Record<string, string> = { scim: 'SCIM', sso: 'identity provider', ldap: 'LDAP' }
 
 const memberNames = (group: GroupView) => group.memberIds.map(id => props.users.find(user => user.id === id)?.name ?? id)
@@ -40,7 +37,10 @@ function create() {
   if (!name.trim()) return
   return save(async () => {
     await enterpriseStore.createGroup(name)
-    if (newName.value === name) newName.value = ''
+    if (newName.value === name) {
+      newName.value = ''
+      adding.value = false
+    }
   })
 }
 
@@ -49,8 +49,8 @@ async function toggleMember({ id, memberIds }: GroupView, userId: string) {
   if (await update(() => enterpriseStore.setGroupMembers(id, next))) emit('changed')
 }
 
-function saveQuota(scope: 'group' | 'role', id: string, limits: QuotaLimits) {
-  return update(() => scope === 'group' ? enterpriseStore.setGroupQuota({ groupId: id, limits }) : enterpriseStore.setRoleQuota(id, limits))
+function saveQuota(groupId: string, limits: QuotaLimits) {
+  return update(() => enterpriseStore.setGroupQuota({ groupId, limits }))
 }
 
 function saveBudget() {
@@ -61,18 +61,16 @@ function saveBudget() {
     if (sessionBudget.value === submitted) sessionBudget.value = limitText(amount)
   })
 }
-
-onMounted(() => roles.load())
 </script>
 
 <template>
   <UiSettingsSection
     class="mt-8"
     :title="tt('Groups and quotas')"
-    :description="tt('Spend limits the organization sets, in USD per UTC day and calendar month. For a user, their own limit applies, else the strictest of their groups\', else their role\'s. Spend on someone\'s personal providers counts towards none of these, and their own provider limits stay visible only to them.')"
+    :description="tt('Individual limits take priority, then the strictest group limit, then the role limit. Personal providers stay private and do not count toward these limits.')"
   >
     <UiNotice
-      v-if="error"
+      v-if="error && !adding"
       variant="error"
       appearance="outline"
       class="mb-3"
@@ -80,80 +78,90 @@ onMounted(() => roles.load())
       {{ error }}
     </UiNotice>
 
-    <h3 class="m-0 mb-2 text-[12.5px] font-semibold text-strong">
-      {{ tt('Per role') }}
-    </h3>
-    <div class="mb-4 flex flex-col gap-2 border border-default px-3 py-3">
-      <div
-        v-for="role in roleRows"
-        :key="role.id"
-        class="flex flex-wrap items-center gap-3"
-      >
-        <span class="w-[70px] text-[12px] text-toned">{{ role.label }}</span>
-        <SettingsUsersQuota
-          :limits="quotas.roles[role.id] ?? EMPTY_LIMITS"
-          :name="role.label"
-          :readonly="!canQuotas"
-          @save="saveQuota('role', role.id, $event)"
-        />
-      </div>
-      <form
-        class="flex flex-wrap items-center gap-3 border-t border-default pt-2 text-[11.5px] text-muted"
-        @submit.prevent="saveBudget"
-      >
-        <span class="w-[70px] text-[12px] text-toned">{{ tt('Session') }}</span>
-        <label class="flex items-center gap-1.5">{{ tt('One session $') }}
-          <UiInput
-            v-model="sessionBudget"
-            inputmode="decimal"
-            placeholder="no limit"
-            :aria-label="tt('Budget of one session in USD')"
-            :disabled="!canQuotas"
-            class="w-[92px] bg-default"
-          />
-        </label>
-        <UiButton
-          v-if="canQuotas"
-          size="sm"
-          type="submit"
-        >
-          {{ tt('Save') }}
-        </UiButton>
-      </form>
-    </div>
-
-    <h3 class="m-0 mb-2 text-[12.5px] font-semibold text-strong">
-      {{ tt('Groups') }}
-    </h3>
     <form
-      v-if="canGroups"
-      :aria-label="tt('Add group')"
-      class="mb-2 flex items-center gap-2"
-      @submit.prevent="create"
+      v-if="access.can('quotas.read') || canQuotas"
+      class="set-tile mb-6 flex flex-wrap items-center gap-3 p-4"
+      @submit.prevent="saveBudget"
     >
+      <div class="min-w-40 flex-1">
+        <h3 class="text-[13px] font-medium text-strong">
+          {{ tt('Session budget') }}
+        </h3>
+        <p class="set-desc">
+          {{ tt('Maximum spend in USD for one session. Leave blank for no limit.') }}
+        </p>
+      </div>
       <UiInput
-        v-model="newName"
+        v-model="sessionBudget"
         size="regular"
-        :placeholder="tt('New group')"
-        :aria-label="tt('New group name')"
-        class="max-w-[260px] flex-1 bg-default"
+        inputmode="decimal"
+        :placeholder="tt('Unlimited')"
+        :aria-label="tt('Budget of one session in USD')"
+        :disabled="!canQuotas"
+        class="w-32 tabular-nums"
       />
       <UiButton
-        size="sm"
+        v-if="canQuotas && sessionBudget !== limitText(quotas.sessionUsd)"
+        size="md"
         type="submit"
-        :disabled="pending || !newName.trim()"
       >
-        {{ tt('Add group') }}
+        {{ tt('Save') }}
       </UiButton>
     </form>
 
+    <div class="flex items-center justify-between gap-3">
+      <h3 class="m-0 text-[13px] font-semibold text-strong">
+        {{ tt('Groups') }}
+      </h3>
+      <SettingsAddButton
+        v-if="canGroups"
+        :label="tt('Add group')"
+        @click="adding = true"
+      />
+    </div>
+    <p class="set-sub">
+      {{ tt('Manage members and set a shared spending policy for each group.') }}
+    </p>
+    <SettingsAddDialog
+      v-if="adding && canGroups"
+      :title="tt('Add group')"
+      :error="error"
+      @close="adding = false"
+    >
+      <form
+        :aria-label="tt('Add group')"
+        class="flex flex-col gap-4"
+        @submit.prevent="create"
+      >
+        <label class="flex flex-col gap-2 text-xs text-muted">{{ tt('Group name') }}
+          <UiInput
+            v-model="newName"
+            size="regular"
+            :placeholder="tt('For example, Engineering')"
+            :aria-label="tt('New group name')"
+            class="w-full"
+          />
+        </label>
+        <UiButton
+          size="md"
+          variant="primary"
+          type="submit"
+          class="self-end"
+          :disabled="pending || !newName.trim()"
+        >
+          {{ tt('Create group') }}
+        </UiButton>
+      </form>
+    </SettingsAddDialog>
+
     <div
       v-if="groups.length"
-      class="overflow-hidden border border-default"
+      class="set-list [&>*]:set-tile [&>*]:overflow-hidden"
     >
       <UiDisclosureRow
         v-for="g in groups"
         :key="g.id"
+        standalone
         :expanded="open === g.id"
         @toggle="toggle(g.id)"
       >
@@ -169,7 +177,7 @@ onMounted(() => roles.load())
           :limits="quotas.groups[g.id] ?? EMPTY_LIMITS"
           :name="g.name"
           :readonly="!canQuotas"
-          @save="saveQuota('group', g.id, $event)"
+          @save="saveQuota(g.id, $event)"
         />
         <div
           v-if="g.source === 'local' && canGroups"
@@ -185,7 +193,7 @@ onMounted(() => roles.load())
               type="checkbox"
               :checked="g.memberIds.includes(u.id)"
               @change="toggleMember(g, u.id)"
-            >{{ u.name }} <span class="text-dimmed">{{ u.email }}</span>
+            >{{ u.name }} <span class="text-dimmed select-all">{{ u.email }}</span>
           </label>
         </div>
         <p
@@ -198,7 +206,7 @@ onMounted(() => roles.load())
         </p>
         <div v-if="g.source === 'local' && canGroups">
           <UiButton
-            size="xs"
+            size="md"
             tone="danger"
             :disabled="pending"
             @click="remove(g.id)"
@@ -210,7 +218,7 @@ onMounted(() => roles.load())
     </div>
     <p
       v-else
-      class="m-0 border border-default px-3 py-4 text-center text-[12.5px] text-muted"
+      class="set-tile m-0 p-5 text-center text-[12.5px] text-muted"
     >
       {{ tt('No groups yet.') }}
     </p>

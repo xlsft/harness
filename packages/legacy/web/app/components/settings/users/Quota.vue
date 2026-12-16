@@ -8,8 +8,8 @@ const emit = defineEmits<{ save: [QuotaLimits] }>()
 const draft = ref<Record<keyof QuotaLimits, string>>({ dailyUsd: '', monthlyUsd: '' })
 const error = ref<string>('')
 const fields = computed(() => [
-  { key: 'dailyUsd', label: tt('Per day $'), description: tt('Daily limit of {0} in USD', [props.name]) },
-  { key: 'monthlyUsd', label: tt('Per month $'), description: tt('Monthly limit of {0} in USD', [props.name]) }
+  { key: 'dailyUsd', label: tt('Daily limit (USD)'), description: tt('Daily limit of {0} in USD', [props.name]) },
+  { key: 'monthlyUsd', label: tt('Monthly limit (USD)'), description: tt('Monthly limit of {0} in USD', [props.name]) }
 ] as const)
 watch(() => props.limits, (limits) => {
   for (const { key } of fields.value) draft.value[key] = limitText(limits[key])
@@ -34,41 +34,43 @@ function save() {
 
 <template>
   <form
-    class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11.5px] text-muted"
+    class="grid w-full grid-cols-2 items-end gap-3 text-xs max-sm:grid-cols-1 text-muted"
     :aria-label="tt('Spend limits of {0}', [name])"
     @submit.prevent="save"
   >
     <label
       v-for="field in fields"
       :key="field.key"
-      class="flex items-center gap-1.5"
+      class="flex min-w-0 flex-col gap-1.5"
     >
       {{ field.label }}
       <UiInput
         v-model="draft[field.key]"
+        size="regular"
         inputmode="decimal"
-        placeholder="no limit"
+        :placeholder="tt('Unlimited')"
         :disabled="readonly"
         :aria-label="field.description"
-        class="w-[92px] bg-default"
+        class="w-full bg-default tabular-nums"
       />
     </label>
     <UiButton
-      v-if="!readonly"
-      size="sm"
+      v-if="!readonly && dirty"
+      size="md"
       type="submit"
-      :disabled="!dirty"
+      class="col-span-full justify-self-end"
+      variant="primary"
     >
-      {{ tt('Save') }}
+      {{ tt('Save limits') }}
     </UiButton>
     <span
       v-if="hint"
-      class="text-dimmed"
+      class="col-span-full text-muted"
     >{{ hint }}</span>
     <span
       v-if="error"
       role="alert"
-      class="text-bad"
+      class="col-span-full text-bad"
     >{{ error }}</span>
   </form>
 </template>

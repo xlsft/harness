@@ -13,24 +13,23 @@ const { rows, loading, error, refresh, shown, session, open } = useAuditDecision
 
 <template>
   <section class="mt-8 flex flex-col">
-    <button
-      type="button"
-      class="flex items-center gap-2 text-left"
-      :aria-expanded="open"
-      @click="open = !open"
-    >
-      <UiIcon
-        :name="open ? 'down' : 'right'"
-        :size="12"
-        class="text-muted"
-      />
-      <span class="set-h !mb-0">{{ tt('Auto mode decisions') }}</span>
-    </button>
+    <div class="mb-1 flex items-center gap-2">
+      <h3 class="m-0 flex-1 text-[13px] font-semibold text-strong">
+        {{ tt('Auto mode decisions') }}
+      </h3>
+      <UiButton
+        size="md"
+        :aria-expanded="open"
+        @click="open = !open"
+      >
+        {{ open ? tt('Hide') : tt('Show') }}
+      </UiButton>
+    </div>
+    <p class="set-sub">
+      {{ tt('See why auto mode allowed, blocked or asked about each of the last 100 actions.') }}
+    </p>
     <template v-if="open">
-      <p class="set-sub mt-2">
-        {{ tt('What auto mode let run or stopped, what decided it and why. Shows the latest 100.') }}
-      </p>
-      <div class="mb-3 flex gap-2 max-md:flex-col">
+      <div class="set-tile mb-3 grid grid-cols-[1fr_1fr_auto] items-center gap-3 p-4 max-sm:grid-cols-1">
         <UiSelect
           v-model="shown"
           :aria-label="tt('Decision')"
@@ -46,12 +45,17 @@ const { rows, loading, error, refresh, shown, session, open } = useAuditDecision
           @keydown.enter="refresh()"
         />
         <UiButton
+          size="md"
           :disabled="loading"
           @click="refresh()"
         >
           {{ tt('Refresh') }}
         </UiButton>
       </div>
+      <SettingsLoader
+        v-if="loading && !rows.length"
+        inline
+      />
       <p
         v-if="error"
         class="text-[12.5px] text-error"
@@ -71,7 +75,7 @@ const { rows, loading, error, refresh, shown, session, open } = useAuditDecision
         <li
           v-for="d in rows"
           :key="d.id"
-          class="border-b border-accented py-2 text-[12.5px]"
+          class="set-tile mb-2 px-4 py-3 text-[12.5px]"
         >
           <div class="flex flex-wrap items-baseline gap-x-2 text-strong">
             <span class="font-medium">{{ d.decision }}</span>

@@ -39,7 +39,7 @@ async function setup(writable = true, initialError?: Error) {
   const wrapper = mount(Frame, {
     global: {
       components: { UiSettingsSelect, UiSettingsSection, UiSettingsRow, UiField, UiTextarea, UiInput, UiButton, UiSettingsToggle, UiNotice, SettingsPolicyEntries },
-      stubs: { SettingsPolicyNotice: true, UiIcon: true, UiSelect: true, UiIconButton: true },
+      stubs: { SettingsLoader: true, SettingsPolicyNotice: true, UiIcon: true, UiSelect: true, UiIconButton: true },
       mocks: { tt }
     }
   })
@@ -53,7 +53,7 @@ it('normalizes one policy snapshot while preserving the draft through a refused 
   save.mockReturnValueOnce(pending.promise)
   const providers = wrapper.get('textarea[aria-label="Allowed providers"]')
   await providers.setValue(' existing \n\nexisting ')
-  for (const button of wrapper.findAll('button').filter(button => button.text().startsWith('+'))) {
+  for (const button of wrapper.findAllComponents(SettingsPolicyEntries).flatMap(entry => entry.findAll('button[aria-label^="Add "]'))) {
     await button.trigger('click')
     await button.trigger('click')
   }
@@ -102,7 +102,7 @@ it('keeps later edits while applying the server response to untouched fields', a
   expect((providers.element as HTMLTextAreaElement).value).toBe(' second ')
   expect(toggle.attributes('aria-checked')).toBe('false')
   expect((limit.element as HTMLInputElement).value).toBe('7')
-  expect(wrapper.text()).toContain('+ Added')
+  expect(wrapper.get('[aria-label="Add Added"]').text()).toBe('Added')
   expect(wrapper.find('[role="status"]').exists()).toBe(false)
   await wrapper.get('form').trigger('submit')
   await flushPromises()
@@ -122,7 +122,7 @@ it('retains allowed entries while their restriction is off and saves both fields
   await wrapper.get(field).setValue('custom')
   await toggle.trigger('click')
   expect(wrapper.find(field).exists()).toBe(false)
-  expect(wrapper.text()).not.toContain('+ New')
+  expect(wrapper.find('[aria-label="Add New"]').exists()).toBe(false)
   await toggle.trigger('click')
   expect((wrapper.get(field).element as HTMLTextAreaElement).value).toBe('custom')
   await toggle.trigger('click')

@@ -73,7 +73,11 @@ export function useAuditLog<Row>(
 export function useAuditEvents() {
   const enterprise = useEnterpriseStore()
   const { connected } = storeToRefs(enterprise)
-  const filter = ref<AuditFilter>({ action: '', actor: '', target: '', outcome: '', from: '', to: '' })
+  const empty: AuditFilter = { action: '', actor: '', target: '', outcome: '', from: '', to: '' }
+  const filter = ref<AuditFilter>({ ...empty })
+  function clearFilters() {
+    filter.value = { ...empty }
+  }
   const note = ref<string>()
   const snapshot = () => ({ ...filter.value })
 
@@ -90,7 +94,7 @@ export function useAuditEvents() {
     note.value = result.truncated ? `Exported the newest ${result.rows} events: the export is limited. Narrow the dates for the rest.` : `Exported ${result.rows} events.`
   })
 
-  return { ...log, filter, connected, note, exporting, exportCsv, exportError }
+  return { ...log, filter, clearFilters, connected, note, exporting, exportCsv, exportError }
 }
 
 /** @returns MCP audit pages for the selected action while the section is open. */

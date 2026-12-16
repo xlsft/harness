@@ -3,7 +3,7 @@
 import type { RoleMapping } from '~/lib/enterprise/types'
 import type { UserRole } from '~/lib/users/types'
 
-const props = defineProps<{ modelValue: RoleMapping[], placeholder?: string, readonly?: boolean }>()
+const props = defineProps<{ modelValue: RoleMapping[], placeholder?: string, readonly?: boolean, hideAdd?: boolean }>()
 const emit = defineEmits<{ 'update:modelValue': [RoleMapping[]] }>()
 
 const roles = useRoles()
@@ -24,8 +24,6 @@ function remove(i: number) {
 function add() {
   emit('update:modelValue', [...props.modelValue, { group: '', role: 'user' }])
 }
-
-const input = 'h-8 min-w-0 flex-1 border border-accented bg-default px-2 text-[12.5px] text-strong outline-none focus:border-accent disabled:opacity-60'
 </script>
 
 <template>
@@ -33,32 +31,40 @@ const input = 'h-8 min-w-0 flex-1 border border-accented bg-default px-2 text-[1
     <div
       v-for="(m, i) in modelValue"
       :key="i"
-      class="flex items-center gap-1.5"
+      class="set-tile grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] items-center gap-2 p-3 max-sm:grid-cols-1"
     >
-      <input
-        :value="m.group"
+      <UiInput
+        size="regular"
+        :model-value="m.group"
         :disabled="readonly"
         :aria-label="tt('Group of rule {0}', [i + 1])"
         :placeholder="placeholder ?? tt('Group')"
         spellcheck="false"
         autocomplete="off"
-        :class="input"
-        @input="set(i, { group: ($event.target as HTMLInputElement).value })"
-      >
-      <span class="text-[11.5px] text-muted">{{ tt('gets') }}</span>
-      <UiSelect
-        v-if="!readonly"
-        :model-value="m.role"
-        :aria-label="tt('Role of rule {0}', [i + 1])"
-        :options="ROLES"
-        class="w-[140px]"
-        @update:model-value="set(i, { role: $event as UserRole })"
+        class="min-w-0 flex-1"
+        @update:model-value="set(i, { group: $event ?? '' })"
       />
+      <span class="text-[11.5px] text-muted">{{ tt('gets') }}</span>
+      <div
+        v-if="!readonly"
+        class="min-w-0"
+      >
+        <UiSelect
+          :model-value="m.role"
+          :aria-label="tt('Role of rule {0}', [i + 1])"
+          :options="ROLES"
+          class="w-full"
+          @update:model-value="set(i, { role: $event as UserRole })"
+        />
+      </div>
       <span
         v-else
         class="text-[12px] text-toned"
       >{{ roles.label(m.role) }}</span>
-      <template v-if="!readonly">
+      <div
+        v-if="!readonly"
+        class="flex items-center gap-1"
+      >
         <UiIconButton
           icon="up"
           :size="26"
@@ -82,7 +88,7 @@ const input = 'h-8 min-w-0 flex-1 border border-accented bg-default px-2 text-[1
           :label="tt('Remove rule')"
           @click="remove(i)"
         />
-      </template>
+      </div>
     </div>
     <p
       v-if="readonly && !modelValue.length"
@@ -90,9 +96,9 @@ const input = 'h-8 min-w-0 flex-1 border border-accented bg-default px-2 text-[1
     >
       {{ tt('No rules: roles are managed in Users.') }}
     </p>
-    <div v-if="!readonly">
+    <div v-if="!readonly && !hideAdd">
       <UiButton
-        size="sm"
+        size="md"
         @click="add"
       >
         <UiIcon

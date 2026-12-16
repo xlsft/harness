@@ -1,7 +1,10 @@
 // @vitest-environment happy-dom
+import SettingsAddButton from '~/components/settings/AddButton.vue'
+import SettingsAddDialog from '~/components/settings/AddDialog.vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { computed, onMounted, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import Roles from '~/components/settings/users/Roles.vue'
 import Groups from '~/components/settings/users/Groups.vue'
 import SettingsUsersQuota from '~/components/settings/users/Quota.vue'
 import { MockUsersApi } from '~~/test/fixtures/settings/users'
@@ -15,16 +18,16 @@ import UiButton from '~~/modules/ui/components/element/button/Button.vue'
 
 afterEach(() => vi.unstubAllGlobals())
 
-async function mountGroups(api: object) {
-  const useRoles = () => ({ roles: ref([{ id: 'user' }, { id: 'admin' }]), label: (id: string) => id === 'user' ? 'Member' : 'Admin', load: vi.fn() })
-  const useAccess = () => ({ can: (permission: string) => permission === 'quotas.write' || permission === 'directory.write' })
-  for (const [name, value] of Object.entries({ computed, onMounted, ref, watch, tt, useAccess, useRoles, useEnterpriseStore: () => api })) vi.stubGlobal(name, value)
-  const wrapper = mount(Groups, {
+async function mountGroups(api: object, permissions = false) {
+  const useRoles = () => ({ refresh: async () => [{ id: 'user', name: 'Member', permissions: [] }, { id: 'admin', name: 'Admin', permissions: [] }] })
+  const useAccess = () => ({ can: (permission: string) => permission === 'quotas.read' || permission === 'quotas.write' || permission === 'directory.write' })
+  for (const [name, value] of Object.entries({ computed, onMounted, ref, watch, tt, useAccess, useRoles, useEnterpriseStore: () => permissions ? { connected: true, ...api } : api })) vi.stubGlobal(name, value)
+  const wrapper = mount(permissions ? Roles : Groups, {
     props: { users: await new MockUsersApi().list() },
     global: {
       mocks: { tt },
-      components: { UiInput, UiButton, UiDisclosureRow, UiNotice, SettingsUsersQuota },
-      stubs: { UiSettingsSection: { template: '<section><slot /></section>' }, UiIcon: true }
+      components: { SettingsAddButton, SettingsAddDialog, UiInput, UiButton, UiDisclosureRow, UiNotice, SettingsUsersQuota },
+      stubs: { UiToggle: true, UiModal: { template: '<div role="dialog"><slot /><slot name="footer" /></div>' }, UiSettingsSection: { template: '<section><slot name="actions" /><slot /></section>' }, UiIcon: true, UiIconButton: true }
     }
   })
   await flushPromises()
@@ -39,12 +42,16 @@ it('uses the same blank, zero and invalid amount rules for limits and the sessio
     setSessionBudget: vi.fn()
   }
   const wrapper = await mountGroups(api)
-  const daily = wrapper.get<HTMLInputElement>('[aria-label="Daily limit of Member in USD"]')
-  const monthly = wrapper.get<HTMLInputElement>('[aria-label="Monthly limit of Member in USD"]')
+  const roles = await mountGroups(api, true)
+  const [member, admin] = roles.findAll('[aria-expanded]')
+  await member!.trigger('click')
+  const daily = roles.get<HTMLInputElement>('[aria-label="Daily limit of Member in USD"]')
+  const monthly = roles.get<HTMLInputElement>('[aria-label="Monthly limit of Member in USD"]')
   const budget = wrapper.get<HTMLInputElement>('[aria-label="Budget of one session in USD"]')
   expect(daily.element.value).toBe('10')
   expect(budget.element.value).toBe('0')
-  const [roleForm, adminForm, budgetForm] = wrapper.findAll('form')
+  const roleForm = roles.get('form')
+  const budgetForm = wrapper.get('form')
   await daily.setValue('')
   await monthly.setValue('0')
   await roleForm!.trigger('submit')
@@ -60,11 +67,14 @@ it('uses the same blank, zero and invalid amount rules for limits and the sessio
   await flushPromises()
   expect(api.setSessionBudget).toHaveBeenCalledWith({ sessionUsd: undefined })
   api.setRoleQuota.mockRejectedValueOnce(new Error('Quota rejected'))
+  await admin!.trigger('click')
+  const adminForm = roles.get('form')
   await adminForm!.get('input').setValue('12')
   await adminForm!.trigger('submit')
   await flushPromises()
-  expect(wrapper.text()).toContain('Quota rejected')
-  expect(adminForm!.get<HTMLInputElement>('input').element.value).toBe('12')
+  expect(roles.text()).toContain('Quota rejected')
+  expect(adminForm.get<HTMLInputElement>('input').element.value).toBe('12')
+  roles.unmount()
   wrapper.unmount()
 })
 
@@ -99,6 +109,7 @@ it('submits a group name once and keeps a different draft typed during the reque
   const request = Promise.withResolvers<GroupView>()
   const create = vi.spyOn(api, 'createGroup').mockReturnValueOnce(request.promise)
   const wrapper = await mountGroups(api)
+  await wrapper.getComponent(SettingsAddButton).trigger('click')
   const name = wrapper.get<HTMLInputElement>('[aria-label="New group name"]')
   const form = wrapper.get('form[aria-label="Add group"]')
   const submit = form.get<HTMLButtonElement>('button[type="submit"]')
@@ -141,7 +152,10 @@ it('keeps the latest directory and unsaved budget when role refreshes overlap', 
   const wrapper = await mountGroups(api)
   const budget = wrapper.get<HTMLInputElement>('[aria-label="Budget of one session in USD"]')
   await budget.setValue('4')
-  for (const form of wrapper.findAll('form').slice(0, 2)) {
+  const roles = await mountGroups({ ...api, getQuotas: vi.fn().mockResolvedValueOnce({ roles: {} }).mockImplementation(api.getQuotas) }, true)
+  for (const row of roles.findAll('[aria-expanded]')) {
+    await row.trigger('click')
+    const form = roles.get('form')
     await form.get('input').setValue('20')
     await form.trigger('submit')
     await flushPromises()
@@ -149,7 +163,9 @@ it('keeps the latest directory and unsaved budget when role refreshes overlap', 
   expect(api.getQuotas).toHaveBeenCalledTimes(3)
   stale.resolve({ roles: { user: { dailyUsd: 10 } }, sessionUsd: 2 })
   await flushPromises()
-  expect(wrapper.get<HTMLInputElement>('[aria-label="Daily limit of Member in USD"]').element.value).toBe('20')
+  await roles.get('[aria-expanded=false]').trigger('click')
+  expect(roles.get<HTMLInputElement>('[aria-label="Daily limit of Member in USD"]').element.value).toBe('20')
   expect(budget.element.value).toBe('4')
+  roles.unmount()
   wrapper.unmount()
 })

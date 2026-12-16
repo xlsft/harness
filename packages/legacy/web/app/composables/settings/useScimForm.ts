@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { RoleMapping, ScimState } from '~/lib/enterprise/types'
 import { useActionConfirmation } from './useActionConfirmation'
 import { copyRoleMappings, useIdentitySettings } from './useIdentitySettings'
@@ -17,17 +17,18 @@ export function useScimForm() {
   const { confirming, confirmAction } = useActionConfirmation()
 
   let revision = 0
-  let accepted = mappings.value
+  const accepted = ref(mappings.value)
+  const dirty = computed(() => mappings.value !== accepted.value)
 
   async function load() {
     const current = ++revision
-    const before = accepted
+    const before = accepted.value
     const directory = await enterprise.getScim()
     if (current !== revision) return
     state.value = directory
-    if (mappings.value !== before || accepted !== before || saving.value) return
+    if (mappings.value !== before || accepted.value !== before || saving.value) return
     mappings.value = copyRoleMappings(directory.roleMappings)
-    accepted = mappings.value
+    accepted.value = mappings.value
   }
 
   const { submit: create, pending: creating } = useSubmission(async () => {
@@ -48,11 +49,11 @@ export function useScimForm() {
     const saved = await enterprise.setScimMappings(copyRoleMappings(submitted))
     if (mappings.value !== submitted) return
     mappings.value = copyRoleMappings(saved)
-    accepted = mappings.value
+    accepted.value = mappings.value
   })
 
   return {
-    state, mappings, name, revealed, writable, error, confirming,
+    state, mappings, dirty, name, revealed, writable, error, confirming,
     create, creating, revoke, saveMappings, saving
   }
 }
