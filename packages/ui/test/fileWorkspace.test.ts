@@ -1,6 +1,10 @@
 // @vitest-environment happy-dom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { computed, ref } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
+import FilesPane from '~/components/files/Pane.vue'
+import UiPanel from '~~/modules/ui/components/layout/panel/Panel.vue'
+import UiMenuItem from '~~/modules/ui/components/overlay/menu-item/MenuItem.vue'
+import { tt } from '~~/modules/locales/runtime'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useFileWorkspace } from '~/composables/files/useFileWorkspace'
 import { useWorkingFolder } from '~/composables/session/useWorkingFolder'
@@ -12,7 +16,7 @@ const environment = { changeFolder: vi.fn() }
 vi.mock('~/stores/connection.store', () => ({ useConnectionStore: () => ({ version: 1 }) }))
 vi.mock('~/stores/files.store', () => ({ useFilesStore: () => files }))
 vi.mock('~/stores/environment.store', () => ({ useEnvironmentStore: () => environment }))
-vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: () => false }))
+vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: () => false, openWithDefaultApp: vi.fn(), revealInFolder: vi.fn() }))
 
 enableAutoUnmount(afterEach)
 beforeEach(() => {
@@ -23,6 +27,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.resetAllMocks()
+  localStorage.removeItem('harness-files-settings')
 })
 
 function createWorkspace() {
@@ -233,4 +238,40 @@ it('pins a background preview without selecting it or issuing a second read', as
   workspace.selectTab(preview)
   expect(workspace.canToggleSource.value).toBe(true)
   expect(workspace.source.value).toBe(true)
+})
+
+it('keeps file settings open across tree and tab size changes', async () => {
+  vi.stubGlobal('computed', computed)
+  vi.stubGlobal('useTemplateRef', useTemplateRef)
+  vi.stubGlobal('usePanes', () => ({}))
+  vi.stubGlobal('useShow', () => ({ target: ref() }))
+  files.roots.mockResolvedValue([])
+  const wrapper = mount(FilesPane, {
+    props: { session: createSessionState('one') },
+    global: {
+      components: { UiPanel, UiMenuItem },
+      mocks: { tt },
+      stubs: {
+        UiTabs: true, UiIcon: true, UiKeys: true, UiButton: true, UiEmpty: true,
+        FilesFileTree: true, FilesFileViewer: true, EnvironmentDirectoryPicker: true,
+        UiIconButton: { props: ['label'], template: '<button :aria-label="label" />' },
+        UPopover: {
+          props: ['open'],
+          template: `<div><div @click="$emit('update:open', !open)"><slot /></div><slot v-if="open" name="content" /></div>`
+        }
+      }
+    }
+  })
+  const tree = wrapper.get('[aria-label="Toggle file tree"]')
+  await wrapper.get('[aria-label="Files settings"]').trigger('click')
+  const menu = wrapper.get('[role=menu]')
+  await menu.get('[role=menuitemcheckbox]').trigger('click')
+  expect(tree.attributes('aria-pressed')).toBe('false')
+  await menu.findAll('[role=menuitemradio]')[0]!.trigger('click')
+  expect(wrapper.get('[role=menuitemradio][aria-checked=true]').text()).toBe('2')
+  expect(menu.get('[role=menuitemcheckbox]').attributes('aria-checked')).toBe('false')
+  await wrapper.get('button[aria-label="Files settings"]').trigger('click')
+  expect(wrapper.find('[role=menu]').exists()).toBe(false)
+  await tree.trigger('click')
+  expect(tree.attributes('aria-pressed')).toBe('true')
 })

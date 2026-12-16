@@ -31,7 +31,6 @@ const folderGone = computed<boolean>(() => !!roots.value.find(r => r.path === cw
 // The breadcrumb: the root's name, then the path inside it.
 const crumbs = computed(() => vs.value.selected ? relativePath(vs.value.selected, roots.value).split('/') : [])
 
-const settingsOpen = ref(false)
 const TAB_SIZES = [2, 4, 8]
 
 const remoteText = computed(() => {
@@ -50,6 +49,7 @@ const workspaceTabs = computed<UiTab<string>[]>(() => vs.value.tabs.map(item => 
 <template>
   <UiPanel
     :label="tt('Files')"
+    :menu-label="tt('Files settings')"
     :controls="controls"
     :close-label="tt('Close files')"
     :title="tt('Files')"
@@ -77,51 +77,48 @@ const workspaceTabs = computed<UiTab<string>[]>(() => vs.value.tabs.map(item => 
         :aria-pressed="settings.tree"
         @click="settings.tree = !settings.tree"
       />
-      <UiMenu
-        v-model:open="settingsOpen"
-        :label="tt('Files settings')"
+    </template>
+    <template #menu>
+      <UiMenuItem
+        role="menuitemcheckbox"
+        :checked="settings.tree"
+        reserve
+        @click="settings.tree = !settings.tree"
       >
-        <UiMenuItem
-          role="menuitemcheckbox"
-          :checked="settings.tree"
-          reserve
-          @click="settings.tree = !settings.tree"
-        >
-          {{ tt('Show file tree') }}
-        </UiMenuItem>
-        <UiMenuItem
-          role="menuitemcheckbox"
-          :checked="settings.showIgnored"
-          reserve
-          @click="settings.showIgnored = !settings.showIgnored"
-        >
-          {{ tt('Show ignored files') }}
-        </UiMenuItem>
-        <div class="my-1 h-px bg-line-strong" />
-        <UiMenuItem
-          role="menuitemcheckbox"
-          :checked="settings.wrap"
-          reserve
-          @click="settings.wrap = !settings.wrap"
-        >
-          {{ tt('Word wrap') }}
-        </UiMenuItem>
-        <div class="my-1 h-px bg-line-strong" />
-        <div class="px-[11px] pt-1 pb-0.5 text-[11px] text-muted">
-          {{ tt('Tab size') }}
-        </div>
-        <UiMenuItem
-          v-for="n in TAB_SIZES"
-          :key="n"
-          role="menuitemradio"
-          :checked="settings.tabSize === n"
-          :active="settings.tabSize === n"
-          reserve
-          @click="settings.tabSize = n"
-        >
-          {{ n }}
-        </UiMenuItem>
-      </UiMenu>
+        {{ tt('Show file tree') }}
+      </UiMenuItem>
+      <UiMenuItem
+        role="menuitemcheckbox"
+        :checked="settings.showIgnored"
+        reserve
+        @click="settings.showIgnored = !settings.showIgnored"
+      >
+        {{ tt('Show ignored files') }}
+      </UiMenuItem>
+      <div class="my-1 h-px bg-line-strong" />
+      <UiMenuItem
+        role="menuitemcheckbox"
+        :checked="settings.wrap"
+        reserve
+        @click="settings.wrap = !settings.wrap"
+      >
+        {{ tt('Word wrap') }}
+      </UiMenuItem>
+      <div class="my-1 h-px bg-line-strong" />
+      <div class="px-[11px] pt-1 pb-0.5 text-[11px] text-muted">
+        {{ tt('Tab size') }}
+      </div>
+      <UiMenuItem
+        v-for="n in TAB_SIZES"
+        :key="n"
+        role="menuitemradio"
+        :checked="settings.tabSize === n"
+        :active="settings.tabSize === n"
+        reserve
+        @click="settings.tabSize = n"
+      >
+        {{ n }}
+      </UiMenuItem>
     </template>
 
     <UiEmpty
