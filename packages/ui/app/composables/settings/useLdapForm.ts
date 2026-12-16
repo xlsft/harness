@@ -1,4 +1,4 @@
-import { ref, watch } from 'vue'
+import { ref } from 'vue'
 import { errorText } from '~/lib/error'
 import { emptyLdapSettings, type LdapSettings, type LdapTestResult, type LdapUserLookup } from '~/lib/users/types'
 import { copyRoleMappings, useIdentitySettings } from './useIdentitySettings'
@@ -40,46 +40,21 @@ export function useLdapForm() {
     draft.value = createDraft(await usersStore.getLdap())
   })
 
-  let revision = 0
-  let lookupRevision = 0
-  watch(draft, () => {
-    revision++
-    saved.value = false
-    test.value = undefined
-    lookup.value = undefined
-  }, { deep: true, flush: 'sync' })
-  watch(login, () => {
-    lookupRevision++
-    lookup.value = undefined
-  }, { flush: 'sync' })
-
   const { submit: save, pending: saving } = useSubmission(async () => {
     if (!loaded.value) return
     saved.value = false
-    const before = { ...draft.value }
-    const accepted = createDraft(await usersStore.setLdap(createRequest(draft.value)))
-    // The mapping editor replaces its array, so a shallow snapshot also detects rule edits.
-    const changes = Object.entries(draft.value).filter(([key, value]) => before[key as keyof LdapDraft] !== value)
-    draft.value = { ...accepted, ...Object.fromEntries(changes) }
-    saved.value = !changes.length
+    draft.value = createDraft(await usersStore.setLdap(createRequest(draft.value)))
+    saved.value = true
   })
 
   const { submit: check, pending: testing } = useAction(async (kind: 'connection' | 'user') => {
     const user = login.value.trim()
     if (!loaded.value || (kind === 'user' && !user)) return
     const settings = createRequest(draft.value)
-    const current = revision
-    const query = lookupRevision
     try {
-      if (kind === 'user') {
-        const result = await usersStore.testLdapUser(settings, user)
-        if (current === revision && query === lookupRevision) lookup.value = result
-      } else {
-        const result = await usersStore.testLdap(settings)
-        if (current === revision) test.value = result
-      }
+      if (kind === 'user') lookup.value = await usersStore.testLdapUser(settings, user)
+      else test.value = await usersStore.testLdap(settings)
     } catch (cause) {
-      if (current !== revision || (kind === 'user' && query !== lookupRevision)) return
       const message = errorText(cause)
       if (kind === 'user') lookup.value = { found: false, message }
       else test.value = { ok: false, message }
