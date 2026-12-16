@@ -1,3 +1,4 @@
+import { clearSnapshots } from "./cache.ts";
 /**
  * Rate-limit windows from the response headers the gateway already receives (no extra requests):
  *
@@ -18,6 +19,9 @@ export interface LimitWindow {
   label: string;
   /** 0..100. */
   used_percent: number;
+  remaining_percent?: number;
+  reporting_keys?: number;
+  enabled_keys?: number;
   remaining?: number;
   limit?: number;
   /** RFC 3339, UTC; empty when unknown. */
@@ -163,6 +167,5 @@ export function windowSnapshot(providerId: string): WindowSnapshot | undefined {
 
 /** Drops a provider's snapshot (a deleted provider, a changed key) or all of them (tests). */
 export function forgetRateLimits(providerId?: string): void {
-  if (providerId === undefined) snapshots.clear();
-  else snapshots.delete(providerId);
+  clearSnapshots(snapshots, providerId);
 }

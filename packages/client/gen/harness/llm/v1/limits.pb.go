@@ -97,12 +97,15 @@ type ProviderBalance struct {
 	// Set when the last read failed (the other fields are then empty); never contains the key.
 	Error string `protobuf:"bytes,8,opt,name=error,proto3" json:"error,omitempty"`
 	// Not read from the provider: `total` is the amount someone entered, `used` what requests through harness cost
-	// since, `balance` the difference (below zero when more was spent). Spending elsewhere is not seen.
+	// since, `balance` the difference clamped at zero. Spending elsewhere is not seen.
 	Estimated bool `protobuf:"varint,9,opt,name=estimated,proto3" json:"estimated,omitempty"`
 	// RFC 3339, UTC: with `estimated`, since when spending counts.
 	EstimatedSince string `protobuf:"bytes,10,opt,name=estimated_since,json=estimatedSince,proto3" json:"estimated_since,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Number of distinct enabled keys contributing a balance, and total enabled.
+	ReportingKeys *uint32 `protobuf:"varint,11,opt,name=reporting_keys,json=reportingKeys,proto3,oneof" json:"reporting_keys,omitempty"`
+	EnabledKeys   *uint32 `protobuf:"varint,12,opt,name=enabled_keys,json=enabledKeys,proto3,oneof" json:"enabled_keys,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ProviderBalance) Reset() {
@@ -205,6 +208,20 @@ func (x *ProviderBalance) GetEstimatedSince() string {
 	return ""
 }
 
+func (x *ProviderBalance) GetReportingKeys() uint32 {
+	if x != nil && x.ReportingKeys != nil {
+		return *x.ReportingKeys
+	}
+	return 0
+}
+
+func (x *ProviderBalance) GetEnabledKeys() uint32 {
+	if x != nil && x.EnabledKeys != nil {
+		return *x.EnabledKeys
+	}
+	return 0
+}
+
 // What our usage records cost on the provider this month.
 type ProviderSpend struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -297,7 +314,13 @@ type LimitWindow struct {
 	Remaining   *float64 `protobuf:"fixed64,3,opt,name=remaining,proto3,oneof" json:"remaining,omitempty"`
 	Limit       *float64 `protobuf:"fixed64,4,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
 	// RFC 3339, UTC; empty when the provider does not say.
-	ResetsAt      string `protobuf:"bytes,5,opt,name=resets_at,json=resetsAt,proto3" json:"resets_at,omitempty"`
+	ResetsAt string `protobuf:"bytes,5,opt,name=resets_at,json=resetsAt,proto3" json:"resets_at,omitempty"`
+	// Additive remaining percentage for a pool (three keys at 75% each report 225).
+	// used_percent stays normalized for thresholds and older clients.
+	RemainingPercent *float64 `protobuf:"fixed64,6,opt,name=remaining_percent,json=remainingPercent,proto3,oneof" json:"remaining_percent,omitempty"`
+	// Enabled keys that reported this window and total distinct enabled keys.
+	ReportingKeys *uint32 `protobuf:"varint,7,opt,name=reporting_keys,json=reportingKeys,proto3,oneof" json:"reporting_keys,omitempty"`
+	EnabledKeys   *uint32 `protobuf:"varint,8,opt,name=enabled_keys,json=enabledKeys,proto3,oneof" json:"enabled_keys,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -365,6 +388,27 @@ func (x *LimitWindow) GetResetsAt() string {
 		return x.ResetsAt
 	}
 	return ""
+}
+
+func (x *LimitWindow) GetRemainingPercent() float64 {
+	if x != nil && x.RemainingPercent != nil {
+		return *x.RemainingPercent
+	}
+	return 0
+}
+
+func (x *LimitWindow) GetReportingKeys() uint32 {
+	if x != nil && x.ReportingKeys != nil {
+		return *x.ReportingKeys
+	}
+	return 0
+}
+
+func (x *LimitWindow) GetEnabledKeys() uint32 {
+	if x != nil && x.EnabledKeys != nil {
+		return *x.EnabledKeys
+	}
+	return 0
 }
 
 type ProviderLimits struct {
@@ -932,7 +976,7 @@ var File_harness_llm_v1_limits_proto protoreflect.FileDescriptor
 
 const file_harness_llm_v1_limits_proto_rawDesc = "" +
 	"\n" +
-	"\x1bharness/llm/v1/limits.proto\x12\x0eharness.llm.v1\x1a\x1eharness/llm/v1/providers.proto\"\xc9\x02\n" +
+	"\x1bharness/llm/v1/limits.proto\x12\x0eharness.llm.v1\x1a\x1eharness/llm/v1/providers.proto\"\xc1\x03\n" +
 	"\x0fProviderBalance\x12\x1a\n" +
 	"\bcurrency\x18\x01 \x01(\tR\bcurrency\x12\x1d\n" +
 	"\abalance\x18\x02 \x01(\x01H\x00R\abalance\x88\x01\x01\x12\x17\n" +
@@ -945,27 +989,37 @@ const file_harness_llm_v1_limits_proto_rawDesc = "" +
 	"\x05error\x18\b \x01(\tR\x05error\x12\x1c\n" +
 	"\testimated\x18\t \x01(\bR\testimated\x12'\n" +
 	"\x0festimated_since\x18\n" +
-	" \x01(\tR\x0eestimatedSinceB\n" +
+	" \x01(\tR\x0eestimatedSince\x12*\n" +
+	"\x0ereporting_keys\x18\v \x01(\rH\x03R\rreportingKeys\x88\x01\x01\x12&\n" +
+	"\fenabled_keys\x18\f \x01(\rH\x04R\venabledKeys\x88\x01\x01B\n" +
 	"\n" +
 	"\b_balanceB\a\n" +
 	"\x05_usedB\b\n" +
-	"\x06_total\"\xa6\x01\n" +
+	"\x06_totalB\x11\n" +
+	"\x0f_reporting_keysB\x0f\n" +
+	"\r_enabled_keys\"\xa6\x01\n" +
 	"\rProviderSpend\x12\x1a\n" +
 	"\bcurrency\x18\x01 \x01(\tR\bcurrency\x12\x14\n" +
 	"\x05spent\x18\x02 \x01(\x01R\x05spent\x12\x1b\n" +
 	"\x06budget\x18\x03 \x01(\x01H\x00R\x06budget\x88\x01\x01\x12!\n" +
 	"\fperiod_start\x18\x04 \x01(\tR\vperiodStart\x12\x18\n" +
 	"\apartial\x18\x05 \x01(\bR\apartialB\t\n" +
-	"\a_budget\"\xb9\x01\n" +
+	"\a_budget\"\xf9\x02\n" +
 	"\vLimitWindow\x12\x14\n" +
 	"\x05label\x18\x01 \x01(\tR\x05label\x12!\n" +
 	"\fused_percent\x18\x02 \x01(\x01R\vusedPercent\x12!\n" +
 	"\tremaining\x18\x03 \x01(\x01H\x00R\tremaining\x88\x01\x01\x12\x19\n" +
 	"\x05limit\x18\x04 \x01(\x01H\x01R\x05limit\x88\x01\x01\x12\x1b\n" +
-	"\tresets_at\x18\x05 \x01(\tR\bresetsAtB\f\n" +
+	"\tresets_at\x18\x05 \x01(\tR\bresetsAt\x120\n" +
+	"\x11remaining_percent\x18\x06 \x01(\x01H\x02R\x10remainingPercent\x88\x01\x01\x12*\n" +
+	"\x0ereporting_keys\x18\a \x01(\rH\x03R\rreportingKeys\x88\x01\x01\x12&\n" +
+	"\fenabled_keys\x18\b \x01(\rH\x04R\venabledKeys\x88\x01\x01B\f\n" +
 	"\n" +
 	"_remainingB\b\n" +
-	"\x06_limit\"\x86\x04\n" +
+	"\x06_limitB\x14\n" +
+	"\x12_remaining_percentB\x11\n" +
+	"\x0f_reporting_keysB\x0f\n" +
+	"\r_enabled_keys\"\x86\x04\n" +
 	"\x0eProviderLimits\x12\x1f\n" +
 	"\vprovider_id\x18\x01 \x01(\tR\n" +
 	"providerId\x12#\n" +

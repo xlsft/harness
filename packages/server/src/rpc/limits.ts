@@ -21,7 +21,7 @@ import { requirePrincipal } from "./context.ts";
 import { guard } from "./errors.ts";
 
 function windowToProto(w: LimitWindow) {
-  return { label: w.label, usedPercent: w.used_percent, remaining: w.remaining, limit: w.limit, resetsAt: w.resets_at };
+  return { label: w.label, usedPercent: w.used_percent, remainingPercent: w.remaining_percent, reportingKeys: w.reporting_keys, enabledKeys: w.enabled_keys, remaining: w.remaining, limit: w.limit, resetsAt: w.resets_at };
 }
 
 export function limitsToProto(l: ProviderLimits): MessageInitShape<typeof ProviderLimitsSchema> {
@@ -33,6 +33,8 @@ export function limitsToProto(l: ProviderLimits): MessageInitShape<typeof Provid
     balance: l.balance
       ? {
           currency: l.balance.currency,
+          reportingKeys: l.balance.reporting_keys,
+          enabledKeys: l.balance.enabled_keys,
           balance: l.balance.balance,
           used: l.balance.used,
           total: l.balance.total,

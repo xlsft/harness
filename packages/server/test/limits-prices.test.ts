@@ -298,10 +298,10 @@ describe("estimated balance", () => {
   const entered = { amount: 100, since: "2026-11-01T00:00:00.000Z" };
   const now = new Date("2026-11-06T00:00:00Z");
 
-  it("is the entered amount minus the priced spend, below zero when more was spent", () => {
+  it("is the entered amount minus the priced spend, clamped at zero when more was spent", () => {
     expect(estimatedBalance(entered, 0.01, now)).toMatchObject({ currency: "USD", balance: 99.99, used: 0.01, total: 100, estimated: true, estimated_since: entered.since });
     expect(estimatedBalance(entered, 100, now).balance).toBe(0);
-    expect(estimatedBalance(entered, 101.5, now).balance).toBe(-1.5);
+    expect(estimatedBalance(entered, 101.5, now)).toMatchObject({ balance: 0, used: 101.5 });
     expect(estimatedBalance({ ...entered, amount: 0 }, 0, now)).toMatchObject({ balance: 0, total: 0 });
   });
 
@@ -327,7 +327,7 @@ describe("estimated balance", () => {
     expect((await of(admin.accessToken, "cust")).balance).toMatchObject({ balance: 49.75, used: 0.25 });
 
     const zero = await a.setProviderBalanceEstimate({ providerId: "cust", amount: 0, asOf: day(5).toISOString() });
-    expect(zero.limits!.balance).toMatchObject({ balance: -3.25, total: 0 });
+    expect(zero.limits!.balance).toMatchObject({ balance: 0, used: 3.25, total: 0 });
 
     expect((await a.setProviderBalanceEstimate({ providerId: "cust" })).limits!.balance).toBeUndefined();
   });

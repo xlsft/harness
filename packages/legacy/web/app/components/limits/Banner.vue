@@ -22,7 +22,7 @@ const title = computed(() => {
 const detail = computed(() => {
   const l = limit.value
   if (!l) return ''
-  const parts = [l.providerName && l.state !== 'reached' ? l.providerName : '', l.windowLabel && l.usedPercent ? `${l.windowLabel} ${formatPercent(l.usedPercent)} used` : '', l.balanceText]
+  const parts = [l.providerName && l.state !== 'reached' ? l.providerName : '', l.windowLabel && l.usedPercent && !l.balanceText ? `${l.windowLabel} ${formatPercent(l.usedPercent)} used` : '', l.balanceText]
   return parts.filter(Boolean).join(' · ')
 })
 const resets = computed(() => {

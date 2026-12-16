@@ -170,3 +170,26 @@ describe("GetProviderLimits", () => {
     expect(cleared.limits!.spend!.budget).toBeUndefined();
   });
 });
+
+
+it("rotates equally busy keys and reports only enabled keys through the limit RPC", async () => {
+  const api = ts.as(admin.accessToken).providers;
+  const providerId = "acme";
+  const secrets = ["one-key-123456", "two-key-123456", "three-key-123456"];
+  const ids: string[] = [];
+  try {
+    for (const apiKey of secrets) {
+      const result = await api.addProviderCredential({ providerId, apiKey });
+      ids.push(result.provider!.credentials.at(-1)!.id);
+      up.enqueue({ sse: anthropicThinkingText, headers: { "anthropic-ratelimit-unified-5h-utilization": "0.25" } });
+    }
+    for (const _ of secrets) await stream(user.accessToken, "m1");
+    expect(up.requests.slice(-3).map(r => r.headers["x-api-key"])).toEqual(secrets);
+    const read = async () => (await limitsClient(user.accessToken).getProviderLimits({ modelId: "m1" })).model!.windows[0];
+    expect(await read()).toMatchObject({ usedPercent: 25, remainingPercent: 225, reportingKeys: 3, enabledKeys: 3 });
+    await api.updateProviderCredential({ providerId, credentialId: ids[1], enabled: false });
+    expect(await read()).toMatchObject({ usedPercent: 25, remainingPercent: 150, reportingKeys: 2, enabledKeys: 2 });
+  } finally {
+    for (const credentialId of ids) await api.deleteProviderCredential({ providerId, credentialId });
+  }
+});

@@ -22,6 +22,8 @@ import { resolveModelForUser } from "../services/models.ts";
 import { billingOf } from "../services/presets.ts";
 import { listProvidersForUser, loadProviderRuntime, providerForUser, type PublicProvider } from "../services/providers.ts";
 import { balanceAdapterFor, estimatedBalance, getBalance, type Balance, type FetchFn } from "./balance.ts";
+import { resolveCacheId } from "./cache.ts";
+import { combineBalances, combineWindows } from "./pool.ts";
 import { windowSnapshot, type LimitWindow } from "./headers.ts";
 import { getPlanUsage, planUsageAdapterFor } from "./plan-usage.ts";
 import { allowed, policyOf } from "./policy.ts";
@@ -133,11 +135,26 @@ async function build(user: PublicUser, providers: PublicProvider[], deps: Limits
         rate_windows: [],
         balance_entry: takesEstimate(p) && (p.scope === "personal" || can(user, "providers.write")),
       };
-      if (balance && p.api_key_set && p.enabled) {
-        const rt = await loadProviderRuntime(p.id);
-        const b = getBalance(rt, deps.fetch, now.getTime());
-        if (b) out.balance = await b;
-      }
+      const readBalance = balance && p.api_key_set && p.enabled && !!balanceAdapterFor(p.base_url);
+      const readPlan = limits && p.api_key_set && p.enabled && !!planUsageAdapterFor(p.base_url);
+      const runtime = readBalance || (limits && p.api_key_set && p.enabled) ? await loadProviderRuntime(p.id) : undefined;
+      const keys = runtime?.credentials?.map(c => c.key) ?? [runtime?.apiKey];
+      const readings = await Promise.all(keys.map(async apiKey => {
+        const id = resolveCacheId(p.id, apiKey);
+        const source = { id, baseUrl: p.base_url, apiKey, allowPrivateNetwork: runtime?.allowPrivateNetwork ?? false };
+        const credit = readBalance ? await getBalance(source, deps.fetch, now.getTime()) : undefined;
+        const snap = limits ? windowSnapshot(id) : undefined;
+        const plan = readPlan ? await getPlanUsage(source, deps.fetch, now.getTime()) : undefined;
+        return {
+          credit,
+          windows: plan?.windows.length ? plan.windows : snap?.windows.filter(w => w.plan) ?? [],
+          rates: snap?.windows.filter(w => !w.plan) ?? [],
+          updated: plan?.windows.length ? plan.updated_at : snap?.updated_at,
+          source: plan?.windows.length ? plan.source : "response_headers",
+        };
+      }));
+      const combined = combineBalances(readings.flatMap(r => r.credit ? [r.credit] : []));
+      if (combined) out.balance = combined;
       const entered = estimates[p.id];
       if (balance && entered && takesEstimate(p)) {
         out.balance = estimatedBalance(entered, await spendSince(p, user, new Date(entered.since)), now);
@@ -146,24 +163,12 @@ async function build(user: PublicUser, providers: PublicProvider[], deps: Limits
         const s = spend.get(p.id);
         out.spend = { currency: "USD", spent: Math.round((s?.cost ?? 0) * 1e6) / 1e6, period_start: since.toISOString(), partial: s?.partial ?? false };
         if (budgets[p.id] !== undefined) out.spend.budget = budgets[p.id];
-        const snap = windowSnapshot(p.id);
-        if (snap) {
-          out.windows = snap.windows.filter((w) => w.plan);
-          out.rate_windows = snap.windows.filter((w) => !w.plan);
-          if (out.windows.length) {
-            out.windows_updated_at = snap.updated_at;
-            out.windows_source = "response_headers";
-          }
-        }
-        if (p.api_key_set && p.enabled && planUsageAdapterFor(p.base_url)) {
-          const pending = getPlanUsage(await loadProviderRuntime(p.id), deps.fetch, now.getTime());
-          const plan = pending && (await pending);
-          // A failed or empty read keeps the header windows.
-          if (plan && plan.windows.length) {
-            out.windows = plan.windows;
-            out.windows_updated_at = plan.updated_at;
-            out.windows_source = plan.source;
-          }
+        out.windows = combineWindows(readings.map(r => r.windows));
+        out.rate_windows = combineWindows(readings.map(r => r.rates));
+        const latest = readings.filter(r => r.windows.length).sort((a, b) => (b.updated ?? "").localeCompare(a.updated ?? ""))[0];
+        if (latest) {
+          out.windows_updated_at = latest.updated ?? "";
+          out.windows_source = latest.source;
         }
       }
       return out;

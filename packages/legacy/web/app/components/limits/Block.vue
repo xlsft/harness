@@ -21,7 +21,7 @@ const windows = computed<LimitWindowView[]>(() => acp.value
 const title = computed(() => acp.value ? `${props.session.meta.acp?.agentName || 'Agent'}${acp.value.planName ? ` · ${acp.value.planName}` : ''}` : view.value?.providerName ?? '')
 
 function money(n: number, currency = 'USD') {
-  return new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: n < 10 ? 2 : 0 }).format(n)
+  return new Intl.NumberFormat(undefined, { style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)
 }
 function resets(at: string) {
   const d = formatResetIn(at, now.value)
@@ -50,13 +50,12 @@ const balanceText = computed(() => {
   if (!b.estimated) return money(b.balance!, b.currency)
   return `~${new Intl.NumberFormat(undefined, { style: 'currency', currency: b.currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(b.balance!)}`
 })
-const balanceHint = computed(() => {
-  const b = balance.value!
-  if (!b.estimated) return undefined
-  const since = b.estimatedSince ? new Date(b.estimatedSince).toLocaleDateString() : ''
-  return `An estimate: ${money(b.total ?? 0, b.currency)} entered${since ? ` on ${since}` : ''}, minus what requests through harness cost since. Spending elsewhere isn't seen.`
+const balanceHint = computed<string | undefined>(() => {
+  const b = balance.value
+  if (b?.enabledKeys) return tt('Sum of reported key balances. Keys sharing an account may report the same funds.')
+  if (b?.estimated) return tt('Estimated from recorded spending. Purchases outside Harness are excluded.')
+  return undefined
 })
-const balanceLeft = computed(() => Math.max(0, Math.min(100, (balance.value!.balance! / balance.value!.total!) * 100)))
 const shown = computed(() => !!windows.value.length || (balance.value && !balance.value.error && balance.value.balance !== undefined) || !!spend.value)
 </script>
 
@@ -90,7 +89,7 @@ const shown = computed(() => !!windows.value.length || (balance.value && !balanc
           <span
             class="shrink-0 text-muted tabular-nums"
             :title="balanceHint"
-          >{{ balanceText }}<template v-if="balance!.total && !balance!.estimated"> {{ tt('of {0}', [money(balance!.total, balance!.currency)]) }}</template></span>
+          >{{ balanceText }}</span>
         </span>
       </div>
       <span
@@ -101,12 +100,11 @@ const shown = computed(() => !!windows.value.length || (balance.value && !balanc
         :style="{ width: `${Math.min(100, (spend.spent / spend.budget) * 100)}%` }"
       /></span>
       <span
-        v-if="hasBalance && balance!.total"
-        :class="TRACK"
-      ><span
-        :class="[BAR, tone(100 - balanceLeft)]"
-        :style="{ width: `${balanceLeft}%` }"
-      /></span>
+        v-if="hasBalance && balance?.enabledKeys"
+        class="text-xs text-muted"
+      >
+        {{ tt('Balances reported by {0} of {1} keys', [balance.reportingKeys ?? 0, balance.enabledKeys]) }}
+      </span>
     </div>
     <div
       v-for="w in windows"
@@ -116,11 +114,11 @@ const shown = computed(() => !!windows.value.length || (balance.value && !balanc
       <div class="flex items-baseline gap-2">
         <span class="min-w-0 flex-1 truncate text-strong">{{ windowName(w.label) }}</span>
         <span class="shrink-0 text-[11.5px] text-muted">{{ resets(w.resetsAt) }}</span>
-        <span class="shrink-0 text-muted tabular-nums">{{ formatPercent(w.usedPercent) }}</span>
+        <span class="shrink-0 text-muted tabular-nums">{{ w.remainingPercent !== undefined ? tt('{0} left · {1}/{2} keys', [formatPercent(w.remainingPercent), w.reportingKeys ?? 0, w.enabledKeys ?? 0]) : formatPercent(w.usedPercent) }}</span>
       </div>
       <span :class="TRACK"><span
         :class="[BAR, tone(w.usedPercent)]"
-        :style="{ width: `${Math.min(100, w.usedPercent)}%` }"
+        :style="{ width: `${Math.min(100, w.remainingPercent === undefined ? w.usedPercent : 100 - w.usedPercent)}%` }"
       /></span>
     </div>
   </div>

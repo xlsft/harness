@@ -26,6 +26,8 @@ export function limitsView(l: ProviderLimitsPb): ProviderLimitsView {
     balance: l.balance
       ? {
           currency: l.balance.currency,
+          reportingKeys: l.balance.reportingKeys,
+          enabledKeys: l.balance.enabledKeys,
           balance: l.balance.balance,
           used: l.balance.used,
           total: l.balance.total,
@@ -40,7 +42,7 @@ export function limitsView(l: ProviderLimitsPb): ProviderLimitsView {
     spend: l.spend
       ? { currency: l.spend.currency, spent: l.spend.spent, budget: l.spend.budget, periodStart: l.spend.periodStart, partial: l.spend.partial }
       : undefined,
-    windows: l.windows.map(w => ({ label: w.label, usedPercent: w.usedPercent, remaining: w.remaining, limit: w.limit, resetsAt: w.resetsAt })),
+    windows: l.windows.map(w => ({ label: w.label, usedPercent: w.usedPercent, remainingPercent: w.remainingPercent, reportingKeys: w.reportingKeys, enabledKeys: w.enabledKeys, remaining: w.remaining, limit: w.limit, resetsAt: w.resetsAt })),
     windowsUpdatedAt: l.windowsUpdatedAt,
     balanceEntry: l.balanceEntry
   }

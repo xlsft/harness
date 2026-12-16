@@ -1,3 +1,4 @@
+import { clearSnapshots } from "./cache.ts";
 /**
  * Balance adapters: prepaid credit or key limits read from a provider's own API, for providers that document
  * one. Picked by the provider's host, so a custom provider on the same API works too:
@@ -33,6 +34,8 @@ export interface Balance {
   estimated?: boolean;
   /** RFC 3339, UTC: with `estimated`, since when spending counts. */
   estimated_since?: string;
+  reporting_keys?: number;
+  enabled_keys?: number;
 }
 
 export type FetchFn = (url: string, init: { headers: Record<string, string>; signal: AbortSignal; allowPrivateNetwork: boolean }) => Promise<{
@@ -171,12 +174,12 @@ const ADAPTERS: BalanceAdapter[] = [openrouter, deepseek, moonshot];
 
 /**
  * A balance by arithmetic, for a provider that cannot tell: what was entered minus what requests through harness cost
- * since. Below zero when more was spent than entered: the entered amount is off, and saying 0 would hide that.
+ * since. Remaining credit stops at zero. The usage field still reports the full spend.
  */
 export function estimatedBalance(entered: { amount: number; since: string }, spent: number, now: Date): Balance {
   return {
     currency: "USD",
-    balance: round(entered.amount - spent),
+    balance: round(Math.max(0, entered.amount - spent)),
     used: round(spent),
     total: entered.amount,
     label: "estimate",
@@ -234,6 +237,5 @@ export function getBalance(p: BalanceProvider, f: FetchFn = defaultFetch, now = 
 }
 
 export function clearBalanceCache(providerId?: string): void {
-  if (providerId === undefined) cache.clear();
-  else cache.delete(providerId);
+  clearSnapshots(cache, providerId);
 }

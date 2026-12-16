@@ -1,3 +1,4 @@
+import { clearSnapshots } from "./cache.ts";
 /**
  * Plan usage adapters: a subscription plan's windows read from the service's own API, for plans that answer with
  * the inference key and send no usage headers (limits/headers.ts covers those that do). Picked by host, like the
@@ -216,6 +217,5 @@ export function getPlanUsage(p: BalanceProvider, f: FetchFn = defaultFetch, now 
 }
 
 export function clearPlanUsageCache(providerId?: string): void {
-  if (providerId === undefined) cache.clear();
-  else cache.delete(providerId);
+  clearSnapshots(cache, providerId);
 }

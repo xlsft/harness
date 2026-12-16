@@ -7,6 +7,15 @@ import { MockLimitsApi } from '~~/test/fixtures/settings/limits'
 import { MockTransport } from '~~/test/fixtures/transport'
 
 describe('limitsView', () => {
+  it('preserves pooled remaining percentages above 100 and partial balance coverage', () => {
+    const result = limitsView(create(ProviderLimitsSchema, {
+      balance: { currency: 'USD', balance: 10, reportingKeys: 2, enabledKeys: 3 },
+      windows: [{ label: '5h', usedPercent: 25, remainingPercent: 225, reportingKeys: 3, enabledKeys: 3 }]
+    }))
+    expect(result.windows[0]).toMatchObject({ usedPercent: 25, remainingPercent: 225, reportingKeys: 3, enabledKeys: 3 })
+    expect(result.balance).toMatchObject({ balance: 10, reportingKeys: 2, enabledKeys: 3 })
+  })
+
   it('keeps balance, spend and windows side by side and drops empty errors', () => {
     const v = limitsView(create(ProviderLimitsSchema, {
       providerId: 'openrouter',

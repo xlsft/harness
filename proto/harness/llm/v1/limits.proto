@@ -10,7 +10,7 @@ import "harness/llm/v1/providers.proto";
 // A provider may have any mix of three independent blocks:
 //   - balance: prepaid credit or a key limit read from the provider's own API (OpenRouter /api/v1/key and
 //     /api/v1/credits, DeepSeek /user/balance, Moonshot /v1/users/me/balance). Fetched on demand and cached
-//     for 60 s per provider (a failure too), never more often, with the provider's key on the server only.
+//     for 60 s per key (a failure too), never more often, with the provider's key on the server only.
 //     On a metered provider without such an API, an estimate instead: a starting amount entered with
 //     SetProviderBalanceEstimate minus the priced spend our usage records show since (ProviderBalance.estimated);
 //   - spend: what our own usage records cost on this provider in the current calendar month (UTC), plus an
@@ -60,10 +60,13 @@ message ProviderBalance {
   // Set when the last read failed (the other fields are then empty); never contains the key.
   string error = 8;
   // Not read from the provider: `total` is the amount someone entered, `used` what requests through harness cost
-  // since, `balance` the difference (below zero when more was spent). Spending elsewhere is not seen.
+  // since, `balance` the difference clamped at zero. Spending elsewhere is not seen.
   bool estimated = 9;
   // RFC 3339, UTC: with `estimated`, since when spending counts.
   string estimated_since = 10;
+  // Number of distinct enabled keys contributing a balance, and total enabled.
+  optional uint32 reporting_keys = 11;
+  optional uint32 enabled_keys = 12;
 }
 
 // What our usage records cost on the provider this month.
@@ -90,6 +93,12 @@ message LimitWindow {
   optional double limit = 4;
   // RFC 3339, UTC; empty when the provider does not say.
   string resets_at = 5;
+  // Additive remaining percentage for a pool (three keys at 75% each report 225).
+  // used_percent stays normalized for thresholds and older clients.
+  optional double remaining_percent = 6;
+  // Enabled keys that reported this window and total distinct enabled keys.
+  optional uint32 reporting_keys = 7;
+  optional uint32 enabled_keys = 8;
 }
 
 message ProviderLimits {

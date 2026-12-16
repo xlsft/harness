@@ -25,6 +25,8 @@ import { ApiError } from "../lib/errors.ts";
 import { newId } from "../lib/ids.ts";
 import { appendFileSync } from "node:fs";
 import { guardedFetch } from "../lib/ssrf.ts";
+import { resolveCacheId } from "../limits/cache.ts";
+import { acquireCredential } from "./credentialPool.ts";
 import { captureRateLimits } from "../limits/headers.ts";
 import type { Principal } from "./devices.ts";
 import { disableFeature, getDisabledFeatures, resolveModelForUser, type ModelEntry } from "./models.ts";
@@ -129,10 +131,11 @@ export async function* runMessages(
     const provider = await loadProviderRuntime(model.providerId);
     const adapter = ADAPTERS[provider.type];
     const features = computeFeatures(req, model, await getDisabledFeatures(model.id));
-    const providers = provider.credentials === undefined ? [provider] : provider.credentials.map((c) => ({ ...provider, apiKey: c.key }));
-    let target: AdapterTarget = { model, provider: providers[0] ?? provider, features };
+    let candidates = provider.credentials;
+    let lease: ReturnType<typeof acquireCredential> | undefined;
+    let target: AdapterTarget = { model, provider, features };
     let sent = adapter.buildRequest(req, target);
-    if (!providers.length) {
+    if (candidates && !candidates.length) {
       return { ok: false, failure: { type: "permission", message: "Provider has no enabled API keys", retryable: false }, committed: false, sent, target };
     }
     let payload = "";
@@ -166,8 +169,13 @@ export async function* runMessages(
     try {
       let res;
       try {
-        for (let i = 0; i < providers.length; i++) {
-          target = { model, provider: providers[i]!, features };
+        for (;;) {
+          if (candidates?.length) {
+            lease = acquireCredential(candidates);
+            const selected = lease.credential;
+            candidates = candidates.filter(c => c.id !== selected.id);
+            target = { model, provider: { ...provider, apiKey: selected.key }, features };
+          }
           sent = adapter.buildRequest(req, target);
           payload = JSON.stringify(sent.body);
           debugUpstream(sent.url, sent.body);
@@ -179,9 +187,11 @@ export async function* runMessages(
             signal: signal ? AbortSignal.any([signal, idle.signal]) : idle.signal,
             allowPrivateNetwork: provider.allowPrivateNetwork,
           });
-          const tryNext = (res.status === 401 || res.status === 403 || res.status === 429 || res.status >= 500) && i + 1 < providers.length;
+          captureRateLimits(resolveCacheId(provider.id, target.provider.apiKey), res.headers);
+          const tryNext = (res.status === 401 || res.status === 402 || res.status === 403 || res.status === 429 || res.status >= 500) && candidates?.length;
           if (tryNext) {
             await res.body?.cancel();
+            lease?.release();
             continue;
           }
           break;
@@ -200,8 +210,6 @@ export async function* runMessages(
       if (!res) {
         return { ok: false, failure: networkFailure(new Error("No upstream response")), committed: false, sent, target };
       }
-      // Rate-limit windows ride on every response, a 429 included (limits/headers.ts).
-      captureRateLimits(provider.id, res.headers);
       if (!res.ok || !res.body) {
         // A token the upstream refuses may have been revoked: the next request gets a new one.
         if (provider.cloud && (res.status === 401 || res.status === 403)) forgetCloudToken(provider.cloud);
@@ -283,6 +291,7 @@ export async function* runMessages(
         target,
       };
     } finally {
+      lease?.release();
       clearTimeout(timer);
     }
   }

@@ -26,7 +26,7 @@ it('dates a zero estimate at local midnight and clears it without sending the da
   await wrapper.get('form').trigger('submit')
   await flushPromises()
   expect(store.setBalanceEstimate).toHaveBeenCalledWith(provider.id, 0, new Date(2024, 5, 1).toISOString())
-  await click('Balance ~$-2.00')
+  await click('Balance ~$0.00')
   expect(wrapper.get<HTMLInputElement>('[inputmode=decimal]').element.value).toBe('0')
   await wrapper.get('[type=date]').setValue('2024-06-02')
   store.setBalanceEstimate.mockResolvedValueOnce(limits)

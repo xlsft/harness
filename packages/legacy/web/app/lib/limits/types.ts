@@ -26,6 +26,8 @@ export interface ProviderBalanceView {
   // `balance` is below zero when more was spent than entered.
   estimated?: boolean
   estimatedSince?: string
+  reportingKeys?: number
+  enabledKeys?: number
 }
 
 /** Provider spend and budget in the reporting currency. */
