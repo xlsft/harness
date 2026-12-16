@@ -1,15 +1,15 @@
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
+import { useBrowserViewport } from './useBrowserViewport'
 import type { BrowserConnection } from '~/lib/browser/connection'
-import { modifierMask, type BrowserFrame, type ViewportPreset } from '~/lib/browser/state'
+import { modifierMask, type BrowserFrame } from '~/lib/browser/state'
 
-/** Owns screencast rendering, viewport sizing and input translation for a browser surface. */
+/** Owns screencast rendering and input dispatch for a browser surface. */
 export function useBrowserSurface(connection: () => BrowserConnection | null) {
-  const canvas = ref<HTMLCanvasElement | null>(null)
-  const stage = ref<HTMLElement | null>(null)
   const frame = ref<Pick<BrowserFrame, 'width' | 'height'> | null>(null)
+  const { point, cancelResize, viewportOption, view } = useBrowserViewport(connection, frame)
+  const { canvas } = view
   let drawing: symbol | undefined
   let moveRequest: number | undefined
-  let resizeTimer: ReturnType<typeof setTimeout> | undefined
   let latest: BrowserFrame | null = null
 
   function render(incoming: BrowserFrame) {
@@ -23,7 +23,7 @@ export function useBrowserSurface(connection: () => BrowserConnection | null) {
     drawing = undefined
     if (moveRequest !== undefined) cancelAnimationFrame(moveRequest)
     moveRequest = undefined
-    clearTimeout(resizeTimer)
+    cancelResize()
   }
 
   async function draw() {
@@ -56,78 +56,8 @@ export function useBrowserSurface(connection: () => BrowserConnection | null) {
     if (drawing === current) drawing = undefined
   }
 
-  // The page drawn inside the stage, keeping its proportions.
-  const stageSize = ref({ width: 0, height: 0 })
-  const drawn = computed(() => {
-    const f = frame.value
-    const { width, height } = stageSize.value
-    if (!f || !width || !height) return { width: 0, height: 0 }
-    const scale = Math.min(1, width / f.width, height / f.height)
-    return { width: f.width * scale, height: f.height * scale }
-  })
+  onBeforeUnmount(clear)
 
-  const preset = ref<ViewportPreset>('custom')
-  function fitSize() {
-    return { width: Math.max(320, Math.round(stageSize.value.width)), height: Math.max(240, Math.round(stageSize.value.height)) }
-  }
-  // The display's device pixel ratio, capped at what the browser surface carries: the screencast asks Chrome for
-  // frames at this scale, so the canvas is 1:1 on the screen instead of being upscaled by the compositor.
-  function pixelRatio() {
-    return Math.min(3, Math.max(1, window.devicePixelRatio || 1))
-  }
-  function viewportOption() {
-    if (preset.value !== 'custom') return { viewport: { preset: preset.value } }
-    const s = fitSize()
-    return s.width > 320 ? { viewport: { preset: 'custom' as const, ...s, deviceScaleFactor: pixelRatio() } } : {}
-  }
-  function pickViewport(p: ViewportPreset) {
-    clearTimeout(resizeTimer)
-    preset.value = p
-    if (p === 'custom') {
-      const s = fitSize()
-      connection()?.setViewport('custom', s.width, s.height, pixelRatio())
-    } else connection()?.setViewport(p)
-  }
-  let observer: ResizeObserver | null = null
-  let dprQuery: MediaQueryList | null = null
-  // A window moved to another display has a new ratio: ask for its frames and watch the next display too.
-  function onPixelRatio() {
-    watchPixelRatio()
-    if (preset.value !== 'custom') return
-    const s = fitSize()
-    connection()?.setViewport('custom', s.width, s.height, pixelRatio())
-  }
-  function watchPixelRatio() {
-    dprQuery?.removeEventListener('change', onPixelRatio)
-    dprQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`)
-    dprQuery.addEventListener('change', onPixelRatio)
-  }
-  onMounted(() => {
-    watchPixelRatio()
-    observer = new ResizeObserver(([e]) => {
-      if (!e) return
-      stageSize.value = { width: e.contentRect.width, height: e.contentRect.height }
-      if (preset.value !== 'custom') return
-      if (resizeTimer) clearTimeout(resizeTimer)
-      resizeTimer = setTimeout(() => {
-        const s = fitSize()
-        connection()?.setViewport('custom', s.width, s.height, pixelRatio())
-      }, 200)
-    })
-    if (stage.value) observer.observe(stage.value)
-  })
-  onBeforeUnmount(() => {
-    dprQuery?.removeEventListener('change', onPixelRatio)
-    observer?.disconnect()
-    clear()
-  })
-
-  function point(e: MouseEvent) {
-    const f = frame.value
-    const r = canvas.value?.getBoundingClientRect()
-    if (!f || !r?.width || !r.height) return null
-    return { x: ((e.clientX - r.left) / r.width) * f.width, y: ((e.clientY - r.top) / r.height) * f.height }
-  }
   const BUTTONS = ['left', 'middle', 'right'] as const
   function mouse(event: 'down' | 'up', e: MouseEvent) {
     const p = point(e)
@@ -160,6 +90,6 @@ export function useBrowserSurface(connection: () => BrowserConnection | null) {
 
   return {
     render, clear, viewportOption,
-    view: { canvas, stage, frame, drawn, preset, pickViewport, mouse, onMove, onWheel, onKey, onPaste }
+    view: { ...view, frame, mouse, onMove, onWheel, onKey, onPaste }
   }
 }

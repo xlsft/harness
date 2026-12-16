@@ -17,7 +17,8 @@ function surface() {
   const decode = vi.fn()
   let resize!: () => void
   vi.stubGlobal('createImageBitmap', decode)
-  vi.stubGlobal('matchMedia', () => new EventTarget())
+  const ratio = new EventTarget()
+  vi.stubGlobal('matchMedia', () => ratio)
   vi.stubGlobal('ResizeObserver', class {
     constructor(callback: (entries: { contentRect: { width: number, height: number } }[]) => void) {
       resize = () => callback([{ contentRect: { width: 400, height: 300 } }])
@@ -36,7 +37,7 @@ function surface() {
   const canvas = screen.view.canvas.value!
   Object.defineProperty(canvas, 'getContext', { value: () => ({ drawImage: draw }) })
   vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 320, 240))
-  return { connection, draw, decode, resize, screen, wrapper }
+  return { connection, draw, decode, resize, ratio, screen, wrapper }
 }
 
 afterEach(() => {
@@ -92,6 +93,53 @@ describe('browser surface', () => {
     screen.view.pickViewport('mobile')
     vi.advanceTimersByTime(200)
     expect(viewport).toHaveBeenCalledExactlyOnceWith('mobile')
+    wrapper.unmount()
+  })
+
+  it('publishes a pending fit once when the display changes during a resize', () => {
+    vi.useFakeTimers()
+    const { connection, resize, ratio, screen, wrapper } = surface()
+    const viewport = vi.spyOn(connection, 'setViewport')
+    resize()
+    vi.spyOn(window, 'devicePixelRatio', 'get').mockReturnValue(2)
+    ratio.dispatchEvent(new Event('change'))
+    expect(screen.viewportOption()).toEqual({ viewport: { preset: 'custom', width: 400, height: 300, deviceScaleFactor: 2 } })
+    vi.advanceTimersByTime(200)
+    expect(viewport).toHaveBeenCalledExactlyOnceWith('custom', 400, 300, 2)
+    wrapper.unmount()
+    ratio.dispatchEvent(new Event('change'))
+    expect(viewport).toHaveBeenCalledOnce()
+  })
+
+  it('aligns the agent overlay with the painted page and clears it on disconnect', async () => {
+    const { screen, decode, resize, wrapper } = surface()
+    const rect = { x: 320, y: 240, width: 160, height: 48 }
+    expect(screen.view.resolveTarget(rect)).toBeNull()
+    resize()
+    decode.mockResolvedValue({ width: 1280, height: 960, close: vi.fn() })
+    screen.render(frame)
+    await flushPromises()
+    expect(screen.view.drawn.value).toEqual({ width: 400, height: 300 })
+    expect(screen.view.resolveTarget(rect)).toEqual({ left: '50%', top: '50%', width: '25%', height: '10%' })
+    screen.clear()
+    expect(screen.view.resolveTarget(rect)).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('leaves mobile emulation unchanged on display changes and drops pending fits on disconnect', () => {
+    vi.useFakeTimers()
+    const { connection, resize, ratio, screen, wrapper } = surface()
+    const viewport = vi.spyOn(connection, 'setViewport')
+    screen.view.pickViewport('mobile')
+    ratio.dispatchEvent(new Event('change'))
+    expect(screen.viewportOption()).toEqual({ viewport: { preset: 'mobile' } })
+    expect(viewport).toHaveBeenCalledExactlyOnceWith('mobile')
+    screen.view.pickViewport('custom')
+    viewport.mockClear()
+    resize()
+    screen.clear()
+    vi.advanceTimersByTime(200)
+    expect(viewport).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 })

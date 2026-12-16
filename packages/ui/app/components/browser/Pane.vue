@@ -15,7 +15,7 @@ const {
   address, editing, tabs, tab, blank, takenOver, realChrome, recording, chromeAvailable,
   view, navigation, stopPhase, switchChrome, toggleRecording, start, install, go, clearData, stopBrowser, interrupt
 } = useSessionBrowser(() => props.session)
-const { canvas, stage, frame, drawn, preset, pickViewport, mouse, onMove, onWheel, onKey, onPaste } = view
+const { canvas, stage, frame, drawn, preset, pickViewport, resolveTarget, mouse, onMove, onWheel, onKey, onPaste } = view
 const viewportBar = ref<boolean>(false)
 
 const PRESETS: { key: ViewportPreset, label: string }[] = [
@@ -27,12 +27,7 @@ const tabLetter = (t: { title: string, url: string }) => (t.title || t.url.repla
 
 const action = computed(() => props.session.browserAction)
 const acting = computed(() => action.value?.phase === 'started')
-const target = computed(() => {
-  const r = action.value?.rect
-  const f = frame.value
-  if (!acting.value || !r || !f) return null
-  return { left: `${(r.x / f.width) * 100}%`, top: `${(r.y / f.height) * 100}%`, width: `${(r.width / f.width) * 100}%`, height: `${(r.height / f.height) * 100}%` }
-})
+const target = computed(() => acting.value ? resolveTarget(action.value?.rect) : null)
 
 const menuOpen = ref(props.menu === 'settings')
 async function runMenu(command: 'copy' | 'clear' | 'stop') {
@@ -240,16 +235,17 @@ const workspaceTabs = computed<BrowserTab[]>(() => tabs.value.map<BrowserTab>(it
       v-if="viewportBar"
       class="flex shrink-0 items-center justify-center gap-1 border-b border-line px-3 py-[5px] text-[11.5px] text-muted"
     >
-      <button
+      <UiButton
         v-for="p in PRESETS"
         :key="p.key"
-        type="button"
-        class="px-2 py-0.5 hover:text-strong"
-        :class="preset === p.key && 'bg-raised text-strong'"
+        variant="ghost"
+        :tone="preset === p.key ? 'default' : 'muted'"
+        :aria-pressed="preset === p.key"
+        :class="preset === p.key && 'bg-raised'"
         @click="pickViewport(p.key)"
       >
         {{ p.label }}
-      </button>
+      </UiButton>
       <span
         v-if="frame"
         class="ml-2 tabular-nums"
