@@ -120,13 +120,10 @@ it('places one search action next to the server and closes the sidebar overlay',
   expect(open.value).toBe(false)
 })
 
-it.each(['Directory', 'Project', 'None'])('creates a folderless session from the %s history header', async (mode) => {
-  const { wrapper, navigate } = setup()
+it.each(['Directory', 'Project', 'None'])('only shows grouping controls in the %s history header', async (mode) => {
+  const { wrapper } = setup()
   await wrapper.get(`[aria-label="${mode}"]`).trigger('click')
   const header = wrapper.get('[aria-label="None"]').element.parentElement!
-  const plus = header.querySelector<HTMLButtonElement>('[aria-label="New session without a folder"]')
-  expect(plus?.previousElementSibling?.textContent).toBe('Recent')
-  expect(plus?.nextElementSibling?.classList.contains('flex-1')).toBe(true)
-  plus!.click()
-  expect(navigate).toHaveBeenCalledWith({ path: '/', query: { new: '1', cwd: '' } })
+  expect(header.querySelectorAll('button')).toHaveLength(3)
+  expect(header.querySelector('[aria-label="New session without a folder"]')).toBeNull()
 })
