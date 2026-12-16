@@ -3,9 +3,9 @@
 import { describe, expect, it } from 'vitest'
 import { CloudEnvironmentState } from '~/gen/harness/agent/v1/agent_pb'
 import { sessionMeta } from '~/lib/session/reducer'
-import { sessionInfo } from '~~/modules/rpc/runtime/events'
+import { sessionInfo } from '~~/test/fixtures/session/events'
 import { CLOUD_HOST, emptyRunnerConfig, runnerConfigFromForm, runnerForm, workStateText, type HostWorkView } from '~/lib/hosts/types'
-import { MockHostsApi } from '~/lib/hosts/mock'
+import { MockHostsApi } from '~~/test/fixtures/settings/hosts'
 
 describe('cloud sessions', () => {
   it('a session carries its container state, and other sessions none', () => {

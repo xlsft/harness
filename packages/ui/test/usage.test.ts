@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { UsageBucket, UsageReportSchema } from '~/gen/harness/llm/v1/usage_pb'
 import { rangePb, reportView } from '~/lib/usage/connect'
-import { MockUsageApi } from '~/lib/usage/mock'
+import { MockUsageApi } from '~~/test/fixtures/settings/usage'
 import type { UsageTotals } from '~/lib/usage/types'
 
 const NOW = Date.parse('2026-11-03T12:00:00Z')

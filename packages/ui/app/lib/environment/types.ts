@@ -1,8 +1,7 @@
 // EnvironmentApi: a session's "Environment" (harness.agent.v1.AgentService GetEnvironment / UpdateEnvironment /
 // GetFolderInfo / SetSessionFolder / AddSessionDirectory). An environment belongs to a primary folder (project)
 // and is stored by the client of that machine: a name, additional folders, new-session defaults (worktree, base
-// branch) and environment variables in .env syntax (encrypted at rest by the client). Two implementations:
-// connect.ts (the client) and mock.ts (in memory, for the mock transport).
+// branch) and environment variables in .env syntax (encrypted at rest by the client).
 
 import type { SessionInfo } from '~/gen/harness/agent/v1/agent_pb'
 

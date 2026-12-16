@@ -1,7 +1,6 @@
 // LibraryApi: the screens over the user's artifacts and Knowledge (harness.library.v1 through the client's proxy, and the merged
 // view of Knowledge's sources on the client), and memory, export and transcript search (harness.agent.v1.LibraryService). The
-// server and the client decide what exists and who may see it; this only names things for the screens. Two implementations:
-// connect.ts and mock.ts.
+// server and the client decide what exists and who may see it; this only names things for the screens.
 
 import { tt } from '~~/modules/locales/runtime'
 import type { Artifact, ArtifactVersion, GetArtifactResponse } from '~/gen/harness/library/v1/artifacts_pb'

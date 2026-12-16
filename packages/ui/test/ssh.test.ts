@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { MockSshApi, readActiveHost, writeActiveHost } from '../app/lib/ssh'
+import { MockSshApi } from '~~/test/fixtures/settings/ssh'
+import { readActiveHost, writeActiveHost } from '../app/lib/ssh'
 
 function memoryStorage() {
   const m = new Map<string, string>()

@@ -3,8 +3,8 @@ import { expect, it, vi } from 'vitest'
 import type { SessionInfo } from '~/gen/harness/agent/v1/agent_pb'
 import { createSessionState } from '~/lib/session/reducer'
 import { useSessionStore } from '~/stores/session.store'
-import { sessionInfo } from '~~/modules/rpc/runtime/events'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { sessionInfo } from '~~/test/fixtures/session/events'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 function setup() {
   const store = useSessionStore(createPinia())

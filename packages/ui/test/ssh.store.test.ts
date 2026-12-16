@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { MockSshApi, writeActiveHost, type SshConnectionVM } from '~/lib/ssh'
+import { MockSshApi } from '~~/test/fixtures/settings/ssh'
+import { writeActiveHost, type SshConnectionVM } from '~/lib/ssh'
 import { useSshStore } from '~/stores/ssh.store'
 import { useSessionStore } from '~/stores/session.store'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 const saved = { hostId: 'one', name: 'One' }
 const connection: SshConnectionVM = { hostId: 'one', url: 'http://localhost', token: '', platform: '', email: '' }

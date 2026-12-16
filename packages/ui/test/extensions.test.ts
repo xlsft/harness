@@ -2,11 +2,11 @@ import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { ConnectorStatus, ExtensionConnectorSchema, ExtensionKind, ExtensionSkillGroupSchema, ExtensionSkillSchema } from '~/gen/harness/agent/v1/extensions_pb'
 import { SlashCommandSchema } from '~/gen/harness/agent/v1/slash_commands_pb'
-import { foldConnectors, MockExtensionsApi } from '~/lib/extensions/mock'
+import { foldConnectors, MockExtensionsApi } from '~~/test/fixtures/extensions/extensions'
 import { auditSummary, compactTags, connectorStatus, installsLabel, narrowConnectors, narrowSkills, parseType, parseView, providedBy, shortDate } from '~/lib/extensions/view'
-import { MockMcpApi } from '~/lib/mcp/mock'
-import { MockPluginsApi } from '~/lib/plugins/mock'
-import { mockSlashCatalog } from '~~/modules/rpc/runtime/mockSlash'
+import { MockMcpApi } from '~~/test/fixtures/extensions/mcp'
+import { MockPluginsApi } from '~~/test/fixtures/extensions/plugins'
+import { mockSlashCatalog } from '~~/test/fixtures/session/slash'
 
 const skill = (name: string, description = '') => create(ExtensionSkillSchema, { command: create(SlashCommandSchema, { name, description, enabled: true }) })
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { SendUserMessageRequest_Delivery, type SessionEvent } from '~/gen/harness/agent/v1/agent_pb'
 import { attachmentError, attachmentFiles, attachmentKind, blockAttachments, clipboardFiles, messageContent, readAttachments, sniffImageType } from '~/lib/session/attachments'
 import { textOf } from '~/lib/session/reducer'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 import { fileMentionOptions, folderLookup, folderMention } from '~/utils/composer'
 
 describe('the composer box before a session exists', () => {

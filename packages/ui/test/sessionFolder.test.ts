@@ -6,7 +6,7 @@ import { useSessionFolder } from '~/composables/session/useSessionFolder'
 import { ListBranchesResponseSchema, type ListBranchesResponse, type RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
 import { useSessionStore } from '~/stores/session.store'
 import { isDesktop, pickFolder } from '~~/modules/platform/desktop'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: vi.fn(), pickFolder: vi.fn() }))
 

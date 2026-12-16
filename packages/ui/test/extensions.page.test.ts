@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VueWrapper } from '@vue/test-utils'
-import { MockExtensionsApi, type MockScenario } from '~/lib/extensions/mock'
-import { MockMcpApi } from '~/lib/mcp/mock'
-import { MockPluginsApi } from '~/lib/plugins/mock'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
-import { mockSlashCatalog } from '~~/modules/rpc/runtime/mockSlash'
+import { MockExtensionsApi, type MockScenario } from '~~/test/fixtures/extensions/extensions'
+import { MockMcpApi } from '~~/test/fixtures/extensions/mcp'
+import { MockPluginsApi } from '~~/test/fixtures/extensions/plugins'
+import { MockTransport } from '~~/test/fixtures/transport'
+import { mockSlashCatalog } from '~~/test/fixtures/session/slash'
 import { loadComponents, mountExtensions, settle, stubNuxtGlobals } from './helpers/mountPage'
 
 let wrapper: VueWrapper

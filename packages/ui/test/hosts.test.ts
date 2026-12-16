@@ -4,8 +4,8 @@ import { SessionEventSchema } from '~/gen/harness/agent/v1/agent_pb'
 import { AgentHostIsolation, AgentHostSchema, AgentHostScope, AttemptGroupSchema, AttemptState, HostWorkSchema, HostWorkState } from '~/gen/harness/relay/v1/hosts_pb'
 import { groupView, hostView, workView } from '~/lib/hosts/connect'
 import { createSessionState, reduce, sessionMeta } from '~/lib/session/reducer'
-import { sessionInfo } from '~~/modules/rpc/runtime/events'
-import { MockHostsApi } from '~/lib/hosts/mock'
+import { sessionInfo } from '~~/test/fixtures/session/events'
+import { MockHostsApi } from '~~/test/fixtures/settings/hosts'
 import { attemptCheckText, attemptStateText, formatBytes, hostLoadText, isolationText, repositoryKeyOf, workStateText } from '~/lib/hosts/types'
 
 describe('hostView / workView', () => {

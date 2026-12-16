@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { useKnowledgeBrowser } from '~/composables/knowledge/useKnowledgeBrowser'
 import { Scope, type KnowledgeSource } from '~/lib/library/types'
 import { useSessionStore } from '~/stores/session.store'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 afterEach(() => vi.useRealTimers())
 

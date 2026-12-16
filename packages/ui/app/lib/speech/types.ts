@@ -1,7 +1,6 @@
 // SpeechApi: dictation (speech to text) and "Read aloud" (text to speech), over AgentService's speech RPCs
 // (proto/harness/agent/v1/speech.proto) plus the admin key methods of harness.speech.v1.SpeechService that the
-// client forwards to the server. Two implementations: connect.ts (a real client) and mock.ts (canned data,
-// simulated downloads, a generated tone as audio).
+// client forwards to the server.
 //
 // Providers come from three places (SpeechProviderView.location):
 //   - 'global': hosted APIs configured on the harness server by admins (OpenAI, ElevenLabs, Deepgram, ...);

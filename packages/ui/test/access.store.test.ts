@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { markRaw } from 'vue'
 import { useSessionStore } from '~/stores/session.store'
 import { useAccessStore } from '~/stores/access.store'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 import type { Access, RoleView } from '~/lib/enterprise/types'
 
 describe('directory access', () => {

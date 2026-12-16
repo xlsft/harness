@@ -2,7 +2,8 @@ import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { ClaudeImportStatus } from '~/gen/harness/agent/v1/import_pb'
 import { ProjectImportItemSchema } from '~/gen/harness/agent/v1/project_import_pb'
-import { MockProjectImportApi, comingOver, kindLabel, offerSummary, projectItemView, type ProjectImportItem } from '~/lib/import/project'
+import { MockProjectImportApi } from '~~/test/fixtures/import/project'
+import { comingOver, kindLabel, offerSummary, projectItemView, type ProjectImportItem } from '~/lib/import/project'
 
 const item = (kind: string, status: ProjectImportItem['status'] = 'new'): ProjectImportItem => ({ kind, source: `s/${kind}`, target: `t/${kind}`, status, note: '', needsTrust: false })
 

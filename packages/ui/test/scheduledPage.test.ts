@@ -8,7 +8,7 @@ import type { SchedulesApi } from '~/lib/schedule/types'
 import { SCHEDULE_REFRESH, useScheduleStore } from '~/stores/schedule.store'
 import { useSessionStore } from '~/stores/session.store'
 import { tt } from '~~/modules/locales/runtime'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 import UiIconButton from '~~/modules/ui/components/element/icon-button/IconButton.vue'
 
 enableAutoUnmount(afterEach)

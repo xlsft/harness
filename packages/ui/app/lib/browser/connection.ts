@@ -36,7 +36,6 @@ export interface BrowserSocket {
   close: () => void
 }
 
-// How a connection gets tickets and sockets (connect.ts: RPCs and WebSocket; mock.ts: the fake browser).
 export interface BrowserLink {
   // OpenBrowser: starts the browser if needed. first is true for the first call of a connection (the one that
   // carries the url and viewport options).
@@ -68,18 +67,6 @@ export function parseFrame(data: ArrayBuffer | Uint8Array): BrowserFrame | undef
     mime: h.mime ?? 'image/jpeg',
     data: bytes.slice(4 + n)
   }
-}
-
-/** Encodes a binary frame (the mock's side of the wire). */
-export function encodeFrame(f: Omit<BrowserFrame, 'data'>, data: Uint8Array) {
-  const header = new TextEncoder().encode(JSON.stringify({
-    tab: f.tabId, seq: f.seq, width: f.width, height: f.height, scale: f.scale, scrollX: f.scrollX, scrollY: f.scrollY, ts: f.timestamp, mime: f.mime
-  }))
-  const out = new Uint8Array(4 + header.length + data.length)
-  new DataView(out.buffer).setUint32(0, header.length)
-  out.set(header, 4)
-  out.set(data, 4 + header.length)
-  return out
 }
 
 // Commands sent while (re)connecting wait here (navigation and viewport changes, not mouse moves).

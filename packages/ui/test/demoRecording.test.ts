@@ -3,7 +3,7 @@ import { ComputerAccessTier } from '~/gen/harness/agent/v1/computer_use_pb'
 import { hotkeyKeys } from '~/lib/session/demo'
 import { createSessionState, reduce, reduceAll, settleTurn } from '~/lib/session/reducer'
 import type { DemoSkillReviewItem, ToolItem } from '~/lib/session/types'
-import { EventBuilder } from '~~/modules/rpc/runtime/events'
+import { EventBuilder } from '~~/test/fixtures/session/events'
 import { toolIcon, toolLabel } from '~/utils/tools'
 
 const T0 = Date.parse('2026-11-07T12:00:00Z')

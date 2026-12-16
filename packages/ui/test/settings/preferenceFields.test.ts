@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest'
 import { usePreferenceFields } from '~/composables/settings/usePreferenceFields'
 import { usePreferencesStore } from '~/stores/preferences.store'
 import { useSessionStore } from '~/stores/session.store'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 function setup() {
   setActivePinia(createPinia())

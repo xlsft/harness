@@ -1,7 +1,7 @@
 import { createPinia } from 'pinia'
 import { expect, it, vi } from 'vitest'
 import { useSessionStore } from '~/stores/session.store'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 function setup() {
   const store = useSessionStore(createPinia())

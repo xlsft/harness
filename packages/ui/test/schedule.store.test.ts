@@ -6,7 +6,7 @@ import { ScheduleRunSchema } from '~/gen/harness/agent/v1/schedules_pb'
 import { useSessionStore } from '~/stores/session.store'
 import { usePreferencesStore } from '~/stores/preferences.store'
 import { useScheduleStore } from '~/stores/schedule.store'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 import type { ScheduleList, ScheduleRun } from '~/lib/schedule/types'
 
 describe('schedule history', () => {

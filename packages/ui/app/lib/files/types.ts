@@ -1,6 +1,5 @@
 // FilesApi: the files pane's view of a session's working directories (harness.agent.v1 files RPCs,
-// proto/harness/agent/v1/files.proto). Two implementations: connect.ts (a real client) and mock.ts (a small fake
-// project, for the mock transport).
+// proto/harness/agent/v1/files.proto).
 //
 // Paths are absolute, or relative to the session's cwd; they must stay inside the session's working directories
 // (the client refuses others). Sessions of other machines cannot be browsed (FAILED_PRECONDITION).

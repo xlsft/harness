@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import ProjectForm from '~/components/issues/ProjectForm.vue'
 import { useSessionStore } from '~/stores/session.store'
 import { tt } from '~~/modules/locales/runtime'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 enableAutoUnmount(afterEach)
 afterEach(() => vi.unstubAllGlobals())

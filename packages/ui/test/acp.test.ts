@@ -3,7 +3,7 @@ import type { SessionEvent } from '~/gen/harness/agent/v1/agent_pb'
 import { RespondToPermissionRequest_Decision, SendUserMessageRequest_Delivery, PermissionMode, RewindRequest_Mode } from '~/gen/harness/agent/v1/agent_pb'
 import { AcpAuthMethod_Kind, AcpAuthState, AcpModelsStatus, InstallAcpAgentResponse_Phase, SessionFeature, acpAgentOf, acpEngine } from '~/lib/acp/types'
 import { canPickModel, firstPickable, fitAcpChoice, modelKey, modelSections, newSessionAgentEffort, newSessionChoice, sessionEffort, type ModelScope } from '~/lib/acp/modelChoices'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 import type { ModelInfo } from '~~/modules/rpc/runtime/types'
 
 const CWD = '/Users/xlsft/Projects/xlsft/harness'

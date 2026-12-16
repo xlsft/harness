@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ComposerFrame from '~/components/composer/Frame.vue'
 import { createSessionState, sessionMeta } from '~/lib/session/reducer'
 import type { SessionState } from '~/lib/session/types'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
-import { MODELS } from '~~/modules/rpc/runtime/scenario'
+import { MockTransport } from '~~/test/fixtures/transport'
+import { MODELS } from '~~/test/fixtures/session/scenario'
 import { tt } from '~~/modules/locales/runtime'
 
 const connection = reactive({ version: 1 })

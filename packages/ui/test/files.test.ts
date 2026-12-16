@@ -4,15 +4,15 @@ import { createRouterTransport } from '@connectrpc/connect'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import { FileEntrySchema, FileKind, GitFileStatus } from '~/gen/harness/agent/v1/files_pb'
 import { ConnectFilesApi } from '~/lib/files/connect'
-import { MockFilesApi } from '~/lib/files/mock'
+import { MockFilesApi } from '~~/test/fixtures/workspace/files'
 import {
   absolutePath, ancestorsToExpand, buildRows, changeCounts, changedDirs, fileKind, filterPaths, fuzzyScore, relativePath,
   showTargetFile, statusOf, writtenPaths
 } from '~/lib/files/tree'
 import type { FileEntry, FileRoot } from '~/lib/files/types'
 import { createSessionState, reduceAll } from '~/lib/session/reducer'
-import { EventBuilder } from '~~/modules/rpc/runtime/events'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { EventBuilder } from '~~/test/fixtures/session/events'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 const ROOT = '/p/app'
 const roots: FileRoot[] = [{ path: ROOT, name: 'app', gitRoot: ROOT }, { path: '/p/shared', name: 'shared', gitRoot: '' }]

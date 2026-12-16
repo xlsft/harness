@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { markRaw } from 'vue'
 import { useSessionStore } from '~/stores/session.store'
 import { useAccountStore } from '~/stores/account.store'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 import type { AccountProfile } from '~/lib/account/types'
 
 describe('account profile', () => {

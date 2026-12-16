@@ -1,8 +1,7 @@
 // RemoteApi: starting sessions on the user's other machines and chat apps (docs/design/chat.md). Machines, their recent
 // folders and the start itself go through harness.relay.v1.RelayService, the chat apps, personal bots and linked
 // identities through harness.chat.v1.ChatService; the client forwards both to the server with the user's credentials.
-// The server and the target machine decide what may start where; this only shows it. Two implementations: connect.ts
-// and mock.ts.
+// The server and the target machine decide what may start where; this only shows it.
 
 export interface MachineView {
   hostId: string

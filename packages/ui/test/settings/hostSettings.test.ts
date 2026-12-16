@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { ref } from 'vue'
 import { runnerForm } from '~/lib/hosts/types'
 import { expect, it, vi } from 'vitest'
-import { MockHostsApi } from '~/lib/hosts/mock'
+import { MockHostsApi } from '~~/test/fixtures/settings/hosts'
 import { useHostSettings } from '~/composables/hosts/useHostSettings'
 import { useHostsStore } from '~/stores/hosts.store'
 

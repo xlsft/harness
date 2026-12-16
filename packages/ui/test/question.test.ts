@@ -12,7 +12,7 @@ import {
 } from '~/lib/session/question'
 import { createSessionState, reduce, reduceAll } from '~/lib/session/reducer'
 import type { QuestionItem, QuestionItemVM, QuestionReply } from '~/lib/session/types'
-import { EventBuilder } from '~~/modules/rpc/runtime/events'
+import { EventBuilder } from '~~/test/fixtures/session/events'
 import type { SessionTransport } from '~~/modules/rpc/runtime/types'
 import { useSessionStore } from '~/stores/session.store'
 

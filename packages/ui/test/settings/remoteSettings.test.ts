@@ -2,7 +2,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
-import { MockRemoteApi } from '~/lib/remote/mock'
+import { MockRemoteApi } from '~~/test/fixtures/settings/remote'
 import Remote from '~/components/settings/hosts/Remote.vue'
 import SettingsChatBotForm from '~/components/settings/chat/BotForm.vue'
 import { tt } from '~~/modules/locales/runtime'

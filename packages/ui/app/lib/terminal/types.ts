@@ -1,7 +1,6 @@
 // TerminalsApi: shells in a PTY on the client's machine for the terminal pane (harness.agent.v1 terminal RPCs,
 // proto/harness/agent/v1/terminal.proto). The RPCs manage terminals; the interactive I/O goes over a WebSocket
-// (TerminalConnection, ./connection.ts). Two implementations: connect.ts (a real client) and mock.ts (a tiny fake
-// shell, for the mock transport).
+// (TerminalConnection, ./connection.ts).
 //
 // A terminal belongs to a session of the client's machine (sessions of other machines are refused) or is
 // standalone. It keeps running when the pane disconnects; connecting again replays its recent output (~256 KB).

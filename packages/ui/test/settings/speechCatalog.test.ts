@@ -3,7 +3,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, onMounted, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import Frame from '~/components/settings/speech/Frame.vue'
-import { MockSpeechApi } from '~/lib/speech/mock'
+import { MockSpeechApi } from '~~/test/fixtures/settings/speech'
 import { tt } from '~~/modules/locales/runtime'
 
 const SettingsSpeechKind = defineComponent({

@@ -3,7 +3,7 @@ import { effectScope, reactive } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import { useSessionMenus } from '~/composables/session/useSessionMenus'
 import { sessionMeta } from '~/lib/session/reducer'
-import { sessionInfo } from '~~/modules/rpc/runtime/events'
+import { sessionInfo } from '~~/test/fixtures/session/events'
 
 const openTerminal = vi.fn()
 const environment = {

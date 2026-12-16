@@ -6,7 +6,7 @@ import { useInboxActions } from '~/composables/inbox/useInboxActions'
 import { InboxItemSchema, InboxRequest_Kind as Kind } from '~/gen/harness/agent/v1/inbox_pb'
 import { useInboxStore } from '~/stores/inbox.store'
 import { useSessionStore } from '~/stores/session.store'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 function setup() {
   const scope = effectScope()

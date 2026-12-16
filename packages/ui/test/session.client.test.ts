@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest'
 import { useAccountStore } from '~/stores/account.store'
 import { useSessionStore } from '~/stores/session.store'
 import { useVcsStore } from '~/stores/vcs.store'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 it('resolves the current transport of the original window on every domain call', async () => {
   const pinia = createPinia()

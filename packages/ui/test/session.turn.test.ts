@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { RewindRequest_Mode as RewindMode } from '~/gen/harness/agent/v1/agent_pb'
 import { createSessionState } from '~/lib/session/reducer'
 import { INTERRUPT_SETTLE_MS, useSessionStore } from '~/stores/session.store'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 const ID = 'session'
 

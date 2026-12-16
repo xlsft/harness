@@ -7,7 +7,7 @@ import { useSessionDraft } from '~/composables/session/useSessionDraft'
 import { useIssuesStore } from '~/stores/issues.store'
 import { useSessionStore } from '~/stores/session.store'
 import { composerFile } from '~/utils/composer'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 enableAutoUnmount(afterEach)
 afterEach(() => {

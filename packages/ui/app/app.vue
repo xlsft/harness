@@ -23,7 +23,7 @@ useHead({ htmlAttrs: { lang: currentLocale() } })
 const config = useRuntimeConfig()
 // Served by the server itself: a client to connect to, or the console for what needs none (components/web/Console.vue).
 const ide = desktop ? null : ideHost()
-const web = !desktop && !ide && String(config.public.transport) === 'web'
+const web = !desktop && !ide && (config.public.transport === 'web' || !config.public.agentUrl)
 const webConsole = ref<{ error?: string }>()
 
 if (web) {

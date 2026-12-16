@@ -1,6 +1,6 @@
 // EnterpriseApi: what the settings screens for running a server in an organization need from the server's AuditService,
 // BillingService, DirectoryService, MfaService, PolicyService and SsoService. The rules live on the server; these screens show
-// what it answers. Two implementations: connect.ts (through the client, or directly in the web console) and mock.ts.
+// what it answers.
 
 import type { UserRole } from '~/lib/users/types'
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createSessionState, sessionMeta } from '~/lib/session/reducer'
 import { CHATS_GROUP, groupSessions } from '~/lib/session/tree'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 import { newSessionFolder } from '~/utils/composer'
 
 const s = (id: string, meta: Parameters<typeof createSessionState>[1] = {}) => createSessionState(id, { title: id, ...meta })

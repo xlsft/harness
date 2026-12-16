@@ -5,7 +5,7 @@ import { Compacted_Trigger, ContextUsage_Category, ContextUsageSchema, SessionEv
 import { categorySwatches, contextUsageFromProto, mcpToolLabel, percentOf, resolveSessionContext } from '~/lib/session/context'
 import { createSessionState, reduce } from '~/lib/session/reducer'
 import type { CompactItem } from '~/lib/session/types'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 import { useSessionStore } from '~/stores/session.store'
 
 describe('context usage mapping', () => {

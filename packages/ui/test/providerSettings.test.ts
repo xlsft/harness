@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest'
 import { useClassifierStore } from '~/stores/classifier.store'
 import { useSearchSettingsStore } from '~/stores/searchSettings.store'
 import { useSessionStore } from '~/stores/session.store'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 function setup() {
   const pinia = createPinia()

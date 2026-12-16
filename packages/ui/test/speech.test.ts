@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { LocalSpeechModelSchema, SpeechSettingsSchema } from '~/gen/harness/agent/v1/speech_pb'
 import { SpeechKind, SpeechLocation, SpeechProviderSchema } from '~/gen/harness/speech/v1/speech_pb'
 import { localModelView, speechKindPb, speechProviderView, speechSettingsView } from '~/lib/speech/connect'
-import { MockSpeechApi } from '~/lib/speech/mock'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockSpeechApi } from '~~/test/fixtures/settings/speech'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 describe('speech views', () => {
   it('maps providers, settings and local models', () => {

@@ -6,7 +6,7 @@ import { ManagedPolicyViewSchema } from '~/gen/harness/agent/v1/managed_policy_p
 import { deepLinkRoute, linkDraft } from '~/lib/deeplink'
 import { doctorReport } from '~/lib/doctor'
 import { policyView } from '~/lib/enterprise/connect'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 describe('harness:// links', () => {
   it('go where the shell said, and only a new-session link leaves a draft', () => {

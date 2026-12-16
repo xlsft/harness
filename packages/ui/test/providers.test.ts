@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { SlotsSchema } from '~/gen/harness/llm/v1/gateway_pb'
 import { ClassifierChoice, ClassifierSchema, GetMyClassifierResponseSchema, ProviderPresetSchema, ProviderScope, ProviderSchema } from '~/gen/harness/llm/v1/providers_pb'
 import { classifierView, myClassifierView, presetView, providerView, slotsView } from '~/lib/providers/connect'
-import { MockProvidersApi } from '~/lib/providers/mock'
+import { MockProvidersApi } from '~~/test/fixtures/settings/providers'
 import { contextLabel, parseHeaders, slotModelOptions } from '~/lib/providers/types'
 
 describe('providerView', () => {

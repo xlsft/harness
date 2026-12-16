@@ -1,7 +1,7 @@
 import { effectScope, nextTick, shallowRef } from 'vue'
 import { expect, it } from 'vitest'
 import { useUsageChart } from '~/composables/account/useUsageChart'
-import { MockUsageApi } from '~/lib/usage/mock'
+import { MockUsageApi } from '~~/test/fixtures/settings/usage'
 import { emptyUsageTotals, type UsageReport } from '~/lib/usage/types'
 
 it('stacks overflow models in their table colour and falls back to tokens for unpriced reports', async () => {

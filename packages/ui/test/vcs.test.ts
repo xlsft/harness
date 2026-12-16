@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { AgentService } from '../app/gen/harness/agent/v1/agent_pb'
 import { GetUserAuthStatusResponse_State, ProviderType, UserConnectionSchema, VcsService } from '../app/gen/harness/vcs/v1/vcs_pb'
 import { ConnectVcsApi, authState } from '../app/lib/vcs/connect'
-import { MockVcsApi } from '../app/lib/vcs/mock'
-import { MockTransport } from '../modules/rpc/runtime/mock'
+import { MockVcsApi } from '~~/test/fixtures/settings/vcs'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 describe('Create PR on the mock client', () => {
   const pick = async (t: MockTransport) => (await t.listSessions()).find(s => !s.pullRequest && !s.remote && s.cwd)!

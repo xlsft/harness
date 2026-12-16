@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest'
 import { useKnowledgeEditor } from '~/composables/knowledge/useKnowledgeEditor'
 import { Scope } from '~/lib/library/types'
 import { useSessionStore } from '~/stores/session.store'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 function setup() {
   setActivePinia(createPinia())

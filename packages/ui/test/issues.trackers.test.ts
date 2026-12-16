@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest'
 import { useTrackerChoices } from '~/composables/issues/useTrackerChoices'
 import { BoardScope, TrackerConnectionScope } from '~/lib/issues/types'
 import { useSessionStore } from '~/stores/session.store'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 it('shares the tracker catalog and keeps project and board choices independent', async () => {
   setActivePinia(createPinia())

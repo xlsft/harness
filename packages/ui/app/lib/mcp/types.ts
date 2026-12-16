@@ -1,6 +1,5 @@
 // McpApi: what Extensions > Connectors and the composer need about MCP servers. The client keeps the logic (who manages what,
-// approvals, the trust rule); the xlsft`s harness server keeps the registry, OAuth and the audit log. Two implementations:
-// connect.ts (AgentService, plus the McpService calls the client forwards) and mock.ts (in memory).
+// approvals, the trust rule); the xlsft`s harness server keeps the registry, OAuth and the audit log.
 
 import { tt } from '~~/modules/locales/runtime'
 import { create, type MessageInitShape } from '@bufbuild/protobuf'

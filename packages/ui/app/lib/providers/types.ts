@@ -2,8 +2,6 @@
 // LLM models, classifiers and web search; the presets to connect; their models; the default model per role; the
 // auto-mode classifier; the search provider in use). The client
 // forwards these calls to the server with the user's credentials, so the UI never holds server credentials.
-// Two implementations: connect.ts (the real service through the client) and mock.ts (in memory, for the
-// mock transport).
 
 import type { EffortName } from '~/lib/session/types'
 

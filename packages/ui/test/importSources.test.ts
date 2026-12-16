@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ClaudeImportStatus } from '~/gen/harness/agent/v1/import_pb'
 import { ImportSourceReportSchema, ScanImportSourceResponseSchema } from '~/gen/harness/agent/v1/import_sources_pb'
 import { chosenIds, defaultChoice, secretsMatter, sourceReportView, sourceScanView, sourceSections, toggleSection, type SourceItem } from '~/lib/import/sources'
-import { MOCK_IMPORT_SOURCES, MockImportSourcesApi } from '~/lib/import/sourcesMock'
+import { MOCK_IMPORT_SOURCES, MockImportSourcesApi } from '~~/test/fixtures/import/sources'
 
 function item(id: string, section: string, status: SourceItem['status'], hasSecrets = false): SourceItem {
   return { id, section, kind: section === 'instructions' ? 'rule' : section, name: id, source: `${id}.md`, target: '', status, note: '', needsTrust: false, hasSecrets }

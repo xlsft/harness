@@ -1,7 +1,7 @@
 import { effectScope } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import { useUserDirectory } from '~/composables/users/useUserDirectory'
-import { MockUsersApi } from '~/lib/users/mock'
+import { MockUsersApi } from '~~/test/fixtures/settings/users'
 import type { UserView } from '~/lib/users/types'
 
 function setup() {

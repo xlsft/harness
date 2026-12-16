@@ -5,7 +5,7 @@ import { useExtensionCatalog } from '~/composables/extensions/useExtensionCatalo
 import { ExtensionKind, type DiscoverExtensionsResponse, type ExtensionType, type ExtensionView } from '~/lib/extensions/types'
 import { useExtensionsStore } from '~/stores/extensions.store'
 import { useSessionStore } from '~/stores/session.store'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 beforeEach(() => {
   setActivePinia(createPinia())

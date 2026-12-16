@@ -6,7 +6,7 @@ import { InboxChangeSchema, InboxCountSchema, ListInboxResponseSchema } from '~/
 import { InboxGroup, type InboxApi } from '~/lib/inbox/types'
 import { useSessionStore } from '~/stores/session.store'
 import { useInboxStore } from '~/stores/inbox.store'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 describe('inbox subscription', () => {
   beforeEach(() => {

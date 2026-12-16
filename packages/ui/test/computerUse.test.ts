@@ -5,8 +5,8 @@ import { profileMessage, profileVM } from '~/lib/session/computer'
 import { computerGroupLabel } from '~/utils/tools'
 import { createSessionState, reduce, reduceAll, settleTurn } from '~/lib/session/reducer'
 import type { ComputerAccessItem, ToolItem } from '~/lib/session/types'
-import { EventBuilder } from '~~/modules/rpc/runtime/events'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { EventBuilder } from '~~/test/fixtures/session/events'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 const T0 = Date.parse('2026-11-04T12:00:00Z')
 

@@ -4,8 +4,8 @@ import { HookRun_Status } from '~/gen/harness/agent/v1/hooks_pb'
 import { WorktreeSetup_State, WorktreeSetupStep_Status } from '~/gen/harness/agent/v1/worktree_setup_pb'
 import { applyLiveInfo, createSessionState, reduce, reduceAll, sessionMeta } from '~/lib/session/reducer'
 import type { AssistantItem, PermissionItem, PlanItem, ToolItem } from '~/lib/session/types'
-import { EventBuilder, sessionInfo } from '~~/modules/rpc/runtime/events'
-import { MAIN_SESSION, mainHistory } from '~~/modules/rpc/runtime/scenario'
+import { EventBuilder, sessionInfo } from '~~/test/fixtures/session/events'
+import { MAIN_SESSION, mainHistory } from '~~/test/fixtures/session/scenario'
 
 const T0 = Date.parse('2026-11-02T12:00:00Z')
 

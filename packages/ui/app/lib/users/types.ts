@@ -1,7 +1,6 @@
 // UsersApi: what the admin Users section needs from harness.auth.v1.AdminService (accounts, roles, sessions,
 // a user's personal providers, LDAP sign-in settings). The client forwards these calls to the server with the
-// user's credentials; the server refuses everyone but admins. Two implementations: connect.ts (the real
-// service through the client) and mock.ts (in memory, for the mock transport).
+// user's credentials; the server refuses everyone but admins.
 
 import type { PermissionModeName } from '~/lib/session/types'
 

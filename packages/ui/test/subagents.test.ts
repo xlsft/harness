@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createSessionState, reduce } from '../app/lib/session/reducer'
-import { MockTransport } from '../modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 import type { SessionEvent } from '../app/gen/harness/agent/v1/agent_pb'
 import { SubagentState, SubagentStepStatus } from '../app/gen/harness/agent/v1/subagents_pb'
 import { WorkflowState } from '../app/gen/harness/agent/v1/workflows_pb'

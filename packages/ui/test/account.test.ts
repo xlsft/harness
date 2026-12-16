@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { DeviceSchema, User_Role, UserSchema, UserSource } from '~/gen/harness/auth/v1/auth_pb'
 import { deviceView, profileView } from '~/lib/account/connect'
-import { MockAccountApi } from '~/lib/account/mock'
+import { MockAccountApi } from '~~/test/fixtures/settings/account'
 
 describe('profileView / deviceView', () => {
   it('maps role, source, avatar and the current device', () => {

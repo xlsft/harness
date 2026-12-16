@@ -12,7 +12,7 @@ import { useSessionStore } from '~/stores/session.store'
 import { tt } from '~~/modules/locales/runtime'
 import UiButton from '~~/modules/ui/components/element/button/Button.vue'
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 enableAutoUnmount(afterEach)
 afterEach(() => vi.unstubAllGlobals())

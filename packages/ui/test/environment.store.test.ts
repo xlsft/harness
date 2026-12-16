@@ -10,7 +10,7 @@ import { useEnvironmentStore } from '~/stores/environment.store'
 import { useExtensionsStore } from '~/stores/extensions.store'
 import { useScheduleStore } from '~/stores/schedule.store'
 import { useSessionStore } from '~/stores/session.store'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 function setup() {
   setActivePinia(createPinia())

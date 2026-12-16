@@ -7,7 +7,7 @@ import Facts from '~/components/extensions/Facts.vue'
 import { useExtensionFacts, type DetailTarget } from '~/composables/extensions/useExtensionFacts'
 import { DiscoverItemSchema, ExtensionConnectorSchema, ExtensionMarketplaceSchema, ExtensionSkillSchema, GetExternalSkillResponseSchema } from '~/gen/harness/agent/v1/extensions_pb'
 import type { GetExternalSkillResponse } from '~/lib/extensions/types'
-import { MockPluginsApi } from '~/lib/plugins/mock'
+import { MockPluginsApi } from '~~/test/fixtures/extensions/plugins'
 
 enableAutoUnmount(afterEach)
 

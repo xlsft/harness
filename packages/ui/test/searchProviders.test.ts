@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { ProviderPresetSchema, ProviderSchema, ProviderScope, SearchSettingsSchema } from '~/gen/harness/llm/v1/providers_pb'
 import { presetView, providerView, searchSettingsView } from '~/lib/providers/connect'
-import { MockProvidersApi } from '~/lib/providers/mock'
+import { MockProvidersApi } from '~~/test/fixtures/settings/providers'
 
 describe('search views', () => {
   it('maps a search preset with its options and the built-in flag', () => {

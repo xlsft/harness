@@ -1,7 +1,6 @@
 // AccountApi: what the Settings > Account page needs from harness.auth.v1.DeviceAuthService for the signed-in
 // user (profile, display name, avatar, password, devices). The client forwards these calls to the server with
-// its own credentials, so "the current device" is the client the UI talks to. Two implementations: connect.ts
-// (the real service through the client) and mock.ts (in memory, for the mock transport).
+// its own credentials, so "the current device" is the client the UI talks to.
 
 import { objectUrl, type ObjectRef } from '~/lib/session/objects'
 

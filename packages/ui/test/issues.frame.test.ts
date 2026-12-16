@@ -7,7 +7,7 @@ import Frame from '~/components/issues/Frame.vue'
 import { BoardScope, CardPriority, ProjectScope } from '~/lib/issues/types'
 import { useSessionStore } from '~/stores/session.store'
 import { tt } from '~~/modules/locales/runtime'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 enableAutoUnmount(afterEach)
 afterEach(() => {

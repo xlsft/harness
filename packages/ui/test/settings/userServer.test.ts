@@ -20,7 +20,7 @@ import UiField from '~~/modules/ui/components/form/field/Field.vue'
 import UiToggle from '~~/modules/ui/components/form/toggle/Toggle.vue'
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 import UiDisclosureRow from '~~/modules/ui/components/layout/disclosure-row/DisclosureRow.vue'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 enableAutoUnmount(afterEach)
 afterEach(() => {

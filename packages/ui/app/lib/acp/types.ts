@@ -4,8 +4,7 @@
 // session lists what it cannot do in SessionInfo.unsupportedFeatures and carries the agent's modes, commands,
 // sign-in state and subscription limits in SessionInfo.acp.
 //
-// Everything here is local to the client's machine (installs, sign-in, limits) and never synced. Two
-// implementations: connect.ts (a real client) and mock.ts (scripted agents, for the mock transport).
+// Everything here is local to the client's machine (installs, sign-in, limits) and never synced.
 
 import type {
   AcpAgent,

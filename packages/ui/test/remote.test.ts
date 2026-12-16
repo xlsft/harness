@@ -4,9 +4,9 @@ import { PermissionMode } from '../app/gen/harness/agent/v1/agent_pb'
 import { ChatDelivery, ChatProvider, ChatService, type PutChatAppRequest, type PutMyChatBotRequest } from '../app/gen/harness/chat/v1/chat_pb'
 import { RelayService, type SpawnSessionRequest } from '../app/gen/harness/relay/v1/relay_pb'
 import { ConnectRemoteApi } from '../app/lib/remote/connect'
-import { MockRemoteApi } from '../app/lib/remote/mock'
+import { MockRemoteApi } from '~~/test/fixtures/settings/remote'
 import { REMOTE_MODES } from '../app/lib/remote/types'
-import { MockTransport } from '../modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 describe('RemoteApi over Connect', () => {
   const spawns: SpawnSessionRequest[] = []

@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import { computed } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import UsageTable from '~/components/settings/account/UsageTable.vue'
-import { MockUsageApi } from '~/lib/usage/mock'
+import { MockUsageApi } from '~~/test/fixtures/settings/usage'
 import { tt } from '~~/modules/locales/runtime'
 
 afterEach(() => vi.unstubAllGlobals())

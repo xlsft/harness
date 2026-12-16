@@ -6,7 +6,7 @@ import { useProviderCatalog } from '~/composables/settings/useProviderCatalog'
 import type { ProviderList } from '~/lib/providers/types'
 import { useProvidersStore } from '~/stores/providers.store'
 import { useSessionStore } from '~/stores/session.store'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 function setup() {
   setActivePinia(createPinia())

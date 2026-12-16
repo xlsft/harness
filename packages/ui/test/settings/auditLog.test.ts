@@ -6,7 +6,7 @@ import { useEnterpriseStore } from '~/stores/enterprise.store'
 import { downloadCsv } from '~~/modules/platform/download'
 import { useAuditDecisions, useAuditEvents, useAuditLog, useMcpAudit } from '~/composables/settings/useAuditLog'
 import { useSessionStore } from '~/stores/session.store'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 vi.mock('~~/modules/platform/download', () => ({ downloadCsv: vi.fn() }))
 

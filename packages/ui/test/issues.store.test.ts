@@ -5,7 +5,7 @@ import { markRaw } from 'vue'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useSessionStore } from '~/stores/session.store'
 import { useIssuesStore } from '~/stores/issues.store'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 import { CardSchema } from '~/gen/harness/library/v1/boards_pb'
 import { TrackerConnectionScope, type Card, type ProjectMember, type TrackerIssue } from '~/lib/issues/types'
 

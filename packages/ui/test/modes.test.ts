@@ -1,8 +1,8 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
 import { createSessionState, sessionMeta } from '~/lib/session/reducer'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
-import { MockUsersApi } from '~/lib/users/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
+import { MockUsersApi } from '~~/test/fixtures/settings/users'
 import { useSessionStore } from '~/stores/session.store'
 import { allowedModes, fitMode, nextMode } from '~/utils/composer'
 

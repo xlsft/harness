@@ -5,7 +5,7 @@ import { useHostDirectory } from '~/composables/hosts/useHostDirectory'
 import type { HostView } from '~/lib/hosts/types'
 import { useHostsStore } from '~/stores/hosts.store'
 import { useSessionStore } from '~/stores/session.store'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 afterEach(() => {
   vi.useRealTimers()

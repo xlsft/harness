@@ -10,7 +10,7 @@ import UiSettingsToggle from '../modules/ui/components/layout/settings-toggle/Se
 import UiSettingsSelect from '../modules/ui/components/layout/settings-select/SettingsSelect.vue'
 import UiSettingsSection from '../modules/ui/components/layout/settings-section/SettingsSection.vue'
 import UiNotice from '../modules/ui/components/feedback/notice/Notice.vue'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 import { tt } from '~~/modules/locales/runtime'
 
 const SelectStub = defineComponent({

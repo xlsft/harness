@@ -2,7 +2,7 @@
 
 The desktop and mobile frontend for harness, built with [Nuxt 4](https://nuxt.com) and [Nuxt UI v4](https://ui.nuxt.com). It implements the "harness desktop" design in [`docs/design/ui`](../../docs/design/ui).
 
-> **Status:** first iteration. Every desktop screen of the design renders on scripted data (the mock transport); the Connect transport talks to a real `harness-client serve --listen` (see [Running against a real client](#running-against-a-real-client)).
+The application connects to a running [Harness client](#running-against-a-real-client). Without an endpoint, the browser opens the connection console.
 
 ## Development
 
@@ -19,7 +19,7 @@ Transport, from runtime config:
 
 | Variable | Default | |
 |---|---|---|
-| `NUXT_PUBLIC_TRANSPORT` | `mock` | `mock` replays scripted `harness.agent.v1` events; `connect` talks to a client; `web` is the build the server image serves: the user connects a client from the page, and what needs none talks to the server with the session cookie (`app/components/web/Console.vue`, [deploy/README.md](../../deploy/README.md#web-ui)) |
+| `NUXT_PUBLIC_TRANSPORT` | `connect` | Use the configured client URL. The `web` build always uses the [connection console](app/components/web/Console.vue) and per-tab endpoint. |
 | `NUXT_PUBLIC_AGENT_URL` | — | AgentService base URL for `connect` |
 | `NUXT_PUBLIC_AGENT_TOKEN` | — | Bearer token of the client; an `?agentToken=` query parameter overrides it for the tab |
 
@@ -76,7 +76,7 @@ The URL holds the layout, so every screen of the design is linkable:
 
 Open a specific session with `?session=<id>`. Use `?pane=none` to close all right panels or `?panes=terminal,files,browser` to inspect narrow splits. The page consumes the query once and remembers each session's open panels and layout separately.
 
-With the mock, a message sent to an idle session starts a live turn: text containing "plan" proposes a plan, "ask" or "question" asks a question, anything else runs a Bash command that asks for permission. Messages typed during a turn queue up. Reference screenshots (1440×900, plus a few at phone width) are in `testdata/screens`.
+Scripted sessions exist only in [Vitest fixtures](test/fixtures). Reference screenshots are in `testdata/screens`.
 
 ## Where to change the UI
 
@@ -88,7 +88,7 @@ Follow the [architecture map](../../docs/ui/ARCHITECTURE.md) for module boundari
 | Workspace tools, shortcuts and starting widths | [Panel registry](app/lib/panes/registry.ts) | A panel can appear in the session header, the tools menu or both. |
 | Split geometry, saved layouts and drag gestures | [Layout](app/lib/panes/layout.ts), [storage](app/lib/panes/storage.ts) and [drag](app/composables/panes/usePaneDrag.ts) | [PaneHost](app/components/pane/Host.vue) connects panel controls to the active session. |
 | Session-specific workflows | Feature composables and [stores](app/stores) | [File navigation](app/composables/files/useFileNavigation.ts) resolves links. [File actions](app/composables/files/useFileActions.ts) supplies commands to the tree and viewer. |
-| Protocol and platform integration | [RPC adapters](modules/rpc/runtime) and [platform bridges](modules/platform) | The [scenario](modules/rpc/runtime/scenario.ts) supplies scripted events to the mock client. |
+| Protocol and platform integration | [RPC adapters](modules/rpc/runtime) and [platform bridges](modules/platform) | [Test scenarios](test/fixtures/session/scenario.ts) are injected by tests. |
 | Colors, typography and icons | [Theme](app/assets/css/main.css), [Nuxt UI defaults](app/app.config.ts) and [icons](modules/ui/utils/icons.ts) | Regenerate icon paths with `scripts/design-icons.py`. |
 
 ### Add a workspace panel

@@ -133,3 +133,10 @@ test('feature views use domain actions and stores stay independent of views', ()
     }
   }
 })
+
+test('keeps scripted clients outside the application dependency graph', () => {
+  for (const [file, edges] of graph) {
+    assert.doesNotMatch(file, /\/(mock|scenario)(\/|\.ts$)/, file)
+    for (const path of edges.keys()) assert.doesNotMatch(path, /^test\//, file + ' imports ' + path)
+  }
+})

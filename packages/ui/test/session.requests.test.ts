@@ -9,7 +9,7 @@ import { InboxRequestSchema } from '~/gen/harness/agent/v1/inbox_pb'
 import { useInboxStore } from '~/stores/inbox.store'
 import { createSessionState } from '~/lib/session/reducer'
 import { useSessionStore } from '~/stores/session.store'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 function setup() {
   const pinia = createPinia()

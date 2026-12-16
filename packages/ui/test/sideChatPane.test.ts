@@ -2,7 +2,7 @@ import { effectScope, nextTick, reactive, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import { useSideChat } from '~/composables/sidechat/useSideChat'
 import { SideChatController } from '~/lib/sidechat/controller'
-import { MockSideChatsApi } from '~/lib/sidechat/mock'
+import { MockSideChatsApi } from '~~/test/fixtures/work/sidechat'
 import type { SessionState } from '~/lib/session/types'
 
 const connection = reactive({ version: 1 })

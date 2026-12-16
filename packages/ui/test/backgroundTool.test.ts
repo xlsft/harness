@@ -3,8 +3,8 @@ import { BackgroundReason, SendUserMessageRequest_Delivery, type SessionEvent } 
 import { backgroundReasonName, backgroundReasonPb } from '~/lib/session/protocol/backgroundReason'
 import { createSessionState, reduceAll } from '~/lib/session/reducer'
 import type { ToolItem, UserItem } from '~/lib/session/types'
-import { EventBuilder } from '~~/modules/rpc/runtime/events'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { EventBuilder } from '~~/test/fixtures/session/events'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 const T0 = Date.parse('2026-11-03T12:00:00Z')
 

@@ -6,7 +6,7 @@ import { markRaw } from 'vue'
 import { useSessionStore } from '~/stores/session.store'
 import { useExtensionsStore } from '~/stores/extensions.store'
 import { ExtensionKind, type DiscoverExtensionsResponse } from '~/lib/extensions/types'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 describe('extension catalog', () => {
   beforeEach(() => {

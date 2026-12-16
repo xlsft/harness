@@ -37,7 +37,6 @@ export interface TerminalSocket {
 
 export type OpenTerminalSocket = (terminalId: string, ticket: string, handlers: TerminalSocketHandlers) => TerminalSocket
 
-// How a connection gets tickets and sockets (connect.ts: RPCs and WebSocket; mock.ts: the fake shell).
 export interface TerminalLink {
   attach: (terminalId: string) => Promise<{ ticket: string }>
   open: OpenTerminalSocket

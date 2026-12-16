@@ -8,7 +8,7 @@ import { ProjectScope, type Card } from '~/lib/issues/types'
 import { useIssuesStore } from '~/stores/issues.store'
 import { useSessionStore } from '~/stores/session.store'
 import { tt } from '~~/modules/locales/runtime'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 import UiTextarea from '~~/modules/ui/components/form/textarea/Textarea.vue'
 
 afterEach(() => vi.unstubAllGlobals())

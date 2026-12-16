@@ -1,8 +1,7 @@
 // BrowserApi: the session's real browser (a headless Chromium on the client's machine, shared by the Browser pane
 // and the agent's Browser* tools; proto/harness/agent/v1/browser.proto). The RPCs manage it; the live view goes
 // over a WebSocket (BrowserConnection, ./connection.ts): JPEG screencast frames and state updates come in, and
-// navigation, tab commands, viewport changes and mouse / keyboard input go out. Two implementations: connect.ts
-// (a real client) and mock.ts (canvas-rendered fake pages, for the mock transport).
+// navigation, tab commands, viewport changes and mouse / keyboard input go out.
 
 import type { BrowserAvailability } from '~/gen/harness/agent/v1/browser_pb'
 import { BrowserAvailability_Source } from '~/gen/harness/agent/v1/browser_pb'

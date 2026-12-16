@@ -64,7 +64,7 @@ function startup(c) {
     ['Desktop · useDesktopStartup', 'authStatus → agentEndpoint', 'connect(url, token)', 'Login and sidecar monitoring'],
     ['Browser', 'browserClientEndpoint', 'useWebConsole or connect', 'Server identity and client draft'],
     ['Editor', 'ideHost → injected endpoint', 'connect → useIdeHost', 'VS Code bridge and hash routes'],
-    ['Standalone', 'Runtime config → init', 'createTransport', 'Connect with URL, otherwise mock']
+    ['Standalone', 'Runtime config → init', 'ConnectTransport', 'No URL opens the web console']
   ]
   for (const [i, [name, before, action, after]] of hosts.entries()) {
     const x = 60 + i * 880
@@ -89,7 +89,7 @@ function channels(c) {
   c.text(3205, 869, 'session.store.ts', 42, WHITE, true, 'middle')
   c.text(3205, 921, 'Active SessionTransport', 29, '#7de3d0', true, 'middle')
   const notes = [
-    ['01  /  connection.ts selects a client', 'MockTransport or ConnectTransport', 'A live SSH tunnel can replace the target.'],
+    ['01  /  connection.ts selects a client', 'ConnectTransport on the selected host', 'A live SSH tunnel can replace the target.'],
     ['02  /  Resolve an operation', 'Domain APIs expose named methods.', 'The view receives data or a connection.'],
     ['03  /  Deliver updates', 'Promises return snapshots. Live handles', 'deliver frames, state or terminal bytes.'],
     ['04  /  Replace the connection', 'connection.store changes its version.', 'Consumers invalidate old work.']

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SendUserMessageRequest_Delivery, UsageLimit_State, type SessionEvent } from '~/gen/harness/agent/v1/agent_pb'
 import { applyLiveInfo, createSessionState, reduce, reduceAll } from '~/lib/session/reducer'
-import { EventBuilder, sessionInfo } from '~~/modules/rpc/runtime/events'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { EventBuilder, sessionInfo } from '~~/test/fixtures/session/events'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 const T0 = Date.parse('2026-11-03T12:00:00Z')
 const limit = { providerId: 'anthropic', providerName: 'Anthropic', windowLabel: '5h', resetsAt: '2026-11-03T23:00:00Z' }

@@ -1,6 +1,6 @@
 // VcsApi: what Settings > VCS needs. The local CLIs come from AgentService; connections and the user's own
 // authorization from harness.vcs.v1.VcsService, which the client forwards to the server with the user's credentials.
-// The server keeps connections admin-only and their secrets write-only. Two implementations: connect.ts and mock.ts.
+// The server keeps connections admin-only and their secrets write-only.
 
 export type CodeHostKind = 'github' | 'gitlab'
 

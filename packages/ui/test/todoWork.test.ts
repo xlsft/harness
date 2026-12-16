@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { createSessionState, reduce } from '../app/lib/session/reducer'
 import { todoWork, todoWorkLabel } from '../app/lib/session/todoWork'
-import { MAIN_SESSION, mainHistory } from '../modules/rpc/runtime/scenario'
-import { EventBuilder } from '../modules/rpc/runtime/events'
+import { MAIN_SESSION, mainHistory } from '~~/test/fixtures/session/scenario'
+import { EventBuilder } from '~~/test/fixtures/session/events'
 import { SubagentState } from '../app/gen/harness/agent/v1/subagents_pb'
 import type { SessionState, TodoVM } from '../app/lib/session/types'
 

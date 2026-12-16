@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSessionBrowser } from '~/composables/browser/useSessionBrowser'
 import { createSessionState } from '~/lib/session/reducer'
 import { BrowserConnection } from '~/lib/browser/connection'
-import { MockBrowserApi } from '~/lib/browser/mock'
+import { MockBrowserApi } from '~~/test/fixtures/workspace/browser'
 import type { BrowserApi, RealChromeVM } from '~/lib/browser/types'
 
 let browser: BrowserApi

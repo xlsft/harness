@@ -4,10 +4,10 @@ import { createPinia, setActivePinia } from 'pinia'
 import { markRaw, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import Frame from '~/components/settings/import/Frame.vue'
-import { MOCK_IMPORT_SOURCES } from '~/lib/import/sourcesMock'
+import { MOCK_IMPORT_SOURCES } from '~~/test/fixtures/import/sources'
 import { useSessionStore } from '~/stores/session.store'
 import { useConnectionStore } from '~/stores/connection.store'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 import { tt } from '~~/modules/locales/runtime'
 
 afterEach(() => vi.unstubAllGlobals())

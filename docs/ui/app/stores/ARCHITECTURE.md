@@ -29,7 +29,7 @@ Use a stateless method when the caller owns the result. For example, [readConnec
 
 ## Connection startup
 
-[Connection actions](../../../../packages/ui/app/lib/session/connection.ts) select the client for the [application entry point](../../../../packages/ui/app/app.vue). The browser console calls `connectWeb` to enable server access without starting an agent session. Desktop, IDE and browsers with an endpoint call `connect`. Standalone startup calls `init` with the configured transport.
+[Connection actions](../../../../packages/ui/app/lib/session/connection.ts) select the client for the [application entry point](../../../../packages/ui/app/app.vue). The browser console calls `connectWeb` to enable server access without starting an agent session. Desktop, IDE and browsers with an endpoint call `connect`. Standalone startup calls `init` with the configured client URL. Browsers without an endpoint enter the web console. Only tests inject [scripted sessions](../../../../packages/ui/test/fixtures/transport.ts).
 
 1. Attach the original client's SSH API to the SSH store. Restoring a tunnel can replace the session transport while host management stays local.
 2. Bind [object tickets](../../../../packages/ui/app/lib/session/objects.ts) to the selected client. Use one Initialize response for identity, versions, defaults, permissions and the model catalog. The [Connect adapter](../../../../packages/ui/modules/rpc/runtime/connect.ts) maps that response, including legacy model IDs. A later catalog refresh requests a new snapshot.

@@ -1,8 +1,8 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSessionState, sessionMeta } from '~/lib/session/reducer'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
-import { MODELS } from '~~/modules/rpc/runtime/scenario'
+import { MockTransport } from '~~/test/fixtures/transport'
+import { MODELS } from '~~/test/fixtures/session/scenario'
 import type { SessionPatch } from '~~/modules/rpc/runtime/types'
 import { useSessionStore } from '~/stores/session.store'
 

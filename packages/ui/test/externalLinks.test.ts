@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { followSessionLink, httpLink, systemLinkModifier } from '~/composables/session/useSessionLinks'
-import { MockBrowserApi } from '~/lib/browser/mock'
+import { MockBrowserApi } from '~~/test/fixtures/workspace/browser'
 
 function host(embedded = true) {
   return {

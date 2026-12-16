@@ -8,7 +8,7 @@ import { useIssuesStore } from '~/stores/issues.store'
 import { useSessionStore } from '~/stores/session.store'
 import { useTrackersStore } from '~/stores/trackers.store'
 import { useUsersStore } from '~/stores/users.store'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 enableAutoUnmount(afterEach)
 beforeEach(() => {

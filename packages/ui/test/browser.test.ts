@@ -1,10 +1,11 @@
+import { encodeFrame } from '~~/test/fixtures/workspace/frame'
 import { describe, expect, it } from 'vitest'
 import { create } from '@bufbuild/protobuf'
 import { SessionEventSchema } from '~/gen/harness/agent/v1/agent_pb'
 import { BrowserActionSchema, BrowserAction_Phase } from '~/gen/harness/agent/v1/browser_pb'
 import { reduce, createSessionState } from '~/lib/session/reducer'
-import { MockBrowserApi } from '~/lib/browser/mock'
-import { BrowserConnection, browserSocketUrl, encodeFrame, parseFrame, type BrowserLink, type BrowserSocketHandlers } from '~/lib/browser/connection'
+import { MockBrowserApi } from '~~/test/fixtures/workspace/browser'
+import { BrowserConnection, browserSocketUrl, parseFrame, type BrowserLink, type BrowserSocketHandlers } from '~/lib/browser/connection'
 import { PreviewServerSchema, PreviewServer_Status } from '~/gen/harness/agent/v1/preview_pb'
 import { actionLabel, modifierMask, previewServerView, type BrowserFrame, type BrowserStateVM } from '~/lib/browser/types'
 

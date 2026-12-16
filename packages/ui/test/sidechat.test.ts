@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 import { SideChatController, sideChatDefaults } from '~/lib/sidechat/controller'
-import { MockSideChatsApi, mockAnswer } from '~/lib/sidechat/mock'
+import { MockSideChatsApi, mockAnswer } from '~~/test/fixtures/work/sidechat'
 import { sideChatView, sideMessageView } from '~/lib/sidechat/connect'
 import type { AskHandlers, SideChatsApi } from '~/lib/sidechat/types'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 import { Effort } from '~/gen/harness/llm/v1/content_pb'
 import type { EffortName } from '~/lib/session/types'
 

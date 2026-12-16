@@ -103,8 +103,8 @@ export default defineNuxtConfig({
       // Bearer token of `harness-client serve --listen` (NUXT_PUBLIC_AGENT_TOKEN). An `?agentToken=` query
       // parameter overrides it for the tab (kept in sessionStorage).
       agentToken: '',
-      // "mock" (default) replays scripted harness.agent.v1 events; "connect" talks to agentUrl.
-      transport: 'mock',
+      // Without a configured endpoint the browser presents the connection console.
+      transport: 'connect',
       // This UI's version: package.json, which the release workflow stamps (scripts/release/stamp.sh).
       version: pkg.version
     }

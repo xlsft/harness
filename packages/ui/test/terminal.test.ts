@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { FakeShell, MockTerminalsApi } from '~/lib/terminal/mock'
+import { FakeShell, MockTerminalsApi } from '~~/test/fixtures/workspace/terminal'
 import { TerminalConnection, TerminalGoneError, terminalSocketUrl, type TerminalLink, type TerminalSocketHandlers } from '~/lib/terminal/connection'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 const tick = (ms = 0) => new Promise(r => setTimeout(r, ms))
 // eslint-disable-next-line no-control-regex

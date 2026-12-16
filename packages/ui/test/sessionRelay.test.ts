@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { SessionInfoSchema } from '~/gen/harness/agent/v1/agent_pb'
 import { createSessionState, sessionMeta } from '~/lib/session/reducer'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 import { useSessionStore } from '~/stores/session.store'
 
 describe('session relay', () => {

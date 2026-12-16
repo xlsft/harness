@@ -4,7 +4,7 @@ import { objectUrl, setObjectTicketSource } from '~/lib/session/objects'
 import { useSessionStore } from '~/stores/session.store'
 import { useSshStore } from '~/stores/ssh.store'
 import { ConnectTransport } from '~~/modules/rpc/runtime'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 function setup() {
   const pinia = createPinia()
@@ -183,4 +183,15 @@ it('does not retire a newer window’s ticket when disposing a previous store', 
   first.store.$dispose()
   expect(objectUrl({ sha256: 'ab'.repeat(32) })).toContain('ticket=next')
   next.store.$dispose()
+})
+
+it('stays disconnected without a configured endpoint or injected transport', async () => {
+  const { store, device, agents } = setup()
+  await store.init()
+  expect(store.transport).toBeNull()
+  expect(store.ready).toBe(false)
+  expect(store.error).toContain('endpoint')
+  expect(device).not.toHaveBeenCalled()
+  expect(agents).not.toHaveBeenCalled()
+  store.$dispose()
 })

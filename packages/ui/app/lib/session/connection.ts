@@ -1,7 +1,7 @@
 import { markRaw, shallowRef, watch } from 'vue'
 import type { InitializeResponse } from '~/gen/harness/agent/v1/agent_pb'
 import { useSshStore } from '~/stores/ssh.store'
-import { browserAgentToken, ConnectTransport, createTransport, type SessionTransport } from '~~/modules/rpc/runtime'
+import { browserAgentToken, ConnectTransport, type SessionTransport } from '~~/modules/rpc/runtime'
 import { getLifecycle, type SessionOwner } from './lifecycle'
 import { setObjectTicketSource } from './objects'
 
@@ -57,8 +57,11 @@ export const connectionActions = {
     const lifecycle = getLifecycle(this)
     if (this.ready || lifecycle.disposed) return
     const config = useRuntimeConfig()
-    const local = transport ?? createTransport(
-      String(config.public.transport),
+    if (!transport && !config.public.agentUrl) {
+      this.error = 'No client endpoint configured'
+      return
+    }
+    const local = transport ?? new ConnectTransport(
       String(config.public.agentUrl),
       browserAgentToken(String(config.public.agentToken ?? ''))
     )

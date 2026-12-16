@@ -4,7 +4,7 @@ import { defineComponent, h } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useBrowserSurface } from '~/composables/browser/useBrowserSurface'
 import type { BrowserFrame } from '~/lib/browser/types'
-import { MockBrowserApi } from '~/lib/browser/mock'
+import { MockBrowserApi } from '~~/test/fixtures/workspace/browser'
 
 const frame: BrowserFrame = {
   width: 640, height: 480, scrollX: 0, scrollY: 0, scale: 1, tabId: 'one',

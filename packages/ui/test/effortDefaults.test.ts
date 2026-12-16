@@ -4,10 +4,10 @@ import { AcpAgentSchema } from '~/gen/harness/agent/v1/acp_pb'
 import { Effort } from '~/gen/harness/llm/v1/content_pb'
 import { ProviderSchema } from '~/gen/harness/llm/v1/providers_pb'
 import { newSessionAgentEffort, sessionEffort } from '~/lib/acp/modelChoices'
-import { MockAcpApi } from '~/lib/acp/mock'
+import { MockAcpApi } from '~~/test/fixtures/settings/acp'
 import { providerView } from '~/lib/providers/connect'
-import { MockProvidersApi } from '~/lib/providers/mock'
-import { MODELS } from '~~/modules/rpc/runtime/scenario'
+import { MockProvidersApi } from '~~/test/fixtures/settings/providers'
+import { MODELS } from '~~/test/fixtures/session/scenario'
 import { effortSliderLabel, harnessEffortLevels, startEffort } from '~/utils/composer'
 
 const levels = ['low', 'medium', 'high'] as const

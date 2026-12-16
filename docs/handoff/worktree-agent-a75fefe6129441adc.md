@@ -4,7 +4,7 @@
 
 User-level readers (and missing folder patterns) for Settings > Import: Cline, Roo Code, Kilo Code, Kiro, OpenCode,
 Continue, Zed, JetBrains Junie. Logos in packages/ui/app/utils/providerLogos.ts, entries in
-packages/ui/app/lib/import/sourcesMock.ts, a per-tool table in docs/design/import.md ("Other tools: the import engine").
+packages/ui/test/fixtures/import/sources.ts, a per-tool table in docs/design/import.md ("Other tools: the import engine").
 
 ## Done
 

@@ -1,5 +1,5 @@
 // SessionTransport: everything the UI needs from a harness client (harness.agent.v1.AgentService).
-// Two implementations: MockTransport (scripted events, the default) and ConnectTransport (connect-web).
+// ConnectTransport binds the active client. Tests inject an isolated transport.
 
 import type { createServiceResolver } from './client'
 import type { AgentCommands } from '~/gen/harness/agent/v1/agent_commands'

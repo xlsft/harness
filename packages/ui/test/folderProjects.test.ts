@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest'
 import { effectScope, markRaw } from 'vue'
 import { useFolderProjects } from '~/composables/issues/useFolderProjects'
 import { useSessionStore } from '~/stores/session.store'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 import type { Project } from '~/lib/issues/types'
 
 it('drops a previous server response and resolves only whole ancestor paths', async () => {

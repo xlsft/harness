@@ -6,7 +6,7 @@ import { useSessionStore } from '~/stores/session.store'
 import { markRaw, computed, nextTick, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import TranscriptAttempts from '~/components/transcript/Attempts.vue'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 import { tt } from '~~/modules/locales/runtime'
 
 const states = new Map<string, unknown>()

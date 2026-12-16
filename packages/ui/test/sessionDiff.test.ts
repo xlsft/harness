@@ -1,9 +1,10 @@
+import { diffVersion } from '~~/test/fixtures/workspace/diff'
 import { describe, expect, it, vi } from 'vitest'
 import { create } from '@bufbuild/protobuf'
 import { DiffBaseKind, FileDiffStatus, GetSessionDiffResponseSchema, ListDiffBasesResponseSchema } from '~/gen/harness/agent/v1/session_diff_pb'
 import { diffBaseMessage, diffBasesView, sessionDiffView } from '~/lib/files/connect'
-import { diffVersion, SessionDiffLoader, type SessionDiff } from '~/lib/files/sessionDiff'
-import { MockTransport } from '~~/modules/rpc/runtime/mock'
+import { SessionDiffLoader, type SessionDiff } from '~/lib/files/sessionDiff'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 function diff(version: string, extra: Partial<SessionDiff> = {}): SessionDiff {
   return { version, notModified: false, files: [], truncated: false, filesChanged: 0, additions: 0, deletions: 0, baseLabel: 'main', headLabel: 'working tree', baseKind: 'all', large: false, refreshAfterMs: 5000, ...extra }

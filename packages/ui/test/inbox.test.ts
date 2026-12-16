@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { InboxChangeSchema, InboxItemSchema, ListInboxResponseSchema } from '~/gen/harness/agent/v1/inbox_pb'
 import { ProjectRunSchema } from '~/gen/harness/agent/v1/project_runs_pb'
-import { MockInboxApi, MockProjectRunsApi } from '~/lib/inbox/mock'
+import { MockInboxApi, MockProjectRunsApi } from '~~/test/fixtures/work/inbox'
 import {
   addPage,
   applyChange,

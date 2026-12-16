@@ -3,7 +3,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { reactive, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import { usePluginFrame } from '~/composables/extensions/usePluginFrame'
-import { MockPluginsApi } from '~/lib/plugins/mock'
+import { MockPluginsApi } from '~~/test/fixtures/extensions/plugins'
 import { PLUGIN_UI_VERSION } from '~/lib/plugins/ui'
 import { createSessionState } from '~/lib/session/reducer'
 
