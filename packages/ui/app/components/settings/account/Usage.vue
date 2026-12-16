@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useUsageReport } from '~/composables/settings/useUsageReport'
-import { createUsageSeries } from '~/lib/usage/series'
+import { useUsageChart } from '~/composables/account/useUsageChart'
 import { tokens, money, cost } from '~/lib/usage/format'
-import type { UsageBucketPoint, UsageReport, UsageTotals } from '~/lib/usage/types'
+import type { UsageReport } from '~/lib/usage/types'
 
 const {
   range, scope, directoryDays, isAdmin, snapshot, knownUsers, loading, error,
@@ -22,7 +22,7 @@ const scopes = computed(() => [
   ...(knownUsers.value ?? []).map(u => ({ value: u.userId, label: u.name || u.username || u.email, hint: u.username ? `@${u.username}` : undefined, group: 'Users' }))
 ])
 
-const anyCost = computed(() => !!report.value && report.value.totals.unpricedTokens < report.value.totals.totalTokens)
+const { metric, anyCost, series, resolveColour, bars, max, ticks, axisLabel, bucketLabel } = useUsageChart(report)
 
 const summary = computed(() => {
   if (!report.value) return []
@@ -35,44 +35,6 @@ const summary = computed(() => {
   ]
 })
 
-const resolveSeries = createUsageSeries()
-const series = computed(() => resolveSeries(report.value?.models ?? []))
-const seriesKey = (modelKey: string) => series.value.some(s => s.key === modelKey) ? modelKey : '__other'
-
-// Bars: tokens (or cost) per bucket, stacked by series.
-const metric = ref<'tokens' | 'cost'>('tokens')
-watch(anyCost, (v) => {
-  if (!v) metric.value = 'tokens'
-})
-const value = (t: UsageTotals) => metric.value === 'cost' ? t.costUsd : t.totalTokens
-const bars = computed(() => (report.value?.buckets ?? []).map((b) => {
-  const parts = new Map<string, number>()
-  for (const m of b.models) {
-    const k = seriesKey(m.modelKey)
-    parts.set(k, (parts.get(k) ?? 0) + value(m.totals))
-  }
-  return { b, total: value(b.totals), parts: series.value.map(s => ({ ...s, v: parts.get(s.key) ?? 0 })).filter(p => p.v > 0) }
-}))
-// A rounded top for the axis: 1, 2 or 5 × 10^n.
-const max = computed(() => {
-  const m = Math.max(0, ...bars.value.map(b => b.total))
-  if (m === 0) return 1
-  const p = 10 ** Math.floor(Math.log10(m))
-  return [1, 2, 5, 10].map(k => k * p).find(v => v >= m)!
-})
-const axisLabel = (v: number) => metric.value === 'cost' ? money(v) : tokens(v)
-
-function bucketLabel(b: UsageBucketPoint, long = false) {
-  const d = new Date(b.start)
-  if (report.value?.bucket === 'hour') return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', ...(long ? { day: 'numeric', month: 'short' } : {}) })
-  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(long ? { weekday: 'short' } : {}) })
-}
-const ticks = computed(() => {
-  const n = bars.value.length
-  if (n < 2) return []
-  return [0, Math.floor((n - 1) / 2), n - 1].map(i => ({ i, label: bucketLabel(bars.value[i]!.b) }))
-})
-
 const hover = ref<number | null>(null)
 const hovered = computed(() => hover.value === null ? null : bars.value[hover.value] ?? null)
 
@@ -82,10 +44,6 @@ const classes = computed(() => {
   const top = Math.max(1, ...all.map(c => c.totals.totalTokens))
   return all.map(c => ({ ...c, label: CLASS_LABEL[c.requestClass] ?? c.requestClass, share: c.totals.totalTokens / top }))
 })
-
-function resolveColour(key: string) {
-  return series.value.find(item => item.key === seriesKey(key))?.colour
-}
 </script>
 
 <template>
@@ -211,7 +169,7 @@ function resolveColour(key: string) {
         >
           <div
             v-for="(bar, i) in bars"
-            :key="bar.b.start"
+            :key="bar.bucket.start"
             class="flex h-full min-w-0 flex-1 flex-col justify-end px-px"
             :class="hover === i ? 'bg-hover' : ''"
             @mouseenter="hover = i"
@@ -224,7 +182,7 @@ function resolveColour(key: string) {
                 v-for="p in bar.parts"
                 :key="p.key"
                 class="min-h-px"
-                :style="{ flexGrow: p.v, background: p.colour }"
+                :style="{ flexGrow: p.value, background: p.colour }"
               />
             </div>
           </div>
@@ -243,7 +201,7 @@ function resolveColour(key: string) {
         class="pointer-events-none absolute top-3 right-3 z-10 min-w-[180px] border border-line-strong bg-hover px-2.5 py-2 text-[11.5px]"
       >
         <div class="mb-1 text-strong">
-          {{ bucketLabel(hovered.b, true) }}
+          {{ bucketLabel(hovered.bucket, true) }}
         </div>
         <div
           v-for="p in hovered.parts"
@@ -253,10 +211,10 @@ function resolveColour(key: string) {
           <span
             class="size-2"
             :style="{ background: p.colour }"
-          /><span class="flex-1 truncate">{{ p.name }}</span><span class="text-strong">{{ axisLabel(p.v) }}</span>
+          /><span class="flex-1 truncate">{{ p.name }}</span><span class="text-strong">{{ axisLabel(p.value) }}</span>
         </div>
         <div class="mt-1 flex justify-between border-t border-line pt-1 text-muted">
-          <span>{{ tt('{0} requests', [hovered.b.totals.requests]) }}</span><span class="text-strong">{{ metric === 'cost' ? cost(hovered.b.totals) : tokens(hovered.b.totals.totalTokens) }}</span>
+          <span>{{ tt('{0} requests', [hovered.bucket.totals.requests]) }}</span><span class="text-strong">{{ metric === 'cost' ? cost(hovered.bucket.totals) : tokens(hovered.bucket.totals.totalTokens) }}</span>
         </div>
       </div>
       <p
