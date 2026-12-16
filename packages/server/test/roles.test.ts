@@ -99,7 +99,7 @@ const PROBES: Record<Capability, (c: C, token: string) => Promise<unknown>> = {
   "quotas.read": (c) => c.billing.getQuotas({}),
   "quotas.write": (c) => c.billing.setSessionBudget({}),
   "audit.read": (c) => c.audit.listAuditEvents({}),
-  "branding.write": (c) => c.directory.setServerBranding({}),
+  "branding.write": (c) => c.directory.setServerBranding({ branding: {} }),
   "policy.read": (c) => c.policy.getManagedPolicy({}),
   "policy.write": (c) => c.admin.setLocalModelPolicy({ policy: { allowed: true } }),
   "policy.documents": (c) =>

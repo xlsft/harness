@@ -77,20 +77,20 @@ afterAll(async () => {
 describe("server branding", () => {
   it("shares the saved identity, checks write access and supports resetting both fields", async () => {
     const logoDataUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
-    expect(await code(plain.directory.setServerBranding({ name: "Unauthorized" }))).toBe(Code.PermissionDenied);
-    expect(await code(auditor.directory.setServerBranding({}))).toBe(Code.PermissionDenied);
-    await admin.directory.setServerBranding({ name: "  Studio  ", logoDataUrl });
-    expect(await code(admin.directory.setServerBranding({ name: "x".repeat(65) }))).toBe(Code.InvalidArgument);
-    expect(await code(admin.directory.setServerBranding({ logoDataUrl: "https://invalid.example/logo" }))).toBe(Code.InvalidArgument);
-    expect(await plain.directory.getServerBranding({})).toMatchObject({ name: "Studio", logoDataUrl, logoHeight: 16 });
+    expect(await code(plain.directory.setServerBranding({ branding: { name: "Unauthorized" } }))).toBe(Code.PermissionDenied);
+    expect(await code(auditor.directory.setServerBranding({ branding: {} }))).toBe(Code.PermissionDenied);
+    await admin.directory.setServerBranding({ branding: { name: "  Studio  ", logoDataUrl } });
+    expect(await code(admin.directory.setServerBranding({ branding: { name: "x".repeat(65) } }))).toBe(Code.InvalidArgument);
+    expect(await code(admin.directory.setServerBranding({ branding: { logoDataUrl: "https://invalid.example/logo" } }))).toBe(Code.InvalidArgument);
+    expect(await plain.directory.getServerBranding({})).toMatchObject({ branding: { name: "Studio", logoDataUrl, logoHeight: 16 } });
     const variants = { logoHeight: 18, darkShortLogo: logoDataUrl, darkLongLogo: logoDataUrl, lightShortLogo: logoDataUrl, lightLongLogo: logoDataUrl };
-    await admin.directory.setServerBranding(variants);
-    expect(await code(admin.directory.setServerBranding({ logoHeight: 33 }))).toBe(Code.InvalidArgument);
-    expect(await plain.directory.getServerBranding({})).toMatchObject(variants);
-    expect(await code(admin.directory.setServerBranding({ lightLongLogo: "<svg/>" }))).toBe(Code.InvalidArgument);
-    expect(await plain.directory.getServerBranding({})).toMatchObject(variants);
-    await admin.directory.setServerBranding({});
-    expect(await plain.directory.getServerBranding({})).toMatchObject({ name: "", logoDataUrl: "", logoHeight: 16 });
+    await admin.directory.setServerBranding({ branding: variants });
+    expect(await code(admin.directory.setServerBranding({ branding: { logoHeight: 33 } }))).toBe(Code.InvalidArgument);
+    expect(await plain.directory.getServerBranding({})).toMatchObject({ branding: variants });
+    expect(await code(admin.directory.setServerBranding({ branding: { lightLongLogo: "<svg/>" } }))).toBe(Code.InvalidArgument);
+    expect(await plain.directory.getServerBranding({})).toMatchObject({ branding: variants });
+    await admin.directory.setServerBranding({ branding: {} });
+    expect(await plain.directory.getServerBranding({})).toMatchObject({ branding: { name: "", logoDataUrl: "", logoHeight: 16 } });
   });
 });
 

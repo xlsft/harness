@@ -76,8 +76,8 @@ type DirectoryServiceClient interface {
 	// The caller's role and what it allows; any signed-in user.
 	GetMyAccess(context.Context, *connect.Request[v1.GetMyAccessRequest]) (*connect.Response[v1.GetMyAccessResponse], error)
 	// Signed-in clients use the same identity. Only server branding managers may replace it.
-	GetServerBranding(context.Context, *connect.Request[v1.GetServerBrandingRequest]) (*connect.Response[v1.ServerBranding], error)
-	SetServerBranding(context.Context, *connect.Request[v1.ServerBranding]) (*connect.Response[v1.ServerBranding], error)
+	GetServerBranding(context.Context, *connect.Request[v1.GetServerBrandingRequest]) (*connect.Response[v1.GetServerBrandingResponse], error)
+	SetServerBranding(context.Context, *connect.Request[v1.SetServerBrandingRequest]) (*connect.Response[v1.SetServerBrandingResponse], error)
 	ListGroups(context.Context, *connect.Request[v1.ListGroupsRequest]) (*connect.Response[v1.ListGroupsResponse], error)
 	CreateGroup(context.Context, *connect.Request[v1.CreateGroupRequest]) (*connect.Response[v1.CreateGroupResponse], error)
 	RenameGroup(context.Context, *connect.Request[v1.RenameGroupRequest]) (*connect.Response[v1.RenameGroupResponse], error)
@@ -108,13 +108,13 @@ func NewDirectoryServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(directoryServiceMethods.ByName("GetMyAccess")),
 			connect.WithClientOptions(opts...),
 		),
-		getServerBranding: connect.NewClient[v1.GetServerBrandingRequest, v1.ServerBranding](
+		getServerBranding: connect.NewClient[v1.GetServerBrandingRequest, v1.GetServerBrandingResponse](
 			httpClient,
 			baseURL+DirectoryServiceGetServerBrandingProcedure,
 			connect.WithSchema(directoryServiceMethods.ByName("GetServerBranding")),
 			connect.WithClientOptions(opts...),
 		),
-		setServerBranding: connect.NewClient[v1.ServerBranding, v1.ServerBranding](
+		setServerBranding: connect.NewClient[v1.SetServerBrandingRequest, v1.SetServerBrandingResponse](
 			httpClient,
 			baseURL+DirectoryServiceSetServerBrandingProcedure,
 			connect.WithSchema(directoryServiceMethods.ByName("SetServerBranding")),
@@ -180,8 +180,8 @@ func NewDirectoryServiceClient(httpClient connect.HTTPClient, baseURL string, op
 // directoryServiceClient implements DirectoryServiceClient.
 type directoryServiceClient struct {
 	getMyAccess       *connect.Client[v1.GetMyAccessRequest, v1.GetMyAccessResponse]
-	getServerBranding *connect.Client[v1.GetServerBrandingRequest, v1.ServerBranding]
-	setServerBranding *connect.Client[v1.ServerBranding, v1.ServerBranding]
+	getServerBranding *connect.Client[v1.GetServerBrandingRequest, v1.GetServerBrandingResponse]
+	setServerBranding *connect.Client[v1.SetServerBrandingRequest, v1.SetServerBrandingResponse]
 	listGroups        *connect.Client[v1.ListGroupsRequest, v1.ListGroupsResponse]
 	createGroup       *connect.Client[v1.CreateGroupRequest, v1.CreateGroupResponse]
 	renameGroup       *connect.Client[v1.RenameGroupRequest, v1.RenameGroupResponse]
@@ -199,12 +199,12 @@ func (c *directoryServiceClient) GetMyAccess(ctx context.Context, req *connect.R
 }
 
 // GetServerBranding calls harness.auth.v1.DirectoryService.GetServerBranding.
-func (c *directoryServiceClient) GetServerBranding(ctx context.Context, req *connect.Request[v1.GetServerBrandingRequest]) (*connect.Response[v1.ServerBranding], error) {
+func (c *directoryServiceClient) GetServerBranding(ctx context.Context, req *connect.Request[v1.GetServerBrandingRequest]) (*connect.Response[v1.GetServerBrandingResponse], error) {
 	return c.getServerBranding.CallUnary(ctx, req)
 }
 
 // SetServerBranding calls harness.auth.v1.DirectoryService.SetServerBranding.
-func (c *directoryServiceClient) SetServerBranding(ctx context.Context, req *connect.Request[v1.ServerBranding]) (*connect.Response[v1.ServerBranding], error) {
+func (c *directoryServiceClient) SetServerBranding(ctx context.Context, req *connect.Request[v1.SetServerBrandingRequest]) (*connect.Response[v1.SetServerBrandingResponse], error) {
 	return c.setServerBranding.CallUnary(ctx, req)
 }
 
@@ -258,8 +258,8 @@ type DirectoryServiceHandler interface {
 	// The caller's role and what it allows; any signed-in user.
 	GetMyAccess(context.Context, *connect.Request[v1.GetMyAccessRequest]) (*connect.Response[v1.GetMyAccessResponse], error)
 	// Signed-in clients use the same identity. Only server branding managers may replace it.
-	GetServerBranding(context.Context, *connect.Request[v1.GetServerBrandingRequest]) (*connect.Response[v1.ServerBranding], error)
-	SetServerBranding(context.Context, *connect.Request[v1.ServerBranding]) (*connect.Response[v1.ServerBranding], error)
+	GetServerBranding(context.Context, *connect.Request[v1.GetServerBrandingRequest]) (*connect.Response[v1.GetServerBrandingResponse], error)
+	SetServerBranding(context.Context, *connect.Request[v1.SetServerBrandingRequest]) (*connect.Response[v1.SetServerBrandingResponse], error)
 	ListGroups(context.Context, *connect.Request[v1.ListGroupsRequest]) (*connect.Response[v1.ListGroupsResponse], error)
 	CreateGroup(context.Context, *connect.Request[v1.CreateGroupRequest]) (*connect.Response[v1.CreateGroupResponse], error)
 	RenameGroup(context.Context, *connect.Request[v1.RenameGroupRequest]) (*connect.Response[v1.RenameGroupResponse], error)
@@ -391,11 +391,11 @@ func (UnimplementedDirectoryServiceHandler) GetMyAccess(context.Context, *connec
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.auth.v1.DirectoryService.GetMyAccess is not implemented"))
 }
 
-func (UnimplementedDirectoryServiceHandler) GetServerBranding(context.Context, *connect.Request[v1.GetServerBrandingRequest]) (*connect.Response[v1.ServerBranding], error) {
+func (UnimplementedDirectoryServiceHandler) GetServerBranding(context.Context, *connect.Request[v1.GetServerBrandingRequest]) (*connect.Response[v1.GetServerBrandingResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.auth.v1.DirectoryService.GetServerBranding is not implemented"))
 }
 
-func (UnimplementedDirectoryServiceHandler) SetServerBranding(context.Context, *connect.Request[v1.ServerBranding]) (*connect.Response[v1.ServerBranding], error) {
+func (UnimplementedDirectoryServiceHandler) SetServerBranding(context.Context, *connect.Request[v1.SetServerBrandingRequest]) (*connect.Response[v1.SetServerBrandingResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.auth.v1.DirectoryService.SetServerBranding is not implemented"))
 }
 

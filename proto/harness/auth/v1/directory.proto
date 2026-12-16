@@ -12,8 +12,8 @@ service DirectoryService {
   rpc GetMyAccess(GetMyAccessRequest) returns (GetMyAccessResponse);
 
   // Signed-in clients use the same identity. Only server branding managers may replace it.
-  rpc GetServerBranding(GetServerBrandingRequest) returns (ServerBranding);
-  rpc SetServerBranding(ServerBranding) returns (ServerBranding);
+  rpc GetServerBranding(GetServerBrandingRequest) returns (GetServerBrandingResponse);
+  rpc SetServerBranding(SetServerBrandingRequest) returns (SetServerBrandingResponse);
 
   rpc ListGroups(ListGroupsRequest) returns (ListGroupsResponse);
   rpc CreateGroup(CreateGroupRequest) returns (CreateGroupResponse);
@@ -30,6 +30,18 @@ service DirectoryService {
 }
 
 message GetServerBrandingRequest {}
+
+message GetServerBrandingResponse {
+  ServerBranding branding = 1;
+}
+
+message SetServerBrandingRequest {
+  ServerBranding branding = 1;
+}
+
+message SetServerBrandingResponse {
+  ServerBranding branding = 1;
+}
 
 message ServerBranding {
   // Empty fields restore the corresponding product defaults.

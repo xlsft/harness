@@ -18,7 +18,7 @@ export const useBrandingStore = defineStore('branding', () => {
     try {
       const result = await client().rpc(DirectoryService).getServerBranding({})
       if (request !== revision) return
-      identity.value = result
+      identity.value = result.branding
       error.value = undefined
     } catch (cause) {
       if (request === revision) error.value = errorText(cause)
@@ -30,9 +30,9 @@ export const useBrandingStore = defineStore('branding', () => {
     const request = ++revision
     saving.value = true
     try {
-      const result = await client().rpc(DirectoryService).setServerBranding(draft)
+      const result = await client().rpc(DirectoryService).setServerBranding({ branding: draft })
       if (request !== revision) return false
-      identity.value = result
+      identity.value = result.branding
       error.value = undefined
       return true
     } catch (cause) {
