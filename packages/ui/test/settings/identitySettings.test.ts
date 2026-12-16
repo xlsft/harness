@@ -380,3 +380,30 @@ it('isolates ordered SCIM mapping requests from the directory and accepted rows'
   expect(second![0]).toEqual(accepted)
   expect(second![0][0]).not.toBe(accepted[0])
 })
+
+it('keeps the verified sign-in requirement when an earlier provider refresh finishes last', async () => {
+  const old = { requireSso: false, breakGlassLogins: ['old'] }
+  const saved = { requireSso: true, breakGlassLogins: ['new'] }
+  const refresh = Promise.withResolvers<typeof old>()
+  const getSsoSettings = vi.fn().mockResolvedValueOnce(old).mockReturnValueOnce(refresh.promise).mockResolvedValueOnce(saved)
+  const getMfaPolicy = vi.fn(async () => ({ required: false, roles: [], exemptSso: false }))
+  const { wrapper, click, listSso } = await setupProviders({
+    getSsoSettings, getMfaPolicy, saveSso: async (provider: ReturnType<typeof emptySsoProvider>) => provider, setSsoSettings: async () => saved
+  })
+  await click('First')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(getSsoSettings).toHaveBeenCalledTimes(2)
+  const logins = wrapper.get<HTMLTextAreaElement>('[aria-label="Break-glass logins"]')
+  await logins.setValue('new')
+  await wrapper.get('[aria-label="Require SSO"]').trigger('click')
+  await wrapper.findAll('button').filter(button => button.text() === 'Save').at(-1)!.trigger('click')
+  await flushPromises()
+  refresh.resolve(old)
+  await flushPromises()
+  expect(logins.element.value).toBe('new')
+  expect(wrapper.get('[aria-label="Require SSO"]').attributes('aria-checked')).toBe('true')
+  expect(listSso).toHaveBeenCalledTimes(2)
+  expect(getSsoSettings).toHaveBeenCalledTimes(3)
+  expect(getMfaPolicy).toHaveBeenCalledOnce()
+})

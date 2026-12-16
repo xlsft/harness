@@ -1,43 +1,12 @@
 <script setup lang="ts">
-import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
 import { useCopyText } from '~/composables/platform/useCopyText'
-import { copyRoleMappings, useIdentitySettings } from '~/composables/settings/useIdentitySettings'
+import { useScimForm } from '~/composables/settings/useScimForm'
 
-// Settings > Provisioning: SCIM 2.0, for an identity provider to create, update and remove users and groups. The base URL and
-// tokens to give it (a token shows once), and which groups give which role.
-import type { RoleMapping, ScimState } from '~/lib/enterprise/types'
-
-const enterpriseStore = useEnterpriseStore()
 const copyText = useCopyText()
-
-const state = ref<ScimState | null>(null)
-const mappings = ref<RoleMapping[]>([])
-const name = ref('')
-const revealed = ref<{ name: string, value: string } | null>(null)
-const { writable, error, run, useSubmission } = useIdentitySettings(load)
-const { confirming, confirmAction } = useActionConfirmation()
-
-async function load() {
-  state.value = await enterpriseStore.getScim()
-  mappings.value = copyRoleMappings(state.value.roleMappings)
-}
-
-const { submit: create, pending: creating } = useSubmission(async () => {
-  const r = await enterpriseStore.createScimToken(name.value)
-  revealed.value = { name: r.token.name, value: r.value }
-  name.value = ''
-  await load()
-})
-
-async function revoke(id: string) {
-  if (!confirmAction(id)) return
-  if (await run(() => enterpriseStore.revokeScimToken(id))) await run(load)
-}
-
-const { submit: saveMappings, pending: saving } = useSubmission(async () => {
-  const saved = await enterpriseStore.setScimMappings(copyRoleMappings(mappings.value))
-  mappings.value = copyRoleMappings(saved)
-})
+const {
+  state, mappings, name, revealed, writable, error, confirming,
+  create, creating, revoke, saveMappings, saving
+} = useScimForm()
 
 const when = (iso: string) => iso ? new Date(iso).toLocaleString() : 'never'
 </script>
@@ -75,7 +44,7 @@ const when = (iso: string) => iso ? new Date(iso).toLocaleString() : 'never'
         :value="revealed.value"
         :title="tt('Token {0}', [revealed.name])"
         :description="tt('Shown only now. Paste it into your identity provider; it cannot be shown again.')"
-        @done="revealed = null"
+        @done="revealed = undefined"
       />
 
       <h3 class="m-0 mb-2 text-[12.5px] font-semibold text-strong">

@@ -1,65 +1,16 @@
 <script setup lang="ts">
-import { useSsoProviderForm } from '~/composables/settings/useSsoProviderForm'
-import { useIdentitySettings } from '~/composables/settings/useIdentitySettings'
-import { lines, emptySsoProvider, type MfaPolicy, type SsoProviderView, type SsoSettings } from '~/lib/enterprise/types'
-import type { UserRole } from '~/lib/users/types'
+import { useSsoSettings } from '~/composables/settings/useSsoSettings'
+import { emptySsoProvider } from '~/lib/enterprise/types'
 
-const enterpriseStore = useEnterpriseStore()
-
-const providers = ref<SsoProviderView[]>([])
-const settings = ref({ requireSso: false, breakGlass: '' })
-let accepted = { ...settings.value }
-const mfaPolicy = ref<MfaPolicy>({ required: false, roles: [], exemptSso: false })
-const { roles, writable, loading, error, run, useSubmission } = useIdentitySettings(() => load('initial'))
-const { form, result, confirming, edit, change, changing, test, testing } = useSsoProviderForm(useSubmission, () => load('providers'))
+const {
+  providers, form, result, confirming, edit, change, changing, test, testing,
+  roles, roleIds, writable, loading, error, settings, saveSettings, savingSettings,
+  mfaPolicy, saveMfa, toggleMfaRole
+} = useSsoSettings()
 const PROTOCOLS = [
   { id: 'oidc', label: tt('Add OIDC provider') },
   { id: 'saml', label: tt('Add SAML provider') }
 ] as const
-const ROLES = computed(() => roles.roles.value.map(r => r.id))
-
-function matchesSettings(snapshot: typeof accepted) {
-  return settings.value.requireSso === snapshot.requireSso && settings.value.breakGlass === snapshot.breakGlass
-}
-
-function showSettings(value: SsoSettings, before = accepted) {
-  accepted = { requireSso: value.requireSso, breakGlass: value.breakGlassLogins.join('\n') }
-  if (matchesSettings(before)) settings.value = { ...accepted }
-}
-
-async function load(scope: 'initial' | 'providers') {
-  // Requiring SSO depends on enabled providers. Recheck only a clean policy.
-  const before = accepted
-  const [list, requirements, mfa] = await Promise.all([
-    enterpriseStore.listSso(),
-    !savingSettings.value && matchesSettings(before) ? enterpriseStore.getSsoSettings() : undefined,
-    scope === 'initial' ? enterpriseStore.getMfaPolicy() : undefined
-  ])
-  providers.value = list
-  if (requirements && before === accepted && !savingSettings.value) showSettings(requirements)
-  if (mfa) mfaPolicy.value = mfa
-}
-
-const { submit: saveSettings, pending: savingSettings } = useSubmission(async () => {
-  const draft = { ...settings.value }
-  const saved = await enterpriseStore.setSsoSettings({ requireSso: draft.requireSso, breakGlassLogins: lines(draft.breakGlass) })
-  showSettings(saved, draft)
-  if (matchesSettings(accepted)) showSettings(await enterpriseStore.getSsoSettings())
-})
-
-async function saveMfa(patch: Partial<MfaPolicy>) {
-  const before = mfaPolicy.value
-  mfaPolicy.value = { ...before, ...patch }
-  const ok = await run(async () => {
-    mfaPolicy.value = await enterpriseStore.setMfaPolicy(mfaPolicy.value)
-  })
-  if (!ok) mfaPolicy.value = before
-}
-
-function toggleMfaRole(r: UserRole) {
-  const roles = mfaPolicy.value.roles.includes(r) ? mfaPolicy.value.roles.filter(x => x !== r) : [...mfaPolicy.value.roles, r]
-  saveMfa({ roles })
-}
 </script>
 
 <template>
@@ -247,7 +198,7 @@ function toggleMfaRole(r: UserRole) {
       >
         <div class="flex gap-3 text-[12px] text-toned">
           <label
-            v-for="r in ROLES"
+            v-for="r in roleIds"
             :key="r"
             class="flex items-center gap-1.5"
           >
