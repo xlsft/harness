@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { useProjectFolders } from '~/composables/issues/useProjectFolders'
 import { useTrackerChoices } from '~/composables/issues/useTrackerChoices'
 import { useIssuesStore } from '~/stores/issues.store'
 import { errorText } from '~/lib/library/types'
 import { BoardScope, LEVELS, ProjectLevel, ProjectScope, ProjectShareSubject, type Project, type ProviderProject, type ShareInit } from '~/lib/issues/types'
 
-const props = defineProps<{ project?: Project }>()
+const props = defineProps<{ project?: Project, compact?: boolean, seed?: string, refresh?: () => Promise<void> }>()
 const emit = defineEmits<{ close: [], changed: [], created: [id: string] }>()
 
 const issues = useIssuesStore()
@@ -16,7 +17,7 @@ const state = ref<{
 
 const form = ref<{ ticker: string, name: string, description: string, logo: string, color: string, global: boolean, connection: string, key: string }>({
   ticker: props.project?.local?.ticker ?? '',
-  name: props.project?.local?.name ?? '',
+  name: props.project?.local?.name ?? props.seed?.split('/').at(-1) ?? '',
   description: props.project?.local?.description ?? '',
   logo: props.project?.local?.logo ?? '',
   color: props.project?.local?.color ?? '',
@@ -42,8 +43,8 @@ const SUBJECTS = [
 const levelOptions = LEVELS.map(l => ({ value: String(l.value), label: l.label }))
 const subjectLabel = (s: ShareInit) => SUBJECTS.find(x => Number(x.value) === s.subject)?.label ?? ''
 
-const folder = ref<string>('')
-const linkedFolder = ref<string>('')
+let created: Project | undefined
+let boardCreated = false
 const canManage = computed(() => !props.project || props.project.level === ProjectLevel.MANAGE)
 
 watch(() => form.value.connection, async (id, _, cleanup) => {
@@ -68,20 +69,34 @@ async function save() {
   state.value.error = undefined
   state.value.saved = undefined
   const metadata = { ticker: form.value.ticker.trim().toUpperCase(), name: form.value.name.trim(), description: form.value.description, logo: form.value.logo.trim(), color: form.value.color.trim() }
+  const persist = await prepare(props.project?.id ?? created?.id)
+  if (props.compact && !props.project && !created) {
+    if (!metadata.name || !folders.value.length) throw new Error(tt('Enter a project name and add a folder.'))
+    const used = new Set((await issues.listProjects()).map(item => item.metadata?.ticker))
+    const base = metadata.name.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6)
+    const prefix = base.length >= 2 ? base : 'PR'
+    metadata.ticker = prefix
+    for (let i = 2; used.has(metadata.ticker); i++) metadata.ticker = prefix + i
+  }
+  checkConnection()
   if (props.project) {
-    await issues.updateProject(props.project.id, metadata)
-    await issues.setShares(props.project.id, shares.value)
-    const next = folder.value.trim()
-    if (linkedFolder.value && linkedFolder.value !== next) await issues.setFolderProject({ folder: linkedFolder.value, projectId: '' })
-    if (next) await issues.setFolderProject({ folder: next, projectId: props.project.id })
-    linkedFolder.value = next
+    if (!props.compact && canManage.value) {
+      await issues.updateProject(props.project.id, metadata)
+      await issues.setShares(props.project.id, shares.value)
+    }
+    await persist(props.project.id)
+    await props.refresh?.()
     state.value.saved = tt('Saved')
     emit('changed')
   } else {
     const ref = reference(form.value.connection)
-    const p = await issues.createProject({ scope: form.value.global ? ProjectScope.GLOBAL : ProjectScope.PERSONAL, metadata, connection: ref, externalKey: ref ? form.value.key : '', provider: ref ? picked.value?.metadata : undefined })
-    await issues.createBoard({ projectId: p.id, scope: form.value.global ? BoardScope.SHARED : BoardScope.PERSONAL, name: tt('Board') })
-    emit('created', p.id)
+    created ??= await issues.createProject({ scope: form.value.global ? ProjectScope.GLOBAL : ProjectScope.PERSONAL, metadata, connection: ref, externalKey: ref ? form.value.key : '', provider: ref ? picked.value?.metadata : undefined })
+    checkConnection()
+    if (!boardCreated) await issues.createBoard({ projectId: created.id, scope: form.value.global ? BoardScope.SHARED : BoardScope.PERSONAL, name: tt('Board') })
+    boardCreated = true
+    await persist(created.id)
+    await props.refresh?.()
+    emit('created', created.id)
   }
 }
 
@@ -101,120 +116,123 @@ async function remove() {
 
 const keyOptions = computed(() => providerProjects.value.map(p => ({ value: p.key, label: `${p.key} · ${p.metadata?.name}` })))
 
+let initial: string[] = []
 try {
   if (props.project) {
     const { id } = props.project
     const links = await issues.listFolderLinks()
-    linkedFolder.value = links.find(link => link.projectId === id)?.folder ?? ''
-    folder.value = linkedFolder.value
-  } else {
+    initial = links.filter(link => link.projectId === id).map(link => link.folder)
+  } else if (!props.compact) {
     state.value.isAdmin = await issues.isAdmin()
     await loadConnections()
   }
 } catch (cause) {
   state.value.error = errorText(cause)
 }
+const { folders, prepare, checkConnection } = useProjectFolders(initial)
+if (!props.project && props.seed) folders.value.push(props.seed)
 </script>
 
 <template>
   <IssuesEditor
     v-model:error="state.error"
     :save="save"
-    :remove="project && canManage ? remove : undefined"
-    :submit-label="project ? tt('Save') : tt('Create')"
+    :remove="!compact && project && canManage ? remove : undefined"
+    :submit-label="project ? tt('Save') : compact ? tt('Create project') : tt('Create')"
     @close="emit('close')"
   >
-    <div
-      v-if="!project"
-      class="flex flex-wrap items-center gap-2 text-[12.5px] text-toned"
-    >
-      <span>{{ tt('Issues from') }}</span>
-      <div class="w-[200px] shrink-0">
-        <UiSelect
-          v-model="form.connection"
-          :options="connectionOptions"
-          :aria-label="tt('Issues from')"
-        />
-      </div>
-      <div
-        v-if="form.connection"
-        class="w-[220px] shrink-0"
-      >
-        <UiSelect
-          v-model="form.key"
-          :options="keyOptions"
-          :aria-label="tt('The provider\'s project')"
-        />
-      </div>
-      <label
-        v-if="state.isAdmin"
-        class="flex items-center gap-1.5"
-      >
-        <UiToggle
-          v-model="form.global"
-          :label="tt('Global project')"
-        />
-        {{ tt('Global') }}
-      </label>
-    </div>
-    <div class="flex flex-wrap items-center gap-2">
-      <UiInput
-        v-model="form.ticker"
-        :placeholder="defaults?.ticker || tt('Ticker, such as ABC')"
-        :aria-label="tt('Ticker')"
-        :readonly="!canManage"
-        class="w-32"
-      />
-      <UiInput
-        v-model="form.name"
-        :placeholder="defaults?.name || tt('Name')"
-        :aria-label="tt('Name')"
-        :readonly="!canManage"
-        class="min-w-45 flex-1"
-      />
-      <UiInput
-        v-model="form.logo"
-        :placeholder="defaults?.logo || tt('Logo: an image URL or an emoji')"
-        :aria-label="tt('Logo')"
-        :readonly="!canManage"
-        class="w-45"
-      />
-      <UiInput
-        v-model="form.color"
-        :placeholder="tt('Color, #rrggbb')"
-        :aria-label="tt('Color')"
-        :readonly="!canManage"
-        class="w-28"
-      />
-    </div>
-    <UiTextarea
-      v-model="form.description"
-      :placeholder="defaults?.description || tt('Description')"
-      :aria-label="tt('Description')"
-      :readonly="!canManage"
-      rows="2"
-      variant="plain"
+    <UiInput
+      v-if="compact"
+      v-model="form.name"
+      :placeholder="defaults?.name || tt('Project name')"
+      :aria-label="tt('Project name')"
+      :readonly="!!project || !!created"
+      class="w-full"
     />
-    <p
-      v-if="defaults?.name"
-      class="m-0 text-[11.5px] text-muted"
-    >
-      {{ tt('What you leave empty comes from the provider.') }}
-    </p>
-
-    <template v-if="project">
-      <label class="flex flex-wrap items-center gap-2 text-[12.5px] text-toned">
-        {{ tt('Folder on this device') }}
+    <template v-else>
+      <div
+        v-if="!project"
+        class="flex flex-wrap items-center gap-2 text-[12.5px] text-toned"
+      >
+        <span>{{ tt('Issues from') }}</span>
+        <div class="w-[200px] shrink-0">
+          <UiSelect
+            v-model="form.connection"
+            :options="connectionOptions"
+            :aria-label="tt('Issues from')"
+          />
+        </div>
+        <div
+          v-if="form.connection"
+          class="w-[220px] shrink-0"
+        >
+          <UiSelect
+            v-model="form.key"
+            :options="keyOptions"
+            :aria-label="tt('The provider\'s project')"
+          />
+        </div>
+        <label
+          v-if="state.isAdmin"
+          class="flex items-center gap-1.5"
+        >
+          <UiToggle
+            v-model="form.global"
+            :label="tt('Global project')"
+          />
+          {{ tt('Global') }}
+        </label>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
         <UiInput
-          v-model="folder"
-          :placeholder="tt('/path/to/the/repository')"
-          class="min-w-60 flex-1 font-mono"
+          v-model="form.ticker"
+          :placeholder="defaults?.ticker || tt('Ticker, such as ABC')"
+          :aria-label="tt('Ticker')"
+          :readonly="!canManage"
+          class="w-32"
         />
-      </label>
-      <p class="m-0 text-[11.5px] text-muted">
-        {{ tt('Sessions opened in this folder know their project, and an issue\'s session starts here. The link stays on this device.') }}
+        <UiInput
+          v-model="form.name"
+          :placeholder="defaults?.name || tt('Name')"
+          :aria-label="tt('Name')"
+          :readonly="!canManage"
+          class="min-w-45 flex-1"
+        />
+        <UiInput
+          v-model="form.logo"
+          :placeholder="defaults?.logo || tt('Logo: an image URL or an emoji')"
+          :aria-label="tt('Logo')"
+          :readonly="!canManage"
+          class="w-45"
+        />
+        <UiInput
+          v-model="form.color"
+          :placeholder="tt('Color, #rrggbb')"
+          :aria-label="tt('Color')"
+          :readonly="!canManage"
+          class="w-28"
+        />
+      </div>
+      <UiTextarea
+        v-model="form.description"
+        :placeholder="defaults?.description || tt('Description')"
+        :aria-label="tt('Description')"
+        :readonly="!canManage"
+        rows="2"
+        variant="plain"
+      />
+      <p
+        v-if="defaults?.name"
+        class="m-0 text-[11.5px] text-muted"
+      >
+        {{ tt('What you leave empty comes from the provider.') }}
       </p>
-
+    </template>
+    <IssuesSourceFolders v-model="folders" />
+    <p class="m-0 text-[11.5px] text-muted">
+      {{ tt('Folder links stay on this device. Removing a link keeps your files and chats.') }}
+    </p>
+    <template v-if="project && !compact">
       <template v-if="canManage">
         <h3 class="m-0 text-[12px] font-medium text-muted">
           {{ tt('Shared with') }}

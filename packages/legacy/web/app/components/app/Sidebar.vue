@@ -8,15 +8,16 @@ import type { IconName } from '~~/modules/ui/utils/icons'
 
 const store = useSessionStore()
 const {
-  actions, history, row, selected, moreOpen, collapsed, open, desktop,
-  onSettings, projects, links, resolveProject
+  actions, history, editor, choosing, row, selected, moreOpen, collapsed, open, desktop,
+  onSettings, projects, links, resolveProject, refreshProjects
 } = useSidebarActions()
 const route = useRoute()
 const update = useAppUpdate()
 const searchKeys = /mac/i.test(navigator.platform) ? 'meta+f' : /win/i.test(navigator.platform) ? 'Win+F' : 'Super+F'
 const { grouping, sections, toggleGroup, toggleFold, togglePinGroup, showMore, drag } = useSidebarSections(
   () => store.sessionList,
-  () => JSON.stringify([store.account.server, store.userEmail])
+  () => JSON.stringify([store.account.server, store.userEmail]),
+  () => ({ projects: projects.value, links: links.value })
 )
 const { marker, moving } = drag
 const GROUPING_OPTIONS: { value: HistoryGrouping, label: string, icon: IconName }[] = [
@@ -219,6 +220,17 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
           />
         </button>
       </div>
+      <button
+        v-if="grouping === 'project'"
+        type="button"
+        class="nav-row px-[9px] text-muted hover:bg-hover hover:text-strong"
+        @click="editor = {}"
+      >
+        <UiIcon
+          name="folder"
+          :size="13"
+        />{{ tt('Create project') }}
+      </button>
       <section
         v-for="g in sections"
         :key="g.key"
@@ -264,16 +276,50 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
               :name="g.name"
               :folder="g.cwd"
               :pinned="g.pinned"
+              :project-mode="grouping === 'project'"
+              :registered="!!g.project"
               :projects="projects"
               :links="links"
               :open="row.menu?.group === g.key"
+              @edit="editor = { project: g.project, seed: g.cwd }"
               @update:open="actions.setMenu('group', g.key, $event)"
               @toggle-pin="togglePinGroup(g.key)"
               @bind="actions.bindFolder(g.cwd, $event)"
             />
           </div>
+          <UiMenu
+            v-if="!('pin' in g) && g.folders.length > 1"
+            :open="choosing === g.key"
+            :label="tt('Choose folder')"
+            side="right"
+            @update:open="choosing = $event ? g.key : ''"
+          >
+            <template #trigger>
+              <button
+                type="button"
+                class="flex size-5 shrink-0 items-center justify-center text-muted hover:bg-hover hover:text-strong"
+                :aria-label="tt('New session in {0}', [g.name])"
+              >
+                <UiIcon
+                  name="plus"
+                  :size="13"
+                />
+              </button>
+            </template>
+            <UiMenuItem
+              v-for="path in g.folders"
+              :key="path"
+              icon="folder"
+              @click="choosing = ''; actions.create(path)"
+            >
+              <span
+                class="truncate"
+                :title="path"
+              >{{ path }}</span>
+            </UiMenuItem>
+          </UiMenu>
           <button
-            v-if="g.cwd || g.chats"
+            v-else-if="g.cwd || g.chats"
             type="button"
             :aria-label="g.chats ? tt('New session without a folder') : tt('New session in {0}', [g.name])"
             :title="g.chats ? tt('New session without a folder') : tt('New session in {0}', [g.cwd])"
@@ -427,4 +473,26 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
       />
     </template>
   </UDashboardSidebar>
+  <UiModal
+    v-if="editor"
+    open
+    class="max-h-full w-full max-w-lg gap-3 overflow-y-auto bg-surface p-4"
+    :label="editor.project ? tt('Manage folders') : tt('Create project')"
+    initial-focus="first"
+    @dismiss="editor = undefined"
+  >
+    <h2 class="m-0 text-lg font-semibold text-strong">
+      {{ editor.project ? tt('Manage folders') : tt('Create project') }}
+    </h2>
+    <Suspense>
+      <IssuesProjectForm
+        v-bind="editor"
+        compact
+        :refresh="refreshProjects"
+        @close="editor = undefined"
+        @created="editor = undefined"
+        @changed="editor = undefined"
+      />
+    </Suspense>
+  </UiModal>
 </template>

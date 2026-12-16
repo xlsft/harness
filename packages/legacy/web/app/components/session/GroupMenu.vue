@@ -6,12 +6,14 @@ const props = defineProps<{
   name: string
   // The folder the menu acts on; '' for Chats (sessions without a folder).
   folder: string
+  projectMode?: boolean
+  registered?: boolean
   pinned?: boolean
   projects: Project[]
   links: FolderProject[]
 }>()
 const open = defineModel<boolean>('open', { default: false })
-const emit = defineEmits<{ togglePin: [], bind: [projectId: string] }>()
+const emit = defineEmits<{ edit: [], togglePin: [], bind: [projectId: string] }>()
 
 const linked = computed(() => resolveFolderLink(props.links, props.folder))
 const linkedId = computed(() => linked.value?.projectId ?? '')
@@ -32,10 +34,17 @@ const linkedHere = computed(() => linked.value?.folder === props.folder)
       >
         {{ pinned ? tt('Unpin') : tt('Pin') }}
       </UiMenuItem>
+      <UiMenuItem
+        v-if="projectMode && folder"
+        icon="folder"
+        @click="run(() => emit('edit'))"
+      >
+        {{ registered ? tt('Manage folders') : tt('Create project') }}
+      </UiMenuItem>
     </template>
     <template #default="{ run }">
       <UPopover
-        v-if="folder"
+        v-if="folder && !registered"
         mode="hover"
         :open-delay="0"
         :content="{ side: 'right', align: 'start', sideOffset: 2 }"

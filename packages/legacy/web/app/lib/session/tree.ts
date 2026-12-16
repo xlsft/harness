@@ -2,6 +2,8 @@
 // row can collapse its children. A session whose parent is not in the same list (archived, deleted, in another
 // group or pinned apart) is listed at the top level.
 
+import { resolveFolderLink } from '~/lib/issues/folder'
+import type { FolderProject, Project } from '~/lib/issues/types'
 import type { SessionState } from './types'
 import { basename } from '~/utils/format'
 
@@ -14,6 +16,8 @@ export interface SessionGroup {
   name: string
   // The group of sessions without a folder (SessionMeta.noFolder).
   chats: boolean
+  project?: Project
+  folders?: string[]
   sessions: SessionState[]
 }
 
@@ -21,14 +25,31 @@ export type HistoryGrouping = 'directory' | 'project' | 'none'
 
 // Directory uses the actual cwd and separates worktrees; Project joins a main checkout and its worktrees; None keeps
 // one flat list. Each group preserves the input order. Sessions without a folder sit under Chats, first.
-export function groupSessions(list: SessionState[], mode: HistoryGrouping = 'directory'): SessionGroup[] {
+export function groupSessions(list: SessionState[], mode: HistoryGrouping = 'directory', bindings?: { projects: Project[], links: FolderProject[] }): SessionGroup[] {
   if (mode === 'none') return [{ key: 'flat', name: '', chats: false, sessions: list }]
   const chats: SessionState[] = []
   const map = new Map<string, SessionState[]>()
+  const registered = new Map<string, SessionGroup>()
+  if (mode === 'project' && bindings) {
+    for (const project of bindings.projects) {
+      const folders = bindings.links.filter(link => link.projectId === project.id).map(link => link.folder)
+      if (!folders.length) continue
+      const name = project.metadata?.name || project.local?.name || project.metadata?.ticker || basename(folders[0]!)
+      registered.set(project.id, { key: '\0project:' + project.id, project, folders, name, chats: false, sessions: [] })
+    }
+  }
   for (const s of list) {
     if (s.meta.noFolder) {
       chats.push(s)
       continue
+    }
+    if (registered.size && bindings && (!s.meta.remote || s.meta.deviceName === 'this computer')) {
+      const link = resolveFolderLink(bindings.links, s.meta.cwd) ?? resolveFolderLink(bindings.links, s.meta.worktree?.repositoryPath || '')
+      const group = link && registered.get(link.projectId)
+      if (group) {
+        group.sessions.push(s)
+        continue
+      }
     }
     const project = basename(s.meta.repo || s.meta.worktree?.repositoryPath || s.meta.cwd) || 'other'
     const key = mode === 'directory' ? s.meta.cwd || project : project
@@ -37,6 +58,7 @@ export function groupSessions(list: SessionState[], mode: HistoryGrouping = 'dir
   }
   return [
     ...(chats.length ? [{ key: '\0chats', name: CHATS_GROUP, chats: true, sessions: chats }] : []),
+    ...registered.values(),
     ...[...map.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([key, sessions]) => ({ key, name: mode === 'directory' ? basename(key) || key : key, chats: false, sessions }))
   ]
 }

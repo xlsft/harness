@@ -1,3 +1,4 @@
+import type { Project } from '~/lib/issues/types'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useSidebarControls } from './useSidebarControls'
 import { useFolderProjects } from '~/composables/issues/useFolderProjects'
@@ -16,10 +17,12 @@ export function useSidebarActions() {
   const connection = useConnectionStore()
   const { collapsed, sidebarOpen, overlay } = useSidebarControls()
   const { inTranscript, openSession, newSession } = useSessionNavigation()
-  const { projects, links, resolveProject, bind } = useFolderProjects()
+  const { projects, links, resolveProject, bind, refresh } = useFolderProjects()
   const settings = useSettingsModal()
   const search = useSearch()
   const toast = useToast()
+  const editor = shallowRef<{ project?: Project, seed?: string }>()
+  const choosing = ref('')
   const row = ref<{ menu?: { session?: string, group?: string }, rename?: { id: string, title: string } }>({})
   const moreOpen = ref<boolean>(false)
   const selected = computed<string | undefined>(() => inTranscript.value ? store.currentId : undefined)
@@ -88,11 +91,13 @@ export function useSidebarActions() {
 
   // A blur during the next render must never submit a previous server's title.
   watch(() => connection.version, () => {
+    editor.value = undefined
+    choosing.value = ''
     row.value = {}
   }, { flush: 'sync' })
 
   return {
-    actions, history, row, selected, moreOpen, collapsed, open: sidebarOpen, desktop: !overlay,
-    onSettings: settings.isOpen, projects, links, resolveProject
+    actions, history, editor, choosing, row, selected, moreOpen, collapsed, open: sidebarOpen, desktop: !overlay,
+    onSettings: settings.isOpen, projects, links, resolveProject, refreshProjects: refresh
   }
 }

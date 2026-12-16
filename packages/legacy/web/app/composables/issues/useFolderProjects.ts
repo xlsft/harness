@@ -34,6 +34,12 @@ export function useFolderProjects() {
     })
   }, { immediate: true, flush: 'sync' })
 
+  watch(() => issues.projects, () => {
+    if (issues.connection) void refresh().catch(() => {
+      // Keep the previous sidebar when the issue service is temporarily offline.
+    })
+  })
+
   function resolveProject(cwd: string) {
     const best = resolveFolderLink(links.value, cwd)
     return projects.value.find(project => project.id === best?.projectId)
@@ -50,5 +56,5 @@ export function useFolderProjects() {
     }
   }
 
-  return { projects, links, resolveProject, bind }
+  return { projects, links, resolveProject, bind, refresh }
 }

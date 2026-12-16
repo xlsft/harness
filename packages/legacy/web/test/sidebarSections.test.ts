@@ -1,4 +1,7 @@
 // @vitest-environment happy-dom
+import { create } from '@bufbuild/protobuf'
+import { ProjectSchema } from '~/gen/harness/library/v1/projects_pb'
+import { FolderProjectSchema } from '~/gen/harness/agent/v1/trackers_pb'
 import { ref, shallowRef } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useSidebarSections } from '~/composables/session/useSidebarSections'
@@ -149,4 +152,15 @@ it('restores folder actions for sessions of another profile on this computer', (
   expect(sidebar.sections.value.find(group => group.key === '/elsewhere/app')?.cwd).toBe('')
   sidebar.grouping.value = 'project'
   expect(sidebar.sections.value[0]?.cwd).toBe('/local/app')
+})
+
+it('groups linked folders and their descendants only in project mode, including empty projects', () => {
+  const projects = ['Team', 'Empty'].map(id => create(ProjectSchema, { id, metadata: { name: id } }))
+  const links = ['/web', '/api', '/empty'].map(folder => create(FolderProjectSchema, { folder, projectId: folder === '/empty' ? 'Empty' : 'Team' }))
+  const list = ['/web/app', '/api'].map(cwd => createSessionState(cwd, { cwd }))
+  const sidebar = useSidebarSections(() => list, undefined, () => ({ projects, links }))
+  sidebar.grouping.value = 'project'
+  expect(sidebar.sections.value).toMatchObject([{ name: 'Team', folders: ['/web', '/api'], rows: [{}, {}] }, { name: 'Empty', rows: [] }])
+  sidebar.grouping.value = 'directory'
+  expect(sidebar.sections.value.map(group => group.cwd)).toEqual(['/api', '/web/app'])
 })
