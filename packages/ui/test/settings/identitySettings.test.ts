@@ -302,23 +302,6 @@ it('updates MFA immediately and restores a refused switch independently of the S
   expect(wrapper.get('[aria-label="Require SSO"]').attributes('aria-checked')).toBe('true')
 })
 
-it('locks the whole MFA policy during an optimistic write and releases it on refusal', async () => {
-  const pending = Promise.withResolvers<never>()
-  const setMfaPolicy = vi.fn(() => pending.promise)
-  const { wrapper } = await setupProviders({ setMfaPolicy })
-  const required = wrapper.get('[aria-label="Require a second factor"]')
-  const trust = wrapper.get<HTMLButtonElement>('[aria-label="Do not ask people signing in through SSO"]')
-  await required.trigger('click')
-  expect(required.attributes('aria-checked')).toBe('true')
-  expect(trust.element.disabled).toBe(true)
-  await trust.trigger('click')
-  expect(setMfaPolicy).toHaveBeenCalledOnce()
-  pending.reject(new Error('Denied'))
-  await flushPromises()
-  expect(required.attributes('aria-checked')).toBe('false')
-  expect(trust.element.disabled).toBe(false)
-})
-
 it('preserves unsaved recovery settings while changing providers without editing the server snapshot', async () => {
   const snapshot = { requireSso: false, breakGlassLogins: ['root'] }
   const provider = { ...emptySsoProvider(), name: 'Corp', id: 'corp' }
