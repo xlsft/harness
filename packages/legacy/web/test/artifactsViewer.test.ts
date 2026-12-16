@@ -74,22 +74,24 @@ it('keeps the page mounted through a failed rename, retry and return to the list
   wrapper.unmount()
 })
 
-it('routes host actions to the pane while Back returns to the session list', async () => {
+it('keeps pane controls on the session list and launches its lone artifact on click', async () => {
   const controls = { expand: vi.fn(), close: vi.fn() }
+  const openArtifact = vi.fn()
+  vi.stubGlobal('useArtifactOpen', () => ({ openArtifact }))
   const wrapper = mount(Pane, { props: { session: createSessionState('s1'), controls }, global: setup() })
   await flushPromises()
-  const frame = wrapper.get('iframe').element
+  expect(wrapper.findComponent(Viewer).exists()).toBe(false)
+  expect(wrapper.find('iframe').exists()).toBe(false)
+  expect(openArtifact).not.toHaveBeenCalled()
   await click(wrapper, 'Open full screen')
   expect(controls.expand).toHaveBeenCalledOnce()
   await wrapper.setProps({ controls: { close: controls.close } })
   expect(wrapper.get('header').text()).not.toContain('Open full screen')
-  expect(wrapper.get('iframe').element).toBe(frame)
-  await click(wrapper, 'Close')
-  expect(controls.close).toHaveBeenCalledOnce()
-  expect(wrapper.findComponent(Viewer).exists()).toBe(true)
-  await click(wrapper, 'Back')
-  expect(wrapper.findComponent(Viewer).exists()).toBe(false)
+  await wrapper.findAll('button').find(button => button.text().includes('Report'))!.trigger('click')
+  expect(openArtifact).toHaveBeenCalledExactlyOnceWith('a')
   expect(wrapper.get('header').text()).toContain('Artifacts of this session')
+  expect(controls.close).not.toHaveBeenCalled()
+  await click(wrapper, 'Close')
   expect(controls.close).toHaveBeenCalledOnce()
   wrapper.unmount()
 })
