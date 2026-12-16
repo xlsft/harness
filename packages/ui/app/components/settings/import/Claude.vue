@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { VList } from 'virtua/vue'
+import { toggled } from '~/lib/import/types'
 import {
   EMPTY_SELECTION,
   canImport,
@@ -12,10 +13,8 @@ import {
   selectAllState,
   selectionTotal,
   toggleAll,
-  toggled,
   type ClaudeImportProject,
-  type ClaudeImportScan,
-  type ClaudeSection
+  type ClaudeImportScan
 } from '~/lib/import/claudeCode'
 import { useImportForm } from '~/composables/forms/useImportForm'
 
@@ -48,12 +47,6 @@ const totalLine = computed(() => {
   return parts.length ? parts.join(' and ') : 'Nothing chosen yet'
 })
 
-function toggleSection(key: ClaudeSection) {
-  selection.value.sections = toggled(selection.value.sections, key)
-}
-function toggleProject(p: ClaudeImportProject) {
-  selection.value.projects = toggled(selection.value.projects, p.path)
-}
 function selectAll() {
   selection.value.projects = toggleAll(visible.value, selection.value.projects)
 }
@@ -78,142 +71,117 @@ function itemsLine(r: { fresh: number, exists: number, items: unknown[] }) {
     @back="$emit('back')"
   />
 
-  <p
-    v-if="scanning"
-    class="set-sub"
-  >
-    {{ tt('Looking through Claude Code\'s folder…') }}
-  </p>
-  <p
-    v-else-if="error"
-    role="alert"
-    class="set-sub text-error"
-  >
-    {{ error }}
-  </p>
-  <p
-    v-else-if="scan && !scan.found"
-    class="set-sub"
-  >
-    {{ tt('No Claude Code folder at {0} on this computer.', [scan.claudeDir]) }}
-  </p>
-
   <SettingsImportRun
-    v-else-if="run.phase !== 'idle'"
     :run="run"
+    :scanning="scanning ? tt('Looking through Claude Code\'s folder…') : undefined"
+    :error="error"
+    :empty="scan && !scan.found ? tt('No Claude Code folder at {0} on this computer.', [scan.claudeDir]) : undefined"
     @cancel="cancel"
     @again="again"
-  />
-
-  <!-- The choice. -->
-  <template v-else-if="scan">
-    <p class="set-sub">
-      {{ tt('Copies what you choose from {0} to your server. Claude Code\'s own files stay as they are.', [scan.claudeDir]) }}
-    </p>
-    <p
-      v-if="!scan.connected"
-      class="m-0 mb-3 text-[12px] text-error"
-    >
-      {{ tt('This client is not connected to a harness server, so there is nowhere to import to.') }}
-    </p>
-    <p
-      v-else-if="!scan.serverChecked"
-      class="m-0 mb-3 text-[12px] text-muted"
-    >
-      {{ tt('The server did not answer, so some items marked new may already be there.') }}
-    </p>
-
-    <h3 class="m-0 mb-1 text-[13px] font-semibold text-strong">
-      {{ tt('Config') }}
-    </h3>
-    <div
-      v-for="r in rows"
-      :key="r.key"
-      class="flex items-center justify-between gap-4 py-1.5 text-[12.5px]"
-    >
-      <SettingsCheckSwitch
-        :checked="selection.sections.has(r.key)"
-        :label="r.label"
-        :disabled="!r.selectable"
-        @toggle="toggleSection(r.key)"
+  >
+    <template v-if="scan">
+      <p class="set-sub">
+        {{ tt('Copies what you choose from {0} to your server. Claude Code\'s own files stay as they are.', [scan.claudeDir]) }}
+      </p>
+      <p
+        v-if="!scan.connected"
+        class="m-0 mb-3 text-[12px] text-error"
       >
-        {{ r.label }}
-      </SettingsCheckSwitch>
-      <span class="truncate text-[11.5px] text-muted">{{ itemsLine(r) }}</span>
-    </div>
-    <div
-      v-if="manual.length"
-      class="flex items-start justify-between gap-4 py-1.5 text-[12.5px]"
-    >
-      <span class="text-muted">{{ tt('Set up by hand') }}</span>
-      <span class="text-right text-[11.5px] text-muted">{{ tt('{0}: not imported', [manual.map(i => i.name).join(', ')]) }}</span>
-    </div>
+        {{ tt('This client is not connected to a harness server, so there is nowhere to import to.') }}
+      </p>
+      <p
+        v-else-if="!scan.serverChecked"
+        class="m-0 mb-3 text-[12px] text-muted"
+      >
+        {{ tt('The server did not answer, so some items marked new may already be there.') }}
+      </p>
 
-    <SettingsImportSelection
-      class="mt-4 mb-2"
-      :title="tt('Sessions')"
-      :all="allState === 'all'"
-      :disabled="!visible.length"
-      @toggle="selectAll"
-    />
-    <template v-if="scan.projects.length">
-      <UiInput
-        v-model="query"
-        size="regular"
-        :placeholder="tt('Search projects')"
-        :aria-label="tt('Search projects')"
-        class="mb-2 w-full bg-default"
+      <h3 class="m-0 mb-1 text-[13px] font-semibold text-strong">
+        {{ tt('Config') }}
+      </h3>
+      <div
+        v-for="r in rows"
+        :key="r.key"
+        class="flex items-center justify-between gap-4 py-1.5 text-[12.5px]"
+      >
+        <SettingsCheckSwitch
+          :checked="selection.sections.has(r.key)"
+          :label="r.label"
+          :disabled="!r.selectable"
+          @toggle="selection.sections = toggled(selection.sections, r.key)"
+        />
+        <span class="truncate text-[11.5px] text-muted">{{ itemsLine(r) }}</span>
+      </div>
+      <div
+        v-if="manual.length"
+        class="flex items-start justify-between gap-4 py-1.5 text-[12.5px]"
+      >
+        <span class="text-muted">{{ tt('Set up by hand') }}</span>
+        <span class="text-right text-[11.5px] text-muted">{{ tt('{0}: not imported', [manual.map(i => i.name).join(', ')]) }}</span>
+      </div>
+
+      <SettingsImportSelection
+        class="mt-4 mb-2"
+        :title="tt('Sessions')"
+        :all="allState === 'all'"
+        :disabled="!visible.length"
+        @toggle="selectAll"
       />
-      <VList
-        v-if="visible.length"
-        v-slot="{ item: p }"
-        :data="visible"
-        :item-size="44"
-        class="border border-line"
-        :style="{ height: '280px' }"
-      >
-        <div
-          :key="p.folder"
-          class="flex h-11 items-center gap-2 px-2.5 text-[12.5px]"
+      <template v-if="scan.projects.length">
+        <UiInput
+          v-model="query"
+          size="regular"
+          :placeholder="tt('Search projects')"
+          :aria-label="tt('Search projects')"
+          class="mb-2 w-full bg-default"
+        />
+        <VList
+          v-if="visible.length"
+          v-slot="{ item: p }"
+          :data="visible"
+          :item-size="44"
+          class="border border-line"
+          :style="{ height: '280px' }"
         >
-          <SettingsCheckSwitch
-            :checked="selection.projects.has(p.path)"
-            :label="p.path"
-            :disabled="newSessions(p).length === 0"
-            class="min-w-0 flex-1"
-            @toggle="toggleProject(p)"
+          <div
+            :key="p.folder"
+            class="flex h-11 items-center gap-2 px-2.5 text-[12.5px]"
           >
-            <span class="flex min-w-0 flex-col text-left">
-              <span class="truncate">{{ p.path }}</span>
-              <span class="truncate text-[11px] text-muted">{{ projectLine(p) }}</span>
-            </span>
-          </SettingsCheckSwitch>
-        </div>
-      </VList>
+            <SettingsCheckSwitch
+              :checked="selection.projects.has(p.path)"
+              :label="p.path"
+              :disabled="newSessions(p).length === 0"
+              class="min-w-0 flex-1"
+              :description="projectLine(p)"
+              @toggle="selection.projects = toggled(selection.projects, p.path)"
+            />
+          </div>
+        </VList>
+        <p
+          v-else
+          class="m-0 py-2 text-[12px] text-muted"
+        >
+          {{ tt('Nothing matches.') }}
+        </p>
+      </template>
       <p
         v-else
         class="m-0 py-2 text-[12px] text-muted"
       >
-        {{ tt('Nothing matches.') }}
+        {{ tt('No sessions found.') }}
       </p>
-    </template>
-    <p
-      v-else
-      class="m-0 py-2 text-[12px] text-muted"
-    >
-      {{ tt('No sessions found.') }}
-    </p>
 
-    <SettingsImportActions
-      v-model:force="selection.force"
-      v-model:secrets="selection.includeSecrets"
-      class="mt-4"
-      :overwrite-description="tt('Replace config already on your server. Sessions are never duplicated either way.')"
-      :secrets-description="tt('Uploads env values in settings that look like API keys or tokens to your server, and stores MCP server secrets on this device. Off keeps them out.')"
-      :secrets-disabled="!secretsMatter"
-      :summary="totalLine"
-      :ready="ready"
-      @start="start"
-    />
-  </template>
+      <SettingsImportActions
+        v-model:force="selection.force"
+        v-model:secrets="selection.includeSecrets"
+        class="mt-4"
+        :overwrite-description="tt('Replace config already on your server. Sessions are never duplicated either way.')"
+        :secrets-description="tt('Uploads env values in settings that look like API keys or tokens to your server, and stores MCP server secrets on this device. Off keeps them out.')"
+        :secrets-disabled="!secretsMatter"
+        :summary="totalLine"
+        :ready="ready"
+        @start="start"
+      />
+    </template>
+  </SettingsImportRun>
 </template>

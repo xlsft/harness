@@ -133,11 +133,8 @@ export function toggleAll(visible: ClaudeImportProject[], picked: ReadonlySet<st
   return next
 }
 
-export function toggled<T>(set: ReadonlySet<T>, value: T): Set<T> {
-  const next = new Set(set)
-  if (!next.delete(value)) next.add(value)
-  return next
-}
+/** Shared immutable selection toggle for import lists. */
+export { toggled } from './types'
 
 export interface ClaudeImportTotal {
   items: number

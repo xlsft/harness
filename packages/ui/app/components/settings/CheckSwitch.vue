@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// Small check-box switch with its text, as on the provider cards ("default for everyone", "use for me").
-defineProps<{ checked: boolean, label: string, disabled?: boolean }>()
+defineProps<{ checked: boolean, label: string, description?: string, disabled?: boolean }>()
 defineEmits<{ toggle: [] }>()
 </script>
 
@@ -24,6 +23,17 @@ defineEmits<{ toggle: [] }>()
       :size="10"
       class="text-strong"
     /></span>
-    <slot />
+    <slot>
+      <span
+        v-if="description"
+        class="flex min-w-0 flex-col text-left"
+      >
+        <span class="truncate text-strong">{{ label }}</span>
+        <span class="truncate text-[11px] text-muted">{{ description }}</span>
+      </span>
+      <template v-else>
+        {{ label }}
+      </template>
+    </slot>
   </button>
 </template>

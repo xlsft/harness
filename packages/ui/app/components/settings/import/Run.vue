@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { importCounts, importErrors, type ImportRun, type ImportStatus } from '~/lib/import/types'
 
-const props = defineProps<{ run: ImportRun, statuses?: Record<ImportStatus, string> }>()
+const props = defineProps<{
+  run: ImportRun
+  statuses?: Record<ImportStatus, string>
+  scanning?: string
+  error?: string
+  empty?: string
+}>()
 defineEmits<{ cancel: [], again: [] }>()
 
 const percent = computed<number>(() => props.run.total ? Math.round((props.run.done / props.run.total) * 100) : 0)
@@ -28,7 +34,27 @@ const summary = computed<string>(() => {
 </script>
 
 <template>
-  <template v-if="run.phase === 'running'">
+  <p
+    v-if="scanning"
+    class="set-sub"
+  >
+    {{ scanning }}
+  </p>
+  <p
+    v-else-if="error"
+    role="alert"
+    class="set-sub text-error"
+  >
+    {{ error }}
+  </p>
+  <p
+    v-else-if="empty"
+    class="set-sub"
+  >
+    {{ empty }}
+  </p>
+  <slot v-else-if="run.phase === 'idle'" />
+  <template v-else-if="run.phase === 'running'">
     <p class="set-sub">
       {{ tt('{0} of {1} · {2}', [run.done, run.total || '…', run.current || tt('Starting…')]) }}
     </p>

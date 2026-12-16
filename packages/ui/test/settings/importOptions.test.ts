@@ -22,7 +22,7 @@ it.each(['Claude', 'Source'])('submits %s choices and warns only when including 
   const source = { id: 'tool', name: 'Tool', description: '', logo: '', detected: true, userLevel: true, folderLevel: false, screen: '' }
   const scan = vi.fn(async () => ({
     found: true, connected: true, serverChecked: true, projects: [], claudeDir: '/example',
-    items: [{ id: 'config', section: 'settings', name: 'Config', status: 'new', hasSecrets: true }]
+    items: [{ id: 'config', section: 'settings', name: 'Config', source: 'old', target: 'new', status: 'new', hasSecrets: true }]
   }))
   const pending = Promise.withResolvers<undefined>()
   const run = vi.fn(() => ({ cancel: vi.fn(), done: pending.promise }))
@@ -47,6 +47,11 @@ it.each(['Claude', 'Source'])('submits %s choices and warns only when including 
     expect(secrets.element.disabled).toBe(true)
     await wrapper.get('[aria-label="Settings"]').trigger('click')
   } else {
+    const config = wrapper.get('[aria-label="Config"]')
+    expect(config.text()).toContain('old → new')
+    await config.trigger('click')
+    expect(start.element.disabled).toBe(true)
+    await config.trigger('click')
     expect(bulk.text()).toBe('Clear')
     await bulk.trigger('click')
     expect(start.element.disabled).toBe(true)

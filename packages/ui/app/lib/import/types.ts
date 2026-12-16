@@ -2,6 +2,17 @@
 // has its own piece for what it finds and what can be chosen (./claudeCode.ts); following a run is the same for all of
 // them. The client decides what exists and what happened: this only renders it.
 
+/**
+ * @param set Current selection in the import preview.
+ * @param value Project, section or source item to toggle.
+ * @returns A new selection with all unrelated choices retained.
+ */
+export function toggled<T>(set: ReadonlySet<T>, value: T): Set<T> {
+  const next = new Set(set)
+  if (!next.delete(value)) next.add(value)
+  return next
+}
+
 export type ImportStatus = 'new' | 'exists' | 'skipped' | 'manual' | 'imported' | 'queued' | 'error'
 
 export interface ImportItem {

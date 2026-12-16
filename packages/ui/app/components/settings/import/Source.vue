@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ImportHandle } from '~/lib/import/types'
+import { toggled, type ImportHandle } from '~/lib/import/types'
 import { useImportForm } from '~/composables/forms/useImportForm'
 
 import {
@@ -61,6 +61,10 @@ const sections = computed(() => sourceSections(scan.value?.items ?? []).map((sec
 const ids = computed<string[]>(() => chosenIds(scan.value?.items ?? [], picked.value, force.value))
 const anySecrets = computed(() => (scan.value?.items ?? []).some(i => i.hasSecrets))
 const secretsChosen = computed(() => secretsMatter(scan.value?.items ?? [], picked.value))
+const empty = computed<string | undefined>(() => {
+  if (!scan.value || scan.value.items.length) return
+  return scan.value.root ? tt('Nothing to import in {0}.', [scan.value.root]) : tt('Nothing to import on this computer.')
+})
 const STATUS_WORD: Record<SourceItem['status'], string> = {
   new: tt('new'),
   exists: tt('already there'),
@@ -69,12 +73,6 @@ const STATUS_WORD: Record<SourceItem['status'], string> = {
   imported: tt('imported'),
   queued: tt('waiting'),
   error: tt('failed')
-}
-
-function toggle(i: SourceItem) {
-  const next = new Set(picked.value)
-  if (!next.delete(i.id)) next.add(i.id)
-  picked.value = next
 }
 </script>
 
@@ -105,37 +103,16 @@ function toggle(i: SourceItem) {
     @look="load()"
   />
 
-  <p
-    v-if="scanning"
-    class="set-sub"
-  >
-    {{ tt('Looking…') }}
-  </p>
-  <p
-    v-else-if="error"
-    role="alert"
-    class="set-sub text-error"
-  >
-    {{ error }}
-  </p>
-
   <SettingsImportRun
-    v-else-if="run.phase !== 'idle'"
     :run="run"
+    :scanning="scanning ? tt('Looking…') : undefined"
+    :error="error"
+    :empty="empty"
     :statuses="STATUS_WORD"
     @cancel="cancel"
     @again="again"
-  />
-
-  <!-- The choice. -->
-  <template v-else-if="scan">
-    <p
-      v-if="!scan.items.length"
-      class="set-sub"
-    >
-      {{ scan.root ? tt('Nothing to import in {0}.', [scan.root]) : tt('Nothing to import on this computer.') }}
-    </p>
-    <template v-else>
+  >
+    <template v-if="scan">
       <p
         v-if="scan.root"
         class="m-0 mb-2 truncate text-[11.5px] text-muted"
@@ -172,13 +149,9 @@ function toggle(i: SourceItem) {
               :label="i.name"
               :disabled="!choosable(i, force)"
               class="min-w-0 flex-1"
-              @toggle="toggle(i)"
-            >
-              <span class="flex min-w-0 flex-col text-left">
-                <span class="truncate text-strong">{{ i.name }}</span>
-                <span class="truncate text-[11px] text-muted">{{ i.source }}<template v-if="i.target"> → {{ i.target }}</template></span>
-              </span>
-            </SettingsCheckSwitch>
+              :description="i.target ? `${i.source} → ${i.target}` : i.source"
+              @toggle="picked = toggled(picked, i.id)"
+            />
             <span
               class="shrink-0 text-[11.5px]"
               :class="i.status === 'error' ? 'text-error' : 'text-muted'"
@@ -204,5 +177,5 @@ function toggle(i: SourceItem) {
         @start="start"
       />
     </template>
-  </template>
+  </SettingsImportRun>
 </template>

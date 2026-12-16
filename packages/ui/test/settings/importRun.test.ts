@@ -94,3 +94,22 @@ it('ignores a retired progress callback during the next import', async () => {
   expect(form.run.value).toMatchObject({ phase: 'cancelled', done: 1, total: 2, current: '' })
   scope.stop()
 })
+
+it('shows one scan state at a time and exposes choices only while idle', async () => {
+  vi.stubGlobal('computed', computed)
+  const wrapper = mount(Run, {
+    props: { run: IDLE_RUN, scanning: 'Scanning' },
+    slots: { default: 'Choose items' },
+    global: { mocks: { tt }, stubs: { UiButton: true } }
+  })
+  expect(wrapper.text()).toBe('Scanning')
+  await wrapper.setProps({ scanning: undefined, error: 'Unavailable' })
+  expect(wrapper.get('[role=alert]').text()).toBe('Unavailable')
+  await wrapper.setProps({ error: undefined, empty: 'Nothing found' })
+  expect(wrapper.text()).toBe('Nothing found')
+  await wrapper.setProps({ empty: undefined })
+  expect(wrapper.text()).toBe('Choose items')
+  await wrapper.setProps({ run: { ...IDLE_RUN, phase: 'running' } })
+  expect(wrapper.text()).not.toContain('Choose items')
+  wrapper.unmount()
+})
