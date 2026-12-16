@@ -272,18 +272,6 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
     return res.session
   }
 
-  async listRecentFolders() {
-    return (await this.client.listRecentFolders({})).folders
-  }
-
-  async listDirectory(path: string) {
-    return this.client.listDirectory({ path })
-  }
-
-  async listBranches(cwd: string) {
-    return this.client.listBranches({ cwd })
-  }
-
   subscribe(sessionId: string, afterSeq: number, h: SubscribeHandlers) {
     const abort = new AbortController()
     void (async () => {

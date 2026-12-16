@@ -11,15 +11,17 @@ import { MockTransport } from '~~/test/fixtures/transport'
 vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: vi.fn(), pickFolder: vi.fn() }))
 
 describe('new session folder', () => {
+  let transport: MockTransport
+
   beforeEach(() => {
     vi.mocked(isDesktop).mockReturnValue(true)
     vi.mocked(pickFolder).mockReset()
     setActivePinia(createPinia())
-    useSessionStore().transport = markRaw(new MockTransport())
+    transport = markRaw(new MockTransport())
+    useSessionStore().transport = transport
   })
 
   it('ignores an old branch response even after selecting the original folder again', async () => {
-    const transport = useSessionStore().transport!
     const delayed = Promise.withResolvers<ListBranchesResponse>()
     vi.spyOn(transport, 'listBranches')
       .mockReturnValueOnce(delayed.promise)
@@ -39,7 +41,7 @@ describe('new session folder', () => {
 
   it('preserves a selection made while recent folders are loading', async () => {
     const pending = Promise.withResolvers<RecentFolder[]>()
-    vi.spyOn(useSessionStore().transport!, 'listRecentFolders').mockReturnValueOnce(pending.promise)
+    vi.spyOn(transport, 'listRecentFolders').mockReturnValueOnce(pending.promise)
     const folder = useSessionFolder('/initial', vi.fn())
     const loading = folder.load()
     folder.select('/selected')
@@ -65,7 +67,7 @@ describe('new session folder', () => {
   it('keeps one native dialog while recent folders load, then selects its result', async () => {
     const delayed = Promise.withResolvers<string>()
     vi.mocked(pickFolder).mockReturnValueOnce(delayed.promise)
-    vi.spyOn(useSessionStore().transport!, 'listRecentFolders').mockResolvedValue([])
+    vi.spyOn(transport, 'listRecentFolders').mockResolvedValue([])
     const folder = useSessionFolder('/initial', vi.fn())
     const opening = folder.pick()
     await folder.load()

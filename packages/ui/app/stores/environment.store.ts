@@ -6,11 +6,8 @@ import type { EnvironmentApi } from '~/lib/environment/types'
 /** Manages workspace and environment operations for open sessions. */
 export const useEnvironmentStore = defineStore('environment', () => {
   const { session, client } = useSessionClient()
-  const listRecentFolders = useConnectionRead(async () => {
-    const source = client()
-    if (!source.rpc) return source.listRecentFolders()
-    return (await source.rpc(AgentService).listRecentFolders({})).folders
-  })
+  const agent = () => client().rpc(AgentService)
+  const listRecentFolders = useConnectionRead(async () => (await agent().listRecentFolders({})).folders)
 
   const methods = {
     load(id: string) {
@@ -25,15 +22,9 @@ export const useEnvironmentStore = defineStore('environment', () => {
     addDirectory: (id: string, path: string) => client().environment().addSessionDirectory(id, path),
     update: (...args: Parameters<EnvironmentApi['update']>) => client().environment().update(...args),
     folderInfo: (path: string) => client().environment().folderInfo(path),
-    listDirectory(path: string) {
-      const source = client()
-      return source.rpc?.(AgentService).listDirectory({ path }) ?? source.listDirectory(path)
-    },
+    listDirectory: (path: string) => agent().listDirectory({ path }),
     listRecentFolders,
-    listBranches(cwd: string) {
-      const source = client()
-      return source.rpc?.(AgentService).listBranches({ cwd }) ?? source.listBranches(cwd)
-    },
+    listBranches: (cwd: string) => agent().listBranches({ cwd }),
     webUrl: async () => (await client().initialize()).webUrl
   }
   return { ...methods }

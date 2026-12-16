@@ -1,5 +1,4 @@
-import { diffVersion } from '~~/test/fixtures/workspace/diff'
-// MockTransport: replays scripted harness.agent.v1 histories (./scenario.ts) and answers commands with
+// MockTransport: replays scripted harness.agent.v1 histories (./session/scenario.ts) and answers commands with
 // scripted live turns, so every screen and card of the design can be reached without a client.
 //
 // Live behavior:
@@ -10,10 +9,13 @@ import { diffVersion } from '~~/test/fixtures/workspace/diff'
 // - a message containing "limit reached" drives REACHED with a reset 30 s away: later messages are held, and they go
 //   out at the reset or on a switch to a model of another provider; setAutoContinue continues a cut-off turn at the reset;
 // - Interrupt ends the turn as interrupted; permission, question and plan answers resume it;
-// - a shell-mode command runs in a tiny scripted shell (./mockShell.ts) without a turn;
-// - sessions on ACP agents (engine 'acp:<id>', ~/lib/acp/mock.ts) stream a reply with an Edit tool call behind a
+// - a shell-mode command runs in a tiny scripted shell (./session/shell.ts) without a turn;
+// - sessions on ACP agents (engine 'acp:<id>', ./settings/acp.ts) stream a reply with an Edit tool call behind a
 //   permission request; a claude-acp session waits for a sign-in first, codex reports subscription limits.
 
+import { createRouterTransport } from '@connectrpc/connect'
+import { createServiceResolver } from '~~/modules/rpc/runtime/client'
+import { diffVersion } from '~~/test/fixtures/workspace/diff'
 import { MockHostsApi } from '~~/test/fixtures/settings/hosts'
 import type { DoctorCheckVM, DoctorReport } from '~/lib/doctor'
 import { MockSshApi } from '~~/test/fixtures/settings/ssh'
@@ -28,6 +30,7 @@ import { ComputerAccessTier } from '~/gen/harness/agent/v1/computer_use_pb'
 import { WorktreeSetup_State, WorktreeSetupStep_Status } from '~/gen/harness/agent/v1/worktree_setup_pb'
 import { patchStats, type PatchHunk } from '~/utils/tools'
 import {
+  AgentService,
   ContextUsage_Category,
   ContextUsageSchema,
   InitializeResponseSchema,
@@ -183,6 +186,12 @@ const MOCK_BRANCHES = [
 
 export class MockTransport implements SessionTransport {
   readonly kind = 'mock' as const
+  readonly rpc = createServiceResolver(createRouterTransport((router) => {
+    router.rpc(AgentService.method.listRecentFolders, async () => ({ folders: await this.listRecentFolders() }))
+    router.rpc(AgentService.method.listDirectory, ({ path }) => this.listDirectory(path))
+    router.rpc(AgentService.method.listBranches, ({ cwd }) => this.listBranches(cwd))
+  }))
+
   private sessions = new Map<string, MockSession>()
   private disabledSkills = new Set<string>()
   // Message tokens per session for the context breakdown (a compaction shrinks them).

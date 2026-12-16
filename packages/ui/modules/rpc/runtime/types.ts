@@ -5,9 +5,6 @@ import type { MessageFields } from './fields'
 import type {
   ModelTuning,
   InitializeResponse,
-  ListBranchesResponse,
-  ListDirectoryResponse,
-  RecentFolder,
   PermissionMode,
   RewindRequest_Mode,
   SendUserMessageRequest_Delivery,
@@ -271,17 +268,13 @@ type OptionalCommands = 'closeSession' | 'startDemoRecording' | 'stopDemoRecordi
 /** Domain operations and generated commands supported by the connected and mock clients. */
 export interface SessionTransport extends Omit<AgentCommands, OptionalCommands>, Partial<Pick<AgentCommands, OptionalCommands>> {
   readonly kind: 'mock' | 'connect'
-  readonly rpc?: ReturnType<typeof createServiceResolver>
+  readonly rpc: ReturnType<typeof createServiceResolver>
 
   initialize(): Promise<InitializeResponse>
   // Sessions of the client, archived ones left out.
   listSessions(): Promise<SessionInfo[]>
   // Starts a session on the client's machine (model: the client's default when empty).
   createSession(opts: NewSessionOptions): Promise<SessionInfo>
-  // New-session pickers: recent folders, a directory browser and the branches of a repository.
-  listRecentFolders(): Promise<RecentFolder[]>
-  listDirectory(path: string): Promise<ListDirectoryResponse>
-  listBranches(cwd: string): Promise<ListBranchesResponse>
   // Replays events after `afterSeq`, then streams live ones. Returns an unsubscribe function.
   subscribe(sessionId: string, afterSeq: number, handlers: SubscribeHandlers): () => void
 

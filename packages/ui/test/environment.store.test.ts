@@ -4,7 +4,7 @@ import { create } from '@bufbuild/protobuf'
 import { createPinia, setActivePinia } from 'pinia'
 import { markRaw } from 'vue'
 import { expect, it, vi } from 'vitest'
-import { AgentService, RecentFolderSchema, type RecentFolder } from '~/gen/harness/agent/v1/agent_pb'
+import { AgentService, RecentFolderSchema, ListRecentFoldersResponseSchema, type ListRecentFoldersResponse } from '~/gen/harness/agent/v1/agent_pb'
 import { useDeviceStore } from '~/stores/device.store'
 import { useEnvironmentStore } from '~/stores/environment.store'
 import { useExtensionsStore } from '~/stores/extensions.store'
@@ -17,14 +17,14 @@ function setup() {
   const session = useSessionStore()
   const client = markRaw(new MockTransport())
   session.transport = client
-  const list = vi.spyOn(client, 'listRecentFolders')
+  const list = vi.spyOn(client.rpc(AgentService), 'listRecentFolders')
   return { session, client, list, environment: useEnvironmentStore() }
 }
 
 it('shares recent folders across concurrent sessions, imports, schedules and extensions only', async () => {
   const { list, environment } = setup()
   const folders = [create(RecentFolderSchema, { path: '/work' })]
-  list.mockResolvedValue(folders)
+  list.mockResolvedValue(create(ListRecentFoldersResponseSchema, { folders }))
   const schedules = useScheduleStore()
   const [session, imports, paths] = await Promise.all([
     environment.listRecentFolders(),
@@ -44,24 +44,24 @@ it('shares recent folders across concurrent sessions, imports, schedules and ext
 it('keeps the original failure for callers and lets the next read retry', async () => {
   const { list, environment } = setup()
   const failure = new Error('unavailable')
-  list.mockRejectedValueOnce(failure).mockResolvedValue([])
+  list.mockRejectedValueOnce(failure).mockResolvedValue(create(ListRecentFoldersResponseSchema))
   await expect(environment.listRecentFolders()).rejects.toBe(failure)
   await expect(environment.listRecentFolders()).resolves.toEqual([])
 })
 
 it('retires an outstanding request even when reconnecting to the same client', async () => {
   const { session, client, list, environment } = setup()
-  const first = Promise.withResolvers<RecentFolder[]>()
-  const second = Promise.withResolvers<RecentFolder[]>()
+  const first = Promise.withResolvers<ListRecentFoldersResponse>()
+  const second = Promise.withResolvers<ListRecentFoldersResponse>()
   list.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
   const previous = environment.listRecentFolders()
   session.transport = null
   session.transport = client
   const current = environment.listRecentFolders()
-  first.resolve([create(RecentFolderSchema, { path: '/previous' })])
+  first.resolve(create(ListRecentFoldersResponseSchema, { folders: [{ path: '/previous' }] }))
   await expect(previous).rejects.toThrow('Not connected')
   const joining = useExtensionsStore().listFolders()
-  second.resolve([])
+  second.resolve(create(ListRecentFoldersResponseSchema))
   expect(await Promise.all([current, joining])).toEqual([[], []])
   expect(list).toHaveBeenCalledTimes(2)
 })
