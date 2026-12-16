@@ -4,18 +4,23 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import Usage from '~/components/settings/account/Usage.vue'
 import { MockUsageApi } from '~/lib/usage/mock'
+import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
+import { downloadCsv } from '~~/modules/platform/download'
 import { tt } from '~~/modules/locales/runtime'
 
+vi.mock('~~/modules/platform/download', () => ({ downloadCsv: vi.fn() }))
+
 afterEach(() => {
+  vi.clearAllMocks()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
-async function setup(getMyUsage: () => Promise<unknown>, getUsage?: () => Promise<unknown>, load = async () => {}) {
+async function setup(getMyUsage: () => Promise<unknown>, getUsage?: () => Promise<unknown>, load = async () => {}, exportUsage = vi.fn()) {
   const globals = {
     tt, ref, watch, computed, onMounted,
-    useAccountStore: () => ({}),
-    useEnterpriseStore: () => ({ connected: true }),
+    useAccountStore: () => ({ me: async () => ({ id: 'self' }) }),
+    useEnterpriseStore: () => ({ connected: true, exportUsage }),
     useUsageStore: () => ({ getMyUsage, getUsage }),
     useAccess: () => ({ load, can: () => !!getUsage })
   }
@@ -23,7 +28,12 @@ async function setup(getMyUsage: () => Promise<unknown>, getUsage?: () => Promis
   const wrapper = mount(Usage, {
     global: {
       mocks: { tt },
-      stubs: { UiButton: true, UiIcon: true, UiSelect: { name: 'UiSelect', props: ['options'], template: '<ui-select-stub />' }, SettingsAccountUsageTable: true }
+      components: { UiNotice },
+      stubs: {
+        UiButton: { template: '<button><slot /></button>' }, UiIcon: true,
+        UiSelect: { name: 'UiSelect', props: ['options'], template: '<ui-select-stub />' },
+        SettingsAccountUsageTable: true
+      }
     }
   })
   await flushPromises()
@@ -108,5 +118,71 @@ it('reads only the latest filters once when permissions arrive after range chang
   access.resolve(undefined)
   await flushPromises()
   expect(getMyUsage).toHaveBeenCalledExactlyOnceWith({ from: new Date(now - 7 * 86_400_000).toISOString() })
+  wrapper.unmount()
+})
+
+it('joins the original in-flight report when returning to its filters and releases it on completion', async () => {
+  const api = new MockUsageApi(true)
+  const first = Promise.withResolvers<Awaited<ReturnType<typeof api.getMyUsage>>>()
+  const read = vi.fn(() => api.getMyUsage()).mockReturnValueOnce(first.promise)
+  const wrapper = await setup(read)
+  const range = wrapper.getComponent('ui-select-stub')
+  range.vm.$emit('update:modelValue', '7')
+  await flushPromises()
+  range.vm.$emit('update:modelValue', '30')
+  await nextTick()
+  expect(read).toHaveBeenCalledTimes(2)
+  first.resolve(await api.getMyUsage())
+  await flushPromises()
+  range.vm.$emit('update:modelValue', '7')
+  await flushPromises()
+  expect(read).toHaveBeenCalledTimes(3)
+  wrapper.unmount()
+})
+
+it('keeps a report failure visible when an independent CSV export finishes', async () => {
+  const pending = Promise.withResolvers<{ csv: Uint8Array, rows: number, truncated: boolean }>()
+  const exportUsage = vi.fn(() => pending.promise)
+  const wrapper = await setup(vi.fn().mockRejectedValue(new Error('[unavailable] Report offline')), undefined, undefined, exportUsage)
+  const button = wrapper.get('button')
+  await Promise.all([button.trigger('click'), button.trigger('click')])
+  expect(exportUsage).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ userId: 'self' }))
+  const csv = new Uint8Array([1])
+  pending.resolve({ csv, rows: 1, truncated: false })
+  await flushPromises()
+  expect(downloadCsv).toHaveBeenCalledExactlyOnceWith('harness-usage.csv', csv)
+  expect(wrapper.text()).toContain('Report offline')
+  wrapper.unmount()
+})
+
+it('does not immediately repeat a failed 90-day Everyone request for the same picker', async () => {
+  const api = new MockUsageApi(true)
+  const read = vi.fn().mockRejectedValue(new Error('[unavailable] Directory offline'))
+  const wrapper = await setup(() => api.getMyUsage(), read)
+  expect(read).toHaveBeenCalledOnce()
+  const [range, scope] = wrapper.findAllComponents({ name: 'UiSelect' })
+  range!.vm.$emit('update:modelValue', '90')
+  scope!.vm.$emit('update:modelValue', 'all')
+  await flushPromises()
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(wrapper.text()).toContain('Directory offline')
+  wrapper.unmount()
+})
+
+it('retains a failed export notice across report refreshes and replaces it on retry', async () => {
+  const api = new MockUsageApi(true)
+  const exportUsage = vi.fn().mockRejectedValueOnce(new Error('[internal] Export unavailable'))
+    .mockResolvedValueOnce({ csv: new Uint8Array(), rows: 25, truncated: true })
+  const wrapper = await setup(() => api.getMyUsage(), undefined, undefined, exportUsage)
+  const button = wrapper.get('button')
+  await button.trigger('click')
+  await flushPromises()
+  wrapper.getComponent('ui-select-stub').vm.$emit('update:modelValue', '7')
+  await flushPromises()
+  expect(wrapper.get('[role=alert]').text()).toBe('Export unavailable')
+  await button.trigger('click')
+  await flushPromises()
+  expect(wrapper.find('[role=alert]').exists()).toBe(false)
+  expect(wrapper.get('[role=status]').text()).toContain('newest 25 records')
   wrapper.unmount()
 })

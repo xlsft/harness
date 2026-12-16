@@ -1,6 +1,6 @@
 import { onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { errorText } from '~/lib/error'
-import { createSharedRead } from '~/lib/sharedRead'
+import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 import type { AdminUsageReport } from '~/lib/usage/types'
 import { downloadCsv } from '~~/modules/platform/download'
 
@@ -11,12 +11,32 @@ function resolveRange(days: string) {
   return { from: new Date(Date.now() - Number(days) * DAY_MS).toISOString() }
 }
 
+function createUsageReader() {
+  const usage = useUsageStore()
+  const pending = new Map<string, Promise<AdminUsageReport>>()
+
+  async function request(selected: string, days: string): Promise<AdminUsageReport> {
+    const input = resolveRange(days)
+    if (selected === 'me') return { report: await usage.getMyUsage(input), users: [] }
+    return usage.getUsage(input, selected === 'all' ? undefined : selected)
+  }
+
+  return (selected: string, days: string) => {
+    const key = `${days}:${selected}`
+    const current = pending.get(key)
+    if (current) return current
+    const read = request(selected, days).finally(() => pending.delete(key))
+    pending.set(key, read)
+    return read
+  }
+}
+
 /**
  * Own the filters, report and CSV export for one connection-keyed Usage screen.
  * @returns Editable filters, the latest matching snapshot, picker directory and request status.
  */
 export function useUsageReport() {
-  const usage = useUsageStore()
+  const readReport = createUsageReader()
   const enterprise = useEnterpriseStore()
   const account = useAccountStore()
   const access = useAccess()
@@ -26,21 +46,13 @@ export function useUsageReport() {
   const snapshot = shallowRef<AdminUsageReport>()
   const knownUsers = shallowRef<AdminUsageReport['users']>()
   const loading = ref<boolean>(false)
-  const exporting = ref<boolean>(false)
+  const exportNote = ref<string>()
   const error = ref<string>('')
 
-  const directory = createSharedRead(() => usage.getUsage(resolveRange(USAGE_DIRECTORY_DAYS)))
   let disposed = false
   onScopeDispose(() => {
     disposed = true
   })
-
-  async function readReport(selected: string, days: string): Promise<AdminUsageReport> {
-    if (selected === 'all' && days === USAGE_DIRECTORY_DAYS) return directory.read()
-    const input = resolveRange(days)
-    if (selected === 'me') return { report: await usage.getMyUsage(input), users: [] }
-    return usage.getUsage(input, selected === 'all' ? undefined : selected)
-  }
 
   onMounted(async () => {
     try {
@@ -72,8 +84,10 @@ export function useUsageReport() {
     }
 
     if (!current || !admin || knownUsers.value || !enterprise.connected) return
+    // Everyone for the directory range already attempted this exact request, even on failure.
+    if (selected === 'all' && days === USAGE_DIRECTORY_DAYS) return
     try {
-      const result = await directory.read()
+      const result = await readReport('all', USAGE_DIRECTORY_DAYS)
       if (!disposed) knownUsers.value ??= result.users
     } catch {
       // The picker still offers Only me and Everyone without a directory.
@@ -91,22 +105,19 @@ export function useUsageReport() {
     }
   }
 
-  async function exportCsv() {
-    if (!enterprise.connected || exporting.value) return
-    exporting.value = true
-    try {
-      const input = resolveRange(range.value)
-      const userId = await resolveUserId(scope.value)
-      if (disposed) return
-      const result = await enterprise.exportUsage({ ...input, userId })
-      downloadCsv('harness-usage.csv', result.csv)
-      error.value = result.truncated ? `Exported the newest ${result.rows} records: the export is limited. Pick a shorter range for the rest.` : ''
-    } catch (cause) {
-      error.value = errorText(cause)
-    } finally {
-      exporting.value = false
-    }
-  }
+  const { pending: exporting, submit: exportCsv, error: exportError } = useFormSubmission(async () => {
+    if (!enterprise.connected) return
+    exportNote.value = undefined
+    const input = resolveRange(range.value)
+    const userId = await resolveUserId(scope.value)
+    if (disposed) return
+    const result = await enterprise.exportUsage({ ...input, userId })
+    downloadCsv('harness-usage.csv', result.csv)
+    if (result.truncated) exportNote.value = `Exported the newest ${result.rows} records: the export is limited. Pick a shorter range for the rest.`
+  })
 
-  return { range, scope, directoryDays: USAGE_DIRECTORY_DAYS, isAdmin, snapshot, knownUsers, loading, error, exporting, exportCsv }
+  return {
+    range, scope, directoryDays: USAGE_DIRECTORY_DAYS, isAdmin, snapshot, knownUsers, loading, error,
+    exporting, exportCsv, exportError, exportNote
+  }
 }

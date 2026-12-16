@@ -3,7 +3,11 @@ import { useUsageReport } from '~/composables/settings/useUsageReport'
 import { tokens, money, cost } from '~/lib/usage/format'
 import type { UsageBucketPoint, UsageReport, UsageTotals } from '~/lib/usage/types'
 
-const { range, scope, directoryDays, isAdmin, snapshot, knownUsers, loading, error, exporting, exportCsv } = useUsageReport()
+const {
+  range, scope, directoryDays, isAdmin, snapshot, knownUsers, loading, error,
+  exporting, exportCsv, exportError, exportNote
+} = useUsageReport()
+const errors = computed(() => [...new Set([error.value, exportError.value].filter(message => !!message))])
 const report = computed<UsageReport | undefined>(() => snapshot.value?.report)
 const RANGES = [
   { value: '1', label: tt('Last 24 hours') },
@@ -166,12 +170,23 @@ function resolveColour(key: string) {
     />
   </div>
 
-  <p
-    v-if="error"
-    class="m-0 mb-3 border border-bad px-3 py-2 text-[12px] text-bad"
+  <UiNotice
+    v-for="notice in errors"
+    :key="notice"
+    class="mb-3"
+    variant="error"
+    appearance="outline"
   >
-    {{ error }}
-  </p>
+    {{ notice }}
+  </UiNotice>
+  <UiNotice
+    v-if="exportNote"
+    class="mb-3"
+    variant="warning"
+    appearance="outline"
+  >
+    {{ exportNote }}
+  </UiNotice>
 
   <template v-if="report">
     <div class="grid grid-cols-4 border border-line max-md:grid-cols-2">
