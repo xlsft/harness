@@ -12,12 +12,16 @@ const url = 'https://example.org/private'
 const editing = ref(false)
 const address = ref('')
 const go = vi.fn()
-vi.mock('~/composables/panes/usePanes', () => ({ usePanes: () => ({ closePane: vi.fn() }) }))
+const tabs = ref<{ id: string, url: string }[]>([])
+const closeTab = vi.fn()
+const closePane = vi.fn()
+const stopBrowser = vi.fn(async () => true)
+vi.mock('~/composables/panes/usePanes', () => ({ usePanes: () => ({ closePane }) }))
 vi.mock('~/composables/browser/useSessionBrowser', () => ({
   useSessionBrowser: () => ({
     view: { drawn: ref({ width: 0, height: 0 }) },
-    navigation: {},
-    tabs: ref([]),
+    navigation: { closeTab },
+    tabs, stopBrowser,
     tab: ref({ url }),
     state: ref({}),
     address, editing, go
@@ -25,6 +29,8 @@ vi.mock('~/composables/browser/useSessionBrowser', () => ({
 }))
 
 afterEach(() => {
+  tabs.value = []
+  vi.clearAllMocks()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -44,7 +50,7 @@ function mountBrowser() {
       stubs: {
         UiMenu: { props: ['open', 'label'], template: '<div v-if="open" role="menu" :aria-label="label"><slot /></div>' },
         UiMenuItem: { template: '<button><slot /></button>' },
-        UiButton: true, UiNotice: true, UiTabs: true, UiIconButton: true, UiIcon: true, UiEmpty: true, UiMark: true, BrowserPreviewBar: true
+        UiButton: true, UiNotice: true, UiTabs: { name: 'UiTabs', emits: ['close'], template: '<div />' }, UiIconButton: true, UiIcon: true, UiEmpty: true, UiMark: true, BrowserPreviewBar: true
       }
     }
   })
@@ -74,5 +80,25 @@ it('shows clipboard failures without leaking the browser address', async () => {
   expect(copy).toHaveBeenCalledWith(url)
   expect(add).toHaveBeenCalledWith(expect.objectContaining({ color: 'error' }))
   expect(JSON.stringify(add.mock.calls)).not.toContain(url)
+  wrapper.unmount()
+})
+
+it('stops the browser only when closing its last tab and keeps the pane on failure', async () => {
+  tabs.value = [{ id: 'a', url }, { id: 'b', url }]
+  const { wrapper } = mountBrowser()
+  const strip = wrapper.getComponent({ name: 'UiTabs' })
+  strip.vm.$emit('close', 'a')
+  expect(closeTab).toHaveBeenCalledExactlyOnceWith('a')
+  expect(stopBrowser).not.toHaveBeenCalled()
+  tabs.value = [{ id: 'b', url }]
+  stopBrowser.mockResolvedValueOnce(false)
+  strip.vm.$emit('close', 'b')
+  await flushPromises()
+  expect(stopBrowser).toHaveBeenCalledOnce()
+  expect(closePane).not.toHaveBeenCalled()
+  strip.vm.$emit('close', 'b')
+  await flushPromises()
+  expect(closePane).toHaveBeenCalledExactlyOnceWith('browser')
+  expect(closeTab).toHaveBeenCalledOnce()
   wrapper.unmount()
 })

@@ -39,6 +39,11 @@ async function runMenu(command: 'copy' | 'clear' | 'stop') {
   } else if (await stopBrowser()) closePane('browser')
 }
 
+function closeTab(id: string) {
+  if (tabs.value.length === 1 && tabs.value[0]?.id === id) return runMenu('stop')
+  navigation.closeTab(id)
+}
+
 const historyButtons = computed(() => [
   { icon: 'arrow-left', label: tt('Back'), enabled: tab.value?.canGoBack, run: navigation.back },
   { icon: 'arrow-right', label: tt('Forward'), enabled: tab.value?.canGoForward, run: navigation.forward }
@@ -74,7 +79,7 @@ const workspaceTabs = computed<BrowserTab[]>(() => tabs.value.map<BrowserTab>(it
         :tabs="workspaceTabs"
         variant="workspace"
         @update:model-value="navigation.switchTab($event)"
-        @close="navigation.closeTab($event)"
+        @close="closeTab"
       >
         <template #leading="{ tab: entry }">
           <UiIcon
