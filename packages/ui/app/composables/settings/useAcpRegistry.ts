@@ -1,5 +1,5 @@
 import { computed, onScopeDispose, reactive, ref, watch } from 'vue'
-import type { AcpAgent, AcpAuthMethod } from '~/lib/acp/types'
+import type { AcpAgent, AcpAuthMethod } from '~/gen/harness/agent/v1/acp_pb'
 import { useAcpStore } from '~/stores/acp.store'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useSessionStore } from '~/stores/session.store'
@@ -69,7 +69,7 @@ export function useAcpRegistry() {
   function authenticate({ id: agentId, name }: AcpAgent, method?: AcpAuthMethod) {
     const version = connection.version
     return change(agentId, async () => {
-      const result = await acp.authenticate(method ? { agentId, methodId: method.id } : { agentId, verify: true })
+      const result = await acp.authenticateAcpAgent(method ? { agentId, methodId: method.id } : { agentId, verify: true })
       if (version !== connection.version || disposed) return result.agent
       if (result.authenticated) {
         logins.delete(agentId)

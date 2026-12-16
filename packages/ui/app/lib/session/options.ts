@@ -1,7 +1,7 @@
-import type { InitializeResponse } from '~/gen/harness/agent/v1/agent_pb'
-import { AcpModelsStatus, type AcpAgent } from '~/gen/harness/agent/v1/acp_pb'
+import { AgentService, type InitializeResponse } from '~/gen/harness/agent/v1/agent_pb'
+import { AcpModelsStatus, type AcpAgent, type ListAcpAgentsRequestSchema } from '~/gen/harness/agent/v1/acp_pb'
 import { Effort } from '~/gen/harness/llm/v1/content_pb'
-import type { AcpApi } from '~/lib/acp/types'
+import type { MessageInitShape } from '@bufbuild/protobuf'
 import { getLifecycle, type SessionOwner } from '~/lib/session/lifecycle'
 import { PERMISSION_MODE_CODES, permissionModeName } from './protocol/permissionMode'
 import type { EffortName, PermissionModeName, SessionState } from '~/lib/session/types'
@@ -34,7 +34,7 @@ function createOptionState() {
 }
 
 type OptionOwner = SessionOwner & ReturnType<typeof createOptionState> & {
-  transport: Pick<SessionTransport, 'listModels' | 'setModel' | 'setEffort' | 'acp' | 'initialize' | 'setPermissionMode'> | null
+  transport: Pick<SessionTransport, 'listModels' | 'setModel' | 'setEffort' | 'rpc' | 'initialize' | 'setPermissionMode'> | null
   sessions: Record<string, SessionState>
   currentId: string
   error: string
@@ -113,7 +113,7 @@ export const sessionOptions = defineOptions({
   async setAcpMode(id: string, modeId: string) {
     const rollback = selectAcpOption(this.sessions[id], 'currentModeId', modeId)
     try {
-      await this.transport?.acp().setMode(id, modeId)
+      await this.transport?.rpc(AgentService).setAcpMode({ sessionId: id, modeId })
     } catch (err) {
       rollback()
       this.error = err instanceof Error ? err.message : String(err)
@@ -147,11 +147,11 @@ export const sessionOptions = defineOptions({
 
   // The ACP agents on this client (Settings, and the model list's groups). The list never waits for a model probe:
   // while an agent has one running it is listed again shortly, the only way the client tells how a probe went.
-  async refreshAcpAgents(opts: Parameters<AcpApi['listAgents']>[0] = {}) {
+  async refreshAcpAgents(opts: MessageInitShape<typeof ListAcpAgentsRequestSchema> = {}) {
     if (!this.transport) return undefined
     const transport = this.transport
     const accept = getLifecycle(this).beginRead('agents')
-    const list = await transport.acp().listAgents(opts)
+    const list = await transport.rpc(AgentService).listAcpAgents(opts)
     if (!accept()) return undefined
     this.acpAgents = list.agents
     this.acpSwitchRefusal = list.sessionSwitchRefusal

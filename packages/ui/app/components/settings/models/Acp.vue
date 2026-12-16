@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useCopyText } from '~/composables/platform/useCopyText'
 import { useAcpRegistry } from '~/composables/settings/useAcpRegistry'
-import { AcpAuthMethod_Kind, AcpAuthState, AcpModelsStatus, type AcpAgent } from '~/lib/acp/types'
+import { AcpAuthMethod_Kind, AcpAuthState, AcpModelsStatus, type AcpAgent } from '~/gen/harness/agent/v1/acp_pb'
 import { formatPercent, formatResetIn } from '~/lib/limits/format'
 
 const copyText = useCopyText({ color: 'neutral' })

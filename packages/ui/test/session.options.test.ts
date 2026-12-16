@@ -1,6 +1,7 @@
 import { createPinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AcpModelsStatus } from '~/lib/acp/types'
+import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
+import { AcpModelsStatus } from '~/gen/harness/agent/v1/acp_pb'
 import { useSessionStore } from '~/stores/session.store'
 import { MockTransport } from '~~/test/fixtures/transport'
 
@@ -8,7 +9,7 @@ async function setup() {
   const store = useSessionStore(createPinia())
   store.transport = new MockTransport({ tick: 0 })
   await store.refreshAcpAgents()
-  const list = vi.spyOn(store.transport.acp(), 'listAgents')
+  const list = vi.spyOn(store.transport.rpc(AgentService), 'listAcpAgents')
   const agent = store.acpAgents.find(agent => agent.modelsStatus === AcpModelsStatus.OK)!
   return { store, list, probing: { ...agent, modelsStatus: AcpModelsStatus.PROBING } }
 }
@@ -66,7 +67,7 @@ describe('session option snapshots', () => {
   it('discards a cached agent list from the previous transport', async () => {
     const { store, list } = await setup()
     const previous = store.acpAgents
-    const response = await store.transport!.acp().listAgents({})
+    const response = await store.transport!.rpc(AgentService).listAcpAgents({})
     list.mockResolvedValueOnce({ ...response, agents: [] })
     const slow = store.refreshAcpAgents({ cachedOnly: true })
     store.transport = new MockTransport({ tick: 0 })

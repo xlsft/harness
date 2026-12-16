@@ -1,3 +1,6 @@
+import { create } from '@bufbuild/protobuf'
+import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
+import { SetAcpModeResponseSchema } from '~/gen/harness/agent/v1/acp_pb'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSessionState, sessionMeta } from '~/lib/session/reducer'
@@ -298,7 +301,7 @@ describe('the session store and ACP agents', () => {
     const { store, transport } = await setup()
     const id = await store.createSession({ cwd: '/tmp/p', engine: 'acp:codex-acp', acpModeId: 'auto', acpEffortId: 'deep' })
     const mode = Promise.withResolvers<never>()
-    vi.spyOn(transport.acp(), 'setMode').mockReturnValueOnce(mode.promise)
+    vi.spyOn(transport.rpc(AgentService), 'setAcpMode').mockReturnValueOnce(mode.promise)
     vi.spyOn(transport, 'setEffort').mockResolvedValueOnce(undefined)
 
     const pending = store.setAcpMode(id, 'read-only')
@@ -315,7 +318,7 @@ describe('the session store and ACP agents', () => {
     const id = await store.createSession({ cwd: '/tmp/p', engine: 'acp:codex-acp', acpModeId: 'auto', acpEffortId: 'deep' })
     const effort = Promise.withResolvers<never>()
     vi.spyOn(transport, 'setEffort').mockReturnValueOnce(effort.promise)
-    vi.spyOn(transport.acp(), 'setMode').mockResolvedValueOnce(undefined)
+    vi.spyOn(transport.rpc(AgentService), 'setAcpMode').mockResolvedValueOnce(create(SetAcpModeResponseSchema))
 
     const pending = store.setAcpEffort(id, 'quick')
     await store.setAcpMode(id, 'read-only')
@@ -330,7 +333,7 @@ describe('the session store and ACP agents', () => {
     const { store, transport } = await setup()
     const id = await store.createSession({ cwd: '/tmp/p', engine: 'acp:codex-acp', acpModeId: 'auto' })
     const first = Promise.withResolvers<never>()
-    vi.spyOn(transport.acp(), 'setMode').mockReturnValueOnce(first.promise)
+    vi.spyOn(transport.rpc(AgentService), 'setAcpMode').mockReturnValueOnce(first.promise)
 
     const pending = store.setAcpMode(id, 'read-only')
     await store.setAcpMode(id, 'full-access')

@@ -10,6 +10,10 @@
 
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import {
+  type AuthenticateAcpAgentRequestSchema,
+  type AuthenticateAcpAgentResponseSchema,
+  type InstallAcpAgentResponse,
+  SessionFeature,
   AcpAgentLimitsSchema,
   AcpAgentSchema,
   AcpAuthMethod_Kind,
@@ -26,8 +30,8 @@ import {
   type AcpAgent,
   type AcpSessionState
 } from '~/gen/harness/agent/v1/acp_pb'
-import { SessionFeature } from '~/gen/harness/agent/v1/acp_pb'
-import type { AcpApi, AcpAuthRequest, AcpAuthResult, AcpInstallProgress } from '~/lib/acp/types'
+import { Code, ConnectError, type ConnectRouter } from '@connectrpc/connect'
+import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 
 const ICON = (letter: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" rx="4" fill="currentColor" opacity=".15"/><text x="8" y="11.5" font-size="9" text-anchor="middle" fill="currentColor">${letter}</text></svg>`
@@ -96,7 +100,8 @@ function limits(now: number) {
   })
 }
 
-export class MockAcpApi implements AcpApi {
+/** Isolated ACP registry for a test client. */
+export class MockAcpApi {
   private agents = new Map<string, AcpAgent>()
   private now: () => number
   private tick: number
@@ -185,64 +190,50 @@ export class MockAcpApi implements AcpApi {
 
   private get(id: string) {
     const a = this.agents.get(id)
-    if (!a) throw new Error(`[not_found] the ACP registry has no agent "${id}"`)
+    if (!a) throw new ConnectError(`the ACP registry has no agent "${id}"`, Code.NotFound)
     return a
   }
 
-  private progress(id: string, onProgress?: (p: AcpInstallProgress) => void): Promise<AcpAgent> {
+  async* installAgent(id: string) {
     const a = this.get(id)
-    if (!a.available) return Promise.reject(new Error(`[failed_precondition] the agent cannot run on this machine: ${a.unavailableReason}`))
+    if (!a.available) throw new ConnectError(`the agent cannot run on this machine: ${a.unavailableReason}`, Code.FailedPrecondition)
     const total = a.distribution === AcpDistribution.BINARY ? 48_000_000 : 0
-    const steps: AcpInstallProgress[] = [create(InstallAcpAgentResponseSchema, { phase: InstallAcpAgentResponse_Phase.RESOLVING, message: `Resolving ${a.name}` })]
+    const steps: InstallAcpAgentResponse[] = [create(InstallAcpAgentResponseSchema, { phase: InstallAcpAgentResponse_Phase.RESOLVING, message: `Resolving ${a.name}` })]
     if (total) {
       for (let i = 1; i <= 4; i++) steps.push(create(InstallAcpAgentResponseSchema, { phase: InstallAcpAgentResponse_Phase.DOWNLOADING, bytesDone: BigInt(total * i / 4), bytesTotal: BigInt(total), message: 'Downloading' }))
       steps.push(create(InstallAcpAgentResponseSchema, { phase: InstallAcpAgentResponse_Phase.VERIFYING, message: 'Verifying' }))
       steps.push(create(InstallAcpAgentResponseSchema, { phase: InstallAcpAgentResponse_Phase.EXTRACTING, message: 'Extracting' }))
     }
-    return new Promise((resolve) => {
-      let i = 0
-      const step = (): void => {
-        if (i < steps.length) {
-          const p = steps[i++]!
-          onProgress?.(p)
-          if (this.tick) setTimeout(step, this.tick)
-          else step()
-          return
-        }
-        const next = create(AcpAgentSchema, { ...a, installed: true, installedVersion: a.latestVersion, updateAvailable: false, ...(a.authState !== AcpAuthState.REQUIRED && reported(id, this.now())) })
-        this.agents.set(id, next)
-        onProgress?.(create(InstallAcpAgentResponseSchema, { phase: InstallAcpAgentResponse_Phase.DONE, done: true, message: `${a.name} ${a.latestVersion} installed`, agent: next }))
-        resolve(next)
-      }
-      step()
-    })
+    for (const step of steps) {
+      yield step
+      if (this.tick) await new Promise(resolve => setTimeout(resolve, this.tick))
+    }
+    const next = create(AcpAgentSchema, { ...a, installed: true, installedVersion: a.latestVersion, updateAvailable: false, ...(a.authState !== AcpAuthState.REQUIRED && reported(id, this.now())) })
+    this.agents.set(id, next)
+    yield create(InstallAcpAgentResponseSchema, { phase: InstallAcpAgentResponse_Phase.DONE, done: true, message: `${a.name} ${a.latestVersion} installed`, agent: next })
   }
 
-  installAgent(agentId: string, onProgress?: (p: AcpInstallProgress) => void) {
-    return this.progress(agentId, onProgress)
-  }
-
-  async updateAgent(agentId: string, onProgress?: (p: AcpInstallProgress) => void) {
+  async* updateAgent(agentId: string) {
     const a = this.get(agentId)
-    if (!a.installed) throw new Error(`[failed_precondition] ACP agent ${agentId} is not installed`)
+    if (!a.installed) throw new ConnectError(`ACP agent ${agentId} is not installed`, Code.FailedPrecondition)
     if (!a.updateAvailable) {
       const done = create(InstallAcpAgentResponseSchema, { phase: InstallAcpAgentResponse_Phase.DONE, done: true, message: `${a.name} is up to date`, agent: a })
-      onProgress?.(done)
-      return a
+      yield done
+      return
     }
-    return this.progress(agentId, onProgress)
+    yield* this.installAgent(agentId)
   }
 
   async uninstallAgent(agentId: string) {
     const a = this.get(agentId)
-    if (!a.installed) throw new Error(`[not_found] ACP agent ${agentId} is not installed`)
+    if (!a.installed) throw new ConnectError(`ACP agent ${agentId} is not installed`, Code.NotFound)
     const next = create(AcpAgentSchema, { ...a, installed: false, installedVersion: '', updateAvailable: false, selectable: false, models: [], currentModelId: '', modes: [], currentModeId: '', modelsStatus: AcpModelsStatus.NOT_PROBED, modelsUpdatedAt: '' })
     this.agents.set(agentId, next)
     return next
   }
 
-  async authenticate(req: AcpAuthRequest): Promise<AcpAuthResult> {
-    const a = this.get(req.agentId)
+  async authenticate(req: MessageInitShape<typeof AuthenticateAcpAgentRequestSchema>): Promise<MessageInitShape<typeof AuthenticateAcpAgentResponseSchema>> {
+    const a = this.get(req.agentId ?? '')
     const signedIn = () => {
       const next = create(AcpAgentSchema, { ...a, authState: AcpAuthState.AUTHENTICATED, ...reported(a.id, this.now()) })
       this.agents.set(a.id, next)
@@ -251,7 +242,7 @@ export class MockAcpApi implements AcpApi {
     }
     if (req.verify) return a.authState === AcpAuthState.REQUIRED && !this.terminalDone.has(a.id) ? { authenticated: false, envVars: [], agent: a } : signedIn()
     const method = a.authMethods.find(m => m.id === req.methodId)
-    if (!method) throw new Error(`[invalid_argument] ${a.id} has no auth method "${req.methodId ?? ''}"`)
+    if (!method) throw new ConnectError(`${a.id} has no auth method "${req.methodId ?? ''}"`, Code.InvalidArgument)
     switch (method.kind) {
       case AcpAuthMethod_Kind.ENV_VAR:
         return { authenticated: false, envVars: method.envVars, agent: a }
@@ -275,7 +266,25 @@ export class MockAcpApi implements AcpApi {
   private terminalDone = new Set<string>()
 
   async setMode(sessionId: string, modeId: string) {
-    if (!this.hooks.setSessionMode) throw new Error('[failed_precondition] no session')
+    if (!this.hooks.setSessionMode) throw new ConnectError('no session', Code.FailedPrecondition)
     this.hooks.setSessionMode(sessionId, modeId)
   }
+}
+
+/**
+ * @param router In-memory Connect router for the current test.
+ * @param resolve Registry sharing agents with session creation and sign-in.
+ */
+export function registerAcp(router: ConnectRouter, resolve: () => MockAcpApi) {
+  router.rpc(AgentService.method.listAcpAgents, () => resolve().listAgents())
+  router.rpc(AgentService.method.authenticateAcpAgent, request => resolve().authenticate(request))
+  router.rpc(AgentService.method.setAcpMode, async ({ sessionId, modeId }) => {
+    await resolve().setMode(sessionId, modeId)
+    return {}
+  })
+  router.rpc(AgentService.method.installAcpAgent, ({ agentId }) => resolve().installAgent(agentId))
+  router.rpc(AgentService.method.updateAcpAgent, async function* ({ agentId }) {
+    for await (const progress of resolve().updateAgent(agentId)) yield { progress }
+  })
+  router.rpc(AgentService.method.uninstallAcpAgent, async ({ agentId }) => ({ agent: await resolve().uninstallAgent(agentId) }))
 }

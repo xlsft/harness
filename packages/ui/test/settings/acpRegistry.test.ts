@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { create } from '@bufbuild/protobuf'
+import { AuthenticateAcpAgentResponseSchema } from '~/gen/harness/agent/v1/acp_pb'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -36,7 +38,7 @@ async function mountRegistry() {
 
 it('uses the session registry for terminal login and subsequent model probe updates', async () => {
   const { wrapper, click, session, acp } = await mountRegistry()
-  const authenticate = vi.spyOn(acp, 'authenticate')
+  const authenticate = vi.spyOn(acp, 'authenticateAcpAgent')
   await click('Log in in a terminal')
   expect(wrapper.get('code').text()).toContain('login')
   await click('Check again')
@@ -73,13 +75,13 @@ it('releases failed updates and applies agent changes without reloading the regi
 
 it('serializes actions per agent until sign-in completes', async () => {
   const { wrapper, click, acp } = await mountRegistry()
-  const login = Promise.withResolvers<Awaited<ReturnType<typeof acp.authenticate>>>()
-  const authenticate = vi.spyOn(acp, 'authenticate').mockReturnValueOnce(login.promise)
+  const login = Promise.withResolvers<Awaited<ReturnType<typeof acp.authenticateAcpAgent>>>()
+  const authenticate = vi.spyOn(acp, 'authenticateAcpAgent').mockReturnValueOnce(login.promise)
   const uninstall = vi.spyOn(acp, 'uninstallAgent')
   await Promise.all([click('Log in in a terminal'), click('Log in with Claude'), click('Uninstall')])
   expect(authenticate).toHaveBeenCalledOnce()
   expect(uninstall).not.toHaveBeenCalled()
-  login.resolve({ authenticated: false, envVars: ['EXAMPLE_KEY'] })
+  login.resolve(create(AuthenticateAcpAgentResponseSchema, { authenticated: false, envVars: ['EXAMPLE_KEY'] }))
   await flushPromises()
   expect(wrapper.text()).toContain('EXAMPLE_KEY')
   await click('Uninstall')
@@ -121,13 +123,13 @@ it('keeps sign-in instructions and verification independent for each installed a
   const second = { ...first, id: 'second', name: 'Second agent', authMethods: [{ ...first.authMethods[0]!, name: 'Second login' }] }
   session.putAcpAgent(second)
   await flushPromises()
-  const earlier = Promise.withResolvers<Awaited<ReturnType<typeof acp.authenticate>>>()
-  const authenticate = vi.spyOn(acp, 'authenticate').mockReturnValueOnce(earlier.promise)
-    .mockResolvedValueOnce({ authenticated: false, envVars: ['SECOND_KEY'] })
-    .mockResolvedValueOnce({ authenticated: true, envVars: [] })
+  const earlier = Promise.withResolvers<Awaited<ReturnType<typeof acp.authenticateAcpAgent>>>()
+  const authenticate = vi.spyOn(acp, 'authenticateAcpAgent').mockReturnValueOnce(earlier.promise)
+    .mockResolvedValueOnce(create(AuthenticateAcpAgentResponseSchema, { authenticated: false, envVars: ['SECOND_KEY'] }))
+    .mockResolvedValueOnce(create(AuthenticateAcpAgentResponseSchema, { authenticated: true, envVars: [] }))
   await click('Log in in a terminal')
   await click('Second login')
-  earlier.resolve({ authenticated: false, envVars: ['FIRST_KEY'] })
+  earlier.resolve(create(AuthenticateAcpAgentResponseSchema, { authenticated: false, envVars: ['FIRST_KEY'] }))
   await flushPromises()
   expect(wrapper.text()).toContain('FIRST_KEY')
   expect(wrapper.text()).toContain('SECOND_KEY')

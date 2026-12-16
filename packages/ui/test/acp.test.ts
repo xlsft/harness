@@ -1,7 +1,10 @@
+import { createPinia } from 'pinia'
+import { useAcpStore } from '~/stores/acp.store'
+import { useSessionStore } from '~/stores/session.store'
 import { describe, expect, it } from 'vitest'
 import type { SessionEvent } from '~/gen/harness/agent/v1/agent_pb'
 import { RespondToPermissionRequest_Decision, SendUserMessageRequest_Delivery, PermissionMode, RewindRequest_Mode } from '~/gen/harness/agent/v1/agent_pb'
-import { AcpAuthMethod_Kind, AcpAuthState, AcpModelsStatus, InstallAcpAgentResponse_Phase, SessionFeature, acpAgentOf, acpEngine } from '~/lib/acp/types'
+import { AcpAuthMethod_Kind, AcpAuthState, AcpModelsStatus, InstallAcpAgentResponse_Phase, SessionFeature } from '~/gen/harness/agent/v1/acp_pb'
 import { canPickModel, firstPickable, fitAcpChoice, modelKey, modelSections, newSessionAgentEffort, newSessionChoice, sessionEffort, type ModelScope } from '~/lib/acp/modelChoices'
 import { MockTransport } from '~~/test/fixtures/transport'
 import type { ModelInfo } from '~~/modules/rpc/runtime/types'
@@ -28,25 +31,28 @@ describe('ACP agents in the mock transport', () => {
     expect(by['fast-agent']!.available).toBe(false)
     const limits = by['codex-acp']!.limits!
     expect(limits.windows.map(w => [w.label, w.usedPercent])).toEqual([['5h', 42], ['weekly', 18]])
-    expect(acpAgentOf(by['codex-acp']!.engine)).toBe('codex-acp')
+    expect(by['codex-acp']!.engine).toBe('acp:codex-acp')
   })
 
   it('installs a binary agent with progress, updates and uninstalls', async () => {
     const t = new MockTransport({ tick: 0 })
+    const pinia = createPinia()
+    useSessionStore(pinia).transport = t
+    const acp = useAcpStore(pinia)
     const phases: InstallAcpAgentResponse_Phase[] = []
-    const goose = await t.acp().installAgent('goose', p => phases.push(p.phase))
+    const goose = await acp.installAgent('goose', p => phases.push(p.phase))
     expect(goose.installed).toBe(true)
     expect(phases).toContain(InstallAcpAgentResponse_Phase.DOWNLOADING)
     expect(phases.at(-1)).toBe(InstallAcpAgentResponse_Phase.DONE)
-    await expect(t.acp().installAgent('fast-agent')).rejects.toThrow(/uvx/)
-    const claude = await t.acp().updateAgent('claude-acp')
+    await expect(acp.installAgent('fast-agent')).rejects.toThrow(/uvx/)
+    const claude = await acp.updateAgent('claude-acp')
     expect(claude.installedVersion).toBe(claude.latestVersion)
-    expect((await t.acp().uninstallAgent('goose')).installed).toBe(false)
+    expect((await acp.uninstallAgent('goose')).installed).toBe(false)
   })
 
   it('runs a session on an agent: streamed reply, tool call behind a permission, no harness-only features', async () => {
     const t = new MockTransport({ tick: 0 })
-    const info = await t.createSession({ cwd: CWD, engine: acpEngine('codex-acp') })
+    const info = await t.createSession({ cwd: CWD, engine: (await t.acp().listAgents()).agents.find(agent => agent.id === 'codex-acp')!.engine })
     expect(info.engine).toBe('acp:codex-acp')
     expect(info.unsupportedFeatures).toContain(SessionFeature.REWIND)
     expect(info.acp?.limits?.windows).toHaveLength(2)

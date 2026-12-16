@@ -86,6 +86,8 @@ Classifier and search settings retire pending reads when a newer read or optimis
 
 ## ACP agent registry
 
+The [ACP store](../../../../../../packages/ui/app/stores/acp.store.ts) resolves AgentService on the active transport. It reads install events directly and update events through their progress field, preserving the original messages until the client reports a completed agent. Authentication uses the generated request and response. Session options apply the generated registry result and own mode rollback.
+
 [useAcpRegistry](../../../../../../packages/ui/app/composables/settings/useAcpRegistry.ts) owns catalog loading, filtering, per-agent locks, install progress and login instructions. Reconnection clears pending UI and retires prior responses. [Acp](../../../../../../packages/ui/app/components/settings/models/Acp.vue) renders the catalog through UiDisclosureRow and UiInput. [Session options](../../../../../../packages/ui/app/lib/session/options.ts) owns model probe polling and accepts current agent updates. See the [registry tests](../../../../../../packages/ui/test/settings/acpRegistry.test.ts).
 
 [ACP](../../../../../../packages/ui/app/components/settings/models/Acp.vue) sends load and mutation failures to one inline notice. Installation, update, removal and authentication publish returned agents to the session registry, which owns model probes. A successful registry reload clears the notice. A failed update releases progress for retry without fetching the entire registry.
