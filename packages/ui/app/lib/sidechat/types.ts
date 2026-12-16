@@ -83,9 +83,5 @@ export interface SideChatsApi {
   create(sessionId: string, opts?: CreateSideChatOptions): Promise<SideChatInfo>
   get(sessionId: string, id: string): Promise<{ chat: SideChatInfo, messages: SideChatMessage[] }>
   update(sessionId: string, id: string, patch: UpdateSideChatPatch): Promise<SideChatInfo>
-  // Stops a running answer and deletes the side chat.
-  remove(sessionId: string, id: string): Promise<void>
   ask(sessionId: string, id: string, opts: AskSideChatOptions, handlers: AskHandlers): AskHandle
-  // Stops the running answer; false when none was running.
-  stop(sessionId: string, id: string): Promise<boolean>
 }

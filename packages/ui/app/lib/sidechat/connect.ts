@@ -81,10 +81,6 @@ export class ConnectSideChatsApi implements SideChatsApi {
     return sideChatView(res.sideChat)
   }
 
-  async remove(sessionId: string, id: string) {
-    await this.client.deleteSideChat({ sessionId, sideChatId: id })
-  }
-
   ask(sessionId: string, id: string, opts: AskSideChatOptions, handlers: AskHandlers): AskHandle {
     const abort = new AbortController()
     const done = (async () => {
@@ -108,9 +104,5 @@ export class ConnectSideChatsApi implements SideChatsApi {
       }
     })()
     return { done, cancel: () => abort.abort() }
-  }
-
-  async stop(sessionId: string, id: string) {
-    return (await this.client.stopSideChat({ sessionId, sideChatId: id })).stopped
   }
 }

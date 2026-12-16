@@ -9,3 +9,5 @@
 The [controller](../../../../../packages/ui/app/lib/sidechat/controller.ts) creates a tab when the user chooses a model or effort without an active tab. Later choices update the current tab.
 
 A final side chat answer releases its stream immediately. Delayed stop responses, errors and cleanup from that question cannot cancel or overwrite the next answer in the same tab.
+
+The [side chat store](../../../../../packages/ui/app/stores/sideChat.store.ts) selects a single session transport for both the answer stream and the generated AgentService commands. A stop request may cancel only the original stream handle. Deleting a tab cancels its stream before asking the same client to remove the chat.

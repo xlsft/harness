@@ -11,7 +11,7 @@ const quote = ref('')
 const api = new MockSideChatsApi()
 vi.mock('~/stores/connection.store', () => ({ useConnectionStore: () => connection }))
 vi.mock('~/stores/sideChat.store', () => ({
-  useSideChatStore: () => ({ create: (id: string) => new SideChatController(api, id, () => ({ model: 'main' })) })
+  useSideChatStore: () => ({ create: (id: string) => new SideChatController(api, api.agent, id, () => ({ model: 'main' })) })
 }))
 vi.mock('~/composables/panes/usePanes', () => ({ usePanes: () => ({ closePane }) }))
 vi.mock('~/composables/composer/useQuoteRequests', async original => ({

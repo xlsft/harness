@@ -1,3 +1,6 @@
+import { createRouterTransport, type ConnectRouter } from '@connectrpc/connect'
+import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 // SideChatsApi for the mock transport: side chats in memory, answers streamed in small chunks from canned text
 // that mentions the question and the quote, so the pane's streaming, Stop and model picker can be exercised
 // without a client.
@@ -50,6 +53,7 @@ const titleFrom = (q: string) => {
 }
 
 export class MockSideChatsApi implements SideChatsApi {
+  readonly agent = getServiceClient(AgentService, createRouterTransport(router => registerSideChats(router, () => this)))
   private chats = new Map<string, MockChat>()
 
   constructor(private opts: MockSideChatsOptions = {}) {}
@@ -173,4 +177,20 @@ export class MockSideChatsApi implements SideChatsApi {
     c.stop()
     return true
   }
+}
+
+/**
+ * Register server-side cancellation and deletion for the test stream owner.
+ * @param router Test connection.
+ * @param resolve Stream registry for this connection.
+ */
+export function registerSideChats(router: ConnectRouter, resolve: () => MockSideChatsApi) {
+  const { method } = AgentService
+  router.rpc(method.deleteSideChat, async ({ sessionId, sideChatId }) => {
+    await resolve().remove(sessionId, sideChatId)
+    return {}
+  })
+  router.rpc(method.stopSideChat, async ({ sessionId, sideChatId }) => ({
+    stopped: await resolve().stop(sessionId, sideChatId)
+  }))
 }

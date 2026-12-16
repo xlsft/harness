@@ -3,8 +3,9 @@ import { reactive } from 'vue'
 import { SideChatController, sideChatDefaults } from '~/lib/sidechat/controller'
 import { MockSideChatsApi, mockAnswer } from '~~/test/fixtures/work/sidechat'
 import { sideChatView, sideMessageView } from '~/lib/sidechat/connect'
-import type { AskHandlers, SideChatsApi } from '~/lib/sidechat/types'
+import type { AskHandlers } from '~/lib/sidechat/types'
 import { MockTransport } from '~~/test/fixtures/transport'
+import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import { Effort } from '~/gen/harness/llm/v1/content_pb'
 import type { EffortName } from '~/lib/session/types'
 
@@ -16,10 +17,10 @@ const MODELS: { id: string, efforts?: EffortName[] }[] = [
   { id: 'no-effort', efforts: [] }
 ]
 
-function setup(opts: { chunkDelay?: number, effort?: EffortName, model?: string, api?: SideChatsApi } = {}) {
+function setup(opts: { chunkDelay?: number, effort?: EffortName, model?: string, api?: MockSideChatsApi } = {}) {
   const api = opts.api ?? new MockSideChatsApi({ chunkDelay: opts.chunkDelay ?? 0, chunkSize: 25 })
   const main = { model: opts.model ?? 'main-model', effort: opts.effort ?? 'high' as EffortName }
-  const ctl = new SideChatController(api, 'sess-1', () => sideChatDefaults(main.model, main.effort, MODELS), () => MODELS)
+  const ctl = new SideChatController(api, api.agent, 'sess-1', () => sideChatDefaults(main.model, main.effort, MODELS), () => MODELS)
   return { api, ctl, main }
 }
 
@@ -222,6 +223,11 @@ describe('MockTransport side chats', () => {
     expect(deltas.length).toBeGreaterThan(3)
     expect(answered).toBe(deltas.join(''))
     expect(await api.list(first!.id)).toHaveLength(1)
+    const agent = t.rpc(AgentService)
+    const request = { sessionId: first!.id, sideChatId: chat.id }
+    expect((await agent.stopSideChat(request)).stopped).toBe(false)
+    await agent.deleteSideChat(request)
+    expect(await api.list(first!.id)).toEqual([])
   }, 20_000)
 })
 

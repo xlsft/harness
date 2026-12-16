@@ -2,6 +2,8 @@
 // the selected one, a streaming answer with Stop, a draft and a quote per chat, and the model / effort of each
 // chat. Plain TypeScript: the pane wraps it in reactive() (so every method must be called on that proxy).
 
+import type { Client } from '@connectrpc/connect'
+import type { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import { fitEffort, modelEfforts } from '~/utils/composer'
 import type { EffortName } from '~/lib/session/types'
 import type { AskHandle, SideChatInfo, SideChatMessage, SideChatsApi } from './types'
@@ -59,6 +61,7 @@ export class SideChatController {
 
   constructor(
     private api: SideChatsApi,
+    private agent: Client<typeof AgentService>,
     readonly sessionId: string,
     private defaults: () => SideChatDefaults,
     private models: () => { id: string, efforts?: EffortName[] }[] = () => []
@@ -249,8 +252,12 @@ export class SideChatController {
     if (!c?.streamingId) return
     const id = c.info.id
     const handle = this.handles.get(id)
-    const stopped = await this.api.stop(this.sessionId, id).catch(() => false)
-    if (!stopped && handle && this.handles.get(id) === handle) handle.cancel()
+    try {
+      if ((await this.agent.stopSideChat({ sessionId: this.sessionId, sideChatId: id })).stopped) return
+    } catch {
+      // If the stop request fails, abort the original stream locally.
+    }
+    if (handle && this.handles.get(id) === handle) handle.cancel()
   }
 
   // Changes the selected chat's model (effort refitted to its levels); remembered for this chat only.
@@ -291,7 +298,7 @@ export class SideChatController {
     if (i < 0) return
     this.handles.get(id)?.cancel()
     try {
-      await this.api.remove(this.sessionId, id)
+      await this.agent.deleteSideChat({ sessionId: this.sessionId, sideChatId: id })
     } catch (err) {
       this.error = errorText(err)
       return
