@@ -157,6 +157,15 @@ describe('the artifacts catalog', () => {
     expect(openSearch).toHaveBeenCalledWith('artifacts')
   })
 
+  it('keeps the browser tabs above the draggable page header', async () => {
+    vi.stubGlobal('usePanes', () => ({ isOpen: () => true }))
+    const page = mountPage()
+    await flushPromises()
+    const pane = page.get('.browser-pane').element.parentElement!
+    expect(pane.classList.contains('relative')).toBe(true)
+    expect(pane.classList.contains('z-20')).toBe(true)
+  })
+
   it('opens an artifact in the session browser pane', async () => {
     items = [artifact()]
     const page = mountPage()

@@ -152,7 +152,7 @@ const subtitle = (a: Artifact) => {
     </PageShell>
     <div
       v-if="paneSession"
-      class="shrink-0 border-line lg:h-full lg:w-[min(600px,50%)] lg:border-l max-lg:fixed max-lg:inset-x-0 max-lg:top-11 max-lg:bottom-0 max-lg:z-20 max-lg:border-t max-lg:bg-default"
+      class="relative z-20 shrink-0 border-line lg:h-full lg:w-[min(600px,50%)] lg:border-l max-lg:fixed max-lg:inset-x-0 max-lg:top-11 max-lg:bottom-0 max-lg:border-t max-lg:bg-default"
     >
       <BrowserPane
         :session="paneSession"
