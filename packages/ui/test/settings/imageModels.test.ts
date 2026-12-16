@@ -3,6 +3,8 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, onMounted, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import Images from '~/components/settings/models/Images.vue'
+import SettingsModelsImageAdd from '~/components/settings/models/ImageAdd.vue'
+import SettingsModelsImageRow from '~/components/settings/models/ImageRow.vue'
 import SettingsModelsImageRoles from '~/components/settings/models/ImageRoles.vue'
 import { MockImagesApi } from '~/lib/images/mock'
 import { tt } from '~~/modules/locales/runtime'
@@ -27,7 +29,7 @@ function setup(images: MockImagesApi, device?: { imageModel: string }) {
   const wrapper = mount(Images, {
     props: { serverOnly: !device },
     global: {
-      components: { SettingsModelsImageRoles, UiButton, UiField, UiInput },
+      components: { SettingsModelsImageAdd, SettingsModelsImageRow, SettingsModelsImageRoles, UiButton, UiField, UiInput },
       mocks: { tt },
       stubs: {
         UiSettingsSection: { template: '<section><slot /></section>' },
@@ -102,4 +104,46 @@ it('keeps edits typed while the device override is being cleared', async () => {
   pending.resolve(undefined)
   await flushPromises()
   expect(wrapper.get<HTMLInputElement>(selector).element.value).toBe('team/new')
+})
+
+it('discards the previous creation draft and omits access roles for personal providers', async () => {
+  const images = new MockImagesApi()
+  const catalog = await images.settings()
+  catalog.providers[1]!.personal = true
+  vi.spyOn(images, 'settings').mockResolvedValue(catalog)
+  const add = vi.spyOn(images, 'add')
+  const { wrapper } = setup(images)
+  await flushPromises()
+  const buttons = wrapper.findAll('button').filter(button => button.text() === 'Add model')
+  await buttons[0]!.trigger('click')
+  await wrapper.get('form input').setValue('shared')
+  await wrapper.get('form [aria-pressed]').trigger('click')
+  await buttons[1]!.trigger('click')
+  const form = wrapper.get('form')
+  expect(form.find('[aria-pressed]').exists()).toBe(false)
+  expect(form.get<HTMLInputElement>('input').element.value).toBe('')
+  await form.get('input').setValue(' mine ')
+  await form.get('input[inputmode=decimal]').setValue('0')
+  await form.trigger('submit')
+  await flushPromises()
+  expect(add).toHaveBeenCalledExactlyOnceWith({
+    providerId: 'gemini', upstreamModel: 'mine', name: undefined, roles: undefined, pricing: { perImage: 0, input: 0, output: 0 }
+  })
+})
+
+it('keeps a single price editor across providers including rows whose provider was removed', async () => {
+  const images = new MockImagesApi()
+  const catalog = await images.settings()
+  catalog.models.push({ ...catalog.models[0]!, id: 'old', name: 'Legacy', providerId: 'removed', pricing: null, personal: true })
+  vi.spyOn(images, 'settings').mockResolvedValue(catalog)
+  const { wrapper } = setup(images)
+  await flushPromises()
+  expect(wrapper.text()).toContain('Legacy')
+  expect(wrapper.findAll('[aria-label="Who may use it"]')).toHaveLength(1)
+  const prices = wrapper.findAll('button').filter(button => button.text() === 'Price')
+  await prices[0]!.trigger('click')
+  await wrapper.get('input[inputmode=decimal]').setValue('3')
+  await prices[1]!.trigger('click')
+  const fields = wrapper.findAll<HTMLInputElement>('input[inputmode=decimal]')
+  expect(fields.map(field => field.element.value)).toEqual(['0', '0', '0'])
 })

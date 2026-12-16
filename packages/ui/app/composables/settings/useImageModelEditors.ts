@@ -1,24 +1,43 @@
-import { computed, ref } from 'vue'
+import { computed, reactive, readonly, ref } from 'vue'
 import { useFormSubmission } from '~/composables/forms/useFormSubmission'
-import type { ImageModelPatch, ImageModelView, ImagePricingView, ImageProviderView, ImageSettingsView } from '~/lib/images/types'
+import type { AddImageModelInput, ImageModelPatch, ImageModelView, ImagePricingView, ImageProviderView, ImageSettingsView } from '~/lib/images/types'
 import { tt } from '~~/modules/locales/runtime'
 
 type PriceDraft = { id: string } & Record<keyof ImagePricingView, string>
 
-function createDraft(providerId = '') {
-  return { providerId, upstreamModel: '', name: '', perImage: '', roles: [] as string[] }
+function resolveImageApi(api?: string) {
+  if (api === 'gemini') return { kind: tt('Gemini and Imagen image models'), example: 'gemini-2.5-flash-image' }
+  if (api === 'openrouter') return { kind: tt('Image models through OpenRouter'), example: 'google/gemini-2.5-flash-image' }
+  return { kind: tt('OpenAI-compatible image models'), example: 'gpt-image-1' }
+}
+
+function resolveGroups(catalog?: ImageSettingsView) {
+  if (!catalog) return []
+  const rows = new Map(catalog.providers.map(p => [p.id, [] as ImageModelView[]]))
+  const orphans: ImageModelView[] = []
+  for (const model of catalog.models) {
+    const group = rows.get(model.providerId) ?? orphans
+    group.push(model)
+  }
+  const out = catalog.providers.map((p) => {
+    const models = rows.get(p.id)!
+    const { kind, example } = resolveImageApi(p.api)
+    return { key: p.id, example, provider: p as ImageProviderView | null, name: p.name, models, about: models.length ? tt('{0} · {1} added', [kind, models.length]) : tt('{0} · none added yet', [kind]) }
+  })
+  if (orphans.length) out.push({ key: '', example: '', provider: null, name: orphans[0]!.providerName || tt('Removed provider'), models: orphans, about: tt('Its provider is no longer in Settings > Models') })
+  return out
 }
 
 /**
- * Keep the two image model drafts independent while sharing the section's submission lock.
- * @returns Catalog state, editor actions and the submission runner for other image settings.
+ * Coordinate creation, row changes and the single open price editor.
+ * @returns Provider groups, editor actions and the submission lock shared with image preferences.
  */
 export function useImageModelEditors() {
   const images = useImagesStore()
   const view = ref<ImageSettingsView>()
-  const draft = ref<ReturnType<typeof createDraft>>(createDraft())
+  const adding = ref<string>()
   const pricing = ref<PriceDraft>()
-  const provider = computed<ImageProviderView | undefined>(() => view.value?.providers.find(row => row.id === draft.value.providerId))
+  const groups = computed(() => resolveGroups(view.value))
   const priceFields = [
     { key: 'perImage', label: tt('Per image, USD') },
     { key: 'input', label: tt('Input per 1M tokens') },
@@ -30,17 +49,12 @@ export function useImageModelEditors() {
   }
 
   const submission = useFormSubmission(async () => {
-    const { providerId, upstreamModel, name, perImage, roles } = draft.value
-    const amount = Number(perImage)
-    await images.add({
-      providerId,
-      upstreamModel: upstreamModel.trim(),
-      name: name.trim() || undefined,
-      roles: provider.value?.personal ? undefined : roles,
-      pricing: perImage.trim() && Number.isFinite(amount) ? { perImage: amount, input: 0, output: 0 } : undefined
-    })
-    draft.value = createDraft()
-    await loadModels()
+    const editor = pricing.value
+    if (!editor) return
+    const next: ImagePricingView = { perImage: 0, input: 0, output: 0 }
+    for (const { key } of priceFields) next[key] = Number(editor[key]) || 0
+    await update(editor.id, { pricing: next })
+    if (pricing.value === editor) pricing.value = undefined
   })
 
   async function update(id: string, patch: ImageModelPatch) {
@@ -49,28 +63,34 @@ export function useImageModelEditors() {
   }
 
   const editors = {
-    start(providerId = '') {
-      draft.value = createDraft(providerId)
+    add(input: AddImageModelInput) {
+      return submission.run(async () => {
+        await images.add(input)
+        adding.value = undefined
+        await loadModels()
+      })
     },
     patch(id: string, patch: ImageModelPatch) {
       return submission.run(() => update(id, patch))
-    },
-    editPrice(model: ImageModelView) {
+    }
+  }
+
+  const price = reactive({
+    draft: readonly(pricing),
+    fields: priceFields,
+    edit(model: ImageModelView) {
       const next = { id: model.id, perImage: '', input: '', output: '' }
       for (const { key } of priceFields) next[key] = String(model.pricing?.[key] ?? 0)
       pricing.value = next
     },
-    savePrice() {
-      return submission.run(async () => {
-        const editor = pricing.value
-        if (!editor) return
-        const next: ImagePricingView = { perImage: 0, input: 0, output: 0 }
-        for (const { key } of priceFields) next[key] = Number(editor[key]) || 0
-        await update(editor.id, { pricing: next })
-        if (pricing.value === editor) pricing.value = undefined
-      })
-    }
-  }
+    cancel() {
+      pricing.value = undefined
+    },
+    set(id: string, key: keyof ImagePricingView, value = '') {
+      if (pricing.value?.id === id) pricing.value[key] = value
+    },
+    save: submission.submit
+  })
 
-  return { view, loadModels, draft, provider, pricing, priceFields, editors, ...submission }
+  return { view, loadModels, groups, adding, price, editors, run: submission.run, pending: submission.pending, error: submission.error }
 }

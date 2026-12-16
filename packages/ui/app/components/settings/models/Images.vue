@@ -1,73 +1,16 @@
 <script setup lang="ts">
 import { useImageSettings } from '~/composables/settings/useImageSettings'
-import type { ImageModelView, ImagePricingView, ImageProviderView } from '~/lib/images/types'
+import type { ImageProviderView } from '~/lib/images/types'
 import { providerTile } from '~/lib/issues/types'
 import { PROVIDER_LOGOS } from '~/utils/providerLogos'
-import { imageApiLabel } from '~/lib/images/types'
 
 const props = defineProps<{ serverOnly?: boolean }>()
 const {
-  view, draft, provider: draftProvider, pricing, priceFields, editors, submit, pending: busy, error,
-  mine, icons, localProviders, localOff, device, activeDeviceModel, actions
+  view, groups, adding, price, editors, pending: busy, error,
+  mine, icons, myOptions, defaultOptions, defaultName, localOptions, localOff, device, activeDeviceModel, actions
 } = useImageSettings(props)
 
-function resolveImageApi(api?: string) {
-  if (api === 'gemini') return { kind: tt('Gemini and Imagen image models'), example: 'gemini-2.5-flash-image' }
-  if (api === 'openrouter') return { kind: tt('Image models through OpenRouter'), example: 'google/gemini-2.5-flash-image' }
-  return { kind: tt('OpenAI-compatible image models'), example: 'gpt-image-1' }
-}
-
 const tileOf = (p: ImageProviderView) => providerTile(icons.value[p.id] ?? '', p.name, PROVIDER_LOGOS)
-const groups = computed(() => {
-  const catalog = view.value
-  if (!catalog) return []
-  const rows = new Map(catalog.providers.map(p => [p.id, [] as ImageModelView[]]))
-  const orphans: ImageModelView[] = []
-  for (const model of catalog.models) {
-    const group = rows.get(model.providerId) ?? orphans
-    group.push(model)
-  }
-  const out = catalog.providers.map((p) => {
-    const models = rows.get(p.id)!
-    const { kind } = resolveImageApi(p.api)
-    return { key: p.id, provider: p as ImageProviderView | null, name: p.name, models, about: models.length ? tt('{0} · {1} added', [kind, models.length]) : tt('{0} · none added yet', [kind]) }
-  })
-  if (orphans.length) out.push({ key: '', provider: null, name: orphans[0]!.providerName || tt('Removed provider'), models: orphans, about: tt('Its provider is no longer in Settings > Models') })
-  return out
-})
-
-const modelOption = (model: ImageModelView) => ({ value: model.id, label: model.name, hint: model.providerName })
-const nameOf = (id: string) => view.value?.models.find(m => m.id === id)?.name ?? id
-const defaultName = computed(() => view.value?.defaultModel ? nameOf(view.value.defaultModel) : '')
-const myOptions = computed(() => [
-  { value: '', label: tt('Server default'), hint: defaultName.value || tt('none') },
-  ...(view.value?.models ?? []).filter(m => m.usable && m.enabled).map(modelOption)
-])
-const defaultOptions = computed(() => [
-  { value: '', label: tt('None') },
-  ...(view.value?.models ?? []).filter(m => !m.personal && m.enabled).map(modelOption)
-])
-const localOptions = computed(() => [
-  { value: '', label: tt('None') },
-  ...localProviders.value.map(p => ({ value: p.id, label: p.name || p.id, hint: p.baseUrl }))
-])
-
-function priceText(p: ImagePricingView | null) {
-  if (!p) return tt('No price: requests count no cost')
-  const parts: string[] = []
-  if (p.perImage) parts.push(tt('${0} per image', [p.perImage]))
-  if (p.input || p.output) parts.push(tt('${0} in / ${1} out per 1M tokens', [p.input, p.output]))
-  return parts.join(' + ') || tt('Free')
-}
-function rolesText(m: ImageModelView) {
-  return m.roles.length ? tt('Only {0}', [m.roles.join(', ')]) : tt('Everyone')
-}
-
-const addFields = computed(() => [
-  { key: 'upstreamModel', label: tt('Model id at the provider'), placeholder: resolveImageApi(draftProvider.value?.api).example },
-  { key: 'name', label: tt('Name'), placeholder: tt('Shown in pickers (optional)') },
-  { key: 'perImage', label: tt('Price per image, USD'), placeholder: tt('Approximate default when empty') }
-] as const)
 </script>
 
 <template>
@@ -209,10 +152,10 @@ const addFields = computed(() => [
               <span class="truncate text-[11.5px] text-muted">{{ g.about }}</span>
             </span>
             <UiButton
-              v-if="g.provider && draft.providerId !== g.provider.id"
+              v-if="g.provider && adding !== g.provider.id"
               size="sm"
               :disabled="busy"
-              @click="editors.start(g.provider.id)"
+              @click="adding = g.provider.id"
             >
               <UiIcon
                 name="plus"
@@ -220,132 +163,26 @@ const addFields = computed(() => [
               />{{ tt('Add model') }}
             </UiButton>
           </div>
-          <form
-            v-if="g.provider && draft.providerId === g.provider.id"
-            class="flex flex-col gap-2 border-t border-default py-3 pr-3 pl-[52px] max-sm:pl-3"
-            :aria-label="tt('Add an image model')"
-            @submit.prevent="submit"
-          >
-            <div class="grid gap-2 sm:grid-cols-2">
-              <UiField
-                v-for="field in addFields"
-                :key="field.key"
-                v-model="draft[field.key]"
-                :label="field.label"
-                :placeholder="field.placeholder"
-                :required="field.key === 'upstreamModel'"
-                :inputmode="field.key === 'perImage' ? 'decimal' : undefined"
-              />
-            </div>
-            <SettingsModelsImageRoles
-              v-if="draftProvider && !draftProvider.personal"
-              v-model="draft.roles"
-              :roles="view.roles"
-              :label="tt('Only for (none: everyone):')"
-            />
-            <div class="flex justify-end gap-2">
-              <UiButton
-                size="md"
-                @click="editors.start()"
-              >
-                {{ tt('Cancel') }}
-              </UiButton>
-              <UiButton
-                size="md"
-                variant="primary"
-                type="submit"
-                :disabled="busy || !draft.providerId || !draft.upstreamModel.trim()"
-              >
-                {{ tt('Add model') }}
-              </UiButton>
-            </div>
-          </form>
-          <div
-            v-for="m in g.models"
-            :key="m.id"
-            class="flex items-start gap-3 border-t border-default py-2.5 pr-3 pl-[52px] max-sm:flex-col max-sm:pl-3"
-          >
-            <div class="set-label min-w-0 flex-1">
-              <span class="flex items-center gap-2">
-                <UiIcon
-                  name="image"
-                  :size="13"
-                />
-                {{ m.name }}
-                <span
-                  v-if="!m.usable && m.enabled"
-                  class="text-[11px] text-muted"
-                >{{ tt('(not for your role)') }}</span>
-              </span>
-              <span class="set-desc">{{ m.providerName }} · {{ m.upstreamModel }} · {{ imageApiLabel(m.api) }}{{ m.edits ? '' : ` · ${tt('text only')}` }}</span>
-              <span class="set-desc">{{ priceText(m.pricing) }}<template v-if="!m.personal"> · {{ rolesText(m) }}</template></span>
-              <div
-                v-if="pricing?.id === m.id"
-                class="mt-2 grid grid-cols-3 gap-2"
-              >
-                <UiField
-                  v-for="field in priceFields"
-                  :key="field.key"
-                  v-model="pricing[field.key]"
-                  :label="field.label"
-                  inputmode="decimal"
-                />
-                <div class="col-span-3 flex gap-2">
-                  <UiButton
-                    size="sm"
-                    variant="primary"
-                    :disabled="busy"
-                    @click="editors.savePrice"
-                  >
-                    {{ tt('Save price') }}
-                  </UiButton>
-                  <UiButton
-                    size="sm"
-                    tone="muted"
-                    @click="pricing = undefined"
-                  >
-                    {{ tt('Cancel') }}
-                  </UiButton>
-                </div>
-              </div>
-              <SettingsModelsImageRoles
-                v-if="m.editable && view.canManage && !m.personal"
-                class="mt-2"
-                :roles="view.roles"
-                :label="tt('Who may use it:')"
-                :aria-label="tt('Who may use it')"
-                :model-value="m.roles"
-                :disabled="busy"
-                @update:model-value="editors.patch(m.id, { roles: $event })"
-              />
-            </div>
-            <div
-              v-if="m.editable"
-              class="flex shrink-0 items-center gap-2"
-            >
-              <UiButton
-                size="sm"
-                tone="muted"
-                :disabled="busy"
-                @click="editors.editPrice(m)"
-              >
-                {{ tt('Price') }}
-              </UiButton>
-              <UiToggle
-                :model-value="m.enabled"
-                :label="tt('Enabled')"
-                :disabled="busy"
-                @update:model-value="editors.patch(m.id, { enabled: $event })"
-              />
-              <UiIconButton
-                icon="x"
-                :label="tt('Remove {0}', [m.name])"
-                :size="26"
-                :disabled="busy"
-                @click="actions.remove(m.id)"
-              />
-            </div>
-          </div>
+          <SettingsModelsImageAdd
+            v-if="g.provider && adding === g.provider.id"
+            :provider="g.provider"
+            :roles="view.roles"
+            :example="g.example"
+            :busy="busy"
+            @submit="editors.add"
+            @cancel="adding = undefined"
+          />
+          <SettingsModelsImageRow
+            v-for="model in g.models"
+            :key="model.id"
+            :model="model"
+            :roles="view.roles"
+            :can-manage="view.canManage"
+            :busy="busy"
+            :price="price"
+            @patch="editors.patch(model.id, $event)"
+            @remove="actions.remove(model.id)"
+          />
         </div>
       </div>
     </template>

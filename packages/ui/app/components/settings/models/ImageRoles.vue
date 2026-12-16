@@ -1,12 +1,17 @@
 <script setup lang="ts">
-defineProps<{ roles: string[], label: string, disabled?: boolean }>()
+const props = defineProps<{ roles: string[], label: string, disabled?: boolean }>()
 const selected = defineModel<string[]>({ required: true })
 
-function toggle(role: string) {
-  selected.value = selected.value.includes(role)
+function toggle(role: string, checked: boolean) {
+  selected.value = checked
     ? selected.value.filter(value => value !== role)
     : [...selected.value, role]
 }
+
+const choices = computed(() => {
+  const assigned = new Set(selected.value)
+  return props.roles.map(role => ({ role, checked: assigned.has(role) }))
+})
 </script>
 
 <template>
@@ -17,12 +22,12 @@ function toggle(role: string) {
   >
     <span class="text-[11px] text-muted">{{ label }}</span>
     <UiButton
-      v-for="role in roles"
+      v-for="{ role, checked } in choices"
       :key="role"
-      :variant="selected.includes(role) ? 'primary' : 'outline'"
-      :aria-pressed="selected.includes(role)"
+      :variant="checked ? 'primary' : 'outline'"
+      :aria-pressed="checked"
       :disabled="disabled"
-      @click="toggle(role)"
+      @click="toggle(role, checked)"
     >
       {{ role }}
     </UiButton>

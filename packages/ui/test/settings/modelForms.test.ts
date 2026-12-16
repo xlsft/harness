@@ -2,6 +2,8 @@
 import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { type ComponentPublicInstance, computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import SettingsModelsImageAdd from '~/components/settings/models/ImageAdd.vue'
+import SettingsModelsImageRow from '~/components/settings/models/ImageRow.vue'
 import SettingsModelsImageRoles from '~/components/settings/models/ImageRoles.vue'
 import Images from '~/components/settings/models/Images.vue'
 import Local from '~/components/settings/models/Local.vue'
@@ -18,7 +20,7 @@ import UiSettingsToggle from '~~/modules/ui/components/layout/settings-toggle/Se
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 
 const global = {
-  components: { SettingsAddRow, SettingsModelsImageRoles, SettingsProviderForm, UiButton, UiField, UiInput, UiSettingsSelect, UiSettingsToggle },
+  components: { SettingsAddRow, SettingsModelsImageAdd, SettingsModelsImageRow, SettingsModelsImageRoles, SettingsProviderForm, UiButton, UiField, UiInput, UiSettingsSelect, UiSettingsToggle },
   mocks: { tt },
   stubs: {
     UiSettingsSection: { template: '<section><slot /></section>' },

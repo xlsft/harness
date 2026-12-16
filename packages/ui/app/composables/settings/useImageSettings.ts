@@ -1,4 +1,6 @@
 import { computed, onMounted, ref, shallowRef } from 'vue'
+import type { ImageModelView } from '~/lib/images/types'
+import { tt } from '~~/modules/locales/runtime'
 import type { LocalProvider } from '~~/modules/rpc/runtime/localModels'
 import { useImageModelEditors } from './useImageModelEditors'
 
@@ -21,6 +23,22 @@ export function useImageSettings(props: { serverOnly?: boolean }) {
   const localOff = ref<boolean>(false)
   const device = ref({ provider: '', model: '' })
   const activeDeviceModel = computed<string>(() => session.deviceSettings.imageModel)
+
+  const modelOption = (model: ImageModelView) => ({ value: model.id, label: model.name, hint: model.providerName })
+  const nameOf = (id: string) => view.value?.models.find(m => m.id === id)?.name ?? id
+  const defaultName = computed(() => view.value?.defaultModel ? nameOf(view.value.defaultModel) : '')
+  const myOptions = computed(() => [
+    { value: '', label: tt('Server default'), hint: defaultName.value || tt('none') },
+    ...(view.value?.models ?? []).filter(m => m.usable && m.enabled).map(modelOption)
+  ])
+  const defaultOptions = computed(() => [
+    { value: '', label: tt('None') },
+    ...(view.value?.models ?? []).filter(m => !m.personal && m.enabled).map(modelOption)
+  ])
+  const localOptions = computed(() => [
+    { value: '', label: tt('None') },
+    ...localProviders.value.map(p => ({ value: p.id, label: p.name || p.id, hint: p.baseUrl }))
+  ])
 
   async function loadIcons() {
     try {
@@ -80,5 +98,5 @@ export function useImageSettings(props: { serverOnly?: boolean }) {
 
   onMounted(() => run(initialize))
 
-  return { ...catalog, view, mine, icons, localProviders, localOff, device, activeDeviceModel, actions }
+  return { ...catalog, view, mine, icons, myOptions, defaultOptions, defaultName, localOptions, localProviders, localOff, device, activeDeviceModel, actions }
 }
