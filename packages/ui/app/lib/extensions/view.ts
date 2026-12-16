@@ -13,6 +13,14 @@ export function resolveInstallNotice(id: string): string {
   return tt('Installed {0}. Nothing of it runs until you approve it.', [id])
 }
 
+/**
+ * @param name Marketplace suggested by the project or returned by the source form.
+ * @returns Confirmation that adding the source left its plugins uninstalled.
+ */
+export function resolveMarketplaceNotice(name: string): string {
+  return tt('Added {0}. Nothing was installed.', [name])
+}
+
 export type Tone = 'ok' | 'warn' | 'bad' | 'muted'
 
 export interface StatusView {

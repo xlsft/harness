@@ -34,6 +34,7 @@ const store = {
   listPlugins: vi.fn(),
   removeSkill: vi.fn(),
   removeExternal: vi.fn(),
+  addMarketplace: vi.fn(),
   removeMarketplace: vi.fn(),
   inspectServer: vi.fn()
 }
@@ -219,6 +220,31 @@ it.each([
   expect(store.listPlugins).toHaveBeenCalledWith('/project')
   expect(sheet.emitted('target')).toEqual([[{ kind: 'plugin', row: { ...row, plugin } }]])
   expect(sheet.emitted('changed')).toHaveLength(1)
+})
+
+it('adds a suggested marketplace through the same command on the row and its menu', async () => {
+  const act = vi.fn(async (action: () => Promise<unknown>) => action())
+  store.addMarketplace.mockResolvedValue('server-name')
+  const list = mount(YoursPlugins, {
+    props: { cwd: '/project', act, marketplaces: [], suggested: { acme: 'owner/catalog' }, groups: [] },
+    global: {
+      mocks: { tt },
+      stubs: {
+        ExtensionsGroup: { template: '<div><slot /></div>' },
+        ExtensionsRow: {
+          props: ['items', 'name'],
+          template: `<button @click="$emit('open')">{{ name }}</button><button @click="items[0].run">{{ items[0].label }}</button>`
+        }
+      }
+    }
+  })
+  const buttons = list.findAll('button')
+  expect(buttons.map(button => button.text())).toEqual(['acme', 'Add'])
+  for (const button of buttons) {
+    await button.trigger('click')
+    expect(act).toHaveBeenLastCalledWith(expect.any(Function), 'Added acme. Nothing was installed.')
+  }
+  expect(store.addMarketplace.mock.calls).toEqual([['owner/catalog'], ['owner/catalog']])
 })
 
 it('returns the reapproval reminder to the catalog without reloading a detail sheet', async () => {

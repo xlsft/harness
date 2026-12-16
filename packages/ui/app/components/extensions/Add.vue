@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useFormSubmission } from '~/composables/forms/useFormSubmission'
 // The forms behind Add, and the folder chooser on the web, where there's no system dialog.
-import { resolveInstallNotice } from '~/lib/extensions/view'
+import { resolveInstallNotice, resolveMarketplaceNotice } from '~/lib/extensions/view'
 import type { AddMode, ConnectorOption } from '~/lib/extensions/types'
 
 export type { AddMode } from '~/lib/extensions/types'
@@ -33,8 +33,8 @@ const { submit, pending, error } = useFormSubmission(async () => {
     const p = await store.installPlugin(spec.value.trim(), props.cwd)
     emit('done', resolveInstallNotice(p.id))
   } else if (props.mode === 'marketplace') {
-    const n = await store.addMarketplace(source.value.trim())
-    emit('done', tt('Added {0}. Nothing was installed.', [n]))
+    const marketplace = await store.addMarketplace(source.value.trim())
+    emit('done', resolveMarketplaceNotice(marketplace))
   } else if (props.mode === 'folder') {
     emit('folder', path.value.trim())
   }

@@ -3,7 +3,7 @@ import { usePluginActions } from '~/composables/extensions/usePluginActions'
 // Yours > Plugins: installed plugins under their sources, then the marketplaces they come from. Plugins are this device's, and the client
 // says what may run; a plugin waiting for approval says so on its row and is approved in its detail, where what it holds is shown.
 import type { RowMenuItem } from '~/lib/menu'
-import { extensionCommands } from '~/lib/extensions/commands'
+import { extensionCommands, type ExtensionAction } from '~/lib/extensions/commands'
 import type { ExtensionMarketplace, ExtensionPluginGroupVM, ExtensionPluginVM } from '~/lib/extensions/types'
 import { shortDate, type StatusView } from '~/lib/extensions/view'
 import { statusLabel, type PluginVM } from '~/lib/plugins/types'
@@ -16,7 +16,6 @@ const props = defineProps<{
   act: (f: () => Promise<unknown>, done?: string) => Promise<unknown>
 }>()
 const emit = defineEmits<{ 'open': [ExtensionPluginVM], 'open-marketplace': [ExtensionMarketplace] }>()
-const store = useExtensionsStore()
 const pluginActions = usePluginActions(() => props.cwd, props.act)
 
 function statusOf(p: PluginVM): StatusView | null {
@@ -39,7 +38,9 @@ function marketMenu(market: ExtensionMarketplace): (RowMenuItem | null)[] {
   return extensionCommands.menu(() => emit('open-marketplace', market), pluginActions.forMarketplace(market))
 }
 
-const suggestedRows = computed(() => Object.entries(props.suggested))
+const suggestedRows = computed<{ name: string, source: string, action: ExtensionAction }[]>(() =>
+  Object.entries(props.suggested).map(([name, source]) => ({ name, source, action: pluginActions.forSuggestion(name, source) }))
+)
 const hasMarkets = computed(() => props.marketplaces.length + suggestedRows.value.length)
 </script>
 
@@ -74,14 +75,14 @@ const hasMarkets = computed(() => props.marketplaces.length + suggestedRows.valu
     data-group="marketplaces"
   >
     <ExtensionsRow
-      v-for="([name, source]) in suggestedRows"
+      v-for="{ name, source, action } in suggestedRows"
       :key="`suggested:${name}`"
       icon="download"
       :name="name"
       :tags="['This project asks for it']"
       :source="source"
-      :items="[{ label: 'Add', run: () => act(() => store.addMarketplace(source), tt('Added {0}. Nothing was installed.', [name])) }]"
-      @open="act(() => store.addMarketplace(source), tt('Added {0}. Nothing was installed.', [name]))"
+      :items="[action]"
+      @open="action.run"
     />
     <ExtensionsRow
       v-for="m in marketplaces"

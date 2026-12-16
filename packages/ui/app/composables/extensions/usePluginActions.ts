@@ -3,7 +3,7 @@ import { runsPrograms } from '~/lib/plugins/types'
 import { extensionCommands, type ExtensionAction } from '~/lib/extensions/commands'
 import { resolveExtensionFolderAction } from './useExtensionFolder'
 import { useExtensionRemoval } from '~/composables/extensions/useExtensionRemoval'
-import { resolveInstallNotice } from '~/lib/extensions/view'
+import { resolveInstallNotice, resolveMarketplaceNotice } from '~/lib/extensions/view'
 import type { ExtensionMarketplace, ExtensionPluginVM } from '~/lib/extensions/types'
 import { useExtensionsStore } from '~/stores/extensions.store'
 
@@ -91,6 +91,13 @@ export function usePluginActions(
     return items
   }
 
+  function forSuggestion(name: string, source: string): ExtensionAction {
+    return {
+      key: 'add', label: tt('Add'),
+      run: () => run(() => store.addMarketplace(source), resolveMarketplaceNotice(name))
+    }
+  }
+
   function forMarketplace(market: ExtensionMarketplace): ExtensionAction[] {
     if (market.builtin && sheet) return []
     const done = sheet ? 'Up to date.' : `${market.name} is up to date.`
@@ -102,5 +109,5 @@ export function usePluginActions(
     return items
   }
 
-  return { ...actions, forPlugin, forMarketplace }
+  return { ...actions, forPlugin, forMarketplace, forSuggestion }
 }
