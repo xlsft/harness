@@ -4,7 +4,8 @@ import type { GitLabConnectionInput, VcsApi } from '~/lib/vcs/types'
 import type { useCodeHostAuthorization } from './useConnectionAuthorization'
 import type { useConnectionDirectory } from './useConnectionDirectory'
 
-const GITLAB_EMPTY_DRAFT = { name: '', clientId: '', clientSecret: '', webhookSecret: '', accessToken: '', allowPrivateNetwork: false }
+const GITHUB_DEFAULTS = { baseUrl: 'https://github.com', organization: '', appName: '' }
+const GITLAB_DEFAULTS = { baseUrl: 'https://gitlab.com', name: '', clientId: '', clientSecret: '', webhookSecret: '', accessToken: '', allowPrivateNetwork: false }
 
 /**
  * @param directory Shared write lock and post-save refresh for global connections.
@@ -14,8 +15,15 @@ const GITLAB_EMPTY_DRAFT = { name: '', clientId: '', clientSecret: '', webhookSe
 export function useCodeHostForms(directory: ReturnType<typeof useConnectionDirectory>, authorization: ReturnType<typeof useCodeHostAuthorization>) {
   const vcs = useVcsStore()
   const open = ref<Partial<Record<'github' | 'gitlab', boolean>>>({})
-  const gitlab = ref<Required<GitLabConnectionInput>>({ baseUrl: 'https://gitlab.com', ...GITLAB_EMPTY_DRAFT })
-  const github = ref<Parameters<VcsApi['gitHubManifest']>[0]>({ baseUrl: 'https://github.com', organization: '', appName: '' })
+  const gitlab = ref<Required<GitLabConnectionInput>>({ ...GITLAB_DEFAULTS })
+  const github = ref<Parameters<VcsApi['gitHubManifest']>[0]>({ ...GITHUB_DEFAULTS })
+
+  function reset() {
+    open.value = {}
+    gitlab.value = { ...GITLAB_DEFAULTS }
+    github.value = { ...GITHUB_DEFAULTS }
+  }
+
   const methods = {
     async registerGitHubApp() {
       const submitted = { ...github.value }
@@ -35,7 +43,7 @@ export function useCodeHostForms(directory: ReturnType<typeof useConnectionDirec
         if (signal.aborted) return
         // Clear submitted credentials without erasing fields typed while the save was in flight.
         const edits = Object.entries(gitlab.value).filter(([key, value]) => value !== draft[key as keyof typeof draft])
-        gitlab.value = { baseUrl: draft.baseUrl, ...GITLAB_EMPTY_DRAFT, ...Object.fromEntries(edits) }
+        gitlab.value = { ...GITLAB_DEFAULTS, baseUrl: draft.baseUrl, ...Object.fromEntries(edits) }
         if (!edits.length) open.value.gitlab = undefined
       })
     }
@@ -76,5 +84,5 @@ export function useCodeHostForms(directory: ReturnType<typeof useConnectionDirec
     }
   ])
 
-  return { presets, open, gitlab, github }
+  return { reset, presets, open, gitlab, github }
 }

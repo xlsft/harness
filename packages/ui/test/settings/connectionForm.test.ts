@@ -458,3 +458,35 @@ it('renders account status and scoped actions in the shared provider row', async
   expect(revoke).toHaveBeenCalledExactlyOnceWith('personal')
   expect(userConnections).toHaveBeenCalledTimes(2)
 })
+
+it('discards both code host drafts and a late save error when switching servers', async () => {
+  const pinia = createPinia()
+  const global = { ...setup({}), plugins: [pinia] }
+  const pending = Promise.withResolvers<never>()
+  const putGitLab = vi.fn(() => pending.promise)
+  vi.stubGlobal('useUsersStore', () => ({ isAdmin: async () => true }))
+  vi.stubGlobal('useVcsStore', () => ({
+    connected: true, clis: async () => [], userConnections: async () => [], connections: async () => [], putGitLab
+  }))
+  const wrapper = mount(CodeHosts, { global })
+  await flushPromises()
+  const openForms = async () => {
+    for (const preset of wrapper.findAllComponents(SettingsProviderPreset)) await preset.get('button').trigger('click')
+  }
+  await openForms()
+  await wrapper.get('[aria-label="Organization"]').setValue('previous')
+  await wrapper.get('[aria-label="GitLab URL"]').setValue('https://previous.example')
+  await wrapper.get('[aria-label="OAuth application secret"]').setValue('old secret')
+  await wrapper.get('form[aria-label="Connect GitLab"]').trigger('submit')
+  expect(putGitLab).toHaveBeenCalledOnce()
+  useSessionStore(pinia).transport = new MockTransport()
+  await flushPromises()
+  expect(wrapper.find('form').exists()).toBe(false)
+  await openForms()
+  expect(wrapper.get<HTMLInputElement>('[aria-label="Organization"]').element.value).toBe('')
+  expect(wrapper.get<HTMLInputElement>('[aria-label="GitLab URL"]').element.value).toBe('https://gitlab.com')
+  expect(wrapper.get<HTMLInputElement>('[aria-label="OAuth application secret"]').element.value).toBe('')
+  pending.reject(new Error('Previous server'))
+  await flushPromises()
+  expect(wrapper.find('[role=alert]').exists()).toBe(false)
+})
