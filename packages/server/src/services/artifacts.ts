@@ -198,7 +198,7 @@ export async function publishArtifact(p: Principal, input: PublishInput): Promis
     const id = newId("art");
     await record();
     const version: VersionRow = { artifactId: id, number: 1, sha256: input.sha256, name, contentType, size: object.size, createdAt: now };
-    const row: ArtifactRow = { id, ownerId: owner, title, visibility: "private", sessionId: input.session_id, currentVersion: 1, indexable: false, thumbnailSha256: "", thumbnailVersion: 0, createdAt: now, updatedAt: now };
+    const row: ArtifactRow = { id, ownerId: owner, title, visibility: "private", sessionId: input.session_id, currentVersion: 1, indexable: false, thumbnailSha256: "", thumbnailOwnerId: null, thumbnailVersion: 0, createdAt: now, updatedAt: now };
     await db.transaction(async (tx) => {
       await tx.insert(a).values(row);
       await tx.insert(v).values(version);
@@ -308,7 +308,7 @@ export async function setArtifactThumbnail(p: Principal, id: string, versionNumb
   const object = await putObject(p.user.id, jpeg, { session_id: "", kind: "artifact", name: `thumbnail-${version.number}.jpg`, content_type: "image/jpeg" });
   const [updated] = await getDb()
     .update(schema.artifact)
-    .set({ thumbnailSha256: object.sha256, thumbnailVersion: version.number, updatedAt: new Date() })
+    .set({ thumbnailSha256: object.sha256, thumbnailOwnerId: p.user.id, thumbnailVersion: version.number, updatedAt: new Date() })
     .where(eq(schema.artifact.id, row.id))
     .returning();
   const current = await versionOf(row.id, updated!.currentVersion);
@@ -417,7 +417,7 @@ export async function serveArtifact(p: Principal | null, id: string, opts: { ver
   const robots: Record<string, string> = row.visibility === "public" && row.indexable ? {} : { "x-robots-tag": "noindex" };
   if (opts.thumbnail) {
     if (!row.thumbnailSha256) throw new ApiError("not_found", `Artifact ${id} has no thumbnail`);
-    const body = await openObject(row.ownerId, row.thumbnailSha256);
+    const body = await openObject(row.thumbnailOwnerId ?? row.ownerId, row.thumbnailSha256);
     if (!body) throw new ApiError("not_found", `Artifact ${id} has lost its thumbnail`);
     return new Response(body, { status: 200, headers: { "content-type": "image/jpeg", ...robots, "cache-control": "private, no-store", "x-content-type-options": "nosniff" } });
   }

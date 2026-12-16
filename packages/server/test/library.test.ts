@@ -213,6 +213,13 @@ describe("library", () => {
       expect(res.headers.get("content-type")).toBe("image/jpeg");
       expect(new Uint8Array(await res.arrayBuffer())).toEqual(jpg);
       expect((await content(id, bobToken, "?thumbnail=1")).status).toBe(403);
+
+      await alice.artifacts.updateArtifact({ id, visibility: ArtifactVisibility.SHARED });
+      const replacement = new Uint8Array([...jpg, 4]);
+      await bob.artifacts.setArtifactThumbnail({ id, version: 1, thumbnail: replacement });
+      await alice.artifacts.updateArtifact({ id, visibility: ArtifactVisibility.PRIVATE });
+      expect((await content(id, bobToken, "?thumbnail=1")).status).toBe(403);
+      expect(new Uint8Array(await (await content(id, aliceToken, "?thumbnail=1")).arrayBuffer())).toEqual(replacement);
       await alice.artifacts.deleteArtifact({ id });
     });
 

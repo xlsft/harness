@@ -448,5 +448,12 @@ export const migrations: { id: string; statements: string[] }[] = [
       "ALTER TABLE \"artifact\" ADD COLUMN \"thumbnail_version\" integer DEFAULT 0 NOT NULL;",
       "ALTER TABLE \"artifact_data\" ADD CONSTRAINT \"artifact_data_artifact_id_artifact_id_fk\" FOREIGN KEY (\"artifact_id\") REFERENCES \"public\".\"artifact\"(\"id\") ON DELETE cascade ON UPDATE no action;"
     ]
+  },
+  {
+    "id": "0029_young_arclight",
+    "statements": [
+      "ALTER TABLE \"artifact\" ADD COLUMN \"thumbnail_owner_id\" text;",
+      "ALTER TABLE \"artifact\" ADD CONSTRAINT \"artifact_thumbnail_owner_id_user_id_fk\" FOREIGN KEY (\"thumbnail_owner_id\") REFERENCES \"public\".\"user\"(\"id\") ON DELETE set null ON UPDATE no action;"
+    ]
   }
 ];

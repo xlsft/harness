@@ -1343,6 +1343,8 @@ export const artifact = pgTable(
     currentVersion: integer("current_version").notNull().default(1),
     /** A screenshot of a version's page, for the catalog; '' when none was captured. */
     thumbnailSha256: text("thumbnail_sha256").notNull().default(""),
+    /** A reader may supply a screenshot. Older captures default to the artifact owner's store. */
+    thumbnailOwnerId: text("thumbnail_owner_id").references(() => user.id, { onDelete: "set null" }),
     /** The version thumbnail_sha256 was taken of; stale when it is not current_version. */
     thumbnailVersion: integer("thumbnail_version").notNull().default(0),
     createdAt: ts("created_at").notNull(),

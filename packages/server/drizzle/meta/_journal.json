@@ -204,6 +204,13 @@
       "when": 1796525474619,
       "tag": "0028_messy_blur",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797421617597,
+      "tag": "0029_young_arclight",
+      "breakpoints": true
     }
   ]
 }
