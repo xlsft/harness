@@ -128,3 +128,19 @@ it('keeps manual entries visible and the search draft intact across catalog togg
   await wrapper.get('[aria-label="Use manual"]').trigger('click')
   expect(store.removeModel).toHaveBeenCalledExactlyOnceWith('custom')
 })
+
+it('shows a smaller replacement catalog when the previous search box disappears', async () => {
+  const { wrapper, store, click } = mountProviderCard()
+  store.discover.mockResolvedValueOnce(Array.from({ length: 11 }, (_, index) => candidate(`old-${index}`)))
+    .mockResolvedValueOnce([candidate('new')])
+  await click('Models')
+  await flushPromises()
+  const filter = 'input[aria-label="Filter models"]'
+  await wrapper.get(filter).setValue('old-9')
+  await click('Replace key')
+  await wrapper.get('input[type=password]').setValue('replacement')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(wrapper.find(filter).exists()).toBe(false)
+  expect(wrapper.find('[aria-label="Use new"]').exists()).toBe(true)
+})

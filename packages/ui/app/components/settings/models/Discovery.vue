@@ -13,8 +13,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ changed: [], error: [message: string] }>()
 
-const MODEL_FILTER_THRESHOLD = 10
-const { open, toggle, refresh, discovering, candidates, filter, manual, shown, enabledIds, pending, setModel, addManual } = useProviderModels(props, emit)
+const { open, toggle, refresh, discovering, candidates, canFilter, filter, manual, shown, enabledIds, pending, setModel, addManual } = useProviderModels(props, emit)
 
 defineExpose({ open, toggle, refresh })
 </script>
@@ -30,7 +29,7 @@ defineExpose({ open, toggle, refresh })
         <span v-else-if="candidates">{{ tt('{0} {1} · {2} on', [candidates.length, preset && !preset.discoversModels ? 'models in the preset' : 'models offered', provider.models.length]) }}</span>
         <span class="flex-1" />
         <UiInput
-          v-if="(candidates?.length ?? 0) > MODEL_FILTER_THRESHOLD"
+          v-if="canFilter"
           v-model="filter"
           :aria-label="tt('Filter models')"
           :placeholder="tt('Filter')"

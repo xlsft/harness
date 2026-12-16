@@ -3,6 +3,7 @@ import { errorText } from '~/lib/error'
 import type { ModelCandidateView, NewModel, ProviderModelView, ProviderView } from '~/lib/providers/types'
 import type { ProviderMutations, useProviderCard } from './useProviderCard'
 
+const MODEL_FILTER_THRESHOLD = 10
 const MODEL_RESULT_LIMIT = 80
 
 /**
@@ -34,8 +35,9 @@ export function useProviderModels(props: { provider: ProviderView, autoOpen?: bo
     const offered = new Set(candidates.value?.map(model => model.upstream))
     return props.provider.models.filter(model => !offered.has(model.upstream))
   })
+  const canFilter = computed<boolean>(() => (candidates.value?.length ?? 0) > MODEL_FILTER_THRESHOLD)
   const shown = computed<(ProviderModelView | ModelCandidateView)[]>(() => {
-    const q = filter.value.toLowerCase()
+    const q = canFilter.value ? filter.value.toLowerCase() : ''
     const matches = (candidates.value ?? []).filter(c => !q || c.upstream.toLowerCase().includes(q) || c.name.toLowerCase().includes(q))
     return [...matches.slice(0, MODEL_RESULT_LIMIT), ...unlisted.value]
   })
@@ -98,5 +100,5 @@ export function useProviderModels(props: { provider: ProviderView, autoOpen?: bo
     revision++
   })
 
-  return { open, toggle, refresh, discovering, candidates, filter, manual, shown, enabledIds, pending, setModel, addManual }
+  return { open, toggle, refresh, discovering, candidates, canFilter, filter, manual, shown, enabledIds, pending, setModel, addManual }
 }
