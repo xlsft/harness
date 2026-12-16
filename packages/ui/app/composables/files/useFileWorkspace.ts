@@ -4,8 +4,9 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useFilesStore } from '~/stores/files.store'
 import type { SessionState, ToolItem } from '~/lib/session/types'
-import type { FileContent, FileEntry, FileRoot, GitStatus } from '~/lib/files/types'
+import type { FileEntry, FileRoot, GitStatus } from '~/lib/files/types'
 import { ancestorsToExpand, buildRows, isWithin, writtenPaths, type TreeRow } from '~/lib/files/tree'
+import { useFileTabs, type FileTabState } from './useFileTabs'
 import { useFileFilter } from './useFileFilter'
 
 const FILES_REFRESH = 8000
@@ -20,14 +21,9 @@ function loadSettings(): Settings {
     return defaults
   }
 }
-interface Tab { path: string, pinned: boolean }
-interface ViewState {
+interface ViewState extends FileTabState {
   cwd: string
-  tabs: Tab[]
-  selected: string
   expanded: string[]
-  // Markdown and SVG files shown as source.
-  source: Record<string, boolean>
 }
 function omit<T>(entries: Record<string, T>, path: string) {
   const { [path]: _removed, ...remaining } = entries
@@ -64,18 +60,14 @@ export function useFileWorkspace(session: () => SessionState) {
   const rootsError = ref<string>()
   const listings = ref<Record<string, FileEntry[]>>({})
   const status = ref<Record<string, GitStatus>>({})
-  const contents = ref<Record<string, FileContent>>({})
-  const readErrors = ref<Record<string, string>>({})
-  const reading = ref<Record<string, boolean>>({})
-
+  const tabs = useFileTabs(vs, () => connection.version && !remote.value ? sid.value : undefined)
   const rows = computed<TreeRow[]>(() => buildRows({ roots: roots.value, listings: listings.value, expanded: new Set(vs.value.expanded), status: status.value }))
   const state = { version: 0, directories: new Map<string, Promise<void>>() }
-  const reads = new Map<string, symbol>()
 
   const refresh = createSharedRead(async (): Promise<void> => {
     if (remote.value) return
     if (!roots.value.length) return methods.loadRoots()
-    await Promise.all([...vs.value.expanded.map(methods.loadDir), methods.loadStatus(), methods.read(vs.value.selected, { force: true })])
+    await Promise.all([...vs.value.expanded.map(methods.loadDir), methods.loadStatus(), tabs.readSelected(true)])
   })
 
   const methods = {
@@ -135,31 +127,11 @@ export function useFileWorkspace(session: () => SessionState) {
       }
       status.value = merged
     },
-    async read(path: string, { force = false } = {}) {
-      if (!connection.version || !path || remote.value) return
-      if (!force && reads.has(path)) return
-      const token = Symbol(path)
-      reads.set(path, token)
-      reading.value[path] = true
-      try {
-        const result = await workspace.read(sid.value, path, { ifNoneMatch: contents.value[path]?.etag })
-        if (reads.get(path) !== token) return
-        if (!result.notModified) contents.value[path] = result
-        readErrors.value = omit(readErrors.value, path)
-      } catch (error) {
-        if (reads.get(path) === token) readErrors.value[path] = errorText(error)
-      } finally {
-        if (reads.get(path) === token) {
-          reads.delete(path)
-          reading.value = omit(reading.value, path)
-        }
-      }
-    },
     invalidate() {
       state.version++
       state.directories = new Map()
       refresh.invalidate()
-      reads.clear()
+      tabs.invalidate()
     },
     async reset() {
       methods.invalidate()
@@ -172,11 +144,8 @@ export function useFileWorkspace(session: () => SessionState) {
       rootsError.value = undefined
       listings.value = {}
       status.value = {}
-      contents.value = {}
-      readErrors.value = {}
-      reading.value = {}
       await methods.loadRoots()
-      if (version === state.version) await methods.read(vs.value.selected)
+      if (version === state.version) await tabs.readSelected()
     },
     expand(path: string) {
       if (!vs.value.expanded.includes(path)) vs.value.expanded = [...vs.value.expanded, path]
@@ -193,38 +162,9 @@ export function useFileWorkspace(session: () => SessionState) {
       vs.value.expanded = [...new Set([...vs.value.expanded, ...dirs])]
       await Promise.all(dirs.filter(dir => !listings.value[dir]).map(methods.loadDir))
       return version === state.version
-    },
-    openFile(path: string, pin = false) {
-      const tabs = vs.value.tabs
-      const at = tabs.findIndex(t => t.path === path)
-      if (at >= 0) {
-        if (pin) tabs[at]!.pinned = true
-      } else {
-        // A preview tab (not pinned) is replaced by the next one.
-        const preview = tabs.findIndex(t => !t.pinned)
-        if (preview >= 0 && !pin) tabs.splice(preview, 1, { path, pinned: false })
-        else tabs.push({ path, pinned: pin })
-      }
-      methods.selectTab(path)
-    },
-    selectTab(path: string) {
-      vs.value.selected = path
-      void methods.read(path)
-    },
-    closeTab(path: string) {
-      const tabs = vs.value.tabs
-      const i = tabs.findIndex(t => t.path === path)
-      if (i < 0) return
-      tabs.splice(i, 1)
-      if (vs.value.selected === path) methods.selectTab((tabs[i] ?? tabs[i - 1])?.path ?? '')
-      reads.delete(path)
-      reading.value = omit(reading.value, path)
-      readErrors.value = omit(readErrors.value, path)
-      contents.value = omit(contents.value, path)
     }
   }
 
-  const selectedContent = computed<FileContent | null>(() => contents.value[vs.value.selected] ?? null)
   const filter = useFileFilter(session, roots, listings)
   const finishedWrites = computed<string>(() => session().items
     .filter((item): item is ToolItem => item.kind === 'tool' && item.status !== 'running' && writtenPaths(item).length > 0)
@@ -258,14 +198,12 @@ export function useFileWorkspace(session: () => SessionState) {
   })
 
   return {
-    sid, remote, settings, vs, roots, rootsError, rows, status, reading, readErrors, selectedContent,
+    sid, remote, settings, vs, roots, rootsError, rows, status,
+    ...tabs.controls,
     ...filter,
     refresh: refresh.read,
     reveal: methods.reveal,
     expand: methods.expand,
-    toggle: methods.toggle,
-    openFile: methods.openFile,
-    selectTab: methods.selectTab,
-    closeTab: methods.closeTab
+    toggle: methods.toggle
   }
 }

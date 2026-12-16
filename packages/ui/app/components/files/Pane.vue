@@ -19,7 +19,7 @@ const {
 
 const {
   remote, settings, vs, roots, rootsError, rows, reading, readErrors, selectedContent,
-  query, searching, hits, refresh, toggle, selectTab, closeTab
+  source, canToggleSource, query, searching, hits, refresh, toggle, selectTab, closeTab, pinTab
 } = workspace
 
 const treeRef = useTemplateRef<{ reveal: (path: string) => void }>('treeRef')
@@ -28,18 +28,6 @@ const { highlight, openHit, openRow: onTreeOpen } = useFileNavigation(workspace,
 const { browsing, pending, pick, choose } = useWorkingFolder(() => props.session.meta)
 
 const folderGone = computed<boolean>(() => !!roots.value.find(r => r.path === cwd())?.missing)
-const source = computed({
-  get: () => !!vs.value.source[vs.value.selected],
-  set: (v: boolean) => {
-    vs.value.source = { ...vs.value.source, [vs.value.selected]: v }
-  }
-})
-const canToggleSource = computed(() => {
-  const c = selectedContent.value
-  if (!c || c.binary) return false
-  return /\.(md|markdown|mdx|svg)$/i.test(vs.value.selected)
-})
-
 // The breadcrumb: the root's name, then the path inside it.
 const crumbs = computed(() => vs.value.selected ? relativePath(vs.value.selected, roots.value).split('/') : [])
 
@@ -51,13 +39,11 @@ const remoteText = computed(() => {
   return `This session runs on ${device}. Its files can only be browsed on that machine.`
 })
 
-type FileTab = UiTab<string> & { item: typeof vs.value.tabs[number] }
-const workspaceTabs = computed<FileTab[]>(() => vs.value.tabs.map(item => ({
+const workspaceTabs = computed<UiTab<string>[]>(() => vs.value.tabs.map(item => ({
   value: item.path,
   title: item.path,
   label: baseName(item.path),
-  preview: !item.pinned,
-  item
+  preview: !item.pinned
 })))
 </script>
 
@@ -78,7 +64,7 @@ const workspaceTabs = computed<FileTab[]>(() => vs.value.tabs.map(item => ({
         variant="workspace"
         @update:model-value="selectTab"
         @close="closeTab"
-        @double-click="entry => entry.item.pinned = true"
+        @double-click="entry => pinTab(entry.value)"
         @context="(entry, event) => openTab(entry.value, event)"
       />
     </template>

@@ -181,3 +181,56 @@ it('still allows a forced refresh to supersede a pending preview', async () => {
   await flushPromises()
   expect(workspace.selectedContent.value?.text).toBe('new')
 })
+
+it('retires an evicted preview even when the same path reopens before its first response', async () => {
+  const { workspace } = createWorkspace()
+  await flushPromises()
+  const old = Promise.withResolvers<{ text: string, etag: string }>()
+  files.read.mockReturnValueOnce(old.promise).mockResolvedValueOnce({ text: 'other' }).mockResolvedValueOnce({ text: 'current' })
+  workspace.openFile('/one/file.md')
+  workspace.openFile('/one/other.ts')
+  workspace.openFile('/one/file.md')
+  await flushPromises()
+  old.resolve({ text: 'stale', etag: 'old' })
+  await flushPromises()
+  expect(workspace.selectedContent.value?.text).toBe('current')
+  expect(workspace.vs.value.tabs).toEqual([{ path: '/one/file.md', pinned: false }])
+})
+
+it('drops the replaced preview cache without dropping a pinned file', async () => {
+  const { workspace } = createWorkspace()
+  await flushPromises()
+  const pinned = '/one/pinned.md'
+  const preview = '/one/preview.svg'
+  files.read.mockResolvedValue({ text: 'cached', etag: 'v1' })
+  workspace.openFile(pinned, true)
+  workspace.openFile(preview)
+  await flushPromises()
+  workspace.openFile('/one/other.ts')
+  workspace.openFile(preview)
+  expect(files.read).toHaveBeenLastCalledWith('first', preview, { ifNoneMatch: undefined })
+  workspace.selectTab(pinned)
+  expect(files.read).toHaveBeenLastCalledWith('first', pinned, { ifNoneMatch: 'v1' })
+})
+
+it('pins a background preview without selecting it or issuing a second read', async () => {
+  const { workspace } = createWorkspace()
+  await flushPromises()
+  const preview = '/one/preview.md'
+  const selected = '/one/selected.ts'
+  files.read.mockResolvedValue({ binary: false, text: 'hello' })
+  workspace.openFile(preview)
+  workspace.source.value = true
+  workspace.openFile(selected, true)
+  await flushPromises()
+  workspace.pinTab(preview)
+  expect(workspace.vs.value.selected).toBe(selected)
+  expect(workspace.source.value).toBe(false)
+  expect(workspace.canToggleSource.value).toBe(false)
+  expect(files.read).toHaveBeenCalledTimes(2)
+  workspace.openFile('/one/next.ts')
+  expect(workspace.vs.value.tabs).toHaveLength(3)
+  workspace.selectTab(preview)
+  expect(workspace.canToggleSource.value).toBe(true)
+  expect(workspace.source.value).toBe(true)
+})
