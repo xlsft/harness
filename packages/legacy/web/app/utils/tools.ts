@@ -41,6 +41,7 @@ export function toolIcon(t: ToolItem): IconName {
     case 'Read':
     case 'MultiRead':
     case 'DocumentRead': return 'file'
+    case 'ImageGeneration':
     case 'ImageGenerate': return 'image'
     case 'EnterWorktree':
     case 'ExitWorktree':
@@ -130,6 +131,7 @@ export function toolTarget(t: ToolItem): string {
     case 'MultiRead': return Array.isArray(i.file_paths) ? i.file_paths.join(', ') : t.summary
     case 'DocumentRead':
     case 'DocumentEdit':
+    case 'ImageGeneration':
     case 'ImageGenerate':
     case 'Edit':
     case 'MultiEdit':
@@ -403,6 +405,7 @@ export function toolMeta(t: ToolItem, now: number, compact = false): ToolMeta {
       if (t.status === 'error') return { text: 'no answer', cls: 'text-muted' }
       if (r.state === 'indexing' || r.state === 'timeout') return { text: String(r.state), cls: 'text-muted' }
       return { text: t.resultSummary, cls: '' }
+    case 'ImageGeneration':
     case 'ImageGenerate': {
       if (t.status === 'error') return { text: 'failed', cls: 'text-bad' }
       const n = Array.isArray(r.files) ? r.files.length : 0

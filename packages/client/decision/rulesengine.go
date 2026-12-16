@@ -3222,7 +3222,7 @@ func isSafeCmd(c *Cmd, ctx *rulesCtx, extraAllow []*regexp.Regexp) bool {
 
 var (
 	readTools  = setOf("Read", "MultiRead", "DocumentRead", "Glob", "Grep", "LSP", "LS", "NotebookRead", "Advisor", "BrowserRecord", "TodoWrite", "WrapUp", "TaskStop", "TaskOutput", "BashOutput", "KillShell", "AskUserQuestion", "EnterPlanMode", "ExitPlanMode", "WebSearch", "Task", "Agent", "EnterWorktree", "ChangeDirectory", "RequestDirectory", "ProposeBranch", "SyncWithBase", "SendMessage", "ListAgents", "Monitor", "MarkChapter", "SessionList", "SessionDismiss", "PushNotification", "ReadNotifications", "SendUserFile", "ReportFindings", "Memory", "ArtifactPublish", "KnowledgeSearch", "KnowledgeRead", "Issues", "PrStatus", "PrBind", "PrUnbind", "PreviewStop", "PreviewList", "PreviewLogs", "ComputerApps", "ComputerScreenshot", "ComputerFind", "DemoRecording", "SimulatorList", "SimulatorScreenshot", "SettingsGet", "OpenInEditor", "RevealPath", "KeepAwake", "SessionSetModel", "SessionSetEffort", "SessionSetTitle", "TerminalList", "TerminalRead", "TerminalOpen", "TerminalStop", "ListMcpResources", "ReadMcpResource")
-	writeTools = setOf("Write", "Edit", "MultiEdit", "NotebookEdit", "DocumentEdit", "ImageGenerate")
+	writeTools = setOf("Write", "Edit", "MultiEdit", "NotebookEdit", "DocumentEdit", "ImageGeneration", "ImageGenerate")
 	// screenshotTools are read-only until their input names file_path: that call writes the capture, so it is judged
 	// as the write it is.
 	screenshotTools = setOf("BrowserScreenshot", "ComputerScreenshot", "SimulatorScreenshot")

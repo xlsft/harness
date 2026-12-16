@@ -79,7 +79,7 @@ func ParseRule(s string) Rule {
 // Tool categories: Edit rules apply to every file-editing tool and Read
 // rules to every file-reading tool.
 var (
-	editTools = map[string]bool{"Edit": true, "Write": true, "NotebookEdit": true, "MultiEdit": true, "DocumentEdit": true, "ImageGenerate": true, "BrowserScreenshot": true, "ComputerScreenshot": true, "SimulatorScreenshot": true}
+	editTools = map[string]bool{"Edit": true, "Write": true, "NotebookEdit": true, "MultiEdit": true, "DocumentEdit": true, "ImageGeneration": true, "ImageGenerate": true, "BrowserScreenshot": true, "ComputerScreenshot": true, "SimulatorScreenshot": true}
 	readTools = map[string]bool{"Read": true, "MultiRead": true, "Glob": true, "Grep": true, "LS": true, "NotebookRead": true, "DocumentRead": true}
 	// pathObservers read a file only when their input names one (Wait on a
 	// path, LSP) or show one to the user (OpenInEditor, RevealPath): that path
@@ -102,6 +102,9 @@ func IsReadTool(name string) bool { return readTools[name] }
 // toolMatches reports whether the rule's tool part covers name. allowImplied
 // makes Edit rules cover read tools too (an allowed edit implies reading).
 func (r Rule) toolMatches(name string, allowImplied bool) bool {
+	if name == "ImageGeneration" && (r.Tool == "ImageGenerate" || globName(r.Tool, "ImageGenerate")) {
+		return true
+	}
 	if r.Tool == name || globName(r.Tool, name) || mcpServerMatches(r.Tool, name) {
 		return true
 	}

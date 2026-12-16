@@ -29,7 +29,7 @@ var builtinTiers = map[string]Tier{
 	// Planning, questions and the end of a turn.
 	"TodoWrite": Always, "AskUserQuestion": Always, "EnterPlanMode": Always, "ExitPlanMode": Always, "WrapUp": Always,
 	// Agents and skills; Advisor exists only when the user configured an advisor model.
-	"Agent": Always, "Skill": Always, "Advisor": Always,
+	"Agent": Always, "Skill": Always, "Advisor": Always, "ImageGeneration": Always,
 	// Handing a file to the user needs no tool search first.
 	"SendUserFile": Always,
 	// The loader itself.
@@ -72,8 +72,8 @@ var builtinTiers = map[string]Tier{
 	"BrowserKey": Deferred, "BrowserScroll": Deferred, "BrowserWait": Deferred, "BrowserScreenshot": Deferred,
 	"BrowserTabs": Deferred, "BrowserEval": Deferred, "BrowserConsole": Deferred, "BrowserNetwork": Deferred,
 	"BrowserRecord":     Deferred,
-	"EditorDiagnostics": Deferred, "ImageGenerate": Deferred,
-	"ProjectStatus": Deferred, "ProjectFinish": Deferred, "ProjectWorkerStart": Deferred, "ProjectWorkerMerge": Deferred,
+	"EditorDiagnostics": Deferred,
+	"ProjectStatus":     Deferred, "ProjectFinish": Deferred, "ProjectWorkerStart": Deferred, "ProjectWorkerMerge": Deferred,
 	"SimulatorList": Deferred, "SimulatorBoot": Deferred, "SimulatorButton": Deferred, "SimulatorInstall": Deferred,
 	"SimulatorLaunch": Deferred, "SimulatorScreenshot": Deferred, "SimulatorSwipe": Deferred, "SimulatorTap": Deferred,
 	"SimulatorType": Deferred, "DemoRecording": Deferred, "DemoSkillSave": Deferred,

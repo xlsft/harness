@@ -11,7 +11,7 @@ import (
 )
 
 // WriteImage saves an image a tool produced (a screenshot) to path for the user: only inside the session's folders,
-// with the extension of mediaType, atomically and with a rewind snapshot, like ImageGenerate's writes. It returns the
+// with the extension of mediaType, atomically and with a rewind snapshot, like ImageGeneration's writes. It returns the
 // path actually written.
 func WriteImage(env *Env, path string, data []byte, mediaType string) (string, error) {
 	if !filepath.IsAbs(path) {

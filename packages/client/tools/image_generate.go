@@ -15,10 +15,10 @@ import (
 	"github.com/xlsft/harness/packages/client/llm"
 )
 
-// ImageGenerate makes images with the user's image model (docs/design/images.md) and writes them into the session's
+// ImageGeneration makes images with the user's image model (docs/design/images.md) and writes them into the session's
 // folders. It is a write tool: the permission check sees file_path as Write's, and the tool itself refuses any path
 // outside the working directories and the session's scratch folder, whatever the answer was.
-type ImageGenerate struct {
+type ImageGeneration struct {
 	// Generator serves the requests; nil: the session has no image model, and the tool refuses (it is not offered then).
 	Generator images.Generator
 	// Model is the image model id, ModelName what to call it.
@@ -39,8 +39,8 @@ type imageGenerateInput struct {
 // ImageInputMaxBytes bounds one input image (the server's limit).
 const ImageInputMaxBytes = 20 << 20
 
-func (*ImageGenerate) Name() string                  { return "ImageGenerate" }
-func (*ImageGenerate) ReadOnly(json.RawMessage) bool { return false }
+func (*ImageGeneration) Name() string                  { return "ImageGeneration" }
+func (*ImageGeneration) ReadOnly(json.RawMessage) bool { return false }
 
 var imageExts = map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif"}
 
@@ -128,7 +128,7 @@ func checkTarget(path string, overwrite bool) error {
 	return nil
 }
 
-func (t *ImageGenerate) Run(ctx context.Context, env *Env, call Call) Result {
+func (t *ImageGeneration) Run(ctx context.Context, env *Env, call Call) Result {
 	if t.Generator == nil || t.Model == "" {
 		return ErrorResult("No image model is set up for this user: an image model is chosen in Settings > Images.")
 	}
@@ -296,3 +296,6 @@ func (t *ImageGenerate) Run(ctx context.Context, env *Env, call Call) Result {
 	}
 	return Result{Content: blocks, Structured: structured, Summary: summary}
 }
+
+// ImageGenerate preserves the public Go type for integrations using the previous name.
+type ImageGenerate = ImageGeneration

@@ -1922,7 +1922,7 @@ function isSafeCmd(c: Cmd, ctx: Ctx, extraAllow: RegExp[]): boolean {
 // ---------------------------------------------------------------------------------------------------
 
 const READ_TOOLS = new Set(["Read", "MultiRead", "DocumentRead", "Glob", "Grep", "LSP", "EditorDiagnostics", "LS", "NotebookRead", "Advisor", "BrowserRecord", "TodoWrite", "WrapUp", "TaskStop", "TaskOutput", "BashOutput", "KillShell", "AskUserQuestion", "EnterPlanMode", "ExitPlanMode", "WebSearch", "Task", "Agent", "EnterWorktree", "ChangeDirectory", "RequestDirectory", "ProposeBranch", "SyncWithBase", "SendMessage", "ListAgents", "Monitor", "MarkChapter", "SessionList", "SessionDismiss", "PushNotification", "ReadNotifications", "SendUserFile", "ReportFindings", "Memory", "ArtifactPublish", "KnowledgeSearch", "KnowledgeRead", "Issues", "PrStatus", "PrBind", "PrUnbind", "PreviewStop", "PreviewList", "PreviewLogs", "ComputerApps", "ComputerScreenshot", "ComputerFind", "DemoRecording", "SimulatorList", "SimulatorScreenshot", "SettingsGet", "OpenInEditor", "RevealPath", "KeepAwake", "SessionSetModel", "SessionSetEffort", "SessionSetTitle", "TerminalList", "TerminalRead", "TerminalOpen", "TerminalStop"]);
-const WRITE_TOOLS = new Set(["Write", "Edit", "MultiEdit", "NotebookEdit", "DocumentEdit", "ImageGenerate"]);
+const WRITE_TOOLS = new Set(["Write", "Edit", "MultiEdit", "NotebookEdit", "DocumentEdit", "ImageGeneration", "ImageGenerate"]);
 // Read-only until their input names file_path: that call writes the capture, so it is judged as the write it is.
 const SCREENSHOT_TOOLS = new Set(["BrowserScreenshot", "ComputerScreenshot", "SimulatorScreenshot"]);
 
