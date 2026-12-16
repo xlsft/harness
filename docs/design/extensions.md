@@ -22,7 +22,7 @@ Nothing is invented: no install counts, publishers or marks of our own, and no p
 | Marketplaces the user and admin configured | skills, plugins | `plugins.Manager.Browse`, read from the copies on disk. A plugin with a repository of its own isn't on this device, so what it holds is known only after installing. | Yes |
 | Default catalog | connectors | `packages/client/extensions/catalog.json`, in our own words. | Yes |
 | Public MCP registry | connectors | Fetched by the client, `registry.modelcontextprotocol.io/v0.1/servers`, first page cached in `HARNESS_HOME/extensions/mcp-registry.json` for 6 hours; searches remembered 10 minutes; a minute's backoff after a failure. `HARNESS_MCP_REGISTRY_URL` points it elsewhere, `off` stops it. A managed policy allowing no server stops it too. | The saved list, saying so |
-| skills.sh | skills | On the xlsft\`s harness server (`packages/server/src/skills/skillssh.ts`, `SkillSearchService`), cached there, so clients never see the token. | Bundled metadata remains searchable. GitHub is needed for uncached files. |
+| Bundled skill index | skills | SkillSearchService searches the JSON snapshot included in the server build. | Bundled metadata remains searchable. GitHub is needed for uncached files. |
 
 The registry's only word on a publisher is the namespace of a name, so that is what's shown. Registry entries with a blank in the URL, or required arguments, aren't offered as one click: they say to add them by hand.
 
@@ -32,7 +32,7 @@ Run `node --env-file=/path/to/.env.local scripts/catalog/sync-skills.mjs` from t
 
 Review both files in `packages/server/src/skills/` before committing. `skills-sh.json` holds GitHub IDs (`owner/repo/slug`), install counts and names where different from the slug. The server derives skill links from IDs. `skills-sh-links.json` archives additional public directory links without assuming that they identify downloadable GitHub repositories. Neither file stores a bearer token or skill code. Rebuild the server to pick up a new snapshot.
 
-Without a server token, or when the live service is unavailable, the server searches the bundled index and uses GitHub for files. A preview resolves HEAD to a commit and checks file contents against that revision. The client still checks the reviewed hash before storing a skill and requires separate device approval. Missing, ambiguous, binary, oversized and unsupported layouts can prevent installation. The listing API does not supply a revision or audit for every skill. Offline results have no audit verdict. Organization policy applies to both sources.
+Only the manual refresh script contacts skills.sh. The running server needs no Vercel credentials and downloads skill files from GitHub. A preview resolves HEAD to a commit and checks file contents against that revision. The client still checks the reviewed hash before storing a skill and requires separate device approval. Missing, ambiguous, binary, oversized and unsupported layouts can prevent installation. The listing API does not supply a revision or audit for every skill. Offline results have no audit verdict. Organization policy applies to both sources.
 
 ## Installing
 

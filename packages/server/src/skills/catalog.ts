@@ -16,7 +16,7 @@ function view(item: Listing): ExternalSkillView {
   const at = item.id.lastIndexOf("/");
   const slug = item.id.slice(at + 1);
   return { id: item.id, slug, name: item.name || slug, source: item.id.slice(0, at),
-    installs: BigInt(item.installs), url: "https://skills.sh/" + item.id, audits: [] };
+    installs: BigInt(item.installs), url: "https://github.com/" + item.id.slice(0, at), audits: [] };
 }
 
 /** Find a public GitHub source by its exact catalog ID before fetching any files. */

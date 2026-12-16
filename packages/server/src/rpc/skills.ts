@@ -20,7 +20,7 @@ async function allowed(ctx: HandlerContext): Promise<void> {
 function mapped<T>(f: () => Promise<T>): Promise<T> {
   return f().catch((e: unknown) => {
     if (e instanceof SkillSearchError) {
-      const code = { not_configured: Code.FailedPrecondition, unavailable: Code.Unavailable, not_found: Code.NotFound, invalid: Code.InvalidArgument }[e.kind];
+      const code = { unavailable: Code.Unavailable, not_found: Code.NotFound, invalid: Code.InvalidArgument }[e.kind];
       throw new ConnectError(e.message, code);
     }
     throw e;
