@@ -3,33 +3,22 @@
 // item is, where it goes and whether it is already there; this only renders the answer and sends back the ids the user
 // chose. The Claude Code imports are listed too, with their own screens (`screen`).
 
+import type { ListImportSourcesResponse, ImportSourceInfo as InfoPb, ScanImportSourceResponse } from '~/gen/harness/agent/v1/import_sources_pb'
+import type { MessageFields } from '~~/modules/rpc/runtime/fields'
 import type { Transport } from '@connectrpc/connect'
 import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
-import type { ImportSourceInfo as InfoPb, ScanImportSourceResponse } from '~/gen/harness/agent/v1/import_sources_pb'
 import { tt } from '~~/modules/locales/runtime'
 import { createImportStream, sourceItemView } from './stream'
 import type { ImportHandle, ImportHandlers, ImportItem } from './types'
 
 export { sourceItemView, importReportView as sourceReportView } from './stream'
 
-export interface ImportSourceInfo {
-  id: string
-  name: string
-  description: string
-  // A key of PROVIDER_LOGOS; '' shows the initials.
-  logo: string
-  userLevel: boolean
-  folderLevel: boolean
-  detected: boolean
-  // 'claude-code' or 'claude-project' for the sources with a screen of their own; '' for the generic one.
-  screen: string
-}
+/** A tool recognized by the import engine. */
+export type ImportSourceInfo = MessageFields<InfoPb>
 
-export interface ImportSourceList {
-  sources: ImportSourceInfo[]
-  connected: boolean
-}
+/** Available import tools and their discovery state. */
+export type ImportSourceList = MessageFields<ListImportSourcesResponse>
 
 export interface SourceItem extends ImportItem {
   id: string

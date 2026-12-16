@@ -3,42 +3,14 @@
 // and is stored by the client of that machine: a name, additional folders, new-session defaults (worktree, base
 // branch) and environment variables in .env syntax (encrypted at rest by the client).
 
-import type { SessionInfo } from '~/gen/harness/agent/v1/agent_pb'
+import type { Environment as EnvironmentMessage, EnvironmentError, EnvironmentFolder as EnvironmentFolderMessage, GetFolderInfoResponse, SessionInfo } from '~/gen/harness/agent/v1/agent_pb'
+import type { MessageFields } from '~~/modules/rpc/runtime/fields'
 
-export interface EnvironmentFolder {
-  // Absolute path.
-  path: string
-  // New-session defaults for this folder (stored; the client applies additional folders as plain working
-  // directories today).
-  worktree: boolean
-  // Branch new worktrees start from; '' means the repository's current branch.
-  baseRef: string
-  // Output only: the folder exists on the client's machine (missing folders are not applied) and its current
-  // branch ('' outside a repository).
-  exists: boolean
-  gitBranch: string
-}
+/** A working directory described by the client. */
+export type EnvironmentFolder = MessageFields<EnvironmentFolderMessage>
 
-export interface EnvironmentView {
-  // Absolute path of the primary folder: the key.
-  folder: string
-  // '' means the folder's name.
-  name: string
-  // New-session defaults of the primary folder (prefill the new-session form's worktree option).
-  worktree: boolean
-  baseRef: string
-  additionalFolders: EnvironmentFolder[]
-  // The .env text as the user wrote it.
-  env: string
-  // Stored on the client; false: defaults.
-  exists: boolean
-  // A remote session's environment: lives on its machine, cannot be read or edited here (everything else empty).
-  readOnly: boolean
-  // RFC 3339; '' when not stored.
-  updatedAt: string
-  // Names of the variables env defines, in order.
-  variableNames: string[]
-}
+/** The primary folder, additional directories and their saved settings. */
+export type EnvironmentView = MessageFields<EnvironmentMessage>
 
 // What the edit modal sends: a full replacement of the folder's environment.
 export interface EnvironmentDraft {
@@ -57,25 +29,11 @@ export interface EnvironmentUpdate {
   appliedSessionIds: string[]
 }
 
-export interface FolderInfo {
-  path: string
-  exists: boolean
-  // '' outside a repository.
-  repositoryPath: string
-  currentBranch: string
-  defaultBranch: string
-  // The remote as configured, and as a browsable URL (https://github.com/owner/repo); '' when none.
-  remoteUrl: string
-  webUrl: string
-  // Normalized remote, e.g. 'github.com/owner/repo'.
-  repo: string
-}
+/** Folder and repository facts reported by the client. */
+export type FolderInfo = MessageFields<GetFolderInfoResponse>
 
-// A line of the .env text that does not parse (1-based).
-export interface EnvLineError {
-  line: number
-  message: string
-}
+/** A rejected environment variable and its one-based line number. */
+export type EnvLineError = MessageFields<EnvironmentError>
 
 // Thrown by update() for .env text that does not parse; nothing was stored.
 export class EnvironmentParseError extends Error {

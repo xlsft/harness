@@ -1,6 +1,8 @@
 // The session's changes as they are on disk (AgentService GetSessionDiff), for the Diff pane: what the client measured,
 // edits made by shell commands included, instead of what the transcript's Edit / Write calls say.
 
+import type { DiffBranch as DiffBranchMessage, DiffCommit as DiffCommitMessage } from '~/gen/harness/agent/v1/session_diff_pb'
+import type { MessageFields } from '~~/modules/rpc/runtime/fields'
 import type { FileChange, PatchHunk } from '~/utils/tools'
 
 export interface SessionFileDiff {
@@ -44,19 +46,11 @@ export interface SessionDiff {
   refreshAfterMs: number
 }
 
-export interface DiffBranch {
-  // For DiffBaseChoice.ref.
-  name: string
-  current: boolean
-  remote: boolean
-}
+/** Branch available as a comparison base. */
+export type DiffBranch = MessageFields<DiffBranchMessage>
 
-export interface DiffCommit {
-  sha: string
-  subject: string
-  // RFC 3339, UTC.
-  committedAt: string
-}
+/** Commit available as a comparison base. */
+export type DiffCommit = MessageFields<DiffCommitMessage>
 
 // What a view can compare with (AgentService ListDiffBases).
 export interface DiffBases {

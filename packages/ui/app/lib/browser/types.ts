@@ -3,6 +3,8 @@
 // over a WebSocket (BrowserConnection, ./connection.ts): JPEG screencast frames and state updates come in, and
 // navigation, tab commands, viewport changes and mouse / keyboard input go out.
 
+import type { GetRealChromeResponse } from '~/gen/harness/agent/v1/real_browser_pb'
+import type { MessageFields } from '~~/modules/rpc/runtime/fields'
 import type { BrowserAvailability } from '~/gen/harness/agent/v1/browser_pb'
 import { BrowserAvailability_Source } from '~/gen/harness/agent/v1/browser_pb'
 import type { BrowserStateVM, ViewportPreset } from './state'
@@ -55,11 +57,8 @@ export interface PreviewServerVM {
 
 export type BrowserSiteAnswer = 'deny' | 'session' | 'always'
 
-export interface RealChromeVM {
-  available: boolean
-  inUse: boolean
-  allowedSites: string[]
-}
+/** Availability, active attachment and approved sites for this session. */
+export type RealChromeVM = MessageFields<GetRealChromeResponse>
 
 export interface BrowserApi {
   // The user's own Chrome: whether one can be attached to, whether this session is, the sites allowed for good here.
