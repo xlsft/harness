@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useInboxActions } from '~/composables/inbox/useInboxActions'
 import { useSessionNavigation } from '~/composables/session/useSessionNavigation'
 import { storeToRefs } from 'pinia'
 import { useInboxStore } from '~/stores/inbox.store'
@@ -9,10 +10,8 @@ import {
   INBOX_GROUPS,
   inboxRows,
   InboxGroup,
-  InboxRequest_Kind,
   itemLine,
   type InboxItem,
-  type InboxRequest,
   type InboxRow
 } from '~/lib/inbox/types'
 
@@ -20,11 +19,10 @@ const { openSession: select } = useSessionNavigation()
 const inbox = useInboxStore()
 const { view } = storeToRefs(inbox)
 const only = ref<InboxGroup | undefined>()
-const state = ref<{ error?: string, busy?: string }>({})
+const { replies, markRead, stop, error } = useInboxActions()
 
 const rows = computed<InboxRow[]>(() => inboxRows(view.value, only.value))
 
-const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 const list = ref<InstanceType<typeof VList>>()
 function onScroll(offset: number) {
   const l = list.value
@@ -37,54 +35,9 @@ onMounted(() => {
 })
 onUnmounted(inbox.stop)
 
-async function act(key: string, fn: () => Promise<unknown>) {
-  state.value.busy = key
-  try {
-    await fn()
-    state.value.error = undefined
-  } catch (err) {
-    state.value.error = message(err)
-  } finally {
-    state.value.busy = undefined
-  }
-}
-
-function markRead(it: InboxItem, read = true) {
-  void act(`read:${it.sessionId}`, () => inbox.markRead(it.sessionId, read))
-}
-
-function openSession(it: InboxItem) {
-  if (it.unread) markRead(it)
-  select(it.sessionId)
-}
-
-function allow(it: InboxItem, r: InboxRequest, always = false) {
-  void act(`${it.sessionId}:${r.requestId}`, () => inbox.allow(it.sessionId, r, always))
-}
-
-function deny(it: InboxItem, r: InboxRequest) {
-  void act(`${it.sessionId}:${r.requestId}`, () => inbox.deny(it.sessionId, r.requestId))
-}
-
-// A question with one single-choice part can be answered here; anything more opens the session.
-const quickQuestion = (r: InboxRequest) => r.kind === InboxRequest_Kind.QUESTION && r.questions.length === 1 && !r.questions[0]!.multiSelect && r.questions[0]!.options.length > 0
-
-function answer(it: InboxItem, r: InboxRequest, option: string) {
-  void act(`${it.sessionId}:${r.requestId}`, () => inbox.answer(it.sessionId, r.requestId, option))
-}
-
-function approvePlan(it: InboxItem, r: InboxRequest) {
-  void act(`${it.sessionId}:${r.requestId}`, () => inbox.approvePlan(it.sessionId, r.requestId))
-}
-
-function resumeRun(it: InboxItem) {
-  const run = it.projectRun
-  if (!run) return
-  void act(`run:${run.id}`, () => inbox.resume(it.sessionId, run.id))
-}
-
-function stop(it: InboxItem) {
-  void act(`stop:${it.sessionId}`, () => inbox.interrupt(it.sessionId))
+function openSession(item: InboxItem) {
+  if (item.unread) void markRead(item).run()
+  select(item.sessionId)
 }
 
 const filters = computed(() => [
@@ -109,7 +62,7 @@ const tone = (g: InboxGroup) => g === InboxGroup.NEEDS_INPUT ? 'border-l-accent'
       <span class="flex-1" />
       <UiButton
         size="md"
-        @click="state.error = undefined; inbox.refresh()"
+        @click="error = undefined; inbox.refresh()"
       >
         {{ tt('Refresh') }}
       </UiButton>
@@ -118,10 +71,10 @@ const tone = (g: InboxGroup) => g === InboxGroup.NEEDS_INPUT ? 'border-l-accent'
       {{ tt('Everything that needs you, from all your computers and always-on machines: questions, permission requests and plans to approve. Answer here, or open the session.') }}
     </p>
     <UiNotice
-      v-if="state.error || inbox.error"
+      v-if="error || inbox.error"
       variant="error"
     >
-      {{ state.error || inbox.error }}
+      {{ error || inbox.error }}
     </UiNotice>
     <VList
       ref="list"
@@ -183,65 +136,18 @@ const tone = (g: InboxGroup) => g === InboxGroup.NEEDS_INPUT ? 'border-l-accent'
           >{{ a.name }}</span>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
-          <template
-            v-for="r in row.item.requests.slice(0, 1)"
-            :key="r.requestId"
+          <UiButton
+            v-for="(reply, index) in replies(row.item)"
+            :key="index"
+            size="sm"
+            :variant="reply.variant"
+            :tone="reply.tone"
+            :disabled="reply.pending"
+            :title="reply.title"
+            @click="reply.run()"
           >
-            <template v-if="r.kind === InboxRequest_Kind.PERMISSION && row.item.open">
-              <UiButton
-                variant="primary"
-                size="sm"
-                :disabled="state.busy === `${row.item.sessionId}:${r.requestId}`"
-                @click="allow(row.item, r)"
-              >
-                {{ tt('Allow') }}
-              </UiButton>
-              <UiButton
-                v-if="r.suggestedRules.length && !r.oneTimeOnly"
-                size="sm"
-                :disabled="state.busy === `${row.item.sessionId}:${r.requestId}`"
-                :title="r.suggestedRules[0]"
-                @click="allow(row.item, r, true)"
-              >
-                {{ tt('Always allow') }}
-              </UiButton>
-              <UiButton
-                size="sm"
-                tone="danger"
-                :disabled="state.busy === `${row.item.sessionId}:${r.requestId}`"
-                @click="deny(row.item, r)"
-              >
-                {{ tt('Deny') }}
-              </UiButton>
-            </template>
-            <template v-else-if="quickQuestion(r) && row.item.open">
-              <UiButton
-                v-for="o in r.questions[0]!.options"
-                :key="o"
-                size="sm"
-                :disabled="state.busy === `${row.item.sessionId}:${r.requestId}`"
-                @click="answer(row.item, r, o)"
-              >
-                {{ o }}
-              </UiButton>
-            </template>
-            <UiButton
-              v-else-if="r.kind === InboxRequest_Kind.PLAN && row.item.open"
-              variant="primary"
-              size="sm"
-              @click="approvePlan(row.item, r)"
-            >
-              {{ tt('Approve plan') }}
-            </UiButton>
-            <UiButton
-              v-else-if="r.kind === InboxRequest_Kind.PROJECT_RUN"
-              variant="primary"
-              size="sm"
-              @click="resumeRun(row.item)"
-            >
-              {{ tt('Resume the helpers') }}
-            </UiButton>
-          </template>
+            {{ reply.label }}
+          </UiButton>
           <span class="flex-1" />
           <UiButton
             size="sm"
@@ -255,7 +161,8 @@ const tone = (g: InboxGroup) => g === InboxGroup.NEEDS_INPUT ? 'border-l-accent'
             size="sm"
             variant="ghost"
             tone="danger"
-            @click="stop(row.item)"
+            :disabled="stop(row.item.sessionId).pending"
+            @click="stop(row.item.sessionId).run()"
           >
             {{ tt('Stop') }}
           </UiButton>
@@ -263,7 +170,8 @@ const tone = (g: InboxGroup) => g === InboxGroup.NEEDS_INPUT ? 'border-l-accent'
             size="sm"
             variant="ghost"
             tone="muted"
-            @click="markRead(row.item, !row.item.unread)"
+            :disabled="markRead(row.item).pending"
+            @click="markRead(row.item).run()"
           >
             {{ row.item.unread ? tt('Mark read') : tt('Mark unread') }}
           </UiButton>

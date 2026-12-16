@@ -4,7 +4,9 @@
 
 ![Inbox subscriptions and paging. Each watch retires its callbacks before waiting to reconnect.](architecture.svg)
 
-[Page](../../../../../packages/ui/app/components/inbox/Page.vue) owns the group filter, virtual list and quick actions. It starts the [inbox store](../../../../../packages/ui/app/stores/inbox.store.ts) on mount and stops it on unmount. Session navigation remains responsible for selecting a conversation.
+[Page](../../../../../packages/ui/app/components/inbox/Page.vue) owns the group filter and virtual list. It starts the [inbox store](../../../../../packages/ui/app/stores/inbox.store.ts) on mount and stops it on unmount. Session navigation selects a conversation.
+
+[useInboxActions](../../../../../packages/ui/app/composables/inbox/useInboxActions.ts) offers shortcuts for the first request. Competing answers share a session and request lock. Read status, interruption and other rows stay independent. The connection version retires old buttons and late feedback. [Action tests](../../../../../packages/ui/test/inbox.actions.test.ts) cover overlapping operations, eligibility and reconnects.
 
 [watchInbox](../../../../../packages/ui/app/lib/inbox/subscription.ts) refreshes all groups before each watch. When a stream ends, its callbacks retire immediately. The [shared delay](../../../../../packages/ui/app/lib/poll.ts) waits two seconds before reconnecting. Stopping the page, replacing the connection or disposing Pinia cancels the delay and subscription.
 
