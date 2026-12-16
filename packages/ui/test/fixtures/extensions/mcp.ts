@@ -1,7 +1,9 @@
-// In-memory McpApi for the mock transport. Follows the client's rules closely enough to exercise the screen: stdio
+// In-memory MCP servers for the test transport. Follows the client's rules closely enough to exercise the screen: stdio
 // goes on the device, an org server is read-only for non-admins, project servers need a trusted folder and an approval,
 // secrets are write-only.
 
+import type { ConnectRouter } from '@connectrpc/connect'
+import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import { create } from '@bufbuild/protobuf'
 import {
   InspectMcpServerResponseSchema,
@@ -10,10 +12,11 @@ import {
   McpResourceMentionSchema,
   McpServerEntrySchema
 } from '~/gen/harness/agent/v1/mcp_pb'
-import { AuditEntrySchema, AuthState, ServerSchema, SecretInfoSchema, type Server } from '~/gen/harness/mcp/v1/mcp_pb'
-import { ApprovalState, GetOAuthFlowResponse_State, McpServerSource, McpServerState, Transport, type McpApi, type McpAuditQuery, type McpRule, type McpSecretChanges, type McpServerEntry } from '~/lib/mcp/types'
+import { AuditEntrySchema, AuthState, McpService, ServerSchema, SecretInfoSchema, type Server } from '~/gen/harness/mcp/v1/mcp_pb'
+import { ApprovalState, GetOAuthFlowResponse_State, McpServerSource, McpServerState, Transport, type McpServerInput, type McpAuditQuery, type McpRule, type McpSecretChanges, type McpServerEntry } from '~/lib/mcp/types'
 
-export class MockMcpApi implements McpApi {
+/** Mutable MCP registry shared by catalog and connector test handlers. */
+export class MockMcpApi {
   private seq = 100
   private entries: McpServerEntry[]
   private secrets = new Map<string, Set<string>>()
@@ -83,7 +86,7 @@ export class MockMcpApi implements McpApi {
     s.secrets = [...names].sort().map(name => create(SecretInfoSchema, { name, hasValue: true }))
   }
 
-  async create(source: McpServerSource, init: Parameters<McpApi['create']>[1], secrets: McpSecretChanges) {
+  async create(source: McpServerSource, init: McpServerInput, secrets: McpSecretChanges) {
     if (source === McpServerSource.ORG && !this.admin) throw new Error('Only admins can manage org MCP servers')
     const s = create(ServerSchema, { ...init, canEdit: true, version: 1n, configHash: 'h' })
     this.validate(s)
@@ -96,7 +99,7 @@ export class MockMcpApi implements McpApi {
     return e
   }
 
-  async update(init: Parameters<McpApi['update']>[0], secrets: McpSecretChanges, baseVersion: bigint) {
+  async update(init: McpServerInput, secrets: McpSecretChanges, baseVersion: bigint) {
     const s = create(ServerSchema, init)
     const cur = this.must(s.id)
     if (!cur.canEdit) throw new Error('Only admins can manage org MCP servers')
@@ -176,4 +179,49 @@ export class MockMcpApi implements McpApi {
     const all = [create(McpResourceMentionSchema, { mention: '@tracker:res://readme', server: 'tracker', uri: 'res://readme', name: 'readme', description: 'The readme' })]
     return all.filter(r => !query || r.mention.includes(query) || r.name.includes(query))
   }
+}
+
+/**
+ * Register only the MCP methods of the shared agent and core services.
+ * @param router In-memory router for this test connection.
+ * @param resolve Active registry shared with the extensions catalog.
+ */
+export function registerMcp(router: ConnectRouter, resolve: () => MockMcpApi) {
+  const agent = AgentService.method
+  const core = McpService.method
+  router.rpc(agent.listMcpServers, ({ folder }) => resolve().list(folder))
+  router.rpc(agent.inspectMcpServer, ({ serverId }) => resolve().inspect(serverId))
+  router.rpc(agent.createMcpServer, async ({ source, server, secrets }) => {
+    if (!server) throw new Error('missing MCP server')
+    return { entry: await resolve().create(source, server, secrets ?? { set: {}, remove: [] }) }
+  })
+  router.rpc(agent.updateMcpServer, ({ server, secrets, baseVersion }) => {
+    if (!server) throw new Error('missing MCP server')
+    return resolve().update(server, secrets ?? { set: {}, remove: [] }, baseVersion)
+  })
+  router.rpc(agent.deleteMcpServer, async ({ serverId }) => {
+    await resolve().remove(serverId)
+    return {}
+  })
+  router.rpc(agent.setMcpServerApproval, async ({ serverId, folder, approved }) => ({
+    entry: await resolve().setApproval(serverId, folder, approved)
+  }))
+  router.rpc(agent.setWorkspaceTrust, async ({ path, trusted }) => {
+    await resolve().setTrust(path, trusted)
+    return {}
+  })
+  router.rpc(agent.setMcpToolRule, async ({ server, tool, rule }) => {
+    if (rule !== '' && rule !== 'allow' && rule !== 'ask' && rule !== 'deny') throw new Error('unknown MCP tool rule')
+    await resolve().setToolRule(server, tool, rule)
+    return {}
+  })
+  router.rpc(agent.listMcpCommands, async () => ({ commands: await resolve().commands() }))
+  router.rpc(agent.listMcpResources, async ({ sessionId, query }) => ({ resources: await resolve().resources(sessionId, query) }))
+  router.rpc(core.startOAuth, ({ serverId }) => resolve().startOAuth(serverId))
+  router.rpc(core.getOAuthFlow, ({ flowId }) => resolve().oauthFlow(flowId))
+  router.rpc(core.revokeAuth, async ({ serverId }) => {
+    await resolve().revokeAuth(serverId)
+    return {}
+  })
+  router.rpc(core.listAudit, request => resolve().audit(request))
 }

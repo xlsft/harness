@@ -36,6 +36,12 @@ After a change in the sheet the action refreshes the plugin pane, reads the list
 
 [Folder actions](../../../../../packages/ui/app/composables/extensions/useExtensionFolder.ts) separate two paths. Selecting a project changes the catalog's working directory and triggers its existing reload watcher. The [shared picker](../../../../../packages/ui/app/composables/platform/useFolderPicker.ts) keeps the current path on desktop cancellation and retires an open dialog when the project changes manually. Other hosts open the manual entry form. Revealing an installation uses the row's own folder and leaves the project untouched. The skill and plugin menus and the skill detail sheet share the same command, available only on desktop with a known path. Test both host branches in `test/extensions.folders.test.ts`.
 
+## MCP operations
+
+The [extensions store](../../../../../packages/ui/app/stores/extensions.store.ts) resolves the current AgentService for server inspection, edits, approval, folder trust and tool rules. Creation and approval require a returned server entry. Edits submit the original version and surface conflicts. OAuth uses McpService on the same connection. The [enterprise store](../../../../../packages/ui/app/stores/enterprise.store.ts) reads the MCP audit log with a default page size of 50. [Composer commands](../../../../../packages/ui/app/lib/session/commands.ts) read AgentService prompts and resource mentions independently. A failed lookup returns an empty list.
+
+[Connector fixtures](../../../../../packages/ui/test/fixtures/extensions/mcp.ts) register individual RPCs on both services. They share a registry with the extension catalog, so a completed sign-in changes the server visible to AgentService. Run `pnpm exec vitest run test/extensions.store.test.ts test/session.commands.test.ts test/mcp.test.ts` to check these boundaries.
+
 ## Connector sign-in
 
 [McpServer](../../../../../packages/ui/app/components/extensions/McpServer.vue) delegates sign-in to [useConnectorSignIn](../../../../../packages/ui/app/composables/extensions/useConnectorSignIn.ts). The extensions store starts a flow using the server ID. The platform opens the returned URL and the composable checks the flow ID every two seconds until it completes or fails.

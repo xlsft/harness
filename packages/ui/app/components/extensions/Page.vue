@@ -2,7 +2,7 @@
 import { errorText } from '~/lib/error'
 // Extensions: type tabs, Yours or Discover, and a row of search, filter, sort and Add. The
 // client joins and decides (ExtensionsService); this page keeps what is being looked at, in the URL so Back and links work, and sends
-// intent. Plugins and connectors change through PluginsApi and McpApi, with their approvals.
+// intent. The extensions store owns changes and approvals.
 import { storeToRefs } from 'pinia'
 import { useExtensionFolder } from '~/composables/extensions/useExtensionFolder'
 import { useExtensionCatalog } from '~/composables/extensions/useExtensionCatalog'

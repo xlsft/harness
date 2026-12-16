@@ -1,7 +1,10 @@
 import { defineStore } from 'pinia'
 import { bindOperations } from '~/lib/operations'
 import { useSessionClient } from '~/lib/session/client'
-import type { McpApi } from '~/lib/mcp/types'
+import { McpService } from '~/gen/harness/mcp/v1/mcp_pb'
+import type { McpAuditQuery } from '~/lib/mcp/types'
+
+const MCP_AUDIT_PAGE_SIZE = 50
 
 /** Provides enterprise operations for the active session connection. */
 export const useEnterpriseStore = defineStore('enterprise', () => {
@@ -18,7 +21,12 @@ export const useEnterpriseStore = defineStore('enterprise', () => {
       'getSsoSettings', 'setSsoSettings', 'listSso', 'saveSso', 'testSso', 'deleteSso',
       'listAudit', 'listDecisions', 'exportAudit', 'exportUsage'
     ]),
-    listMcpAudit: (...args: Parameters<McpApi['audit']>) => client().mcp().audit(...args)
+    async listMcpAudit(query: McpAuditQuery) {
+      const { entries, nextCursor } = await client().rpc(McpService).listAudit({
+        serverId: query.serverId ?? '', action: query.action ?? '', limit: query.limit ?? MCP_AUDIT_PAGE_SIZE, cursor: query.cursor ?? ''
+      })
+      return { entries, nextCursor }
+    }
   }
 
   return { connected, ...methods }

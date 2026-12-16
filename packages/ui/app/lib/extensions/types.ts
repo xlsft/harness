@@ -1,6 +1,6 @@
 import type { MessageFields } from '~~/modules/rpc/runtime/fields'
 // The Extensions screen: what this device has (Yours) and what it could add (Discover). The client joins skills, plugins and MCP servers
-// (ExtensionsService); this layer only carries the answers. Changes to plugins and servers still go through PluginsApi and McpApi.
+// (ExtensionsService); this layer only carries the answers. The extensions store owns changes to plugins and servers.
 
 import type {
   CreateSkillRequest,

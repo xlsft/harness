@@ -46,7 +46,6 @@ import { ConnectProjectImportApi } from '~/lib/import/project'
 import { ConnectImportSourcesApi } from '~/lib/import/sources'
 import { ConnectLimitsApi } from '~/lib/limits/connect'
 import { ConnectAcpApi } from '~/lib/acp/connect'
-import { ConnectMcpApi } from '~/lib/mcp/connect'
 import { ConnectPluginsApi } from '~/lib/plugins/connect'
 import { ConnectLibraryApi } from '~/lib/library/connect'
 import { ConnectIssuesApi } from '~/lib/issues/connect'
@@ -120,7 +119,6 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
     this.speechApi = new ConnectSpeechApi(transport)
     this.limitsApi = new ConnectLimitsApi(transport)
     this.acpApi = new ConnectAcpApi(transport)
-    this.mcpApi = new ConnectMcpApi(transport)
     this.pluginsApi = new ConnectPluginsApi(transport)
     this.libraryApi = new ConnectLibraryApi(transport, baseUrl)
     this.issuesApi = new ConnectIssuesApi(transport)
@@ -558,11 +556,6 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
   private remoteApi!: ConnectRemoteApi
   remote() {
     return this.remoteApi
-  }
-
-  private mcpApi!: ConnectMcpApi
-  mcp() {
-    return this.mcpApi
   }
 
   private acpApi!: ConnectAcpApi

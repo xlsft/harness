@@ -1,3 +1,4 @@
+import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import type { SessionTransport } from '~~/modules/rpc/runtime/types'
 import { inlineShells } from './inlineShells'
 
@@ -15,7 +16,7 @@ export function createCommandState() {
 
 type Owner = ReturnType<typeof createCommandState> & {
   transport: Pick<SessionTransport,
-    'suggestFiles' | 'suggestNextPrompt' | 'mcp' | 'compact' | 'getContextUsage' | 'runShellCommand' | 'stopShellCommand'
+    'suggestFiles' | 'suggestNextPrompt' | 'rpc' | 'compact' | 'getContextUsage' | 'runShellCommand' | 'stopShellCommand'
   > | null
   subscribe(id: string): void
 }
@@ -38,7 +39,7 @@ export function defineCommandActions(newUuid: () => string) {
     // A session's MCP prompts, as slash commands. Failing is fine: the menu then has what it has without them.
     async mcpCommands(id: string) {
       try {
-        return (await this.transport?.mcp().commands(id)) ?? []
+        return (await this.transport?.rpc(AgentService).listMcpCommands({ sessionId: id }))?.commands ?? []
       } catch {
         return []
       }
@@ -47,7 +48,7 @@ export function defineCommandActions(newUuid: () => string) {
     // A session's MCP resources, for @-mentions.
     async mcpResources(id: string, query: string) {
       try {
-        return (await this.transport?.mcp().resources(id, query, MCP_RESOURCE_LIMIT)) ?? []
+        return (await this.transport?.rpc(AgentService).listMcpResources({ sessionId: id, query, limit: MCP_RESOURCE_LIMIT }))?.resources ?? []
       } catch {
         return []
       }

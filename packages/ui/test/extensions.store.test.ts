@@ -1,3 +1,8 @@
+import { McpService } from '~/gen/harness/mcp/v1/mcp_pb'
+import { CreateMcpServerResponseSchema, SetMcpServerApprovalResponseSchema } from '~/gen/harness/agent/v1/mcp_pb'
+import { GetOAuthFlowResponse_State, McpServerSource, McpServerState } from '~/lib/mcp/types'
+import { useEnterpriseStore } from '~/stores/enterprise.store'
+import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import { create } from '@bufbuild/protobuf'
 import { DiscoverItemSchema, ExtensionsService } from '~/gen/harness/agent/v1/extensions_pb'
 import { createPinia, setActivePinia } from 'pinia'
@@ -16,16 +21,47 @@ describe('extension catalog', () => {
 
   it('checks the same server version for form edits and connector toggles', async () => {
     const store = useExtensionsStore()
-    const mcp = useSessionStore().transport!.mcp()
-    const base = (await mcp.list()).servers.find(entry => entry.server?.name === 'tracker')!.server!
+    const mcp = useSessionStore().transport!.rpc(AgentService)
+    const base = (await mcp.listMcpServers({})).servers.find(entry => entry.server?.name === 'tracker')!.server!
     const empty = { set: {}, remove: [] }
-    const update = vi.spyOn(mcp, 'update')
+    const update = vi.spyOn(mcp, 'updateMcpServer')
     const saved = await store.setServerEnabled(base, false)
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({ id: base.id, enabled: false }), empty, base.version)
+    expect(update).toHaveBeenCalledWith({ server: expect.objectContaining({ id: base.id, enabled: false }), secrets: empty, baseVersion: base.version })
     expect(saved?.server?.enabled).toBe(false)
     expect(base.enabled).toBe(true)
     await expect(store.setServerEnabled(base, true)).rejects.toThrow('Someone else changed')
     await expect(store.saveServer(base, { ...base, name: 'edited' }, empty)).rejects.toThrow('Someone else changed')
+  })
+
+  it('rejects missing entries on connector creation and approval', async () => {
+    const store = useExtensionsStore()
+    const agent = useSessionStore().transport!.rpc(AgentService)
+    vi.spyOn(agent, 'createMcpServer').mockResolvedValueOnce(create(CreateMcpServerResponseSchema))
+    vi.spyOn(agent, 'setMcpServerApproval').mockResolvedValueOnce(create(SetMcpServerApprovalResponseSchema))
+    await expect(store.createServer(McpServerSource.DEVICE, {}, { set: {}, remove: [] })).rejects.toThrow('the client returned no server')
+    await expect(store.setServerApproval('id', '/work', true)).rejects.toThrow('the client returned no server')
+  })
+
+  it('shares connector sign-in state between the core and agent services', async () => {
+    const store = useExtensionsStore()
+    const agent = useSessionStore().transport!.rpc(AgentService)
+    const state = async () => (await agent.listMcpServers({})).servers.find(row => row.server?.id === 'mcp_docs')?.state
+    const flow = await store.startOAuth('mcp_docs')
+    expect(flow).toEqual({ flowId: expect.any(String), authorizationUrl: expect.stringContaining(flow.flowId) })
+    expect(await store.getOAuthFlow(flow.flowId)).toEqual({ state: GetOAuthFlowResponse_State.COMPLETED, errorMessage: '' })
+    expect(await state()).toBe(McpServerState.READY)
+    await store.revokeAuth('mcp_docs')
+    expect(await state()).toBe(McpServerState.NEEDS_AUTH)
+  })
+
+  it('defaults the MCP audit page size only when the caller omits it', async () => {
+    const audit = vi.spyOn(useSessionStore().transport!.rpc(McpService), 'listAudit')
+    const enterprise = useEnterpriseStore()
+    const page = await enterprise.listMcpAudit({ action: 'oauth_completed' })
+    expect(page.entries.map(entry => entry.serverId)).toEqual(['mcp_docs'])
+    expect(audit).toHaveBeenCalledWith({ action: 'oauth_completed', serverId: '', limit: 50, cursor: '' })
+    await enterprise.listMcpAudit({ serverId: 'mcp_docs', limit: 0, cursor: 'next' })
+    expect(audit).toHaveBeenLastCalledWith({ action: '', serverId: 'mcp_docs', limit: 0, cursor: 'next' })
   })
 
   it('distinguishes an unavailable preview from a listing with inspectable contents', () => {

@@ -47,7 +47,6 @@ import type { ProjectImportApi } from '~/lib/import/project'
 import type { ImportSourcesApi } from '~/lib/import/sources'
 import type { LimitsApi } from '~/lib/limits/types'
 import type { AcpApi } from '~/lib/acp/types'
-import type { McpApi } from '~/lib/mcp/types'
 import type { PluginsApi } from '~/lib/plugins/types'
 import type { LibraryApi } from '~/lib/library/types'
 import type { IssuesApi } from '~/lib/issues/types'
@@ -427,8 +426,6 @@ export interface SessionTransport extends Omit<AgentCommands, OptionalCommands>,
   // ACP agents as session engines: the registry, installs, sign-in and agent modes (~/lib/acp). Device-local.
   acp(): AcpApi
 
-  // MCP servers: Extensions > Connectors, and a session's commands and mentions (~/lib/mcp).
-  mcp(): McpApi
   plugins(): PluginsApi
   // Artifacts, Knowledge, auto memory, session export and transcript search (~/lib/library).
   library(): LibraryApi
