@@ -13,6 +13,7 @@ const {
 } = useSidebarActions()
 const route = useRoute()
 const update = useAppUpdate()
+const searchKeys = /mac/i.test(navigator.platform) ? 'meta+f' : /win/i.test(navigator.platform) ? 'Win+F' : 'Super+F'
 const { grouping, sections, toggleGroup, toggleFold, togglePinGroup, showMore } = useSidebarSections(() => store.sessionList)
 const GROUPING_OPTIONS: { value: HistoryGrouping, label: string, icon: IconName }[] = [
   { value: 'directory', label: tt('Directory'), icon: 'folder' },
@@ -115,7 +116,7 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
       <UiIconButton
         icon="search"
         :label="tt('Search')"
-        kbd="meta+k"
+        :kbd="searchKeys"
         @click="actions.search"
       />
     </div>

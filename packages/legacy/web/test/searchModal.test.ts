@@ -241,3 +241,20 @@ it('keeps separate keyboard targets for a session title and a transcript hit in 
     wrapper.unmount()
   }
 })
+
+it('uses Meta+F across layouts and releases the shortcut on unmount', () => {
+  const { open, wrapper } = setup('')
+  const press = (code: string, options: KeyboardEventInit = {}) => window.dispatchEvent(
+    new KeyboardEvent('keydown', { code, metaKey: true, cancelable: true, ...options })
+  )
+  expect(press('KeyK')).toBe(true)
+  expect(press('KeyF', { metaKey: false, ctrlKey: true })).toBe(true)
+  expect(open.value).toBe(false)
+  expect(press('KeyF', { key: 'а' })).toBe(false)
+  press('KeyF', { repeat: true })
+  expect(open.value).toBe(true)
+  press('KeyF')
+  expect(open.value).toBe(false)
+  wrapper.unmount()
+  expect(press('KeyF')).toBe(true)
+})

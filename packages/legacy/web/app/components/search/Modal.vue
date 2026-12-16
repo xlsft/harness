@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted } from 'vue'
 import { resolveListIndex } from '~~/modules/ui/utils/navigation'
 import { useSearchPalette } from '~/composables/navigation/useSearchPalette'
 import { SEARCH_KINDS, type SearchKind } from '~/lib/search'
@@ -36,7 +37,16 @@ function onKey(e: KeyboardEvent) {
     actions.select()
   }
 }
-defineShortcuts({ meta_k: () => (open.value = !open.value) })
+
+function toggleSearch(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.isComposing || !event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  if (event.code !== 'KeyF' && event.key.toLowerCase() !== 'f') return
+  event.preventDefault()
+  if (!event.repeat) open.value = !open.value
+}
+
+onMounted(() => window.addEventListener('keydown', toggleSearch))
+onBeforeUnmount(() => window.removeEventListener('keydown', toggleSearch))
 </script>
 
 <template>

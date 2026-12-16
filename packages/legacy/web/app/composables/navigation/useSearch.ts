@@ -1,4 +1,4 @@
-// The global search, shared by ⌘K and by screens that open it on a context: the artifacts catalog asks for
+// The global search, shared by Meta+F and by screens that open it on a context: the artifacts catalog asks for
 // `@artifacts `, so the prefix is already typed and the search starts in that kind.
 export function useSearch() {
   const open = useState('search-open', () => false)
