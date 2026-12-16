@@ -1,60 +1,7 @@
 <script setup lang="ts">
-// Settings > Memory: what the agent keeps per project, to read, change and delete, and the switch that turns it off. The
-// client rebuilds a project's index from its files; nothing here writes the index.
-import { usePreferenceSwitch } from '~/composables/settings/usePreferenceFields'
-import type { AutoMemoryProject } from '~/lib/library/types'
+import { useMemorySettings } from '~/composables/settings/useMemorySettings'
 
-const memoryStore = useMemoryStore()
-const store = useSessionStore()
-const projects = ref<AutoMemoryProject[]>([])
-const projectKey = ref('')
-const loaded = ref(false)
-const { enabled, read, setEnabled, error, run } = usePreferenceSwitch('autoMemoryEnabled')
-
-const project = computed(() => projects.value.find(p => p.projectKey === projectKey.value) ?? null)
-const projectOptions = computed(() => projects.value.map(p => ({ value: p.projectKey, label: p.projectKey, hint: `${p.files.length} ${p.files.length === 1 ? 'note' : 'notes'}` })))
-
-// The note being edited: an existing file, or a new one with a name to choose.
-const editing = ref<{ name: string, isNew: boolean, content: string } | null>(null)
-const confirming = ref(false)
-
-const NEW_NOTE = '---\nname: \ndescription: \ntype: project\n---\n\n'
-
-onMounted(async () => {
-  if (!memoryStore.connected) return
-  await run(async () => {
-    await read()
-    const cwd = store.current && !store.current.meta.remote && !store.current.meta.noFolder ? store.current.meta.cwd : ''
-    const list = await memoryStore.listMemory(cwd) ?? []
-    projects.value = list
-    projectKey.value = list.find(p => p.current)?.projectKey ?? list[0]?.projectKey ?? ''
-  })
-  loaded.value = true
-})
-
-function edit(name: string, content: string) {
-  confirming.value = false
-  editing.value = { name, isNew: false, content }
-}
-
-function commit(action: 'save' | 'delete') {
-  const draft = editing.value
-  if (!draft || !project.value) return
-  const key = project.value.projectKey
-  if (action === 'delete' && !confirming.value) {
-    confirming.value = true
-    return
-  }
-
-  return run(async () => {
-    const updated = action === 'save'
-      ? await memoryStore.saveMemory(key, draft.name, draft.content)
-      : await memoryStore.deleteMemory(key, draft.name)
-    if (updated) projects.value = projects.value.map(p => p.projectKey === updated.projectKey ? { ...updated, current: p.current } : p)
-    editing.value = null
-    confirming.value = false
-  })
-}
+const { preference, failure, key, project, options, editor, select, edit, empty } = useMemorySettings()
 </script>
 
 <template>
@@ -63,45 +10,48 @@ function commit(action: 'save' | 'delete') {
     :description="tt('The agent keeps notes per project for later sessions, and a new session starts with their index. They are stored on this machine and on your account on the server, and nobody else can see them.')"
   >
     <UiNotice
-      v-if="error"
+      v-if="preference.error"
       variant="error"
       appearance="outline"
       class="mb-3"
     >
-      {{ error }}
+      {{ preference.error }}
     </UiNotice>
-    <label class="mb-4 flex items-center gap-3 text-[13px] text-strong">
-      <UiToggle
-        :model-value="enabled"
-        :label="tt('Auto memory')"
-        @update:model-value="setEnabled"
-      />
-      <span class="flex flex-col">
-        {{ tt('Auto memory') }}
-        <span class="text-[12px] text-muted">{{ tt('Off, the agent neither writes notes nor sees them. What is stored stays here until you delete it.') }}</span>
-      </span>
-    </label>
-
+    <UiSettingsToggle
+      class="mb-4"
+      :model-value="preference.form.autoMemoryEnabled"
+      :label="tt('Auto memory')"
+      :description="tt('Off, the agent neither writes notes nor sees them. What is stored stays here until you delete it.')"
+      :disabled="!preference.loaded || preference.pending.has('autoMemoryEnabled')"
+      @update:model-value="preference.save('autoMemoryEnabled', $event)"
+    />
+    <UiNotice
+      v-if="failure"
+      variant="error"
+      appearance="outline"
+    >
+      {{ failure }}
+    </UiNotice>
     <p
-      v-if="loaded && !projects.length"
+      v-if="empty"
       class="m-0 text-[12.5px] text-muted"
     >
       {{ tt('No notes yet.') }}
     </p>
-    <template v-if="projects.length">
+    <template v-if="options.length">
       <div class="mb-3 flex items-center gap-3 text-[12.5px] text-muted">
         <span>{{ tt('Project') }}</span>
         <UiSelect
-          v-model="projectKey"
+          :model-value="key"
           class="min-w-[260px] flex-1"
-          :options="projectOptions"
+          :options="options"
           :aria-label="tt('Project')"
-          @update:model-value="editing = null"
+          @update:model-value="select"
         />
         <UiButton
           size="sm"
           :disabled="!project"
-          @click="editing = { name: '', isNew: true, content: NEW_NOTE }; confirming = false"
+          @click="edit()"
         >
           {{ tt('New note') }}
         </UiButton>
@@ -119,7 +69,7 @@ function commit(action: 'save' | 'delete') {
           :key="f.name"
           type="button"
           class="flex items-baseline gap-3 border-b border-line px-1 py-2 text-left hover:bg-hover"
-          @click="edit(f.name, f.content)"
+          @click="edit(f)"
         >
           <span class="shrink-0 font-mono text-[12px] text-strong">{{ f.name }}</span>
           <span class="min-w-0 flex-1 truncate text-[12px] text-muted">{{ f.description }}</span>
@@ -127,50 +77,58 @@ function commit(action: 'save' | 'delete') {
       </div>
 
       <form
-        v-if="editing"
+        v-if="editor"
         class="mt-3 flex flex-col gap-2 border border-line p-3"
-        @submit.prevent="commit('save')"
+        @submit.prevent="editor.submit('save')"
       >
-        <input
-          v-if="editing.isNew"
-          v-model="editing.name"
+        <UiNotice
+          v-if="editor.error"
+          variant="error"
+          appearance="outline"
+        >
+          {{ editor.error }}
+        </UiNotice>
+        <UiInput
+          v-if="editor.isNew"
+          v-model="editor.draft.name"
           placeholder="name (letters, digits, _ and -)"
           :aria-label="tt('Note name')"
-          class="border border-line bg-transparent px-2 py-1 font-mono text-[12px] text-strong outline-none focus:border-accent"
-        >
+          class="font-mono"
+        />
         <span
           v-else
           class="font-mono text-[12px] text-strong"
-        >{{ editing.name }}</span>
-        <textarea
-          v-model="editing.content"
+        >{{ editor.draft.name }}</span>
+        <UiTextarea
+          v-model="editor.draft.content"
           :aria-label="tt('Note')"
           rows="12"
-          class="resize-y border border-line bg-transparent p-2 font-mono text-[12px] text-strong outline-none focus:border-accent"
         />
         <div class="flex items-center gap-2">
           <UiButton
             size="md"
             variant="primary"
             type="submit"
+            :disabled="editor.pending"
           >
             {{ tt('Save') }}
           </UiButton>
           <UiButton
             size="md"
             variant="ghost"
-            @click="editing = null"
+            @click="editor = undefined"
           >
             {{ tt('Cancel') }}
           </UiButton>
           <span class="flex-1" />
           <UiButton
-            v-if="!editing.isNew"
+            v-if="!editor.isNew"
             size="md"
             tone="danger"
-            @click="commit('delete')"
+            :disabled="editor.pending"
+            @click="editor.submit('delete')"
           >
-            {{ confirming ? tt('Delete for good') : tt('Delete') }}
+            {{ editor.confirming ? tt('Delete for good') : tt('Delete') }}
           </UiButton>
         </div>
       </form>

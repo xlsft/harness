@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import Tuning from '~/components/settings/models/Tuning.vue'
 import Frame from '~/components/settings/sessions/Frame.vue'
 import Sandbox from '~/components/settings/sessions/Sandbox.vue'
+import type { AutoMemoryProject } from '~/lib/library/types'
 import Memory from '~/components/settings/sessions/Memory.vue'
 import Modes from '~/components/settings/sessions/Modes.vue'
 import Hooks from '~/components/settings/sessions/Hooks.vue'
@@ -19,6 +20,8 @@ import { tt } from '~~/modules/locales/runtime'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import UiButton from '../../modules/ui/components/element/button/Button.vue'
 import UiNotice from '../../modules/ui/components/feedback/notice/Notice.vue'
+import UiInput from '../../modules/ui/components/form/input/Input.vue'
+import UiTextarea from '../../modules/ui/components/form/textarea/Textarea.vue'
 import UiToggle from '../../modules/ui/components/form/toggle/Toggle.vue'
 import UiSettingsRow from '../../modules/ui/components/layout/settings-row/SettingsRow.vue'
 import UiSettingsSection from '../../modules/ui/components/layout/settings-section/SettingsSection.vue'
@@ -177,9 +180,8 @@ it('sends tuning as one preference and locks the other choices until rollback', 
 })
 
 function mountMemory() {
-  vi.stubGlobal('useMemoryStore', useMemoryStore)
   return mount(Memory, {
-    global: { components: { ...components, UiButton, UiNotice, UiToggle }, mocks: { tt }, stubs: { UiSelect: true, UiIconButton: true } }
+    global: { components: { ...components, UiButton, UiNotice, UiInput, UiTextarea }, mocks: { tt }, stubs: { UiSelect: true, UiIconButton: true, UiIcon: true } }
   })
 }
 
@@ -224,6 +226,49 @@ it('keeps a rejected note draft open and applies a confirmed deletion to its pro
   await flushPromises()
   expect(remove).toHaveBeenCalledExactlyOnceWith(expect.any(String), 'review.md')
   expect(view.text()).not.toContain('review.md')
+})
+
+it('serializes note submits and keeps a newer editor open when the previous save completes', async () => {
+  const memory = useMemoryStore()
+  const [project] = await memory.listMemory() ?? []
+  const response = Promise.withResolvers<AutoMemoryProject>()
+  const save = vi.spyOn(memory, 'saveMemory').mockReturnValueOnce(response.promise)
+  const view = mountMemory()
+  wrapper = view
+  await flushPromises()
+  const click = (name: string) => view.findAll('button').find(item => item.text().includes(name))!.trigger('click')
+  await click('New note')
+  await view.get('[aria-label="Note name"]').setValue('first')
+  await view.get('[aria-label="Note"]').setValue('edited')
+  await view.get('form').trigger('submit')
+  await view.get('form').trigger('submit')
+  expect(save).toHaveBeenCalledExactlyOnceWith(project!.projectKey, 'first', 'edited')
+  expect(view.get('[type="submit"]').attributes('disabled')).toBeDefined()
+  await click('release_process.md')
+  await view.get('[aria-label="Note"]').setValue('second draft')
+  await view.get('form').trigger('submit')
+  expect(save).toHaveBeenCalledOnce()
+  response.resolve({ ...project!, index: 'Updated index' })
+  await flushPromises()
+  expect(view.get('pre').text()).toBe('Updated index')
+  expect(view.get('[type="submit"]').attributes('disabled')).toBeUndefined()
+  expect(view.get<HTMLTextAreaElement>('[aria-label="Note"]').element.value).toBe('second draft')
+})
+
+it('ignores a delayed memory list after switching connections and does not report errors as empty lists', async () => {
+  const old = Promise.withResolvers<AutoMemoryProject[]>()
+  const list = vi.spyOn(useMemoryStore(), 'listMemory')
+    .mockReturnValueOnce(old.promise)
+    .mockRejectedValueOnce(new Error('[permission_denied] Refused'))
+  wrapper = mountMemory()
+  await flushPromises()
+  useSessionStore().transport = markRaw(new MockTransport({ tick: 0 }))
+  await flushPromises()
+  expect(list).toHaveBeenCalledTimes(2)
+  old.resolve([])
+  await flushPromises()
+  expect(wrapper.get('[role="alert"]').text()).toBe('Refused')
+  expect(wrapper.text()).not.toContain('No notes yet.')
 })
 
 it('rolls back refused hook changes without refreshing the device list', async () => {
