@@ -38,7 +38,7 @@ export function useArtifactOpen() {
       if (!current()) return
       if (target === 'auto' && embedded.value && sessionId) {
         try {
-          await browser.openBrowser({ sessionId, url: resolveArtifactThemeUrl(url, theme.value) })
+          await browser.openBrowser({ sessionId, url: resolveArtifactThemeUrl(url, theme.value, sessionId) })
           if (current()) openPane('browser')
           return
         } catch {

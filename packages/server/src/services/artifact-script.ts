@@ -45,7 +45,26 @@ const RUNTIME = `function (cfg) {
   function remoteList(prefix) {
     return call('?prefix=' + enc(prefix || '')).then(function (b) { return b.items || []; });
   }
+  function notify(type, text) {
+    if (parent === window) return false;
+    parent.postMessage({ type: type, text: text.slice(0, 4000) }, new URL(base).origin);
+    return true;
+  }
+  function askAgent(text) {
+    if (typeof text !== 'string' || !text.trim()) throw new TypeError('harness.askAgent requires text');
+    return notify('harness:ask', text);
+  }
+  var timer;
+  document.addEventListener('selectionchange', function () {
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      var el = document.activeElement;
+      var editing = el && (el.matches('input, textarea') || el.isContentEditable);
+      notify('harness:selection', editing ? '' : String(window.getSelection() || ''));
+    }, 100);
+  });
   window.harness = {
+    askAgent: askAgent,
     version: 1, artifactId: id, mode: mode, visibility: cfg.visibility,
     db: {
       get: function(k) { return remoteGet(checkKey(k)); },

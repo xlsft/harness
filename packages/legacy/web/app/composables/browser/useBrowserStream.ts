@@ -1,5 +1,6 @@
 import { ref, watch, type Ref } from 'vue'
 import { useAppearance } from '~/composables/settings/useAppearance'
+import { readArtifactDraft } from '~/lib/library/artifactAsk'
 import { resolveArtifactThemeUrl } from '~/lib/library/artifactTheme'
 import { useBrowserNavigation } from './useBrowserNavigation'
 import { useBrowserSurface } from './useBrowserSurface'
@@ -23,6 +24,21 @@ export function useBrowserStream(error: Ref<string>) {
   const { accept, controls } = useBrowserNavigation(() => active, surface.view.canvas)
 
   const { theme } = useAppearance()
+  const appended = useState<string>('composer-append', () => '')
+  watch(() => controls.tab.value?.url, async (href, _, cleanup) => {
+    const sessionId = controls.state.value?.sessionId
+    if (!active || !href?.includes('#harness-ask=') || controls.realChrome.value || !sessionId || sessions.currentId !== sessionId) return
+    const connection = active
+    const tabId = controls.tab.value?.id
+    let current = true
+    cleanup(() => {
+      current = false
+    })
+    const text = await readArtifactDraft(href, sessions.account.server, sessionId)
+    if (!current || !text || active !== connection || sessions.currentId !== sessionId || controls.tab.value?.id !== tabId) return
+    appended.value = text + '\n\n'
+    connection.navigate(resolveArtifactThemeUrl(href, theme.value, sessionId))
+  })
   watch(theme, (next) => {
     const tab = controls.tab.value
     if (!active || link.value !== 'open' || !tab || tab.loading || controls.realChrome.value) return
@@ -30,7 +46,7 @@ export function useBrowserStream(error: Ref<string>) {
     const url = new URL(tab.url)
     const base = new URL(sessions.account.server)
     if (url.origin !== base.origin || url.search || !/\/api\/artifacts\/[^/]+\/view$/.test(url.pathname)) return
-    active.navigate(resolveArtifactThemeUrl(tab.url, next))
+    active.navigate(resolveArtifactThemeUrl(tab.url, next, controls.state.value?.sessionId))
   })
 
   function disconnect() {
