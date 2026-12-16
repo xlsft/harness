@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { create } from '@bufbuild/protobuf'
 import { ComputerAccessTier, ComputerUseProfileSchema } from '~/gen/harness/agent/v1/computer_use_pb'
 import { profileMessage, profileVM } from '~/lib/session/computer'
@@ -7,8 +7,6 @@ import { createSessionState, reduce, reduceAll, settleTurn } from '~/lib/session
 import type { ComputerAccessItem, ToolItem } from '~/lib/session/types'
 import { EventBuilder } from '~~/modules/rpc/runtime/events'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
-
-vi.mock('vue', () => ({ markRaw: <T>(v: T) => v, toRaw: <T>(v: T) => v }))
 
 const T0 = Date.parse('2026-11-04T12:00:00Z')
 

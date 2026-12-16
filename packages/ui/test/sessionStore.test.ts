@@ -6,10 +6,6 @@ import { MODELS } from '~~/modules/rpc/runtime/scenario'
 import type { SessionPatch } from '~~/modules/rpc/runtime/types'
 import { useSessionStore } from '~/stores/session.store'
 
-// The store imports markRaw from 'vue', which Nuxt provides and this package does not depend on directly
-// (pinia brings its own copy).
-vi.mock('vue', () => ({ markRaw: <T>(v: T) => v, toRaw: <T>(v: T) => v }))
-
 // The store against the mock transport; `failing` makes the client refuse user-state changes.
 async function setup() {
   setActivePinia(createPinia())

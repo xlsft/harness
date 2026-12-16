@@ -8,8 +8,6 @@ import { runMockShell } from '~~/modules/rpc/runtime/mockShell'
 import { useSessionStore } from '~/stores/session.store'
 import { composerRoute } from '~/utils/composer'
 
-vi.mock('vue', () => ({ markRaw: <T>(v: T) => v, toRaw: <T>(v: T) => v }))
-
 const T0 = Date.parse('2026-11-02T12:00:00Z')
 
 describe('user shell events', () => {

@@ -1,12 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { ComputerAccessTier } from '~/gen/harness/agent/v1/computer_use_pb'
 import { hotkeyKeys } from '~/lib/session/demo'
 import { createSessionState, reduce, reduceAll, settleTurn } from '~/lib/session/reducer'
 import type { DemoSkillReviewItem, ToolItem } from '~/lib/session/types'
 import { EventBuilder } from '~~/modules/rpc/runtime/events'
 import { toolIcon, toolLabel } from '~/utils/tools'
-
-vi.mock('vue', () => ({ markRaw: <T>(v: T) => v, toRaw: <T>(v: T) => v }))
 
 const T0 = Date.parse('2026-11-07T12:00:00Z')
 

@@ -1,14 +1,12 @@
 import { create } from '@bufbuild/protobuf'
 import { createPinia, setActivePinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { Compacted_Trigger, ContextUsage_Category, ContextUsageSchema, SessionEventSchema } from '~/gen/harness/agent/v1/agent_pb'
 import { categorySwatches, contextUsageFromProto, mcpToolLabel, percentOf, resolveSessionContext } from '~/lib/session/context'
 import { createSessionState, reduce } from '~/lib/session/reducer'
 import type { CompactItem } from '~/lib/session/types'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import { useSessionStore } from '~/stores/session.store'
-
-vi.mock('vue', () => ({ markRaw: <T>(v: T) => v, toRaw: <T>(v: T) => v }))
 
 describe('context usage mapping', () => {
   const pb = create(ContextUsageSchema, {

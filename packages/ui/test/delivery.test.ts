@@ -9,8 +9,6 @@ import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import { useSessionStore } from '~/stores/session.store'
 import { formatAgo } from '~/utils/format'
 
-vi.mock('vue', () => ({ markRaw: <T>(v: T) => v, toRaw: <T>(v: T) => v }))
-
 const T0 = Date.parse('2026-11-02T12:00:00Z')
 const flush = () => new Promise(r => setTimeout(r, 0))
 

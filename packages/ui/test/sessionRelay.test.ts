@@ -6,8 +6,6 @@ import { createSessionState, sessionMeta } from '~/lib/session/reducer'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import { useSessionStore } from '~/stores/session.store'
 
-vi.mock('vue', () => ({ markRaw: <T>(v: T) => v, toRaw: <T>(v: T) => v }))
-
 describe('session relay', () => {
   it('maps the relay fields of SessionInfo', () => {
     const meta = sessionMeta(create(SessionInfoSchema, { id: 's', relayEnabled: false, relayAvailable: false, relayUnavailableReason: 'Not signed in to a harness server' }))
