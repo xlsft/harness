@@ -1,88 +1,9 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
-// Moving a session to an always-on host (docs/design/hosts.md, decisions 21 to 27). The client says what would go and why
-// it can't; nothing moves until the user presses Move. Opened from the session menu or /move.
-import type { HostView, MoveCheck } from '~/lib/hosts/types'
+import { useSessionMove } from '~/composables/session/useSessionMove'
 import type { PermissionModeName } from '~/lib/session/types'
 
-const sessionId = useMoveSession()
-const store = useSessionStore()
-const hostStore = useHostsStore()
-const toast = useToast()
-
-const open = computed({
-  get: () => !!sessionId.value,
-  set: (v) => {
-    if (!v) sessionId.value = ''
-  }
-})
-const session = computed(() => store.sessions[sessionId.value])
-
-const hosts = ref<HostView[]>([])
-const host = ref('')
-const check = ref<MoveCheck | null>(null)
-const checking = ref(false)
-const moving = ref(false)
-const error = ref('')
-const message = ref('')
-const openPullRequest = ref(false)
-const stopTurn = ref(false)
-
+const { open, session, hosts, host, check, checking, moving, draft, error, canMove, move } = useSessionMove()
 const options = computed(() => hosts.value.map(h => ({ value: h.id, label: h.name, hint: h.unavailableReason || (h.online ? '' : tt('offline')) })))
-
-async function load() {
-  error.value = ''
-  check.value = null
-  message.value = ''
-  stopTurn.value = false
-  openPullRequest.value = false
-  try {
-    hosts.value = await hostStore.list()
-  } catch (e) {
-    hosts.value = []
-    error.value = errorText(e)
-    return
-  }
-  const usable = hosts.value.find(h => !h.unavailableReason) ?? hosts.value[0]
-  host.value = usable?.id ?? ''
-  if (!host.value) error.value = tt('You have no always-on machine. Add one in Settings → Always-on machines.')
-}
-
-async function runCheck() {
-  if (!sessionId.value || !host.value) return
-  checking.value = true
-  error.value = ''
-  try {
-    check.value = await hostStore.checkMove(sessionId.value, host.value)
-  } catch (e) {
-    check.value = null
-    error.value = errorText(e)
-  } finally {
-    checking.value = false
-  }
-}
-
-watch(sessionId, (id) => {
-  if (id) void load()
-})
-watch(host, () => void runCheck())
-
-const canMove = computed(() => !!check.value?.ok && !moving.value && (!check.value.working || stopTurn.value))
-
-async function move() {
-  if (!canMove.value) return
-  moving.value = true
-  error.value = ''
-  try {
-    const moved = await hostStore.move(sessionId.value, host.value, { stopTurn: stopTurn.value, message: message.value.trim(), openPullRequest: openPullRequest.value })
-    toast.add({ title: tt('Moved to {0}', [moved.hostName]), description: tt('It goes on there, on {0}. This copy is read-only.', [moved.branch]) })
-    sessionId.value = ''
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    moving.value = false
-  }
-}
 
 const modeLabel = computed(() => MODE_LABEL[(check.value?.permissionMode ?? 'default') as PermissionModeName] ?? check.value?.permissionMode)
 
@@ -113,6 +34,7 @@ const facts = computed(() => {
             v-model="host"
             :aria-label="tt('Machine')"
             :options="options"
+            :disabled="moving"
           />
         </label>
         <p
@@ -164,14 +86,14 @@ const facts = computed(() => {
               class="flex items-center gap-2 text-[12px] text-muted"
             >
               <UiToggle
-                v-model="stopTurn"
+                v-model="draft.stopTurn"
                 :label="tt('Stop the current turn first')"
               /> {{ tt('Stop the current turn first') }}
             </div>
             <label class="flex flex-col gap-1 text-[12px] text-muted">
               {{ tt('First message there (optional)') }}
               <UiTextarea
-                v-model="message"
+                v-model="draft.message"
                 :aria-label="tt('First message there (optional)')"
                 rows="3"
                 variant="plain"
@@ -180,7 +102,7 @@ const facts = computed(() => {
             </label>
             <div class="flex items-center gap-2 text-[12px] text-muted">
               <UiToggle
-                v-model="openPullRequest"
+                v-model="draft.openPullRequest"
                 :label="tt('Open a draft pull request when it lands')"
               /> {{ tt('Open a draft pull request when it lands') }}
             </div>

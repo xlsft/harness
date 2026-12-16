@@ -80,3 +80,7 @@ Inside a transcript, selection lets [usePanes](../../../../../packages/ui/app/co
 A submission aborted during attachment reads cannot create a session. Local navigation can unmount the form. The first message and failed-send recovery remain tied to the connection that opened the session, even when another server reuses its ID.
 
 Issue preparation belongs to one route visit and connection. Returning to the same issue ignores late successes and failures from the prior visit. Local creation captures the issue before navigation so the backlink survives route cleanup. A new connection cannot reuse the previous branch or issue ID.
+
+## Moving an existing session
+
+[useSessionMove](../../../../../packages/ui/app/composables/session/useSessionMove.ts) loads personal machines for each opening and checks the preferred host even when it matches the previous choice. Changing hosts immediately retires the prior approval. A working turn also requires the stop switch. A connection change closes the dialog. Closing a dialog retires its replies while the submission lock still protects the pending write. A late result cannot close another session's dialog. See [move tests](../../../../../packages/ui/test/sessionMove.test.ts).
