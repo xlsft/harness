@@ -85,4 +85,33 @@ describe('session changes', () => {
     await flushPromises()
     expect(pane.live.value).toBeUndefined()
   })
+
+  it('keeps the full patch for copying while a virtual file row pages through its lines', async () => {
+    const hunks = [{ ...hunk('+first'), newLines: 2100, lines: Array.from({ length: 2100 }, (_, index) => '+' + index) }]
+    files.fileDiff.mockResolvedValue({ hunks })
+    const { pane, wrapper } = render()
+    try {
+      await flushPromises()
+      const row = pane.rows.value.find(entry => entry.kind === 'file')!
+      expect(row.file.collapsed).toBe(true)
+      pane.setCollapsed('/same', false)
+      expect(row.file.message).toBe('Loading…')
+      await flushPromises()
+      expect(row.file.hunks).toBe(hunks)
+      expect(row.file.visible[0]!.lines).toHaveLength(1000)
+      expect(row.file.hidden).toBe(1100)
+      pane.showMore('/same')
+      expect(row.file.visible[0]!.lines).toHaveLength(2000)
+      expect(row.file.next).toBe(100)
+      pane.toggleViewed('/same')
+      expect(row.file.collapsed).toBe(true)
+      pane.toggleViewed('/same')
+      pane.showMore('/same')
+      expect(row.file.visible).toBe(hunks)
+      expect(row.file.hidden).toBe(0)
+      expect(files.fileDiff).toHaveBeenCalledOnce()
+    } finally {
+      wrapper.unmount()
+    }
+  })
 })

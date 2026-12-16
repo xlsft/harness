@@ -10,8 +10,8 @@ import { VList } from 'virtua/vue'
 const props = defineProps<{ session: SessionState, controls?: PanelControls }>()
 const { comments, onReply, threadOf } = useDiffReview(() => props.session)
 const {
-  sid, live, base, refreshing, review, groups, totals, rows, step,
-  refresh, pickBase, toggleViewed, isCollapsed, hunksOf, noHunks, visibleLines, hiddenLines, showMore
+  sid, live, base, refreshing, review, groups, totals, rows,
+  refresh, pickBase, toggleViewed, setCollapsed, showMore
 } = useSessionDiff(() => props.session)
 const remote = computed<boolean>(() => !!props.session.meta.remote)
 
@@ -31,7 +31,7 @@ const { target: showTarget } = useShow()
 watch(showTarget, async (t) => {
   if (t?.kind !== 'diff') return
   showTarget.value = null
-  if (t.path) review.value.collapsed[t.path] = false
+  if (t.path) setCollapsed(t.path, false)
   await nextTick()
   const at = t.path ? rows.value.findIndex(r => r.kind === 'file' && r.group.path === t.path) : -1
   list.value?.scrollToIndex(Math.max(at, 0))
@@ -126,24 +126,24 @@ watch(showTarget, async (t) => {
       >
         <DiffFileHeader
           :group="row.group"
-          :hunks="hunksOf(row.group)"
+          :hunks="row.file.hunks"
           :cwd="session.meta.cwd"
           :viewed="!!review.viewed[row.group.path]"
-          :collapsed="isCollapsed(row.group.path)"
-          @toggle="review.collapsed[row.group.path] = !isCollapsed(row.group.path)"
+          :collapsed="row.file.collapsed"
+          @toggle="setCollapsed(row.group.path, !row.file.collapsed)"
           @viewed="toggleViewed(row.group.path)"
         />
         <div
-          v-if="!isCollapsed(row.group.path) && noHunks(row.group)"
+          v-if="row.file.message"
           class="px-3 py-2 text-[12px] text-muted"
         >
-          {{ noHunks(row.group) }}
+          {{ row.file.message }}
         </div>
-        <template v-else-if="!isCollapsed(row.group.path)">
+        <template v-else-if="!row.file.collapsed">
           <DiffView
             v-model:comments="comments"
             :path="row.group.path"
-            :hunks="visibleLines(row.group)"
+            :hunks="row.file.visible"
             :mode="view"
             :thread-of="threadOf"
             bare
@@ -151,12 +151,12 @@ watch(showTarget, async (t) => {
             @reply="onReply"
           />
           <button
-            v-if="hiddenLines(row.group)"
+            v-if="row.file.hidden"
             type="button"
             class="w-full border-t border-default px-3 py-1.5 text-left text-[12px] text-muted hover:bg-hover"
             @click="showMore(row.group.path)"
           >
-            {{ tt('Show {0} more of {1} lines', [Math.min(hiddenLines(row.group), step), hiddenLines(row.group)]) }}
+            {{ tt('Show {0} more of {1} lines', [row.file.next, row.file.hidden]) }}
           </button>
         </template>
       </section>
