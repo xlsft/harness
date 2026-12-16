@@ -63,9 +63,14 @@ for i in icons:
         ds = re.findall(r'd="([^"]+)"', i['inner'])
         add(INLINE[i['id']], ' '.join(ds), i['vb'])
 
+# Icons added after the design export have no artboard to extract them from.
+with open(os.path.join(os.path.dirname(__file__), 'design-icons-extra.json')) as extra:
+    for name, path in json.load(extra).items():
+        add(name, path)
+
 # aliases kept short and stable
 ALIAS_DROP = {'x'}
-lines = ['// Generated from the inline SVG paths in docs/design/ui/*.dc.html (all 24×24, fill = currentColor).',
+lines = ['// Generated from the docs/design/ui/*.dc.html and scripts/design-icons-extra.json (all 24×24, fill = currentColor).',
          '// Regenerate with scripts/design-icons.py (see its header); do not edit paths by hand.',
          '/* eslint-disable */',
          'export const ICONS = {']
