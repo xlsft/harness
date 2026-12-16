@@ -119,13 +119,13 @@ const mb = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(
           :shared="false"
           :can-share="false"
           :busy="saving"
-          :ready="!!draft.key.trim()"
+          :ready="!!draft.apiKey.trim()"
           :action="tt('Save')"
           @submit="keys.save"
           @cancel="keys.edit()"
         >
           <UiField
-            v-model="draft.key"
+            v-model="draft.apiKey"
             type="password"
             autocomplete="off"
             :label="tt('New API key for {0}', [p.name])"

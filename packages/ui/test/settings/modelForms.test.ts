@@ -169,7 +169,7 @@ it('submits a speech provider key once and reloads after success', async () => {
   await form.trigger('submit')
   expect(setProviderKey).toHaveBeenCalledOnce()
   expect(wrapper.emitted('reload')).toBeUndefined()
-  pending.resolve([])
+  pending.resolve({ providers: [] })
   await flushPromises()
   expect(wrapper.emitted('reload')).toEqual([[]])
 })
@@ -185,7 +185,7 @@ it('keeps speech credentials on failure and discards the draft when editing righ
   await form.get('input').setValue('  draft  ')
   await form.trigger('submit')
   await flushPromises()
-  expect(save).toHaveBeenCalledExactlyOnceWith('groq', 'draft')
+  expect(save).toHaveBeenCalledExactlyOnceWith({ providerId: 'groq', apiKey: 'draft' })
   expect(wrapper.emitted('error')).toEqual([['Invalid key']])
   expect(wrapper.emitted('reload')).toBeUndefined()
   expect(form.get('input').element.value).toBe('  draft  ')
@@ -197,9 +197,9 @@ it('keeps speech credentials on failure and discards the draft when editing righ
 
 it('locks each speech model independently and clears progress after a failed download', async () => {
   const speech = new MockSpeechApi()
-  const removal = Promise.withResolvers<Awaited<ReturnType<typeof speech.deleteModel>>>()
+  const removal = Promise.withResolvers<Awaited<ReturnType<typeof speech.deleteSpeechModel>>>()
   const download = Promise.withResolvers<undefined>()
-  const remove = vi.spyOn(speech, 'deleteModel').mockReturnValueOnce(removal.promise)
+  const remove = vi.spyOn(speech, 'deleteSpeechModel').mockReturnValueOnce(removal.promise)
   vi.spyOn(speech, 'downloadModel').mockImplementationOnce((_id, progress) => {
     progress?.(1, 4)
     return { done: download.promise, cancel: vi.fn() }

@@ -125,9 +125,6 @@ export interface TranscribeOptions {
   language?: string
 }
 
-/** Recognized speech and the model that processed it. */
-export type Transcription = MessageFields<TranscribeAudioResponse>
-
 export interface SynthesizeOptions {
   // The text is plain already (skip the Markdown cleanup).
   plainText?: boolean
@@ -189,15 +186,10 @@ export interface SpeechApi {
   listVoices(providerId: string, model?: string): Promise<SpeechVoiceView[]>
   getSettings(): Promise<SpeechSettings>
   updateSettings(patch: SpeechSettingsPatch): Promise<SpeechSettings>
-  transcribe(audio: Blob | Uint8Array, opts: TranscribeOptions): Promise<Transcription>
+  transcribe(audio: Blob | Uint8Array, opts: TranscribeOptions): Promise<TranscribeAudioResponse>
   // text: Markdown as shown (cleaned up for speech by the client) unless opts.plainText.
   synthesize(text: string, opts?: SynthesizeOptions, handlers?: SynthesisHandlers): SynthesisHandle
   listLocalModels(kind?: SpeechKindName): Promise<{ models: LocalSpeechModelView[], modelsDir: string }>
   // Progress: bytes so far and the expected total (0 while unknown; includes the runtime when it comes along).
   downloadModel(id: string, onProgress?: (downloaded: number, total: number) => void): DownloadHandle
-  // Stops a running download too.
-  deleteModel(id: string): Promise<{ cancelledDownload: boolean }>
-  // Admins: a global provider's API key (write-only) and optional base URL; returns its views per kind.
-  setProviderKey(providerId: string, apiKey: string, baseUrl?: string): Promise<SpeechProviderView[]>
-  clearProviderKey(providerId: string): Promise<void>
 }

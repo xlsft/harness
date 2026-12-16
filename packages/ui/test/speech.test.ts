@@ -1,7 +1,11 @@
+import { createPinia, setActivePinia } from 'pinia'
+import { markRaw } from 'vue'
+import { useSessionStore } from '~/stores/session.store'
+import { useSpeechStore } from '~/stores/speech.store'
+import { DeleteSpeechModelRequestSchema, LocalSpeechModelSchema, SpeechSettingsSchema } from '~/gen/harness/agent/v1/speech_pb'
+import { SetProviderKeyRequestSchema, ClearProviderKeyRequestSchema, SpeechKind, SpeechLocation, SpeechProviderSchema } from '~/gen/harness/speech/v1/speech_pb'
 import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
-import { LocalSpeechModelSchema, SpeechSettingsSchema } from '~/gen/harness/agent/v1/speech_pb'
-import { SpeechKind, SpeechLocation, SpeechProviderSchema } from '~/gen/harness/speech/v1/speech_pb'
 import { localModelView, speechKindPb, speechProviderView, speechSettingsView } from '~/lib/speech/connect'
 import { MockSpeechApi } from '~~/test/fixtures/settings/speech'
 import { MockTransport } from '~~/test/fixtures/transport'
@@ -66,14 +70,32 @@ describe('MockSpeechApi', () => {
     expect(model?.installed).toBe(true)
     expect(progress.at(-1)).toBe(199_000_000)
     expect((await api.listProviders('stt')).providers.find(p => p.id === 'whisper')!.available).toBe(true)
-    expect((await api.deleteModel('whisper/base')).cancelledDownload).toBe(false)
+    expect((await api.deleteSpeechModel(create(DeleteSpeechModelRequestSchema, { id: 'whisper/base' }))).cancelledDownload).toBe(false)
   }, 10_000)
 
   it('manages global keys', async () => {
     const api = new MockSpeechApi()
-    const views = await api.setProviderKey('elevenlabs', 'sk-elevenlabs-0000-1234')
-    expect(views[0]).toMatchObject({ keySet: true, keyHint: '…1234', available: true })
-    await api.clearProviderKey('elevenlabs')
+    const { providers } = await api.setProviderKey(create(SetProviderKeyRequestSchema, { providerId: 'elevenlabs', apiKey: 'sk-elevenlabs-0000-1234' }))
+    expect(providers[0]).toMatchObject({ apiKeySet: true, apiKeyHint: '…1234', available: true })
+    await api.clearProviderKey(create(ClearProviderKeyRequestSchema, { providerId: 'elevenlabs' }))
     expect((await api.listProviders('tts')).providers.find(p => p.id === 'elevenlabs')!.configured).toBe(false)
   })
+})
+
+it('writes speech keys on the current server and clears them through the generated service', async () => {
+  setActivePinia(createPinia())
+  const session = useSessionStore()
+  session.transport = markRaw(new MockTransport())
+  const speech = useSpeechStore()
+  const providerId = 'elevenlabs'
+  const read = async () => (await speech.listProviders('tts')).providers.find(provider => provider.id === providerId)
+  await speech.setProviderKey({ providerId, apiKey: 'test-credential' })
+  expect((await read())?.keySet).toBe(true)
+  const original = session.transport
+  session.transport = markRaw(new MockTransport())
+  expect((await read())?.keySet).toBe(false)
+  session.transport = original
+  await speech.clearProviderKey({ providerId })
+  expect((await read())?.keySet).toBe(false)
+  session.$dispose()
 })

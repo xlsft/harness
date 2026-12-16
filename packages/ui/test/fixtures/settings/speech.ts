@@ -2,6 +2,11 @@
 // parts with the client's validation, canned transcripts, a generated tone as synthesized speech (streamed in
 // chunks), and simulated model downloads.
 
+import type { ConnectRouter } from '@connectrpc/connect'
+import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
+import { create } from '@bufbuild/protobuf'
+import { TranscribeAudioResponseSchema, type DeleteSpeechModelRequest } from '~/gen/harness/agent/v1/speech_pb'
+import { SpeechService, SpeechKind, SpeechLocation, type SetProviderKeyRequest, type ClearProviderKeyRequest } from '~/gen/harness/speech/v1/speech_pb'
 import type {
   DownloadHandle,
   LocalSpeechModelView,
@@ -226,7 +231,7 @@ export class MockSpeechApi implements SpeechApi {
     if (!p?.available) throw new Error(p?.unavailableReason || `unknown speech-to-text provider ${providerId}`)
     await sleep(600)
     const durationSeconds = Math.max(1, Math.round(size / 16000))
-    return { text: 'This is a mock transcript of what you just said.', language: opts.language || s.language || 'en', durationSeconds, providerId, model: opts.model || s.model || p.defaultModel }
+    return create(TranscribeAudioResponseSchema, { text: 'This is a mock transcript of what you just said.', language: opts.language || s.language || 'en', durationSeconds, providerId, model: opts.model || s.model || p.defaultModel })
   }
 
   synthesize(text: string, opts: SynthesizeOptions = {}, handlers: SynthesisHandlers = {}): SynthesisHandle {
@@ -291,7 +296,7 @@ export class MockSpeechApi implements SpeechApi {
     return { done, cancel: () => abort.abort() }
   }
 
-  async deleteModel(id: string) {
+  async deleteSpeechModel({ id }: DeleteSpeechModelRequest) {
     const m = this.models.find(m => m.id === id)
     if (!m) throw new Error(`unknown speech model ${id}`)
     const cancelledDownload = m.downloading
@@ -301,14 +306,30 @@ export class MockSpeechApi implements SpeechApi {
     return { cancelledDownload }
   }
 
-  async setProviderKey(providerId: string, apiKey: string) {
+  async setProviderKey({ providerId, apiKey }: SetProviderKeyRequest) {
     if (!apiKey.trim()) throw new Error('api_key is required')
     if (!this.providers().some(p => p.id === providerId && p.location === 'global')) throw new Error(`Unknown speech provider "${providerId}"`)
     this.keys.set(providerId, apiKey.length > 8 ? `…${apiKey.slice(-4)}` : '…')
-    return this.providers().filter(p => p.id === providerId)
+    return {
+      providers: this.providers().filter(p => p.id === providerId).map(p => ({
+        id: p.id, displayName: p.name, location: SpeechLocation.GLOBAL, kind: p.kind === 'tts' ? SpeechKind.TTS : SpeechKind.STT,
+        configured: p.configured, available: p.available, apiKeySet: p.keySet, apiKeyHint: p.keyHint
+      }))
+    }
   }
 
-  async clearProviderKey(providerId: string) {
+  async clearProviderKey({ providerId }: ClearProviderKeyRequest) {
     this.keys.delete(providerId)
+    return {}
   }
+}
+
+/**
+ * @param router In-memory RPC router.
+ * @param resolve Active speech fixtures for this connection.
+ */
+export function registerSpeech(router: ConnectRouter, resolve: () => MockSpeechApi) {
+  router.rpc(AgentService.method.deleteSpeechModel, request => resolve().deleteSpeechModel(request))
+  router.rpc(SpeechService.method.setProviderKey, request => resolve().setProviderKey(request))
+  router.rpc(SpeechService.method.clearProviderKey, request => resolve().clearProviderKey(request))
 }

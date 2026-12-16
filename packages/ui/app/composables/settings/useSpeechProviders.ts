@@ -1,4 +1,6 @@
-import { computed, onScopeDispose, reactive, ref, watch } from 'vue'
+import { create } from '@bufbuild/protobuf'
+import { SetProviderKeyRequestSchema, type SetProviderKeyRequest } from '~/gen/harness/speech/v1/speech_pb'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { errorText } from '~/lib/error'
 import type { LocalSpeechModelView, SpeechKindName, SpeechProviderView } from '~/lib/speech/types'
 
@@ -18,9 +20,9 @@ export function useSpeechProviders(props: {
   (event: 'error', message: string): void
 }) {
   const store = useSpeechStore()
-  const draft = ref<{ id: string, key: string }>()
-  const pending = reactive({ keys: new Set<string>(), models: new Set<string>() })
-  const progress = reactive(new Map<string, number>())
+  const draft = ref<SetProviderKeyRequest>()
+  const pending = ref<Record<'keys' | 'models', Set<string>>>({ keys: new Set(), models: new Set() })
+  const progress = ref<Map<string, number>>(new Map())
   let disposed = false
 
   const groups = computed(() => {
@@ -51,20 +53,20 @@ export function useSpeechProviders(props: {
         provider,
         models: (localModels.value.get(provider.id) ?? []).map(model => ({
           model,
-          busy: pending.models.has(model.id),
-          percent: progress.get(model.id) ?? (model.downloading ? 0 : undefined)
+          busy: pending.value.models.has(model.id),
+          percent: progress.value.get(model.id) ?? (model.downloading ? 0 : undefined)
         })),
         canManage,
-        editing: canSetKey && draft.value?.id === provider.id,
-        saving: pending.keys.has(provider.id),
+        editing: canSetKey && draft.value?.providerId === provider.id,
+        saving: pending.value.keys.has(provider.id),
         status: provider.available ? 'ready' : hosted ? 'not set up' : 'not installed',
         reason: provider.available || canSetKey ? '' : provider.unavailableReason
       }
     })
   })
 
-  async function change(scope: keyof typeof pending, id: string, action: () => Promise<unknown>) {
-    const busy = pending[scope]
+  async function change(scope: keyof typeof pending.value, id: string, action: () => Promise<unknown>) {
+    const busy = pending.value[scope]
     if (busy.has(id)) return
     busy.add(id)
     try {
@@ -84,32 +86,32 @@ export function useSpeechProviders(props: {
 
   const keys = {
     edit(id?: string) {
-      draft.value = id ? { id, key: '' } : undefined
+      draft.value = id ? create(SetProviderKeyRequestSchema, { providerId: id }) : undefined
     },
     save() {
       const current = draft.value
-      const key = current?.key.trim()
+      const key = current?.apiKey.trim()
       if (!current || !editable.value || !key) return
-      return change('keys', current.id, async () => {
-        await store.setProviderKey(current.id, key)
+      return change('keys', current.providerId, async () => {
+        await store.setProviderKey({ providerId: current.providerId, apiKey: key })
         if (draft.value === current) draft.value = undefined
       })
     },
     clear(id: string) {
-      if (props.canManageGlobal) return change('keys', id, () => store.clearProviderKey(id))
+      if (props.canManageGlobal) return change('keys', id, () => store.clearProviderKey({ providerId: id }))
     }
   }
 
   const models = {
-    remove: (id: string) => change('models', id, () => store.deleteModel(id)),
+    remove: (id: string) => change('models', id, () => store.deleteSpeechModel({ id })),
     download: (id: string) => change('models', id, async () => {
-      progress.set(id, 0)
+      progress.value.set(id, 0)
       try {
         await store.downloadModel(id, (got, total) => {
-          if (!disposed) progress.set(id, total ? Math.round(got / total * 100) : 0)
+          if (!disposed) progress.value.set(id, total ? Math.round(got / total * 100) : 0)
         }).done
       } finally {
-        progress.delete(id)
+        progress.value.delete(id)
       }
     })
   }

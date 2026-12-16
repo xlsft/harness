@@ -1,3 +1,5 @@
+import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
+import { SpeechService } from '~/gen/harness/speech/v1/speech_pb'
 import { defineStore } from 'pinia'
 import { bindOperations } from '~/lib/operations'
 import { useSessionClient } from '~/lib/session/client'
@@ -6,11 +8,13 @@ import { useSessionClient } from '~/lib/session/client'
 export const useSpeechStore = defineStore('speech', () => {
   const { client, connected } = useSessionClient()
 
-  const methods = bindOperations(() => client().speech(), [
-    'transcribe', 'clearProviderKey', 'deleteModel', 'downloadModel', 'getSettings',
-    'listLocalModels', 'listProviders', 'listVoices', 'setProviderKey', 'synthesize',
-    'updateSettings'
-  ])
+  const methods = {
+    ...bindOperations(() => client().rpc(SpeechService), ['setProviderKey', 'clearProviderKey']),
+    ...bindOperations(() => client().rpc(AgentService), ['deleteSpeechModel']),
+    ...bindOperations(() => client().speech(), [
+      'transcribe', 'downloadModel', 'getSettings', 'listLocalModels', 'listProviders', 'listVoices', 'synthesize', 'updateSettings'
+    ])
+  }
 
   return { connected, ...methods }
 })
