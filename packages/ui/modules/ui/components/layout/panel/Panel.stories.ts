@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook-vue/nuxt'
 import { ref } from 'vue'
 import UiInput from '../../form/input/Input.vue'
 import UiButton from '../../element/button/Button.vue'
+import UiMenuItem from '../../overlay/menu-item/MenuItem.vue'
 import UiPanel from './Panel.vue'
 import UiTabs from '../../navigation/tabs/Tabs.vue'
 
@@ -133,6 +134,23 @@ export const WrappedActions: Story = {
           <UiButton tone="danger">Delete</UiButton>
         </template>
         <div class="p-3">Panel content</div>
+      </UiPanel>
+    </div>`
+  })
+}
+
+/** Toggle a preference or close the panel menu from a command. */
+export const SettingsMenu: Story = {
+  render: args => ({
+    components: { UiPanel, UiMenuItem },
+    setup: () => ({ args, open: ref<boolean>(false), wrap: ref<boolean>(false) }),
+    template: `<div class="h-56 w-64 border border-line">
+      <UiPanel v-bind="args" v-model:menu-open="open" menu-label="Editor settings">
+        <template #menu>
+          <UiMenuItem role="menuitemcheckbox" :checked="wrap" @click="wrap = !wrap">Wrap lines</UiMenuItem>
+          <UiMenuItem @click="open = false">Done</UiMenuItem>
+        </template>
+        <div class="p-3">{{ wrap ? 'Wrapping enabled' : 'Wrapping disabled' }}</div>
       </UiPanel>
     </div>`
   })

@@ -38,7 +38,7 @@ Workspace tabs accept one close per fresh Delete press. Keyboard composition lea
 
 - Files disables refresh on a remote session. Changes omits it remotely and marks the button busy during a local read.
 - Simulator disables refresh while pending or unavailable. Plugin reloads its document. Visual replaces its frame nonce to replay the current document.
-- Keep menus and feature toggles in the actions slot. The host supplies expand and close separately. Use the Refresh and NarrowSplit stories to check long titles and constrained widths.
+- Keep feature toggles in the actions slot. For a settings menu, pass `menuLabel` and put commands in the `menu` slot. The trigger follows feature actions and precedes expand and close. [Browser](../../../../packages/ui/app/components/browser/Pane.vue) and [Terminal](../../../../packages/ui/app/components/terminal/Pane.vue) bind `v-model:menu-open` so each pane decides which commands close its menu. Try the [SettingsMenu story](../../../../packages/ui/modules/ui/components/layout/panel/Panel.stories.ts) to compare a persistent checkbox and a closing command.
 
 ## Panel body states
 

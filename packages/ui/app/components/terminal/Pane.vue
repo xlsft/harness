@@ -21,7 +21,7 @@ function clearCurrent() {
   if (tab.value) views.value[tab.value.info.id]?.clear()
 }
 
-const menuOpen = ref(props.menu === 'settings')
+const menuOpen = ref<boolean>(props.menu === 'settings')
 const cursorMenu = ref(false)
 watch(menuOpen, (v) => {
   if (!v) cursorMenu.value = false
@@ -49,6 +49,8 @@ const workspaceTabs = computed<UiTab<string>[]>(() => state.value.tabs.map(item 
 
 <template>
   <UiPanel
+    v-model:menu-open="menuOpen"
+    :menu-label="tt('Terminal settings')"
     :label="tt('Terminal')"
     :controls="controls"
     :close-label="tt('Close terminal pane')"
@@ -72,66 +74,61 @@ const workspaceTabs = computed<UiTab<string>[]>(() => state.value.tabs.map(item 
         </template>
       </UiTabs>
     </template>
-    <template #actions>
-      <UiMenu
-        v-model:open="menuOpen"
-        :label="tt('Terminal settings')"
+    <template #menu>
+      <UiMenuItem
+        :highlight="cursorMenu"
+        :value="cursorLabels[cursorStyle]"
+        :aria-expanded="cursorMenu"
+        sub
+        @click="cursorMenu = !cursorMenu"
+      >
+        {{ tt('Cursor style') }}
+      </UiMenuItem>
+      <div
+        v-if="cursorMenu"
+        role="group"
+        :aria-label="tt('Cursor style')"
+        class="pl-3"
       >
         <UiMenuItem
-          :highlight="cursorMenu"
-          :value="cursorLabels[cursorStyle]"
-          :aria-expanded="cursorMenu"
-          sub
-          @click="cursorMenu = !cursorMenu"
+          v-for="(label, style) in cursorLabels"
+          :key="style"
+          role="menuitemradio"
+          gap="gap-0"
+          :checked="cursorStyle === style"
+          :active="cursorStyle === style"
+          @click="cursorStyle = style; menuOpen = false"
         >
-          {{ tt('Cursor style') }}
+          {{ label }}
         </UiMenuItem>
-        <div
-          v-if="cursorMenu"
-          role="group"
-          :aria-label="tt('Cursor style')"
-          class="pl-3"
-        >
-          <UiMenuItem
-            v-for="(label, style) in cursorLabels"
-            :key="style"
-            role="menuitemradio"
-            gap="gap-0"
-            :checked="cursorStyle === style"
-            :active="cursorStyle === style"
-            @click="cursorStyle = style; menuOpen = false"
-          >
-            {{ label }}
-          </UiMenuItem>
-        </div>
-        <UiMenuItem
-          role="menuitemcheckbox"
-          :checked="blink"
-          @click="blink = !blink"
-        >
-          {{ tt('Blink cursor') }}
-        </UiMenuItem>
-        <div class="my-1 h-px bg-line-strong" />
-        <UiMenuItem
-          :disabled="!tab"
-          @click="clearCurrent"
-        >
-          {{ tt('Clear') }}
-        </UiMenuItem>
-        <UiMenuItem
-          :disabled="!tab"
-          @click="tab && copyText(tab.info.cwd, tt('Path copied')); menuOpen = false"
-        >
-          {{ tt('Copy working directory') }}
-        </UiMenuItem>
-        <UiMenuItem
-          danger
-          :disabled="!tab"
-          @click="killCurrent"
-        >
-          {{ tt('Kill process') }}
-        </UiMenuItem>
-      </UiMenu>
+      </div>
+      <UiMenuItem
+        role="menuitemcheckbox"
+        :checked="blink"
+        @click="blink = !blink"
+      >
+        {{ tt('Blink cursor') }}
+      </UiMenuItem>
+      <div class="my-1 h-px bg-line-strong" />
+      <UiMenuItem
+        :disabled="!tab"
+        @click="clearCurrent"
+      >
+        {{ tt('Clear') }}
+      </UiMenuItem>
+      <UiMenuItem
+        :disabled="!tab"
+        @click="tab && copyText(tab.info.cwd, tt('Path copied')); menuOpen = false"
+      >
+        {{ tt('Copy working directory') }}
+      </UiMenuItem>
+      <UiMenuItem
+        danger
+        :disabled="!tab"
+        @click="killCurrent"
+      >
+        {{ tt('Kill process') }}
+      </UiMenuItem>
     </template>
 
     <UiEmpty

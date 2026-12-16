@@ -89,3 +89,30 @@ it('opts into wrapping both the header and action group without remounting conte
   expect(actions.classList.contains('flex-wrap')).toBe(true)
   expect(wrapper.get('iframe').element).toBe(frame)
 })
+
+it('places a controlled menu between feature actions and host controls without replacing content', async () => {
+  const wrapper = mount(UiPanel, {
+    global: {
+      ...global,
+      stubs: {
+        ...global.stubs,
+        UiMenu: {
+          props: ['open', 'label'],
+          template: `<button @click="$emit('update:open', !open)">{{ label }}</button><div v-if="open"><slot /></div>`
+        }
+      }
+    },
+    props: { label: 'Editor', controls: { close: vi.fn() } },
+    slots: { actions: '<button>Save</button>', menu: '<button>Wrap lines</button>', default: '<textarea />' }
+  })
+  const editor = wrapper.get('textarea').element
+  const buttons = () => wrapper.findAll('button').map(button => button.text())
+  expect(buttons()).toEqual(['Save', 'Close'])
+  await wrapper.setProps({ menuLabel: 'Editor settings', menuOpen: true })
+  expect(buttons()).toEqual(['Save', 'Editor settings', 'Wrap lines', 'Close'])
+  await wrapper.findAll('button')[1]!.trigger('click')
+  expect(wrapper.emitted('update:menuOpen')).toEqual([[false]])
+  await wrapper.setProps({ menuOpen: false })
+  expect(buttons()).toEqual(['Save', 'Editor settings', 'Close'])
+  expect(wrapper.get('textarea').element).toBe(editor)
+})

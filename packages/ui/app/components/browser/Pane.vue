@@ -29,7 +29,7 @@ const action = computed(() => props.session.browserAction)
 const acting = computed(() => action.value?.phase === 'started')
 const target = computed(() => acting.value ? resolveTarget(action.value?.rect) : null)
 
-const menuOpen = ref(props.menu === 'settings')
+const menuOpen = ref<boolean>(props.menu === 'settings')
 async function runMenu(command: 'copy' | 'clear' | 'stop') {
   menuOpen.value = false
   if (command === 'copy') {
@@ -58,6 +58,8 @@ const workspaceTabs = computed<BrowserTab[]>(() => tabs.value.map<BrowserTab>(it
 
 <template>
   <UiPanel
+    v-model:menu-open="menuOpen"
+    :menu-label="tt('Browser settings')"
     :label="tt('Browser')"
     :controls="controls"
     :close-label="tt('Close browser')"
@@ -89,29 +91,24 @@ const workspaceTabs = computed<BrowserTab[]>(() => tabs.value.map<BrowserTab>(it
         </template>
       </UiTabs>
     </template>
-    <template #actions>
-      <UiMenu
-        v-model:open="menuOpen"
-        :label="tt('Browser settings')"
+    <template #menu>
+      <UiMenuItem
+        :disabled="!tab?.url"
+        @click="runMenu('copy')"
       >
-        <UiMenuItem
-          :disabled="!tab?.url"
-          @click="runMenu('copy')"
-        >
-          {{ tt('Copy page address') }}
-        </UiMenuItem>
-        <UiMenuItem @click="runMenu('clear')">
-          {{ tt('Clear browsing data') }}
-        </UiMenuItem>
-        <div class="my-1 h-px bg-line-strong" />
-        <UiMenuItem
-          danger
-          :disabled="stopPhase === 'pending'"
-          @click="runMenu('stop')"
-        >
-          {{ tt('Stop browser') }}
-        </UiMenuItem>
-      </UiMenu>
+        {{ tt('Copy page address') }}
+      </UiMenuItem>
+      <UiMenuItem @click="runMenu('clear')">
+        {{ tt('Clear browsing data') }}
+      </UiMenuItem>
+      <div class="my-1 h-px bg-line-strong" />
+      <UiMenuItem
+        danger
+        :disabled="stopPhase === 'pending'"
+        @click="runMenu('stop')"
+      >
+        {{ tt('Stop browser') }}
+      </UiMenuItem>
     </template>
 
     <template #toolbar>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiMenu from '../../overlay/menu/Menu.vue'
 import type { PanelControls } from '../../../types'
 
 export type { PanelControls } from '../../../types'
@@ -7,6 +8,7 @@ defineProps<{
   label: string
   title?: string
   controls?: PanelControls
+  menuLabel?: string
   closeLabel?: string
   addLabel?: string
   refresh?: { label: string, disabled?: boolean, pending?: boolean }
@@ -15,6 +17,7 @@ defineProps<{
 }>()
 
 const emit = defineEmits<{ add: [], refresh: [] }>()
+const menuOpen = defineModel<boolean>('menuOpen', { default: false })
 </script>
 
 <template>
@@ -78,6 +81,13 @@ const emit = defineEmits<{ add: [], refresh: [] }>()
           @click="emit('refresh')"
         />
         <slot name="actions" />
+        <UiMenu
+          v-if="menuLabel && $slots.menu"
+          v-model:open="menuOpen"
+          :label="menuLabel"
+        >
+          <slot name="menu" />
+        </UiMenu>
         <UiIconButton
           v-if="controls?.expand"
           :size="30"
