@@ -1,14 +1,14 @@
 import { computed, ref } from 'vue'
 import type { ModelPriceView, ProviderModelView } from '~/lib/providers/types'
-import type { useProviderCard } from './useProviderCard'
+import type { ProviderMutations } from './useProviderCard'
 
 type PriceDraft = { id: string } & Record<keyof ModelPriceView, string>
 
 /**
- * @param mutate Run price changes with the card's pending state, errors and catalog refresh.
+ * @param card Run price changes with the card's pending state, errors and catalog refresh.
  * @returns One editable price per provider and actions to save, clear or accept a held price.
  */
-export function useModelPricing(mutate: ReturnType<typeof useProviderCard>['mutate']) {
+export function useModelPricing(card: ProviderMutations) {
   const providers = useProvidersStore()
   const draft = ref<PriceDraft>()
   const fields = [
@@ -32,7 +32,9 @@ export function useModelPricing(mutate: ReturnType<typeof useProviderCard>['muta
     }
   })
 
+  const priceKey = (id: string) => `price:${id}`
   const methods = {
+    pending: (id: string) => card.busy.has(priceKey(id)),
     toggle({ id, pricing }: ProviderModelView) {
       if (draft.value?.id === id) {
         draft.value = undefined
@@ -45,11 +47,13 @@ export function useModelPricing(mutate: ReturnType<typeof useProviderCard>['muta
     async commit(id: string, action: 'save' | 'accept') {
       const editor = draft.value
       const value = patch.value
+      const before = editor && { ...editor }
       if (action === 'save' && (editor?.id !== id || value === undefined)) return
-      await mutate(`price:${id}`, () => action === 'accept'
+      await card.mutate(priceKey(id), () => action === 'accept'
         ? providers.acceptModelPriceChange(id)
         : providers.setModelPricing(id, value ?? null), () => {
-        if (editor?.id === id && editor === draft.value) draft.value = undefined
+        if (!before || editor?.id !== id || editor !== draft.value) return
+        if (fields.every(({ key }) => editor[key] === before[key])) draft.value = undefined
       })
     }
   }

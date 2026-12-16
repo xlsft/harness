@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { vi } from 'vitest'
 import SettingsCheckSwitch from '~/components/settings/CheckSwitch.vue'
+import SettingsModelsEnabled from '~/components/settings/models/Enabled.vue'
 import SettingsModelsEfforts from '~/components/settings/models/Efforts.vue'
 import { ALL_EFFORTS, modelEfforts } from '~/utils/composer'
 import SettingsModelsBalance from '~/components/settings/models/Balance.vue'
@@ -53,7 +54,7 @@ export function mountProviderCard(readProvider = vi.fn()) {
     props: { provider, preset, protocols: [], canManageGlobal: false },
     global: {
       mocks: { tt, ALL_EFFORTS },
-      components: { SettingsCheckSwitch, SettingsModelsEfforts, UiToggle, UiInput, UiButton, SettingsProviderHeader, SettingsModelsCredentials, SettingsModelsBalance },
+      components: { SettingsModelsEnabled, SettingsCheckSwitch, SettingsModelsEfforts, UiToggle, UiInput, UiButton, SettingsProviderHeader, SettingsModelsCredentials, SettingsModelsBalance },
       stubs: { SettingsModelsCustom: true, SettingsProviderChoice: true, UiIcon: true }
     }
   })

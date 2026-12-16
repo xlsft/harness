@@ -96,3 +96,6 @@ export function useProviderCard(props: { provider: ProviderView }, emit: {
   })
   return { provider, providersStore, actions, run, mutate, busy, editing, save, commit }
 }
+
+/** Card mutation runner and pending keys shared by enabled model editors. */
+export type ProviderMutations = Pick<ReturnType<typeof useProviderCard>, 'mutate' | 'busy'>
