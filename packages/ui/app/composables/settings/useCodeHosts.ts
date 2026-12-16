@@ -20,11 +20,10 @@ export function useCodeHosts() {
   const directory = useConnectionDirectory(() => connection.version, refreshGroups, reset)
   const { error, refresh } = directory
   const authorization = useCodeHostAuthorization(refresh, error)
-  const { reset: resetForms, ...forms } = useCodeHostForms(directory, authorization)
+  const forms = useCodeHostForms(directory, authorization)
   const pending = computed<boolean>(() => directory.pending('global'))
 
   function reset() {
-    resetForms()
     clis.value = []
     accounts.value = []
     connections.value = []
