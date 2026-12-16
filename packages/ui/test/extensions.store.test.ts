@@ -14,6 +14,20 @@ describe('extension catalog', () => {
     useSessionStore().transport = markRaw(new MockTransport())
   })
 
+  it('checks the same server version for form edits and connector toggles', async () => {
+    const store = useExtensionsStore()
+    const mcp = useSessionStore().transport!.mcp()
+    const base = (await mcp.list()).servers.find(entry => entry.server?.name === 'tracker')!.server!
+    const empty = { set: {}, remove: [] }
+    const update = vi.spyOn(mcp, 'update')
+    const saved = await store.setServerEnabled(base, false)
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ id: base.id, enabled: false }), empty, base.version)
+    expect(saved?.server?.enabled).toBe(false)
+    expect(base.enabled).toBe(true)
+    await expect(store.setServerEnabled(base, true)).rejects.toThrow('Someone else changed')
+    await expect(store.saveServer(base, { ...base, name: 'edited' }, empty)).rejects.toThrow('Someone else changed')
+  })
+
   it('distinguishes an unavailable preview from a listing with inspectable contents', () => {
     const store = useExtensionsStore()
     expect(store.resolveListingContents(create(DiscoverItemSchema))).toBeUndefined()

@@ -1,57 +1,14 @@
 <script setup lang="ts">
-import { useFormSubmission } from '~/composables/forms/useFormSubmission'
-// Add or edit an MCP server. The client and the server validate; this form only turns its fields into the message.
-// Secret values are write-only: stored ones are listed by name and can be replaced or removed, never read.
-import { draftOf, emptyDraft, McpServerSource, secretChangesOf, serverFrom, serverOf, sourcesFor, TRANSPORT_LABELS, type McpDraft, type McpServerEntry } from '~/lib/mcp/types'
+import { useConnectorForm } from '~/composables/extensions/useConnectorForm'
+import type { McpServerEntry } from '~/lib/mcp/types'
 import type { ConnectorOption } from '~/lib/extensions/types'
 
 const props = defineProps<{ entry: McpServerEntry | null, canManageOrg: boolean, initial?: ConnectorOption | null }>()
 const emit = defineEmits<{ saved: [], cancel: [] }>()
-const store = useExtensionsStore()
-
-function firstDraft(): McpDraft {
-  if (props.entry?.server) return draftOf(props.entry.server)
-  const offered = props.initial?.server
-  if (!offered) return emptyDraft()
-  // Discover says what it needs; the values are the user's to fill in.
-  const needed = (props.initial?.required ?? []).filter(r => r.secret).map(r => `${r.name}=`).join('\n')
-  return { ...draftOf(serverFrom(offered)), secrets: needed }
-}
-const draft = ref<McpDraft>(firstDraft())
-const source = ref<McpServerSource>(props.initial?.suggestedSource || McpServerSource.DEVICE)
-const more = ref(false)
-
-const editing = computed(() => !!props.entry)
-const local = computed(() => (props.entry ? props.entry.source === McpServerSource.DEVICE : source.value === McpServerSource.DEVICE))
-const transports = computed(() => Object.entries(TRANSPORT_LABELS).map(([value, label]) => ({ value, label })))
-const sources = computed(() => sourcesFor(draft.value.transport, props.canManageOrg))
-const sourceOptions = computed(() => sources.value.map(o => ({ value: String(o.value), label: o.label })))
-const sourceValue = computed({ get: () => String(source.value), set: (v: string) => (source.value = Number(v) as McpServerSource) })
-// The destination must be one this transport can have.
-watch([() => draft.value.transport, () => props.canManageOrg], () => {
-  if (!sources.value.some(o => o.value === source.value)) source.value = sources.value[0]!.value
-}, { immediate: true })
-
-const stored = computed(() => props.entry?.server?.secrets ?? [])
-function toggleRemoval(name: string) {
-  const list = draft.value.removeSecrets
-  draft.value.removeSecrets = list.includes(name) ? list.filter(n => n !== name) : [...list, name]
-}
-
-const { submit, pending, error } = useFormSubmission(async () => {
-  const secrets = secretChangesOf(draft.value)
-  if (props.entry?.server) {
-    const r = await store.updateServer(serverOf(draft.value, props.entry.server), secrets, props.entry.server.version)
-    if (r.conflict?.server) {
-      throw new Error('Someone else changed this server in the meantime. Close the form and open it again to see the change.')
-    }
-  } else {
-    await store.createServer(source.value, serverOf(draft.value), secrets)
-  }
-  emit('saved')
-})
-
-const area = 'min-h-16 min-w-0 border border-accented bg-default px-2.5 py-1.5 font-mono text-[12px] text-strong outline-none focus:border-accent'
+const {
+  draft, editing, local, transports, sourceOptions, sourceValue, stored, toggleRemoval, submit, pending, error
+} = useConnectorForm(props, () => emit('saved'))
+const more = ref<boolean>(false)
 </script>
 
 <template>
@@ -67,15 +24,13 @@ const area = 'min-h-16 min-w-0 border border-accented bg-default px-2.5 py-1.5 f
     >
       {{ error }}
     </UiNotice>
-    <label class="flex flex-col gap-1">
-      <span class="text-muted">{{ tt('Name') }}</span>
-      <UiInput
-        v-model="draft.name"
-        required
-        autocomplete="off"
-        spellcheck="false"
-      />
-    </label>
+    <UiField
+      v-model="draft.name"
+      :label="tt('Name')"
+      required
+      autocomplete="off"
+      spellcheck="false"
+    />
     <div class="flex flex-col gap-1">
       <span class="text-muted">{{ tt('How to reach it') }}</span>
       <UiSelect
@@ -102,67 +57,53 @@ const area = 'min-h-16 min-w-0 border border-accented bg-default px-2.5 py-1.5 f
     </div>
 
     <template v-if="draft.transport === 'stdio'">
-      <label class="flex flex-col gap-1">
-        <span class="text-muted">{{ tt('Command') }}</span>
-        <UiInput
-          v-model="draft.command"
-          required
-          spellcheck="false"
-          placeholder="npx"
-        />
-      </label>
-      <label class="flex flex-col gap-1">
-        <span class="text-muted">{{ tt('Arguments, one per line') }}</span>
-        <textarea
-          v-model="draft.args"
-          :class="area"
-          spellcheck="false"
-        />
-      </label>
-      <label class="flex flex-col gap-1">
-        <span class="text-muted">{{ tt('Environment, NAME=value per line. Refer to secrets as ${secret:NAME}') }}</span>
-        <textarea
-          v-model="draft.env"
-          :class="area"
-          spellcheck="false"
-        />
-      </label>
+      <UiField
+        v-model="draft.command"
+        :label="tt('Command')"
+        required
+        spellcheck="false"
+        placeholder="npx"
+      />
+      <UiField
+        v-model="draft.args"
+        :label="tt('Arguments, one per line')"
+        multiline
+        spellcheck="false"
+      />
+      <UiField
+        v-model="draft.env"
+        :label="tt('Environment, NAME=value per line. Refer to secrets as ${secret:NAME}')"
+        multiline
+        spellcheck="false"
+      />
     </template>
     <template v-else>
-      <label class="flex flex-col gap-1">
-        <span class="text-muted">{{ tt('URL') }}</span>
-        <UiInput
-          v-model="draft.url"
-          required
-          spellcheck="false"
-          placeholder="https://example.com/mcp"
-        />
-      </label>
-      <label class="flex flex-col gap-1">
-        <span class="text-muted">{{ tt('Headers, Name: value per line. Refer to secrets as ${secret:NAME}') }}</span>
-        <textarea
-          v-model="draft.headers"
-          :class="area"
-          spellcheck="false"
-        />
-      </label>
-      <label
+      <UiField
+        v-model="draft.url"
+        :label="tt('URL')"
+        required
+        spellcheck="false"
+        placeholder="https://example.com/mcp"
+      />
+      <UiField
+        v-model="draft.headers"
+        :label="tt('Headers, Name: value per line. Refer to secrets as ${secret:NAME}')"
+        multiline
+        spellcheck="false"
+      />
+      <UiField
         v-if="local"
-        class="flex flex-col gap-1"
-      >
-        <span class="text-muted">{{ tt('Headers helper: a command on this device that prints a JSON object of headers') }}</span>
-        <UiInput
-          v-model="draft.headersHelper"
-          spellcheck="false"
-        />
-      </label>
+        v-model="draft.headersHelper"
+        :label="tt('Headers helper: a command on this device that prints a JSON object of headers')"
+        spellcheck="false"
+      />
     </template>
 
     <div class="flex flex-col gap-1">
-      <span class="text-muted">{{ tt('Secrets to set, NAME=value per line. They are stored encrypted and never shown again') }}</span>
-      <textarea
+      <UiField
         v-model="draft.secrets"
-        :class="area"
+        :label="tt('Secrets to set, NAME=value per line. They are stored encrypted and never shown again')"
+        multiline
         spellcheck="false"
         autocomplete="off"
       />
@@ -207,49 +148,37 @@ const area = 'min-h-16 min-w-0 border border-accented bg-default px-2.5 py-1.5 f
           :label="tt('Ask before every call')"
         />
       </UiSettingsRow>
-      <label class="flex flex-col gap-1">
-        <span class="text-muted">{{ tt('Time limit of one tool call, in seconds (default 600)') }}</span>
-        <UiInput
-          v-model="draft.toolTimeout"
-          inputmode="numeric"
-        />
-      </label>
-      <label class="flex flex-col gap-1">
-        <span class="text-muted">{{ tt('Largest result given to the model, in characters (default 100000)') }}</span>
-        <UiInput
-          v-model="draft.maxOutputChars"
-          inputmode="numeric"
-        />
-      </label>
-      <label class="flex flex-col gap-1">
-        <span class="text-muted">{{ tt('Only these tools exist, names or patterns with * (empty: all)') }}</span>
-        <UiInput
-          v-model="draft.allowedTools"
-          spellcheck="false"
-        />
-      </label>
-      <label class="flex flex-col gap-1">
-        <span class="text-muted">{{ tt('These tools do not exist') }}</span>
-        <UiInput
-          v-model="draft.deniedTools"
-          spellcheck="false"
-        />
-      </label>
+      <UiField
+        v-model="draft.toolTimeout"
+        :label="tt('Time limit of one tool call, in seconds (default 600)')"
+        inputmode="numeric"
+      />
+      <UiField
+        v-model="draft.maxOutputChars"
+        :label="tt('Largest result given to the model, in characters (default 100000)')"
+        inputmode="numeric"
+      />
+      <UiField
+        v-model="draft.allowedTools"
+        :label="tt('Only these tools exist, names or patterns with * (empty: all)')"
+        spellcheck="false"
+      />
+      <UiField
+        v-model="draft.deniedTools"
+        :label="tt('These tools do not exist')"
+        spellcheck="false"
+      />
       <template v-if="draft.transport !== 'stdio' && !local">
-        <label class="flex flex-col gap-1">
-          <span class="text-muted">{{ tt('OAuth client id, when the provider has no dynamic registration') }}</span>
-          <UiInput
-            v-model="draft.oauthClientId"
-            spellcheck="false"
-          />
-        </label>
-        <label class="flex flex-col gap-1">
-          <span class="text-muted">{{ tt('OAuth scopes') }}</span>
-          <UiInput
-            v-model="draft.oauthScopes"
-            spellcheck="false"
-          />
-        </label>
+        <UiField
+          v-model="draft.oauthClientId"
+          :label="tt('OAuth client id, when the provider has no dynamic registration')"
+          spellcheck="false"
+        />
+        <UiField
+          v-model="draft.oauthScopes"
+          :label="tt('OAuth scopes')"
+          spellcheck="false"
+        />
       </template>
     </template>
 

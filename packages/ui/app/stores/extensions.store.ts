@@ -8,7 +8,7 @@ import { createDiscovery } from '~/lib/extensions/discovery'
 import type { DiscoverItem, DiscoverQuery, ExtensionPluginVM, ExtensionPluginsVM, ExtensionsApi, ExtensionType, ListExtensionConnectorsResponse, ListExtensionSkillsResponse } from '~/lib/extensions/types'
 import { contentsFromProto } from '~/lib/plugins/connect'
 import type { PluginsApi } from '~/lib/plugins/types'
-import type { McpApi } from '~/lib/mcp/types'
+import type { McpApi, McpSecretChanges, Server } from '~/lib/mcp/types'
 
 /** Owns the extension catalog, marketplace actions and connector permissions for the current client. */
 export const useExtensionsStore = defineStore('extensions', () => {
@@ -21,7 +21,23 @@ export const useExtensionsStore = defineStore('extensions', () => {
   const discovery = createDiscovery(query => client().extensions().discover(query))
   const cwd = computed<string>(() => session.current?.meta.noFolder ? '' : session.current?.meta.cwd ?? '')
 
+  function updateServer(...args: Parameters<McpApi['update']>) {
+    return client().mcp().update(...args)
+  }
+
+  async function saveServer(base: Server, next: Parameters<McpApi['update']>[0], secrets: McpSecretChanges) {
+    const result = await updateServer(next, secrets, base.version)
+    if (result.conflict) {
+      throw new Error('Someone else changed this server in the meantime. Close the form and open it again to see the change.')
+    }
+    return result.entry
+  }
+
   const methods = {
+    saveServer,
+    setServerEnabled(server: Server, enabled: boolean) {
+      return saveServer(server, { ...server, enabled }, { set: {}, remove: [] })
+    },
     ...bindOperations(() => client().plugins(), [
       'getPane', 'callUi', 'setUiGrant', 'addMarketplace', 'removeMarketplace', 'updateMarketplace'
     ]),
@@ -94,7 +110,7 @@ export const useExtensionsStore = defineStore('extensions', () => {
     setPluginEnabled: (...args: Parameters<PluginsApi['setEnabled']>) => client().plugins().setEnabled(...args),
     setPluginPinned: (...args: Parameters<PluginsApi['setPinned']>) => client().plugins().setPinned(...args),
     inspectServer: (...args: Parameters<McpApi['inspect']>) => client().mcp().inspect(...args),
-    updateServer: (...args: Parameters<McpApi['update']>) => client().mcp().update(...args),
+    updateServer,
     createServer: (...args: Parameters<McpApi['create']>) => client().mcp().create(...args),
     removeServer: (...args: Parameters<McpApi['remove']>) => client().mcp().remove(...args),
     setServerApproval: (...args: Parameters<McpApi['setApproval']>) => client().mcp().setApproval(...args),

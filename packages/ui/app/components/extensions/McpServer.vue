@@ -1,10 +1,6 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
-// One server in the detail of Extensions > Connectors: its state and who manages it, its tools with their permission rules, prompts,
-// resources and the error if connecting failed. Approval and sign-in live here.
-import { ApprovalState, canSignIn, McpServerSource, McpServerState, needsDecision, stateView, TRANSPORT_LABELS, transportName, type InspectMcpServerResponse, type McpRule, type McpServerEntry } from '~/lib/mcp/types'
-import { AuthState } from '~/gen/harness/mcp/v1/mcp_pb'
-import { useConnectorSignIn } from '~/composables/extensions/useConnectorSignIn'
+import { ApprovalState, McpServerSource, McpServerState, needsDecision, TRANSPORT_LABELS, transportName, type InspectMcpServerResponse, type McpServerEntry } from '~/lib/mcp/types'
+import { useConnectorServer } from '~/composables/extensions/useConnectorServer'
 
 const props = defineProps<{
   entry: McpServerEntry
@@ -13,50 +9,11 @@ const props = defineProps<{
   inspecting: boolean
 }>()
 const emit = defineEmits<{ changed: [], edit: [], failed: [message: string] }>()
-const store = useExtensionsStore()
-
-const busy = ref(false)
-const server = computed(() => props.entry.server!)
-const state = computed(() => stateView(props.entry))
-const local = computed(() => props.entry.source === McpServerSource.DEVICE)
-const connected = computed(() => server.value.auth?.state === AuthState.CONNECTED)
-const signInAvailable = computed(() => canSignIn(props.entry))
+const { server, state, connected, signInAvailable, busy, signIn, signingIn, actions } = useConnectorServer(
+  props, () => emit('changed'), message => emit('failed', message)
+)
 const toolCount = computed(() => props.inspection?.tools.length ?? 0)
 const failed = computed(() => props.inspection?.error ?? '')
-
-async function run(fn: () => Promise<unknown>) {
-  busy.value = true
-  try {
-    await fn()
-    emit('changed')
-  } catch (e) {
-    emit('failed', errorText(e))
-  } finally {
-    busy.value = false
-  }
-}
-
-async function toggle(enabled: boolean) {
-  await run(() => store.updateServer({ ...server.value, enabled }, { set: {}, remove: [] }, server.value.version))
-}
-
-async function remove() {
-  await run(() => store.removeServer(server.value.id))
-}
-
-async function approve(approved: boolean) {
-  await run(() => store.setServerApproval(server.value.id, props.folder, approved))
-}
-
-const { signIn, signingIn } = useConnectorSignIn(
-  () => server.value.id,
-  () => emit('changed'),
-  message => emit('failed', message)
-)
-
-async function signOut() {
-  await run(() => store.revokeAuth(server.value.id))
-}
 
 const RULES: { value: string, label: string }[] = [
   { value: 'none', label: tt('Default') },
@@ -64,9 +21,6 @@ const RULES: { value: string, label: string }[] = [
   { value: 'ask', label: tt('Ask') },
   { value: 'deny', label: tt('Deny') }
 ]
-async function setRule(tool: string, value: string) {
-  await run(() => store.setToolRule(server.value.name, tool, (value === 'none' ? '' : value) as McpRule, local.value))
-}
 </script>
 
 <template>
@@ -104,7 +58,7 @@ async function setRule(tool: string, value: string) {
           size="sm"
           variant="primary"
           :disabled="busy"
-          @click="approve(true)"
+          @click="actions.approve(true)"
         >
           {{ tt('Allow') }}
         </UiButton>
@@ -112,7 +66,7 @@ async function setRule(tool: string, value: string) {
           v-if="entry.state !== McpServerState.DENIED"
           size="sm"
           :disabled="busy"
-          @click="approve(false)"
+          @click="actions.approve(false)"
         >
           {{ tt('Deny') }}
         </UiButton>
@@ -131,7 +85,7 @@ async function setRule(tool: string, value: string) {
         :model-value="server.enabled"
         :label="tt('Use {0}', [server.name])"
         :disabled="busy"
-        @update:model-value="toggle"
+        @update:model-value="actions.toggle"
       />
     </div>
 
@@ -178,8 +132,9 @@ async function setRule(tool: string, value: string) {
             <UiSelect
               :model-value="'none'"
               :options="RULES"
+              :disabled="busy"
               :aria-label="tt('Rule for every tool of {0}', [server.name])"
-              @update:model-value="(v: string) => setRule('', v)"
+              @update:model-value="(v: string) => actions.setRule('', v)"
             />
           </div>
         </div>
@@ -196,8 +151,9 @@ async function setRule(tool: string, value: string) {
             <UiSelect
               :model-value="t.rule || 'none'"
               :options="RULES"
+              :disabled="busy"
               :aria-label="tt('Rule for {0}', [t.name])"
-              @update:model-value="(v: string) => setRule(t.name, v)"
+              @update:model-value="(v: string) => actions.setRule(t.name, v)"
             />
           </div>
         </div>
@@ -257,7 +213,7 @@ async function setRule(tool: string, value: string) {
           v-if="signInAvailable && connected"
           size="sm"
           :disabled="busy"
-          @click="signOut"
+          @click="actions.signOut"
         >
           {{ tt('Sign out') }}
         </UiButton>
@@ -265,7 +221,7 @@ async function setRule(tool: string, value: string) {
           v-if="entry.approval === ApprovalState.APPROVED && entry.source === McpServerSource.PROJECT"
           size="sm"
           :disabled="busy"
-          @click="approve(false)"
+          @click="actions.approve(false)"
         >
           {{ tt('Stop allowing') }}
         </UiButton>
@@ -274,7 +230,7 @@ async function setRule(tool: string, value: string) {
           size="sm"
           tone="danger"
           :disabled="busy"
-          @click="remove"
+          @click="actions.remove"
         >
           {{ tt('Remove') }}
         </UiButton>
