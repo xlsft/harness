@@ -22,15 +22,17 @@ Nothing is invented: no install counts, publishers or marks of our own, and no p
 | Marketplaces the user and admin configured | skills, plugins | `plugins.Manager.Browse`, read from the copies on disk. A plugin with a repository of its own isn't on this device, so what it holds is known only after installing. | Yes |
 | Default catalog | connectors | `packages/client/extensions/catalog.json`, in our own words. | Yes |
 | Public MCP registry | connectors | Fetched by the client, `registry.modelcontextprotocol.io/v0.1/servers`, first page cached in `HARNESS_HOME/extensions/mcp-registry.json` for 6 hours; searches remembered 10 minutes; a minute's backoff after a failure. `HARNESS_MCP_REGISTRY_URL` points it elsewhere, `off` stops it. A managed policy allowing no server stops it too. | The saved list, saying so |
-| skills.sh | skills | On the xlsft\`s harness server (`packages/server/src/skills/skillssh.ts`, `SkillSearchService`), cached there, so clients never see the token. | Hidden or noted; the rest stands |
+| skills.sh | skills | On the xlsft\`s harness server (`packages/server/src/skills/skillssh.ts`, `SkillSearchService`), cached there, so clients never see the token. | Bundled metadata remains searchable. GitHub is needed for uncached files. |
 
 The registry's only word on a publisher is the namespace of a name, so that is what's shown. Registry entries with a blank in the URL, or required arguments, aren't offered as one click: they say to add them by hand.
 
-### The skills.sh token
+### The skills.sh snapshot
 
-Checked once by hand, without credentials, on 2026-11-06: `/api/v1/skills`, `/skills/search` and `/skills/curated` all answer `401 authentication_required`, asking for a Vercel OIDC token. So a token is really needed, whatever the terms say about a public API limited per IP.
+Run `node --env-file=/path/to/.env.local scripts/catalog/sync-skills.mjs` from the repository root with a fresh `VERCEL_OIDC_TOKEN` or `SKILLS_SH_TOKEN`. The script reads all pages of the all-time, trending and hot lists and the curated feed from the [skills.sh API](https://skills.sh/docs/api). The public leaderboards have serving windows. They do not enumerate every skill in every repository.
 
-It is an optional server setting: `SKILLS_SH_TOKEN`, or `VERCEL_OIDC_TOKEN` on a Vercel deployment; `SKILLS_SH_URL` overrides the host. Without one, Sources explains the missing configuration. An empty search alone never implies missing credentials. These tokens are minted by Vercel and rotate about every 12 hours, so outside a Vercel deployment a static value expires, and search then reports it can't be reached until someone replaces it. Real calls with a token have not been made; everything beyond that one check ran on fakes.
+Review both files in `packages/server/src/skills/` before committing. `skills-sh.json` holds GitHub IDs (`owner/repo/slug`), install counts and names where different from the slug. The server derives skill links from IDs. `skills-sh-links.json` archives additional public directory links without assuming that they identify downloadable GitHub repositories. Neither file stores a bearer token or skill code. Rebuild the server to pick up a new snapshot.
+
+Without a server token, or when the live service is unavailable, the server searches the bundled index and uses GitHub for files. A preview resolves HEAD to a commit and checks file contents against that revision. The client still checks the reviewed hash before storing a skill and requires separate device approval. Missing, ambiguous, binary, oversized and unsupported layouts can prevent installation. The listing API does not supply a revision or audit for every skill. Offline results have no audit verdict. Organization policy applies to both sources.
 
 ## Installing
 

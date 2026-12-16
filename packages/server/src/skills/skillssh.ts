@@ -1,10 +1,8 @@
-/**
- * skills.sh behind SkillSearchService. Its API takes a Vercel OIDC token and answers 401 without one, so search exists only on a
- * server given a token (SKILLS_SH_TOKEN, or VERCEL_OIDC_TOKEN on a Vercel deployment); otherwise the source is hidden. Answers are
- * cached here, so many clients cost one request, and a 429 is honoured for everyone.
- *
- * Requests follow the API's reference (https://skills.sh/docs/api, November 2026).
- */
+// Live skills.sh requests are optional. Only the bundled index supplies GitHub download targets.
+import { findListing, searchCatalog } from "./catalog.ts";
+import { githubSnapshot } from "./github.ts";
+import { SkillSearchError } from "./error.ts";
+export { SkillSearchError };
 import { harnessFetch } from "../lib/user-agent.ts";
 
 export interface ExternalAudit {
@@ -41,15 +39,6 @@ const AUDITED_RESULTS = 12;
 const AUDIT_CONCURRENCY = 4;
 const ID = /^[\w.@-]+(\/[\w.@-]+){1,2}$/;
 
-export class SkillSearchError extends Error {
-  constructor(
-    message: string,
-    readonly kind: "not_configured" | "unavailable" | "not_found" | "invalid",
-  ) {
-    super(message);
-  }
-}
-
 function token(): string {
   return (process.env.SKILLS_SH_TOKEN || process.env.VERCEL_OIDC_TOKEN || "").trim();
 }
@@ -58,8 +47,16 @@ function baseUrl(): string {
   return (process.env.SKILLS_SH_URL?.trim() || DEFAULT_URL).replace(/\/+$/, "");
 }
 
-export function skillSearchConfigured(): boolean {
-  return token() !== "";
+async function withIndex<T>(live: () => Promise<T>, local: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  signal?.throwIfAborted();
+  if (!token()) return local();
+  try {
+    return await live();
+  } catch (cause) {
+    signal?.throwIfAborted();
+    if (!(cause instanceof SkillSearchError) || cause.kind !== "unavailable") throw cause;
+    return local();
+  }
 }
 
 const cache = new Map<string, { at: number; value: unknown }>();
@@ -100,7 +97,10 @@ async function get(path: string, signal?: AbortSignal): Promise<unknown> {
     waitUntil = Date.now() + (Number.isFinite(after) && after > 0 ? after : 60) * 1000;
     throw new SkillSearchError("skills.sh asked us to wait", "unavailable");
   }
-  if (res.status === 401) throw new SkillSearchError("skills.sh refused this server's token", "unavailable");
+  if (res.status === 401) {
+    waitUntil = Date.now() + 60_000;
+    throw new SkillSearchError("skills.sh refused this server's token", "unavailable");
+  }
   if (!res.ok) throw new SkillSearchError(`skills.sh answered ${res.status}`, "unavailable");
   try {
     return await res.json();
@@ -148,7 +148,7 @@ function clampLimit(limit: number): number {
   return limit > 0 ? Math.min(limit, 200) : 50;
 }
 
-export async function searchSkills(query: string, limit: number, signal?: AbortSignal): Promise<ExternalSkillView[]> {
+async function liveSearch(query: string, limit: number, signal?: AbortSignal): Promise<ExternalSkillView[]> {
   const q = query.trim();
   if (q.length < 2) throw new SkillSearchError("a search needs at least two characters", "invalid");
   const n = clampLimit(limit);
@@ -159,7 +159,7 @@ export async function searchSkills(query: string, limit: number, signal?: AbortS
   return withAudits(found, signal);
 }
 
-export async function curatedSkills(limit: number, signal?: AbortSignal): Promise<ExternalSkillView[]> {
+async function liveCurated(limit: number, signal?: AbortSignal): Promise<ExternalSkillView[]> {
   const n = clampLimit(limit);
   const all = await cached("curated", DETAIL_TTL_MS, async () => {
     const res = (await get("/skills/curated", signal)) as Json;
@@ -169,7 +169,7 @@ export async function curatedSkills(limit: number, signal?: AbortSignal): Promis
   return withAudits([...all].sort((a, b) => (a.installs === b.installs ? a.id.localeCompare(b.id) : a.installs > b.installs ? -1 : 1)).slice(0, n), signal);
 }
 
-export async function skillSnapshot(id: string, signal?: AbortSignal): Promise<SkillSnapshot> {
+async function liveSnapshot(id: string, signal?: AbortSignal): Promise<SkillSnapshot> {
   checkId(id);
   const snap = await cached(`skill:${id}`, DETAIL_TTL_MS, async () => {
     const res = (await get(`/skills/${id}`, signal)) as Json;
@@ -179,4 +179,26 @@ export async function skillSnapshot(id: string, signal?: AbortSignal): Promise<S
   // Audits are worth having again: a verdict can change sooner than the files do.
   const audits = await auditsOf(id, signal).catch(() => []);
   return { ...snap, skill: { ...snap.skill, audits } };
+}
+
+/** Search the bundled catalog when live search is unavailable. */
+export async function searchSkills(query: string, limit: number, signal?: AbortSignal): Promise<ExternalSkillView[]> {
+  const q = query.trim();
+  if (q.length < 2) throw new SkillSearchError("a search needs at least two characters", "invalid");
+  return withIndex(() => liveSearch(q, limit, signal), () => searchCatalog(q, clampLimit(limit)), signal);
+}
+
+/** Show popular indexed skills when the curated feed is unavailable. */
+export async function curatedSkills(limit: number, signal?: AbortSignal): Promise<ExternalSkillView[]> {
+  return withIndex(() => liveCurated(limit, signal), () => searchCatalog("", clampLimit(limit)), signal);
+}
+
+/** Resolve the same reviewed snapshot for preview and install. */
+export async function skillSnapshot(id: string, signal?: AbortSignal): Promise<SkillSnapshot> {
+  checkId(id);
+  return withIndex(() => liveSnapshot(id, signal), async () => {
+    const entry = await findListing(id);
+    if (!entry) throw new SkillSearchError("Skill not found in the bundled catalog.", "not_found");
+    return cached("github:" + id, DETAIL_TTL_MS, () => githubSnapshot(entry, signal));
+  }, signal);
 }

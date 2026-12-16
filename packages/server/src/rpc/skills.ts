@@ -5,7 +5,7 @@
 import { Code, ConnectError, type ConnectRouter, type HandlerContext } from "@connectrpc/connect";
 import { SkillSearchService } from "../gen/harness/skills/v1/search_pb.ts";
 import { serverPolicyFor } from "../services/managed-policy.ts";
-import { curatedSkills, searchSkills, skillSearchConfigured, SkillSearchError, skillSnapshot } from "../skills/skillssh.ts";
+import { curatedSkills, searchSkills, SkillSearchError, skillSnapshot } from "../skills/skillssh.ts";
 import { checkClientVersion, requirePrincipal } from "./context.ts";
 import { guard } from "./errors.ts";
 
@@ -33,7 +33,7 @@ export function registerSkillSearchService(router: ConnectRouter): void {
       checkClientVersion(ctx);
       const { user } = await requirePrincipal(ctx);
       if ((await serverPolicyFor(user)).externalSkillSearchDisabled) return { available: false, reason: "policy" };
-      return skillSearchConfigured() ? { available: true, reason: "" } : { available: false, reason: "not_configured" };
+      return { available: true, reason: "" };
     }),
     searchSkills: guard(async (req, ctx: HandlerContext) => {
       await allowed(ctx);

@@ -1,10 +1,10 @@
 /**
- * External skill search against a fake skills.sh: the token stays here, answers are cached, the source hides without a token, and the
+ * External skill search against a fake skills.sh: the token stays here, answers are cached, the local catalog works without a token, and the
  * organization's policy stops it on the server too.
  */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { Code, ConnectError } from "@connectrpc/connect";
+import { Code } from "@connectrpc/connect";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { resetSkillSearch } from "../src/skills/skillssh.ts";
 import { deviceLogin, startTestServer, type TestServer } from "./helpers/server.ts";
@@ -68,10 +68,13 @@ afterEach(async () => {
 const search = () => admin.skills;
 
 describe("skill search", () => {
-  it("is hidden without a token, and asks nobody", async () => {
+  it("uses the bundled catalog without a token or remote requests", async () => {
     delete process.env.SKILLS_SH_TOKEN;
-    expect(await search().getSkillSearchStatus({})).toMatchObject({ available: false, reason: "not_configured" });
-    await expect(search().searchSkills({ query: "pdf" })).rejects.toMatchObject({ code: Code.FailedPrecondition });
+    expect(await search().getSkillSearchStatus({})).toMatchObject({ available: true });
+    const results = await search().searchSkills({ query: "vercel-labs find-skills", limit: 1 });
+    expect(results.skills[0]).toMatchObject({ id: "vercel-labs/skills/find-skills", audits: [] });
+    expect((await search().listCuratedSkills({ limit: 3 })).skills).toHaveLength(3);
+    await expect(search().getSkillSnapshot({ id: "unknown-repo/never-listed/bogus" })).rejects.toMatchObject({ code: Code.NotFound });
     expect(requests).toEqual([]);
   });
 
@@ -112,9 +115,10 @@ describe("skill search", () => {
 
   it("waits when told to", async () => {
     rateLimited = true;
-    await expect(search().searchSkills({ query: "first" })).rejects.toMatchObject({ code: Code.Unavailable });
+    expect((await search().searchSkills({ query: "find-skills" })).skills.length).toBeGreaterThan(0);
     const after = requests.length;
-    await expect(search().searchSkills({ query: "second" })).rejects.toBeInstanceOf(ConnectError);
+    expect(after).toBe(1);
+    expect((await search().searchSkills({ query: "pdf" })).skills.length).toBeGreaterThan(0);
     expect(requests.length).toBe(after);
   });
 
