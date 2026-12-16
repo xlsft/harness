@@ -31,10 +31,14 @@ export function useEnvironmentForm(open: Ref<boolean>, meta: () => Pick<SessionM
   async function loadBranches(row: Folder) {
     try {
       const { current, branches } = await environment.listBranches(row.path)
+      // An explicit pin stays distinct from following HEAD, even when both resolve to the same branch.
+      const pins = new Set(branches.map(branch => branch.name))
+      pins.delete(current)
+      if (row.baseRef) pins.add(row.baseRef)
       // A removed row cannot publish choices to a replacement at the same path.
       row.branches = [
         { value: '', label: current || 'current', hint: 'default' },
-        ...branches.filter(branch => branch.name !== current).map(({ name }) => ({ value: name, label: name }))
+        ...Array.from(pins, name => ({ value: name, label: name }))
       ]
     } catch {
       // Folders outside repositories remain editable without a branch selector.

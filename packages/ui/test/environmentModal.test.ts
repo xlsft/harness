@@ -45,7 +45,7 @@ async function setup() {
         UiButton: { template: '<button><slot /></button>' },
         UiIconButton: { props: ['label'], template: '<button>{{ label }}</button>' },
         UiIcon: true,
-        UiSelect: { props: ['options'], template: '<span>{{ options.map(o => o.label).join(",") }}</span>' },
+        UiSelect: { name: 'BranchSelect', props: ['options', 'modelValue'], template: '<span>{{ options.map(o => o.label).join(",") }}</span>' },
         EnvironmentDirectoryPicker: { name: 'DirectoryPicker', props: ['open', 'start'], template: '<div />' }
       }
     }
@@ -91,6 +91,28 @@ it('isolates native choices and branch responses across openings at the same pat
   expect(wrapper.text()).toContain('main,dev')
   expect(wrapper.text()).not.toContain('stale')
   expect(environment.listBranches).toHaveBeenCalledTimes(2)
+})
+
+it('distinguishes saved branch pins from following the current branch even when discovery omits them', async () => {
+  environment.load.mockResolvedValueOnce({
+    ...view, baseRef: 'main',
+    additionalFolders: [{ path: '/extra', baseRef: 'release', worktree: true, exists: true, gitBranch: '' }]
+  })
+  const { wrapper, click } = await setup()
+  const selects = wrapper.findAllComponents({ name: 'BranchSelect' })
+  expect(selects).toHaveLength(2)
+  for (const [index, branch] of ['main', 'release'].entries()) {
+    const select = selects[index]!
+    expect(select.props('modelValue')).toBe(branch)
+    expect(select.props('options')).toEqual(expect.arrayContaining([
+      { value: '', label: 'main', hint: 'default' },
+      { value: branch, label: branch }
+    ]))
+  }
+  await click('Save')
+  expect(environment.update.mock.calls[0]![0]).toMatchObject({
+    baseRef: 'main', additionalFolders: [{ path: '/extra', baseRef: 'release' }]
+  })
 })
 
 it('submits detached fields and browser choices once without branch or existence metadata', async () => {
