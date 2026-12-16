@@ -1,0 +1,165 @@
+import { randomBytes } from "node:crypto";
+import type { artifactPage } from "../services/artifacts.ts";
+import { esc } from "./result-page.ts";
+
+const ARTIFACT_STYLE = `
+:root{color-scheme:light dark;font:14px system-ui;--bg:light-dark(#fff,#191919);--fg:light-dark(#202020,#eee);--line:light-dark(#dedede,#383838);--raised:light-dark(#fff,#2d2d2d);--hover:light-dark(#f1f1f1,#414141);--muted:light-dark(#626262,#b4b4b4)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);display:flex;height:100dvh;flex-direction:column}
+header,section,form{display:flex;align-items:center;gap:6px;flex-wrap:wrap}header{padding:8px 12px;border-bottom:1px solid var(--line);position:relative}
+section{min-width:0;flex:1 1 130px;flex-wrap:nowrap}strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:550}
+button,summary,a,label,input{font:inherit;color:inherit;border:0;background:transparent;border-radius:8px;padding:7px 10px;cursor:pointer;text-decoration:none;display:block}
+summary{list-style:none}summary::-webkit-details-marker{display:none}summary:hover,details[open] summary,button:hover,a:hover,label:hover{background:var(--hover)}
+details{position:relative}aside,dialog{background:var(--raised);color:inherit;border:1px solid var(--line);box-shadow:0 10px 36px #0003;border-radius:14px;padding:6px}
+aside{position:absolute;z-index:2;right:0;top:calc(100% + 6px);width:min(260px,90vw);max-height:75dvh;overflow:auto}
+section details{position:static}section aside{left:12px;right:auto;top:calc(100% - 4px)}
+aside button,aside a{width:100%;text-align:left}small{color:var(--muted);display:block;padding:5px 10px}label small{padding:3px 0 0 24px}
+input[type=radio],input[type=checkbox]{vertical-align:middle;margin:0 10px 0 0}input[type=text]{border:1px solid var(--line);width:100%;cursor:text}
+dialog{width:min(380px,90vw);padding:18px}dialog::backdrop{background:#0007}form{justify-content:flex-end;gap:12px}form label{width:100%;padding:0}form label:hover{background:none}
+.danger{color:light-dark(#aa2323,#ff9292)}.access{border:1px solid var(--line)}hr{border:0;border-top:1px solid var(--line)}
+iframe{border:0;width:100%;flex:1;min-height:0;background:white}output:not(:empty){padding:8px 16px;background:var(--raised)}[hidden]{display:none}
+@media(max-width:620px){header>details{position:static}aside{right:8px;top:100%}section{flex-basis:100%}header{gap:2px}}
+`;
+
+const ARTIFACT_SCRIPT = `
+const get = id => document.getElementById(id)
+const menus = document.querySelectorAll('details')
+const closeMenus = () => menus.forEach(menu => menu.open = false)
+document.addEventListener('click', event => menus.forEach(menu => {
+  if (!menu.contains(event.target)) menu.open = false
+}))
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') closeMenus()
+})
+const link = new URL(location.pathname, location.origin).href
+get('copy').onclick = async () => {
+  closeMenus()
+  try {
+    await navigator.clipboard.writeText(link)
+    get('status').textContent = 'Link copied'
+  } catch {
+    get('link').hidden = false
+    get('link').value = link
+    get('link').select()
+  }
+}
+document.querySelectorAll('[data-version]').forEach(button => button.onclick = () => {
+  const query = '?version=' + button.dataset.version
+  get('page').src = 'content' + query
+  get('download').href = 'content' + query + '&download=1'
+  get('version').textContent = button.textContent + ' ▾'
+  closeMenus()
+})
+const access = get('access')
+if (access) {
+  let pending = false
+  let visibility = access.dataset.visibility
+  let indexable = get('index').checked
+  const sync = () => {
+    const selected = document.querySelector('input[value="' + visibility + '"]')
+    selected.checked = true
+    get('audience').textContent = selected.dataset.label + ' ▾'
+    get('index').checked = indexable
+    get('indexRow').hidden = visibility !== 'public'
+  }
+  sync()
+  async function save(patch, method = 'PATCH') {
+    if (pending) return
+    pending = true
+    const controls = document.querySelectorAll('button,input')
+    controls.forEach(control => control.disabled = true)
+    get('status').textContent = 'Saving…'
+    try {
+      const response = await fetch(link, { method, headers: {'Content-Type':'application/json'}, body:JSON.stringify(patch) })
+      if (!response.ok) throw new Error('Could not save (' + response.status + '). Reopen the artifact and try again.')
+      if (method === 'DELETE') {
+        document.body.textContent = 'Artifact deleted'
+        return
+      }
+      const saved = await response.json()
+      const reload = (visibility === 'public') !== (saved.visibility === 'public')
+      visibility = saved.visibility
+      indexable = saved.indexable
+      document.title = get('title').textContent = saved.title
+      get('status').textContent = 'Saved'
+      if (reload) get('page').src = get('page').src
+      closeMenus()
+      get('edit').close()
+    } catch (error) {
+      get('status').textContent = get('error').textContent = error.message
+    } finally {
+      pending = false
+      controls.forEach(control => control.disabled = false)
+      sync()
+    }
+  }
+  access.onchange = event => {
+    if (event.target === get('index')) save({indexable:event.target.checked})
+    else save({visibility:event.target.value})
+  }
+  const edit = remove => {
+    closeMenus()
+    const title = get('title').textContent
+    get('error').textContent = ''
+    get('prompt').textContent = remove ? 'Type “' + title + '” to delete all versions' : 'Rename artifact'
+    get('name').value = remove ? '' : title
+    get('submit').textContent = remove ? 'Delete' : 'Save'
+    get('submit').className = remove ? 'danger' : ''
+    get('edit').showModal()
+    get('name').select()
+    get('form').onsubmit = event => {
+      event.preventDefault()
+      if (!remove) return save({title:get('name').value})
+      if (get('name').value === title) save({}, 'DELETE')
+      else get('error').textContent = 'Enter the exact title to confirm.'
+    }
+  }
+  get('rename').onclick = () => edit(false)
+  get('remove').onclick = () => edit(true)
+  get('cancel').onclick = () => get('edit').close()
+}
+`;
+
+/**
+ * @param page Authorized metadata for the current viewer.
+ * @param method GET or HEAD.
+ * @returns Trusted server controls surrounding an isolated, separately authorized document.
+ */
+export function renderArtifact({ row, versions, mine }: Awaited<ReturnType<typeof artifactPage>>, method: string): Response {
+  const nonce = randomBytes(18).toString("base64");
+  const title = esc(row.title);
+  const options = [
+    ["private", "Private", "Only you"],
+    ["shared", "Organisation", "Everyone signed in on this server"],
+    ["public", "Public", "Anyone with the link"],
+  ] as const;
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
+<style nonce="${nonce}">${ARTIFACT_STYLE}</style></head><body>
+<header><section><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9985ef" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path d="M8 17v2q0 2 2 2h9q2 0 2-2V10q0-2-2-2h-2"/></svg>
+<strong id="title" title="${title}">${title}</strong>
+<details><summary aria-label="Artifact actions">•••</summary><aside>
+<small>Edited ${row.updatedAt.toISOString().slice(0, 10)}</small><hr>
+${mine ? '<button id="rename">Rename</button>' : ""}
+<button id="copy">Copy link</button><a id="download" href="content?version=${row.currentVersion}&amp;download=1" download>Download</a>
+${mine ? '<hr><button id="remove" class="danger">Delete</button>' : ""}
+</aside></details></section>
+${versions.length > 1 ? `<details><summary id="version">Version ${row.currentVersion} ▾</summary><aside>${versions.map(v => `<button data-version="${v.number}">Version ${v.number}</button>`).join("")}</aside></details>` : ""}
+${mine ? `<details id="access" data-visibility="${row.visibility}"><summary id="audience" class="access" aria-label="Who can open this artifact">Access ▾</summary><aside>
+<small>Who can open this artifact</small>
+${options.map(([value, label, hint]) => `<label><input type="radio" name="access" value="${value}" data-label="${label}">${label}<small>${hint}</small></label>`).join("")}
+<label id="indexRow" hidden><input type="checkbox" id="index" ${row.indexable ? "checked" : ""}>Allow search indexing</label>
+</aside></details>` : ""}
+</header><output id="status" role="status"></output><input hidden readonly id="link" type="text" aria-label="Artifact link">
+${mine ? `<dialog id="edit"><form id="form"><label for="name" id="prompt"></label><input type="text" id="name" required maxlength="200">
+<div id="error" role="alert"></div><button id="cancel" type="button">Cancel</button><button id="submit" type="submit">Save</button></form></dialog>` : ""}
+<iframe id="page" sandbox="allow-scripts" referrerpolicy="no-referrer" title="${title}" src="content?version=${row.currentVersion}"></iframe>
+<script nonce="${nonce}">${ARTIFACT_SCRIPT}</script></body></html>`;
+  return new Response(method === "HEAD" ? null : html, { headers: {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "private, no-store",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "content-security-policy": `default-src 'none'; frame-src 'self'; connect-src 'self'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+    ...(row.visibility === "public" && row.indexable ? {} : { "x-robots-tag": "noindex" }),
+  } });
+}

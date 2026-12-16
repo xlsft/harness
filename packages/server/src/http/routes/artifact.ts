@@ -5,15 +5,17 @@
  */
 import { ApiError } from "../../lib/errors.ts";
 import { serveArtifact } from "../../services/artifacts.ts";
-import { api, getPrincipal, param } from "../util.ts";
+import { artifactPrincipal } from "../artifact.ts";
+import { api, param } from "../util.ts";
 
 export default api(async (event) => {
   const method = event.req.method;
   if (method !== "GET" && method !== "HEAD") throw new ApiError("invalid_request", "Method not allowed", { status: 405 });
-  const p = (await getPrincipal(event)) ?? null;
+  const id = param(event, "id");
+  const p = await artifactPrincipal(event, id);
   const q = event.url.searchParams;
   const version = Number.parseInt(q.get("version") ?? "0", 10);
-  return serveArtifact(p, param(event, "id"), {
+  return serveArtifact(p, id, {
     version: Number.isSafeInteger(version) && version > 0 ? version : 0,
     download: q.get("download") === "1",
     thumbnail: q.get("thumbnail") === "1",

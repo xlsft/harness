@@ -20,6 +20,7 @@ const openPane = vi.fn()
 const openSearch = vi.fn()
 const navigateTo = vi.fn()
 const pushed = vi.fn()
+const openArtifact = vi.fn(async ({ id }: { id: string }) => ({ url: `https://server.test/api/artifacts/${id}/view?launch=once` }))
 const openBrowser = vi.fn(async () => {})
 const thumbUrl = 'data:image/png;base64,AAA'
 
@@ -55,7 +56,7 @@ const store = shallowReactive({
   current: session,
   connectionVersion: 1,
   currentId: 's1',
-  transport: { library: () => api, rpc: () => ({ openBrowser, captureScreenshot }) }
+  transport: { library: () => api, rpc: () => ({ openArtifact, openBrowser, captureScreenshot }) }
 })
 
 const PageShell = defineComponent({
@@ -174,8 +175,8 @@ describe('the artifacts catalog', () => {
     await flushPromises()
     await page.find('[data-artifact="art_page"]').trigger('click')
     await flushPromises()
-    expect(api.artifactUrl).toHaveBeenCalledWith('art_page')
-    expect(openBrowser).toHaveBeenCalledWith({ sessionId: 's1', url: 'data:text/html,art_page' })
+    expect(openArtifact).toHaveBeenCalledWith({ id: 'art_page' })
+    expect(openBrowser).toHaveBeenCalledWith({ sessionId: 's1', url: 'https://server.test/api/artifacts/art_page/view?launch=once' })
     expect(openPane).toHaveBeenCalledWith('browser')
     expect(pushed).not.toHaveBeenCalled()
   })
@@ -272,7 +273,7 @@ it('shows a new thumbnail ticket when the same page publishes a new version', as
   await page.setProps({ view: 'list' })
   expect(page.get('[data-artifact="art_page"] img').attributes('src')).toBe('second.png')
   await page.get('[data-artifact="art_page"]').trigger('click')
-  expect(api.artifactUrl).toHaveBeenLastCalledWith('art_page')
+  expect(openArtifact).toHaveBeenLastCalledWith({ id: 'art_page' })
 })
 
 it('starts captures on a new connection without waiting for the old browser', async () => {

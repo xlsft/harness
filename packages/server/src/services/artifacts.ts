@@ -149,6 +149,19 @@ async function readable(p: Principal | null, id: string, target: "metadata" | "c
   return row;
 }
 
+/**
+ * Load the server viewer without exposing version bytes or private metadata to a denied caller.
+ * @param p Viewer identity, absent for anonymous links.
+ * @param id Requested artifact.
+ * @returns Metadata and version numbers visible to this reader.
+ */
+export async function artifactPage(p: Principal | null, id: string) {
+  const row = await readable(p, id, "content");
+  const v = schema.artifactVersion;
+  const versions = await getDb().select({ number: v.number }).from(v).where(eq(v.artifactId, id)).orderBy(desc(v.number));
+  return { row, versions, mine: row.ownerId === p?.user.id };
+}
+
 async function owned(p: Principal, id: string): Promise<ArtifactRow> {
   const row = await readable(p, id);
   // Someone else's shared artifact is visible but not theirs to change.

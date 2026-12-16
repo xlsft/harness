@@ -53,6 +53,7 @@ export const routes: RouteDef[] = [
 
   // Object bytes (ObjectsService writes): ranges, safe content types
   { route: "/api/objects/:sha256", handler: "./src/http/routes/object.ts" },
+  { route: "/api/artifacts/:id/view", handler: "./src/http/routes/artifact-view.ts" },
   // Artifact bytes, always under a sandbox policy (ArtifactService)
   { route: "/api/artifacts/:id/content", handler: "./src/http/routes/artifact.ts" },
   // The data of a published page (window.harness.db), signed by the page's data token

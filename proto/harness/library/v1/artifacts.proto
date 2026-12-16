@@ -19,6 +19,8 @@ service ArtifactService {
   rpc ListArtifacts(ListArtifactsRequest) returns (ListArtifactsResponse);
   // NOT_FOUND unless the caller owns it or it is shared.
   rpc GetArtifact(GetArtifactRequest) returns (GetArtifactResponse);
+  // A single-use navigation for the client's browser. Never share this URL.
+  rpc OpenArtifact(OpenArtifactRequest) returns (OpenArtifactResponse);
   // Owner only: title and visibility.
   rpc UpdateArtifact(UpdateArtifactRequest) returns (UpdateArtifactResponse);
   // Anyone who may read it: the screenshot of a version's page, for the catalog.
@@ -138,6 +140,15 @@ message GetArtifactResponse {
   repeated ArtifactVersion versions = 2;
   // The file itself when it is Markdown or plain text of at most 512 KiB.
   string text = 3;
+}
+
+message OpenArtifactRequest {
+  string id = 1;
+}
+
+message OpenArtifactResponse {
+  // Exchange once in the browser. Use Artifact.share_url for sharing.
+  string url = 1;
 }
 
 message UpdateArtifactRequest {

@@ -264,6 +264,15 @@ const lastSeenWrites = new Map<string, number>();
 
 export async function authenticateAccessToken(token: string): Promise<Principal | undefined> {
   if (!token.startsWith("hat_")) return undefined;
+  return authenticateAccessHash(sha256(token));
+}
+
+/**
+ * Recheck a stored access grant against its current device, user and expiry.
+ * @param hash Access token digest from a trusted server record.
+ * @returns The current principal while the grant remains valid.
+ */
+export async function authenticateAccessHash(hash: string): Promise<Principal | undefined> {
   await ensureDb();
   const db = getDb();
   const now = Date.now();
@@ -274,7 +283,7 @@ export async function authenticateAccessToken(token: string): Promise<Principal 
     .innerJoin(schema.user, eq(schema.user.id, schema.accessToken.userId))
     .where(
       and(
-        eq(schema.accessToken.tokenHash, sha256(token)),
+        eq(schema.accessToken.tokenHash, hash),
         gt(schema.accessToken.expiresAt, new Date(now)),
         isNull(schema.device.revokedAt),
       ),

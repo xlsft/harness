@@ -42,6 +42,9 @@ const (
 	// ArtifactServiceGetArtifactProcedure is the fully-qualified name of the ArtifactService's
 	// GetArtifact RPC.
 	ArtifactServiceGetArtifactProcedure = "/harness.library.v1.ArtifactService/GetArtifact"
+	// ArtifactServiceOpenArtifactProcedure is the fully-qualified name of the ArtifactService's
+	// OpenArtifact RPC.
+	ArtifactServiceOpenArtifactProcedure = "/harness.library.v1.ArtifactService/OpenArtifact"
 	// ArtifactServiceUpdateArtifactProcedure is the fully-qualified name of the ArtifactService's
 	// UpdateArtifact RPC.
 	ArtifactServiceUpdateArtifactProcedure = "/harness.library.v1.ArtifactService/UpdateArtifact"
@@ -61,6 +64,8 @@ type ArtifactServiceClient interface {
 	ListArtifacts(context.Context, *connect.Request[v1.ListArtifactsRequest]) (*connect.Response[v1.ListArtifactsResponse], error)
 	// NOT_FOUND unless the caller owns it or it is shared.
 	GetArtifact(context.Context, *connect.Request[v1.GetArtifactRequest]) (*connect.Response[v1.GetArtifactResponse], error)
+	// A single-use navigation for the client's browser. Never share this URL.
+	OpenArtifact(context.Context, *connect.Request[v1.OpenArtifactRequest]) (*connect.Response[v1.OpenArtifactResponse], error)
 	// Owner only: title and visibility.
 	UpdateArtifact(context.Context, *connect.Request[v1.UpdateArtifactRequest]) (*connect.Response[v1.UpdateArtifactResponse], error)
 	// Anyone who may read it: the screenshot of a version's page, for the catalog.
@@ -98,6 +103,12 @@ func NewArtifactServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(artifactServiceMethods.ByName("GetArtifact")),
 			connect.WithClientOptions(opts...),
 		),
+		openArtifact: connect.NewClient[v1.OpenArtifactRequest, v1.OpenArtifactResponse](
+			httpClient,
+			baseURL+ArtifactServiceOpenArtifactProcedure,
+			connect.WithSchema(artifactServiceMethods.ByName("OpenArtifact")),
+			connect.WithClientOptions(opts...),
+		),
 		updateArtifact: connect.NewClient[v1.UpdateArtifactRequest, v1.UpdateArtifactResponse](
 			httpClient,
 			baseURL+ArtifactServiceUpdateArtifactProcedure,
@@ -124,6 +135,7 @@ type artifactServiceClient struct {
 	publishArtifact      *connect.Client[v1.PublishArtifactRequest, v1.PublishArtifactResponse]
 	listArtifacts        *connect.Client[v1.ListArtifactsRequest, v1.ListArtifactsResponse]
 	getArtifact          *connect.Client[v1.GetArtifactRequest, v1.GetArtifactResponse]
+	openArtifact         *connect.Client[v1.OpenArtifactRequest, v1.OpenArtifactResponse]
 	updateArtifact       *connect.Client[v1.UpdateArtifactRequest, v1.UpdateArtifactResponse]
 	setArtifactThumbnail *connect.Client[v1.SetArtifactThumbnailRequest, v1.SetArtifactThumbnailResponse]
 	deleteArtifact       *connect.Client[v1.DeleteArtifactRequest, v1.DeleteArtifactResponse]
@@ -142,6 +154,11 @@ func (c *artifactServiceClient) ListArtifacts(ctx context.Context, req *connect.
 // GetArtifact calls harness.library.v1.ArtifactService.GetArtifact.
 func (c *artifactServiceClient) GetArtifact(ctx context.Context, req *connect.Request[v1.GetArtifactRequest]) (*connect.Response[v1.GetArtifactResponse], error) {
 	return c.getArtifact.CallUnary(ctx, req)
+}
+
+// OpenArtifact calls harness.library.v1.ArtifactService.OpenArtifact.
+func (c *artifactServiceClient) OpenArtifact(ctx context.Context, req *connect.Request[v1.OpenArtifactRequest]) (*connect.Response[v1.OpenArtifactResponse], error) {
+	return c.openArtifact.CallUnary(ctx, req)
 }
 
 // UpdateArtifact calls harness.library.v1.ArtifactService.UpdateArtifact.
@@ -167,6 +184,8 @@ type ArtifactServiceHandler interface {
 	ListArtifacts(context.Context, *connect.Request[v1.ListArtifactsRequest]) (*connect.Response[v1.ListArtifactsResponse], error)
 	// NOT_FOUND unless the caller owns it or it is shared.
 	GetArtifact(context.Context, *connect.Request[v1.GetArtifactRequest]) (*connect.Response[v1.GetArtifactResponse], error)
+	// A single-use navigation for the client's browser. Never share this URL.
+	OpenArtifact(context.Context, *connect.Request[v1.OpenArtifactRequest]) (*connect.Response[v1.OpenArtifactResponse], error)
 	// Owner only: title and visibility.
 	UpdateArtifact(context.Context, *connect.Request[v1.UpdateArtifactRequest]) (*connect.Response[v1.UpdateArtifactResponse], error)
 	// Anyone who may read it: the screenshot of a version's page, for the catalog.
@@ -200,6 +219,12 @@ func NewArtifactServiceHandler(svc ArtifactServiceHandler, opts ...connect.Handl
 		connect.WithSchema(artifactServiceMethods.ByName("GetArtifact")),
 		connect.WithHandlerOptions(opts...),
 	)
+	artifactServiceOpenArtifactHandler := connect.NewUnaryHandler(
+		ArtifactServiceOpenArtifactProcedure,
+		svc.OpenArtifact,
+		connect.WithSchema(artifactServiceMethods.ByName("OpenArtifact")),
+		connect.WithHandlerOptions(opts...),
+	)
 	artifactServiceUpdateArtifactHandler := connect.NewUnaryHandler(
 		ArtifactServiceUpdateArtifactProcedure,
 		svc.UpdateArtifact,
@@ -226,6 +251,8 @@ func NewArtifactServiceHandler(svc ArtifactServiceHandler, opts ...connect.Handl
 			artifactServiceListArtifactsHandler.ServeHTTP(w, r)
 		case ArtifactServiceGetArtifactProcedure:
 			artifactServiceGetArtifactHandler.ServeHTTP(w, r)
+		case ArtifactServiceOpenArtifactProcedure:
+			artifactServiceOpenArtifactHandler.ServeHTTP(w, r)
 		case ArtifactServiceUpdateArtifactProcedure:
 			artifactServiceUpdateArtifactHandler.ServeHTTP(w, r)
 		case ArtifactServiceSetArtifactThumbnailProcedure:
@@ -251,6 +278,10 @@ func (UnimplementedArtifactServiceHandler) ListArtifacts(context.Context, *conne
 
 func (UnimplementedArtifactServiceHandler) GetArtifact(context.Context, *connect.Request[v1.GetArtifactRequest]) (*connect.Response[v1.GetArtifactResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.library.v1.ArtifactService.GetArtifact is not implemented"))
+}
+
+func (UnimplementedArtifactServiceHandler) OpenArtifact(context.Context, *connect.Request[v1.OpenArtifactRequest]) (*connect.Response[v1.OpenArtifactResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.library.v1.ArtifactService.OpenArtifact is not implemented"))
 }
 
 func (UnimplementedArtifactServiceHandler) UpdateArtifact(context.Context, *connect.Request[v1.UpdateArtifactRequest]) (*connect.Response[v1.UpdateArtifactResponse], error) {

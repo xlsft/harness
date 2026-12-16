@@ -17,7 +17,7 @@ export const useLibraryStore = defineStore('library', () => {
       'listArtifacts', 'artifactUrl', 'setArtifactAccess', 'renameArtifact',
       'createDocument', 'updateDocument'
     ]),
-    ...bindOperations(() => transport().rpc(ArtifactService), ['getArtifact', 'deleteArtifact']),
+    ...bindOperations(() => transport().rpc(ArtifactService), ['getArtifact', 'openArtifact', 'deleteArtifact']),
     ...bindOperations(() => transport().rpc(KnowledgeService), ['deleteKnowledgeDocument']),
     ...bindOperations(() => transport().rpc(LocalTrackerService), [
       'listAllKnowledgeSources', 'searchAllKnowledge', 'browseKnowledge', 'readKnowledge'

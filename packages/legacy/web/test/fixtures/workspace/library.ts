@@ -225,6 +225,7 @@ export class MockLibraryApi implements LibraryApi {
  * @param resolve Library state held by this test connection.
  */
 export function registerLibrary(router: ConnectRouter, resolve: () => MockLibraryApi) {
+  router.rpc(ArtifactService.method.openArtifact, async ({ id }) => ({ url: await resolve().artifactUrl(id) }))
   router.rpc(ArtifactService.method.getArtifact, ({ id }) => resolve().getArtifact(id))
   router.rpc(ArtifactService.method.deleteArtifact, async ({ id }) => {
     await resolve().deleteArtifact(id)

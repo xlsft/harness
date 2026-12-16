@@ -13,7 +13,7 @@ import {
 import { KnowledgeService, KnowledgeSourceKind } from "../gen/harness/library/v1/knowledge_pb.ts";
 import { TranscriptSearchService } from "../gen/harness/library/v1/transcripts_pb.ts";
 import { ApiError } from "../lib/errors.ts";
-import { config } from "../env.ts";
+import { createArtifactLaunch, resolveArtifactLink } from "../services/artifact-access.ts";
 import { deleteArtifact, getArtifact, listArtifacts, publishArtifact, setArtifactThumbnail, updateArtifact, type ArtifactKindName, type ArtifactView } from "../services/artifacts.ts";
 import {
   createKnowledgeDocument,
@@ -60,7 +60,7 @@ function artifactToProto(a: ArtifactView) {
     updatedAt: a.row.updatedAt.toISOString(),
     indexable: a.row.indexable,
     // Where the content answers on this server; anonymously so for a public artifact.
-    shareUrl: a.mine ? `${config().publicUrl}/api/artifacts/${a.row.id}/content` : "",
+    shareUrl: a.mine ? resolveArtifactLink(a.row.id) : "",
     thumbnail: a.row.thumbnailSha256 ? { sha256: a.row.thumbnailSha256, size: 0n, mediaType: "image/jpeg", name: "thumbnail.jpg" } : undefined,
     thumbnailVersion: a.row.thumbnailVersion,
   };
@@ -114,6 +114,12 @@ export function registerLibraryServices(router: ConnectRouter): void {
       const p = await requirePrincipal(ctx);
       const r = await getArtifact(p, req.id, req.version);
       return { artifact: artifactToProto(r.view), versions: r.versions.map(versionToProto), text: r.text };
+    }),
+    openArtifact: guard(async (req, ctx: HandlerContext) => {
+      const p = await requirePrincipal(ctx);
+      const bearer = ctx.requestHeader.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
+      if (!bearer) throw new ApiError("authentication", "A signed-in client is required");
+      return { url: await createArtifactLaunch(p, req.id, bearer) };
     }),
     updateArtifact: guard(async (req, ctx: HandlerContext) => {
       const p = await requirePrincipal(ctx);

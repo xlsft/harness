@@ -29,14 +29,14 @@ export function useArtifactOpen() {
       try {
         const session = store.current!.meta.id
         const source = connection.version
-        const url = await library.artifactUrl(id)
+        const { url } = await library.openArtifact({ id })
         if (url && source === connection.version && session === store.current?.meta.id) {
           await browser.openBrowser({ sessionId: session, url })
           openPane('browser')
           return 'browser'
         }
       } catch {
-        // No ticket or no browser: the viewer still shows the artifact.
+        // An older server or no browser: the viewer still shows the artifact.
       }
     }
     await showInViewer(id)

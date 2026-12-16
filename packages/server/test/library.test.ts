@@ -72,7 +72,7 @@ describe("library", () => {
       expect(a.visibility).toBe(ArtifactVisibility.PRIVATE);
       expect(a.kind).toBe(ArtifactKind.PAGE);
       expect(a.mine).toBe(true);
-      expect(a.shareUrl).toContain(`/api/artifacts/${a.id}/content`);
+      expect(a.shareUrl).toContain(`/api/artifacts/${a.id}/view`);
       expect((await content(a.id, aliceToken)).status).toBe(200);
       expect((await content(a.id, bobToken, "?version=1&download=1")).status).toBe(403);
       expect(a.current!.number).toBe(1);
@@ -98,6 +98,54 @@ describe("library", () => {
       expect((await content(a.id, bobToken)).status).toBe(403);
       await alice.artifacts.deleteArtifact({ id: a.id });
       expect((await content(a.id, bobToken)).status).toBe(404);
+    });
+
+    it("exchanges an artifact launch once, isolates the toolbar and rechecks owner access", async () => {
+      const sum = await upload(alice, "<script>parent.document.title='forged'</script>", "view.html");
+      const { artifact } = await alice.artifacts.publishArtifact({ title: "<img src=x>", sha256: sum, name: "view.html" });
+      const { id, shareUrl } = artifact!;
+      const origin = new URL(shareUrl).origin;
+      expect((await fetch(shareUrl)).status).toBe(403);
+      await expectCode(bob.artifacts.openArtifact({ id }), Code.PermissionDenied);
+      const { url } = await alice.artifacts.openArtifact({ id });
+      expect(url).not.toContain(aliceToken);
+      const launch = await fetch(url, { redirect: "manual" });
+      expect(launch.status).toBe(303);
+      expect(launch.headers.get("location")).toBe(shareUrl);
+      expect((await fetch(url, { redirect: "manual" })).status).toBe(403);
+      const setCookie = launch.headers.get("set-cookie")!;
+      expect(setCookie).toContain("HttpOnly");
+      const cookie = setCookie.split(";")[0]!;
+      const viewer = await fetch(shareUrl, { headers: { cookie } });
+      const html = await viewer.text();
+      expect(viewer.status).toBe(200);
+      expect(viewer.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+      expect(html).toContain('id="access"');
+      expect(html).toContain('sandbox="allow-scripts"');
+      expect(html).toContain("&lt;img src=x&gt;");
+      expect(html).not.toContain("parent.document");
+      expect(html).not.toContain(cookie);
+      const frame = await fetch(new URL("content", shareUrl), { headers: { cookie } });
+      expect(await frame.text()).toContain("parent.document");
+      const patch = (body: object, headers: Record<string, string> = { cookie }) => fetch(shareUrl, {
+        method: "PATCH", headers: { origin, "content-type": "application/json", ...headers }, body: JSON.stringify(body),
+      });
+      expect((await patch({ visibility: "shared" }, { cookie, origin: "null" })).status).toBe(403);
+      expect((await patch({ visibility: "everyone" })).status).toBe(400);
+      expect((await patch({ visibility: "shared" })).status).toBe(200);
+      const bobHeaders = { authorization: `Bearer ${bobToken}` };
+      const shared = await fetch(shareUrl, { headers: bobHeaders });
+      expect(shared.status).toBe(200);
+      expect(await shared.text()).not.toContain('id="access"');
+      expect((await patch({ visibility: "public" }, bobHeaders)).status).toBe(403);
+      expect((await patch({ visibility: "public", indexable: true })).status).toBe(200);
+      expect((await fetch(shareUrl)).status).toBe(200);
+      expect((await patch({ visibility: "private", title: "Updated" })).status).toBe(200);
+      expect((await fetch(shareUrl, { headers: bobHeaders })).status).toBe(403);
+      expect((await fetch(shareUrl)).status).toBe(403);
+      expect((await alice.artifacts.getArtifact({ id })).artifact).toMatchObject({ title: "Updated", indexable: false });
+      expect((await fetch(shareUrl, { method: "DELETE", headers: { origin, cookie } })).status).toBe(200);
+      expect((await fetch(shareUrl)).status).toBe(404);
     });
 
     it("serves a page in a sandbox with no way to reach the app or the network", async () => {
@@ -132,7 +180,7 @@ describe("library", () => {
       expect((await fetch(`${ts.url}/api/artifacts/${id}/content`)).status).toBe(403);
       const pub = await alice.artifacts.updateArtifact({ id, visibility: ArtifactVisibility.PUBLIC });
       expect(pub.artifact!.visibility).toBe(ArtifactVisibility.PUBLIC);
-      expect(pub.artifact!.shareUrl).toContain(`/api/artifacts/${id}/content`);
+      expect(pub.artifact!.shareUrl).toContain(`/api/artifacts/${id}/view`);
       const anon = await fetch(`${ts.url}/api/artifacts/${id}/content`);
       expect(anon.status).toBe(200);
       expect(anon.headers.get("x-robots-tag")).toBe("noindex");
