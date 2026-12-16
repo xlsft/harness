@@ -23,9 +23,10 @@ async function createAndOpen(owner: CreationOwner, request: NewSessionOptions, l
   const transport = owner.transport
   const lifecycle = getLifecycle(owner)
   if (!transport || lifecycle.disposed) throw new Error('not connected')
+  const current = lifecycle.observeConnection()
   const info = await transport.createSession(request)
   // Returning the old ID would let the caller send its first message on a different client.
-  if (lifecycle.disposed || owner.transport !== transport) throw new Error('not connected')
+  if (!current()) throw new Error('not connected')
   const { id } = info
   if (local.effort) owner.effort[id] = local.effort
   owner.sessions[id] = createSessionState(id, sessionMeta(info))
