@@ -8,6 +8,7 @@ import Profile from '~/components/settings/account/Profile.vue'
 import { useAccountStore } from '~/stores/account.store'
 import { useSessionStore } from '~/stores/session.store'
 import { tt } from '~~/modules/locales/runtime'
+import UiButton from '~~/modules/ui/components/element/button/Button.vue'
 import UiInput from '~~/modules/ui/components/form/input/Input.vue'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
 
@@ -30,11 +31,11 @@ async function mountProfile() {
   }, {
     global: {
       mocks: { tt },
-      components: { UiInput },
+      components: { UiInput, UiButton },
       stubs: {
         UiMenu: { template: '<div><slot name="trigger" /></div>' },
-        UiMenuItem: true, UiAvatar: true, UiIcon: true, UiGroupChip: true, UiButton: true,
-        UiSettingsRow: true, SettingsAccountMfa: true, SettingsAccountPassword: true
+        UiMenuItem: true, UiAvatar: true, UiIcon: true, UiGroupChip: true,
+        UiSettingsRow: true, SettingsAccountMfa: true, SettingsAccountPassword: { name: 'Password', emits: ['changed'], template: '<div />' }
       }
     }
   })
@@ -94,4 +95,59 @@ it('does not send an avatar prepared for a previous connection to the next accou
   await picker.trigger('change')
   await flushPromises()
   expect(update).toHaveBeenCalledExactlyOnceWith({ image: url })
+})
+
+it('submits a display name once and preserves new input during a pending rename', async () => {
+  const { wrapper, api } = await mountProfile()
+  const pending = Promise.withResolvers<Awaited<ReturnType<typeof api.me>>>()
+  const update = vi.spyOn(api, 'update').mockReturnValueOnce(pending.promise)
+  await wrapper.get('[aria-label="Edit name"]').trigger('click')
+  const field = wrapper.get<HTMLInputElement>('input[aria-label="Display name"]')
+  await field.setValue(' First ')
+  await field.trigger('keydown.enter')
+  await field.trigger('keydown.enter')
+  await field.setValue('Second')
+  pending.resolve({ ...await api.me(), name: 'First' })
+  await flushPromises()
+  expect(update).toHaveBeenCalledExactlyOnceWith({ name: 'First' })
+  expect(wrapper.get('[aria-label="Account menu"]').text()).toContain('First')
+  expect(wrapper.get<HTMLInputElement>('input[aria-label="Display name"]').element.value).toBe('Second')
+})
+
+it('does not remove a device from the next account after a delayed revocation', async () => {
+  const { wrapper, api } = await mountProfile()
+  const pending = Promise.withResolvers<undefined>()
+  const revoke = vi.spyOn(api, 'revokeDevice').mockReturnValueOnce(pending.promise)
+  const button = wrapper.findAll('button').find(row => row.text() === 'Sign out')!
+  await button.trigger('click')
+  await button.trigger('click')
+  expect(revoke).toHaveBeenCalledExactlyOnceWith('dev_ws')
+  const next = markRaw(new MockTransport())
+  const devices = await next.account().devices()
+  vi.spyOn(next.account(), 'devices').mockResolvedValue(devices.map(device => ({ ...device, name: 'Next host' })))
+  useSessionStore().transport = next
+  await flushPromises()
+  pending.resolve(undefined)
+  await flushPromises()
+  expect(wrapper.text()).toContain('Next host')
+  expect(wrapper.text()).not.toContain('build-box')
+  expect(wrapper.findAll('button').filter(row => row.text() === 'Sign out')).toHaveLength(2)
+})
+
+it('does not resurrect a revoked device from an older password refresh', async () => {
+  const { wrapper, api } = await mountProfile()
+  const previous = await api.devices()
+  const pending = Promise.withResolvers<typeof previous>()
+  const read = vi.spyOn(api, 'devices').mockReturnValueOnce(pending.promise)
+  wrapper.getComponent({ name: 'Password' }).vm.$emit('changed')
+  expect(read).toHaveBeenCalledOnce()
+  const button = wrapper.findAll('button').find(row => row.text() === 'Sign out')!
+  await button.trigger('click')
+  await button.trigger('click')
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('build-box')
+  pending.resolve(previous)
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('build-box')
+  expect(wrapper.text()).toContain('old-laptop')
 })

@@ -1,41 +1,18 @@
 <script setup lang="ts">
+import { useAccountDevices } from '~/composables/account/useAccountDevices'
+import { useAccountProfile } from '~/composables/account/useAccountProfile'
+import { useAccountSession } from '~/composables/account/useAccountSession'
 import { formatAccountActivity, formatAccountDate } from '~/lib/account/time'
-import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
-import { useConnectionStore } from '~/stores/connection.store'
-import { errorText } from '~/lib/error'
-
-import { storeToRefs } from 'pinia'
+import { AVATAR_TYPES, avatarUrl } from '~/lib/account/types'
 import { avatarColor } from '~~/modules/ui/utils/avatarColor'
 
-// Settings > Account: who you are (avatar, name, handle, role, how you sign in), your password (local accounts),
-// the devices signed in to your account, and signing out of this computer (desktop).
-import { AVATAR_MAX_BYTES, AVATAR_MAX_SIDE, AVATAR_TYPES, avatarUrl, type AccountDevice } from '~/lib/account/types'
-import { useAccountSession } from '~/composables/account/useAccountSession'
-
-const accountStore = useAccountStore()
 const ROLE_NAME: Record<string, string> = { admin: 'Admin', auditor: 'Auditor', billing: 'Billing' }
 
 const store = useSessionStore()
-const toast = useToast()
 const { desktop, host, signOut } = useAccountSession()
-const { profile, error } = storeToRefs(accountStore)
-
-const devices = ref<AccountDevice[]>([])
-const devicesError = ref('')
-
-async function loadDevices() {
-  if (!accountStore.connected) return
-  try {
-    devices.value = await accountStore.devices()
-    devicesError.value = ''
-  } catch (e) {
-    devicesError.value = errorText(e)
-  }
-}
-onMounted(() => {
-  void accountStore.load({ cached: false })
-  loadDevices()
-})
+const { profile, error, draft, busy, editName, saveName, changeAvatar } = useAccountProfile()
+const { devices, devicesError, loadDevices, revoke, revoking, confirming } = useAccountDevices()
+const picker = ref<HTMLInputElement | null>(null)
 
 const initial = computed(() => (profile.value?.name || profile.value?.username || store.userEmail || '?').charAt(0).toUpperCase())
 const ldap = computed(() => profile.value?.source === 'ldap')
@@ -43,72 +20,12 @@ const ldap = computed(() => profile.value?.source === 'ldap')
 const signInLabel = computed(() => ({ ldap: 'LDAP', sso: 'SSO', scim: 'SSO' } as Record<string, string>)[profile.value?.source ?? ''] ?? 'Password')
 const managedBy = computed(() => ({ ldap: 'The directory (LDAP)', sso: 'Your identity provider' } as Record<string, string>)[profile.value?.source ?? ''] ?? '')
 
-// Avatar
-const picker = ref<HTMLInputElement | null>(null)
-const connection = useConnectionStore()
-const { pending: busy, run: submitAvatar } = useSubmissionLock()
-
 function onPick(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
   if (file) return changeAvatar(file)
 }
-
-function changeAvatar(file?: File) {
-  return submitAvatar(async () => {
-    const version = connection.version
-    try {
-      const image = file ? await avatarDataUrl(file, AVATAR_MAX_SIDE, AVATAR_MAX_BYTES) : ''
-      if (version === connection.version) await accountStore.update({ image })
-    } catch (err) {
-      if (version !== connection.version) return
-      const title = file ? tt('Could not set the picture') : tt('Could not remove the picture')
-      toast.add({ title, description: errorText(err), color: 'error' })
-    }
-  })
-}
-
-// Name
-const editing = ref(false)
-const name = ref('')
-function editName() {
-  name.value = profile.value?.name ?? ''
-  editing.value = true
-}
-async function saveName() {
-  const v = name.value.trim()
-  if (!v || v === profile.value?.name) {
-    editing.value = false
-    return
-  }
-  try {
-    await accountStore.update({ name: v })
-    editing.value = false
-  } catch (err) {
-    toast.add({ title: tt('Could not rename'), description: errorText(err), color: 'error' })
-  }
-}
-
-// Devices: revoking asks once more on the same button.
-const confirmRevoke = ref('')
-async function revoke(d: AccountDevice) {
-  if (!accountStore.connected) return
-  if (confirmRevoke.value !== d.id) {
-    confirmRevoke.value = d.id
-    return
-  }
-  confirmRevoke.value = ''
-  try {
-    await accountStore.revokeDevice(d.id)
-    devices.value = devices.value.filter(x => x.id !== d.id)
-  } catch (err) {
-    toast.add({ title: tt('Could not sign the device out'), description: errorText(err), color: 'error' })
-  }
-}
-
-// The red outline of every sign-out button on the page.
-const danger = 'h-8 shrink-0 border border-bad px-3 text-[12.5px] text-bad hover:bg-bad hover:text-on-accent'
 </script>
 
 <template>
@@ -160,11 +77,11 @@ const danger = 'h-8 shrink-0 border border-bad px-3 text-[12.5px] text-bad hover
     >
     <div class="flex min-w-0 flex-1 flex-col gap-1">
       <div
-        v-if="editing"
+        v-if="draft"
         class="flex items-center gap-2"
       >
         <UiInput
-          v-model="name"
+          v-model="draft.name"
           :aria-label="tt('Display name')"
           autocapitalize="off"
           autocorrect="off"
@@ -173,11 +90,12 @@ const danger = 'h-8 shrink-0 border border-bad px-3 text-[12.5px] text-bad hover
           class="w-full bg-default max-w-[280px]"
           maxlength="80"
           @keydown.enter="saveName"
-          @keydown.esc.stop="editing = false"
+          @keydown.esc.stop="draft = undefined"
         />
         <UiButton
           variant="primary"
           size="md"
+          :disabled="busy"
           @click="saveName"
         >
           {{ tt('Save') }}
@@ -185,7 +103,7 @@ const danger = 'h-8 shrink-0 border border-bad px-3 text-[12.5px] text-bad hover
         <UiButton
           size="md"
           tone="muted"
-          @click="editing = false"
+          @click="draft = undefined"
         >
           {{ tt('Cancel') }}
         </UiButton>
@@ -294,15 +212,16 @@ const danger = 'h-8 shrink-0 border border-bad px-3 text-[12.5px] text-bad hover
       </span>
       <span class="set-desc">{{ tt('{0} · signed in {1} · seen {2}', [[d.os && `${d.os}/${d.arch}`, d.clientName].filter(Boolean).join(' · ') || tt('Unknown client'), formatAccountDate(d.createdAt), formatAccountActivity(d.lastSeenAt, 'profile')]) }}</span>
     </div>
-    <button
+    <UiButton
       v-if="!d.current"
-      type="button"
-      :class="danger"
+      size="md"
+      tone="danger"
+      :disabled="revoking.has(d.id)"
       @click="revoke(d)"
-      @blur="confirmRevoke = ''"
+      @blur="confirming = ''"
     >
-      {{ confirmRevoke === d.id ? tt('Sign out?') : tt('Sign out') }}
-    </button>
+      {{ confirming === d.id ? tt('Sign out?') : tt('Sign out') }}
+    </UiButton>
   </div>
 
   <UiSettingsRow
@@ -311,12 +230,12 @@ const danger = 'h-8 shrink-0 border border-bad px-3 text-[12.5px] text-bad hover
     :label="tt('Sign out of this computer')"
     :description="tt('Stops the agent here and forgets its credentials.')"
   >
-    <button
-      type="button"
-      :class="danger"
+    <UiButton
+      size="md"
+      tone="danger"
       @click="signOut"
     >
       {{ tt('Sign out') }}
-    </button>
+    </UiButton>
   </UiSettingsRow>
 </template>
