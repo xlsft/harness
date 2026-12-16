@@ -1,74 +1,8 @@
 <script setup lang="ts">
-import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
-import { useIdentitySettings } from '~/composables/settings/useIdentitySettings'
-import { errorText } from '~/lib/error'
+import { useLdapForm } from '~/composables/settings/useLdapForm'
+import { DEFAULT_LDAP_FILTER } from '~/lib/users/types'
 
-// Settings > Users > LDAP (admins): sign-in against an LDAP / Active Directory directory. The sign-in page then
-// checks the directory (and local accounts per the chosen order); a successful bind creates or updates the
-// local account. The search account's password is write-only. "Test connection" and "Test user lookup" run
-// against the form as it is, before saving.
-import { DEFAULT_LDAP_FILTER, emptyLdapSettings, type LdapSettings, type LdapTestResult, type LdapUserLookup } from '~/lib/users/types'
-
-const usersStore = useUsersStore()
-
-const draft = ref<ReturnType<typeof createDraft>>(createDraft(emptyLdapSettings()))
-const loaded = ref<boolean>(false)
-const saved = ref<boolean>(false)
-const test = ref<LdapTestResult>()
-const login = ref<string>('')
-const lookup = ref<LdapUserLookup | { found: false, message: string }>()
-const { writable, roles, error, useSubmission } = useIdentitySettings(async () => {
-  draft.value = createDraft(await usersStore.getLdap())
-  loaded.value = true
-})
-
-function copyMappings(rules: LdapSettings['roleMappings']) {
-  return rules.map(rule => ({ ...rule }))
-}
-
-function createDraft(settings: LdapSettings) {
-  return {
-    ...settings,
-    urls: settings.urls.join('\n'),
-    breakGlassLogins: settings.breakGlassLogins.join('\n'),
-    roleMappings: copyMappings(settings.roleMappings)
-  }
-}
-
-function createRequest(form: ReturnType<typeof createDraft>): LdapSettings {
-  const lines = (text: string) => text.split(/[\n,]/).map(line => line.trim()).filter(Boolean)
-  return {
-    ...form,
-    urls: lines(form.urls),
-    breakGlassLogins: lines(form.breakGlassLogins),
-    roleMappings: copyMappings(form.roleMappings)
-  }
-}
-
-const { submit: save, pending: saving } = useSubmission(async () => {
-  if (!loaded.value) return
-  saved.value = false
-  draft.value = createDraft(await usersStore.setLdap(createRequest(draft.value)))
-  saved.value = true
-})
-
-const { run: verify, pending: testing } = useSubmissionLock()
-
-function check(kind: 'connection' | 'user') {
-  return verify(async () => {
-    const user = login.value.trim()
-    if (!loaded.value || !writable.value || (kind === 'user' && !user)) return
-    const settings = createRequest(draft.value)
-    try {
-      if (kind === 'user') lookup.value = await usersStore.testLdapUser(settings, user)
-      else test.value = await usersStore.testLdap(settings)
-    } catch (cause) {
-      const message = errorText(cause)
-      if (kind === 'user') lookup.value = { found: false, message }
-      else test.value = { ok: false, message }
-    }
-  })
-}
+const { draft, loaded, saved, test, login, lookup, writable, roles, error, save, saving, check, testing } = useLdapForm()
 </script>
 
 <template>

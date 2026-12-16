@@ -11,7 +11,7 @@ const settings = ref({ requireSso: false, breakGlass: '' })
 let accepted = { ...settings.value }
 const mfaPolicy = ref<MfaPolicy>({ required: false, roles: [], exemptSso: false })
 const { roles, writable, loading, error, run, useSubmission } = useIdentitySettings(() => load('initial'))
-const { form, result, confirming, edit, save, remove, changing, test, testing } = useSsoProviderForm(useSubmission, () => load('providers'))
+const { form, result, confirming, edit, change, changing, test, testing } = useSsoProviderForm(useSubmission, () => load('providers'))
 const PROTOCOLS = [
   { id: 'oidc', label: tt('Add OIDC provider') },
   { id: 'saml', label: tt('Add SAML provider') }
@@ -123,7 +123,7 @@ function toggleMfaRole(r: UserRole) {
         v-if="form"
         class="mb-4 flex flex-col gap-3 border border-default p-3"
         :aria-label="`${form.protocol.toUpperCase()} provider`"
-        @submit.prevent="save"
+        @submit.prevent="change('save')"
       >
         <SettingsIdentityProviderFields
           v-model="form"
@@ -160,7 +160,7 @@ function toggleMfaRole(r: UserRole) {
             size="md"
             tone="danger"
             :disabled="changing"
-            @click="remove"
+            @click="change('delete')"
           >
             {{ confirming === form.id ? tt('Confirm delete') : tt('Delete') }}
           </UiButton>

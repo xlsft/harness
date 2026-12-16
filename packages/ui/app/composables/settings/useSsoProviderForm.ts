@@ -1,11 +1,7 @@
-import { computed, ref, shallowRef, watch } from 'vue'
+import { ref, shallowRef, watch } from 'vue'
 import { lines, type SsoProviderView, type SsoTestResult } from '~/lib/enterprise/types'
 import { useActionConfirmation } from './useActionConfirmation'
-import type { useIdentitySettings } from './useIdentitySettings'
-
-function copyMappings(provider: Pick<SsoProviderView, 'roleMappings'>) {
-  return provider.roleMappings.map(rule => ({ ...rule }))
-}
+import { copyRoleMappings, type useIdentitySettings } from './useIdentitySettings'
 
 function createDraft(provider: SsoProviderView) {
   return {
@@ -15,7 +11,7 @@ function createDraft(provider: SsoProviderView) {
     scopes: provider.scopes.join(' '),
     allowedDomains: provider.allowedDomains.join('\n'),
     allowedGroups: provider.allowedGroups.join('\n'),
-    roleMappings: copyMappings(provider)
+    roleMappings: copyRoleMappings(provider.roleMappings)
   }
 }
 
@@ -28,7 +24,7 @@ function createRequest(draft: SsoProviderDraft): SsoProviderView {
     scopes: draft.scopes.split(/\s+/).filter(Boolean),
     allowedDomains: lines(draft.allowedDomains),
     allowedGroups: lines(draft.allowedGroups),
-    roleMappings: copyMappings(draft)
+    roleMappings: copyRoleMappings(draft.roleMappings)
   }
 }
 
@@ -67,9 +63,10 @@ export function useSsoProviderForm(useSubmission: ReturnType<typeof useIdentityS
     }
   })
 
-  async function mutate(action: 'save' | 'delete') {
+  const { submit: change, pending: changing } = useSubmission(async (action: 'save' | 'delete') => {
     const draft = form.value
     if (!draft) return
+    if (action === 'delete' && (!draft.id || !confirmAction(draft.id))) return
     const before = { ...draft }
     let saved: SsoProviderView | undefined
     try {
@@ -85,15 +82,7 @@ export function useSsoProviderForm(useSubmission: ReturnType<typeof useIdentityS
       form.value = saved && { ...createDraft(saved), ...Object.fromEntries(changes) }
     }
     await refresh()
-  }
-
-  const { submit: save, pending: saving } = useSubmission(async () => {
-    if (!removing.value) await mutate('save')
-  })
-  const { submit: remove, pending: removing } = useSubmission(async () => {
-    if (!saving.value && form.value?.id && confirmAction(form.value.id)) await mutate('delete')
   })
 
-  const changing = computed<boolean>(() => saving.value || removing.value)
-  return { form, result, confirming, edit, save, remove, changing, test, testing }
+  return { form, result, confirming, edit, change, changing, test, testing }
 }

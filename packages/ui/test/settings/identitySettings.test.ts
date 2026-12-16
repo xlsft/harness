@@ -341,7 +341,8 @@ it('keeps a different provider open after pending checks and saves finish', asyn
 it('scopes delete confirmation and completion to one provider editor', async () => {
   const pending = Promise.withResolvers<undefined>()
   const deleteSso = vi.fn(() => pending.promise)
-  const { wrapper, click, name, listSso } = await setupProviders({ deleteSso })
+  const saveSso = vi.fn()
+  const { wrapper, click, name, listSso } = await setupProviders({ deleteSso, saveSso })
   await click('First')
   await click('Delete')
   await click('Close')
@@ -353,8 +354,29 @@ it('scopes delete confirmation and completion to one provider editor', async () 
   await click('Confirm delete')
   expect(deleteSso).toHaveBeenCalledExactlyOnceWith('first')
   await click('Second')
+  await wrapper.get('form').trigger('submit')
+  expect(saveSso).not.toHaveBeenCalled()
   pending.resolve(undefined)
   await flushPromises()
   expect(name().element.value).toBe('Second')
   expect(listSso).toHaveBeenCalledTimes(2)
+})
+
+it('isolates ordered SCIM mapping requests from the directory and accepted rows', async () => {
+  const original = [{ group: 'first', role: 'user' }, { group: 'second', role: 'admin' }]
+  const accepted = [{ group: 'accepted', role: 'user' }]
+  const setScimMappings = vi.fn(async (_rows: typeof original) => accepted)
+  const { global } = setup({ getScim: async () => ({ roleMappings: original, tokens: [] }), setScimMappings })
+  const wrapper = mount(Provisioning, { global })
+  await flushPromises()
+  const save = wrapper.findAll('button').find(button => button.text() === 'Save rules')!
+  await save.trigger('click')
+  await flushPromises()
+  await save.trigger('click')
+  await flushPromises()
+  const [first, second] = setScimMappings.mock.calls
+  expect(first![0]).toEqual(original)
+  expect(first![0][0]).not.toBe(original[0])
+  expect(second![0]).toEqual(accepted)
+  expect(second![0][0]).not.toBe(accepted[0])
 })

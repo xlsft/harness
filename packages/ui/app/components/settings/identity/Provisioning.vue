@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useActionConfirmation } from '~/composables/settings/useActionConfirmation'
 import { useCopyText } from '~/composables/platform/useCopyText'
-import { useIdentitySettings } from '~/composables/settings/useIdentitySettings'
+import { copyRoleMappings, useIdentitySettings } from '~/composables/settings/useIdentitySettings'
 
 // Settings > Provisioning: SCIM 2.0, for an identity provider to create, update and remove users and groups. The base URL and
 // tokens to give it (a token shows once), and which groups give which role.
@@ -19,7 +19,7 @@ const { confirming, confirmAction } = useActionConfirmation()
 
 async function load() {
   state.value = await enterpriseStore.getScim()
-  mappings.value = state.value.roleMappings.map(rule => ({ ...rule }))
+  mappings.value = copyRoleMappings(state.value.roleMappings)
 }
 
 const { submit: create, pending: creating } = useSubmission(async () => {
@@ -35,7 +35,8 @@ async function revoke(id: string) {
 }
 
 const { submit: saveMappings, pending: saving } = useSubmission(async () => {
-  mappings.value = await enterpriseStore.setScimMappings(mappings.value)
+  const saved = await enterpriseStore.setScimMappings(copyRoleMappings(mappings.value))
+  mappings.value = copyRoleMappings(saved)
 })
 
 const when = (iso: string) => iso ? new Date(iso).toLocaleString() : 'never'

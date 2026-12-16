@@ -1,6 +1,15 @@
 import { computed, onMounted, ref } from 'vue'
-import { useFormSubmission } from '~/composables/forms/useFormSubmission'
+import type { RoleMapping } from '~/lib/enterprise/types'
+import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { useSettingsAction } from './useSettingsAction'
+
+/**
+ * @param mappings Ordered role rules from a server response or editable form.
+ * @returns Independent rows for the next edit or outbound request.
+ */
+export function copyRoleMappings(mappings: readonly RoleMapping[]): RoleMapping[] {
+  return mappings.map(rule => ({ ...rule }))
+}
 
 /**
  * @param read Refresh the active sign-in section from its domain store.
@@ -13,10 +22,17 @@ export function useIdentitySettings(read: () => Promise<void>) {
   const loading = ref<boolean>(true)
   const writable = computed<boolean>(() => access.can('sign_in.write'))
 
-  function useSubmission(action: () => Promise<void>) {
-    return useFormSubmission(async () => {
-      if (!loading.value && writable.value) await run(action)
-    })
+  function useAction<Args extends unknown[]>(action: (...args: Args) => Promise<unknown>) {
+    const lock = useSubmissionLock()
+    function submit(...args: Args) {
+      if (loading.value || !writable.value) return
+      return lock.run(() => action(...args))
+    }
+    return { submit, pending: lock.pending }
+  }
+
+  function useSubmission<Args extends unknown[]>(action: (...args: Args) => Promise<void>) {
+    return useAction((...args: Args) => run(() => action(...args)))
   }
 
   onMounted(async () => {
@@ -25,5 +41,5 @@ export function useIdentitySettings(read: () => Promise<void>) {
     loading.value = false
   })
 
-  return { roles, writable, error, run, loading, useSubmission }
+  return { roles, writable, error, run, loading, useAction, useSubmission }
 }
