@@ -1,0 +1,59 @@
+import { onMounted, watch } from 'vue'
+import type { ImportHandle, ImportHandlers } from '~/lib/import/types'
+import { useConnectionStore } from '~/stores/connection.store'
+import { useImportRun } from './useImportRun'
+import { useImportScan } from './useImportScan'
+
+type Imports = ReturnType<typeof useImportsStore>
+
+/**
+ * Coordinate previews and streamed submissions for computer and folder imports.
+ * @param source Source-specific preview, selection, request and completion rules.
+ * @returns Preview and run state, explicit folder scan and retry actions.
+ */
+export function useImportForm<Scan>(source: {
+  target?: () => string | undefined
+  read: (imports: Imports, folder?: string) => Promise<Scan>
+  ready: () => boolean
+  execute: (imports: Imports, handlers: ImportHandlers) => ImportHandle
+  clear: () => void
+  settled?: () => void
+}) {
+  const imports = useImportsStore()
+  const connection = useConnectionStore()
+  const target = source.target ?? (() => undefined)
+  const { scan, busy: scanning, error, refresh } = useImportScan(target, (folder) => {
+    if (!imports.connected) throw new Error('not connected to the client')
+    return source.read(imports, folder)
+  })
+  let version = connection.version
+  const { run, start, cancel, reset } = useImportRun(
+    () => imports.connected && !!scan.value && source.ready(),
+    (handlers) => {
+      version = connection.version
+      return source.execute(imports, handlers)
+    },
+    () => {
+      if (version === connection.version) source.settled?.()
+    }
+  )
+
+  function load() {
+    if (run.value.phase === 'idle') return refresh()
+  }
+
+  function again() {
+    if (run.value.phase === 'running') return
+    reset()
+    source.clear()
+    return load()
+  }
+
+  function loadComputer() {
+    if (target() === undefined) void load()
+  }
+
+  onMounted(loadComputer)
+  watch(() => connection.version, loadComputer)
+  return { scan, scanning, error, load, run, start, cancel, again }
+}

@@ -1,10 +1,4 @@
 <script setup lang="ts">
-import { errorText } from '~/lib/error'
-
-// Settings > Import > Claude Code. Opening it only scans: what to bring is a choice, with overwriting and secrets as
-// explicit switches. Importing shows progress with Cancel, then a summary. Leaving the screen cancels a run; importing
-// again goes on from where it stopped, which the client works out. Imported sessions reach the sidebar by the session
-// list, which the store polls; the end of a run asks at once.
 import { VList } from 'virtua/vue'
 import {
   EMPTY_SELECTION,
@@ -23,37 +17,29 @@ import {
   type ClaudeImportScan,
   type ClaudeSection
 } from '~/lib/import/claudeCode'
-import { useImportRun } from '~/composables/forms/useImportRun'
+import { useImportForm } from '~/composables/forms/useImportForm'
 
 defineEmits<{ back: [] }>()
 
-const importsStore = useImportsStore()
 const store = useSessionStore()
-const scan = ref<ClaudeImportScan | null>(null)
-const scanning = ref(true)
-const error = ref('')
 const selection = ref({ ...EMPTY_SELECTION })
-const query = ref('')
-
-async function load() {
-  scanning.value = true
-  error.value = ''
-  try {
-    if (!importsStore.connected) throw new Error('not connected to the client')
-    scan.value = await importsStore.scanClaude()
-  } catch (e) {
-    error.value = errorText(e)
-  }
-  scanning.value = false
-}
-onMounted(load)
+const query = ref<string>('')
+const { scan, scanning, error, run, start, cancel, again } = useImportForm<ClaudeImportScan>({
+  read: imports => imports.scanClaude(),
+  ready: () => ready.value,
+  execute: (imports, handlers) => imports.runClaude(importRequest(selection.value), handlers),
+  clear: () => {
+    selection.value = { ...EMPTY_SELECTION }
+  },
+  settled: () => store.quietly(store.refreshList())
+})
 
 const rows = computed(() => (scan.value ? sectionRows(scan.value) : []))
 const manual = computed(() => (scan.value ? manualItems(scan.value) : []))
 const visible = computed(() => filterProjects(scan.value?.projects ?? [], query.value))
 const allState = computed(() => selectAllState(visible.value, selection.value.projects))
 const total = computed(() => (scan.value ? selectionTotal(scan.value, selection.value) : { items: 0, sessions: 0, bytes: 0 }))
-const ready = computed(() => !!scan.value && canImport(scan.value, selection.value))
+const ready = computed<boolean>(() => !!scan.value && canImport(scan.value, selection.value))
 const secretsMatter = computed(() => selection.value.sections.has('settings') || selection.value.sections.has('mcp'))
 const totalLine = computed(() => {
   const parts = []
@@ -70,19 +56,6 @@ function toggleProject(p: ClaudeImportProject) {
 }
 function selectAll() {
   selection.value.projects = toggleAll(visible.value, selection.value.projects)
-}
-
-const { run, start, cancel, reset } = useImportRun(
-  () => importsStore.connected && ready.value,
-  handlers => importsStore.runClaude(importRequest(selection.value), handlers),
-  () => store.quietly(store.refreshList())
-)
-
-// Back to the choices, with what has come since marked.
-function again() {
-  reset()
-  selection.value = { ...EMPTY_SELECTION }
-  void load()
 }
 
 function projectLine(p: ClaudeImportProject) {
@@ -113,6 +86,7 @@ function itemsLine(r: { fresh: number, exists: number, items: unknown[] }) {
   </p>
   <p
     v-else-if="error"
+    role="alert"
     class="set-sub text-error"
   >
     {{ error }}
@@ -183,12 +157,13 @@ function itemsLine(r: { fresh: number, exists: number, items: unknown[] }) {
       @toggle="selectAll"
     />
     <template v-if="scan.projects.length">
-      <input
+      <UiInput
         v-model="query"
+        size="regular"
         :placeholder="tt('Search projects')"
         :aria-label="tt('Search projects')"
-        class="mb-2 h-8 w-full border border-accented bg-default px-2.5 text-[12.5px] text-strong outline-none focus:border-accent"
-      >
+        class="mb-2 w-full bg-default"
+      />
       <VList
         v-if="visible.length"
         v-slot="{ item: p }"

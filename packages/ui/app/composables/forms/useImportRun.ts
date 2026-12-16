@@ -11,7 +11,7 @@ import { IDLE_RUN, reduceImportRun, type ImportHandle, type ImportHandlers, type
  */
 export function useImportRun(ready: () => boolean, execute: (handlers: ImportHandlers) => ImportHandle, settled?: () => void) {
   const run = shallowRef(IDLE_RUN)
-  let handle: ImportHandle | undefined
+  let cancelStream: (() => void) | undefined
 
   function dispatch(event: ImportRunEvent) {
     run.value = reduceImportRun(run.value, event)
@@ -20,24 +20,33 @@ export function useImportRun(ready: () => boolean, execute: (handlers: ImportHan
   async function start() {
     if (run.value.phase !== 'idle' || !ready()) return
     dispatch({ type: 'start' })
+    let current = true
     try {
-      handle = execute({ onProgress: progress => dispatch({ type: 'progress', progress }) })
+      const handle = execute({
+        onProgress(progress) {
+          if (current) dispatch({ type: 'progress', progress })
+        }
+      })
+      cancelStream = () => handle.cancel()
       const report = await handle.done
       dispatch(report ? { type: 'report', report } : { type: 'cancelled' })
     } catch (cause) {
       dispatch({ type: 'failed', error: errorText(cause) })
     } finally {
-      handle = undefined
+      current = false
+      cancelStream = undefined
       settled?.()
     }
   }
 
   function cancel() {
-    handle?.cancel()
+    const stop = cancelStream
+    cancelStream = undefined
+    stop?.()
   }
 
   function reset() {
-    if (!handle) run.value = IDLE_RUN
+    if (run.value.phase !== 'running') run.value = IDLE_RUN
   }
 
   onScopeDispose(cancel)

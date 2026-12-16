@@ -6,6 +6,7 @@ import SettingsCheckSwitch from '~/components/settings/CheckSwitch.vue'
 import Claude from '~/components/settings/import/Claude.vue'
 import SettingsImportActions from '~/components/settings/import/Actions.vue'
 import SettingsImportHeader from '~/components/settings/import/Header.vue'
+import SettingsImportRun from '~/components/settings/import/Run.vue'
 import SettingsImportSelection from '~/components/settings/import/Selection.vue'
 import UiIconButton from '~~/modules/ui/components/element/icon-button/IconButton.vue'
 import Source from '~/components/settings/import/Source.vue'
@@ -19,18 +20,18 @@ afterEach(() => vi.unstubAllGlobals())
 
 it.each(['Claude', 'Source'])('submits %s choices and warns only when including secrets', async (screen) => {
   const source = { id: 'tool', name: 'Tool', description: '', logo: '', detected: true, userLevel: true, folderLevel: false, screen: '' }
-  const scan = async () => ({
+  const scan = vi.fn(async () => ({
     found: true, connected: true, serverChecked: true, projects: [], claudeDir: '/example',
     items: [{ id: 'config', section: 'settings', name: 'Config', status: 'new', hasSecrets: true }]
-  })
+  }))
   const pending = Promise.withResolvers<undefined>()
   const run = vi.fn(() => ({ cancel: vi.fn(), done: pending.promise }))
   const useImportsStore = () => ({ connected: true, scan, scanClaude: scan, run, runClaude: run })
   for (const [name, value] of Object.entries({ ref, computed, watch, onMounted, tt, useImportsStore, useSessionStore: () => ({ quietly: vi.fn(), refreshList: vi.fn() }) })) vi.stubGlobal(name, value)
   const global = {
-    components: { SettingsCheckSwitch, SettingsImportActions, SettingsImportHeader, SettingsImportSelection, UiIconButton, UiButton, UiSettingsToggle },
+    components: { SettingsCheckSwitch, SettingsImportActions, SettingsImportHeader, SettingsImportRun, SettingsImportSelection, UiIconButton, UiButton, UiSettingsToggle },
     mocks: { tt },
-    stubs: { UiIcon: true, UTooltip: { template: '<slot />' }, UiTabs: true, SettingsImportFolder: true, SettingsImportRun: true }
+    stubs: { UiIcon: true, UTooltip: { template: '<slot />' }, UiTabs: true, SettingsImportFolder: true }
   }
   const wrapper = screen === 'Claude' ? mount(Claude, { global }) : mount(Source, { global, props: { source } })
   await flushPromises()
@@ -63,6 +64,12 @@ it.each(['Claude', 'Source'])('submits %s choices and warns only when including 
   pending.resolve(undefined)
   await flushPromises()
   expect(back.element.disabled).toBe(false)
+  await wrapper.findAll('button').find(button => button.text() === 'Back to the list')!.trigger('click')
+  await flushPromises()
+  expect(scan).toHaveBeenCalledTimes(2)
+  expect(wrapper.get('[aria-label="Overwrite existing"]').attributes('aria-checked')).toBe('false')
+  expect(wrapper.get('[aria-label="Include secrets"]').attributes('aria-checked')).toBe('false')
+  expect(run).toHaveBeenCalledOnce()
   await back.trigger('click')
   expect(wrapper.emitted('back')).toEqual([[]])
 })

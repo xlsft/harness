@@ -1,9 +1,6 @@
 <script setup lang="ts">
-import { useImportScan } from '~/composables/forms/useImportScan'
+import { useImportForm } from '~/composables/forms/useImportForm'
 
-// Settings > Import > a tool: the one screen for every source of the client's import engine. Scan (on opening, or once
-// a folder is chosen), choose, run with progress and Cancel, then the report. What each item is, where it goes and
-// whether it is already there comes from the client; overwriting and secrets are explicit switches.
 import {
   chosenIds,
   choosable,
@@ -12,11 +9,10 @@ import {
   sourceSections,
   toggleSection,
   type ImportSourceInfo,
-  type SourceItem
+  type SourceItem,
+  type SourceScan
 } from '~/lib/import/sources'
-import { useImportRun } from '~/composables/forms/useImportRun'
 
-const importsStore = useImportsStore()
 const props = defineProps<{ source: ImportSourceInfo }>()
 defineEmits<{ back: [] }>()
 
@@ -26,23 +22,31 @@ const levels = [
   { value: 'folder', label: tt('A folder') }
 ] as const
 const level = ref<'user' | 'folder'>(props.source.userLevel ? 'user' : 'folder')
-const folder = ref('')
+const folder = ref<string>('')
 const target = () => level.value === 'folder' ? folder.value.trim() : undefined
-const { scan, busy: scanning, error, refresh: load } = useImportScan(target, (path) => {
-  if (!importsStore.connected) throw new Error('not connected to the client')
-  return importsStore.scan(props.source.id, path)
-})
 const picked = ref<Set<string>>(new Set())
-const force = ref(false)
-const secrets = ref(false)
+const force = ref<boolean>(false)
+const secrets = ref<boolean>(false)
+const { scan, scanning, error, load, run, start, cancel, again } = useImportForm<SourceScan>({
+  target,
+  read: (imports, folder) => imports.scan(props.source.id, folder),
+  ready: () => ids.value.length > 0,
+  execute: (imports, handlers) => imports.run({
+    sourceId: props.source.id,
+    folder: target(),
+    itemIds: ids.value,
+    includeSecrets: secrets.value,
+    force: force.value
+  }, handlers),
+  clear: () => {
+    force.value = false
+    secrets.value = false
+  }
+})
 
 watch(scan, (preview) => {
   picked.value = defaultChoice(preview?.items ?? [])
 }, { flush: 'sync' })
-
-onMounted(() => {
-  if (level.value === 'user') void load()
-})
 
 function setLevel(l: 'user' | 'folder') {
   level.value = l
@@ -53,7 +57,7 @@ const sections = computed(() => sourceSections(scan.value?.items ?? []).map((sec
   const eligible = section.items.filter(item => choosable(item, force.value))
   return { ...section, disabled: !eligible.length, all: !!eligible.length && eligible.every(item => picked.value.has(item.id)) }
 }))
-const ids = computed(() => chosenIds(scan.value?.items ?? [], picked.value, force.value))
+const ids = computed<string[]>(() => chosenIds(scan.value?.items ?? [], picked.value, force.value))
 const anySecrets = computed(() => (scan.value?.items ?? []).some(i => i.hasSecrets))
 const secretsChosen = computed(() => secretsMatter(scan.value?.items ?? [], picked.value))
 const STATUS_WORD: Record<SourceItem['status'], string> = {
@@ -70,24 +74,6 @@ function toggle(i: SourceItem) {
   const next = new Set(picked.value)
   if (!next.delete(i.id)) next.add(i.id)
   picked.value = next
-}
-
-const { run, start, cancel, reset } = useImportRun(
-  () => importsStore.connected && !!scan.value && ids.value.length > 0,
-  handlers => importsStore.run({
-    sourceId: props.source.id,
-    folder: target(),
-    itemIds: ids.value,
-    includeSecrets: secrets.value,
-    force: force.value
-  }, handlers)
-)
-
-function again() {
-  reset()
-  force.value = false
-  secrets.value = false
-  void load()
 }
 </script>
 

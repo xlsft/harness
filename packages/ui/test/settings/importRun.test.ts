@@ -63,3 +63,34 @@ it('renders both report variants and forwards cancel and retry once', async () =
   expect(wrapper.emitted('again')).toEqual([[]])
   wrapper.unmount()
 })
+
+it('requests cancellation only once while the stream is still closing', async () => {
+  const task = Promise.withResolvers<ImportReport | null>()
+  const cancel = vi.fn()
+  const scope = effectScope()
+  const form = scope.run(() => useImportRun(() => true, () => ({ cancel, done: task.promise })))!
+  const pending = form.start()
+  form.cancel()
+  form.cancel()
+  scope.stop()
+  task.resolve(null)
+  await pending
+  expect(cancel).toHaveBeenCalledOnce()
+})
+
+it('ignores a retired progress callback during the next import', async () => {
+  const scope = effectScope()
+  const task = Promise.withResolvers<ImportReport | null>()
+  const execute = vi.fn((_handlers: ImportHandlers) => ({ cancel: vi.fn(), done: task.promise }))
+    .mockReturnValueOnce({ cancel: vi.fn(), done: Promise.resolve(null) })
+  const form = scope.run(() => useImportRun(() => true, execute))!
+  await form.start()
+  form.reset()
+  const pending = form.start()
+  execute.mock.calls[1]![0].onProgress?.({ done: 1, total: 2, current: 'new' })
+  execute.mock.calls[0]![0].onProgress?.({ done: 8, total: 9, current: 'old' })
+  task.resolve(null)
+  await pending
+  expect(form.run.value).toMatchObject({ phase: 'cancelled', done: 1, total: 2, current: '' })
+  scope.stop()
+})
