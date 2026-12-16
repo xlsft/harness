@@ -26,7 +26,7 @@ Run `pnpm exec vitest run test/account.session.test.ts test/account.recent.test.
 
 [Usage](../../../../../packages/ui/app/components/settings/account/Usage.vue) renders the filter controls. [createUsageSeries](../../../../../packages/ui/app/lib/usage/series.ts) assigns five distinct chart colours. Visible models keep their slots across ranking changes. Returning models reclaim only unused slots. Further models share the dimmed Other series. [Palette tests](../../../../../packages/ui/test/usageSeries.test.ts) merge disjoint ranges and change ranks. Its model and user breakdowns share [UsageTable](../../../../../packages/ui/app/components/settings/account/UsageTable.vue). Each instance receives one nonempty collection. Model rows look up their chart colour and show pricing hints. User rows add last activity and emit the selected user ID back to the report. The table never fetches a report or resolves export permissions.
 
-The chart and both tables use [shared formatters](../../../../../packages/ui/app/lib/usage/format.ts). A plus sign means part of the total has no price. An unpriced model shows tokens only. Run `pnpm exec vitest run test/settings/usageTable.test.ts test/usage.test.ts`.
+[useUsageChart](../../../../../packages/ui/app/composables/account/useUsageChart.ts) groups each bucket with the same palette the table uses for model colours. Switching to a report without priced tokens resets the metric to tokens. The chart and both tables use [shared formatters](../../../../../packages/ui/app/lib/usage/format.ts). A plus sign means part of the total has no price. An unpriced model shows tokens only. Run `pnpm exec vitest run test/settings/usageTable.test.ts test/usage.test.ts`.
 
 Changing the report range or scope supersedes earlier report reads. Only the latest read can publish totals, rows, an error or completion. The [ordering test](../../../../../packages/ui/test/settings/usageReport.test.ts) resolves and rejects older reads after the current report has rendered.
 
@@ -39,6 +39,8 @@ Changing the report range or scope supersedes earlier report reads. Only the lat
 Authenticator enrollment, recovery code replacement and deactivation share the same submission lock. Until the result and status refresh arrive, the editor disables changes to the code and the selected operation. A rejected code stays editable. The [MFA test](../../../../../packages/ui/test/settings/accountMfa.test.ts) submits twice before the first response.
 
 ## Profile freshness
+
+[useAccountConnection](../../../../../packages/ui/app/composables/account/useAccountConnection.ts) starts profile, device and authenticator reads independently. It retires each panel’s pending actions before the next server loads or when the panel closes.
 
 The menu watches the [connection version](../../../../../packages/ui/app/stores/connection.store.ts). Switching directly between servers can keep the connected flag true. A version change requests the new profile without remounting settings or clearing an unfinished display name. The [account store](../../../../../packages/ui/app/stores/account.store.ts) invalidates older reads when the connection changes or an edit starts.
 
