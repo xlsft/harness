@@ -244,3 +244,11 @@ func (d AutoMemoryDocs) Projects(ctx context.Context) ([]string, error) {
 		token = res.GetNextPageToken()
 	}
 }
+
+func (c *Client) ListArtifacts(ctx context.Context, req *libraryv1.ListArtifactsRequest) (*libraryv1.ListArtifactsResponse, error) {
+	return unary(ctx, c, req, c.artifacts.ListArtifacts)
+}
+
+func (c *Client) UpdateArtifact(ctx context.Context, req *libraryv1.UpdateArtifactRequest) (*libraryv1.UpdateArtifactResponse, error) {
+	return unary(ctx, c, req, c.artifacts.UpdateArtifact)
+}

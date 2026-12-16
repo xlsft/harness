@@ -50,7 +50,7 @@ var builtinTiers = map[string]Tier{
 	"OpenInEditor": Deferred, "RevealPath": Deferred, "KeepAwake": Deferred, "Visual": Deferred,
 	// The user's library: memory, knowledge, issues, documents, artifacts.
 	"Memory": Deferred, "KnowledgeSearch": Deferred, "KnowledgeRead": Deferred, "Issues": Deferred,
-	"DocumentRead": Deferred, "DocumentEdit": Deferred, "ArtifactPublish": Deferred,
+	"DocumentRead": Deferred, "DocumentEdit": Deferred, "ArtifactPublish": Deferred, "ArtifactList": Deferred, "ArtifactSetVisibility": Deferred,
 	// Pull requests and CI.
 	"PrStatus": Deferred, "PrBind": Deferred, "PrUnbind": Deferred, "PrMonitor": Deferred, "PrAutoMerge": Deferred,
 	// Schedules.

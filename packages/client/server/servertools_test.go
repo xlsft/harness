@@ -21,7 +21,7 @@ import (
 )
 
 // libraryToolNames are the tools that need the server's sync service.
-var libraryToolNames = []string{"ArtifactPublish", "KnowledgeSearch", "KnowledgeRead", "Issues"}
+var libraryToolNames = []string{"ArtifactPublish", "ArtifactList", "ArtifactSetVisibility", "KnowledgeSearch", "KnowledgeRead", "Issues"}
 
 // signedInHarness is the desktop's setup: serve with shared adapters and the signed-in server's credentials, the
 // gateway, prompts and sync service at one address, and a bundle that has prompts for the library tools.

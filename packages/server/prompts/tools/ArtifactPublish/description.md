@@ -1,5 +1,7 @@
 Publishes a page or a file to the user's Artifacts screen, where it stays after this session is gone. It is stored on the server, private to the user until they choose to share it with others on the server.
 
+Use ArtifactList to find existing artifacts. Use ArtifactSetVisibility only when the user explicitly asks to change access. Updating an existing artifact preserves its visibility.
+
 Choosing between this, Visual, SendUserFile and plain text, in this order:
 - **The user asks for an artifact or a page by name** ("make an artifact", "сделай артефакт", "a page I can share"): publish it here, whatever it is about. The word is theirs to choose; don't switch to Visual because the subject sounds like an explanation.
 - **The user asks for the file itself** ("give me the .html", "save it as notes.md"): write the file and send it with SendUserFile; don't publish it.
