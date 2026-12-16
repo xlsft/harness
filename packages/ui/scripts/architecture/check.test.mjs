@@ -1,3 +1,4 @@
+import { INTERACTIONS } from './interactions.mjs'
 import { renderMap } from './map.mjs'
 import { renderTree } from './tree.mjs'
 import { strict as assert } from 'node:assert'
@@ -84,5 +85,22 @@ test('external destinations share the registered platform component', () => {
     const dependencies = graph.get('app/components/' + view + '.vue')
     assert.ok(dependencies.get(link)?.has('view'), view)
     assert.ok(!dependencies.has('modules/platform/desktop.ts'), view)
+  }
+})
+
+test('each runtime interaction has one title and four complete handoffs on the review sheet', () => {
+  const svg = renderMap(graph)
+  const titles = new Set()
+  for (const [index, group] of INTERACTIONS.entries()) {
+    assert.ok(group.flows.length > 0)
+    assert.ok(svg.includes('04.' + (index + 1) + '    ' + group.title))
+    for (const row of group.flows) {
+      const title = row[0]
+      assert.equal(row.length, 8, title)
+      assert.ok(row.every(value => typeof value === 'string' && value.trim()), title)
+      assert.ok(!titles.has(title), title)
+      titles.add(title)
+      assert.ok(svg.includes('>' + title.replaceAll('&', '&amp;') + '</text>'), title)
+    }
   }
 })
