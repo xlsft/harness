@@ -18,7 +18,7 @@ const { grouping, sections, toggleGroup, toggleFold, togglePinGroup, showMore, d
   () => store.sessionList,
   () => JSON.stringify([store.account.server, store.userEmail])
 )
-const { marker } = drag
+const { marker, moving } = drag
 const GROUPING_OPTIONS: { value: HistoryGrouping, label: string, icon: IconName }[] = [
   { value: 'directory', label: tt('Directory'), icon: 'folder' },
   { value: 'project', label: tt('Project'), icon: 'box' },
@@ -195,7 +195,10 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
       </UiMenu>
     </div>
 
-    <div class="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-[5px] py-[11px]">
+    <div
+      data-history
+      class="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-[5px] py-[11px]"
+    >
       <div class="flex items-center gap-1 px-[9px] pb-1 text-muted">
         <span class="text-[12px] text-strong">{{ tt('Recent') }}</span>
         <span class="flex-1" />
@@ -302,16 +305,19 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
           <a
             v-else
             href="#"
-            class="group/row nav-row relative pr-[9px] [contain-intrinsic-size:auto_28px] [content-visibility:auto] hover:bg-hover"
-            :class="[s.meta.id === selected ? 'nav-row-current' : '', row.menu?.session === s.meta.id ? 'bg-hover' : '']"
+            class="group/row nav-row relative pr-[9px] select-none [contain-intrinsic-size:auto_28px] [content-visibility:auto] hover:bg-hover"
+            :class="[s.meta.id === selected ? 'nav-row-current' : '', row.menu?.session === s.meta.id ? 'bg-hover' : '', moving === s.meta.id && 'cursor-grabbing! opacity-50']"
             :style="indent(depth)"
             :data-depth="depth"
-            draggable="true"
-            @dragstart="drag.start($event, s.meta.id)"
-            @dragover="drag.over($event, s.meta.id)"
-            @dragleave="drag.leave(s.meta.id)"
-            @drop="drag.drop($event, s.meta.id)"
-            @dragend="drag.end"
+            :data-chat="s.meta.id"
+            draggable="false"
+            @dragstart.prevent
+            @pointerdown="drag.start($event, s.meta.id)"
+            @pointermove="drag.move"
+            @pointerup="drag.drop"
+            @lostpointercapture="drag.end"
+            @pointercancel="drag.end"
+            @click.capture="drag.click"
             @click.prevent="actions.select(s.meta.id)"
             @contextmenu.prevent="actions.setMenu('session', s.meta.id, true)"
             @dblclick.prevent="actions.startRename(s.meta)"

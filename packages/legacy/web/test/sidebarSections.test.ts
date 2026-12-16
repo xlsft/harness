@@ -103,13 +103,32 @@ it('persists sibling drops across polls and remounts without moving chats betwee
   const sidebar = history('alice')
   const ids = (view = sidebar) => view.sections.value.find(s => s.key === '/app')!.rows.map(row => row.session.meta.id)
   const move = (from: string, to: string, after = false) => {
-    const event = new DragEvent('drop', { cancelable: true })
-    Object.defineProperty(event, 'clientY', { value: after ? 1 : 0 })
-    Object.defineProperty(event, 'dataTransfer', { value: new DataTransfer() })
-    Object.defineProperty(event, 'currentTarget', { value: document.createElement('a') })
-    sidebar.drag.start(event, from)
-    sidebar.drag.drop(event, to)
-    return event.defaultPrevented
+    const list = document.createElement('div')
+    list.dataset.history = ''
+    const row = document.createElement('a')
+    const target = document.createElement('a')
+    target.dataset.chat = to
+    list.append(row, target)
+    row.setPointerCapture = vi.fn()
+    const hit = vi.spyOn(document, 'elementFromPoint').mockReturnValue(target)
+    const pointer = (y: number) => {
+      const event = new PointerEvent('pointermove', { clientY: y, pointerId: 1, button: 0 })
+      Object.defineProperty(event, 'currentTarget', { value: row })
+      return event
+    }
+    sidebar.drag.start(pointer(-30), from)
+    sidebar.drag.move(pointer(-28))
+    expect(sidebar.drag.moving.value).toBeUndefined()
+    const event = pointer(after ? 10 : -10)
+    sidebar.drag.move(event)
+    const accepted = !!sidebar.drag.marker.value
+    sidebar.drag.drop(event)
+    const click = new MouseEvent('click', { detail: 1, cancelable: true })
+    sidebar.drag.click(click)
+    expect(click.defaultPrevented).toBe(true)
+    expect(sidebar.drag.moving.value).toBeUndefined()
+    hit.mockRestore()
+    return accepted
   }
   expect(move('a', 'other')).toBe(false)
   expect(move('child', 'a')).toBe(false)

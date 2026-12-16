@@ -8,7 +8,9 @@ import type { SessionState } from '~/lib/session/types'
  */
 export function useSidebarOrder(scope: () => string, groups: () => { key: string, sessions: SessionState[] }[]) {
   const cache = shallowReactive(new Map<string, string[]>())
-  const drag = shallowRef<{ key: string, id: string }>()
+  let source: { key: string, id: string, pointer: number, x: number, y: number } | undefined
+  const moving = shallowRef<string>()
+  let suppressClick = false
   const marker = shallowRef<{ id: string, after: boolean }>()
   const prefix = computed(() => 'harness.sidebarOrder.v1:' + scope())
 
@@ -44,39 +46,64 @@ export function useSidebarOrder(scope: () => string, groups: () => { key: string
     return { targets, sections }
   })
 
-  function start(event: DragEvent, id: string) {
-    const source = order.value.targets.get(id)
-    if (!source || !event.dataTransfer) return
-    drag.value = { key: source.key, id }
-    event.dataTransfer.effectAllowed = 'move'
-    event.dataTransfer.setData('application/x-harness-chat', 'move')
+  function start(event: PointerEvent, id: string) {
+    if (event.button !== 0 || event.pointerType === 'touch' || source) return
+    suppressClick = false
+    if ((event.target as Element)?.closest('button, input')) return
+    const row = event.currentTarget as HTMLElement
+    const target = order.value.targets.get(id)
+    if (!target) return
+    row.setPointerCapture(event.pointerId)
+    source = { id, key: target.key, pointer: event.pointerId, x: event.clientX, y: event.clientY }
   }
 
-  function over(event: DragEvent, id: string) {
-    const from = drag.value
-    const source = from && order.value.targets.get(from.id)
-    const target = order.value.targets.get(id)
-    if (!from || !source || !target || from.id === id || source.key !== from.key || target.key !== source.key || target.parent !== source.parent) {
+  function move(event: PointerEvent) {
+    if (!source || event.pointerId !== source.pointer) return
+    const { clientX: x, clientY: y } = event
+    if (!moving.value && Math.hypot(x - source.x, y - source.y) < 5) return
+    moving.value = source.id
+    suppressClick = true
+    const list = (event.currentTarget as HTMLElement).closest<HTMLElement>('[data-history]')
+    if (!list) return
+    const bounds = list.getBoundingClientRect()
+    if (y < bounds.top + 24) list.scrollTop -= 12
+    if (y > bounds.bottom - 24) list.scrollTop += 12
+    const row = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-chat]')
+    const id = row?.dataset.chat
+    const target = id && order.value.targets.get(id)
+    const origin = order.value.targets.get(source.id)
+    if (!row || !list.contains(row) || !id || !target || id === source.id || !origin
+      || origin.key !== source.key || target.key !== source.key || target.parent !== origin.parent) {
       marker.value = undefined
       return
     }
-    event.preventDefault()
-    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
-    marker.value = { id, after: event.clientY > rect.top + rect.height / 2 }
+    const rect = row.getBoundingClientRect()
+    const after = y > rect.top + rect.height / 2
+    if (marker.value?.id !== id || marker.value.after !== after) marker.value = { id, after }
   }
 
   function end() {
-    drag.value = undefined
+    source = undefined
+    moving.value = undefined
     marker.value = undefined
   }
 
-  function drop(event: DragEvent, id: string) {
-    over(event, id)
-    const from = drag.value
+  function click(event: MouseEvent) {
+    if (suppressClick && event.detail) {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    }
+    suppressClick = false
+  }
+
+  function drop(event: PointerEvent) {
+    if (!source || event.pointerId !== source.pointer) return
+    if (moving.value) move(event)
+    const from = source
     const destination = marker.value
     end()
-    if (!from || !destination) return
+    if (!destination) return
+    const { id } = destination
     const { key, sorted, parent } = order.value.targets.get(id)!
     const saved = new Set(read(key))
     const siblings = sorted.map(s => s.meta.id).filter(item => order.value.targets.get(item)?.parent === parent)
@@ -97,9 +124,5 @@ export function useSidebarOrder(scope: () => string, groups: () => { key: string
     }
   }
 
-  function leave(id: string) {
-    if (marker.value?.id === id) marker.value = undefined
-  }
-
-  return { ordered: (key: string) => order.value.sections.get(key)!, marker, start, over, drop, end, leave }
+  return { ordered: (key: string) => order.value.sections.get(key)!, moving, marker, start, move, drop, end, click }
 }
