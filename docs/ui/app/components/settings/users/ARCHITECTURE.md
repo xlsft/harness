@@ -6,7 +6,7 @@
 
 [Settings](../../../../../../packages/ui/app/components/settings/Page.vue) checks access on the active connection and remounts [Frame](../../../../../../packages/ui/app/components/settings/users/Frame.vue) when the server changes. An account ID alone cannot distinguish records on different servers.
 
-[Connections](../../../../../../packages/ui/app/components/settings/users/Connections.vue) renders the expanded account. [useUserConnections](../../../../../../packages/ui/app/composables/users/useUserConnections.ts) tracks the account ID and disabled flag. Both affect which sessions are valid. The [users store](../../../../../../packages/ui/app/stores/users.store.ts) supplies a combined read for sessions and providers.
+[Connections](../../../../../../packages/ui/app/components/settings/users/Connections.vue) renders the expanded account. [useUserConnections](../../../../../../packages/ui/app/composables/users/useUserConnections.ts) tracks the account ID and disabled flag. Both affect which sessions are valid. The [users store](../../../../../../packages/ui/app/stores/users.store.ts) resolves one [AdminService](../../../../../../packages/ui/app/gen/harness/auth/v1/admin_pb.ts) client for both reads. The panel consumes generated devices and personal providers directly. Password reset, deletion and revocation use generated request fields on the current connection.
 
 A revocation refreshes sessions. Removing a provider refreshes providers. Keep the request revision check on both sides of follow-up reads. Switching accounts or disposing the scope invalidates outstanding results.
 

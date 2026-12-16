@@ -2,19 +2,23 @@
 // section: admin only, the last admin cannot be demoted, disabled or deleted, nobody disables or deletes
 // themselves, directory users have no local password, passwords are write-only.
 
+import { create } from '@bufbuild/protobuf'
+import type { ConnectRouter } from '@connectrpc/connect'
+import { AdminService, ListUserSessionsResponseSchema, UserProviderSchema, type ListUserSessionsResponse, type UserProvider } from '~/gen/harness/auth/v1/admin_pb'
 import type { PermissionModeName } from '~/lib/session/types'
-import type { LdapSettings, NewUser, UserProviderView, UserRole, UserSessions, UsersApi, UserView } from '~/lib/users/types'
+import type { LdapSettings, NewUser, UserRole, UsersApi, UserView } from '~/lib/users/types'
 import { emptyLdapSettings } from '~/lib/users/types'
 
 const MODE_ORDER: PermissionModeName[] = ['default', 'accept_edits', 'plan', 'auto', 'dont_ask', 'bypass']
 
 const now = () => new Date().toISOString()
 
+/** Account directory shared by directory and administration service tests. */
 export class MockUsersApi implements UsersApi {
   private users: UserView[]
   private ldap: LdapSettings = emptyLdapSettings()
-  private devices: Record<string, UserSessions> = {}
-  private userProviders: Record<string, UserProviderView[]> = {}
+  private devices: Record<string, ListUserSessionsResponse> = {}
+  private userProviders: Record<string, UserProvider[]> = {}
   private seq = 0
   // The server-wide disabled permission modes; the mock transport's Initialize reports them.
   disabledModes: PermissionModeName[] = []
@@ -27,8 +31,8 @@ export class MockUsersApi implements UsersApi {
       { id: 'usr_ada', name: 'Ada Lovelace', username: 'ada', email: 'ada@example.com', role: 'user', source: 'ldap', mfaEnabled: false, groups: ['Engineering'], disabled: false, disabledReason: '', createdAt: at(30), lastSignInAt: at(2), lastSeenAt: at(1), isSelf: false, image: '' },
       { id: 'usr_bob', name: 'Bob', username: '', email: 'bob@example.com', role: 'user', source: 'local', mfaEnabled: false, groups: [], disabled: true, disabledReason: 'Left the team', createdAt: at(60), lastSignInAt: '', lastSeenAt: '', isSelf: false, image: '' }
     ]
-    this.devices.usr_ada = { devices: [{ id: 'dev_1', name: 'ada-laptop', os: 'darwin', arch: 'arm64', createdAt: at(10), lastSeenAt: at(1) }], webSessions: 1 }
-    this.userProviders.usr_ada = [{ id: 'u-ada1', type: 'openai-chat', name: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', keySet: true, enabled: true, modelCount: 2 }]
+    this.devices.usr_ada = create(ListUserSessionsResponseSchema, { devices: [{ id: 'dev_1', name: 'ada-laptop', os: 'darwin', arch: 'arm64', createdAt: at(10), lastSeenAt: at(1) }], webSessions: 1 })
+    this.userProviders.usr_ada = [create(UserProviderSchema, { id: 'u-ada1', type: 'openai-chat', displayName: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', apiKeySet: true, enabled: true, modelCount: 2 })]
   }
 
   private check() {
@@ -126,7 +130,7 @@ export class MockUsersApi implements UsersApi {
     const s = this.devices[userId]
     if (!s) return
     if (deviceId) s.devices = s.devices.filter(d => d.id !== deviceId)
-    else this.devices[userId] = { devices: [], webSessions: 0 }
+    else this.devices[userId] = create(ListUserSessionsResponseSchema)
   }
 
   async providers(userId: string) {
@@ -175,4 +179,30 @@ export class MockUsersApi implements UsersApi {
     this.disabledModes = MODE_ORDER.filter(m => disabled.includes(m))
     return [...this.disabledModes]
   }
+}
+
+/**
+ * Register directory operations on the test connection.
+ * @param router In-memory Connect router.
+ * @param resolve Account directory for this connection.
+ */
+export function registerUsers(router: ConnectRouter, resolve: () => MockUsersApi) {
+  const { method } = AdminService
+  router.rpc(method.resetPassword, async ({ userId, generate, password }) => ({
+    generatedPassword: await resolve().resetPassword(userId, generate ? { generate } : { password })
+  }))
+  router.rpc(method.deleteUser, async ({ userId }) => {
+    await resolve().remove(userId)
+    return {}
+  })
+  router.rpc(method.listUserSessions, ({ userId }) => resolve().sessions(userId))
+  router.rpc(method.revokeUserSessions, async ({ userId, deviceId }) => {
+    await resolve().revokeSessions(userId, deviceId)
+    return {}
+  })
+  router.rpc(method.listUserProviders, async ({ userId }) => ({ providers: await resolve().providers(userId) }))
+  router.rpc(method.deleteUserProvider, async ({ userId, providerId }) => {
+    await resolve().removeProvider(userId, providerId)
+    return {}
+  })
 }

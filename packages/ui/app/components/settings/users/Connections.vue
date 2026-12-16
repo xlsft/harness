@@ -101,9 +101,9 @@ const methods = {
       :key="p.id"
       class="flex items-center gap-2 text-[11.5px]"
     >
-      <span class="truncate text-toned">{{ p.name }}</span>
+      <span class="truncate text-toned">{{ p.displayName || p.id }}</span>
       <span class="truncate text-dimmed">
-        {{ [PROTOCOL_LABEL[p.type] ?? p.type, p.keySet ? 'key set' : 'no key', `${p.modelCount} ${p.modelCount === 1 ? 'model' : 'models'}`, p.enabled ? '' : 'off'].filter(Boolean).join(' · ') }}
+        {{ [PROTOCOL_LABEL[p.type] ?? p.type, p.apiKeySet ? 'key set' : 'no key', `${p.modelCount} ${p.modelCount === 1 ? 'model' : 'models'}`, p.enabled ? '' : 'off'].filter(Boolean).join(' · ') }}
       </span>
       <span class="flex-1" />
       <UiButton

@@ -1,3 +1,5 @@
+import { create } from '@bufbuild/protobuf'
+import { ResetPasswordRequestSchema, type ResetPasswordRequest } from '~/gen/harness/auth/v1/admin_pb'
 import { computed, onMounted, ref } from 'vue'
 import { useSubmissionLock } from '~/composables/forms/useFormSubmission'
 import { useDirectorySelection } from './useDirectorySelection'
@@ -27,7 +29,7 @@ export function useUserActions(directory: Pick<ReturnType<typeof useUserDirector
   const { open, confirming, confirmAction } = selection
   const form = ref<NewUser>()
   const revealed = ref<{ email: string, password: string }>()
-  const reset = ref<{ password: string }>({ password: '' })
+  const reset = ref<ResetPasswordRequest>(create(ResetPasswordRequestSchema))
   const pending = ref<Set<string>>(new Set())
   const busy = computed<boolean>(() => pending.value.has(open.value))
 
@@ -48,7 +50,7 @@ export function useUserActions(directory: Pick<ReturnType<typeof useUserDirector
 
   function toggle(user: UserView) {
     selection.toggle(user.id)
-    reset.value = { password: '' }
+    reset.value = create(ResetPasswordRequestSchema, { userId: user.id })
   }
 
   async function change(user: UserView, action: () => Promise<void>, confirmation?: string) {
@@ -85,9 +87,9 @@ export function useUserActions(directory: Pick<ReturnType<typeof useUserDirector
       // A pending reset belongs to this draft even if the same account is reopened.
       const submitted = reset.value
       return change(user, async () => {
-        const generated = await users.resetPassword(user.id, generate ? { generate: true } : { password: submitted.password })
+        const { generatedPassword } = await users.resetPassword(generate ? { userId: submitted.userId, generate } : submitted)
         submitted.password = ''
-        revealed.value = generate ? { email: user.email, password: generated } : undefined
+        revealed.value = generate ? { email: user.email, password: generatedPassword } : undefined
       })
     },
     resolveActions(user: UserView) {
@@ -108,7 +110,7 @@ export function useUserActions(directory: Pick<ReturnType<typeof useUserDirector
           ? createAction('enable', tt('Enable'), changeStatus)
           : createAction('disable', tt('Disable'), changeStatus, tt('Confirm disable')))
         buttons.push(createAction('delete', tt('Delete'), async () => {
-          await users.remove(user.id)
+          await users.deleteUser({ userId: user.id })
           if (open.value === user.id) toggle(user)
           await directory.refresh()
         }, tt('Confirm delete {0}', [user.email])))

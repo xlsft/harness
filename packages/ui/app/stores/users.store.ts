@@ -1,3 +1,4 @@
+import { AdminService } from '~/gen/harness/auth/v1/admin_pb'
 import { defineStore } from 'pinia'
 import { bindOperations } from '~/lib/operations'
 import { useConnectionStore } from './connection.store'
@@ -10,14 +11,16 @@ export const useUsersStore = defineStore('users', () => {
   const connection = useConnectionStore()
 
   const methods = {
+    ...bindOperations(() => client().rpc(AdminService), [
+      'deleteUser', 'resetPassword', 'listUserSessions', 'revokeUserSessions', 'listUserProviders', 'deleteUserProvider'
+    ]),
     ...bindOperations(() => client().users(), [
-      'list', 'create', 'remove', 'isAdmin', 'setRole', 'setDisabled', 'resetPassword',
-      'providers', 'removeProvider', 'sessions', 'revokeSessions',
+      'list', 'create', 'isAdmin', 'setRole', 'setDisabled',
       'getLdap', 'setLdap', 'testLdap', 'testLdapUser'
     ]),
     async readConnections(userId: string) {
-      const users = client().users()
-      const [sessions, providers] = await Promise.all([users.sessions(userId), users.providers(userId)])
+      const users = client().rpc(AdminService)
+      const [sessions, { providers }] = await Promise.all([users.listUserSessions({ userId }), users.listUserProviders({ userId })])
       return { sessions, providers }
     },
     async loadModePolicy() {

@@ -1,6 +1,6 @@
 import { onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
-import type { UserProviderView, UserSessions } from '~/lib/users/types'
+import type { ListUserSessionsResponse, UserProvider } from '~/gen/harness/auth/v1/admin_pb'
 import { useUsersStore } from '~/stores/users.store'
 
 /**
@@ -11,8 +11,8 @@ import { useUsersStore } from '~/stores/users.store'
 export function useUserConnections(account: Readonly<{ userId: string, disabled: boolean }>) {
   const users = useUsersStore()
   const { error, run } = useSettingsAction()
-  const sessions = shallowRef<UserSessions>()
-  const providers = shallowRef<UserProviderView[]>([])
+  const sessions = shallowRef<ListUserSessionsResponse>()
+  const providers = shallowRef<UserProvider[]>([])
   const pending = ref<boolean>(false)
   let revision = 0
 
@@ -37,19 +37,19 @@ export function useUserConnections(account: Readonly<{ userId: string, disabled:
     revoke(deviceId?: string) {
       if (pending.value) return
       return update(async (id, current) => {
-        await users.revokeSessions(id, deviceId)
+        await users.revokeUserSessions({ userId: id, deviceId })
         if (!current()) return
-        const active = await users.sessions(id)
+        const active = await users.listUserSessions({ userId: id })
         if (current()) sessions.value = active
       })
     },
     removeProvider(providerId: string) {
       if (pending.value) return
       return update(async (id, current) => {
-        await users.removeProvider(id, providerId)
+        await users.deleteUserProvider({ userId: id, providerId })
         if (!current()) return
-        const personal = await users.providers(id)
-        if (current()) providers.value = personal
+        const personal = await users.listUserProviders({ userId: id })
+        if (current()) providers.value = personal.providers
       })
     }
   }
