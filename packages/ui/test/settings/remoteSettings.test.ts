@@ -19,6 +19,7 @@ afterEach(() => vi.unstubAllGlobals())
 const token = '123:demodemodemodemodemo'
 
 async function setup(configured = false) {
+  const connection = reactive({ version: 1 })
   const remote = Object.assign(new MockRemoteApi(), { connected: true })
   if (configured) await remote.putMyBot({ botToken: token, enabled: true, delivery: 'auto' })
   const refreshDeviceSettings = vi.fn()
@@ -32,6 +33,7 @@ async function setup(configured = false) {
     tt, computed, onMounted, reactive, ref,
     useAccess: () => ({ load: vi.fn(), can: () => false }),
     useSettingsModal: vi.fn(),
+    useConnectionStore: () => connection,
     useRemoteStore: () => remote,
     useHostsStore: () => ({ list }),
     usePreferencesStore: () => ({ read, update }),
@@ -44,7 +46,7 @@ async function setup(configured = false) {
       stubs: { UiIcon: true, UiSelect: true, UiSettingsToggle: true, UiMonogram: true }
     }
   })
-  return { remote, wrapper, identities, myBot, machines, refreshDeviceSettings, list, read, update }
+  return { connection, remote, wrapper, identities, myBot, machines, refreshDeviceSettings, list, read, update }
 }
 
 it('refreshes remote settings only after accepting a personal bot and allows retry with the draft', async () => {
@@ -110,4 +112,39 @@ it('saves a destination once and only acknowledges the submitted draft', async (
   expect(wrapper.text()).toContain('Saved')
   await repository.setValue('third')
   expect(wrapper.text()).not.toContain('Saved')
+})
+
+it('retires a pending bot save and discards credentials when the server changes', async () => {
+  const { connection, remote, wrapper, identities } = await setup()
+  const pending = Promise.withResolvers<Awaited<ReturnType<typeof remote.putMyBot>>>()
+  vi.spyOn(remote, 'putMyBot').mockReturnValueOnce(pending.promise)
+  await flushPromises()
+  await wrapper.get('button').trigger('click')
+  const form = wrapper.get('form')
+  await form.get('input').setValue(token)
+  await form.trigger('submit')
+  connection.version++
+  await flushPromises()
+  expect(wrapper.find('form').exists()).toBe(false)
+  const previous = await new MockRemoteApi().putMyBot({ botToken: token, enabled: true, delivery: 'auto' })
+  pending.resolve(previous)
+  await flushPromises()
+  expect(identities).toHaveBeenCalledTimes(2)
+  expect(wrapper.text()).not.toContain(previous.botUsername)
+})
+
+it('keeps the newest personal link when an earlier request completes last', async () => {
+  const { remote, wrapper } = await setup(true)
+  await flushPromises()
+  const first = Promise.withResolvers<Awaited<ReturnType<typeof remote.startLink>>>()
+  const link = await remote.startLink('telegram', true)
+  vi.spyOn(remote, 'startLink').mockReturnValueOnce(first.promise).mockResolvedValueOnce(link)
+  const create = wrapper.findAll('button').find(button => button.text() === 'Create link')!
+  await create.trigger('click')
+  await create.trigger('click')
+  await flushPromises()
+  first.resolve({ ...link, deepLink: link.deepLink + 'old' })
+  await flushPromises()
+  expect(wrapper.get('a').attributes('href')).toBe(link.deepLink)
+  expect(wrapper.text()).not.toContain('/start')
 })

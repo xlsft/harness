@@ -28,6 +28,7 @@ async function mountSettings(policyOff = false) {
   }
   const chatDefaults = { deviceId: 'laptop', folder: '/saved' }
   for (const [key, value] of Object.entries({ computed, onMounted, reactive, ref, watch, tt })) vi.stubGlobal(key, value)
+  vi.stubGlobal('useConnectionStore', () => ({ version: 1 }))
   vi.stubGlobal('useRemoteStore', () => remote)
   vi.stubGlobal('usePreferencesStore', () => ({ read: async () => ({ chatDefaults, managedPolicy: { remoteStartsDisabled: policyOff } }) }))
   vi.stubGlobal('useHostsStore', () => ({ list: async () => [] }))

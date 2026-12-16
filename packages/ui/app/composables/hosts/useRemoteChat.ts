@@ -6,9 +6,10 @@ import type { ChatBotInput, ChatBotView, ChatIdentities, ChatIdentityView, ChatK
 /**
  * Manage linked accounts and the personal Telegram bot independently of destination preferences.
  * @param run Report operation failures through the remote settings section's notice.
+ * @param current Whether this panel still belongs to the active server.
  * @returns The chat directory, link codes, bot editor and their actions.
  */
-export function useRemoteChat(run: ReturnType<typeof useSettingsAction>['run']) {
+export function useRemoteChat(run: ReturnType<typeof useSettingsAction>['run'], current: () => boolean) {
   const remote = useRemoteStore()
   const directory = shallowRef<ChatIdentities>({ identities: [], providers: [], telegramBot: '', available: false })
   const links = ref<Partial<Record<ChatKind, ChatLink>>>({})
@@ -16,6 +17,7 @@ export function useRemoteChat(run: ReturnType<typeof useSettingsAction>['run']) 
   const botForm = ref<Required<ChatBotInput>>({ botToken: '', enabled: true, delivery: 'auto' })
   const editor = ref<{ allowed?: boolean, open?: boolean }>({})
   let revision = 0
+  const requests = new Map<ChatKind, symbol>()
 
   function showBot(value: ChatBotView) {
     bot.value = value
@@ -23,21 +25,24 @@ export function useRemoteChat(run: ReturnType<typeof useSettingsAction>['run']) 
   }
 
   async function loadDirectory() {
-    const current = ++revision
+    const request = ++revision
     const result = await remote.identities()
-    if (current === revision) directory.value = result
+    if (current() && request === revision) directory.value = result
   }
 
   function change(action: () => Promise<unknown>) {
     return run(async () => {
       await action()
+      if (!current()) return
       await loadDirectory()
     })
   }
 
   const { pending, saved, save, remove } = useChatBotForm(change, async () => {
     const { botToken, enabled, delivery } = botForm.value
-    showBot(await remote.putMyBot({ botToken: botToken.trim() || undefined, enabled, delivery }))
+    const result = await remote.putMyBot({ botToken: botToken.trim() || undefined, enabled, delivery })
+    if (!current()) return
+    showBot(result)
     editor.value.open = undefined
   }, async () => {
     await remote.deleteMyBot()
@@ -49,13 +54,18 @@ export function useRemoteChat(run: ReturnType<typeof useSettingsAction>['run']) 
     remove,
     async load() {
       await loadDirectory()
+      if (!current()) return
       const mine = await remote.myBot().catch(() => undefined)
+      if (!current()) return
       editor.value.allowed = mine?.allowed
       if (mine?.bot) showBot(mine.bot)
     },
     newLink(provider: ChatKind, personalBot = false) {
       return run(async () => {
-        links.value[provider] = await remote.startLink(provider, personalBot)
+        const request = Symbol()
+        requests.set(provider, request)
+        const link = await remote.startLink(provider, personalBot)
+        if (current() && requests.get(provider) === request) links.value[provider] = link
       })
     },
     unlink(identity: ChatIdentityView) {
