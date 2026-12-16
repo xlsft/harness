@@ -86,6 +86,33 @@ it('keeps hook details and refreshes device trust in the matching row', async ()
   expect(rows[2]!.text()).toContain('Does not run')
 })
 
+it('locks matching hook hashes through refresh and ignores an older trust snapshot', async () => {
+  const device = useDeviceStore()
+  const hook = (await device.listHooks({}))[1]!
+  const second = { ...hook, trustHash: 'sha256:second' }
+  const stale = Promise.withResolvers<typeof hook[]>()
+  vi.spyOn(device, 'listHooks')
+    .mockResolvedValueOnce([hook, { ...hook, event: 'PreToolUse' }, second])
+    .mockReturnValueOnce(stale.promise)
+    .mockResolvedValueOnce([])
+  const trust = vi.spyOn(device, 'setHooksTrust').mockResolvedValue(undefined)
+  wrapper = mount(Hooks, {
+    global: { components, mocks: { tt }, stubs: { UiNotice: true, UiButton: { template: '<button><slot /></button>' } } }
+  })
+  await flushPromises()
+  const buttons = wrapper.findAll('[data-hook-row] button')
+  await buttons[0]!.trigger('click')
+  await flushPromises()
+  expect(buttons[1]!.attributes('disabled')).toBeDefined()
+  await buttons[2]!.trigger('click')
+  expect(buttons[0]!.attributes('disabled')).toBeDefined()
+  await flushPromises()
+  expect(trust.mock.calls).toEqual([[hook.trustHash, true], [second.trustHash, true]])
+  stale.resolve([second])
+  await flushPromises()
+  expect(wrapper.text()).toContain('No hooks are configured.')
+})
+
 it('keeps policy-controlled sandbox switches locked while saving an independent switch', async () => {
   const device = useDeviceStore()
   const status = await device.getSandboxStatus()

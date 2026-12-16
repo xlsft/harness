@@ -10,9 +10,10 @@ const deviceStore = useDeviceStore()
 const store = useSessionStore()
 
 const hooks = ref<ConfiguredHookVM[]>([])
-const loaded = ref(false)
+const loaded = ref<boolean>(false)
 const { enabled, read, setEnabled, error, run } = usePreferenceSwitch('hooksEnabled', refresh)
-const trusting = ref('')
+const trusting = ref<Set<string>>(new Set())
+let revision = 0
 
 // Sessions of an external agent run no hooks of ours: their folder's list says what a session of this client would run.
 const session = computed(() => store.current?.meta)
@@ -22,7 +23,9 @@ const scope = computed(() => session.value?.cwd
 
 async function refresh() {
   if (!deviceStore.connected) return
-  hooks.value = await deviceStore.listHooks({ sessionId: session.value?.id, cwd: session.value?.cwd })
+  const current = ++revision
+  const rows = await deviceStore.listHooks({ sessionId: session.value?.id, cwd: session.value?.cwd })
+  if (current === revision) hooks.value = rows
 }
 
 onMounted(async () => {
@@ -31,10 +34,13 @@ onMounted(async () => {
 })
 
 async function trust({ trustHash }: ConfiguredHookVM) {
-  if (!deviceStore.connected) return
-  trusting.value = trustHash
-  await run(() => deviceStore.setHooksTrust(trustHash, true))
-  trusting.value = ''
+  if (!deviceStore.connected || !trustHash || trusting.value.has(trustHash)) return
+  trusting.value.add(trustHash)
+  try {
+    await run(() => deviceStore.setHooksTrust(trustHash, true))
+  } finally {
+    trusting.value.delete(trustHash)
+  }
 }
 
 const STATUS_LABEL: Record<ConfiguredHookVM['status'], string> = {
@@ -120,7 +126,7 @@ function statusClass(h: ConfiguredHookVM) {
             <UiButton
               v-if="h.status === 'needs_device_trust'"
               size="sm"
-              :disabled="trusting === h.trustHash"
+              :disabled="!h.trustHash || trusting.has(h.trustHash)"
               @click="trust(h)"
             >
               {{ tt('Trust on this machine') }}
