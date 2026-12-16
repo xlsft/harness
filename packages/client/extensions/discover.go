@@ -538,6 +538,9 @@ func externalSection(ctx context.Context, req *agentv1.DiscoverExtensionsRequest
 		res.ExternalProblem = "Skill search can't be reached right now."
 		return nil
 	}
+	if ok || reason == "not_configured" {
+		res.ExternalConfigured = &ok
+	}
 	if !ok {
 		res.ExternalBlockedByPolicy = reason == "policy"
 		return nil
