@@ -17,7 +17,7 @@ defineProps<{ preset: ArtifactPreset }>()
     type="button"
     :data-preset="preset.key"
     :disabled="!!preset.soon"
-    class="group flex min-w-0 flex-col text-left disabled:cursor-default"
+    class="group @container flex min-w-0 flex-col text-left disabled:cursor-default"
     :title="preset.hint"
   >
     <span
@@ -186,16 +186,16 @@ defineProps<{ preset: ArtifactPreset }>()
       </svg>
       <UiIcon
         :name="preset.icon"
-        :size="'clamp(34px, 8vw, 54px)'"
+        :size="'clamp(24px, 22cqw, 54px)'"
         class="relative text-white/90"
       />
       <span
         v-if="preset.soon"
-        class="absolute top-2.5 right-2.5 rounded-chip border border-white/20 bg-black/20 px-1.5 py-[2px] text-[10px] tracking-wide text-white/80"
+        class="absolute top-1 right-1 @3xs:top-2.5 @3xs:right-2.5 rounded-chip border border-white/20 bg-black/20 px-1.5 py-[2px] text-[10px] tracking-wide text-white/80"
       >{{ tt('soon') }}</span>
     </span>
     <span
-      class="mt-2.5 truncate px-0.5 text-[15px] tracking-[-.01em]"
+      class="mt-1.5 max-w-full truncate px-0.5 text-xs"
       :class="preset.soon ? 'text-muted' : 'text-strong'"
     >{{ preset.label }}</span>
   </button>

@@ -52,11 +52,11 @@ const subtitle = (a: Artifact) => {
       class="min-w-0 flex-1"
       :title="tt('Artifacts')"
     >
-      <div class="flex flex-col gap-3">
+      <div class="@container flex flex-col gap-3">
         <h2 class="m-0 text-[11.5px] font-medium tracking-wide text-muted">
           {{ tt('Make something new') }}
         </h2>
-        <div class="grid grid-cols-3 gap-[22px] max-lg:grid-cols-2 max-sm:gap-3.5">
+        <div class="grid grid-cols-2 gap-3.5 @lg:grid-cols-3 @4xl:grid-cols-6 @5xl:gap-5">
           <ArtifactsPreset
             v-for="preset in ARTIFACT_PRESETS"
             :key="preset.key"
