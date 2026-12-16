@@ -4,7 +4,9 @@
 
 [UI architecture](../../../ARCHITECTURE.md) · [Panel host](../pane/ARCHITECTURE.md) · [Source directory](../../../../../packages/ui/app/components/files)
 
-The [workspace](../../../../../packages/ui/app/composables/files/useFileWorkspace.ts) shares a directory read across reveal, expansion and refresh. Session, folder, connection or ignored-file visibility changes retire old reads. Preview, pinning, selection and close fallback reuse a pending tab read. Later selections revalidate the ETag. A refresh after a write can supersede an older read.
+[useFileReads](../../../../../packages/ui/app/composables/files/useFileReads.ts) shares outstanding reads by path through [createSharedRead](../../../../../packages/ui/app/lib/sharedRead.ts). Directory listings and file tabs use separate maps. Expansion, reveal and refresh join a directory read. Changing ignored-file visibility retires only listings. A session, folder or connection change retires both sets of requests.
+
+Preview, pinning, selection and close fallback reuse a pending tab read. Later selections revalidate the ETag. A refresh can supersede an older read. Only the current request may update the content, report an error or clear the pending indicator. The [workspace tests](../../../../../packages/ui/test/fileWorkspace.test.ts) cover overlapping reads and both invalidation scopes.
 
 [useFileWorkspace](../../../../../packages/ui/app/composables/files/useFileWorkspace.ts) owns the tree, refresh timing and session scope. [useFileTabs](../../../../../packages/ui/app/composables/files/useFileTabs.ts) owns one replaceable preview, pinned files, per-path source preferences and conditional reads. Closing or replacing a preview releases its cached content, ETag, error and pending request. An obsolete response cannot populate a reopened path. Pinning a background preview leaves selection and active reads untouched. The pane sends a path instead of mutating tab objects.
 

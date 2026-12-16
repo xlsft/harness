@@ -275,3 +275,41 @@ it('keeps file settings open across tree and tab size changes', async () => {
   await tree.trigger('click')
   expect(tree.attributes('aria-pressed')).toBe('true')
 })
+
+it('keeps a replacement read pending when an earlier read of the same path fails', async () => {
+  const { workspace } = createWorkspace()
+  await flushPromises()
+  const path = '/one/file.md'
+  const old = Promise.withResolvers<never>()
+  const latest = Promise.withResolvers<{ text: string, etag: string }>()
+  files.read.mockReturnValueOnce(old.promise).mockReturnValueOnce(latest.promise)
+  workspace.openFile(path)
+  const refresh = workspace.refresh()
+  old.reject(new Error('obsolete'))
+  await flushPromises()
+  expect(workspace.readErrors.value[path]).toBeUndefined()
+  expect(workspace.reading.value[path]).toBe(true)
+  workspace.selectTab(path)
+  expect(files.read).toHaveBeenCalledTimes(2)
+  latest.resolve({ text: 'current', etag: 'v2' })
+  await refresh
+  expect(workspace.reading.value[path]).toBeUndefined()
+  expect(workspace.selectedContent.value?.text).toBe('current')
+})
+
+it('restarts directory listings independently of the selected file when toggling ignored files', async () => {
+  const { workspace } = createWorkspace()
+  await flushPromises()
+  const path = '/one/doc.md'
+  const pending = Promise.withResolvers<{ text: string }>()
+  files.read.mockReturnValueOnce(pending.promise)
+  workspace.openFile(path)
+  workspace.settings.value.showIgnored = true
+  await flushPromises()
+  expect(files.list).toHaveBeenCalledTimes(2)
+  expect(workspace.reading.value[path]).toBe(true)
+  pending.resolve({ text: 'current' })
+  await flushPromises()
+  expect(workspace.selectedContent.value?.text).toBe('current')
+  expect(files.read).toHaveBeenCalledOnce()
+})

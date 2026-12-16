@@ -7,6 +7,7 @@ import type { SessionState, ToolItem } from '~/lib/session/types'
 import type { FileEntry, FileRoot, GitStatus } from '~/lib/files/types'
 import { ancestorsToExpand, buildRows, isWithin, writtenPaths, type TreeRow } from '~/lib/files/tree'
 import { useFileTabs, type FileTabState } from './useFileTabs'
+import { useFileReads } from './useFileReads'
 import { useFileFilter } from './useFileFilter'
 
 const FILES_REFRESH = 8000
@@ -60,76 +61,70 @@ export function useFileWorkspace(session: () => SessionState) {
   const rootsError = ref<string>()
   const listings = ref<Record<string, FileEntry[]>>({})
   const status = ref<Record<string, GitStatus>>({})
-  const tabs = useFileTabs(vs, () => connection.version && !remote.value ? sid.value : undefined)
+  const reader = () => connection.version && !remote.value ? sid.value : undefined
+  const tabs = useFileTabs(vs, reader)
   const rows = computed<TreeRow[]>(() => buildRows({ roots: roots.value, listings: listings.value, expanded: new Set(vs.value.expanded), status: status.value }))
-  const state = { version: 0, directories: new Map<string, Promise<void>>() }
+  let revision = 0
+
+  const directories = useFileReads(reader, async (id, dir, current) => {
+    try {
+      const result = await workspace.list(id, dir, { showIgnored: settings.value.showIgnored })
+      if (current()) listings.value = { ...listings.value, [dir]: result.entries }
+    } catch (error) {
+      if (!current()) return
+      vs.value.expanded = vs.value.expanded.filter(path => !isWithin(path, dir))
+      listings.value = omit(listings.value, dir)
+      if (roots.value.some(root => root.path === dir)) rootsError.value = errorText(error)
+    }
+  })
 
   const refresh = createSharedRead(async (): Promise<void> => {
     if (remote.value) return
     if (!roots.value.length) return methods.loadRoots()
-    await Promise.all([...vs.value.expanded.map(methods.loadDir), methods.loadStatus(), tabs.readSelected(true)])
+    await Promise.all([methods.loadTree(), tabs.readSelected(true)])
   })
 
   const methods = {
     async loadRoots() {
-      if (!connection.version || remote.value) return
-      const version = state.version
+      const id = reader()
+      if (!id) return
+      const version = revision
       rootsError.value = undefined
       try {
-        const next = await workspace.roots(sid.value)
-        if (state.version !== version) return
+        const next = await workspace.roots(id)
+        if (revision !== version) return
         roots.value = next
         if (!vs.value.expanded.length && next[0]) vs.value.expanded = [next[0].path]
-        await Promise.all([...vs.value.expanded.map(methods.loadDir), methods.loadStatus()])
+        await methods.loadTree()
       } catch (error) {
-        if (state.version === version) rootsError.value = errorText(error)
+        if (revision === version) rootsError.value = errorText(error)
       }
     },
-    async loadDir(dir: string) {
-      if (!connection.version || remote.value) return
-      const pending = state.directories
-      if (pending.has(dir)) return pending.get(dir)
-      const request = methods.fetchDir(dir)
-      pending.set(dir, request)
-      try {
-        await request
-      } finally {
-        pending.delete(dir)
-      }
-    },
-    async fetchDir(dir: string) {
-      const listing = state.directories
-      try {
-        const result = await workspace.list(sid.value, dir, { showIgnored: settings.value.showIgnored })
-        if (listing === state.directories) listings.value = { ...listings.value, [dir]: result.entries }
-      } catch (error) {
-        if (listing !== state.directories) return
-        vs.value.expanded = vs.value.expanded.filter(path => !isWithin(path, dir))
-        listings.value = omit(listings.value, dir)
-        if (roots.value.some(root => root.path === dir)) rootsError.value = errorText(error)
-      }
+    async loadTree() {
+      await Promise.all([...vs.value.expanded.map(directories.read), methods.loadStatus()])
     },
     async loadStatus() {
-      if (!connection.version || remote.value) return
-      const version = state.version
+      const id = reader()
+      if (!id) return
+      const version = revision
       const seen = new Set<string>()
       const merged: Record<string, GitStatus> = {}
       for (const root of roots.value) {
         if (!root.gitRoot || seen.has(root.gitRoot)) continue
         seen.add(root.gitRoot)
         try {
-          Object.assign(merged, (await workspace.gitStatus(sid.value, root.path)).files)
+          Object.assign(merged, (await workspace.gitStatus(id, root.path)).files)
         } catch {
-          if (version !== state.version) return
+          if (version !== revision) return
           continue
         }
-        if (version !== state.version) return
+        if (version !== revision) return
       }
       status.value = merged
     },
     invalidate() {
-      state.version++
-      state.directories = new Map()
+      revision++
+      directories.invalidate()
       refresh.invalidate()
       tabs.invalidate()
     },
@@ -139,17 +134,22 @@ export function useFileWorkspace(session: () => SessionState) {
         vs.value.cwd = cwd.value
         vs.value.expanded = []
       }
-      const version = state.version
+      const version = revision
       roots.value = []
       rootsError.value = undefined
       listings.value = {}
       status.value = {}
       await methods.loadRoots()
-      if (version === state.version) await tabs.readSelected()
+      if (version === revision) await tabs.readSelected()
+    },
+    expandDirectories(paths: string[]) {
+      const expanded = new Set(vs.value.expanded)
+      for (const path of paths) expanded.add(path)
+      if (expanded.size !== vs.value.expanded.length) vs.value.expanded = [...expanded]
+      return Promise.all(paths.filter(path => !listings.value[path]).map(directories.read))
     },
     expand(path: string) {
-      if (!vs.value.expanded.includes(path)) vs.value.expanded = [...vs.value.expanded, path]
-      if (!listings.value[path]) void methods.loadDir(path)
+      void methods.expandDirectories([path])
     },
     toggle(row: TreeRow) {
       if (vs.value.expanded.includes(row.path)) vs.value.expanded = vs.value.expanded.filter(path => path !== row.path)
@@ -158,10 +158,9 @@ export function useFileWorkspace(session: () => SessionState) {
     async reveal(path: string) {
       const dirs = ancestorsToExpand(path, roots.value)
       if (!dirs.length) return false
-      const version = state.version
-      vs.value.expanded = [...new Set([...vs.value.expanded, ...dirs])]
-      await Promise.all(dirs.filter(dir => !listings.value[dir]).map(methods.loadDir))
-      return version === state.version
+      const version = revision
+      await methods.expandDirectories(dirs)
+      return version === revision
     }
   }
 
@@ -175,9 +174,9 @@ export function useFileWorkspace(session: () => SessionState) {
   // A move reopens the session even when a previously missing folder has the same path.
   watch([session, sid, cwd, remote, () => connection.version], methods.reset, { immediate: true })
   watch(() => settings.value.showIgnored, () => {
-    state.directories = new Map()
+    directories.invalidate()
     listings.value = {}
-    void Promise.all(vs.value.expanded.map(methods.loadDir))
+    void Promise.all(vs.value.expanded.map(directories.read))
   })
   watch(finishedWrites, () => {
     clearTimeout(writeTimer)
