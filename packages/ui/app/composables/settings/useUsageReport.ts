@@ -98,7 +98,7 @@ export function useUsageReport() {
     if (selected === 'all') return undefined
     if (selected !== 'me') return selected
     try {
-      return (await account.me()).id
+      return (await account.me()).user?.id
     } catch {
       // The server narrows it to the caller for anyone who may not see more.
       return undefined

@@ -20,7 +20,7 @@ Run `pnpm exec vitest run test/account.session.test.ts test/account.recent.test.
 
 ## Profile and device requests
 
-The [account store](../../../../../packages/ui/app/stores/account.store.ts) resolves the generated DeviceAuthService on the active session client for each operation. [Profile views](../../../../../packages/ui/app/lib/account/profile.ts) map user roles, sign-in sources, avatar references and device fields for the UI. Updating a name leaves the avatar untouched. Sending an empty image clears it. The [account fixture](../../../../../packages/ui/test/fixtures/settings/account.ts) registers these RPCs with the test router so store tests exercise request presence and password revocation through the same service.
+The [account store](../../../../../packages/ui/app/stores/account.store.ts) resolves the generated DeviceAuthService on the active session client for each operation. The store retains the original [User and Device messages](../../../../../packages/ui/app/gen/harness/auth/v1/auth_pb.ts). A missing user stays absent. The menu and profile read the role enum directly. The profile chooses labels by sign-in source. The [avatar helper](../../../../../packages/ui/app/lib/account/avatar.ts) resolves a URL using the object hash and leaves the 64-bit size intact. The editor uses the protobuf initializer for UpdateMeRequest. Updating a name leaves the avatar untouched. Sending an empty image clears it. The [account fixture](../../../../../packages/ui/test/fixtures/settings/account.ts) registers these RPCs with the test router so store tests exercise request presence and password revocation through the same service.
 
 ## Password changes
 

@@ -2,11 +2,10 @@ import { errorText } from '~/lib/error'
 import { defineStore } from 'pinia'
 import { shallowRef, watch } from 'vue'
 import { createSharedRead } from '~/lib/sharedRead'
-import { DeviceAuthService } from '~/gen/harness/auth/v1/auth_pb'
-import { deviceView, profileView } from '~/lib/account/profile'
+import type { MessageInitShape } from '@bufbuild/protobuf'
+import { DeviceAuthService, type UpdateMeRequestSchema, type User } from '~/gen/harness/auth/v1/auth_pb'
 import { useConnectionStore } from './connection.store'
 import { useSessionClient } from '~/lib/session/client'
-import type { AccountPatch, AccountProfile } from '~/lib/account/types'
 
 /** Provides account operations for the active session connection. */
 export const useAccountStore = defineStore('account', () => {
@@ -15,20 +14,20 @@ export const useAccountStore = defineStore('account', () => {
   const service = () => client().rpc(DeviceAuthService)
 
   const state = { read: 0, edit: 0 }
-  const profile = shallowRef<AccountProfile>()
+  const profile = shallowRef<User>()
   const error = shallowRef<string>()
 
   function me() {
     // Resolve the active client synchronously so disconnected calls still throw immediately.
-    return service().getMe({}).then(({ user }) => profileView(user))
+    return service().getMe({})
   }
 
   const profileRead = createSharedRead(async () => {
     const version = ++state.read
     try {
-      const next = await me()
+      const { user } = await me()
       if (version !== state.read) return
-      profile.value = next
+      profile.value = user
       error.value = undefined
     } catch (cause) {
       if (version !== state.read) return
@@ -51,28 +50,28 @@ export const useAccountStore = defineStore('account', () => {
 
   const methods = {
     me,
-    changePassword(currentPassword: string, newPassword: string, revokeOtherSessions = false) {
-      return service().changePassword({ currentPassword, newPassword, revokeOtherSessions }).then(() => undefined)
+    async changePassword(currentPassword: string, newPassword: string, revokeOtherSessions = false) {
+      await service().changePassword({ currentPassword, newPassword, revokeOtherSessions })
     },
-    devices() {
-      return service().listDevices({}).then(({ devices }) => devices.map(deviceView))
+    async devices() {
+      return (await service().listDevices({})).devices
     },
-    revokeDevice(deviceId: string) {
-      return service().revokeDevice({ deviceId }).then(() => undefined)
+    async revokeDevice(deviceId: string) {
+      await service().revokeDevice({ deviceId })
     },
     // Opening settings bypasses the saved snapshot. Only force replaces an outstanding read.
     async load({ cached = true, force = false } = {}) {
       if (!connected.value || (cached && profile.value && !force)) return
       await profileRead.read({ force })
     },
-    async update(patch: AccountPatch) {
+    async update(patch: MessageInitShape<typeof UpdateMeRequestSchema>) {
       invalidateReads()
       const edit = ++state.edit
       const { user } = await service().updateMe(patch)
       if (edit !== state.edit) return
       // Reopening settings during a write can start another pre-edit read.
       invalidateReads()
-      profile.value = profileView(user)
+      profile.value = user
       error.value = undefined
     }
   }

@@ -19,7 +19,7 @@ afterEach(() => {
 async function setup(getMyUsage: () => Promise<unknown>, getUsage?: () => Promise<unknown>, load = async () => {}, exportUsage = vi.fn()) {
   const globals = {
     tt, ref, watch, computed, onMounted,
-    useAccountStore: () => ({ me: async () => ({ id: 'self' }) }),
+    useAccountStore: () => ({ me: async () => ({ user: { id: 'self' } }) }),
     useEnterpriseStore: () => ({ connected: true, exportUsage }),
     useUsageStore: () => ({ getMyUsage, getUsage }),
     useAccess: () => ({ load, can: () => !!getUsage })

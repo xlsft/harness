@@ -3,10 +3,11 @@ import { useAccountDevices } from '~/composables/account/useAccountDevices'
 import { useAccountProfile } from '~/composables/account/useAccountProfile'
 import { useAccountSession } from '~/composables/account/useAccountSession'
 import { formatAccountActivity, formatAccountDate } from '~/lib/account/time'
-import { AVATAR_TYPES, avatarUrl, type AccountProfile } from '~/lib/account/types'
+import { User_Role, UserSource } from '~/gen/harness/auth/v1/auth_pb'
+import { AVATAR_TYPES, resolveAvatar } from '~/lib/account/avatar'
 import { avatarColor } from '~~/modules/ui/utils/avatarColor'
 
-const ROLE_NAME: Record<string, string> = { admin: 'Admin', auditor: 'Auditor', billing: 'Billing' }
+const ROLE_NAME: Partial<Record<User_Role, string>> = { [User_Role.ADMIN]: 'Admin', [User_Role.AUDITOR]: 'Auditor', [User_Role.BILLING]: 'Billing' }
 
 const store = useSessionStore()
 const { desktop, host, signOut } = useAccountSession()
@@ -14,23 +15,24 @@ const { profile, error, draft, busy, editName, saveName, changeAvatar } = useAcc
 const { devices, devicesError, loadDevices, revoke, revoking, confirming } = useAccountDevices()
 const picker = ref<HTMLInputElement | null>(null)
 
-const displayName = computed<string>(() => profile.value?.name || profile.value?.username || store.userEmail)
-const initial = computed<string>(() => (displayName.value || '?').charAt(0).toUpperCase())
-const ldap = computed<boolean>(() => profile.value?.source === 'ldap')
-const SIGN_IN: Record<AccountProfile['source'], { label: string, description: string }> = {
-  local: { label: 'Password', description: tt('A password stored on this server.') },
-  ldap: { label: 'LDAP', description: 'The directory (LDAP) manages your name and password.' },
-  sso: { label: 'SSO', description: 'Your identity provider manages your name and password.' },
-  scim: { label: 'SSO', description: tt('Provisioned by your organization. You sign in through SSO.') }
+const SIGN_IN = {
+  [UserSource.LOCAL]: { label: 'Password', description: tt('A password stored on this server.') },
+  [UserSource.LDAP]: { label: 'LDAP', description: 'The directory (LDAP) manages your name and password.' },
+  [UserSource.SSO]: { label: 'SSO', description: 'Your identity provider manages your name and password.' },
+  [UserSource.SCIM]: { label: 'SSO', description: tt('Provisioned by your organization. You sign in through SSO.') },
+  [UserSource.UNSPECIFIED]: undefined
 }
-const signIn = computed<typeof SIGN_IN.local>(() => SIGN_IN[profile.value?.source ?? 'local'] ?? SIGN_IN.local)
 
-function onPick(event: Event) {
+function pickAvatar(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
   if (file) return changeAvatar(file)
 }
+
+const displayName = computed<string>(() => profile.value?.name || profile.value?.username || store.userEmail)
+const ldap = computed<boolean>(() => profile.value?.source === UserSource.LDAP)
+const signIn = computed<typeof SIGN_IN[UserSource.LOCAL]>(() => SIGN_IN[profile.value?.source ?? UserSource.LOCAL] ?? SIGN_IN[UserSource.LOCAL])
 </script>
 
 <template>
@@ -57,7 +59,7 @@ function onPick(event: Event) {
     >
       <img
         v-if="profile?.image"
-        :src="avatarUrl(profile)"
+        :src="resolveAvatar(profile)"
         alt=""
         class="size-full object-cover"
       >
@@ -65,7 +67,7 @@ function onPick(event: Event) {
         v-else
         class="flex size-full items-center justify-center text-[24px] font-bold text-white"
         :style="{ background: avatarColor(profile?.username || profile?.name || store.userEmail || '') }"
-      >{{ initial }}</span>
+      >{{ (displayName || '?').charAt(0).toUpperCase() }}</span>
       <span class="absolute inset-0 hidden items-center justify-center bg-ground/60 text-strong group-hover:flex">
         <UiIcon
           :name="busy ? 'loading' : 'upload'"
@@ -78,7 +80,7 @@ function onPick(event: Event) {
       type="file"
       :accept="AVATAR_TYPES.join(',')"
       class="hidden"
-      @change="onPick"
+      @change="pickAvatar"
     >
     <div class="flex min-w-0 flex-1 flex-col gap-1">
       <div
@@ -138,7 +140,7 @@ function onPick(event: Event) {
         <span
           v-if="profile"
           class="border px-1.5"
-          :class="profile.role === 'admin' ? 'border-accent text-accent' : 'border-line text-muted'"
+          :class="profile.role === User_Role.ADMIN ? 'border-accent text-accent' : 'border-line text-muted'"
         >{{ ROLE_NAME[profile.role] ?? tt('Member') }}</span>
         <span
           v-if="ldap"
@@ -181,7 +183,7 @@ function onPick(event: Event) {
   <SettingsAccountMfa v-if="profile" />
 
   <SettingsAccountPassword
-    v-if="profile?.source === 'local'"
+    v-if="profile && (profile.source === UserSource.LOCAL || !SIGN_IN[profile.source])"
     :key="profile.id"
     @changed="loadDevices"
   />

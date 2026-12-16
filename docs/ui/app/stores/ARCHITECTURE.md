@@ -21,7 +21,7 @@ Run `buf generate` after editing a service. [Buf](../../../../buf.gen.yaml) emit
 
 For example, [environment](../../../../packages/ui/app/stores/environment.store.ts) requests `client().rpc(AgentService).listBranches({ cwd })`. The component still calls the store by intent. No new procedure registry or feature connect file is required. Vitest registers its folder fixtures on an in-memory Connect router. Both transports expose the same generated service. [Tests](../../../../packages/ui/test/environment.store.test.ts) exercise both paths and replace the connection between reads.
 
-[Legacy command generation](../../../../packages/ui/scripts/protoc-gen-commands.mjs) preserves existing positional arguments by protobuf field number. Its list is limited to compatibility. New operations take generated object requests directly. [MessageFields](../../../../packages/ui/modules/rpc/runtime/fields.ts) derives plain record types from the generated messages, including repeated messages and optional fields. Keep only display-specific differences in a view type. Keep explicit adapters for conversions such as mapping a oneof to a view or pacing a subscription.
+[Legacy command generation](../../../../packages/ui/scripts/protoc-gen-commands.mjs) preserves existing positional arguments by protobuf field number. Its list is limited to compatibility. New operations take generated object requests directly. Use generated messages directly as in the [account store](../../../../packages/ui/app/stores/account.store.ts). Use the generated request initializer for a draft. Keep display labels near the control and preserve protobuf presence, enums and integer precision. Existing MessageFields projections are migration work.
 
 ## Adding a read
 

@@ -2,7 +2,8 @@
 import { storeToRefs } from 'pinia'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useAccountSwitcher } from '~/composables/account/useAccountSession'
-import { avatarUrl } from '~/lib/account/types'
+import { User_Role } from '~/gen/harness/auth/v1/auth_pb'
+import { resolveAvatar } from '~/lib/account/avatar'
 import { errorText } from '~/lib/error'
 
 const emit = defineEmits<{ navigate: [] }>()
@@ -10,40 +11,44 @@ const emit = defineEmits<{ navigate: [] }>()
 const store = useSessionStore()
 const settings = useSettingsModal()
 const toast = useToast()
-const open = ref<boolean>(false)
-const { desktop, host, choices, managed, state, switchTo, openServer, signOut } = useAccountSwitcher(open)
-const confirmSignOut = ref<boolean>(false)
-const server = ref<string>('')
-watch(open, (visible) => {
-  if (visible) server.value = ''
-  else confirmSignOut.value = false
-})
-
-// The profile (name, avatar, role) from the server; the shell's whoami until it loads.
 const account = useAccountStore()
 const connection = useConnectionStore()
 const { profile } = storeToRefs(account)
-watch(() => connection.version, () => account.load(), { immediate: true })
-const displayName = computed(() => profile.value?.name || store.account.name || store.userEmail.split('@')[0] || tt('Not signed in'))
-const isAdmin = computed(() => (profile.value?.role || store.account.role) === 'admin')
-function openSettings(section?: string) {
-  open.value = false
-  emit('navigate')
-  settings.open(section)
+const state = ref<{ open?: boolean, confirmSignOut?: boolean }>({})
+const server = ref<string>()
+const open = computed<boolean>({
+  get: () => !!state.value.open,
+  set(visible) {
+    state.value.open = visible || undefined
+    if (visible) server.value = undefined
+    else state.value.confirmSignOut = undefined
+  }
+})
+const { desktop, host, choices, managed, state: switching, switchTo, openServer, signOut } = useAccountSwitcher(open)
+
+const methods = {
+  openSettings(section?: string) {
+    open.value = false
+    emit('navigate')
+    settings.open(section)
+  },
+  async confirmLogout() {
+    if (!state.value.confirmSignOut) {
+      state.value.confirmSignOut = true
+      return
+    }
+    open.value = false
+    try {
+      await signOut()
+    } catch (err) {
+      toast.add({ title: tt('Could not sign out'), description: errorText(err), color: 'error' })
+    }
+  }
 }
 
-async function confirmLogout() {
-  if (!confirmSignOut.value) {
-    confirmSignOut.value = true
-    return
-  }
-  open.value = false
-  try {
-    await signOut()
-  } catch (err) {
-    toast.add({ title: tt('Could not sign out'), description: errorText(err), color: 'error' })
-  }
-}
+const displayName = computed<string>(() => profile.value?.name || store.account.name || store.userEmail.split('@')[0] || tt('Not signed in'))
+
+watch(() => connection.version, () => account.load(), { immediate: true })
 </script>
 
 <template>
@@ -63,7 +68,7 @@ async function confirmLogout() {
         :class="open ? 'bg-hover' : ''"
       >
         <UiAvatar
-          :src="avatarUrl(profile)"
+          :src="resolveAvatar(profile)"
           :name="displayName"
           :seed="profile?.username || store.userEmail"
         />
@@ -106,27 +111,27 @@ async function confirmLogout() {
     <div class="my-1 h-px bg-line-strong" />
     <UiMenuItem
       icon="lock"
-      @click="openSettings('account')"
+      @click="methods.openSettings('account')"
     >
       {{ tt('Account') }}
     </UiMenuItem>
     <UiMenuItem
       icon="chart"
-      @click="openSettings('usage')"
+      @click="methods.openSettings('usage')"
     >
       {{ tt('Usage') }}
     </UiMenuItem>
     <UiMenuItem
-      v-if="isAdmin"
+      v-if="profile ? profile.role === User_Role.ADMIN : store.account.role === 'admin'"
       icon="list"
-      @click="openSettings('users')"
+      @click="methods.openSettings('users')"
     >
       {{ tt('Users') }}
     </UiMenuItem>
     <UiMenuItem
       icon="settings"
       kbd="meta+,"
-      @click="openSettings()"
+      @click="methods.openSettings()"
     >
       {{ tt('Settings') }}
     </UiMenuItem>
@@ -140,7 +145,7 @@ async function confirmLogout() {
     </UiMenuItem>
     <UiMenuItem
       icon="info"
-      @click="openSettings('about')"
+      @click="methods.openSettings('about')"
     >
       {{ tt('About and updates') }}
     </UiMenuItem>
@@ -157,7 +162,7 @@ async function confirmLogout() {
           type="button"
           role="menuitemradio"
           :aria-checked="a.current"
-          :disabled="state.pending || a.current"
+          :disabled="switching.pending || a.current"
           class="flex w-full items-center gap-2 px-[9px] py-1.5 text-left enabled:hover:bg-raised disabled:cursor-default"
           @click="switchTo(a.server)"
         >
@@ -180,7 +185,7 @@ async function confirmLogout() {
       <form
         v-if="!managed"
         class="px-[9px] py-1"
-        @submit.prevent="switchTo(server)"
+        @submit.prevent="switchTo(server ?? '')"
       >
         <input
           v-model="server"
@@ -188,25 +193,25 @@ async function confirmLogout() {
           inputmode="url"
           spellcheck="false"
           autocomplete="url"
-          :disabled="state.pending"
+          :disabled="switching.pending"
           :aria-label="tt('Sign in to another server')"
           :placeholder="tt('Another server, then Enter')"
           class="h-7 w-full border border-accented bg-surface px-2 text-[12px] text-strong outline-none placeholder:text-dimmed focus:border-accent"
         >
       </form>
       <p
-        v-if="state.error"
+        v-if="switching.error"
         role="alert"
         class="m-0 px-[9px] py-1 text-[11.5px] text-bad"
       >
-        {{ state.error }}
+        {{ switching.error }}
       </p>
       <UiMenuItem
         icon="arrow-left"
         danger
-        @click="confirmLogout"
+        @click="methods.confirmLogout"
       >
-        {{ confirmSignOut ? tt('Sign out? Click again') : tt('Sign out') }}
+        {{ state.confirmSignOut ? tt('Sign out? Click again') : tt('Sign out') }}
       </UiMenuItem>
     </template>
   </UiMenu>

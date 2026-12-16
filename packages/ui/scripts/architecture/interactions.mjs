@@ -19,7 +19,7 @@ export const INTERACTIONS = [
       ['RPC · add a procedure', 'Update a service in proto', 'buf generate', 'Emit messages and service descriptors', 'getServiceClient', 'Bind every method to the transport', 'Domain store', 'Supply a generated object request'],
       ['RPC · read the catalog', 'Open the extensions screen', 'extensions.store', 'Resolve the active session client', 'rpc(ExtensionsService)', 'Connect uses the generated descriptor', 'Catalog view', 'Render the server response'],
       ['RPC · change an image price', 'Save the price editor', 'images.store → update', 'Distinguish zero, omission and reset', 'ImageService → updateImageModel', 'Send pricing or the clearPricing flag', 'Image settings', 'Display the returned model'],
-      ['RPC · derive editor types', 'Change a protobuf field', 'protoc-gen-es', 'Emit a TypeScript message in app/gen', 'MessageFields', 'Keep optional and repeated fields', 'View type', 'Describe only local presentation changes'],
+      ['RPC · derive editor types', 'Change a protobuf field', 'protoc-gen-es', 'Emit a TypeScript message in app/gen', 'UpdateMeRequestSchema', 'Type the form with MessageInitShape', 'Account store', 'Send only edited fields'],
       ['RPC · test isolation', 'Run a store test in Vitest', 'test/fixtures or a local test router', 'Register handlers on a Connect router', 'createServiceResolver', 'Bind the same generated methods', 'Store under test', 'Production never selects this router'],
       ['Workspace · change folder', 'Move an open session', 'environment.store', 'Capture the connection version', 'AgentService → setSessionFolder', 'Return the updated session', 'session.reopen', 'Ignore replies after a reconnect'],
       ['RPC · preserve existing calls', 'Run Buf on AgentService', 'protoc-gen-commands', 'Match existing arguments by field ID', 'AgentCommands', 'Construct the typed request', 'Connect client', 'Dispatch using the current endpoint'],
@@ -157,6 +157,7 @@ export const INTERACTIONS = [
   {
     title: 'Accounts, permissions and spending',
     flows: [
+      ['Account · display identity', 'Read the authenticated account', 'DeviceAuthService', 'Return User and Device messages', 'Account store', 'Retain original fields and enum values', 'Menu and profile', 'Resolve labels and the avatar URL'],
       ['Account · load a profile', 'Open settings or switch accounts', 'useAccountConnection', 'Retire old forms and secrets', 'Profile, devices and MFA', 'Start independent reads', 'Account view', 'Display the active server only'],
       ['Account · inspect usage', 'Change the report range or scope', 'useUsageReport', 'Publish the current report', 'useUsageChart', 'Assign shared colours and units', 'Chart and breakdown', 'Fallback to tokens without prices'],
       ['Account · create user', 'UiField labels shared inputs', 'User editor', 'Keep validation and local constraints', 'Submission lock', 'Send the captured draft once', 'Directory refresh', 'Close only the submitted editor'],

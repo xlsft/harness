@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { create } from '@bufbuild/protobuf'
+import { UpdateMeRequestSchema } from '~/gen/harness/auth/v1/auth_pb'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { computed, markRaw, onMounted, ref, watch } from 'vue'
@@ -96,7 +98,7 @@ it('does not send an avatar prepared for a previous connection to the next accou
   expect(update).not.toHaveBeenCalled()
   await picker.trigger('change')
   await flushPromises()
-  expect(update).toHaveBeenCalledExactlyOnceWith({ image: url })
+  expect(update).toHaveBeenCalledExactlyOnceWith(create(UpdateMeRequestSchema, { image: url }))
 })
 
 it('submits a display name once and preserves new input during a pending rename', async () => {
@@ -111,7 +113,7 @@ it('submits a display name once and preserves new input during a pending rename'
   await field.setValue('Second')
   pending.resolve({ ...await api.me(), name: 'First' })
   await flushPromises()
-  expect(update).toHaveBeenCalledExactlyOnceWith({ name: 'First' })
+  expect(update).toHaveBeenCalledExactlyOnceWith(create(UpdateMeRequestSchema, { name: 'First' }))
   expect(wrapper.get('[aria-label="Account menu"]').text()).toContain('First')
   expect(wrapper.get<HTMLInputElement>('input[aria-label="Display name"]').element.value).toBe('Second')
 })
