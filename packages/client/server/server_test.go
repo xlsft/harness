@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -22,9 +23,21 @@ import (
 	"github.com/xlsft/harness/packages/client/server"
 )
 
-// shortSocket returns a socket path short enough for macOS (104 bytes).
+// shortSocket returns a socket path short enough for macOS (104 bytes). On Linux it stays outside /tmp, where the
+// sandbox scans sockets while tests in other packages remove theirs.
 func shortSocket(t *testing.T) string {
-	dir, err := os.MkdirTemp("/tmp", "hs")
+	base := "/tmp"
+	if runtime.GOOS == "linux" {
+		cache, err := os.UserCacheDir()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(cache, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		base = cache
+	}
+	dir, err := os.MkdirTemp(base, "hs")
 	if err != nil {
 		t.Fatal(err)
 	}
