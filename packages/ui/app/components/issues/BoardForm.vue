@@ -2,7 +2,7 @@
 import { useTrackerChoices } from '~/composables/issues/useTrackerChoices'
 import { useIssuesStore } from '~/stores/issues.store'
 import { errorText } from '~/lib/library/types'
-import { BoardScope, stagesToInit, type TrackerConnectionScope, type Board, type Project, type StageInit, type TrackerField, type TrackerIssue } from '~/lib/issues/types'
+import { BoardScope, stagesToInit, type Board, type Project, type StageInit } from '~/lib/issues/types'
 
 const props = defineProps<{ board: Board, project?: Project }>()
 const emit = defineEmits<{ close: [], changed: [] }>()
@@ -12,17 +12,16 @@ const error = ref<string>()
 
 const name = ref<string>(props.board.name)
 const stages = ref<StageInit[]>(stagesToInit(props.board.stages))
-const { connections, providers, options, load } = useTrackerChoices(props.board.scope)
-const keyOf = (c: { scope: TrackerConnectionScope, id: string }) => `${c.scope}:${c.id}`
-const parseRef = (v: string) => {
-  const at = v.indexOf(':')
-  return { scope: Number(v.slice(0, at)) as TrackerConnectionScope, id: v.slice(at + 1) }
-}
-const known = (c: { id: string }) => !c.id || connections.value.some(x => x.id === c.id)
-const connectionName = (c: { scope: TrackerConnectionScope, id: string }) => connections.value.find(x => x.id === c.id)?.name ?? c.id
-const queryExample = (c: { id: string }) => {
-  const p = connections.value.find(x => x.id === c.id)
-  return providers.value.find(x => x.provider === p?.provider)?.queryExample || tt('A query')
+const trackers = useTrackerChoices(props.board.scope)
+const { connections, load } = trackers
+const fieldProject = ref<string>(props.project?.externalKey ?? '')
+
+// New stages and bindings have no persisted ID. Keep their editor identity outside the payload.
+const keys = new WeakMap<object, number>()
+let sequence = 0
+function rowKey(row: object) {
+  if (!keys.has(row)) keys.set(row, ++sequence)
+  return keys.get(row)!
 }
 
 function addStage() {
@@ -36,39 +35,14 @@ function moveStage(i: number, by: number) {
   stages.value = list
 }
 
-function firstConnection() {
-  const c = connections.value[0]
-  return c ? { scope: c.scope, id: c.id } : undefined
-}
-
 function addInput(s: StageInit) {
-  const connection = firstConnection()
+  const connection = trackers.reference()
   if (connection) (s.inputs ??= []).push({ connection, query: '', intervalSeconds: 300 })
 }
 
 function addOutput(s: StageInit) {
-  const connection = firstConnection()
+  const connection = trackers.reference()
   if (connection) (s.outputs ??= []).push({ connection, fields: [{ name: '', value: '' }], comment: '' })
-}
-
-const results = ref<Record<string, { issues?: TrackerIssue[], error?: string }>>({})
-async function testQuery(key: string, c: { scope: TrackerConnectionScope, id: string }, query: string) {
-  try {
-    results.value[key] = { issues: (await issues.searchConnection(c, query)) ?? [] }
-  } catch (e) {
-    results.value[key] = { error: errorText(e) }
-  }
-}
-
-const fieldsFor = ref<Record<string, TrackerField[]>>({})
-const fieldProject = ref<string>(props.project?.externalKey ?? '')
-async function loadFields(key: string, c: { scope: TrackerConnectionScope, id: string }) {
-  try {
-    fieldsFor.value[key] = (await issues.listFields(c, fieldProject.value.trim())) ?? []
-    error.value = undefined
-  } catch (e) {
-    error.value = errorText(e)
-  }
 }
 
 async function save() {
@@ -106,7 +80,7 @@ try {
     </div>
     <div
       v-for="(s, i) in stages"
-      :key="s.id || i"
+      :key="rowKey(s)"
       class="flex flex-col gap-1.5 border border-line p-2.5"
     >
       <div class="flex items-center gap-2">
@@ -145,158 +119,21 @@ try {
         </UiButton>
       </div>
 
-      <div
-        v-for="(inp, n) in s.inputs"
-        :key="inp.id || `i${n}`"
-        class="flex flex-col gap-1 border-l-2 border-line pl-2"
-      >
-        <div class="flex flex-wrap items-center gap-2 text-[12px] text-toned">
-          <span class="w-[46px]">{{ tt('Input') }}</span>
-          <div
-            v-if="known(inp.connection)"
-            class="w-[170px] shrink-0"
-          >
-            <UiSelect
-              :model-value="keyOf(inp.connection)"
-              :options="options"
-              :aria-label="tt('Connection')"
-              @update:model-value="inp.connection = parseRef(String($event))"
-            />
-          </div>
-          <span
-            v-else
-            class="text-muted"
-            :title="inp.connection.id"
-          >{{ tt('A connection on another device') }}</span>
-          <UiInput
-            v-model="inp.query"
-            :placeholder="queryExample(inp.connection)"
-            :aria-label="tt('Query')"
-            class="min-w-45 flex-1 font-mono"
-          />
-          <label class="flex items-center gap-1">
-            {{ tt('every') }}
-            <input
-              v-model.number="inp.intervalSeconds"
-              type="number"
-              min="60"
-              max="86400"
-              :aria-label="tt('Seconds between polls')"
-              class="h-7 w-18 border border-line bg-transparent px-2 text-xs text-strong outline-none focus:border-accent"
-            >
-            {{ tt('s') }}
-          </label>
-          <UiButton
-            size="sm"
-            :disabled="!inp.query.trim() || !known(inp.connection)"
-            @click="testQuery(`i${i}:${n}`, inp.connection, inp.query)"
-          >
-            {{ tt('Test') }}
-          </UiButton>
-          <UiButton
-            size="sm"
-            variant="ghost"
-            @click="s.inputs!.splice(n, 1)"
-          >
-            {{ tt('Remove') }}
-          </UiButton>
-        </div>
-        <UiNotice
-          v-if="results[`i${i}:${n}`]?.error"
-          variant="error"
-          appearance="plain"
-        >
-          {{ results[`i${i}:${n}`]!.error }}
-        </UiNotice>
-        <p
-          v-else-if="results[`i${i}:${n}`]?.issues?.length"
-          class="m-0 text-xs text-muted"
-        >
-          {{ results[`i${i}:${n}`]!.issues!.map(x => x.id).join(', ') }}
-        </p>
-        <UiEmpty
-          v-else-if="results[`i${i}:${n}`]"
-          :title="tt('Nothing matches.')"
-        />
-      </div>
-
-      <div
-        v-for="(out, n) in s.outputs"
-        :key="out.id || `o${n}`"
-        class="flex flex-col gap-1 border-l-2 border-line pl-2"
-      >
-        <div class="flex flex-wrap items-center gap-2 text-[12px] text-toned">
-          <span class="w-[46px]">{{ tt('Output') }}</span>
-          <div
-            v-if="known(out.connection)"
-            class="w-[170px] shrink-0"
-          >
-            <UiSelect
-              :model-value="keyOf(out.connection)"
-              :options="options"
-              :aria-label="tt('Connection')"
-              @update:model-value="out.connection = parseRef(String($event))"
-            />
-          </div>
-          <span
-            v-else
-            class="text-muted"
-          >{{ connectionName(out.connection) }}</span>
-          <UiButton
-            size="sm"
-            variant="ghost"
-            @click="s.outputs!.splice(n, 1)"
-          >
-            {{ tt('Remove') }}
-          </UiButton>
-        </div>
-        <div
-          v-for="(f, k) in out.fields"
-          :key="k"
-          class="flex flex-wrap items-center gap-2 text-[12px] text-toned"
-        >
-          <span class="w-[46px]">{{ tt('sets') }}</span>
-          <UiInput
-            v-model="f.name"
-            :placeholder="tt('Field, such as Stage')"
-            :aria-label="tt('Field')"
-            :list="`fields-${i}-${n}`"
-            class="w-38"
-          />
-          <datalist :id="`fields-${i}-${n}`">
-            <option
-              v-for="x in fieldsFor[`o${i}:${n}`] ?? []"
-              :key="x.name"
-              :value="x.name"
-            />
-          </datalist>
-          <UiInput
-            v-model="f.value"
-            :placeholder="tt('Value, such as Review')"
-            :aria-label="tt('Value')"
-            class="w-38"
-          />
-          <UiInput
-            v-model="fieldProject"
-            :placeholder="tt('Project to read fields from')"
-            :aria-label="tt('Project to read fields from')"
-            class="w-42"
-          />
-          <UiButton
-            size="sm"
-            variant="ghost"
-            :disabled="!fieldProject.trim() || !known(out.connection)"
-            @click="loadFields(`o${i}:${n}`, out.connection)"
-          >
-            {{ tt('Load fields') }}
-          </UiButton>
-        </div>
-        <UiInput
-          v-model="out.comment"
-          :placeholder="tt('A comment to post as well (optional)')"
-          :aria-label="tt('Comment')"
-        />
-      </div>
+      <IssuesTrackerBinding
+        v-for="(input, n) in s.inputs"
+        :key="rowKey(input)"
+        v-model="s.inputs![n]!"
+        :trackers="trackers"
+        @remove="s.inputs!.splice(n, 1)"
+      />
+      <IssuesTrackerBinding
+        v-for="(output, n) in s.outputs"
+        :key="rowKey(output)"
+        v-model="s.outputs![n]!"
+        v-model:project="fieldProject"
+        :trackers="trackers"
+        @remove="s.outputs!.splice(n, 1)"
+      />
 
       <div
         v-if="connections.length"

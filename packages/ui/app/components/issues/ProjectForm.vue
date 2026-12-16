@@ -25,7 +25,7 @@ const form = ref<{ ticker: string, name: string, description: string, logo: stri
   key: ''
 })
 
-const { connections, options: connectionOptions, load: loadConnections } = useTrackerChoices('project')
+const { reference, options: connectionOptions, load: loadConnections } = useTrackerChoices('project')
 const providerProjects = ref<ProviderProject[]>([])
 const picked = computed(() => providerProjects.value.find(p => p.key === form.value.key))
 const defaults = computed(() => props.project?.provider ?? picked.value?.metadata)
@@ -46,25 +46,23 @@ const folder = ref<string>('')
 const linkedFolder = ref<string>('')
 const canManage = computed(() => !props.project || props.project.level === ProjectLevel.MANAGE)
 
-const refOf = (id: string) => {
-  const c = connections.value.find(x => x.id === id)
-  return c ? { scope: c.scope, id: c.id } : undefined
-}
-
-let request = 0
-watch(() => form.value.connection, async (id) => {
-  const current = ++request
+watch(() => form.value.connection, async (id, _, cleanup) => {
   providerProjects.value = []
   form.value.key = ''
-  const ref = refOf(id)
-  if (!ref) return
+  state.value.error = undefined
+  const connection = reference(id)
+  if (!connection) return
+  let current = true
+  cleanup(() => {
+    current = false
+  })
   try {
-    const projects = await issues.listProviderProjects(ref)
-    if (current === request) providerProjects.value = projects
-  } catch (e) {
-    if (current === request) state.value.error = errorText(e)
+    const projects = await issues.listProviderProjects(connection)
+    if (current) providerProjects.value = projects
+  } catch (cause) {
+    if (current) state.value.error = errorText(cause)
   }
-})
+}, { flush: 'sync' })
 
 async function save() {
   state.value.error = undefined
@@ -80,7 +78,7 @@ async function save() {
     state.value.saved = tt('Saved')
     emit('changed')
   } else {
-    const ref = refOf(form.value.connection)
+    const ref = reference(form.value.connection)
     const p = await issues.createProject({ scope: form.value.global ? ProjectScope.GLOBAL : ProjectScope.PERSONAL, metadata, connection: ref, externalKey: ref ? form.value.key : '', provider: ref ? picked.value?.metadata : undefined })
     await issues.createBoard({ projectId: p.id, scope: form.value.global ? BoardScope.SHARED : BoardScope.PERSONAL, name: tt('Board') })
     emit('created', p.id)
