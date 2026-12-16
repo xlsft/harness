@@ -7,8 +7,9 @@ import { PROVIDER_LOGOS } from '~/utils/providerLogos'
 type Connection = TrackerConnection | KnowledgeConnection
 
 const props = defineProps<{ variant: 'tracker' | 'knowledge' }>()
-const { groups, trackers, editor, pending, confirming, error, refresh, toggle, remove } = useConnectionCatalog(props.variant)
+const { groups, trackers, pending, confirming, error, refresh, toggle, remove } = useConnectionCatalog(props.variant)
 const { notes, authorize, test } = useTrackerAuthorization(props.variant, refresh)
+const editor = ref<{ scope: TrackerConnectionScope, provider: string, connection?: Connection }>()
 const knowledge = props.variant === 'knowledge'
 
 function describeProvider(capability?: TrackerCapabilities | KnowledgeCapabilities) {

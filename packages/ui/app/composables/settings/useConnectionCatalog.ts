@@ -30,7 +30,6 @@ export function useConnectionCatalog(variant: 'tracker' | 'knowledge') {
   const isAdmin = ref<boolean>(false)
   const confirming = ref<string>()
   const knowledge = variant === 'knowledge'
-  const editor = ref<{ scope: TrackerConnectionScope, provider: string, connection?: Connection }>()
   const directory = useConnectionDirectory(() => store.connection, load, reset)
 
   function reset() {
@@ -38,7 +37,6 @@ export function useConnectionCatalog(variant: 'tracker' | 'knowledge') {
     sources.value = undefined
     isAdmin.value = false
     confirming.value = undefined
-    editor.value = undefined
   }
 
   async function load(force: boolean) {
@@ -97,5 +95,5 @@ export function useConnectionCatalog(variant: 'tracker' | 'knowledge') {
   })
 
   const { error, refresh, pending } = directory
-  return { groups, trackers, editor, confirming, error, refresh, pending, toggle, remove }
+  return { groups, trackers, confirming, error, refresh, pending, toggle, remove }
 }
