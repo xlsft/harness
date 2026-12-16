@@ -55,3 +55,27 @@ it('counts roots only and preserves independent disclosure while a group is clos
   expect(section().rows.map(row => row.session.meta.id)).toEqual(['0', '1', '2', '3', '4', '5'])
   expect(section().more).toBe(false)
 })
+
+it('orders groups by their first chat and siblings by creation despite changing activity', () => {
+  const oldest = createSessionState('old', { cwd: '/a', createdAt: '2025-01-01' })
+  const recent = createSessionState('recent', { cwd: '/a', createdAt: '2025-03-01' })
+  const other = createSessionState('other', { cwd: '/z', createdAt: '2025-02-01' })
+  const list = shallowRef([oldest, other, recent])
+  const sidebar = useSidebarSections(() => list.value)
+  const ids = () => sidebar.sections.value.map(group => group.rows.map(row => row.session.meta.id))
+  expect(ids()).toEqual([['other'], ['recent', 'old']])
+  oldest.meta.updatedAt = '2026-01-01'
+  list.value = [recent, oldest, other]
+  expect(ids()).toEqual([['other'], ['recent', 'old']])
+  sidebar.grouping.value = 'none'
+  expect(ids()).toEqual([['recent', 'other', 'old']])
+})
+
+it('retains the first listing on agents without creation timestamps', () => {
+  const list = shallowRef(['b', 'a'].map(id => createSessionState(id, { noFolder: true })))
+  const sidebar = useSidebarSections(() => list.value)
+  const ids = () => sidebar.sections.value[0]!.rows.map(row => row.session.meta.id)
+  expect(ids()).toEqual(['b', 'a'])
+  list.value = [...list.value].reverse()
+  expect(ids()).toEqual(['b', 'a'])
+})

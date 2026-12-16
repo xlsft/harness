@@ -525,6 +525,7 @@ export interface SessionMeta {
   model: string
   permissionMode: PermissionModeName
   status: Status
+  createdAt: string
   updatedAt: string
   repo: string
   // Set when the session runs in a worktree the client created: its worktree, and the main checkout.

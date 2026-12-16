@@ -20,8 +20,7 @@ export interface SessionGroup {
 export type HistoryGrouping = 'directory' | 'project' | 'none'
 
 // Directory uses the actual cwd and separates worktrees; Project joins a main checkout and its worktrees; None keeps
-// one flat, activity-ordered list. Sessions without a folder sit under Chats, first. Pinned sessions are filtered by
-// the caller and never enter this function.
+// one flat list. Each group preserves the input order. Sessions without a folder sit under Chats, first.
 export function groupSessions(list: SessionState[], mode: HistoryGrouping = 'directory'): SessionGroup[] {
   if (mode === 'none') return [{ key: 'flat', name: '', chats: false, sessions: list }]
   const chats: SessionState[] = []

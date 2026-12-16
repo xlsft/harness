@@ -31,14 +31,31 @@ export function useSidebarSections(sessions: () => SessionState[]) {
     togglePinGroup: pins.toggle
   }
 
+  // Older agents omit creation dates. Keep their initial order across list polls.
+  const observed = new Map<string, number>()
+  let batch = 0
   const history = computed(() => {
-    const pinned: SessionState[] = []
-    const others: SessionState[] = []
-    for (const session of sessions()) {
-      if (session.meta.pinned) pinned.push(session)
-      else others.push(session)
+    const list = sessions()
+    const times = new Map<string, number>()
+    batch += list.length
+    list.forEach(({ meta }, index) => {
+      if (!observed.has(meta.id)) observed.set(meta.id, batch - index)
+      times.set(meta.id, Date.parse(meta.createdAt) || 0)
+    })
+    const ordered = [...list].sort(({ meta: a }, { meta: b }) => {
+      const left = times.get(a.id)!
+      const right = times.get(b.id)!
+      return right - left || (left ? a.id.localeCompare(b.id) : observed.get(b.id)! - observed.get(a.id)!)
+    })
+    const pinned = ordered.filter(item => item.meta.pinned)
+    const groups = groupSessions(ordered, grouping.value)
+    const first = (group: SessionGroup) => times.get(group.sessions.at(-1)!.meta.id)!
+    groups.sort((a, b) => Number(b.chats) - Number(a.chats) || first(b) - first(a))
+    return {
+      pinned,
+      groups: groups.map(group => ({ ...group, sessions: group.sessions.filter(item => !item.meta.pinned) }))
+        .filter(group => group.sessions.length)
     }
-    return { pinned, groups: groupSessions(others, grouping.value) }
   })
 
   function resolveGroup({ key, name, chats, sessions }: SessionGroup) {

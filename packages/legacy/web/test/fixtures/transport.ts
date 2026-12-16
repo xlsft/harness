@@ -304,6 +304,7 @@ export class MockTransport implements SessionTransport {
     if (opts.fork && opts.resumeSessionId && this.isAcp(opts.resumeSessionId)) throw new Error('[failed_precondition] Forking is not available in sessions that run on an ACP agent')
     if (opts.fork && opts.resumeSessionId) return this.fork(opts.resumeSessionId, opts.forkAtMessageId)
     const id = `ses_mock_${this.sessions.size + 1}`
+    const createdAt = new Date(this.now()).toISOString()
     if (!opts.cwd) {
       // No folder, as the client does it: a private directory named after the session, no repository.
       if (opts.worktree) throw new Error('[invalid_argument] worktree requires a folder (cwd)')
@@ -316,7 +317,7 @@ export class MockTransport implements SessionTransport {
         relayAvailable: true,
         model: opts.model || MODELS[0]!.id,
         permissionMode: opts.permissionMode,
-        updatedAt: new Date(this.now()).toISOString()
+        createdAt, updatedAt: createdAt
       })
       this.sessions.set(id, { info, history: [], seq: 0, listeners: new Set(), working: false, queue: [], timers: [], waiting: null, turn: 0, afterResume: null })
       return info
@@ -333,7 +334,7 @@ export class MockTransport implements SessionTransport {
       worktree: opts.worktree ? { path: `${repo}/.harness/worktrees/${name}`, branch: opts.worktree.branch || `harness/${name}`, baseRef: opts.worktree.baseRef || 'main', repositoryPath: repo } : undefined,
       relayEnabled: true,
       relayAvailable: true,
-      updatedAt: new Date(this.now()).toISOString()
+      createdAt, updatedAt: createdAt
     })
     this.sessions.set(info.id, { info, history: [], seq: 0, listeners: new Set(), working: false, queue: [], timers: [], waiting: null, turn: 0, afterResume: null })
     if (info.worktree) this.suggestWorktreeSetup(info.id, info.worktree.path, repo)
@@ -386,7 +387,7 @@ export class MockTransport implements SessionTransport {
       .map((e, i) => ({ ...e, seq: BigInt(i + 1), sessionId: id }))
     const title = parent.info.title.endsWith(' (fork)') ? parent.info.title : `${parent.info.title} (fork)`
     // A fork of a session without a folder gets a private directory of its own.
-    const info = create(SessionInfoSchema, { ...parent.info, id, title, parentSessionId: parentId, status: SessionStatus.IDLE, pinned: false, unread: false, updatedAt: new Date(this.now()).toISOString(), ...(parent.info.noFolder && { cwd: mockChatDir(id) }) })
+    const info = create(SessionInfoSchema, { ...parent.info, id, title, parentSessionId: parentId, status: SessionStatus.IDLE, pinned: false, unread: false, createdAt: new Date(this.now()).toISOString(), updatedAt: new Date(this.now()).toISOString(), ...(parent.info.noFolder && { cwd: mockChatDir(id) }) })
     const s: MockSession = { info, history, seq: history.length, listeners: new Set(), working: false, queue: [], timers: [], waiting: null, turn: 0, afterResume: null }
     this.sessions.set(id, s)
     this.emit(s, b => b.sessionUpdated(info))
