@@ -5,45 +5,24 @@
 // A terminal belongs to a session of the client's machine (sessions of other machines are refused) or is
 // standalone. It keeps running when the pane disconnects; connecting again replays its recent output (~256 KB).
 
+import type { CreateTerminalRequest, CreateTerminalResponse, TerminalInfo as TerminalInfoMessage } from '~/gen/harness/agent/v1/terminal_pb'
+import type { MessageFields } from '~~/modules/rpc/runtime/fields'
 import type { TerminalConnection, TerminalConnectionOptions } from './connection'
 
-export interface TerminalInfo {
-  id: string
-  // Empty for a standalone terminal.
-  sessionId: string
-  title: string
-  cwd: string
-  // The shell's path, e.g. "/bin/zsh".
-  shell: string
-  pid: number
-  running: boolean
-  // Set once the shell has exited (128 + signal number when it was killed by a signal).
-  exitCode?: number
-  // RFC 3339.
-  createdAt: string
-  cols: number
-  rows: number
+/** Shell metadata with a local identifier and an exit code only after termination. */
+export type TerminalInfo = Omit<MessageFields<TerminalInfoMessage>, 'terminalId'> & {
+  id: TerminalInfoMessage['terminalId']
 }
 
-export interface CreateTerminalOptions {
-  // A live session of the client's machine; omitted for a standalone terminal.
-  sessionId?: string
-  // Absolute or "~/..."; inside the session's working directories. Omitted: the session's cwd, or home.
-  cwd?: string
-  cols?: number
-  rows?: number
-  // Extra environment variables (TERM=xterm-256color and COLORTERM=truecolor are always set).
-  env?: Record<string, string>
-  // Omitted: the cwd's base name.
-  title?: string
-}
+/** Omit the session for a standalone terminal and leave unspecified fields to the client. */
+export type CreateTerminalOptions = Partial<MessageFields<CreateTerminalRequest>>
 
-// A terminal with a one-time ticket for its socket (valid for ~30 s).
-export interface TerminalTicket {
+/** Both creation and attachment require a resolved terminal alongside its one-time ticket. */
+export type TerminalTicket = Omit<MessageFields<CreateTerminalResponse>, 'terminal'> & {
   terminal: TerminalInfo
-  ticket: string
 }
 
+/** Shell lifecycle operations and interactive attachment. */
 export interface TerminalsApi {
   // Starts a shell; connect to it with connect(terminal.id, ticket).
   create(opts: CreateTerminalOptions): Promise<TerminalTicket>

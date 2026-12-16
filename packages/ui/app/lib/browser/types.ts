@@ -5,7 +5,7 @@
 
 import type { GetRealChromeResponse } from '~/gen/harness/agent/v1/real_browser_pb'
 import type { MessageFields } from '~~/modules/rpc/runtime/fields'
-import type { BrowserAvailability } from '~/gen/harness/agent/v1/browser_pb'
+import type { BrowserAvailability, BrowserViewport, CaptureScreenshotResponse } from '~/gen/harness/agent/v1/browser_pb'
 import { BrowserAvailability_Source } from '~/gen/harness/agent/v1/browser_pb'
 import type { BrowserStateVM, ViewportPreset } from './state'
 import type { PreviewServer } from '~/gen/harness/agent/v1/preview_pb'
@@ -15,51 +15,39 @@ import type { BrowserConnection, BrowserConnectionOptions } from './connection'
 export * from './state'
 
 /** Installation and download capabilities reported by the host. */
-export interface BrowserAvailabilityVM {
-  available: boolean
-  executable: string
-  // "Google Chrome", "Chromium", "Microsoft Edge", "Brave", "Chrome for Testing".
-  product: string
+export type BrowserAvailabilityVM = Omit<MessageFields<BrowserAvailability>, 'source'> & {
   source: 'none' | 'env' | 'system' | 'downloaded'
-  // Whether install() can download Chrome for Testing for this platform, which version, and whether it is there.
-  downloadable: boolean
-  downloadVersion: string
-  downloaded: boolean
-  downloading: boolean
 }
 
+/** Optional opening URL, viewport overrides and connection retry policy. */
 export interface OpenBrowserOptions {
   // Opens this URL in a new tab.
   url?: string
   // deviceScaleFactor is the page's device pixel ratio for a custom viewport (the display's, so the live view is
   // sharp); 0 or absent keeps the preset's.
-  viewport?: { preset: ViewportPreset, width?: number, height?: number, deviceScaleFactor?: number }
+  viewport?: { preset: ViewportPreset } & Partial<Pick<MessageFields<BrowserViewport>, 'width' | 'height' | 'deviceScaleFactor'>>
   connection?: BrowserConnectionOptions
 }
 
-// A Chrome for Testing download being watched: done resolves with the availability afterwards; cancel stops watching
-// (the client keeps downloading).
+/** Cancelling the progress subscription leaves the client download running. */
 export interface BrowserInstallHandle {
   done: Promise<BrowserAvailabilityVM | undefined>
   cancel: () => void
 }
 
-// A dev server the client runs for the session (the agent's Preview* tools; preview.proto).
-export interface PreviewServerVM {
-  id: string
-  name: string
-  commandLine: string
-  port: number
-  url: string
+/** Session preview with a local identifier and a display status. */
+export type PreviewServerVM = Omit<MessageFields<PreviewServer>, 'serverId' | 'status' | 'startedAtMs'> & {
+  id: PreviewServer['serverId']
   status: 'starting' | 'running' | 'exited' | 'stopped'
-  exitCode: number
 }
 
+/** Site access decision for the attached Chrome profile. */
 export type BrowserSiteAnswer = 'deny' | 'session' | 'always'
 
 /** Availability, active attachment and approved sites for this session. */
 export type RealChromeVM = MessageFields<GetRealChromeResponse>
 
+/** Browser lifecycle, recording, site access and preview operations. */
 export interface BrowserApi {
   // The user's own Chrome: whether one can be attached to, whether this session is, the sites allowed for good here.
   realChrome(sessionId?: string): Promise<RealChromeVM>
@@ -84,7 +72,7 @@ export interface BrowserApi {
   clearData(sessionId: string): Promise<void>
   // Renders a URL in a browser of its own (no session, no tabs of the user's) and answers with a JPEG of the top of
   // the page: the artifacts catalog's preview, taken outside the app's origin.
-  captureScreenshot(url: string): Promise<{ jpeg: Uint8Array, width: number, height: number }>
+  captureScreenshot(url: string): Promise<MessageFields<CaptureScreenshotResponse>>
   // The session's dev servers, oldest first, including ended ones.
   previewServers(sessionId: string): Promise<PreviewServerVM[]>
   stopPreview(sessionId: string, serverId: string): Promise<void>
