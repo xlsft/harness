@@ -98,58 +98,60 @@ const subtitle = (a: Artifact) => {
         :title="filter !== ArtifactFilter.ALL ? tt('Nothing matches.') : tt('Nothing published yet. Ask an agent to publish a report or a page as an artifact and it stays here after the session, private until you share it.')"
       />
 
-      <div :class="grid ? 'grid grid-cols-3 gap-3.5 max-md:grid-cols-2 max-sm:grid-cols-1' : 'flex flex-col'">
-        <button
-          v-for="a in items"
-          :key="a.id"
-          type="button"
-          :data-artifact="a.id"
-          class="flex border-line text-left text-toned"
-          :class="grid ? 'flex-col overflow-hidden border bg-surface hover:border-line-strong' : 'items-center gap-3 border-b px-1 py-2.5 hover:bg-hover'"
-          @click="openArtifact(a.id)"
-        >
-          <span
-            class="flex items-center justify-center overflow-hidden"
-            :class="grid ? 'h-[110px] w-full border-b border-line' : 'size-8 shrink-0'"
-            :style="{ background: look(a).tint, color: look(a).color }"
+      <div class="@container">
+        <div :class="grid ? 'grid grid-cols-1 gap-3.5 @xl:grid-cols-2 @4xl:grid-cols-3' : 'flex flex-col'">
+          <button
+            v-for="a in items"
+            :key="a.id"
+            type="button"
+            :data-artifact="a.id"
+            class="flex border-line text-left text-toned"
+            :class="grid ? 'min-w-0 flex-col overflow-hidden rounded-box border bg-surface hover:border-line-strong' : 'items-center gap-3 border-b px-1 py-2.5 hover:bg-hover'"
+            @click="openArtifact(a.id)"
           >
-            <img
-              v-if="thumbnail(a)"
-              :key="thumbnail(a)"
-              :src="thumbnail(a)"
-              alt=""
-              class="size-full object-cover object-top"
-              @error="discardThumbnail(a, $event)"
+            <span
+              class="flex items-center justify-center overflow-hidden"
+              :class="grid ? 'aspect-[2/1] w-full border-b border-line' : 'size-8 shrink-0'"
+              :style="{ background: look(a).tint, color: look(a).color }"
             >
-            <UiIcon
-              v-else
-              :name="look(a).icon"
-              :size="grid ? 34 : undefined"
-            />
-          </span>
-          <span
-            class="flex min-w-0 items-center gap-3"
-            :class="grid ? 'w-full px-3.5 py-3' : 'flex-1'"
-          >
-            <span class="flex min-w-0 flex-1 flex-col gap-[2px]">
-              <span class="truncate text-[13px] text-strong">{{ a.title }}</span>
-              <span
-                v-if="grid"
-                class="truncate text-[11.5px] text-muted"
-              >{{ look(a).label }} · {{ subtitle(a) }}</span>
+              <img
+                v-if="thumbnail(a)"
+                :key="thumbnail(a)"
+                :src="thumbnail(a)"
+                alt=""
+                class="size-full object-cover object-top"
+                @error="discardThumbnail(a, $event)"
+              >
+              <UiIcon
+                v-else
+                :name="look(a).icon"
+                :size="grid ? 34 : undefined"
+              />
             </span>
-            <template v-if="!grid">
-              <span class="w-[70px] shrink-0 text-[11.5px] text-muted max-sm:hidden">{{ formatSize(a.current?.ref?.size ?? 0n) }}</span>
-              <span class="w-[150px] shrink-0 truncate text-[11.5px] text-muted">{{ subtitle(a) }}</span>
-            </template>
-            <UiIcon
-              v-if="isShared(a)"
-              name="globe-share"
-              class="shrink-0 text-toned"
-              :aria-label="tt('Shared')"
-            />
-          </span>
-        </button>
+            <span
+              class="flex min-w-0 items-center gap-3"
+              :class="grid ? 'w-full px-3.5 py-3' : 'flex-1'"
+            >
+              <span class="flex min-w-0 flex-1 flex-col gap-[2px]">
+                <span class="truncate text-[13px] text-strong">{{ a.title }}</span>
+                <span
+                  v-if="grid"
+                  class="truncate text-[11.5px] text-muted"
+                >{{ look(a).label }} · {{ subtitle(a) }}</span>
+              </span>
+              <template v-if="!grid">
+                <span class="w-[70px] shrink-0 text-[11.5px] text-muted max-sm:hidden">{{ formatSize(a.current?.ref?.size ?? 0n) }}</span>
+                <span class="w-[150px] shrink-0 truncate text-[11.5px] text-muted">{{ subtitle(a) }}</span>
+              </template>
+              <UiIcon
+                v-if="isShared(a)"
+                name="globe-share"
+                class="shrink-0 text-toned"
+                :aria-label="tt('Shared')"
+              />
+            </span>
+          </button>
+        </div>
       </div>
     </PageShell>
     <div

@@ -169,6 +169,15 @@ describe('the artifacts catalog', () => {
     expect(pane.classList.contains('z-20')).toBe(true)
   })
 
+  it('fits one to three cards to the catalog width independently of the window', async () => {
+    items = [artifact()]
+    const page = mountPage()
+    await flushPromises()
+    const grid = page.get('[data-artifact="art_page"]').element.closest('.grid')!
+    expect(grid.parentElement?.classList.contains('@container')).toBe(true)
+    expect([...grid.classList]).toEqual(expect.arrayContaining(['grid-cols-1', '@xl:grid-cols-2', '@4xl:grid-cols-3']))
+  })
+
   it('opens an artifact in the session browser pane', async () => {
     items = [artifact()]
     const page = mountPage()
