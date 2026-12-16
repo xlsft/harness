@@ -9,12 +9,35 @@ export interface SessionOwner {
 
 const lifecycles = new WeakMap<SessionOwner, ReturnType<typeof createLifecycle>>()
 
+function createMembership(client: SessionOwner['transport']) {
+  const reads = new Set<Set<string>>()
+  const deleting = new Set<string>()
+
+  function changed(id: string) {
+    for (const pending of reads) pending.add(id)
+  }
+
+  return {
+    client,
+    changed,
+    beginRead() {
+      const pending = new Set(deleting)
+      reads.add(pending)
+      return { changed: pending, finish: () => reads.delete(pending) }
+    },
+    beginDeletion(id: string) {
+      changed(id)
+      deleting.add(id)
+      return () => deleting.delete(id)
+    }
+  }
+}
+
 function createLifecycle(owner: SessionOwner) {
   const applied = { models: 0, agents: 0, modes: 0, sessions: 0, preferences: 0 }
   let sequence = 0
   let selection = 0
-  const listReads = new Set<Set<string>>()
-  const deleting = new Set<string>()
+  let membership = createMembership(owner.transport)
   const watchdogs = new Map<string, Timer>()
   const retries = new Map<string, { attempt: number, timer?: Timer }>()
   const resuming = new Map<string, { client: SessionOwner['transport'], request: Promise<void> }>()
@@ -40,9 +63,6 @@ function createLifecycle(owner: SessionOwner) {
         applied[resource] = request
         return true
       }
-    },
-    markMembershipChange(id: string) {
-      for (const changed of listReads) changed.add(id)
     },
     clearWatchdog(id: string) {
       clearTimeout(watchdogs.get(id))
@@ -129,8 +149,10 @@ function createLifecycle(owner: SessionOwner) {
   }
   return {
     ...methods,
-    listReads,
-    deleting,
+    get membership() {
+      if (membership.client !== owner.transport) membership = createMembership(owner.transport)
+      return membership
+    },
     listedIdleSince,
     get disposed() {
       return disposed

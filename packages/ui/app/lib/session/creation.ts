@@ -29,7 +29,7 @@ async function createAndOpen(owner: CreationOwner, request: NewSessionOptions, l
   const { id } = info
   if (local.effort) owner.effort[id] = local.effort
   owner.sessions[id] = createSessionState(id, sessionMeta(info))
-  lifecycle.markMembershipChange(id)
+  lifecycle.membership.changed(id)
   owner.order = [id, ...owner.order.filter(other => other !== id)]
   if (local.draft) owner.drafts[id] = local.draft
   owner.open(id)

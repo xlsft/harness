@@ -65,13 +65,12 @@ export const sessionIndex = {
       const accept = lifecycle.beginRead('sessions')
       // Only IDs touched during this request override the server's order and metadata.
       const mergeMetadata = beginMetadataRead()
-      const changed = new Set(lifecycle.deleting)
-      lifecycle.listReads.add(changed)
+      const { changed, finish } = lifecycle.membership.beginRead()
       let list
       try {
         list = await transport.listSessions()
       } finally {
-        lifecycle.listReads.delete(changed)
+        finish()
       }
       if (!accept()) return
       const order: string[] = []

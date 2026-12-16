@@ -16,6 +16,13 @@ type HistoryOwner = SessionOwner & {
   updateSession(id: string, patch: Omit<SessionPatch, 'detachFromParent'>): Promise<void>
 }
 
+function observeSession(owner: HistoryOwner, id: string) {
+  const session = owner.sessions[id]
+  const lifecycle = getLifecycle(owner)
+  const membership = lifecycle.membership
+  return () => !lifecycle.disposed && membership === lifecycle.membership && owner.sessions[id] === session
+}
+
 function defineHistory<Actions>(actions: Actions & ThisType<HistoryOwner & Actions>) {
   return actions
 }
@@ -26,13 +33,14 @@ export const historyActions = defineHistory({
   async detach(id: string) {
     const s = this.sessions[id]
     if (!s || !this.transport || !s.meta.parentId) return
+    const current = observeSession(this, id)
     const before = s.meta.parentId
     s.meta.parentId = ''
     try {
       const info = await this.transport.updateSession(id, { detachFromParent: true })
-      s.meta.parentId = info.parentSessionId
+      if (current()) s.meta.parentId = info.parentSessionId
     } catch (err) {
-      s.meta.parentId = before
+      if (current()) s.meta.parentId = before
       throw err
     }
   },
@@ -56,10 +64,12 @@ export const historyActions = defineHistory({
   // Hides the session from the sidebar; the client stops it. Its transcript stays and it can be unarchived.
   // Its sub-sessions are archived with it (they belong to its work; unarchiving brings each back).
   async archive(id: string) {
+    const current = observeSession(this, id)
     const children = this.childrenOf(id).filter(c => !this.sessions[c]?.meta.archived)
     this.forget(id)
     await this.updateSession(id, { archived: true, pinned: false })
     for (const c of children) {
+      if (!current()) return
       this.forget(c)
       await this.updateSession(c, { archived: true, pinned: false })
     }
@@ -69,23 +79,27 @@ export const historyActions = defineHistory({
   // Its direct sub-sessions are detached first and stay as top-level sessions: deleting cannot be undone, so it
   // never takes other conversations along.
   async deleteSession(id: string) {
-    if (!this.sessions[id] || !this.transport) return
-    for (const c of this.order.filter(x => this.sessions[x]?.meta.parentId === id)) await this.detach(c)
     const transport = this.transport
-    const lifecycle = getLifecycle(this)
+    if (!this.sessions[id] || !transport) return
+    const current = observeSession(this, id)
+    for (const child of this.order.filter(x => this.sessions[x]?.meta.parentId === id)) {
+      await this.detach(child)
+      if (!current()) return
+    }
     const at = this.order.indexOf(id)
     this.forget(id)
-    lifecycle.markMembershipChange(id)
-    lifecycle.deleting.add(id)
+    if (!current()) return
+    const finish = getLifecycle(this).membership.beginDeletion(id)
     this.order = this.order.filter(other => other !== id)
     try {
       await transport.deleteSession(id)
     } catch (error) {
-      if (at >= 0 && !this.order.includes(id)) this.order.splice(at, 0, id)
+      if (current() && at >= 0 && !this.order.includes(id)) this.order.splice(at, 0, id)
       throw error
     } finally {
-      lifecycle.deleting.delete(id)
+      finish()
     }
+    if (!current()) return
     Reflect.deleteProperty(this.sessions, id)
     Reflect.deleteProperty(this.outbox, id)
     Reflect.deleteProperty(this.effort, id)

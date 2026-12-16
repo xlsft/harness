@@ -132,3 +132,55 @@ it('preserves subscriptions created synchronously while forgetting another sessi
   expect(store.unsubscribers.child).toBe(next)
   store.$dispose()
 })
+
+it('never deletes a parent on a replacement server after detaching a child', async () => {
+  const { store, update, remove } = setup()
+  const detached = Promise.withResolvers<ReturnType<typeof sessionInfo>>()
+  update.mockReturnValueOnce(detached.promise)
+  const deletion = store.deleteSession('root')
+  const replacement = new MockTransport()
+  const otherDelete = vi.spyOn(replacement, 'deleteSession').mockResolvedValue(undefined)
+  store.transport = replacement
+  detached.resolve(sessionInfo({ id: 'child' }))
+  await deletion
+  expect(remove).not.toHaveBeenCalled()
+  expect(otherDelete).not.toHaveBeenCalled()
+  expect(store.order).toContain('root')
+  store.$dispose()
+})
+
+it('stops archiving descendants when the active server changes', async () => {
+  const { store, update } = setup()
+  const archived = Promise.withResolvers<ReturnType<typeof sessionInfo>>()
+  update.mockReturnValueOnce(archived.promise)
+  const operation = store.archive('root')
+  const replacement = new MockTransport()
+  const otherUpdate = vi.spyOn(replacement, 'updateSession').mockResolvedValue(sessionInfo({ id: 'child' }))
+  store.transport = replacement
+  archived.resolve(sessionInfo({ id: 'root', archived: true }))
+  await operation
+  expect(otherUpdate).not.toHaveBeenCalled()
+  store.$dispose()
+})
+
+it.each(['accepted', 'refused'])('isolates a late deletion from a new server listing (%s)', async (outcome) => {
+  const { store, remove } = setup()
+  const pending = Promise.withResolvers<undefined>()
+  remove.mockReturnValueOnce(pending.promise)
+  const deletion = store.deleteSession('leaf')
+  const replacement = new MockTransport()
+  const rows = outcome === 'accepted' ? [sessionInfo({ id: 'leaf', title: 'Other server' })] : []
+  vi.spyOn(replacement, 'listSessions').mockResolvedValue(rows)
+  store.transport = replacement
+  await store.refreshList()
+  if (outcome === 'accepted') {
+    pending.resolve(undefined)
+    await deletion
+    expect(store.sessions.leaf?.meta.title).toBe('Other server')
+  } else {
+    pending.reject(new Error('refused'))
+    await expect(deletion).rejects.toThrow('refused')
+  }
+  expect(store.order).toEqual(rows.map(row => row.id))
+  store.$dispose()
+})
