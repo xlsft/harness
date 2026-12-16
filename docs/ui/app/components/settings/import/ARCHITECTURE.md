@@ -10,6 +10,7 @@
 
 | Consumer | Write path |
 | --- | --- |
+| [Catalog](../../../../../../packages/ui/app/components/settings/import/Frame.vue) | Read the available sources for each connection. A late response cannot replace the new catalog. Refreshing the list leaves any open editor mounted. |
 | [Project](../../../../../../packages/ui/app/components/settings/import/Project.vue) | Submit the scanned path and replacement choice. Refresh that same path only while the original request is current. |
 | [Source](../../../../../../packages/ui/app/components/settings/import/Source.vue) | Derive the default selection from the preview. Start the selected items with explicit secret and overwrite choices. The shared run owns progress and cancellation. |
 
