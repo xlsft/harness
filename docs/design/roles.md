@@ -5,7 +5,7 @@ sessions, projects of their own); a role only grants administration.
 
 ## Model
 
-- A **permission** is an id from a fixed catalog (`packages/core/src/auth/roles.ts`, `PERMISSION_CATALOG`), grouped by
+- A **permission** is an id from a fixed catalog (`packages/server/src/auth/roles.ts`, `PERMISSION_CATALOG`), grouped by
   area: users, roles, groups and provisioning, usage and quotas, audit, policy, sign-in, providers, provider limits,
   MCP servers, always-on hosts, projects, connections. Nothing outside the catalog can be granted, and an id never
   changes meaning once released.

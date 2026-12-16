@@ -1,9 +1,9 @@
 # Prompt flow: when and how Claude Code injects its prompt fragments
 
-Status: reference for the harness prompt bundle (`packages/core/prompts`). Source corpus: the public
+Status: reference for the harness prompt bundle (`packages/server/prompts`). Source corpus: the public
 Piebald-AI/claude-code-system-prompts extraction, Claude Code v2.1.316, **1057 fragment files**
 (`system-prompts/*.md`). This document only names fragments by file id; it describes their purpose in
-our own words and never reproduces their text (clean-room rule, see `packages/core/prompts/README.md`).
+our own words and never reproduces their text (clean-room rule, see `packages/server/prompts/README.md`).
 
 Machine-readable classification: [`prompt-flow.json`](prompt-flow.json) (one object per file:
 `file, group, channel, trigger, model, status`).

@@ -2,7 +2,7 @@
 
 How xlsft`s harness runs a session with no machine of the user's at all: in a one-off container on a **runner node**. It builds on always-on hosts (docs/design/hosts.md): the work queue, git credentials from the code host connection, landing at the end of each turn and the daemon that runs sessions are the same. What is new is who starts the daemon (a runner, per session, in a container) and that the container goes away when the session is idle and comes back when it is needed.
 
-Contracts: `proto/harness/relay/v1/hosts.proto` (`CloudRunnerConfig`, `CloudSession`, `PollCloudRunner` and the other `Cloud*` messages; fields added to existing messages are numbered from 450). Server: `packages/core/src/relay/cloud.ts`. Runner: `packages/client/cloudrunner`, `harness-client runner`. In the container: `harness-client daemon --cloud` (`packages/client/daemon/cloud.go`). Image: `deploy/Dockerfile.agent`; a runner node: `deploy/Dockerfile.runner`, `deploy/compose.runner.yml`, deploy/README.md.
+Contracts: `proto/harness/relay/v1/hosts.proto` (`CloudRunnerConfig`, `CloudSession`, `PollCloudRunner` and the other `Cloud*` messages; fields added to existing messages are numbered from 450). Server: `packages/server/src/relay/cloud.ts`. Runner: `packages/client/cloudrunner`, `harness-client runner`. In the container: `harness-client daemon --cloud` (`packages/client/daemon/cloud.go`). Image: `deploy/Dockerfile.agent`; a runner node: `deploy/Dockerfile.runner`, `deploy/compose.runner.yml`, deploy/README.md.
 
 ## Lifecycle
 

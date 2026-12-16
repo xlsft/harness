@@ -57,7 +57,7 @@ wait_for() { # url, name
 }
 
 log "building core"
-(cd "$ROOT/packages/core" && pnpm install --frozen-lockfile >/dev/null && pnpm build >/dev/null)
+(cd "$ROOT/packages/server" && pnpm install --frozen-lockfile >/dev/null && pnpm build >/dev/null)
 log "building client"
 (cd "$ROOT/packages/client" && go build -o "$WORK/harness-client" ./cmd/harness-client \
   && go build -o "$WORK/fake-mcp-server" ./internal/fakemcp/cmd/fake-mcp-server \
@@ -69,7 +69,7 @@ PIDS+=($!)
 
 log "starting core on :$CORE_PORT"
 (
-  cd "$ROOT/packages/core"
+  cd "$ROOT/packages/server"
   PORT="$CORE_PORT" HARNESS_DATA_DIR="$WORK/data" HARNESS_PUBLIC_URL="$CORE_URL" \
     HARNESS_ADMIN_EMAIL="$ADMIN_EMAIL" HARNESS_ADMIN_PASSWORD="$ADMIN_PASSWORD" \
     HARNESS_SEARXNG_URL="http://127.0.0.1:${UPSTREAM_PORT}" \

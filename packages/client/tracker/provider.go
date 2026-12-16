@@ -1,6 +1,6 @@
 // Package tracker is the client's side of external trackers: the provider interface, the connections kept on this device,
 // the worker that does a personal board's work from here, the folder links and the merged view of Knowledge.
-// docs/design/tracker.md. The server has its own mirror of the provider (packages/core/src/tracker), since admin connections make
+// docs/design/tracker.md. The server has its own mirror of the provider (packages/server/src/tracker), since admin connections make
 // their requests from there.
 package tracker
 

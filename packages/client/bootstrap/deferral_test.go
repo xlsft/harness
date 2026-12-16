@@ -22,13 +22,13 @@ import (
 	"github.com/xlsft/harness/packages/client/toolsearch"
 )
 
-// realBundle builds the prompt bundle from packages/core/prompts the way the server does (system sections, tools,
+// realBundle builds the prompt bundle from packages/server/prompts the way the server does (system sections, tools,
 // reminders), so token counts are the real ones.
 func realBundle(t *testing.T) *prompts.Bundle {
 	t.Helper()
-	root := filepath.Join("..", "..", "core", "prompts")
+	root := filepath.Join("..", "..", "server", "prompts")
 	if _, err := os.Stat(root); err != nil {
-		t.Skip("packages/core/prompts is not next to this module")
+		t.Skip("packages/server/prompts is not next to this module")
 	}
 	b := fg.DefaultBundle()
 	b.Version = "real"

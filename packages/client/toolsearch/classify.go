@@ -15,7 +15,7 @@ const (
 	Deferred
 )
 
-// builtinTiers classifies the built-in tools (the keys of packages/core/prompts/tools). Always: the core coding set
+// builtinTiers classifies the built-in tools (the keys of packages/server/prompts/tools). Always: the core coding set
 // and what nearly every session or turn uses. Deferred: tools for one kind of task, which a session needs rarely or
 // never. TestEveryBundleToolIsClassified keeps this table complete.
 var builtinTiers = map[string]Tier{

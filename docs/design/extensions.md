@@ -20,7 +20,7 @@ Nothing is invented: no install counts, publishers or marks of our own, and no p
 | Marketplaces the user and admin configured | skills, plugins | `plugins.Manager.Browse`, read from the copies on disk. A plugin with a repository of its own isn't on this device, so what it holds is known only after installing. | Yes |
 | Default catalog | connectors | `packages/client/extensions/catalog.json`, in our own words. | Yes |
 | Public MCP registry | connectors | Fetched by the client, `registry.modelcontextprotocol.io/v0.1/servers`, first page cached in `HARNESS_HOME/extensions/mcp-registry.json` for 6 hours; searches remembered 10 minutes; a minute's backoff after a failure. `HARNESS_MCP_REGISTRY_URL` points it elsewhere, `off` stops it. A managed policy allowing no server stops it too. | The saved list, saying so |
-| skills.sh | skills | On the xlsft\`s harness server (`packages/core/src/skills/skillssh.ts`, `SkillSearchService`), cached there, so clients never see the token. | Hidden or noted; the rest stands |
+| skills.sh | skills | On the xlsft\`s harness server (`packages/server/src/skills/skillssh.ts`, `SkillSearchService`), cached there, so clients never see the token. | Hidden or noted; the rest stands |
 
 The registry's only word on a publisher is the namespace of a name, so that is what's shown. Registry entries with a blank in the URL, or required arguments, aren't offered as one click: they say to add them by hand.
 

@@ -65,7 +65,7 @@ docs/
   protocol/        # transport conventions and behavior that is not visible in the schema
   PLAN.md
 proto/             # protobuf contracts (buf module): harness.{auth,llm,prompts,agent,common}.v1
-buf.gen.yaml       # codegen: Go -> packages/client/gen, TypeScript -> packages/core/src/gen
+buf.gen.yaml       # codegen: Go -> packages/client/gen, TypeScript -> packages/server/src/gen
 packages/
   core/            # server: Nitro v3 (nitro.build), TypeScript. Auth, LLM gateway + provider adapters,
                    #   prompt registry, user data + sync, MCP registry and proxy, relay, tunnels. Dockerfile
@@ -84,7 +84,7 @@ packages/
 
 ---
 
-## 1. Server (`packages/core`, Nitro v3, Docker) — the "business part"
+## 1. Server (`packages/server`, Nitro v3, Docker) — the "business part"
 
 ### 1.1 Auth and devices
 - Better Auth: users, roles (admin/user), password + optional OAuth/2FA.

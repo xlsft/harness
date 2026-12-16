@@ -16,7 +16,7 @@ import (
 )
 
 // The agent's preview tools. Descriptions and schemas come from the prompt bundle
-// (packages/core/prompts/tools/Preview*); the semantics are implemented here.
+// (packages/server/prompts/tools/Preview*); the semantics are implemented here.
 
 // Tool names.
 const (

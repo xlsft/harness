@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['packages/core/**', 'packages/client/**', 'scripts/e2e/**', '.github/workflows/e2e.yml']
+    paths: ['packages/server/**', 'packages/client/**', 'scripts/e2e/**', '.github/workflows/e2e.yml']
   pull_request:
-    paths: ['packages/core/**', 'packages/client/**', 'scripts/e2e/**', '.github/workflows/e2e.yml']
+    paths: ['packages/server/**', 'packages/client/**', 'scripts/e2e/**', '.github/workflows/e2e.yml']
 
 permissions:
   contents: read
@@ -29,12 +29,12 @@ jobs:
           cache-dependency-path: packages/client/go.sum
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          package_json_file: packages/core/package.json
+          package_json_file: packages/server/package.json
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: packages/core/pnpm-lock.yaml
+          cache-dependency-path: packages/server/pnpm-lock.yaml
       - name: Run end-to-end test
         run: scripts/e2e/run.sh
       - name: An always-on host, end to end

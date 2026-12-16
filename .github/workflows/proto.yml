@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['proto/**', 'buf.gen.yaml', 'packages/ui/scripts/protoc-gen-commands.mjs', 'packages/client/gen/**', 'packages/core/src/gen/**', 'packages/ui/app/gen/**', 'packages/core/package.json', 'packages/ui/package.json', '.github/workflows/proto.yml']
+    paths: ['proto/**', 'buf.gen.yaml', 'packages/ui/scripts/protoc-gen-commands.mjs', 'packages/client/gen/**', 'packages/server/src/gen/**', 'packages/ui/app/gen/**', 'packages/server/package.json', 'packages/ui/package.json', '.github/workflows/proto.yml']
   pull_request:
-    paths: ['proto/**', 'buf.gen.yaml', 'packages/ui/scripts/protoc-gen-commands.mjs', 'packages/client/gen/**', 'packages/core/src/gen/**', 'packages/ui/app/gen/**', '.github/workflows/proto.yml']
+    paths: ['proto/**', 'buf.gen.yaml', 'packages/ui/scripts/protoc-gen-commands.mjs', 'packages/client/gen/**', 'packages/server/src/gen/**', 'packages/ui/app/gen/**', '.github/workflows/proto.yml']
 
 permissions:
   contents: read
@@ -53,16 +53,16 @@ jobs:
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          package_json_file: packages/core/package.json
+          package_json_file: packages/server/package.json
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: pnpm
           cache-dependency-path: |
-            packages/core/pnpm-lock.yaml
+            packages/server/pnpm-lock.yaml
             packages/ui/pnpm-lock.yaml
       - name: Install protoc-gen-es (core)
-        working-directory: packages/core
+        working-directory: packages/server
         run: pnpm install --frozen-lockfile
       - name: Install protoc-gen-es (ui)
         # packages/ui pins a newer pnpm (different lockfile format); run that version.
@@ -72,8 +72,8 @@ jobs:
         run: buf generate
       - name: Check generated code is up to date
         run: |
-          git add -N packages/client/gen packages/core/src/gen packages/ui/app/gen
-          if ! git diff --exit-code --stat -- packages/client/gen packages/core/src/gen packages/ui/app/gen; then
+          git add -N packages/client/gen packages/server/src/gen packages/ui/app/gen
+          if ! git diff --exit-code --stat -- packages/client/gen packages/server/src/gen packages/ui/app/gen; then
             echo "::error::Generated code is stale. Run 'buf generate' from the repository root and commit the result."
             exit 1
           fi

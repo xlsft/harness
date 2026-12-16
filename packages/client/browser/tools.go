@@ -18,7 +18,7 @@ import (
 )
 
 // The agent's browser tools. Descriptions and schemas come from the prompt bundle
-// (packages/core/prompts/tools/Browser*); the semantics are implemented here. Read-only tools: Snapshot,
+// (packages/server/prompts/tools/Browser*); the semantics are implemented here. Read-only tools: Snapshot,
 // Screenshot, Console, Network, Wait and Tabs "list". Actions: Navigate, Click, Type, Key, Scroll, Eval and
 // the other Tabs actions; their permission check knows the page they act on (tools.PermissionHinter).
 

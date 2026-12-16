@@ -29,7 +29,7 @@ kiro, junie, windsurf, codex, opencode, zed). Continue and Aider have no logo in
   of any tool on the machine and never import from the real home: tests use a temp home and fixtures.
 - Secrets: never log or print them, never put them in URLs. Import turns secret-looking values into `${secret:NAME}`.
 - Use unique scratch prefixes. Never run `go clean -cache`. Codegen: `buf format -w proto && buf generate` from the
-  repo root. If `node_modules` is missing in a worktree, symlink `packages/{ui,core}/node_modules` to the main
+  repo root. If `node_modules` is missing in a worktree, symlink `packages/{ui,server}/node_modules` to the main
   checkout's; never commit the links.
 - Checks: gofmt, go vet, go test (server package with `-timeout 40m`); core `npx tsc --noEmit -p .` and
   `vitest run --maxWorkers=2 --hookTimeout=200000 --testTimeout=100000`; UI eslint on changed files,
@@ -42,7 +42,7 @@ Check out the branch and read its note first. In order:
 
 1. `git merge origin/main`. Main now has migration `0018_knowledge_connections`, so renumber this branch's
    `0018_custom_roles` to `0019` (SQL, journal, snapshot) and re-run `node scripts/embed-migrations.ts`.
-2. Fix the two failing tests in `packages/core/test/roles.test.ts`: the `policy.write` probe (the local policy service
+2. Fix the two failing tests in `packages/server/test/roles.test.ts`: the `policy.write` probe (the local policy service
    probably also needs `policy.read`), and the taken-name case (AlreadyExists in the test vs Aborted from the server).
 3. Run the full core suite and fix what the move from role checks to permission checks broke.
 4. Move the three files still checking `role === "admin"` to permissions: `src/tracker/connections.ts`,

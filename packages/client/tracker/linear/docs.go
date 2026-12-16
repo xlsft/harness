@@ -10,7 +10,7 @@ import (
 
 // Linear's documents as Knowledge: read live, never stored. A source's narrowing is a Linear project's name, written
 // `project: Handbook` or just `Handbook`; documents have no tree, so the top level is the list. The server mirrors this in
-// packages/core/src/tracker/linear.ts.
+// packages/server/src/tracker/linear.ts.
 
 var _ tracker.KnowledgeProvider = (*Provider)(nil)
 

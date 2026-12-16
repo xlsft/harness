@@ -47,7 +47,7 @@ func sortedCopy(s []string) []string {
 	return out
 }
 
-// serverFixture is packages/core/test/fixtures/decision-rules.json, the
+// serverFixture is packages/server/test/fixtures/decision-rules.json, the
 // server rules provider's test table.
 type serverFixture struct {
 	RulesVersion int `json:"rules_version"`
@@ -72,7 +72,7 @@ type serverFixture struct {
 
 func loadServerFixture(t *testing.T) serverFixture {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join("..", "..", "core", "test", "fixtures", "decision-rules.json"))
+	data, err := os.ReadFile(filepath.Join("..", "..", "server", "test", "fixtures", "decision-rules.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -495,7 +495,7 @@ func bashInput(command string) RulesInput {
 }
 
 // TestRulesOptions ports the "rules options" block of
-// packages/core/test/decision-rules.test.ts (not in the JSON fixture).
+// packages/server/test/decision-rules.test.ts (not in the JSON fixture).
 func TestRulesOptions(t *testing.T) {
 	t.Run("admin extra deny matches the whole command and simple commands", func(t *testing.T) {
 		opts := RulesOptions{ExtraDeny: []ExtraDenyRule{{Pattern: `\bnpm publish\b`, Reason: "Publishing is done by CI", Categories: []string{CatProductionChange}}}}
@@ -584,7 +584,7 @@ func TestRulesOptions(t *testing.T) {
 }
 
 // TestShellParserAndPaths ports the "shell parser and paths" block of
-// packages/core/test/decision-rules.test.ts.
+// packages/server/test/decision-rules.test.ts.
 func TestShellParserAndPaths(t *testing.T) {
 	s, err := parseShell("A=1 cmd 'x y' \"$(inner a)\" | tail -n1 && other <<EOF\nbody\nEOF\nlast")
 	if err != nil {

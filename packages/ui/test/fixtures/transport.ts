@@ -154,7 +154,7 @@ interface MockBash {
 }
 
 // The notes the client's Bash tool returns for a command that runs in the background (the fallbacks of
-// packages/client/tools/bash.go; the bundle texts live in packages/core/prompts/reminders/bash_background_*.md).
+// packages/client/tools/bash.go; the bundle texts live in packages/server/prompts/reminders/bash_background_*.md).
 const BACKGROUND_NOTE_HEAD: Record<BackgroundReasonName, string> = {
   user: 'The user moved this command to the background while it was running.',
   queued_message: 'This command was moved to the background so that a message the user sent while it was running could be delivered now.',
@@ -347,7 +347,7 @@ export class MockTransport implements SessionTransport {
   private suggestWorktreeSetup(sessionId: string, path: string, repo: string) {
     if ([...this.setupSuggestions.values()].some(p => p.path.startsWith(repo))) return
     const id = `wts-${sessionId}`
-    const steps = [{ command: 'pnpm install --frozen-lockfile --prefer-offline --ignore-workspace', dir: 'packages/core' },
+    const steps = [{ command: 'pnpm install --frozen-lockfile --prefer-offline --ignore-workspace', dir: 'packages/server' },
       { command: 'pnpm install --frozen-lockfile --prefer-offline --ignore-workspace', dir: 'packages/ui' }]
     this.setupSuggestions.set(id, { sessionId, path, steps })
     this.emit(this.get(sessionId), b => b.worktreeSetup(id, WorktreeSetup_State.SUGGESTED, steps.map(st => ({ ...st, status: WorktreeSetupStep_Status.PENDING })),
@@ -751,11 +751,11 @@ export class MockTransport implements SessionTransport {
   private permissionFlow(s: MockSession, msg: string, thinking: string, intro: string, startedAt: number) {
     const tool = `${msg}-bash`
     const req = `${msg}-perm`
-    const command = 'rm -rf packages/core/.output && pnpm --filter core build'
+    const command = 'rm -rf packages/server/.output && pnpm --filter core build'
     this.emit(s, (b) => {
       b.assistant(msg, s.info.model, [{ thinking }, { text: intro }, { toolUse: { id: tool, name: 'Bash', input: { command } } }], { input: 31_000, output: 800 })
       b.toolStarted(tool, 'Bash', { command }, command)
-      b.permissionRequest(req, tool, 'Bash', { command, description: 'Remove the old core build before rebuilding.' }, ['Bash(rm -rf packages/core/.output)'], 'Remove the old core build before rebuilding.')
+      b.permissionRequest(req, tool, 'Bash', { command, description: 'Remove the old core build before rebuilding.' }, ['Bash(rm -rf packages/server/.output)'], 'Remove the old core build before rebuilding.')
     })
     // The client labels Bash calls in the background: the title follows the call shortly.
     this.later(s, this.tick * 6, () => this.emit(s, b => b.toolTitle(tool, 'clean core build')))
@@ -850,7 +850,7 @@ export class MockTransport implements SessionTransport {
   // would remind the model to wrap up here), then a short summary and the turn ends with wrapped_up.
   private usageLimitFlow(s: MockSession, msg: string, thinking: string, intro: string, startedAt: number) {
     const tool = `${msg}-read`
-    const input = { file_path: 'packages/core/src/gateway/errors.ts' }
+    const input = { file_path: 'packages/server/src/gateway/errors.ts' }
     const resetsAt = new Date(this.now() + 3 * 3600_000).toISOString().replace(/\.\d{3}Z$/, 'Z')
     const limit = { providerId: 'anthropic', providerName: 'Anthropic', windowLabel: '5h', resetsAt }
     const report = (b: EventBuilder, u: UsageLimitInit) => this.reportUsage(s, b, u)
@@ -881,7 +881,7 @@ export class MockTransport implements SessionTransport {
     const tool = `${msg}-bash`
     const command = 'pnpm --filter core test -- --watch=false'
     const description = 'Run the core test suite.'
-    const lines = ['> core@0.1.0 test', ' RUN  v4.1.12 packages/core', ' ✓ test/prompts.test.ts (6 tests)', ' ✓ test/gateway.test.ts (41 tests)']
+    const lines = ['> core@0.1.0 test', ' RUN  v4.1.12 packages/server', ' ✓ test/prompts.test.ts (6 tests)', ' ✓ test/gateway.test.ts (41 tests)']
     this.emit(s, (b) => {
       b.assistant(msg, s.info.model, [{ thinking }, { text: intro }, { toolUse: { id: tool, name: 'Bash', input: { command, description } } }], { input: 31_000, output: 800 })
       b.toolStarted(tool, 'Bash', { command, description }, command)
@@ -1076,7 +1076,7 @@ export class MockTransport implements SessionTransport {
       '2. Surface each retry as a `retry` notice so the UI can show **Retry now** and **Switch model**.',
       '3. Add `gateway/retry.test.ts` with a fake provider that fails twice, then succeeds.',
       '',
-      'Files: `packages/core/server/gateway/retry.ts`, `translate.ts`, `retry.test.ts`.'
+      'Files: `packages/server/server/gateway/retry.ts`, `translate.ts`, `retry.test.ts`.'
     ].join('\n')
     this.emit(s, (b) => {
       b.assistant(msg, s.info.model, [{ thinking }, { text: intro }, { toolUse: { id: tool, name: 'ExitPlanMode', input: { plan } } }], { input: 30_000, output: 600 })
@@ -1879,8 +1879,8 @@ export class MockTransport implements SessionTransport {
     b.sessionUpdated(info)
     b.user('acp-seed-u1', 'Make the gateway retry backoff exponential and cap it at 5 attempts.', ['acp-seed-u1'])
     b.turnStarted('acp-seed-u1', info.model)
-    b.wait(1500).assistant('acp-seed-m1', info.model, [{ text: 'Reading the retry helper first.' }, { toolUse: { id: 'acp-seed-t1', name: 'Read', input: { file_path: 'packages/core/server/gateway/retry.ts' } } }])
-    b.toolStarted('acp-seed-t1', 'Read', { file_path: 'packages/core/server/gateway/retry.ts', acp: { kind: 'read', title: 'Read retry.ts' } }, 'Read retry.ts')
+    b.wait(1500).assistant('acp-seed-m1', info.model, [{ text: 'Reading the retry helper first.' }, { toolUse: { id: 'acp-seed-t1', name: 'Read', input: { file_path: 'packages/server/server/gateway/retry.ts' } } }])
+    b.toolStarted('acp-seed-t1', 'Read', { file_path: 'packages/server/server/gateway/retry.ts', acp: { kind: 'read', title: 'Read retry.ts' } }, 'Read retry.ts')
     b.wait(400).toolFinished('acp-seed-t1', { output: 'export const MAX_ATTEMPTS = 3', durationMs: 400 })
     b.wait(2000).assistant('acp-seed-m2', info.model, [{ text: 'Backoff is now exponential (500 ms base, factor 2) and stops after 5 attempts.' }])
     b.turnFinished('success', { durationMs: 4100, costUsd: 0, usage: { input: 18_200, output: 640 } })
@@ -1940,8 +1940,8 @@ export class MockTransport implements SessionTransport {
     const intro = 'I\'ll make the backoff exponential in `retry.ts`; the callers keep their signature.'
     const tool = `${msg}-edit`
     const req = `${msg}-perm`
-    const filePath = `${s.info.cwd}/packages/core/server/gateway/retry.ts`
-    const title = 'Edit packages/core/server/gateway/retry.ts'
+    const filePath = `${s.info.cwd}/packages/server/server/gateway/retry.ts`
+    const title = 'Edit packages/server/server/gateway/retry.ts'
     const input = { file_path: filePath, acp: { kind: 'edit', title, locations: [{ path: filePath, line: 12 }] } }
     this.stream(s, msg, 0, 'thinking', thinking, () => this.stream(s, msg, 1, 'text', intro, () => {
       this.emit(s, (b) => {

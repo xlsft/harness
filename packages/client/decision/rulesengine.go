@@ -1,11 +1,11 @@
 package decision
 
 // This file is a line-by-line Go port of the server's deterministic `rules`
-// provider, packages/core/src/decision/rules.ts. Sections, function names,
+// provider, packages/server/src/decision/rules.ts. Sections, function names,
 // rule ids, reasons and data tables follow the TypeScript module in the same
 // order so that syncing a change stays mechanical: find the function with
 // the same (Go-cased) name and port the diff. The shared test table is
-// packages/core/test/fixtures/decision-rules.json (TestServerRulesFixture).
+// packages/server/test/fixtures/decision-rules.json (TestServerRulesFixture).
 //
 // Deliberate deviations from the TypeScript (each one is safer than the
 // server and never loosens a verdict):

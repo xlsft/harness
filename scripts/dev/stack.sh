@@ -7,17 +7,17 @@
 #   scripts/dev/stack.sh        # start
 #   scripts/dev/stack.sh stop   # stop the stack started by this script
 #
-# State lives in packages/core/.data-dev (server) and .dev/home (client), both git-ignored.
+# State lives in packages/server/.data-dev (server) and .dev/home (client), both git-ignored.
 #
 # Object store: Garage publishes Linux binaries only, so instead of a fourth process core uses its file backend behind the
-# same interface (packages/core/.data-dev/objects). To try a real S3, export HARNESS_S3_ENDPOINT, HARNESS_S3_ACCESS_KEY and
+# same interface (packages/server/.data-dev/objects). To try a real S3, export HARNESS_S3_ENDPOINT, HARNESS_S3_ACCESS_KEY and
 # HARNESS_S3_SECRET_KEY before starting, for example against the image's Garage (deploy/README.md).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PORT="${HARNESS_DEV_PORT:-3737}"
 URL="http://localhost:${PORT}"
-DATA="$ROOT/packages/core/.data-dev"
+DATA="$ROOT/packages/server/.data-dev"
 DEV="$ROOT/.dev"
 ADMIN_EMAIL="${HARNESS_ADMIN_EMAIL:-admin@harness.local}"
 mkdir -p "$DEV"
@@ -53,13 +53,13 @@ if [[ "${1:-}" == "stop" ]]; then
 fi
 
 log "building core and client"
-(cd "$ROOT/packages/core" && pnpm install --frozen-lockfile >/dev/null && pnpm build >/dev/null)
+(cd "$ROOT/packages/server" && pnpm install --frozen-lockfile >/dev/null && pnpm build >/dev/null)
 (cd "$ROOT/packages/client" && go build -o "$DEV/harness-client" ./cmd/harness-client)
 
 if ! curl -fsS "$URL/api/health" >/dev/null 2>&1; then
   log "starting core on $URL (logs: .dev/core.log)"
   (
-    cd "$ROOT/packages/core"
+    cd "$ROOT/packages/server"
     PORT="$PORT" HARNESS_DATA_DIR="$DATA" HARNESS_PUBLIC_URL="$URL" \
       HARNESS_ADMIN_EMAIL="$ADMIN_EMAIL" HARNESS_ADMIN_PASSWORD="$ADMIN_PASSWORD" \
       nohup "$NODE_BIN" .output/server/index.mjs >"$DEV/core.log" 2>&1 &
@@ -93,5 +93,5 @@ log "ready"
 echo "  server:   $URL  (admin: $ADMIN_EMAIL, password in .dev/admin-password)"
 echo "  client:   HARNESS_HOME=$DEV/home HARNESS_KEYRING=0 $DEV/harness-client -p \"...\" --model <id>"
 echo "  models:   $("$DEV/harness-client" whoami >/dev/null && curl -fsS -b "$JAR" "$URL/api/admin/models" | jq -r '[.models[]?.id // .[]?.id] | join(", ")' 2>/dev/null || echo '?')"
-echo "  objects:  ${HARNESS_S3_ENDPOINT:-files in packages/core/.data-dev/objects (dev fallback)}"
+echo "  objects:  ${HARNESS_S3_ENDPOINT:-files in packages/server/.data-dev/objects (dev fallback)}"
 echo "  stop:     scripts/dev/stack.sh stop"

@@ -21,7 +21,7 @@ The classification is one table, `builtinTiers` in `packages/client/toolsearch/c
   requests and CI; schedules; other sessions; session settings and preferences; terminal panes;
   previews; the browser; computer use; MCP resources.
 - A tool the table does not name is always loaded, so a new tool is never hidden by accident.
-  `TestEveryBundleToolIsClassified` fails until a tool added to `packages/core/prompts/tools` is put in a tier on
+  `TestEveryBundleToolIsClassified` fails until a tool added to `packages/server/prompts/tools` is put in a tier on
   purpose.
 
 MCP tools keep their own rule (`HARNESS_TOOL_SEARCH`, deferred above 10% of the context window, `always_load` per
@@ -115,7 +115,7 @@ later.)
 ## Measurements
 
 `go test ./bootstrap -run TestDeferralTokenSavings -v` opens a new session against the fake gateway with the real
-prompt bundle (`packages/core/prompts`) and reads the context breakdown, once with the setting off and once on. The
+prompt bundle (`packages/server/prompts`) and reads the context breakdown, once with the setting off and once on. The
 test session registers 72 built-in tools (no browser, computer use, terminal or preview hosts, which the desktop app
 adds):
 

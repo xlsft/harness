@@ -226,7 +226,7 @@ export function mainHistory(now: number): SessionEvent[] {
 
   // ── turn 3: the gateway (in progress) ─────────────────────────────────────
   b.at(now - 72_000)
-  b.user('u3', 'Bring up the gateway in packages/core: Anthropic Messages streaming over an OpenAI-compatible provider, keys stay on the server.')
+  b.user('u3', 'Bring up the gateway in packages/server: Anthropic Messages streaming over an OpenAI-compatible provider, keys stay on the server.')
   b.turnStarted('u3', 'glm-4.6')
   // Streamed live (deltas are never replayed): the delta timestamps give "Thought for 12s".
   b.wait(500).delta('m3a', 0, 'thinking', 'Usage arrives after the last text chunk, but we emit stop right away. So the client closes the stream before it gets the token counts. ')
@@ -237,7 +237,7 @@ export function mainHistory(now: number): SessionEvent[] {
     { text: 'Starting with the contract: `gateway.v1.Stream` is already defined in proto/, so the Nitro handler stays thin — it only maps provider events to `content_block_delta` and back.' },
     { toolUse: { id: 't-read', name: 'Read', input: { file_path: 'proto/gateway/v1/gateway.proto' } } },
     { toolUse: { id: 't-buf', name: 'Bash', input: { command: 'buf generate' } } },
-    { toolUse: { id: 't-edit-route', name: 'Edit', input: { file_path: 'packages/core/server/routes/gateway.ts' } } },
+    { toolUse: { id: 't-edit-route', name: 'Edit', input: { file_path: 'packages/server/server/routes/gateway.ts' } } },
     { toolUse: { id: 't-agent-map', name: 'Task', input: { description: 'Check tool_use → function_call mapping', subagent_type: 'code-reviewer' } } }
   ], { input: 30_000, output: 2100, cacheRead: 22_000 })
   b.wait(300).toolStarted('t-read', 'Read', { file_path: 'proto/gateway/v1/gateway.proto' }, 'proto/gateway/v1/gateway.proto')
@@ -245,10 +245,10 @@ export function mainHistory(now: number): SessionEvent[] {
   b.toolStarted('t-buf', 'Bash', { command: 'buf generate' }, 'buf generate')
   b.wait(400).toolTitle('t-buf', BASH_TITLES['buf generate']!)
   b.wait(4100).toolFinished('t-buf', { output: '', result: { stdout: '', stderr: '', exitCode: 0 }, summary: 'ok', durationMs: 4100 })
-  b.toolStarted('t-edit-route', 'Edit', { file_path: 'packages/core/server/routes/gateway.ts' }, 'packages/core/server/routes/gateway.ts')
-  b.wait(200).toolFinished('t-edit-route', { result: { filePath: 'packages/core/server/routes/gateway.ts', structuredPatch: patch(148, 6) }, summary: '+148 −6', durationMs: 200 })
+  b.toolStarted('t-edit-route', 'Edit', { file_path: 'packages/server/server/routes/gateway.ts' }, 'packages/server/server/routes/gateway.ts')
+  b.wait(200).toolFinished('t-edit-route', { result: { filePath: 'packages/server/server/routes/gateway.ts', structuredPatch: patch(148, 6) }, summary: '+148 −6', durationMs: 200 })
   b.toolStarted('t-agent-map', 'Task', { description: 'Check tool_use → function_call mapping', subagent_type: 'code-reviewer' }, 'Check tool_use → function_call mapping')
-  b.notice('info', 'subagent_progress', { tool_use_id: 't-agent-map', steps: [{ tool: 'Read', target: 'server/gateway/translate.ts', status: 'done' }, { tool: 'Grep', target: '"tool_use" in packages/core', status: 'running' }], tokens: 6400, tool_calls: 2, model: 'glm-4.6' })
+  b.notice('info', 'subagent_progress', { tool_use_id: 't-agent-map', steps: [{ tool: 'Read', target: 'server/gateway/translate.ts', status: 'done' }, { tool: 'Grep', target: '"tool_use" in packages/server', status: 'running' }], tokens: 6400, tool_calls: 2, model: 'glm-4.6' })
 
   b.wait(2000).assistant('m3b', 'glm-4.6', [
     { text: 'Streaming works on `glm-4.6` and `qwen3-coder`. Usage is left: the provider sends it as a separate chunk, and until it arrives **message_stop** must not be sent.' }
@@ -267,9 +267,9 @@ export function mainHistory(now: number): SessionEvent[] {
   b.toolStarted('t-grep', 'Grep', { pattern: 'holdStopUntilUsage', path: 'packages/' }, '"holdStopUntilUsage" in packages/')
   b.wait(120).toolFinished('t-grep', { output: GREP_OUT, result: { mode: 'content', numFiles: 2, numMatches: 3, content: GREP_OUT }, summary: '3 matches · 2 files', durationMs: 120 })
 
-  b.wait(2500).assistant('m3d', 'glm-4.6', [{ toolUse: { id: 't-edit-translate', name: 'Edit', input: { file_path: 'packages/core/server/gateway/translate.ts' } } }], { output: 1400 })
-  b.toolStarted('t-edit-translate', 'Edit', { file_path: 'packages/core/server/gateway/translate.ts' }, 'packages/core/server/gateway/translate.ts')
-  b.wait(100).toolFinished('t-edit-translate', { result: { filePath: 'packages/core/server/gateway/translate.ts', structuredPatch: TRANSLATE_PATCH }, summary: '+7 −2', durationMs: 100 })
+  b.wait(2500).assistant('m3d', 'glm-4.6', [{ toolUse: { id: 't-edit-translate', name: 'Edit', input: { file_path: 'packages/server/server/gateway/translate.ts' } } }], { output: 1400 })
+  b.toolStarted('t-edit-translate', 'Edit', { file_path: 'packages/server/server/gateway/translate.ts' }, 'packages/server/server/gateway/translate.ts')
+  b.wait(100).toolFinished('t-edit-translate', { result: { filePath: 'packages/server/server/gateway/translate.ts', structuredPatch: TRANSLATE_PATCH }, summary: '+7 −2', durationMs: 100 })
   b.hookRun('hook-lint', 'PostToolUse', 'pnpm lint --fix', HookRun_Status.OK, { output: '✔ 2 files fixed', durationMs: 1200, toolName: 'Edit', toolUseId: 't-edit-translate' })
 
   b.wait(2000).assistant('m3e', 'glm-4.6', [{ toolUse: { id: 't-vitest', name: 'Bash', input: { command: 'pnpm vitest run gateway' } } }], { output: 200 })
@@ -286,7 +286,7 @@ export function mainHistory(now: number): SessionEvent[] {
   b.notice('info', 'subagent_progress', {
     tool_use_id: 't-agent-usage',
     steps: [
-      { tool: 'Grep', target: '"usage" in packages/core', meta: '12 matches', status: 'done' },
+      { tool: 'Grep', target: '"usage" in packages/server', meta: '12 matches', status: 'done' },
       { tool: 'Read', target: 'server/gateway/translate.ts', status: 'done' },
       { tool: 'Read', target: 'server/gateway/providers/openrouter.ts', status: 'done' },
       { tool: 'Read', target: 'server/gateway/providers/ollama.ts', status: 'running' }

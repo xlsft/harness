@@ -316,7 +316,7 @@ the server isn't involved, so an air-gapped server stays quiet), and gives admin
 
 ## Client and server versions
 
-`checkClientVersion` in `packages/core/src/rpc/context.ts` refuses a client older than `HARNESS_MIN_CLIENT_VERSION`, on every
+`checkClientVersion` in `packages/server/src/rpc/context.ts` refuses a client older than `HARNESS_MIN_CLIENT_VERSION`, on every
 authenticated call and on sign-in. It's unset by default, so nothing is refused, and a release must not set it: `preflight` and
 `scripts/release.sh` stop if the image does. Only an admin sets it, for their own server. When one is set, the check reads the
 number from the client's User-Agent and ignores any suffix, so `0.2.0-rc.1` counts as `0.2.0`, and a development build

@@ -23,13 +23,13 @@ done
 # stamp.mjs writes every package, and nothing else in the files.
 stamped="$work/stamped"
 mkdir -p "$stamped/packages"
-for f in packages/core/package.json packages/ui/package.json packages/desktop/package.json packages/desktop/src-tauri/tauri.conf.json packages/desktop/src-tauri/Cargo.toml packages/desktop/src-tauri/Cargo.lock; do
+for f in packages/server/package.json packages/ui/package.json packages/desktop/package.json packages/desktop/src-tauri/tauri.conf.json packages/desktop/src-tauri/Cargo.toml packages/desktop/src-tauri/Cargo.lock; do
   mkdir -p "$stamped/$(dirname "$f")"
   cp "$root/$f" "$stamped/$f"
 done
 refuse "stamp refuses a non-version" "node '$root/scripts/release/stamp.mjs' nonsense '$stamped'"
 expect "stamp runs" "node '$root/scripts/release/stamp.mjs' 9.8.7-rc.1 '$stamped'"
-for f in packages/core/package.json packages/ui/package.json packages/desktop/package.json packages/desktop/src-tauri/tauri.conf.json; do
+for f in packages/server/package.json packages/ui/package.json packages/desktop/package.json packages/desktop/src-tauri/tauri.conf.json; do
   [[ "$(node -p "require('$stamped/$f').version")" == 9.8.7-rc.1 ]] && ok "stamped $f" || no "stamped $f"
 done
 expect "stamped Cargo.toml" "grep -q '^version = \"9.8.7-rc.1\"$' '$stamped/packages/desktop/src-tauri/Cargo.toml'"

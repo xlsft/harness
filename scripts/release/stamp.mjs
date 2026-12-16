@@ -25,7 +25,7 @@ const json = text => {
   data.version = version
   return `${JSON.stringify(data, null, 2)}\n`
 }
-for (const path of ['packages/core/package.json', 'packages/ui/package.json', 'packages/desktop/package.json', 'packages/desktop/src-tauri/tauri.conf.json']) edit(path, json)
+for (const path of ['packages/server/package.json', 'packages/ui/package.json', 'packages/desktop/package.json', 'packages/desktop/src-tauri/tauri.conf.json']) edit(path, json)
 edit('packages/desktop/src-tauri/Cargo.toml', text => text.replace(/^version = ".*"$/m, `version = "${version}"`))
 edit('packages/desktop/src-tauri/Cargo.lock', text => text.replace(/(name = "harness-desktop"\nversion = )".*"/, `$1"${version}"`))
 console.log(`stamped ${version}`)

@@ -9,7 +9,7 @@ import (
 	llmv1 "github.com/xlsft/harness/packages/client/gen/harness/llm/v1"
 )
 
-// The same scenarios as packages/core/test/inbox.test.ts ("fold").
+// The same scenarios as packages/server/test/inbox.test.ts ("fold").
 func TestInboxFoldGroups(t *testing.T) {
 	f := newInboxFold("s")
 	now := time.Now()

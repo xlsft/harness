@@ -5,9 +5,9 @@ on:
   workflow_call:
   push:
     branches: [main]
-    paths: ['packages/core/**', '.github/workflows/core.yml']
+    paths: ['packages/server/**', '.github/workflows/core.yml']
   pull_request:
-    paths: ['packages/core/**', '.github/workflows/core.yml']
+    paths: ['packages/server/**', '.github/workflows/core.yml']
 
 permissions:
   contents: read
@@ -23,7 +23,7 @@ jobs:
 
     defaults:
       run:
-        working-directory: packages/core
+        working-directory: packages/server
 
     steps:
       - name: Checkout
@@ -32,14 +32,14 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          package_json_file: packages/core/package.json
+          package_json_file: packages/server/package.json
 
       - name: Install node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: packages/core/pnpm-lock.yaml
+          cache-dependency-path: packages/server/pnpm-lock.yaml
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

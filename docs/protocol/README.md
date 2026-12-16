@@ -57,6 +57,6 @@ buf generate
 
 Configuration lives in [`buf.gen.yaml`](../../buf.gen.yaml). Generated code is committed into each package:
 - Go: `packages/client/gen`;
-- TypeScript: `packages/core/src/gen`.
+- TypeScript: `packages/server/src/gen`.
 
 Each package stays buildable on its own.

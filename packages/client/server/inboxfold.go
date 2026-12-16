@@ -12,7 +12,7 @@ import (
 )
 
 // The inbox fold (docs/design/coordinator.md): what one session needs from the user, from its SessionEvents. The harness
-// server folds relay events with the same rules (packages/core/src/relay/inbox-fold.ts); both are tested on the same
+// server folds relay events with the same rules (packages/server/src/relay/inbox-fold.ts); both are tested on the same
 // scenarios.
 
 // Bounds of what an item keeps.

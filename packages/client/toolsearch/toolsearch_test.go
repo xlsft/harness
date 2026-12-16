@@ -16,10 +16,10 @@ import (
 // TestEveryBundleToolIsClassified keeps the classification complete: a tool added to the prompt bundle must be put in
 // one tier or the other on purpose.
 func TestEveryBundleToolIsClassified(t *testing.T) {
-	dir := filepath.Join("..", "..", "core", "prompts", "tools")
+	dir := filepath.Join("..", "..", "server", "prompts", "tools")
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		t.Skip("packages/core/prompts is not next to this module")
+		t.Skip("packages/server/prompts is not next to this module")
 	}
 	var missing []string
 	have := map[string]bool{}

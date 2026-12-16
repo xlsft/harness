@@ -47,7 +47,7 @@ trap cleanup EXIT
 wait_for() { for _ in $(seq 1 60); do curl -fsS "$1" >/dev/null 2>&1 && return 0; sleep 0.5; done; fail "$2 did not become ready at $1"; }
 
 log "building core and client"
-(cd "$ROOT/packages/core" && pnpm install --frozen-lockfile >/dev/null && pnpm build >/dev/null)
+(cd "$ROOT/packages/server" && pnpm install --frozen-lockfile >/dev/null && pnpm build >/dev/null)
 (cd "$ROOT/packages/client" && go build -o "$WORK/harness-client" ./cmd/harness-client)
 
 log "a repository on the fake code host"
@@ -67,7 +67,7 @@ PIDS+=($!)
 "$NODE_BIN" "$ROOT/scripts/e2e/codehost.mjs" "$CODEHOST_PORT" "$REPOS" "$GIT_TOKEN" >"$WORK/codehost.log" 2>&1 &
 PIDS+=($!)
 (
-  cd "$ROOT/packages/core"
+  cd "$ROOT/packages/server"
   PORT="$CORE_PORT" HARNESS_DATA_DIR="$WORK/data" HARNESS_PUBLIC_URL="$CORE_URL" \
     HARNESS_ADMIN_EMAIL="$ADMIN_EMAIL" HARNESS_ADMIN_PASSWORD="$ADMIN_PASSWORD" \
     exec "$NODE_BIN" .output/server/index.mjs

@@ -86,7 +86,7 @@ address placeholder or default, per-method hints, and for knowledge `borrow_from
 `ErrForbidden` or `ErrTransient`, and the sync decides on those. Section 10 has the exact interfaces.
 
 **Decision: the provider exists twice.** The server is TypeScript and admin requests must come from it, so
-`packages/core/src/tracker/provider.ts`, `packages/core/src/knowledge/provider.ts` and each provider module mirror the Go behaviour,
+`packages/server/src/tracker/provider.ts`, `packages/server/src/knowledge/provider.ts` and each provider module mirror the Go behaviour,
 fallbacks included. The two are held together by
 tests on fakes of the same shape. A Go sidecar on the server was rejected: nothing else in core runs Go.
 
@@ -165,7 +165,7 @@ We have **internal boards** only, and they are configured.
 - A board is an ordered list of **stages**. A stage has zero or more **inputs** and **outputs**, at most one of each per connection.
 - Cards are internal, optionally linked to one external issue. A card without an issue just works.
 
-### 3.1 Data model (`packages/core/src/db/schema.ts`)
+### 3.1 Data model (`packages/server/src/db/schema.ts`)
 
 `tracker_connection`; `project`, `project_share`; `board`, `board_stage`, `board_stage_input`, `board_stage_output`; `board_card`,
 `board_card_comment`, `board_card_activity`, `board_card_relation`, `board_card_output` (one application of an output, with what to
@@ -387,9 +387,9 @@ For a tracker `acme` (and/or a knowledge provider `acme-wiki`):
    `tracker.RegisterKnowledge("acme-wiki", tracker.KnowledgeFactory{...})`. A vendor with both may keep both in one package (YouTrack
    does: `provider.go` and `knowledge.go`), or a knowledge provider gets its own package (`packages/client/tracker/acmewiki`).
 2. **Go registry line**: one blank import in `packages/client/tracker/providers/providers.go`, sorted.
-3. **TS**: `packages/core/src/tracker/acme.ts` exporting a `TrackerModule`, and/or `packages/core/src/knowledge/acme-wiki.ts` exporting a
+3. **TS**: `packages/server/src/tracker/acme.ts` exporting a `TrackerModule`, and/or `packages/server/src/knowledge/acme-wiki.ts` exporting a
    `KnowledgeModule`.
-4. **TS registry line**: append to `TRACKERS` or `KNOWLEDGE` in `packages/core/src/tracker/registry.ts`.
+4. **TS registry line**: append to `TRACKERS` or `KNOWLEDGE` in `packages/server/src/tracker/registry.ts`.
 5. **Logo**: one entry in `packages/ui/app/utils/providerLogos.ts` under the key you put in `Capabilities.Logo` / `logo` (an SVG from a
    CC0 or MIT set, with the source in the comment). Without one the UI shows two letters.
 6. **Tests with a fake HTTP server** on both sides (below).
@@ -441,7 +441,7 @@ type KnowledgeFactory struct {
 borrowing, the credentials, address and options are the tracker connection's: build your client from them exactly as for your own
 sign-in. `base` in the article methods is the connection's `Query`.
 
-### TS interfaces (`packages/core/src`)
+### TS interfaces (`packages/server/src`)
 
 ```ts
 interface TrackerModule { // tracker/provider.ts
@@ -494,12 +494,12 @@ no sign-in of its own leaves `AuthMethods` empty and must list at least one `Bor
 
 ### Tests with a fake server
 
-Follow `packages/client/tracker/youtrack/youtracktest` and `packages/core/test/helpers/fake-youtrack.ts`: an `httptest.Server` (Go) or a
+Follow `packages/client/tracker/youtrack/youtracktest` and `packages/server/test/helpers/fake-youtrack.ts`: an `httptest.Server` (Go) or a
 Node HTTP server (TS) serving the vendor's REST paths with canned JSON, checking the auth header, and able to fail with chosen status
 codes. Cover: each auth method signing in, `Test` naming the account, search and pagination (`hasMore`), `Get` of a missing item
 returning not found, a 401/403/429/5xx classified right, a non-JSON answer (a proxy page) giving a readable error, and for knowledge a
 borrowed sign-in opening through `tracker.New(...).Knowledge` (see `TestKnowledgeBaseBorrowsTheTrackerSignIn`). On the server side,
-`packages/core/test/provider-registry.test.ts` must keep passing with your line added. Never a real account, key or token: fakes only.
+`packages/server/test/provider-registry.test.ts` must keep passing with your line added. Never a real account, key or token: fakes only.
 
 ### Checklist
 

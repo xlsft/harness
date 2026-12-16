@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 #
 # harness server: one container, four processes under s6-overlay (docs/PLAN.md §1.7):
-#   core      Nitro server (packages/core), Node 24, public :3000; also serves the web UI (packages/ui)
+#   core      Nitro server (packages/server), Node 24, public :3000; also serves the web UI (packages/ui)
 #   postgres  Postgres 17, unix socket /run/postgresql only, data in /data/postgres
 #   searxng   SearXNG under granian, 127.0.0.1:8888 only
 #   objects   Garage, the S3 object store, 127.0.0.1:3900 only, data in /data/objects
@@ -23,12 +23,12 @@ FROM node:${NODE_VERSION}-trixie-slim AS core-build
 ARG PNPM_VERSION=11.8.0
 RUN npm install -g --no-fund --no-audit pnpm@${PNPM_VERSION}
 WORKDIR /src
-COPY packages/core/package.json packages/core/pnpm-lock.yaml packages/core/pnpm-workspace.yaml ./
+COPY packages/server/package.json packages/server/pnpm-lock.yaml packages/server/pnpm-workspace.yaml ./
 # More retries and fewer parallel downloads: slow links otherwise time out mid-install.
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --reporter=append-only \
       --network-concurrency 8 --fetch-retries 6
-COPY packages/core/ ./
+COPY packages/server/ ./
 RUN pnpm build
 
 # ---------------------------------------------------------------------------------------------

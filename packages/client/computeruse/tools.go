@@ -14,7 +14,7 @@ import (
 )
 
 // The agent's computer tools. Descriptions and schemas come from the prompt bundle
-// (packages/core/prompts/tools/Computer*); the checks are all in the Controller. A tool is not offered while the switch
+// (packages/server/prompts/tools/Computer*); the checks are all in the Controller. A tool is not offered while the switch
 // is off, or when the driver lacks what it needs (tools.ModelHider), and refuses all the same if called. The permission
 // engine does not ask about them (permissions/computer.go): the user's answer is the access card.
 

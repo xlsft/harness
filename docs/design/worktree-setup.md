@@ -101,7 +101,7 @@ A project with lockfiles that `shareDependencies` would install, and no `.harnes
 
 ## What the agent is told
 
-The `worktree_setup` reminder (`packages/core/prompts/reminders/worktree_setup.md`, with a fallback in the client), on the first request in the worktree, or in the `EnterWorktree` result instead:
+The `worktree_setup` reminder (`packages/server/prompts/reminders/worktree_setup.md`, with a fallback in the client), on the first request in the worktree, or in the `EnterWorktree` result instead:
 
 - after a run: every step with how it ended and its time, the last 2000 bytes of a failed step's output, and that what succeeded is in place and should not be run again;
 - after an offer: that nothing was installed, the installs offered, that a note follows if the user accepts, and that if the task needs dependencies before then it should install them in the worktree the same way and never link another checkout's;

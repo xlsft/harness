@@ -20,7 +20,7 @@ The string extraction touches almost every component, so it is applied last, by 
 - Hosts and remembered keys live in `HARNESS_HOME/ssh`, device-local, never synced.
 - Not exercised end to end: the reverse tunnel for a server on the local loopback, and uploading a signed release for another platform.
 
-## Cloud providers (`packages/core/src/gateway/cloud`, `services/presets-cloud.ts`)
+## Cloud providers (`packages/server/src/gateway/cloud`, `services/presets-cloud.ts`)
 
 - Credentials are a layer over the existing adapters: `authorize()` runs after `buildRequest`. Only InvokeModel and Vertex's Claude route needed adapters of their own.
 - A cloud provider's secret is kept in `cloudSecret`, never `apiKey`, so no adapter can send it as a key.

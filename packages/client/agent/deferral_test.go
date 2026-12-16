@@ -12,9 +12,9 @@ import (
 // TestBundleSchemasValidate: a direct call of a deferred tool is checked against its schema (loadOnCall), so every
 // schema of the bundle must be one the validator can use; one it cannot would let a guessed input through unchecked.
 func TestBundleSchemasValidate(t *testing.T) {
-	files, _ := filepath.Glob(filepath.Join("..", "..", "core", "prompts", "tools", "*", "schema.json"))
+	files, _ := filepath.Glob(filepath.Join("..", "..", "server", "prompts", "tools", "*", "schema.json"))
 	if len(files) == 0 {
-		t.Skip("packages/core/prompts is not next to this module")
+		t.Skip("packages/server/prompts is not next to this module")
 	}
 	for _, f := range files {
 		raw, err := os.ReadFile(f)

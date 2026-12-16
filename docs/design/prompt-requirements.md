@@ -1,6 +1,6 @@
 # Prompt requirements
 
-This is the behavior spec for the server-side prompt bundle in `packages/core/prompts/`. Every prompt file is written from this spec, not from any other product's prompt text. When a behavior changes, change this document first, then the prompt file.
+This is the behavior spec for the server-side prompt bundle in `packages/server/prompts/`. Every prompt file is written from this spec, not from any other product's prompt text. When a behavior changes, change this document first, then the prompt file.
 
 Conventions:
 
