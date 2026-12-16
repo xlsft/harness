@@ -12,6 +12,7 @@ import type { ComputerUseAppVM, ComputerUseStatusVM } from '~~/modules/rpc/runti
 export function useComputerSettings() {
   const deviceStore = useDeviceStore()
   const { pending: saving, run: submit } = useSubmissionLock()
+  const appList = useSubmissionLock()
   const { error, run } = useSettingsAction()
   const status = ref<ComputerUseStatusVM>()
   const apps = ref<ComputerUseAppVM[]>([])
@@ -83,13 +84,21 @@ export function useComputerSettings() {
     saveCustom({ apps: tier ? [...list, { id, name: appName(id), tier }] : list })
   }
 
+  // Profile edits may precede the installed app list or refer to an app that was uninstalled.
   function appName(id: string) {
-    return apps.value.find(a => a.id === id)?.name || id
+    return appNames.value.get(id) || id
   }
 
   const active = computed(() => status.value?.activeProfileId ?? 'strict')
-  const custom = computed(() => status.value?.profiles.find(p => p.id === 'custom') ?? null)
-  const editing = computed(() => active.value === 'custom' && custom.value)
+  const custom = computed<ComputerProfileVM | undefined>(() =>
+    active.value === 'custom' ? status.value?.profiles.find(profile => profile.id === 'custom') : undefined)
+  const appNames = computed<Map<string, string>>(() => {
+    const names = new Map(custom.value?.apps.map(app => [app.id, app.name]))
+    for (const app of apps.value) {
+      if (app.name) names.set(app.id, app.name)
+    }
+    return names
+  })
 
   const availableApps = computed<ComputerUseAppVM[]>(() => {
     const taken = new Set(custom.value?.apps.map(a => a.id))
@@ -106,15 +115,15 @@ export function useComputerSettings() {
     window.removeEventListener('focus', load)
   })
 
-  watch(editing, async (on) => {
-    if (!on || apps.value.length || !deviceStore.connected) return
-    await run(async () => {
+  watch(custom, (profile) => {
+    if (!profile || apps.value.length || !deviceStore.connected) return
+    return appList.run(() => run(async () => {
       apps.value = await deviceStore.listComputerUseApps()
-    })
-  }, { immediate: true })
+    }))
+  })
 
   return {
-    desktop: isDesktop(), status, active, custom, editing, availableApps, saving, error,
+    desktop: isDesktop(), status, active, custom, availableApps, saving, error,
     load, setEnabled, selectProfile, saveCustom, toggleLifted, setAppTier, appName, allow, revealApp
   }
 }

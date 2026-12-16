@@ -5,7 +5,7 @@ import { TIER_LABELS } from '~/lib/session/computer'
 import type { ComputerTierName } from '~/lib/session/types'
 
 const {
-  desktop, status, active, custom, editing, availableApps, saving, error,
+  desktop, status, active, custom, availableApps, saving, error,
   load, setEnabled, selectProfile, saveCustom, toggleLifted, setAppTier, appName, allow, revealApp
 } = useComputerSettings()
 
@@ -67,7 +67,7 @@ const appOptions = computed<UiSelectOption[]>(() => availableApps.value.map(a =>
       @update:model-value="selectProfile"
     />
 
-    <template v-if="editing">
+    <template v-if="custom && status">
       <h3 class="set-h mt-5 text-[13px]">
         {{ tt('What the agent may do in each kind of app') }}
       </h3>
@@ -75,7 +75,7 @@ const appOptions = computed<UiSelectOption[]>(() => availableApps.value.map(a =>
         v-for="k in KINDS"
         :key="k.key"
         :label="k.label"
-        :model-value="custom![k.key]"
+        :model-value="custom[k.key]"
         :options="tierOptions"
         :disabled="saving"
         compact
@@ -85,30 +85,27 @@ const appOptions = computed<UiSelectOption[]>(() => availableApps.value.map(a =>
       <h3 class="set-h mt-5 text-[13px]">
         {{ tt('Single apps') }}
       </h3>
-      <UiSettingsRow
-        v-for="a in custom!.apps"
-        :key="a.id"
-        :label="appName(a.id)"
-        :description="a.id"
+      <UiSettingsSelect
+        v-for="app in custom.apps"
+        :key="app.id"
+        :label="appName(app.id)"
+        :description="app.id"
+        :select-label="tt('Tier of {0}', [appName(app.id)])"
+        :model-value="app.tier"
+        :options="tierOptions"
+        :disabled="saving"
+        wide
+        @update:model-value="setAppTier(app.id, $event as ComputerTierName)"
       >
-        <div class="flex shrink-0 items-center gap-2">
-          <div class="w-40">
-            <UiSelect
-              :model-value="a.tier"
-              :aria-label="tt('Tier of {0}', [appName(a.id)])"
-              :options="tierOptions"
-              :disabled="saving"
-              @update:model-value="setAppTier(a.id, $event as ComputerTierName)"
-            />
-          </div>
+        <template #actions>
           <UiButton
             :disabled="saving"
-            @click="setAppTier(a.id, null)"
+            @click="setAppTier(app.id, null)"
           >
             {{ tt('Remove') }}
           </UiButton>
-        </div>
-      </UiSettingsRow>
+        </template>
+      </UiSettingsSelect>
       <div class="mt-2 w-64">
         <UiSelect
           model-value=""
@@ -127,10 +124,10 @@ const appOptions = computed<UiSelectOption[]>(() => availableApps.value.map(a =>
         {{ tt('Not controllable unless you lift them here, one by one. You still approve each in a session. Harness itself stays blocked, so the agent can never reach its own access card or Stop.') }}
       </p>
       <UiSettingsToggle
-        v-for="e in status!.blockEntries"
+        v-for="e in status.blockEntries"
         :key="e.id"
         :label="e.label"
-        :model-value="custom!.lifted.includes(e.id)"
+        :model-value="custom.lifted.includes(e.id)"
         :toggle-label="tt('Lift the block on {0}', [e.label])"
         :disabled="saving"
         @update:model-value="toggleLifted(e.id, $event)"
@@ -150,7 +147,7 @@ const appOptions = computed<UiSelectOption[]>(() => availableApps.value.map(a =>
         v-for="s in SWITCHES"
         :key="s.key"
         :label="s.label"
-        :model-value="custom![s.key]"
+        :model-value="custom[s.key]"
         :disabled="saving"
         @update:model-value="saveCustom({ [s.key]: $event })"
       >
