@@ -1,10 +1,10 @@
 // ImagesApi: what Settings > Images needs from harness.llm.v1.ImageService (docs/design/images.md). The server decides
 // who may see and change what; the views carry its answers (usable, editable, canManage).
 
-/** Pricing for generation and editing in the image catalog. */
-import type { ImagePricing } from '~/gen/harness/llm/v1/images_pb'
+import type { AddImageModelRequest, ImagePricing, RoleList, UpdateImageModelRequest } from '~/gen/harness/llm/v1/images_pb'
 import type { MessageFields } from '~~/modules/rpc/runtime/fields'
 
+/** Pricing for generation and editing in the image catalog. */
 export type ImagePricingView = MessageFields<ImagePricing>
 
 export interface ImageModelView {
@@ -41,19 +41,15 @@ export interface ImageSettingsView {
   roles: string[]
 }
 
-export interface AddImageModelInput {
-  providerId: string
-  upstreamModel: string
-  id?: string
-  name?: string
-  roles?: string[]
-  pricing?: ImagePricingView
-}
+/** The editor requires a provider and upstream model and lets the server supply defaults. */
+export type AddImageModelInput = Pick<MessageFields<AddImageModelRequest>, 'providerId' | 'upstreamModel' | 'pricing'>
+  & Partial<Pick<AddImageModelRequest, 'id' | 'roles'>>
+  & { name?: AddImageModelRequest['displayName'] }
 
-export interface ImageModelPatch {
-  name?: string
-  enabled?: boolean
-  roles?: string[]
+/** Omit pricing to retain it or pass null to clear it. An empty role list allows everyone. */
+export type ImageModelPatch = Pick<UpdateImageModelRequest, 'enabled'> & {
+  name?: UpdateImageModelRequest['displayName']
+  roles?: RoleList['roles']
   pricing?: ImagePricingView | null
 }
 
