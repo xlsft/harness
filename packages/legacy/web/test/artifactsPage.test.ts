@@ -10,6 +10,7 @@ import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
 import ArtifactsPane from '~/components/artifacts/Pane.vue'
 import { createSessionState } from '~/lib/session/reducer'
 import ArtifactsPreset from '~/components/artifacts/Preset.vue'
+import ArtifactsActions from '~/components/artifacts/Actions.vue'
 import ArtifactsPage from '~/components/artifacts/Page.vue'
 import { useArtifactOpen } from '~/composables/navigation/useArtifactOpen'
 import { ArtifactFilter, ArtifactKind, ArtifactVisibility } from '~/lib/library/types'
@@ -48,6 +49,7 @@ let items: ReturnType<typeof artifact>[] = []
 const api = {
   listArtifacts: vi.fn(async () => items),
   artifactUrl: vi.fn(async (id: string, opts?: { thumbnail?: boolean }) => opts?.thumbnail ? thumbUrl : `data:text/html,${id}`),
+  setArtifactAccess: vi.fn(async (id: string, visibility: ArtifactVisibility) => artifact({ id, visibility })),
   setArtifactThumbnail: vi.fn(async (id: string, version: number) => artifact({ id, thumbnail: { sha256: `thumb-${id}` }, thumbnailVersion: version }))
 }
 const captureScreenshot = vi.fn(async () => ({ jpeg: new Uint8Array([0xff, 0xd8, 0xff]), width: 1280, height: 800 }))
@@ -92,6 +94,12 @@ function mountPage() {
         UiTabs: true,
         UiIcon,
         UiIconButton,
+        ArtifactsActions,
+        UiMenu: { template: '<section><slot /></section>' },
+        UiMenuItem: { template: '<button><slot /></button>' },
+        UiModal: { template: '<form><slot /></form>' },
+        UiInput: true,
+        UiButton: true,
         ArtifactsPreset,
         ArtifactsViewer: true,
         BrowserPane
@@ -109,6 +117,7 @@ beforeEach(() => {
   vi.stubGlobal('reactive', reactive)
   vi.stubGlobal('nextTick', nextTick)
   vi.stubGlobal('tt', tt)
+  vi.stubGlobal('useToast', () => ({ add: vi.fn() }))
   vi.stubGlobal('useSessionStore', () => store)
   vi.stubGlobal('useRoute', () => route)
   vi.stubGlobal('useRouter', () => router)
@@ -176,6 +185,22 @@ describe('the artifacts catalog', () => {
     const grid = page.get('[data-artifact="art_page"]').element.closest('.grid')!
     expect(grid.parentElement?.classList.contains('@container')).toBe(true)
     expect([...grid.classList]).toEqual(expect.arrayContaining(['grid-cols-1', '@xl:grid-cols-2', '@4xl:grid-cols-3']))
+  })
+
+  it('offers card actions by ownership and changes access without opening the artifact', async () => {
+    items = [artifact({ shareUrl: 'https://server.test/view' }), artifact({ id: 'other', mine: false })]
+    const page = mountPage()
+    await flushPromises()
+    const [mine, shared] = page.findAllComponents(ArtifactsActions)
+    expect(mine!.text()).toContain('Rename')
+    expect(mine!.text()).toContain('Copy link')
+    expect(shared!.text()).toContain('Download')
+    expect(shared!.text()).not.toMatch(/Rename|Delete|Public/)
+    await mine!.findAll('button').find(button => button.text() === 'Public')!.trigger('click')
+    await flushPromises()
+    expect(api.setArtifactAccess).toHaveBeenCalledExactlyOnceWith('art_page', ArtifactVisibility.PUBLIC, false)
+    expect(openArtifact).not.toHaveBeenCalled()
+    expect(api.listArtifacts).toHaveBeenCalledTimes(2)
   })
 
   it('opens an artifact in the session browser pane', async () => {

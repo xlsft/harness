@@ -10,9 +10,10 @@ import { useLibraryStore } from '~/stores/library.store'
  * @param id Artifact selected in the catalog or a session pane.
  * @param changed Refresh the owning list after an accepted edit.
  * @param deleted Clear the selection after a confirmed deletion.
+ * @param catalog Use existing list metadata for card commands without fetching the body.
  * @returns Artifact metadata, a version-scoped preview and editing commands.
  */
-export function useArtifactViewer(id: () => string, changed: () => void, deleted: () => void) {
+export function useArtifactViewer(id: () => string, changed: () => void, deleted: () => void, catalog?: () => Artifact) {
   const connection = useConnectionStore()
   const library = useLibraryStore()
   const toast = useToast()
@@ -48,7 +49,11 @@ export function useArtifactViewer(id: () => string, changed: () => void, deleted
     return href
   }
 
-  watch([selection, version], async ([owner, number], _, cleanup) => {
+  watch([selection, version, () => catalog?.()], async ([owner, number, item], _, cleanup) => {
+    if (item) {
+      artifact.value = item
+      return
+    }
     error.value = ''
     text.value = ''
     url.value = ''
