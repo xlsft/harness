@@ -4,7 +4,7 @@
 import { isBusyStatus } from '~/lib/session/turnState'
 import { useCopyText } from '~/composables/platform/useCopyText'
 import type { SessionState, UserItem } from '~/lib/session/types'
-import { hasActions, pendingMessages } from '~/lib/session/delivery'
+import { hasActions, isWaiting, pendingMessages } from '~/lib/session/delivery'
 import { linkedSessionIds, SESSION_CARD_TOOLS } from '~/lib/session/links'
 import { useTranscriptViewport } from '~/composables/transcript/useTranscriptViewport'
 import { resolveTurn } from '~/lib/session/turn'
@@ -17,7 +17,7 @@ provide('md-session-id', computed(() => props.session.meta.id))
 // Messages not read by the agent yet: handed to the client (sending, sent), in the client's queue, then in this
 // browser's queue (lib/session/delivery.ts).
 const queued = computed(() => pendingMessages(props.session, store.outbox[props.session.meta.id]))
-const waiting = computed(() => queued.value.filter(q => q.delivery === 'queued' || q.delivery === 'held').length)
+const waiting = computed(() => queued.value.filter(q => isWaiting(q.delivery)).length)
 const working = computed(() => props.session.meta.status === 'working')
 const now = useNow()
 const activity = computed(() => {
@@ -339,8 +339,8 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
           <TranscriptMessageUser
             :text="q.text"
             :attachments="q.attachments"
-            :queued="q.delivery === 'queued' || q.delivery === 'held'"
-            :pending="q.delivery !== 'queued' && q.delivery !== 'held'"
+            :queued="isWaiting(q.delivery)"
+            :pending="!isWaiting(q.delivery)"
             @edit="edit(q.id)"
           />
           <TranscriptMessageActions

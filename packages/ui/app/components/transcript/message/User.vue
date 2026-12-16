@@ -6,7 +6,7 @@ import type { Attachment } from '~/lib/session/types'
 import { imageSrc } from '~/lib/session/objects'
 import { FROM_VISUAL } from '~/lib/visual'
 import { FROM_PLUGIN } from '~/lib/plugins/ui'
-import { RAN_PREFIX } from '~/stores/session.store'
+import { isInterruptMarker, RAN_PREFIX } from '~/lib/session/delivery'
 
 const props = withDefaults(defineProps<{
   text: string
@@ -31,7 +31,7 @@ const review = computed(() => parseReview(props.text))
 const ran = computed(() => props.text.startsWith(RAN_PREFIX) ? props.text.slice(RAN_PREFIX.length) : '')
 
 // The marker the client records when the user stops a turn: plain text, not a bubble.
-const interrupted = computed(() => /^\[Request interrupted by user[^\]]*\]$/.test(props.text.trim()))
+const interrupted = computed(() => isInterruptMarker(props.text))
 
 // Sent by a button inside a visual (harness.send): a chip instead of the "[from visual <id>]" prefix.
 const fromVisual = computed(() => props.text.match(FROM_VISUAL)?.[1] ?? '')

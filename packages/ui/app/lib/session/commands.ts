@@ -1,8 +1,7 @@
 import type { SessionTransport } from '~~/modules/rpc/runtime/types'
 import { inlineShells } from './inlineShells'
 
-/** Prefix recognized by the transcript for previous inline command messages. */
-export const RAN_PREFIX = '[ran the command] '
+export { RAN_PREFIX } from './delivery'
 const FILE_SUGGESTION_LIMIT = 8
 const MCP_RESOURCE_LIMIT = 4
 

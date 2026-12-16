@@ -2,7 +2,7 @@
 // Row under a user message: its delivery state with a relative time on the left (queued with its place in the
 // queue, sending, one check when the client accepted it, two checks once the agent read it), then the actions
 // (lib/session/delivery.ts decides which). The transcript shows the row on hover, and always on the last message.
-import { messageActions, type Delivery } from '~/lib/session/delivery'
+import { isWaiting, messageActions, type Delivery } from '~/lib/session/delivery'
 
 const props = defineProps<{
   delivery: Delivery
@@ -34,22 +34,12 @@ const ago = computed(() => props.at ? formatAgo(now.value - props.at) : '')
 const title = computed(() => props.at ? new Date(props.at).toLocaleString() : undefined)
 
 const buttons = computed(() => [
-  { key: 'sendNow', icon: 'arrow-right' as const, label: tt('Send now'), state: actions.value.sendNow, hint: tt('Stop the turn and send this now') },
-  { key: 'cancel', icon: 'close' as const, label: tt('Cancel'), state: actions.value.cancel, hint: tt('Remove from the queue') },
-  { key: 'copy', icon: 'copy' as const, label: tt('Copy'), state: actions.value.copy, hint: tt('Copy the message') },
-  { key: 'rewind', icon: 'history' as const, label: tt('Rewind'), state: actions.value.rewind, hint: actions.value.rewindHint || 'Rewind code and conversation to before this message' },
-  { key: 'fork', icon: 'branch' as const, label: tt('Fork'), state: actions.value.fork, hint: tt('Fork into a sub-session from here') }
+  { key: 'sendNow', run: () => emit('sendNow'), icon: 'arrow-right' as const, label: tt('Send now'), state: actions.value.sendNow, hint: tt('Stop the turn and send this now') },
+  { key: 'cancel', run: () => emit('cancel'), icon: 'close' as const, label: tt('Cancel'), state: actions.value.cancel, hint: tt('Remove from the queue') },
+  { key: 'copy', run: () => emit('copy'), icon: 'copy' as const, label: tt('Copy'), state: actions.value.copy, hint: tt('Copy the message') },
+  { key: 'rewind', run: () => emit('rewind'), icon: 'history' as const, label: tt('Rewind'), state: actions.value.rewind, hint: actions.value.rewindHint || 'Rewind code and conversation to before this message' },
+  { key: 'fork', run: () => emit('fork'), icon: 'branch' as const, label: tt('Fork'), state: actions.value.fork, hint: tt('Fork into a sub-session from here') }
 ].filter(b => b.state !== 'hidden'))
-
-function run(key: string) {
-  switch (key) {
-    case 'copy': return emit('copy')
-    case 'rewind': return emit('rewind')
-    case 'fork': return emit('fork')
-    case 'cancel': return emit('cancel')
-    case 'sendNow': return emit('sendNow')
-  }
-}
 </script>
 
 <template>
@@ -64,7 +54,7 @@ function run(key: string) {
       :data-delivery="delivery"
     >
       <UiIcon
-        v-if="delivery === 'queued' || delivery === 'held' || delivery === 'sending'"
+        v-if="isWaiting(delivery) || delivery === 'sending'"
         name="clock"
         :size="12"
       />
@@ -105,7 +95,7 @@ function run(key: string) {
       :tooltip="b.hint"
       :disabled="b.state === 'disabled'"
       :data-action="b.key"
-      @click="run(b.key)"
+      @click="b.run"
     />
   </div>
 </template>

@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { RewindRequest_Mode } from '~/gen/harness/agent/v1/agent_pb'
-import { messageActions, pendingMessages } from '~/lib/session/delivery'
+import { hasActions, isInterruptMarker, isWaiting, messageActions, pendingMessages } from '~/lib/session/delivery'
 import { createSessionState, reduceAll, sessionMeta } from '~/lib/session/reducer'
 import type { UserItem } from '~/lib/session/types'
 import { EventBuilder, sessionInfo } from '~~/modules/rpc/runtime/events'
@@ -337,5 +337,22 @@ describe('what the engine cannot do', () => {
   it('takes away rewind and fork', () => {
     const a = messageActions('read', { busy: false, readOnly: false, unsupported: ['rewind', 'fork'] })
     expect([a.copy, a.rewind, a.fork]).toEqual(['enabled', 'hidden', 'hidden'])
+  })
+})
+
+describe('delivery presentation', () => {
+  it('matches interrupt markers only when they occupy the entire bubble', () => {
+    const text = ' [Request interrupted by user for tool use] '
+    expect(isInterruptMarker(text)).toBe(true)
+    expect(hasActions({ kind: 'user', id: 'u', text, attachments: [] })).toBe(false)
+    expect(isInterruptMarker('Explain ' + text)).toBe(false)
+  })
+
+  it('offers queue controls exactly while a message is waiting', () => {
+    for (const delivery of ['queued', 'held', 'sending', 'sent', 'read'] as const) {
+      const actions = messageActions(delivery, { busy: false, readOnly: false })
+      expect(actions.cancel === 'enabled').toBe(isWaiting(delivery))
+      expect(actions.sendNow === 'enabled').toBe(isWaiting(delivery))
+    }
   })
 })
