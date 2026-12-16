@@ -15,17 +15,17 @@ const copyText = useCopyText()
     >{{ description }}</span>
     <div class="flex flex-wrap items-center gap-2">
       <code
-        class="min-w-0 flex-1 border border-default bg-raised px-2 py-1 font-mono text-strong select-all"
+        class="min-w-0 flex-1 border border-default bg-default px-2 py-1 font-mono text-strong select-all"
         :class="stacked ? 'basis-full break-all' : 'truncate'"
       >{{ value }}</code>
       <UiButton
-        size="sm"
+        size="md"
         @click="copyText(value, copiedLabel)"
       >
         {{ tt('Copy') }}
       </UiButton>
       <UiButton
-        size="sm"
+        size="md"
         variant="ghost"
         tone="muted"
         @click="emit('done')"

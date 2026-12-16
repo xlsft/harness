@@ -30,7 +30,7 @@ const required = computed(() => status.value?.requiredByPolicy ?? false)
     :title="tt('Sandbox')"
   >
     <template #description>
-      {{ tt('The agent\'s commands run restricted by the operating system: they write only in the working directories, temp folders and toolchain caches, cannot read credential stores, and reach the network only through allowed hosts. Bypass mode skips permission prompts and leaves the sandbox as set here. Saved to your account, so it applies on every machine;') }} <code>sandbox.enabled</code> {{ tt('in a folder\'s') }} <code>.harness/settings.local.json</code> {{ tt('overrides it there.') }}
+      {{ tt('Control where commands can write files and which hosts they can reach. Bypass mode skips prompts but keeps these restrictions. Local project settings can override your defaults.') }}
     </template>
     <UiNotice
       v-if="statusError || error"
@@ -71,12 +71,12 @@ const required = computed(() => status.value?.requiredByPolicy ?? false)
       :label="tt('More write paths')"
       :description="tt('One per line, absolute or starting with ~/. Protected paths (.git/hooks, shell startup files, ~/.ssh, harness settings) stay closed whatever this says.')"
     >
-      <textarea
+      <UiTextarea
         id="sandbox-write-paths"
-        :value="form.sandbox.allowedWritePaths.join('\n')"
+        :model-value="form.sandbox.allowedWritePaths.join('\n')"
         rows="3"
         spellcheck="false"
-        class="w-64 border border-default bg-transparent px-2 py-1 text-[12.5px] text-strong"
+        class="shrink-0 sm:w-60"
         :disabled="locked"
         @change="update({ allowedWritePaths: lines($event) })"
       />
@@ -86,16 +86,22 @@ const required = computed(() => status.value?.requiredByPolicy ?? false)
       :label="tt('More allowed hosts')"
       :description="tt('One per line: example.com, *.example.com, either with :port. Always allowed: {0}.', [status?.builtinHosts.join(', ')])"
     >
-      <textarea
+      <UiTextarea
         id="sandbox-hosts"
-        :value="form.sandbox.allowedHosts.join('\n')"
+        :model-value="form.sandbox.allowedHosts.join('\n')"
         rows="3"
         spellcheck="false"
-        class="w-64 border border-default bg-transparent px-2 py-1 text-[12.5px] text-strong"
+        class="shrink-0 sm:w-60"
         :disabled="locked"
         @change="update({ allowedHosts: lines($event) })"
       />
     </UiSettingsRow>
+    <h3 class="mt-6 text-[13px] font-semibold text-strong">
+      {{ tt('Command access') }}
+    </h3>
+    <p class="set-sub">
+      {{ tt('Decide when commands may reach local services or run without an extra prompt.') }}
+    </p>
     <UiSettingsToggle
       :model-value="form.sandbox.allowLocalhost"
       :label="tt('Allow localhost')"

@@ -18,11 +18,11 @@ const modal = useSettingsModal()
     </template>
     <div
       data-tauri-drag-region
-      class="flex h-12 shrink-0 items-center border-b border-line pr-2 pl-5"
+      class="dialog-head"
     >
       <h1
         data-tauri-drag-region
-        class="m-0 flex-1 text-[14px] font-semibold text-strong"
+        class="dialog-title"
       >
         {{ tt('Settings') }}
       </h1>

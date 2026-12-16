@@ -40,19 +40,19 @@ const signIn = computed<typeof SIGN_IN[UserSource.LOCAL]>(() => SIGN_IN[profile.
     {{ tt('Account') }}
   </h2>
   <p class="set-sub">
-    {{ tt('Who you are on {0}.', [host || 'this server']) }}
+    {{ tt('Manage your profile, sign-in methods and devices on {0}.', [host || 'this server']) }}
   </p>
   <p
     v-if="error"
-    class="m-0 mb-3 border border-bad px-3 py-2 text-[12px] text-bad"
+    class="m-0 mb-3 border border-bad px-3 py-2 text-[12px] text-bad select-text"
   >
     {{ error }}
   </p>
 
-  <div class="set-row !items-center !justify-start gap-4">
+  <div class="set-row !items-center !justify-start gap-4 mb-2">
     <button
       type="button"
-      class="group relative size-16 shrink-0 overflow-hidden rounded-box border border-line outline-none focus-visible:border-accent"
+      class="group relative size-14 shrink-0 overflow-hidden rounded-box border border-line outline-none focus-visible:border-accent"
       :aria-label="profile?.image ? tt('Change picture') : tt('Add a picture')"
       :disabled="busy"
       @click="picker?.click()"
@@ -134,7 +134,7 @@ const signIn = computed<typeof SIGN_IN[UserSource.LOCAL]>(() => SIGN_IN[profile.
         </button>
       </div>
       <span class="truncate text-[12px] text-muted">
-        <template v-if="profile?.username">@{{ profile.username }} · </template>{{ profile?.email || store.userEmail }}
+        <template v-if="profile?.username">@{{ profile.username }} · </template><span class="select-all">{{ profile?.email || store.userEmail }}</span>
       </span>
       <span class="flex flex-wrap gap-1.5 text-[11px]">
         <span
@@ -196,7 +196,7 @@ const signIn = computed<typeof SIGN_IN[UserSource.LOCAL]>(() => SIGN_IN[profile.
   </p>
   <p
     v-if="devicesError"
-    class="m-0 mb-3 border border-bad px-3 py-2 text-[12px] text-bad"
+    class="m-0 mb-3 border border-bad px-3 py-2 text-[12px] text-bad select-text"
   >
     {{ devicesError }}
   </p>

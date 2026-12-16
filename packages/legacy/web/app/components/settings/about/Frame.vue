@@ -21,7 +21,9 @@ const LINKS = [
         class="absolute right-5 bottom-0 max-sm:hidden"
       />
       <div class="flex items-center gap-2">
-        <UiWordmark class="h-[30px] w-auto text-strong" />
+        <AppBrand>
+          <UiWordmark class="h-[30px] w-auto text-strong" />
+        </AppBrand>
         <AppBuild />
       </div>
       <div class="flex flex-col gap-2">
@@ -34,12 +36,11 @@ const LINKS = [
       </div>
     </div>
 
-    <dl class="m-0 grid grid-cols-2 overflow-hidden border border-default max-sm:grid-cols-1">
+    <dl class="m-0 grid grid-cols-2 gap-2 [&>*]:set-tile max-sm:grid-cols-1">
       <div
-        v-for="(f, i) in facts"
+        v-for="f in facts"
         :key="f.label"
         class="flex flex-col gap-1 px-4 py-3"
-        :class="[i % 2 ? 'border-l border-default max-sm:border-l-0' : '', i > 1 ? 'border-t border-default' : i === 1 ? 'max-sm:border-t max-sm:border-default' : '']"
       >
         <dt class="text-[11px] text-muted">
           {{ f.label }}
@@ -52,7 +53,7 @@ const LINKS = [
 
     <div
       v-if="desktop && (update.phase.value !== 'idle' || update.unavailable.value)"
-      class="flex flex-col gap-3 border border-default px-4 py-3"
+      class="set-tile flex flex-col gap-3 px-4 py-3"
     >
       <p
         v-if="update.phase.value === 'idle'"
@@ -67,12 +68,14 @@ const LINKS = [
           </span>
           <UiButton
             v-if="update.phase.value === 'installed'"
+            size="md"
             @click="update.restart()"
           >
             {{ tt('Restart') }}
           </UiButton>
           <UiButton
             v-else
+            size="md"
             :disabled="update.phase.value === 'installing'"
             @click="update.install()"
           >
@@ -81,7 +84,7 @@ const LINKS = [
         </div>
         <p
           v-if="update.error.value"
-          class="m-0 text-[11.5px] text-bad"
+          class="m-0 text-[11.5px] text-bad select-text"
         >
           {{ update.error.value }}
         </p>
@@ -103,7 +106,7 @@ const LINKS = [
 
     <div
       v-if="release"
-      class="flex flex-col gap-3 border border-default px-4 py-3"
+      class="set-tile flex flex-col gap-3 px-4 py-3"
     >
       <div class="flex items-center gap-3">
         <span class="min-w-0 flex-1 truncate text-[12.5px] text-strong">
@@ -123,7 +126,10 @@ const LINKS = [
         </p>
         <pre class="m-0 overflow-x-auto bg-surface p-3 text-[11.5px] leading-[1.6] text-strong">{{ release.commands }}</pre>
         <div>
-          <UiButton @click="copyCommands(release.commands)">
+          <UiButton
+            size="md"
+            @click="copyCommands(release.commands)"
+          >
             {{ copied ? tt('Copied') : tt('Copy commands') }}
           </UiButton>
         </div>
@@ -140,19 +146,23 @@ const LINKS = [
       v-if="connected"
       class="flex flex-col"
     >
-      <h3 class="m-0 mb-2 text-[11px] font-normal text-muted">
+      <h3 class="m-0 text-[13px] font-semibold text-strong">
         {{ tt('Troubleshooting') }}
       </h3>
-      <div class="flex flex-col gap-3 border border-default px-4 py-3">
-        <p class="m-0 text-[11.5px] text-muted">
+      <div class="set-tile mt-3 flex flex-col gap-3 p-4">
+        <p class="set-desc">
           {{ tt('The client keeps a log on this machine. The diagnostics report has versions, sync and the tools each open session offers its model, without tokens or messages.') }}
         </p>
         <div class="flex flex-wrap gap-2">
-          <UiButton @click="diagnostics('copy')">
+          <UiButton
+            size="md"
+            @click="diagnostics('copy')"
+          >
             {{ diagCopied ? tt('Copied') : tt('Copy diagnostics') }}
           </UiButton>
           <UiButton
             v-if="desktop"
+            size="md"
             @click="diagnostics('logs')"
           >
             {{ tt('Open logs folder') }}
@@ -160,7 +170,7 @@ const LINKS = [
         </div>
         <p
           v-if="diagError"
-          class="m-0 text-[11.5px] text-bad"
+          class="m-0 text-[11.5px] text-bad select-text"
         >
           {{ diagError }}
         </p>
@@ -170,15 +180,18 @@ const LINKS = [
     <SettingsAboutDoctor />
 
     <div class="flex flex-col">
-      <h3 class="m-0 mb-2 text-[11px] font-normal text-muted">
+      <h3 class="m-0 text-[13px] font-semibold text-strong">
         {{ tt('Links') }}
       </h3>
-      <div class="flex flex-col overflow-hidden border border-default">
+      <p class="set-sub">
+        {{ tt('Find project resources and support.') }}
+      </p>
+      <div class="set-list">
         <AppExternalLink
           v-for="l in LINKS"
           :key="l.url"
           as="button"
-          class="group flex min-h-11 items-center gap-3 border-b border-default px-4 text-left last:border-b-0 hover:bg-hover"
+          class="set-tile group flex min-h-12 items-center gap-3 px-4 text-left hover:bg-hover"
           :href="l.url"
         >
           <UiIcon

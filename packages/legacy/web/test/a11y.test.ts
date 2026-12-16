@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { announcements, momentOf, type SessionMoment } from '../app/lib/a11y/announce'
 import type { SessionState } from '../app/lib/session/types'
-import { THEMES, type Theme } from '../app/themes'
+import { DEFAULT_THEME, themeById, themeVars, THEMES, type Theme } from '../app/themes'
 
 const moment = (over: Partial<SessionMoment> = {}): SessionMoment => ({ id: 's', busy: false, waiting: [], lastAnswerId: '', lastAnswer: '', lastError: '', ...over })
 
@@ -122,4 +122,17 @@ describe('colour-blind themes', () => {
     const cb = themes.find(t => t.id === 'colorblind-red-green-dark')!
     expect(apart(cb.tokens.ok, cb.tokens.bad, 'deuteranopia')).toBeGreaterThan(apart(dflt.tokens.ok, dflt.tokens.bad, 'deuteranopia'))
   })
+})
+
+it.each(['light', 'dark'] as const)('keeps settings labels and activity bars legible on the default %s tiles', (kind) => {
+  const theme = themeById(DEFAULT_THEME[kind], kind)
+  const vars = themeVars(theme)
+  const tile = kind === 'light' ? '#f2f2f2' : '#0d0d0d'
+  for (const token of ['strong', 'text', 'muted'] as const) {
+    expect(contrast(theme.tokens[token], tile), token).toBeGreaterThanOrEqual(4.5)
+  }
+  for (const token of ['accent', 'bad'] as const) {
+    expect(contrast(theme.tokens[token], tile), token).toBeGreaterThanOrEqual(3)
+  }
+  expect(vars['--radius-box']).toBe(theme.radius?.box ?? '0px')
 })

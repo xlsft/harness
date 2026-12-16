@@ -45,7 +45,7 @@ export function useSettingsNavigation(serverOnly: () => boolean | undefined) {
     onCleanup(() => {
       active = false
     })
-    await access.load()
+    await access.load(true)
     if (!active || web || version.value !== current) return
     try {
       const summary = await preferences.read()

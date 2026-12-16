@@ -7,7 +7,7 @@ const { preference, failure, key, project, options, editor, select, edit, empty 
 <template>
   <UiSettingsSection
     :title="tt('Memory')"
-    :description="tt('The agent keeps notes per project for later sessions, and a new session starts with their index. They are stored on this machine and on your account on the server, and nobody else can see them.')"
+    :description="tt('Let the agent remember project decisions between sessions. Notes are private to you and sync through your account.')"
   >
     <UiNotice
       v-if="preference.error"
@@ -49,7 +49,7 @@ const { preference, failure, key, project, options, editor, select, edit, empty 
           @update:model-value="select"
         />
         <UiButton
-          size="sm"
+          size="md"
           :disabled="!project"
           @click="edit()"
         >
@@ -63,12 +63,12 @@ const { preference, failure, key, project, options, editor, select, edit, empty 
       >
         {{ tt('No notes for this project yet.') }}
       </p>
-      <div class="flex flex-col">
+      <div class="set-list">
         <button
           v-for="f in project?.files ?? []"
           :key="f.name"
           type="button"
-          class="flex items-baseline gap-3 border-b border-line px-1 py-2 text-left hover:bg-hover"
+          class="set-tile flex flex-col gap-1 px-4 py-3 text-left hover:bg-hover"
           @click="edit(f)"
         >
           <span class="shrink-0 font-mono text-[12px] text-strong">{{ f.name }}</span>
@@ -78,7 +78,7 @@ const { preference, failure, key, project, options, editor, select, edit, empty 
 
       <form
         v-if="editor"
-        class="mt-3 flex flex-col gap-2 border border-line p-3"
+        class="set-tile mt-3 flex flex-col gap-3 p-4"
         @submit.prevent="editor.submit('save')"
       >
         <UiNotice
@@ -91,6 +91,7 @@ const { preference, failure, key, project, options, editor, select, edit, empty 
         <UiInput
           v-if="editor.isNew"
           v-model="editor.draft.name"
+          size="regular"
           placeholder="name (letters, digits, _ and -)"
           :aria-label="tt('Note name')"
           class="font-mono"

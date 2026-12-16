@@ -46,14 +46,16 @@ const { form, loaded, pending, errors, failure, save } = usePreferenceFields({
     >
       {{ failure || errors[index] }}
     </UiNotice>
-    <UiSettingsToggle
-      v-for="row in group.rows"
-      :key="row.key"
-      :label="row.label"
-      :description="row.desc"
-      :model-value="form[row.key]"
-      :disabled="!loaded || pending.has(row.key)"
-      @update:model-value="save(row.key, $event, index)"
-    />
+    <div class="set-grid">
+      <UiSettingsToggle
+        v-for="row in group.rows"
+        :key="row.key"
+        :label="row.label"
+        :description="row.desc"
+        :model-value="form[row.key]"
+        :disabled="!loaded || pending.has(row.key)"
+        @update:model-value="save(row.key, $event, index)"
+      />
+    </div>
   </UiSettingsSection>
 </template>

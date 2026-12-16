@@ -12,7 +12,7 @@ type Entry = {
   web?: boolean
 } & (
   | { group: 'server', capability: string }
-  | { group: 'you' | 'app' | 'ai' | 'product' }
+  | { group: 'you' | 'app' | 'ai' | 'product', capability?: string }
 )
 
 /**
@@ -28,6 +28,14 @@ export function createSettings() {
     {
       key: 'usage', label: tt('Usage'), icon: 'chart', group: 'you', web: true,
       keywords: 'tokens cost spend money statistics chart'
+    },
+    {
+      key: 'users', label: tt('Users'), icon: 'list', group: 'you', web: true, capability: 'users.read',
+      keywords: 'admin users roles passwords quotas limits spend budget groups auditor billing'
+    },
+    {
+      key: 'server', label: tt('Server'), icon: 'server', group: 'you', web: true, capability: 'branding.write',
+      keywords: 'name logo branding identity'
     },
     {
       key: 'appearance', label: tt('Appearance'), icon: 'palette', group: 'app',
@@ -86,8 +94,12 @@ export function createSettings() {
       keywords: 'web search providers searxng brave tavily exa kagi perplexity'
     },
     {
-      key: 'speech', label: tt('Speech'), icon: 'mic', group: 'ai',
-      keywords: 'voice dictation microphone read aloud stt tts parakeet whisper piper elevenlabs openai deepgram minimax'
+      key: 'speech', label: tt('Speech to text'), icon: 'mic', group: 'ai',
+      keywords: 'voice dictation microphone stt parakeet whisper openai deepgram'
+    },
+    {
+      key: 'tts', label: tt('Text to speech'), icon: 'speaker', group: 'ai',
+      keywords: 'voice read aloud tts piper macOS elevenlabs openai minimax'
     },
     {
       key: 'images', label: tt('Images'), icon: 'image', group: 'ai', web: true,
@@ -102,12 +114,12 @@ export function createSettings() {
       keywords: 'ssh hosts remote machine server tunnel known hosts key'
     },
     {
-      key: 'users', label: tt('Users'), icon: 'list', group: 'server', web: true, capability: 'users.read',
-      keywords: 'admin users roles passwords quotas limits spend budget groups auditor billing'
+      key: 'chat', label: tt('Chat apps'), icon: 'chat', group: 'ai', capability: 'policy.write',
+      keywords: 'slack telegram chat app integration bot token signing secret teams mention thread webhook polling botfather'
     },
     {
-      key: 'roles', label: tt('Roles'), icon: 'shield', group: 'server', web: true, capability: 'roles.read',
-      keywords: 'roles permissions custom role admin auditor billing access'
+      key: 'roles', label: tt('Permissions'), icon: 'shield', group: 'server', web: true, capability: 'roles.read',
+      keywords: 'roles permissions quotas limits spending custom role admin auditor billing access'
     },
     {
       key: 'ldap', label: 'LDAP', icon: 'branch', group: 'server', web: true, capability: 'sign_in.read',
@@ -122,16 +134,12 @@ export function createSettings() {
       keywords: 'user sync scim provisioning okta azure entra tokens groups'
     },
     {
-      key: 'audit', label: tt('Audit log'), icon: 'history', group: 'server', web: true, capability: 'audit.read',
+      key: 'audit', label: tt('Logging'), icon: 'history', group: 'server', web: true, capability: 'audit.read',
       keywords: 'audit log compliance events sign-ins csv export mcp tool calls servers'
     },
     {
       key: 'policy', label: tt('Organization rules'), icon: 'flag', group: 'server', web: true, capability: 'policy.read',
       keywords: 'organization rules managed policy permission rules sandbox required allowed providers mcp servers plugins marketplaces administrator'
-    },
-    {
-      key: 'chat', label: tt('Chat apps'), icon: 'chat', group: 'server', capability: 'policy.write',
-      keywords: 'slack telegram chat app bot token signing secret teams mention thread webhook polling botfather'
     },
     {
       key: 'about', label: tt('About'), icon: 'info', group: 'product',
@@ -143,8 +151,9 @@ export function createSettings() {
     allowed(options: { serverOnly?: boolean, managed?: boolean, can: (capability: string) => boolean }) {
       return sections.filter((section: Entry) => {
         if (options.serverOnly && !section.web) return false
-        if (section.group !== 'server') return true
+        if (!section.capability) return true
         if (section.key === 'policy' && options.managed) return true
+        if (section.key === 'roles' && options.can('quotas.read')) return true
         return options.can(section.capability)
       })
     },

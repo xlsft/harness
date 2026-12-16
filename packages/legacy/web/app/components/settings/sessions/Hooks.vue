@@ -27,7 +27,7 @@ function statusClass(h: ConfiguredHookVM) {
     :title="tt('Hooks')"
   >
     <template #description>
-      {{ tt('Programs your settings run at points of a session: they can refuse a tool call, rewrite its input, add context or keep the agent working. They are defined under') }} <code>hooks</code> {{ tt('in') }} <code>.harness/settings*.json</code> {{ tt('and your user settings, and run with your own rights, outside the sandbox. Sessions of an external ACP agent run none of these: that agent runs its own.') }}
+      {{ tt('Review scripts that check actions or add context during a session. They run outside the sandbox with your permissions. ACP providers use their own hooks.') }}
     </template>
     <UiNotice
       v-if="failure || settings?.error"
@@ -44,7 +44,7 @@ function statusClass(h: ConfiguredHookVM) {
       :disabled="!settings || settings.pending"
       @update:model-value="settings?.setEnabled($event)"
     />
-    <h3 class="mt-5 mb-1 text-[12.5px] text-strong">
+    <h3 class="mt-5 mb-1 text-[13px] text-strong">
       {{ tt('Configured') }}
     </h3>
     <p class="set-sub">
@@ -52,13 +52,13 @@ function statusClass(h: ConfiguredHookVM) {
     </p>
     <p
       v-if="settings && !settings.hooks.length"
-      class="m-0 text-[12px] text-muted"
+      class="set-tile m-0 p-4 text-xs text-muted"
     >
       {{ tt('No hooks are configured.') }}
     </p>
     <ul
       v-else
-      class="m-0 flex list-none flex-col p-0"
+      class="set-list m-0 list-none p-0"
     >
       <li
         v-for="(h, i) in settings?.hooks"
@@ -89,7 +89,7 @@ function statusClass(h: ConfiguredHookVM) {
             <span :class="statusClass(h)">{{ STATUS_LABEL[h.status] }}</span>
             <UiButton
               v-if="h.status === 'needs_device_trust'"
-              size="sm"
+              size="md"
               :disabled="!h.trustHash || settings?.trusting.has(h.trustHash)"
               @click="settings?.trust(h)"
             >

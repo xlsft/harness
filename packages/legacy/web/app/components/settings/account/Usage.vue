@@ -51,7 +51,7 @@ const classes = computed(() => {
     {{ tt('Usage') }}
   </h2>
   <p class="set-sub">
-    {{ tt('Tokens and spend of {0} requests. Money counts only for pay-as-you-go models with a price; subscriptions and unpriced models show tokens.', [scope === 'me' ? 'your' : scope === 'all' ? 'everyone\'s' : 'this user\'s']) }}
+    {{ tt('Track token usage and cost for {0} requests. Subscription and unpriced models show tokens only.', [scope === 'me' ? 'your' : scope === 'all' ? 'everyone\'s' : 'this user\'s']) }}
   </p>
 
   <div class="mb-4 flex flex-wrap items-center gap-2">
@@ -73,7 +73,7 @@ const classes = computed(() => {
       />
     </div>
     <UiButton
-      size="sm"
+      size="md"
       :disabled="exporting"
       @click="exportCsv"
     >
@@ -101,13 +101,12 @@ const classes = computed(() => {
         {{ m === 'tokens' ? tt('Tokens') : tt('Cost') }}
       </button>
     </div>
-    <UiIcon
-      v-if="loading"
-      name="loading"
-      spin
-      class="text-muted"
+    <UiLoader
+      v-if="loading && report"
+      variant="inline"
     />
   </div>
+  <SettingsLoader v-if="loading && !report" />
 
   <UiNotice
     v-for="notice in errors"
@@ -128,11 +127,11 @@ const classes = computed(() => {
   </UiNotice>
 
   <template v-if="report">
-    <div class="grid grid-cols-4 border border-line max-md:grid-cols-2">
+    <div class="grid grid-cols-4 gap-2 max-md:grid-cols-2">
       <div
         v-for="tile in summary"
         :key="tile.label"
-        class="flex flex-col gap-1 border-line p-3 md:not-last:border-r max-md:odd:border-r max-md:first:border-b max-md:nth-2:border-b"
+        class="set-tile flex flex-col gap-1 p-3"
       >
         <span class="text-[11.5px] text-muted">{{ tile.label }}</span>
         <span class="text-[20px] font-semibold text-strong">{{ tile.value }}</span>
@@ -141,7 +140,7 @@ const classes = computed(() => {
     </div>
 
     <!-- Stacked bars, one per bucket; hover shows the bucket's split. -->
-    <div class="relative mt-4 border border-line p-3 pb-2">
+    <div class="set-tile relative mt-3 p-4">
       <div class="mb-2 flex flex-wrap gap-x-3 gap-y-1 text-[11.5px] text-muted">
         <span
           v-for="s in series"
@@ -234,6 +233,9 @@ const classes = computed(() => {
       <h3 class="set-h mt-6 !text-[13px]">
         {{ tt('By kind of request') }}
       </h3>
+      <p class="set-sub">
+        {{ tt('See which tasks account for the most tokens.') }}
+      </p>
       <div class="mt-2 flex flex-col gap-2">
         <div
           v-for="c in classes"

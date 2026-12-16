@@ -7,7 +7,10 @@ const { query, groups, options, section, select, managed, version } = useSetting
 </script>
 
 <template>
-  <div class="flex min-h-0 flex-1 max-md:flex-col">
+  <div
+    data-settings-controls
+    class="flex min-h-0 flex-1 max-md:flex-col"
+  >
     <nav
       :aria-label="tt('Settings sections')"
       class="shrink-0 border-b border-line p-3 md:hidden"
@@ -60,7 +63,10 @@ const { query, groups, options, section, select, managed, version } = useSetting
       </p>
     </nav>
 
-    <div class="min-w-0 flex-1 overflow-y-auto px-(--set-gutter) pt-5 pb-8 [--set-gutter:28px] max-sm:[--set-gutter:16px]">
+    <div
+      :key="section"
+      class="relative min-w-0 flex-1 overflow-y-auto px-(--set-gutter) pt-5 pb-8 [--set-gutter:28px] max-sm:[--set-gutter:16px]"
+    >
       <SettingsAppearanceFrame v-if="section === 'appearance'" />
 
       <SettingsAccountUsage
@@ -109,16 +115,17 @@ const { query, groups, options, section, select, managed, version } = useSetting
         </p>
         <SettingsModelsProviders
           :key="section"
+          :server-only="serverOnly"
           :group="section === 'models' ? 'llm' : 'classifier'"
         />
-        <template v-if="section === 'models' && !serverOnly">
-          <SettingsModelsLocal />
-          <SettingsModelsAcp />
-        </template>
       </template>
 
       <SettingsSearchFrame v-else-if="section === 'search'" />
-      <SettingsSpeechFrame v-else-if="section === 'speech'" />
+      <SettingsSpeechFrame
+        v-else-if="section === 'speech' || section === 'tts'"
+        :key="section"
+        :kind="section === 'speech' ? 'stt' : 'tts'"
+      />
       <SettingsModelsImages
         v-else-if="section === 'images'"
         :server-only="serverOnly"
@@ -149,6 +156,10 @@ const { query, groups, options, section, select, managed, version } = useSetting
 
       <SettingsAccountProfile v-else-if="section === 'account'" />
 
+      <SettingsServerFrame
+        v-else-if="section === 'server'"
+        :key="version"
+      />
       <SettingsAboutFrame v-else />
     </div>
   </div>

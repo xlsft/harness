@@ -30,7 +30,7 @@ import UiSettingsRow from '../../modules/ui/components/layout/settings-row/Setti
 import UiSettingsSection from '../../modules/ui/components/layout/settings-section/SettingsSection.vue'
 import UiSettingsToggle from '../../modules/ui/components/layout/settings-toggle/SettingsToggle.vue'
 
-const components = { UiSettingsSection, UiSettingsRow, UiSettingsToggle }
+const components = { UiSettingsSection, UiSettingsRow, UiSettingsToggle, UiTextarea }
 let wrapper: VueWrapper | undefined
 
 beforeEach(() => {
@@ -189,7 +189,12 @@ function mountTuning() {
     global: {
       mocks: { tt },
       components: { UiNotice, UiButton },
-      stubs: { UiIconButton: true, UiSelect: { props: ['modelValue'], template: '<button @click="$emit(\'update:modelValue\', \'1h\')">{{ modelValue }}</button>' } }
+      stubs: {
+        UiIconButton: true, UiIcon: true, SettingsModelsSlots: { template: '<div><slot /></div>' }, SettingsModelsPicker: true,
+        UiSettingsRow: { template: '<div><slot /></div>' },
+        UiMenu: { template: '<div><slot name="trigger" /><slot /></div>' },
+        UiMenuItem: { template: '<button><slot /></button>' }
+      }
     }
   })
 }
@@ -201,17 +206,18 @@ it('shows a failed initial tuning read and retries before offering editable fiel
   wrapper = mountTuning()
   await flushPromises()
   expect(wrapper.get('[role="alert"]').text()).toContain('Try later')
-  expect(wrapper.find('[aria-label="Speed tier"]').exists()).toBe(false)
+  expect(wrapper.find('[aria-label="Speed"]').exists()).toBe(false)
   await wrapper.get('[role="alert"] button').trigger('click')
   await flushPromises()
   expect(read).toHaveBeenCalledTimes(2)
   expect(write).not.toHaveBeenCalled()
   expect(wrapper.find('[role="alert"]').exists()).toBe(false)
-  expect(wrapper.find('[aria-label="Speed tier"]').exists()).toBe(true)
+  expect(wrapper.find('[aria-label="Speed"]').exists()).toBe(true)
 })
 
 it('sends tuning as one preference and locks the other choices until rollback', async () => {
   const preferences = usePreferencesStore()
+  useSessionStore().models.push({ id: 'test', provider: 'demo', contextWindow: 0, price: '', cacheTtls: ['1h'] })
   const { modelTuning } = await preferences.read()
   const deferred = Promise.withResolvers<never>()
   const update = vi.spyOn(preferences, 'update').mockReturnValueOnce(deferred.promise)
@@ -219,18 +225,19 @@ it('sends tuning as one preference and locks the other choices until rollback', 
   await flushPromises()
   const ttl = wrapper.get('[aria-label="Prompt cache lifetime"]')
   await ttl.trigger('click')
+  await wrapper.findAll('button').find(item => item.text() === '1 hour')!.trigger('click')
   expect(update).toHaveBeenCalledExactlyOnceWith({ modelTuning: { ...modelTuning, cacheTtl: '1h' } })
-  expect(wrapper.get<HTMLButtonElement>('[aria-label="Speed tier"]').element.disabled).toBe(true)
+  expect(wrapper.get<HTMLButtonElement>('[aria-label="Speed"]').element.disabled).toBe(true)
   deferred.reject(new Error('[invalid_argument] Unsupported'))
   await flushPromises()
-  expect(ttl.text()).toBe(modelTuning.cacheTtl)
+  expect(ttl.text()).toBe('Provider default')
   expect(wrapper.get('[role="alert"]').text()).toBe('Unsupported')
   expect(wrapper.find('[role="alert"] button').exists()).toBe(false)
 })
 
 function mountMemory() {
   return mount(Memory, {
-    global: { components: { ...components, UiButton, UiNotice, UiInput, UiTextarea }, mocks: { tt }, stubs: { UiSelect: true, UiIconButton: true, UiIcon: true } }
+    global: { components: { ...components, UiButton, UiNotice, UiInput }, mocks: { tt }, stubs: { UiSelect: true, UiIconButton: true, UiIcon: true } }
   })
 }
 

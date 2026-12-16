@@ -38,7 +38,7 @@ const { form, loaded, pending, save, error } = usePreferenceFields({
     <UiSettingsRow
       for="pr-wakes-per-hour"
       :label="tt('Auto-fix wakes per hour')"
-      :description="tt('How many times per hour a watched pull request may wake a session, from 1 to 240. What is over the limit waits.')"
+      :description="tt('Allow 1–240 wake-ups per watched pull request each hour. Extra requests wait.')"
     >
       <UiInput
         id="pr-wakes-per-hour"
@@ -47,7 +47,8 @@ const { form, loaded, pending, save, error } = usePreferenceFields({
         min="1"
         max="240"
         step="1"
-        class="w-20"
+        size="regular"
+        class="w-28 shrink-0 tabular-nums"
         :disabled="!loaded || pending.has('prMonitorWakesPerHour')"
         @change="save('prMonitorWakesPerHour', Number(($event.target as HTMLInputElement).value))"
       />

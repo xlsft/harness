@@ -52,9 +52,9 @@ const { data: admin } = useSettingsRead(async (current) => {
     :title="tt('Permission modes')"
   >
     <template #description>
-      {{ tt('How much the agent may do without asking. New sessions start in the default one.') }}
+      {{ tt('Choose how much the agent can do without asking in new sessions.') }}
       <template v-if="admin">
-        {{ tt('Allowed switches a mode on or off for everyone on this server.') }}
+        {{ tt('The Allowed switch affects everyone on this server.') }}
       </template>
     </template>
     <UiNotice
@@ -65,12 +65,11 @@ const { data: admin } = useSettingsRead(async (current) => {
     >
       {{ admin.error }}
     </UiNotice>
-    <div class="overflow-hidden border border-default">
+    <div class="set-grid">
       <div
-        v-for="(m, i) in rows"
+        v-for="m in rows"
         :key="m.key"
-        class="flex items-center gap-3 px-3 py-2.5"
-        :class="{ 'border-t border-default': i > 0 }"
+        class="set-tile grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-2.5 p-3"
       >
         <span
           aria-hidden="true"
@@ -88,11 +87,11 @@ const { data: admin } = useSettingsRead(async (current) => {
             class="text-[12.5px]"
             :class="m.cls"
           >{{ m.label }}</span>
-          <span class="truncate text-[11.5px] text-muted">{{ m.detail }}</span>
+          <span class="set-desc">{{ m.detail }}</span>
         </span>
         <span
           v-if="isOff(m.key)"
-          class="text-[11px] text-dimmed"
+          class="col-span-2 col-start-1 row-start-2 self-center pr-24 text-xs text-dimmed"
         >{{ tt('Disabled by your admin') }}</span>
         <button
           v-else
@@ -100,7 +99,7 @@ const { data: admin } = useSettingsRead(async (current) => {
           role="radio"
           :aria-checked="defaultMode === m.key"
           :aria-label="tt('Start new sessions in {0} mode', [m.label])"
-          class="flex shrink-0 items-center gap-1.5 text-[11px]"
+          class="col-span-2 col-start-1 row-start-2 flex min-h-7 items-center gap-1.5 justify-self-start text-xs"
           :class="defaultMode === m.key ? 'text-strong' : 'text-muted hover:text-strong'"
           @click="save('mode', m.key)"
         >
@@ -113,14 +112,14 @@ const { data: admin } = useSettingsRead(async (current) => {
             :size="10"
             class="text-strong"
           /></span>
-          {{ tt('default') }}
+          {{ tt('Default') }}
         </button>
         <span
           v-if="admin"
-          class="flex shrink-0 items-center gap-1.5 text-[11px] text-muted"
+          class="col-span-2 col-start-1 row-start-2 flex min-h-7 items-center gap-1.5 justify-self-end text-xs text-muted"
           :title="m.key === 'default' ? tt('Ask is always allowed') : undefined"
         >
-          {{ tt('allowed') }}
+          {{ tt('Allowed') }}
           <UiToggle
             :model-value="!isOff(m.key)"
             :disabled="m.key === 'default' || admin.pending"

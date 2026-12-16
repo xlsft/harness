@@ -48,13 +48,13 @@ const fields = computed(() => {
       </ul>
       <div class="flex gap-2">
         <UiButton
-          size="sm"
+          size="md"
           @click="copyText(recovery.join('\n'))"
         >
           {{ tt('Copy') }}
         </UiButton>
         <UiButton
-          size="sm"
+          size="md"
           variant="ghost"
           tone="muted"
           @click="recovery = []"
@@ -72,7 +72,7 @@ const fields = computed(() => {
       <div class="flex gap-2">
         <UiButton
           v-if="!status.enabled"
-          size="sm"
+          size="md"
           :disabled="pending"
           @click="start"
         >
@@ -80,7 +80,7 @@ const fields = computed(() => {
         </UiButton>
         <template v-else>
           <UiButton
-            size="sm"
+            size="md"
             :disabled="pending"
             @click="select('regenerate')"
           >
@@ -88,7 +88,7 @@ const fields = computed(() => {
           </UiButton>
           <UiButton
             v-if="!status.required"
-            size="sm"
+            size="md"
             tone="danger"
             :disabled="pending"
             @click="select('disable')"
@@ -128,7 +128,7 @@ const fields = computed(() => {
           class="w-[180px] bg-default"
         />
         <UiButton
-          size="sm"
+          size="md"
           :disabled="pending"
           type="submit"
           :variant="enrollment ? 'primary' : 'outline'"
@@ -138,7 +138,7 @@ const fields = computed(() => {
         </UiButton>
         <UiButton
           v-if="enrollment"
-          size="sm"
+          size="md"
           variant="ghost"
           tone="muted"
           :disabled="pending"

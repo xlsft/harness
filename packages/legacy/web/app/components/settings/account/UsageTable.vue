@@ -26,6 +26,9 @@ function resolvePriceHint(row: UsageModel | UsageUser) {
   <h3 class="set-h mt-6 !text-[13px]">
     {{ byUser ? tt('By user') : tt('By model') }}
   </h3>
+  <p class="set-sub">
+    {{ byUser ? tt('Compare activity and spending across accounts.') : tt('Compare requests, tokens and cost for each model.') }}
+  </p>
   <table class="mt-2 w-full border-collapse text-[12px]">
     <thead>
       <tr class="text-left text-[11.5px] text-muted">

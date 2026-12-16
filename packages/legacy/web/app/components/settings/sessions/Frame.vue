@@ -19,21 +19,23 @@ const { prefs, save } = useSessionDefaults()
   <SettingsSessionsModes />
   <UiSettingsSection
     :title="tt('New sessions')"
-    :description="tt('What the new-session screen starts with. Changing a chip there updates these too.')"
+    :description="tt('Choose how each session starts. Changes you make when starting a session also update these defaults.')"
   >
-    <UiSettingsToggle
-      :model-value="prefs.worktree ?? false"
-      :label="tt('Worktree')"
-      :description="tt('Each new session works on its own copy of the repository, on a new branch, so your folder stays as it is. (It uses a git worktree.)')"
-      :toggle-label="tt('Worktree by default')"
-      @update:model-value="save('worktree', $event)"
-    />
-    <UiSettingsToggle
-      :model-value="session.deviceSettings.notifications"
-      :label="tt('Notifications')"
-      :description="tt('Tell this device when a session finishes or needs you. Not synced.')"
-      @update:model-value="session.quietly(session.updateDeviceSettings({ notifications: $event }))"
-    />
+    <div class="set-grid">
+      <UiSettingsToggle
+        :model-value="prefs.worktree ?? false"
+        :label="tt('Worktree')"
+        :description="tt('Start on a new branch in a separate Git worktree. Your current folder stays intact.')"
+        :toggle-label="tt('Worktree by default')"
+        @update:model-value="save('worktree', $event)"
+      />
+      <UiSettingsToggle
+        :model-value="session.deviceSettings.notifications"
+        :label="tt('Notifications')"
+        :description="tt('Tell this device when a session finishes or needs you. Not synced.')"
+        @update:model-value="session.quietly(session.updateDeviceSettings({ notifications: $event }))"
+      />
+    </div>
   </UiSettingsSection>
   <SettingsSessionsCompaction />
   <SettingsSessionsTools />

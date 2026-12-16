@@ -7,27 +7,27 @@ const limits = [
   {
     key: 'subagentMaxDepth', id: 'subagent-max-depth', min: 1, max: 5, step: 1,
     label: tt('Nesting depth'),
-    description: tt('How many levels of agents a session may start, from 1 to 5. At 2, its agents may start agents of their own, and those may not.')
+    description: tt('Allow 1–5 levels. At 2, agents can delegate once.')
   },
   {
     key: 'subagentMaxRunning', id: 'subagent-max-running', min: 1, max: 32, step: 1,
     label: tt('Agents running at once'),
-    description: tt('How many agents of a session work at the same time, from 1 to 32. The others wait for a free slot.')
+    description: tt('Run 1–32 agents at a time. Extra agents wait.')
   },
   {
     key: 'workflowMaxAgents', id: 'workflow-max-agents', min: 1, max: 200, step: 1,
     label: tt('Agents per workflow'),
-    description: tt('The most agents one run of a workflow may call, from 1 to 200. Past it, the script gets an error.')
+    description: tt('Allow 1–200 agents per run. Exceeding the limit returns an error to the workflow.')
   },
   {
     key: 'bestOfNParallel', id: 'best-of-n-parallel', min: 1, max: 5, step: 1,
     label: tt('Attempts working at once'),
-    description: tt('Best of N: how many attempts of a group work at the same time, from 1 to 5. The others wait.')
+    description: tt('Run 1–5 Best of N attempts at a time. The rest wait.')
   },
   {
     key: 'bestOfNBudgetUsd', id: 'best-of-n-budget', min: 0, max: 1000, step: 0.5,
     label: tt('Budget per attempt'),
-    description: tt('Best of N: what one attempt may spend, in USD; 0 for no limit of your own. An attempt that reaches it stops.')
+    description: tt('Each Best of N attempt stops at its USD limit. Set 0 for no personal limit.')
   }
 ] as const
 
@@ -71,6 +71,7 @@ onMounted(() => run(async () => {
   <UiSettingsSection
     class="mt-6"
     :title="tt('Agents')"
+    :description="tt('Control how much work agents can take on at once.')"
   >
     <UiNotice
       v-if="error"
@@ -94,7 +95,8 @@ onMounted(() => run(async () => {
         :min="limit.min"
         :max="limit.max"
         :step="limit.step"
-        class="w-20"
+        size="regular"
+        class="w-28 shrink-0 tabular-nums"
         :disabled="!saved || pending"
         @change="change(limit.key, $event)"
       />

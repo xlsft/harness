@@ -54,22 +54,30 @@ const problems = computed(() => report.value?.checks.filter(c => c.status === 'w
     :aria-label="tt('Health check')"
   >
     <div class="mb-2 flex items-center gap-3">
-      <h3 class="m-0 flex-1 text-[11px] font-normal text-muted">
+      <h3 class="m-0 flex-1 text-[13px] font-semibold text-strong">
         {{ tt('Health check') }}
         <span
           v-if="report && !running"
           class="ml-1"
         >· {{ problems ? tt('{0} to look at', [problems]) : tt('all good') }}</span>
       </h3>
-      <button
-        type="button"
-        class="text-[11.5px] text-muted hover:text-strong disabled:opacity-60"
+      <UiButton
+        size="md"
         :disabled="running || !deviceStore.connected"
         @click="run(true)"
       >
-        {{ running ? tt('Checking…') : withMcp ? tt('Check again') : tt('Also start MCP servers') }}
-      </button>
+        <UiIcon
+          v-if="running"
+          name="loading"
+          spin
+          :size="14"
+        />
+        {{ withMcp ? tt('Check again') : tt('Also start MCP servers') }}
+      </UiButton>
     </div>
+    <p class="set-desc mb-3">
+      {{ tt('Check this device for connection and setup issues.') }}
+    </p>
     <UiNotice
       v-if="error"
       variant="error"
@@ -79,32 +87,36 @@ const problems = computed(() => report.value?.checks.filter(c => c.status === 'w
     </UiNotice>
     <ul
       v-else-if="report"
-      class="m-0 flex list-none flex-col overflow-hidden border border-default p-0"
+      class="set-list m-0 list-none p-0"
     >
       <li
         v-for="c in report.checks"
         :key="c.id"
-        class="flex items-start gap-3 border-b border-default px-4 py-2.5 last:border-b-0"
+        class="set-tile flex items-center gap-3 px-4 py-3"
       >
-        <span
-          class="w-9 shrink-0 pt-px text-[11px]"
-          :class="STATES[c.status].cls"
-        >{{ STATES[c.status].label }}</span>
         <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span class="text-[12.5px] text-strong">{{ title(c) }}</span>
-          <span class="text-[11.5px] break-words text-muted">{{ c.detail }}</span>
+          <span class="text-[13px] font-medium text-strong">{{ title(c) }}</span>
+          <span class="text-xs wrap-anywhere text-muted">{{ c.detail }}</span>
           <span
             v-if="c.hint && (c.status === 'warn' || c.status === 'fail')"
-            class="font-mono text-[11.5px] break-words text-toned"
+            class="font-mono text-xs wrap-anywhere text-toned"
           >{{ c.hint }}</span>
         </div>
+        <span
+          class="shrink-0 text-xs"
+          :class="STATES[c.status].cls"
+        >{{ STATES[c.status].label }}</span>
       </li>
     </ul>
+    <SettingsLoader
+      v-else-if="deviceStore.connected"
+      inline
+    />
     <p
       v-else
-      class="m-0 border border-default px-4 py-3 text-[11.5px] text-muted"
+      class="set-tile m-0 px-4 py-3 text-[11.5px] text-muted"
     >
-      {{ deviceStore.connected ? tt('Checking…') : tt('Connect a client to check its machine.') }}
+      {{ tt('Connect a client to check its machine.') }}
     </p>
   </section>
 </template>

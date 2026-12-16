@@ -61,7 +61,7 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
     >
   </div>
   <p class="set-sub">
-    {{ tt('How the app looks in this browser.') }}
+    {{ tt('Choose a theme and make code and conversations easier to read.') }}
   </p>
   <UiSettingsSelect
     v-model="mode"
@@ -86,7 +86,7 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
       ref="rows"
       role="radiogroup"
       :aria-label="k.title"
-      class="-mx-(--set-gutter) flex snap-x scroll-px-(--set-gutter) gap-2.5 overflow-x-auto px-(--set-gutter) pb-2"
+      class="flex snap-x gap-2.5 overflow-x-auto pb-2"
     >
       <button
         v-for="t in themes.filter(x => x.kind === k.kind)"
@@ -94,7 +94,7 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
         type="button"
         role="radio"
         :aria-checked="appearance[k.kind] === t.id"
-        class="flex w-[200px] shrink-0 snap-start flex-col overflow-hidden border text-left outline-none focus-visible:border-accent"
+        class="flex w-[180px] shrink-0 snap-start flex-col overflow-hidden border bg-default text-left outline-none focus-visible:border-accent"
         :class="appearance[k.kind] === t.id ? 'border-accent' : 'border-line hover:border-line-strong'"
         @click="setTheme(k.kind, t.id)"
       >
@@ -142,7 +142,7 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
     {{ tt('Accessibility') }}
   </h2>
   <p class="set-sub">
-    {{ tt('The color-blind themes are in the theme lists above.') }}
+    {{ tt('Choose your language and screen reader preferences. Color-blind themes are available above.') }}
   </p>
   <UiSettingsToggle
     :label="tt('Screen reader mode')"
@@ -193,7 +193,7 @@ const KINDS: { kind: ThemeKind, title: string, desc: string }[] = [
       spellcheck="false"
       maxlength="120"
       size="regular"
-      class="w-50"
+      class="w-50 shrink-0"
       @change="saveFont(field.key, $event)"
     />
   </UiSettingsRow>
