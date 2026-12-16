@@ -137,18 +137,24 @@ if (!props.project && props.seed) folders.value.push(props.seed)
   <IssuesEditor
     v-model:error="state.error"
     :save="save"
+    :dialog="compact"
     :remove="!compact && project && canManage ? remove : undefined"
     :submit-label="project ? tt('Save') : compact ? tt('Create project') : tt('Create')"
     @close="emit('close')"
   >
-    <UiInput
+    <label
       v-if="compact"
-      v-model="form.name"
-      :placeholder="defaults?.name || tt('Project name')"
-      :aria-label="tt('Project name')"
-      :readonly="!!project || !!created"
-      class="w-full"
-    />
+      class="dialog-field"
+    >
+      {{ tt('Project name') }}
+      <UiInput
+        v-model="form.name"
+        size="md"
+        :aria-label="tt('Project name')"
+        :readonly="!!project || !!created"
+        class="w-full"
+      />
+    </label>
     <template v-else>
       <div
         v-if="!project"
@@ -229,9 +235,6 @@ if (!props.project && props.seed) folders.value.push(props.seed)
       </p>
     </template>
     <IssuesSourceFolders v-model="folders" />
-    <p class="m-0 text-[11.5px] text-muted">
-      {{ tt('Folder links stay on this device. Removing a link keeps your files and chats.') }}
-    </p>
     <template v-if="project && !compact">
       <template v-if="canManage">
         <h3 class="m-0 text-[12px] font-medium text-muted">

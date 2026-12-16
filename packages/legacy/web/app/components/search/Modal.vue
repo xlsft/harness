@@ -53,6 +53,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', toggleSearch))
   <UiModal
     :open="open"
     :label="tt('Search')"
+    data-settings-controls
     placement="top"
     initial-focus="first"
     class="max-h-[70vh] w-[min(640px,100%)] overflow-hidden bg-default"
@@ -64,7 +65,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', toggleSearch))
         v-model="query"
         type="search"
         icon="search"
-        variant="plain"
         size="md"
         :placeholder="tt('Search')"
         :aria-label="tt('Search')"
@@ -109,7 +109,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', toggleSearch))
           :key="it.key"
           type="button"
           :data-search-active="active === it"
-          class="flex h-9 w-full items-center gap-3 px-3 text-left text-[13px]"
+          class="flex h-9 w-full items-center rounded-control gap-3 px-3 text-left text-[13px]"
           :class="active === it ? 'bg-raised text-strong' : 'text-toned hover:bg-hover'"
           @mousemove="selectedKey = it.key"
           @click="actions.select(it)"
@@ -141,7 +141,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', toggleSearch))
         :title="tt('Nothing matches.')"
       />
     </div>
-    <div class="flex items-center gap-4 border-t border-line px-5 py-2.5 text-[11.5px] text-muted">
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-5 py-2.5 text-[11.5px] text-muted">
       <span class="flex items-center gap-1.5">{{ tt('Close') }} <UiKeys keys="escape" /></span>
       <span class="flex items-center gap-1.5">{{ tt('Change type') }} <UiKeys keys="arrowleft" /><UiKeys keys="arrowright" /></span>
       <span class="flex items-center gap-1.5">{{ tt('Open') }} <UiKeys keys="enter" /></span>

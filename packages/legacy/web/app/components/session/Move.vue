@@ -15,12 +15,29 @@ const facts = computed(() => {
 </script>
 
 <template>
-  <UModal
-    v-model:open="open"
-    :title="tt('Move to an always-on machine')"
-    :description="session ? session.meta.title || tt('Untitled session') : ''"
+  <UiModal
+    :open="open"
+    :label="tt('Move to an always-on machine')"
+    data-settings-controls
+    class="max-h-full w-full max-w-lg overflow-hidden bg-default"
+    @dismiss="open = false"
   >
-    <template #body>
+    <header class="dialog-head">
+      <div class="min-w-0 flex-1">
+        <h2 class="dialog-title">
+          {{ tt('Move to an always-on machine') }}
+        </h2>
+        <p class="set-desc mt-1 wrap-anywhere">
+          {{ session ? session.meta.title || tt('Untitled session') : '' }}
+        </p>
+      </div>
+      <UiIconButton
+        icon="close"
+        :label="tt('Close')"
+        @click="open = false"
+      />
+    </header>
+    <div class="dialog-body">
       <div
         class="flex flex-col gap-3 text-[12.5px]"
         data-move-dialog
@@ -28,7 +45,7 @@ const facts = computed(() => {
         <p class="m-0 text-[12px] text-muted">
           {{ tt('Your changes so far are pushed to a new branch (never to the main one), and the machine carries on from this conversation, even while this computer sleeps. The session here becomes read-only.') }}
         </p>
-        <label class="flex flex-col gap-1 text-[12px] text-muted">
+        <label class="dialog-field">
           {{ tt('Machine') }}
           <UiSelect
             v-model="host"
@@ -40,7 +57,7 @@ const facts = computed(() => {
         <p
           v-if="error"
           role="alert"
-          class="m-0 border border-bad px-3 py-2 text-[12px] text-bad"
+          class="m-0 rounded-box border border-bad px-3 py-2 text-[12px] text-bad"
         >
           {{ error }}
         </p>
@@ -65,7 +82,7 @@ const facts = computed(() => {
           <ul
             v-if="check.problems.length"
             role="alert"
-            class="m-0 flex list-none flex-col gap-2 border border-bad p-3"
+            class="m-0 flex list-none flex-col gap-2 rounded-box border border-bad p-3"
           >
             <li
               v-for="p in check.problems"
@@ -83,14 +100,14 @@ const facts = computed(() => {
           <template v-else>
             <div
               v-if="check.working"
-              class="flex items-center gap-2 text-[12px] text-muted"
+              class="dialog-option"
             >
               <UiToggle
                 v-model="draft.stopTurn"
                 :label="tt('Stop the current turn first')"
               /> {{ tt('Stop the current turn first') }}
             </div>
-            <label class="flex flex-col gap-1 text-[12px] text-muted">
+            <label class="dialog-field">
               {{ tt('First message there (optional)') }}
               <UiTextarea
                 v-model="draft.message"
@@ -100,7 +117,7 @@ const facts = computed(() => {
                 size="sm"
               />
             </label>
-            <div class="flex items-center gap-2 text-[12px] text-muted">
+            <div class="dialog-option">
               <UiToggle
                 v-model="draft.openPullRequest"
                 :label="tt('Open a draft pull request when it lands')"
@@ -109,25 +126,23 @@ const facts = computed(() => {
           </template>
         </template>
       </div>
-    </template>
-    <template #footer>
-      <div class="flex w-full justify-end gap-2">
-        <UiButton
-          size="md"
-          tone="muted"
-          @click="open = false"
-        >
-          {{ tt('Cancel') }}
-        </UiButton>
-        <UiButton
-          variant="primary"
-          size="md"
-          :disabled="!canMove"
-          @click="move"
-        >
-          {{ moving ? tt('Moving') : tt('Move') }}
-        </UiButton>
-      </div>
-    </template>
-  </UModal>
+    </div>
+    <footer class="dialog-actions">
+      <UiButton
+        size="md"
+        tone="muted"
+        @click="open = false"
+      >
+        {{ tt('Cancel') }}
+      </UiButton>
+      <UiButton
+        variant="primary"
+        size="md"
+        :disabled="!canMove"
+        @click="move"
+      >
+        {{ moving ? tt('Moving') : tt('Move') }}
+      </UiButton>
+    </footer>
+  </UiModal>
 </template>

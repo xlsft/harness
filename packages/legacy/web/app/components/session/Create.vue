@@ -244,7 +244,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
           >
             <p
               v-if="error"
-              class="m-0 border border-bad px-2.5 py-1.5 text-[12px] text-bad"
+              class="m-0 border border-bad px-2.5 py-1.5 text-[12px] text-bad select-text"
             >
               {{ error }}
             </p>
@@ -363,17 +363,18 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
       </div>
     </div>
 
-    <UModal
-      v-model:open="remoteOpen"
-      :ui="{ content: 'w-[440px] max-w-[calc(100vw-32px)] bg-transparent ring-0' }"
+    <UiModal
+      :open="remoteOpen"
+      :label="tt('Start on a machine')"
+      class="max-h-full w-full max-w-md overflow-hidden bg-default"
+      data-settings-controls
+      @dismiss="remoteOpen = false"
     >
-      <template #content>
-        <SessionCreateRemoteStart
-          @close="remoteOpen = false"
-          @started="startedRemote"
-        />
-      </template>
-    </UModal>
+      <SessionCreateRemoteStart
+        @close="remoteOpen = false"
+        @started="startedRemote"
+      />
+    </UiModal>
 
     <EnvironmentDirectoryPicker
       v-model:open="browsing"

@@ -99,7 +99,7 @@ watch(() => chat.value?.messages.map(m => m.text.length).join(), () => {
         >
           <div
             v-if="m.role === 'user'"
-            class="flex max-w-[85%] flex-col gap-1.5 self-end border border-line bg-hover px-[11px] py-2 whitespace-pre-wrap text-strong"
+            class="flex max-w-[85%] flex-col gap-1.5 self-end border border-line bg-hover px-[11px] py-2 whitespace-pre-wrap text-strong select-text"
           >
             <span
               v-if="m.quote"
@@ -118,7 +118,7 @@ watch(() => chat.value?.messages.map(m => m.text.length).join(), () => {
             />
             <span
               v-if="m.error"
-              class="text-[12px] text-bad"
+              class="text-[12px] text-bad select-text"
             >{{ tt('The answer failed: {0}', [m.error]) }}</span>
             <span
               v-else-if="m.stopped"

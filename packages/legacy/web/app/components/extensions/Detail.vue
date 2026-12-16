@@ -309,7 +309,7 @@ const entry = computed(() => (props.target.kind === 'connector' ? props.target.r
           :key="f.path"
           class="flex flex-col gap-0.5"
         >
-          <span class="break-all text-[12px] text-toned">{{ f.path }}</span>
+          <span class="break-all text-[12px] text-toned select-all">{{ f.path }}</span>
           <pre
             v-if="f.path === 'SKILL.md'"
             class="m-0 max-h-[280px] overflow-auto border border-default p-2.5 text-[12px] break-words whitespace-pre-wrap text-toned"

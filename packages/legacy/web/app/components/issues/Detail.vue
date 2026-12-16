@@ -22,7 +22,7 @@ await ready
     class="fixed inset-y-0 right-0 z-30 flex w-[480px] max-w-full flex-col gap-3 overflow-y-auto border-l border-line bg-default p-5"
   >
     <div class="flex items-center gap-2">
-      <span class="text-[12px] text-muted">{{ card?.key }}</span>
+      <span class="text-[12px] text-muted select-all">{{ card?.key }}</span>
       <AppExternalLink
         v-if="card?.external?.url"
         as="button"
@@ -155,13 +155,13 @@ await ready
         >
           {{ f.name }}: {{ f.value }}
         </p>
-        <p class="m-0 whitespace-pre-wrap text-[12px] text-toned">
+        <p class="m-0 whitespace-pre-wrap text-[12px] text-toned select-text">
           {{ detail.issue.description }}
         </p>
         <p
           v-for="(c, i) in detail.issue.comments"
           :key="i"
-          class="m-0 whitespace-pre-wrap border-t border-line pt-1 text-[12px] text-toned"
+          class="m-0 whitespace-pre-wrap border-t border-line pt-1 text-[12px] text-toned select-text"
         >
           <b>{{ c.author }}</b> {{ c.text }}
         </p>
@@ -269,7 +269,7 @@ await ready
               @click="actions.deleteComment(c.id)"
             >×</button>
           </span>
-          <p class="m-0 whitespace-pre-wrap text-[12.5px] text-toned">
+          <p class="m-0 whitespace-pre-wrap text-[12.5px] text-toned select-text">
             {{ c.text }}
           </p>
         </div>

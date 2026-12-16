@@ -33,7 +33,7 @@ async function setup() {
     global: {
       mocks: { tt },
       stubs: {
-        UModal: { template: '<section><slot name="body" /><slot name="footer" /></section>' },
+        UiIconButton: true, UiModal: { template: '<section><slot /></section>' },
         UiSelect: { props: ['modelValue', 'options'], template: '<select :value="modelValue" @change="$emit(\'update:modelValue\', $event.target.value)"><option>one</option><option>two</option></select>' },
         UiButton: { template: '<button><slot /></button>' }, UiLoader: true, UiToggle: true, UiTextarea: true
       }

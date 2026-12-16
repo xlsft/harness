@@ -44,7 +44,8 @@ async function setup() {
         UiModal: { template: '<div><slot /></div>' },
         UiButton: { template: '<button><slot /></button>' },
         UiIconButton: { props: ['label'], template: '<button>{{ label }}</button>' },
-        UiIcon: true,
+        UiIcon: true, UiLoader: true,
+        UiToggle: { props: ['modelValue'], template: '<input type="checkbox" :checked="modelValue" @change="$emit(\'update:modelValue\', $event.target.checked)">' },
         UiSelect: { name: 'BranchSelect', props: ['options', 'modelValue'], template: '<span>{{ options.map(o => o.label).join(",") }}</span>' },
         EnvironmentDirectoryPicker: { name: 'DirectoryPicker', props: ['open', 'start'], template: '<div />' }
       }

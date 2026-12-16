@@ -5,6 +5,7 @@ const props = defineProps<{
   save: () => Promise<void>
   remove?: () => Promise<void>
   submitLabel?: string
+  dialog?: boolean
 }>()
 const emit = defineEmits<{ close: [] }>()
 const error = defineModel<string>('error')
@@ -29,18 +30,29 @@ watch(failure, (message) => {
 
 <template>
   <form
-    class="flex flex-col gap-2.5 border border-line p-3.5"
+    class="flex min-h-0 flex-col"
+    :class="dialog ? 'overflow-hidden' : 'gap-2.5 border border-line p-3.5'"
     @submit.prevent="submit"
   >
-    <UiNotice
-      v-if="error"
-      variant="error"
-      appearance="plain"
-    >
-      {{ error }}
-    </UiNotice>
-    <slot />
-    <div class="flex items-center gap-2">
+    <div :class="dialog ? 'dialog-body flex flex-col gap-5' : 'contents'">
+      <UiNotice
+        v-if="error"
+        variant="error"
+        appearance="plain"
+      >
+        {{ error }}
+      </UiNotice>
+      <slot />
+    </div>
+    <div :class="dialog ? 'dialog-actions' : 'flex items-center gap-2'">
+      <UiButton
+        v-if="dialog"
+        size="md"
+        :disabled="pending"
+        @click="emit('close')"
+      >
+        {{ tt('Cancel') }}
+      </UiButton>
       <slot name="leading" />
       <UiButton
         size="md"
@@ -51,13 +63,17 @@ watch(failure, (message) => {
         {{ submitLabel ?? tt('Save') }}
       </UiButton>
       <UiButton
+        v-if="!dialog"
         size="md"
         variant="ghost"
         @click="emit('close')"
       >
         {{ tt('Close') }}
       </UiButton>
-      <slot name="status" />
+      <slot
+        v-if="!dialog"
+        name="status"
+      />
       <UiButton
         v-if="remove"
         size="md"

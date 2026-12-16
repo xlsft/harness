@@ -13,7 +13,7 @@ const more = ref<boolean>(false)
 
 <template>
   <form
-    class="flex flex-col gap-3 border border-default p-3 text-[12px]"
+    class="flex min-w-0 flex-col gap-4 text-xs"
     :aria-label="editing ? tt('Edit {0}', [entry?.server?.name]) : tt('Add an MCP server')"
     @submit.prevent="submit"
   >
@@ -182,17 +182,17 @@ const more = ref<boolean>(false)
       </template>
     </template>
 
-    <div class="flex items-center gap-2">
+    <div class="flex flex-row-reverse flex-wrap gap-2">
       <UiButton
         type="submit"
-        size="sm"
+        size="md"
         variant="primary"
         :disabled="pending"
       >
         {{ editing ? tt('Save') : tt('Add server') }}
       </UiButton>
       <UiButton
-        size="sm"
+        size="md"
         :disabled="pending"
         @click="emit('cancel')"
       >

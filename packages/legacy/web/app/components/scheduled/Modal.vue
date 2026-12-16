@@ -11,6 +11,7 @@ const title = computed<string>(() => form.value.id ? tt('Edit scheduled task') :
 
 <template>
   <UiModal
+    data-settings-controls
     :open="shown"
     :label="title"
     as="form"
@@ -20,8 +21,8 @@ const title = computed<string>(() => form.value.id ? tt('Edit scheduled task') :
     @dismiss="shown = false"
     @submit.prevent="submit"
   >
-    <div class="flex h-12 shrink-0 items-center gap-2 pr-2 pl-5">
-      <h2 class="m-0 flex-1 text-[14px] font-semibold text-strong">
+    <div class="dialog-head">
+      <h2 class="dialog-title">
         {{ title }}
       </h2>
       <UiIconButton
@@ -31,7 +32,7 @@ const title = computed<string>(() => form.value.id ? tt('Edit scheduled task') :
       />
     </div>
 
-    <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-4">
+    <div class="flex min-h-0 flex-1 flex-col gap-4 dialog-body">
       <UiField
         v-model="form.name"
         :label="tt('Name')"
@@ -45,7 +46,7 @@ const title = computed<string>(() => form.value.id ? tt('Edit scheduled task') :
         variant="plain"
         size="regular"
         spellcheck="true"
-        rows="7"
+        rows="5"
         :placeholder="tt('What to do on each run. A slash command works too.')"
       />
 
@@ -206,7 +207,7 @@ const title = computed<string>(() => form.value.id ? tt('Edit scheduled task') :
     >
       {{ error }}
     </UiNotice>
-    <div class="flex shrink-0 justify-end gap-2 border-t border-line px-5 py-3">
+    <div class="dialog-actions">
       <UiButton
         size="md"
         @click="shown = false"

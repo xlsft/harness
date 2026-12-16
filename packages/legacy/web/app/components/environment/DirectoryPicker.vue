@@ -74,89 +74,105 @@ watch(open, (visible, _, cleanup) => {
 </script>
 
 <template>
-  <UModal
-    v-model:open="open"
-    :title="tt('Open folder…')"
-    :ui="{ content: 'max-w-130 bg-transparent ring-0' }"
+  <UiModal
+    :open="open"
+    :label="tt('Open folder…')"
+    class="max-h-full w-full max-w-lg overflow-hidden bg-default text-xs"
+    data-settings-controls
+    @dismiss="open = false"
   >
-    <template #content>
-      <div class="flex min-h-0 flex-col border border-accented bg-hover text-xs">
-        <form
-          class="flex items-center gap-2 border-b border-default px-2.5 py-1"
-          @submit.prevent="methods.browse(typed)"
-        >
-          <UiInput
-            v-model="typed"
-            variant="plain"
-            icon="folder"
-            spellcheck="false"
-            :aria-label="tt('Path')"
-            class="min-w-0 flex-1"
-          />
-          <UiKeys keys="enter" />
-        </form>
+    <header class="dialog-head">
+      <h2 class="dialog-title">
+        {{ tt('Open folder…') }}
+      </h2>
+      <UiIconButton
+        icon="close"
+        :label="tt('Close')"
+        @click="open = false"
+      />
+    </header>
+    <div class="dialog-body flex flex-col gap-3">
+      <form
+        class="flex items-center gap-2"
+        @submit.prevent="methods.browse(typed)"
+      >
+        <UiInput
+          v-model="typed"
+          size="regular"
+          icon="folder"
+          spellcheck="false"
+          :aria-label="tt('Path')"
+          class="min-w-0 flex-1"
+        />
+        <UiKeys keys="enter" />
+      </form>
+      <div
+        class="set-tile h-80 min-h-16 overflow-y-auto p-1"
+        :aria-busy="!!state.loading"
+      >
         <div
-          class="h-80 overflow-y-auto py-1"
-          :aria-busy="!!state.loading"
+          v-if="state.loading"
+          class="flex justify-center py-5"
         >
-          <button
-            v-if="state.listing?.parent"
-            type="button"
-            class="flex w-full items-center gap-2 px-2.5 py-1 text-muted hover:bg-raised hover:text-strong"
-            @click="methods.browse(state.listing.parent)"
-          >
-            <UiIcon
-              name="arrow-left"
-              :size="13"
-            />..
-          </button>
-          <button
-            v-for="entry in entries"
-            :key="entry.path"
-            type="button"
-            class="flex w-full items-center gap-2 px-2.5 py-1 text-left text-toned hover:bg-raised hover:text-strong"
-            @click="methods.browse(entry.path)"
-          >
-            <UiIcon
-              :name="entry.gitRepository ? 'branch' : 'folder'"
-              :size="13"
-              :class="entry.gitRepository ? 'text-accent' : 'text-muted'"
-            />
-            <span class="min-w-0 flex-1 truncate">{{ entry.name }}</span>
-          </button>
-          <div
-            v-if="state.listing && !entries.length && !state.loading"
-            class="px-2.5 py-1.5 text-muted"
-          >
-            {{ tt('No subfolders') }}
-          </div>
-          <UiNotice
-            v-if="state.error"
-            class="mx-2.5 my-1.5"
-            variant="error"
-            appearance="outline"
-          >
-            {{ state.error }}
-          </UiNotice>
+          <UiLoader variant="inline" />
         </div>
-        <div class="flex flex-wrap items-center gap-2 border-t border-default px-2.5 py-2">
-          <span class="min-w-0 flex-1 truncate text-muted">{{ selection }}</span>
-          <UiButton
-            size="md"
-            @click="open = false"
-          >
-            {{ tt('Cancel') }}
-          </UiButton>
-          <UiButton
-            size="md"
-            variant="primary"
-            :disabled="!selection || state.loading"
-            @click="methods.select"
-          >
-            {{ tt('Use this folder') }}
-          </UiButton>
+        <button
+          v-if="state.listing?.parent"
+          type="button"
+          class="flex w-full items-center gap-2 rounded-control px-3 py-2 text-muted hover:bg-raised hover:text-strong"
+          @click="methods.browse(state.listing.parent)"
+        >
+          <UiIcon
+            name="arrow-left"
+            :size="13"
+          />..
+        </button>
+        <button
+          v-for="entry in entries"
+          :key="entry.path"
+          type="button"
+          class="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-toned hover:bg-raised hover:text-strong"
+          @click="methods.browse(entry.path)"
+        >
+          <UiIcon
+            :name="entry.gitRepository ? 'branch' : 'folder'"
+            :size="13"
+            :class="entry.gitRepository ? 'text-accent' : 'text-muted'"
+          />
+          <span class="min-w-0 flex-1 truncate">{{ entry.name }}</span>
+        </button>
+        <div
+          v-if="state.listing && !entries.length && !state.loading"
+          class="p-5 text-center text-muted"
+        >
+          {{ tt('No subfolders') }}
         </div>
+        <UiNotice
+          v-if="state.error"
+          class="mx-2.5 my-1.5"
+          variant="error"
+          appearance="outline"
+        >
+          {{ state.error }}
+        </UiNotice>
       </div>
-    </template>
-  </UModal>
+    </div>
+    <div class="dialog-actions">
+      <span class="min-w-0 flex-1 truncate text-muted">{{ selection }}</span>
+      <UiButton
+        size="md"
+        @click="open = false"
+      >
+        {{ tt('Cancel') }}
+      </UiButton>
+      <UiButton
+        size="md"
+        variant="primary"
+        :disabled="!selection || state.loading"
+        @click="methods.select"
+      >
+        {{ tt('Use this folder') }}
+      </UiButton>
+    </div>
+  </UiModal>
 </template>

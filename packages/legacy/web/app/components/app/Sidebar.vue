@@ -126,11 +126,13 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
     </div>
 
     <div class="@container flex h-9 shrink-0 items-center gap-0.5 pr-3 pl-3.5">
-      <UiWordmark class="hidden h-3 w-auto shrink-0 text-strong @[164px]:block" />
-      <UiMark
-        :width="18"
-        class="shrink-0 @[164px]:hidden"
-      />
+      <AppBrand sidebar>
+        <UiWordmark class="hidden h-3 w-auto shrink-0 text-strong @[164px]:block" />
+        <UiMark
+          :width="18"
+          class="shrink-0 @[164px]:hidden"
+        />
+      </AppBrand>
       <span class="flex-1" />
       <UiIconButton
         icon="search"
@@ -473,14 +475,22 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
   <UiModal
     v-if="editor"
     open
-    class="max-h-full w-full max-w-lg gap-3 overflow-y-auto bg-surface p-4"
+    appear
+    data-settings-controls
+    class="max-h-full w-[min(480px,100%)] overflow-hidden bg-default"
     :label="editor.project ? tt('Manage folders') : tt('Create project')"
-    initial-focus="first"
     @dismiss="editor = undefined"
   >
-    <h2 class="m-0 text-lg font-semibold text-strong">
-      {{ editor.project ? tt('Manage folders') : tt('Create project') }}
-    </h2>
+    <header class="dialog-head">
+      <h2 class="dialog-title">
+        {{ editor.project ? tt('Manage folders') : tt('Create project') }}
+      </h2>
+      <UiIconButton
+        icon="close"
+        :label="tt('Close')"
+        @click="editor = undefined"
+      />
+    </header>
     <Suspense>
       <IssuesProjectForm
         v-bind="editor"
@@ -490,6 +500,11 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
         @created="editor = undefined"
         @changed="editor = undefined"
       />
+      <template #fallback>
+        <div class="dialog-body flex justify-center">
+          <UiLoader variant="inline" />
+        </div>
+      </template>
     </Suspense>
   </UiModal>
 </template>

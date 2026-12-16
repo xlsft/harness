@@ -49,3 +49,18 @@ it('offers creation and close without a delete action for a new project', async 
     wrapper.unmount()
   }
 })
+
+it('keeps project dialog actions outside the scrollable fields and cancels without saving', async () => {
+  const save = vi.fn(async () => {})
+  const wrapper = mountEditor({ save, dialog: true, submitLabel: tt('Create project') })
+  try {
+    const footer = wrapper.get('.dialog-actions')
+    expect(wrapper.get('.dialog-body').find('[type=submit]').exists()).toBe(false)
+    expect(footer.findAll('button').map(button => button.text())).toEqual([tt('Cancel'), tt('Create project')])
+    await footer.get('button[type=button]').trigger('click')
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    expect(save).not.toHaveBeenCalled()
+  } finally {
+    wrapper.unmount()
+  }
+})

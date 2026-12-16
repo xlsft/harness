@@ -128,10 +128,10 @@ watch(() => props.session.meta.id, () => clearedWorkflows.value.clear())
           />
         </div>
         <div class="flex flex-col gap-1 border-t border-line px-2.5 pt-2 pb-2.5 text-[11.5px]">
-          <span class="text-muted">{{ w.description }}</span>
+          <span class="text-muted select-text">{{ w.description }}</span>
           <span
             v-if="w.error"
-            class="whitespace-pre-wrap text-bad"
+            class="whitespace-pre-wrap text-bad select-text"
           >{{ w.error }}</span>
           <template
             v-for="g in groups"
@@ -163,7 +163,7 @@ watch(() => props.session.meta.id, () => clearedWorkflows.value.clear())
         :size="13"
       />
       <span
-        class="min-w-0 flex-1 truncate"
+        class="min-w-0 flex-1 truncate select-text"
         :class="running ? 'text-strong' : 'text-toned'"
       >{{ t.command }}</span>
       <span
@@ -215,7 +215,7 @@ watch(() => props.session.meta.id, () => clearedWorkflows.value.clear())
           class="flex items-baseline gap-2"
           :class="(t.status === 'done' || t.status === 'cancelled') && 'opacity-60'"
         >
-          <span class="shrink-0 text-[11px] text-muted">{{ t.id }}</span>
+          <span class="shrink-0 text-[11px] text-muted select-all">{{ t.id }}</span>
           <span
             class="min-w-0 flex-1 truncate text-toned"
             :title="t.note || t.description"

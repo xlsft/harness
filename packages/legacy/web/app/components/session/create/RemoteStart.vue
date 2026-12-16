@@ -103,16 +103,16 @@ function start() {
 <template>
   <form
     :aria-label="tt('Start on a machine')"
-    class="flex w-full max-w-[440px] flex-col gap-3 border border-accented bg-surface p-4 text-[12.5px]"
+    class="flex min-h-0 flex-col text-xs"
     @submit.prevent="start"
   >
-    <div class="flex items-center gap-2">
+    <div class="dialog-head">
       <UiIcon
-        name="phone"
+        name="monitor"
         :size="14"
         class="text-muted"
       />
-      <h2 class="m-0 flex-1 text-[13px] font-semibold text-strong">
+      <h2 class="dialog-title">
         {{ tt('Start on a machine') }}
       </h2>
       <UiIconButton
@@ -121,85 +121,93 @@ function start() {
         @click="emit('close')"
       />
     </div>
-    <p class="m-0 text-[12px] text-muted">
-      {{ tt('The session runs on that machine, in one of its recent folders, and shows up here when it starts.') }}
-    </p>
+    <div class="dialog-body flex flex-col gap-4">
+      <p class="set-desc">
+        {{ tt('The session runs on that machine, in one of its recent folders, and shows up here when it starts.') }}
+      </p>
 
-    <p
-      v-if="policyOff"
-      role="status"
-      class="m-0 border border-line px-3 py-2 text-[12px] text-toned"
-    >
-      {{ tt('Your organization\'s policy turned remote starts off.') }}
-    </p>
-    <p
-      v-else-if="!loading && !usable.length"
-      role="status"
-      class="m-0 border border-line px-3 py-2 text-[12px] text-toned"
-    >
-      {{ tt('None of your machines is online and taking remote starts. On the machine, turn on Settings > Remote > Allow remote starts, and keep it online.') }}
-    </p>
-
-    <template v-if="usable.length && !policyOff">
-      <label
-        v-for="field in fields"
-        :key="field.key"
-        class="flex flex-col gap-1"
-      >
-        <span class="text-muted">{{ field.label }}</span>
-        <UiSelect
-          v-model="draft[field.key]"
-          :options="field.options"
-          :disabled="field.disabled"
-          :placeholder="field.placeholder"
-          :aria-label="field.label"
-        />
-      </label>
-      <UiTextarea
-        v-model="draft.message"
-        :aria-label="tt('What should it do?')"
-        :placeholder="tt('What should it do?')"
-        rows="3"
-        variant="plain"
-        size="sm"
-      />
-    </template>
-
-    <p
-      v-if="error"
-      role="alert"
-      class="m-0 border border-bad px-3 py-2 text-[12px] text-bad"
-    >
-      {{ error }}
-    </p>
-
-    <div
-      v-if="others.length"
-      class="flex flex-col gap-1 text-[11.5px]"
-    >
-      <span class="text-muted">{{ tt('Not available now') }}</span>
       <div
-        v-for="m in others.slice(0, OTHERS_SHOWN)"
-        :key="m.hostId"
-        class="flex items-center gap-2"
+        v-if="loading"
+        class="flex justify-center py-5"
       >
-        <UiIcon
-          name="monitor"
-          :size="12"
-          class="text-muted"
-        />
-        <span class="min-w-0 flex-1 truncate text-toned">{{ m.name || tt('Unnamed machine') }}</span>
-        <span class="shrink-0 text-muted">{{ m.online ? tt('remote starts off') : tt('offline') }}</span>
+        <UiLoader variant="inline" />
       </div>
-      <span
-        v-if="others.length > OTHERS_SHOWN"
-        class="text-muted"
-      >{{ tt('and {0} more', [others.length - OTHERS_SHOWN]) }}</span>
-    </div>
+      <p
+        v-else-if="policyOff"
+        role="status"
+        class="set-tile p-4 text-xs text-toned"
+      >
+        {{ tt('Your organization\'s policy turned remote starts off.') }}
+      </p>
+      <p
+        v-else-if="!loading && !usable.length"
+        role="status"
+        class="set-tile p-4 text-xs text-toned"
+      >
+        {{ tt('None of your machines is online and taking remote starts. On the machine, turn on Settings > Remote > Allow remote starts, and keep it online.') }}
+      </p>
 
+      <template v-if="usable.length && !policyOff">
+        <label
+          v-for="field in fields"
+          :key="field.key"
+          class="dialog-field"
+        >
+          <span>{{ field.label }}</span>
+          <UiSelect
+            v-model="draft[field.key]"
+            :options="field.options"
+            :disabled="field.disabled"
+            :placeholder="field.placeholder"
+            :aria-label="field.label"
+          />
+        </label>
+        <label class="dialog-field">{{ tt('What should it do?') }}
+          <UiTextarea
+            v-model="draft.message"
+            :aria-label="tt('What should it do?')"
+            rows="3"
+            variant="plain"
+            size="regular"
+          />
+        </label>
+      </template>
+
+      <p
+        v-if="error"
+        role="alert"
+        class="m-0 rounded-box border border-bad px-3 py-2 text-[12px] text-bad"
+      >
+        {{ error }}
+      </p>
+
+      <div
+        v-if="others.length"
+        class="flex flex-col gap-1 text-[11.5px]"
+      >
+        <span class="text-muted">{{ tt('Not available now') }}</span>
+        <div
+          v-for="m in others.slice(0, OTHERS_SHOWN)"
+          :key="m.hostId"
+          class="flex items-center gap-2"
+        >
+          <UiIcon
+            name="monitor"
+            :size="12"
+            class="text-muted"
+          />
+          <span class="min-w-0 flex-1 truncate text-toned">{{ m.name || tt('Unnamed machine') }}</span>
+          <span class="shrink-0 text-muted">{{ m.online ? tt('remote starts off') : tt('offline') }}</span>
+        </div>
+        <span
+          v-if="others.length > OTHERS_SHOWN"
+          class="text-muted"
+        >{{ tt('and {0} more', [others.length - OTHERS_SHOWN]) }}</span>
+      </div>
+    </div>
     <div
       v-if="usable.length && !policyOff"
-      class="flex justify-end"
+      class="dialog-actions"
     >
       <UiButton
         size="md"

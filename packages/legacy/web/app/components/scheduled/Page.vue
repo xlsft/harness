@@ -184,7 +184,7 @@ await ready
             v-if="s.trigger?.kind === ScheduleTriggerKind.WEBHOOK && s.trigger?.webhookUrl"
             class="flex items-center gap-2 pr-3 pb-2.5 pl-[52px] text-[11.5px] text-muted"
           >
-            <code class="min-w-0 flex-1 truncate">{{ s.trigger.webhookUrl }}</code>
+            <code class="min-w-0 flex-1 truncate select-all">{{ s.trigger.webhookUrl }}</code>
             <UiButton
               :disabled="actions.busy"
               @click="actions.rotateWebhook(s.id)"
@@ -238,7 +238,7 @@ await ready
               >{{ r.summary }}</span>
               <span
                 v-if="r.error"
-                class="text-bad"
+                class="text-bad select-text"
               >{{ r.error }}</span>
             </div>
           </div>

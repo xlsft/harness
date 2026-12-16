@@ -55,7 +55,7 @@ const canSubmit = computed<boolean>(() => {
     @close="emit('close')"
   >
     <template #header>
-      <h2 class="m-0 text-[15px] font-semibold text-strong">
+      <h2 class="dialog-title">
         {{ TITLES[mode] }}
       </h2>
     </template>
@@ -83,22 +83,24 @@ const canSubmit = computed<boolean>(() => {
       </UiNotice>
 
       <template v-if="mode === 'skill'">
-        <label class="flex flex-col gap-1">
-          <span class="text-muted">{{ tt('Name') }}</span>
+        <label class="dialog-field">
+          <span class="text-strong">{{ tt('Name') }}</span>
           <UiInput
             v-model="name"
+            size="regular"
             spellcheck="false"
             placeholder="tidy-imports"
           />
         </label>
-        <label class="flex flex-col gap-1">
-          <span class="text-muted">{{ tt('What it\'s for, and when the agent should use it') }}</span>
+        <label class="dialog-field">
+          <span class="text-strong">{{ tt('What it\'s for, and when the agent should use it') }}</span>
           <UiInput
             v-model="description"
+            size="regular"
           />
         </label>
-        <label class="flex flex-col gap-1">
-          <span class="text-muted">{{ tt('Instructions') }}</span>
+        <label class="dialog-field">
+          <span class="text-strong">{{ tt('Instructions') }}</span>
           <textarea
             v-model="body"
             :class="area"
@@ -106,12 +108,12 @@ const canSubmit = computed<boolean>(() => {
         </label>
         <label
           v-if="cwd && trusted"
-          class="flex items-center gap-2"
+          class="dialog-option"
         >
-          <input
+          <UiToggle
             v-model="inProject"
-            type="checkbox"
-          >
+            :label="tt('In this project, so it travels with the repository')"
+          />
           <span class="text-toned">{{ tt('In this project, so it travels with the repository') }}</span>
         </label>
         <p class="m-0 text-[12px] text-muted">
@@ -120,10 +122,11 @@ const canSubmit = computed<boolean>(() => {
       </template>
 
       <template v-else-if="mode === 'install'">
-        <label class="flex flex-col gap-1">
-          <span class="text-muted">{{ tt('name@marketplace, a folder or a repository') }}</span>
+        <label class="dialog-field">
+          <span class="text-strong">{{ tt('name@marketplace, a folder or a repository') }}</span>
           <UiInput
             v-model="spec"
+            size="regular"
             spellcheck="false"
             placeholder="owner/repo"
           />
@@ -134,10 +137,11 @@ const canSubmit = computed<boolean>(() => {
       </template>
 
       <template v-else-if="mode === 'marketplace'">
-        <label class="flex flex-col gap-1">
-          <span class="text-muted">{{ tt('owner/repo, a git URL, a URL of a marketplace.json, or a folder') }}</span>
+        <label class="dialog-field">
+          <span class="text-strong">{{ tt('owner/repo, a git URL, a URL of a marketplace.json, or a folder') }}</span>
           <UiInput
             v-model="source"
+            size="regular"
             spellcheck="false"
             placeholder="owner/repo"
           />
@@ -148,10 +152,11 @@ const canSubmit = computed<boolean>(() => {
       </template>
 
       <template v-else>
-        <label class="flex flex-col gap-1">
-          <span class="text-muted">{{ tt('Path on this device') }}</span>
+        <label class="dialog-field">
+          <span class="text-strong">{{ tt('Path on this device') }}</span>
           <UiInput
             v-model="path"
+            size="regular"
             spellcheck="false"
           />
         </label>
@@ -164,7 +169,7 @@ const canSubmit = computed<boolean>(() => {
             v-for="f in folders"
             :key="f"
             type="button"
-            class="cursor-pointer truncate border-b border-default py-1.5 text-left text-toned hover:bg-hover"
+            class="set-tile cursor-pointer truncate px-3 py-2.5 text-left text-toned hover:bg-hover"
             :title="f"
             @click="emit('folder', f)"
           >
@@ -173,7 +178,7 @@ const canSubmit = computed<boolean>(() => {
         </div>
       </template>
 
-      <div class="flex items-center gap-2 pt-1">
+      <div class="flex flex-row-reverse flex-wrap gap-2 pt-2">
         <UiButton
           type="submit"
           variant="primary"

@@ -20,17 +20,18 @@ function dismiss(source: 'backdrop' | 'escape') {
 }
 
 const PLACEHOLDER = 'NODE_ENV=production\nGIT_AUTHOR_NAME=Your Name\n\n# Multiline values: wrap in quotes\nCONFIG="key1=val1\nkey2=val2"'
-const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] text-strong outline-none focus:border-accent'
+const input = 'h-8 w-full rounded-control border border-accented bg-default px-3 text-[13px] text-strong outline-none focus:border-accent'
 </script>
 
 <template>
   <UiModal
+    data-settings-controls
     :open="open"
     :label="screen === 'env' ? tt('Environment variables') : tt('Edit environment')"
     class="max-h-full w-[min(540px,100%)] overflow-hidden bg-default"
     @dismiss="dismiss"
   >
-    <div class="flex h-12 shrink-0 items-center gap-2 pr-2 pl-5">
+    <div class="dialog-head">
       <UiIconButton
         v-if="screen === 'env'"
         icon="arrow-left"
@@ -38,7 +39,7 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
         class="-ml-2"
         @click="screen = 'main'"
       />
-      <h2 class="m-0 flex-1 text-[14px] font-semibold text-strong">
+      <h2 class="dialog-title">
         {{ screen === 'env' ? tt('Environment variables') : tt('Edit environment') }}
       </h2>
       <UiIconButton
@@ -49,13 +50,13 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
       />
     </div>
 
-    <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
-      <p
+    <div class="min-h-0 flex-1 dialog-body">
+      <div
         v-if="state.loading"
-        class="m-0 py-6 text-center text-[12.5px] text-muted"
+        class="flex justify-center py-6"
       >
-        {{ tt('Loading…') }}
-      </p>
+        <UiLoader variant="inline" />
+      </div>
       <p
         v-else-if="draft?.readOnly"
         class="m-0 py-6 text-center text-[12.5px] text-muted"
@@ -88,11 +89,11 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
             />{{ tt('Add') }}
           </UiButton>
         </div>
-        <div class="overflow-hidden border border-line">
+        <div class="set-tile overflow-hidden">
           <div
             v-for="f in draft.folders"
             :key="f.path"
-            class="flex items-center gap-2.5 border-b border-line px-3 py-2 text-[12.5px] last:border-b-0"
+            class="flex flex-wrap items-center gap-2.5 border-b border-line px-3 py-2 text-[12.5px] last:border-b-0"
           >
             <UiIcon
               name="folder"
@@ -117,10 +118,10 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
               />
             </div>
             <label class="flex shrink-0 items-center gap-1.5 text-[12px] text-muted">
-              <input
+              <UiToggle
                 v-model="f.worktree"
-                type="checkbox"
-              >{{ tt('Worktree') }}
+                :label="tt('Worktree')"
+              />{{ tt('Worktree') }}
             </label>
             <UiIconButton
               v-if="f.path !== draft.folder"
@@ -135,7 +136,7 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
 
         <button
           type="button"
-          class="mt-4 flex w-full items-center gap-3 border border-line px-4 py-3 text-left hover:bg-hover"
+          class="mt-4 flex w-full items-center gap-3 set-tile px-4 py-3 text-left hover:bg-hover"
           @click="screen = 'env'"
         >
           <span class="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -168,7 +169,7 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
         />
         <ul
           v-if="envErrors.length"
-          class="m-0 mt-2 flex list-none flex-col gap-0.5 p-0 text-[12px] text-bad"
+          class="m-0 mt-2 flex list-none flex-col gap-0.5 p-0 text-[12px] text-bad select-text"
         >
           <li
             v-for="e in envErrors"
@@ -184,7 +185,7 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
 
       <p
         v-if="state.error"
-        class="m-0 mt-3 border border-bad px-3 py-2 text-[12px] text-bad"
+        class="m-0 mt-3 rounded-box border border-bad px-3 py-2 text-[12px] text-bad select-text"
       >
         {{ state.error }}
       </p>
@@ -192,7 +193,7 @@ const input = 'h-9 w-full border border-accented bg-default px-3 text-[13px] tex
 
     <div
       v-if="draft && !draft.readOnly"
-      class="flex shrink-0 justify-end gap-2 border-t border-line px-5 py-3"
+      class="dialog-actions"
     >
       <template v-if="screen === 'main'">
         <UiButton

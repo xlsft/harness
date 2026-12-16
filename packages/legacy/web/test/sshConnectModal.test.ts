@@ -35,6 +35,7 @@ function setup() {
     global: {
       mocks: { tt },
       stubs: {
+        UiLoader: true, UiIconButton: true,
         UiModal: { template: '<div><slot /></div>' },
         UiButton: { template: '<button><slot /></button>' },
         AppExternalLink: true

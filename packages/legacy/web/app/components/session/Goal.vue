@@ -85,7 +85,7 @@ async function openAttempts() {
     class="flex items-center gap-2 border border-default bg-surface px-3 py-1.5 text-[12px] text-muted"
   >
     <template v-if="hostWork.error">
-      <span class="text-bad">{{ tt('The machine could not push this work: {0}', [hostWork.error]) }}</span>
+      <span class="text-bad select-text">{{ tt('The machine could not push this work: {0}', [hostWork.error]) }}</span>
     </template>
     <template v-else>
       <span class="min-w-0 truncate">{{ tt('Pushed to {0}', [hostWork.branch]) }}</span>

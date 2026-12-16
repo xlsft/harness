@@ -31,7 +31,7 @@ function mountPicker(open = true) {
       components: { UiButton, UiInput, UiNotice },
       stubs: {
         UiIcon: true, UiKeys: true,
-        UModal: { props: ['open'], template: '<div v-if="open"><slot name="content" /></div>' }
+        UiIconButton: true, UiLoader: true, UiModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' }
       }
     }
   })
