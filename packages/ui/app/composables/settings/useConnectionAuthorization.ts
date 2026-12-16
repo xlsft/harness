@@ -23,7 +23,7 @@ export function useTrackerAuthorization(kind: 'tracker' | 'knowledge', refresh: 
   const store = useTrackersStore()
   const start = kind === 'tracker' ? store.startOAuth : store.startKnowledgeOAuth
   const notes = ref<Record<string, string>>({})
-  const { run } = useConnectionActions(() => store.connection, (id, message) => {
+  const { run, cancelAction } = useConnectionActions(() => store.connection, (id, message) => {
     notes.value[id] = message
   })
   watch(() => store.connection, () => {
@@ -31,6 +31,9 @@ export function useTrackerAuthorization(kind: 'tracker' | 'knowledge', refresh: 
   }, { flush: 'sync' })
 
   function authorize({ id, scope }: Pick<TrackerConnection, 'id' | 'scope'>) {
+    // A test of the previous credentials cannot describe the new sign-in.
+    cancelAction(id, 'test')
+    notes.value[id] = ''
     return run(id, async (signal) => {
       const { url, flowId } = await start(scope, id)
       if (signal.aborted) return

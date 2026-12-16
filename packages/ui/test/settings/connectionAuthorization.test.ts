@@ -118,3 +118,20 @@ it('posts the manifest to a new tab and removes the temporary form even when sub
   expect(error.value).toBe('Blocked')
   expect(document.querySelector('form')).toBeNull()
 })
+
+it('does not replace a newer authorization result with an earlier test failure', async () => {
+  const pending = Promise.withResolvers<never>()
+  const other = Promise.withResolvers<{ ok: boolean, login: string }>()
+  trackers.testKnowledgeConnection.mockReturnValueOnce(pending.promise).mockReturnValueOnce(other.promise)
+  trackers.startKnowledgeOAuth.mockResolvedValue({ url: 'https://wiki.test', flowId: 'device' })
+  trackers.oauthStatus.mockResolvedValue({ done: true })
+  const auth = scope.run(() => useTrackerAuthorization('knowledge', refresh))!
+  const test = auth.test(row)
+  const independent = auth.test({ ...row, id: 'two' })
+  await auth.authorize(row)
+  pending.reject(new Error('Old credentials'))
+  other.resolve({ ok: true, login: 'alice' })
+  await Promise.all([test, independent])
+  expect(auth.notes.value.one).toBe('Authorized')
+  expect(auth.notes.value.two).toContain('alice')
+})

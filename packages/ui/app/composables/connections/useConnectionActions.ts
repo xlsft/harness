@@ -12,6 +12,12 @@ type Operation = 'authorize' | 'test' | 'manifest'
 export function useConnectionActions(identity: () => unknown, report: (id: string, message: string) => void) {
   const pending = shallowReactive(new Map<string, AbortController>())
 
+  function cancelAction(id: string, operation: Operation) {
+    const key = operation + ':' + id
+    pending.get(key)?.abort()
+    pending.delete(key)
+  }
+
   function cancel() {
     for (const controller of pending.values()) controller.abort()
     pending.clear()
@@ -40,5 +46,5 @@ export function useConnectionActions(identity: () => unknown, report: (id: strin
     return pending.has(operation + ':' + id)
   }
 
-  return { run, busy, cancel }
+  return { run, busy, cancel, cancelAction }
 }
