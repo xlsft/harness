@@ -13,6 +13,17 @@ function setup() {
   return { store, list: vi.spyOn(transport, 'listSessions') }
 }
 
+it('recognizes cached session links even outside the latest list', async () => {
+  const { store, list } = setup()
+  list.mockResolvedValueOnce([sessionInfo({ id: 'cached' })]).mockResolvedValueOnce([])
+  await store.refreshList()
+  await store.refreshList()
+  expect(store.order).toEqual([])
+  expect(store.isSessionMissing('cached')).toBe(false)
+  expect(store.isSessionMissing('other')).toBe(true)
+  store.$dispose()
+})
+
 it('keeps all listed rows ordered while excluding archived rows from the sidebar', async () => {
   const { store, list } = setup()
   list.mockResolvedValue([sessionInfo({ id: 'old', archived: true }), sessionInfo({ id: MAIN_SESSION })])

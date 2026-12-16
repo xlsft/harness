@@ -75,7 +75,7 @@ watch(() => props.session.browserAction, (a) => {
   if (a?.phase === 'started' && a.kind === 'navigate') openPane('browser')
 })
 // A session started from this one: the session list catches up.
-const linkedKey = computed(() => linkedSessionIds(props.session.items).filter(id => !store.sessions[id]).join())
+const linkedKey = computed(() => linkedSessionIds(props.session.items).filter(store.isSessionMissing).join())
 watch(linkedKey, (k) => {
   if (k) void store.refreshList().catch(() => {})
 })

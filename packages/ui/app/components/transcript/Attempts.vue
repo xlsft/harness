@@ -40,7 +40,7 @@ async function updateGroup(
 function loadGroup() {
   if (active) return
   void updateGroup(hostStore.getGroup, async (result) => {
-    if (result.attempts.some(a => a.sessionId && !store.sessions[a.sessionId])) await store.refreshList()
+    if (result.attempts.some(a => a.sessionId && store.isSessionMissing(a.sessionId))) await store.refreshList()
   })
 }
 

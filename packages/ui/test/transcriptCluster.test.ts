@@ -43,6 +43,7 @@ beforeEach(() => {
     sessions: {},
     remoteControl: {},
     inlineShells: {},
+    isSessionMissing: () => true,
     refreshList: vi.fn(async () => {}),
     send: vi.fn(),
     rewind: vi.fn(),

@@ -27,7 +27,7 @@ beforeEach(async () => {
   setActivePinia(createPinia())
   useSessionStore().transport = markRaw(transport)
   vi.stubGlobal('useHostsStore', useHostsStore)
-  const store = { transport, sessions: {}, refreshList: vi.fn(async () => {}), openLinked: vi.fn() }
+  const store = { transport, sessions: {}, isSessionMissing: () => true, refreshList: vi.fn(async () => {}), openLinked: vi.fn() }
   for (const [name, fn] of Object.entries({ ref, computed, watch })) vi.stubGlobal(name, fn)
   vi.stubGlobal('tt', tt)
   vi.stubGlobal('useSessionStore', () => store)
@@ -74,7 +74,7 @@ describe('inline attempts comparison', () => {
     vi.spyOn(useHostsStore(), 'getGroup').mockResolvedValueOnce(first).mockResolvedValue(next)
     const delayed = Promise.withResolvers<undefined>()
     const openLinked = vi.fn(() => delayed.promise)
-    vi.stubGlobal('useSessionStore', () => ({ sessions: {}, refreshList: vi.fn(), openLinked }))
+    vi.stubGlobal('useSessionStore', () => ({ sessions: {}, isSessionMissing: () => true, refreshList: vi.fn(), openLinked }))
     const page = await render()
     await page.findAll('button').find(button => button.text() === 'Open')!.trigger('click')
     expect(openLinked).toHaveBeenCalledWith('old', 'work')

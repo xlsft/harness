@@ -18,6 +18,9 @@ type ListState = ReturnType<typeof createListState>
 
 type ListOwner = SessionOwner & ListState & {
   transport: Pick<SessionTransport, 'listSessions'> | null
+  isSessionMissing(id: string): boolean
+  refreshList(): Promise<void>
+  open(id: string): void
   reconcile(id: string, listed: Status): void
   isBusy(id: string): boolean
   quietly(request: Promise<unknown>): void
@@ -28,6 +31,9 @@ type ListOwner = SessionOwner & ListState & {
 export const sessionIndex = {
   state: createListState,
   getters: {
+    isSessionMissing(state: ListState) {
+      return (id: string) => !state.sessions[id]
+    },
     defaultSessionId(state: ListState): string | undefined {
       // Cached transcripts can outlive list membership, including during a pending deletion.
       return state.currentId || (state.order.includes(MAIN_SESSION) ? MAIN_SESSION : state.order[0])
@@ -43,6 +49,13 @@ export const sessionIndex = {
     }
   },
   actions: {
+    // Refresh work links even for listed IDs. Transcript references can reuse a known session.
+    async openLinked(id: string, source: 'transcript' | 'work' = 'transcript') {
+      const current = getLifecycle(this).beginSelection()
+      if (source === 'work' || this.isSessionMissing(id)) await this.refreshList()
+      if (current()) this.open(id)
+    },
+
     async refreshList() {
       const transport = this.transport
       if (!transport) return

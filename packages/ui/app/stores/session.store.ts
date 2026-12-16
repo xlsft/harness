@@ -86,13 +86,6 @@ export const useSessionStore = defineStore('sessions', {
       if (this.currentId === id && !this.unsubscribers[id]) this.open(id)
     },
 
-    // Refresh work links even for listed IDs. Transcript references can reuse a known session.
-    async openLinked(id: string, source: 'transcript' | 'work' = 'transcript') {
-      const current = getLifecycle(this).beginSelection()
-      if (source === 'work' || !this.sessions[id]) await this.refreshList()
-      if (current()) this.open(id)
-    },
-
     async resolveProposal(id: string, proposalId: string, action: 'start' | 'dismiss') {
       await this.transport?.resolveSessionProposal(id, proposalId, action)
       if (action === 'start') await this.refreshList()
