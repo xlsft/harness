@@ -40,6 +40,10 @@ const { collapsed, sidebarOpen, overlay, inset, fullInset } = useSidebarControls
         @click="sidebarOpen = true"
       />
     </template>
+    <AppBuild
+      v-if="!overlay && (collapsed || navigation === 'back')"
+      class="pointer-events-none"
+    />
     <slot>
       <span
         v-if="title"

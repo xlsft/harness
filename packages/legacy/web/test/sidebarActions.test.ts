@@ -50,7 +50,7 @@ function setup() {
       stubs: {
         UDashboardSidebar: { template: '<aside><slot /></aside>' },
         NuxtLink: true, UiMenu: true, UiMenuItem: true, UiIcon: true, UiKeys: true, UiIconButton: { props: ['label'], template: '<button :aria-label="label" />' },
-        AccountMenu: true, AccountServer: true, UiWordmark: true, UiMark: true,
+        AppBuild: true, AccountMenu: true, AccountServer: true, UiWordmark: true, UiMark: true,
         SessionGroupMenu: menuStub('folder'),
         SessionMenu: menuStub('session')
       }

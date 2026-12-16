@@ -37,7 +37,7 @@ afterEach(() => {
 function mountHeader() {
   wrapper = mount(PageHeader, {
     props: { title: 'Artifacts' },
-    global: { stubs: { UiIconButton }, mocks: { tt } }
+    global: { stubs: { UiIconButton, AppBuild: true }, mocks: { tt } }
   })
   return wrapper
 }
@@ -57,6 +57,7 @@ describe('the page header sidebar control', () => {
     const w = mountHeader()
     expect(w.find('[aria-label="Show sidebar"]').classes()).not.toContain('max-lg:hidden')
     expect(w.find('[aria-label="Sessions"]').exists()).toBe(false)
+    expect(w.get('[aria-label="Show sidebar"]').element.nextElementSibling?.tagName).toBe('APP-BUILD-STUB')
   })
 
   it('keeps the session actions beside the sidebar toggle and restores the window inset', async () => {
@@ -65,7 +66,7 @@ describe('the page header sidebar control', () => {
     wrapper = mount(PageHeader, {
       props: { title: 'Fallback', bordered: true },
       slots: { default: '<h1>My session</h1><button>Tools</button>' },
-      global: { stubs: { UiIconButton }, mocks: { tt } }
+      global: { stubs: { UiIconButton, AppBuild: true }, mocks: { tt } }
     })
     expect(wrapper.classes()).toEqual(expect.arrayContaining(['pl-[92px]', 'border-default']))
     expect(wrapper.text()).toBe('My sessionTools')
@@ -90,7 +91,7 @@ it('reserves native window space in full screen and follows the sidebar for a pl
   wrapper = mount(PageHeader, {
     props: { navigation: 'back', bordered: true },
     slots: { default: '<h1>Title</h1>' },
-    global: { stubs: { UiIconButton }, mocks: { tt } }
+    global: { stubs: { UiIconButton, AppBuild: true }, mocks: { tt } }
   })
   expect(wrapper.classes()).toContain('pl-[92px]')
   expect(wrapper.get('button').attributes('aria-label')).toBe('Back')

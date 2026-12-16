@@ -93,6 +93,10 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
       class="flex h-11 shrink-0 items-center gap-[7px] border-b border-default pr-3"
       :class="desktop ? 'pl-[92px]' : 'pl-3'"
     >
+      <AppBuild
+        v-if="desktop"
+        class="pointer-events-none"
+      />
       <span
         data-tauri-drag-region
         class="flex-1 self-stretch"

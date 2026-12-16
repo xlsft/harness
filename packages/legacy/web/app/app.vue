@@ -56,10 +56,6 @@ if (web) {
       aria-hidden="true"
       class="pointer-events-none fixed inset-0 z-[100] rounded-[14px] shadow-[inset_0_0_18px_var(--color-warn)] opacity-35"
     />
-    <AppBuild
-      v-if="desktop"
-      class="pointer-events-none fixed top-[12px] left-[88px] z-50"
-    />
     <DesktopSignIn
       v-if="desktopState?.phase === 'signin'"
       :error="desktopState.error"
