@@ -1,3 +1,6 @@
+import { Code, ConnectError } from '@connectrpc/connect'
+import { create } from '@bufbuild/protobuf'
+import { BrowseKnowledgeResponseSchema } from '~/gen/harness/agent/v1/trackers_pb'
 import { createPinia, setActivePinia } from 'pinia'
 import { effectScope, markRaw, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -31,7 +34,7 @@ it('returns to the root when a source disappears and clears the last page when n
   expect(read).toHaveBeenCalledExactlyOnceWith('internal:org', '')
   expect(crumbs.value).toEqual([])
   await loadSources()
-  expect(directory.value).toEqual({ documents: [], hasMore: false })
+  expect(directory.value).toEqual(create(BrowseKnowledgeResponseSchema))
   expect(read).toHaveBeenCalledOnce()
   scope.stop()
 })
@@ -103,6 +106,7 @@ it('refreshes the active query with the directory and retires any older search',
 
 it('derives document scope from the writable internal source and owns breadcrumb navigation', async () => {
   const { api, loadSources, browse, openParent, openChildren, directory, crumbs, defaultScope, canChooseScope, scope } = setup()
+  await loadSources()
   const sources = await api.listSources()
   vi.spyOn(api, 'listSources').mockResolvedValueOnce(sources.map(source => ({ ...source, writable: true })))
   await loadSources()
@@ -122,9 +126,9 @@ it('clears the search notice on a different query without clearing directory fai
   vi.useFakeTimers()
   const { api, browse, search, searchError, error, scope } = setup()
   await vi.advanceTimersByTimeAsync(0)
-  vi.spyOn(api, 'browseSource').mockRejectedValueOnce(new Error('Directory unavailable'))
+  vi.spyOn(api, 'browseSource').mockRejectedValueOnce(new ConnectError('Directory unavailable', Code.Unavailable))
   await browse('tc_company')
-  vi.spyOn(api, 'searchKnowledge').mockRejectedValueOnce(new Error('[unavailable] Search failed'))
+  vi.spyOn(api, 'searchKnowledge').mockRejectedValueOnce(new ConnectError('Search failed', Code.Unavailable))
   search.value = 'note'
   await vi.advanceTimersByTimeAsync(250)
   expect(searchError.value).toBe('Search failed')

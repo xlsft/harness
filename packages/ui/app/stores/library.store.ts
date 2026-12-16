@@ -1,4 +1,8 @@
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
+import { LibraryService } from '~/gen/harness/agent/v1/library_pb'
+import { LocalTrackerService } from '~/gen/harness/agent/v1/trackers_pb'
+import { ArtifactService } from '~/gen/harness/library/v1/artifacts_pb'
+import { KnowledgeService } from '~/gen/harness/library/v1/knowledge_pb'
 import { defineStore } from 'pinia'
 import { bindOperations } from '~/lib/operations'
 import { useSessionClient } from '~/lib/session/client'
@@ -10,11 +14,15 @@ export const useLibraryStore = defineStore('library', () => {
 
   const methods = {
     ...bindOperations(client, [
-      'exportSession', 'listArtifacts', 'getArtifact', 'artifactUrl',
-      'setArtifactAccess', 'renameArtifact', 'deleteArtifact',
-      'listSources', 'searchKnowledge', 'browseSource', 'readDocument', 'createDocument',
-      'updateDocument', 'deleteDocument'
+      'listArtifacts', 'artifactUrl', 'setArtifactAccess', 'renameArtifact',
+      'createDocument', 'updateDocument'
     ]),
+    ...bindOperations(() => transport().rpc(ArtifactService), ['getArtifact', 'deleteArtifact']),
+    ...bindOperations(() => transport().rpc(KnowledgeService), ['deleteKnowledgeDocument']),
+    ...bindOperations(() => transport().rpc(LocalTrackerService), [
+      'listAllKnowledgeSources', 'searchAllKnowledge', 'browseKnowledge', 'readKnowledge'
+    ]),
+    ...bindOperations(() => transport().rpc(LibraryService), ['exportSession']),
     async capturePreview(id: string, number: number) {
       const transport = session.transport
       if (!transport) return

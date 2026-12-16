@@ -401,12 +401,10 @@ export function registerIssues(router: ConnectRouter, resolve: () => MockIssuesA
       return {}
     }
   })
-  router.service(LocalTrackerService, {
-    async setFolderProject({ folder, projectId }) {
-      await resolve().setFolderLink(folder, projectId)
-      return {}
-    },
-    prepareIssueSession: ({ cardId }) => resolve().prepareSession(cardId),
-    getLocalTrackerOAuth: () => resolve().oauthStatus()
+  router.rpc(LocalTrackerService.method.setFolderProject, async ({ folder, projectId }) => {
+    await resolve().setFolderLink(folder, projectId)
+    return {}
   })
+  router.rpc(LocalTrackerService.method.prepareIssueSession, ({ cardId }) => resolve().prepareSession(cardId))
+  router.rpc(LocalTrackerService.method.getLocalTrackerOAuth, () => resolve().oauthStatus())
 }

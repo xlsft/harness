@@ -17,13 +17,13 @@ import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
 const artifact = { id: 'a', title: 'Report', mine: true, kind: ArtifactKind.PAGE, visibility: ArtifactVisibility.PRIVATE }
 const api = {
   listArtifacts: async () => [artifact],
-  getArtifact: async (id: string) => ({ artifact: { ...artifact, id, title: id === 'a' ? 'Report' : 'Other' }, versions: [] as { number: number, createdAt: string }[], text: '' }),
+  getArtifact: async ({ id }: { id: string }) => ({ artifact: { ...artifact, id, title: id === 'a' ? 'Report' : 'Other' }, versions: [] as { number: number, createdAt: string }[], text: '' }),
   artifactUrl: async () => 'about:blank',
   renameArtifact: vi.fn(),
   setArtifactAccess: vi.fn(),
   deleteArtifact: vi.fn()
 }
-vi.mock('~/stores/session.store', () => ({ useSessionStore: () => ({ connectionVersion: 1, transport: { library: () => api } }) }))
+vi.mock('~/stores/session.store', () => ({ useSessionStore: () => ({ connectionVersion: 1, transport: { library: () => api, rpc: () => api } }) }))
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -139,7 +139,7 @@ it('does not dismiss the next artifact when deletion completes', async () => {
   api.deleteArtifact.mockReturnValueOnce(deletion.promise)
   await click(wrapper, 'Delete')
   await click(wrapper, 'Delete for good')
-  expect(api.deleteArtifact).toHaveBeenCalledWith('a')
+  expect(api.deleteArtifact).toHaveBeenCalledWith({ id: 'a' })
   await wrapper.setProps({ id: 'b' })
   deletion.resolve(undefined)
   await flushPromises()

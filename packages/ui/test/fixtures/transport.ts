@@ -73,7 +73,7 @@ import { ACP_SWITCH_REFUSAL, acpUnsupported, MockAcpApi, registerAcp } from '~~/
 import { MockMcpApi, registerMcp } from '~~/test/fixtures/extensions/mcp'
 import { MockPluginsApi, registerPlugins } from '~~/test/fixtures/extensions/plugins'
 import { MockExtensionsApi, registerExtensions, type MockScenario } from '~~/test/fixtures/extensions/extensions'
-import { MockLibraryApi } from '~~/test/fixtures/workspace/library'
+import { MockLibraryApi, registerLibrary } from '~~/test/fixtures/workspace/library'
 import { MockIssuesApi, registerIssues } from '~~/test/fixtures/work/issues'
 import { MockSchedulesApi, registerSchedules } from '~~/test/fixtures/work/schedule'
 import { MockInboxApi, MockProjectRunsApi } from '~~/test/fixtures/work/inbox'
@@ -188,6 +188,7 @@ export class MockTransport implements SessionTransport {
   readonly rpc = createServiceResolver(createRouterTransport((router) => {
     registerAccount(router, () => this.account())
     registerBrowser(router, () => this.browser())
+    registerLibrary(router, () => this.library())
     registerSideChats(router, () => this.sideChats())
     registerTerminals(router, () => this.terminals())
     registerSpeech(router, () => this.speech())

@@ -96,7 +96,7 @@ it('opens a clean session link only in the browser and uses the current row for 
   await openTargets.value[1]!.run()
   expect(host.openExternal).toHaveBeenCalledWith('https://app.test/sub/?session=a%26b')
   await exportTargets.value[1]!.run()
-  expect(exportSession).toHaveBeenCalledWith('a&b', ExportFormat.JSONL)
+  expect(exportSession).toHaveBeenCalledWith({ sessionId: 'a&b', format: ExportFormat.JSONL })
   expect(saveFile).toHaveBeenCalledWith(file.name, expect.any(Function), toast)
   await expect(saveFile.mock.calls[0]![1]()).resolves.toBe(file.content)
   host.isDesktop.mockReturnValue(true)

@@ -53,8 +53,8 @@ export function useSessionTargets(id: Ref<string>, openHere: () => unknown) {
       return openExternal(url.href)
     },
     async exportAs(format: ExportFormat) {
-      const file = await library.exportSession(id.value, format)
-      await saveFile(file.name, async () => file.content, toast)
+      const file = await library.exportSession({ sessionId: id.value, format })
+      await saveFile(file.name, async () => file.content as Uint8Array<ArrayBuffer>, toast)
     }
   }
 

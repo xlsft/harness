@@ -33,3 +33,7 @@ Rename, access and deletion responses belong to the selection that started them.
 [useArtifactViewer](../../../../../packages/ui/app/composables/artifacts/useArtifactViewer.ts) serializes rename, visibility and deletion for one selection. Reads retire the previous text and PDF URL through [createFilePreview](../../../../../packages/ui/app/lib/files/preview.ts). Accepted edits survive concurrent reads and a rename preserves later typing. Native saves retain the original artifact and version across navigation and check the connection before requesting bytes. Page previews run in a sandboxed frame. Markdown, plain text and images each have their own rendering path.
 
 Run `pnpm exec vitest run test/artifactsPage.test.ts test/artifactsViewer.test.ts modules/ui/components/layout/panel/Panel.test.ts` from the UI package. Check wrapped owner actions and a long title in the [panel stories](../../../../../packages/ui/modules/ui/components/layout/panel/Panel.stories.ts).
+
+## Artifact requests
+
+The [viewer](../../../../../packages/ui/app/composables/artifacts/useArtifactViewer.ts) passes the artifact ID and selected version together. The [library store](../../../../../packages/ui/app/stores/library.store.ts) resolves the generated ArtifactService on the active transport for reads and deletion. URL tickets still belong to the client that owns the isolated artifact origin.

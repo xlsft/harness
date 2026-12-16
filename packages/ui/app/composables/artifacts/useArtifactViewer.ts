@@ -58,7 +58,7 @@ export function useArtifactViewer(id: () => string, changed: () => void, deleted
     const preview = createFilePreview(cleanup)
     const current = () => preview.active && owner === selection.value && number === version.value
     try {
-      const result = await library.getArtifact(key, number)
+      const result = await library.getArtifact({ id: key, version: number })
       if (!current()) return
       // A rename or visibility change can finish while an older version is loading.
       if (artifact.value === previous) artifact.value = result.artifact
@@ -119,7 +119,7 @@ export function useArtifactViewer(id: () => string, changed: () => void, deleted
         return
       }
       return change(async () => {
-        await library.deleteArtifact(id())
+        await library.deleteArtifact({ id: id() })
         return undefined
       })
     },

@@ -38,7 +38,7 @@ export function useKnowledgeEditor(error: Ref<string>, refresh: () => Promise<vo
     error.value = ''
     confirming.value = false
     try {
-      const { document, content } = await library.readDocument(id)
+      const { document, content } = await library.readKnowledge({ documentId: id })
       if (request !== selection || !document) return
       const { title, scope, sourceName, editable, url, source } = document
       editing.value = { id, title, content, scope, sourceName, editable, url, sourceLabel: source?.name ?? '' }
@@ -79,7 +79,7 @@ export function useKnowledgeEditor(error: Ref<string>, refresh: () => Promise<vo
     return writes.value.run(async () => {
       const { id, title, content, scope, sourceName } = draft
       try {
-        if (remove) await library.deleteDocument(id)
+        if (remove) await library.deleteKnowledgeDocument({ id })
         else if (id) await library.updateDocument(id, { title, content })
         else await library.createDocument({ scope, title, content, sourceName })
       } catch (cause) {

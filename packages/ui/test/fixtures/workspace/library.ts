@@ -1,11 +1,13 @@
 // LibraryApi in memory, for the mock transport: enough behavior to drive the screens without a client or a server.
 
 import { create } from '@bufbuild/protobuf'
-import { TranscriptHitSchema, AutoMemoryProjectSchema, AutoMemoryFileSchema } from '~/gen/harness/agent/v1/library_pb'
-import { ArtifactSchema, GetArtifactResponseSchema } from '~/gen/harness/library/v1/artifacts_pb'
+import type { ConnectRouter } from '@connectrpc/connect'
+import { LocalTrackerService } from '~/gen/harness/agent/v1/trackers_pb'
+import { LibraryService, TranscriptHitSchema, AutoMemoryProjectSchema, AutoMemoryFileSchema } from '~/gen/harness/agent/v1/library_pb'
+import { ArtifactService, ArtifactSchema, GetArtifactResponseSchema } from '~/gen/harness/library/v1/artifacts_pb'
 import { ObjectRefSchema } from '~/gen/harness/common/v1/object_pb'
 import { MOCK_PREVIEW_JPEG } from '~~/test/fixtures/assets/preview'
-import { GetKnowledgeDocumentResponseSchema, KnowledgeDocumentSchema, KnowledgeHitSchema, KnowledgeSourceSchema } from '~/gen/harness/library/v1/knowledge_pb'
+import { KnowledgeService, GetKnowledgeDocumentResponseSchema, KnowledgeDocumentSchema, KnowledgeHitSchema, KnowledgeSourceSchema } from '~/gen/harness/library/v1/knowledge_pb'
 import {
   ArtifactFilter,
   ArtifactKind,
@@ -216,4 +218,28 @@ export class MockLibraryApi implements LibraryApi {
     if (!q) return []
     return [create(TranscriptHitSchema, { sessionId: 's1', title: 'Fix the login test', snippet: `…where we talked about ${q} in this session…`, lastActivityAt: iso(40) })]
   }
+}
+
+/**
+ * @param router Connect router for library and local tracker tests.
+ * @param resolve Library state held by this test connection.
+ */
+export function registerLibrary(router: ConnectRouter, resolve: () => MockLibraryApi) {
+  router.rpc(ArtifactService.method.getArtifact, ({ id }) => resolve().getArtifact(id))
+  router.rpc(ArtifactService.method.deleteArtifact, async ({ id }) => {
+    await resolve().deleteArtifact(id)
+    return {}
+  })
+  router.rpc(KnowledgeService.method.deleteKnowledgeDocument, async ({ id }) => {
+    await resolve().deleteDocument(id)
+    return {}
+  })
+  router.rpc(LocalTrackerService.method.listAllKnowledgeSources, async () => ({ sources: await resolve().listSources() }))
+  router.rpc(LocalTrackerService.method.searchAllKnowledge, ({ query }) => resolve().searchKnowledge(query))
+  router.rpc(LocalTrackerService.method.browseKnowledge, ({ sourceId, parentId }) => resolve().browseSource(sourceId, parentId))
+  router.rpc(LocalTrackerService.method.readKnowledge, async ({ documentId }) => {
+    const { document, content } = await resolve().readDocument(documentId)
+    return { document, content }
+  })
+  router.rpc(LibraryService.method.exportSession, ({ sessionId, format }) => resolve().exportSession(sessionId, format))
 }
