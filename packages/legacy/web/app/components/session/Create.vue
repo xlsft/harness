@@ -214,14 +214,6 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
         :detail="worktreeDetail"
         class="flex w-full max-w-[440px] items-center gap-2.5 border px-3 py-2 text-left text-[12.5px]"
       />
-      <UiInput
-        v-if="canUseWorktree && worktree"
-        v-model="fromPr"
-        size="regular"
-        :aria-label="tt('Pull request to start from')"
-        :placeholder="tt('Pull request to start from: number or URL (optional)')"
-        class="w-full max-w-[440px] bg-surface"
-      />
       <SessionCreateProjectImport
         v-if="!host && cwd"
         :key="cwd"
