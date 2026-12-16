@@ -61,7 +61,7 @@ import { MockEnterpriseApi, registerEnterprise } from '~~/test/fixtures/settings
 import { MockAccountApi, registerAccount } from '~~/test/fixtures/settings/account'
 import { MockUsageApi } from '~~/test/fixtures/settings/usage'
 import { MockLimitsApi } from '~~/test/fixtures/settings/limits'
-import { MockTerminalsApi } from '~~/test/fixtures/workspace/terminal'
+import { MockTerminalsApi, registerTerminals } from '~~/test/fixtures/workspace/terminal'
 import { MockBrowserApi } from '~~/test/fixtures/workspace/browser'
 import { MockSideChatsApi } from '~~/test/fixtures/work/sidechat'
 
@@ -187,6 +187,7 @@ export class MockTransport implements SessionTransport {
   readonly kind = 'mock' as const
   readonly rpc = createServiceResolver(createRouterTransport((router) => {
     registerAccount(router, () => this.account())
+    registerTerminals(router, () => this.terminals())
     registerSpeech(router, () => this.speech())
     registerPlugins(router, () => this.plugins())
     registerProviders(router, () => this.providers())

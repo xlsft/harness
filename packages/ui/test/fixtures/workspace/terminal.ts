@@ -4,7 +4,11 @@
 // exactly as against a client.
 
 import { TerminalConnection, TerminalGoneError, type OpenTerminalSocket, type TerminalConnectionOptions, type TerminalLink, type TerminalSocketHandlers } from '~/lib/terminal/connection'
-import type { CreateTerminalOptions, TerminalInfo, TerminalTicket, TerminalsApi } from '~/lib/terminal/types'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
+import type { ConnectRouter } from '@connectrpc/connect'
+import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
+import { TerminalInfoSchema, type TerminalInfo, type CreateTerminalRequestSchema } from '~/gen/harness/agent/v1/terminal_pb'
+import type { TerminalsApi } from '~/lib/terminal/types'
 
 const MOCK_HOME = '/Users/xlsft'
 const MAX_TERMINALS = 16
@@ -249,7 +253,7 @@ export class MockTerminalsApi implements TerminalsApi {
     this.link = { attach: id => this.attach(id), open: this.open }
   }
 
-  async create(opts: CreateTerminalOptions): Promise<TerminalTicket> {
+  async create(opts: MessageInitShape<typeof CreateTerminalRequestSchema>) {
     let cwd = opts.cwd || MOCK_HOME
     if (opts.sessionId) {
       const root = this.opts.sessionCwd?.(opts.sessionId)
@@ -260,11 +264,11 @@ export class MockTerminalsApi implements TerminalsApi {
     if (this.terms.size >= MAX_TERMINALS) {
       const exited = [...this.terms.values()].find(t => !t.info.running)
       if (!exited) throw new Error(`[resource_exhausted] too many terminals: at most ${MAX_TERMINALS} per client; close one first`)
-      this.terms.delete(exited.info.id)
+      this.terms.delete(exited.info.terminalId)
     }
     const id = `term_mock${++this.seq}`
-    const term = new MockTerminal({
-      id,
+    const term = new MockTerminal(create(TerminalInfoSchema, {
+      terminalId: id,
       sessionId: opts.sessionId ?? '',
       title: opts.title || cwd.split('/').filter(Boolean).pop() || '/',
       cwd,
@@ -274,12 +278,12 @@ export class MockTerminalsApi implements TerminalsApi {
       createdAt: new Date().toISOString(),
       cols: opts.cols || 80,
       rows: opts.rows || 24
-    })
+    }))
     this.terms.set(id, term)
     return { terminal: { ...term.info }, ticket: this.ticket(id) }
   }
 
-  async attach(terminalId: string): Promise<TerminalTicket> {
+  async attach(terminalId: string) {
     const term = this.terms.get(terminalId)
     if (!term) throw new TerminalGoneError(terminalId)
     return { terminal: { ...term.info }, ticket: this.ticket(terminalId) }
@@ -371,4 +375,23 @@ export class MockTerminalsApi implements TerminalsApi {
       }
     }
   }
+}
+
+/**
+ * Register terminal lifecycle requests against the same shells as socket I/O.
+ * @param router Test connection.
+ * @param resolve Terminal registry for this connection.
+ */
+export function registerTerminals(router: ConnectRouter, resolve: () => MockTerminalsApi) {
+  const { method } = AgentService
+  router.rpc(method.createTerminal, request => resolve().create(request))
+  router.rpc(method.listTerminals, async ({ sessionId }) => ({ terminals: await resolve().list(sessionId) }))
+  router.rpc(method.killTerminal, async ({ terminalId }) => {
+    await resolve().kill(terminalId)
+    return {}
+  })
+  router.rpc(method.resizeTerminal, async ({ terminalId, cols, rows }) => {
+    await resolve().resize(terminalId, cols, rows)
+    return {}
+  })
 }

@@ -2,7 +2,7 @@
 //
 // Wire format (packages/client/terminal/socket.go): the socket is GET <agent URL>/harness.agent.v1.Terminal/socket
 // with the subprotocols ["harness-terminal.v1", "ticket.<ticket>"]; the ticket is one-time and short-lived, from
-// TerminalsApi.create/attach (browsers cannot send the bearer token on a WebSocket). Binary frames the UI sends
+// AgentService.createTerminal/attachTerminal (browsers cannot send the bearer token on a WebSocket). Binary frames the UI sends
 // are input; binary frames it receives are output, starting with a replay of the recent output. Text frames are
 // JSON control messages:
 //   received: {"type":"exit","code":0}, {"type":"resize","cols":80,"rows":24} (another viewer resized),
@@ -148,7 +148,7 @@ export class TerminalConnection {
     if (this.state === 'open') this.sendResize()
   }
 
-  /** Disconnects for good. The terminal keeps running on the client (kill it with TerminalsApi.kill). */
+  /** Disconnects for good. The terminal keeps running on the client until killed or exited. */
   close() {
     if (this.over()) return
     this.stop('closed', new Error('connection closed'))

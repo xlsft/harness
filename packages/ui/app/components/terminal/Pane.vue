@@ -12,13 +12,13 @@ const copyText = useCopyText({ color: 'neutral' })
 
 async function killCurrent() {
   menuOpen.value = false
-  if (tab.value) await closeTab(tab.value.info.id)
+  if (tab.value) await closeTab(tab.value.info.terminalId)
 }
 
 const views = ref<Record<string, { clear: () => void }>>({})
 function clearCurrent() {
   menuOpen.value = false
-  if (tab.value) views.value[tab.value.info.id]?.clear()
+  if (tab.value) views.value[tab.value.info.terminalId]?.clear()
 }
 
 const menuOpen = ref<boolean>(props.menu === 'settings')
@@ -40,7 +40,7 @@ function resolveTabStatus(item: typeof state.value.tabs[number]): UiTab['status'
 }
 
 const workspaceTabs = computed<UiTab<string>[]>(() => state.value.tabs.map(item => ({
-  value: item.info.id,
+  value: item.info.terminalId,
   title: item.info.cwd,
   label: item.info.title || item.info.cwd.split('/').pop() || 'shell',
   status: resolveTabStatus(item)
@@ -156,12 +156,12 @@ const workspaceTabs = computed<UiTab<string>[]>(() => state.value.tabs.map(item 
     >
       <TerminalView
         v-for="t in state.tabs"
-        v-show="t.info.id === state.selected"
-        :key="t.info.id"
-        :ref="(el: any) => { if (el) views[t.info.id] = el; else delete views[t.info.id] }"
+        v-show="t.info.terminalId === state.selected"
+        :key="t.info.terminalId"
+        :ref="(el: any) => { if (el) views[t.info.terminalId] = el; else delete views[t.info.terminalId] }"
         :info="t.info"
         :ticket="t.ticket"
-        :active="t.info.id === state.selected"
+        :active="t.info.terminalId === state.selected"
         :cursor-style="cursorStyle"
         :cursor-blink="blink"
         class="absolute inset-0"

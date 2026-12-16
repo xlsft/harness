@@ -1,22 +1,26 @@
+import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
+import { bindOperations } from '~/lib/operations'
 import { defineStore } from 'pinia'
 import { useSessionClient } from '~/lib/session/client'
 
 /** Opens terminal operations against the session that requested them, even during a tab switch. */
 export const useTerminalStore = defineStore('terminal', () => {
-  const { session, client: transport, connected } = useSessionClient()
-  const client = () => transport().terminals()
+  const { session, client, connected } = useSessionClient()
+  const agent = () => client().rpc(AgentService)
   const methods = {
+    ...bindOperations(agent, ['killTerminal', 'resizeTerminal']),
+    ...bindOperations(() => client().terminals(), ['connect']),
     create(sessionId: string, cwd?: string) {
-      return session.whenOpen(sessionId, () => client().create({ sessionId, cwd }))
+      const source = agent()
+      return session.whenOpen(sessionId, async () => {
+        const response = await source.createTerminal({ sessionId, cwd })
+        if (!response.terminal) throw new Error('the client returned no terminal')
+        return response
+      })
     },
     list(sessionId: string) {
-      return session.whenOpen(sessionId, () => client().list(sessionId))
-    },
-    connect(id: string, ticket?: string) {
-      return client().connect(id, ticket)
-    },
-    async close(id: string) {
-      await session.transport?.terminals().kill(id)
+      const source = agent()
+      return session.whenOpen(sessionId, async () => (await source.listTerminals({ sessionId })).terminals)
     }
   }
   return { connected, ...methods }
