@@ -2,7 +2,7 @@ import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import { waitForPoll } from '~/lib/poll'
 import { useConnectionStore } from '~/stores/connection.store'
 import { repositoryKeyOf, type HostWorkView, type StartWork } from '~/lib/hosts/types'
-import type { OutgoingAttachment } from '~/lib/session/attachments'
+import { readAttachments, type OutgoingAttachment } from '~/lib/session/attachments'
 import { useHostsStore } from '~/stores/hosts.store'
 import { useSessionStore } from '~/stores/session.store'
 import { tt } from '~~/modules/locales/runtime'
@@ -73,13 +73,31 @@ export function useSessionLaunch(text: Ref<string>) {
       }
     },
 
+    async startLocal(
+      request: Parameters<typeof store.createSession>[0],
+      message: string,
+      files: Parameters<typeof readAttachments>[0],
+      accepted: (id: string) => void
+    ) {
+      const { signal } = lifetime
+      const version = connection.version
+      // Read before creating so an unreadable attachment leaves no empty session.
+      const attachments = await readAttachments(files)
+      if (signal.aborted) return
+      const id = await store.createSession(request)
+      // Creation may unmount the form. Only a connection change invalidates the returned ID.
+      if (version !== connection.version) return
+      accepted(id)
+      await methods.sendFirst(id, message, attachments)
+    },
+
     async startHosted(input: Omit<StartWork, 'idempotencyKey'>) {
       const { signal } = lifetime
       const repositoryKey = repositoryKeyOf(input.repositoryKey)
       if (!repositoryKey) throw new Error('Name the repository, as host/owner/name.')
       let work = await hosts.start({ ...input, repositoryKey, baseRef: input.baseRef.trim(), idempotencyKey: crypto.randomUUID() })
       if (signal.aborted) return
-      text.value = ''
+      if (text.value.trim() === input.prompt) text.value = ''
       waitingWork.value = work
       while (!work.sessionId && (work.state === 'queued' || work.state === 'preparing')) {
         await waitForPoll(signal, HOST_POLL_MS)

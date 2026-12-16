@@ -46,6 +46,18 @@ export function useSessionOptions(forked: () => boolean) {
     }) ?? effort.value
   }
 
+  function resolveDefaults(hasFolder: boolean) {
+    return {
+      model: model.value,
+      engine: engine.value,
+      acpMode: acpMode.value,
+      acpEffort: acpEffort.value,
+      effort: generalEffort,
+      mode: mode.value,
+      ...(hasFolder && !noWorktree.value && { worktree: worktree.value })
+    }
+  }
+
   const methods = {
     restore() {
       const prefs = defaults.read()
@@ -70,16 +82,15 @@ export function useSessionOptions(forked: () => boolean) {
         worktree: branch
       })
     },
+    prepareLocal(cwd: string, branch?: Parameters<typeof newSessionChoice>[0]['worktree']) {
+      const accepted = resolveDefaults(!!cwd)
+      return {
+        request: { cwd, model: model.value, ...methods.resolveChoice(branch) },
+        remember: () => defaults.remember(accepted)
+      }
+    },
     remember(hasFolder: boolean) {
-      defaults.remember({
-        model: model.value,
-        engine: engine.value,
-        acpMode: acpMode.value,
-        acpEffort: acpEffort.value,
-        effort: generalEffort,
-        mode: mode.value,
-        ...(hasFolder && !noWorktree.value && { worktree: worktree.value })
-      })
+      defaults.remember(resolveDefaults(hasFolder))
     },
     pickModel(id: string, from: string) {
       model.value = id

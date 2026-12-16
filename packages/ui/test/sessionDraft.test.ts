@@ -176,3 +176,49 @@ it('links the issue submitted with the session even when creation clears the rou
   await draft.start()
   expect(link).toHaveBeenCalledExactlyOnceWith('crd_1', 'created', 'issue/1')
 })
+
+it('uses one launch snapshot for the request and defaults while attachments load', async () => {
+  const { open, create, send } = setup({ cwd: '/original', draft: 'First message' })
+  const draft = open()
+  await flushPromises()
+  draft.options.worktree.value = true
+  draft.options.pickModel('before', '')
+  draft.folder.baseRef.value = 'main'
+  const read = Promise.withResolvers<ArrayBuffer>()
+  const file = new File(['notes'], 'notes.txt')
+  vi.spyOn(file, 'arrayBuffer').mockReturnValueOnce(read.promise)
+  draft.prompt.files.value = [composerFile(file)]
+  const pending = draft.start()
+  draft.choose('/later')
+  draft.options.pickModel('after', '')
+  draft.options.worktree.value = false
+  draft.prompt.text.value = 'Later edit'
+  const later = composerFile(new File(['next'], 'next.txt'))
+  draft.prompt.files.value.push(later)
+  read.resolve(new ArrayBuffer(5))
+  await pending
+  expect(create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    cwd: '/original', model: 'before', worktree: { baseRef: 'main' }
+  }))
+  expect(send).toHaveBeenCalledExactlyOnceWith('new', 'First message', [expect.objectContaining({ name: 'notes.txt' })])
+  expect(JSON.parse(localStorage.getItem('harness-new-session')!)).toMatchObject({ model: 'before', worktree: true })
+  expect(JSON.parse(localStorage.getItem('harness-recent-cwds')!)).toEqual(['/original'])
+  expect(draft.prompt.text.value).toBe('Later edit')
+  expect(draft.prompt.files.value).toEqual([later])
+})
+
+it('does not send to another connection when creation resolves after reconnect', async () => {
+  const { open, session, create, send } = setup({ draft: 'First message' })
+  const draft = open()
+  await flushPromises()
+  const started = Promise.withResolvers<string>()
+  create.mockReturnValueOnce(started.promise)
+  const pending = draft.start()
+  await flushPromises()
+  expect(create).toHaveBeenCalledOnce()
+  session.transport = markRaw(new MockTransport({ tick: 0 }))
+  started.resolve('new')
+  await pending
+  expect(send).not.toHaveBeenCalled()
+  expect(draft.prompt.text.value).toBe('First message')
+})

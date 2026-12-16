@@ -3,9 +3,9 @@ import { useSessionDraft } from '~/composables/session/useSessionDraft'
 import { workStateText } from '~/lib/hosts/types'
 
 const menu = ref<'' | 'env' | 'env-centre' | 'folder'>('')
-const { folder, options, prompt, launch, destination, forkOf, choose, browse, pickHost, start, startInPlace } = useSessionDraft(closeMenu)
+const { folder, options, prompt, launch, destination, forkOf, canUseWorktree, choose, browse, pickHost, start, startInPlace } = useSessionDraft(closeMenu)
 const { cwd, folders, branches, current, baseRef, fromPr, suggest, browsing } = folder
-const { engine, mode, worktree, acpMode, noWorktree, controls } = options
+const { engine, mode, worktree, acpMode, controls } = options
 const { box, text, files, fromLink } = prompt
 const { busy, error, worktreeFailed, waitingWork, cancelWaiting } = launch
 const { hosts, host, draft: checkout, cloud, hostName, landingOptions } = destination
@@ -14,6 +14,7 @@ function closeMenu() {
   menu.value = ''
 }
 
+const recentFolders = computed(() => folders.value.slice(0, 3))
 const environmentMenu = computed(() => ({
   agentHosts: hosts.value,
   current: host.value,
@@ -75,22 +76,16 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
         v-if="host"
         class="flex w-full max-w-[440px] flex-col gap-2 border border-accented bg-surface p-3 text-[12.5px]"
       >
-        <label class="flex flex-col gap-1 text-muted">
-          {{ tt('Repository on {0}', [hostName]) }}
-          <UiInput
-            v-model="checkout.repositoryKey"
-            size="regular"
-            placeholder="github.com/owner/repository"
-          />
-        </label>
-        <label class="flex flex-col gap-1 text-muted">
-          {{ tt('Starting from') }}
-          <UiInput
-            v-model="checkout.baseRef"
-            size="regular"
-            placeholder="the default branch"
-          />
-        </label>
+        <UiField
+          v-model="checkout.repositoryKey"
+          :label="tt('Repository on {0}', [hostName])"
+          placeholder="github.com/owner/repository"
+        />
+        <UiField
+          v-model="checkout.baseRef"
+          :label="tt('Starting from')"
+          placeholder="the default branch"
+        />
         <label class="flex flex-col gap-1 text-muted">
           {{ tt('The work lands as') }}
           <UiSelect
@@ -124,7 +119,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
         <button
           type="button"
           class="self-start text-toned hover:text-strong"
-          @click="host = ''"
+          @click="pickHost('')"
         >
           {{ tt('Back to this computer') }}
         </button>
@@ -150,7 +145,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
             @click="choose('')"
           />
           <UiOption
-            v-for="f in folders.slice(0, 3)"
+            v-for="f in recentFolders"
             :key="f.path"
             role="radio"
             :selected="f.path === cwd"
@@ -161,7 +156,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
             @click="choose(f.path)"
           />
           <UiOption
-            v-if="cwd && !folders.slice(0, 3).some(f => f.path === cwd)"
+            v-if="cwd && !recentFolders.some(f => f.path === cwd)"
             role="radio"
             selected
             :title="cwd"
@@ -207,7 +202,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
       </div>
 
       <button
-        v-if="cwd && !noWorktree && !host"
+        v-if="canUseWorktree"
         type="button"
         role="switch"
         :aria-checked="worktree"
@@ -223,14 +218,14 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
         <span class="text-strong">{{ worktree ? tt('Worktree') : tt('Work in a worktree') }}</span>
         <span class="min-w-0 truncate text-muted">{{ worktree ? (fromPr.trim() ? tt('on a new branch from pull request {0}', [fromPr.trim()]) : tt('on a new branch from {0}', [baseRef || current || 'HEAD'])) : tt('edits this folder directly') }}</span>
       </button>
-      <input
-        v-if="cwd && !noWorktree && worktree && !host"
+      <UiInput
+        v-if="canUseWorktree && worktree"
         v-model="fromPr"
-        type="text"
+        size="regular"
         :aria-label="tt('Pull request to start from')"
         :placeholder="tt('Pull request to start from: number or URL (optional)')"
-        class="w-full max-w-[440px] border border-accented bg-surface px-3 py-2 text-[12.5px] text-strong placeholder:text-muted focus:border-accent focus:outline-none"
-      >
+        class="w-full max-w-[440px] bg-surface"
+      />
       <SessionCreateProjectImport
         v-if="!host"
         :cwd="cwd"
@@ -358,7 +353,7 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
               </EnvironmentFolderMenu>
 
               <button
-                v-if="cwd && !noWorktree"
+                v-if="canUseWorktree"
                 type="button"
                 role="switch"
                 :aria-checked="worktree"

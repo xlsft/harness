@@ -186,3 +186,14 @@ it('keeps a replacement draft when an old first send fails', async () => {
   expect(session.drafts).toEqual({ 'same-id': 'new server' })
   expect(add).not.toHaveBeenCalled()
 })
+
+it('keeps text typed after dispatch when the host accepts the original prompt', async () => {
+  const { launch, text } = setup()
+  const accepted = Promise.withResolvers<{ id: string, sessionId: string }>()
+  hosts.start.mockReturnValueOnce(accepted.promise)
+  const pending = launch.startHosted(request)
+  text.value = 'Later edit'
+  accepted.resolve({ id: 'work', sessionId: 'new' })
+  await pending
+  expect(text.value).toBe('Later edit')
+})

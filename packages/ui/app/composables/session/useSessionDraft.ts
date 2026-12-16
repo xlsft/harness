@@ -5,7 +5,6 @@ import { useSessionLaunch } from './useSessionLaunch'
 import { useSessionOptions } from './useSessionOptions'
 import { useSessionPrompt } from './useSessionPrompt'
 import { errorText } from '~/lib/error'
-import { readAttachments } from '~/lib/session/attachments'
 import type { SessionState } from '~/lib/session/types'
 import { useIssuesStore } from '~/stores/issues.store'
 import { useSessionStore } from '~/stores/session.store'
@@ -35,7 +34,7 @@ export function useSessionDraft(closeMenu: () => void) {
   const { cwd, baseRef, fromPr } = folder
   const { model, mode, serverEffort, worktree } = options
   const { text, files, focusEnd } = prompt
-  const usingWorktree = computed<boolean>(() => !!cwd.value && worktree.value)
+  const canUseWorktree = computed<boolean>(() => !!cwd.value && !destination.host.value && !options.noWorktree.value)
 
   function choose(path: string) {
     folder.select(path)
@@ -67,42 +66,36 @@ export function useSessionDraft(closeMenu: () => void) {
     }
   }
 
-  async function startLocal(message: string, signal: AbortSignal) {
-    const source = issue?.connection === issues.connection ? issue : undefined
-    // Read files before creating a session so an unreadable file leaves no empty session behind.
-    const attachments = await readAttachments(files.value)
-    if (signal.aborted) return
-    const inWorktree = usingWorktree.value
-    const pullRequest = fromPr.value.trim()
-    const branch = pullRequest ? { baseRef: '', fromPr: pullRequest } : { baseRef: baseRef.value, branch: source?.branch }
-    const id = await store.createSession({
-      cwd: cwd.value,
-      model: model.value,
-      forkOf: forkOf.value?.meta.id,
-      ...options.resolveChoice(inWorktree ? branch : undefined)
-    })
-    options.remember(!!cwd.value)
-    folder.remember(cwd.value)
-    if (source) void linkIssue(source, id, inWorktree)
-    text.value = ''
-    files.value = []
-    await launch.sendFirst(id, message, attachments)
-  }
-
   function start() {
-    const message = text.value.trim()
+    const original = text.value
+    const message = original.trim()
     if (!message && !files.value.length) return
-    return launch.submit((signal) => {
+    const inWorktree = canUseWorktree.value && worktree.value
+    return launch.submit(() => {
       folder.cancelPicker()
-      if (!destination.host.value) return startLocal(message, signal)
-      return launch.startHosted({
-        ...destination.draft.value,
-        prompt: message,
-        model: model.value,
-        effort: serverEffort.value,
-        permissionMode: mode.value
+      if (destination.host.value) {
+        return launch.startHosted({
+          ...destination.draft.value,
+          prompt: message,
+          model: model.value,
+          effort: serverEffort.value,
+          permissionMode: mode.value
+        })
+      }
+
+      const source = issue?.connection === issues.connection ? issue : undefined
+      const pullRequest = fromPr.value.trim()
+      const branch = pullRequest ? { baseRef: '', fromPr: pullRequest } : { baseRef: baseRef.value, branch: source?.branch }
+      const { request, remember } = options.prepareLocal(cwd.value, inWorktree ? branch : undefined)
+      const submitted = [...files.value]
+      return launch.startLocal({ ...request, forkOf: forkOf.value?.meta.id }, message, submitted, (id) => {
+        remember()
+        folder.remember(request.cwd)
+        if (source) void linkIssue(source, id, inWorktree)
+        if (text.value === original) text.value = ''
+        files.value = files.value.filter(file => !submitted.includes(file))
       })
-    }, () => usingWorktree.value && !destination.host.value)
+    }, () => inWorktree)
   }
 
   function startInPlace() {
@@ -141,5 +134,5 @@ export function useSessionDraft(closeMenu: () => void) {
     prompt.takeLinkDraft()
   })
 
-  return { folder, options, prompt, launch, destination, forkOf, choose, browse, pickHost, start, startInPlace }
+  return { folder, options, prompt, launch, destination, forkOf, canUseWorktree, choose, browse, pickHost, start, startInPlace }
 }
