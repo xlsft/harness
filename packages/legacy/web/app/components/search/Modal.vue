@@ -61,7 +61,7 @@ defineShortcuts({ meta_k: () => (open.value = !open.value) })
         autocapitalize="off"
         autocorrect="off"
         spellcheck="false"
-        class="min-w-0 flex-1"
+        class="min-w-0 flex-1 focus-within:ring-0!"
         @keydown="onKey"
       />
       <UiIconButton

@@ -56,6 +56,7 @@ it('leaves the new-session form when selecting a session in search', async () =>
     open.value = true
     await flushPromises()
     expect(wrapper.text()).toContain('Existing')
+    expect(wrapper.getComponent(UiInput).classes()).toContain('focus-within:ring-0!')
     await wrapper.get('input[type=search]').trigger('keydown', { key: 'Enter' })
     expect(select).toHaveBeenCalledWith('s')
     expect(open.value).toBe(false)
