@@ -111,6 +111,7 @@ describe("library", () => {
       expect(denied.headers.get("cache-control")).toBe("no-store");
       const message = await denied.text();
       expect(message).toContain("Access required");
+      expect(message).not.toContain("HARNESS · 403");
       expect(message).not.toContain("img src");
       const jsonError = await fetch(shareUrl, { headers: { accept: "application/json" } });
       expect(jsonError.status).toBe(403);
