@@ -220,3 +220,47 @@ it('round trips each plugin list through the matching policy field', async () =>
     expect(wrapper.get<HTMLTextAreaElement>(`textarea[aria-label="${label}"]`).element.value).toBe(value)
   }
 })
+
+it('keeps organization switches in their original sections and submits each independent choice', async () => {
+  const { wrapper, policy, save } = await setup()
+  expect(wrapper.findAll('form h3').map(heading => heading.text())).toEqual([
+    'Permission rules', 'Sandbox', 'Providers', 'Always-on machines', 'Cloud sessions',
+    'MCP servers', 'Tool definitions', 'Client versions'
+  ])
+  const switches = [
+    ['Only the organization\'s permission rules', 'managedRulesOnly'],
+    ['Require the sandbox', 'sandboxRequired'],
+    ['Refuse running outside the sandbox', 'sandboxOutsideRefused'],
+    ['No personal providers', 'personalProvidersDisabled'],
+    ['Only machines an admin added', 'personalHostsDisabled'],
+    ['No cloud sessions', 'cloudDisabled'],
+    ['Allow skipping permission checks in the cloud', 'cloudBypassPermissionsAllowed'],
+    ['Turn off external skill search', 'externalSkillSearchDisabled'],
+    ['Turn off plugin panes', 'pluginUiDisabled'],
+    ['Turn off remote starts', 'remoteStartsDisabled'],
+    ['Turn off chat apps', 'chatAppsDisabled'],
+    ['Turn off personal chat bots', 'personalChatBotsDisabled'],
+    ['Keep plugin panes offline', 'pluginUiNetworkDisabled']
+  ] as const
+  const expected = { ...policy }
+  for (const [label, key] of switches) {
+    await wrapper.get(`button[aria-label="${label}"]`).trigger('click')
+    expected[key] = true
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(save).toHaveBeenLastCalledWith(expected)
+  }
+})
+
+it('rounds and clamps the separate cloud limits and displays the accepted values', async () => {
+  const { wrapper, policy, save } = await setup()
+  const user = wrapper.get<HTMLInputElement>('input[aria-label="Per user"]')
+  const group = wrapper.get<HTMLInputElement>('input[aria-label="Per group"]')
+  await user.setValue('-1')
+  await group.setValue('5.7')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(save).toHaveBeenCalledExactlyOnceWith({ ...policy, cloudMaxSessionsPerUser: 0, cloudMaxSessionsPerGroup: 6 })
+  expect(user.element.value).toBe('0')
+  expect(group.element.value).toBe('6')
+})

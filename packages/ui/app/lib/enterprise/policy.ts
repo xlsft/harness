@@ -16,6 +16,12 @@ export const POLICY_PLUGIN_LISTS = [
   { key: 'blockedPlugins', label: tt('Blocked plugins'), example: 'name@marketplace', description: tt(', one per line.') }
 ] as const
 
+/** Cloud limits with numeric wire values and editable text drafts. */
+export const POLICY_CLOUD_LIMITS = [
+  { key: 'cloudMaxSessionsPerUser', label: tt('Per user') },
+  { key: 'cloudMaxSessionsPerGroup', label: tt('Per group') }
+] as const
+
 function resolveVersionBounds({ minClientVersion: min, maxClientVersion: max }: ManagedPolicyView) {
   if (min && max) return tt('{0} to {1}', [min, max])
   if (min) return tt('{0} or newer', [min])

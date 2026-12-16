@@ -1,15 +1,12 @@
 <script setup lang="ts">
 import { usePolicyForm } from '~/composables/settings/usePolicyForm'
-import { POLICY_PLUGIN_LISTS, POLICY_RULES } from '~/lib/enterprise/policy'
+import PolicySections from './Sections.vue'
+import { POLICY_CLOUD_LIMITS, POLICY_PLUGIN_LISTS, POLICY_RULES } from '~/lib/enterprise/policy'
 import type { ManagedPolicyView } from '~~/modules/rpc/runtime/types'
 
 defineProps<{ managed?: ManagedPolicyView }>()
 
 const { policy, choices, writable, saved, pending, error, load, submit } = usePolicyForm()
-const CLOUD_LIMITS = [
-  { key: 'cloudMaxSessionsPerUser', label: tt('Per user') },
-  { key: 'cloudMaxSessionsPerGroup', label: tt('Per group') }
-] as const
 const VERSION_BOUNDS = [
   { key: 'minClientVersion', label: tt('Minimum'), placeholder: '0.2.0' },
   { key: 'maxClientVersion', label: tt('Maximum'), placeholder: '0.4.9' }
@@ -24,32 +21,6 @@ const RELEASE_CHANNELS = [
   { value: 'stable', label: tt('Stable') },
   { value: 'prerelease', label: tt('Prerelease') }
 ]
-const RESTRICTIONS = [
-  {
-    key: 'externalSkillSearchDisabled', label: tt('Turn off external skill search'),
-    description: tt('No search of public skill directories, on the server or on clients. Skills already installed from it stay until you block them.')
-  },
-  {
-    key: 'pluginUiDisabled', label: tt('Turn off plugin panes'),
-    description: tt('Plugins show no panes or status-bar items on any device. The rest of a plugin still runs as approved.')
-  },
-  {
-    key: 'remoteStartsDisabled', label: tt('Turn off remote starts'),
-    description: tt('No session starts on a machine from the phone, a chat app or another device, even where its owner allows it. Sessions already running stay.')
-  },
-  {
-    key: 'chatAppsDisabled', label: tt('Turn off chat apps'),
-    description: tt('Mentions and messages to the Slack app or the Telegram bots start and steer nothing; people get a short notice.')
-  },
-  {
-    key: 'personalChatBotsDisabled', label: tt('Turn off personal chat bots'),
-    description: tt('Nobody connects a Telegram bot of their own; the organization\'s bot still works.')
-  },
-  {
-    key: 'pluginUiNetworkDisabled', label: tt('Keep plugin panes offline'),
-    description: tt('Plugin panes reach no network, whatever their manifest declares and devices allowed.')
-  }
-] as const
 </script>
 
 <template>
@@ -84,214 +55,153 @@ const RESTRICTIONS = [
       :aria-label="tt('Organization rules')"
       @submit.prevent="submit"
     >
-      <h3 class="m-0 mt-2 text-[12.5px] font-semibold text-strong">
-        {{ tt('Permission rules') }}
-      </h3>
-      <p class="m-0 text-[12px] text-muted">
-        {{ tt('One per line, in the settings syntax:') }} <code>Bash(rm:*)</code>, <code>Read</code>, <code>WebFetch(domain:example.com)</code>{{ tt('. Deny beats ask beats allow.') }}
-      </p>
-      <div class="grid grid-cols-3 gap-3 max-md:grid-cols-1">
-        <UiField
-          v-for="rule in POLICY_RULES"
-          :key="rule.key"
-          v-model="policy[rule.key]"
-          :label="rule.label"
-          multiline
-          size="regular"
-          :disabled="!writable"
-        />
-      </div>
-      <UiSettingsToggle
-        v-model="policy.managedRulesOnly"
-        :label="tt('Only these rules')"
-        :description="tt('Rules in user, project and local settings are ignored.')"
-        :toggle-label="tt('Only the organization\'s permission rules')"
-        :disabled="!writable"
-      />
-
-      <h3 class="m-0 mt-2 text-[12.5px] font-semibold text-strong">
-        {{ tt('Sandbox') }}
-      </h3>
-      <UiSettingsToggle
-        v-model="policy.sandboxRequired"
-        :label="tt('Require the sandbox')"
-        :description="tt('Nobody can turn it off. On a platform without a sandbox yet, commands are refused.')"
-        :disabled="!writable"
-      />
-      <UiSettingsToggle
-        v-model="policy.sandboxOutsideRefused"
-        :label="tt('Never outside it')"
-        :description="tt('The way to run one command outside the sandbox is taken away.')"
-        :toggle-label="tt('Refuse running outside the sandbox')"
-        :disabled="!writable"
-      />
-
-      <h3 class="m-0 mt-2 text-[12.5px] font-semibold text-strong">
-        {{ tt('Providers') }}
-      </h3>
-      <SettingsPolicyEntries
-        v-model:restricted="policy.restrictProviders"
-        v-model="policy.allowedProviders"
-        :label="tt('Allowed providers')"
-        :choices="choices.providers"
-        :restriction="tt('Only allowed providers')"
-        :disabled="!writable"
+      <PolicySections
+        v-model="policy"
+        :writable="writable"
       >
-        {{ tt('Provider or preset ids, one per line. On clients,') }} <code>local</code> {{ tt('allows local models and') }} <code>acp</code> {{ tt('or') }} <code>acp:&lt;id&gt;</code> {{ tt('external agents. An empty list allows none.') }}
-      </SettingsPolicyEntries>
-      <UiSettingsToggle
-        v-model="policy.personalProvidersDisabled"
-        :label="tt('No personal providers')"
-        :description="tt('People cannot add or use their own.')"
-        :disabled="!writable"
-      />
+        <template #permissions>
+          <p class="m-0 text-[12px] text-muted">
+            {{ tt('One per line, in the settings syntax:') }} <code>Bash(rm:*)</code>, <code>Read</code>, <code>WebFetch(domain:example.com)</code>{{ tt('. Deny beats ask beats allow.') }}
+          </p>
+          <div class="grid grid-cols-3 gap-3 max-md:grid-cols-1">
+            <UiField
+              v-for="rule in POLICY_RULES"
+              :key="rule.key"
+              v-model="policy[rule.key]"
+              :label="rule.label"
+              multiline
+              size="regular"
+              :disabled="!writable"
+            />
+          </div>
+        </template>
 
-      <h3 class="m-0 mt-2 text-[12.5px] font-semibold text-strong">
-        {{ tt('Always-on machines') }}
-      </h3>
-      <UiSettingsToggle
-        v-model="policy.personalHostsDisabled"
-        :label="tt('Only machines an admin added')"
-        :description="tt('Nobody adds an always-on machine of their own. When the sandbox is required, these machines need one too.')"
-        :disabled="!writable"
-      />
-
-      <h3 class="m-0 mt-2 text-[12.5px] font-semibold text-strong">
-        {{ tt('Cloud sessions') }}
-      </h3>
-      <UiSettingsToggle
-        v-model="policy.cloudDisabled"
-        :label="tt('No cloud sessions')"
-        :description="tt('Nobody these rules apply to can start a session in the cloud.')"
-        :disabled="!writable"
-      />
-      <UiSettingsToggle
-        v-model="policy.cloudBypassPermissionsAllowed"
-        :label="tt('Allow skipping permission checks in the cloud')"
-        :description="tt('Off: a cloud session never runs without asking, whatever is chosen when it starts.')"
-        :disabled="!writable"
-      />
-      <UiSettingsRow
-        :label="tt('Cloud sessions at once')"
-        :description="tt('How many cloud sessions can be running at once, per user and per group. 0: no limit.')"
-      >
-        <div class="flex gap-2">
-          <UiInput
-            v-for="limit in CLOUD_LIMITS"
-            :key="limit.key"
-            v-model="policy[limit.key]"
-            type="number"
-            min="0"
+        <template #providers>
+          <SettingsPolicyEntries
+            v-model:restricted="policy.restrictProviders"
+            v-model="policy.allowedProviders"
+            :label="tt('Allowed providers')"
+            :choices="choices.providers"
+            :restriction="tt('Only allowed providers')"
             :disabled="!writable"
-            :aria-label="limit.label"
+          >
+            {{ tt('Provider or preset ids, one per line. On clients,') }} <code>local</code> {{ tt('allows local models and') }} <code>acp</code> {{ tt('or') }} <code>acp:&lt;id&gt;</code> {{ tt('external agents. An empty list allows none.') }}
+          </SettingsPolicyEntries>
+        </template>
+
+        <template #limits>
+          <UiSettingsRow
+            :label="tt('Cloud sessions at once')"
+            :description="tt('How many cloud sessions can be running at once, per user and per group. 0: no limit.')"
+          >
+            <div class="flex gap-2">
+              <UiInput
+                v-for="limit in POLICY_CLOUD_LIMITS"
+                :key="limit.key"
+                v-model="policy[limit.key]"
+                type="number"
+                min="0"
+                :disabled="!writable"
+                :aria-label="limit.label"
+                size="regular"
+                class="w-16"
+              />
+            </div>
+          </UiSettingsRow>
+          <UiField
+            v-model="policy.cloudEgressAllow"
+            :label="tt('Hosts a cloud session may reach, one per line (example.com, *.example.com, example.com:8443). Empty: the package registries and your code hosts. Your server is always reachable.')"
+            multiline
             size="regular"
-            class="w-16"
+            :disabled="!writable"
           />
-        </div>
-      </UiSettingsRow>
-      <UiField
-        v-model="policy.cloudEgressAllow"
-        :label="tt('Hosts a cloud session may reach, one per line (example.com, *.example.com, example.com:8443). Empty: the package registries and your code hosts. Your server is always reachable.')"
-        multiline
-        size="regular"
-        :disabled="!writable"
-      />
+        </template>
 
-      <h3 class="m-0 mt-2 text-[12.5px] font-semibold text-strong">
-        {{ tt('MCP servers') }}
-      </h3>
-      <SettingsPolicyEntries
-        v-model:restricted="policy.restrictMcpServers"
-        v-model="policy.allowedMcpServers"
-        :label="tt('Allowed MCP servers')"
-        :choices="choices.mcpServers"
-        :restriction="tt('Only allowed servers')"
-        :toggle-label="tt('Only allowed MCP servers')"
-        :disabled="!writable"
-      >
-        {{ tt('Names, one per line, at any scope, a repository\'s') }} <code>.mcp.json</code> {{ tt('included. An empty list allows none.') }}
-      </SettingsPolicyEntries>
-      <SettingsPolicyEntries
-        v-model:restricted="policy.restrictPluginSources"
-        v-model="policy.allowedPluginSources"
-        :label="tt('Allowed plugin sources')"
-        :restriction="tt('Plugins only from allowed sources')"
-        :disabled="!writable"
-      >
-        {{ tt('One per line:') }} <code>owner/repo</code>, <code>owner/*</code>{{ tt(', a git or') }} <code>marketplace.json</code> {{ tt('URL, an absolute path,') }} <code>host:regexp</code> {{ tt('or') }} <code>path:regexp</code>{{ tt('. An empty list allows none. Clients check before a download and again when a plugin would load.') }}
-      </SettingsPolicyEntries>
-      <SettingsPolicyEntries
-        v-for="list in POLICY_PLUGIN_LISTS"
-        :key="list.key"
-        v-model="policy[list.key]"
-        :label="list.label"
-        :disabled="!writable"
-      >
-        <code v-if="list.example">{{ list.example }}</code>{{ list.description }}
-      </SettingsPolicyEntries>
+        <template #extensions>
+          <SettingsPolicyEntries
+            v-model:restricted="policy.restrictMcpServers"
+            v-model="policy.allowedMcpServers"
+            :label="tt('Allowed MCP servers')"
+            :choices="choices.mcpServers"
+            :restriction="tt('Only allowed servers')"
+            :toggle-label="tt('Only allowed MCP servers')"
+            :disabled="!writable"
+          >
+            {{ tt('Names, one per line, at any scope, a repository\'s') }} <code>.mcp.json</code> {{ tt('included. An empty list allows none.') }}
+          </SettingsPolicyEntries>
+          <SettingsPolicyEntries
+            v-model:restricted="policy.restrictPluginSources"
+            v-model="policy.allowedPluginSources"
+            :label="tt('Allowed plugin sources')"
+            :restriction="tt('Plugins only from allowed sources')"
+            :disabled="!writable"
+          >
+            {{ tt('One per line:') }} <code>owner/repo</code>, <code>owner/*</code>{{ tt(', a git or') }} <code>marketplace.json</code> {{ tt('URL, an absolute path,') }} <code>host:regexp</code> {{ tt('or') }} <code>path:regexp</code>{{ tt('. An empty list allows none. Clients check before a download and again when a plugin would load.') }}
+          </SettingsPolicyEntries>
+          <SettingsPolicyEntries
+            v-for="list in POLICY_PLUGIN_LISTS"
+            :key="list.key"
+            v-model="policy[list.key]"
+            :label="list.label"
+            :disabled="!writable"
+          >
+            <code v-if="list.example">{{ list.example }}</code>{{ list.description }}
+          </SettingsPolicyEntries>
 
-      <SettingsPolicyEntries
-        v-model:restricted="policy.restrictSkills"
-        v-model="policy.allowedSkills"
-        :label="tt('Allowed skills')"
-        :restriction="tt('Only these skills')"
-        :disabled="!writable"
-      >
-        {{ tt('One name per line;') }} <code>kit:*</code> {{ tt('names all of a plugin. An empty list allows none. Built-in commands aren\'t skills. Clients enforce it and show it as set by you.') }}
-      </SettingsPolicyEntries>
-      <SettingsPolicyEntries
-        v-model="policy.blockedSkills"
-        :label="tt('Blocked skills')"
-        :disabled="!writable"
-      >
-        {{ tt('The same forms, checked first.') }}
-      </SettingsPolicyEntries>
-      <UiSettingsToggle
-        v-for="option in RESTRICTIONS"
-        :key="option.key"
-        v-model="policy[option.key]"
-        :label="option.label"
-        :description="option.description"
-        :disabled="!writable"
-      />
+          <SettingsPolicyEntries
+            v-model:restricted="policy.restrictSkills"
+            v-model="policy.allowedSkills"
+            :label="tt('Allowed skills')"
+            :restriction="tt('Only these skills')"
+            :disabled="!writable"
+          >
+            {{ tt('One name per line;') }} <code>kit:*</code> {{ tt('names all of a plugin. An empty list allows none. Built-in commands aren\'t skills. Clients enforce it and show it as set by you.') }}
+          </SettingsPolicyEntries>
+          <SettingsPolicyEntries
+            v-model="policy.blockedSkills"
+            :label="tt('Blocked skills')"
+            :disabled="!writable"
+          >
+            {{ tt('The same forms, checked first.') }}
+          </SettingsPolicyEntries>
+        </template>
 
-      <h3 class="m-0 mt-2 text-[12.5px] font-semibold text-strong">
-        {{ tt('Tool definitions') }}
-      </h3>
-      <UiSettingsSelect
-        v-model="policy.deferBuiltinTools"
-        :label="tt('Rarely used tools')"
-        :description="tt('Loaded on demand: smaller, cheaper requests, and one more step the first time an agent needs such a tool. Always loaded: every tool definition in every request. Applies to sessions opened afterwards.')"
-        :options="DEFER_CHOICES"
-        :disabled="!writable"
-      />
+        <template #tools>
+          <UiSettingsSelect
+            v-model="policy.deferBuiltinTools"
+            :label="tt('Rarely used tools')"
+            :description="tt('Loaded on demand: smaller, cheaper requests, and one more step the first time an agent needs such a tool. Always loaded: every tool definition in every request. Applies to sessions opened afterwards.')"
+            :options="DEFER_CHOICES"
+            :disabled="!writable"
+          />
+        </template>
 
-      <h3 class="m-0 mt-2 text-[12.5px] font-semibold text-strong">
-        {{ tt('Client versions') }}
-      </h3>
-      <p class="m-0 text-[11.5px] text-muted">
-        {{ tt('The versions of the app and harness-client people may run, as X.Y.Z. Outside them clients warn and keep working, and their updates go no further than the maximum. Empty: no bound.') }}
-      </p>
-      <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-        <UiField
-          v-for="bound in VERSION_BOUNDS"
-          :key="bound.key"
-          v-model.trim="policy[bound.key]"
-          :label="bound.label"
-          :disabled="!writable"
-          :placeholder="bound.placeholder"
-          spellcheck="false"
-          class="font-mono"
-        />
-      </div>
+        <template #versions>
+          <p class="m-0 text-[11.5px] text-muted">
+            {{ tt('The versions of the app and harness-client people may run, as X.Y.Z. Outside them clients warn and keep working, and their updates go no further than the maximum. Empty: no bound.') }}
+          </p>
+          <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
+            <UiField
+              v-for="bound in VERSION_BOUNDS"
+              :key="bound.key"
+              v-model.trim="policy[bound.key]"
+              :label="bound.label"
+              :disabled="!writable"
+              :placeholder="bound.placeholder"
+              spellcheck="false"
+              class="font-mono"
+            />
+          </div>
 
-      <UiSettingsSelect
-        v-model="policy.releaseChannel"
-        :label="tt('Release channel')"
-        :description="tt('Stable offers only final releases. Prerelease offers the newest final or RC release by semver. Both respect the maximum version and never downgrade.')"
-        :options="RELEASE_CHANNELS"
-        :disabled="!writable"
-      />
+          <UiSettingsSelect
+            v-model="policy.releaseChannel"
+            :label="tt('Release channel')"
+            :description="tt('Stable offers only final releases. Prerelease offers the newest final or RC release by semver. Both respect the maximum version and never downgrade.')"
+            :options="RELEASE_CHANNELS"
+            :disabled="!writable"
+          />
+        </template>
+      </PolicySections>
 
       <div
         v-if="writable"
