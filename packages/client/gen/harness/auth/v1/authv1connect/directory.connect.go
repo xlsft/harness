@@ -36,6 +36,12 @@ const (
 	// DirectoryServiceGetMyAccessProcedure is the fully-qualified name of the DirectoryService's
 	// GetMyAccess RPC.
 	DirectoryServiceGetMyAccessProcedure = "/harness.auth.v1.DirectoryService/GetMyAccess"
+	// DirectoryServiceGetServerBrandingProcedure is the fully-qualified name of the DirectoryService's
+	// GetServerBranding RPC.
+	DirectoryServiceGetServerBrandingProcedure = "/harness.auth.v1.DirectoryService/GetServerBranding"
+	// DirectoryServiceSetServerBrandingProcedure is the fully-qualified name of the DirectoryService's
+	// SetServerBranding RPC.
+	DirectoryServiceSetServerBrandingProcedure = "/harness.auth.v1.DirectoryService/SetServerBranding"
 	// DirectoryServiceListGroupsProcedure is the fully-qualified name of the DirectoryService's
 	// ListGroups RPC.
 	DirectoryServiceListGroupsProcedure = "/harness.auth.v1.DirectoryService/ListGroups"
@@ -69,6 +75,9 @@ const (
 type DirectoryServiceClient interface {
 	// The caller's role and what it allows; any signed-in user.
 	GetMyAccess(context.Context, *connect.Request[v1.GetMyAccessRequest]) (*connect.Response[v1.GetMyAccessResponse], error)
+	// Signed-in clients use the same identity. Only server branding managers may replace it.
+	GetServerBranding(context.Context, *connect.Request[v1.GetServerBrandingRequest]) (*connect.Response[v1.ServerBranding], error)
+	SetServerBranding(context.Context, *connect.Request[v1.ServerBranding]) (*connect.Response[v1.ServerBranding], error)
 	ListGroups(context.Context, *connect.Request[v1.ListGroupsRequest]) (*connect.Response[v1.ListGroupsResponse], error)
 	CreateGroup(context.Context, *connect.Request[v1.CreateGroupRequest]) (*connect.Response[v1.CreateGroupResponse], error)
 	RenameGroup(context.Context, *connect.Request[v1.RenameGroupRequest]) (*connect.Response[v1.RenameGroupResponse], error)
@@ -97,6 +106,18 @@ func NewDirectoryServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			httpClient,
 			baseURL+DirectoryServiceGetMyAccessProcedure,
 			connect.WithSchema(directoryServiceMethods.ByName("GetMyAccess")),
+			connect.WithClientOptions(opts...),
+		),
+		getServerBranding: connect.NewClient[v1.GetServerBrandingRequest, v1.ServerBranding](
+			httpClient,
+			baseURL+DirectoryServiceGetServerBrandingProcedure,
+			connect.WithSchema(directoryServiceMethods.ByName("GetServerBranding")),
+			connect.WithClientOptions(opts...),
+		),
+		setServerBranding: connect.NewClient[v1.ServerBranding, v1.ServerBranding](
+			httpClient,
+			baseURL+DirectoryServiceSetServerBrandingProcedure,
+			connect.WithSchema(directoryServiceMethods.ByName("SetServerBranding")),
 			connect.WithClientOptions(opts...),
 		),
 		listGroups: connect.NewClient[v1.ListGroupsRequest, v1.ListGroupsResponse](
@@ -158,21 +179,33 @@ func NewDirectoryServiceClient(httpClient connect.HTTPClient, baseURL string, op
 
 // directoryServiceClient implements DirectoryServiceClient.
 type directoryServiceClient struct {
-	getMyAccess     *connect.Client[v1.GetMyAccessRequest, v1.GetMyAccessResponse]
-	listGroups      *connect.Client[v1.ListGroupsRequest, v1.ListGroupsResponse]
-	createGroup     *connect.Client[v1.CreateGroupRequest, v1.CreateGroupResponse]
-	renameGroup     *connect.Client[v1.RenameGroupRequest, v1.RenameGroupResponse]
-	deleteGroup     *connect.Client[v1.DeleteGroupRequest, v1.DeleteGroupResponse]
-	setGroupMembers *connect.Client[v1.SetGroupMembersRequest, v1.SetGroupMembersResponse]
-	getScimSettings *connect.Client[v1.GetScimSettingsRequest, v1.GetScimSettingsResponse]
-	setScimSettings *connect.Client[v1.SetScimSettingsRequest, v1.SetScimSettingsResponse]
-	createScimToken *connect.Client[v1.CreateScimTokenRequest, v1.CreateScimTokenResponse]
-	revokeScimToken *connect.Client[v1.RevokeScimTokenRequest, v1.RevokeScimTokenResponse]
+	getMyAccess       *connect.Client[v1.GetMyAccessRequest, v1.GetMyAccessResponse]
+	getServerBranding *connect.Client[v1.GetServerBrandingRequest, v1.ServerBranding]
+	setServerBranding *connect.Client[v1.ServerBranding, v1.ServerBranding]
+	listGroups        *connect.Client[v1.ListGroupsRequest, v1.ListGroupsResponse]
+	createGroup       *connect.Client[v1.CreateGroupRequest, v1.CreateGroupResponse]
+	renameGroup       *connect.Client[v1.RenameGroupRequest, v1.RenameGroupResponse]
+	deleteGroup       *connect.Client[v1.DeleteGroupRequest, v1.DeleteGroupResponse]
+	setGroupMembers   *connect.Client[v1.SetGroupMembersRequest, v1.SetGroupMembersResponse]
+	getScimSettings   *connect.Client[v1.GetScimSettingsRequest, v1.GetScimSettingsResponse]
+	setScimSettings   *connect.Client[v1.SetScimSettingsRequest, v1.SetScimSettingsResponse]
+	createScimToken   *connect.Client[v1.CreateScimTokenRequest, v1.CreateScimTokenResponse]
+	revokeScimToken   *connect.Client[v1.RevokeScimTokenRequest, v1.RevokeScimTokenResponse]
 }
 
 // GetMyAccess calls harness.auth.v1.DirectoryService.GetMyAccess.
 func (c *directoryServiceClient) GetMyAccess(ctx context.Context, req *connect.Request[v1.GetMyAccessRequest]) (*connect.Response[v1.GetMyAccessResponse], error) {
 	return c.getMyAccess.CallUnary(ctx, req)
+}
+
+// GetServerBranding calls harness.auth.v1.DirectoryService.GetServerBranding.
+func (c *directoryServiceClient) GetServerBranding(ctx context.Context, req *connect.Request[v1.GetServerBrandingRequest]) (*connect.Response[v1.ServerBranding], error) {
+	return c.getServerBranding.CallUnary(ctx, req)
+}
+
+// SetServerBranding calls harness.auth.v1.DirectoryService.SetServerBranding.
+func (c *directoryServiceClient) SetServerBranding(ctx context.Context, req *connect.Request[v1.ServerBranding]) (*connect.Response[v1.ServerBranding], error) {
+	return c.setServerBranding.CallUnary(ctx, req)
 }
 
 // ListGroups calls harness.auth.v1.DirectoryService.ListGroups.
@@ -224,6 +257,9 @@ func (c *directoryServiceClient) RevokeScimToken(ctx context.Context, req *conne
 type DirectoryServiceHandler interface {
 	// The caller's role and what it allows; any signed-in user.
 	GetMyAccess(context.Context, *connect.Request[v1.GetMyAccessRequest]) (*connect.Response[v1.GetMyAccessResponse], error)
+	// Signed-in clients use the same identity. Only server branding managers may replace it.
+	GetServerBranding(context.Context, *connect.Request[v1.GetServerBrandingRequest]) (*connect.Response[v1.ServerBranding], error)
+	SetServerBranding(context.Context, *connect.Request[v1.ServerBranding]) (*connect.Response[v1.ServerBranding], error)
 	ListGroups(context.Context, *connect.Request[v1.ListGroupsRequest]) (*connect.Response[v1.ListGroupsResponse], error)
 	CreateGroup(context.Context, *connect.Request[v1.CreateGroupRequest]) (*connect.Response[v1.CreateGroupResponse], error)
 	RenameGroup(context.Context, *connect.Request[v1.RenameGroupRequest]) (*connect.Response[v1.RenameGroupResponse], error)
@@ -248,6 +284,18 @@ func NewDirectoryServiceHandler(svc DirectoryServiceHandler, opts ...connect.Han
 		DirectoryServiceGetMyAccessProcedure,
 		svc.GetMyAccess,
 		connect.WithSchema(directoryServiceMethods.ByName("GetMyAccess")),
+		connect.WithHandlerOptions(opts...),
+	)
+	directoryServiceGetServerBrandingHandler := connect.NewUnaryHandler(
+		DirectoryServiceGetServerBrandingProcedure,
+		svc.GetServerBranding,
+		connect.WithSchema(directoryServiceMethods.ByName("GetServerBranding")),
+		connect.WithHandlerOptions(opts...),
+	)
+	directoryServiceSetServerBrandingHandler := connect.NewUnaryHandler(
+		DirectoryServiceSetServerBrandingProcedure,
+		svc.SetServerBranding,
+		connect.WithSchema(directoryServiceMethods.ByName("SetServerBranding")),
 		connect.WithHandlerOptions(opts...),
 	)
 	directoryServiceListGroupsHandler := connect.NewUnaryHandler(
@@ -308,6 +356,10 @@ func NewDirectoryServiceHandler(svc DirectoryServiceHandler, opts ...connect.Han
 		switch r.URL.Path {
 		case DirectoryServiceGetMyAccessProcedure:
 			directoryServiceGetMyAccessHandler.ServeHTTP(w, r)
+		case DirectoryServiceGetServerBrandingProcedure:
+			directoryServiceGetServerBrandingHandler.ServeHTTP(w, r)
+		case DirectoryServiceSetServerBrandingProcedure:
+			directoryServiceSetServerBrandingHandler.ServeHTTP(w, r)
 		case DirectoryServiceListGroupsProcedure:
 			directoryServiceListGroupsHandler.ServeHTTP(w, r)
 		case DirectoryServiceCreateGroupProcedure:
@@ -337,6 +389,14 @@ type UnimplementedDirectoryServiceHandler struct{}
 
 func (UnimplementedDirectoryServiceHandler) GetMyAccess(context.Context, *connect.Request[v1.GetMyAccessRequest]) (*connect.Response[v1.GetMyAccessResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.auth.v1.DirectoryService.GetMyAccess is not implemented"))
+}
+
+func (UnimplementedDirectoryServiceHandler) GetServerBranding(context.Context, *connect.Request[v1.GetServerBrandingRequest]) (*connect.Response[v1.ServerBranding], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.auth.v1.DirectoryService.GetServerBranding is not implemented"))
+}
+
+func (UnimplementedDirectoryServiceHandler) SetServerBranding(context.Context, *connect.Request[v1.ServerBranding]) (*connect.Response[v1.ServerBranding], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.auth.v1.DirectoryService.SetServerBranding is not implemented"))
 }
 
 func (UnimplementedDirectoryServiceHandler) ListGroups(context.Context, *connect.Request[v1.ListGroupsRequest]) (*connect.Response[v1.ListGroupsResponse], error) {

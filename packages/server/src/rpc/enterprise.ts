@@ -15,6 +15,7 @@ import { AuditService } from "../gen/harness/auth/v1/audit_pb.ts";
 import { DecisionLogService } from "../gen/harness/auth/v1/decision_log_pb.ts";
 import { listDecisionLog } from "../decision/service.ts";
 import { BillingService, type QuotaLimits, QuotaLimitsSchema, UserQuotaStatusSchema } from "../gen/harness/auth/v1/billing_pb.ts";
+import { getBranding, setBranding } from "../services/branding.ts";
 import { DirectoryService } from "../gen/harness/auth/v1/directory_pb.ts";
 import { MfaService } from "../gen/harness/auth/v1/mfa_pb.ts";
 import { PolicyService, type ManagedPolicy as ManagedPolicyPb } from "../gen/harness/auth/v1/managed_policy_pb.ts";
@@ -324,6 +325,14 @@ export function registerEnterpriseServices(router: ConnectRouter): void {
   });
 
   router.service(DirectoryService, {
+    getServerBranding: guard(async (_req, ctx: HandlerContext) => {
+      await requirePrincipal(ctx);
+      return getBranding();
+    }),
+    setServerBranding: guard(async (req, ctx: HandlerContext) => {
+      await allowed(ctx, "branding.write");
+      return setBranding(req);
+    }),
     getMyAccess: guard(async (_req, ctx: HandlerContext) => {
       const { user } = await requirePrincipal(ctx);
       const f = roleFields(user.role);

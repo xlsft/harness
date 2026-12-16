@@ -87,6 +87,7 @@ export const AUDITED: Record<string, Audited> = {
   [`${SSO}/DeleteSsoProvider`]: { action: "sign_in.sso_delete", targetType: "sso_provider", target: "id" },
   [`${SSO}/SetSsoSettings`]: { action: "sign_in.sso_settings", targetType: "sso", extra: (r) => ({ require_sso: obj(r.settings).requireSso, break_glass_logins: obj(r.settings).breakGlassLogins }) },
 
+  [`${DIRECTORY}/SetServerBranding`]: { action: "server.branding", targetType: "server" },
   [`${DIRECTORY}/CreateGroup`]: { action: "group.create", targetType: "group", target: "name" },
   [`${DIRECTORY}/RenameGroup`]: { action: "group.rename", targetType: "group", target: "id", details: ["name"] },
   [`${DIRECTORY}/DeleteGroup`]: { action: "group.delete", targetType: "group", target: "id" },

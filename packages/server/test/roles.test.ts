@@ -26,7 +26,7 @@ const BEFORE: Record<string, string[]> = {
 /** Checks that were `role === "admin"` before; each is a permission now that only admin holds among the built-ins. */
 const WAS_ADMIN_ONLY = ["policy.documents", "providers.write", "mcp.write", "mcp.audit", "projects.write", "connections.write"];
 /** New with custom roles: who may manage roles. auditor reads them (it reads users, who have them). */
-const NEW = { "roles.read": ["admin", "auditor"], "roles.write": ["admin"] } as Record<string, string[]>;
+const NEW = { "roles.read": ["admin", "auditor"], "roles.write": ["admin"], "branding.write": ["admin"] } as Record<string, string[]>;
 
 describe("built-in roles keep their access", () => {
   it("the permissions that existed before are granted exactly as before", () => {
@@ -99,6 +99,7 @@ const PROBES: Record<Capability, (c: C, token: string) => Promise<unknown>> = {
   "quotas.read": (c) => c.billing.getQuotas({}),
   "quotas.write": (c) => c.billing.setSessionBudget({}),
   "audit.read": (c) => c.audit.listAuditEvents({}),
+  "branding.write": (c) => c.directory.setServerBranding({}),
   "policy.read": (c) => c.policy.getManagedPolicy({}),
   "policy.write": (c) => c.admin.setLocalModelPolicy({ policy: { allowed: true } }),
   "policy.documents": (c) =>

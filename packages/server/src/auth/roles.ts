@@ -32,6 +32,7 @@ const AREAS: Record<string, string> = {
   directory: "Groups and provisioning",
   quotas: "Usage and quotas",
   audit: "Audit",
+  branding: "Server",
   policy: "Policy",
   sign_in: "Sign-in",
   providers: "Providers and models",
@@ -56,6 +57,7 @@ export const PERMISSION_CATALOG: readonly PermissionInfo[] = [
   P("quotas.read", "quotas", "See spend limits", "Spend limits per user, group and role, and the session budget"),
   P("quotas.write", "quotas", "Set spend limits", "Change spend limits per user, group and role, and the session budget"),
   P("audit.read", "audit", "Read the audit log", "The audit log and the decision log, with CSV export"),
+  P("branding.write", "branding", "Change server branding", "Set the server name and logo for everyone"),
   P("policy.read", "policy", "See policy", "The managed policy, permission modes and local model policy"),
   P("policy.write", "policy", "Change policy", "Change the managed policy, permission modes and local model policy"),
   P("policy.documents", "policy", "Write organization documents", "Write and delete organization settings, policies and skills distributed to clients"),
@@ -86,6 +88,7 @@ export type Capability =
   | "quotas.write"
   | "audit.read"
   | "policy.read"
+  | "branding.write"
   | "policy.write"
   | "policy.documents"
   | "sign_in.read"
