@@ -118,6 +118,8 @@ A component calls the public Pinia action. For a direct call, [bindOperations](.
 
 ### Shared rendering and module boundaries
 
+The [architecture tests](../../packages/ui/scripts/architecture/check.test.mjs) follow shared controls through helper modules, including type imports and Nuxt auto-imports. A path from the kit into application, store, platform or RPC code fails with the dependency chain. The locale runtime supplies translated labels. Feature components can reference RPC types directly. Runtime calls belong behind domain operations. Stores cannot import feature components or route pages directly.
+
 The [Markdown block](../../packages/ui/app/components/markdown/Block.vue) owns the MDC cache key, math options and streaming caret for transcripts, agent reports, side chat, files, artifacts and release notes. Each instance keeps its own key during streaming and remounts MDC when the math font changes. Global Prose components customize individual tags. See [block tests](../../packages/ui/test/markdownBlock.test.ts).
 
 The [pane host](../../packages/ui/app/components/pane/Host.vue) combines layout metadata with the selected lazy view. Layout and persistence use the registry without importing the views. The [UI workflow](../../.github/workflows/ui.yml) runs [dependency checks](../../packages/ui/scripts/architecture/check.test.mjs) after type checking. If a change introduces a cycle, follow the printed path and locate the contract or data owner that both sides need. The static check covers imports, type edges, Nuxt registrations and lazy imports discovered by the scanner. Runtime events are described separately in the interaction map.

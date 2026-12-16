@@ -104,3 +104,32 @@ test('each runtime interaction has one title and four complete handoffs on the r
     }
   }
 })
+
+test('shared controls stay independent of application and host code through indirect imports', () => {
+  const seen = new Set()
+  function visit(file, path) {
+    if (seen.has(file)) return
+    seen.add(file)
+    for (const target of graph.get(file).keys()) {
+      if (!graph.has(target)) continue
+      const chain = [...path, target]
+      assert.doesNotMatch(target, /^(app|modules\/(rpc|platform|stores))\//, chain.join(' → '))
+      visit(target, chain)
+    }
+  }
+  for (const file of graph.keys()) {
+    if (file.startsWith('modules/ui/')) visit(file, [file])
+  }
+})
+
+test('feature views use domain actions and stores stay independent of views', () => {
+  for (const [file, edges] of graph) {
+    for (const [target, kinds] of edges) {
+      if (file.startsWith('app/stores/')) {
+        assert.doesNotMatch(target, /^app\/(components|pages)\//, file + ' → ' + target)
+      }
+      if (!file.startsWith('app/components/') || !target.startsWith('modules/rpc/')) continue
+      assert.deepEqual(kinds, new Set(['type']), file + ' → ' + target)
+    }
+  }
+})
