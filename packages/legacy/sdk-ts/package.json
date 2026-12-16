@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "TypeScript SDK over headless harness-client",
   "type": "module",
-  "license": "SEE LICENSE IN ../../LICENSE",
+  "license": "SEE LICENSE IN ../../../LICENSE",
   "exports": {
     ".": "./src/index.ts"
   },

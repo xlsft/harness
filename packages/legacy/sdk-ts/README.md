@@ -1,6 +1,6 @@
 # @xlsft/harness-sdk
 
-A small TypeScript SDK for xlsft\`s harness: it starts `harness-client` headless and speaks the [headless protocol](../../docs/protocol/headless.md) over its stdin and stdout. No dependencies; Node 24 runs the TypeScript directly.
+A small TypeScript SDK for xlsft\`s harness: it starts `harness-client` headless and speaks the [headless protocol](../../../docs/protocol/headless.md) over its stdin and stdout. No dependencies; Node 24 runs the TypeScript directly.
 
 The binary has to be on `PATH`, or named with `binary`, and signed in (`harness-client login`, or `HARNESS_DEVICE_TOKEN` and `HARNESS_SERVER_URL`).
 

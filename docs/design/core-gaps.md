@@ -82,7 +82,7 @@ Everything here is tested against the fake gateway, fake MCP server and local gi
 | Custom agent fields | closed | Beyond name, description, model, tools, read_only, hooks: `disallowedTools`, `permissionMode`, `maxTurns`, `effort`, `skills`, `isolation`, `mcpServers`; lists or comma strings; `model: inherit`. Not done: `memory`, `background` (agents are always in the background), `color` | 1b |
 | Agents per run with own permissions | closed | `permissionMode`, `Request.Mode`, `permissions.AgentMode` | 1b |
 | Agents with own MCP servers | closed | `mcpServers`: a name keeps a session's server through a `tools` list, an entry starts one for the agent. It runs until the session ends | 1b |
-| Transient agent defined on the fly | closed | `--agents` on `-p` and `serve`; wins over definitions of that name. Not in `packages/sdk-ts` yet | 1b |
+| Transient agent defined on the fly | closed | `--agents` on `-p` and `serve`; wins over definitions of that name. Not in `packages/legacy/sdk-ts` yet | 1b |
 | Forked subagent with full history | closed | `fork` on `Agent`, reminder `agent_fork` | 1b |
 | Agent teams with shared task list | done before | `team` on `Agent`, `TaskGraph*` | |
 | Peer agent messaging | done before | `SendMessage` between team members | |

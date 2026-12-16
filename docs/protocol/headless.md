@@ -1,6 +1,6 @@
 # Headless protocol
 
-`harness-client -p` runs an agent without a frontend. This page is the contract for scripts, CI and SDKs: flags, input and output messages, exit codes. [`packages/sdk-ts`](../../packages/sdk-ts) is a small TypeScript SDK over it; anything that can start a process and read lines can do the same.
+`harness-client -p` runs an agent without a frontend. This page is the contract for scripts, CI and SDKs: flags, input and output messages, exit codes. [`packages/legacy/sdk-ts`](../../packages/legacy/sdk-ts) is a small TypeScript SDK over it; anything that can start a process and read lines can do the same.
 
 Interactive frontends use `harness.agent.v1.AgentService` instead (see [README.md](README.md)).
 

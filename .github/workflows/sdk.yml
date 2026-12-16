@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['packages/sdk-ts/**', '.github/workflows/sdk.yml']
+    paths: ['packages/legacy/sdk-ts/**', '.github/workflows/sdk.yml']
   pull_request:
-    paths: ['packages/sdk-ts/**', '.github/workflows/sdk.yml']
+    paths: ['packages/legacy/sdk-ts/**', '.github/workflows/sdk.yml']
 
 permissions:
   contents: read
@@ -25,5 +25,5 @@ jobs:
         with:
           node-version: 24
       - name: Test
-        working-directory: packages/sdk-ts
+        working-directory: packages/legacy/sdk-ts
         run: npm test
