@@ -3,6 +3,7 @@
 // attachments, drop target, voice, `/` and `@` menus and the send button. What the text means is the parent's: it owns
 // the draft (text, mode, files), gets `submit` and says what the screen has. `busy` is a running turn (queue and stop),
 // `sending` a send under way; the #top, #instead (in place of the field) and #bottom slots sit in the same column.
+import { useComposerDictation } from '~/composables/composer/useComposerDictation'
 import { useComposerField } from '~/composables/composer/useComposerField'
 import type { ComposerFile, ComposerMode, ComposerPreset, MenuOption } from '~/utils/composer'
 import { useFolderMention } from '~/composables/composer/useFolderMention'
@@ -30,11 +31,11 @@ const text = defineModel<string>('text', { required: true })
 const mode = defineModel<ComposerMode>('mode', { default: 'normal' })
 const files = defineModel<ComposerFile[]>('files', { required: true })
 const suggestion = defineModel<string>('suggestion', { default: '' })
-const now = useNow()
 const {
   input, focused, focusEnd, onInput, onKeydown, send, canSend, hasContent, dragging, previewing, attachments,
   hasText, showSuggestion, menu, menuIndex, options, pick, acceptSuggestion
 } = useComposerField(props, { text, mode, files, suggestion }, () => emit('submit'))
+const { recording, transcribing, canRecord, elapsed, waveform, methods: voice } = useComposerDictation(text, send, props.preset?.recording)
 defineExpose({ focusEnd })
 
 // The "+" menu: attach files, mention a folder, start a slash command, or a shell command.
@@ -51,8 +52,6 @@ async function plus(action: 'files' | 'folder' | 'slash' | 'shell') {
   }
 }
 defineShortcuts({ meta_u: () => previewing.value || plus('files') })
-const recording = ref(!!props.preset?.recording)
-const recordStart = ref(Date.now())
 const fileInput = ref<HTMLInputElement | null>(null)
 
 const multiline = computed(() => text.value.includes('\n'))
@@ -62,7 +61,7 @@ const submitLabel = computed<string>(() => {
 })
 const fieldPlaceholder = computed(() => {
   if (showSuggestion.value) return ''
-  if (dictation.state.value === 'transcribing') return 'Transcribing…'
+  if (transcribing) return 'Transcribing…'
   if (mode.value === 'shell') return 'Run a command'
   if (mode.value === 'memory') return 'Something to remember'
   return props.placeholder
@@ -84,35 +83,6 @@ const quoteLines = computed(() => text.value.split('\n').map((l) => {
   return { text: l, quote: !!mark, mark }
 }))
 const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.some(l => l.quote))
-
-const wave = [4, 8, 14, 10, 18, 22, 16, 9, 6, 12, 20, 24, 18, 11, 7, 5, 9, 15, 21, 17, 12, 8, 6, 10, 16, 22, 19, 13, 8, 5, 7, 12, 18, 23, 20, 14, 9, 6, 4, 8, 13, 19, 24, 18, 12, 7, 5, 9, 14, 20, 16, 10, 6, 4, 7, 11, 15, 10, 6, 4]
-function mmss(ms: number) {
-  const sec = Math.max(0, Math.floor(ms / 1000))
-  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`
-}
-// Dictation (useDictation): the microphone, then the speech-to-text provider of Settings › Speech.
-const dictation = useDictation()
-const toast = useToast()
-async function startRecording() {
-  try {
-    await dictation.start()
-    recording.value = true
-    recordStart.value = dictation.startedAt.value
-  } catch (e) {
-    toast.add({ title: tt('Dictation'), description: e instanceof Error ? e.message : String(e), color: 'error' })
-  }
-}
-// keep: insert the text; send: and send it.
-async function stopRecording(keep: boolean, thenSend = false) {
-  recording.value = false
-  try {
-    const said = await dictation.stop(keep)
-    if (said) text.value = (text.value ? text.value.replace(/\s*$/, ' ') : '') + said
-    if (said && thenSend) await nextTick(send)
-  } catch (e) {
-    toast.add({ title: tt('Could not transcribe'), description: e instanceof Error ? e.message : String(e), color: 'error' })
-  }
-}
 </script>
 
 <template>
@@ -160,10 +130,10 @@ async function stopRecording(keep: boolean, thenSend = false) {
       v-else-if="recording"
       class="flex min-h-11 items-center gap-2.5 border border-bad bg-surface px-2"
     >
-      <span class="size-2 bg-bad" /><span class="text-[12px] text-strong">{{ mmss(now - recordStart) }}</span>
+      <span class="size-2 bg-bad" /><span class="text-[12px] text-strong">{{ elapsed }}</span>
       <div class="flex h-6 min-w-0 flex-1 items-center justify-end gap-0.5 overflow-hidden">
         <span
-          v-for="(h, i) in (dictation.state.value === 'recording' ? dictation.levels.value.map(l => 2 + l * 22) : wave)"
+          v-for="(h, i) in waveform"
           :key="i"
           class="w-0.5 shrink-0 bg-bad"
           :style="{ height: `${h}px` }"
@@ -174,7 +144,7 @@ async function stopRecording(keep: boolean, thenSend = false) {
         :label="tt('Cancel recording')"
         variant="outline"
         :icon-size="13"
-        @click="stopRecording(false)"
+        @click="voice.stop('cancel')"
       />
       <UiIconButton
         icon="check"
@@ -183,14 +153,14 @@ async function stopRecording(keep: boolean, thenSend = false) {
         variant="outline"
         :icon-size="14"
         white
-        @click="stopRecording(true)"
+        @click="voice.stop('insert')"
       />
       <UiIconButton
         icon="up"
         :label="tt('Send')"
         :tooltip="tt('Send what you said')"
         variant="primary"
-        @click="stopRecording(true, true)"
+        @click="voice.stop('send')"
       />
     </div>
 
@@ -353,7 +323,8 @@ async function stopRecording(keep: boolean, thenSend = false) {
             v-if="!multiline && !busy && mode === 'normal'"
             icon="mic"
             :label="tt('Voice')"
-            @click="startRecording"
+            :disabled="!canRecord"
+            @click="voice.start"
           />
           <UiIconButton
             v-if="!busy || hasContent"

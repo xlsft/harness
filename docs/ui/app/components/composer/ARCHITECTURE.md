@@ -6,6 +6,8 @@
 
 [Frame](../../../../../packages/ui/app/components/composer/Frame.vue) coordinates the active session and the send action. [Box](../../../../../packages/ui/app/components/composer/Box.vue) owns editor interactions such as mention navigation, paste and drag events. Keep the draft editable while the UI prepares a send.
 
+[useComposerDictation](../../../../../packages/ui/app/composables/composer/useComposerDictation.ts) reads recording state and start time from the recorder. It owns the preview, waveform and the choice to cancel, insert or send. Only one stop may consume the final audio chunk. Sending waits for the field update and goes through the same guard as a typed message. Closing the composer retires pending transcription results. See the [dictation tests](../../../../../packages/ui/test/composerDictation.test.ts).
+
 ## Draft lifetime
 
 [useComposerDraft](../../../../../packages/ui/app/composables/composer/useComposerDraft.ts) saves text and mode under the session ID. The ID watcher runs synchronously so a queued text edit cannot cross into the next session. Empty normal drafts can be removed. An empty shell draft still carries a mode. Presets must leave real drafts untouched.
