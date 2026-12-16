@@ -1,3 +1,5 @@
+import type { ConnectRouter } from '@connectrpc/connect'
+import { HostsService } from '~/gen/harness/relay/v1/hosts_pb'
 // HostsApi for the mock transport: no server behind it, the same rules for what the screens can see.
 
 import { CLOUD_HOST, emptyRunnerConfig, type CloudSessionView, type AttemptGroupView, type HostChanges, type HostsApi, type HostView, type HostWorkView, type MoveOptions, type NewHost, type StartAttempts, type StartWork } from '~/lib/hosts/types'
@@ -161,4 +163,21 @@ export class MockHostsApi implements HostsApi {
     c.state = end ? 'ended' : 'removed'
     return c
   }
+}
+
+/**
+ * @param router Test connection receiving generated host requests.
+ * @param resolve Active directory shared with host list reads.
+ */
+export function registerHosts(router: ConnectRouter, resolve: () => MockHostsApi) {
+  router.service(HostsService, {
+    async deleteAgentHost({ id }) {
+      await resolve().remove(id)
+      return {}
+    },
+    async setAwayHost({ hostId }) {
+      await resolve().setAway(hostId)
+      return {}
+    }
+  })
 }

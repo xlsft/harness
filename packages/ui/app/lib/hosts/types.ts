@@ -114,12 +114,10 @@ export interface HostsApi {
   // The token comes once.
   create(host: NewHost): Promise<{ host: HostView, deviceToken: string }>
   update(id: string, changes: HostChanges): Promise<HostView>
-  remove(id: string): Promise<void>
   start(work: StartWork): Promise<HostWorkView>
   get(id: string): Promise<HostWorkView>
   listWork(hostId?: string): Promise<HostWorkView[]>
   cancel(id: string): Promise<HostWorkView>
-  setAway(hostId: string): Promise<void>
   // The client of this window checks and moves its own session.
   checkMove(sessionId: string, hostId: string): Promise<MoveCheck>
   move(sessionId: string, hostId: string, o: MoveOptions): Promise<SessionMovedVM>

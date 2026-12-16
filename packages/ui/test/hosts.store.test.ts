@@ -63,3 +63,16 @@ it('refreshes after a mutation and lets later readers join the replacement', asy
   await Promise.all([update, joined])
   expect(list).toHaveBeenCalledTimes(2)
 })
+
+it('applies away selection and deletion to the current host directory', async () => {
+  const { session, hosts } = setup()
+  const [host] = await hosts.list()
+  const { id } = host!
+  await hosts.setAwayHost({ hostId: id })
+  expect(await hosts.list()).toContainEqual(expect.objectContaining({ id, awayHost: true }))
+  const original = session.transport!
+  session.transport = markRaw(new MockTransport())
+  await hosts.deleteAgentHost({ id })
+  expect(await hosts.list()).not.toContainEqual(expect.objectContaining({ id }))
+  expect(await original.hosts().list()).toContainEqual(expect.objectContaining({ id }))
+})

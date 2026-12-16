@@ -72,9 +72,9 @@ export function useHostSettings(refresh: () => void | Promise<void>, runner?: Re
       return methods.update(id, { [key]: Number(value) || 0 })
     },
     remove(id: string) {
-      if (confirmAction(id)) return change(() => hosts.remove(id))
+      if (confirmAction(id)) return change(() => hosts.deleteAgentHost({ id }))
     },
-    setAway: (id: string) => change(() => hosts.setAway(id)),
+    setAway: (hostId: string) => change(() => hosts.setAwayHost({ hostId })),
     cancel: (id: string) => change(() => hosts.cancel(id))
   }
   const canAll = computed<boolean>(() => access.can('hosts.read'))

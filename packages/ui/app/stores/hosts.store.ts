@@ -1,3 +1,4 @@
+import { HostsService } from '~/gen/harness/relay/v1/hosts_pb'
 import { defineStore } from 'pinia'
 import { bindOperations } from '~/lib/operations'
 import { useConnectionRead, useSessionClient } from '~/lib/session/client'
@@ -13,10 +14,13 @@ export const useHostsStore = defineStore('hosts', () => {
   }
 
   const methods = bindOperations(() => client().hosts(), [
-    'get', 'getGroup', 'create', 'update', 'remove', 'setAway',
+    'get', 'getGroup', 'create', 'update',
     'listWork', 'start', 'cancel', 'checkMove', 'move', 'keepAttempt', 'discardAttempts',
     'listCloudSessions', 'stopCloudSession'
   ])
 
-  return { connected, list, ...methods }
+  return {
+    connected, list, ...methods,
+    ...bindOperations(() => client().rpc(HostsService), ['deleteAgentHost', 'setAwayHost'])
+  }
 })

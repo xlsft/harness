@@ -16,7 +16,7 @@
 import { createRouterTransport } from '@connectrpc/connect'
 import { createServiceResolver } from '~~/modules/rpc/runtime/client'
 import { diffVersion } from '~~/test/fixtures/workspace/diff'
-import { MockHostsApi } from '~~/test/fixtures/settings/hosts'
+import { MockHostsApi, registerHosts } from '~~/test/fixtures/settings/hosts'
 import type { DoctorCheckVM, DoctorReport } from '~/lib/doctor'
 import { registerSsh } from '~~/test/fixtures/settings/ssh'
 import { MockVcsApi } from '~~/test/fixtures/settings/vcs'
@@ -187,6 +187,7 @@ export class MockTransport implements SessionTransport {
   readonly kind = 'mock' as const
   readonly rpc = createServiceResolver(createRouterTransport((router) => {
     registerAccount(router, () => this.account())
+    registerHosts(router, () => this.hosts())
     registerEnterprise(router, () => this.enterprise())
     registerIssues(router, () => this.issues())
     registerUsers(router, () => this.users())

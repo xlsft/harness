@@ -287,10 +287,6 @@ export class ConnectHostsApi implements HostsApi {
     return hostView(res.host!)
   }
 
-  async remove(id: string) {
-    await this.rpc.deleteAgentHost({ id })
-  }
-
   async start(w: StartWork) {
     const cloud = w.hostId === CLOUD_HOST
     const res = await this.rpc.startHostWork({
@@ -319,10 +315,6 @@ export class ConnectHostsApi implements HostsApi {
 
   async cancel(id: string) {
     return workView((await this.rpc.cancelHostWork({ id })).work)
-  }
-
-  async setAway(hostId: string) {
-    await this.rpc.setAwayHost({ hostId })
   }
 
   async listCloudSessions(hostId = '') {

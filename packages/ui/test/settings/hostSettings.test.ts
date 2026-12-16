@@ -1,3 +1,5 @@
+import { create } from '@bufbuild/protobuf'
+import { DeleteAgentHostResponseSchema } from '~/gen/harness/relay/v1/hosts_pb'
 import { createPinia, setActivePinia } from 'pinia'
 import { ref } from 'vue'
 import { runnerForm } from '~/lib/hosts/types'
@@ -33,12 +35,12 @@ it('retains a refused draft and resets it before refreshing the host list on suc
 it('keeps removal confirmation and update failures scoped to the initiating section', async () => {
   const { hosts, section, refresh } = setup()
   const runners = useHostSettings(refresh)
-  const remove = vi.spyOn(hosts, 'remove').mockResolvedValue(undefined)
+  const remove = vi.spyOn(hosts, 'deleteAgentHost').mockResolvedValue(create(DeleteAgentHostResponseSchema))
   await section.remove('a')
   await runners.remove('a')
   expect(remove).not.toHaveBeenCalled()
   await runners.remove('a')
-  expect(remove).toHaveBeenCalledExactlyOnceWith('a')
+  expect(remove).toHaveBeenCalledExactlyOnceWith({ id: 'a' })
   expect(section.confirming.value).toBe('a')
   const update = vi.spyOn(hosts, 'update').mockRejectedValue(new Error('Not permitted'))
   await section.setLimit('a', 'maxSessionsPerUser', '')
