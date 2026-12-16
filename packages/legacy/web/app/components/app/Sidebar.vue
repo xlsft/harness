@@ -197,6 +197,14 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
             :size="13"
           />
         </button>
+        <UiIconButton
+          v-if="grouping === 'none'"
+          icon="plus"
+          :size="24"
+          :icon-size="13"
+          :label="tt('New session without a folder')"
+          @click="actions.create('')"
+        />
       </div>
       <section
         v-for="g in sections"

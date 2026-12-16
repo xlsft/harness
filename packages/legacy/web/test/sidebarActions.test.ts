@@ -13,6 +13,7 @@ vi.mock('~/composables/issues/useFolderProjects', () => ({
 }))
 vi.mock('~/composables/session/useSidebarSections', () => ({
   useSidebarSections: () => ({
+    grouping: ref('directory'),
     sections: [{ key: 'group', name: 'Project', cwd: '/project', rows: [{ depth: 0, session: { meta: { id: 'same', title: 'Original' } } }] }, { key: 'chats', name: 'Chats', chats: true, cwd: '', rows: [] }]
   })
 }))
@@ -117,4 +118,14 @@ it('places one search action next to the server and closes the sidebar overlay',
   await search.trigger('click')
   expect(openSearch).toHaveBeenCalledOnce()
   expect(open.value).toBe(false)
+})
+
+it('creates a folderless session from the flat history header', async () => {
+  const { wrapper, navigate } = setup()
+  await wrapper.get('[aria-label="None"]').trigger('click')
+  const header = wrapper.get('[aria-label="None"]').element.parentElement!
+  const plus = header.querySelector<HTMLButtonElement>('[aria-label="New session without a folder"]')
+  expect(plus).toBeTruthy()
+  plus!.click()
+  expect(navigate).toHaveBeenCalledWith({ path: '/', query: { new: '1', cwd: '' } })
 })

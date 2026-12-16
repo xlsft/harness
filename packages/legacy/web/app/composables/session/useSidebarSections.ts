@@ -4,7 +4,8 @@ import { useViewChoice } from '~/composables/settings/useViewChoice'
 import { groupSessions, limitTree, sessionTree, type SessionGroup } from '~/lib/session/tree'
 import type { SessionState } from '~/lib/session/types'
 
-const SIDEBAR_VISIBLE_ROOTS = 5
+const SIDEBAR_GROUP_LIMIT = 5
+const SIDEBAR_FLAT_LIMIT = 50
 
 /**
  * Project visible session history into the sidebar's pinned and grouped trees.
@@ -65,7 +66,8 @@ export function useSidebarSections(sessions: () => SessionState[]) {
     const header = { key, name, chats, cwd, pinned: pins.has(key) }
     if (closed.value[key]) return { ...header, closed: true, rows: [], more: false }
     const tree = sessionTree(sessions, folded.value)
-    const visible = expanded.value[key] ? { rows: tree, more: false } : limitTree(tree, SIDEBAR_VISIBLE_ROOTS)
+    const limit = grouping.value === 'none' ? SIDEBAR_FLAT_LIMIT : SIDEBAR_GROUP_LIMIT
+    const visible = expanded.value[key] ? { rows: tree, more: false } : limitTree(tree, limit)
     return { ...header, closed: false, ...visible }
   }
 

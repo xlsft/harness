@@ -79,3 +79,18 @@ it('retains the first listing on agents without creation timestamps', () => {
   list.value = [...list.value].reverse()
   expect(ids()).toEqual(['b', 'a'])
 })
+
+it('offers more after fifty roots in flat history only', () => {
+  const list = shallowRef(Array.from({ length: 50 }, (_, i) => createSessionState(String(i), { cwd: '/one' })))
+  const sidebar = useSidebarSections(() => list.value)
+  sidebar.grouping.value = 'none'
+  const flat = () => sidebar.sections.value[0]!
+  expect(flat().rows).toHaveLength(50)
+  expect(flat().more).toBe(false)
+  list.value = [...list.value, createSessionState('new')]
+  expect(flat().more).toBe(true)
+  sidebar.showMore('flat')
+  expect(flat().rows).toHaveLength(51)
+  sidebar.grouping.value = 'project'
+  expect(flat().rows).toHaveLength(5)
+})
