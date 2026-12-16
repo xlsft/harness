@@ -114,6 +114,9 @@ it('places one search action next to the server and closes the sidebar overlay',
   expect(wrapper.get('ui-wordmark-stub').classes()).toEqual(expect.arrayContaining(['h-3', 'w-auto']))
   expect(wrapper.get('ui-mark-stub').attributes('width')).toBe('18')
   const search = wrapper.get('[aria-label="Search"]')
+  for (const button of [search, wrapper.get('[aria-label="Toggle sidebar"]')]) {
+    expect(button.element.parentElement?.classList.contains('pr-3')).toBe(true)
+  }
   expect(search.element.previousElementSibling?.tagName).toBe('ACCOUNT-SERVER-STUB')
   await search.trigger('click')
   expect(openSearch).toHaveBeenCalledOnce()

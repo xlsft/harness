@@ -109,7 +109,7 @@ const moreCurrent = computed(() => more.find(i => isCurrent(i.to)))
       />
     </div>
 
-    <div class="@container flex h-9 shrink-0 items-center gap-0.5 pr-2 pl-3.5">
+    <div class="@container flex h-9 shrink-0 items-center gap-0.5 pr-3 pl-3.5">
       <UiWordmark class="hidden h-3 w-auto shrink-0 text-strong @[250px]:block" />
       <UiMark
         :width="18"
