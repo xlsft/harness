@@ -8,8 +8,11 @@ const { data: chrome, failure } = useChromeSettings()
   <UiSettingsSection
     :title="tt('Your Chrome')"
   >
-    <p class="text-[12px] text-muted">
-      {{ tt('A session\'s browser can use your own Chrome, with your sign-ins, from the Browser pane\'s menu. {0} Every site asks once; these never ask again on this device.', [chrome?.available ? tt('Chrome is ready to connect.') : 'Turn on remote debugging at chrome://inspect/#remote-debugging first.']) }}
+    <p
+      v-if="chrome"
+      class="text-[12px] text-muted"
+    >
+      {{ tt('A session\'s browser can use your own Chrome, with your sign-ins, from the Browser pane\'s menu. {0} Every site asks once; these never ask again on this device.', [chrome.available ? tt('Chrome is ready to connect.') : 'Turn on remote debugging at chrome://inspect/#remote-debugging first.']) }}
     </p>
     <ul
       v-if="chrome?.sites.length"
@@ -31,7 +34,7 @@ const { data: chrome, failure } = useChromeSettings()
       </li>
     </ul>
     <p
-      v-else
+      v-else-if="chrome"
       class="mt-2 text-[12px] text-muted"
     >
       {{ tt('No site is always allowed.') }}

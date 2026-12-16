@@ -241,3 +241,13 @@ it('does not open system settings for a retired computer permission request', as
   await flushPromises()
   expect(openExternal).not.toHaveBeenCalled()
 })
+
+it('does not describe a failed Chrome allowlist read as an empty list', async () => {
+  const { session, wrapper, read } = setupChrome()
+  await flushPromises()
+  read.mockRejectedValueOnce(new Error('[unavailable] Browser unavailable'))
+  session.transport = markRaw(new MockTransport())
+  await flushPromises()
+  expect(wrapper.get('[role="alert"]').text()).toBe('Browser unavailable')
+  expect(wrapper.text()).not.toContain('No site is always allowed.')
+})
