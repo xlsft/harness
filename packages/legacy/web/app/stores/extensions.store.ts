@@ -95,7 +95,7 @@ export const useExtensionsStore = defineStore('extensions', () => {
       listings.value = {}
       discovery.invalidate({ clear: true })
     },
-    async loadCatalog(folder: string, query: string, added: boolean, refresh = false, searchOnly = false) {
+    async loadCatalog(folder: string, query: string, added: boolean, refresh = false, searchOnly = false, options?: DiscoverQuery) {
       const version = ++revision
       discovery.invalidate({ clear: true })
       listings.value = {}
@@ -121,7 +121,8 @@ export const useExtensionsStore = defineStore('extensions', () => {
       }
       if (!added) {
         function discover(type: ExtensionType, kind: ExtensionKind) {
-          const request = { kind, cwd: folder, query, refresh, hideInstalled: true }
+          if (options && options.kind !== kind) return
+          const request = { ...options, kind, cwd: folder, query, refresh, hideInstalled: true }
           read(catalog().discoverExtensions(request), (result) => {
             if (type === 'connectors') discovery.publish(request, result)
             listings.value = { ...listings.value, [type]: result }

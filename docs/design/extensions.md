@@ -1,6 +1,6 @@
 # Extensions
 
-Extensions (`/extensions`) opens **All**. One search covers available and installed **Apps** (MCP connectors), **Skills** and **Kits** (plugins). **Added** lists installed items and links to the management views for each kind. Use **Browse by source** within a kind for categories and advanced filters. **Sources** shows marketplace and external search information.
+Extensions (`/extensions`) opens **All**. One search covers available and installed **Apps** (MCP connectors), **Skills** and **Kits** (plugins). **Added** lists installed items and opens management dialogs for each kind. Use **Filter** within a kind for sources and categories. **Sources** shows marketplace and external search information.
 
 The client folds each kind in `packages/client/extensions`. The dashboard interleaves the results and keeps successful sources visible if another fails. Plugin and server changes still go through `PluginService` and the MCP calls of `AgentService`, with their approvals.
 
@@ -18,7 +18,7 @@ Nothing is invented: no install counts, publishers or marks of our own, and no p
 
 | Source | Kinds | How | Offline |
 |---|---|---|---|
-| Built-in marketplace | skills, plugins | `packages/client/extensions/builtin`, embedded: a copy of the repository's `catalog/` (`scripts/sync-catalog.sh`, a test checks it). Registered like any marketplace, under the same policy and approvals, and can't be removed. It is the featured content. Most entries are references pinned by commit, so their files aren't on this device: an entry whose folder sits under `skills/` is listed as one skill, in its own words, and a bundle is listed under Plugins only. The catalog names no categories, so it adds none. | Yes |
+| Built-in marketplace | skills, plugins | `packages/client/extensions/builtin`, embedded: a copy of the repository's `catalog/` (`scripts/sync-catalog.sh`, a test checks it). Registered like any marketplace, under the same policy and approvals, and can't be removed. Most entries are references pinned by commit, so their files aren't on this device: an entry whose folder sits under `skills/` is listed as one skill, in its own words, and a bundle is listed under Plugins only. The catalog names no categories, so it adds none. | Yes |
 | Marketplaces the user and admin configured | skills, plugins | `plugins.Manager.Browse`, read from the copies on disk. A plugin with a repository of its own isn't on this device, so what it holds is known only after installing. | Yes |
 | Default catalog | connectors | `packages/client/extensions/catalog.json`, in our own words. | Yes |
 | Public MCP registry | connectors | Fetched by the client, `registry.modelcontextprotocol.io/v0.1/servers`, first page cached in `HARNESS_HOME/extensions/mcp-registry.json` for 6 hours; searches remembered 10 minutes; a minute's backoff after a failure. `HARNESS_MCP_REGISTRY_URL` points it elsewhere, `off` stops it. A managed policy allowing no server stops it too. | The saved list, saying so |

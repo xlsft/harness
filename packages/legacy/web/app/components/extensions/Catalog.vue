@@ -8,14 +8,15 @@ const props = defineProps<{
   connectors: ExtensionConnector[]
   loading: boolean
   query: string
+  hideInstalled: boolean
 }>()
-const emit = defineEmits<{ open: [DetailTarget], add: [DiscoverItem], browse: [ExtensionType], manage: [ExtensionType], refresh: [] }>()
+const emit = defineEmits<{ open: [DetailTarget], add: [DiscoverItem], manage: [ExtensionType], refresh: [] }>()
 const store = useExtensionsStore()
 const kinds = ['connectors', 'skills', 'plugins'] as const
 const names = { connectors: tt('Apps'), skills: tt('Skills'), plugins: tt('Kits') }
 const pageSize = 12
 const limit = ref<number>(pageSize)
-watch([() => props.query, () => props.selected], () => {
+watch([() => props.query, () => props.selected, () => props.hideInstalled], () => {
   limit.value = pageSize
 })
 const nextPage = computed(() => store.listings.connectors?.sections.find(section => section.nextCursor))
@@ -68,12 +69,13 @@ const rows = computed<Tile[]>(() => {
     if (props.selected !== 'all' && props.selected !== 'added' && props.selected !== type) return []
     const data = store.listings[type]
     const items = new Map<string, DiscoverItem>()
-    if (data?.featured) items.set(data.featured.id, data.featured)
     for (const section of data?.sections ?? []) {
       for (const item of section.items) items.set(item.id, item)
     }
     const available = [...items.values()].filter(item => !item.installed).map(item => ({ kind: 'discover', item } as const))
-    return [available, installed[type]]
+    const local = props.hideInstalled ? [] : installed[type]
+    if (type !== 'skills' || props.query.trim() || props.hideInstalled) return [available, local]
+    return [available.filter(row => !!row.item.externalId), available.filter(row => !row.item.externalId), local]
   })
   // Interleave kinds so a large registry never pushes every skill below the fold.
   const result: Tile[] = []
@@ -159,13 +161,6 @@ const rows = computed<Tile[]>(() => {
         <template v-else>
           {{ state.failed ? tt('Try again') : tt('Show more') }}
         </template>
-      </UiButton>
-      <UiButton
-        v-if="selected !== 'added' && selected !== 'all'"
-        size="sm"
-        @click="emit('browse', selected)"
-      >
-        {{ tt('Browse by source') }}
       </UiButton>
     </div>
   </div>

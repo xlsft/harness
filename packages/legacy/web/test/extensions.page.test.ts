@@ -90,15 +90,15 @@ describe('the row', () => {
     expect(wrapper.findAll('[data-extension-tile]')).toHaveLength(1)
   })
 
-  it('only reports a missing token for a server without skills.sh', async () => {
+  it('shows the bundled source without a token prompt and respects policy', async () => {
     await open({}, 'first-run')
-    expect(text()).toContain('skills.sh not configured')
+    expect(text()).not.toContain('skills.sh not configured')
     await click('Sources')
-    expect(wrapper.text() + document.body.textContent).toContain('SKILLS_SH_TOKEN')
+    expect(text()).toContain('built-in catalog')
+    expect(text()).not.toContain('SKILLS_SH_TOKEN')
     wrapper.unmount()
     await open({}, 'restricted')
-    expect(text()).toContain('skills.sh disabled')
-    expect(text()).not.toContain('skills.sh not configured')
+    expect(text()).toContain('Your administrator turned external skill search off')
   })
 
   it('Add offers each way in, and importing goes to Settings > Import', async () => {
@@ -118,15 +118,18 @@ describe('the row', () => {
     await click('Manage apps')
     for (const label of ['Search', 'Filter']) expect(wrapper.find(`[aria-label="${label}"]`).exists()).toBe(true)
     expect(wrapper.find('table[aria-label="Connectors"]').exists()).toBe(true)
+    expect(wrapper.get('[role=dialog]').text()).toContain('Manage apps')
+    await click('Close')
     await click('Apps')
-    await click('Browse by source')
-    expect(wrapper.find('[data-discover-card]').exists()).toBe(true)
+    expect(text()).not.toContain('Browse by source')
+    expect(wrapper.find('[data-catalog]').exists()).toBe(true)
   })
 })
 
 describe('Yours: skills', () => {
   it('groups by source with counts, offers a folder, and shows no empty group', async () => {
-    await open({ type: 'skills' })
+    await open({ view: 'added' })
+    await click('Manage skills')
     expect(wrapper.get('[data-project-row]').text()).toContain('Open folder')
     const groups = wrapper.findAll('[data-group]').map(g => g.attributes('data-group'))
     expect(groups).toEqual(['personal', 'external', 'plugin:format-tools@acme', 'organization'])
@@ -136,7 +139,8 @@ describe('Yours: skills', () => {
   })
 
   it('search narrows, and a group left with nothing goes', async () => {
-    await open({ type: 'skills' })
+    await open({ view: 'added' })
+    await click('Manage skills')
     await wrapper.get('input[aria-label="Search"]').setValue('standup')
     await settle()
     expect(wrapper.findAll('[data-group]').map(g => g.attributes('data-group'))).toEqual(['personal'])
@@ -144,7 +148,8 @@ describe('Yours: skills', () => {
   })
 
   it('creates a skill from the Add menu', async () => {
-    await open({ type: 'skills' })
+    await open({ view: 'added' })
+    await click('Manage skills')
     await click('Add custom')
     await click('Create a skill')
     const form = wrapper.get('form[aria-label="Create a skill"]')
@@ -158,7 +163,8 @@ describe('Yours: skills', () => {
   })
 
   it('a skill from search waits for approval, with its audit shown, and the approval takes what was shown', async () => {
-    await open({ type: 'skills' })
+    await open({ view: 'added' })
+    await click('Manage skills')
     expect(wrapper.get('[data-group="external"]').text()).toContain('Needs approval')
     await click('sql-review')
     const approval = wrapper.get('[data-approval]')
@@ -169,7 +175,8 @@ describe('Yours: skills', () => {
   })
 
   it('says what the administrator set, and offers no switch for it', async () => {
-    await open({ type: 'skills' }, 'restricted')
+    await open({ view: 'added' }, 'restricted')
+    await click('Manage skills')
     expect(text()).toContain('Your administrator limits which skills can run')
     const row = wrapper.get('[data-group="organization"]')
     expect(row.text()).toContain('Blocked by your administrator')
@@ -181,7 +188,8 @@ describe('Yours: skills', () => {
 
 describe('Yours: connectors', () => {
   it('is one table: type, manager as a badge, status', async () => {
-    await open({ type: 'connectors' })
+    await open({ view: 'added' })
+    await click('Manage apps')
     const rows = wrapper.findAll('[data-connector-row]').map(r => r.text())
     const find = (n: string) => rows.find(r => r.startsWith(n))!
     expect(find('files')).toContain('Local')
@@ -194,7 +202,8 @@ describe('Yours: connectors', () => {
   })
 
   it('folds one server from several plugins into one row', async () => {
-    await open({ type: 'connectors' })
+    await open({ view: 'added' })
+    await click('Manage apps')
     const tasks = wrapper.findAll('[data-connector-row]').filter(r => r.text().startsWith('tasks'))
     expect(tasks).toHaveLength(1)
     expect(tasks[0]!.text()).toContain('Provided by the Docs kit and Plan kit plugins')
@@ -207,7 +216,8 @@ describe('Yours: connectors', () => {
   })
 
   it('filters by who manages it', async () => {
-    await open({ type: 'connectors' })
+    await open({ view: 'added' })
+    await click('Manage apps')
     await click('Filter')
     await click('Admin')
     const rows = wrapper.findAll('[data-connector-row]')
@@ -218,7 +228,8 @@ describe('Yours: connectors', () => {
 
 describe('Yours: plugins', () => {
   it('groups by source and lists marketplaces; the built-in one has no Remove', async () => {
-    await open({ type: 'plugins' })
+    await open({ view: 'added' })
+    await click('Manage kits')
     const groups = wrapper.findAll('[data-group]').map(g => g.attributes('data-group'))
     expect(groups).toEqual(['marketplace:acme', 'organization', 'marketplace:harness-catalog', 'marketplaces'])
     const markets = wrapper.get('[data-group="marketplaces"]')
@@ -229,7 +240,8 @@ describe('Yours: plugins', () => {
   })
 
   it('approving shows what it holds and goes through its hash', async () => {
-    await open({ type: 'plugins' })
+    await open({ view: 'added' })
+    await click('Manage kits')
     const spy = vi.spyOn(plugins, 'setApproval')
     await click('Format tools')
     const contents = wrapper.get('[data-contents]')
@@ -241,7 +253,8 @@ describe('Yours: plugins', () => {
   })
 
   it('a plugin the organization distributes can\'t be removed', async () => {
-    await open({ type: 'plugins' })
+    await open({ view: 'added' })
+    await click('Manage kits')
     await click('Org standards')
     expect(text()).toContain('Set by your administrator')
     expect(wrapper.findAll('button').map(b => b.text())).not.toContain('Remove')
@@ -249,25 +262,37 @@ describe('Yours: plugins', () => {
 })
 
 describe('Discover', () => {
-  it('features the catalog, with cards and categories', async () => {
+  it('opens legacy links in the unified grid without a featured banner', async () => {
     await open({ type: 'skills', view: 'discover' })
-    expect(wrapper.get('[data-featured]').text()).toContain('starter:main')
-    expect(wrapper.get('[data-section="categories"]').text()).toContain('Getting started')
-    expect(wrapper.find('[aria-label="format-tools:main is added"]').exists()).toBe(true)
-    expect(wrapper.find('[aria-label="Add release-notes:main"]').exists()).toBe(true)
+    expect(wrapper.find('[data-featured]').exists()).toBe(false)
+    expect(wrapper.get('[data-catalog]').text()).toContain('starter:main')
+    expect(wrapper.find('[aria-label="Install release-notes:main"]').exists()).toBe(true)
+    await click('Filter')
+    expect(text()).toContain('Getting started')
   })
 
-  it('shows numbers and audits only where the source gives them', async () => {
+  it('shows install counts and audits alongside bundled results on the first screen', async () => {
     await open({ type: 'skills', view: 'discover' })
-    const external = wrapper.get('[data-section="external"]').text()
-    expect(external).toContain('18.2K installs')
-    expect(external).toContain('Audit: pass')
-    expect(external).toContain('Audit: warn')
-    expect(external).toContain('Audit: fail')
-    const catalog = wrapper.get('[data-section="market:harness-catalog"]').text()
-    expect(catalog).not.toContain('install')
-    expect(catalog).not.toContain('Audit')
+    const cards = wrapper.findAll('[data-extension-tile]')
+    expect(cards[0]!.text()).toContain('skills.sh')
+    expect(cards[0]!.text()).toContain('18.2K installs')
+    expect(cards[0]!.get('[title]').attributes('title')).toMatch(/18.200/)
+    expect(text()).toContain('Audit: pass')
+    expect(text()).toContain('Audit: warn')
+    expect(text()).toContain('Audit: fail')
+    const starter = cards.find(card => card.text().includes('starter:main'))!
+    expect(starter.text()).not.toContain('installs')
+    expect(starter.text()).not.toContain('Audit')
     expect(text()).not.toMatch(/verified|for you/i)
+  })
+
+  it('finds snapshot skills in the same search as local skills', async () => {
+    await open({})
+    await wrapper.get('input[aria-label="Search"]').setValue('pdf-tools')
+    await new Promise(r => setTimeout(r, 300))
+    await settle()
+    expect(wrapper.get('[data-catalog]').text()).toContain('18.2K installs')
+    expect(wrapper.get('[aria-label="Install pdf-tools"]').exists()).toBe(true)
   })
 
   it('no categories for connectors, and search reaches across sections', async () => {
@@ -277,23 +302,26 @@ describe('Discover', () => {
     await new Promise(r => setTimeout(r, 300))
     await settle()
     expect(wrapper.find('[data-featured]').exists()).toBe(false)
-    const cards = wrapper.findAll('[data-discover-card]')
+    const cards = wrapper.findAll('[data-extension-tile]')
     expect(cards).toHaveLength(1)
     expect(cards[0]!.text()).toContain('Example tickets')
   })
 
-  it('a category narrows, and Show all opens a section whole', async () => {
+  it('filters the unified grid by category and source', async () => {
     await open({ type: 'plugins', view: 'discover' })
-    await click('Show all')
-    expect(wrapper.findAll('[data-section="market:acme"] [data-discover-card]')).toHaveLength(8)
-    await click('Back to sources')
-    await click('Code quality')
-    expect(wrapper.findAll('[data-discover-card]')).toHaveLength(1)
+    await click('Filter')
+    await click('acme')
+    expect(wrapper.findAll('[aria-label^="Install "]').length).toBeGreaterThan(0)
+    expect(text()).not.toContain('starter')
+    if (!text().includes('Releases')) await click('Filter')
+    await click('Releases')
+    expect(wrapper.findAll('[data-extension-tile]')).toHaveLength(1)
+    expect(text()).toContain('release-notes')
   })
 
   it('installing a plugin goes to its approval: nothing runs yet', async () => {
     await open({ type: 'plugins', view: 'discover' })
-    await click('Add release-notes')
+    await click('Install release-notes')
     expect(text()).toContain('Nothing of it runs until you approve it')
     expect(text()).toContain('Approve')
     const st = await plugins.list()
@@ -302,7 +330,8 @@ describe('Discover', () => {
 
   it('a connector opens what it would run before anything is added', async () => {
     await open({ type: 'connectors', view: 'discover' })
-    await click('Add Example tickets')
+    await click('Show more')
+    await click('Connect Example tickets')
     const option = wrapper.get('[data-option]')
     expect(option.text()).toContain('npx -y @example/tickets@1.2.0')
     expect(option.text()).toContain('Needs EXAMPLE_TOKEN')
@@ -313,7 +342,7 @@ describe('Discover', () => {
 
   it('storing from search pins the hash that was shown, and it then waits for approval', async () => {
     await open({ type: 'skills', view: 'discover' })
-    await click('Add pdf-tools')
+    await click('Install pdf-tools')
     expect(wrapper.get('[data-audits]').text()).toContain('pass')
     expect(text()).toContain('Would pin')
     expect(text()).toContain('MIT')
@@ -323,29 +352,31 @@ describe('Discover', () => {
 
   it('an unaudited skill says that isn\'t a pass', async () => {
     await open({ type: 'skills', view: 'discover' })
-    await click('Add unaudited')
+    await click('Install unaudited')
     expect(wrapper.get('[data-audits]').text()).toContain('That isn\'t a pass')
   })
 
   it('works offline on what it has, and says so', async () => {
     await open({ type: 'connectors', view: 'discover' }, 'offline')
     expect(text()).toContain('can\'t be reached')
-    expect(wrapper.find('[data-section="catalog"]').exists()).toBe(true)
-    expect(wrapper.find('[data-section="registry"]').exists()).toBe(false)
+    expect(text()).toContain('Linear')
+    expect(text()).not.toContain('Example tickets')
   })
 
   it('what policy refuses can\'t be added, and external search hides', async () => {
     await open({ type: 'connectors', view: 'discover' }, 'restricted')
-    expect((wrapper.get('[aria-label="Add Linear"]').element as HTMLButtonElement).disabled).toBe(true)
+    expect((wrapper.get('[aria-label="Connect Linear"]').element as HTMLButtonElement).disabled).toBe(true)
     wrapper.unmount()
     await open({ type: 'skills', view: 'discover' }, 'restricted')
     expect(text()).toContain('Your administrator turned external skill search off')
-    expect(wrapper.find('[data-section="external"]').exists()).toBe(false)
+    expect(text()).not.toContain('pdf-tools')
   })
 
-  it('a first run shows the built-in catalog alone', async () => {
-    await open({ type: 'plugins', view: 'discover' }, 'first-run')
-    expect(wrapper.get('[data-featured]').text()).toContain('starter')
-    expect(wrapper.findAll('[data-section]').map(s => s.attributes('data-section'))).toEqual(['market:harness-catalog', 'categories'])
+  it('a first run shows the built-in catalog in a centered dialog on click', async () => {
+    await open({ type: 'plugins' }, 'first-run')
+    await click('starter')
+    expect(wrapper.get('[role=dialog]').element.tagName).toBe('DIV')
+    expect(wrapper.get('[role=dialog]').text()).toContain('starter')
+    expect(wrapper.find('aside[role=dialog]').exists()).toBe(false)
   })
 })

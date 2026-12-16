@@ -8,15 +8,13 @@ const registry = computed(() => store.listings.connectors)
 const skillStatus = computed<string>(() => {
   if (skills.value?.externalBlockedByPolicy) return tt('Your administrator turned external skill search off.')
   if (skills.value?.externalProblem) return skills.value.externalProblem
-  if (skills.value?.externalConfigured || skills.value?.sources.includes('skills.sh')) return tt('External skill search is available.')
-  if (skills.value?.externalConfigured !== false) return tt('External skills appear here when your server provides skills.sh search.')
-  return tt('For external skill search, set SKILLS_SH_TOKEN on the server to a Vercel OIDC token, or use VERCEL_OIDC_TOKEN on Vercel. Other sources work without it.')
+  return tt('Search uses the built-in catalog. Files are downloaded from GitHub when you review a skill.')
 })
 const rows = computed(() => props.mode === 'sources'
   ? [
       [tt('Marketplaces'), store.plugins?.marketplaces.map(m => m.name).join(', ') || tt('Built-in and configured catalogs supply skills and kits.')],
       [tt('MCP registry'), registry.value?.registryProblem || (registry.value?.registryOff ? tt('Disabled') : tt('Search public MCP servers alongside the built-in apps.'))],
-      ['skills.sh', skillStatus.value]
+      [tt('Skill catalog'), skillStatus.value]
     ]
   : [
       [tt('Apps'), tt('Connect a service through an MCP connector. Review the server and choose where to use it before signing in.')],

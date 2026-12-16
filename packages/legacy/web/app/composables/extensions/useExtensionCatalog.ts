@@ -11,12 +11,13 @@ const EXTENSION_SEARCH_DELAY_MS = 250
  * @param type Extension tab selected by the route.
  * @param view Installed or discoverable extensions.
  * @param cwd Project used for local permissions and catalog reads.
+ * @param scoped Whether to limit catalog requests to the current kind.
  * @returns Filtered rows, active discovery results, scoped notices and refresh actions.
  */
-export function useExtensionCatalog(type: Ref<ExtensionType>, view: Ref<ExtensionView>, cwd: Ref<string>) {
+export function useExtensionCatalog(type: Ref<ExtensionType>, view: Ref<ExtensionView>, cwd: Ref<string>, scoped?: Ref<boolean>) {
   const connection = useConnectionStore()
   const store = useExtensionsStore()
-  const controls = useExtensionFilters(type, view)
+  const controls = useExtensionFilters(type, view, scoped)
   const { discoverOptions, query } = controls
   const context = computed(() => ({ version: connection.version, type: type.value, view: view.value, folder: cwd.value }))
   const term = computed<string>(() => discoverOptions.value || view.value === 'catalog' ? query.value : '')
@@ -47,7 +48,7 @@ export function useExtensionCatalog(type: Ref<ExtensionType>, view: Ref<Extensio
     const options = discoverOptions.value
     try {
       if (view.value === 'catalog' || view.value === 'added') {
-        await store.loadCatalog(cwd.value, term.value, view.value === 'added', refresh, searchOnly)
+        await store.loadCatalog(cwd.value, term.value, view.value === 'added', refresh, searchOnly, options)
       } else await store.load(type.value, cwd.value, options ? { ...options, query: term.value, refresh } : undefined)
       if (!current()) return
       visible.value = true

@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { create } from '@bufbuild/protobuf'
 import { flushPromises, mount } from '@vue/test-utils'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, reactive } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
-import Discover from '~/components/extensions/Discover.vue'
+import Catalog from '~/components/extensions/Catalog.vue'
 import { DiscoverExtensionsResponseSchema } from '~/gen/harness/agent/v1/extensions_pb'
 import { tt } from '~~/modules/locales/runtime'
 
@@ -15,28 +15,32 @@ it('keeps pending and retry feedback with the catalog that started the page requ
   const previous = Promise.withResolvers<undefined>()
   const current = Promise.withResolvers<undefined>()
   const loadMore = vi.fn().mockReturnValueOnce(previous.promise).mockReturnValueOnce(current.promise)
-  for (const [key, value] of Object.entries({ computed, ref, watch, tt, useExtensionsStore: () => ({ loadMore }) })) vi.stubGlobal(key, value)
+  for (const [key, value] of Object.entries({ computed, ref, watch, reactive, tt, useExtensionsStore: () => ({ loadMore }) })) vi.stubGlobal(key, value)
   const catalog = () => create(DiscoverExtensionsResponseSchema, { sections: [{ key: 'registry', nextCursor: 'more' }] })
-  const view = mount(Discover, {
-    props: { data: catalog(), section: 'registry', type: 'connectors', query: '', category: '', loading: false },
+  const store = reactive({ loadMore, listings: { connectors: catalog() }, problems: [] })
+  for (const [key, value] of Object.entries({ computed, reactive, ref, watch, tt, useExtensionsStore: () => store })) vi.stubGlobal(key, value)
+  const view = mount(Catalog, {
+    props: { selected: 'connectors', query: '', loading: false, skills: [], plugins: [], connectors: [], hideInstalled: false },
     global: {
       mocks: { tt },
-      stubs: { UiButton: { template: '<button><slot /></button>' }, UiEmpty: true, UiIcon: true, UiNotice: true, ExtensionsCard: true }
+      stubs: { UiButton: { template: '<button><slot /></button>' }, UiEmpty: true, UiIcon: true, UiNotice: true, UiLoader: true }
     }
   })
-  const button = () => view.get('[data-section="registry"] button')
+  const button = () => view.get('button')
   await button().trigger('click')
-  expect(button().text()).toBe('Loading…')
-  await view.setProps({ data: catalog() })
+  expect(button().attributes('disabled')).toBeDefined()
+  store.listings.connectors = catalog()
+  await flushPromises()
   expect(button().text()).toBe('Show more')
   await button().trigger('click')
   previous.reject(new Error('old request'))
   await flushPromises()
-  expect(button().text()).toBe('Loading…')
+  expect(button().attributes('disabled')).toBeDefined()
   current.reject(new Error('try again'))
   await flushPromises()
   expect(button().text()).toBe('Try again')
-  await view.setProps({ data: catalog() })
+  store.listings.connectors = catalog()
+  await flushPromises()
   expect(button().text()).toBe('Show more')
   view.unmount()
 })

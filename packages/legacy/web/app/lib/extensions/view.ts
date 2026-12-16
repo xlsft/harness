@@ -51,7 +51,7 @@ export function parseType(v: unknown): ExtensionType {
 }
 
 export function parseView(v: unknown): ExtensionView {
-  return v === 'discover' ? 'discover' : 'yours'
+  return v === 'added' || v === 'yours' ? 'added' : 'catalog'
 }
 
 export function shortDate(iso: string, now = new Date()): string {

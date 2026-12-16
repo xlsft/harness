@@ -47,8 +47,9 @@ describe('words', () => {
   it('reads the URL', () => {
     expect(parseType('plugins')).toBe('plugins')
     expect(parseType('nonsense')).toBe('skills')
-    expect(parseView('discover')).toBe('discover')
-    expect(parseView(undefined)).toBe('yours')
+    expect(parseView('discover')).toBe('catalog')
+    expect(parseView(undefined)).toBe('catalog')
+    expect(parseView('yours')).toBe('added')
   })
 })
 

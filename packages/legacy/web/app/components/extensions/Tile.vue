@@ -6,6 +6,8 @@ import { statusLabel } from '~/lib/plugins/types'
 const props = defineProps<{ target: Exclude<DetailTarget, { kind: 'marketplace' }> }>()
 const emit = defineEmits<{ open: [], add: [DiscoverItem] }>()
 const listing = computed(() => props.target.kind === 'discover' ? props.target.item : undefined)
+const external = computed(() => props.target.kind === 'skill' ? props.target.row.external : undefined)
+const installs = computed(() => listing.value?.installs ?? external.value?.installs)
 const app = computed<boolean>(() => props.target.kind === 'connector' || listing.value?.kind === ExtensionKind.CONNECTOR)
 const kit = computed<boolean>(() => props.target.kind === 'plugin' || listing.value?.kind === ExtensionKind.PLUGIN)
 const name = computed<string>(() => {
@@ -31,7 +33,7 @@ const status = computed(() => {
     if (t.row.external && !t.row.external.approved) return tt('Needs approval')
     return t.row.command?.enabled === false ? tt('Off') : tt('Installed')
   }
-  return [installsLabel(t.item.installs), auditSummary(t.item.audits)?.label].filter(Boolean).join(' · ')
+  return auditSummary(t.item.audits)?.label
 })
 </script>
 
@@ -57,17 +59,31 @@ const status = computed(() => {
         </button>
         <div class="truncate text-xs text-muted">
           {{ app ? tt('App') : kit ? tt('Kit') : tt('Skill') }}
+          <template v-if="listing?.externalId">
+            · {{ listing.sourceLabel }}
+          </template>
           <template v-if="listing?.publisher">
             · {{ listing.publisher }}
           </template>
         </div>
       </div>
     </div>
-    <p class="m-0 line-clamp-2 text-xs wrap-anywhere text-muted">
+    <p
+      v-if="description"
+      class="m-0 line-clamp-2 text-xs wrap-anywhere text-muted"
+    >
       {{ description }}
     </p>
     <div class="mt-auto flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-      <span>{{ status }}</span>
+      <div class="flex flex-wrap items-center gap-2">
+        <span
+          v-if="installs"
+          class="font-medium text-toned tabular-nums"
+          :title="installs.toLocaleString()"
+        >{{ installsLabel(installs) }}</span>
+        <span v-if="status">{{ status }}</span>
+        <span v-if="external?.audits.length">{{ auditSummary(external.audits)?.label }}</span>
+      </div>
       <UiButton
         v-if="listing"
         size="sm"

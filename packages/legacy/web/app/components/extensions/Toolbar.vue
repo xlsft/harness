@@ -2,6 +2,7 @@
 import type { FilterMenu, ExtensionType, ExtensionView } from '~/lib/extensions/types'
 
 const props = defineProps<{
+  scoped?: boolean
   type: ExtensionType
   view: ExtensionView
   selected: ExtensionType | 'all' | 'added'
@@ -38,13 +39,14 @@ const active = computed(() => props.filters.filter(f => props.filterValues[f.key
       class="mb-1 w-full"
     />
     <UiTabs
+      v-if="view !== 'yours'"
       :model-value="selected"
       :tabs="tabs"
       :label="tt('What to show')"
       @update:model-value="emit('select', $event)"
     />
     <div
-      v-if="view === 'discover' || view === 'yours'"
+      v-if="scoped || view === 'yours'"
       class="ml-auto flex items-center gap-2"
     >
       <UiMenu

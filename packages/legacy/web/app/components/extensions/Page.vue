@@ -11,16 +11,15 @@ const router = useRouter()
 const store = useExtensionsStore()
 const settingsModal = useSettingsModal()
 
-const type = computed<ExtensionType>(() => parseType(route.query.type))
-const view = computed<ExtensionView>(() => {
-  if (route.query.view === 'added') return 'added'
-  if (!route.query.type || route.query.view === 'catalog') return 'catalog'
-  return parseView(route.query.view)
-})
+const managing = ref<ExtensionType>()
+const type = computed<ExtensionType>(() => managing.value ?? parseType(route.query.type))
+const view = computed<ExtensionView>(() => managing.value ? 'yours' : parseView(route.query.view))
 const selected = computed<ExtensionType | 'all' | 'added'>(() => {
-  if (view.value === 'added' || view.value === 'yours') return 'added'
-  return route.query.type ? type.value : 'all'
+  if (parseView(route.query.view) === 'added') return 'added'
+  return route.query.type ? parseType(route.query.type) : 'all'
 })
+const scoped = computed(() => selected.value !== 'all' && selected.value !== 'added')
+const managementTitle = computed(() => managing.value === 'plugins' ? tt('Manage kits') : managing.value === 'skills' ? tt('Manage skills') : tt('Manage apps'))
 const info = ref<'sources' | 'help'>()
 function select(value: ExtensionType | 'all' | 'added') {
   const query = { ...route.query }
@@ -29,11 +28,6 @@ function select(value: ExtensionType | 'all' | 'added') {
   query.view = value === 'added' ? 'added' : 'catalog'
   void router.replace({ query })
 }
-function go(next: { type?: ExtensionType, view?: ExtensionView }) {
-  const { settings } = route.query
-  void router.replace({ query: { type: next.type ?? type.value, view: next.view ?? view.value, ...(settings ? { settings } : {}) } })
-}
-
 const detail = ref<DetailTarget | null>(null)
 const addMode = ref<AddMode | null>(null)
 const addOption = ref<ConnectorOption | null>(null)
@@ -44,8 +38,8 @@ const { cwd, openFolder } = useExtensionFolder(store.cwd, () => {
 const { skills, plugins, connectors } = storeToRefs(store)
 const {
   query, sort, filter, filters, setFilter, sortOptions, skillGroups, pluginGroups, connectorRows, shownMarketplaces,
-  folders, discover, loading, error, note, capture, load, quietly
-} = useExtensionCatalog(type, view, cwd)
+  folders, loading, error, note, capture, load, quietly
+} = useExtensionCatalog(type, view, cwd, scoped)
 
 const count = computed<number>(() => (connectors.value?.connectors.length ?? 0)
   + (plugins.value?.groups.reduce((n, group) => n + group.plugins.length, 0) ?? 0)
@@ -145,8 +139,10 @@ function added(said: string) {
       </PageRowMenu>
     </template>
     <ExtensionsToolbar
+      v-if="!managing"
       v-model:query="query"
       v-model:sort="sort"
+      :scoped="scoped"
       :type="type"
       :view="view"
       :filters="filters"
@@ -172,7 +168,7 @@ function added(said: string) {
       </UiNotice>
 
       <ExtensionsCatalog
-        v-if="view === 'catalog' || view === 'added'"
+        :hide-installed="!!(filter.hideInstalled || filter.category || filter.section || filter.source)"
         :selected="selected"
         :skills="skillGroups"
         :plugins="pluginGroups"
@@ -181,92 +177,118 @@ function added(said: string) {
         :query="query"
         @open="detail = $event"
         @add="addFromDiscover"
-        @browse="go({ type: $event, view: 'discover' })"
-        @manage="go({ type: $event, view: 'yours' })"
+        @manage="managing = $event"
         @refresh="load({ refresh: true })"
       />
-      <template v-else-if="view === 'yours'">
-        <UiNotice
-          v-if="type === 'skills' && skills?.policyNote"
-          variant="warning"
-        >
-          {{ skills.policyNote }}
-        </UiNotice>
-        <UiNotice
-          v-if="type === 'plugins' && plugins?.sourcesRestricted"
-          variant="warning"
-        >
-          {{ tt('Your administrator allows plugins only from the sources they list.') }}
-        </UiNotice>
-        <UiNotice
-          v-if="type === 'connectors' && connectors?.registryError"
-          variant="warning"
-        >
-          {{ tt('Connectors from your account and your admin can\'t be listed: {0}', [connectors.registryError]) }}
-        </UiNotice>
-        <UiNotice
-          v-if="type === 'connectors' && connectors?.projectError"
-          variant="error"
-        >
-          {{ connectors.projectError }}
-        </UiNotice>
+      <UiModal
+        v-if="managing"
+        open
+        appear
+        :label="managementTitle"
+        class="max-h-[85dvh] w-[min(760px,100%)] overflow-hidden"
+        data-settings-controls
+        @dismiss="managing = undefined"
+      >
+        <header class="flex shrink-0 items-center gap-2 border-b border-line px-5 py-3">
+          <h2 class="m-0 min-w-0 flex-1 wrap-anywhere text-sm font-semibold text-strong">
+            {{ managementTitle }}
+          </h2>
+          <UiIconButton
+            icon="close"
+            :label="tt('Close')"
+            @click="managing = undefined"
+          />
+        </header>
+        <div class="min-h-0 overflow-y-auto overscroll-contain p-5 flex flex-col gap-4">
+          <ExtensionsToolbar
+            v-model:query="query"
+            v-model:sort="sort"
+            :type="type"
+            :view="view"
+            :filters="filters"
+            :filter-values="filter"
+            :sort-options="sortOptions"
+            :selected="selected"
+            :count="count"
+            @filter="setFilter"
+          />
 
-        <ExtensionsProjectRow
-          :cwd="cwd"
-          :trusted="trusted"
-          :what="type"
-          :waiting="type === 'skills' && !!skills?.projectSkippedUntrusted"
-          @open="openFolder"
-          @trust="trustFolder"
-          @close="cwd = ''"
-        />
+          <UiNotice
+            v-if="error"
+            variant="error"
+          >
+            {{ error }}
+          </UiNotice>
+          <UiNotice v-if="note">
+            {{ note }}
+          </UiNotice>
+          <UiNotice
+            v-if="type === 'skills' && skills?.policyNote"
+            variant="warning"
+          >
+            {{ skills.policyNote }}
+          </UiNotice>
+          <UiNotice
+            v-if="type === 'plugins' && plugins?.sourcesRestricted"
+            variant="warning"
+          >
+            {{ tt('Your administrator allows plugins only from the sources they list.') }}
+          </UiNotice>
+          <UiNotice
+            v-if="type === 'connectors' && connectors?.registryError"
+            variant="warning"
+          >
+            {{ tt('Connectors from your account and your admin can\'t be listed: {0}', [connectors.registryError]) }}
+          </UiNotice>
+          <UiNotice
+            v-if="type === 'connectors' && connectors?.projectError"
+            variant="error"
+          >
+            {{ connectors.projectError }}
+          </UiNotice>
 
-        <ExtensionsYoursSkills
-          v-if="type === 'skills'"
-          :groups="skillGroups"
-          :cwd="cwd"
-          :act="quietly"
-          @open="openSkill"
-          @open-plugin="openPlugin"
-        />
-        <ExtensionsYoursPlugins
-          v-else-if="type === 'plugins'"
-          :groups="pluginGroups"
-          :marketplaces="shownMarketplaces"
-          :suggested="plugins?.suggestedMarketplaces ?? {}"
-          :cwd="cwd"
-          :act="quietly"
-          @open="openPluginRow"
-          @open-marketplace="openMarketplace"
-        />
-        <ExtensionsConnectorTable
-          v-else
-          :rows="connectorRows"
-          :cwd="cwd"
-          :act="quietly"
-          @open="openConnector"
-          @add="addConnector(null)"
-        />
-        <UiLoader
-          v-if="loading"
-          variant="inline"
-        />
-      </template>
+          <ExtensionsProjectRow
+            :cwd="cwd"
+            :trusted="trusted"
+            :what="type"
+            :waiting="type === 'skills' && !!skills?.projectSkippedUntrusted"
+            @open="openFolder"
+            @trust="trustFolder"
+            @close="cwd = ''"
+          />
 
-      <ExtensionsDiscover
-        v-else
-        :data="discover"
-        :type="type"
-        :category="filter.category"
-        :section="filter.section"
-        :loading="loading"
-        :query="query"
-        @add="addFromDiscover"
-        @open="detail = { kind: 'discover', item: $event }"
-        @category="filter.category = $event"
-        @section="filter.section = $event"
-        @refresh="load({ refresh: true })"
-      />
+          <ExtensionsYoursSkills
+            v-if="type === 'skills'"
+            :groups="skillGroups"
+            :cwd="cwd"
+            :act="quietly"
+            @open="openSkill"
+            @open-plugin="openPlugin"
+          />
+          <ExtensionsYoursPlugins
+            v-else-if="type === 'plugins'"
+            :groups="pluginGroups"
+            :marketplaces="shownMarketplaces"
+            :suggested="plugins?.suggestedMarketplaces ?? {}"
+            :cwd="cwd"
+            :act="quietly"
+            @open="openPluginRow"
+            @open-marketplace="openMarketplace"
+          />
+          <ExtensionsConnectorTable
+            v-else
+            :rows="connectorRows"
+            :cwd="cwd"
+            :act="quietly"
+            @open="openConnector"
+            @add="addConnector(null)"
+          />
+          <UiLoader
+            v-if="loading"
+            variant="inline"
+          />
+        </div>
+      </UiModal>
       <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
         <button
           type="button"
@@ -274,18 +296,6 @@ function added(said: string) {
           @click="info = 'sources'"
         >
           {{ tt('Sources') }}
-          <span
-            v-if="store.listings.skills?.externalBlockedByPolicy"
-            class="text-muted"
-          >{{ tt('· skills.sh disabled') }}</span>
-          <span
-            v-else-if="store.listings.skills?.externalProblem"
-            class="text-muted"
-          >{{ tt('· skills.sh unavailable') }}</span>
-          <span
-            v-else-if="store.listings.skills?.externalConfigured === false"
-            class="text-accent"
-          >{{ tt('· skills.sh not configured') }}</span>
         </button>
         <button
           type="button"
@@ -299,7 +309,7 @@ function added(said: string) {
         v-if="info"
         :mode="info"
         @close="info = undefined"
-        @markets="info = undefined; go({ type: 'plugins', view: 'yours' })"
+        @markets="info = undefined; managing = 'plugins'"
       />
     </div>
 

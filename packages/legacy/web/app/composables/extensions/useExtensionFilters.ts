@@ -15,15 +15,17 @@ function createFilters() {
 /**
  * @param type Current extension tab.
  * @param view Installed catalog or remote discovery.
+ * @param scoped Whether the catalog has a selected kind.
  * @returns Toolbar choices, locally filtered rows and the client filters for Discover.
  */
-export function useExtensionFilters(type: Ref<ExtensionType>, view: Ref<ExtensionView>) {
+export function useExtensionFilters(type: Ref<ExtensionType>, view: Ref<ExtensionView>, scoped?: Ref<boolean>) {
   const store = useExtensionsStore()
   const query = ref<string>('')
   const sort = ref<string>('')
   const filter = reactive(createFilters())
 
-  watch([type, view], ([, next], [, old]) => {
+  const filtered = computed(() => view.value === 'catalog' && scoped?.value)
+  watch([type, view, filtered], ([, next], [, old]) => {
     Object.assign(filter, createFilters())
     sort.value = ''
     if (old !== 'catalog' && next !== 'catalog' && old !== 'added' && next !== 'added') query.value = ''
@@ -34,7 +36,7 @@ export function useExtensionFilters(type: Ref<ExtensionType>, view: Ref<Extensio
   }
 
   const discoverOptions = computed<DiscoverQuery | undefined>(() => {
-    if (view.value !== 'discover') return
+    if (view.value !== 'discover' && !filtered.value) return
     const { category, section, source, connectorType, hideInstalled } = filter
     return { kind: EXTENSION_KINDS[type.value], category, section, source, connectorType, hideInstalled: hideInstalled === 'yes', sort: sort.value }
   })
@@ -74,10 +76,14 @@ export function useExtensionFilters(type: Ref<ExtensionType>, view: Ref<Extensio
   }
   const filters = computed<FilterMenu[]>(() => {
     const source: FilterMenu = { key: 'source', title: tt('Source'), options: [{ value: '', label: tt('Any source') }] }
-    if (view.value === 'discover') {
+    if (view.value === 'discover' || filtered.value) {
       const out: FilterMenu[] = []
-      if (store.discover?.sources.length) {
-        source.options.push(...store.discover.sources.map(value => ({ value, label: value })))
+      const data = filtered.value ? store.listings[type.value] : store.discover
+      if (data?.categories.length || filter.category) {
+        out.push({ key: 'category', title: tt('Categories'), options: [{ value: '', label: tt('All') }, ...(data?.categories ?? []).map(c => ({ value: c.name, label: c.name }))] })
+      }
+      if (data?.sources.length || filter.source) {
+        source.options.push(...(data?.sources ?? []).map(value => ({ value, label: value })))
         out.push(source)
       }
       if (type.value === 'connectors') out.push(connectorType)
@@ -116,7 +122,7 @@ export function useExtensionFilters(type: Ref<ExtensionType>, view: Ref<Extensio
   })
   const sortOptions = computed(() => {
     const options = [{ value: '', label: tt('As listed') }, { value: 'name', label: tt('Name') }]
-    if (view.value === 'discover') {
+    if (view.value === 'discover' || filtered.value) {
       if (type.value === 'connectors') options.push({ value: 'updated', label: tt('Recently updated') })
     } else {
       if (type.value === 'connectors') return []
