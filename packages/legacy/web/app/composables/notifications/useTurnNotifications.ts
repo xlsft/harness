@@ -5,11 +5,12 @@
 import { notify } from '~~/modules/platform/desktop'
 import { limitSound, turnSound } from '~/lib/session/notificationSound'
 import { playSound } from '~/lib/sound'
-import type { SessionState } from '~/lib/session/types'
+import { resolveNotificationBody } from '~/lib/session/notification'
 
 const COOLDOWN_MS = 30_000
 const LIMIT_COOLDOWN_MS = 10 * 60_000
 
+/** Send turn updates and limit alerts while the window is in the background. */
 export function useTurnNotifications() {
   const store = useSessionStore()
   const last: Record<string, number> = {}
@@ -20,15 +21,13 @@ export function useTurnNotifications() {
     for (const [id, status] of now) {
       const was = prev.get(id)
       if (!store.deviceSettings.notifications || !was || was === status || document.hasFocus()) continue
-      const body = status === 'needs_input'
-        ? 'Needs your input'
-        : was === 'working' && status === 'idle'
-          ? 'Finished'
-          : was === 'working' && status === 'error' ? 'Stopped with an error' : ''
-      if (!body || Date.now() - (last[id] ?? 0) < COOLDOWN_MS) continue
+      const sound = turnSound(was, status)
+      const session = store.sessions[id]
+      if (!session || !sound || Date.now() - (last[id] ?? 0) < COOLDOWN_MS) continue
       last[id] = Date.now()
-      const s = store.sessions[id] as SessionState
-      notify(s.meta.title || 'xlsft`s harness', body, turnSound(was, status) ?? undefined).catch(() => {})
+      void notify(session.meta.title || 'xlsft`s harness', resolveNotificationBody(session), sound).catch(() => {
+        console.warn('Could not display the turn notification')
+      })
     }
   })
 
