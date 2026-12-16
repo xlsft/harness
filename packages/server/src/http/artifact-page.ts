@@ -5,13 +5,13 @@ import { esc } from "./result-page.ts";
 const ARTIFACT_STYLE = `
 :root{color-scheme:light dark;font:14px system-ui;--bg:light-dark(#fff,#191919);--fg:light-dark(#202020,#eee);--line:light-dark(#dedede,#383838);--raised:light-dark(#fff,#2d2d2d);--hover:light-dark(#f1f1f1,#414141);--muted:light-dark(#626262,#b4b4b4)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);display:flex;height:100dvh;flex-direction:column}
-header,section,form{display:flex;align-items:center;gap:6px}header{padding:8px 12px;border-bottom:1px solid var(--line);position:relative}
-section{min-width:0;flex:1}section svg,header details{flex:none}strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:550}
+header,section,form{display:flex;align-items:center;gap:6px}header{padding:5px 10px;font-size:13px;border-bottom:1px solid var(--line);position:relative}
+section{min-width:0;flex:1}section svg,header details{flex:none}strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
 button,summary,a,label,input{font:inherit;color:inherit;border:0;background:transparent;border-radius:8px;padding:7px 10px;cursor:pointer;text-decoration:none;display:block}
-summary{list-style:none;white-space:nowrap}summary::-webkit-details-marker{display:none}summary:hover,details[open] summary,button:hover,a:hover,label:hover{background:var(--hover)}
+summary{padding:5px 8px;font-size:12px;line-height:17px;border-radius:7px;list-style:none;white-space:nowrap}summary::-webkit-details-marker{display:none}summary:hover,details[open] summary,button:hover,a:hover,label:hover{background:var(--hover)}
 details{position:relative}aside,dialog{background:var(--raised);color:inherit;border:1px solid var(--line);box-shadow:0 10px 36px #0003;border-radius:14px;padding:6px}
-aside{position:absolute;z-index:2;right:0;top:calc(100% + 6px);width:min(280px,calc(100vw - 24px));max-height:calc(100dvh - 62px);overflow:auto}
-section details{position:static}section aside{left:12px;right:auto;top:calc(100% - 4px)}
+aside{font-size:14px;position:absolute;z-index:2;right:0;top:calc(100% + 6px);width:min(280px,calc(100vw - 24px));max-height:calc(100dvh - 52px);overflow:auto}
+section details{position:static}section aside{left:10px;right:auto;top:calc(100% - 4px)}
 aside button,aside a{width:100%;text-align:left}small{color:var(--muted);display:block;padding:5px 10px}aside label{display:grid;grid-template-columns:16px 1fr;gap:2px 9px;align-items:center;line-height:20px}
 label small{grid-column:2;padding:0;line-height:16px}
 input[type=radio],input[type=checkbox]{margin:0;padding:0;width:14px;height:14px;justify-self:center}input[type=text]{border:1px solid var(--line);width:100%;cursor:text}
@@ -19,7 +19,7 @@ dialog{width:min(380px,90vw);padding:18px}dialog::backdrop{background:#0007}form
 .danger{color:light-dark(#aa2323,#ff9292)}.access{border:1px solid var(--line)}hr{border:0;border-top:1px solid var(--line)}
 iframe{border:0;width:100%;flex:1;min-height:0;background:white}output:not(:empty){padding:8px 16px;background:var(--raised)}[hidden]{display:none}
 @media(max-width:620px){header>details{position:static}aside{right:8px;top:100%}header{gap:2px}}
-@media(max-width:400px){header{padding:6px}section{gap:2px}summary{padding:6px}section svg{display:none}}
+@media(max-width:400px){header{padding-inline:6px}section{gap:2px}summary{padding-inline:6px}section svg{display:none}}
 `;
 
 const ARTIFACT_SCRIPT = `
@@ -137,7 +137,7 @@ export function renderArtifact({ row, versions, mine }: Awaited<ReturnType<typeo
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
 <style nonce="${nonce}">${ARTIFACT_STYLE}</style></head><body>
-<header><section><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9985ef" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path d="M8 17v2q0 2 2 2h9q2 0 2-2V10q0-2-2-2h-2"/></svg>
+<header><section><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9985ef" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path d="M8 17v2q0 2 2 2h9q2 0 2-2V10q0-2-2-2h-2"/></svg>
 <strong id="title" title="${title}">${title}</strong>
 <details><summary aria-label="Artifact actions">•••</summary><aside>
 <small>Edited ${row.updatedAt.toISOString().slice(0, 10)}</small><hr>
