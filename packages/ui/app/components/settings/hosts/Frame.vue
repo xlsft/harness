@@ -7,24 +7,9 @@ import { formatBytes, hostLoadText, isolationText, workStateText, type HostWorkV
 
 const {
   hosts, runners, work, groups, refresh, error, confirming, token, canAll, canWrite,
-  creating, create, update, setLimit, remove, setAway, cancel
+  adding, draft, canAdd, addMachine, update, setLimit, remove, setAway, cancel
 } = useHostDirectory()
-const adding = ref(false)
-const draft = reactive({ name: '', team: false, groupId: '', maxSessions: '4', maxSessionsPerUser: '0', allowedRepositories: '' })
-
 const lines = (s: string) => s.split('\n').map(x => x.trim()).filter(Boolean)
-
-function addMachine() {
-  return create({
-    ...draft,
-    maxSessions: Number(draft.maxSessions) || 0,
-    maxSessionsPerUser: Number(draft.maxSessionsPerUser) || 0,
-    allowedRepositories: lines(draft.allowedRepositories)
-  }, () => {
-    draft.name = ''
-    draft.allowedRepositories = ''
-  })
-}
 
 const liveStates: HostWorkView['state'][] = ['queued', 'preparing', 'running']
 </script>
@@ -190,7 +175,7 @@ const liveStates: HostWorkView['state'][] = ['queued', 'preparing', 'running']
             class="border-t border-default py-3 pr-3 pl-[52px] text-[12px]"
             placeholder="build-box"
             :limit-label="tt('Sessions at once')"
-            :disabled="creating || (draft.team && !draft.groupId)"
+            :disabled="!canAdd"
             @add="addMachine"
             @close="adding = false"
           >

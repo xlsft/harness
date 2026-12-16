@@ -1,64 +1,15 @@
 <script setup lang="ts">
-import { useHostSettings } from '~/composables/hosts/useHostSettings'
-// Settings > Hosts > Cloud runners (docs/design/cloud-sessions.md): runner nodes that start a container per session. Admins
-// add them and set their image, runtime, limits and timeouts; everyone sees the runners there for them and their own cloud
-// sessions. Every rule is the server's; this screen only edits and shows.
-import { cloudStateText, formatBytes, runnerConfigFromForm, runnerForm, type CloudSessionView, type HostView, type RunnerConfigForm } from '~/lib/hosts/types'
+import { useRunnerDirectory } from '~/composables/hosts/useRunnerDirectory'
+import type { HostView } from '~/lib/hosts/types'
 import type { UiSelectOption } from '~~/modules/ui/types'
 
-const hostsStore = useHostsStore()
 const props = defineProps<{ runners: HostView[], groups: UiSelectOption[] }>()
 const emit = defineEmits<{ changed: [] }>()
-const toast = useToast()
-
+const {
+  error, confirming, token, canWrite, adding, draft, canAdd, addMachine, update, setLimit, remove,
+  sessions, mine, forms, newConfig, save, stop, stopping
+} = useRunnerDirectory(() => props.runners, () => emit('changed'))
 const audiences = computed<UiSelectOption[]>(() => [{ value: '', label: tt('Everyone') }, ...props.groups])
-const { error, run, confirming, token, canAll, canWrite, creating, create, update, setLimit, remove } = useHostSettings(() => emit('changed'))
-const adding = ref(false)
-const sessions = ref<Record<string, CloudSessionView[]>>({})
-const mine = ref<CloudSessionView[]>([])
-const draft = reactive({ name: '', groupId: '', maxSessions: '8' })
-const forms = reactive<Record<string, RunnerConfigForm>>({})
-const newConfig = reactive<RunnerConfigForm>(runnerForm(null))
-
-watch(() => props.runners, (rs) => {
-  for (const r of rs) if (!forms[r.id]) forms[r.id] = runnerForm(r.cloud)
-}, { immediate: true })
-
-async function loadSessions() {
-  await run(async () => {
-    mine.value = await hostsStore.listCloudSessions()
-    if (canAll.value) {
-      const all: Record<string, CloudSessionView[]> = {}
-      for (const r of props.runners) all[r.id] = await hostsStore.listCloudSessions(r.id)
-      sessions.value = all
-    }
-  })
-}
-watch(() => props.runners.map(r => r.id).join(), loadSessions, { immediate: true })
-
-function addMachine() {
-  return create({
-    ...draft,
-    team: false,
-    maxSessions: Number(draft.maxSessions) || 0,
-    maxSessionsPerUser: 0,
-    allowedRepositories: [],
-    runner: runnerConfigFromForm(newConfig)
-  }, () => {
-    draft.name = ''
-    adding.value = false
-  })
-}
-
-function save(id: string) {
-  return update(id, { runner: runnerConfigFromForm(forms[id]!) }, () => toast.add({ title: tt('Saved') }))
-}
-
-async function stop(c: CloudSessionView, end: boolean) {
-  if (await run(() => hostsStore.stopCloudSession(c.id, end))) await loadSessions()
-}
-
-const live = (c: CloudSessionView) => c.state === 'starting' || c.state === 'running' || c.state === 'idle'
 </script>
 
 <template>
@@ -169,36 +120,13 @@ const live = (c: CloudSessionView) => c.state === 'starting' || c.state === 'run
           </UiButton>
         </div>
       </template>
-      <div
+      <SettingsHostsSessions
         v-if="sessions[r.id]?.length"
-        class="flex flex-col"
-      >
-        <div
-          v-for="c in sessions[r.id]"
-          :key="c.id"
-          class="flex flex-wrap items-center gap-2 border-b border-line py-1"
-        >
-          <span class="min-w-0 flex-1 truncate text-toned">{{ c.repositoryKey }}</span>
-          <span class="text-muted">{{ c.userName }}</span>
-          <span class="text-muted">{{ cloudStateText(c.state) }}</span>
-          <span
-            v-if="c.diskBytes"
-            class="text-muted"
-          >{{ formatBytes(c.diskBytes) }}</span>
-          <span
-            v-if="c.error"
-            class="truncate text-warn"
-            :title="c.error"
-          >{{ c.error }}</span>
-          <UiButton
-            v-if="live(c) && canWrite"
-            size="sm"
-            @click="stop(c, false)"
-          >
-            {{ tt('Remove container') }}
-          </UiButton>
-        </div>
-      </div>
+        :sessions="sessions[r.id]!"
+        :can-remove="canWrite"
+        :stopping="stopping"
+        @stop="stop"
+      />
     </div>
 
     <p
@@ -214,7 +142,7 @@ const live = (c: CloudSessionView) => c.state === 'starting' || c.state === 'run
       v-model:max-sessions="draft.maxSessions"
       class="border border-line p-3"
       placeholder="runner-1"
-      :disabled="creating"
+      :disabled="!canAdd"
       :limit-label="tt('Containers at once')"
       @add="addMachine"
       @close="adding = false"
@@ -248,29 +176,13 @@ const live = (c: CloudSessionView) => c.state === 'starting' || c.state === 'run
       <h3 class="m-0 text-[12.5px] font-semibold text-strong">
         {{ tt('Your cloud sessions') }}
       </h3>
-      <div
-        v-for="c in mine.slice(0, 20)"
-        :key="c.id"
-        class="flex flex-wrap items-center gap-2 border-b border-line py-1"
-      >
-        <span class="min-w-0 flex-1 truncate text-toned">{{ c.repositoryKey }}</span>
-        <span class="text-muted">{{ c.hostName }}</span>
-        <span class="text-muted">{{ cloudStateText(c.state) }}</span>
-        <UiButton
-          v-if="live(c)"
-          size="sm"
-          @click="stop(c, false)"
-        >
-          {{ tt('Remove container') }}
-        </UiButton>
-        <UiButton
-          v-if="c.state !== 'ended'"
-          size="sm"
-          @click="stop(c, true)"
-        >
-          {{ tt('End') }}
-        </UiButton>
-      </div>
+      <SettingsHostsSessions
+        :sessions="mine.slice(0, 20)"
+        :stopping="stopping"
+        personal
+        can-remove
+        @stop="stop"
+      />
     </div>
   </div>
 </template>

@@ -18,7 +18,7 @@ Run `pnpm exec vitest run test/settings/runnerConfig.test.ts test/cloudSessions.
 
 ## Apply machine changes
 
-Each mounted section calls [useHostSettings](../../../../../../packages/ui/app/composables/hosts/useHostSettings.ts) with its own refresh callback. A successful change reloads the host directory or emits a runner change. A failure leaves the form open and avoids a redundant directory read. The sections keep separate notices, tokens and removal confirmations. Creation payloads and reset rules belong to each form. Run `pnpm exec vitest run test/settings/hostSettings.test.ts`.
+Each mounted section calls [useHostSettings](../../../../../../packages/ui/app/composables/hosts/useHostSettings.ts) with its own refresh callback. A successful change reloads the host directory or emits a runner change. A failure leaves the form open and avoids a redundant directory read. The sections keep separate notices, tokens and removal confirmations. useHostSettings builds registration requests and clears only the submitted name. Runner settings include a detached configuration with converted limits. Run `pnpm exec vitest run test/settings/hostSettings.test.ts`.
 
 ## Remote identities and bots
 
@@ -35,3 +35,5 @@ Each section owns one [submission lock](../../../../../../packages/ui/app/compos
 The directory checks for work and machine changes every 15 seconds while connected. A slow request skips the next tick. A mutation replaces the current request immediately, so an older list or group response cannot overwrite the update. Switching servers clears all three collections before reloading permissions. Closing the panel stops the timer. [Directory tests](../../../../../../packages/ui/test/settings/hostDirectory.test.ts) exercise the timer, replacement and reconnect with the same client.
 
 [useRemoteChat](../../../../../../packages/ui/app/composables/hosts/useRemoteChat.ts) owns provider availability, linked accounts, link codes and the Telegram editor. It adopts the bot returned by the server. Changes refresh identities alone, preserving the destination draft, device preferences and machine choices in Remote.
+
+[useRunnerDirectory](../../../../../../packages/ui/app/composables/hosts/useRunnerDirectory.ts) owns editable configurations, personal cloud sessions and the administrative lists. Directory, permission and connection changes retire stale reads. Polls with identical runner IDs keep edits and skip duplicate session lookups. Sessions.vue renders both lists. Remove container and End share a per-session lock through refresh. See [directory tests](../../../../../../packages/ui/test/settings/runnerDirectory.test.ts).

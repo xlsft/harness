@@ -1,4 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
+import { ref } from 'vue'
+import { runnerForm } from '~/lib/hosts/types'
 import { expect, it, vi } from 'vitest'
 import { MockHostsApi } from '~/lib/hosts/mock'
 import { useHostSettings } from '~/composables/hosts/useHostSettings'
@@ -62,4 +64,34 @@ it('registers only one machine while the token is outstanding and releases the l
   expect(refresh).toHaveBeenCalledOnce()
   await section.create(input, reset)
   expect(create).toHaveBeenCalledTimes(2)
+})
+
+it('keeps machine and runner registration independent and preserves a later name', async () => {
+  const { hosts, refresh, section } = setup()
+  const config = ref(runnerForm(null))
+  const runners = useHostSettings(refresh, config)
+  const create = vi.spyOn(hosts, 'create').mockImplementation(input => new MockHostsApi().create(input))
+  section.adding.value = true
+  section.draft.value.team = true
+  section.draft.value.name = 'build'
+  await section.addMachine()
+  expect(create).not.toHaveBeenCalled()
+  section.draft.value.groupId = 'team'
+  const request = section.addMachine()
+  section.draft.value.name = 'next'
+  await request
+  expect(section.adding.value).toBe(true)
+  expect(section.draft.value.name).toBe('next')
+  expect(create).toHaveBeenCalledExactlyOnceWith({
+    name: 'build', team: true, groupId: 'team', maxSessions: 4, maxSessionsPerUser: 0, allowedRepositories: []
+  })
+  runners.adding.value = true
+  runners.draft.value.name = 'cloud'
+  config.value.cpus = '2.5'
+  await runners.addMachine()
+  expect(create).toHaveBeenLastCalledWith(expect.objectContaining({
+    name: 'cloud', team: false, maxSessions: 8, runner: expect.objectContaining({ cpuMillis: 2500 })
+  }))
+  expect(runners.draft.value.name).toBe('')
+  expect(runners.adding.value).toBe(false)
 })
