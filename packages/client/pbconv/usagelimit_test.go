@@ -64,3 +64,19 @@ func TestEstimatedBalanceTellsTheWatchNothing(t *testing.T) {
 		t.Errorf("a balance the provider reported still counts: %+v", st)
 	}
 }
+
+func TestPartialKeyPoolCannotBlockOtherKeys(t *testing.T) {
+	reporting, enabled := uint32(1), uint32(2)
+	left := 0.0
+	p := &llmv1.ProviderLimits{
+		Windows: []*llmv1.LimitWindow{{UsedPercent: 100, ReportingKeys: &reporting, EnabledKeys: &enabled}},
+		Balance: &llmv1.ProviderBalance{Balance: &left, ReportingKeys: &reporting, EnabledKeys: &enabled},
+	}
+	if s := LimitsSnapshot(p); len(s.Windows) != 0 || s.Balance != nil {
+		t.Fatalf("partial reports entered usage watch: %+v", s)
+	}
+	reporting = enabled
+	if s := LimitsSnapshot(p); len(s.Windows) != 1 || s.Balance == nil {
+		t.Fatalf("complete reports missing: %+v", s)
+	}
+}

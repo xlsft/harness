@@ -17,8 +17,7 @@ import (
 )
 
 // The tools over the user's library. Memory works on this machine and goes to the server when there is one; the others
-// live on the server (harness.library.v1), so they are registered only for a session that has one. None of them touches
-// the user's project, which is why they count as read-only: they run in plan mode and ask for no permission.
+// live on the server (harness.library.v1), so they are registered only for a session that has one. Access changes always require approval.
 
 // libraryTimeout bounds one call to the server, not the upload of a large artifact.
 const libraryTimeout = 30 * time.Second
@@ -26,6 +25,8 @@ const libraryTimeout = 30 * time.Second
 // LibraryAPI is the server's side of these tools (implemented by *syncclient.Client).
 type LibraryAPI interface {
 	UploadArtifact(ctx context.Context, name, mediaType string, data []byte) (string, error)
+	ListArtifacts(ctx context.Context, req *libraryv1.ListArtifactsRequest) (*libraryv1.ListArtifactsResponse, error)
+	UpdateArtifact(ctx context.Context, req *libraryv1.UpdateArtifactRequest) (*libraryv1.UpdateArtifactResponse, error)
 	PublishArtifact(ctx context.Context, req *libraryv1.PublishArtifactRequest) (*libraryv1.PublishArtifactResponse, error)
 	ListKnowledgeDocuments(ctx context.Context, req *libraryv1.ListKnowledgeDocumentsRequest) (*libraryv1.ListKnowledgeDocumentsResponse, error)
 	GetKnowledgeDocument(ctx context.Context, req *libraryv1.GetKnowledgeDocumentRequest) (*libraryv1.GetKnowledgeDocumentResponse, error)
@@ -60,6 +61,8 @@ type DeviceTrackers interface {
 // RegisterLibraryTools adds the tools that need the server.
 func RegisterLibraryTools(r *Registry) {
 	r.Register(&ArtifactPublish{})
+	r.Register(&ArtifactList{})
+	r.Register(&ArtifactSetVisibility{})
 	r.Register(&KnowledgeSearch{})
 	r.Register(&KnowledgeRead{})
 	r.Register(&Issues{})
@@ -224,7 +227,7 @@ func (*ArtifactPublish) Run(ctx context.Context, env *Env, call Call) Result {
 	}
 	a := res.GetArtifact()
 	number := a.GetCurrent().GetNumber()
-	msg := fmt.Sprintf("Published %q as artifact %s, version %d. It is private to the user, who can open and share it on the Artifacts screen. To update it, publish again with this artifact_id.", a.GetTitle(), a.GetId(), number)
+	msg := fmt.Sprintf("Published %q as artifact %s, version %d. Visibility: %s. To update it, publish again with this artifact_id.", a.GetTitle(), a.GetId(), number, artifactVisibility(a))
 	if res.GetUnchanged() {
 		msg = fmt.Sprintf("Artifact %s already has these bytes as version %d; no new version was made.", a.GetId(), number)
 	}

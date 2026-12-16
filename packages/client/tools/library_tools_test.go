@@ -75,19 +75,20 @@ func TestMemoryTool(t *testing.T) {
 
 // fakeLibrary is the server side of the library tools.
 type fakeLibrary struct {
-	projects    []*libraryv1.Project
-	boards      []*libraryv1.Board
-	cards       []*libraryv1.Card
-	lastFilter  *libraryv1.CardFilter
-	lastLimit   int32
-	lastLink    *libraryv1.LinkCardRequest
-	lastRelate  *libraryv1.RelateCardRequest
-	lastComment *libraryv1.CommentCardRequest
-	liveIssue   *libraryv1.TrackerIssue
-	uploaded    map[string][]byte
-	publish     []*libraryv1.PublishArtifactRequest
-	err         error
-	search      *libraryv1.SearchKnowledgeRequest
+	projects       []*libraryv1.Project
+	boards         []*libraryv1.Board
+	cards          []*libraryv1.Card
+	lastFilter     *libraryv1.CardFilter
+	lastLimit      int32
+	lastLink       *libraryv1.LinkCardRequest
+	lastRelate     *libraryv1.RelateCardRequest
+	lastComment    *libraryv1.CommentCardRequest
+	liveIssue      *libraryv1.TrackerIssue
+	uploaded       map[string][]byte
+	publish        []*libraryv1.PublishArtifactRequest
+	updateArtifact *libraryv1.UpdateArtifactRequest
+	err            error
+	search         *libraryv1.SearchKnowledgeRequest
 }
 
 func (f *fakeLibrary) UploadArtifact(_ context.Context, name, _ string, data []byte) (string, error) {
@@ -107,7 +108,7 @@ func (f *fakeLibrary) PublishArtifact(_ context.Context, req *libraryv1.PublishA
 	if id == "" {
 		id = "art_1"
 	}
-	return &libraryv1.PublishArtifactResponse{Artifact: &libraryv1.Artifact{Id: id, Title: req.GetTitle(), Current: &libraryv1.ArtifactVersion{Number: int32(len(f.publish))}}}, nil
+	return &libraryv1.PublishArtifactResponse{Artifact: &libraryv1.Artifact{Id: id, Title: req.GetTitle(), Visibility: libraryv1.ArtifactVisibility_ARTIFACT_VISIBILITY_PRIVATE, Current: &libraryv1.ArtifactVersion{Number: int32(len(f.publish))}}}, nil
 }
 
 func (f *fakeLibrary) ListKnowledgeDocuments(context.Context, *libraryv1.ListKnowledgeDocumentsRequest) (*libraryv1.ListKnowledgeDocumentsResponse, error) {
@@ -607,7 +608,7 @@ func TestKnowledgeToolsSaySourceAndMergeThroughTheDevice(t *testing.T) {
 func TestLibraryToolsAreRegisteredAndHarmless(t *testing.T) {
 	r := NewRegistry()
 	RegisterLibraryTools(r)
-	for _, name := range []string{"ArtifactPublish", "KnowledgeSearch", "KnowledgeRead", "Issues"} {
+	for _, name := range []string{"ArtifactPublish", "ArtifactList", "KnowledgeSearch", "KnowledgeRead", "Issues"} {
 		tool, ok := r.Get(name)
 		if !ok {
 			t.Fatalf("%s is missing", name)
@@ -615,5 +616,56 @@ func TestLibraryToolsAreRegisteredAndHarmless(t *testing.T) {
 		if !tool.ReadOnly(json.RawMessage(`{}`)) {
 			t.Errorf("%s touches nothing of the user's project", name)
 		}
+	}
+}
+
+func (f *fakeLibrary) ListArtifacts(_ context.Context, req *libraryv1.ListArtifactsRequest) (*libraryv1.ListArtifactsResponse, error) {
+	if req.GetFilter() != libraryv1.ListArtifactsRequest_FILTER_MINE || req.GetQuery() != "Report" || req.GetPageToken() != "next" {
+		return nil, errors.New("unexpected filter")
+	}
+	return &libraryv1.ListArtifactsResponse{Artifacts: []*libraryv1.Artifact{{Id: "art_1", Title: "Report", Visibility: libraryv1.ArtifactVisibility_ARTIFACT_VISIBILITY_PRIVATE}}, NextPageToken: "more"}, nil
+}
+
+func (f *fakeLibrary) UpdateArtifact(_ context.Context, req *libraryv1.UpdateArtifactRequest) (*libraryv1.UpdateArtifactResponse, error) {
+	f.updateArtifact = req
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &libraryv1.UpdateArtifactResponse{Artifact: &libraryv1.Artifact{Id: req.Id, Visibility: req.GetVisibility(), Indexable: req.GetIndexable(), ShareUrl: "https://server.example/page"}}, nil
+}
+
+func TestArtifactAccess(t *testing.T) {
+	env, f := libraryEnv(t)
+	list := call(t, env, &ArtifactList{}, map[string]any{"query": "Report", "page_token": "next"})
+	if list.IsError || !strings.Contains(text(list), "art_1") || !strings.Contains(text(list), "more") {
+		t.Fatal(text(list))
+	}
+	registry := NewRegistry()
+	RegisterLibraryTools(registry)
+	tool, ok := registry.Get("ArtifactSetVisibility")
+	if !ok || tool.ReadOnly(nil) || !tool.(AlwaysAsker).AlwaysAsk() {
+		t.Fatal("access changes require approval")
+	}
+	for _, v := range []string{"private", "shared", "public"} {
+		result := call(t, env, tool, map[string]any{"artifact_id": "art_1", "visibility": v})
+		if result.IsError || !strings.Contains(text(result), "https://server.example/page") || !strings.Contains(text(result), v) || f.updateArtifact.Indexable != nil || f.updateArtifact.Title != nil || f.updateArtifact.Id != "art_1" {
+			t.Fatal(text(result))
+		}
+	}
+	for _, flag := range []bool{true, false} {
+		result := call(t, env, tool, map[string]any{"artifact_id": "art_1", "visibility": "public", "indexable": flag})
+		if result.IsError || f.updateArtifact.Indexable == nil || f.updateArtifact.GetIndexable() != flag {
+			t.Fatal(text(result))
+		}
+	}
+	f.updateArtifact = nil
+	for _, in := range []map[string]any{{"visibility": "public"}, {"artifact_id": "art_1", "visibility": "unknown"}, {"artifact_id": "art_1", "visibility": "shared", "indexable": true}} {
+		if result := call(t, env, tool, in); !result.IsError || f.updateArtifact != nil {
+			t.Fatal(text(result))
+		}
+	}
+	f.err = errors.New("owner only")
+	if result := call(t, env, tool, map[string]any{"artifact_id": "art_2", "visibility": "public"}); !result.IsError || !strings.Contains(text(result), "owner only") {
+		t.Fatal(text(result))
 	}
 }

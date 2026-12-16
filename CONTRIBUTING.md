@@ -6,12 +6,12 @@ A monorepo **without monorepo tooling**: every package builds on its own. Packag
 
 | Path | What | Toolchain |
 |---|---|---|
-| `packages/core` | Server (Nitro v3) | Node 24, pnpm |
+| `packages/server` | Server (Nitro v3) | Node 24, pnpm |
 | `packages/client` | Agent client, Go library + `harness-client` binary | Go 1.26 |
 | `packages/cli` | Terminal frontend | Go 1.26, charm.land |
-| `packages/ui` | Desktop / mobile frontend | Node 24, pnpm, Nuxt 4 |
-| `packages/sdk-ts` | TypeScript SDK over headless `harness-client` | Node 24, no dependencies |
-| `packages/vscode` | Extension for VS Code and compatible editors; the design is in [docs/design/ide.md](docs/design/ide.md) | Node 24, pnpm, no runtime dependencies |
+| `packages/legacy/web` | Desktop / mobile frontend | Node 24, pnpm, Nuxt 4 |
+| `packages/legacy/sdk-ts` | TypeScript SDK over headless `harness-client` | Node 24, no dependencies |
+| `packages/extensions/vscode` | Extension for VS Code and compatible editors; the design is in [docs/design/ide.md](docs/design/ide.md) | Node 24, pnpm, no runtime dependencies |
 | `ci/` | GitHub Action and GitLab CI template running `harness-client ci` | — |
 | `proto/` | RPC contracts (buf module) | buf |
 | `evals/` | Model eval suite | Go |
@@ -44,14 +44,14 @@ go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.21.1
 export PATH="$(go env GOPATH)/bin:$PATH"
 
 # server dependencies (also provides protoc-gen-es)
-(cd packages/core && pnpm install)
+(cd packages/server && pnpm install)
 ```
 
 ## Everyday commands
 
 ```bash
 buf lint proto && buf generate                     # contracts and codegen
-(cd packages/core && pnpm typecheck && pnpm test)  # server
+(cd packages/server && pnpm typecheck && pnpm test)  # server
 (cd packages/client && go vet ./... && go test -race ./...)
 (cd packages/cli && go test ./... && go run ./cmd/harness demo)
 scripts/e2e/run.sh                                 # core + client end to end, scripted model
@@ -67,8 +67,8 @@ scripts/dev/evals.sh                               # eval suite against the stac
 scripts/dev/stack.sh stop
 ```
 
-Add providers, keys and models in the app under Settings -> Providers (global ones as the admin, personal ones as any user); the auto-mode classifier is set there too. Keys are stored encrypted on the server and never go through env vars. State lives in git-ignored `.dev/` and `packages/core/.data-dev/`.
+Add providers, keys and models in the app under Settings -> Providers (global ones as the admin, personal ones as any user); the auto-mode classifier is set there too. Keys are stored encrypted on the server and never go through env vars. State lives in git-ignored `.dev/` and `packages/server/.data-dev/`.
 
 ## Evals
 
-The suite in [`evals/`](evals) measures how well models drive harness's tools. Run it before and after changing prompts (`packages/core/prompts`), tool semantics or the agent loop, and compare with the latest baseline in [docs/evals](docs/evals). New tasks must pass `go run ./run -selftest`: check.sh fails on the untouched repo and passes with the reference solution.
+The suite in [`evals/`](evals) measures how well models drive harness's tools. Run it before and after changing prompts (`packages/server/prompts`), tool semantics or the agent loop, and compare with the latest baseline in [docs/evals](docs/evals). New tasks must pass `go run ./run -selftest`: check.sh fails on the untouched repo and passes with the reference solution.

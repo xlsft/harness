@@ -369,7 +369,7 @@ func (m Model) RecommendedEffort() string {
 
 // StartingEffort is the level a new session on the model starts on when nobody chose one: the recommended level, else
 // medium or the nearest the model takes, the lower one of two as near ("" for a model without levels). The frontends'
-// fallback is the same (startEffort in packages/ui), so what they show and what runs cannot differ.
+// fallback is the same (startEffort in packages/legacy/web), so what they show and what runs cannot differ.
 func (m Model) StartingEffort() string {
 	if e := m.RecommendedEffort(); e != "" {
 		return e

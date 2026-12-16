@@ -145,12 +145,23 @@ func (m *Model) onEvent(ev *agentv1.SessionEvent) tea.Cmd {
 		m.dropPermission(e.PermissionResolved.GetRequestId())
 
 	case *agentv1.SessionEvent_Question:
-		m.question = newQuestionPrompt(e.Question)
-		m.status = "Waiting for your answer"
+		if e.Question.GetNonBlocking() {
+			m.posted = newQuestionPrompt(e.Question)
+			if m.question == nil || m.question.req.GetNonBlocking() {
+				m.question = m.posted
+			}
+		} else {
+			m.question = newQuestionPrompt(e.Question)
+			m.status = "Waiting for your answer"
+		}
 
 	case *agentv1.SessionEvent_QuestionResolved:
-		if m.question != nil && m.question.req.GetRequestId() == e.QuestionResolved.GetRequestId() {
-			m.question = nil
+		id := e.QuestionResolved.GetRequestId()
+		if m.posted != nil && m.posted.req.GetRequestId() == id {
+			m.posted = nil
+		}
+		if m.question == nil || m.question.req.GetRequestId() == id {
+			m.question = m.posted
 		}
 
 	case *agentv1.SessionEvent_PlanProposed:
@@ -299,7 +310,7 @@ func runningStatus(name string) string {
 		return "Searching"
 	case "Edit", "Write", "MultiEdit", "NotebookEdit", "DocumentEdit":
 		return "Editing"
-	case "ImageGenerate":
+	case "ImageGeneration", "ImageGenerate":
 		return "Generating an image"
 	}
 	return "Running " + name
@@ -449,7 +460,10 @@ func (m *Model) finishTurn(t *agentv1.TurnFinished) tea.Cmd {
 		m.push(&item{kind: itemError, text: friendlyError(msg)})
 	}
 	m.busy, m.retry, m.status = false, nil, ""
-	m.perms, m.question, m.plan = nil, nil, nil
+	m.perms, m.plan = nil, nil
+	if m.question != nil && !m.question.req.GetNonBlocking() {
+		m.question = m.posted
+	}
 	m.calls = map[string]*render.ToolCall{}
 	m.rejected = map[string]bool{}
 	return nil

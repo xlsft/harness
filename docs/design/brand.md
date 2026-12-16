@@ -105,6 +105,6 @@ One cell: the tool's bullet `❯` cycles through blue-600 → blue-500 → blue-
 
 ## Web and desktop UI
 
-The same tokens apply to `packages/ui` through Nuxt UI's theme:
+The same tokens apply to `packages/legacy/web` through Nuxt UI's theme:
 - `primary: 'blue'`, `neutral: 'zinc'`, `success: 'emerald'`, `warning: 'amber'`, `error: 'rose'`;
 - the full UI design will be provided separately.

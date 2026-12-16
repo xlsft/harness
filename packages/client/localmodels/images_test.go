@@ -29,8 +29,11 @@ func TestLocalImageGeneration(t *testing.T) {
 	}))
 	defer srv.Close()
 	r := newTestRegistry(t)
-	p := addProvider(t, r, KindCustom, srv.URL+"/v1", "sk-local-fake")
+	p := addProvider(t, r, KindImages, srv.URL+"/v1", "sk-local-fake")
 	id := ModelID(p.ID, "sd-turbo")
+	if _, err := r.Lookup(context.Background(), id); err == nil {
+		t.Fatal("image provider accepted a chat lookup")
+	}
 	router := &Router{Local: r}
 
 	res, err := router.GenerateImages(context.Background(), images.Request{Model: id, Prompt: "a fox", Size: "512x512", Count: 1})

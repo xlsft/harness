@@ -2,7 +2,7 @@
 // mode (permissions.Decider):
 //
 //   - Rules: a Go port of the server's deterministic `rules` provider
-//     (packages/core/src/decision/rules.ts, ported in rulesengine.go);
+//     (packages/server/src/decision/rules.ts, ported in rulesengine.go);
 //   - Client: the Connect client of harness.decision.v1.DecisionService;
 //   - Chain: local rules first (a local DENY or fast ALLOW is final and
 //     skips the network), then the server; when the server is unreachable or

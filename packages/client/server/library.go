@@ -189,7 +189,7 @@ func (s *Server) transcriptBytes(ctx context.Context, id string) (raw []byte, ti
 		if err != nil {
 			return nil, "", "", connect.NewError(connect.CodeInternal, err)
 		}
-		title, _ = listedTranscript(path)
+		title = listedTranscript(path).title
 		return raw, title, "", nil
 	}
 	if s.Sync == nil {
@@ -307,7 +307,7 @@ func searchLocalTranscripts(ctx context.Context, query string, limit int) []*age
 		if snippet == "" {
 			continue
 		}
-		title, _ := listedTranscript(f.path)
+		title := listedTranscript(f.path).title
 		out = append(out, &agentv1.TranscriptHit{
 			SessionId: strings.TrimSuffix(filepath.Base(f.path), ".jsonl"), Title: title, Snippet: snippet,
 			LastActivityAt: f.mod.UTC().Format(time.RFC3339),

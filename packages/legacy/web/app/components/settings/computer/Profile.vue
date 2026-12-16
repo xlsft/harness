@@ -1,0 +1,250 @@
+<script setup lang="ts">
+import { useComputerSettings } from '~/composables/settings/useComputerSettings'
+import type { UiSelectOption } from '~~/modules/ui/types'
+import { TIER_LABELS } from '~/lib/session/computer'
+import type { ComputerTierName } from '~/lib/session/types'
+
+const {
+  desktop, status, active, custom, availableApps, saving, error,
+  load, setEnabled, selectProfile, saveCustom, toggleLifted, setAppTier, appName, allow, revealApp
+} = useComputerSettings()
+
+const PROFILE_NOTES: Record<string, string> = {
+  strict: 'Browsers are read-only. Terminals and IDEs take clicks only. Everything else stays blocked.',
+  standard: 'Browsers can be clicked and typed in. Terminals and IDEs take clicks only. Everything else stays blocked.',
+  full: 'Full control of every app you approve, terminals included, so typed text can run commands. Password managers, system settings and the other rules stay blocked.',
+  custom: 'Your own choices, below. Anything you lift here applies at once.'
+}
+
+const profileOptions = computed<UiSelectOption[]>(() => (status.value?.profiles ?? []).map(p => ({ value: p.id, label: p.name })))
+
+const TIERS: ComputerTierName[] = ['blocked', 'read', 'click', 'full']
+const tierOptions: UiSelectOption[] = TIERS.map(t => ({ value: t, label: TIER_LABELS[t] }))
+const KINDS = [
+  { key: 'browsers', label: tt('Browsers') },
+  { key: 'terminals', label: tt('Terminals and IDEs') },
+  { key: 'other', label: tt('Other apps') }
+] as const
+
+const SWITCHES = [
+  { key: 'allowSecureTyping', label: tt('Type into secure fields'), warning: 'The agent could type into password boxes. Text it reads on screen could steer what it types there.' },
+  { key: 'allowRemoteOrigin', label: tt('Work on messages from other devices'), warning: 'The agent could control this machine while nobody is here to see it or press Stop. Access cards can still only be answered here.' },
+  { key: 'allowSystemShortcuts', label: tt('Press system shortcuts'), warning: 'The agent could use app switching, system search, log out and the system menu, which act outside the apps you approved.' },
+  { key: 'allowSettingsEdit', label: tt('Let the agent edit these settings'), warning: 'The agent could give itself more access. While this is off, its file tools always ask you first. Its shell commands ask only when the path shows in the command: a shell can write any of your files, so this is not a hard stop.' }
+] as const
+
+const appOptions = computed<UiSelectOption[]>(() => availableApps.value.map(a => ({
+  value: a.id, label: a.name, hint: TIER_LABELS[a.tier]
+})))
+</script>
+
+<template>
+  <UiSettingsSection
+    :title="tt('Computer use')"
+    :description="tt('Choose which apps the agent can see or control on this device. You approve each app during a session and can stop access at any time.')"
+  >
+    <p
+      v-if="error"
+      role="alert"
+      class="mb-2 text-[12px] text-bad"
+    >
+      {{ error }}
+    </p>
+    <UiSettingsToggle
+      :model-value="status?.enabled ?? false"
+      :label="tt('Allow computer use on this device')"
+      :disabled="!status?.supported || saving"
+      @update:model-value="setEnabled"
+    />
+    <UiSettingsSelect
+      :model-value="active"
+      :label="tt('Security profile')"
+      :description="PROFILE_NOTES[active]"
+      :options="profileOptions"
+      compact
+      :disabled="!status || saving"
+      @update:model-value="selectProfile"
+    />
+
+    <template v-if="custom && status">
+      <h3 class="set-h mt-5 text-[13px]">
+        {{ tt('What the agent may do in each kind of app') }}
+      </h3>
+      <p class="set-sub">
+        {{ tt('Choose the access level that new apps inherit in each category.') }}
+      </p>
+      <UiSettingsSelect
+        v-for="k in KINDS"
+        :key="k.key"
+        :label="k.label"
+        :model-value="custom[k.key]"
+        :options="tierOptions"
+        :disabled="saving"
+        compact
+        @update:model-value="saveCustom({ [k.key]: $event as ComputerTierName })"
+      />
+
+      <h3 class="set-h mt-5 text-[13px]">
+        {{ tt('Single apps') }}
+      </h3>
+      <p class="set-sub">
+        {{ tt('Override the category for an individual app.') }}
+      </p>
+      <UiSettingsSelect
+        v-for="app in custom.apps"
+        :key="app.id"
+        :label="appName(app.id)"
+        :description="app.id"
+        :select-label="tt('Tier of {0}', [appName(app.id)])"
+        :model-value="app.tier"
+        :options="tierOptions"
+        :disabled="saving"
+        wide
+        @update:model-value="setAppTier(app.id, $event as ComputerTierName)"
+      >
+        <template #actions>
+          <UiButton
+            size="md"
+            :disabled="saving"
+            @click="setAppTier(app.id, null)"
+          >
+            {{ tt('Remove') }}
+          </UiButton>
+        </template>
+      </UiSettingsSelect>
+      <div class="mt-2 w-64">
+        <UiSelect
+          model-value=""
+          :aria-label="tt('Add an app')"
+          :placeholder="tt('Add an app…')"
+          :options="appOptions"
+          :disabled="saving"
+          @update:model-value="$event && setAppTier($event, 'read')"
+        />
+      </div>
+
+      <h3 class="set-h mt-5 text-[13px]">
+        {{ tt('Blocked apps') }}
+      </h3>
+      <p class="set-sub">
+        {{ tt('Not controllable unless you lift them here, one by one. You still approve each in a session. Harness itself stays blocked, so the agent can never reach its own access card or Stop.') }}
+      </p>
+      <UiSettingsToggle
+        v-for="e in status.blockEntries"
+        :key="e.id"
+        :label="e.label"
+        :model-value="custom.lifted.includes(e.id)"
+        :toggle-label="tt('Lift the block on {0}', [e.label])"
+        :disabled="saving"
+        @update:model-value="toggleLifted(e.id, $event)"
+      >
+        <template #description>
+          <span class="text-warn">{{ e.warning }}</span>
+        </template>
+      </UiSettingsToggle>
+
+      <h3 class="set-h mt-5 text-[13px]">
+        {{ tt('Rules') }}
+      </h3>
+      <p class="set-sub">
+        {{ tt('All off by default.') }}
+      </p>
+      <UiSettingsToggle
+        v-for="s in SWITCHES"
+        :key="s.key"
+        :label="s.label"
+        :model-value="custom[s.key]"
+        :disabled="saving"
+        @update:model-value="saveCustom({ [s.key]: $event })"
+      >
+        <template #description>
+          <span class="text-warn">{{ s.warning }}</span>
+        </template>
+      </UiSettingsToggle>
+    </template>
+
+    <p
+      v-if="status?.unavailableReason"
+      class="mt-2 text-[12px] text-muted"
+    >
+      {{ status.unavailableReason }}
+    </p>
+    <section
+      v-if="status?.permissions?.length"
+      :aria-label="tt('macOS permissions')"
+      class="mt-6 mb-8 flex flex-col"
+    >
+      <div class="mb-3 flex items-end gap-3">
+        <span class="flex min-w-0 flex-1 flex-col gap-1">
+          <h3 class="m-0 text-[13px] font-semibold text-strong">
+            {{ tt('macOS permissions') }}
+          </h3>
+          <span class="text-[12px] text-muted">{{ tt('What the system has to allow before the agent can see and use your apps.') }}</span>
+        </span>
+        <UiButton
+          size="md"
+          tone="muted"
+          @click="load"
+        >
+          <UiIcon
+            name="refresh"
+            :size="12"
+          />{{ tt('Check again') }}
+        </UiButton>
+      </div>
+      <div class="set-list [&>*]:set-tile [&>*]:overflow-hidden">
+        <div
+          v-for="p in status.permissions"
+          :key="p.id"
+          class="flex flex-col"
+        >
+          <div class="flex items-center gap-3 px-3 py-2.5">
+            <UiMonogram
+              :icon="p.id === 'screen_recording' ? 'monitor' : 'cursor'"
+              :dim="!p.granted"
+            />
+            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span class="flex items-center gap-2 text-[12.5px] text-strong">
+                {{ p.name }}
+                <span
+                  class="text-[11px]"
+                  :class="p.granted ? 'text-ok' : 'text-warn'"
+                >{{ p.granted ? tt('allowed') : tt('not allowed') }}</span>
+              </span>
+              <span class="text-[11.5px] text-muted">{{ p.description }}</span>
+            </span>
+            <UiButton
+              v-if="desktop && p.settingsUrl && !p.granted"
+              size="md"
+              @click="allow(p)"
+            >
+              <UiIcon
+                name="arrow-up-right"
+                :size="12"
+              />{{ tt('Open Settings') }}
+            </UiButton>
+          </div>
+          <div
+            v-if="!p.granted && p.howToGrant"
+            class="flex flex-col items-start gap-2 border-t border-default bg-hover py-2 pr-3 pl-[52px] text-[11.5px] leading-relaxed text-toned"
+          >
+            <p class="m-0">
+              {{ p.howToGrant }}
+            </p>
+            <UiButton
+              v-if="desktop && status.appPath"
+              size="md"
+              tone="muted"
+              @click="revealApp"
+            >
+              <UiIcon
+                name="folder"
+                :size="12"
+              />{{ tt('Show the app in Finder to drag it in') }}
+            </UiButton>
+          </div>
+        </div>
+      </div>
+    </section>
+  </UiSettingsSection>
+</template>

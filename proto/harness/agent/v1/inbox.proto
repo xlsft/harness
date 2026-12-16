@@ -49,6 +49,8 @@ message InboxRequest {
   string agent_name = 9;
   // RFC 3339, UTC.
   string created_at = 10;
+  // The card needs attention but the agent can keep working.
+  bool non_blocking = 11;
 }
 
 // One question of a Question (agent.proto QuestionItem, cut to what the inbox shows).

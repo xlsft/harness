@@ -90,7 +90,7 @@ class Component extends DCLogic {
     const prompt = (time, cmd, cur) => [L('╭ ' + time + ' │ ~/Projects/xlsft/harness │ main ?2', G), L('╰ ❯ ' + cmd, W, cur)];
     const harness = [
       ...prompt('16:41', 'pnpm --filter core test'),
-      L(' RUN  v3.2.4 /packages/core', a),
+      L(' RUN  v3.2.4 /packages/server', a),
       L(' ✓ gateway/translate.test.ts (14) 212ms', OK),
       L(' ✓ gateway/stream.test.ts (6) 1.4s', OK),
       L(' ↓ gateway/retry.test.ts (3)', WARN),
@@ -100,8 +100,8 @@ class Component extends DCLogic {
       L('   Duration  2.31s', G),
       L(''),
       ...prompt('16:42', 'git status -s'),
-      L(' M packages/core/server/gateway/translate.ts', WARN),
-      L('?? packages/core/server/gateway/translate.test.ts', BAD),
+      L(' M packages/server/server/gateway/translate.ts', WARN),
+      L('?? packages/server/server/gateway/translate.test.ts', BAD),
       L('?? packages/client/', BAD),
       L(''),
       ...prompt('16:42', '', true)

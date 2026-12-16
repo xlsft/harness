@@ -123,7 +123,10 @@ class Install(unittest.TestCase):
             if isinstance(e["source"], dict):
                 self.assertIn(f"Commit: {e['source']['sha']}", out, pid)
             self.assertIn("needs approval", out, pid)
-            self.assertIn(f"{e['name']}:", out, pid)
+            self.assertTrue(
+                any(line.startswith(pid) and line.endswith(": needs approval") for line in out.splitlines()),
+                out,
+            )
         state = json.loads((self.home / "harness" / "plugins" / "state.json").read_text(encoding="utf-8"))
         for e in manifest["plugins"]:
             record = state["plugins"][f"{e['name']}@{MARKET}"]
@@ -136,7 +139,8 @@ class Install(unittest.TestCase):
                 self.assertEqual(record["commit"], e["source"]["sha"])
                 self.assertIn(f"License at {e['licenseFile']}.", (folder / base).read_text(encoding="utf-8"))
             else:
-                self.assertIn("Apache License", (folder / base).read_text(encoding="utf-8"))
+                marker = {"Apache-2.0": "Apache License", "MIT": "MIT License"}[e["license"]]
+                self.assertIn(marker, (folder / base).read_text(encoding="utf-8"))
         self.assertFalse((self.home / ".claude").exists(), "nothing goes under .claude")
 
     def test_an_entrys_license_travels_with_its_record(self):

@@ -1970,8 +1970,10 @@ type DiscoverExtensionsResponse struct {
 	ExternalProblem string `protobuf:"bytes,8,opt,name=external_problem,json=externalProblem,proto3" json:"external_problem,omitempty"`
 	// The organization turned external skill search off.
 	ExternalBlockedByPolicy bool `protobuf:"varint,9,opt,name=external_blocked_by_policy,json=externalBlockedByPolicy,proto3" json:"external_blocked_by_policy,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// Set only when the server explicitly reports whether skill search is configured.
+	ExternalConfigured *bool `protobuf:"varint,10,opt,name=external_configured,json=externalConfigured,proto3,oneof" json:"external_configured,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *DiscoverExtensionsResponse) Reset() {
@@ -2063,6 +2065,13 @@ func (x *DiscoverExtensionsResponse) GetExternalProblem() string {
 func (x *DiscoverExtensionsResponse) GetExternalBlockedByPolicy() bool {
 	if x != nil {
 		return x.ExternalBlockedByPolicy
+	}
+	return false
+}
+
+func (x *DiscoverExtensionsResponse) GetExternalConfigured() bool {
+	if x != nil && x.ExternalConfigured != nil {
+		return *x.ExternalConfigured
 	}
 	return false
 }
@@ -3003,7 +3012,7 @@ const file_harness_agent_v1_extensions_proto_rawDesc = "" +
 	"\x06cursor\x18\t \x01(\tR\x06cursor\x12\x18\n" +
 	"\arefresh\x18\n" +
 	" \x01(\bR\arefresh\x12\x10\n" +
-	"\x03cwd\x18\v \x01(\tR\x03cwd\"\xdb\x03\n" +
+	"\x03cwd\x18\v \x01(\tR\x03cwd\"\xa9\x04\n" +
 	"\x1aDiscoverExtensionsResponse\x12:\n" +
 	"\bfeatured\x18\x01 \x01(\v2\x1e.harness.agent.v1.DiscoverItemR\bfeatured\x12=\n" +
 	"\bsections\x18\x02 \x03(\v2!.harness.agent.v1.DiscoverSectionR\bsections\x12B\n" +
@@ -3015,7 +3024,10 @@ const file_harness_agent_v1_extensions_proto_rawDesc = "" +
 	"\x10registry_problem\x18\x06 \x01(\tR\x0fregistryProblem\x12!\n" +
 	"\fregistry_off\x18\a \x01(\bR\vregistryOff\x12)\n" +
 	"\x10external_problem\x18\b \x01(\tR\x0fexternalProblem\x12;\n" +
-	"\x1aexternal_blocked_by_policy\x18\t \x01(\bR\x17externalBlockedByPolicy\"Q\n" +
+	"\x1aexternal_blocked_by_policy\x18\t \x01(\bR\x17externalBlockedByPolicy\x124\n" +
+	"\x13external_configured\x18\n" +
+	" \x01(\bH\x00R\x12externalConfigured\x88\x01\x01B\x16\n" +
+	"\x14_external_configured\"Q\n" +
 	"\x15GetSkillDetailRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x10\n" +
@@ -3222,6 +3234,7 @@ func file_harness_agent_v1_extensions_proto_init() {
 	file_harness_agent_v1_mcp_proto_init()
 	file_harness_agent_v1_plugins_proto_init()
 	file_harness_agent_v1_slash_commands_proto_init()
+	file_harness_agent_v1_extensions_proto_msgTypes[20].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

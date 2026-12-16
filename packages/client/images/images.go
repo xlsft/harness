@@ -1,7 +1,7 @@
 // Package images is the client's view of image generation (docs/design/images.md): a request to an image model and
 // what comes back. The server's models go through harness.llm.v1.GatewayService.GenerateImages (gateway/connectgw);
 // device-local models ("local:<provider>/<model>") through an OpenAI-compatible local server (package localmodels).
-// The ImageGenerate tool (package tools) writes the files.
+// The ImageGeneration tool (package tools) writes the files.
 package images
 
 import (

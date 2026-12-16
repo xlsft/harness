@@ -1,4 +1,4 @@
-//! harness desktop shell: the shared web UI (packages/ui) in a native window, talking to a
+//! harness desktop shell: the shared web UI (packages/legacy/web) in a native window, talking to a
 //! `harness-client` sidecar on this machine.
 //!
 //! The shell owns the sidecar. It asks it whether the user is signed in (`whoami --json`), runs the
@@ -384,6 +384,11 @@ fn save_file(path: String, bytes: Vec<u8>) -> Result<(), String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(
+            tauri::plugin::Builder::<_>::new("context-menu")
+                .js_init_script_on_all_frames(include_str!("context.js"))
+                .build(),
+        )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())

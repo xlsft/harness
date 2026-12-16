@@ -2,7 +2,7 @@
 
 A plugin can add panes to the right side of a session and items to its status bar. A pane is an HTML page from the plugin's folder. It runs in a sandboxed frame like a Visual, and reaches the app only through a small, versioned message API. Each capability of that API is declared in the manifest and approved on the device the first time it is used. The rules of [plugins](plugins.md) still apply: nothing of a plugin shows until this device approved its content, the folder is trusted, it is on, and policy allows it.
 
-The client decides (`packages/client/plugins/ui.go`, `uidoc.go`, `packages/client/server/pluginui.go`). The frontend frames the page, asks the person, and shows what the client answered (`packages/ui/app/lib/plugins/ui.ts`, `components/PluginPane.vue`, `components/composer/PluginStatusItems.vue`).
+The client decides (`packages/client/plugins/ui.go`, `uidoc.go`, `packages/client/server/pluginui.go`). The frontend frames the page, asks the person, and shows what the client answered (`packages/legacy/web/app/lib/plugins/ui.ts`, `components/PluginPane.vue`, `components/composer/PluginStatusItems.vue`).
 
 ## For authors
 

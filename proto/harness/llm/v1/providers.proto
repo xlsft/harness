@@ -124,7 +124,7 @@ message Provider {
   // The preset it was connected from; empty for a custom provider. Providers created before presets existed
   // report the preset whose type and base URL they match.
   string preset_id = 15;
-  // "llm", "classifier" or "search".
+  // "llm", "image", "classifier" or "search".
   string group = 16;
   // Search and cloud providers: their options (see ProviderPreset.options), by name; values are plain text.
   map<string, string> options = 17;
@@ -192,7 +192,7 @@ message ListPresetsResponse {
 message ProviderPreset {
   // Stable id ([a-z0-9-]+), sent as CreateProviderRequest.preset_id.
   string id = 1;
-  // "llm" or "classifier".
+  // "llm", "image", "search" or "classifier".
   string group = 2;
   string display_name = 3;
   // One line for the settings screen.
@@ -280,7 +280,7 @@ message PresetModel {
 message ProviderProtocol {
   // Provider.type.
   string id = 1;
-  // "llm" or "classifier".
+  // "llm", "image", "search" or "classifier".
   string group = 2;
   string label = 3;
   // Placeholder for the base URL field.
@@ -323,7 +323,7 @@ message CreateProviderRequest {
   // Connect a preset: type, group, name and base URL default to the preset's (base_url may be overridden
   // only when the preset asks for it), and only the preset's required fields must be set.
   string preset_id = 9;
-  // Custom providers: "llm" (default), "classifier" (GLOBAL only) or "search".
+  // Custom providers: "llm" (default), "image", "classifier" (GLOBAL only) or "search".
   string group = 10;
   // Search and cloud providers: initial options.
   map<string, string> options = 11;
@@ -348,6 +348,13 @@ message UpdateProviderRequest {
   optional bool allow_private_network = 8;
   // Search and cloud providers: replaces all options when set (an empty value is dropped: the default applies).
   optional ProviderOptions options = 9;
+  // Typed decision providers only. This edit is independent of chat models and permissions.
+  DecisionModels decision_models = 10;
+}
+
+message DecisionModels {
+  // The first model reviews actions. Subsequent IDs are available as alternatives.
+  repeated string ids = 1;
 }
 
 message ProviderOptions {

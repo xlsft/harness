@@ -6,8 +6,8 @@ on:
   push:
     branches: [main]
     paths:
-      - 'packages/vscode/**'
-      - 'packages/ui/**'
+      - 'packages/extensions/vscode/**'
+      - 'packages/legacy/web/**'
       - 'packages/client/ide/**'
       - 'packages/client/server/ide*.go'
       - 'proto/harness/ide/**'
@@ -15,8 +15,8 @@ on:
       - '.github/workflows/vscode.yml'
   pull_request:
     paths:
-      - 'packages/vscode/**'
-      - 'packages/ui/**'
+      - 'packages/extensions/vscode/**'
+      - 'packages/legacy/web/**'
       - 'packages/client/ide/**'
       - 'packages/client/server/ide*.go'
       - 'proto/harness/ide/**'
@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          package_json_file: packages/vscode/package.json
+          package_json_file: packages/extensions/vscode/package.json
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
@@ -48,18 +48,18 @@ jobs:
           cache-dependency-path: packages/client/go.sum
       - name: Install
         run: |
-          (cd packages/ui && pnpm install --frozen-lockfile)
-          (cd packages/vscode && pnpm install --frozen-lockfile)
+          (cd packages/legacy/web && pnpm install --frozen-lockfile)
+          (cd packages/extensions/vscode && pnpm install --frozen-lockfile)
       - name: Typecheck and unit tests
-        working-directory: packages/vscode
+        working-directory: packages/extensions/vscode
         run: |
           pnpm typecheck
           pnpm test
       - name: Build the .vsix
-        working-directory: packages/vscode
+        working-directory: packages/extensions/vscode
         run: pnpm package
       - name: Tests in a real editor
-        working-directory: packages/vscode
+        working-directory: packages/extensions/vscode
         run: xvfb-run -a pnpm test:editor
         env:
           HARNESS_TEST_VSIX: dist/harness-0.0.0-dev.vsix

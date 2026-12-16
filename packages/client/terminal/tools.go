@@ -17,7 +17,7 @@ import (
 )
 
 // The agent's terminal tools: the same tabs the user has in the Terminal pane. Descriptions and schemas come from
-// the prompt bundle (packages/core/prompts/tools/Terminal*); the semantics are implemented here. TerminalList,
+// the prompt bundle (packages/server/prompts/tools/Terminal*); the semantics are implemented here. TerminalList,
 // TerminalRead and TerminalOpen change nothing that needs a permission. TerminalRun is a shell command like any
 // other, in a new tab: the permission check treats it as Bash (tools.PermissionHints.CheckAs), the prompt names what it does. TerminalStop asks, unless the tab is the
 // agent's own. A terminal lives on this machine and in this client: tabs end when the session closes.

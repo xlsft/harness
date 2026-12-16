@@ -1,22 +1,22 @@
 # The image (deploy/Dockerfile) needs only the core and UI sources and deploy/. Everything else stays out
 # of the build context.
 *
-!packages/core/
-!packages/ui/
+!packages/server/
+!packages/legacy/web/
 !deploy/
 
-packages/core/node_modules
-packages/core/.output
-packages/core/.nitro
-packages/core/.data
-packages/core/.cache
-packages/core/test
-packages/ui/node_modules
-packages/ui/.output
-packages/ui/.nuxt
-packages/ui/.data
-packages/ui/test
-packages/ui/testdata
+packages/server/node_modules
+packages/server/.output
+packages/server/.nitro
+packages/server/.data
+packages/server/.cache
+packages/server/test
+packages/legacy/web/node_modules
+packages/legacy/web/.output
+packages/legacy/web/.nuxt
+packages/legacy/web/.data
+packages/legacy/web/test
+packages/legacy/web/testdata
 **/.DS_Store
 **/*.log
 **/.env

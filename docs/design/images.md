@@ -1,15 +1,14 @@
 # Image generation
 
-xlsft`s harness generates images with the `ImageGenerate` tool. The server holds the provider keys and calls the
+xlsft`s harness generates images with the `ImageGeneration` tool. The server holds the provider keys and calls the
 image APIs; the client writes the files and shows them in the transcript. This document records the decisions.
 
 ## Where image models live
 
-- **Image models are models of the existing LLM providers.** The `model` table has a `kind` column (`chat` by
-  default, or `image`). An image model uses its provider's key, scope (global or personal), enabled switch and managed
-  policy (`allowedProviders`, `personalProvidersDisabled`), the same as a chat model. We did not add a separate provider
-  table like speech has: an OpenAI, Gemini or OpenRouter key that serves chat already serves images, and asking for the
-  key a second time would only add a second place to rotate it.
+- **Image providers are independent connections.** Settings > Images creates providers of kind
+  `image` with their own credentials, sharing policy and explicit OpenAI Images, Gemini or OpenRouter protocol.
+  Each request leases the least busy enabled key. On rejected credentials, exhausted credits, rate limits or
+  upstream server errors the next distinct key is tried. Previously configured models keep their original connection.
 - **The allowlist is the chat models' allowlist**: a global model's `roles` (empty means everyone). A personal model is
   only for its owner and has no allowlist.
 - **Image models never enter the chat catalog.** `ListModelsResponse.models` and the provider cards of
@@ -25,9 +24,9 @@ The API comes from the provider (`src/images/adapters.ts`, `imageApiOf`):
 
 | Provider | API | Notes |
 | --- | --- | --- |
-| Gemini preset, or host `generativelanguage.googleapis.com` | `gemini`: `models/{m}:generateContent` with `responseModalities: [TEXT, IMAGE]`; `imagen`: `models/{m}:predict` for `imagen-*` models | The root is the preset's OpenAI-compatible base URL without `/openai`. Key in `x-goog-api-key`. Imagen takes no input images. |
-| OpenRouter preset, or host `openrouter.ai` | `openrouter`: chat completions with `modalities: ["image","text"]` | One image per request, so `count` means that many requests in a row. Its reported `usage.cost` is the cost. |
-| Any other `openai-chat` / `openai-responses` provider | `openai`: `/images/generations` (JSON), `/images/edits` (multipart `image[]`) | Works for OpenAI, xAI and any OpenAI-compatible server. `response_format: b64_json` is sent only to dall-e models, because gpt-image refuses it. A URL result is downloaded through the SSRF guard without credentials. |
+| `gemini-images` | `gemini`: `models/{m}:generateContent` with `responseModalities: [TEXT, IMAGE]`; `imagen`: `models/{m}:predict` for `imagen-*` models | The API root ends in `/v1beta`. Key in `x-goog-api-key`. Imagen takes no input images. |
+| `openrouter-images` | `openrouter`: `GET /images/models` and `POST /images` on OpenRouter, chat completions on compatible proxies | One image per request, so `count` means that many requests in a row. Its reported `usage.cost` is the cost. |
+| `openai-images` | `openai`: `/images/generations` (JSON), `/images/edits` (multipart `image[]`) | Works for OpenAI, xAI and any OpenAI-compatible server. `response_format: b64_json` is sent only to dall-e models, because gpt-image refuses it. A URL result is downloaded through the SSRF guard without credentials. |
 | Anthropic, Bedrock, Vertex (Anthropic) | none | Adding an image model there is refused. Cloud-platform auth is refused for images too. |
 
 Sizes are `WIDTHxHEIGHT`. APIs that take an aspect ratio get the nearest one they support. The server checks everything
@@ -46,7 +45,11 @@ twice on upstream 5xx errors and on short rate limits.
   gets a default for well-known models (dall-e, gpt-image, Gemini image, Imagen). Admins or owners set the price by
   hand in Settings > Images. OpenRouter's reported cost takes precedence over the computed one. A plan (subscription)
   provider's requests have no cost. The token price catalog and price refreshes skip image models, because they hold
-  no per-image prices. Pricing polish is left for later.
+  no per-image prices.
+- OpenRouter image cards show public rates from the image endpoint catalog, including resolution tiers, input
+  references and per-megapixel rates. The general catalog supplies token prices for the exact model ID. The server
+  caches rates for an hour. A manual price overrides the displayed rates. Usage uses the returned request cost,
+  so alternative tiers never get added together.
 
 ## Which model a session uses
 
@@ -56,7 +59,7 @@ twice on upstream 5xx errors and on short rate limits.
 3. The server default (`Slots.image`, set with `ImageService.SetImageDefault`), when the user may use it. Unlike the
    chat slots, it never falls back to another model.
 
-When none of these applies, the session has no `ImageGenerate` tool: it is registered and disabled, like Advisor
+When none of these applies, the session has no `ImageGeneration` tool: it is registered and disabled, like Advisor
 without a model. The prompt never offers a tool that can't work.
 
 ## Device-local image models
@@ -70,7 +73,7 @@ too. Local requests cost nothing and are not reported as usage.
 
 ## The tool
 
-`ImageGenerate` takes `prompt`, `file_path` (the output, absolute), `size`, `count` (1 to 4), `input_images`
+`ImageGeneration` takes `prompt`, `file_path` (the output, absolute), `size`, `count` (1 to 4), `input_images`
 (absolute paths, for edits) and `quality`.
 
 - It is a write tool. It is in the write lists of the client rules engine (`decision/rulesengine.go`), the server rules

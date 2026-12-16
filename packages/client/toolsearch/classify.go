@@ -15,7 +15,7 @@ const (
 	Deferred
 )
 
-// builtinTiers classifies the built-in tools (the keys of packages/core/prompts/tools). Always: the core coding set
+// builtinTiers classifies the built-in tools (the keys of packages/server/prompts/tools). Always: the core coding set
 // and what nearly every session or turn uses. Deferred: tools for one kind of task, which a session needs rarely or
 // never. TestEveryBundleToolIsClassified keeps this table complete.
 var builtinTiers = map[string]Tier{
@@ -29,7 +29,7 @@ var builtinTiers = map[string]Tier{
 	// Planning, questions and the end of a turn.
 	"TodoWrite": Always, "AskUserQuestion": Always, "EnterPlanMode": Always, "ExitPlanMode": Always, "WrapUp": Always,
 	// Agents and skills; Advisor exists only when the user configured an advisor model.
-	"Agent": Always, "Skill": Always, "Advisor": Always,
+	"Agent": Always, "Skill": Always, "Advisor": Always, "ImageGeneration": Always,
 	// Handing a file to the user needs no tool search first.
 	"SendUserFile": Always,
 	// The loader itself.
@@ -50,7 +50,7 @@ var builtinTiers = map[string]Tier{
 	"OpenInEditor": Deferred, "RevealPath": Deferred, "KeepAwake": Deferred, "Visual": Deferred,
 	// The user's library: memory, knowledge, issues, documents, artifacts.
 	"Memory": Deferred, "KnowledgeSearch": Deferred, "KnowledgeRead": Deferred, "Issues": Deferred,
-	"DocumentRead": Deferred, "DocumentEdit": Deferred, "ArtifactPublish": Deferred,
+	"DocumentRead": Deferred, "DocumentEdit": Deferred, "ArtifactPublish": Deferred, "ArtifactList": Deferred, "ArtifactSetVisibility": Deferred,
 	// Pull requests and CI.
 	"PrStatus": Deferred, "PrBind": Deferred, "PrUnbind": Deferred, "PrMonitor": Deferred, "PrAutoMerge": Deferred,
 	// Schedules.
@@ -72,8 +72,8 @@ var builtinTiers = map[string]Tier{
 	"BrowserKey": Deferred, "BrowserScroll": Deferred, "BrowserWait": Deferred, "BrowserScreenshot": Deferred,
 	"BrowserTabs": Deferred, "BrowserEval": Deferred, "BrowserConsole": Deferred, "BrowserNetwork": Deferred,
 	"BrowserRecord":     Deferred,
-	"EditorDiagnostics": Deferred, "ImageGenerate": Deferred,
-	"ProjectStatus": Deferred, "ProjectFinish": Deferred, "ProjectWorkerStart": Deferred, "ProjectWorkerMerge": Deferred,
+	"EditorDiagnostics": Deferred,
+	"ProjectStatus":     Deferred, "ProjectFinish": Deferred, "ProjectWorkerStart": Deferred, "ProjectWorkerMerge": Deferred,
 	"SimulatorList": Deferred, "SimulatorBoot": Deferred, "SimulatorButton": Deferred, "SimulatorInstall": Deferred,
 	"SimulatorLaunch": Deferred, "SimulatorScreenshot": Deferred, "SimulatorSwipe": Deferred, "SimulatorTap": Deferred,
 	"SimulatorType": Deferred, "DemoRecording": Deferred, "DemoSkillSave": Deferred,

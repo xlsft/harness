@@ -11,6 +11,10 @@ service DirectoryService {
   // The caller's role and what it allows; any signed-in user.
   rpc GetMyAccess(GetMyAccessRequest) returns (GetMyAccessResponse);
 
+  // Signed-in clients use the same identity. Only server branding managers may replace it.
+  rpc GetServerBranding(GetServerBrandingRequest) returns (GetServerBrandingResponse);
+  rpc SetServerBranding(SetServerBrandingRequest) returns (SetServerBrandingResponse);
+
   rpc ListGroups(ListGroupsRequest) returns (ListGroupsResponse);
   rpc CreateGroup(CreateGroupRequest) returns (CreateGroupResponse);
   rpc RenameGroup(RenameGroupRequest) returns (RenameGroupResponse);
@@ -23,6 +27,33 @@ service DirectoryService {
   // The token value is returned once, from CreateScimToken only.
   rpc CreateScimToken(CreateScimTokenRequest) returns (CreateScimTokenResponse);
   rpc RevokeScimToken(RevokeScimTokenRequest) returns (RevokeScimTokenResponse);
+}
+
+message GetServerBrandingRequest {}
+
+message GetServerBrandingResponse {
+  ServerBranding branding = 1;
+}
+
+message SetServerBrandingRequest {
+  ServerBranding branding = 1;
+}
+
+message SetServerBrandingResponse {
+  ServerBranding branding = 1;
+}
+
+message ServerBranding {
+  // Empty fields restore the corresponding product defaults.
+  string name = 1;
+  // Fallback for servers with a single logo.
+  string logo_data_url = 2;
+  string dark_short_logo = 3;
+  string dark_long_logo = 4;
+  string light_short_logo = 5;
+  string light_long_logo = 6;
+  // Shared by all variants in CSS pixels. Zero uses the default (16 px).
+  uint32 logo_height = 7;
 }
 
 message GetMyAccessRequest {}

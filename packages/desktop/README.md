@@ -1,6 +1,6 @@
 # harness desktop
 
-The shared UI (`packages/ui`) in a native window (Tauri 2), with `harness-client` as a sidecar.
+The shared UI (`packages/legacy/web`) in a native window (Tauri 2), with `harness-client` as a sidecar.
 
 The shell owns the sidecar: it checks the sign-in (`harness-client whoami --json`), runs the device-flow
 sign-in (`login --json`, the page opens in the browser), then starts `harness-client serve --listen` on a

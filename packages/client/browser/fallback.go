@@ -8,7 +8,7 @@ import (
 	"github.com/xlsft/harness/packages/client/llm"
 )
 
-// Tool definitions come from the prompt bundle (packages/core/prompts/tools/Browser*). A server whose bundle
+// Tool definitions come from the prompt bundle (packages/server/prompts/tools/Browser*). A server whose bundle
 // predates the browser tools sends none of them; the client then offers these fallbacks, a copy of the bundle
 // files (kept in sync by TestFallbackMatchesPromptBundle; regenerate with `go test ./browser -run Fallback
 // -update`).

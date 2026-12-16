@@ -1,0 +1,9 @@
+{
+  "servers": [
+    {
+      "name": "ui",
+      "command": "pnpm --dir packages/ui dev --port 3000",
+      "port": 3000
+    }
+  ]
+}

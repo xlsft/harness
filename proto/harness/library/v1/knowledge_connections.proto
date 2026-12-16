@@ -37,7 +37,7 @@ message KnowledgeCapabilities {
   repeated TrackerAuthMethod auth_methods = 3;
   repeated ProviderOptionField option_fields = 4;
   string docs_url = 5;
-  // Key of the logo in packages/ui/app/utils/providerLogos.ts.
+  // Key of the logo in packages/legacy/web/app/utils/providerLogos.ts.
   string logo = 6;
   string base_url_placeholder = 7;
   string default_base_url = 8;

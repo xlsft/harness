@@ -16,7 +16,7 @@ import (
 	"github.com/xlsft/harness/packages/client/tools"
 )
 
-// The agent's Simulator* tools. Descriptions and schemas come from the prompt bundle (packages/core/prompts/tools/
+// The agent's Simulator* tools. Descriptions and schemas come from the prompt bundle (packages/server/prompts/tools/
 // Simulator*). Unlike the computer tools they go through the permission engine like any other tool: SimulatorList and
 // SimulatorScreenshot are read-only, the others ask unless a rule allows them. They are offered only where simctl is.
 

@@ -4,7 +4,7 @@
 # Plugins run locally (no BSR access needed):
 #   go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
 #   go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.21.1
-#   (cd packages/core && pnpm install)   # provides protoc-gen-es
+#   (cd packages/server && pnpm install)   # provides protoc-gen-es
 version: v2
 managed:
   enabled: true
@@ -19,17 +19,17 @@ plugins:
   - local: protoc-gen-connect-go
     out: packages/client/gen
     opt: paths=source_relative
-  # TypeScript: messages + service descriptors (protobuf-es v2, used by connect-es v2) for packages/core.
-  - local: packages/core/node_modules/.bin/protoc-gen-es
-    out: packages/core/src/gen
+  # TypeScript: messages + service descriptors (protobuf-es v2, used by connect-es v2) for packages/server.
+  - local: packages/server/node_modules/.bin/protoc-gen-es
+    out: packages/server/src/gen
     opt: target=ts
-  # TypeScript for packages/ui (the AgentService client over connect-web). Needs `(cd packages/ui && pnpm install)`.
-  - local: packages/ui/node_modules/.bin/protoc-gen-es
-    out: packages/ui/app/gen
+  # TypeScript for packages/legacy/web (the AgentService client over connect-web). Needs `(cd packages/legacy/web && pnpm install)`.
+  - local: packages/legacy/web/node_modules/.bin/protoc-gen-es
+    out: packages/legacy/web/app/gen
     opt: target=ts
   # Preserve positional UI calls using the same AgentService descriptors and field numbers.
-  - local: [node, packages/ui/scripts/protoc-gen-commands.mjs]
-    out: packages/ui/app/gen
+  - local: [node, packages/legacy/web/scripts/protoc-gen-commands.mjs]
+    out: packages/legacy/web/app/gen
     strategy: all
 inputs:
   - directory: proto

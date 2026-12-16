@@ -1,5 +1,5 @@
 // Package fakeeditor is an editor extension for tests: it serves harness.ide.v1.EditorBridgeService on loopback and
-// announces itself with a lock file, as packages/vscode does.
+// announces itself with a lock file, as packages/extensions/vscode does.
 package fakeeditor
 
 import (

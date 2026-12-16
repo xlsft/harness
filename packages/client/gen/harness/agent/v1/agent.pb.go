@@ -1630,6 +1630,8 @@ type SessionInfo struct {
 	Effort string `protobuf:"bytes,60,opt,name=effort,proto3" json:"effort,omitempty"`
 	// "Keep computer awake" is on for the session (SetKeepAwake). Live sessions only.
 	KeepAwake bool `protobuf:"varint,61,opt,name=keep_awake,json=keepAwake,proto3" json:"keep_awake,omitempty"`
+	// RFC 3339 creation time. Empty when the original timestamp is unknown.
+	CreatedAt string `protobuf:"bytes,62,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// The session moved to an always-on host and is read-only here.
 	Moved *SessionMoved `protobuf:"bytes,360,opt,name=moved,proto3" json:"moved,omitempty"`
 	// The session is an attempt of a best-of-N group.
@@ -1900,6 +1902,13 @@ func (x *SessionInfo) GetKeepAwake() bool {
 		return x.KeepAwake
 	}
 	return false
+}
+
+func (x *SessionInfo) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
 }
 
 func (x *SessionInfo) GetMoved() *SessionMoved {
@@ -6977,10 +6986,12 @@ func (x *SessionEnded) GetReason() string {
 }
 
 type Question struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	ToolUseId     string                 `protobuf:"bytes,2,opt,name=tool_use_id,json=toolUseId,proto3" json:"tool_use_id,omitempty"`
-	Items         []*QuestionItem        `protobuf:"bytes,3,rep,name=items,proto3" json:"items,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	RequestId string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	ToolUseId string                 `protobuf:"bytes,2,opt,name=tool_use_id,json=toolUseId,proto3" json:"tool_use_id,omitempty"`
+	Items     []*QuestionItem        `protobuf:"bytes,3,rep,name=items,proto3" json:"items,omitempty"`
+	// The request remains answerable across turns and does not suspend work.
+	NonBlocking   bool `protobuf:"varint,4,opt,name=non_blocking,json=nonBlocking,proto3" json:"non_blocking,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7034,6 +7045,13 @@ func (x *Question) GetItems() []*QuestionItem {
 		return x.Items
 	}
 	return nil
+}
+
+func (x *Question) GetNonBlocking() bool {
+	if x != nil {
+		return x.NonBlocking
+	}
+	return false
 }
 
 type QuestionItem struct {
@@ -12417,7 +12435,7 @@ const file_harness_agent_v1_agent_proto_rawDesc = "" +
 	"\n" +
 	"cache_ttls\x18\x0f \x03(\tR\tcacheTtlsB\x0e\n" +
 	"\f_input_priceB\x0f\n" +
-	"\r_output_price\"\xbc\f\n" +
+	"\r_output_price\"\xdb\f\n" +
 	"\vSessionInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x10\n" +
@@ -12458,7 +12476,9 @@ const file_harness_agent_v1_agent_proto_rawDesc = "" +
 	"\rauto_continue\x18\x1f \x01(\bR\fautoContinue\x12\x16\n" +
 	"\x06effort\x18< \x01(\tR\x06effort\x12\x1d\n" +
 	"\n" +
-	"keep_awake\x18= \x01(\bR\tkeepAwake\x125\n" +
+	"keep_awake\x18= \x01(\bR\tkeepAwake\x12\x1d\n" +
+	"\n" +
+	"created_at\x18> \x01(\tR\tcreatedAt\x125\n" +
 	"\x05moved\x18\xe8\x02 \x01(\v2\x1e.harness.agent.v1.SessionMovedR\x05moved\x12;\n" +
 	"\aattempt\x18\xe9\x02 \x01(\v2 .harness.agent.v1.SessionAttemptR\aattempt\x12U\n" +
 	"\x11cloud_environment\x18\xc2\x03 \x01(\x0e2'.harness.agent.v1.CloudEnvironmentStateR\x10cloudEnvironmentB\x0f\n" +
@@ -12895,12 +12915,13 @@ const file_harness_agent_v1_agent_proto_rawDesc = "" +
 	"\aanswers\x18\x04 \x03(\v2 .harness.agent.v1.QuestionAnswerR\aanswers\x12\x18\n" +
 	"\amessage\x18\x05 \x01(\tR\amessage\"&\n" +
 	"\fSessionEnded\x12\x16\n" +
-	"\x06reason\x18\x01 \x01(\tR\x06reason\"\x7f\n" +
+	"\x06reason\x18\x01 \x01(\tR\x06reason\"\xa2\x01\n" +
 	"\bQuestion\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12\x1e\n" +
 	"\vtool_use_id\x18\x02 \x01(\tR\ttoolUseId\x124\n" +
-	"\x05items\x18\x03 \x03(\v2\x1e.harness.agent.v1.QuestionItemR\x05items\"\xfe\x02\n" +
+	"\x05items\x18\x03 \x03(\v2\x1e.harness.agent.v1.QuestionItemR\x05items\x12!\n" +
+	"\fnon_blocking\x18\x04 \x01(\bR\vnonBlocking\"\xfe\x02\n" +
 	"\fQuestionItem\x12\x1a\n" +
 	"\bquestion\x18\x01 \x01(\tR\bquestion\x12\x16\n" +
 	"\x06header\x18\x02 \x01(\tR\x06header\x12!\n" +

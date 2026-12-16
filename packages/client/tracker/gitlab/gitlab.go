@@ -1,5 +1,5 @@
 // Package gitlab is GitLab Issues as a tracker. Like GitHub Issues it signs in through the code host (AuthVCS): on a device with
-// the token of the glab login for the host (OpenOptions.VCSToken), on the server (packages/core/src/tracker/gitlab.ts) through a
+// the token of the glab login for the host (OpenOptions.VCSToken), on the server (packages/server/src/tracker/gitlab.ts) through a
 // connection from Settings > VCS. REST API: https://docs.gitlab.com/api/issues/, https://docs.gitlab.com/api/notes/.
 // docs/design/tracker.md, "Writing a provider".
 package gitlab

@@ -5,7 +5,7 @@ One container, four processes under [s6-overlay](https://github.com/just-contain
 
 | Process | What | Listens on | Runs as |
 |---|---|---|---|
-| `core` | Nitro server from `packages/core` (Node 24), and the web UI from `packages/ui` as static files | `:3000` (public) | `harness` |
+| `core` | Nitro server from `packages/server` (Node 24), and the web UI from `packages/legacy/web` as static files | `:3000` (public) | `harness` |
 | `postgres` | Postgres 17, data in `/data/postgres` | unix socket `/run/postgresql` only | `postgres` |
 | `searxng` | SearXNG (pinned upstream commit) under granian | `127.0.0.1:8888` only | `harness` |
 | `objects` | [Garage](https://garagehq.deuxfleurs.fr/) (S3 object store, pinned release), data in `/data/objects` | `127.0.0.1:3900` (S3), `127.0.0.1:3901` (its RPC) only | `harness` |
@@ -112,7 +112,7 @@ form. The equivalent percent-encoded form `postgres://harness@%2Frun%2Fpostgresq
 works and is also recognized as internal. No password: Postgres authenticates socket connections
 by peer (OS user `harness` → role `harness`).
 
-Passed through to core (see `packages/core`): `HARNESS_SECRET`, `HARNESS_ADMIN_EMAIL`,
+Passed through to core (see `packages/server`): `HARNESS_SECRET`, `HARNESS_ADMIN_EMAIL`,
 `HARNESS_ADMIN_PASSWORD`, `HARNESS_ALLOW_SIGNUP`, `HARNESS_TRUST_PROXY`, `HARNESS_GRPC_PORT`
 (publish that port too if you set it), `HARNESS_SESSION_BUDGET_USD`, and
 the other `HARNESS_*` tuning variables.
@@ -133,7 +133,7 @@ set `HARNESS_MODEL_PRICES_URL` to a mirror of the same document, which may be on
 
 The image serves the web interface at `/`, so people reach xlsft`s harness from a browser with nothing installed. Set
 `HARNESS_PUBLIC_URL` to the address they use: the session cookie and its same-origin check depend on it. The UI is the static
-build of `packages/ui` (`nuxt generate`, about 14 MB), served by core itself from `HARNESS_WEB_DIR`, after every API route, so
+build of `packages/legacy/web` (`nuxt generate`, about 14 MB), served by core itself from `HARNESS_WEB_DIR`, after every API route, so
 nothing of the API can be shadowed by it. `HARNESS_WEB_UI=off` turns it off, for a server only the desktop app and clients use.
 
 It is served at `/` and not under a path because the build has its base path compiled in; serving it elsewhere would mean a
@@ -257,7 +257,7 @@ On the server, `HARNESS_CLOUD_START_TIMEOUT_MS` (10 minutes) is how long a conta
 ## Users and LDAP
 
 Admins manage accounts in the app: **Settings → Users** (the section is shown by role; the server decides what each role may
-do, `packages/core/src/auth/roles.ts`, and refuses the rest).
+do, `packages/server/src/auth/roles.ts`, and refuses the rest).
 
 - **Add a user**: name, optional username, email, role, and either a password or "generate a
   password and show it once" (copy it then; it is never shown again). "Signs in through LDAP"

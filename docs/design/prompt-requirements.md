@@ -1,6 +1,6 @@
 # Prompt requirements
 
-This is the behavior spec for the server-side prompt bundle in `packages/core/prompts/`. Every prompt file is written from this spec, not from any other product's prompt text. When a behavior changes, change this document first, then the prompt file.
+This is the behavior spec for the server-side prompt bundle in `packages/server/prompts/`. Every prompt file is written from this spec, not from any other product's prompt text. When a behavior changes, change this document first, then the prompt file.
 
 Conventions:
 
@@ -133,6 +133,7 @@ Needed later, not written yet (they arrive with their tools; see `docs/PLAN.md` 
 10. TOOL-10. Temporary files go in the scratchpad directory, not `/tmp` or the project tree. When naming a scratchpad file to the user, give its full absolute path. Why: keeps the project clean and avoids permission prompts; short paths resolve against the wrong directory.
 11. TOOL-11. (GPT override) Call tools only through the function-calling interface; never write a call as text or claim a call that was not made. Keep going until the task is done. Why: some model families narrate calls instead of making them, or stop after a plan.
 12. TOOL-12. Some tools may be deferred: listed by name in a reminder, their definitions sent only once loaded with ToolSearch. A tool this prompt names may be one of them: load it when it is needed, several at once, and never conclude that a tool is missing because its definition is absent. Why: built-in tool deferral keeps rarely used definitions out of every request while the rest of this prompt still names those tools. Both `tool_policy` files carry it.
+13. TOOL-13. Both tool policies route image generation and edits to ImageGeneration. If unavailable, explain how to enable it before offering alternatives. Preserve explicit requests for code, diagrams and vector artwork. A chat model can use a separate image model even when it cannot generate images itself.
 
 ### 2.6 Environment (`env`, dynamic)
 

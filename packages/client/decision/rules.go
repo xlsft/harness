@@ -103,7 +103,7 @@ func (r *Rules) RuleFor(req permissions.AutoRequest, f Facts) string {
 	return r.Result(req, f).Rule
 }
 
-// Server-side limits of a DecideRequest (packages/core/src/decision/service.ts,
+// Server-side limits of a DecideRequest (packages/server/src/decision/service.ts,
 // validateDecideRequest).
 const (
 	maxRequestDirs       = 64

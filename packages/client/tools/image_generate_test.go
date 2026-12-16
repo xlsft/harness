@@ -51,7 +51,7 @@ func imageEnv(t *testing.T) (*Env, string) {
 	return env, cwd
 }
 
-func runImage(t *testing.T, tool *ImageGenerate, env *Env, in map[string]any) Result {
+func runImage(t *testing.T, tool *ImageGeneration, env *Env, in map[string]any) Result {
 	t.Helper()
 	raw, _ := json.Marshal(in)
 	return tool.Run(context.Background(), env, Call{ID: "c1", Input: raw})
@@ -64,12 +64,12 @@ func imageText(r Result) string {
 	return r.Content[0].Text
 }
 
-func TestImageGenerateWritesInsideTheFolder(t *testing.T) {
+func TestImageGenerationWritesInsideTheFolder(t *testing.T) {
 	env, cwd := imageEnv(t)
 	var snapshots []string
 	env.BeforeEditChecked = func(p string) error { snapshots = append(snapshots, p); return nil }
 	gen := &fakeImages{}
-	tool := &ImageGenerate{Generator: gen, Model: "img-std", ModelName: "Images"}
+	tool := &ImageGeneration{Generator: gen, Model: "img-std", ModelName: "Images"}
 	out := filepath.Join(cwd, "assets", "fox.png")
 	r := runImage(t, tool, env, map[string]any{"prompt": "a fox", "file_path": out, "size": "1024x1024"})
 	if r.IsError {
@@ -98,10 +98,10 @@ func TestImageGenerateWritesInsideTheFolder(t *testing.T) {
 	}
 }
 
-func TestImageGenerateRefusesOutsideTheFolders(t *testing.T) {
+func TestImageGenerationRefusesOutsideTheFolders(t *testing.T) {
 	env, cwd := imageEnv(t)
 	gen := &fakeImages{}
-	tool := &ImageGenerate{Generator: gen, Model: "img"}
+	tool := &ImageGeneration{Generator: gen, Model: "img"}
 	outside := t.TempDir()
 	r := runImage(t, tool, env, map[string]any{"prompt": "x", "file_path": filepath.Join(outside, "a.png")})
 	if !r.IsError || !strings.Contains(imageText(r), "outside the session's folders") {
@@ -129,9 +129,9 @@ func TestImageGenerateRefusesOutsideTheFolders(t *testing.T) {
 	}
 }
 
-func TestImageGenerateKeepsExistingFiles(t *testing.T) {
+func TestImageGenerationKeepsExistingFiles(t *testing.T) {
 	env, cwd := imageEnv(t)
-	tool := &ImageGenerate{Generator: &fakeImages{}, Model: "img"}
+	tool := &ImageGeneration{Generator: &fakeImages{}, Model: "img"}
 	out := filepath.Join(cwd, "a.png")
 	_ = os.WriteFile(out, []byte("old"), 0o644)
 	r := runImage(t, tool, env, map[string]any{"prompt": "x", "file_path": out})
@@ -147,10 +147,10 @@ func TestImageGenerateKeepsExistingFiles(t *testing.T) {
 	}
 }
 
-func TestImageGenerateSeveralAndFormat(t *testing.T) {
+func TestImageGenerationSeveralAndFormat(t *testing.T) {
 	env, cwd := imageEnv(t)
 	gen := &fakeImages{out: []images.Image{{Data: fakeJPEG, MediaType: "image/jpeg"}, {Data: fakePNG, MediaType: "image/png"}}}
-	tool := &ImageGenerate{Generator: gen, Model: "img"}
+	tool := &ImageGeneration{Generator: gen, Model: "img"}
 	r := runImage(t, tool, env, map[string]any{"prompt": "x", "file_path": filepath.Join(cwd, "icon.png"), "count": 2})
 	if r.IsError {
 		t.Fatal(imageText(r))
@@ -178,10 +178,10 @@ func TestImageGenerateSeveralAndFormat(t *testing.T) {
 	}
 }
 
-func TestImageGenerateInputsAndErrors(t *testing.T) {
+func TestImageGenerationInputsAndErrors(t *testing.T) {
 	env, cwd := imageEnv(t)
 	gen := &fakeImages{}
-	tool := &ImageGenerate{Generator: gen, Model: "img"}
+	tool := &ImageGeneration{Generator: gen, Model: "img"}
 	in := filepath.Join(cwd, "in.jpg")
 	_ = os.WriteFile(in, fakeJPEG, 0o644)
 	r := runImage(t, tool, env, map[string]any{"prompt": "make it blue", "file_path": filepath.Join(cwd, "out.png"), "input_images": []string{in}})
@@ -219,16 +219,16 @@ func TestImageGenerateInputsAndErrors(t *testing.T) {
 		t.Fatal("a failed generation wrote a file")
 	}
 	// Without a model the tool refuses.
-	r = runImage(t, &ImageGenerate{}, env, map[string]any{"prompt": "x", "file_path": filepath.Join(cwd, "o5.png")})
+	r = runImage(t, &ImageGeneration{}, env, map[string]any{"prompt": "x", "file_path": filepath.Join(cwd, "o5.png")})
 	if !r.IsError || !strings.Contains(imageText(r), "Settings > Images") {
 		t.Fatalf("unconfigured = %s", imageText(r))
 	}
 }
 
-func TestImageGenerateRefusesWithoutSnapshot(t *testing.T) {
+func TestImageGenerationRefusesWithoutSnapshot(t *testing.T) {
 	env, cwd := imageEnv(t)
 	env.BeforeEditChecked = func(string) error { return errors.New("disk full") }
-	tool := &ImageGenerate{Generator: &fakeImages{}, Model: "img"}
+	tool := &ImageGeneration{Generator: &fakeImages{}, Model: "img"}
 	out := filepath.Join(cwd, "a.png")
 	r := runImage(t, tool, env, map[string]any{"prompt": "x", "file_path": out})
 	if !r.IsError || !strings.Contains(imageText(r), "snapshot") {

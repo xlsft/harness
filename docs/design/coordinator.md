@@ -6,7 +6,7 @@ Two features that sit on top of what already exists: the **inbox**, one place th
 
 | Existing piece | Used for |
 |---|---|
-| Relay (`relay.proto`, `packages/core/src/relay/service.ts`) | Every open session on a signed-in machine is mirrored by default (`remoteControl`, default on). Its durable events reach the server, so the server can tell which sessions wait for the user on every machine. Answers go back through the existing `RespondToPermission`, `AnswerQuestion`, `RespondToPlan`, `Interrupt` commands. |
+| Relay (`relay.proto`, `packages/server/src/relay/service.ts`) | Every open session on a signed-in machine is mirrored by default (`remoteControl`, default on). Its durable events reach the server, so the server can tell which sessions wait for the user on every machine. Answers go back through the existing `RespondToPermission`, `AnswerQuestion`, `RespondToPlan`, `Interrupt` commands. |
 | `SessionInfo.unread`, `SessionStatus` | The sidebar's unread flag and the status stay what they are. The inbox has its own read marker (below), and marking an item read also clears `unread` on the session's server copy. |
 | Session links (`server/sessionlinks.go`, `SessionStart`) | Workers are started sessions: linked to the coordinator, the coordinator's permission mode and rules, turn reports as `SessionNote`s. No second channel between sessions. |
 | Task graph (`tools/taskgraph.go`) | The coordinator's plan is its session's task graph. A worker's task has the worker's session name as owner. |
@@ -30,8 +30,8 @@ Idle sessions that the user has read and that have no report do not show; the si
 
 ### Where the state comes from
 
-- **The server** (`packages/core/src/relay/inbox.ts`) folds the relay events of each mirrored session into one `relay_inbox` row: group, pending requests (permission: tool, a one-line summary of the input, suggested rules; question: the questions and options; plan: the first lines), subagents (id, name, state, report), last report, usage of the last turn, title, folder, device, parent. It is updated in `PublishEvents`, `RegisterSession`, `UnregisterSession` and `Heartbeat`. Host presence is read at list time, so an item of a machine that went away says so.
-- **The local client** (`packages/client/server/inboxfold.go`, `inbox.go`) folds the events of its own live sessions with the same rules (the Go and TypeScript folds are tested on the same scenarios: `inboxfold_test.go`, `packages/core/test/inbox.test.ts`; packages stay self-contained, so no shared fixture file). This covers sessions that are not mirrored (no server, remote control off by policy or switch) and is fresher for the ones that are.
+- **The server** (`packages/server/src/relay/inbox.ts`) folds the relay events of each mirrored session into one `relay_inbox` row: group, pending requests (permission: tool, a one-line summary of the input, suggested rules; question: the questions and options; plan: the first lines), subagents (id, name, state, report), last report, usage of the last turn, title, folder, device, parent. It is updated in `PublishEvents`, `RegisterSession`, `UnregisterSession` and `Heartbeat`. Host presence is read at list time, so an item of a machine that went away says so.
+- **The local client** (`packages/client/server/inboxfold.go`, `inbox.go`) folds the events of its own live sessions with the same rules (the Go and TypeScript folds are tested on the same scenarios: `inboxfold_test.go`, `packages/server/test/inbox.test.ts`; packages stay self-contained, so no shared fixture file). This covers sessions that are not mirrored (no server, remote control off by policy or switch) and is fresher for the ones that are.
 - `AgentService.ListInbox` merges the two: local items win for local sessions; server items cover the user's other machines and always-on hosts. Without a server it is local only.
 
 **Decision: fold events, do not query hosts.** Asking every host for its pending prompts at list time would make the inbox as slow as the slowest machine and empty for a machine that is asleep. Folding the events the relay already stores costs one row update per batch and lists in one query.
@@ -81,7 +81,7 @@ States: `planning` → `running` ⇄ `waiting_for_user` → `merging` → `done`
 | `ProjectWorkerMerge` | Merge a finished local worktree worker's branch into the coordinator's branch (`git merge --no-ff`); a conflict is aborted and reported. Asks permission like a command. |
 | `ProjectFinish` | Ends the run with a summary (`done`) or a reason (`failed`). |
 
-Decision points use `AskUserQuestion`: the run is `waiting_for_user` while a question or permission of the coordinator waits, and the inbox shows it under Needs you.
+Decision points use `AskUserQuestion`. Queued questions appear under Needs you while the coordinator continues working. The run enters `waiting_for_user` when the coordinator ends its turn with a pending question or explicitly waits for an answer or permission.
 
 ### Workers
 

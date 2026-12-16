@@ -17,8 +17,8 @@ import (
 
 // The question flow (AskUserQuestion):
 //
-//   - AskQuestions publishes Question and blocks; the session is NEEDS_INPUT.
-//   - A new ordinary chat message skips every pending question. Its content
+//   - Explicit waits via AskQuestions publish Question and block; the session is NEEDS_INPUT.
+//   - A new ordinary chat message skips every blocking question. Its content
 //     stays queued and starts the next turn after the skipped tool result.
 //   - AnswerQuestion explicitly resolves a card with answers, a skip, or
 //     messages that were already queued before the card opened.
@@ -162,22 +162,13 @@ func (s *Server) AnswerQuestion(ctx context.Context, req *connect.Request[agentv
 	p := ls.pendingQ[id]
 	ls.mu.Unlock()
 	if p == nil {
-		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no pending question %s", id))
+		return ls.answerPosted(req.Msg)
 	}
-	var resp tools.QuestionResponse
-	switch req.Msg.GetOutcome() {
-	case agentv1.QuestionOutcome_QUESTION_OUTCOME_UNSPECIFIED, agentv1.QuestionOutcome_QUESTION_OUTCOME_ANSWERED:
-		resp = tools.QuestionResponse{Outcome: tools.QuestionAnswered, Answers: answersFromProto(req.Msg.GetAnswers())}
-		if err := tools.ValidateAnswers(p.qs, resp.Answers); err != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, err)
-		}
-	case agentv1.QuestionOutcome_QUESTION_OUTCOME_SKIPPED:
-		resp = tools.QuestionResponse{Outcome: tools.QuestionSkipped}
-	case agentv1.QuestionOutcome_QUESTION_OUTCOME_MESSAGE:
-		resp = tools.QuestionResponse{Outcome: tools.QuestionMessage}
-	default:
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("outcome must be answered, skipped or message (use Interrupt to cancel)"))
+	resp, err := questionResponse(req.Msg, p.qs)
+	if err != nil {
+		return nil, err
 	}
+
 	// Claim the question; another frontend may have answered it meanwhile.
 	ls.mu.Lock()
 	if ls.pendingQ[id] != p {
@@ -309,4 +300,23 @@ func questionCard(toolUseID string, input json.RawMessage, structured any, cance
 		{Event: &agentv1.SessionEvent_Question{Question: questionToProto(id, toolUseID, qs)}},
 		questionResolved(id, "history", resp),
 	}
+}
+
+func questionResponse(msg *agentv1.AnswerQuestionRequest, qs []tools.Question) (tools.QuestionResponse, error) {
+	var resp tools.QuestionResponse
+	switch msg.GetOutcome() {
+	case agentv1.QuestionOutcome_QUESTION_OUTCOME_UNSPECIFIED, agentv1.QuestionOutcome_QUESTION_OUTCOME_ANSWERED:
+		resp = tools.QuestionResponse{Outcome: tools.QuestionAnswered, Answers: answersFromProto(msg.GetAnswers())}
+		if err := tools.ValidateAnswers(qs, resp.Answers); err != nil {
+			return resp, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+	case agentv1.QuestionOutcome_QUESTION_OUTCOME_SKIPPED:
+		resp = tools.QuestionResponse{Outcome: tools.QuestionSkipped}
+	case agentv1.QuestionOutcome_QUESTION_OUTCOME_MESSAGE:
+		resp = tools.QuestionResponse{Outcome: tools.QuestionMessage}
+	default:
+		return resp, connect.NewError(connect.CodeInvalidArgument, errors.New("outcome must be answered, skipped or message (use Interrupt to cancel)"))
+	}
+
+	return resp, nil
 }

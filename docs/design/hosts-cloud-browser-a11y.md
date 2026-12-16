@@ -7,7 +7,7 @@ Decisions behind this work, and how to continue it.
 The string extraction touches almost every component, so it is applied last, by script, never merged by hand:
 
 1. Revert the extraction commit (`git revert`, no history rewrite), merge `main`, resolve what is left, commit.
-2. `cd packages/ui && node scripts/i18n-extract.mjs --apply`, restore `test/i18n.test.ts` if the revert removed it, `pnpm exec eslint --fix app`, `node scripts/i18n-extract.mjs`, commit.
+2. `cd packages/legacy/web && node scripts/i18n-extract.mjs --apply`, restore `test/i18n.test.ts` if the revert removed it, `pnpm exec eslint --fix app`, `node scripts/i18n-extract.mjs`, commit.
 
 `--check` fails on a stale catalog or plain text in a template, and `test/i18n.test.ts` runs it.
 
@@ -20,7 +20,7 @@ The string extraction touches almost every component, so it is applied last, by 
 - Hosts and remembered keys live in `HARNESS_HOME/ssh`, device-local, never synced.
 - Not exercised end to end: the reverse tunnel for a server on the local loopback, and uploading a signed release for another platform.
 
-## Cloud providers (`packages/core/src/gateway/cloud`, `services/presets-cloud.ts`)
+## Cloud providers (`packages/server/src/gateway/cloud`, `services/presets-cloud.ts`)
 
 - Credentials are a layer over the existing adapters: `authorize()` runs after `buildRequest`. Only InvokeModel and Vertex's Claude route needed adapters of their own.
 - A cloud provider's secret is kept in `cloudSecret`, never `apiKey`, so no adapter can send it as a key.

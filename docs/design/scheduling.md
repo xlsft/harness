@@ -1,6 +1,6 @@
 # Scheduled tasks, goal mode and teams
 
-How xlsft`s harness runs work without someone asking each time. Contracts: `proto/harness/agent/v1/schedules.proto`, `teamwork.proto`, the `DOCUMENT_KIND_SCHEDULE*` kinds of `sync.proto`. Prompt texts: `packages/core/prompts/README.md`.
+How xlsft`s harness runs work without someone asking each time. Contracts: `proto/harness/agent/v1/schedules.proto`, `teamwork.proto`, the `DOCUMENT_KIND_SCHEDULE*` kinds of `sync.proto`. Prompt texts: `packages/server/prompts/README.md`.
 
 ## Schedules
 
@@ -11,8 +11,8 @@ A schedule is a prompt and a trigger: once, interval, cron, changed files or a w
 | What is due, cron, file scans, lease | `packages/client/schedule` (all time goes through `Runner.Tick`) |
 | Starting and settling runs, sync, RPCs, `/loop` | `packages/client/server/schedules.go` |
 | Wake-up tools | `packages/client/tools/wakeup.go` |
-| Webhook route | `packages/core/src/services/schedule-webhook.ts` |
-| Screen | `packages/ui/app/components/ScheduledPage.vue`, words in `lib/schedule/types.ts` |
+| Webhook route | `packages/server/src/services/schedule-webhook.ts` |
+| Screen | `packages/legacy/web/app/components/ScheduledPage.vue`, words in `lib/schedule/types.ts` |
 
 **What syncs.** The state file is `HARNESS_HOME/schedules/state.json`. A schedule is also a user-scope document unless it is device-local: tied to a session here, using an ACP agent or a local model, or made with no server connected. Device-local schedules and their history never leave the machine. Every other schedule names its machine (`device_id`, `device_name`); other machines list it, edit it and ask for a run, and only that machine runs it. The history is a document written by that machine alone.
 

@@ -6,15 +6,15 @@
 
 ## Read the review map
 
-Open the SVG at its original size and zoom into the numbered sections. Paths start at [packages/ui](../../packages/ui).
+Open the SVG at its original size and zoom into the numbered sections. Paths start at [packages/legacy/web](../../packages/legacy/web).
 
 | Section | Review question | Trace in the source |
 | --- | --- | --- |
-| 01 · Startup | Which host selects the active client? | [app.vue](../../packages/ui/app/app.vue) chooses a platform. [Desktop startup](../../packages/ui/app/composables/platform/useDesktopStartup.ts) resolves the native endpoint. [Session initialization](../../packages/ui/app/lib/session/connection.ts) can resume an existing SSH tunnel. |
-| 02 · Requests and replies | Who owns the live handle after a store call? | [Browser](../../packages/ui/app/composables/browser/useSessionBrowser.ts) registers frame and state callbacks. [Terminal tabs](../../packages/ui/app/composables/terminal/useTerminalTabs.ts) own selection and creation. [Terminal view](../../packages/ui/app/components/terminal/View.vue) owns the socket listeners. |
-| 03 · Composition | Where does a route, panel or settings section enter the view? | [Pages](../../packages/ui/app/pages), the [panel metadata](../../packages/ui/app/lib/panes/registry.ts), [lazy views](../../packages/ui/app/lib/panes/views.ts) and [settings section selection](../../packages/ui/app/components/settings/Page.vue) are separate entry points. |
-| 04 · Runtime handoffs | How does one feature change another without importing its implementation? | Compare the [route query](../../packages/ui/app/composables/settings/useSettingsModal.ts), a [consumed quote](../../packages/ui/app/composables/composer/useQuoteRequests.ts), a [terminal request](../../packages/ui/app/composables/terminal/useTerminalRequests.ts) and a [stream-driven target](../../packages/ui/app/composables/panes/useShow.ts). |
-| 05 · Send and replay | Which operation confirms receipt and which event updates history? | [Composer](../../packages/ui/app/components/composer/Frame.vue) submits through the [session outbox](../../packages/ui/app/lib/session/outbox.ts). [Connect](../../packages/ui/modules/rpc/runtime/connect.ts) returns an RPC result independently of [subscription callbacks](../../packages/ui/app/lib/session/subscription.ts). The ordering shown is one possible execution. |
+| 01 · Startup | Which host selects the active client? | [app.vue](../../packages/legacy/web/app/app.vue) chooses a platform. [Desktop startup](../../packages/legacy/web/app/composables/platform/useDesktopStartup.ts) resolves the native endpoint. [Session initialization](../../packages/legacy/web/app/lib/session/connection.ts) can resume an existing SSH tunnel. |
+| 02 · Requests and replies | Who owns the live handle after a store call? | [Browser](../../packages/legacy/web/app/composables/browser/useSessionBrowser.ts) registers frame and state callbacks. [Terminal tabs](../../packages/legacy/web/app/composables/terminal/useTerminalTabs.ts) own selection and creation. [Terminal view](../../packages/legacy/web/app/components/terminal/View.vue) owns the socket listeners. |
+| 03 · Composition | Where does a route, panel or settings section enter the view? | [Pages](../../packages/legacy/web/app/pages), the [panel metadata](../../packages/legacy/web/app/lib/panes/registry.ts), [lazy views](../../packages/legacy/web/app/lib/panes/views.ts) and [settings section selection](../../packages/legacy/web/app/components/settings/Page.vue) are separate entry points. |
+| 04 · Runtime handoffs | How does one feature change another without importing its implementation? | Compare the [route query](../../packages/legacy/web/app/composables/settings/useSettingsModal.ts), a [consumed quote](../../packages/legacy/web/app/composables/composer/useQuoteRequests.ts), a [terminal request](../../packages/legacy/web/app/composables/terminal/useTerminalRequests.ts) and a [stream-driven target](../../packages/legacy/web/app/composables/panes/useShow.ts). |
+| 05 · Send and replay | Which operation confirms receipt and which event updates history? | [Composer](../../packages/legacy/web/app/components/composer/Frame.vue) submits through the [session outbox](../../packages/legacy/web/app/lib/session/outbox.ts). [Connect](../../packages/legacy/web/modules/rpc/runtime/connect.ts) returns an RPC result independently of [subscription callbacks](../../packages/legacy/web/app/lib/session/subscription.ts). The ordering shown is one possible execution. |
 | 06 · Feature matrix | How many files in a feature directly depend on a store or shared control? | Follow blank cells through composables in the explorer. A direct type reference also counts. |
 | 07 · Layer matrix | What is the reach of a change? | Read across a row for outgoing edges and down a column for incoming edges. A pair of files counts once even if it shares multiple symbols. |
 
@@ -40,23 +40,23 @@ Section 04 shows runtime communication, including events and shared state that a
 
 | Interaction | Sender and receiver | Ownership check |
 | --- | --- | --- |
-| Refresh a workspace | [Panel](../../packages/ui/modules/ui/components/layout/panel/Panel.vue) emits an intent. [Diff](../../packages/ui/app/components/diff/Pane.vue) binds a read and [Visual](../../packages/ui/app/components/visual/Pane.vue) changes the replay nonce. | Keep busy, disabled and hidden states independent. A replay does not need a transport. |
-| Answer a plan | [Plan](../../packages/ui/app/components/transcript/request/Plan.vue) submits through [request actions](../../packages/ui/app/lib/session/requests.ts). A matching event reaches the [reducer](../../packages/ui/app/lib/session/reducer.ts). | Distinguish RPC completion from resolution of the pending request. |
-| Run a code block | [Commands](../../packages/ui/app/lib/session/commands.ts) register the UUID before dispatch. [ProsePre](../../packages/ui/app/components/prose/ProsePre.vue) uses that identity to find inline output. | Replay should render one result for the same UUID. |
-| Authorize a service | [Settings](../../packages/ui/app/composables/settings/useConnectionAuthorization.ts) and [MCP](../../packages/ui/app/composables/extensions/useConnectorSignIn.ts) share [action cancellation](../../packages/ui/app/composables/connections/useConnectionActions.ts). | The service chooses the polling interval. Closing a view cancels pending waits and suppresses late responses. |
-| Accept a snapshot | [Session lifecycle](../../packages/ui/app/lib/session/lifecycle.ts) orders successful reads by resource for [the store](../../packages/ui/app/stores/session.store.ts) and [options](../../packages/ui/app/lib/session/options.ts). | Overlapping polls may finish in either order. A failed refresh does not erase a usable snapshot. |
+| Refresh a workspace | [Panel](../../packages/legacy/web/modules/ui/components/layout/panel/Panel.vue) emits an intent. [Diff](../../packages/legacy/web/app/components/diff/Pane.vue) binds a read and [Visual](../../packages/legacy/web/app/components/visual/Pane.vue) changes the replay nonce. | Keep busy, disabled and hidden states independent. A replay does not need a transport. |
+| Answer a plan | [Plan](../../packages/legacy/web/app/components/transcript/request/Plan.vue) submits through [request actions](../../packages/legacy/web/app/lib/session/requests.ts). A matching event reaches the [reducer](../../packages/legacy/web/app/lib/session/reducer.ts). | Distinguish RPC completion from resolution of the pending request. |
+| Run a code block | [Commands](../../packages/legacy/web/app/lib/session/commands.ts) register the UUID before dispatch. [ProsePre](../../packages/legacy/web/app/components/prose/ProsePre.vue) uses that identity to find inline output. | Replay should render one result for the same UUID. |
+| Authorize a service | [Settings](../../packages/legacy/web/app/composables/settings/useConnectionAuthorization.ts) and [MCP](../../packages/legacy/web/app/composables/extensions/useConnectorSignIn.ts) share [action cancellation](../../packages/legacy/web/app/composables/connections/useConnectionActions.ts). | The service chooses the polling interval. Closing a view cancels pending waits and suppresses late responses. |
+| Accept a snapshot | [Session lifecycle](../../packages/legacy/web/app/lib/session/lifecycle.ts) orders successful reads by resource for [the store](../../packages/legacy/web/app/stores/session.store.ts) and [options](../../packages/legacy/web/app/lib/session/options.ts). | Overlapping polls may finish in either order. A failed refresh does not erase a usable snapshot. |
 
 ### Extend a workspace panel
 
-[PaneHost](../../packages/ui/app/components/pane/Host.vue) binds layout, full-screen navigation and close controls to the selected panel. [UiPanel](../../packages/ui/modules/ui/components/layout/panel/Panel.vue) places the title, tabs, actions and toolbar. A feature chooses the operation, captures the selection it belongs to and retires pending work when that selection changes. The [panel guide](app/components/pane/ARCHITECTURE.md) links the teardown tests.
+[PaneHost](../../packages/legacy/web/app/components/pane/Host.vue) binds layout, full-screen navigation and close controls to the selected panel. [UiPanel](../../packages/legacy/web/modules/ui/components/layout/panel/Panel.vue) places the title, tabs, actions and toolbar. A feature chooses the operation, captures the selection it belongs to and retires pending work when that selection changes. The [panel guide](app/components/pane/ARCHITECTURE.md) links the teardown tests.
 
 | Interaction | What identifies the work? | What survives a change? |
 | --- | --- | --- |
-| [Edit a browser address](../../packages/ui/app/composables/browser/useBrowserNavigation.ts) | Active tab in the current browser connection | An update for the same tab preserves typing. Switching tabs replaces the address. |
-| [Ask a side question](../../packages/ui/app/composables/sidechat/useSideChat.ts) | Local session, connection and selected chat | A late list preserves newly created tabs. Retired callbacks cannot close a replacement pane. |
-| [Review a patch](../../packages/ui/app/composables/review/useDiffComments.ts) | File, side, line text and hunk | A shifted line keeps its comment. An unmatched draft remains editable above the patch. |
-| [Send simulator input](../../packages/ui/app/lib/simulator/input.ts) | Device stream and captured pointer | Cancelling a gesture keeps the key batch. Detaching the stream discards both. |
-| [Read an artifact](../../packages/ui/app/composables/artifacts/useArtifactViewer.ts) | Artifact ID, version and connection | A version read keeps accepted metadata changes. A save dialog stays bound to its original file. |
+| [Edit a browser address](../../packages/legacy/web/app/composables/browser/useBrowserNavigation.ts) | Active tab in the current browser connection | An update for the same tab preserves typing. Switching tabs replaces the address. |
+| [Ask a side question](../../packages/legacy/web/app/composables/sidechat/useSideChat.ts) | Local session, connection and selected chat | A late list preserves newly created tabs. Retired callbacks cannot close a replacement pane. |
+| [Review a patch](../../packages/legacy/web/app/composables/review/useDiffComments.ts) | File, side, line text and hunk | A shifted line keeps its comment. An unmatched draft remains editable above the patch. |
+| [Send simulator input](../../packages/legacy/web/app/lib/simulator/input.ts) | Device stream and captured pointer | Cancelling a gesture keeps the key batch. Detaching the stream discards both. |
+| [Read an artifact](../../packages/legacy/web/app/composables/artifacts/useArtifactViewer.ts) | Artifact ID, version and connection | A version read keeps accepted metadata changes. A save dialog stays bound to its original file. |
 
 ### Trace a session through the store
 
@@ -64,85 +64,85 @@ The [store guide](app/stores/ARCHITECTURE.md) maps operations to regression test
 
 | Question | Start here | Follow the result |
 | --- | --- | --- |
-| Who chooses the client? | [Connection startup](../../packages/ui/app/lib/session/connection.ts) selects a transport and attaches SSH. | [Connection version](../../packages/ui/app/stores/connection.store.ts) invalidates reads. [Object URLs](../../packages/ui/app/lib/session/objects.ts) expire with their binding. |
-| Who writes the model list? | [Session options](../../packages/ui/app/lib/session/options.ts) orders reads from startup, focus and provider settings together. | [Device operations](../../packages/ui/app/stores/device.store.ts) request a catalog-only update. A focus refresh can also reconcile the active model. |
-| Which sessions stay live? | [Stream actions](../../packages/ui/app/lib/session/streams.ts) reserve capacity for a new subscription. | [Subscription](../../packages/ui/app/lib/session/subscription.ts) owns a single handle. [Replay](../../packages/ui/app/lib/session/replay.ts) checks log identity before reusing a cursor. |
-| Who retries after a client restart? | [History](../../packages/ui/app/lib/session/history.ts) reopens an existing session. | [Lifecycle](../../packages/ui/app/lib/session/lifecycle.ts) shares the promise per store and session ID. Each caller retries its original operation once. |
-| What can be changed in a pane? | [UI kit](modules/ui/ARCHITECTURE.md) owns tabs, refresh controls and empty states. | [File commands](../../packages/ui/app/composables/files/useFileCommands.ts) handle host-specific file actions. [Pull request editing](../../packages/ui/app/composables/review/usePullRequest.ts) owns the draft and revision. |
+| Who chooses the client? | [Connection startup](../../packages/legacy/web/app/lib/session/connection.ts) selects a transport and attaches SSH. | [Connection version](../../packages/legacy/web/app/stores/connection.store.ts) invalidates reads. [Object URLs](../../packages/legacy/web/app/lib/session/objects.ts) expire with their binding. |
+| Who writes the model list? | [Session options](../../packages/legacy/web/app/lib/session/options.ts) orders reads from startup, focus and provider settings together. | [Device operations](../../packages/legacy/web/app/stores/device.store.ts) request a catalog-only update. A focus refresh can also reconcile the active model. |
+| Which sessions stay live? | [Stream actions](../../packages/legacy/web/app/lib/session/streams.ts) reserve capacity for a new subscription. | [Subscription](../../packages/legacy/web/app/lib/session/subscription.ts) owns a single handle. [Replay](../../packages/legacy/web/app/lib/session/replay.ts) checks log identity before reusing a cursor. |
+| Who retries after a client restart? | [History](../../packages/legacy/web/app/lib/session/history.ts) reopens an existing session. | [Lifecycle](../../packages/legacy/web/app/lib/session/lifecycle.ts) shares the promise per store and session ID. Each caller retries its original operation once. |
+| What can be changed in a pane? | [UI kit](modules/ui/ARCHITECTURE.md) owns tabs, refresh controls and empty states. | [File commands](../../packages/legacy/web/app/composables/files/useFileCommands.ts) handle host-specific file actions. [Pull request editing](../../packages/legacy/web/app/composables/review/usePullRequest.ts) owns the draft and revision. |
 
 ### Follow session changes
 
-- [Launch](../../packages/ui/app/composables/session/useSessionLaunch.ts) sequences the initial send, host waiting and URL cleanup. [Creation](../../packages/ui/app/lib/session/creation.ts) owns local insertion. [Navigation](../../packages/ui/app/composables/session/useSessionNavigation.ts) handles an existing ID.
-- [List reconciliation](../../packages/ui/app/lib/session/list.ts) protects membership while [metadata](../../packages/ui/app/lib/session/metadata.ts) resolves overlapping edits. [Sidebar grouping](../../packages/ui/app/composables/session/useSidebarSections.ts) only changes presentation.
-- [Turn state](../../packages/ui/app/lib/session/turnState.ts) defines activity and pending requests. [Commands](../../packages/ui/app/lib/session/turnActions.ts) check session and client identity before recovering a stream.
-- [Device preferences](../../packages/ui/app/lib/session/preferences.ts) sequence server snapshots. The [store guide](app/stores/ARCHITECTURE.md) walks through delayed responses and their expected outcomes.
+- [Launch](../../packages/legacy/web/app/composables/session/useSessionLaunch.ts) sequences the initial send, host waiting and URL cleanup. [Creation](../../packages/legacy/web/app/lib/session/creation.ts) owns local insertion. [Navigation](../../packages/legacy/web/app/composables/session/useSessionNavigation.ts) handles an existing ID.
+- [List reconciliation](../../packages/legacy/web/app/lib/session/list.ts) protects membership while [metadata](../../packages/legacy/web/app/lib/session/metadata.ts) resolves overlapping edits. [Sidebar grouping](../../packages/legacy/web/app/composables/session/useSidebarSections.ts) only changes presentation.
+- [Turn state](../../packages/legacy/web/app/lib/session/turnState.ts) defines activity and pending requests. [Commands](../../packages/legacy/web/app/lib/session/turnActions.ts) check session and client identity before recovering a stream.
+- [Device preferences](../../packages/legacy/web/app/lib/session/preferences.ts) sequence server snapshots. The [store guide](app/stores/ARCHITECTURE.md) walks through delayed responses and their expected outcomes.
 
 ### Trace a shared interaction
 
 | Change | Shared behavior | What stays with the caller |
 | --- | --- | --- |
-| Add a provider | [Group](../../packages/ui/app/components/settings/provider/Group.vue) indexes presets and creates the connection. [Connect](../../packages/ui/app/components/settings/provider/Connect.vue) produces a draft. | Models supply the custom protocol editor. Search supplies the built-in status row. |
-| Submit one of several actions | [useFormSubmission](../../packages/ui/app/composables/forms/useFormSubmission.ts) locks all actions of one form and maps the latest error. | A [board editor](../../packages/ui/app/components/issues/Editor.vue) checks deletion intent. The [device request controller](../../packages/ui/app/composables/transcript/useDeviceRequest.ts) checks locality. |
-| Resolve an API | [useSessionClient](../../packages/ui/app/lib/session/client.ts) resolves the current client in the original window. | [Provider settings](../../packages/ui/app/lib/providers/settings.ts) isolate delayed results across connection changes. The domain determines when a missing client is acceptable. |
-| Change a numeric limit | [UiInput](../../packages/ui/modules/ui/components/form/input/Input.vue) forwards browser constraints and preserves a string draft. | [Runner settings](app/components/settings/hosts/ARCHITECTURE.md) select units and convert only at submission. |
+| Add a provider | [Group](../../packages/legacy/web/app/components/settings/provider/Group.vue) indexes presets and creates the connection. [Connect](../../packages/legacy/web/app/components/settings/provider/Connect.vue) produces a draft. | Models supply the custom protocol editor. Search supplies the built-in status row. |
+| Submit one of several actions | [useFormSubmission](../../packages/legacy/web/app/composables/forms/useFormSubmission.ts) locks all actions of one form and maps the latest error. | A [board editor](../../packages/legacy/web/app/components/issues/Editor.vue) checks deletion intent. The [device request controller](../../packages/legacy/web/app/composables/transcript/useDeviceRequest.ts) checks locality. |
+| Resolve an API | [useSessionClient](../../packages/legacy/web/app/lib/session/client.ts) resolves the current client in the original window. | [Provider settings](../../packages/legacy/web/app/lib/providers/settings.ts) isolate delayed results across connection changes. The domain determines when a missing client is acceptable. |
+| Change a numeric limit | [UiInput](../../packages/legacy/web/modules/ui/components/form/input/Input.vue) forwards browser constraints and preserves a string draft. | [Runner settings](app/components/settings/hosts/ARCHITECTURE.md) select units and convert only at submission. |
 
 ### Follow a store action
 
-A component calls the public Pinia action. For a direct call, [bindOperations](../../packages/ui/app/lib/operations.ts) looks up the service at invocation and invokes the selected method on its original receiver. The returned value can be a synchronous handle. Pinia stores explicitly list the operations they expose. A new transport method remains private until the owner selects it.
+A component calls the public Pinia action. For a direct call, [bindOperations](../../packages/legacy/web/app/lib/operations.ts) looks up the service at invocation and invokes the selected method on its original receiver. The returned value can be a synchronous handle. Pinia stores explicitly list the operations they expose. A new transport method remains private until the owner selects it.
 
 | Scenario | Owner | Rule to preserve |
 | --- | --- | --- |
-| Reconnect during permission lookup | [Access](../../packages/ui/app/stores/access.store.ts) | Discard previous grants even when the same client object reconnects. |
-| Schedule poll during a slow read | [Schedule](../../packages/ui/app/stores/schedule.store.ts) | Join the pending read. A completed mutation starts a fresh one. |
-| Open a plugin link | [Extensions](../../packages/ui/app/stores/extensions.store.ts) | Reuse a row only for the requested folder. A fallback query leaves the visible list alone. |
-| Change a usage report filter | [Usage](../../packages/ui/app/components/settings/account/Usage.vue) | A superseded read cannot replace totals, errors or the active loading state. |
+| Reconnect during permission lookup | [Access](../../packages/legacy/web/app/stores/access.store.ts) | Discard previous grants even when the same client object reconnects. |
+| Schedule poll during a slow read | [Schedule](../../packages/legacy/web/app/stores/schedule.store.ts) | Join the pending read. A completed mutation starts a fresh one. |
+| Open a plugin link | [Extensions](../../packages/legacy/web/app/stores/extensions.store.ts) | Reuse a row only for the requested folder. A fallback query leaves the visible list alone. |
+| Change a usage report filter | [Usage](../../packages/legacy/web/app/components/settings/account/Usage.vue) | A superseded read cannot replace totals, errors or the active loading state. |
 
 ### Trace a settings change
 
 | Starting point | Who owns the read? | What ends the operation? |
 | --- | --- | --- |
-| [Session fields](../../packages/ui/app/composables/settings/usePreferenceFields.ts) | [Preferences](../../packages/ui/app/stores/preferences.store.ts) shares a pending read until update or disconnect. | Only the submitted key accepts the reply. [Agent limits](../../packages/ui/app/components/settings/sessions/Agents.vue) restore or accept five values together. |
-| [Provider catalog](../../packages/ui/app/composables/settings/useProviderCatalog.ts) | [Providers](../../packages/ui/app/stores/providers.store.ts) retains presets for one connection and shares concurrent catalog reads. | A mutation forces a fresh list. A late result cannot replace a newer list in the view. |
-| [Identity settings](../../packages/ui/app/composables/settings/useIdentitySettings.ts) | Each section supplies its own reader. The coordinator loads role choices and checks access. | [SSO](../../packages/ui/app/components/settings/identity/Sso.vue) refreshes after success and retains a rejected draft. |
-| [Policy](../../packages/ui/app/composables/settings/usePolicyForm.ts) | [Page](../../packages/ui/app/components/settings/Page.vue) supplies the effective policy to the viewer. | The editor detaches lists before editing and builds the patch from the same field set. |
+| [Session fields](../../packages/legacy/web/app/composables/settings/usePreferenceFields.ts) | [Preferences](../../packages/legacy/web/app/stores/preferences.store.ts) shares a pending read until update or disconnect. | Only the submitted key accepts the reply. [Agent limits](../../packages/legacy/web/app/components/settings/sessions/Agents.vue) restore or accept five values together. |
+| [Provider catalog](../../packages/legacy/web/app/composables/settings/useProviderCatalog.ts) | [Providers](../../packages/legacy/web/app/stores/providers.store.ts) retains presets for one connection and shares concurrent catalog reads. | A mutation forces a fresh list. A late result cannot replace a newer list in the view. |
+| [Identity settings](../../packages/legacy/web/app/composables/settings/useIdentitySettings.ts) | Each section supplies its own reader. The coordinator loads role choices and checks access. | [SSO](../../packages/legacy/web/app/components/settings/identity/Sso.vue) refreshes after success and retains a rejected draft. |
+| [Policy](../../packages/legacy/web/app/composables/settings/usePolicyForm.ts) | [Page](../../packages/legacy/web/app/components/settings/Page.vue) supplies the effective policy to the viewer. | The editor detaches lists before editing and builds the patch from the same field set. |
 
 ### Choose a lifetime for a shared control
 
 | Scope | Reusable part | Responsibility of the feature |
 | --- | --- | --- |
-| Pending read | [createSharedRead](../../packages/ui/app/lib/sharedRead.ts) | The store decides when to invalidate a read and whether its result is still current. |
-| Single submission | [useSubmissionLock](../../packages/ui/app/composables/forms/useFormSubmission.ts) | [Host settings](../../packages/ui/app/composables/hosts/useHostSettings.ts) owns the token and refresh. [MFA](../../packages/ui/app/components/settings/account/Mfa.vue) owns the selected action and code. |
-| Boolean setting | [UiSettingsToggle](../../packages/ui/modules/ui/components/layout/settings-toggle/SettingsToggle.vue) | The owner chooses an editable draft, immediate patch or device action. A disabled setting stays visible with its explanation. |
-| Machine registration | [Registration](../../packages/ui/app/components/settings/hosts/Registration.vue) | Hosts and runners supply audience fields, limits and extra configuration. |
-| External agent | [ACP registry](../../packages/ui/app/composables/settings/useAcpRegistry.ts) | The session owns agent data and probe refresh. The registry controller owns filtering and per-agent progress. |
+| Pending read | [createSharedRead](../../packages/legacy/web/app/lib/sharedRead.ts) | The store decides when to invalidate a read and whether its result is still current. |
+| Single submission | [useSubmissionLock](../../packages/legacy/web/app/composables/forms/useFormSubmission.ts) | [Host settings](../../packages/legacy/web/app/composables/hosts/useHostSettings.ts) owns the token and refresh. [MFA](../../packages/legacy/web/app/components/settings/account/Mfa.vue) owns the selected action and code. |
+| Boolean setting | [UiSettingsToggle](../../packages/legacy/web/modules/ui/components/layout/settings-toggle/SettingsToggle.vue) | The owner chooses an editable draft, immediate patch or device action. A disabled setting stays visible with its explanation. |
+| Machine registration | [Registration](../../packages/legacy/web/app/components/settings/hosts/Registration.vue) | Hosts and runners supply audience fields, limits and extra configuration. |
+| External agent | [ACP registry](../../packages/legacy/web/app/composables/settings/useAcpRegistry.ts) | The session owns agent data and probe refresh. The registry controller owns filtering and per-agent progress. |
 
 ### Shared rendering and module boundaries
 
-The [architecture tests](../../packages/ui/scripts/architecture/check.test.mjs) follow shared controls through helper modules, including type imports and Nuxt auto-imports. A path from the kit into application, store, platform or RPC code fails with the dependency chain. The locale runtime supplies translated labels. Feature components can reference RPC types directly. Runtime calls belong behind domain operations. Stores cannot import feature components or route pages directly.
+The [architecture tests](../../packages/legacy/web/scripts/architecture/check.test.mjs) follow shared controls through helper modules, including type imports and Nuxt auto-imports. A path from the kit into application, store, platform or RPC code fails with the dependency chain. The locale runtime supplies translated labels. Feature components can reference RPC types directly. Runtime calls belong behind domain operations. Stores cannot import feature components or route pages directly.
 
-The [Markdown block](../../packages/ui/app/components/markdown/Block.vue) owns the MDC cache key, math options and streaming caret for transcripts, agent reports, side chat, files, artifacts and release notes. Each instance keeps its own key during streaming and remounts MDC when the math font changes. Global Prose components customize individual tags. See [block tests](../../packages/ui/test/markdownBlock.test.ts).
+The [Markdown block](../../packages/legacy/web/app/components/markdown/Block.vue) owns the MDC cache key, math options and streaming caret for transcripts, agent reports, side chat, files, artifacts and release notes. Each instance keeps its own key during streaming and remounts MDC when the math font changes. Global Prose components customize individual tags. See [block tests](../../packages/legacy/web/test/markdownBlock.test.ts).
 
-The [pane host](../../packages/ui/app/components/pane/Host.vue) combines layout metadata with the selected lazy view. Layout and persistence use the registry without importing the views. The [UI workflow](../../.github/workflows/ui.yml) runs [dependency checks](../../packages/ui/scripts/architecture/check.test.mjs) after type checking. If a change introduces a cycle, follow the printed path and locate the contract or data owner that both sides need. The static check covers imports, type edges, Nuxt registrations and lazy imports discovered by the scanner. Runtime events are described separately in the interaction map.
+The [pane host](../../packages/legacy/web/app/components/pane/Host.vue) combines layout metadata with the selected lazy view. Layout and persistence use the registry without importing the views. The [UI workflow](../../.github/workflows/ui.yml) runs [dependency checks](../../packages/legacy/web/scripts/architecture/check.test.mjs) after type checking. If a change introduces a cycle, follow the printed path and locate the contract or data owner that both sides need. The static check covers imports, type edges, Nuxt registrations and lazy imports discovered by the scanner. Runtime events are described separately in the interaction map.
 
 ### Inspect a change
 
 Open [dependencies.html](dependencies.html) locally in a browser, or download the raw HTML file from GitHub first. Search for `app/components/app/Sidebar.vue`. The left column shows its consumers and the right column shows what it uses. Select a neighbor to recenter, filter by edge kind or follow the shortest path from Nuxt. Browser Back retraces your steps. All data is embedded.
 
-For example, to review a change to the folder badge, follow `Sidebar.vue → useFolderProjects.ts → issues.store.ts`. The store reads projects and device bindings. The badge and the session group menu share [ancestor resolution](../../packages/ui/app/lib/issues/folder.ts). Verify a direct binding, an inherited binding, a similarly named sibling folder and a connection change while the read is pending.
+For example, to review a change to the folder badge, follow `Sidebar.vue → useFolderProjects.ts → issues.store.ts`. The store reads projects and device bindings. The badge and the session group menu share [ancestor resolution](../../packages/legacy/web/app/lib/issues/folder.ts). Verify a direct binding, an inherited binding, a similarly named sibling folder and a connection change while the read is pending.
 
-The [development guide](../../packages/ui/README.md#development) covers running Nuxt and selecting a transport.
+The [development guide](../../packages/legacy/web/README.md#development) covers running Nuxt and selecting a transport.
 
 ## From a protocol change to a screen
 
 | Responsibility | Owner | What changes for a new procedure |
 | --- | --- | --- |
-| Define messages and methods | [Protocol](../../proto) and [Buf configuration](../../buf.gen.yaml) | Edit the service contract and run `buf generate` at the repository root. Commit the [generated TypeScript](../../packages/ui/app/gen) with the contract. |
-| Resolve a client | [RPC runtime](../../packages/ui/modules/rpc/runtime/client.ts) | Connect creates methods from the descriptor. The cache key includes both transport and service. No registration per procedure is required. |
-| Create a request | [Environment store](../../packages/ui/app/stores/environment.store.ts) | A domain action reads the current client and supplies a typed object. A folder change checks the connection version before reopening a session, even if the same client reconnects. |
-| Adapt a form | [Image editor fields](../../packages/ui/app/lib/images/types.ts) and [store](../../packages/ui/app/stores/images.store.ts) | Preserve the generated fields. Preserve the difference between an absent value, a reset and an explicit zero. |
-| Exercise a failure or a response | [Store tests](../../packages/ui/test/images.store.test.ts) and [fixtures](../../packages/ui/test/fixtures) | Inject a Connect router into the test session. Browser, desktop and editor startup require a real client. |
+| Define messages and methods | [Protocol](../../proto) and [Buf configuration](../../buf.gen.yaml) | Edit the service contract and run `buf generate` at the repository root. Commit the [generated TypeScript](../../packages/legacy/web/app/gen) with the contract. |
+| Resolve a client | [RPC runtime](../../packages/legacy/web/modules/rpc/runtime/client.ts) | Connect creates methods from the descriptor. The cache key includes both transport and service. No registration per procedure is required. |
+| Create a request | [Environment store](../../packages/legacy/web/app/stores/environment.store.ts) | A domain action reads the current client and supplies a typed object. A folder change checks the connection version before reopening a session, even if the same client reconnects. |
+| Adapt a form | [Image editor fields](../../packages/legacy/web/app/lib/images/types.ts) and [store](../../packages/legacy/web/app/stores/images.store.ts) | Preserve the generated fields. Preserve the difference between an absent value, a reset and an explicit zero. |
+| Exercise a failure or a response | [Store tests](../../packages/legacy/web/test/images.store.test.ts) and [fixtures](../../packages/legacy/web/test/fixtures) | Inject a Connect router into the test session. Browser, desktop and editor startup require a real client. |
 
-Follow the [account store](../../packages/ui/app/stores/account.store.ts) for new code. Store original messages and use generated request initializers for forms. Existing [MessageFields](../../packages/ui/modules/rpc/runtime/fields.ts) projections are migration work. [Legacy command generation](../../packages/ui/scripts/protoc-gen-commands.mjs) preserves positional calls already used by the session. New procedures use generated object requests. Existing adapters that transform streams, oneofs or editor fields remain visible in the dependency tree.
+Follow the [account store](../../packages/legacy/web/app/stores/account.store.ts) for new code. Store original messages and use generated request initializers for forms. Existing [MessageFields](../../packages/legacy/web/modules/rpc/runtime/fields.ts) projections are migration work. [Legacy command generation](../../packages/legacy/web/scripts/protoc-gen-commands.mjs) preserves positional calls already used by the session. New procedures use generated object requests. Existing adapters that transform streams, oneofs or editor fields remain visible in the dependency tree.
 
 ## Find the owner
 
@@ -192,11 +192,11 @@ Follow the [account store](../../packages/ui/app/stores/account.store.ts) for ne
 
 A form owns its editable draft. A composable owns resources tied to a mounted feature. A store owns shared snapshots that survive navigation. A platform adapter owns host-specific I/O. For a delayed response, identify everything that can change while it is in flight. A card ID can survive a server switch, and a folder can be edited and changed back. Test both stale success and stale failure.
 
-[Nuxt](../../packages/ui/nuxt.config.ts) discovers composables one directory below `app/composables`. Keep pure calculations and domain logic under `app/lib`. Follow the [package rules](../../packages/ui/AGENTS.md) and the [kit rules](../../packages/ui/modules/ui/AGENTS.md). When moving an operation, update the owning module's guide and its test links. Unresolved behavior belongs in the [review list](inactive-actions.md).
+[Nuxt](../../packages/legacy/web/nuxt.config.ts) discovers composables one directory below `app/composables`. Keep pure calculations and domain logic under `app/lib`. Follow the [package rules](../../packages/legacy/web/AGENTS.md) and the [kit rules](../../packages/legacy/web/modules/ui/AGENTS.md). When moving an operation, update the owning module's guide and its test links. Unresolved behavior belongs in the [review list](inactive-actions.md).
 
 ## Refresh the dependency tree
 
-Run these commands from `packages/ui` after adding a page, changing a component name or moving imports. Nuxt supplies the component and auto-import registries. The generator updates the appendix, the embedded graph data in the HTML explorer and the SVG. Review the hand-written communication paths in [interactions.mjs](../../packages/ui/scripts/architecture/interactions.mjs) when an operation or event changes. The matrices and file counts come from the source graph. Keep hand-written explanations above it.
+Run these commands from `packages/legacy/web` after adding a page, changing a component name or moving imports. Nuxt supplies the component and auto-import registries. The generator updates the appendix, the embedded graph data in the HTML explorer and the SVG. Review the hand-written communication paths in [interactions.mjs](../../packages/legacy/web/scripts/architecture/interactions.mjs) when an operation or event changes. The matrices and file counts come from the source graph. Keep hand-written explanations above it.
 
 ```sh
 pnpm exec nuxt prepare
@@ -211,7 +211,7 @@ node scripts/architecture/generate.mjs --check
 
 **844 source files · 3846 internal edges · 528 edges to packages and assets.**
 
-Paths start at `packages/ui`. Expand a branch to follow its dependencies. Every source expands once, on its first shortest path from a root. A ↪ marks another edge to a source already expanded elsewhere, including cycles. A ◆ ends at an external import or asset. The count in parentheses is the number of source files that reference that target.
+Paths start at `packages/legacy/web`. Expand a branch to follow its dependencies. Every source expands once, on its first shortest path from a root. A ↪ marks another edge to a source already expanded elsewhere, including cycles. A ◆ ends at an external import or asset. The count in parentheses is the number of source files that reference that target.
 
 | Edge | Meaning |
 | --- | --- |
@@ -229,21 +229,21 @@ The inventory covers Vue and TypeScript in `app` and `modules`, generated contra
 
 | Source | Direct consumers |
 | --- | ---: |
-| [modules/locales/runtime.ts](../../packages/ui/modules/locales/runtime.ts) | 313 |
-| [app/lib/session/types.ts](../../packages/ui/app/lib/session/types.ts) | 154 |
-| [modules/ui/components/element/button/Button.vue](../../packages/ui/modules/ui/components/element/button/Button.vue) | 128 |
-| [modules/ui/components/element/icon/Icon.vue](../../packages/ui/modules/ui/components/element/icon/Icon.vue) | 112 |
-| [app/stores/session.store.ts](../../packages/ui/app/stores/session.store.ts) | 91 |
-| [app/stores/connection.store.ts](../../packages/ui/app/stores/connection.store.ts) | 71 |
-| [app/lib/error.ts](../../packages/ui/app/lib/error.ts) | 67 |
-| [modules/ui/components/feedback/notice/Notice.vue](../../packages/ui/modules/ui/components/feedback/notice/Notice.vue) | 65 |
-| [app/gen/harness/agent/v1/agent_pb.ts](../../packages/ui/app/gen/harness/agent/v1/agent_pb.ts) | 60 |
-| [modules/ui/components/form/input/Input.vue](../../packages/ui/modules/ui/components/form/input/Input.vue) | 57 |
-| [modules/ui/components/element/icon-button/IconButton.vue](../../packages/ui/modules/ui/components/element/icon-button/IconButton.vue) | 41 |
-| [modules/ui/components/form/select/Select.vue](../../packages/ui/modules/ui/components/form/select/Select.vue) | 39 |
-| [app/composables/forms/useFormSubmission.ts](../../packages/ui/app/composables/forms/useFormSubmission.ts) | 37 |
-| [modules/rpc/runtime/types.ts](../../packages/ui/modules/rpc/runtime/types.ts) | 33 |
-| [modules/ui/types.ts](../../packages/ui/modules/ui/types.ts) | 31 |
+| [modules/locales/runtime.ts](../../packages/legacy/web/modules/locales/runtime.ts) | 313 |
+| [app/lib/session/types.ts](../../packages/legacy/web/app/lib/session/types.ts) | 154 |
+| [modules/ui/components/element/button/Button.vue](../../packages/legacy/web/modules/ui/components/element/button/Button.vue) | 128 |
+| [modules/ui/components/element/icon/Icon.vue](../../packages/legacy/web/modules/ui/components/element/icon/Icon.vue) | 112 |
+| [app/stores/session.store.ts](../../packages/legacy/web/app/stores/session.store.ts) | 91 |
+| [app/stores/connection.store.ts](../../packages/legacy/web/app/stores/connection.store.ts) | 71 |
+| [app/lib/error.ts](../../packages/legacy/web/app/lib/error.ts) | 67 |
+| [modules/ui/components/feedback/notice/Notice.vue](../../packages/legacy/web/modules/ui/components/feedback/notice/Notice.vue) | 65 |
+| [app/gen/harness/agent/v1/agent_pb.ts](../../packages/legacy/web/app/gen/harness/agent/v1/agent_pb.ts) | 60 |
+| [modules/ui/components/form/input/Input.vue](../../packages/legacy/web/modules/ui/components/form/input/Input.vue) | 57 |
+| [modules/ui/components/element/icon-button/IconButton.vue](../../packages/legacy/web/modules/ui/components/element/icon-button/IconButton.vue) | 41 |
+| [modules/ui/components/form/select/Select.vue](../../packages/legacy/web/modules/ui/components/form/select/Select.vue) | 39 |
+| [app/composables/forms/useFormSubmission.ts](../../packages/legacy/web/app/composables/forms/useFormSubmission.ts) | 37 |
+| [modules/rpc/runtime/types.ts](../../packages/legacy/web/modules/rpc/runtime/types.ts) | 33 |
+| [modules/ui/types.ts](../../packages/legacy/web/modules/ui/types.ts) | 31 |
 
 ### Entry points and descendants
 

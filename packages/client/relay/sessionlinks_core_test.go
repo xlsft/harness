@@ -38,7 +38,7 @@ import (
 func TestSessionLinksAgainstCore(t *testing.T) {
 	core := os.Getenv("HARNESS_E2E_CORE_URL")
 	if core == "" {
-		t.Skip("needs a core: run through packages/core/test/session-links-core.test.ts")
+		t.Skip("needs a core: run through packages/server/test/session-links-core.test.ts")
 	}
 	t.Setenv("HARNESS_HOME", t.TempDir())
 	t.Setenv("HARNESS_TMPDIR", t.TempDir())

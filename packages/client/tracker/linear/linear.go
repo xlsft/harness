@@ -1,6 +1,6 @@
 // Package linear is the Linear tracker provider, over its GraphQL API, and "linear-docs", Linear's documents as a knowledge
 // provider that borrows a Linear connection's sign-in (docs.go). docs/design/tracker.md, "Writing a provider". The server mirrors
-// it in packages/core/src/tracker/linear.ts and packages/core/src/knowledge/linear-docs.ts.
+// it in packages/server/src/tracker/linear.ts and packages/server/src/knowledge/linear-docs.ts.
 //
 // Sign-in, checked against Linear's documentation (https://linear.app/developers/graphql#authentication,
 // https://linear.app/developers/oauth-2-0-authentication): a personal API key in the Authorization header as it is, or OAuth 2.0

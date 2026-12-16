@@ -863,7 +863,7 @@ func markOutsideSandbox(env *Env, outside bool, structured map[string]any) {
 }
 
 // Reminder ids of the Bash tool_result notes about a background command
-// (packages/core/prompts/reminders/<id>.md), by reason.
+// (packages/server/prompts/reminders/<id>.md), by reason.
 var backgroundNoteKeys = map[string]string{
 	BackgroundUser:          "bash_background_user",
 	BackgroundQueuedMessage: "bash_background_queued_message",

@@ -16,10 +16,10 @@ import (
 // TestEveryBundleToolIsClassified keeps the classification complete: a tool added to the prompt bundle must be put in
 // one tier or the other on purpose.
 func TestEveryBundleToolIsClassified(t *testing.T) {
-	dir := filepath.Join("..", "..", "core", "prompts", "tools")
+	dir := filepath.Join("..", "..", "server", "prompts", "tools")
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		t.Skip("packages/core/prompts is not next to this module")
+		t.Skip("packages/server/prompts is not next to this module")
 	}
 	var missing []string
 	have := map[string]bool{}
@@ -45,7 +45,7 @@ func TestEveryBundleToolIsClassified(t *testing.T) {
 // TestSystemPromptToolsStayReachable: every tool the static system prompt names is either always loaded or deferred
 // (and then reachable by a direct call, which loads it); the core coding set is never deferred.
 func TestCoreToolsAreAlwaysLoaded(t *testing.T) {
-	for _, n := range []string{"Read", "MultiRead", "Write", "Edit", "Glob", "Grep", "Bash", "TodoWrite", "AskUserQuestion", "Agent", "WrapUp", "SendUserFile", "ToolSearch", "Skill"} {
+	for _, n := range []string{"Read", "MultiRead", "Write", "Edit", "Glob", "Grep", "Bash", "TodoWrite", "AskUserQuestion", "Agent", "WrapUp", "SendUserFile", "ImageGeneration", "ToolSearch", "Skill"} {
 		if Classify(n) != Always {
 			t.Errorf("%s must be always loaded", n)
 		}

@@ -1,5 +1,5 @@
 // Package github is GitHub Issues as a tracker. It signs in through the code host rather than a sign-in of its own (AuthVCS): on
-// a device with the token of the gh login for the host (OpenOptions.VCSToken), on the server (packages/core/src/tracker/github.ts)
+// a device with the token of the gh login for the host (OpenOptions.VCSToken), on the server (packages/server/src/tracker/github.ts)
 // through a connection from Settings > VCS. REST API: https://docs.github.com/en/rest/issues; search syntax:
 // https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests. docs/design/tracker.md,
 // "Writing a provider".

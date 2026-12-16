@@ -1,0 +1,46 @@
+<svg width="240" height="136" viewBox="0 0 30 17" fill="none" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+<style>
+.p{fill:var(--primary,#2B7FFF)}.s{fill:var(--secondary,#A1A1AA)}.k{fill:#09090B}
+.tail,.head,.shield,.paw,.light,.spark,.ember,.blink{animation:4s step-end infinite}
+.tail{animation-name:tail}.head{animation-name:nod}.shield{animation-name:shield}
+.paw{animation-name:paw}.light{animation-name:arc}.spark{animation-name:spark}
+.ember{animation-name:ember}.blink{animation-name:blink}
+@keyframes tail{0%,45%,95%{transform:none}12%,38%,55%,85%{transform:translate(0,1px)}25%,70%{transform:translate(1px,2px)}}
+@keyframes nod{0%,76%{transform:none}18%,65%{transform:translate(-1px,1px)}24%,54%{transform:translate(-1px,2px)}40%,70%{transform:translate(-1px,1px)}}
+@keyframes shield{0%,79%{transform:translateY(-3px)}11%,75%{transform:translateY(-2px)}14%,72%{transform:translateY(-1px)}17%{transform:none}}
+@keyframes paw{0%,80%{transform:translate(1px,-1px)}19%,49%,72%{transform:none}34%,61%{transform:translateX(-1px)}}
+@keyframes arc{0%,40%,66%{opacity:0}23%,51%{opacity:1}31%,59%{transform:translateX(-1px)}48%{transform:none}}
+@keyframes spark{0%,39%,67%{opacity:0}23%,51%{opacity:1;transform:none}27%,55%{transform:translate(-1px,-2px)}32%,60%{transform:translate(-2px,-3px)}36%,64%{transform:translate(-3px,-2px)}}
+@keyframes ember{0%,43%,70%{opacity:0}29%,56%{opacity:1;transform:none}33%,60%{transform:translate(1px,-2px)}37%,64%{transform:translate(2px,-3px)}40%,67%{transform:translate(3px,-2px)}}
+@keyframes blink{0%,91%{opacity:0}88%{opacity:1}}
+@media(prefers-reduced-motion:reduce){g{animation:none!important}.blink,.spark,.ember{opacity:0}}
+</style>
+<path class="p" d="M14 11h8v2h1v2h4v1h-1v1h-6v-1h-1v1h-2v-1h-1v1h-3v-4h1z"/>
+<path class="p" d="M25 14h3v2h-3z"/>
+<g class="tail"><path class="p" d="M26 11h2v3h-2z"/></g>
+<g class="head">
+  <path class="p" d="M13 1h1v1h1v1h1v2h4V3h1V2h1V1h1v10h-1v1h-8v-1h-1z"/>
+  <path class="k" d="M15 7h1v2h-1zM20 7h1v2h-1zM17 9h2v1h-2z"/>
+  <g class="blink"><path class="p" d="M15 7h6v1h-6z"/></g>
+  <g class="shield">
+    <path fill="#484854" d="M12 6h12v3H12z"/>
+    <path class="k" d="M14 6h8v3h-8z"/>
+    <path fill="#73d6e6" d="M15 7h3v1h-3zM19 7h1v1h-1z"/>
+  </g>
+</g>
+<path class="s" d="M1 11h6v2h5v3H7v1H1z"/>
+<path class="k" d="M2 12h4v1H2zM2 14h4v1H2zM8 14h4v1H8z"/>
+<path class="p" d="M2 12h1v1H2zM2 14h1v1H2z"/>
+<g class="paw">
+  <path fill="#484854" d="M8 11h4v1h2v2h-3v-1H8z"/>
+  <path class="s" d="M8 11h3v1H8z"/>
+  <path fill="#ffc76b" d="M7 12h2v1H7z"/>
+  <path class="p" d="M12 12h3v3h-3z"/>
+</g>
+<g class="light">
+  <path fill="#72e3ff" d="M7 11h1v1h1v1H8v1H7v-1H6v-1h1z"/>
+  <path fill="#fff" d="M7 12h1v1H7z"/>
+</g>
+<g class="spark"><path fill="#ffb849" d="M5 10h1v1H5zM4 12h1v1H4zM7 9h1v1H7z"/></g>
+<g class="ember"><path fill="#ffd886" d="M7 10h1v1H7zM8 12h1v1H8z"/></g>
+</svg>

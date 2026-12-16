@@ -369,6 +369,13 @@ func (c *Conn) ResolveProposal(ctx context.Context, id string, start bool) error
 	return err
 }
 
+// SkipQuestion dismisses a posted card without interrupting the running turn.
+func (c *Conn) SkipQuestion(ctx context.Context, requestID string) error {
+	req := &agentv1.AnswerQuestionRequest{SessionId: c.sid(), RequestId: requestID, Outcome: agentv1.QuestionOutcome_QUESTION_OUTCOME_SKIPPED}
+	_, err := c.api.AnswerQuestion(ctx, connect.NewRequest(req))
+	return err
+}
+
 // AnswerQuestion answers an AskUserQuestion prompt.
 // Each answer is the chosen option labels plus an optional free-text answer.
 func (c *Conn) AnswerQuestion(ctx context.Context, requestID string, answers []Answer) error {

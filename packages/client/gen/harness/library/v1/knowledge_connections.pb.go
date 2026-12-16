@@ -31,7 +31,7 @@ type KnowledgeCapabilities struct {
 	AuthMethods  []TrackerAuthMethod    `protobuf:"varint,3,rep,packed,name=auth_methods,json=authMethods,proto3,enum=harness.library.v1.TrackerAuthMethod" json:"auth_methods,omitempty"`
 	OptionFields []*ProviderOptionField `protobuf:"bytes,4,rep,name=option_fields,json=optionFields,proto3" json:"option_fields,omitempty"`
 	DocsUrl      string                 `protobuf:"bytes,5,opt,name=docs_url,json=docsUrl,proto3" json:"docs_url,omitempty"`
-	// Key of the logo in packages/ui/app/utils/providerLogos.ts.
+	// Key of the logo in packages/legacy/web/app/utils/providerLogos.ts.
 	Logo               string              `protobuf:"bytes,6,opt,name=logo,proto3" json:"logo,omitempty"`
 	BaseUrlPlaceholder string              `protobuf:"bytes,7,opt,name=base_url_placeholder,json=baseUrlPlaceholder,proto3" json:"base_url_placeholder,omitempty"`
 	DefaultBaseUrl     string              `protobuf:"bytes,8,opt,name=default_base_url,json=defaultBaseUrl,proto3" json:"default_base_url,omitempty"`

@@ -135,6 +135,8 @@ func TestCoreProxyForwardsAdminAndUsageServices(t *testing.T) {
 		"/harness.auth.v1.AuditService/ListAuditEvents",
 		"/harness.auth.v1.BillingService/GetQuotas",
 		"/harness.auth.v1.DirectoryService/GetMyAccess",
+		"/harness.auth.v1.RoleService/ListRoles",
+		"/harness.auth.v1.RoleService/ListPermissions",
 		"/harness.auth.v1.MfaService/GetMfaStatus",
 		"/harness.auth.v1.PolicyService/GetManagedPolicy",
 		"/harness.auth.v1.SsoService/ListSsoProviders",

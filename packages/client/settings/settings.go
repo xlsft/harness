@@ -165,7 +165,7 @@ type Settings struct {
 	SpeedTier    string
 	CacheTTL     string
 	AdvisorModel string
-	// ImageModel is the image model of the ImageGenerate tool (imageModel; "": the server default). A "local:" id here is
+	// ImageModel is the image model of the ImageGeneration tool (imageModel; "": the server default). A "local:" id here is
 	// ignored: device-local models are chosen per device (docs/design/images.md).
 	ImageModel        string
 	OutputStyle       string

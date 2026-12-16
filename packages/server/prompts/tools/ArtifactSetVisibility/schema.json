@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "artifact_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "visibility": {
+      "type": "string",
+      "enum": [
+        "private",
+        "shared",
+        "public"
+      ]
+    },
+    "indexable": {
+      "type": "boolean",
+      "description": "Allow search engines to index a public page. Omit to preserve the current setting."
+    },
+    "description": {
+      "type": "string",
+      "description": "A short label of what this call works on or looks for, shown to the user as its row: a noun phrase of 2 to 6 words, no leading verb"
+    }
+  },
+  "required": [
+    "artifact_id",
+    "visibility",
+    "description"
+  ],
+  "additionalProperties": false
+}

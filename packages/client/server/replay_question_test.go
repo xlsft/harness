@@ -132,3 +132,24 @@ func TestReplayQuestionAutoSkipStartsNewTurn(t *testing.T) {
 		t.Fatalf("new prompt did not start after the skipped turn: %s", kinds(evs))
 	}
 }
+
+func TestReplayQuestionReply(t *testing.T) {
+	b := newTB()
+	b.prompt("choose", "p", "default")
+	b.assistant("m", llm.Usage{}, toolUse("tool", "AskUserQuestion", map[string]any{"questions": []any{map[string]any{"type": "text", "header": "Theme", "question": "Colour?"}}}))
+	b.result("p", "tool", "Queued", false, map[string]any{"outcome": "pending"})
+	b.assistant("done", llm.Usage{}, llm.TextBlock("Ready"))
+	b.add(session.Entry{Type: session.TypeSystem, Subtype: session.SubtypeQuestionReply, Content: "tool", ToolUseResult: map[string]any{"outcome": "answered", "questions": []any{map[string]any{"type": "text", "header": "Theme", "question": "Colour?"}}, "answers": []any{map[string]any{"text": "Blue"}}}})
+	var shown, answered int
+	for _, ev := range replayHistory(b.entries, replayOptions{}) {
+		if q := ev.GetQuestion(); q != nil && q.NonBlocking && q.ToolUseId == "tool" {
+			shown++
+		}
+		if r := ev.GetQuestionResolved(); r != nil && len(r.Answers) == 1 && r.Answers[0].Text == "Blue" {
+			answered++
+		}
+	}
+	if shown != 1 || answered != 1 {
+		t.Fatalf("shown %d, answered %d", shown, answered)
+	}
+}

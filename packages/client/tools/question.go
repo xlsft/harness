@@ -126,7 +126,20 @@ func (r QuestionResponse) MessageText() string {
 	return strings.Join(parts, "\n\n")
 }
 
-// AskUserQuestion asks the user 1–4 questions and blocks until they answer.
+// QuestionPoster lets interactive hosts receive answers outside the calling turn.
+type QuestionPoster interface {
+	PostQuestions(context.Context, string, []Question) (string, error)
+}
+
+// WaitForAnswer reports whether a question must suspend the calling turn.
+func WaitForAnswer(input json.RawMessage) bool {
+	var in struct {
+		Wait bool `json:"waitForAnswer"`
+	}
+	return json.Unmarshal(input, &in) == nil && in.Wait
+}
+
+// AskUserQuestion posts a card and optionally waits for an immediate answer.
 type AskUserQuestion struct{}
 
 func (*AskUserQuestion) Name() string                  { return "AskUserQuestion" }
@@ -391,6 +404,7 @@ func QuestionResult(qs []Question, resp QuestionResponse) Result {
 func (*AskUserQuestion) Run(ctx context.Context, env *Env, call Call) Result {
 	var in struct {
 		Questions []Question `json:"questions"`
+		Wait      bool       `json:"waitForAnswer"`
 	}
 	if err := decode(call.Input, &in); err != nil {
 		return ErrorResult("%v", err)
@@ -405,6 +419,15 @@ func (*AskUserQuestion) Run(ctx context.Context, env *Env, call Call) Result {
 	}
 	if ia == nil {
 		return ErrorResult("AskUserQuestion is not available: this session is non-interactive. Make a reasonable assumption, state it explicitly, and continue.")
+	}
+	if poster, ok := ia.(QuestionPoster); ok && !in.Wait {
+		id, err := poster.PostQuestions(ctx, call.ID, qs)
+		if err != nil {
+			return ErrorResult("could not post question: %v", err)
+		}
+		r := TextResult("Question queued ("+id+"). The user has not answered yet. Continue independent work now. The answer will arrive automatically. Do not poll, repeat the question or assume consent. If only dependent work remains, end this turn and explain what is pending.", map[string]any{"questions": qs, "outcome": "pending", "requestId": id})
+		r.Summary = "Awaiting answer"
+		return r
 	}
 	resp, err := ia.AskQuestions(ctx, call.ID, qs)
 	if errors.Is(err, ErrNonInteractive) {

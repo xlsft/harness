@@ -6,8 +6,8 @@
   "build": {
     "beforeDevCommand": "bash scripts/ui-dev.sh",
     "devUrl": "http://localhost:3210",
-    "beforeBuildCommand": "pnpm --dir ../ui generate",
-    "frontendDist": "../../ui/.output/public"
+    "beforeBuildCommand": "pnpm --dir ../legacy/web generate",
+    "frontendDist": "../../legacy/web/.output/public"
   },
   "app": {
     "windows": [

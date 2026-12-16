@@ -40,6 +40,18 @@ message ImagePricing {
   double output = 3;
 }
 
+// Public list rates are display metadata. They are not additive across tiers or providers.
+message ImageRateCard {
+  message Rate {
+    string billable = 1;
+    string unit = 2;
+    double cost_usd = 3;
+    string variant = 4;
+    string provider = 5;
+  }
+  repeated Rate rates = 1;
+}
+
 message ImageModel {
   // The id GenerateImages takes: an admin's alias for a global model, "<provider id>/<upstream model>" for a personal one.
   string id = 1;
@@ -56,12 +68,13 @@ message ImageModel {
   bool enabled = 9;
   // The caller may change or remove it.
   bool editable = 10;
-  // Absent: no price known, so its requests cost nothing in the usage records.
+  // Optional manual or preset estimate. Reported cost takes precedence.
   optional ImagePricing pricing = 11;
   // A personal model (of the caller's own provider).
   bool personal = 12;
   // The caller may use it (admins see global models outside their own role too).
   bool usable = 13;
+  optional ImageRateCard rate_card = 14;
 }
 
 // A provider image models can be added to.

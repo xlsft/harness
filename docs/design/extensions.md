@@ -1,12 +1,14 @@
 # Extensions
 
-The Extensions screen (`/extensions`) is where skills, connectors (MCP servers) and plugins are managed: **Yours** is what exists, **Discover** what could be added. Nothing of user-level management for these three stays in Settings. The client decides and joins (`packages/client/extensions`, `ExtensionsService` in `proto/harness/agent/v1/extensions.proto`); the frontend renders and sends intent. Plugin and server changes still go through `PluginService` and the MCP calls of `AgentService`, with their approvals.
+Extensions (`/extensions`) opens **All**. One search covers available and installed **Apps** (MCP connectors), **Skills** and **Kits** (plugins). **Added** lists installed items and opens management dialogs for each kind. Use **Filter** within a kind for sources and categories. **Sources** shows marketplace and external search information.
+
+The client folds each kind in `packages/client/extensions`. The dashboard interleaves the results and keeps successful sources visible if another fails. Plugin and server changes still go through `PluginService` and the MCP calls of `AgentService`, with their approvals.
 
 ## What moved
 
 - **Settings > MCP and Settings > Plugins are gone.** Add, edit, tool rules, sign-in and approvals are in the Add menu and the detail view of Extensions. The manager of a server (device, account, admin, repository) is a badge and a filter, not a section. The repository's folder comes from the page's project row.
 - **The MCP audit log** moved under Settings > Audit log, for admins. **Managed policy** stays in Settings, and gained skill limits.
-- `/skills` opens Extensions, and `/plugin` its Plugins tab. There is no `/customize`.
+- `/skills` opens Extensions, and `/plugin` the kit management view. There is no `/customize`.
 - The wire enum `SlashCommandResult.ACTION_OPEN_CUSTOMIZE` keeps its name and number: users never see it, and `buf breaking` guards it.
 - Nothing is read from `.claude` here, and no such location is shown; "Import from Claude Code" in the Add menu opens Settings > Import. New skills go to `~/.harness/skills` or `<folder>/.harness/skills`.
 
@@ -16,19 +18,21 @@ Nothing is invented: no install counts, publishers or marks of our own, and no p
 
 | Source | Kinds | How | Offline |
 |---|---|---|---|
-| Built-in marketplace | skills, plugins | `packages/client/extensions/builtin`, embedded: a copy of the repository's `catalog/` (`scripts/sync-catalog.sh`, a test checks it). Registered like any marketplace, under the same policy and approvals, and can't be removed. It is the featured content. Most entries are references pinned by commit, so their files aren't on this device: an entry whose folder sits under `skills/` is listed as one skill, in its own words, and a bundle is listed under Plugins only. The catalog names no categories, so it adds none. | Yes |
+| Built-in marketplace | skills, plugins | `packages/client/extensions/builtin`, embedded: a copy of the repository's `catalog/` (`scripts/sync-catalog.sh`, a test checks it). Registered like any marketplace, under the same policy and approvals, and can't be removed. Most entries are references pinned by commit, so their files aren't on this device: an entry whose folder sits under `skills/` is listed as one skill, in its own words, and a bundle is listed under Plugins only. The catalog names no categories, so it adds none. | Yes |
 | Marketplaces the user and admin configured | skills, plugins | `plugins.Manager.Browse`, read from the copies on disk. A plugin with a repository of its own isn't on this device, so what it holds is known only after installing. | Yes |
 | Default catalog | connectors | `packages/client/extensions/catalog.json`, in our own words. | Yes |
 | Public MCP registry | connectors | Fetched by the client, `registry.modelcontextprotocol.io/v0.1/servers`, first page cached in `HARNESS_HOME/extensions/mcp-registry.json` for 6 hours; searches remembered 10 minutes; a minute's backoff after a failure. `HARNESS_MCP_REGISTRY_URL` points it elsewhere, `off` stops it. A managed policy allowing no server stops it too. | The saved list, saying so |
-| skills.sh | skills | On the xlsft\`s harness server (`packages/core/src/skills/skillssh.ts`, `SkillSearchService`), cached there, so clients never see the token. | Hidden or noted; the rest stands |
+| Bundled skill index | skills | SkillSearchService searches the JSON snapshot included in the server build. | Bundled metadata remains searchable. GitHub is needed for uncached files. |
 
 The registry's only word on a publisher is the namespace of a name, so that is what's shown. Registry entries with a blank in the URL, or required arguments, aren't offered as one click: they say to add them by hand.
 
-### The skills.sh token
+### The skills.sh snapshot
 
-Checked once by hand, without credentials, on 2026-11-06: `/api/v1/skills`, `/skills/search` and `/skills/curated` all answer `401 authentication_required`, asking for a Vercel OIDC token. So a token is really needed, whatever the terms say about a public API limited per IP.
+Run `node --env-file=/path/to/.env.local scripts/catalog/sync-skills.mjs` from the repository root with a fresh `VERCEL_OIDC_TOKEN` or `SKILLS_SH_TOKEN`. The script reads all pages of the all-time, trending and hot lists and the curated feed from the [skills.sh API](https://skills.sh/docs/api). The public leaderboards have serving windows. They do not enumerate every skill in every repository.
 
-It is an optional server setting: `SKILLS_SH_TOKEN`, or `VERCEL_OIDC_TOKEN` on a Vercel deployment; `SKILLS_SH_URL` overrides the host. Without one, the source is hidden and nobody is asked. **Limit to decide on:** these tokens are minted by Vercel and rotate about every 12 hours, so outside a Vercel deployment a static value expires, and search then reports it can't be reached until someone replaces it. Real calls with a token have not been made; everything beyond that one check ran on fakes.
+Review both files in `packages/server/src/skills/` before committing. `skills-sh.json` holds GitHub IDs (`owner/repo/slug`), install counts and names where different from the slug. The server derives skill links from IDs. `skills-sh-links.json` archives additional public directory links without assuming that they identify downloadable GitHub repositories. Neither file stores a bearer token or skill code. Rebuild the server to pick up a new snapshot.
+
+Only the manual refresh script contacts skills.sh. The running server needs no Vercel credentials and downloads skill files from GitHub. A preview resolves HEAD to a commit and checks file contents against that revision. The client still checks the reviewed hash before storing a skill and requires separate device approval. Missing, ambiguous, binary, oversized and unsupported layouts can prevent installation. The listing API does not supply a revision or audit for every skill. Offline results have no audit verdict. Organization policy applies to both sources.
 
 ## Installing
 
@@ -46,4 +50,10 @@ It is an optional server setting: `SKILLS_SH_TOKEN`, or `VERCEL_OIDC_TOKEN` on a
 
 ## Trying it
 
-The mock transport shows the whole screen: `pnpm exec nuxt dev` in `packages/ui`, then `/extensions`. `?scenario=first-run|offline|restricted` shows those states.
+The mock transport shows the whole screen: `pnpm exec nuxt dev` in `packages/legacy/web`, then `/extensions`. `?scenario=first-run|offline|restricted` shows those states.
+
+### OpenAI Plugins
+
+The Git submodule at `third_party/openai-plugins` supplies the plugin skill paths. Run `git submodule update --init third_party/openai-plugins` and `node scripts/catalog/index-openai.mjs` to reproduce the index. When updating, commit the submodule pointer and generated index together. Server builds consume the index without checking out or executing any plugin code.
+
+Only skills under a plugin with a manifest are indexed. A skill preview uses the recorded directory and commit. The skills.sh snapshot supplies counts for matching IDs. Skills with duplicate names use plugin-qualified IDs. The text-only installer excludes Codex launcher metadata and matching PNG icons. Binary resources and oversized directories remain unsupported.

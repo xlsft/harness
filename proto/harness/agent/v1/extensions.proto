@@ -314,6 +314,8 @@ message DiscoverExtensionsResponse {
   string external_problem = 8;
   // The organization turned external skill search off.
   bool external_blocked_by_policy = 9;
+  // Set only when the server explicitly reports whether skill search is configured.
+  optional bool external_configured = 10;
 }
 
 message GetSkillDetailRequest {

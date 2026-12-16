@@ -1,6 +1,6 @@
 // Package jira is the Jira tracker provider, Cloud and Data Center, and the Confluence knowledge provider, which can borrow a
 // Jira connection's sign-in on the same site. docs/design/tracker.md, "Writing a provider". The server mirrors it in
-// packages/core/src/tracker/jira.ts and packages/core/src/knowledge/confluence.ts for company connections.
+// packages/server/src/tracker/jira.ts and packages/server/src/knowledge/confluence.ts for company connections.
 //
 // Sign-in, checked against Atlassian's documentation:
 //   - Cloud: an account email and an API token as basic auth

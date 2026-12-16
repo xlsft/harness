@@ -415,6 +415,9 @@ func (f *fakeSearch) Available(context.Context) (bool, string, error) {
 
 func (f *fakeSearch) Search(_ context.Context, q string, _ int) ([]*skillsv1.ExternalSkill, error) {
 	f.asked = append(f.asked, "search:"+q)
+	if strings.HasPrefix(q, "openai/plugins") {
+		return []*skillsv1.ExternalSkill{{Id: "openai/plugins/google-sheets", Name: "google-sheets", Source: "openai/plugins"}}, nil
+	}
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -428,6 +431,15 @@ func (f *fakeSearch) Curated(context.Context, int) ([]*skillsv1.ExternalSkill, e
 
 func (f *fakeSearch) Snapshot(context.Context, string) (*skillsv1.GetSkillSnapshotResponse, error) {
 	return nil, errors.New("not used here")
+}
+
+func TestOpenAIPluginSource(t *testing.T) {
+	f := &fakeSearch{available: true}
+	req := &agentv1.DiscoverExtensionsRequest{Kind: agentv1.ExtensionKind_EXTENSION_KIND_SKILL, Source: extensions.LabelOpenAI, Query: "google-drive"}
+	res := extensions.Discover(context.Background(), req, extensions.Inputs{Search: f})
+	if !slices.Equal(f.asked, []string{"search:openai/plugins google-drive"}) || findItem(res, "external:openai/plugins/google-sheets").GetSourceLabel() != extensions.LabelOpenAI {
+		t.Fatalf("source filter: %+v, requests %v", res, f.asked)
+	}
 }
 
 func TestDiscoverExternalSearch(t *testing.T) {
@@ -446,7 +458,18 @@ func TestDiscoverExternalSearch(t *testing.T) {
 		t.Fatalf("item %+v", it)
 	}
 
-	// Hidden: no token on the server, or the policy.
+	// An empty result is distinct from a missing token and from an unknown status.
+	empty := extensions.Discover(ctx, &agentv1.DiscoverExtensionsRequest{Kind: kind, Query: "x"}, in)
+	if !empty.GetExternalConfigured() || len(empty.GetSections()) != 0 {
+		t.Fatal("empty search lost its configuration status")
+	}
+	missing := extensions.Discover(ctx, &agentv1.DiscoverExtensionsRequest{Kind: kind}, extensions.Inputs{Search: &fakeSearch{reason: "not_configured"}})
+	if missing.ExternalConfigured == nil || missing.GetExternalConfigured() {
+		t.Fatal("expected explicit missing token")
+	}
+	if unknown := extensions.Discover(ctx, &agentv1.DiscoverExtensionsRequest{Kind: kind}, extensions.Inputs{}); unknown.ExternalConfigured != nil {
+		t.Fatal("missing client cannot report server configuration")
+	}
 	for _, c := range []extensions.Inputs{{Search: &fakeSearch{reason: "not_configured"}}, {}} {
 		if r := extensions.Discover(ctx, &agentv1.DiscoverExtensionsRequest{Kind: kind}, c); len(r.GetSections()) != 0 || r.GetExternalProblem() != "" || r.GetExternalBlockedByPolicy() {
 			t.Fatalf("not hidden: %+v", r)

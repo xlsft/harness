@@ -34,9 +34,9 @@ to start, all forwarded by the client's core proxy. The session then shows up as
 
 ### Provider interface
 
-`packages/core/src/chat/types.ts` defines `ChatProvider`: request verification, parsing inbound requests into
+`packages/server/src/chat/types.ts` defines `ChatProvider`: request verification, parsing inbound requests into
 `ChatInbound` items (a message, a button press, a URL check), and the outbound calls (post, update, ephemeral notice,
-user lookup, token check). `packages/core/src/chat/service.ts` holds everything that is not provider-specific: linking,
+user lookup, token check). `packages/server/src/chat/service.ts` holds everything that is not provider-specific: linking,
 choosing a machine, mapping threads to sessions, following a session and rendering its progress. Two providers are
 built, Slack (`chat/slack.ts`) and Telegram (`chat/telegram.ts`, see below); Teams adds a `ChatProvider` and a route,
 no change to the service.
@@ -90,7 +90,7 @@ origin: only a frontend on the machine itself turns it on.
 
 ## Telegram
 
-Range 380 (ManagedPolicy 380). `packages/core/src/chat/telegram.ts` (provider), `telegram-delivery.ts` (webhook or
+Range 380 (ManagedPolicy 380). `packages/server/src/chat/telegram.ts` (provider), `telegram-delivery.ts` (webhook or
 polling), `buttons.ts` (button values kept on the server), `test/telegram.test.ts` (a fake Bot API).
 
 ### Decisions
@@ -141,8 +141,8 @@ caption is used as text, the photo is not), choosing a machine per message, a mu
 
 ### Status
 
-Tested against fake Slack Web and Telegram Bot APIs and fake relay hosts only (`packages/core/test/chat.test.ts`,
-`packages/core/test/telegram.test.ts`, `packages/client/relay/remotestart_test.go`). No real Slack workspace or
+Tested against fake Slack Web and Telegram Bot APIs and fake relay hosts only (`packages/server/test/chat.test.ts`,
+`packages/server/test/telegram.test.ts`, `packages/client/relay/remotestart_test.go`). No real Slack workspace or
 Telegram bot was used. Not built yet: a Teams provider, answering `AskUserQuestion` and plans from the thread (the
 thread points to the app instead), slash commands, a server-rendered link page (linking is by code from Settings >
 Remote), and a multi-replica bus for the watchers (one core replica follows all threads).

@@ -47,10 +47,14 @@ func LimitsSnapshot(p *llmv1.ProviderLimits) *usagelimit.Snapshot {
 	s := &usagelimit.Snapshot{ProviderID: p.GetProviderId(), ProviderName: p.GetProviderName()}
 	for _, windows := range [][]*llmv1.LimitWindow{p.GetWindows(), p.GetRateWindows()} {
 		for _, w := range windows {
+			// A missing report must not block requests on keys with unknown capacity.
+			if w.GetReportingKeys() < w.GetEnabledKeys() {
+				continue
+			}
 			s.Windows = append(s.Windows, usagelimit.Window{Label: w.GetLabel(), UsedPercent: w.GetUsedPercent(), ResetsAt: w.GetResetsAt()})
 		}
 	}
-	if b := p.GetBalance(); b != nil && b.GetError() == "" && b.Balance != nil && !b.GetEstimated() {
+	if b := p.GetBalance(); b != nil && b.GetError() == "" && b.Balance != nil && !b.GetEstimated() && b.GetReportingKeys() >= b.GetEnabledKeys() {
 		bal := &usagelimit.Balance{Currency: b.GetCurrency(), Label: b.GetLabel()}
 		left := b.GetBalance()
 		bal.Left = &left

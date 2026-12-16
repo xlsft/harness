@@ -21,7 +21,7 @@ All interaction between harness components goes over **gRPC-compatible RPC defin
 
 Shared types: [errors.proto](../../proto/harness/common/v1/errors.proto), [scope.proto](../../proto/harness/common/v1/scope.proto) (`Scope` and the `project_key` format).
 
-Headless runs of `harness-client` speak NDJSON instead of RPC: [headless.md](headless.md) is that contract, and [`packages/sdk-ts`](../../packages/sdk-ts) a small TypeScript SDK over it.
+Headless runs of `harness-client` speak NDJSON instead of RPC: [headless.md](headless.md) is that contract, and [`packages/legacy/sdk-ts`](../../packages/legacy/sdk-ts) a small TypeScript SDK over it.
 
 Server-side behavior that is not visible in the schema, such as provider translation, retries and capability negotiation, is described in [gateway.md](gateway.md). Open points of the tunnel and PTY data plane are listed in [tunnels.md](tunnels.md).
 
@@ -57,6 +57,6 @@ buf generate
 
 Configuration lives in [`buf.gen.yaml`](../../buf.gen.yaml). Generated code is committed into each package:
 - Go: `packages/client/gen`;
-- TypeScript: `packages/core/src/gen`.
+- TypeScript: `packages/server/src/gen`.
 
 Each package stays buildable on its own.

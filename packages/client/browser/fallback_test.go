@@ -10,13 +10,13 @@ import (
 	"testing"
 )
 
-var update = flag.Bool("update", false, "regenerate fallback_tools.json from packages/core/prompts")
+var update = flag.Bool("update", false, "regenerate fallback_tools.json from packages/server/prompts")
 
 // promptTools reads the browser tools of the prompt bundle sources, as the bundle builder trims them.
 func promptTools(t *testing.T) map[string]fallbackTool {
-	dir := filepath.Join("..", "..", "core", "prompts", "tools")
+	dir := filepath.Join("..", "..", "server", "prompts", "tools")
 	if _, err := os.Stat(dir); err != nil {
-		t.Skip("packages/core/prompts is not next to this module")
+		t.Skip("packages/server/prompts is not next to this module")
 	}
 	out := map[string]fallbackTool{}
 	for _, name := range ToolNames {

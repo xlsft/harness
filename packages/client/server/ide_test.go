@@ -191,10 +191,19 @@ func TestAnsweringInThePanelClosesTheDiff(t *testing.T) {
 	h, ed, path := writeHarness(t, bootstrap.IDEConfig{Diffs: true})
 	// No Answer: the diff stays open until the call is cancelled.
 	sid, ch := h.create(&agentv1.CreateSessionRequest{})
-	asked, _ := h.runTurn(sid, ch, agentv1.RespondToPermissionRequest_DECISION_ALLOW)
-	if len(asked) != 1 {
-		t.Fatalf("prompts: %d", len(asked))
+	h.send(sid, "go")
+	var req *agentv1.PermissionRequest
+	h.until(ch, func(ev *agentv1.SessionEvent) bool {
+		if p := ev.GetPermissionRequest(); p != nil {
+			req = p
+		}
+		return req != nil
+	})
+	nextDiff(t, ed.Diffs)
+	if _, err := h.client.RespondToPermission(h.ctx, connect.NewRequest(&agentv1.RespondToPermissionRequest{SessionId: sid, RequestId: req.RequestId, Decision: agentv1.RespondToPermissionRequest_DECISION_ALLOW})); err != nil {
+		t.Fatal(err)
 	}
+	h.until(ch, isTurnFinished)
 	select {
 	case <-ed.Cancelled:
 	case <-time.After(15 * time.Second):

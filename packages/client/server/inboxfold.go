@@ -12,7 +12,7 @@ import (
 )
 
 // The inbox fold (docs/design/coordinator.md): what one session needs from the user, from its SessionEvents. The harness
-// server folds relay events with the same rules (packages/core/src/relay/inbox-fold.ts); both are tested on the same
+// server folds relay events with the same rules (packages/server/src/relay/inbox-fold.ts); both are tested on the same
 // scenarios.
 
 // Bounds of what an item keeps.
@@ -184,7 +184,7 @@ func (f *inboxFold) fold(ev *agentv1.SessionEvent, now time.Time) bool {
 		}
 	case *agentv1.SessionEvent_Question:
 		q := e.Question
-		r := &agentv1.InboxRequest{Kind: agentv1.InboxRequest_KIND_QUESTION, RequestId: q.GetRequestId(), CreatedAt: at}
+		r := &agentv1.InboxRequest{Kind: agentv1.InboxRequest_KIND_QUESTION, NonBlocking: q.GetNonBlocking(), RequestId: q.GetRequestId(), CreatedAt: at}
 		for i, item := range q.GetItems() {
 			if i == 8 {
 				break

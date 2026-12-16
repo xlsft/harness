@@ -15,7 +15,7 @@ import (
 // answers "done" to everything else.
 func askOnce(n int, r *llm.Request) fg.Reply {
 	if n == 0 {
-		return fg.Reply{Events: fg.Message("m", fg.ToolUse("q", "AskUserQuestion", map[string]any{"questions": []any{
+		return fg.Reply{Events: fg.Message("m", fg.ToolUse("q", "AskUserQuestion", map[string]any{"waitForAnswer": true, "questions": []any{
 			map[string]any{"question": "Which database?", "header": "DB", "type": "single", "options": []any{
 				map[string]any{"label": "Postgres", "recommended": true}, map[string]any{"label": "SQLite", "description": "embedded"}}},
 			map[string]any{"question": "Ship it?", "header": "Ship", "type": "yes_no", "allowOther": false},
@@ -154,7 +154,7 @@ func TestQuestionNewMessageSkipsAndStartsNextTurn(t *testing.T) {
 // the new message claims the earlier cards.
 func TestQuestionNewMessageSkipsParallelCards(t *testing.T) {
 	question := func(text string) map[string]any {
-		return map[string]any{"questions": []any{map[string]any{"question": text, "header": "Pick", "type": "text"}}}
+		return map[string]any{"waitForAnswer": true, "questions": []any{map[string]any{"question": text, "header": "Pick", "type": "text"}}}
 	}
 	h := startHarness(t, func(n int, r *llm.Request) fg.Reply {
 		if n == 0 {
@@ -392,4 +392,110 @@ func TestQuestionSurvivesResubscribe(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.until(ch2, isTurnFinished)
+}
+
+// A single model response can ask several independent questions. Only the
+// first card appears, but the agent reaches its final answer without waiting.
+func TestQuestionQueueContinuesAndWakes(t *testing.T) {
+	question := func(text string) map[string]any {
+		return map[string]any{"questions": []any{map[string]any{"question": text, "header": "Pick", "type": "text"}}}
+	}
+	h := startHarness(t, func(n int, r *llm.Request) fg.Reply {
+		if n == 0 {
+			return fg.Reply{Events: fg.Message("m", fg.ToolUse("q1", "AskUserQuestion", question("First?")), fg.ToolUse("q2", "AskUserQuestion", question("Second?")))}
+		}
+		return fg.Reply{Events: fg.Message("done", fg.Text("Independent work done"))}
+	}, nil)
+	sid, ch := h.create(&agentv1.CreateSessionRequest{})
+	h.send(sid, "go")
+	var first, second *agentv1.Question
+	h.until(ch, func(ev *agentv1.SessionEvent) bool {
+		if q := ev.GetQuestion(); q != nil {
+			if first != nil || !q.NonBlocking || q.ToolUseId != "q1" {
+				t.Fatalf("unexpected card %v", q)
+			}
+			first = q
+		}
+		if ev.GetSessionUpdated().GetStatus() == agentv1.SessionStatus_SESSION_STATUS_NEEDS_INPUT {
+			t.Fatal("question suspended work")
+		}
+		return isTurnFinished(ev)
+	})
+	if first == nil || len(h.gw.Requests()) != 2 {
+		t.Fatal("agent did not continue")
+	}
+	answer := &agentv1.AnswerQuestionRequest{SessionId: sid, RequestId: first.RequestId, Answers: []*agentv1.QuestionAnswer{{Text: "Blue"}}}
+	if err := h.answer(answer); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.answer(answer); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("duplicate: %v", err)
+	}
+	h.until(ch, func(ev *agentv1.SessionEvent) bool {
+		if q := ev.GetQuestion(); q != nil {
+			second = q
+		}
+		return isTurnFinished(ev)
+	})
+	if second.GetToolUseId() != "q2" {
+		t.Fatal("second question missing")
+	}
+	var text string
+	for _, b := range lastUserBlocks(h.gw.Requests()[2]) {
+		text += b.Text
+	}
+	if !strings.Contains(text, "Blue") || !strings.Contains(text, "First?") {
+		t.Fatalf("missing answer %s", text)
+	}
+	if err := h.answer(&agentv1.AnswerQuestionRequest{SessionId: sid, RequestId: second.RequestId, Outcome: agentv1.QuestionOutcome_QUESTION_OUTCOME_SKIPPED}); err != nil {
+		t.Fatal(err)
+	}
+	h.until(ch, isTurnFinished)
+}
+
+func TestQuestionReplyDuringWork(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	h := startHarness(t, func(n int, r *llm.Request) fg.Reply {
+		switch n {
+		case 0:
+			return fg.Reply{Events: fg.Message("ask", fg.ToolUse("colour", "AskUserQuestion", map[string]any{"questions": []any{map[string]any{"question": "Colour?", "header": "Theme", "type": "text"}}}))}
+		case 1:
+			close(started)
+			<-release
+			return fg.Reply{Events: fg.Message("progress", fg.ToolUse("ls", "Glob", map[string]any{"pattern": "*.txt"}))}
+		default:
+			return fg.Reply{Events: fg.Message("done", fg.Text("Done"))}
+		}
+	}, nil)
+	sid, ch := h.create(&agentv1.CreateSessionRequest{})
+	h.send(sid, "go")
+	var card *agentv1.Question
+	h.until(ch, func(ev *agentv1.SessionEvent) bool { card = ev.GetQuestion(); return card != nil })
+	select {
+	case <-started:
+	case <-h.ctx.Done():
+		close(release)
+		t.Fatal("agent blocked on the question")
+	}
+	h.sendID(sid, "extra", "Also check tests", agentv1.SendUserMessageRequest_DELIVERY_QUEUE)
+	err := h.answer(&agentv1.AnswerQuestionRequest{SessionId: sid, RequestId: card.RequestId, Answers: []*agentv1.QuestionAnswer{{Text: "Orange"}}})
+	close(release)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.until(ch, isTurnFinished)
+	requests := h.gw.Requests()
+	if len(requests) != 3 {
+		t.Fatalf("want continuation within original turn, got %d requests", len(requests))
+	}
+	var text string
+	for _, m := range requests[2].Messages {
+		for _, b := range m.Content {
+			text += b.Text
+		}
+	}
+	if strings.Count(text, "Orange") != 1 || !strings.Contains(text, "Also check tests") {
+		t.Fatalf("missing or duplicate input: %s", text)
+	}
 }

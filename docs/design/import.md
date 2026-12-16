@@ -95,7 +95,7 @@ packages/client/importer/sources/  the readers, one file per tool, each register
 packages/client/mcp/import.go      ImportTarget: the engine's MCPTarget over mcp.Inventory (servers of this device)
 packages/client/server/import_sources.go  ListImportSources, ScanImportSource, RunImportSource
 proto/harness/agent/v1/import_sources.proto
-packages/ui/app/lib/import/sources.ts, sourcesMock.ts; components/settings/SettingsImportSource.vue
+packages/legacy/web/app/lib/import/sources.ts, sourcesMock.ts; components/settings/SettingsImportSource.vue
 ```
 
 The UI renders what the client decides. It never knows a tool's paths.
@@ -213,8 +213,8 @@ func init() {
 3. Add fixtures under `sources/testdata/` (a fake home, a project) and a test that scans them with
    `importer.ScanSource`, runs with `importer.RunSource` against a temp copy and a recording `MCPTarget`, and checks the
    targets, statuses and that secrets stay out without Include secrets.
-4. Add the logo key to `packages/ui/app/utils/providerLogos.ts` if there is a logo; add the source to
-   `packages/ui/test/fixtures/import/sources.ts` so the test fixture matches.
+4. Add the logo key to `packages/legacy/web/app/utils/providerLogos.ts` if there is a logo; add the source to
+   `packages/legacy/web/test/fixtures/import/sources.ts` so the test fixture matches.
 5. The folder pattern now also appears in Any folder; nothing else to do there.
 
 A reader with a different shape (sessions, a SQLite store) implements `importer.Source` directly instead of `reader`.

@@ -847,6 +847,16 @@ func (s *Server) syncWorkerFromInbox(sessionID string) {
 	}
 }
 
+// An asynchronous question belongs in the inbox even while the run makes progress.
+func needsProjectInput(item *agentv1.InboxItem) bool {
+	for _, r := range item.GetRequests() {
+		if r.GetKind() != agentv1.InboxRequest_KIND_PROJECT_RUN && (!r.GetNonBlocking() || !item.GetWorking()) {
+			return true
+		}
+	}
+	return false
+}
+
 // applyCoordinator: the coordinator waiting for the user puts the run in waiting_for_user; its usage counts.
 func (s *Server) applyCoordinator(run *agentv1.ProjectRun, item *agentv1.InboxItem, ev *agentv1.SessionEvent) bool {
 	st := run.GetState()
@@ -857,10 +867,7 @@ func (s *Server) applyCoordinator(run *agentv1.ProjectRun, item *agentv1.InboxIt
 		}
 		return false
 	}
-	waiting := false
-	for _, r := range item.GetRequests() {
-		waiting = waiting || r.GetKind() != agentv1.InboxRequest_KIND_PROJECT_RUN
-	}
+	waiting := needsProjectInput(item)
 	switch {
 	case waiting:
 		run.State = agentv1.ProjectRunState_PROJECT_RUN_STATE_WAITING_FOR_USER
@@ -931,6 +938,8 @@ func applyWorker(w *agentv1.ProjectWorker, item *agentv1.InboxItem, group agentv
 		return
 	}
 	switch {
+	case group == agentv1.InboxGroup_INBOX_GROUP_NEEDS_INPUT && item.GetWorking() && !needsProjectInput(item):
+		w.State = agentv1.ProjectWorkerState_PROJECT_WORKER_STATE_RUNNING
 	case group == agentv1.InboxGroup_INBOX_GROUP_NEEDS_INPUT:
 		w.State = agentv1.ProjectWorkerState_PROJECT_WORKER_STATE_NEEDS_INPUT
 	case group == agentv1.InboxGroup_INBOX_GROUP_RUNNING:

@@ -9,7 +9,7 @@ import (
 	llmv1 "github.com/xlsft/harness/packages/client/gen/harness/llm/v1"
 )
 
-// The same scenarios as packages/core/test/inbox.test.ts ("fold").
+// The same scenarios as packages/server/test/inbox.test.ts ("fold").
 func TestInboxFoldGroups(t *testing.T) {
 	f := newInboxFold("s")
 	now := time.Now()
@@ -74,5 +74,18 @@ func TestInputSummary(t *testing.T) {
 	}
 	if s := inputSummary(`{"command":"` + strings.Repeat("x", 1000) + `"}`); len([]rune(s)) > inboxSummaryChars {
 		t.Fatal(len(s))
+	}
+}
+
+func TestPostedQuestionDoesNotPauseProjectWork(t *testing.T) {
+	f := newInboxFold("session")
+	f.fold(&agentv1.SessionEvent{Event: &agentv1.SessionEvent_TurnStarted{TurnStarted: &agentv1.TurnStarted{}}}, time.Now())
+	f.fold(&agentv1.SessionEvent{Event: &agentv1.SessionEvent_Question{Question: &agentv1.Question{RequestId: "q", NonBlocking: true}}}, time.Now())
+	if f.group() != agentv1.InboxGroup_INBOX_GROUP_NEEDS_INPUT || needsProjectInput(f.item) {
+		t.Fatal("posted question should only flag the inbox")
+	}
+	f.fold(&agentv1.SessionEvent{Event: &agentv1.SessionEvent_TurnFinished{TurnFinished: &agentv1.TurnFinished{}}}, time.Now())
+	if !needsProjectInput(f.item) {
+		t.Fatal("idle coordinator still needs the answer")
 	}
 }

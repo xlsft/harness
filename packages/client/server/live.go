@@ -58,6 +58,7 @@ type liveSession struct {
 	status           agentv1.SessionStatus
 	pendingPerm      map[string]*pendingPermission
 	pendingQ         map[string]*pendingQuestion
+	questions        questionQueue
 	questionAutoSkip bool
 	pendingPlan      map[string]chan planAnswer
 	// pendingAccess are the open access cards of computer use (computeruse.go).
@@ -78,6 +79,7 @@ type liveSession struct {
 	diffRunning, diffAgain bool
 	// history is the number of events replayed from the transcript at open.
 	history   int64
+	createdAt string
 	updatedAt time.Time
 	closed    bool
 	// env is the environment state of the session (environment.go).
@@ -134,7 +136,7 @@ var (
 
 func newLiveSession(s *Server) *liveSession {
 	ctx, cancel := context.WithCancel(s.ctx)
-	return &liveSession{srv: s, hub: newHub(), seen: map[string]bool{}, status: agentv1.SessionStatus_SESSION_STATUS_IDLE,
+	return &liveSession{createdAt: time.Now().UTC().Format(time.RFC3339Nano), srv: s, hub: newHub(), seen: map[string]bool{}, status: agentv1.SessionStatus_SESSION_STATUS_IDLE,
 		pendingPerm: map[string]*pendingPermission{}, pendingQ: map[string]*pendingQuestion{}, pendingPlan: map[string]chan planAnswer{},
 		ctx: ctx, cancel: cancel}
 }
@@ -149,7 +151,7 @@ func (ls *liveSession) info() *agentv1.SessionInfo {
 	info := &agentv1.SessionInfo{
 		Id: ls.sess.ID, Cwd: ls.sess.Dir(), Model: ls.sess.Agent.Model(), GitBranch: ls.branch, Title: ls.title,
 		PermissionMode: modeToProto(ls.sess.Permissions.Mode()), Status: ls.statusLocked(),
-		UpdatedAt: updated.UTC().Format(time.RFC3339), ParentSessionId: ls.sess.ParentSessionID,
+		CreatedAt: ls.createdAt, UpdatedAt: updated.UTC().Format(time.RFC3339), ParentSessionId: ls.sess.ParentSessionID,
 		OutputStyle: ls.sess.ActiveOutputStyle(), Worktree: worktreeToProto(ls.sess.CurrentWorktree()), DiffStats: ls.diff,
 		NoFolder:   isNoFolder(ls.sess.ID, ls.sess.Dir()),
 		UsageLimit: ls.usageLimit, AutoContinue: ls.autoContinue, PullRequest: ls.sess.PR.Info(),
@@ -254,6 +256,7 @@ func (ls *liveSession) close(reason string) {
 	ls.sess.Subagents.Shutdown()
 	ls.driver.Stop()
 	ls.driver.Wait()
+	ls.cancelQuestions()
 	ls.bg.Wait()
 	ls.usage.stop()
 	ls.sess.Agent.SetInteractor(nil)
@@ -417,6 +420,7 @@ func (ls *liveSession) onResult(res agent.TurnResult) {
 	}
 	switch {
 	case res.Interrupted:
+		ls.cancelQuestions()
 		tf.Result = agentv1.TurnFinished_RESULT_INTERRUPTED
 	case res.Subtype == agent.SubtypeSuccess:
 		tf.Result = agentv1.TurnFinished_RESULT_SUCCESS
@@ -642,7 +646,7 @@ func toolSummary(name string, input []byte, cwd string) string {
 		return "SendMessage " + jsonField(input, "to")
 	case "Skill":
 		return "Skill " + jsonField(input, "skill")
-	case "NotebookEdit", "DocumentRead", "DocumentEdit", "ImageGenerate":
+	case "NotebookEdit", "DocumentRead", "DocumentEdit", "ImageGeneration", "ImageGenerate":
 		return name + " " + rel(tools.FilePath(input))
 	case "LSP":
 		what := "LSP " + jsonField(input, "operation") + " "

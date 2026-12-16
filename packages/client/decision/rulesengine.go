@@ -1,11 +1,11 @@
 package decision
 
 // This file is a line-by-line Go port of the server's deterministic `rules`
-// provider, packages/core/src/decision/rules.ts. Sections, function names,
+// provider, packages/server/src/decision/rules.ts. Sections, function names,
 // rule ids, reasons and data tables follow the TypeScript module in the same
 // order so that syncing a change stays mechanical: find the function with
 // the same (Go-cased) name and port the diff. The shared test table is
-// packages/core/test/fixtures/decision-rules.json (TestServerRulesFixture).
+// packages/server/test/fixtures/decision-rules.json (TestServerRulesFixture).
 //
 // Deliberate deviations from the TypeScript (each one is safer than the
 // server and never loosens a verdict):
@@ -3222,7 +3222,7 @@ func isSafeCmd(c *Cmd, ctx *rulesCtx, extraAllow []*regexp.Regexp) bool {
 
 var (
 	readTools  = setOf("Read", "MultiRead", "DocumentRead", "Glob", "Grep", "LSP", "LS", "NotebookRead", "Advisor", "BrowserRecord", "TodoWrite", "WrapUp", "TaskStop", "TaskOutput", "BashOutput", "KillShell", "AskUserQuestion", "EnterPlanMode", "ExitPlanMode", "WebSearch", "Task", "Agent", "EnterWorktree", "ChangeDirectory", "RequestDirectory", "ProposeBranch", "SyncWithBase", "SendMessage", "ListAgents", "Monitor", "MarkChapter", "SessionList", "SessionDismiss", "PushNotification", "ReadNotifications", "SendUserFile", "ReportFindings", "Memory", "ArtifactPublish", "KnowledgeSearch", "KnowledgeRead", "Issues", "PrStatus", "PrBind", "PrUnbind", "PreviewStop", "PreviewList", "PreviewLogs", "ComputerApps", "ComputerScreenshot", "ComputerFind", "DemoRecording", "SimulatorList", "SimulatorScreenshot", "SettingsGet", "OpenInEditor", "RevealPath", "KeepAwake", "SessionSetModel", "SessionSetEffort", "SessionSetTitle", "TerminalList", "TerminalRead", "TerminalOpen", "TerminalStop", "ListMcpResources", "ReadMcpResource")
-	writeTools = setOf("Write", "Edit", "MultiEdit", "NotebookEdit", "DocumentEdit", "ImageGenerate")
+	writeTools = setOf("Write", "Edit", "MultiEdit", "NotebookEdit", "DocumentEdit", "ImageGeneration", "ImageGenerate")
 	// screenshotTools are read-only until their input names file_path: that call writes the capture, so it is judged
 	// as the write it is.
 	screenshotTools = setOf("BrowserScreenshot", "ComputerScreenshot", "SimulatorScreenshot")
