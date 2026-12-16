@@ -13,6 +13,7 @@ if (process.env.FAKE_FAIL) {
 const say = v => process.stdout.write(JSON.stringify({ session_id: 's1', uuid: 'u', ...v }) + '\n')
 say({ type: 'system', subtype: 'init', model: 'fake' })
 process.stdout.write('not json, skipped\n')
+if (process.env.FAKE_NOISE) process.stdout.write('null\ntrue\n[]\n{}\n')
 
 let holding = false
 let turns = 0

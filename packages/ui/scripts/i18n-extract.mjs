@@ -5,7 +5,7 @@
 //   node scripts/i18n-extract.mjs            only (re)writes app/i18n/catalog.json from the tt(...) calls in the code
 //   node scripts/i18n-extract.mjs --check    fails when the catalog is stale or a template still has plain English text
 //
-// English text is the key (app/utils/i18n.ts). What it treats as a string for people:
+// English text is the key (modules/locales/runtime.ts). What it treats as a string for people:
 //   - template text, joined with its {{ interpolations }} into one message with {0}, {1}...;
 //   - static attributes people read (label, title, placeholder, aria-label...), and bound ones whose value is a string, a template
 //     string, or either inside a ternary or || / ??;
@@ -29,7 +29,7 @@ const mode = process.argv.includes('--apply') ? 'apply' : process.argv.includes(
 const ATTRS = new Set(['label', 'title', 'placeholder', 'aria-label', 'aria-description', 'aria-placeholder', 'alt', 'description', 'hint', 'tooltip', 'message', 'empty', 'heading', 'text-label', 'desc', 'confirm-label', 'cancel-label'])
 const FIELDS = new Set(['label', 'title', 'description', 'desc', 'hint', 'placeholder', 'tooltip', 'heading', 'summary', 'emptyText', 'confirmLabel', 'cancelLabel'])
 // Text inside these is code or a key name, not copy.
-const SKIP_TAGS = new Set(['code', 'pre', 'kbd', 'samp', 'var', 'style', 'script', 'svg', 'HKeys', 'CodePreview', 'XTerm', 'TerminalView'])
+const SKIP_TAGS = new Set(['code', 'pre', 'kbd', 'samp', 'var', 'style', 'script', 'svg', 'UiKeys', 'SettingsCodePreview', 'TerminalEmulator', 'TerminalView'])
 
 const NODE = { ROOT: 0, ELEMENT: 1, TEXT: 2, COMMENT: 3, INTERPOLATION: 5, ATTRIBUTE: 6, DIRECTIVE: 7, COMPOUND: 8 }
 
@@ -234,7 +234,7 @@ function applyEdits(source, edits) {
 
 function importLine(content) {
   if (/from '~\/utils\/i18n'/.test(content)) return content
-  const line = 'import { tt } from \'~/utils/i18n\'\n'
+  const line = 'import { tt } from \'~~/modules/locales/runtime\'\n'
   const firstImport = content.search(/^import /m)
   return firstImport >= 0 ? content.slice(0, firstImport) + line + content.slice(firstImport) : line + content
 }
@@ -258,7 +258,7 @@ function plainText(file, source) {
 
 const catalog = new Set()
 const leftovers = []
-for (const file of files(root)) {
+for (const file of files(join(root, '..', 'modules'), files(root))) {
   let source = readFileSync(file, 'utf8')
   const rel = relative(root, file)
   if (mode === 'apply') {
@@ -273,7 +273,7 @@ for (const file of files(root)) {
       }
       for (const p of problems) console.warn(p)
       source = applyEdits(source, edits)
-    } else if (rel.startsWith('lib/') && !rel.startsWith('lib/transport/mock') && !rel.includes('scenario') && !rel.endsWith('/mock.ts')) {
+    } else if ((rel.startsWith('lib/') || rel.startsWith('../modules/rpc/runtime/')) && !rel.startsWith('../modules/rpc/runtime/mock') && !rel.includes('scenario') && !rel.endsWith('/mock.ts')) {
       const edits = []
       processScript(source, 0, edits)
       if (edits.length) source = importLine(applyEdits(source, edits))

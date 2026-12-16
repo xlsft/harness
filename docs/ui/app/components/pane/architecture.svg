@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1108" viewBox="0 0 1080 1108" role="img" aria-labelledby="title desc">
+  <title id="title">Workspace panels and their lifetimes</title>
+  <desc id="desc">PaneHost coordinates UiPanel, Session activity, useBrowserNavigation, useSideChat, useSessionSimulator, useTerminalScreen, useFileWorkspace, useArtifactViewer. The host owns layout. Each feature retires work when its session or selection changes.</desc>
+  <style>
+    text { font-family: Arial, Helvetica, sans-serif; fill: #172c42 }
+    .label { font-size: 14px; letter-spacing: 1.7px; font-weight: bold; fill: #45617b }
+    .name { font-size: 19px; font-weight: bold }
+    .note { font-size: 16px; fill: #415973 }
+    .light { fill: white }
+    .wire { fill: none; stroke: #608199; stroke-width: 2.2; stroke-linejoin: round }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L7 4L0 8Z" fill="#608199"/></marker>
+  </defs>
+  <rect width="1080" height="1108" rx="18" fill="#f4f8fc"/>
+  <path d="M0 18Q0 0 18 0H1062Q1080 0 1080 18V74H0Z" fill="#142d44"/>
+  <path d="M32 24H39V50H32ZM45 32H52V50H45ZM58 18H65V50H58Z" fill="#59d7bd"/>
+  <text x="84" y="47" class="light" font-size="26" font-weight="bold">Workspace panels and their lifetimes</text>
+  <text x="1048" y="43" text-anchor="end" class="label light">HARNESS  /  UI</text>
+  <text x="32" y="111" class="label">ENTRY POINT</text>
+  <text x="376" y="111" class="label">RESPONSIBILITY</text>
+  <text x="756" y="111" class="label">RESULT</text>
+  <g transform="translate(32 522)">
+    <rect width="274" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#386ac4"/>
+    <text x="18" y="34" class="name">PaneHost</text>
+    <text x="18" y="60" class="note">Session, layout and controls</text>
+  </g>
+  <path class="wire" d="M306 564H336M336 172V956"/>
+  <path class="wire" marker-end="url(#arrow)" d="M336 172H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 172H751"/>
+  <g transform="translate(376 130)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">UiPanel</text>
+    <text x="18" y="60" class="note">Header, actions and toolbar</text>
+  </g>
+  <g transform="translate(756 130)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">Feature content</text>
+    <text x="18" y="60" class="note">Own each panel command</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 284H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 284H751"/>
+  <g transform="translate(376 242)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">Session activity</text>
+    <text x="18" y="60" class="note">Order tasks and agents</text>
+  </g>
+  <g transform="translate(756 242)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">UiActivityPanel</text>
+    <text x="18" y="60" class="note">Share disclosure and status</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 396H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 396H751"/>
+  <g transform="translate(376 354)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">useBrowserNavigation</text>
+    <text x="18" y="60" class="note">Resolve the current tab</text>
+  </g>
+  <g transform="translate(756 354)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">Address editor</text>
+    <text x="18" y="60" class="note">Keep only same-tab edits</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 508H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 508H751"/>
+  <g transform="translate(376 466)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">useSideChat</text>
+    <text x="18" y="60" class="note">Select a session controller</text>
+  </g>
+  <g transform="translate(756 466)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">SideChatController</text>
+    <text x="18" y="60" class="note">Share first tab creation</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 620H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 620H751"/>
+  <g transform="translate(376 578)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">useSessionSimulator</text>
+    <text x="18" y="60" class="note">Follow the active device</text>
+  </g>
+  <g transform="translate(756 578)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">createSimulatorInput</text>
+    <text x="18" y="60" class="note">Retire unfinished input</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 732H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 732H751"/>
+  <g transform="translate(376 690)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">useTerminalScreen</text>
+    <text x="18" y="60" class="note">Bind renderer and replay</text>
+  </g>
+  <g transform="translate(756 690)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">xterm</text>
+    <text x="18" y="60" class="note">Release observers on detach</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 844H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 844H751"/>
+  <g transform="translate(376 802)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">useFileWorkspace</text>
+    <text x="18" y="60" class="note">Share folder and file reads</text>
+  </g>
+  <g transform="translate(756 802)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">Viewer</text>
+    <text x="18" y="60" class="note">Own preview URLs</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 956H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 956H751"/>
+  <g transform="translate(376 914)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">useArtifactViewer</text>
+    <text x="18" y="60" class="note">Select a version</text>
+  </g>
+  <g transform="translate(756 914)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">Library store</text>
+    <text x="18" y="60" class="note">Keep downloads on selection</text>
+  </g>
+  <path d="M32 1048H1048" stroke="#c6d7e5"/>
+  <circle cx="42" cy="1078" r="5" fill="#107e77"/>
+  <text x="60" y="1084" font-size="17" font-weight="bold">The host owns layout. Each feature retires work when its session or selection changes.</text>
+</svg>

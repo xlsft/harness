@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { create } from '@bufbuild/protobuf'
 import { CardOutputSchema, CardSchema } from '~/gen/harness/library/v1/boards_pb'
-import { MockIssuesApi } from '~/lib/issues/mock'
+import { MockIssuesApi } from '~~/test/fixtures/work/issues'
 import { BoardScope, cardsByStage, CardOutputStatus, CardPriority, CardRelationKind, ExternalState, externalNote, outputNote, priorityLabel, ProjectScope, providerTile, stagesToInit, TrackerAuthMethod, TrackerConnectionScope } from '~/lib/issues/types'
-import { MockTransport } from '~/lib/transport/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 import { toolIcon, toolTarget } from '~/utils/tools'
 import type { ToolItem } from '~/lib/session/types'
 

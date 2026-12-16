@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { reactive } from 'vue'
 import { SideChatController, sideChatDefaults } from '~/lib/sidechat/controller'
-import { MockSideChatsApi, mockAnswer } from '~/lib/sidechat/mock'
+import { MockSideChatsApi, mockAnswer } from '~~/test/fixtures/work/sidechat'
 import { sideChatView, sideMessageView } from '~/lib/sidechat/connect'
-import type { SideChatsApi } from '~/lib/sidechat/types'
-import { MockTransport } from '~/lib/transport/mock'
+import type { AskHandlers } from '~/lib/sidechat/types'
+import { MockTransport } from '~~/test/fixtures/transport'
+import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import { Effort } from '~/gen/harness/llm/v1/content_pb'
 import type { EffortName } from '~/lib/session/types'
 
@@ -15,10 +17,10 @@ const MODELS: { id: string, efforts?: EffortName[] }[] = [
   { id: 'no-effort', efforts: [] }
 ]
 
-function setup(opts: { chunkDelay?: number, effort?: EffortName, model?: string, api?: SideChatsApi } = {}) {
+function setup(opts: { chunkDelay?: number, effort?: EffortName, model?: string, api?: MockSideChatsApi } = {}) {
   const api = opts.api ?? new MockSideChatsApi({ chunkDelay: opts.chunkDelay ?? 0, chunkSize: 25 })
   const main = { model: opts.model ?? 'main-model', effort: opts.effort ?? 'high' as EffortName }
-  const ctl = new SideChatController(api, 'sess-1', () => sideChatDefaults(main.model, main.effort, MODELS), () => MODELS)
+  const ctl = new SideChatController(api, api.agent, 'sess-1', () => sideChatDefaults(main.model, main.effort, MODELS), () => MODELS)
   return { api, ctl, main }
 }
 
@@ -58,6 +60,38 @@ describe('SideChatController', () => {
     await again.ctl.load()
     expect(again.ctl.chats.map(c => c.info.model)).toEqual(['small-model', 'main-model'])
     expect(again.ctl.selectedId).toBe(b!.info.id)
+  })
+
+  it('creates the first tab from either footer choice and reuses it for later changes', async () => {
+    const { ctl } = setup()
+    await ctl.setModel('small-model')
+    expect(ctl.selected?.info).toMatchObject({ model: 'small-model', effort: 'medium' })
+    await ctl.setEffort('low')
+    expect(ctl.chats).toHaveLength(1)
+    expect(ctl.selected?.info.effort).toBe('low')
+    await ctl.close(ctl.selectedId)
+    await ctl.setEffort('medium')
+    expect(ctl.selected?.info).toMatchObject({ model: 'main-model', effort: 'medium' })
+  })
+
+  it('shares the first tab between concurrent footer choices', async () => {
+    const { api, ctl } = setup()
+    const create = vi.spyOn(api, 'create')
+    const pane = reactive(ctl)
+    await Promise.all([pane.setModel('small-model'), pane.setEffort('low')])
+    expect(create).toHaveBeenCalledOnce()
+    expect(pane.selected?.info).toMatchObject({ model: 'small-model', effort: 'low' })
+  })
+
+  it('keeps a tab created during the initial list read', async () => {
+    const { api, ctl } = setup()
+    const list = Promise.withResolvers<Awaited<ReturnType<typeof api.list>>>()
+    vi.spyOn(api, 'list').mockReturnValueOnce(list.promise)
+    const loading = ctl.load()
+    const created = await ctl.newChat()
+    list.resolve([])
+    await loading
+    expect(ctl.selected).toBe(created)
   })
 
   it('asks with the quote and streams the answer into the chat', async () => {
@@ -102,6 +136,42 @@ describe('SideChatController', () => {
     expect(c.streamingId).toBe('')
     // Stored the same way.
     expect((await api.get('sess-1', c.info.id)).messages[1]).toMatchObject({ stopped: true, text: answer.text })
+  })
+
+  it('isolates a new answer from a delayed stop and stream failure on the previous question', async () => {
+    const { api, ctl } = setup()
+    const pane = reactive(ctl)
+    const chat = (await pane.newChat())!
+    const stop = Promise.withResolvers<boolean>()
+    const first = Promise.withResolvers<undefined>()
+    const next = Promise.withResolvers<undefined>()
+    const cancel = vi.fn()
+    const streams: AskHandlers[] = []
+    vi.spyOn(api, 'stop').mockReturnValueOnce(stop.promise).mockResolvedValueOnce(false)
+    vi.spyOn(api, 'ask').mockImplementation((_, __, { text }, handlers) => {
+      streams.push(handlers)
+      handlers.onQuestion?.({ id: text, role: 'user', text, createdAt: '' })
+      return { done: streams.length === 1 ? first.promise : next.promise, cancel }
+    })
+    chat.draft = 'First'
+    const previous = pane.ask()
+    const stopping = pane.stop()
+    streams[0]!.onAnswer?.({ id: 'answer', role: 'assistant', text: 'Done', createdAt: '' })
+    chat.draft = 'Next'
+    const current = pane.ask()
+    stop.resolve(false)
+    await stopping
+    expect(cancel).not.toHaveBeenCalled()
+    first.reject(new Error('Late disconnect'))
+    await previous
+    expect(pane.streaming).toBe(true)
+    expect(chat.error).toBe('')
+    streams[1]!.onDelta?.('Still running')
+    await pane.stop()
+    expect(cancel).toHaveBeenCalledOnce()
+    next.resolve(undefined)
+    await current
+    expect(chat.messages.at(-1)).toMatchObject({ text: 'Still running', stopped: true })
   })
 
   it('creates a chat on the first question when there is none, and closes chats', async () => {
@@ -153,6 +223,11 @@ describe('MockTransport side chats', () => {
     expect(deltas.length).toBeGreaterThan(3)
     expect(answered).toBe(deltas.join(''))
     expect(await api.list(first!.id)).toHaveLength(1)
+    const agent = t.rpc(AgentService)
+    const request = { sessionId: first!.id, sideChatId: chat.id }
+    expect((await agent.stopSideChat(request)).stopped).toBe(false)
+    await agent.deleteSideChat(request)
+    expect(await api.list(first!.id)).toEqual([])
   }, 20_000)
 })
 
@@ -163,4 +238,19 @@ describe('connect views', () => {
     expect(sideMessageView({ messageId: 'm1', role: 'assistant', text: 'hi', quote: '', model: 'm', effort: Effort.UNSPECIFIED, createdAt: 'c', usage: { inputTokens: 10n, outputTokens: 2n, cacheReadInputTokens: 0n, cacheCreationInputTokens: 0n }, stopped: true, error: '' } as never))
       .toEqual({ id: 'm1', role: 'assistant', text: 'hi', quote: undefined, model: 'm', effort: undefined, usage: { inputTokens: 10, outputTokens: 2, cacheReadInputTokens: 0, cacheCreationInputTokens: 0 }, createdAt: 'c', stopped: true, error: undefined })
   })
+})
+
+it('sends the unassigned draft once while creating the first chat and restores failed creations', async () => {
+  const { api, ctl } = setup()
+  const pane = reactive(ctl)
+  pane.inputText = 'question'
+  vi.spyOn(api, 'create').mockRejectedValueOnce(new Error('Offline'))
+  await pane.ask()
+  expect(pane.inputText).toBe('question')
+  const ask = vi.spyOn(api, 'ask')
+  await Promise.all([pane.ask(), pane.ask()])
+  expect(ask).toHaveBeenCalledOnce()
+  expect(pane.chats).toHaveLength(1)
+  expect(pane.selected?.messages[0]?.text).toBe('question')
+  expect(pane.inputText).toBe('')
 })

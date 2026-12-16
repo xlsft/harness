@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { create } from '@bufbuild/protobuf'
-import { createRouterTransport } from '@connectrpc/connect'
+import { createClient, createRouterTransport } from '@connectrpc/connect'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import { FileEntrySchema, FileKind, GitFileStatus } from '~/gen/harness/agent/v1/files_pb'
 import { ConnectFilesApi } from '~/lib/files/connect'
-import { MockFilesApi } from '~/lib/files/mock'
+import { MockFilesApi } from '~~/test/fixtures/workspace/files'
 import {
   absolutePath, ancestorsToExpand, buildRows, changeCounts, changedDirs, fileKind, filterPaths, fuzzyScore, relativePath,
   showTargetFile, statusOf, writtenPaths
 } from '~/lib/files/tree'
 import type { FileEntry, FileRoot } from '~/lib/files/types'
 import { createSessionState, reduceAll } from '~/lib/session/reducer'
-import { EventBuilder } from '~/lib/transport/events'
-import { MockTransport } from '~/lib/transport/mock'
+import { EventBuilder } from '~~/test/fixtures/session/events'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 const ROOT = '/p/app'
 const roots: FileRoot[] = [{ path: ROOT, name: 'app', gitRoot: ROOT }, { path: '/p/shared', name: 'shared', gitRoot: '' }]
@@ -212,6 +212,6 @@ describe('ConnectFilesApi', () => {
     expect(r.data).toBeUndefined()
     expect((await api.read('s', '/p/a.go', { ifNoneMatch: 'e1' })).notModified).toBe(true)
     expect((await api.gitStatus('s')).files).toEqual({ '/p/a.go': 'M', '/p/new': 'U' })
-    expect(await api.search('s', 'x', 5)).toEqual(['hit-x'])
+    expect((await createClient(AgentService, transport).suggestFiles({ sessionId: 's', query: 'x', limit: 5 })).paths).toEqual(['hit-x'])
   })
 })

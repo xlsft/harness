@@ -47,24 +47,33 @@ export class DiffController implements vscode.TextDocumentContentProvider, vscod
     const path = req.path
     if (!id || !path) throw new BridgeError('invalid_argument', 'diffId and path are required')
     if (this.open.has(id)) throw new BridgeError('invalid_argument', `diff ${id} is already open`)
+    if (signal.aborted) return Promise.resolve({ outcome: 'DIFF_OUTCOME_DISMISSED' })
     return new Promise<ShowDiffResponse>((resolve, reject) => {
+      const dismiss = () => d.settle({ outcome: 'DIFF_OUTCOME_DISMISSED' })
+      const release = () => {
+        // A late editor reply can arrive after the client reuses the diff ID.
+        if (this.open.get(id) !== d) return false
+        signal.removeEventListener('abort', dismiss)
+        this.open.delete(id)
+        this.syncContext()
+        return true
+      }
       const d: OpenDiff = {
         id, before: req.before ?? '', after: req.after ?? '', left: uriOf(id, 'before', path), right: uriOf(id, 'after', path),
         settle: (r) => {
-          if (!this.open.delete(id)) return
-          this.syncContext()
+          if (!release()) return
           void this.closeTab(d)
           resolve(r)
         }
       }
       this.open.set(id, d)
-      signal.addEventListener('abort', () => d.settle({ outcome: 'DIFF_OUTCOME_DISMISSED' }), { once: true })
+      signal.addEventListener('abort', dismiss, { once: true })
       const state = req.exists === false ? 'new file' : 'proposed edit'
       const title = `${basename(path)} (${state} by xlsft\`s harness)`
       vscode.commands.executeCommand('vscode.diff', d.left, d.right, title, { preview: false, preserveFocus: true } satisfies vscode.TextDocumentShowOptions).then(
         () => this.syncContext(),
         (err: unknown) => {
-          this.open.delete(id)
+          if (!release()) return
           reject(err instanceof Error ? err : new Error(String(err)))
         }
       )

@@ -2,14 +2,21 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import Composer from '~/components/Composer.vue'
-import SessionControls from '~/components/composer/SessionControls.vue'
+import { create } from '@bufbuild/protobuf'
+import { AcpModeSchema } from '~/gen/harness/agent/v1/acp_pb'
+import { MODES } from '~/utils/composer'
+import UiPicker from '../modules/ui/components/overlay/picker/Picker.vue'
+import UiOption from '../modules/ui/components/form/option/Option.vue'
+import ComposerFrame from '~/components/composer/Frame.vue'
+import ComposerSessionControls from '~/components/composer/SessionControls.vue'
 import { createSessionState, sessionMeta } from '~/lib/session/reducer'
 import type { SessionState } from '~/lib/session/types'
-import { MockTransport } from '~/lib/transport/mock'
-import { MODELS } from '~/lib/transport/scenario'
-import type { ModelInfo } from '~/lib/transport/types'
-import { tt } from '~/utils/i18n'
+import { MockTransport } from '~~/test/fixtures/transport'
+import { MODELS } from '~~/test/fixtures/session/scenario'
+import type { ModelInfo } from '~~/modules/rpc/runtime/types'
+import { tt } from '~~/modules/locales/runtime'
+
+vi.mock('~/stores/connection.store', () => ({ useConnectionStore: () => ({ version: 1 }) }))
 
 const states = new Map<string, unknown>()
 
@@ -52,18 +59,18 @@ let session: SessionState
 let wrapper: VueWrapper | undefined
 
 async function mountComposer() {
-  wrapper = mount(Composer, {
+  wrapper = mount(ComposerFrame, {
     props: { session },
     global: {
-      components: { ComposerBox: ComposerBoxStub, ComposerFooter: { template: '<footer />' }, HBtn: ButtonStub },
+      components: { ComposerBox: ComposerBoxStub, ComposerFooter: { template: '<footer />' }, UiButton: ButtonStub },
       mocks: { tt },
       stubs: {
-        HIcon: true,
-        UsageLimitBanner: true,
-        GoalBanner: true,
-        DelegateBanner: true,
-        ComputerUseBar: true,
-        DemoRecordingBar: true
+        UiIcon: true,
+        LimitsBanner: true,
+        SessionGoal: true,
+        SessionDelegate: true,
+        ComposerComputer: true,
+        ComposerRecording: true
       }
     }
   })
@@ -85,7 +92,6 @@ beforeEach(async () => {
   vi.stubGlobal('MENTION_EXTRAS', [])
   vi.stubGlobal('composerFile', (file: File) => ({ file }))
   vi.stubGlobal('fileMentionOptions', () => [])
-  vi.stubGlobal('composerRoute', () => undefined)
   const transport = new MockTransport({ tick: 0 })
   const info = (await transport.listSessions()).find(s => s.id === 's-proto')!
   session = createSessionState(info.id, sessionMeta(info))
@@ -138,7 +144,7 @@ describe('model selector availability', () => {
   it('is disabled only while a Harness session has no online server models', async () => {
     store = makeStore([])
     vi.stubGlobal('useSessionStore', () => store)
-    wrapper = mount(SessionControls, {
+    wrapper = mount(ComposerSessionControls, {
       props: {
         model: 'removed-model',
         label: 'removed-model',
@@ -146,9 +152,9 @@ describe('model selector availability', () => {
         scope: { kind: 'session', engine: 'harness', acp: null }
       },
       global: {
-        components: { UPopover: PopoverStub },
+        components: { UPopover: PopoverStub, UiPicker },
         mocks: { tt },
-        stubs: { ModelList: true, EffortSlider: true }
+        stubs: { ComposerModels: true, UiLevelSlider: true }
       }
     })
     const button = wrapper.get('button[aria-label="Model"]')
@@ -162,4 +168,39 @@ describe('model selector availability', () => {
     await wrapper.setProps({ scope: { kind: 'session', engine: 'acp:codex-acp', acp: null } })
     expect(button.attributes('disabled')).toBeUndefined()
   })
+})
+
+it('uses the active engine’s mode list and closes the picker after a selection', async () => {
+  vi.stubGlobal('useSessionStore', () => ({ ...makeStore([]), availableModes: MODES }))
+  wrapper = mount(ComposerSessionControls, {
+    props: { model: 'm', label: 'Model', efforts: [], mode: 'auto' },
+    global: {
+      components: { UiPicker, UiOption },
+      mocks: { tt },
+      stubs: {
+        ComposerModels: true,
+        UiLevelSlider: true,
+        UiIcon: true,
+        UPopover: {
+          props: ['open'],
+          emits: ['update:open'],
+          template: `<div><div @click="$emit('update:open', !open)"><slot /></div><slot v-if="open" name="content" /></div>`
+        }
+      }
+    }
+  })
+  await wrapper.get('button[aria-label="Permission mode"]').trigger('click')
+  expect(wrapper.get('[aria-selected="true"]').text()).toContain('Auto')
+  await wrapper.get('[role="option"]').trigger('click')
+  expect(wrapper.emitted('update:mode')).toEqual([['default']])
+  expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
+
+  await wrapper.setProps({ acpModes: { current: 'auto', modes: [create(AcpModeSchema, { id: 'auto', name: 'Agent auto' })] } })
+  await wrapper.get('button[aria-label="Agent mode"]').trigger('click')
+  expect(wrapper.findAll('[role="option"]')).toHaveLength(1)
+  await wrapper.get('[aria-selected="true"]').trigger('click')
+  expect(wrapper.emitted('update:acpMode')).toEqual([['auto']])
+  expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
+  await wrapper.setProps({ acpModes: { current: '', modes: [] } })
+  expect(wrapper.find('button[aria-label$="mode"]').exists()).toBe(false)
 })

@@ -2,7 +2,8 @@ import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { ClaudeImportStatus } from '~/gen/harness/agent/v1/import_pb'
 import { ProjectImportItemSchema } from '~/gen/harness/agent/v1/project_import_pb'
-import { MockProjectImportApi, comingOver, kindLabel, offerSummary, projectItemView, type ProjectImportItem } from '~/lib/import/project'
+import { MockProjectImportApi } from '~~/test/fixtures/import/project'
+import { comingOver, kindLabel, offerSummary, projectItemView, type ProjectImportItem } from '~/lib/import/project'
 
 const item = (kind: string, status: ProjectImportItem['status'] = 'new'): ProjectImportItem => ({ kind, source: `s/${kind}`, target: `t/${kind}`, status, note: '', needsTrust: false })
 
@@ -19,17 +20,19 @@ describe('the offer of a project import', () => {
     const view = (status: ClaudeImportStatus) => projectItemView(create(ProjectImportItemSchema, { kind: 'rule', status, needsTrust: true }))
     expect(view(ClaudeImportStatus.NEW).status).toBe('new')
     expect(view(ClaudeImportStatus.IMPORTED).status).toBe('imported')
-    expect(view(ClaudeImportStatus.SKIPPED).status).toBe('skipped')
+    for (const status of [ClaudeImportStatus.UNSPECIFIED, ClaudeImportStatus.SKIPPED, ClaudeImportStatus.MANUAL, ClaudeImportStatus.QUEUED, 999 as ClaudeImportStatus]) {
+      expect(view(status).status).toBe('skipped')
+    }
     expect(view(ClaudeImportStatus.ERROR)).toMatchObject({ status: 'error', needsTrust: true })
   })
 
   it('stops once dismissed, and comes back when asked', async () => {
     const api = new MockProjectImportApi(() => true)
     expect((await api.scan('/a')).offer).toBe(true)
-    await api.dismiss('/a')
+    await api.dismissProjectImport({ path: '/a', dismissed: true })
     expect(await api.scan('/a')).toMatchObject({ offer: false, dismissed: true })
     expect((await api.scan('/b')).offer).toBe(true)
-    await api.dismiss('/a', false)
+    await api.dismissProjectImport({ path: '/a', dismissed: false })
     expect((await api.scan('/a')).offer).toBe(true)
   })
 

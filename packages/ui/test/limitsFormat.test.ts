@@ -1,13 +1,17 @@
 // @vitest-environment happy-dom
 // XH-34: one percent precision and HH:MM reset countdowns across the limits UI.
 // XH-56: a month with nothing priced and no budget set shows no "This month" row.
+import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useSessionStore } from '~/stores/session.store'
+import { MockTransport } from '~~/test/fixtures/transport'
+import { markRaw, computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import LimitsBlock from '~/components/LimitsBlock.vue'
+import type { ProviderLimitsResult } from '~/lib/limits/types'
+import LimitsBlock from '~/components/limits/Block.vue'
 import { formatPercent, formatResetIn, usageTone } from '~/lib/limits/format'
 import { createSessionState } from '~/lib/session/reducer'
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 
 describe('formatPercent', () => {
   it('keeps one decimal without noise', () => {
@@ -57,12 +61,13 @@ let view: unknown
 let wrapper: VueWrapper | undefined
 
 beforeEach(() => {
+  setActivePinia(createPinia())
   for (const [name, fn] of Object.entries({ ref, computed, watch, onMounted, onBeforeUnmount })) vi.stubGlobal(name, fn)
   vi.stubGlobal('tt', tt)
   vi.stubGlobal('useNow', () => ref(NOW))
-  vi.stubGlobal('useSessionStore', () => ({
-    transport: { limits: () => ({ getProviderLimits: async () => ({ model: view }) }) }
-  }))
+  const transport = markRaw(new MockTransport())
+  vi.spyOn(transport.limits(), 'getProviderLimits').mockImplementation(async () => ({ model: view, providers: [] }) as ProviderLimitsResult)
+  useSessionStore().transport = transport
 })
 
 afterEach(() => {
@@ -90,6 +95,16 @@ function limitsView(spend: unknown) {
 }
 
 describe('LimitsBlock', () => {
+  it('discards a previous session response even when the new session has no model', async () => {
+    const pending = Promise.withResolvers<ProviderLimitsResult>()
+    vi.mocked(useSessionStore().transport!.limits().getProviderLimits).mockReturnValueOnce(pending.promise)
+    const w = mountBlock()
+    await w.setProps({ session: createSessionState('s2') })
+    pending.resolve(await new MockTransport().limits().getProviderLimits({ modelId: 'claude-opus-5-5' }))
+    await flushPromises()
+    expect(w.text()).toBe('')
+  })
+
   it('shows fractional percents and HH:MM resets', async () => {
     view = limitsView(undefined)
     const w = mountBlock()

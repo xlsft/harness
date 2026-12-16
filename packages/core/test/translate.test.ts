@@ -6,7 +6,8 @@ import { computeCost, estimateTokens } from "../src/gateway/cost.ts";
 import { classifyHttpFailure, classifyStreamError, parseRetryAfter } from "../src/gateway/errors.ts";
 import { computeFeatures, normalizeRequest } from "../src/gateway/features.ts";
 import type { AdapterEvent, CanonicalRequest } from "../src/gateway/types.ts";
-import { downgradeEffort, type ModelEntry } from "../src/services/models.ts";
+import { downgradeEffort } from "../src/gateway/effort.ts";
+import type { ModelEntry } from "../src/services/models.ts";
 
 const model = (over: Partial<ModelEntry> = {}): ModelEntry => ({
   id: "m",

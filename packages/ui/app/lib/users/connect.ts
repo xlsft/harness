@@ -1,7 +1,8 @@
 // UsersApi over harness.auth.v1.AdminService, on the same connect transport (and agent token) as AgentService:
 // the client forwards these calls to the server (packages/client/server/coreproxy.go).
 
-import { Code, ConnectError, createClient, type Client, type Transport } from '@connectrpc/connect'
+import { Code, ConnectError, type Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import {
   AdminService,
   LdapLocalLogin,
@@ -9,7 +10,7 @@ import {
   type LdapConfig
 } from '~/gen/harness/auth/v1/admin_pb'
 import { User_Role, UserSource } from '~/gen/harness/auth/v1/auth_pb'
-import { permissionModeName, permissionModePb } from '~/lib/session/reducer'
+import { permissionModeName, permissionModePb } from '~/lib/session/protocol/permissionMode'
 import type { PermissionModeName } from '~/lib/session/types'
 import type { LdapSettings, NewUser, UserRole, UsersApi, UserView } from './types'
 
@@ -100,10 +101,10 @@ export function ldapConfig(s: LdapSettings) {
 }
 
 export class ConnectUsersApi implements UsersApi {
-  private client: Client<typeof AdminService>
+  private client
 
   constructor(transport: Transport) {
-    this.client = createClient(AdminService, transport)
+    this.client = getServiceClient(AdminService, transport)
   }
 
   async isAdmin() {
@@ -126,48 +127,12 @@ export class ConnectUsersApi implements UsersApi {
     return { user: userView(r.user!), generatedPassword: r.generatedPassword }
   }
 
-  async resetPassword(userId: string, o: { password?: string, generate?: boolean, revokeSessions?: boolean }) {
-    return (await this.client.resetPassword({ userId, password: o.password ?? '', generate: !!o.generate, revokeSessions: !!o.revokeSessions })).generatedPassword
-  }
-
   async setRole(userId: string, r: UserRole) {
     return userView((await this.client.setRole({ userId, role: role(r), roleId: r })).user!)
   }
 
   async setDisabled(userId: string, disabled: boolean, reason = '') {
     return userView((await this.client.setDisabled({ userId, disabled, reason })).user!)
-  }
-
-  async remove(userId: string) {
-    await this.client.deleteUser({ userId })
-  }
-
-  async sessions(userId: string) {
-    const r = await this.client.listUserSessions({ userId })
-    return {
-      devices: r.devices.map(d => ({ id: d.id, name: d.name, os: d.os, arch: d.arch, createdAt: d.createdAt, lastSeenAt: d.lastSeenAt })),
-      webSessions: r.webSessions
-    }
-  }
-
-  async revokeSessions(userId: string, deviceId = '') {
-    await this.client.revokeUserSessions({ userId, deviceId })
-  }
-
-  async providers(userId: string) {
-    return (await this.client.listUserProviders({ userId })).providers.map(p => ({
-      id: p.id,
-      type: p.type,
-      name: p.displayName || p.id,
-      baseUrl: p.baseUrl,
-      keySet: p.apiKeySet,
-      enabled: p.enabled,
-      modelCount: p.modelCount
-    }))
-  }
-
-  async removeProvider(userId: string, providerId: string) {
-    await this.client.deleteUserProvider({ userId, providerId })
   }
 
   async getLdap() {

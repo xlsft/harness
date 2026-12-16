@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { createFilePreview } from '~/lib/files/preview'
 // The selected file of the files pane: code and text with highlighting (utils/highlight.ts) and line numbers,
 // markdown rendered or as source, images (SVG as an image, or its source), and for binary or too large files
 // their size with ways to open them elsewhere. Lines from Show are highlighted and scrolled to; a re-read of
@@ -42,6 +43,12 @@ const view = computed<'loading' | 'error' | 'none' | 'image' | 'markdown' | 'cod
   return lineCount.value > MAX_ROWS ? 'plain' : 'code'
 })
 
+const binaryDetails = computed<string>(() => {
+  if (!props.content) return ''
+  const { size, tooLarge, mime } = props.content
+  return [formatSize(size), tooLarge ? 'too large to preview' : mime].filter(Boolean).join(' · ')
+})
+
 const textLines = computed(() => (props.content?.text ?? '').replace(/\n$/, '').split('\n'))
 const lineCount = computed(() => textLines.value.length)
 // A line is highlighted when it first comes on screen, and remembered for as long as the text stays.
@@ -57,14 +64,12 @@ const lineList = ref<InstanceType<typeof Virtualizer> | null>(null)
 
 // An object URL for an image's bytes or an SVG's text, revoked when it changes.
 const imageUrl = ref('')
-watch(() => [props.content, view.value] as const, ([c, v]) => {
-  if (imageUrl.value) URL.revokeObjectURL(imageUrl.value)
+watch(() => [props.content, view.value] as const, ([c, v], _, cleanup) => {
   imageUrl.value = ''
   if (!c || v !== 'image') return
   const blob = c.data ? new Blob([c.data as BlobPart], { type: c.mime }) : new Blob([c.text], { type: 'image/svg+xml' })
-  imageUrl.value = URL.createObjectURL(blob)
+  imageUrl.value = createFilePreview(cleanup).url(blob)
 }, { immediate: true })
-onBeforeUnmount(() => imageUrl.value && URL.revokeObjectURL(imageUrl.value))
 const imageSize = ref('')
 
 const scroller = ref<HTMLElement | null>(null)
@@ -109,25 +114,20 @@ const gutter = computed(() => `${Math.max(2, String(lineCount.value).length) + 2
       v-if="view === 'loading'"
       class="flex flex-1 items-center justify-center text-muted"
     >
-      <HIcon
+      <UiIcon
         name="loading"
         spin
         :size="18"
       />
     </div>
 
-    <div
+    <UiEmpty
       v-else-if="view === 'error'"
-      class="flex flex-1 flex-col items-center justify-center gap-2 p-5 text-center"
-    >
-      <HIcon
-        name="warn"
-        :size="22"
-        class="text-warn"
-      />
-      <span class="text-[13px] text-strong">{{ tt('Could not open this file') }}</span>
-      <span class="max-w-[420px] text-[12px] break-words text-muted">{{ error }}</span>
-    </div>
+      variant="panel"
+      icon="warn"
+      :title="tt('Could not open this file')"
+      :description="error"
+    />
 
     <div
       v-else-if="view === 'image'"
@@ -145,37 +145,29 @@ const gutter = computed(() => `${Math.max(2, String(lineCount.value).length) + 2
       <span class="text-[11.5px] text-muted">{{ imageSize }}{{ imageSize && content ? ' · ' : '' }}{{ content ? formatSize(content.size) : '' }}</span>
     </div>
 
-    <div
+    <UiEmpty
       v-else-if="view === 'binary' && content"
-      class="flex flex-1 flex-col items-center justify-center gap-2.5 p-5 text-center"
+      variant="panel"
+      icon="file"
+      :title="tt('No preview for this file')"
+      :description="binaryDetails"
     >
-      <HIcon
-        name="file"
-        :size="26"
-        class="text-muted"
-      />
-      <span class="text-[13px] text-strong">{{ tt('No preview for this file') }}</span>
-      <span class="text-[12px] text-muted">
-        {{ formatSize(content.size) }}{{ content.tooLarge ? ' · too large to preview' : content.mime ? ` · ${content.mime}` : '' }}
-      </span>
-      <div class="flex flex-wrap justify-center gap-1.5 pt-1.5">
-        <button
+      <div class="flex flex-wrap justify-center gap-1.5">
+        <UiButton
           v-if="desktop"
-          type="button"
-          class="border border-line bg-hover px-2.5 py-[5px] text-[12px] text-strong hover:bg-raised"
+          size="md"
           @click="emit('open-app')"
         >
           {{ tt('Open in default app') }}
-        </button>
-        <button
-          type="button"
-          class="border border-line bg-hover px-2.5 py-[5px] text-[12px] text-strong hover:bg-raised"
+        </UiButton>
+        <UiButton
+          size="md"
           @click="emit('copy-path')"
         >
           {{ tt('Copy path') }}
-        </button>
+        </UiButton>
       </div>
-    </div>
+    </UiEmpty>
 
     <div
       v-else-if="view === 'markdown' && content"
@@ -229,17 +221,12 @@ const gutter = computed(() => `${Math.max(2, String(lineCount.value).length) + 2
       </Virtualizer>
     </div>
 
-    <div
+    <UiEmpty
       v-else
-      class="flex flex-1 flex-col items-center justify-center gap-2.5 p-5 text-center"
-    >
-      <HIcon
-        name="folder"
-        :size="26"
-        class="text-muted"
-      />
-      <span class="text-[13px] text-strong">{{ tt('No file open') }}</span>
-      <span class="text-[12px] text-muted">{{ tt('Pick a file in the tree') }}</span>
-    </div>
+      variant="panel"
+      icon="folder"
+      :title="tt('No file open')"
+      :description="tt('Pick a file in the tree')"
+    />
   </div>
 </template>

@@ -1,7 +1,8 @@
 /** Request validation/normalization and per-attempt feature selection. */
 import { ApiError } from "../lib/errors.ts";
 import type { CacheTtl, SpeedTier } from "../services/model-tiers.ts";
-import { downgradeEffort, type Effort, type ModelEntry } from "../services/models.ts";
+import { downgradeEffort, type Effort } from "./effort.ts";
+import type { ModelEntry } from "../services/models.ts";
 import type { CanonicalRequest, ContentBlock, Message, TextBlock } from "./types.ts";
 
 /** Names of features that capability negotiation can switch off for a model. */

@@ -1,0 +1,101 @@
+// @vitest-environment happy-dom
+import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { computed, nextTick, reactive, ref, resolveComponent } from 'vue'
+import { afterEach, expect, it, vi } from 'vitest'
+import Sidebar from '~/components/app/Sidebar.vue'
+import { tt } from '~~/modules/locales/runtime'
+
+const connection = reactive({ version: 1 })
+vi.mock('~/stores/connection.store', () => ({ useConnectionStore: () => connection }))
+vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: () => false }))
+vi.mock('~/composables/issues/useFolderProjects', () => ({
+  useFolderProjects: () => ({ resolveProject: () => undefined })
+}))
+vi.mock('~/composables/session/useSidebarSections', () => ({
+  useSidebarSections: () => ({
+    sections: [{ key: 'group', name: 'Project', cwd: '/project', rows: [{ depth: 0, session: { meta: { id: 'same', title: 'Original' } } }] }]
+  })
+}))
+
+enableAutoUnmount(afterEach)
+afterEach(() => vi.unstubAllGlobals())
+
+function menuStub(id: string) {
+  return {
+    props: ['open'],
+    template: `<button id="${id}" :aria-expanded="open" @click.stop="$emit('update:open', true)" @blur="$emit('update:open', false)" />`
+  }
+}
+
+function setup() {
+  const open = ref(true)
+  const navigate = vi.fn()
+  const store = { childrenOf: () => [], rename: vi.fn(), quietly: vi.fn(), open: vi.fn() }
+  for (const [key, value] of Object.entries({
+    ref, computed, nextTick, resolveComponent, tt,
+    useState: (name: string) => name === 'sidebar-open' ? open : ref(false),
+    useSessionStore: () => store,
+    useRoute: () => ({ path: '/issues', query: {} }),
+    navigateTo: navigate,
+    useSettingsModal: () => ({ isOpen: ref(false) }),
+    useSearch: () => ({ openSearch: vi.fn() }),
+    useToast: () => ({}),
+    useAppUpdate: () => ({ phase: ref('idle') })
+  })) vi.stubGlobal(key, value)
+  const wrapper = mount(Sidebar, {
+    global: {
+      mocks: { tt },
+      stubs: {
+        UDashboardSidebar: { template: '<aside><slot /></aside>' },
+        NuxtLink: true, UiMenu: true, UiMenuItem: true, UiIcon: true, UiKeys: true, UiIconButton: true,
+        AccountMenu: true,
+        SessionGroupMenu: menuStub('folder'),
+        SessionMenu: menuStub('session')
+      }
+    }
+  })
+  return { wrapper, store, open, navigate }
+}
+
+it('retires an inline rename before the same session ID appears on another connection', async () => {
+  const { wrapper, store } = setup()
+  await wrapper.get('[data-depth]').trigger('dblclick')
+  const input = wrapper.get('[data-rename]')
+  await input.setValue('Old draft')
+  connection.version++
+  await input.trigger('blur')
+  expect(store.rename).not.toHaveBeenCalled()
+  expect(wrapper.find('[data-rename]').exists()).toBe(false)
+})
+
+it('commits once on Enter and discards a replacement draft on Escape', async () => {
+  const { wrapper, store } = setup()
+  await wrapper.get('[data-depth]').trigger('dblclick')
+  const input = wrapper.get('[data-rename]')
+  await input.setValue('New title')
+  await input.trigger('keydown', { key: 'Enter' })
+  await wrapper.get('[data-depth]').trigger('dblclick')
+  await wrapper.get('[data-rename]').trigger('keydown', { key: 'Escape' })
+  expect(store.rename).toHaveBeenCalledExactlyOnceWith('same', 'New title')
+})
+
+it('closes the overlay and starts a new session in the chosen folder', async () => {
+  const { wrapper, open, navigate } = setup()
+  await wrapper.get('[aria-label="New session in Project"]').trigger('click')
+  expect(open.value).toBe(false)
+  expect(navigate).toHaveBeenCalledWith({ path: '/', query: { new: '1', cwd: '/project' } })
+})
+
+it('gives the row menu to a single session or folder at a time', async () => {
+  const { wrapper } = setup()
+  const session = wrapper.get('#session')
+  const folder = wrapper.get('#folder')
+  await folder.trigger('click')
+  expect(folder.attributes('aria-expanded')).toBe('true')
+  await wrapper.get('[data-depth]').trigger('contextmenu')
+  expect(folder.attributes('aria-expanded')).toBe('false')
+  await folder.trigger('blur')
+  expect(session.attributes('aria-expanded')).toBe('true')
+  await folder.trigger('click')
+  expect(session.attributes('aria-expanded')).toBe('false')
+})

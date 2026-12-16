@@ -1,0 +1,143 @@
+import { onScopeDispose, ref, watch, type Ref } from 'vue'
+import { waitForPoll } from '~/lib/poll'
+import { useConnectionStore } from '~/stores/connection.store'
+import { repositoryKeyOf, type HostWorkView, type StartWork } from '~/lib/hosts/types'
+import { readAttachments, type OutgoingAttachment } from '~/lib/session/attachments'
+import { useHostsStore } from '~/stores/hosts.store'
+import { useSessionStore } from '~/stores/session.store'
+import { tt } from '~~/modules/locales/runtime'
+
+const HOST_POLL_MS = 1000
+
+/**
+ * Hand a new session from its creation form to the transcript.
+ * @param text Draft cleared once the host accepts the prompt.
+ * @returns Submission state, host work controls and the completion paths for each destination.
+ */
+export function useSessionLaunch(text: Ref<string>) {
+  const store = useSessionStore()
+  const hosts = useHostsStore()
+  const route = useRoute()
+  const router = useRouter()
+  const toast = useToast()
+  const waitingWork = ref<HostWorkView | null>(null)
+  const busy = ref<boolean>(false)
+  const error = ref<string>('')
+  const worktreeFailed = ref<boolean>(false)
+
+  const connection = useConnectionStore()
+  let lifetime = new AbortController()
+
+  function stopWaiting() {
+    lifetime.abort()
+    lifetime = new AbortController()
+    waitingWork.value = null
+    busy.value = false
+  }
+
+  watch(() => connection.version, stopWaiting, { flush: 'sync' })
+  onScopeDispose(() => lifetime.abort())
+
+  async function openSession(id: string, source: 'local' | 'host' | 'remote') {
+    const { signal } = lifetime
+    if (source === 'host') await store.refreshList()
+    if (source === 'remote') {
+      try {
+        await store.refreshList()
+      } catch {
+        // The machine already returned an ID. A subsequent session poll can populate the sidebar.
+      }
+    }
+    // Local creation can itself replace the empty session screen before the first send.
+    if (source !== 'local' && signal.aborted) return
+    const { new: _new, cwd: _cwd, fork: _fork, draft: _draft, ...query } = route.query
+    if (source === 'local') delete query.issue
+    await router.replace({ query: { ...query, session: id } })
+  }
+
+  const methods = {
+    async submit(start: (signal: AbortSignal) => Promise<void>, usingWorktree: () => boolean) {
+      if (busy.value) return
+      const { signal } = lifetime
+      busy.value = true
+      error.value = ''
+      worktreeFailed.value = false
+      try {
+        await start(signal)
+      } catch (cause) {
+        if (signal.aborted) return
+        error.value = cause instanceof Error ? cause.message : String(cause)
+        worktreeFailed.value = usingWorktree()
+      } finally {
+        if (!signal.aborted) busy.value = false
+      }
+    },
+
+    async startLocal(
+      request: Parameters<typeof store.createSession>[0],
+      message: string,
+      files: Parameters<typeof readAttachments>[0],
+      accepted: (id: string) => void
+    ) {
+      const { signal } = lifetime
+      const version = connection.version
+      // Read before creating so an unreadable attachment leaves no empty session.
+      const attachments = await readAttachments(files)
+      if (signal.aborted) return
+      const id = await store.createSession(request)
+      // Creation may unmount the form. Only a connection change invalidates the returned ID.
+      if (version !== connection.version) return
+      accepted(id)
+      await methods.sendFirst(id, message, attachments)
+    },
+
+    async startHosted(input: Omit<StartWork, 'idempotencyKey'>) {
+      const { signal } = lifetime
+      const repositoryKey = repositoryKeyOf(input.repositoryKey)
+      if (!repositoryKey) throw new Error('Name the repository, as host/owner/name.')
+      let work = await hosts.start({ ...input, repositoryKey, baseRef: input.baseRef.trim(), idempotencyKey: crypto.randomUUID() })
+      if (signal.aborted) return
+      if (text.value.trim() === input.prompt) text.value = ''
+      waitingWork.value = work
+      while (!work.sessionId && (work.state === 'queued' || work.state === 'preparing')) {
+        await waitForPoll(signal, HOST_POLL_MS)
+        if (signal.aborted) return
+        work = await hosts.get(work.id)
+        if (signal.aborted) return
+        waitingWork.value = work
+      }
+      waitingWork.value = null
+      if (!work.sessionId) throw new Error(work.error || `The host did not start it (${work.state}).`)
+      await openSession(work.sessionId, 'host')
+    },
+
+    async cancelWaiting() {
+      const id = waitingWork.value?.id
+      if (!id) return
+      stopWaiting()
+      try {
+        await hosts.cancel(id)
+      } catch {
+        // Local waiting has already ended. The host can still report completed work in the session list.
+      }
+    },
+
+    async sendFirst(id: string, message: string, attachments: OutgoingAttachment[]) {
+      // Navigation may unmount the form, but only its original connection owns this session ID.
+      const version = connection.version
+      await openSession(id, 'local')
+      if (connection.version !== version) return
+      try {
+        await store.send(id, message, attachments)
+      } catch (cause) {
+        if (connection.version !== version) return
+        // The creation screen is gone. Return the prompt to the new session's composer.
+        store.drafts[id] = message
+        const reason = cause instanceof Error ? cause.message : String(cause)
+        toast.add({ title: tt('Could not send the first message'), description: reason + (attachments.length ? ' Attach the files again.' : ''), color: 'error' })
+      }
+    }
+  }
+
+  return { busy, error, worktreeFailed, waitingWork, ...methods, openRemote: (id: string) => openSession(id, 'remote') }
+}

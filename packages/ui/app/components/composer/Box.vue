@@ -1,0 +1,368 @@
+<script setup lang="ts">
+// The message box of both the session composer and the new-session screen (Composer.dc.html): the field, "+" menu,
+// attachments, drop target, voice, `/` and `@` menus and the send button. What the text means is the parent's: it owns
+// the draft (text, mode, files), gets `submit` and says what the screen has. `busy` is a running turn (queue and stop),
+// `sending` a send under way; the #top, #instead (in place of the field) and #bottom slots sit in the same column.
+import { useComposerDictation } from '~/composables/composer/useComposerDictation'
+import { useComposerField } from '~/composables/composer/useComposerField'
+import type { ComposerFile, ComposerMode, ComposerPreset, MenuOption } from '~/utils/composer'
+import { useFolderMention } from '~/composables/composer/useFolderMention'
+
+const props = withDefaults(defineProps<{
+  commands: MenuOption[]
+  // The rows of the @ menu for what follows the @.
+  suggest: (query: string) => Promise<MenuOption[]>
+  placeholder: string
+  // Where "Add folder" starts and what its mentions are relative to; '' for none.
+  cwd: string
+  busy?: boolean
+  sending?: boolean
+  planMode?: boolean
+  hasShell?: boolean
+  hasMemory?: boolean
+  error?: boolean
+  sendLabel?: string
+  // What the slash menu says with no commands.
+  noCommands?: string
+  preset?: ComposerPreset
+}>(), { sendLabel: 'Send', noCommands: undefined, preset: undefined })
+const emit = defineEmits<{ submit: [], stop: [], retry: [] }>()
+const text = defineModel<string>('text', { required: true })
+const mode = defineModel<ComposerMode>('mode', { default: 'normal' })
+const files = defineModel<ComposerFile[]>('files', { required: true })
+const suggestion = defineModel<string>('suggestion', { default: '' })
+const {
+  input, focused, focusEnd, onInput, onKeydown, send, canSend, hasContent, dragging, previewing, attachments,
+  hasText, showSuggestion, menu, menuIndex, options, pick, acceptSuggestion
+} = useComposerField(props, { text, mode, files, suggestion }, () => emit('submit'))
+const { recording, transcribing, canRecord, elapsed, waveform, methods: voice } = useComposerDictation(text, send, props.preset?.recording)
+defineExpose({ focusEnd })
+
+// The "+" menu: attach files, mention a folder, start a slash command, or a shell command.
+const plusOpen = ref<boolean>(false)
+const { browsingFolder, chooseFolder, mentionFolder } = useFolderMention(() => props.cwd, text, focusEnd)
+async function plus(action: 'files' | 'folder' | 'slash' | 'shell') {
+  plusOpen.value = false
+  if (action === 'files') fileInput.value?.click()
+  else if (action === 'folder') await chooseFolder()
+  else {
+    mode.value = action === 'slash' ? 'normal' : 'shell'
+    if (action === 'slash') text.value = '/'
+    focusEnd()
+  }
+}
+defineShortcuts({ meta_u: () => previewing.value || plus('files') })
+const fileInput = ref<HTMLInputElement | null>(null)
+
+const multiline = computed(() => text.value.includes('\n'))
+const submitLabel = computed<string>(() => {
+  if (props.busy) return tt('Queue')
+  return mode.value === 'shell' ? tt('Run') : props.sendLabel
+})
+const fieldPlaceholder = computed(() => {
+  if (showSuggestion.value) return ''
+  if (transcribing.value) return 'Transcribing…'
+  if (mode.value === 'shell') return 'Run a command'
+  if (mode.value === 'memory') return 'Something to remember'
+  return props.placeholder
+})
+
+const frame = computed(() => {
+  if (props.error) return 'border-bad'
+  if (mode.value === 'shell') return 'border-orange'
+  if (mode.value === 'memory') return 'border-pink'
+  if (recording.value) return 'border-bad'
+  if (props.planMode && !props.busy) return 'border-cyan'
+  if (menu.value || (focused.value && hasText.value)) return 'border-accent'
+  return 'border-accented'
+})
+
+// Quote lines of the text ("> …"), drawn under the field.
+const quoteLines = computed(() => text.value.split('\n').map((l) => {
+  const mark = l.match(/^>\s?/)?.[0] ?? ''
+  return { text: l, quote: !!mark, mark }
+}))
+const hasQuotes = computed(() => mode.value === 'normal' && quoteLines.value.some(l => l.quote))
+</script>
+
+<template>
+  <div
+    class="flex flex-col gap-1.5"
+    @dragenter.prevent="dragging = Math.max(1, dragging)"
+    @dragover.prevent
+  >
+    <slot name="top" />
+
+    <!-- menus -->
+    <ComposerMenus
+      v-if="menu"
+      :kind="menu"
+      :options="options"
+      :active="menuIndex"
+      :empty="noCommands"
+      @pick="pick"
+      @hover="menuIndex = $event"
+    />
+
+    <!-- in place of the field: offline, ended -->
+    <slot
+      v-if="$slots.instead"
+      name="instead"
+    />
+
+    <!-- drop target -->
+    <div
+      v-else-if="dragging"
+      class="flex min-h-[88px] flex-col items-center justify-center gap-1.5 border border-dashed border-accent bg-accent/8 text-[12.5px] text-strong"
+      @dragleave.prevent="dragging = 0"
+      @drop.prevent="attachments.drop"
+    >
+      <UiIcon
+        name="upload"
+        :size="20"
+        class="text-accent"
+      />
+      {{ tt('Drop {0} to attach', [dragging > 1 ? `${dragging} files` : 'files']) }}<span class="text-[11px] text-muted">{{ tt('images, PDFs and text files') }}</span>
+    </div>
+
+    <!-- voice recording -->
+    <div
+      v-else-if="recording"
+      class="flex min-h-11 items-center gap-2.5 border border-bad bg-surface px-2"
+    >
+      <span class="size-2 bg-bad" /><span class="text-[12px] text-strong">{{ elapsed }}</span>
+      <div class="flex h-6 min-w-0 flex-1 items-center justify-end gap-0.5 overflow-hidden">
+        <span
+          v-for="(h, i) in waveform"
+          :key="i"
+          class="w-0.5 shrink-0 bg-bad"
+          :style="{ height: `${h}px` }"
+        />
+      </div>
+      <UiIconButton
+        icon="close"
+        :label="tt('Cancel recording')"
+        variant="outline"
+        :icon-size="13"
+        @click="voice.stop('cancel')"
+      />
+      <UiIconButton
+        icon="check"
+        :label="tt('Insert the text')"
+        :tooltip="tt('Insert the text without sending')"
+        variant="outline"
+        :icon-size="14"
+        white
+        @click="voice.stop('insert')"
+      />
+      <UiIconButton
+        icon="up"
+        :label="tt('Send')"
+        :tooltip="tt('Send what you said')"
+        variant="primary"
+        @click="voice.stop('send')"
+      />
+    </div>
+
+    <!-- input -->
+    <div
+      v-else
+      class="border bg-surface"
+      :class="frame"
+      @drop.prevent="attachments.drop"
+    >
+      <div
+        v-if="files.length"
+        class="flex flex-wrap gap-1.5 px-2 pt-2"
+      >
+        <ComposerAttachmentThumb
+          v-for="(f, i) in files"
+          :key="i"
+          :file="f"
+          :url="attachments.thumbnail(f)"
+          :covered="!!previewing"
+          @open="previewing = f"
+          @remove="attachments.remove(i)"
+        />
+      </div>
+      <div
+        class="flex gap-1.5 px-2"
+        :class="multiline ? 'items-end py-2' : 'min-h-[42px] items-center'"
+        :style="!files.length && !multiline ? { minHeight: '42px' } : undefined"
+      >
+        <span
+          v-if="mode === 'shell'"
+          :title="tt('Shell command')"
+          :aria-label="tt('Shell command')"
+          class="flex items-center border border-orange px-[3px] py-px text-[11px] text-orange"
+        ><UiIcon
+          name="term"
+          :size="12"
+        /></span>
+        <span
+          v-else-if="mode === 'memory'"
+          class="flex items-center gap-1 border border-pink px-[5px] text-[11px] text-pink"
+        ><UiIcon
+          name="hash"
+          :size="12"
+        />{{ tt('memory') }}</span>
+        <span
+          v-else-if="planMode && !busy"
+          class="border border-cyan px-[5px] text-[11px] text-cyan"
+        >{{ tt('plan') }}</span>
+        <UiMenu
+          v-else
+          v-model:open="plusOpen"
+          :label="tt('Add')"
+          side="top"
+          align="start"
+        >
+          <template #trigger>
+            <UiIconButton
+              icon="plus"
+              :label="tt('Add')"
+            />
+          </template>
+          <UiMenuItem
+            icon="attach"
+            kbd="meta+u"
+            @click="plus('files')"
+          >
+            {{ tt('Add files or photos') }}
+          </UiMenuItem>
+          <UiMenuItem
+            icon="folder"
+            @click="plus('folder')"
+          >
+            {{ tt('Add folder') }}
+          </UiMenuItem>
+          <UiMenuItem
+            icon="slash"
+            @click="plus('slash')"
+          >
+            {{ tt('Slash commands') }}
+          </UiMenuItem>
+          <UiMenuItem
+            v-if="hasShell"
+            icon="term"
+            @click="plus('shell')"
+          >
+            {{ tt('Execute shell') }}
+          </UiMenuItem>
+        </UiMenu>
+        <input
+          ref="fileInput"
+          type="file"
+          multiple
+          class="hidden"
+          @change="attachments.pick"
+        >
+        <div class="relative grid max-h-[167px] min-w-0 flex-1 overflow-y-auto">
+          <!-- What the field shows when it has quotes: quote lines dimmed with a rule, under the transparent text -->
+          <div
+            v-if="hasQuotes"
+            aria-hidden="true"
+            class="pointer-events-none col-start-1 row-start-1 py-[3px] leading-[1.6] break-words whitespace-pre-wrap text-strong"
+          >
+            <span
+              v-for="(l, i) in quoteLines"
+              :key="i"
+              :class="l.quote && 'text-muted shadow-[inset_2px_0_0_var(--color-accent)]'"
+            ><span
+              v-if="l.mark"
+              class="text-transparent"
+            >{{ l.mark }}</span>{{ l.text.slice(l.mark.length) + (i < quoteLines.length - 1 ? '\n' : '\u200b') }}</span>
+          </div>
+          <div
+            v-if="showSuggestion"
+            class="pointer-events-none col-start-1 row-start-1 flex min-w-0 items-center gap-1 py-[3px] leading-[1.6]"
+          >
+            <span
+              aria-hidden="true"
+              class="min-w-0 flex-1 truncate text-muted"
+            >{{ suggestion }}</span>
+            <UiIconButton
+              icon="right"
+              :label="tt('Insert suggestion')"
+              :tooltip="tt('Insert suggestion (Tab or ArrowRight)')"
+              :size="24"
+              :icon-size="13"
+              class="pointer-events-auto"
+              @click="acceptSuggestion"
+            />
+          </div>
+          <textarea
+            ref="input"
+            :value="text"
+            rows="1"
+            :placeholder="fieldPlaceholder"
+            :aria-label="tt('Message')"
+            class="col-start-1 row-start-1 min-w-0 resize-none overflow-hidden bg-transparent py-[3px] leading-[1.6] outline-none placeholder:truncate placeholder:text-muted"
+            :class="[hasQuotes ? 'text-transparent caret-(--color-strong) selection:bg-accent/40 selection:text-strong' : menu === 'slash' ? 'text-accent' : 'text-strong']"
+            @input="onInput"
+            @keydown="onKeydown"
+            @paste="attachments.paste"
+            @focus="focused = true"
+            @blur="focused = false"
+          />
+        </div>
+        <template v-if="error">
+          <button
+            type="button"
+            class="flex items-center gap-1.5 border border-bad px-2.5 py-1 text-[12px] text-strong"
+            @click="emit('retry')"
+          >
+            <UiIcon
+              name="retry"
+              :size="13"
+            />{{ tt('Retry') }}
+          </button>
+        </template>
+        <template v-else>
+          <UiIconButton
+            v-if="!multiline && !busy && mode === 'normal'"
+            icon="mic"
+            :label="tt('Voice')"
+            :disabled="!canRecord"
+            @click="voice.start"
+          />
+          <UiIconButton
+            v-if="!busy || hasContent"
+            :icon="sending ? 'loading' : 'up'"
+            :label="submitLabel"
+            variant="primary"
+            :class="!busy && { 'enabled:bg-orange! enabled:text-black!': mode === 'shell', 'enabled:bg-pink!': mode === 'memory' }"
+            :disabled="!canSend"
+            :spin="sending"
+            @click="send"
+          />
+          <UiIconButton
+            v-if="busy"
+            icon="stop"
+            :label="tt('Stop')"
+            :tooltip="tt('Stop this turn. Agents keep running: stop them in the Agents pane')"
+            :icon-size="13"
+            white
+            @click="emit('stop')"
+          />
+        </template>
+      </div>
+    </div>
+
+    <slot name="bottom" />
+
+    <EnvironmentDirectoryPicker
+      v-model:open="browsingFolder"
+      :start="cwd"
+      @pick="mentionFolder"
+    />
+
+    <ComposerAttachmentPreview
+      v-if="previewing?.file"
+      :file="previewing.file"
+      :url="attachments.thumbnail(previewing) ?? ''"
+      @close="attachments.closePreview()"
+      @save="attachments.closePreview"
+    />
+  </div>
+</template>

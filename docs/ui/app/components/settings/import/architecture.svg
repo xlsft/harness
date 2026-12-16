@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="660" viewBox="0 0 1080 660" role="img" aria-labelledby="title desc">
+  <title id="title">Import folder and preview lifetime</title>
+  <desc id="desc">Project and Source coordinates useImportFolder, Connection change, useImportScan, Import actions. Returning to the same path cannot revive an earlier scan or native dialog.</desc>
+  <style>
+    text { font-family: Arial, Helvetica, sans-serif; fill: #172c42 }
+    .label { font-size: 14px; letter-spacing: 1.7px; font-weight: bold; fill: #45617b }
+    .name { font-size: 19px; font-weight: bold }
+    .note { font-size: 16px; fill: #415973 }
+    .light { fill: white }
+    .wire { fill: none; stroke: #608199; stroke-width: 2.2; stroke-linejoin: round }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L7 4L0 8Z" fill="#608199"/></marker>
+  </defs>
+  <rect width="1080" height="660" rx="18" fill="#f4f8fc"/>
+  <path d="M0 18Q0 0 18 0H1062Q1080 0 1080 18V74H0Z" fill="#142d44"/>
+  <path d="M32 24H39V50H32ZM45 32H52V50H45ZM58 18H65V50H58Z" fill="#59d7bd"/>
+  <text x="84" y="47" class="light" font-size="26" font-weight="bold">Import folder and preview lifetime</text>
+  <text x="1048" y="43" text-anchor="end" class="label light">HARNESS  /  UI</text>
+  <text x="32" y="111" class="label">ENTRY POINT</text>
+  <text x="376" y="111" class="label">RESPONSIBILITY</text>
+  <text x="756" y="111" class="label">RESULT</text>
+  <g transform="translate(32 298)">
+    <rect width="274" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#386ac4"/>
+    <text x="18" y="34" class="name">Project and Source</text>
+    <text x="18" y="60" class="note">Folder input and preview</text>
+  </g>
+  <path class="wire" d="M306 340H336M336 172V508"/>
+  <path class="wire" marker-end="url(#arrow)" d="M336 172H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 172H751"/>
+  <g transform="translate(376 130)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">useImportFolder</text>
+    <text x="18" y="60" class="note">Typed, recent or native path</text>
+  </g>
+  <g transform="translate(756 130)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">useFolderPicker</text>
+    <text x="18" y="60" class="note">Allow one active selection</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 284H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 284H751"/>
+  <g transform="translate(376 242)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">Connection change</text>
+    <text x="18" y="60" class="note">Retire a native dialog</text>
+  </g>
+  <g transform="translate(756 242)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">Folder.vue</text>
+    <text x="18" y="60" class="note">Keep manual input available</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 396H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 396H751"/>
+  <g transform="translate(376 354)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">useImportScan</text>
+    <text x="18" y="60" class="note">Bind the target and server</text>
+  </g>
+  <g transform="translate(756 354)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">Preview</text>
+    <text x="18" y="60" class="note">Ignore obsolete scans</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 508H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 508H751"/>
+  <g transform="translate(376 466)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">Import actions</text>
+    <text x="18" y="60" class="note">Capture selected options</text>
+  </g>
+  <g transform="translate(756 466)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">Progress and retry</text>
+    <text x="18" y="60" class="note">Own stream cancellation</text>
+  </g>
+  <path d="M32 600H1048" stroke="#c6d7e5"/>
+  <circle cx="42" cy="630" r="5" fill="#107e77"/>
+  <text x="60" y="636" font-size="17" font-weight="bold">Returning to the same path cannot revive an earlier scan or native dialog.</text>
+</svg>

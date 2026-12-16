@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { SessionEventSchema, type SessionEvent } from '~/gen/harness/agent/v1/agent_pb'
 import { ScheduleSchema } from '~/gen/harness/agent/v1/schedules_pb'
 import { GoalState, TaskNodeStatus } from '~/gen/harness/agent/v1/teamwork_pb'
-import { MockSchedulesApi } from '~/lib/schedule/mock'
+import { MockSchedulesApi } from '~~/test/fixtures/work/schedule'
 import { draftOfTemplate, SCHEDULE_TEMPLATES } from '~/lib/schedule/templates'
 import {
   cronOfSimple,

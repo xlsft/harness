@@ -4,7 +4,7 @@ import { closeDb } from "../../db/index.ts";
 import { startH2cServer } from "../../rpc/h2c.ts";
 import { migrateAvatars } from "../../services/account.ts";
 import { startBoardSync } from "../../services/board-sync.ts";
-import { startModelPriceRefresh } from "../../services/model-prices.ts";
+import { startModelPriceRefresh } from "../../services/price-refresh.ts";
 import { startObjectSweep } from "../../services/objects.ts";
 import { flushForwarders, kickForwarders } from "../../audit/forward.ts";
 import { purgeAudit } from "../../audit/log.ts";

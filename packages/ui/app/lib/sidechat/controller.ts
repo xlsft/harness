@@ -2,15 +2,19 @@
 // the selected one, a streaming answer with Stop, a draft and a quote per chat, and the model / effort of each
 // chat. Plain TypeScript: the pane wraps it in reactive() (so every method must be called on that proxy).
 
+import type { Client } from '@connectrpc/connect'
+import type { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import { fitEffort, modelEfforts } from '~/utils/composer'
 import type { EffortName } from '~/lib/session/types'
 import type { AskHandle, SideChatInfo, SideChatMessage, SideChatsApi } from './types'
 
+/** Model and effort inherited from the main session. */
 export interface SideChatDefaults {
   model: string
   effort?: EffortName
 }
 
+/** One tab with its own transcript, in-progress input and streaming status. */
 export interface SideChatView {
   info: SideChatInfo
   messages: SideChatMessage[]
@@ -27,8 +31,12 @@ export interface SideChatView {
 
 const STREAMING_ID = 'streaming'
 
-// What a new side chat starts with: the main session's model and its effort, fitted to the levels the model
-// offers (undefined for a model without effort). mainEffort is the effort the main composer shows.
+/**
+ * @param mainModel Current main session model.
+ * @param mainEffort Current composer effort, when available.
+ * @param models Available models and their supported effort levels.
+ * @returns Defaults for a new side chat with effort fitted to the model.
+ */
 export function sideChatDefaults(mainModel: string, mainEffort: EffortName | undefined, models: { id: string, efforts?: EffortName[] }[]): SideChatDefaults {
   const m = models.find(x => x.id === mainModel)
   return { model: mainModel, effort: fitEffort(mainEffort ?? 'medium', modelEfforts(m)) }
@@ -38,6 +46,7 @@ function errorText(err: unknown) {
   return err instanceof Error ? err.message : String(err)
 }
 
+/** Own the tab collection, selection, drafts and answer streams of one session. */
 export class SideChatController {
   chats: SideChatView[] = []
   selectedId = ''
@@ -45,10 +54,14 @@ export class SideChatController {
   loading = false
   // A failure outside any chat (list, create).
   error = ''
+  private unassignedDraft = ''
+  private listing = 0
+  private first?: Promise<SideChatView | undefined>
   private handles = new Map<string, AskHandle>()
 
   constructor(
     private api: SideChatsApi,
+    private agent: Client<typeof AgentService>,
     readonly sessionId: string,
     private defaults: () => SideChatDefaults,
     private models: () => { id: string, efforts?: EffortName[] }[] = () => []
@@ -56,6 +69,20 @@ export class SideChatController {
 
   get selected(): SideChatView | undefined {
     return this.chats.find(c => c.info.id === this.selectedId)
+  }
+
+  get inputText() {
+    return this.selected?.draft ?? this.unassignedDraft
+  }
+
+  set inputText(text: string) {
+    const chat = this.selected
+    if (chat) chat.draft = text
+    else this.unassignedDraft = text
+  }
+
+  get creatingFirst() {
+    return !!this.first && !this.selected
   }
 
   get streaming() {
@@ -67,17 +94,34 @@ export class SideChatController {
   }
 
   async load() {
+    const revision = ++this.listing
+    const previous = new Set(this.chats.map(c => c.info.id))
     this.loading = true
     this.error = ''
     try {
       const list = await this.api.list(this.sessionId)
-      this.chats = list.map(info => this.chats.find(c => c.info.id === info.id) ?? this.view(info))
-      if (!this.selected && this.chats.length) await this.select(this.chats.at(-1)!.info.id)
-      else if (this.selected) await this.fetch(this.selected.info.id)
+      if (revision !== this.listing) return
+      // Retain tabs created during the read and exclude tabs closed since it started.
+      const current = new Map(this.chats.map(c => [c.info.id, c]))
+      const tabs: SideChatView[] = []
+      for (const info of list) {
+        const existing = current.get(info.id)
+        if (existing || !previous.has(info.id)) tabs.push(existing ?? this.view(info))
+        current.delete(info.id)
+      }
+      for (const [id, tab] of current) {
+        if (!previous.has(id)) tabs.push(tab)
+      }
+      this.chats = tabs
+      if (!this.selected) {
+        this.selectedId = ''
+        const latest = tabs.at(-1)
+        if (latest) await this.select(latest.info.id)
+      } else if (previous.has(this.selectedId)) await this.fetch(this.selectedId)
     } catch (err) {
-      this.error = errorText(err)
+      if (revision === this.listing) this.error = errorText(err)
     } finally {
-      this.loading = false
+      if (revision === this.listing) this.loading = false
     }
   }
 
@@ -121,22 +165,34 @@ export class SideChatController {
     }
   }
 
+  // A model choice, effort choice and first question can all need the same initial tab.
+  private firstChat() {
+    this.first ??= this.newChat().finally(() => {
+      this.first = undefined
+    })
+    return this.first
+  }
+
   // Sends the selected chat's draft (with its quote); creates a chat first when there is none.
   async ask() {
-    let c = this.selected
-    if (!c) {
-      c = await this.newChat()
-      if (!c) return
+    const selected = this.selected
+    const c = selected ?? await this.firstChat()
+    if (!c || c.streamingId) return
+    if (!selected) {
+      c.draft = this.unassignedDraft
+      this.unassignedDraft = ''
     }
     const text = c.draft.trim()
-    if (!text || c.streamingId) return
+    if (!text) return
     const id = c.info.id
     const quote = c.quote
     c.draft = ''
     c.quote = ''
     c.error = ''
     c.streamingId = STREAMING_ID
-    const chat = () => this.chats.find(x => x.info.id === id)
+    // The final answer releases the composer before the transport finishes closing.
+    let answered = false
+    const chat = () => answered ? undefined : this.chats.find(x => x.info.id === id)
     const streamingMsg = () => chat()?.messages.find(m => m.id === STREAMING_ID)
     const handle = this.api.ask(this.sessionId, id, { text, quote: quote || undefined }, {
       onQuestion: (m) => {
@@ -151,6 +207,8 @@ export class SideChatController {
       onAnswer: (m, info) => {
         const v = chat()
         if (!v) return
+        answered = true
+        this.handles.delete(id)
         const i = v.messages.findIndex(x => x.id === STREAMING_ID)
         if (i >= 0) v.messages.splice(i, 1, m)
         else v.messages.push(m)
@@ -159,7 +217,7 @@ export class SideChatController {
         if (m.error) v.error = m.error
       }
     })
-    this.handles.set(id, handle)
+    if (!answered) this.handles.set(id, handle)
     try {
       await handle.done
     } catch (err) {
@@ -173,7 +231,7 @@ export class SideChatController {
         }
       }
     } finally {
-      this.handles.delete(id)
+      if (!answered) this.handles.delete(id)
       const v = chat()
       if (v?.streamingId) {
         // The stream ended without an answer (cancelled or failed): keep what arrived.
@@ -193,17 +251,18 @@ export class SideChatController {
     const c = this.selected
     if (!c?.streamingId) return
     const id = c.info.id
+    const handle = this.handles.get(id)
     try {
-      const stopped = await this.api.stop(this.sessionId, id)
-      if (!stopped) this.handles.get(id)?.cancel()
+      if ((await this.agent.stopSideChat({ sessionId: this.sessionId, sideChatId: id })).stopped) return
     } catch {
-      this.handles.get(id)?.cancel()
+      // If the stop request fails, abort the original stream locally.
     }
+    if (handle && this.handles.get(id) === handle) handle.cancel()
   }
 
   // Changes the selected chat's model (effort refitted to its levels); remembered for this chat only.
   async setModel(model: string) {
-    const c = this.selected
+    const c = this.selected ?? await this.firstChat()
     if (!c || model === c.info.model) return
     const m = this.models().find(x => x.id === model)
     const effort = fitEffort(c.info.effort ?? this.defaults().effort ?? 'medium', modelEfforts(m))
@@ -211,7 +270,7 @@ export class SideChatController {
   }
 
   async setEffort(effort: EffortName) {
-    const c = this.selected
+    const c = this.selected ?? await this.firstChat()
     if (!c || effort === c.info.effort) return
     await this.patch(c, { effort })
   }
@@ -239,7 +298,7 @@ export class SideChatController {
     if (i < 0) return
     this.handles.get(id)?.cancel()
     try {
-      await this.api.remove(this.sessionId, id)
+      await this.agent.deleteSideChat({ sessionId: this.sessionId, sideChatId: id })
     } catch (err) {
       this.error = errorText(err)
       return

@@ -127,10 +127,28 @@ export function themeById(id: string, kind: ThemeKind, extra: Theme[] = []): The
   return [...THEMES, ...extra].find(t => t.id === id && t.kind === kind) ?? THEMES.find(t => t.id === DEFAULT_THEME[kind])!
 }
 
-export function themeVars(theme: Theme): Record<string, string> {
+/**
+ * @param theme Theme supplying the fallback family list.
+ * @param token Font role used by the surface or preview.
+ * @param override User preference, either a family name or a CSS font list.
+ * @returns A CSS family list with the theme fonts after any local choice.
+ */
+export function resolveThemeFont(theme: Theme, token: FontToken, override = '') {
+  const base = theme.fonts?.[token] ?? DEFAULT_FONTS[token]
+  const name = override.trim()
+  if (!name) return base
+  return `${/[,'"]/.test(name) ? name : `'${name}'`}, ${base}`
+}
+
+/**
+ * @param theme Selected theme.
+ * @param overrides Local font families keyed by their CSS roles.
+ * @returns CSS variables for the document and startup cache.
+ */
+export function themeVars(theme: Theme, overrides: Partial<Record<FontToken, string>> = {}): Record<string, string> {
   return Object.fromEntries([
     ...THEME_TOKENS.map(k => [`--color-${k}`, theme.tokens[k]]),
     ...RADIUS_TOKENS.map(k => [`--radius-${k}`, theme.radius?.[k] ?? '0px']),
-    ...(Object.keys(DEFAULT_FONTS) as FontToken[]).map(k => [`--font-${k}`, theme.fonts?.[k] ?? DEFAULT_FONTS[k]])
+    ...(Object.keys(DEFAULT_FONTS) as FontToken[]).map(k => [`--font-${k}`, resolveThemeFont(theme, k, overrides[k])])
   ])
 }

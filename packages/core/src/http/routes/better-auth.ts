@@ -1,7 +1,7 @@
 import { defineHandler } from "h3";
 import { getAuth } from "../../auth/better-auth.ts";
 import { AUTH_PEER_IP_HEADER } from "../../auth/ldap-sign-in.ts";
-import { clientIp } from "../../rpc/context.ts";
+import { clientIp } from "../../lib/peer.ts";
 
 /**
  * Better Auth handles everything else under /api/auth (sign-in, sessions, admin plugin). The client address

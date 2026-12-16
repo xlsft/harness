@@ -2,9 +2,10 @@
 // DismissProjectImport, proto/harness/agent/v1/project_import.proto). The client decides what there is and whether to offer it,
 // and remembers a dismissal on this device: this only renders the answer.
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
-import { ClaudeImportStatus } from '~/gen/harness/agent/v1/import_pb'
+import { IMPORT_STATUS } from './stream'
 import type { ProjectImportItem as ItemPb } from '~/gen/harness/agent/v1/project_import_pb'
 
 export type ProjectImportStatus = 'new' | 'exists' | 'skipped' | 'imported' | 'error'
@@ -39,7 +40,6 @@ export interface ProjectImportReport {
 export interface ProjectImportApi {
   scan(path: string): Promise<ProjectImportScan>
   run(path: string, force?: boolean): Promise<ProjectImportReport>
-  dismiss(path: string, dismissed?: boolean): Promise<void>
 }
 
 // What an import would bring, for the offer's list.
@@ -71,22 +71,18 @@ export function kindLabel(kind: string, n = 1): string {
   return l ? l[n === 1 ? 0 : 1] : kind
 }
 
-const STATUS_NAME: Partial<Record<ClaudeImportStatus, ProjectImportStatus>> = {
-  [ClaudeImportStatus.NEW]: 'new',
-  [ClaudeImportStatus.EXISTS]: 'exists',
-  [ClaudeImportStatus.IMPORTED]: 'imported',
-  [ClaudeImportStatus.ERROR]: 'error'
-}
-
-export function projectItemView(i: ItemPb): ProjectImportItem {
-  return { kind: i.kind, source: i.source, target: i.target, status: STATUS_NAME[i.status] ?? 'skipped', note: i.note, needsTrust: i.needsTrust }
+/** @param item Folder import record. @returns Unsupported project statuses as skipped. */
+export function projectItemView(item: ItemPb): ProjectImportItem {
+  const { kind, source, target, note, needsTrust } = item
+  const status = IMPORT_STATUS[item.status] ?? 'skipped'
+  return { kind, source, target, note, needsTrust, status: status === 'manual' || status === 'queued' ? 'skipped' : status }
 }
 
 export class ConnectProjectImportApi implements ProjectImportApi {
-  private client: Client<typeof AgentService>
+  private client
 
   constructor(transport: Transport) {
-    this.client = createClient(AgentService, transport)
+    this.client = getServiceClient(AgentService, transport)
   }
 
   async scan(path: string): Promise<ProjectImportScan> {
@@ -97,48 +93,5 @@ export class ConnectProjectImportApi implements ProjectImportApi {
   async run(path: string, force = false): Promise<ProjectImportReport> {
     const r = await this.client.runProjectImport({ path, force })
     return { root: r.root, items: r.items.map(projectItemView), imported: r.imported, exists: r.exists, skipped: r.skipped, errors: r.errors }
-  }
-
-  async dismiss(path: string, dismissed = true): Promise<void> {
-    await this.client.dismissProjectImport({ path, dismissed })
-  }
-}
-
-// A believable folder with Claude Code files; the others have none. It remembers an import and a dismissal.
-export class MockProjectImportApi implements ProjectImportApi {
-  private imported = new Set<string>()
-  private dismissed = new Set<string>()
-
-  constructor(private hasFiles: (path: string) => boolean = p => p.endsWith('/dashboard')) {}
-
-  private items(path: string, status: ProjectImportStatus): ProjectImportItem[] {
-    if (!this.hasFiles(path)) return []
-    const item = (kind: string, source: string, target: string, note = '', needsTrust = false) => ({ kind, source, target, status, note, needsTrust })
-    return [
-      item('instructions', 'CLAUDE.md', 'AGENTS.md'),
-      item('rule', '.claude/rules/api.md', '.harness/rules/api.md'),
-      item('settings', '.claude/settings.json', '.harness/settings.json', '2 allow rules and hooks on PostToolUse, which apply only once this folder is trusted', true),
-      item('skill', '.claude/skills/release', '.harness/skills/release'),
-      item('command', '.claude/commands/test.md', '.harness/commands/test.md')
-    ]
-  }
-
-  async scan(path: string): Promise<ProjectImportScan> {
-    const done = this.imported.has(path)
-    const items = this.items(path, done ? 'exists' : 'new')
-    const dismissed = this.dismissed.has(path)
-    return { root: path, items, offer: items.length > 0 && !done && !dismissed, dismissed, trusted: false }
-  }
-
-  async run(path: string): Promise<ProjectImportReport> {
-    const done = this.imported.has(path)
-    const items = this.items(path, done ? 'exists' : 'imported')
-    this.imported.add(path)
-    return { root: path, items, imported: done ? 0 : items.length, exists: done ? items.length : 0, skipped: 0, errors: 0 }
-  }
-
-  async dismiss(path: string, dismissed = true): Promise<void> {
-    if (dismissed) this.dismissed.add(path)
-    else this.dismissed.delete(path)
   }
 }

@@ -1,8 +1,9 @@
 // What a screen reader hears about a session. Text streaming into a live region is unusable: every token interrupts. So a session
 // is read as moments: the agent started, it needs an answer, it finished (with what it said), something failed. Pure, so it is
-// tested without a browser; composables/useScreenReader.ts feeds it the active session and puts the result in live regions.
+// tested without a browser; composables/accessibility/useScreenReader.ts feeds it the active session and puts the result in live regions.
+import { isBusyStatus } from '~/lib/session/turnState'
 import type { AssistantBlock, SessionState } from '~/lib/session/types'
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 
 export interface SessionMoment {
   id: string
@@ -58,7 +59,7 @@ export function momentOf(s: SessionState): SessionMoment {
     if (!lastError && it.kind === 'notice' && it.level === 'error') lastError = it.text
     if (lastAnswerId && lastError) break
   }
-  return { id: s.meta.id, busy: s.meta.status === 'working' || s.meta.status === 'needs_input', waiting, lastAnswerId, lastAnswer, lastError }
+  return { id: s.meta.id, busy: isBusyStatus(s.meta.status), waiting, lastAnswerId, lastAnswer, lastError }
 }
 
 const WAITING_LABELS: Record<string, () => string> = {

@@ -1,6 +1,6 @@
 // The Scheduled screen's view of schedules. The client decides what runs and when; this only words what it reports and
 // turns the form's fields into a message.
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 import { create } from '@bufbuild/protobuf'
 import {
   ScheduleOrigin,
@@ -17,19 +17,6 @@ export { ScheduleOrigin, ScheduleRunSource, ScheduleRunStatus, ScheduleTriggerKi
 export type { Schedule, ScheduleRun }
 
 export type ScheduleList = Pick<ListSchedulesResponse, 'schedules' | 'deviceId' | 'deviceName' | 'synced' | 'enabled'>
-
-export interface SchedulesApi {
-  list(): Promise<ScheduleList>
-  create(s: Schedule): Promise<Schedule>
-  update(s: Schedule): Promise<Schedule>
-  remove(id: string): Promise<void>
-  setPaused(id: string, paused: boolean): Promise<Schedule>
-  // queued: asked of the schedule's own machine, which runs it when it has seen the request.
-  runNow(id: string): Promise<{ schedule?: Schedule, queued: boolean }>
-  runs(id: string): Promise<ScheduleRun[]>
-  trust(id: string): Promise<Schedule>
-  rotateWebhook(id: string): Promise<Schedule>
-}
 
 export type TriggerChoice = 'once' | 'interval' | 'cron' | 'file' | 'webhook'
 

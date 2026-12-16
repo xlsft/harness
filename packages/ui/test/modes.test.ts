@@ -1,12 +1,10 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { createSessionState, sessionMeta } from '~/lib/session/reducer'
-import { MockTransport } from '~/lib/transport/mock'
-import { MockUsersApi } from '~/lib/users/mock'
-import { useSessionStore } from '~/stores/sessions'
+import { MockTransport } from '~~/test/fixtures/transport'
+import { MockUsersApi } from '~~/test/fixtures/settings/users'
+import { useSessionStore } from '~/stores/session.store'
 import { allowedModes, fitMode, nextMode } from '~/utils/composer'
-
-vi.mock('vue', () => ({ markRaw: <T>(v: T) => v, toRaw: <T>(v: T) => v }))
 
 describe('mode helpers', () => {
   it('hide disabled modes and fall back to the first allowed one', () => {

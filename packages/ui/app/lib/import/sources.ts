@@ -3,30 +3,22 @@
 // item is, where it goes and whether it is already there; this only renders the answer and sends back the ids the user
 // chose. The Claude Code imports are listed too, with their own screens (`screen`).
 
-import { Code, ConnectError, createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { ListImportSourcesResponse, ImportSourceInfo as InfoPb, ScanImportSourceResponse } from '~/gen/harness/agent/v1/import_sources_pb'
+import type { MessageFields } from '~~/modules/rpc/runtime/fields'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
-import { ClaudeImportStatus } from '~/gen/harness/agent/v1/import_pb'
-import type { ImportSourceInfo as InfoPb, ImportSourceItem as ItemPb, ImportSourceReport as ReportPb, ScanImportSourceResponse } from '~/gen/harness/agent/v1/import_sources_pb'
-import { tt } from '~/utils/i18n'
-import type { ImportHandle, ImportHandlers, ImportItem, ImportReport, ImportStatus } from './types'
+import { tt } from '~~/modules/locales/runtime'
+import { createImportStream, sourceItemView } from './stream'
+import type { ImportHandle, ImportHandlers, ImportItem } from './types'
 
-export interface ImportSourceInfo {
-  id: string
-  name: string
-  description: string
-  // A key of PROVIDER_LOGOS; '' shows the initials.
-  logo: string
-  userLevel: boolean
-  folderLevel: boolean
-  detected: boolean
-  // 'claude-code' or 'claude-project' for the sources with a screen of their own; '' for the generic one.
-  screen: string
-}
+export { sourceItemView, importReportView as sourceReportView } from './stream'
 
-export interface ImportSourceList {
-  sources: ImportSourceInfo[]
-  connected: boolean
-}
+/** A tool recognized by the import engine. */
+export type ImportSourceInfo = MessageFields<InfoPb>
+
+/** Available import tools and their discovery state. */
+export type ImportSourceList = MessageFields<ListImportSourcesResponse>
 
 export interface SourceItem extends ImportItem {
   id: string
@@ -72,7 +64,7 @@ export const SECTION_LABELS: Record<string, string> = {
   sessions: tt('Sessions')
 }
 
-const SECTION_ORDER = ['instructions', 'mcp', 'commands', 'agents', 'skills', 'settings', 'sessions']
+const SECTION_ORDER = Object.keys(SECTION_LABELS)
 
 export interface SourceSection {
   key: string
@@ -124,38 +116,19 @@ export function toggleSection(section: SourceSection, picked: ReadonlySet<string
 
 // --- Connect ---
 
-const STATUS_NAME: Record<ClaudeImportStatus, ImportStatus> = {
-  [ClaudeImportStatus.UNSPECIFIED]: 'skipped',
-  [ClaudeImportStatus.NEW]: 'new',
-  [ClaudeImportStatus.EXISTS]: 'exists',
-  [ClaudeImportStatus.SKIPPED]: 'skipped',
-  [ClaudeImportStatus.MANUAL]: 'manual',
-  [ClaudeImportStatus.IMPORTED]: 'imported',
-  [ClaudeImportStatus.QUEUED]: 'queued',
-  [ClaudeImportStatus.ERROR]: 'error'
-}
-
 export function sourceInfoView(s: InfoPb): ImportSourceInfo {
   return { id: s.id, name: s.name, description: s.description, logo: s.logo, userLevel: s.userLevel, folderLevel: s.folderLevel, detected: s.detected, screen: s.screen }
-}
-
-export function sourceItemView(i: ItemPb): SourceItem {
-  return { id: i.id, section: i.section, kind: i.kind, name: i.name, source: i.source, target: i.target, status: STATUS_NAME[i.status], note: i.note, needsTrust: i.needsTrust, hasSecrets: i.hasSecrets }
 }
 
 export function sourceScanView(r: ScanImportSourceResponse): SourceScan {
   return { sourceId: r.sourceId, root: r.root, found: r.found, items: r.items.map(sourceItemView), connected: r.connected, serverChecked: r.serverChecked, trusted: r.trusted }
 }
 
-export function sourceReportView(r: ReportPb): ImportReport {
-  return { items: r.items.map(sourceItemView), imported: r.imported, exists: r.exists, skipped: r.skipped, queued: 0, errors: r.errors, manual: r.manual, error: r.error }
-}
-
 export class ConnectImportSourcesApi implements ImportSourcesApi {
-  private client: Client<typeof AgentService>
+  private client
 
   constructor(transport: Transport) {
-    this.client = createClient(AgentService, transport)
+    this.client = getServiceClient(AgentService, transport)
   }
 
   async list() {
@@ -168,25 +141,6 @@ export class ConnectImportSourcesApi implements ImportSourcesApi {
   }
 
   run(req: SourceRunRequest, handlers: ImportHandlers = {}): ImportHandle {
-    const abort = new AbortController()
-    const done = (async () => {
-      let report: ImportReport | null = null
-      try {
-        const stream = this.client.runImportSource({ sourceId: req.sourceId, folder: req.folder, itemIds: req.itemIds, includeSecrets: req.includeSecrets, force: req.force }, { signal: abort.signal })
-        for await (const m of stream) {
-          if (m.event.case === 'progress') {
-            const p = m.event.value
-            handlers.onProgress?.({ current: p.current, done: p.done, total: p.total, item: p.item ? sourceItemView(p.item) : undefined })
-          } else if (m.event.case === 'report') {
-            report = sourceReportView(m.event.value)
-          }
-        }
-      } catch (e) {
-        if (abort.signal.aborted || ConnectError.from(e).code === Code.Canceled) return null
-        throw e
-      }
-      return report
-    })()
-    return { done, cancel: () => abort.abort() }
+    return createImportStream(signal => this.client.runImportSource(req, { signal }), handlers)
   }
 }

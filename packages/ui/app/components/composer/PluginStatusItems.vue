@@ -5,7 +5,7 @@ import type { SessionState } from '~/lib/session/types'
 import { capabilityLabel, type PluginStatusItemVM } from '~/lib/plugins/types'
 
 const props = defineProps<{ session: SessionState }>()
-const store = useSessionStore()
+const store = useExtensionsStore()
 const { lists, version, load, show } = usePluginPane()
 
 const sid = computed(() => props.session.meta.id)
@@ -20,9 +20,8 @@ const key = (it: PluginStatusItemVM) => `${it.pluginId}/${it.id}`
 async function send(it: PluginStatusItemVM, approved = false) {
   problem.value = ''
   try {
-    const api = store.transport!.plugins()
-    if (approved) await api.setUiGrant(it.pluginId, 'session.prompt', true, list.value?.contentHashes[it.pluginId] ?? '')
-    const r = await api.callUi(it.pluginId, sid.value, 'session.prompt', JSON.stringify({ text: it.prompt }))
+    if (approved) await store.setPluginUiGrant({ pluginId: it.pluginId, capability: 'session.prompt', granted: true, contentHash: list.value?.contentHashes[it.pluginId] ?? '' })
+    const r = await store.callUi(it.pluginId, sid.value, 'session.prompt', JSON.stringify({ text: it.prompt }))
     asking.value = r.needsApproval && !approved ? it : null
   } catch (e) {
     problem.value = e instanceof Error ? e.message : String(e)
@@ -51,7 +50,7 @@ function click(it: PluginStatusItemVM) {
       :key="key(it)"
       :open="asking !== null && key(asking) === key(it)"
       :content="{ side: 'top', align: 'start', sideOffset: 6 }"
-      @update:open="v => { if (!v) asking = null }"
+      @update:open="(v: boolean) => { if (!v) asking = null }"
     >
       <button
         type="button"
@@ -60,7 +59,7 @@ function click(it: PluginStatusItemVM) {
         class="flex shrink-0 items-center gap-[5px] px-2 py-1 text-[11.5px] whitespace-nowrap text-muted hover:bg-hover hover:text-toned"
         @click="click(it)"
       >
-        <HIcon
+        <UiIcon
           :name="pluginIcon(it.icon, 'box')"
           :size="13"
         />{{ it.text }}
@@ -84,19 +83,19 @@ function click(it: PluginStatusItemVM) {
             {{ problem }}
           </p>
           <div class="flex gap-1.5">
-            <HBtn
+            <UiButton
               variant="primary"
               size="sm"
               @click="send(it, true)"
             >
               {{ tt('Allow and send') }}
-            </HBtn>
-            <HBtn
+            </UiButton>
+            <UiButton
               size="sm"
               @click="asking = null"
             >
               {{ tt('Cancel') }}
-            </HBtn>
+            </UiButton>
           </div>
         </div>
       </template>

@@ -1,0 +1,91 @@
+import { getCurrentScope, onMounted, onScopeDispose, ref, watch } from 'vue'
+import { signInServer, takeAutoSignIn } from '~/lib/account/recent'
+import { errorText } from '~/lib/error'
+import { cancelLogin, login, machineConfig } from '~~/modules/platform/desktop'
+
+type LoginAttempt = { stop?: () => void }
+
+/**
+ * Own one desktop device login and its listener for the lifetime of the sign-in form.
+ * @param startupError Failure reported by the shell while connecting the signed-in account.
+ * @param signedIn Continue desktop startup after the active login succeeds.
+ * @returns Server selection, verification state and actions for the sign-in view.
+ */
+export function useDesktopSignIn(startupError: () => string | undefined, signedIn: () => void) {
+  const scope = getCurrentScope()
+  const server = ref<string>('')
+  const managed = ref<boolean>(false)
+  const state = ref<{ busy?: boolean, error?: string, code?: { uri: string, value: string } }>({ error: startupError() })
+  let active: LoginAttempt | undefined
+
+  function stop() {
+    const previous = active
+    active = undefined
+    previous?.stop?.()
+  }
+
+  function fail(error: string) {
+    stop()
+    state.value = { error }
+  }
+
+  async function start() {
+    const url = server.value.trim().replace(/\/+$/, '')
+    if (!url || state.value.busy) return
+    const attempt: LoginAttempt = {}
+    active = attempt
+    state.value = { busy: true }
+    signInServer.remember(url)
+    try {
+      const unsubscribe = await login(url, (event) => {
+        if (active !== attempt) return
+        if (event.event === 'code') {
+          state.value.code = { uri: event.verification_uri, value: event.user_code }
+        } else if (event.event === 'error') {
+          fail(event.message)
+        } else if (event.event === 'signed_in') {
+          stop()
+          state.value.busy = undefined
+          signedIn()
+        }
+      })
+      // The shell can send a terminal event before returning the listener handle.
+      if (active === attempt) attempt.stop = unsubscribe
+      else unsubscribe()
+    } catch (cause) {
+      if (active === attempt) fail(errorText(cause))
+    }
+  }
+
+  async function cancel() {
+    if (!active) return
+    stop()
+    const current = state.value
+    try {
+      await cancelLogin()
+      if (scope?.active && state.value === current) state.value = {}
+    } catch (cause) {
+      if (scope?.active && state.value === current) fail(errorText(cause))
+    }
+  }
+
+  watch(startupError, (message) => {
+    if (message) fail(message)
+  })
+  onScopeDispose(stop)
+  onMounted(async () => {
+    server.value = signInServer.read()
+    try {
+      const machine = await machineConfig()
+      if (scope?.active && machine.serverUrl) {
+        server.value = machine.serverUrl
+        managed.value = true
+      }
+    } catch {
+      // Older shells have no machine configuration and allow manual server entry.
+    }
+    if (scope?.active && takeAutoSignIn()) await start()
+  })
+
+  return { server, managed, state, start, cancel }
+}

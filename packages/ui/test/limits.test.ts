@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { LimitsAudience, ProviderLimitsPolicySchema, ProviderLimitsSchema } from '~/gen/harness/llm/v1/limits_pb'
 import { ProviderScope } from '~/gen/harness/llm/v1/providers_pb'
 import { limitsView, policyPb, policyView } from '~/lib/limits/connect'
-import { MockLimitsApi } from '~/lib/limits/mock'
-import { MockTransport } from '~/lib/transport/mock'
+import { MockLimitsApi } from '~~/test/fixtures/settings/limits'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 describe('limitsView', () => {
   it('keeps balance, spend and windows side by side and drops empty errors', () => {

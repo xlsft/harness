@@ -1,8 +1,8 @@
 import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { LocalProviderKind, LocalProviderSchema } from '~/gen/harness/agent/v1/localmodels_pb'
-import { isLocalModelId, localProviderView } from '~/lib/transport/localModels'
-import { MockLocalModelsApi, MockTransport } from '~/lib/transport/mock'
+import { isLocalModelId, localProviderView } from '~~/modules/rpc/runtime/localModels'
+import { MockLocalModelsApi, MockTransport } from '~~/test/fixtures/transport'
 
 describe('local models mock', () => {
   it('lists Ollama with two models, LM Studio not running and a custom endpoint', async () => {

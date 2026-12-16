@@ -5,7 +5,7 @@
 import type { AcpMode } from '~/gen/harness/agent/v1/acp_pb'
 import type { ModelScope } from '~/lib/acp/modelChoices'
 import type { PermissionModeName } from '~/lib/session/types'
-import type { EffortLevel } from '~/utils/composer'
+import { MODE_LABEL, type EffortLevel } from '~/utils/composer'
 
 const props = defineProps<{
   model: string
@@ -27,10 +27,21 @@ const emit = defineEmits<{
   'update:mode': [mode: PermissionModeName]
   'update:acpMode': [modeId: string]
 }>()
-const currentAcpMode = computed(() => props.acpModes?.modes.find(m => m.id === props.acpModes!.current))
-const effortLabel = computed(() => props.efforts.find(l => l.id === props.effort)?.label ?? props.effort)
 const store = useSessionStore()
 const menu = ref<'' | 'model' | 'effort' | 'mode'>('')
+const effortLabel = computed<string>(() => props.efforts.find(l => l.id === props.effort)?.label ?? props.effort ?? '')
+const modeLabel = computed<string | undefined>(() => {
+  const { acpModes, mode } = props
+  if (!acpModes) return mode && MODE_LABEL[mode]
+  if (!acpModes.modes.length) return
+  return acpModes.modes.find(m => m.id === acpModes.current)?.name ?? acpModes.current
+})
+const modeOptions = computed(() => props.acpModes
+  ? props.acpModes.modes.map(m => ({
+      key: m.id, label: m.name, detail: m.description, cls: '', sep: false,
+      pick: () => emit('update:acpMode', m.id)
+    }))
+  : store.availableModes.map(m => ({ ...m, pick: () => emit('update:mode', m.key) })))
 const noModels = computed(() => props.scope?.kind === 'session' && props.scope.engine === 'harness' && !store.models.some(m => !m.offline))
 watch([menu, noModels], ([m, empty]) => {
   if (m !== 'model') return
@@ -47,136 +58,62 @@ watch(picker, (p) => {
   menu.value = p
   picker.value = ''
 })
-const open = (m: 'model' | 'effort' | 'mode') => ({
-  'open': menu.value === m,
-  'onUpdate:open': (v: boolean) => (menu.value = v ? m : '')
-})
-const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitespace-nowrap text-muted hover:bg-hover hover:text-toned'
-const POPOVER = { side: 'top', align: 'end', sideOffset: 6 } as const
 </script>
 
 <template>
-  <UPopover
-    v-bind="open('model')"
-    :content="POPOVER"
+  <UiPicker
+    :open="menu === 'model'"
+    layout="wide"
+    :label="tt('Model')"
+    :value="label"
+    :detail="provider"
+    :disabled="noModels"
+    @update:open="menu = $event ? 'model' : ''"
   >
-    <button
-      type="button"
-      :aria-label="tt('Model')"
-      :disabled="noModels"
-      :class="[CHIP, menu === 'model' && 'bg-hover', noModels && 'opacity-50']"
-    >
-      <span
-        class="text-strong"
-        :title="provider"
-      >{{ label }}</span>
-    </button>
-    <template #content>
-      <div
-        role="listbox"
-        :aria-label="tt('Model')"
-        class="w-[380px] max-w-[calc(100vw-32px)] overflow-hidden border border-accented bg-hover text-[12.5px]"
-      >
-        <ModelList
-          :selected="model"
-          :selected-engine="modelEngine"
-          :scope="scope"
-          @pick="(id, engine) => { emit('update:model', id, engine); menu = '' }"
-        />
-      </div>
-    </template>
-  </UPopover>
+    <ComposerModels
+      :selected="model"
+      :selected-engine="modelEngine"
+      :scope="scope"
+      @pick="(id, engine) => { emit('update:model', id, engine); menu = '' }"
+    />
+  </UiPicker>
 
-  <UPopover
+  <UiPicker
     v-if="effort && efforts.length"
-    v-bind="open('effort')"
-    :content="POPOVER"
+    :open="menu === 'effort'"
+    layout="custom"
+    class="max-sm:hidden @max-[560px]:hidden"
+    :label="tt('Effort')"
+    :value="effortLabel"
+    @update:open="menu = $event ? 'effort' : ''"
   >
-    <button
-      type="button"
-      :aria-label="tt('Effort')"
-      :class="[CHIP, menu === 'effort' && 'bg-hover', 'max-sm:hidden @max-[560px]:hidden']"
-    >
-      {{ effortLabel }}
-    </button>
-    <template #content>
-      <div class="overflow-hidden border border-accented bg-hover">
-        <EffortSlider
-          :model-value="effort"
-          :levels="efforts"
-          :recommended="recommended"
-          @update:model-value="emit('update:effort', $event)"
-        />
-      </div>
-    </template>
-  </UPopover>
+    <UiLevelSlider
+      :label="tt('Effort')"
+      :model-value="effort"
+      :levels="efforts"
+      :recommended="recommended"
+      @update:model-value="emit('update:effort', $event)"
+    />
+  </UiPicker>
 
-  <UPopover
-    v-if="acpModes?.modes.length"
-    v-bind="open('mode')"
-    :content="POPOVER"
+  <UiPicker
+    v-if="modeLabel !== undefined"
+    :open="menu === 'mode'"
+    :label="acpModes ? tt('Agent mode') : tt('Permission mode')"
+    :value="modeLabel"
+    @update:open="menu = $event ? 'mode' : ''"
   >
-    <button
-      type="button"
-      :aria-label="tt('Agent mode')"
-      :class="[CHIP, menu === 'mode' && 'bg-hover']"
+    <UiOption
+      v-for="option in modeOptions"
+      :key="option.key"
+      :selected="option.key === (acpModes?.current ?? mode)"
+      :description="option.detail"
+      :class="option.sep && 'border-t border-t-default'"
+      @click="option.pick(); menu = ''"
     >
-      <span class="text-strong">{{ currentAcpMode?.name ?? acpModes.current }}</span>
-    </button>
-    <template #content>
-      <div
-        role="listbox"
-        :aria-label="tt('Agent mode')"
-        class="w-[340px] max-w-[calc(100vw-32px)] overflow-hidden border border-accented bg-hover text-[12.5px]"
-      >
-        <div
-          v-for="m in acpModes.modes"
-          :key="m.id"
-          role="option"
-          :aria-selected="m.id === acpModes.current"
-          class="flex cursor-pointer flex-col rounded-none border-l-2 px-2.5 py-1.5"
-          :class="m.id === acpModes.current ? 'border-l-accent bg-raised' : 'border-l-transparent hover:bg-raised'"
-          @click="emit('update:acpMode', m.id); menu = ''"
-        >
-          <span class="text-strong">{{ m.name }}</span><span
-            v-if="m.description"
-            class="text-[11px] text-muted"
-          >{{ m.description }}</span>
-        </div>
-      </div>
-    </template>
-  </UPopover>
-
-  <UPopover
-    v-else-if="!acpModes && mode"
-    v-bind="open('mode')"
-    :content="POPOVER"
-  >
-    <button
-      type="button"
-      :aria-label="tt('Permission mode')"
-      :class="[CHIP, menu === 'mode' && 'bg-hover']"
-    >
-      <span class="text-strong">{{ MODE_LABEL[mode] }}</span>
-    </button>
-    <template #content>
-      <div
-        role="listbox"
-        :aria-label="tt('Permission mode')"
-        class="w-[340px] max-w-[calc(100vw-32px)] overflow-hidden border border-accented bg-hover text-[12.5px]"
-      >
-        <div
-          v-for="m in store.availableModes"
-          :key="m.key"
-          role="option"
-          :aria-selected="m.key === mode"
-          class="flex cursor-pointer flex-col rounded-none border-l-2 px-2.5 py-1.5"
-          :class="[m.key === mode ? 'border-l-accent bg-raised' : 'border-l-transparent hover:bg-raised', m.sep ? 'border-t border-t-default' : '']"
-          @click="emit('update:mode', m.key); menu = ''"
-        >
-          <span :class="m.cls">{{ m.label }}</span><span class="text-[11px] text-muted">{{ m.detail }}</span>
-        </div>
-      </div>
-    </template>
-  </UPopover>
+      <template #label>
+        <span :class="option.cls">{{ option.label }}</span>
+      </template>
+    </UiOption>
+  </UiPicker>
 </template>

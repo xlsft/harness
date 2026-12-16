@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { RespondToPermissionRequest_Decision, RespondToPlanRequest_Decision } from '~/gen/harness/agent/v1/agent_pb'
+import { RespondToPermissionRequest_Decision, RespondToPlanRequest_Decision, RewindRequest_Mode, SessionStatus } from '~/gen/harness/agent/v1/agent_pb'
 import { HookRun_Status } from '~/gen/harness/agent/v1/hooks_pb'
 import { WorktreeSetup_State, WorktreeSetupStep_Status } from '~/gen/harness/agent/v1/worktree_setup_pb'
-import { createSessionState, reduce, reduceAll, sessionMeta } from '~/lib/session/reducer'
+import { applyLiveInfo, createSessionState, reduce, reduceAll, sessionMeta } from '~/lib/session/reducer'
 import type { AssistantItem, PermissionItem, PlanItem, ToolItem } from '~/lib/session/types'
-import { EventBuilder, sessionInfo } from '~/lib/transport/events'
-import { MAIN_SESSION, mainHistory } from '~/lib/transport/scenario'
+import { EventBuilder, sessionInfo } from '~~/test/fixtures/session/events'
+import { MAIN_SESSION, mainHistory } from '~~/test/fixtures/session/scenario'
 
 const T0 = Date.parse('2026-11-02T12:00:00Z')
 
@@ -14,6 +14,82 @@ function setup() {
   const s = createSessionState('s1')
   return { b, s }
 }
+
+describe('checkpoint replay', () => {
+  it('forgets discarded tool groups and thinking timers while preserving earlier groups', () => {
+    const { b, s } = setup()
+    const call = (id: string) => ({ toolUse: { id, name: 'Read', input: {} } })
+    b.user('first', 'Keep')
+    b.assistant('kept', 'model', [call('one'), call('two')])
+    b.toolStarted('one', 'Read', {}, 'one')
+    b.user('second', 'Checkpoint')
+    b.toolStarted('two', 'Read', {}, 'two')
+    b.assistant('visible', 'model', [{ text: 'Inspect' }, call('three')])
+    b.assistant('hidden', 'model', [call('four'), call('five')])
+    b.toolStarted('four', 'Read', {}, 'four')
+    b.delta('partial', 0, 'thinking', 'Plan')
+    b.rewound('second', RewindRequest_Mode.CONVERSATION)
+    reduceAll(s, b.events)
+    expect(s.thinkingStartedAt).toEqual({})
+    expect(s.toolOwners).toEqual({
+      one: { messageId: 'kept', count: 2 },
+      two: { messageId: 'kept', count: 2 }
+    })
+    reduce(s, b.toolStarted('two', 'Read', {}, 'two'))
+    expect(s.items.at(-1)).toMatchObject({ messageId: 'kept', grouped: true })
+    reduce(s, b.toolStarted('four', 'Read', {}, 'four'))
+    expect(s.items.at(-1)).toMatchObject({ messageId: '', grouped: false })
+  })
+
+  it.each([
+    [RewindRequest_Mode.CODE, ['user', 'user', 'rewound']],
+    [RewindRequest_Mode.CONVERSATION, ['user', 'rewound']],
+    [RewindRequest_Mode.CODE_AND_CONVERSATION, ['user', 'rewound']]
+  ] as const)('applies mode %i before appending the rewind marker', (mode, kinds) => {
+    const { b, s } = setup()
+    b.user('first', 'Keep')
+    b.user('second', 'Checkpoint')
+    b.rewound('second', mode)
+    reduceAll(s, b.events)
+    expect(s.items.map(item => item.kind)).toEqual(kinds)
+    b.user('second', 'Checkpoint')
+    reduceAll(s, b.events)
+    expect(s.items.map(item => item.id).filter(id => id === 'second')).toHaveLength(1)
+  })
+})
+
+describe('turn cleanup', () => {
+  it.each([
+    ['success', 'running', 'running', 'idle'],
+    ['error', 'running', 'running', 'error'],
+    ['interrupted', 'interrupted', 'running', 'idle'],
+    ['recovery', 'interrupted', 'interrupted', 'idle']
+  ] as const)('settles pending input and preserves the tool policy for %s', (result, tool, agent, status) => {
+    const { b, s } = setup()
+    b.turnStarted('u1', 'model')
+    b.toolStarted('read', 'Read', { file_path: 'a.ts' }, 'a.ts')
+    b.toolStarted('agent', 'Agent', {}, 'Review')
+    b.question('q', 'ask', [{ question: 'Continue?', header: 'Next', type: 'yes_no' }])
+    reduceAll(s, b.events)
+    const cursor = s.lastSeq
+    if (result === 'recovery') {
+      applyLiveInfo(s, sessionInfo({ id: 's1', status: SessionStatus.IDLE }))
+    } else {
+      const end = b.turnFinished(result, { costUsd: 1 })
+      reduce(s, end)
+      reduce(s, end)
+    }
+    expect(s.items.filter(it => it.kind === 'tool').map(it => it.status)).toEqual([tool, agent])
+    expect(s.items.find(it => it.kind === 'question')?.state).toBe('cancelled')
+    expect(s.pendingQuestion).toBeNull()
+    expect(s.turnStartedAt).toBe(0)
+    expect(s.meta.status).toBe(status)
+    const recorded = result === 'recovery' ? 0 : 1
+    expect(s.items.filter(it => it.kind === 'turn')).toHaveLength(recorded)
+    expect(s.costUsd).toBe(recorded)
+    expect(s.lastSeq).toBe(cursor + recorded)
+  })
+})
 
 describe('changes the model makes to the session', () => {
   it('reach the chips through SessionUpdated, and the transcript as a notice', () => {
@@ -44,13 +120,15 @@ describe('hook runs', () => {
     b.user('u1', 'hi')
     b.hookRun('r1', 'PreToolUse', 'check.sh', HookRun_Status.RUNNING, { toolName: 'Bash' })
     reduceAll(s, b.events)
-    expect(s.items.at(-1)).toMatchObject({ kind: 'hook', id: 'r1', state: 'running', event: 'PreToolUse', command: 'check.sh', toolName: 'Bash' })
+    const initial = s.items.at(-1)
+    expect(initial).toMatchObject({ kind: 'hook', id: 'r1', state: 'running', event: 'PreToolUse', command: 'check.sh', toolName: 'Bash' })
     const seen = b.events.length
     b.hookRun('r1', 'PreToolUse', 'check.sh', HookRun_Status.BLOCKED, { output: 'no writes today', decision: 'deny', durationMs: 40, toolName: 'Bash' })
     b.hookRun('r2', 'Stop', 'lint.sh', HookRun_Status.OK)
     reduceAll(s, b.events.slice(seen))
     const hooks = s.items.filter(i => i.kind === 'hook')
     expect(hooks).toHaveLength(2)
+    expect(hooks[0]).toBe(initial)
     expect(hooks[0]).toMatchObject({ id: 'r1', state: 'blocked', output: 'no writes today', decision: 'deny', durationMs: 40 })
     expect(hooks[1]).toMatchObject({ id: 'r2', state: 'ok' })
   })
@@ -70,13 +148,15 @@ describe('worktree setup', () => {
     b.worktreeSetup('w1', WorktreeSetup_State.SUGGESTED, [{ command: 'pnpm install --frozen-lockfile --prefer-offline', status: WorktreeSetupStep_Status.PENDING }],
       { suggestedConfig: '{"shareDependencies": true}' })
     reduceAll(s, b.events)
-    expect(s.items.at(-1)).toMatchObject({ kind: 'worktreeSetup', id: 'w1', state: 'suggested', suggestedConfig: '{"shareDependencies": true}' })
+    const initial = s.items.at(-1)
+    expect(initial).toMatchObject({ kind: 'worktreeSetup', id: 'w1', state: 'suggested', suggestedConfig: '{"shareDependencies": true}' })
     const seen = b.events.length
     b.worktreeSetup('w1', WorktreeSetup_State.RUNNING, [{ command: 'pnpm install --frozen-lockfile --prefer-offline', status: WorktreeSetupStep_Status.RUNNING, output: 'Progress' }])
     b.worktreeSetup('w1', WorktreeSetup_State.FAILED, [{ command: 'pnpm install --frozen-lockfile --prefer-offline', status: WorktreeSetupStep_Status.FAILED, exitCode: 1, output: 'ERR_PNPM' }])
     reduceAll(s, b.events.slice(seen))
     const cards = s.items.filter(i => i.kind === 'worktreeSetup')
     expect(cards).toHaveLength(1)
+    expect(cards[0]).toBe(initial)
     expect(cards[0]).toMatchObject({ state: 'failed', steps: [{ status: 'failed', exitCode: 1, output: 'ERR_PNPM', dir: '.' }] })
   })
 })
@@ -102,11 +182,68 @@ describe('assistant deltas', () => {
     reduce(s, b.events[b.events.length - 1]!)
     const final = s.items.filter(i => i.kind === 'assistant') as AssistantItem[]
     expect(final).toHaveLength(1)
+    expect(final[0]).toBe(msg)
     expect(final[0]!.streaming).toBe(false)
     expect(final[0]!.blocks[1]!.text).toBe('Hello world!')
     // The thinking time measured from the deltas survives the final message.
     expect(final[0]!.blocks[0]!.durationMs).toBe(12_000)
     expect(s.turnTokens).toBe(42)
+  })
+
+  it('preserves each thinking interval at its content index through finalization', () => {
+    const { b, s } = setup()
+    b.delta('m', 0, 'thinking', 'Plan')
+    b.wait(1000).delta('m', 1, 'text', 'Step')
+    b.wait(3000).delta('m', 2, 'thinking', 'Check')
+    b.wait(500).delta('m', 2, 'thinking', ' again')
+    b.wait(1500).delta('m', 3, 'text', 'Done')
+    reduceAll(s, b.events)
+    const row = s.items[0] as AssistantItem
+    expect(row.blocks.map(block => block.durationMs)).toEqual([1000, undefined, 2000, undefined])
+    reduce(s, b.assistant('m', 'model', [
+      { thinking: 'Plan' }, { text: 'Step' }, { thinking: 'Check again' }, { text: 'Done' }, { thinking: 'Unmeasured' }
+    ]))
+    expect(row.blocks.map(block => block.durationMs)).toEqual([1000, undefined, 2000, undefined, undefined])
+    expect(s.thinkingStartedAt).toEqual({})
+  })
+
+  it('stops timing at the first text even when both events have the same timestamp', () => {
+    const { b, s } = setup()
+    b.delta('m', 0, 'thinking', 'Plan')
+    b.delta('m', 1, 'text', 'First')
+    b.wait(1000).delta('m', 1, 'text', ' word')
+    b.assistant('m', 'model', [{ thinking: 'Plan' }, { text: 'First word' }])
+    reduceAll(s, b.events)
+    expect((s.items[0] as AssistantItem).blocks[0]!.durationMs).toBe(0)
+  })
+
+  it('keeps tool ownership and usage without inserting a temporary row during replay', () => {
+    const { b, s } = setup()
+    reduce(s, b.user('u', 'Inspect'))
+    const index = s.index
+    const message = b.assistant('m', 'model', [
+      { text: '' },
+      { toolUse: { id: 'read', name: 'Read', input: {} } }
+    ], { input: 10, cacheRead: 3, output: 2 })
+    reduce(s, message)
+    reduce(s, message)
+    expect(s.index).toBe(index)
+    expect(s.items.map(row => row.id)).toEqual(['u'])
+    expect(s.turnTokens).toBe(2)
+    expect(s.contextTokens).toBe(15)
+    reduce(s, b.toolStarted('read', 'Read', {}, 'Read a file'))
+    expect(s.items.at(-1)).toMatchObject({ kind: 'tool', messageId: 'm', grouped: false })
+  })
+
+  it('removes a provisional row when the final message only contains tool calls', () => {
+    const { b, s } = setup()
+    b.delta('m', 0, 'text', 'temporary')
+    b.assistant('m', 'model', [{ toolUse: { id: 'read', name: 'Read', input: {} } }])
+    b.toolStarted('read', 'Read', {}, 'Read a file')
+    reduceAll(s, b.events)
+    expect(s.items).toMatchObject([{ kind: 'tool', messageId: 'm' }])
+    expect(s.index).toEqual({ 'tool:read': 0 })
+    expect(s.meta.status).toBe('idle')
   })
 
   it('never deduplicates deltas by seq, but skips replayed durable events', () => {

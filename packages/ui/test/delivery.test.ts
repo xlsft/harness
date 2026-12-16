@@ -1,15 +1,13 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { RewindRequest_Mode } from '~/gen/harness/agent/v1/agent_pb'
-import { messageActions, pendingMessages } from '~/lib/session/delivery'
+import { hasActions, isInterruptMarker, isWaiting, messageActions, pendingMessages } from '~/lib/session/delivery'
 import { createSessionState, reduceAll, sessionMeta } from '~/lib/session/reducer'
 import type { UserItem } from '~/lib/session/types'
-import { EventBuilder, sessionInfo } from '~/lib/transport/events'
-import { MockTransport } from '~/lib/transport/mock'
-import { useSessionStore } from '~/stores/sessions'
+import { EventBuilder, sessionInfo } from '~~/test/fixtures/session/events'
+import { MockTransport } from '~~/test/fixtures/transport'
+import { useSessionStore } from '~/stores/session.store'
 import { formatAgo } from '~/utils/format'
-
-vi.mock('vue', () => ({ markRaw: <T>(v: T) => v, toRaw: <T>(v: T) => v }))
 
 const T0 = Date.parse('2026-11-02T12:00:00Z')
 const flush = () => new Promise(r => setTimeout(r, 0))
@@ -111,6 +109,50 @@ async function setup() {
 }
 
 describe('store: sending, queue actions, rewind and fork', () => {
+  it('keeps concurrent deliveries independent when a read receipt arrives before the response', async () => {
+    const { store, transport } = await setup()
+    const id = 's-proto'
+    store.subscribe(id)
+    await flush()
+    const response = Promise.withResolvers<undefined>()
+    const refused = Promise.withResolvers<never>()
+    const send = transport.sendUserMessage.bind(transport)
+    vi.spyOn(transport, 'sendUserMessage')
+      .mockImplementationOnce(async (...args) => {
+        await send(...args)
+        await response.promise
+      })
+      .mockReturnValueOnce(refused.promise)
+      .mockResolvedValueOnce(undefined)
+
+    const read = store.send(id, 'read first')
+    const failed = store.send(id, 'refused')
+    await store.send(id, 'accepted')
+    await flush()
+    expect(store.outbox[id]).toMatchObject([
+      { text: 'refused', state: 'sending' },
+      { text: 'accepted', state: 'sent' }
+    ])
+    refused.reject(new Error('offline'))
+    await expect(failed).rejects.toThrow('offline')
+    response.resolve(undefined)
+    await read
+    expect(store.outbox[id]).toMatchObject([{ text: 'accepted', state: 'sent' }])
+  })
+
+  it('keeps the draft when the client already took a queued message before edit', async () => {
+    const { store, transport } = await setup()
+    const id = 's-proto'
+    store.sessions[id]!.queue = [{ id: 'taken', text: 'already read' }]
+    store.drafts[id] = 'work in progress'
+    const remove = vi.spyOn(transport, 'removeQueuedMessage').mockResolvedValueOnce(false)
+
+    await store.editQueued(id, 'taken')
+
+    expect(remove).toHaveBeenCalledWith(id, 'taken')
+    expect(store.drafts[id]).toBe('work in progress')
+  })
+
   it('tracks a message from sending to read, queues while busy, and sends a queued one now', async () => {
     const { store, transport } = await setup()
     const id = 's-proto'
@@ -293,5 +335,22 @@ describe('what the engine cannot do', () => {
   it('takes away rewind and fork', () => {
     const a = messageActions('read', { busy: false, readOnly: false, unsupported: ['rewind', 'fork'] })
     expect([a.copy, a.rewind, a.fork]).toEqual(['enabled', 'hidden', 'hidden'])
+  })
+})
+
+describe('delivery presentation', () => {
+  it('matches interrupt markers only when they occupy the entire bubble', () => {
+    const text = ' [Request interrupted by user for tool use] '
+    expect(isInterruptMarker(text)).toBe(true)
+    expect(hasActions({ kind: 'user', id: 'u', text, attachments: [] })).toBe(false)
+    expect(isInterruptMarker('Explain ' + text)).toBe(false)
+  })
+
+  it('offers queue controls exactly while a message is waiting', () => {
+    for (const delivery of ['queued', 'held', 'sending', 'sent', 'read'] as const) {
+      const actions = messageActions(delivery, { busy: false, readOnly: false })
+      expect(actions.cancel === 'enabled').toBe(isWaiting(delivery))
+      expect(actions.sendNow === 'enabled').toBe(isWaiting(delivery))
+    }
   })
 })

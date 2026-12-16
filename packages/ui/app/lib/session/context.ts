@@ -1,7 +1,9 @@
 // Context window breakdown of a session (AgentService.GetContextUsage) as plain data for the details pane.
 // The client computes it: provider token counts where known, ~4 characters per token elsewhere.
 
-import { tt } from '~/utils/i18n'
+import type { ModelInfo } from '~/lib/session/catalog'
+import type { SessionState } from './types'
+import { tt } from '~~/modules/locales/runtime'
 import { ContextUsage_Category, type ContextUsage } from '~/gen/harness/agent/v1/agent_pb'
 
 export type ContextCategoryKey = 'messages' | 'mcp_tools' | 'system_tools' | 'system_prompt' | 'skills' | 'mcp_instructions' | 'buffer' | 'free'
@@ -81,6 +83,41 @@ export function contextUsageFromProto(u: ContextUsage): ContextUsageVM {
     untilAutocompact: Number(u.tokensUntilAutocompact),
     estimated: u.estimated,
     compacting: u.compacting
+  }
+}
+
+const FALLBACK_CONTEXT_WINDOW = 200_000
+const CONTEXT_WARNING_PERCENT = 90
+
+/**
+ * @param reported Capacity from a loaded breakdown or an agent.
+ * @param model Catalog entry, when the session can use the server catalog.
+ * @returns The best known window or the existing estimate when no capacity is available.
+ */
+export function resolveContextWindow(reported: number | undefined, model?: ModelInfo) {
+  return reported || model?.contextWindow || FALLBACK_CONTEXT_WINDOW
+}
+
+/**
+ * @param session Current token count and engine metadata.
+ * @param models Harness catalog. Agent model IDs belong to their own namespace.
+ * @param usage Breakdown loaded by the expanded details section, including an explicit zero count.
+ * @returns The warning estimate and meter values. The footer keeps an unknown agent capacity at zero.
+ */
+export function resolveSessionContext(session: SessionState, models: readonly ModelInfo[], usage?: ContextUsageVM | null) {
+  const { meta } = session
+  const agent = meta.engine !== 'harness'
+  const model = agent ? undefined : models.find(entry => entry.id === meta.model)
+  const reported = Number(meta.acp?.contextWindowTokens ?? 0)
+  const used = usage?.used ?? (Number(meta.acp?.contextUsedTokens ?? 0) || session.contextTokens)
+  const window = resolveContextWindow(usage?.window || reported, model)
+  const percent = percentOf(used, window)
+  const ringWindow = agent ? reported : resolveContextWindow(undefined, model)
+  return {
+    model, used, percent, ringWindow,
+    nearLimit: percent >= CONTEXT_WARNING_PERCENT,
+    ringPercent: Math.min(100, percentOf(used, ringWindow)),
+    breakdown: !meta.unsupported.includes('context_breakdown')
   }
 }
 

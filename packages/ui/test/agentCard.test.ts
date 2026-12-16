@@ -3,8 +3,8 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import AgentCard from '~/components/transcript/AgentCard.vue'
-import { tt } from '~/utils/i18n'
+import TranscriptToolAgent from '~/components/transcript/tool/Agent.vue'
+import { tt } from '~~/modules/locales/runtime'
 
 let wrapper: VueWrapper | undefined
 const states = new Map<string, unknown>()
@@ -29,9 +29,9 @@ beforeEach(() => {
   })
   vi.stubGlobal('useNow', () => ref(Date.now()))
   vi.stubGlobal('useSessionStore', () => ({
-    sessions: { s1: { subagents: { a1: { id: 'a1', state: 'running', startedAt: Date.now(), steps: [step], report: '', error: '' } } } },
-    stopSubagent: vi.fn()
+    sessions: { s1: { subagents: { a1: { id: 'a1', state: 'running', startedAt: Date.now(), steps: [step], report: '', error: '' } } } }
   }))
+  vi.stubGlobal('useTasksStore', () => ({ stopSubagent: vi.fn() }))
   vi.stubGlobal('usePanes', () => ({ openPane: vi.fn() }))
   vi.stubGlobal('useRoute', () => ({ query: {} }))
   vi.stubGlobal('useRouter', () => ({ push: vi.fn() }))
@@ -46,10 +46,10 @@ afterEach(() => {
 })
 
 function mountCard() {
-  wrapper = mount(AgentCard, {
+  wrapper = mount(TranscriptToolAgent, {
     props: { tool, sessionId: 's1' },
     global: {
-      stubs: { HIcon: true, HBtn: true, MarkdownBlock: true },
+      stubs: { UiIcon: true, UiButton: true, MarkdownBlock: true },
       mocks: { tt, toolTarget: () => 'find where usage is collected across the whole gateway', formatDuration: () => '1m 00s', formatTokens: (n: number) => String(n) }
     }
   })

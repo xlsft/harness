@@ -1,7 +1,6 @@
 // UsageApi: what the Settings > Usage tab needs from harness.llm.v1.UsageService (tokens, requests and cost over
 // a time range, by bucket, model and request class; for admins also by user). The client forwards these calls
-// to the server with the user's credentials. Two implementations: connect.ts (the real service through the
-// client) and mock.ts (generated data, for the mock transport).
+// to the server with the user's credentials.
 //
 // Cost policy: only pay-as-you-go providers' priced models carry a cost. A model without a price, or any model
 // of a subscription / coding plan provider, counts tokens only: show no cost for it (unknown, not $0). Such

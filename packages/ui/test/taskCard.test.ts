@@ -3,8 +3,8 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import TaskCard from '~/components/transcript/TaskCard.vue'
-import { tt } from '~/utils/i18n'
+import TranscriptToolTask from '~/components/transcript/tool/Task.vue'
+import { tt } from '~~/modules/locales/runtime'
 
 let wrapper: VueWrapper | undefined
 
@@ -23,7 +23,7 @@ beforeEach(() => {
   for (const [name, fn] of Object.entries({ ref, computed, watch, onBeforeUnmount })) vi.stubGlobal(name, fn)
   vi.stubGlobal('tt', tt)
   vi.stubGlobal('useNow', () => ref(Date.now()))
-  vi.stubGlobal('useSessionStore', () => ({ stopTask: vi.fn() }))
+  vi.stubGlobal('useTasksStore', () => ({ stopTask: vi.fn() }))
   vi.stubGlobal('usePanes', () => ({ openPane: vi.fn() }))
   vi.stubGlobal('useRoute', () => ({ query: {} }))
   vi.stubGlobal('useRouter', () => ({ push: vi.fn() }))
@@ -40,9 +40,9 @@ afterEach(() => {
 
 describe('the background command row', () => {
   it('truncates the label and the command so Stop stays inside', async () => {
-    wrapper = mount(TaskCard, {
+    wrapper = mount(TranscriptToolTask, {
       props: { task, sessionId: 's1' },
-      global: { stubs: { HIcon: true }, mocks: { tt, formatClock: () => '1m 00s', formatDuration: () => '1m 00s' } }
+      global: { stubs: { UiIcon: true }, mocks: { tt, formatClock: () => '1m 00s', formatDuration: () => '1m 00s' } }
     })
     await flushPromises()
     const row = wrapper.get('button').element.parentElement!

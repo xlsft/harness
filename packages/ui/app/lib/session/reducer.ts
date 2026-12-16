@@ -9,70 +9,66 @@
 // - PermissionRequest / Question / PlanProposed cards are resolved by the matching *Resolved event.
 
 import { BrowserSiteDecision } from '~/gen/harness/agent/v1/real_browser_pb'
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 import { goalVM, taskNodeVM } from './teamwork'
 import { SessionProposal_State } from '~/gen/harness/agent/v1/session_links_pb'
 import { EditorReview_State } from '~/gen/harness/agent/v1/ide_pb'
-import { HookRun_Status } from '~/gen/harness/agent/v1/hooks_pb'
-import { WorktreeSetup_State, WorktreeSetupStep_Status, type WorktreeSetup } from '~/gen/harness/agent/v1/worktree_setup_pb'
+import { cloudEnvironmentName, statusName } from './protocol/status'
+import { usageLimitVM } from './protocol/usageLimit'
+import { backgroundReasonName } from './protocol/backgroundReason'
+import { permissionModeName } from './protocol/permissionMode'
 import { sessionNoteOf } from './links'
+import { hasPendingInput, isBusyStatus } from './turnState'
 import { blockAttachments, isFileBlock } from './attachments'
 import { accessItem, computerUseVM, toolImages } from './computer'
 import { demoRecordingVM, demoReviewItem } from './demo'
 import type { ContentBlock, Usage as PbUsage } from '~/gen/harness/llm/v1/content_pb'
 import { SubagentState, SubagentStepStatus, type SubagentInfo } from '~/gen/harness/agent/v1/subagents_pb'
 import { WorkflowState, type WorkflowInfo } from '~/gen/harness/agent/v1/workflows_pb'
-import type { AssistantDelta, AttemptCheck, SessionEvent, SessionInfo, SessionMoved, ShowRequested, UsageLimit, UserMessage } from '~/gen/harness/agent/v1/agent_pb'
+import type { AttemptCheck, SessionEvent, SessionInfo, SessionMoved, ShowRequested, UserMessage } from '~/gen/harness/agent/v1/agent_pb'
 import {
-  BackgroundReason,
-  CloudEnvironmentState,
   Compacted_Trigger,
   Notice_Level,
-  PermissionMode,
   PullRequest_State,
   RespondToPermissionRequest_Decision,
   RespondToPlanRequest_Decision,
   RewindRequest_Mode,
-  SessionStatus,
   ShowRequested_Kind,
   TaskFinished_Reason,
   Todo_Status,
-  TurnFinished_Result,
-  UsageLimit_State
+  TurnFinished_Result
 } from '~/gen/harness/agent/v1/agent_pb'
 import type {
   AttemptCheckVM,
   SessionMovedVM,
-  CloudEnvironmentName,
-  HookItem,
   SubagentStateName,
   SubagentStep,
   SubagentVM,
   WorkflowStateName,
   WorkflowVM,
-  AssistantItem,
-  BackgroundReasonName,
   CompactItem,
-  PermissionModeName,
   SessionMeta,
   SessionState,
   ShowTarget,
   Status,
   ToolItem,
   TranscriptItem,
+  TurnItem,
   Usage,
-  UsageLimitStateName,
-  UsageLimitVM,
   UserShellItem,
-  SessionProposalVM,
-  WorktreeSetupItem,
-  WorktreeSetupStepVM
+  SessionProposalVM
 } from './types'
+import { hookRunVM, worktreeSetupVM } from './transcript/runs'
+import { assistantMessages } from './transcript/assistant'
+import { transcriptItems } from './transcript/items'
 import { answerVM, questionItemVM, questionState } from './question'
-import { actionView } from '~/lib/browser/types'
+import { actionView } from '~/lib/browser/state'
 import { UserShellFinished_Reason } from '~/gen/harness/agent/v1/shell_pb'
 import { SessionFeature } from '~/gen/harness/agent/v1/acp_pb'
 import type { UserShellFinished } from '~/gen/harness/agent/v1/shell_pb'
+
+/** Retain the existing setup projection for consumers of the reducer module. */
+export { worktreeSetupVM }
 
 const COMPACT_TRIGGER: Partial<Record<Compacted_Trigger, CompactItem['trigger']>> = {
   [Compacted_Trigger.MANUAL]: 'manual',
@@ -169,69 +165,11 @@ export function createSessionState(id: string, meta?: Partial<SessionMeta>): Ses
 
 // ── conversions ──────────────────────────────────────────────────────────────
 
-export function permissionModeName(mode: PermissionMode): PermissionModeName {
-  switch (mode) {
-    case PermissionMode.ACCEPT_EDITS: return 'accept_edits'
-    case PermissionMode.PLAN: return 'plan'
-    case PermissionMode.DONT_ASK: return 'dont_ask'
-    case PermissionMode.BYPASS_PERMISSIONS: return 'bypass'
-    case PermissionMode.AUTO: return 'auto'
-    default: return 'default'
-  }
-}
+export { permissionModeName, permissionModePb } from './protocol/permissionMode'
 
-export function permissionModePb(mode: PermissionModeName): PermissionMode {
-  switch (mode) {
-    case 'accept_edits': return PermissionMode.ACCEPT_EDITS
-    case 'plan': return PermissionMode.PLAN
-    case 'dont_ask': return PermissionMode.DONT_ASK
-    case 'bypass': return PermissionMode.BYPASS_PERMISSIONS
-    case 'auto': return PermissionMode.AUTO
-    default: return PermissionMode.DEFAULT
-  }
-}
+export { backgroundReasonName, backgroundReasonPb } from './protocol/backgroundReason'
 
-// UNSPECIFIED comes from transcripts written before the reason was recorded; it reads as "runs in the background".
-export function backgroundReasonName(reason: BackgroundReason): BackgroundReasonName {
-  switch (reason) {
-    case BackgroundReason.USER: return 'user'
-    case BackgroundReason.QUEUED_MESSAGE: return 'queued_message'
-    case BackgroundReason.AUTO: return 'auto'
-    default: return 'agent'
-  }
-}
-
-export function backgroundReasonPb(reason: BackgroundReasonName): BackgroundReason {
-  switch (reason) {
-    case 'user': return BackgroundReason.USER
-    case 'queued_message': return BackgroundReason.QUEUED_MESSAGE
-    case 'agent': return BackgroundReason.AGENT
-    case 'auto': return BackgroundReason.AUTO
-  }
-}
-
-export function statusName(status: SessionStatus): Status {
-  switch (status) {
-    case SessionStatus.WORKING: return 'working'
-    case SessionStatus.NEEDS_INPUT: return 'needs_input'
-    case SessionStatus.WAITING_FOR_CONNECTION: return 'waiting_for_connection'
-    case SessionStatus.ERROR: return 'error'
-    default: return 'idle'
-  }
-}
-
-const CLOUD: Record<number, CloudEnvironmentName> = {
-  [CloudEnvironmentState.STARTING]: 'starting',
-  [CloudEnvironmentState.RUNNING]: 'running',
-  [CloudEnvironmentState.IDLE]: 'idle',
-  [CloudEnvironmentState.REMOVED]: 'removed',
-  [CloudEnvironmentState.FAILED]: 'failed',
-  [CloudEnvironmentState.ENDED]: 'ended'
-}
-
-export function cloudEnvironmentName(state: CloudEnvironmentState): CloudEnvironmentName {
-  return CLOUD[state] ?? ''
-}
+export { cloudEnvironmentName, statusName } from './protocol/status'
 
 export function sessionMeta(info: SessionInfo): SessionMeta {
   const pr = info.pullRequest
@@ -304,29 +242,7 @@ function attemptCheckVM(c: AttemptCheck): AttemptCheckVM {
   return { command: c.command, exitCode: c.exitCode, output: c.output, refused: c.refused, timedOut: c.timedOut, head: c.head, checkedAt: c.checkedAt }
 }
 
-const USAGE_LIMIT_STATE: Partial<Record<UsageLimit_State, UsageLimitStateName>> = {
-  [UsageLimit_State.NEAR]: 'near',
-  [UsageLimit_State.WRAP_UP]: 'wrap_up',
-  [UsageLimit_State.REACHED]: 'reached',
-  [UsageLimit_State.CLEARED]: 'cleared'
-}
-
-// undefined for an unknown state (a newer client).
-export function usageLimitVM(u: UsageLimit | undefined): UsageLimitVM | undefined {
-  const state = u ? USAGE_LIMIT_STATE[u.state] : undefined
-  if (!u || !state) return undefined
-  return {
-    state,
-    providerName: u.providerName || u.providerId,
-    windowLabel: u.windowLabel,
-    usedPercent: u.usedPercent,
-    resetsAt: u.resetsAt,
-    balanceText: u.balanceText,
-    wrappedUp: u.wrappedUp,
-    interrupted: u.interrupted,
-    autoContinue: u.autoContinue
-  }
-}
+export { usageLimitVM } from './protocol/usageLimit'
 
 function usageOf(u: PbUsage | undefined): Usage {
   if (!u) return emptyUsage()
@@ -382,106 +298,24 @@ function userItem(id: string, msg: UserMessage, at: number): TranscriptItem {
   return { kind: 'user' as const, id, text: typedText(msg.content), attachments: blockAttachments(msg.content), at, clientIds: [...msg.clientUuids] }
 }
 
-// ── item helpers ─────────────────────────────────────────────────────────────
-
-function push(s: SessionState, item: TranscriptItem) {
-  s.index[item.kind + ':' + item.id] = s.items.length
-  s.items.push(item)
-}
-
-function hookState(st: HookRun_Status): HookItem['state'] {
-  switch (st) {
-    case HookRun_Status.OK: return 'ok'
-    case HookRun_Status.BLOCKED: return 'blocked'
-    case HookRun_Status.ERROR: return 'error'
-    case HookRun_Status.TIMED_OUT: return 'timed_out'
-    case HookRun_Status.CANCELED: return 'canceled'
-  }
-  return 'running'
-}
-
-function setupState(st: WorktreeSetup_State): WorktreeSetupItem['state'] {
-  switch (st) {
-    case WorktreeSetup_State.SUGGESTED: return 'suggested'
-    case WorktreeSetup_State.SUCCEEDED: return 'succeeded'
-    case WorktreeSetup_State.FAILED: return 'failed'
-    case WorktreeSetup_State.DISMISSED: return 'dismissed'
-  }
-  return 'running'
-}
-
-function setupStepStatus(st: WorktreeSetupStep_Status): WorktreeSetupStepVM['status'] {
-  switch (st) {
-    case WorktreeSetupStep_Status.RUNNING: return 'running'
-    case WorktreeSetupStep_Status.OK: return 'ok'
-    case WorktreeSetupStep_Status.FAILED: return 'failed'
-    case WorktreeSetupStep_Status.TIMED_OUT: return 'timed_out'
-    case WorktreeSetupStep_Status.CANCELED: return 'canceled'
-  }
-  return 'pending'
-}
-
-export function worktreeSetupVM(w: WorktreeSetup): WorktreeSetupItem {
-  return {
-    kind: 'worktreeSetup', id: w.id, state: setupState(w.state), worktreePath: w.worktreePath, configPath: w.configPath, agentId: w.agentId,
-    suggestedConfig: w.suggestedConfig, durationMs: Number(w.durationMs), error: w.error,
-    steps: w.steps.map(st => ({ command: st.command, dir: st.dir, status: setupStepStatus(st.status), exitCode: st.exitCode, output: st.output,
-      durationMs: Number(st.durationMs), error: st.error, manager: st.manager }))
-  }
-}
-
-function find<K extends TranscriptItem['kind']>(s: SessionState, kind: K, id: string) {
-  const i = s.index[kind + ':' + id]
-  return i === undefined ? undefined : s.items[i] as Extract<TranscriptItem, { kind: K }>
-}
-
-function removeItem(s: SessionState, kind: TranscriptItem['kind'], id: string) {
-  const i = s.index[kind + ':' + id]
-  if (i === undefined) return
-  s.items.splice(i, 1)
-  reindex(s)
-}
-
-function reindex(s: SessionState) {
-  s.index = {}
-  s.items.forEach((it, i) => {
-    s.index[it.kind + ':' + it.id] = i
-  })
-}
-
 function setStatus(s: SessionState, status: Status) {
   if (s.meta.status !== 'ended') s.meta.status = status
 }
 
 function blockingStatus(s: SessionState): Status {
-  return s.pendingPermission || s.pendingQuestion || s.pendingPlan || s.pendingComputerAccess || s.pendingDemoReview ? 'needs_input' : 'working'
+  return hasPendingInput(s) ? 'needs_input' : 'working'
 }
 
-// A reply streamed outside a turn (the model's answer to a Stop) that was cancelled leaves deltas with no final
-// message; they are dropped when the conversation moves on.
-function dropUnfinished(s: SessionState) {
-  if (s.turnStartedAt) return
-  const kept = s.items.filter(it => !(it.kind === 'assistant' && it.streaming))
-  if (kept.length === s.items.length) return
-  s.items = kept
-  reindex(s)
-}
-
-function isBusy(status: Status) {
-  return status === 'working' || status === 'needs_input'
-}
-
-// The client says no turn runs (its live status, or an Interrupt it answered with idle) while this state still
-// shows one: the end of that turn never arrived (a stream that died, a client restarted mid-turn). Whatever the
-// transcript shows as running is cut short, as an interrupted turn would leave it.
-export function settleTurn(s: SessionState) {
+function clearTurn(s: SessionState, reason: TurnItem['result'] | 'recovery') {
   for (const it of s.items) {
-    if (it.kind === 'tool' && it.status === 'running') it.status = 'interrupted'
+    // Subagents can outlive an interrupted parent. Recovery retires every unfinished tool.
+    if (it.kind === 'tool' && it.status === 'running') {
+      if (reason === 'recovery' || (reason === 'interrupted' && !isSubagent(it))) it.status = 'interrupted'
+    }
     if (it.kind === 'assistant') it.streaming = false
-    if (it.kind === 'question' && it.state === 'pending') it.state = 'cancelled'
-    if (it.kind === 'computerAccess' && it.state === 'pending') it.state = 'cancelled'
-    if (it.kind === 'demoSkillReview' && it.state === 'pending') it.state = 'cancelled'
-    if (it.kind === 'browserSite' && it.state === 'pending') it.state = 'cancelled'
+    if (it.kind === 'question' || it.kind === 'computerAccess' || it.kind === 'demoSkillReview' || it.kind === 'browserSite') {
+      if (it.state === 'pending') it.state = 'cancelled'
+    }
   }
   s.turnStartedAt = 0
   s.pendingPermission = null
@@ -490,8 +324,16 @@ export function settleTurn(s: SessionState) {
   s.pendingComputerAccess = null
   s.pendingDemoReview = null
   if (s.computerUse) s.computerUse = { ...s.computerUse, controlling: false, action: '' }
+}
+
+/**
+ * Recover from a missing turn end without adding a transcript entry or charging usage.
+ * @param s Session whose client reported that no turn remains active.
+ */
+export function settleTurn(s: SessionState) {
+  clearTurn(s, 'recovery')
   s.browserAction = null
-  if (isBusy(s.meta.status) || s.meta.status === 'waiting_for_connection') setStatus(s, 'idle')
+  if (isBusyStatus(s.meta.status) || s.meta.status === 'waiting_for_connection') setStatus(s, 'idle')
 }
 
 // The session as the client has it now (SubscribeResponse.session after the replay). Its status wins over the
@@ -511,11 +353,14 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
   const at = ev.timestamp ? Date.parse(ev.timestamp) : Date.now()
 
   if (e.case === 'assistantDelta') {
-    applyDelta(s, e.value.messageId, e.value.index, e.value.delta, at)
+    // A reply to Stop can stream outside a turn without making the session busy.
+    if (assistantMessages.appendDelta(s, e.value, at) && s.turnStartedAt) setStatus(s, blockingStatus(s))
     return s
   }
   if (seq > 0 && seq <= s.lastSeq) return s
   if (seq > 0) s.lastSeq = seq
+  // A cancelled reply outside a turn can leave deltas without a final message.
+  if (!s.turnStartedAt && (e.case === 'userMessage' || e.case === 'turnStarted')) transcriptItems.dropStreaming(s)
 
   switch (e.case) {
     case 'sessionUpdated': {
@@ -531,9 +376,8 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
     }
 
     case 'userMessage': {
-      dropUnfinished(s)
       const id = e.value.uuid || 'u' + seq
-      if (!find(s, 'user', id)) push(s, userItem(id, e.value, at))
+      if (!transcriptItems.find(s, 'user', id)) transcriptItems.append(s, userItem(id, e.value, at))
       // The agent took these messages: they are read, and no longer wait in the client's queue.
       for (const c of e.value.clientUuids) s.delivered[c] = id
       s.queue = s.queue.filter(q => q.id !== id && !e.value.clientUuids.includes(q.id))
@@ -543,7 +387,6 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
     }
 
     case 'turnStarted':
-      dropUnfinished(s)
       s.turnStartedAt = at
       s.turnModel = e.value.model
       s.turnTokens = 0
@@ -561,43 +404,17 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
     }
 
     case 'assistantMessage': {
-      const m = e.value
-      const blocks: AssistantItem['blocks'] = []
-      const toolUseIds: string[] = []
-      for (const b of m.content) {
-        if (b.block.case === 'text' && b.block.value.text) blocks.push({ type: 'text', text: b.block.value.text })
-        else if (b.block.case === 'thinking') blocks.push({ type: 'thinking', text: b.block.value.thinking })
-        else if (b.block.case === 'toolUse') toolUseIds.push(b.block.value.id)
-      }
-      for (const id of toolUseIds) s.toolOwners[id] = { messageId: m.messageId, count: toolUseIds.length }
-      const existing = find(s, 'assistant', m.messageId)
-      if (existing) {
-        // Keep the measured thinking time from the deltas.
-        for (const b of blocks) {
-          const prev = existing.blocks.find(p => p.type === 'thinking')
-          if (b.type === 'thinking' && prev?.durationMs) b.durationMs = prev.durationMs
-        }
-        existing.blocks = blocks
-        existing.model = m.model
-        existing.streaming = false
-        existing.toolUseIds = toolUseIds
-      } else {
-        push(s, { kind: 'assistant', id: m.messageId, model: m.model, blocks, streaming: false, toolUseIds })
-      }
-      // A message without visible text (tool calls only) needs no item of its own.
-      const item = find(s, 'assistant', m.messageId)
-      if (item && item.blocks.length === 0) removeItem(s, 'assistant', m.messageId)
-      const u = usageOf(m.usage)
+      assistantMessages.finalize(s, e.value)
+      const u = usageOf(e.value.usage)
       s.turnTokens += u.outputTokens
       s.contextTokens = u.inputTokens + u.cacheReadTokens + u.cacheCreationTokens + u.outputTokens
-      s.thinkingStartedAt[m.messageId] = 0
       break
     }
 
     case 'toolCallStarted': {
       const t = e.value
-      if (find(s, 'tool', t.toolUseId)) break
-      const owner = toolOwner(s, t.toolUseId)
+      if (transcriptItems.find(s, 'tool', t.toolUseId)) break
+      const owner = assistantMessages.resolveToolOwner(s, t.toolUseId)
       const item: ToolItem = {
         kind: 'tool',
         id: t.toolUseId,
@@ -619,7 +436,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
         const { [t.toolUseId]: _, ...rest } = s.toolTitles
         s.toolTitles = rest
       }
-      push(s, item)
+      transcriptItems.append(s, item)
       break
     }
 
@@ -627,7 +444,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
       // Generated in the background: it may come before or after the call's ToolCallStarted / Finished.
       const t = e.value
       if (!t.title) break
-      const item = find(s, 'tool', t.toolUseId)
+      const item = transcriptItems.find(s, 'tool', t.toolUseId)
       if (item) item.title = t.title
       else s.toolTitles[t.toolUseId] = t.title
       break
@@ -635,7 +452,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
 
     case 'mcpToolProgress': {
       const p = e.value
-      const item = find(s, 'tool', p.toolUseId)
+      const item = transcriptItems.find(s, 'tool', p.toolUseId)
       if (item && item.status === 'running') item.progress = { progress: p.progress, total: p.total, message: p.message }
       break
     }
@@ -646,7 +463,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
 
     case 'toolCallFinished': {
       const t = e.value
-      const item = find(s, 'tool', t.toolUseId)
+      const item = transcriptItems.find(s, 'tool', t.toolUseId)
       if (!item) break
       item.progress = undefined
       item.status = t.interrupted ? 'interrupted' : t.isError ? 'error' : 'ok'
@@ -661,8 +478,8 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
 
     case 'permissionRequest': {
       const p = e.value
-      if (!find(s, 'permission', p.requestId)) {
-        push(s, {
+      if (!transcriptItems.find(s, 'permission', p.requestId)) {
+        transcriptItems.append(s, {
           kind: 'permission',
           id: p.requestId,
           toolUseId: p.toolUseId,
@@ -682,7 +499,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
 
     case 'permissionResolved': {
       const p = e.value
-      const item = find(s, 'permission', p.requestId)
+      const item = transcriptItems.find(s, 'permission', p.requestId)
       if (item) {
         item.state = p.decision === RespondToPermissionRequest_Decision.ALLOW
           ? 'allowed'
@@ -696,8 +513,8 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
 
     case 'question': {
       const q = e.value
-      if (!find(s, 'question', q.requestId)) {
-        push(s, {
+      if (!transcriptItems.find(s, 'question', q.requestId)) {
+        transcriptItems.append(s, {
           kind: 'question',
           id: q.requestId,
           toolUseId: q.toolUseId,
@@ -714,7 +531,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
     }
 
     case 'questionResolved': {
-      const item = find(s, 'question', e.value.requestId)
+      const item = transcriptItems.find(s, 'question', e.value.requestId)
       if (item) {
         item.state = questionState(e.value)
         item.resolvedBy = e.value.resolvedBy
@@ -727,12 +544,12 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
     }
 
     case 'browserSiteRequested': {
-      if (!find(s, 'browserSite', e.value.requestId)) push(s, { kind: 'browserSite', id: e.value.requestId, site: e.value.site, url: e.value.url, state: 'pending', answer: '' })
+      if (!transcriptItems.find(s, 'browserSite', e.value.requestId)) transcriptItems.append(s, { kind: 'browserSite', id: e.value.requestId, site: e.value.site, url: e.value.url, state: 'pending', answer: '' })
       break
     }
 
     case 'browserSiteResolved': {
-      const item = find(s, 'browserSite', e.value.requestId)
+      const item = transcriptItems.find(s, 'browserSite', e.value.requestId)
       if (item) {
         item.state = 'resolved'
         item.answer = e.value.decision === BrowserSiteDecision.ALLOW_ALWAYS ? 'always' : e.value.decision === BrowserSiteDecision.ALLOW_SESSION ? 'session' : 'deny'
@@ -741,14 +558,14 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
     }
 
     case 'computerAccessRequested': {
-      if (!find(s, 'computerAccess', e.value.requestId)) push(s, accessItem(e.value))
+      if (!transcriptItems.find(s, 'computerAccess', e.value.requestId)) transcriptItems.append(s, accessItem(e.value))
       s.pendingComputerAccess = e.value.requestId
       setStatus(s, 'needs_input')
       break
     }
 
     case 'computerAccessResolved': {
-      const item = find(s, 'computerAccess', e.value.requestId)
+      const item = transcriptItems.find(s, 'computerAccess', e.value.requestId)
       if (item) {
         item.state = e.value.resolvedBy === 'interrupt' ? 'cancelled' : 'resolved'
         item.approved = [...e.value.approvedAppIds]
@@ -769,14 +586,14 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
     }
 
     case 'demoSkillReviewRequested': {
-      if (!find(s, 'demoSkillReview', e.value.requestId)) push(s, demoReviewItem(e.value))
+      if (!transcriptItems.find(s, 'demoSkillReview', e.value.requestId)) transcriptItems.append(s, demoReviewItem(e.value))
       s.pendingDemoReview = e.value.requestId
       setStatus(s, 'needs_input')
       break
     }
 
     case 'demoSkillReviewResolved': {
-      const item = find(s, 'demoSkillReview', e.value.requestId)
+      const item = transcriptItems.find(s, 'demoSkillReview', e.value.requestId)
       if (item) {
         item.state = e.value.resolvedBy === 'interrupt' ? 'cancelled' : e.value.saved ? 'saved' : 'discarded'
         if (e.value.scope === 'personal' || e.value.scope === 'project') item.scope = e.value.scope
@@ -793,8 +610,8 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
 
     case 'planProposed': {
       const p = e.value
-      if (!find(s, 'plan', p.requestId)) {
-        push(s, { kind: 'plan', id: p.requestId, plan: p.plan, planFilePath: p.planFilePath, state: 'pending', resolvedBy: '' })
+      if (!transcriptItems.find(s, 'plan', p.requestId)) {
+        transcriptItems.append(s, { kind: 'plan', id: p.requestId, plan: p.plan, planFilePath: p.planFilePath, state: 'pending', resolvedBy: '' })
       }
       s.pendingPlan = p.requestId
       setStatus(s, 'needs_input')
@@ -803,7 +620,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
 
     case 'planResolved': {
       const p = e.value
-      const item = find(s, 'plan', p.requestId)
+      const item = transcriptItems.find(s, 'plan', p.requestId)
       if (item) {
         item.state = p.decision === RespondToPlanRequest_Decision.APPROVE_ACCEPT_EDITS
           ? 'approved_accept_edits'
@@ -829,8 +646,8 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
       }))
       // The plan moves to where it was last updated: Transcript shows it under the latest messages while it runs,
       // and a finished plan stays at its last update rather than at its first one.
-      removeItem(s, 'todos', 'todos')
-      push(s, { kind: 'todos', id: 'todos', todos: s.todos })
+      transcriptItems.remove(s, 'todos', 'todos')
+      transcriptItems.append(s, { kind: 'todos', id: 'todos', todos: s.todos })
       break
     }
 
@@ -844,7 +661,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
         : t.result === TurnFinished_Result.ERROR_MAX_TURNS
           ? 'max_turns'
           : t.result === TurnFinished_Result.ERROR_DURING_EXECUTION ? 'error' : 'success'
-      push(s, {
+      transcriptItems.append(s, {
         kind: 'turn',
         id: 'turn' + seq,
         result,
@@ -861,23 +678,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
         cacheCreationTokens: s.usage.cacheCreationTokens + usage.cacheCreationTokens
       }
       s.costUsd += t.costUsd
-      // Anything still running was cut short with the turn.
-      for (const it of s.items) {
-        if (it.kind === 'tool' && it.status === 'running' && !isSubagent(it)) it.status = result === 'interrupted' ? 'interrupted' : it.status
-        if (it.kind === 'assistant') it.streaming = false
-        // A question still open when the turn ends can no longer be answered.
-        if (it.kind === 'question' && it.state === 'pending') it.state = 'cancelled'
-        if (it.kind === 'computerAccess' && it.state === 'pending') it.state = 'cancelled'
-        if (it.kind === 'demoSkillReview' && it.state === 'pending') it.state = 'cancelled'
-        if (it.kind === 'browserSite' && it.state === 'pending') it.state = 'cancelled'
-      }
-      s.turnStartedAt = 0
-      s.pendingPermission = null
-      s.pendingQuestion = null
-      s.pendingPlan = null
-      s.pendingComputerAccess = null
-      s.pendingDemoReview = null
-      if (s.computerUse) s.computerUse = { ...s.computerUse, controlling: false, action: '' }
+      clearTurn(s, result)
       setStatus(s, result === 'error' || result === 'max_turns' ? 'error' : 'idle')
       break
     }
@@ -893,11 +694,11 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
       if (n.kind === 'auto_decision') {
         const d = parseJson(n.text) as { toolUseId?: string, toolName?: string, decision?: string, reason?: string, provider?: string, text?: string } | null
         if (d) {
-          const tool = d.toolUseId ? find(s, 'tool', d.toolUseId) : undefined
+          const tool = d.toolUseId ? transcriptItems.find(s, 'tool', d.toolUseId) : undefined
           if (tool) tool.autoDecision = { decision: d.decision ?? '', reason: d.reason ?? '', provider: d.provider ?? '' }
           if (d.decision === 'allow') break
           const what = d.toolName || 'a tool call'
-          push(s, {
+          transcriptItems.append(s, {
             kind: 'notice',
             id: 'n' + seq,
             level: d.decision === 'deny' ? 'warning' : 'info',
@@ -911,10 +712,10 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
       }
       const note = sessionNoteOf(n.kind, n.text)
       if (note) {
-        push(s, { kind: 'notice', id: 'n' + seq, level: 'info', noticeKind: n.kind, text: note.text, session: note.session })
+        transcriptItems.append(s, { kind: 'notice', id: 'n' + seq, level: 'info', noticeKind: n.kind, text: note.text, session: note.session })
         break
       }
-      push(s, {
+      transcriptItems.append(s, {
         kind: 'notice',
         id: 'n' + seq,
         level: n.level === Notice_Level.ERROR ? 'error' : n.level === Notice_Level.WARNING ? 'warning' : 'info',
@@ -925,25 +726,13 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
       break
     }
 
-    case 'hookRun': {
-      const r = e.value
-      const vm: HookItem = { kind: 'hook', id: r.runId, event: r.event, command: r.command, source: r.source, state: hookState(r.status), output: r.output,
-        decision: r.decision, durationMs: Number(r.durationMs), toolName: r.toolName, async: r.async }
-      const known = find(s, 'hook', r.runId)
-      if (known) Object.assign(known, vm)
-      else push(s, vm)
+    case 'hookRun':
+      transcriptItems.upsertRun(s, hookRunVM(e.value))
       break
-    }
 
-    case 'worktreeSetupUpdated': {
-      const w = e.value.setup
-      if (!w) break
-      const vm = worktreeSetupVM(w)
-      const known = find(s, 'worktreeSetup', vm.id)
-      if (known) Object.assign(known, vm)
-      else push(s, vm)
+    case 'worktreeSetupUpdated':
+      if (e.value.setup) transcriptItems.upsertRun(s, worktreeSetupVM(e.value.setup))
       break
-    }
 
     case 'goalUpdated': {
       s.goal = e.value.goal ? goalVM(e.value.goal) : null
@@ -959,7 +748,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
       // A folder under another version control and no hooks for it (docs/design/vcs-hooks.md); once per folder.
       const v = e.value
       const name = ({ mercurial: 'Mercurial', jujutsu: 'Jujutsu', perforce: 'Perforce' } as Record<string, string>)[v.vcs] ?? v.vcs
-      push(s, {
+      transcriptItems.append(s, {
         kind: 'notice',
         id: 'n' + seq,
         level: 'info',
@@ -1008,7 +797,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
         inputTokens: s.usage.inputTokens + a.inputTokens - (prev?.inputTokens ?? 0),
         outputTokens: s.usage.outputTokens + a.outputTokens - (prev?.outputTokens ?? 0)
       }
-      const item = find(s, 'tool', a.toolUseId)
+      const item = transcriptItems.find(s, 'tool', a.toolUseId)
       if (item) {
         item.subagent = {
           steps: a.steps, tokens: a.tokens, toolCalls: a.toolCalls, model: a.model, active: a.steps.filter(st => st.status === 'running').length,
@@ -1042,7 +831,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
         tail: ''
       }
       if (!s.taskOrder.includes(t.taskId)) s.taskOrder.push(t.taskId)
-      if (!find(s, 'task', t.taskId)) push(s, { kind: 'task', id: t.taskId })
+      if (!transcriptItems.find(s, 'task', t.taskId)) transcriptItems.append(s, { kind: 'task', id: t.taskId })
       break
     }
 
@@ -1062,14 +851,14 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
           ? 'stopped'
           : f.exitCode === 0 ? 'done' : 'failed'
         const endId = `${f.taskId}:end`
-        if (!find(s, 'task', endId)) push(s, { kind: 'task', id: endId, taskId: f.taskId, end: true })
+        if (!transcriptItems.find(s, 'task', endId)) transcriptItems.append(s, { kind: 'task', id: endId, taskId: f.taskId, end: true })
       }
       break
     }
 
     case 'compacted': {
       const c = e.value
-      push(s, {
+      transcriptItems.append(s, {
         kind: 'compact',
         id: 'c' + seq,
         trigger: COMPACT_TRIGGER[c.trigger] ?? 'manual',
@@ -1085,12 +874,11 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
       // A conversation rewind drops the message it went back to and everything after it (the client's
       // conversation now ends before that message); the marker stays.
       const m = e.value.mode
-      const at = s.index['user:' + e.value.checkpointId]
-      if ((m === RewindRequest_Mode.CODE_AND_CONVERSATION || m === RewindRequest_Mode.CONVERSATION) && at !== undefined) {
-        s.items.splice(at)
-        reindex(s)
+      if (m === RewindRequest_Mode.CODE_AND_CONVERSATION || m === RewindRequest_Mode.CONVERSATION) {
+        const removed = transcriptItems.rewind(s, e.value.checkpointId)
+        assistantMessages.discard(s, removed)
       }
-      push(s, { kind: 'rewound', id: 'r' + seq, filesRestored: e.value.filesRestored, filesSkipped: e.value.filesSkipped })
+      transcriptItems.append(s, { kind: 'rewound', id: 'r' + seq, filesRestored: e.value.filesRestored, filesSkipped: e.value.filesSkipped })
       break
     }
 
@@ -1113,7 +901,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
     case 'slashCommandResult': {
       const r = e.value
       if (r.uuid) s.delivered[r.uuid] = r.uuid
-      if (r.text) push(s, { kind: 'notice', id: 'n' + seq, level: r.isError ? 'warning' : 'info', noticeKind: 'slash_command', text: r.text })
+      if (r.text) transcriptItems.append(s, { kind: 'notice', id: 'n' + seq, level: r.isError ? 'warning' : 'info', noticeKind: 'slash_command', text: r.text })
       if (r.action) s.slashAction = { id: r.uuid || `slash${seq}`, action: r.action, newSessionId: r.newSessionId, attemptGroupId: r.attemptGroupId, at }
       break
     }
@@ -1123,7 +911,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
       const k = e.value
       if (k.toolUseId) break
       const parts = [k.source && k.source !== 'builtin' ? k.source : '', k.model && `on ${k.model}`, k.agentId && 'in a subagent'].filter(Boolean)
-      push(s, { kind: 'notice', id: 'n' + seq, level: 'info', noticeKind: 'skill', text: `Started /${k.name}${parts.length ? ` (${parts.join(', ')})` : ''}` })
+      transcriptItems.append(s, { kind: 'notice', id: 'n' + seq, level: 'info', noticeKind: 'skill', text: `Started /${k.name}${parts.length ? ` (${parts.join(', ')})` : ''}` })
       break
     }
 
@@ -1150,20 +938,20 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
 
     case 'userShellStarted': {
       const c = e.value
-      if (!find(s, 'shell', c.commandId)) push(s, userShellItem(c.commandId, c.command, c.cwd, at))
+      if (!transcriptItems.find(s, 'shell', c.commandId)) transcriptItems.append(s, userShellItem(c.commandId, c.command, c.cwd, at))
       break
     }
 
     case 'userShellOutput': {
-      const item = find(s, 'shell', e.value.commandId)
+      const item = transcriptItems.find(s, 'shell', e.value.commandId)
       if (item && item.state === 'running') item.output += e.value.text
       break
     }
 
     case 'userShellFinished': {
       const f = e.value
-      if (!find(s, 'shell', f.commandId)) push(s, userShellItem(f.commandId, f.command, f.cwd, at - Number(f.durationMs)))
-      finishUserShell(find(s, 'shell', f.commandId)!, f)
+      const item = transcriptItems.find(s, 'shell', f.commandId) ?? transcriptItems.append(s, userShellItem(f.commandId, f.command, f.cwd, at - Number(f.durationMs)))
+      finishUserShell(item, f)
       break
     }
 
@@ -1199,46 +987,6 @@ function finishUserShell(item: UserShellItem, f: UserShellFinished) {
   item.error = f.error
   if (f.command) item.command = f.command
   if (f.cwd) item.cwd = f.cwd
-}
-
-// ── deltas ───────────────────────────────────────────────────────────────────
-
-function applyDelta(s: SessionState, messageId: string, index: number, delta: AssistantDelta['delta'], at: number) {
-  if (delta.case !== 'text' && delta.case !== 'thinking') return
-  let item = find(s, 'assistant', messageId)
-  if (!item) {
-    push(s, { kind: 'assistant', id: messageId, model: s.turnModel, blocks: [], streaming: true, toolUseIds: [] })
-    item = find(s, 'assistant', messageId)!
-  }
-  item.streaming = true
-  const type = delta.case
-  let block = item.blocks.find(b => b.idx === index && b.type === type)
-  if (!block) {
-    item.blocks.push({ type, text: '', idx: index })
-    block = item.blocks[item.blocks.length - 1]!
-  }
-  if (type === 'thinking') {
-    if (!s.thinkingStartedAt[messageId]) s.thinkingStartedAt[messageId] = at
-  } else {
-    const started = s.thinkingStartedAt[messageId]
-    const thinking = item.blocks.find(b => b.type === 'thinking')
-    if (started && thinking && !thinking.durationMs) thinking.durationMs = Math.max(0, at - started)
-  }
-  block.text += delta.value
-  // A reply outside a turn (the model answering a Stop) streams without making the session busy.
-  if (s.turnStartedAt) setStatus(s, blockingStatus(s))
-}
-
-// ── tool ownership (which assistant message asked for a tool call) ───────────
-
-function toolOwner(s: SessionState, toolUseId: string) {
-  const known = s.toolOwners[toolUseId]
-  if (known) return known
-  for (let i = s.items.length - 1; i >= 0; i--) {
-    const it = s.items[i]!
-    if (it.kind === 'assistant' && it.toolUseIds.includes(toolUseId)) return { messageId: it.id, count: it.toolUseIds.length }
-  }
-  return { messageId: '', count: 1 }
 }
 
 const SUBAGENT_STATES: Record<SubagentState, SubagentStateName> = {
@@ -1324,7 +1072,7 @@ export function isSubagent(t: ToolItem) {
 function applySubagentProgress(s: SessionState, text: string) {
   const p = parseJson(text)
   if (!p || typeof p.tool_use_id !== 'string') return
-  const item = find(s, 'tool', p.tool_use_id)
+  const item = transcriptItems.find(s, 'tool', p.tool_use_id)
   if (!item) return
   const steps = Array.isArray(p.steps) ? p.steps as Record<string, unknown>[] : []
   item.subagent = {

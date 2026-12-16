@@ -4,8 +4,9 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import ComposerBox from '~/components/composer/ComposerBox.vue'
-import { tt } from '~/utils/i18n'
+import UiIconButton from '../modules/ui/components/element/icon-button/IconButton.vue'
+import ComposerBox from '~/components/composer/Box.vue'
+import { tt } from '~~/modules/locales/runtime'
 
 const PopoverStub = defineComponent({
   setup(_, { slots }) {
@@ -47,8 +48,8 @@ function mountBox(text: string) {
       suggestion: ''
     },
     global: {
-      components: { UPopover: PopoverStub },
-      stubs: { HIcon: true, UModal: true, ComposerMenus: true, PaneMenuItem: true, NewDirectoryBrowser: true, AttachmentThumb: true, AttachmentPreview: true },
+      components: { UPopover: PopoverStub, UTooltip: PopoverStub, UiIconButton },
+      stubs: { UiIcon: true, UModal: true, ComposerMenus: true, UiMenuItem: true, EnvironmentDirectoryPicker: true, ComposerAttachmentThumb: true, ComposerAttachmentPreview: true },
       mocks: { tt }
     }
   })

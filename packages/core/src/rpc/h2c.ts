@@ -5,7 +5,8 @@
  */
 import { createServer, type Http2Server } from "node:http2";
 import { connectNodeAdapter } from "@connectrpc/connect-node";
-import { clientIp, contextValuesWithIp } from "./context.ts";
+import { clientIp } from "../lib/peer.ts";
+import { contextValuesWithIp } from "./context.ts";
 import { rpcInterceptors } from "./interceptors.ts";
 import { registerServices } from "./services.ts";
 

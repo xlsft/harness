@@ -2,7 +2,7 @@
 // what a scan found on this computer, and what the user picked from it. Scanning writes nothing; importing uploads to
 // the user's own server.
 
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 import type { ImportHandle, ImportHandlers, ImportItem, ImportStatus } from './types'
 
 export type ClaudeSection = 'memory' | 'settings' | 'skills' | 'agents' | 'commands' | 'output-styles' | 'workflows' | 'mcp' | 'sessions'
@@ -133,11 +133,8 @@ export function toggleAll(visible: ClaudeImportProject[], picked: ReadonlySet<st
   return next
 }
 
-export function toggled<T>(set: ReadonlySet<T>, value: T): Set<T> {
-  const next = new Set(set)
-  if (!next.delete(value)) next.add(value)
-  return next
-}
+/** Shared immutable selection toggle for import lists. */
+export { toggled } from './types'
 
 export interface ClaudeImportTotal {
   items: number

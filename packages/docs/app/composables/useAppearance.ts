@@ -1,44 +1,41 @@
-import dark from '../themes-dark.json'
-import light from '../themes-light.json'
+import { THEME_KEY, THEME_TOKENS, type Theme } from '../themes'
 
-const themes = { dark, light } as const
-type Kind = keyof typeof themes
-
-// Inline head script: applies stored / system theme before paint (no flash).
-const THEME_SCRIPT = `(function(){try{var d=${JSON.stringify({ dark: dark.tokens, light: light.tokens })};
-var k=localStorage.getItem('harness-docs-theme');
-if(k!=='dark'&&k!=='light')k=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
-var r=document.documentElement,t=d[k];
-for(var n in t)r.style.setProperty('--color-'+n,t[n]);
-r.classList.remove('light','dark');r.classList.add(k);r.dataset.theme=k;
-}catch(e){}})()`
-
-// Shared across the app (not per-component state).
-const kind = ref<Kind>('dark')
-
+/**
+ * Share appearance across this Nuxt app, isolated per server request.
+ * @returns The active theme and actions for explicit theme changes.
+ */
 export function useAppearance() {
-  function apply(k: Kind) {
-    kind.value = k
-    const r = document.documentElement
-    for (const [token, value] of Object.entries(themes[k].tokens)) r.style.setProperty(`--color-${token}`, value)
-    r.classList.remove('light', 'dark')
-    r.classList.add(k)
-    r.dataset.theme = k
-    try { localStorage.setItem('harness-docs-theme', k) } catch {
-      // localStorage unavailable (private mode, etc).
+  const kind = useState<Theme>('appearance', () => 'dark')
+  const methods = {
+    apply(theme: Theme) {
+      kind.value = theme
+      const root = document.documentElement
+      for (const [token, value] of Object.entries(THEME_TOKENS[theme])) {
+        root.style.setProperty(`--color-${token}`, value)
+      }
+      root.classList.remove('light', 'dark')
+      root.classList.add(theme)
+      root.dataset.theme = theme
+      try {
+        localStorage.setItem(THEME_KEY, theme)
+      } catch {
+        // The current page can still use this choice when storage is blocked.
+        return
+      }
+    },
+    toggle() {
+      methods.apply(kind.value === 'dark' ? 'light' : 'dark')
     }
   }
 
-  function toggle() { apply(kind.value === 'dark' ? 'light' : 'dark') }
-
   onMounted(() => {
-    const stored = (() => { try { return localStorage.getItem('harness-docs-theme') } catch { return null } })()
-    const k: Kind = stored === 'light' || stored === 'dark'
-      ? stored
-      : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-    apply(k)
+    const theme = document.documentElement.dataset.theme
+    if (theme === 'light' || theme === 'dark') {
+      methods.apply(theme)
+      return
+    }
+    methods.apply(matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
   })
 
-  useHead({ script: [{ innerHTML: THEME_SCRIPT, tagPriority: 'critical' }] })
-  return { kind, toggle, apply }
+  return { kind: readonly(kind), ...methods }
 }

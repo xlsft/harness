@@ -12,6 +12,8 @@
     "lint": "eslint .",
     "typecheck": "nuxt typecheck",
     "test": "vitest run",
+    "storybook": "STORYBOOK=true storybook dev -p 6006 --disable-telemetry",
+    "storybook:build": "STORYBOOK=true storybook build -o .cache/storybook-static --disable-telemetry",
     "i18n": "node scripts/i18n-extract.mjs"
   },
   "dependencies": {
@@ -44,11 +46,14 @@
   "devDependencies": {
     "@bufbuild/protoc-gen-es": "^2.16.0",
     "@nuxt/eslint": "^1.17.0",
+    "@storybook-vue/nuxt": "11.0.0",
+    "@storybook/addon-a11y": "11.0.5",
     "@vitejs/plugin-vue": "^6.0.10",
     "@vue/test-utils": "^2.5.1",
     "eslint": "^10.13.0",
     "eslint-plugin-better-tailwindcss": "^4.10.0",
     "happy-dom": "^21.0.4",
+    "storybook": "11.0.5",
     "typescript": "^6.0.3",
     "vitest": "^5.0.5",
     "vue": "3.5.44",

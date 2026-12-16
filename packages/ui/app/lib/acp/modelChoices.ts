@@ -3,10 +3,10 @@
 // it in rows. An agent's model ids are its own and may equal a server model's or another agent's, so a row is
 // identified by its key: "<engine>/<id>" for an agent's model, the id for a server's.
 
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 import { AcpModelsStatus, SessionFeature, type AcpAgent, type AcpSessionState } from '~/gen/harness/agent/v1/acp_pb'
 import type { EffortName } from '~/lib/session/types'
-import type { ModelInfo } from '~/lib/transport/types'
+import type { ModelInfo } from '~/lib/session/catalog'
 import { fitEffort, harnessEffortLevels, type EffortLevel } from '~/utils/composer'
 
 // What the list is for.
@@ -37,6 +37,7 @@ export interface ModelSection {
   key: string
   title: string
   rows: ModelRow[]
+  favorites?: boolean
   // A line under the title: why the group's rows are disabled, or how finding its models went.
   note: string
   // The note reports a failure a refresh may fix.
@@ -108,23 +109,40 @@ export function modelSections(input: ModelChoicesInput): ModelSection[] {
     }
   }
 
-  const matches = (r: ModelRow, group: string) => !q || [r.id, r.name, group].some(x => x.toLowerCase().includes(q))
-  const favorites = input.favorites ?? []
-  const fav: ModelRow[] = []
-  const out: ModelSection[] = []
-  for (const g of groups) {
-    const rows = g.rows.filter(r => matches(r, g.title))
-    fav.push(...rows.filter(r => favorites.includes(r.key)))
-    const rest = rows.filter(r => !favorites.includes(r.key))
-    if (rest.length || (!q && !g.rows.length && g.note)) out.push({ ...g, rows: rest })
+  const favorites = new Set(input.favorites)
+  const pinned: ModelRow[] = []
+  const sections: ModelSection[] = []
+  for (const group of groups) {
+    const matchGroup = !q || group.title.toLowerCase().includes(q)
+    const rows: ModelRow[] = []
+    for (const row of group.rows) {
+      if (!matchGroup && !row.id.toLowerCase().includes(q) && !row.name.toLowerCase().includes(q)) continue
+      if (favorites.has(row.key)) pinned.push(row)
+      else rows.push(row)
+    }
+    if (rows.length || (!q && !group.rows.length && group.note)) sections.push({ ...group, rows })
   }
-  if (fav.length) out.unshift({ key: 'favorites', title: tt('Favorites'), rows: fav, note: '', failed: false })
-  return out
+  if (pinned.length) sections.unshift({ key: 'favorites', title: tt('Favorites'), favorites: true, rows: pinned, note: '', failed: false })
+  return sections
 }
 
-// What Enter picks: the first row that can be picked.
+/**
+ * @param row A server or agent model in the current scope.
+ * @returns Whether the picker may activate the row by pointer or keyboard.
+ */
+export function canPickModel(row: ModelRow): boolean {
+  return !row.offline && !row.disabledReason
+}
+
+/**
+ * @param sections Filtered groups in display order.
+ * @returns The first available row for Enter, skipping unavailable favorites.
+ */
 export function firstPickable(sections: ModelSection[]): ModelRow | undefined {
-  return sections.flatMap(s => s.rows).find(r => !r.offline && !r.disabledReason)
+  for (const section of sections) {
+    const match = section.rows.find(canPickModel)
+    if (match) return match
+  }
 }
 
 // An agent's effort levels as the chip shows them: the agent's ids and names, whatever it calls them.

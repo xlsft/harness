@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { SessionEventSchema, type SessionEvent } from '~/gen/harness/agent/v1/agent_pb'
 import { McpListChanged_Kind } from '~/gen/harness/agent/v1/mcp_pb'
 import { AuthState, ServerSchema } from '~/gen/harness/mcp/v1/mcp_pb'
-import { MockMcpApi } from '~/lib/mcp/mock'
+import { MockMcpApi } from '~~/test/fixtures/extensions/mcp'
 import {
   canSignIn,
   draftOf,

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { create } from '@bufbuild/protobuf'
 import { PluginSchema, PluginContentsSchema, PluginStatus } from '~/gen/harness/agent/v1/plugins_pb'
 import { pluginFromProto } from '~/lib/plugins/connect'
-import { MockPluginsApi } from '~/lib/plugins/mock'
+import { MockPluginsApi } from '~~/test/fixtures/extensions/plugins'
 import { runsPrograms, statusLabel } from '~/lib/plugins/types'
 
 describe('plugins', () => {

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // XH-31: downloads ask where to save first on the desktop; cancel writes nothing, success offers to reveal the file.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { downloadCsv } from '~~/modules/platform/download'
 import { saveFile } from '~/lib/download'
 
 const desktop = { value: false }
@@ -8,7 +9,7 @@ const dialog = { path: null as string | null }
 const written: { path: string, bytes: number[] }[] = []
 const revealed: string[] = []
 
-vi.mock('~/lib/desktop', () => ({
+vi.mock('~~/modules/platform/desktop', () => ({
   isDesktop: () => desktop.value,
   saveFileDialog: async () => dialog.path,
   writeDownload: async (path: string, bytes: Uint8Array) => {
@@ -51,17 +52,34 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 
 describe('saving a download', () => {
   it('on the web keeps the browser download and loads the bytes', async () => {
+    vi.useFakeTimers()
     expect(await saveFile('report.html', load, toast)).toBe(true)
     expect(load).toHaveBeenCalledOnce()
     expect(clicked).toEqual([{ download: 'report.html', href: 'blob:mock-0' }])
-    await new Promise(r => setTimeout(r, 1100))
+    vi.advanceTimersByTime(1000)
     expect(revoked).toEqual(['blob:mock-0'])
+  })
+
+  it('keeps each CSV URL valid through the click and releases it independently', () => {
+    vi.useFakeTimers()
+    const blob = vi.spyOn(URL, 'createObjectURL')
+    downloadCsv('audit.csv', bytes)
+    expect(blob).toHaveBeenCalledWith(expect.objectContaining({ type: 'text/csv;charset=utf-8' }))
+    expect(clicked).toEqual([{ download: 'audit.csv', href: 'blob:mock-0' }])
+    vi.advanceTimersByTime(500)
+    downloadCsv('usage.csv', bytes)
+    expect(revoked).toEqual([])
+    vi.advanceTimersByTime(500)
+    expect(revoked).toEqual(['blob:mock-0'])
+    vi.advanceTimersByTime(500)
+    expect(revoked).toEqual(['blob:mock-0', 'blob:mock-1'])
   })
 
   it('on the desktop asks where to save before loading anything', async () => {

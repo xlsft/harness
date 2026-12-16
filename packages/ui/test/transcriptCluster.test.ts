@@ -2,15 +2,16 @@
 // XH-30: answer text between tool calls renders as full Markdown blocks at transcript level;
 // only thinking folds into the tool cluster as notes.
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { computed, defineComponent, h, onBeforeUnmount, provide, ref, watch } from 'vue'
+import { computed, defineComponent, h, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import Transcript from '~/components/Transcript.vue'
+import TranscriptSessionChapters from '~/components/transcript/session/Chapters.vue'
+import TranscriptFrame from '~/components/transcript/Frame.vue'
 import { createSessionState } from '~/lib/session/reducer'
-import type { AssistantItem, SessionState, ToolItem } from '~/lib/session/types'
-import { tt } from '~/utils/i18n'
+import type { AssistantItem, SessionState, ToolItem, TurnItem } from '~/lib/session/types'
+import { tt } from '~~/modules/locales/runtime'
 
 const ToolClusterStub = defineComponent({
-  name: 'ToolCluster',
+  name: 'TranscriptToolCluster',
   props: ['entries', 'sessionId'],
   setup: () => () => h('div')
 })
@@ -20,7 +21,7 @@ const MarkdownBlockStub = defineComponent({
   setup: () => () => h('div')
 })
 const ThinkingBlockStub = defineComponent({
-  name: 'ThinkingBlock',
+  name: 'TranscriptMessageThinking',
   props: ['text', 'durationMs', 'streaming'],
   setup: () => () => h('div')
 })
@@ -28,7 +29,7 @@ const ThinkingBlockStub = defineComponent({
 let wrapper: VueWrapper | undefined
 
 beforeEach(() => {
-  for (const [name, fn] of Object.entries({ ref, computed, watch, onBeforeUnmount, provide })) vi.stubGlobal(name, fn)
+  for (const [name, fn] of Object.entries({ ref, computed, watch, onBeforeUnmount, provide, nextTick })) vi.stubGlobal(name, fn)
   vi.stubGlobal('tt', tt)
   vi.stubGlobal('useNow', () => ref(Date.now()))
   vi.stubGlobal('useState', (key: string, init: () => unknown) => ref(init()))
@@ -42,6 +43,7 @@ beforeEach(() => {
     sessions: {},
     remoteControl: {},
     inlineShells: {},
+    isSessionMissing: () => true,
     refreshList: vi.fn(async () => {}),
     send: vi.fn(),
     rewind: vi.fn(),
@@ -72,16 +74,16 @@ function sessionWith(items: SessionState['items']): SessionState {
   return s
 }
 function mountTranscript(session: SessionState) {
-  wrapper = mount(Transcript, {
+  wrapper = mount(TranscriptFrame, {
     props: { session },
     global: {
-      components: { ToolCluster: ToolClusterStub, MarkdownBlock: MarkdownBlockStub, ThinkingBlock: ThinkingBlockStub },
+      components: { TranscriptSessionChapters, TranscriptToolCluster: ToolClusterStub, MarkdownBlock: MarkdownBlockStub, TranscriptMessageThinking: ThinkingBlockStub },
       stubs: {
-        HIcon: true, HMark: true, SelectionMenu: true, ImageViewer: true, ToolGroup: true, VisualCard: true,
-        SentFilesCard: true, FindingsCard: true, UserMessage: true, MessageActions: true,
-        SessionCard: true, ToolCall: true, PermissionCard: true, QuestionCard: true, BrowserSiteCard: true,
-        ComputerAccessCard: true, DemoSkillReviewCard: true, PlanCard: true, TodoCard: true, TaskCard: true,
-        ShellCard: true, EventCard: true, WorktreeSetupCard: true, NextStepBox: true, ChapterToc: true
+        UiIcon: true, UiMark: true, TranscriptMessageSelection: true, ImageViewer: true, TranscriptToolGroup: true, TranscriptOutputVisual: true,
+        TranscriptOutputFiles: true, TranscriptOutputFindings: true, TranscriptMessageUser: true, TranscriptMessageActions: true,
+        TranscriptSessionCard: true, TranscriptToolCall: true, TranscriptRequestPermission: true, TranscriptRequestQuestion: true, TranscriptRequestSite: true,
+        TranscriptRequestComputer: true, TranscriptRequestSkill: true, TranscriptRequestPlan: true, TranscriptToolTodo: true, TranscriptToolTask: true,
+        TranscriptToolShell: true, TranscriptSessionEvent: true, TranscriptToolWorktree: true, TranscriptSessionNext: true, UiIconButton: { template: '<button data-chapters />' }
       },
       mocks: { tt, formatDuration: () => '1m 00s', formatTokens: (n: number) => String(n) }
     }
@@ -90,7 +92,7 @@ function mountTranscript(session: SessionState) {
 }
 
 describe('answer text around tool calls', () => {
-  it('stays a full block between calls; the thinking before it stays a ThinkingBlock', async () => {
+  it('stays a full block between calls; the thinking before it stays a TranscriptMessageThinking', async () => {
     const w = mountTranscript(sessionWith([
       { kind: 'user', id: 'u1', text: 'go', attachments: [], at: 1 },
       assistant('a1', [{ type: 'thinking', text: 'let me check', durationMs: 5 }, { type: 'text', text: 'Checking the port first.' }]),
@@ -116,7 +118,7 @@ describe('answer text around tool calls', () => {
       assistant('a3', [{ type: 'text', text: 'All done.\n\n```\nport 22 closed\n```' }])
     ]))
     await flushPromises()
-    // Thinking before the first call stays a collapsed ThinkingBlock of its own.
+    // Thinking before the first call stays a collapsed TranscriptMessageThinking of its own.
     expect(w.findAllComponents(ThinkingBlockStub).map(c => c.props('text'))).toEqual(['first thought'])
     const clusters = w.findAllComponents(ToolClusterStub)
     expect(clusters).toHaveLength(1)
@@ -137,5 +139,107 @@ describe('answer text around tool calls', () => {
     const md = w.findAllComponents(MarkdownBlockStub)
     expect(md).toHaveLength(1)
     expect(md[0]!.props('streaming')).toBe(true)
+  })
+})
+
+describe('turn commands', () => {
+  it('uses the preceding prompt for retry and the following prompt as the fork boundary', async () => {
+    const store = useSessionStore()
+    vi.stubGlobal('useSessionStore', () => store)
+    const toggle = vi.fn()
+    vi.stubGlobal('useReadAloud', () => ({ speaking: ref(''), loading: ref(''), toggle, stop: vi.fn() }))
+    const page = mountTranscript(sessionWith([
+      { kind: 'user', id: 'u1', text: 'first', attachments: [] },
+      assistant('a1', [{ type: 'text', text: 'answer' }]),
+      {
+        kind: 'turn', id: 't1', model: 'm', result: 'success', durationMs: 1, costUsd: 0, errorMessage: '',
+        usage: { inputTokens: 1, outputTokens: 2, cacheReadTokens: 0, cacheCreationTokens: 0 }
+      },
+      { kind: 'user', id: 'u2', text: 'next', attachments: [] }
+    ]))
+    const row = page.getComponent({ name: 'TranscriptSessionEvent' })
+    row.vm.$emit('retry')
+    row.vm.$emit('fork')
+    row.vm.$emit('read-aloud')
+    await flushPromises()
+    expect(store.send).toHaveBeenCalledExactlyOnceWith('s1', 'first')
+    expect(store.fork).toHaveBeenCalledExactlyOnceWith('s1', { at: 'u2', draft: '' })
+    expect(toggle).toHaveBeenCalledExactlyOnceWith('t1', 'answer')
+  })
+})
+
+describe('automatic speech in the transcript', () => {
+  it('stops on session changes and only reads subsequent answers in the same session', async () => {
+    const stop = vi.fn()
+    const toggle = vi.fn()
+    vi.stubGlobal('useAutoReadAloud', () => ref(true))
+    vi.stubGlobal('useReadAloud', () => ({ speaking: ref(''), loading: ref(''), toggle, stop }))
+    const turn: TurnItem = {
+      kind: 'turn', id: 't1', model: 'm', result: 'success', durationMs: 1, costUsd: 0, errorMessage: '',
+      usage: { inputTokens: 1, outputTokens: 2, cacheReadTokens: 0, cacheCreationTokens: 0 }
+    }
+    const w = mountTranscript(sessionWith([turn]))
+    const next = createSessionState('s2')
+    next.items.push(assistant('a2', [{ type: 'text', text: 'Previous answer' }]), { ...turn, id: 't2' })
+    await w.setProps({ session: next })
+    expect(stop).toHaveBeenCalledOnce()
+    expect(toggle).not.toHaveBeenCalled()
+
+    await w.setProps({ session: {
+      ...next,
+      items: [
+        ...next.items, { kind: 'user', id: 'u3', text: 'Continue', attachments: [] },
+        assistant('a3', [{ type: 'text', text: 'New answer' }]), { ...turn, id: 't3' }
+      ]
+    } })
+    expect(toggle).toHaveBeenCalledExactlyOnceWith('t3', 'New answer')
+  })
+})
+
+describe('transcript viewport', () => {
+  it('distinguishes sessions and queued messages even when ids contain colons', async () => {
+    const first = createSessionState('host:one')
+    first.items.push(assistant('assistant:1', [{ type: 'text', text: 'First' }]))
+    const w = mountTranscript(first)
+    const log = w.get<HTMLElement>('[role="log"]')
+    const scrollTo = vi.fn()
+    log.element.scrollTo = scrollTo
+    log.element.scrollTop = -250
+    await log.trigger('scroll')
+    const items = [...first.items, assistant('assistant:2', [{ type: 'text', text: 'Next' }])]
+    await w.setProps({ session: { ...first, items } })
+    await nextTick()
+    expect(scrollTo).not.toHaveBeenCalled()
+    await w.setProps({ session: { ...first, items, queue: [{ id: 'q', text: 'Here' }] } })
+    await nextTick()
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0, behavior: 'smooth' })
+    await w.setProps({ session: createSessionState('host:two') })
+    await nextTick()
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 0, behavior: 'auto' })
+    expect(w.find('[aria-label="Scroll to the latest"]').exists()).toBe(false)
+  })
+
+  it('mounts a chapter before jumping and restores paging when switching sessions', async () => {
+    const chapter = { ...tool('chapter:1', 'a'), name: 'MarkChapter', input: { title: 'Start' } }
+    const messages = Array.from({ length: 122 }, (_, i) => assistant(String(i), [{ type: 'text', text: String(i) }]))
+    const w = mountTranscript(sessionWith([chapter, ...messages]))
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {})
+    try {
+      expect(w.find('[data-chapter]').exists()).toBe(false)
+      await w.get('[data-chapters]').trigger('click')
+      await w.get('nav button').trigger('click')
+      await nextTick()
+      expect(w.get('[data-chapter]').text()).toBe('Start')
+      expect(scroll).toHaveBeenCalledExactlyOnceWith({ behavior: 'smooth', block: 'center' })
+      expect(w.find('nav').exists()).toBe(false)
+      const next = createSessionState('second')
+      next.items = [chapter, ...messages]
+      await w.setProps({ session: next })
+      expect(w.find('[data-chapter]').exists()).toBe(false)
+      await w.get('[role="log"]').trigger('scroll')
+      expect(w.get('[data-chapter]').text()).toBe('Start')
+    } finally {
+      scroll.mockRestore()
+    }
   })
 })

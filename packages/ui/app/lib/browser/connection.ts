@@ -12,38 +12,30 @@
 // ticket and reconnects with backoff. It stops for good when the browser closes, on close(), or after too many
 // failed attempts in a row.
 
+import { createSocketRetry, type SocketRetryOptions } from '~~/modules/rpc/runtime/socket.retry'
+import { createAgentSocketOpener, createSocketEvent, resolveAgentSocketUrl, type AgentSocketHandlers } from '~~/modules/rpc/runtime/socket'
 import { fromJson, type JsonValue } from '@bufbuild/protobuf'
 import { BrowserActionSchema, BrowserStateSchema } from '~/gen/harness/agent/v1/browser_pb'
-import { actionView, stateView, type BrowserActionVM, type BrowserFrame, type BrowserKeyInput, type BrowserMouseInput, type BrowserStateVM, type ViewportPreset } from './types'
+import { actionView, stateView, type BrowserActionVM, type BrowserFrame, type BrowserKeyInput, type BrowserMouseInput, type BrowserStateVM, type ViewportPreset } from './state'
 
 export const BROWSER_SOCKET_PATH = '/harness.agent.v1.Browser/socket'
 export const BROWSER_SUBPROTOCOL = 'harness-browser.v1'
-export const BROWSER_TICKET_PREFIX = 'ticket.'
+/** Ticket prefix used by the browser socket subprotocol. */
+export { TICKET_PROTOCOL_PREFIX as BROWSER_TICKET_PREFIX } from '~~/modules/rpc/runtime/socket'
 
 export type BrowserConnectionState = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'closed'
 
-export interface BrowserConnectionOptions {
-  // Reconnect after the socket drops (default true).
-  reconnect?: boolean
-  // Failed attempts in a row before giving up (default 8).
-  maxAttempts?: number
-  // Backoff: baseDelayMs * 2^attempt, at most maxDelayMs (defaults 250 and 5000).
-  baseDelayMs?: number
-  maxDelayMs?: number
-}
+/** Reconnect limits for a browser connection. */
+export type BrowserConnectionOptions = SocketRetryOptions
 
-export interface BrowserSocketHandlers {
-  onOpen: () => void
-  onMessage: (data: string | ArrayBuffer | Uint8Array) => void
-  onClose: (code: number, reason: string) => void
-}
+/** Callbacks supplied by the browser connection for each socket. */
+export type BrowserSocketHandlers = AgentSocketHandlers
 
 export interface BrowserSocket {
   send: (data: string) => void
   close: () => void
 }
 
-// How a connection gets tickets and sockets (connect.ts: RPCs and WebSocket; mock.ts: the fake browser).
 export interface BrowserLink {
   // OpenBrowser: starts the browser if needed. first is true for the first call of a connection (the one that
   // carries the url and viewport options).
@@ -77,32 +69,6 @@ export function parseFrame(data: ArrayBuffer | Uint8Array): BrowserFrame | undef
   }
 }
 
-/** Encodes a binary frame (the mock's side of the wire). */
-export function encodeFrame(f: Omit<BrowserFrame, 'data'>, data: Uint8Array) {
-  const header = new TextEncoder().encode(JSON.stringify({
-    tab: f.tabId, seq: f.seq, width: f.width, height: f.height, scale: f.scale, scrollX: f.scrollX, scrollY: f.scrollY, ts: f.timestamp, mime: f.mime
-  }))
-  const out = new Uint8Array(4 + header.length + data.length)
-  new DataView(out.buffer).setUint32(0, header.length)
-  out.set(header, 4)
-  out.set(data, 4 + header.length)
-  return out
-}
-
-type Listener<A extends unknown[]> = (...args: A) => void
-
-class Emitter<A extends unknown[]> {
-  private set = new Set<Listener<A>>()
-  on(cb: Listener<A>) {
-    this.set.add(cb)
-    return () => void this.set.delete(cb)
-  }
-
-  emit(...args: A) {
-    for (const cb of [...this.set]) cb(...args)
-  }
-}
-
 // Commands sent while (re)connecting wait here (navigation and viewport changes, not mouse moves).
 const MAX_QUEUED_COMMANDS = 32
 
@@ -116,51 +82,40 @@ export class BrowserConnection {
   error?: unknown
 
   private link: BrowserLink
-  private opts: Required<BrowserConnectionOptions>
+  private readonly retries: ReturnType<typeof createSocketRetry>
   private socket?: BrowserSocket
-  private attempts = 0
   private everOpen = false
   private opened = false
-  private timer?: ReturnType<typeof setTimeout>
   private queue: string[] = []
   private ready?: Promise<void>
   private settle?: { resolve: () => void, reject: (err: unknown) => void }
 
-  private frameEv = new Emitter<[BrowserFrame]>()
-  private stateEv = new Emitter<[BrowserStateVM]>()
-  private actionEv = new Emitter<[BrowserActionVM]>()
-  private errorEv = new Emitter<[string]>()
-  private connEv = new Emitter<[BrowserConnectionState]>()
+  private readonly frameEvent = createSocketEvent<[frame: BrowserFrame]>()
+  private readonly stateEvent = createSocketEvent<[state: BrowserStateVM]>()
+  private readonly actionEvent = createSocketEvent<[action: BrowserActionVM]>()
+  private readonly errorEvent = createSocketEvent<[message: string]>()
+  private readonly connectionEvent = createSocketEvent<[state: BrowserConnectionState]>()
 
   constructor(link: BrowserLink, sessionId: string, opts: BrowserConnectionOptions = {}) {
     this.link = link
     this.sessionId = sessionId
-    this.opts = { reconnect: true, maxAttempts: 8, baseDelayMs: 250, maxDelayMs: 5000, ...opts }
+    this.retries = createSocketRetry(() => this.dial(), opts)
   }
 
   /** A screencast frame of the active tab. Returns an unsubscribe function. */
-  onFrame(cb: (frame: BrowserFrame) => void) {
-    return this.frameEv.on(cb)
-  }
+  readonly onFrame = this.frameEvent.subscribe
 
   /** Tabs, URLs, titles, loading, viewport, console errors: on connect and on every change. */
-  onState(cb: (state: BrowserStateVM) => void) {
-    return this.stateEv.on(cb)
-  }
+  readonly onState = this.stateEvent.subscribe
 
   /** The agent acts in the browser (the overlay). The same actions come as BrowserAction session events. */
-  onAction(cb: (action: BrowserActionVM) => void) {
-    return this.actionEv.on(cb)
-  }
+  readonly onAction = this.actionEvent.subscribe
 
   /** A command failed (a bad URL, a closed tab). */
-  onError(cb: (message: string) => void) {
-    return this.errorEv.on(cb)
-  }
+  readonly onError = this.errorEvent.subscribe
 
-  onConnectionChange(cb: (state: BrowserConnectionState) => void) {
-    return this.connEv.on(cb)
-  }
+  /** Subscribe to changes in connection state. */
+  readonly onConnectionChange = this.connectionEvent.subscribe
 
   /** Connects (once; later calls return the same promise). Resolves when the socket is first open. */
   connect(): Promise<void> {
@@ -230,7 +185,7 @@ export class BrowserConnection {
     this.command({ type: 'takeover', on })
   }
 
-  /** Disconnects for good. The browser keeps running on the client (stop it with BrowserApi.close). */
+  /** Disconnects for good. The browser keeps running on the client (stop it with closeBrowser). */
   close() {
     if (this.state === 'closed') return
     this.stop_('', new Error('connection closed'))
@@ -251,7 +206,7 @@ export class BrowserConnection {
   private setState(s: BrowserConnectionState) {
     if (this.state === s) return
     this.state = s
-    this.connEv.emit(s)
+    this.connectionEvent.emit(s)
   }
 
   private over() {
@@ -259,7 +214,7 @@ export class BrowserConnection {
   }
 
   private stop_(reason: string, err?: unknown) {
-    clearTimeout(this.timer)
+    this.retries.reset()
     const sock = this.socket
     this.socket = undefined
     this.queue = []
@@ -272,21 +227,24 @@ export class BrowserConnection {
   private async dial() {
     if (this.over()) return
     this.setState(this.everOpen ? 'reconnecting' : 'connecting')
+    // A state listener may close the connection synchronously.
+    if (this.over()) return
     let ticket: string
     try {
       const res = await this.link.open(this.sessionId, !this.opened)
+      if (this.over()) return
       this.opened = true
       ticket = res.ticket
       this.setBrowser(res.state)
     } catch (err) {
-      this.retry(err)
+      if (!this.over()) this.retry(err)
       return
     }
     if (this.over()) return
     const sock: BrowserSocket = this.link.socket(ticket, {
       onOpen: () => {
         if (this.socket !== sock) return
-        this.attempts = 0
+        this.retries.reset()
         this.everOpen = true
         this.setState('open')
         for (const m of this.queue) sock.send(m)
@@ -299,7 +257,7 @@ export class BrowserConnection {
           this.message(data)
         } else {
           const f = parseFrame(data)
-          if (f) this.frameEv.emit(f)
+          if (f) this.frameEvent.emit(f)
         }
       },
       onClose: (code, reason) => {
@@ -313,20 +271,17 @@ export class BrowserConnection {
   }
 
   private retry(err: unknown) {
-    if (!this.opts.reconnect || this.attempts >= this.opts.maxAttempts) {
+    if (!this.retries.schedule()) {
       this.error = err
       this.stop_(err instanceof Error ? err.message : String(err), err)
       return
     }
-    const delay = Math.min(this.opts.maxDelayMs, this.opts.baseDelayMs * 2 ** this.attempts)
-    this.attempts++
     this.setState(this.everOpen ? 'reconnecting' : 'connecting')
-    this.timer = setTimeout(() => void this.dial(), delay)
   }
 
   private setBrowser(s: BrowserStateVM) {
     this.browser = s
-    this.stateEv.emit(s)
+    this.stateEvent.emit(s)
   }
 
   private message(text: string) {
@@ -341,10 +296,10 @@ export class BrowserConnection {
         if (msg.state !== undefined) this.setBrowser(stateView(fromJson(BrowserStateSchema, msg.state, { ignoreUnknownFields: true })))
         break
       case 'action':
-        if (msg.action !== undefined) this.actionEv.emit(actionView(fromJson(BrowserActionSchema, msg.action, { ignoreUnknownFields: true })))
+        if (msg.action !== undefined) this.actionEvent.emit(actionView(fromJson(BrowserActionSchema, msg.action, { ignoreUnknownFields: true })))
         break
       case 'error':
-        this.errorEv.emit(msg.message ?? '')
+        this.errorEvent.emit(msg.message ?? '')
         break
       case 'closed':
         this.stop_(msg.reason ?? 'closed')
@@ -355,29 +310,10 @@ export class BrowserConnection {
 
 /** The browser socket URL for an agent URL (http → ws, https → wss; a path prefix is kept). */
 export function browserSocketUrl(agentUrl: string) {
-  const url = new URL(agentUrl)
-  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
-  url.pathname = url.pathname.replace(/\/+$/, '') + BROWSER_SOCKET_PATH
-  url.search = ''
-  url.hash = ''
-  return url.toString()
+  return resolveAgentSocketUrl(agentUrl, BROWSER_SOCKET_PATH)
 }
 
 /** Opens browser sockets with the page's WebSocket (the ticket goes in a subprotocol entry, never the URL). */
-export function webSocketOpener(agentUrl: string, WS: typeof WebSocket = globalThis.WebSocket): BrowserLink['socket'] {
-  const url = browserSocketUrl(agentUrl)
-  return (ticket, h) => {
-    const ws = new WS(url, [BROWSER_SUBPROTOCOL, BROWSER_TICKET_PREFIX + ticket])
-    ws.binaryType = 'arraybuffer'
-    ws.onopen = () => h.onOpen()
-    ws.onmessage = ev => h.onMessage(ev.data as string | ArrayBuffer)
-    ws.onclose = ev => h.onClose(ev.code, ev.reason)
-    return {
-      send: data => ws.send(data),
-      close: () => {
-        ws.onopen = ws.onmessage = ws.onclose = null
-        ws.close(1000)
-      }
-    }
-  }
+export function webSocketOpener(agentUrl: string, WS?: typeof WebSocket): BrowserLink['socket'] {
+  return createAgentSocketOpener(browserSocketUrl(agentUrl), BROWSER_SUBPROTOCOL, WS)
 }

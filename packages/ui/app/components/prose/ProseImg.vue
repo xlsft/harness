@@ -1,84 +1,63 @@
 <script setup lang="ts">
-// Markdown images. Remote and data URLs render as they are. A local path (absolute, file:// or relative to the
-// session's directory) is read through the session's ReadSentFile — the webview cannot open files — and shown from a
-// blob URL; a failed read shows a compact chip instead of a broken frame. Sizes are capped by `md-body` (main.css).
+import { createFilePreview } from '~/lib/files/preview'
 import type { Ref } from 'vue'
+import { useConnectionStore } from '~/stores/connection.store'
+import { useMarkdownStore } from '~/stores/markdown.store'
 
 const props = withDefaults(defineProps<{ src?: string, alt?: string }>(), { src: '', alt: '' })
 
-// Provided by Transcript; without it (artifact and file viewers) only remote images render.
-const sessionId = inject<Ref<string | null>>('md-session-id', ref(null))
-const store = useSessionStore()
+// Only a transcript may authorize local reads. Other Markdown views have no session.
+const sessionId = inject<Ref<string | null>>('md-session-id', ref<string | null>(null))
+const markdown = useMarkdownStore()
+const connection = useConnectionStore()
+const state = ref<{ shown?: string, failed?: boolean }>({})
 
-// 10 MB: larger files are for SendUserFile, not for the transcript.
-const MAX_BYTES = 10 << 20
-// Blob URLs by session and path: the transcript re-creates this component on every streaming update, and the file
-// must not be re-read each time. The oldest entry goes when the cache is full.
-const CACHE_MAX = 32
-const cache = new Map<string, Promise<string>>()
-
-const remote = computed(() => /^(https?:|data:|blob:)/i.test(props.src))
-const path = computed(() => props.src.startsWith('file://') ? decodeURIComponent(props.src.slice('file://'.length)) : props.src)
-const name = computed(() => path.value.split('/').filter(Boolean).pop() ?? path.value)
-
-const shown = ref('')
-const failed = ref(false)
-
-let token = 0
-async function load() {
-  const my = ++token
-  failed.value = false
-  if (remote.value) {
-    shown.value = props.src
-    return
-  }
-  shown.value = ''
-  const id = sessionId.value
-  const t = store.transport
-  if (!id || !t) {
-    failed.value = true
-    return
-  }
-  const key = `${id}\n${path.value}`
+const path = computed<string | undefined>(() => {
+  if (!props.src.startsWith('file://')) return props.src
   try {
-    let entry = cache.get(key)
-    if (!entry) {
-      entry = store.whenOpen(id, () => t.readSentFile(id, path.value)).then((r) => {
-        if (r.bytes.length > MAX_BYTES) throw new Error(`${path.value} is larger than ${MAX_BYTES >> 20} MB`)
-        return URL.createObjectURL(new Blob([r.bytes], { type: r.mime || 'image/png' }))
-      })
-      cache.set(key, entry)
-      entry.catch(() => cache.delete(key))
-      if (cache.size > CACHE_MAX) {
-        const oldest = cache.keys().next().value!
-        cache.get(oldest)?.then(u => URL.revokeObjectURL(u), () => {})
-        cache.delete(oldest)
-      }
-    }
-    const url = await entry
-    if (my === token) shown.value = url
+    return decodeURIComponent(props.src.slice('file://'.length))
   } catch {
-    if (my === token) failed.value = true
+    return undefined
   }
-}
-watch([path, remote, sessionId], load, { immediate: true })
+})
+
+watch([() => props.src, sessionId, () => connection.version], async ([src, id, version], _, cleanup) => {
+  if (/^(https?:|data:|blob:)/i.test(src)) {
+    state.value = { shown: src }
+    return
+  }
+  if (!path.value || !id || !version) {
+    state.value = { failed: true }
+    return
+  }
+
+  state.value = {}
+  const preview = createFilePreview(cleanup)
+  try {
+    const blob = await markdown.image(id, path.value)
+    if (!preview.active) return
+    state.value.shown = preview.url(blob)
+  } catch {
+    if (preview.active) state.value.failed = true
+  }
+}, { immediate: true })
 </script>
 
 <template>
   <span
-    v-if="failed"
+    v-if="state.failed"
     class="md-img-broken"
     :title="src"
   >
-    <HIcon
+    <UiIcon
       name="image"
       :size="13"
     />
-    <span>{{ alt || name }}</span>
+    <span>{{ alt || path?.split('/').filter(Boolean).pop() || src }}</span>
   </span>
   <img
-    v-else-if="shown"
-    :src="shown"
+    v-else-if="state.shown"
+    :src="state.shown"
     :alt="alt"
     :title="alt"
     loading="lazy"

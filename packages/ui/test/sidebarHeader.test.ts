@@ -4,15 +4,16 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import PageHeader from '~/components/PageHeader.vue'
-import { tt } from '~/utils/i18n'
+import PageHeader from '~/components/page/Header.vue'
+import { tt } from '~~/modules/locales/runtime'
 
 let desktop = false
 let collapsedValue = false
+const sidebarOpen = ref(false)
 
-vi.mock('~/lib/desktop', () => ({ isDesktop: () => desktop }))
+vi.mock('~~/modules/platform/desktop', () => ({ isDesktop: () => desktop }))
 
-const HIconBtn = defineComponent({
+const UiIconButton = defineComponent({
   props: { label: String, icon: String },
   setup: p => () => h('button', { 'aria-label': p.label })
 })
@@ -23,7 +24,8 @@ beforeEach(() => {
   desktop = false
   collapsedValue = false
   vi.stubGlobal('tt', tt)
-  vi.stubGlobal('useState', (key: string, init: () => unknown) => key === 'sidebar-collapsed' ? ref(collapsedValue) : ref(init()))
+  sidebarOpen.value = false
+  vi.stubGlobal('useState', (key: string) => key === 'sidebar-collapsed' ? ref(collapsedValue) : sidebarOpen)
 })
 
 afterEach(() => {
@@ -35,7 +37,7 @@ afterEach(() => {
 function mountHeader() {
   wrapper = mount(PageHeader, {
     props: { title: 'Artifacts' },
-    global: { stubs: { HIconBtn }, mocks: { tt } }
+    global: { stubs: { UiIconButton }, mocks: { tt } }
   })
   return wrapper
 }
@@ -57,9 +59,43 @@ describe('the page header sidebar control', () => {
     expect(w.find('[aria-label="Sessions"]').exists()).toBe(false)
   })
 
-  it('offers only Sessions when the sidebar is open on a narrow screen', () => {
+  it('keeps the session actions beside the sidebar toggle and restores the window inset', async () => {
+    desktop = true
+    collapsedValue = true
+    wrapper = mount(PageHeader, {
+      props: { title: 'Fallback', bordered: true },
+      slots: { default: '<h1>My session</h1><button>Tools</button>' },
+      global: { stubs: { UiIconButton }, mocks: { tt } }
+    })
+    expect(wrapper.classes()).toEqual(expect.arrayContaining(['pl-[92px]', 'border-default']))
+    expect(wrapper.text()).toBe('My sessionTools')
+    await wrapper.get('[aria-label="Show sidebar"]').trigger('click')
+    expect(wrapper.classes()).toContain('max-lg:pl-[92px]')
+    expect(wrapper.find('[aria-label="Show sidebar"]').exists()).toBe(false)
+    expect(wrapper.get('h1').text()).toBe('My session')
+  })
+
+  it('opens the overlay from Sessions on a narrow screen', async () => {
     const w = mountHeader()
     expect(w.find('[aria-label="Sessions"]').exists()).toBe(true)
     expect(w.find('[aria-label="Show sidebar"]').exists()).toBe(false)
+    expect(w.text()).toBe('Artifacts')
+    await w.get('[aria-label="Sessions"]').trigger('click')
+    expect(sidebarOpen.value).toBe(true)
   })
+})
+
+it('reserves native window space in full screen and follows the sidebar for a plain title', async () => {
+  desktop = true
+  wrapper = mount(PageHeader, {
+    props: { navigation: 'back', bordered: true },
+    slots: { default: '<h1>Title</h1>' },
+    global: { stubs: { UiIconButton }, mocks: { tt } }
+  })
+  expect(wrapper.classes()).toContain('pl-[92px]')
+  expect(wrapper.get('button').attributes('aria-label')).toBe('Back')
+  await wrapper.setProps({ navigation: 'none' })
+  expect(wrapper.classes()).toContain('max-lg:pl-[92px]')
+  expect(wrapper.find('button').exists()).toBe(false)
+  expect(wrapper.get('h1').text()).toBe('Title')
 })

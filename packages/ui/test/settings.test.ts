@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest'
+import { createSettings } from '~/lib/settings'
+
+describe('settings navigation', () => {
+  it('restricts the web console to supported sections and checks server permissions', () => {
+    const catalog = createSettings()
+    const web = catalog.allowed({ serverOnly: true, can: () => true })
+    expect(web.map(item => item.key)).toEqual([
+      'account', 'usage', 'hosts', 'models', 'images', 'users', 'roles',
+      'ldap', 'sso', 'provisioning', 'audit', 'policy'
+    ])
+    const limited = catalog.allowed({ serverOnly: true, can: permission => permission === 'roles.read' })
+    expect(limited.map(item => item.key)).toEqual(['account', 'usage', 'hosts', 'models', 'images', 'roles'])
+  })
+
+  it('keeps active managed rules visible without granting access to other admin screens', () => {
+    const catalog = createSettings()
+    const entries = catalog.allowed({ can: () => false, managed: true })
+    expect(entries.filter(item => item.group === 'server').map(item => item.key)).toEqual(['policy'])
+  })
+
+  it('searches only accessible sections and preserves their order', () => {
+    const catalog = createSettings()
+    const entries = catalog.allowed({ can: () => false })
+    expect(catalog.search(entries, '  THEME ').map(item => item.key)).toEqual(['appearance'])
+    expect(catalog.search(entries, 'SCIM')).toEqual([])
+    expect(catalog.search(entries, ' ')).toBe(entries)
+  })
+})

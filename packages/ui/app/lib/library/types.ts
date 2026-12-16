@@ -1,50 +1,38 @@
 // LibraryApi: the screens over the user's artifacts and Knowledge (harness.library.v1 through the client's proxy, and the merged
 // view of Knowledge's sources on the client), and memory, export and transcript search (harness.agent.v1.LibraryService). The
-// server and the client decide what exists and who may see it; this only names things for the screens. Two implementations:
-// connect.ts and mock.ts.
+// server and the client decide what exists and who may see it; this only names things for the screens.
 
-import { tt } from '~/utils/i18n'
-import type { Artifact, ArtifactVersion, GetArtifactResponse } from '~/gen/harness/library/v1/artifacts_pb'
-import type { GetKnowledgeDocumentResponse, KnowledgeDocument, KnowledgeHit, KnowledgeSource, KnowledgeWarning } from '~/gen/harness/library/v1/knowledge_pb'
+import { tt } from '~~/modules/locales/runtime'
+import type { Artifact, ArtifactVersion } from '~/gen/harness/library/v1/artifacts_pb'
+import type { KnowledgeDocument, KnowledgeHit, KnowledgeSource, KnowledgeWarning } from '~/gen/harness/library/v1/knowledge_pb'
 import { KnowledgeSourceKind } from '~/gen/harness/library/v1/knowledge_pb'
 import type { AutoMemoryProject, TranscriptHit } from '~/gen/harness/agent/v1/library_pb'
 import { ArtifactKind, ArtifactVisibility, ListArtifactsRequest_Filter } from '~/gen/harness/library/v1/artifacts_pb'
 import { ExportFormat } from '~/gen/harness/agent/v1/library_pb'
 import { Scope } from '~/gen/harness/common/v1/scope_pb'
-import type { IconName } from '~/utils/icons'
+import type { IconName } from '~~/modules/ui/utils/icons'
 
-export type { Artifact, ArtifactVersion, GetArtifactResponse, KnowledgeDocument, KnowledgeHit, KnowledgeSource, KnowledgeWarning, GetKnowledgeDocumentResponse, AutoMemoryProject, TranscriptHit }
+export type { Artifact, ArtifactVersion, KnowledgeDocument, KnowledgeHit, KnowledgeSource, KnowledgeWarning, AutoMemoryProject, TranscriptHit }
 export { ArtifactKind, ArtifactVisibility, ExportFormat, KnowledgeSourceKind, ListArtifactsRequest_Filter as ArtifactFilter, Scope }
 
 export interface LibraryApi {
   listArtifacts(q: { filter: ListArtifactsRequest_Filter, query?: string, sessionId?: string }): Promise<Artifact[]>
-  getArtifact(id: string, version?: number): Promise<GetArtifactResponse>
   renameArtifact(id: string, title: string): Promise<Artifact>
   // Owner only: private (only you), shared (the organisation: everyone on this server), public (anyone the link
   // reaches). indexable lets search engines keep a public page.
   setArtifactAccess(id: string, visibility: ArtifactVisibility, indexable?: boolean): Promise<Artifact>
   // The catalog's screenshot of a version's page: a JPEG the server keeps for that version.
   setArtifactThumbnail(id: string, version: number, jpeg: Uint8Array): Promise<Artifact>
-  deleteArtifact(id: string): Promise<void>
   // An address for a frame, image or link. It reads this artifact and nothing else; '' when there is no server.
   artifactUrl(id: string, opts?: { version?: number, download?: boolean, thumbnail?: boolean }): Promise<string>
 
-  listDocuments(q?: { scope?: Scope, query?: string }): Promise<KnowledgeDocument[]>
-  getDocument(id: string): Promise<GetKnowledgeDocumentResponse>
   createDocument(d: { scope: Scope, title: string, content: string, sourceName?: string }): Promise<KnowledgeDocument>
   updateDocument(id: string, patch: { title?: string, content?: string }): Promise<KnowledgeDocument>
-  deleteDocument(id: string): Promise<void>
-  // Every source the user can read, the server's and this device's. A source that fails is a warning beside the others' hits.
-  listSources(): Promise<KnowledgeSource[]>
-  searchKnowledge(query: string, limit?: number): Promise<{ hits: KnowledgeHit[], warnings: KnowledgeWarning[] }>
-  browseSource(sourceId: string, parentId?: string): Promise<{ documents: KnowledgeDocument[], hasMore: boolean }>
-  readDocument(id: string): Promise<GetKnowledgeDocumentResponse>
 
   listMemory(folder?: string): Promise<AutoMemoryProject[]>
   saveMemory(projectKey: string, name: string, content: string): Promise<AutoMemoryProject>
   deleteMemory(projectKey: string, name: string): Promise<AutoMemoryProject>
 
-  exportSession(sessionId: string, format: ExportFormat): Promise<{ name: string, mediaType: string, content: Uint8Array<ArrayBuffer> }>
   searchTranscripts(query: string, limit?: number): Promise<TranscriptHit[]>
 }
 
@@ -85,6 +73,4 @@ export function timeAgo(iso: string, now = Date.now()): string {
   return new Date(t).toLocaleDateString()
 }
 
-export function errorText(e: unknown): string {
-  return e instanceof Error ? e.message.replace(/^\[\w+\]\s*/, '') : String(e)
-}
+export { errorText } from '../error'

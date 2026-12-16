@@ -214,7 +214,7 @@ func init() {
    `importer.ScanSource`, runs with `importer.RunSource` against a temp copy and a recording `MCPTarget`, and checks the
    targets, statuses and that secrets stay out without Include secrets.
 4. Add the logo key to `packages/ui/app/utils/providerLogos.ts` if there is a logo; add the source to
-   `packages/ui/app/lib/import/sourcesMock.ts` so the browser mock matches.
+   `packages/ui/test/fixtures/import/sources.ts` so the test fixture matches.
 5. The folder pattern now also appears in Any folder; nothing else to do there.
 
 A reader with a different shape (sessions, a SQLite store) implements `importer.Source` directly instead of `reader`.

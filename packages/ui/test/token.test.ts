@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AGENT_TOKEN_STORAGE_KEY, resolveAgentToken } from '~/lib/transport/token'
+import { AGENT_TOKEN_STORAGE_KEY, resolveAgentToken } from '~~/modules/rpc/runtime/token'
 
 function memoryStorage(init: Record<string, string> = {}) {
   const data = new Map(Object.entries(init))

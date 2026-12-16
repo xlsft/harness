@@ -1,13 +1,14 @@
 // IssuesApi over the client: projects, boards and admin connections through its proxy to the server, device connections and folder
 // links its own. All on the same connect transport and agent token.
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { LocalTrackerService } from '~/gen/harness/agent/v1/trackers_pb'
 import { BoardService } from '~/gen/harness/library/v1/boards_pb'
 import { ProjectService } from '~/gen/harness/library/v1/projects_pb'
 import { TrackerConnectionService } from '~/gen/harness/library/v1/tracker_connections_pb'
 import { KnowledgeConnectionService } from '~/gen/harness/library/v1/knowledge_connections_pb'
-import { TrackerConnectionScope, type BoardScope, type CardFilterInit, type CardPatch, type CardRelationKind, type ConnectionInputInit, type IssuesApi, type KnowledgeInputInit, type MetadataInit, type ProjectScope, type ShareInit, type StageInit } from './types'
+import { TrackerConnectionScope, type CardFilterInit, type CardPatch, type CardRelationKind, type ConnectionInputInit, type IssuesApi, type KnowledgeInputInit, type MetadataInit, type ShareInit, type StageInit } from './types'
 
 function need<T>(v: T | undefined, what: string): T {
   if (v === undefined) throw new Error(`the server returned no ${what}`)
@@ -17,18 +18,18 @@ function need<T>(v: T | undefined, what: string): T {
 const isDevice = (s: TrackerConnectionScope) => s === TrackerConnectionScope.DEVICE
 
 export class ConnectIssuesApi implements IssuesApi {
-  private projects: Client<typeof ProjectService>
-  private boards: Client<typeof BoardService>
-  private conns: Client<typeof TrackerConnectionService>
-  private local: Client<typeof LocalTrackerService>
-  private knowledge: Client<typeof KnowledgeConnectionService>
+  private projects
+  private boards
+  private conns
+  private local
+  private knowledge
 
   constructor(transport: Transport) {
-    this.knowledge = createClient(KnowledgeConnectionService, transport)
-    this.projects = createClient(ProjectService, transport)
-    this.boards = createClient(BoardService, transport)
-    this.conns = createClient(TrackerConnectionService, transport)
-    this.local = createClient(LocalTrackerService, transport)
+    this.knowledge = getServiceClient(KnowledgeConnectionService, transport)
+    this.projects = getServiceClient(ProjectService, transport)
+    this.boards = getServiceClient(BoardService, transport)
+    this.conns = getServiceClient(TrackerConnectionService, transport)
+    this.local = getServiceClient(LocalTrackerService, transport)
   }
 
   async listProjects() {
@@ -39,16 +40,12 @@ export class ConnectIssuesApi implements IssuesApi {
     return need((await this.projects.ensureDefaultProject({})).project, 'project')
   }
 
-  async createProject(d: { scope: ProjectScope, metadata: MetadataInit, connection?: { scope: TrackerConnectionScope, id: string }, externalKey?: string, provider?: MetadataInit }) {
+  async createProject(d: Parameters<IssuesApi['createProject']>[0]) {
     return need((await this.projects.createProject({ scope: d.scope, metadata: d.metadata, connection: d.connection, externalKey: d.externalKey ?? '', provider: d.provider })).project, 'project')
   }
 
   async updateProject(id: string, patch: MetadataInit) {
     return need((await this.projects.updateProject({ id, ...patch })).project, 'project')
-  }
-
-  async deleteProject(id: string) {
-    await this.projects.deleteProject({ id })
   }
 
   async setShares(id: string, shares: ShareInit[]) {
@@ -59,7 +56,7 @@ export class ConnectIssuesApi implements IssuesApi {
     return (await this.projects.listProjectMembers({ id })).members
   }
 
-  async listProviderProjects(c: { scope: TrackerConnectionScope, id: string }) {
+  async listProviderProjects(c: Parameters<IssuesApi['listProviderProjects']>[0]) {
     return isDevice(c.scope) ? (await this.local.listLocalProviderProjects({ connectionId: c.id })).projects : (await this.projects.listProviderProjects({ connectionId: c.id })).projects
   }
 
@@ -72,7 +69,7 @@ export class ConnectIssuesApi implements IssuesApi {
     return { board: need(r.board, 'board'), cards: r.cards }
   }
 
-  async createBoard(d: { projectId: string, scope: BoardScope, name: string }) {
+  async createBoard(d: Parameters<IssuesApi['createBoard']>[0]) {
     return need((await this.boards.createBoard(d)).board, 'board')
   }
 
@@ -80,13 +77,17 @@ export class ConnectIssuesApi implements IssuesApi {
     return need((await this.boards.updateBoard({ id, name, stages })).board, 'board')
   }
 
-  async deleteBoard(id: string) {
-    await this.boards.deleteBoard({ id })
+  private async syncDevice() {
+    try {
+      await this.local.syncLocalTrackers({})
+    } catch {
+      // The device will retry on its next scheduled sync. The server mutation has already succeeded.
+    }
   }
 
   async syncBoard(id: string) {
     const r = await this.boards.syncBoard({ id })
-    await this.syncDevice().catch(() => {})
+    await this.syncDevice()
     return r.newCards
   }
 
@@ -99,7 +100,7 @@ export class ConnectIssuesApi implements IssuesApi {
     return { card: need(r.card, 'card'), issue: r.issue, issueError: r.issueError, comments: r.comments, activity: r.activity }
   }
 
-  async createCard(d: { boardId: string, stageId?: string, title: string }) {
+  async createCard(d: Parameters<IssuesApi['createCard']>[0]) {
     return need((await this.boards.createCard(d)).card, 'card')
   }
 
@@ -117,29 +118,17 @@ export class ConnectIssuesApi implements IssuesApi {
     })).card, 'card')
   }
 
-  async moveCard(id: string, to: { stageId: string, beforeCardId?: string, expectedVersion?: number }) {
+  async moveCard(id: string, to: Parameters<IssuesApi['moveCard']>[1]) {
     const card = need((await this.boards.moveCard({ id, ...to })).card, 'card')
     // An output on this device's connection waits for its next tick otherwise.
-    if (card.output?.connection?.scope === TrackerConnectionScope.DEVICE) void this.syncDevice().catch(() => {})
+    if (card.output?.connection?.scope === TrackerConnectionScope.DEVICE) void this.syncDevice()
     return card
-  }
-
-  async deleteCard(id: string) {
-    await this.boards.deleteCard({ id })
   }
 
   async retryOutput(cardId: string) {
     const card = need((await this.boards.retryCardOutput({ cardId })).card, 'card')
-    if (card.output?.connection?.scope === TrackerConnectionScope.DEVICE) void this.syncDevice().catch(() => {})
+    if (card.output?.connection?.scope === TrackerConnectionScope.DEVICE) void this.syncDevice()
     return card
-  }
-
-  async comment(id: string, text: string) {
-    await this.boards.commentCard({ id, text })
-  }
-
-  async deleteComment(id: string) {
-    await this.boards.deleteCardComment({ id })
   }
 
   async relate(id: string, kind: CardRelationKind, other: string, remove = false) {
@@ -158,10 +147,6 @@ export class ConnectIssuesApi implements IssuesApi {
     return need((await this.boards.saveView({ name, filter })).view, 'view')
   }
 
-  async deleteView(id: string) {
-    await this.boards.deleteSavedView({ id })
-  }
-
   async listConnections() {
     const device = await this.local.listLocalTrackerConnections({})
     const server = await this.conns.listTrackerConnections({}).catch(() => ({ connections: [], providers: [] }))
@@ -178,16 +163,16 @@ export class ConnectIssuesApi implements IssuesApi {
     else await this.conns.deleteTrackerConnection({ id })
   }
 
-  async testConnection(scope: TrackerConnectionScope, target: { id: string } | { draft: ConnectionInputInit }) {
+  async testConnection(scope: TrackerConnectionScope, target: Parameters<IssuesApi['testConnection']>[1]) {
     const msg = 'id' in target ? { id: target.id } : { draft: target.draft }
     return isDevice(scope) ? await this.local.testLocalTrackerConnection(msg) : await this.conns.testTrackerConnection(msg)
   }
 
-  async searchConnection(c: { scope: TrackerConnectionScope, id: string }, query: string) {
+  async searchConnection(c: Parameters<IssuesApi['searchConnection']>[0], query: string) {
     return isDevice(c.scope) ? (await this.local.searchLocalTrackerIssues({ connectionId: c.id, query })).issues : (await this.conns.searchConnectionIssues({ connectionId: c.id, query })).issues
   }
 
-  async listFields(c: { scope: TrackerConnectionScope, id: string }, project: string) {
+  async listFields(c: Parameters<IssuesApi['listFields']>[0], project: string) {
     return isDevice(c.scope) ? (await this.local.listLocalTrackerFields({ connectionId: c.id, project })).fields : (await this.conns.listConnectionFields({ connectionId: c.id, project })).fields
   }
 
@@ -197,10 +182,6 @@ export class ConnectIssuesApi implements IssuesApi {
       return { url: r.authorizeUrl, flowId: r.flowId }
     }
     return { url: (await this.conns.startTrackerOAuth({ connectionId: id })).authorizeUrl, flowId: '' }
-  }
-
-  async oauthStatus(flowId: string) {
-    return await this.local.getLocalTrackerOAuth({ flowId })
   }
 
   async listKnowledgeConnections() {
@@ -219,7 +200,7 @@ export class ConnectIssuesApi implements IssuesApi {
     else await this.knowledge.deleteKnowledgeConnection({ id })
   }
 
-  async testKnowledgeConnection(scope: TrackerConnectionScope, target: { id: string } | { draft: KnowledgeInputInit }) {
+  async testKnowledgeConnection(scope: TrackerConnectionScope, target: Parameters<IssuesApi['testKnowledgeConnection']>[1]) {
     const msg = 'id' in target ? { id: target.id } : { draft: target.draft }
     return isDevice(scope) ? await this.local.testLocalKnowledgeConnection(msg) : await this.knowledge.testKnowledgeConnection(msg)
   }
@@ -236,19 +217,7 @@ export class ConnectIssuesApi implements IssuesApi {
     return (await this.local.getLocalTrackerIssue({ connectionId, id })).issue
   }
 
-  async syncDevice() {
-    await this.local.syncLocalTrackers({})
-  }
-
   async listFolderLinks() {
     return (await this.local.listFolderProjects({})).links
-  }
-
-  async setFolderLink(folder: string, projectId: string) {
-    await this.local.setFolderProject({ folder, projectId })
-  }
-
-  async prepareSession(cardId: string) {
-    return await this.local.prepareIssueSession({ cardId })
   }
 }

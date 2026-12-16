@@ -1,235 +1,123 @@
 // Always-on hosts (docs/design/hosts.md), as the screens see them. What a host may do is the server's to say; here are
 // only the words for it.
 
-import { tt } from '~/utils/i18n'
+import type { MoveSessionRequest, SessionMoveCheck, SessionMoveProblem } from '~/gen/harness/agent/v1/agent_pb'
+import type {
+  AgentHost, AgentHostWorker, Attempt, AttemptGroup, CloudRunnerConfig, CloudRunnerStats, CloudSession,
+  CreateAgentHostRequest, HostWork, StartAttemptsRequest, StartHostWorkRequest, UpdateAgentHostRequest
+} from '~/gen/harness/relay/v1/hosts_pb'
+import type { MessageFields } from '~~/modules/rpc/runtime/fields'
+import { tt } from '~~/modules/locales/runtime'
 import type { AttemptCheckVM, SessionMovedVM, CloudEnvironmentName } from '~/lib/session/types'
 
 // The new-session menu's choice of "Cloud": the server picks a runner (docs/design/cloud-sessions.md).
 export const CLOUD_HOST = 'cloud'
 
-// A runner's configuration (CloudRunnerConfig); 0 and '' mean the server's defaults.
-export interface RunnerConfigView {
-  image: string
-  allowedImages: string[]
-  runtime: string
-  cpuMillis: number
+/** Runner settings with numeric byte counts. Zero and empty values use server defaults. */
+export type RunnerConfigView = Omit<MessageFields<CloudRunnerConfig>, 'memoryBytes' | 'diskBytes' | 'cacheMaxBytes' | 'cacheScope'> & {
   memoryBytes: number
   diskBytes: number
-  pids: number
-  idleTimeoutSeconds: number
-  maxLifetimeSeconds: number
   cacheMaxBytes: number
   cacheScope: 'user' | 'runner'
-  storageOptSize: boolean
 }
 
-export interface CloudStatsView {
-  starting: number
-  running: number
-  idle: number
-  removed: number
-  failed: number
-}
+/** Resource usage of a hosted runner. */
+export type CloudStatsView = MessageFields<CloudRunnerStats>
 
-export interface CloudSessionView {
-  id: string
-  hostName: string
-  userName: string
-  sessionId: string
+/** Session details visible on the cloud runner screen. */
+export type CloudSessionView = Pick<CloudSession,
+  'id' | 'hostName' | 'userName' | 'sessionId' | 'image' | 'repositoryKey' | 'error' | 'starts' | 'startedAt' | 'lastActiveAt'
+> & {
   state: CloudEnvironmentName
-  image: string
-  repositoryKey: string
-  error: string
   diskBytes: number
-  starts: number
-  startedAt: string
-  lastActiveAt: string
 }
 
-export interface HostWorkerView {
-  userId: string
-  userName: string
-  online: boolean
-  workingSessions: number
-}
+/** Per-user worker status shown on a host. */
+export type HostWorkerView = Pick<AgentHostWorker, 'userId' | 'userName' | 'online' | 'workingSessions'>
 
-export interface HostView {
-  id: string
-  name: string
+/** Hosted machine with normalized capabilities and optional runner details. */
+export type HostView = Omit<MessageFields<AgentHost>,
+  'ownerUserId' | 'createdAt' | 'scope' | 'isolation' | 'diskFreeBytes' | 'workers' | 'cloud' | 'cloudStats'
+> & {
   scope: 'user' | 'team' | 'cloud'
-  ownerName: string
-  groupId: string
-  groupName: string
-  online: boolean
-  draining: boolean
-  // Why it can't take the caller's work; empty when it can.
-  unavailableReason: string
-  maxSessions: number
-  maxSessionsPerUser: number
-  workingSessions: number
-  queuedWork: number
   isolation: 'none' | 'uid' | 'container' | ''
-  sandboxDriver: string
-  os: string
-  arch: string
-  clientVersion: string
-  cpuCount: number
-  loadAverage: number
   diskFreeBytes: number
-  allowedRepositories: string[]
-  awayHost: boolean
-  lastSeenAt: string
   workers: HostWorkerView[]
-  // Runners: the configuration (admins only) and what they have.
   cloud: RunnerConfigView | null
   cloudStats: CloudStatsView | null
 }
 
+/** Client names for host work states. */
 export type WorkState = 'queued' | 'preparing' | 'running' | 'done' | 'failed' | 'cancelled' | 'expired'
+/** How to publish the work when it finishes. */
 export type WorkLanding = 'pull_request' | 'branch' | 'none'
 
-export interface HostWorkView {
-  id: string
-  hostId: string
-  hostName: string
+/** Work summary with normalized job and environment states. */
+export type HostWorkView = Pick<HostWork,
+  'id' | 'hostId' | 'hostName' | 'repositoryKey' | 'branch' | 'title' | 'sessionId' | 'pullRequestUrl' | 'error' | 'createdAt' | 'cloud'
+> & {
   state: WorkState
-  repositoryKey: string
-  branch: string
-  title: string
-  sessionId: string
-  pullRequestUrl: string
-  error: string
-  createdAt: string
-  cloud: boolean
   cloudState: CloudEnvironmentName
 }
 
-export interface NewHost {
-  name: string
+/** The adapter derives host scope from team membership and runner configuration. */
+export type NewHost = Omit<MessageFields<CreateAgentHostRequest>, 'scope' | 'cloud'> & {
   team: boolean
-  groupId: string
-  maxSessions: number
-  maxSessionsPerUser: number
-  allowedRepositories: string[]
-  // A runner of cloud sessions, with this configuration.
   runner?: RunnerConfigView
 }
 
-export interface HostChanges {
-  name?: string
-  draining?: boolean
-  maxSessions?: number
-  maxSessionsPerUser?: number
-  allowedRepositories?: string[]
-  groupId?: string
-  runner?: RunnerConfigView
-}
+/** An omitted repository list leaves the policy untouched. An empty list explicitly clears it. */
+export type HostChanges = {
+  [Field in 'name' | 'draining' | 'maxSessions' | 'maxSessionsPerUser' | 'allowedRepositories' | 'groupId']?: NonNullable<UpdateAgentHostRequest[Field]>
+} & { runner?: RunnerConfigView }
 
-export interface StartWork {
-  // CLOUD_HOST: a cloud session on a runner the server picks.
-  hostId: string
-  repositoryKey: string
-  baseRef: string
-  prompt: string
-  model: string
-  effort?: string
-  permissionMode?: string
-  landing: WorkLanding
-  freshClone: boolean
-  idempotencyKey: string
-}
+type StartOptions = { effort?: string, permissionMode?: string }
 
-// Moving a live session to a host (decisions 21 to 27): what the client found, for the confirmation.
-export interface MoveProblem {
-  code: string
-  message: string
-  paths: string[]
-}
+/** CLOUD_HOST asks the server to choose a runner. */
+export type StartWork = Pick<StartHostWorkRequest,
+  'hostId' | 'repositoryKey' | 'baseRef' | 'prompt' | 'model' | 'freshClone' | 'idempotencyKey'
+> & StartOptions & { landing: WorkLanding }
 
-export interface MoveCheck {
-  ok: boolean
-  problems: MoveProblem[]
-  hostName: string
-  repositoryKey: string
-  branch: string
-  base: string
-  commits: number
-  uncommittedFiles: number
-  // The mode the host session gets, and why it is not the session's when it is not.
-  permissionMode: string
-  permissionNote: string
-  working: boolean
-}
+/** A reason the target host may refuse a session move. */
+export type MoveProblem = MessageFields<SessionMoveProblem>
 
-export interface MoveOptions {
-  stopTurn: boolean
-  message: string
-  openPullRequest: boolean
-}
+/** The checked destination and the effective host permission mode. */
+export type MoveCheck = Omit<MessageFields<SessionMoveCheck>, 'permissionMode'> & { permissionMode: string }
 
-// Best-of-N (decisions 28 to 33).
+/** Move choices supplied separately from the source and destination IDs. */
+export type MoveOptions = Pick<MoveSessionRequest, 'stopTurn' | 'message' | 'openPullRequest'>
+
+/** Client names for attempt states. */
 export type AttemptState = 'pending' | 'running' | 'idle' | 'failed' | 'discarding' | 'discarded'
 
-export interface AttemptView {
-  index: number
+/** One candidate with an optional test result. */
+export type AttemptView = Pick<Attempt, 'index' | 'workId' | 'sessionId' | 'branch' | 'error' | 'kept'> & {
   state: AttemptState
-  workId: string
-  sessionId: string
-  branch: string
-  error: string
   check: AttemptCheckVM | null
-  kept: boolean
 }
 
-export interface AttemptGroupView {
-  id: string
-  prompt: string
-  // Optional optimized variants, one per attempt index.
-  prompts?: string[]
-  title: string
-  // Empty: worktrees of the client in cwd.
-  hostId: string
-  hostName: string
-  cwd: string
-  repositoryKey: string
-  testCommand: string
-  parallel: number
-  budgetUsd: number
-  keptIndex: number
+/** Local groups have an empty host ID and use worktrees in cwd. */
+export type AttemptGroupView = Pick<AttemptGroup,
+  'id' | 'prompt' | 'title' | 'hostId' | 'hostName' | 'cwd' | 'repositoryKey' | 'testCommand' | 'parallel' | 'budgetUsd' | 'keptIndex' | 'createdAt'
+> & {
+  prompts?: AttemptGroup['prompts']
   attempts: AttemptView[]
-  createdAt: string
 }
 
-export interface StartAttempts {
-  hostId: string
-  count: number
-  prompt: string
-  title: string
-  repositoryKey: string
-  baseRef: string
-  model: string
-  effort?: string
-  permissionMode?: string
-  testCommand: string
-  // 0: the user's settings.
-  parallel: number
-  budgetUsd: number
-  cwd: string
-  idempotencyKey: string
-  prompts?: string[]
-}
+/** Optional optimized prompts follow attempt order. Zero parallelism uses account defaults. */
+export type StartAttempts = Omit<MessageFields<StartAttemptsRequest>, keyof StartOptions | 'prompts'>
+  & StartOptions & { prompts?: StartAttemptsRequest['prompts'] }
 
+/** Operations on hosts, remote work, candidate groups and cloud sessions. */
 export interface HostsApi {
   list(all?: boolean): Promise<HostView[]>
   // The token comes once.
   create(host: NewHost): Promise<{ host: HostView, deviceToken: string }>
   update(id: string, changes: HostChanges): Promise<HostView>
-  remove(id: string): Promise<void>
   start(work: StartWork): Promise<HostWorkView>
   get(id: string): Promise<HostWorkView>
   listWork(hostId?: string): Promise<HostWorkView[]>
   cancel(id: string): Promise<HostWorkView>
-  setAway(hostId: string): Promise<void>
   // The client of this window checks and moves its own session.
   checkMove(sessionId: string, hostId: string): Promise<MoveCheck>
   move(sessionId: string, hostId: string, o: MoveOptions): Promise<SessionMovedVM>

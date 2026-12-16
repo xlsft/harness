@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MockSshApi, readActiveHost, writeActiveHost } from '../app/lib/ssh'
+import { readActiveHost, writeActiveHost } from '../app/lib/ssh'
 
 function memoryStorage() {
   const m = new Map<string, string>()
@@ -22,17 +22,5 @@ describe('the window\'s SSH host', () => {
     expect(readActiveHost(s)).toBeNull()
     s.setItem('harness.sshHost', '{"name":"no id"}')
     expect(readActiveHost(s)).toBeNull()
-  })
-})
-
-describe('MockSshApi', () => {
-  it('keeps hosts and has nothing to connect to', async () => {
-    const api = new MockSshApi()
-    const h = await api.save({ name: '', destination: 'me@box', port: 0, identityFile: '' })
-    expect((await api.list()).map(x => x.destination)).toEqual(['me@box'])
-    expect((await api.checkKey()).status).toBe('unknown')
-    await expect(api.connect()).rejects.toThrow(/no SSH hosts/)
-    await api.remove(h.id)
-    expect(await api.list()).toEqual([])
   })
 })

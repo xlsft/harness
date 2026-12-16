@@ -1,7 +1,8 @@
 // ProvidersApi over harness.llm.v1.ProviderService, on the same connect transport (and agent token) as
 // AgentService: the client forwards these calls to the server (packages/client/server/coreproxy.go).
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { Effort } from '~/gen/harness/llm/v1/content_pb'
 import type { EffortName } from '~/lib/session/types'
 import {
@@ -15,7 +16,7 @@ import {
   type SearchSettings as SearchSettingsMsg
 } from '~/gen/harness/llm/v1/providers_pb'
 import type { Slots } from '~/gen/harness/llm/v1/gateway_pb'
-import type { BillingName, ClassifierOverride, ClassifierSettings, ModelPriceView, ModelSlots, MyClassifier, PresetView, PriceCatalogView, PriceSourceName, ProviderGroupName, ProviderView, ProvidersApi, SearchSettings } from './types'
+import type { BillingName, ClassifierOverride, ClassifierSettings, ModelPriceView, ModelSlots, MyClassifier, PresetView, PriceCatalogView, PriceSourceName, ProviderCredentialPatch, ProviderGroupName, ProviderView, ProvidersApi, SearchSettings } from './types'
 
 const EFFORT_PB: Record<EffortName, Effort> = { low: Effort.LOW, medium: Effort.MEDIUM, high: Effort.HIGH, xhigh: Effort.XHIGH, max: Effort.MAX }
 const EFFORT_NAME = Object.fromEntries(Object.entries(EFFORT_PB).map(([k, v]) => [v, k as EffortName])) as Partial<Record<Effort, EffortName>>
@@ -130,10 +131,10 @@ export function slotsView(s: Slots | undefined): ModelSlots {
 }
 
 export class ConnectProvidersApi implements ProvidersApi {
-  private client: Client<typeof ProviderService>
+  private client
 
   constructor(transport: Transport) {
-    this.client = createClient(ProviderService, transport)
+    this.client = getServiceClient(ProviderService, transport)
   }
 
   async presets() {
@@ -184,7 +185,7 @@ export class ConnectProvidersApi implements ProvidersApi {
     return providerView((await this.client.addProviderCredential({ providerId: id, apiKey, label: label ?? '' })).provider!)
   }
 
-  async updateCredential(id: string, credentialId: string, patch: { apiKey?: string, label?: string, enabled?: boolean, priority?: number }) {
+  async updateCredential(id: string, credentialId: string, patch: ProviderCredentialPatch) {
     return providerView((await this.client.updateProviderCredential({ providerId: id, credentialId, ...patch })).provider!)
   }
 
@@ -192,18 +193,9 @@ export class ConnectProvidersApi implements ProvidersApi {
     return providerView((await this.client.deleteProviderCredential({ providerId: id, credentialId })).provider!)
   }
 
-  async remove(id: string) {
-    await this.client.deleteProvider({ id })
-  }
-
   async discover(id: string) {
     const r = await this.client.discoverModels({ providerId: id })
     return r.models.map(m => ({ upstream: m.upstreamModel, name: m.displayName, contextWindow: Number(m.contextWindow), modelIds: m.modelIds }))
-  }
-
-  async test(id: string) {
-    const r = await this.client.testProvider({ providerId: id })
-    return { ok: r.ok, message: r.message, modelCount: r.modelCount }
   }
 
   async addModel(providerId: string, m: Parameters<ProvidersApi['addModel']>[1]) {
@@ -222,23 +214,6 @@ export class ConnectProvidersApi implements ProvidersApi {
       efforts: efforts.map(e => EFFORT_PB[e]),
       ...(defaultEffort !== undefined && { defaultEffort: defaultEffort ? EFFORT_PB[defaultEffort] : Effort.UNSPECIFIED })
     })
-  }
-
-  async setModelPricing(modelId: string, pricing: ModelPriceView | null) {
-    await this.client.setModelPricing({ modelId, pricing: pricing ? { input: pricing.input, output: pricing.output, cacheRead: pricing.cacheRead ?? 0, cacheWrite: pricing.cacheWrite ?? 0 } : undefined })
-  }
-
-  async acceptModelPriceChange(modelId: string) {
-    await this.client.acceptModelPriceChange({ modelId })
-  }
-
-  async refreshModelPrices() {
-    const r = await this.client.refreshModelPrices({})
-    return { ok: r.ok, message: r.message, updated: r.updated, held: r.held, catalog: priceCatalogView(r.priceCatalog) }
-  }
-
-  async removeModel(modelId: string) {
-    await this.client.removeModel({ modelId })
   }
 
   async getSlots() {

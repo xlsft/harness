@@ -13,6 +13,7 @@ import { newId } from "../lib/ids.ts";
 import { connectionsById, dropConnectionUses, openProvider, providerMessage, type ConnectionRow } from "../tracker/connections.ts";
 import { TrackerError, trackerErrorKind } from "../tracker/provider.ts";
 import { noteCardActivity, onOutputsPending, visibleBoard, type CardOutputRow, type FieldSet, type InputRow } from "./boards.ts";
+import { cardOrder } from "./boards/card.order.ts";
 import type { Principal } from "./devices.ts";
 import { nextCardNumber } from "./projects.ts";
 
@@ -23,7 +24,6 @@ const RETRY_BACKOFF_MS = [60_000, 5 * 60_000, 15 * 60_000];
 export const INPUT_MAX_ISSUES = 200;
 const CHECK_BATCH = 50;
 const CHECK_EVERY_MS = 5 * 60_000;
-const POSITION_GAP = 1024;
 
 export interface PulledIssue {
   id: string;
@@ -58,11 +58,7 @@ export async function applyInputResult(input: InputRow, issues: PulledIssue[]): 
     const stage = (await tx.select().from(s).where(eq(s.id, input.stageId)))[0];
     if (!stage) return;
     const board = (await tx.select().from(schema.board).where(eq(schema.board.id, stage.boardId)))[0]!;
-    const [{ max } = { max: 0 }] = await tx
-      .select({ max: sql<number | null>`max(${c.position})` })
-      .from(c)
-      .where(eq(c.stageId, stage.id));
-    let position = Number(max ?? 0);
+    const nextPosition = await cardOrder.createAppender(tx, stage.id);
     const now = new Date();
     for (const issue of issues.slice(0, INPUT_MAX_ISSUES)) {
       if (!issue.id) continue;
@@ -88,7 +84,6 @@ export async function applyInputResult(input: InputRow, issues: PulledIssue[]): 
           );
         continue;
       }
-      position += POSITION_GAP;
       const id = newId("crd");
       await tx.insert(c).values({
         id,
@@ -96,7 +91,7 @@ export async function applyInputResult(input: InputRow, issues: PulledIssue[]): 
         projectId: board.projectId,
         number: await nextCardNumber(tx, board.projectId),
         stageId: stage.id,
-        position,
+        position: nextPosition(),
         title: (issue.title.trim() || issue.id).slice(0, 500),
         connectionScope: input.connectionScope,
         connectionId: input.connectionId,

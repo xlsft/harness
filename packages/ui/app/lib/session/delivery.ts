@@ -13,6 +13,9 @@
 
 import type { SessionState, UserItem, Attachment } from './types'
 
+/** Prefix recognized by the transcript for previous inline command messages. */
+export const RAN_PREFIX = '[ran the command] '
+
 export type Delivery = 'queued' | 'held' | 'sending' | 'sent' | 'read'
 
 // A message this browser handed to the client (SendUserMessage), until the stream shows it queued or read.
@@ -59,9 +62,28 @@ export function liveOutbox(s: SessionState, outbox: OutboxEntry[]): OutboxEntry[
   return outbox.filter(o => !s.delivered[o.id])
 }
 
-// Whether a transcript user message gets the actions row (not the "Stopped" marker of an interrupt).
+/**
+ * @param delivery Current message delivery state.
+ * @returns Whether the client can still edit, cancel or expedite this message.
+ */
+export function isWaiting(delivery: Delivery): boolean {
+  return delivery === 'queued' || delivery === 'held'
+}
+
+/**
+ * @param text Original user message including any interrupt marker.
+ * @returns Whether the transcript should render a stop marker instead of a message.
+ */
+export function isInterruptMarker(text: string): boolean {
+  return /^\[Request interrupted by user[^\]]*\]$/.test(text.trim())
+}
+
+/**
+ * @param item A message already delivered to the transcript.
+ * @returns Whether to show the message action row.
+ */
 export function hasActions(item: UserItem): boolean {
-  return !/^\[Request interrupted by user[^\]]*\]$/.test(item.text.trim())
+  return !isInterruptMarker(item.text)
 }
 
 export type ActionState = 'enabled' | 'disabled' | 'hidden'
@@ -86,7 +108,7 @@ export interface MessageActions {
 // A read-only session (another machine's) offers Copy only; `unsupported` (the engine's, SessionMeta.unsupported) takes
 // away Rewind and Fork.
 export function messageActions(delivery: Delivery, ctx: { busy: boolean, readOnly: boolean, unsupported?: string[] }): MessageActions {
-  const queued = delivery === 'queued' || delivery === 'held'
+  const queued = isWaiting(delivery)
   const read = delivery === 'read'
   if (ctx.readOnly) return { copy: 'enabled', rewind: 'hidden', fork: 'hidden', cancel: 'hidden', sendNow: 'hidden', rewindHint: '' }
   const rewindHint = !read ? 'Not sent yet' : ctx.busy ? 'Stop the turn to rewind' : ''

@@ -2,7 +2,7 @@
 // what wins a name and what is on; here it only becomes rows.
 import { SlashCommandKind, SlashCommandResult_Action, type ListSlashCommandsResponse, type SlashCommand } from '~/gen/harness/agent/v1/slash_commands_pb'
 import { fuzzyScore } from '~/lib/files/tree'
-import type { MenuOption } from '~/utils/composer'
+import type { MenuOption } from '~/lib/menu'
 
 /** What to ask the client about: a session, or a folder before one exists. */
 export type SlashTarget = { sessionId: string } | { cwd: string }

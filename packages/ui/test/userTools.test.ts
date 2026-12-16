@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ToolItem } from '~/lib/session/types'
 import { createSessionState, reduceAll } from '~/lib/session/reducer'
 import { decodeBase64, findingsOf, formatFileSize, NOTIFICATION_FRESH_MS, sentFilesOf, takeUserNotification } from '~/lib/session/userTools'
-import { EventBuilder } from '~/lib/transport/events'
+import { EventBuilder } from '~~/test/fixtures/session/events'
 import { toolIcon, toolTarget } from '~/utils/tools'
 
 const T0 = Date.parse('2026-11-04T12:00:00Z')

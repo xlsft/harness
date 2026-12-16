@@ -1,7 +1,11 @@
+import { createPinia, setActivePinia } from 'pinia'
+import { markRaw } from 'vue'
+import { useSessionStore } from '~/stores/session.store'
+import { useTerminalStore } from '~/stores/terminal.store'
 import { describe, expect, it } from 'vitest'
-import { FakeShell, MockTerminalsApi } from '~/lib/terminal/mock'
+import { FakeShell, MockTerminalsApi } from '~~/test/fixtures/workspace/terminal'
 import { TerminalConnection, TerminalGoneError, terminalSocketUrl, type TerminalLink, type TerminalSocketHandlers } from '~/lib/terminal/connection'
-import { MockTransport } from '~/lib/transport/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 const tick = (ms = 0) => new Promise(r => setTimeout(r, ms))
 // eslint-disable-next-line no-control-regex
@@ -47,7 +51,7 @@ describe('MockTerminalsApi', () => {
     const api = new MockTerminalsApi()
     const { terminal, ticket } = await api.create({ cwd: '/Users/xlsft/proj', cols: 100, rows: 30 })
     expect(terminal).toMatchObject({ cwd: '/Users/xlsft/proj', title: 'proj', running: true, cols: 100, rows: 30, sessionId: '' })
-    const conn = api.connect(terminal.id, ticket)
+    const conn = api.connect(terminal.terminalId, ticket)
     const seen = collect(conn)
     conn.write('pw') // queued until the socket opens
     await conn.connect()
@@ -66,10 +70,30 @@ describe('MockTerminalsApi', () => {
     expect((await api.list())[0]).toMatchObject({ running: false, exitCode: 3 })
   })
 
+  it('delivers each change to the original listener snapshot in registration order', async () => {
+    const api = new MockTerminalsApi()
+    const { terminal, ticket } = await api.create({})
+    const conn = api.connect(terminal.terminalId, ticket)
+    const seen: string[] = []
+    const late = (state: string) => seen.push('late ' + state)
+    const first = conn.onStateChange((state) => {
+      seen.push('first ' + state)
+      second()
+      conn.onStateChange(late)
+    })
+    const second = conn.onStateChange(state => seen.push('second ' + state))
+    await conn.connect()
+    conn.onStateChange(late)
+    first()
+    first()
+    conn.close()
+    expect(seen).toEqual(['first open', 'second open', 'late closed'])
+  })
+
   it('replays the output on reconnect and keeps the shell running while disconnected', async () => {
     const api = new MockTerminalsApi()
     const { terminal, ticket } = await api.create({})
-    const conn = api.connect(terminal.id, ticket, { baseDelayMs: 1 })
+    const conn = api.connect(terminal.terminalId, ticket, { baseDelayMs: 1 })
     const seen = collect(conn)
     await conn.connect()
     conn.write('echo first\r')
@@ -78,7 +102,7 @@ describe('MockTerminalsApi', () => {
     // The network drops: the connection gets a new ticket, reconnects and the pane gets the replay.
     const states: string[] = []
     conn.onStateChange(s => states.push(s))
-    api.dropSockets(terminal.id)
+    api.dropSockets(terminal.terminalId)
     expect(conn.state).toBe('reconnecting')
     conn.write('echo second\r') // typed while reconnecting
     await tick(20)
@@ -89,7 +113,7 @@ describe('MockTerminalsApi', () => {
     expect(plain(seen.text)).toContain('second\r\n')
 
     // A second pane on the same terminal gets the same replay and sees the other's resize.
-    const other = api.connect(terminal.id)
+    const other = api.connect(terminal.terminalId)
     const seen2 = collect(other)
     await other.connect()
     expect(plain(seen2.text)).toContain('first\r\n')
@@ -108,20 +132,20 @@ describe('MockTerminalsApi', () => {
   it('kills terminals, refuses used tickets and stops reconnecting when the terminal is gone', async () => {
     const api = new MockTerminalsApi()
     const { terminal, ticket } = await api.create({})
-    const conn = api.connect(terminal.id, ticket)
+    const conn = api.connect(terminal.terminalId, ticket)
     const seen = collect(conn)
     await conn.connect()
-    await api.kill(terminal.id)
+    await api.kill(terminal.terminalId)
     expect(seen.exits).toEqual([129])
     expect(await api.list()).toEqual([])
-    await expect(api.kill(terminal.id)).rejects.toThrow('not_found')
-    await expect(api.attach(terminal.id)).rejects.toBeInstanceOf(TerminalGoneError)
+    await expect(api.kill(terminal.terminalId)).rejects.toThrow('not_found')
+    await expect(api.attach(terminal.terminalId)).rejects.toBeInstanceOf(TerminalGoneError)
 
     // A reused ticket fails the handshake; the connection retries with a fresh one.
     const t2 = await api.create({})
-    const first = api.connect(t2.terminal.id, t2.ticket)
+    const first = api.connect(t2.terminal.terminalId, t2.ticket)
     await first.connect()
-    const reuse = api.connect(t2.terminal.id, t2.ticket, { baseDelayMs: 1 })
+    const reuse = api.connect(t2.terminal.terminalId, t2.ticket, { baseDelayMs: 1 })
     await reuse.connect()
     expect(reuse.state).toBe('open')
 
@@ -142,11 +166,21 @@ describe('MockTerminalsApi', () => {
     await expect(api.create({})).rejects.toThrow('resource_exhausted')
   })
 
-  it('is part of the mock transport', async () => {
-    const transport = new MockTransport()
-    const [session] = await transport.listSessions()
-    const { terminal } = await transport.terminals().create({ sessionId: session!.id })
-    expect(terminal.cwd).toBe(session!.cwd)
+  it('shares generated lifecycle operations with the socket registry', async () => {
+    setActivePinia(createPinia())
+    const transport = markRaw(new MockTransport())
+    const session = useSessionStore()
+    session.transport = transport
+    const [current] = await transport.listSessions()
+    const store = useTerminalStore()
+    const { terminal } = await store.create(current!.id)
+    expect(terminal?.cwd).toBe(current!.cwd)
+    const terminalId = terminal!.terminalId
+    await store.resizeTerminal({ terminalId, cols: 77, rows: 37 })
+    expect(await store.list(current!.id)).toMatchObject([{ terminalId, cols: 77, rows: 37 }])
+    await store.killTerminal({ terminalId })
+    expect(await transport.terminals().list()).toEqual([])
+    session.$dispose()
   })
 })
 

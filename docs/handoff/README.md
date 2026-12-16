@@ -69,7 +69,7 @@ format details. Then:
 3. Codex sessions: the engine first needs session support (the note has the design: session fields on found items and
    engine options, wiring in `server/import_sources.go`). Status goes by file time, not size. Session items start
    unchecked in the UI.
-4. Fixtures and tests in their own folders, entries in `packages/ui/app/lib/import/sourcesMock.ts`, the per-tool table in
+4. Fixtures and tests in their own folders, entries in `packages/ui/test/fixtures/import/sources.ts`, the per-tool table in
    `docs/design/import.md`.
 
 ## 3. Import readers, second wave (continue `worktree-agent-a75fefe6129441adc`)

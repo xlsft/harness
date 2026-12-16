@@ -1,9 +1,25 @@
 // How the Extensions screen narrows and words what the client sent. Nothing here decides what exists or what may run.
 
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 import type { SkillAudit } from '~/gen/harness/skills/v1/search_pb'
 import { SlashCommandKind } from '~/gen/harness/agent/v1/slash_commands_pb'
 import { ConnectorStatus, type ExtensionConnector, type ExtensionPluginGroupVM, type ExtensionPluginVM, type ExtensionSkill, type ExtensionSkillGroup, type ExtensionType, type ExtensionView } from './types'
+
+/**
+ * @param id Installed plugin awaiting device approval.
+ * @returns The installation confirmation shared by the catalog and source form.
+ */
+export function resolveInstallNotice(id: string): string {
+  return tt('Installed {0}. Nothing of it runs until you approve it.', [id])
+}
+
+/**
+ * @param name Marketplace suggested by the project or returned by the source form.
+ * @returns Confirmation that adding the source left its plugins uninstalled.
+ */
+export function resolveMarketplaceNotice(name: string): string {
+  return tt('Added {0}. Nothing was installed.', [name])
+}
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'muted'
 

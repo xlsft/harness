@@ -2,13 +2,11 @@ import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { createSessionState, reduceAll, sessionMeta } from '~/lib/session/reducer'
 import type { UserShellItem } from '~/lib/session/types'
-import { EventBuilder } from '~/lib/transport/events'
-import { MockTransport } from '~/lib/transport/mock'
-import { runMockShell } from '~/lib/transport/mockShell'
-import { useSessionStore } from '~/stores/sessions'
+import { EventBuilder } from '~~/test/fixtures/session/events'
+import { MockTransport } from '~~/test/fixtures/transport'
+import { runMockShell } from '~~/test/fixtures/session/shell'
+import { useSessionStore } from '~/stores/session.store'
 import { composerRoute } from '~/utils/composer'
-
-vi.mock('vue', () => ({ markRaw: <T>(v: T) => v, toRaw: <T>(v: T) => v }))
 
 const T0 = Date.parse('2026-11-02T12:00:00Z')
 

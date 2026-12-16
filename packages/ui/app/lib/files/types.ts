@@ -1,6 +1,5 @@
 // FilesApi: the files pane's view of a session's working directories (harness.agent.v1 files RPCs,
-// proto/harness/agent/v1/files.proto). Two implementations: connect.ts (a real client) and mock.ts (a small fake
-// project, for the mock transport).
+// proto/harness/agent/v1/files.proto).
 //
 // Paths are absolute, or relative to the session's cwd; they must stay inside the session's working directories
 // (the client refuses others). Sessions of other machines cannot be browsed (FAILED_PRECONDITION).
@@ -90,6 +89,4 @@ export interface FilesApi {
   read(sessionId: string, path: string, opts?: { maxBytes?: number, ifNoneMatch?: string }): Promise<FileContent>
   // The changed paths of the repository containing path (empty: the session's cwd).
   gitStatus(sessionId: string, path?: string): Promise<GitStatusMap>
-  // File names in the session's cwd matching query (fuzzy, best first), relative to the cwd (SuggestFiles).
-  search(sessionId: string, query: string, limit: number): Promise<string[]>
 }

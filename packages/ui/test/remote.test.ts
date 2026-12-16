@@ -1,12 +1,12 @@
-import { createRouterTransport } from '@connectrpc/connect'
+import { createClient, createRouterTransport } from '@connectrpc/connect'
 import { describe, expect, it } from 'vitest'
 import { PermissionMode } from '../app/gen/harness/agent/v1/agent_pb'
 import { ChatDelivery, ChatProvider, ChatService, type PutChatAppRequest, type PutMyChatBotRequest } from '../app/gen/harness/chat/v1/chat_pb'
 import { RelayService, type SpawnSessionRequest } from '../app/gen/harness/relay/v1/relay_pb'
 import { ConnectRemoteApi } from '../app/lib/remote/connect'
-import { MockRemoteApi } from '../app/lib/remote/mock'
+import { MockRemoteApi } from '~~/test/fixtures/settings/remote'
 import { REMOTE_MODES } from '../app/lib/remote/types'
-import { MockTransport } from '../app/lib/transport/mock'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 describe('RemoteApi over Connect', () => {
   const spawns: SpawnSessionRequest[] = []
@@ -49,6 +49,7 @@ describe('RemoteApi over Connect', () => {
     })
   })
   const api = new ConnectRemoteApi(transport)
+  const chat = createClient(ChatService, transport)
 
   it('lists machines and only the folders that exist', async () => {
     expect((await api.machines()).map(m => [m.name, m.online, m.remoteStarts])).toEqual([['Laptop', true, true], ['Desk', false, false]])
@@ -73,7 +74,7 @@ describe('RemoteApi over Connect', () => {
   it('reads the chat app without secrets and the user\'s own links', async () => {
     expect(await api.chatApp()).toMatchObject({ configured: true, teamName: 'Team', requestUrl: 'https://h/api/chat/slack/events' })
     expect(await api.identities()).toMatchObject({ available: true, identities: [{ provider: 'slack', externalUserId: 'U1', linkedVia: 'code' }, { provider: 'telegram', externalUserId: '9001' }] })
-    expect((await api.startLink()).code).toBe('ABCD-EFGH')
+    expect((await chat.startChatLink({ provider: ChatProvider.SLACK })).code).toBe('ABCD-EFGH')
   })
 
   it('handles the Telegram bot, its deep links and a personal bot without ever reading a token back', async () => {
@@ -84,8 +85,8 @@ describe('RemoteApi over Connect', () => {
     expect(ids.providers).toEqual(['slack', 'telegram'])
     expect(ids.telegramBot).toBe('org_bot')
     expect(ids.identities.map(i => i.provider)).toEqual(['slack', 'telegram'])
-    expect((await api.startLink('telegram')).deepLink).toBe('https://t.me/org_bot?start=ABCD-EFGH')
-    expect((await api.startLink('telegram', true)).deepLink).toBe('https://t.me/mine_bot?start=ABCD-EFGH')
+    expect((await chat.startChatLink({ provider: ChatProvider.TELEGRAM })).deepLink).toBe('https://t.me/org_bot?start=ABCD-EFGH')
+    expect((await chat.startChatLink({ provider: ChatProvider.TELEGRAM, personalBot: true })).deepLink).toBe('https://t.me/mine_bot?start=ABCD-EFGH')
     expect(await api.myBot()).toEqual({ bot: undefined, allowed: true })
     const bot = await api.putMyBot({ botToken: '2:y', enabled: true, delivery: 'auto' })
     expect(bot).toMatchObject({ botUsername: 'mine_bot', delivery: 'auto', activeDelivery: 'polling' })
@@ -117,18 +118,20 @@ describe('remote starts on the mock client', () => {
 
 describe('telegram on the mock client', () => {
   it('checks the token shape, keeps it write-only, and offers links to the bots', async () => {
-    const api = new MockRemoteApi()
+    const transport = new MockTransport()
+    const api = transport.remote()
+    const chat = transport.rpc(ChatService)
     await expect(api.putChatApp({ provider: 'telegram', enabled: true, matchByEmail: false })).rejects.toThrow(/required/)
     await expect(api.putChatApp({ provider: 'telegram', botToken: 'xoxb-1', enabled: true, matchByEmail: false })).rejects.toThrow(/not a Telegram bot token/)
     const app = await api.putChatApp({ provider: 'telegram', botToken: '123456:ABCDEFGHIJKLMNOPQRSTUVWXYZ', enabled: true, matchByEmail: false })
     expect(app).toMatchObject({ configured: true, activeDelivery: 'polling' })
     expect(JSON.stringify(app)).not.toContain('ABCDEFGHIJ')
     expect((await api.identities()).providers).toEqual(['telegram'])
-    expect((await api.startLink('telegram')).deepLink).toMatch(/^https:\/\/t\.me\/demo_harness_bot\?start=/)
+    expect((await chat.startChatLink({ provider: ChatProvider.TELEGRAM })).deepLink).toMatch(/^https:\/\/t\.me\/demo_harness_bot\?start=/)
     const bot = await api.putMyBot({ botToken: '654321:ABCDEFGHIJKLMNOPQRSTUVWXYZ', enabled: true, delivery: 'webhook' })
     expect(JSON.stringify(bot)).not.toContain('ABCDEFGHIJ')
     expect((await api.myBot()).bot?.activeDelivery).toBe('webhook')
-    await api.deleteMyBot()
+    await chat.deleteMyChatBot({ provider: ChatProvider.TELEGRAM })
     expect((await api.myBot()).bot).toBeUndefined()
   })
 })

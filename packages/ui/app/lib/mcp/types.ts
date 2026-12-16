@@ -1,8 +1,8 @@
-// McpApi: what Extensions > Connectors and the composer need about MCP servers. The client keeps the logic (who manages what,
-// approvals, the trust rule); the xlsft`s harness server keeps the registry, OAuth and the audit log. Two implementations:
-// connect.ts (AgentService, plus the McpService calls the client forwards) and mock.ts (in memory).
+// MCP server fields shared by Extensions and the composer. The client keeps the logic (who manages what,
+// approvals, the trust rule); the xlsft`s harness server keeps the registry, OAuth and the audit log.
 
-import { tt } from '~/utils/i18n'
+import type { MessageFields } from '~~/modules/rpc/runtime/fields'
+import { tt } from '~~/modules/locales/runtime'
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import type {
   InspectMcpServerResponse,
@@ -12,54 +12,22 @@ import type {
   McpServerEntry
 } from '~/gen/harness/agent/v1/mcp_pb'
 import { McpServerSource, McpServerState } from '~/gen/harness/agent/v1/mcp_pb'
-import { ApprovalState, GetOAuthFlowResponse_State, ServerSchema, Transport, type AuditEntry, type Server } from '~/gen/harness/mcp/v1/mcp_pb'
+import { ApprovalState, GetOAuthFlowResponse_State, ServerSchema, Transport, type AuditEntry, type ListAuditRequest, type SecretChanges, type Server } from '~/gen/harness/mcp/v1/mcp_pb'
 
 export { ApprovalState, GetOAuthFlowResponse_State, McpServerSource, McpServerState, Transport }
 export type { AuditEntry, InspectMcpServerResponse, ListMcpServersResponse, McpCommand, McpResourceMention, McpServerEntry, Server }
 
-export interface McpSecretChanges {
-  set: Record<string, string>
-  remove: string[]
-}
+/** Write-only secret changes sent on creation and update. */
+export type McpSecretChanges = MessageFields<SecretChanges>
 
-export interface McpOAuthStart {
-  flowId: string
-  authorizationUrl: string
-}
+/** Editable server fields accepted by the generated MCP requests. */
+export type McpServerInput = MessageInitShape<typeof ServerSchema>
 
-export interface McpOAuthFlow {
-  state: GetOAuthFlowResponse_State
-  errorMessage: string
-}
+/** Audit filters supported by the settings page. */
+export type McpAuditQuery = Partial<Pick<ListAuditRequest, 'serverId' | 'action' | 'limit' | 'cursor'>>
 
-export interface McpAuditQuery {
-  serverId?: string
-  action?: string
-  limit?: number
-  cursor?: string
-}
-
+/** Local choices for the MCP tool permission editor. */
 export type McpRule = '' | 'allow' | 'ask' | 'deny'
-
-export interface McpApi {
-  list(folder?: string): Promise<ListMcpServersResponse>
-  inspect(serverId: string, folder?: string): Promise<InspectMcpServerResponse>
-  create(source: McpServerSource, server: MessageInitShape<typeof ServerSchema>, secrets: McpSecretChanges): Promise<McpServerEntry>
-  // A conflict comes back as such: someone else changed the server, the form shows the current one.
-  update(server: MessageInitShape<typeof ServerSchema>, secrets: McpSecretChanges, baseVersion: bigint): Promise<{ entry?: McpServerEntry, conflict?: McpServerEntry }>
-  remove(serverId: string): Promise<void>
-  setApproval(serverId: string, folder: string, approved: boolean): Promise<McpServerEntry>
-  setTrust(folder: string, trusted: boolean): Promise<void>
-  setToolRule(server: string, tool: string, rule: McpRule, deviceLocal: boolean): Promise<void>
-  startOAuth(serverId: string): Promise<McpOAuthStart>
-  oauthFlow(flowId: string): Promise<McpOAuthFlow>
-  revokeAuth(serverId: string): Promise<void>
-  audit(q: McpAuditQuery): Promise<{ entries: AuditEntry[], nextCursor: string }>
-  // A session's prompts as slash commands, for a command menu to merge into its own list.
-  commands(sessionId: string): Promise<McpCommand[]>
-  // A session's resources, for @-mentions.
-  resources(sessionId: string, query: string, limit?: number): Promise<McpResourceMention[]>
-}
 
 // The form's fields. Lists are one entry per line ("KEY=value" for maps), as people paste them.
 export interface McpDraft {
@@ -152,7 +120,7 @@ function positive(text: string, what: string): number {
 }
 
 // The server message of a form. `base` keeps what the form does not show (id, scope, overrides, target roles).
-export function serverOf(d: McpDraft, base?: Server): MessageInitShape<typeof ServerSchema> {
+export function serverOf(d: McpDraft, base?: Server): McpServerInput {
   const stdio = d.transport === 'stdio'
   const { $typeName: _type, $unknown: _unknown, ...kept } = (base ?? {}) as Partial<Server>
   return {
@@ -229,6 +197,6 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   oauth_revoked: 'Signed out'
 }
 
-export function serverFrom(init: MessageInitShape<typeof ServerSchema>): Server {
+export function serverFrom(init: McpServerInput): Server {
   return create(ServerSchema, init)
 }

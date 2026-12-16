@@ -31,7 +31,8 @@ import { createHostDevice, rotateDeviceToken, type Principal, type PublicUser } 
 import { serverPolicyFor } from "../services/managed-policy.ts";
 import { parseRepoKey } from "../vcs/util.ts";
 import { setCloudWake } from "./service.ts";
-import { hostOf, inGroup, insertWork, isFresh, waitForChange, wake, type DeviceRow, type HostRow, type WorkRow } from "./hosts.ts";
+import { envNumber, hostOf, inGroup, isFresh, type DeviceRow, type HostRow } from "./registry.ts";
+import { insertWork, waitForChange, wake, type WorkRow } from "./queue.ts";
 
 type Init<T extends Parameters<typeof import("@bufbuild/protobuf").create>[0]> = MessageInitShape<T>;
 export type CloudRow = typeof schema.cloudSession.$inferSelect;
@@ -45,11 +46,6 @@ const GiB = 1024 ** 3;
 
 /** A container that has not registered by then is started again (decision 5). */
 const startTimeoutMs = () => envNumber("HARNESS_CLOUD_START_TIMEOUT_MS", 10 * 60_000);
-
-function envNumber(name: string, def: number): number {
-  const n = Number(process.env[name] ?? "");
-  return Number.isFinite(n) && n > 0 ? n : def;
-}
 
 // --- runner configuration ------------------------------------------------------------------------------
 

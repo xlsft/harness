@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { AdminUserSchema, LdapConfigSchema, LdapLocalLogin } from '~/gen/harness/auth/v1/admin_pb'
 import { User_Role, UserSource } from '~/gen/harness/auth/v1/auth_pb'
 import { ldapConfig, ldapView, userView } from '~/lib/users/connect'
-import { MockUsersApi } from '~/lib/users/mock'
+import { MockUsersApi } from '~~/test/fixtures/settings/users'
 import { emptyLdapSettings } from '~/lib/users/types'
 
 describe('userView', () => {

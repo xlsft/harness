@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="996" viewBox="0 0 1080 996" role="img" aria-labelledby="title desc">
+  <title id="title">Extension catalog and actions</title>
+  <desc id="desc">Page and detail sheet coordinates useExtensionFilters, Extensions store, useExtensionDetail, useSkillActions, usePluginActions, useExtensionFolder, useConnectorSignIn. Catalog changes retire stale reads. The active selection controls navigation after a write.</desc>
+  <style>
+    text { font-family: Arial, Helvetica, sans-serif; fill: #172c42 }
+    .label { font-size: 14px; letter-spacing: 1.7px; font-weight: bold; fill: #45617b }
+    .name { font-size: 19px; font-weight: bold }
+    .note { font-size: 16px; fill: #415973 }
+    .light { fill: white }
+    .wire { fill: none; stroke: #608199; stroke-width: 2.2; stroke-linejoin: round }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L7 4L0 8Z" fill="#608199"/></marker>
+  </defs>
+  <rect width="1080" height="996" rx="18" fill="#f4f8fc"/>
+  <path d="M0 18Q0 0 18 0H1062Q1080 0 1080 18V74H0Z" fill="#142d44"/>
+  <path d="M32 24H39V50H32ZM45 32H52V50H45ZM58 18H65V50H58Z" fill="#59d7bd"/>
+  <text x="84" y="47" class="light" font-size="26" font-weight="bold">Extension catalog and actions</text>
+  <text x="1048" y="43" text-anchor="end" class="label light">HARNESS  /  UI</text>
+  <text x="32" y="111" class="label">ENTRY POINT</text>
+  <text x="376" y="111" class="label">RESPONSIBILITY</text>
+  <text x="756" y="111" class="label">RESULT</text>
+  <g transform="translate(32 466)">
+    <rect width="274" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#386ac4"/>
+    <text x="18" y="34" class="name">Page and detail sheet</text>
+    <text x="18" y="60" class="note">Active project and item</text>
+  </g>
+  <path class="wire" d="M306 508H336M336 172V844"/>
+  <path class="wire" marker-end="url(#arrow)" d="M336 172H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 172H751"/>
+  <g transform="translate(376 130)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">useExtensionFilters</text>
+    <text x="18" y="60" class="note">Build local and remote filters</text>
+  </g>
+  <g transform="translate(756 130)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">useExtensionCatalog</text>
+    <text x="18" y="60" class="note">Batch changes and searches</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 284H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 284H751"/>
+  <g transform="translate(376 242)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">Extensions store</text>
+    <text x="18" y="60" class="note">Accept latest discovery</text>
+  </g>
+  <g transform="translate(756 242)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">discovery.ts</text>
+    <text x="18" y="60" class="note">Share pending section reads</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 396H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 396H751"/>
+  <g transform="translate(376 354)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">useExtensionDetail</text>
+    <text x="18" y="60" class="note">Inspect the active selection</text>
+  </g>
+  <g transform="translate(756 354)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">Detail.vue</text>
+    <text x="18" y="60" class="note">Render one summary and footer</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 508H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 508H751"/>
+  <g transform="translate(376 466)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">useSkillActions</text>
+    <text x="18" y="60" class="note">Use the inspected hash</text>
+  </g>
+  <g transform="translate(756 466)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">Installed skill</text>
+    <text x="18" y="60" class="note">Approval remains separate</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 620H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 620H751"/>
+  <g transform="translate(376 578)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">usePluginActions</text>
+    <text x="18" y="60" class="note">Refresh the selected plugin</text>
+  </g>
+  <g transform="translate(756 578)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">Plugin sheet</text>
+    <text x="18" y="60" class="note">Keep catalog metadata</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 732H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 732H751"/>
+  <g transform="translate(376 690)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">useExtensionFolder</text>
+    <text x="18" y="60" class="note">Choose a project directory</text>
+  </g>
+  <g transform="translate(756 690)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">useFolderPicker</text>
+    <text x="18" y="60" class="note">Keep manual choices</text>
+  </g>
+  <path class="wire" marker-end="url(#arrow)" d="M336 844H371"/>
+  <path class="wire" marker-end="url(#arrow)" d="M684 844H751"/>
+  <g transform="translate(376 802)">
+    <rect width="308" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#107e77"/>
+    <text x="18" y="34" class="name">useConnectorSignIn</text>
+    <text x="18" y="60" class="note">Bind server and connection</text>
+  </g>
+  <g transform="translate(756 802)">
+    <rect width="292" height="84" rx="10" fill="white" stroke="#cfdeeb"/>
+    <rect x="0" y="12" width="5" height="60" rx="2.5" fill="#7d5cb7"/>
+    <text x="18" y="34" class="name">Connector status</text>
+    <text x="18" y="60" class="note">Stop polling on replacement</text>
+  </g>
+  <path d="M32 936H1048" stroke="#c6d7e5"/>
+  <circle cx="42" cy="966" r="5" fill="#107e77"/>
+  <text x="60" y="972" font-size="17" font-weight="bold">Catalog changes retire stale reads. The active selection controls navigation after a write.</text>
+</svg>

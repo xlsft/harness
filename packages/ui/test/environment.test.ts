@@ -1,12 +1,16 @@
 import { create } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
+import { createPinia, setActivePinia } from 'pinia'
+import { markRaw } from 'vue'
 import { describe, expect, it } from 'vitest'
+import { useEnvironmentStore } from '~/stores/environment.store'
+import { useSessionStore } from '~/stores/session.store'
 import { EnvironmentErrorsSchema, EnvironmentSchema, GetFolderInfoResponseSchema } from '~/gen/harness/agent/v1/agent_pb'
-import { environmentMessage, environmentView, folderInfoView, parseErrorOf } from '~/lib/environment/connect'
+import { environmentMessage, environmentView, folderInfoView, parseErrorOf } from '~/lib/environment/fields'
 import { parseEnv } from '~/lib/environment/dotenv'
 import { EnvironmentParseError, FOLDER_CHANGED, sessionWebUrl } from '~/lib/environment/types'
-import { MockTransport } from '~/lib/transport/mock'
-import { MAIN_SESSION } from '~/lib/transport/scenario'
+import { MockTransport } from '~~/test/fixtures/transport'
+import { MAIN_SESSION } from '~~/test/fixtures/session/scenario'
 import type { SessionEvent } from '~/gen/harness/agent/v1/agent_pb'
 
 const HARNESS = '/Users/xlsft/Projects/xlsft/harness'
@@ -53,28 +57,38 @@ describe('parseEnv', () => {
   })
 })
 
-describe('MockEnvironmentApi', () => {
+function setup() {
+  setActivePinia(createPinia())
+  const transport = markRaw(new MockTransport({ tick: 0 }))
+  const session = useSessionStore()
+  session.transport = transport
+  return { t: transport, env: useEnvironmentStore(), session }
+}
+
+describe('environment operations through AgentService', () => {
   it('stores, validates and applies environments', async () => {
-    const t = new MockTransport({ tick: 0 })
-    const env = t.environment()
+    const { t, env } = setup()
     const sid = MAIN_SESSION
     const folder = (await t.listSessions()).find(s => s.id === sid)!.cwd.replace(/^~/, '/Users/xlsft')
-    expect(await env.get({ sessionId: sid })).toMatchObject({ folder, exists: false })
-    await expect(env.update({ folder, env: 'OK=1\n2X=3' })).rejects.toBeInstanceOf(EnvironmentParseError)
+    expect(await env.load(sid)).toMatchObject({ folder, exists: false })
+    const invalid = env.update({ folder, env: 'OK=1\n2X=3' })
+    await expect(invalid).rejects.toBeInstanceOf(EnvironmentParseError)
+    await expect(invalid).rejects.toMatchObject({ errors: [{ line: 2 }] })
     const v = await env.update({ folder, env: 'A=1' }, { validateOnly: true })
     expect(v.environment.exists).toBe(false)
+    expect(await env.load(sid)).toMatchObject({ env: '', exists: false })
     const up = await env.update({ folder, name: 'harness', env: 'TOKEN="x"\n', additionalFolders: [{ path: '/Users/xlsft/Projects/xlsft/dashboard' }, { path: '/nope' }] })
     expect(up.appliedSessionIds).toContain(sid)
     expect(up.environment).toMatchObject({ exists: true, name: 'harness', variableNames: ['TOKEN'] })
     expect(up.environment.additionalFolders.map(f => [f.exists, f.gitBranch])).toEqual([[true, 'develop'], [false, '']])
-    const add = await env.addSessionDirectory(sid, '/Users/xlsft/Documents')
+    const add = await env.addDirectory(sid, '/Users/xlsft/Documents')
     expect(add.environment.additionalFolders.map(f => f.path)).toContain('/Users/xlsft/Documents')
     expect(add.environment.env).toBe('TOKEN="x"\n')
 
     const remote = (await t.listSessions()).find(s => s.remote)!
-    expect(await env.get({ sessionId: remote.id })).toMatchObject({ readOnly: true, env: '' })
+    expect(await env.load(remote.id)).toMatchObject({ readOnly: true, env: '' })
     await expect(env.update({ folder }, { sessionId: remote.id })).rejects.toThrow(/failed_precondition/)
-    await expect(env.setSessionFolder(remote.id, folder)).rejects.toThrow(/failed_precondition/)
+    await expect(env.changeFolder(remote.id, folder)).rejects.toThrow(/failed_precondition/)
 
     const info = await env.folderInfo(`${HARNESS}/packages`)
     expect(info).toMatchObject({ repositoryPath: HARNESS, webUrl: 'https://github.com/xlsft/harness', remoteUrl: 'git@github.com:xlsft/harness.git' })
@@ -82,8 +96,7 @@ describe('MockEnvironmentApi', () => {
   })
 
   it('moves an idle session and ends its subscriptions', async () => {
-    const t = new MockTransport({ tick: 0 })
-    const env = t.environment()
+    const { t, env, session } = setup()
     const idle = (await t.listSessions()).find(s => s.id !== MAIN_SESSION && !s.remote && !s.worktree && s.status !== 2)!
     const got: SessionEvent[] = []
     let ended = false
@@ -94,12 +107,12 @@ describe('MockEnvironmentApi', () => {
       }
     })
     await new Promise(r => setTimeout(r, 0))
-    await expect(env.setSessionFolder(MAIN_SESSION, '/Users/xlsft/Desktop')).rejects.toThrow(/working/)
-    const moved = await env.setSessionFolder(idle.id, '/Users/xlsft/Desktop')
-    expect(moved.cwd).toBe('/Users/xlsft/Desktop')
+    await expect(env.changeFolder(MAIN_SESSION, '/Users/xlsft/Desktop')).rejects.toThrow(/working/)
+    await env.changeFolder(idle.id, '/Users/xlsft/Desktop')
+    expect(session.sessions[idle.id]?.meta.cwd).toBe('/Users/xlsft/Desktop')
     expect(ended).toBe(true)
     expect(got.map(e => e.event.case === 'sessionEnded' && e.event.value.reason)).toContain(FOLDER_CHANGED)
     expect((await t.listSessions()).find(s => s.id === idle.id)!.cwd).toBe('/Users/xlsft/Desktop')
-    await expect(env.setSessionFolder(idle.id, '/Users/xlsft/nowhere')).rejects.toThrow(/not_found/)
+    await expect(env.changeFolder(idle.id, '/Users/xlsft/nowhere')).rejects.toThrow(/not_found/)
   })
 })

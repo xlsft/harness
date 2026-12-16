@@ -30,7 +30,7 @@ export function demoReviewItem(r: DemoSkillReviewRequested): DemoSkillReviewItem
   }
 }
 
-// "⌃⌥⌘." as the client reports it; the HKeys form ("ctrl+alt+meta+.") for the bar.
+// "⌃⌥⌘." as the client reports it; the UiKeys form ("ctrl+alt+meta+.") for the bar.
 export function hotkeyKeys(hotkey: string): string {
   const map: Record<string, string> = { '⌃': 'ctrl', '⌥': 'alt', '⌘': 'meta', '⇧': 'shift' }
   const mods: string[] = []

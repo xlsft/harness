@@ -1,7 +1,6 @@
 // SpeechApi: dictation (speech to text) and "Read aloud" (text to speech), over AgentService's speech RPCs
 // (proto/harness/agent/v1/speech.proto) plus the admin key methods of harness.speech.v1.SpeechService that the
-// client forwards to the server. Two implementations: connect.ts (a real client) and mock.ts (canned data,
-// simulated downloads, a generated tone as audio).
+// client forwards to the server.
 //
 // Providers come from three places (SpeechProviderView.location):
 //   - 'global': hosted APIs configured on the harness server by admins (OpenAI, ElevenLabs, Deepgram, ...);
@@ -13,6 +12,9 @@
 // Settings have two parts: `synced` (a global provider, shared by all the user's devices) and `device` (a local
 // engine or 'browser', this machine only). On a device, its own choice, when set, overrides the synced one; `stt`
 // / `tts` are what applies here.
+
+import type { SttSettings, TranscribeAudioResponse, TtsSettings } from '~/gen/harness/agent/v1/speech_pb'
+import type { MessageFields } from '~~/modules/rpc/runtime/fields'
 
 export const BROWSER_SPEECH_PROVIDER = 'browser'
 
@@ -87,22 +89,11 @@ export interface SpeechProvidersList {
   canManageGlobal: boolean
 }
 
-export interface SttChoice {
-  // '' when none.
-  providerId: string
-  // '' : the provider's default.
-  model: string
-  // ISO 639-1 / BCP 47 hint; '' detects.
-  language: string
-}
+/** Dictation choices shared by the device and account editors. */
+export type SttChoice = MessageFields<SttSettings>
 
-export interface TtsChoice {
-  providerId: string
-  model: string
-  voice: string
-  // 1 is normal; 0 means 1.
-  speed: number
-}
+/** Read-aloud model, voice and playback settings. */
+export type TtsChoice = MessageFields<TtsSettings>
 
 export interface SpeechSettings {
   // What applies on this device.
@@ -132,14 +123,6 @@ export interface TranscribeOptions {
   providerId?: string
   model?: string
   language?: string
-}
-
-export interface Transcription {
-  text: string
-  language: string
-  durationSeconds: number
-  providerId: string
-  model: string
 }
 
 export interface SynthesizeOptions {
@@ -203,15 +186,10 @@ export interface SpeechApi {
   listVoices(providerId: string, model?: string): Promise<SpeechVoiceView[]>
   getSettings(): Promise<SpeechSettings>
   updateSettings(patch: SpeechSettingsPatch): Promise<SpeechSettings>
-  transcribe(audio: Blob | Uint8Array, opts: TranscribeOptions): Promise<Transcription>
+  transcribe(audio: Blob | Uint8Array, opts: TranscribeOptions): Promise<TranscribeAudioResponse>
   // text: Markdown as shown (cleaned up for speech by the client) unless opts.plainText.
   synthesize(text: string, opts?: SynthesizeOptions, handlers?: SynthesisHandlers): SynthesisHandle
   listLocalModels(kind?: SpeechKindName): Promise<{ models: LocalSpeechModelView[], modelsDir: string }>
   // Progress: bytes so far and the expected total (0 while unknown; includes the runtime when it comes along).
   downloadModel(id: string, onProgress?: (downloaded: number, total: number) => void): DownloadHandle
-  // Stops a running download too.
-  deleteModel(id: string): Promise<{ cancelledDownload: boolean }>
-  // Admins: a global provider's API key (write-only) and optional base URL; returns its views per kind.
-  setProviderKey(providerId: string, apiKey: string, baseUrl?: string): Promise<SpeechProviderView[]>
-  clearProviderKey(providerId: string): Promise<void>
 }

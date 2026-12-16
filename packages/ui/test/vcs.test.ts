@@ -1,11 +1,16 @@
+import { useVcsChoices } from '~/composables/review/useVcsChoices'
 import { create } from '@bufbuild/protobuf'
 import { createRouterTransport } from '@connectrpc/connect'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { AgentService } from '../app/gen/harness/agent/v1/agent_pb'
 import { GetUserAuthStatusResponse_State, ProviderType, UserConnectionSchema, VcsService } from '../app/gen/harness/vcs/v1/vcs_pb'
-import { ConnectVcsApi, authState } from '../app/lib/vcs/connect'
-import { MockVcsApi } from '../app/lib/vcs/mock'
-import { MockTransport } from '../app/lib/transport/mock'
+import { createPinia, setActivePinia } from 'pinia'
+import { effectScope, markRaw } from 'vue'
+import { createServiceResolver } from '~~/modules/rpc/runtime/client'
+import { useVcsStore } from '~/stores/vcs.store'
+import { useSessionStore } from '~/stores/session.store'
+import { registerVcs } from '~~/test/fixtures/settings/vcs'
+import { MockTransport } from '~~/test/fixtures/transport'
 
 describe('Create PR on the mock client', () => {
   const pick = async (t: MockTransport) => (await t.listSessions()).find(s => !s.pullRequest && !s.remote && s.cwd)!
@@ -32,29 +37,34 @@ describe('Create PR on the mock client', () => {
   })
 })
 
-describe('code hosts on the mock client', () => {
-  it('connects and disconnects an account, and keeps connections to admins', async () => {
-    const api = new MockVcsApi()
-    const [a] = await api.userConnections()
-    expect(a!.state).toBe('not_connected')
-    const flow = await api.startAuth(a!.id)
-    expect((await api.authStatus(a!.id, flow.flowId)).state).toBe('connected')
-    expect((await api.userConnections())[0]).toMatchObject({ state: 'connected', canWrite: true, login: 'demo' })
-    await api.revokeAuth(a!.id)
-    expect((await api.userConnections())[0]!.state).toBe('not_connected')
+function setup(transport: ReturnType<typeof createRouterTransport>) {
+  const pinia = createPinia()
+  useSessionStore(pinia).transport = markRaw(Object.assign(new MockTransport(), { rpc: createServiceResolver(transport) }))
+  return useVcsStore(pinia)
+}
 
-    const lab = await api.putGitLab({ name: 'Lab', baseUrl: 'https://gitlab.example.com', allowPrivateNetwork: false })
-    expect((await api.connections()).map(c => c.id)).toContain(lab.id)
-    await api.deleteConnection(lab.id)
-    expect((await api.connections()).map(c => c.id)).not.toContain(lab.id)
-
-    api.admin = false
-    await expect(api.connections()).rejects.toThrow(/permission_denied/)
-    await expect(api.putGitLab({ name: '', baseUrl: 'x', allowPrivateNetwork: false })).rejects.toThrow(/permission_denied/)
-  })
+it('connects and disconnects an account, and keeps connections to admins', async () => {
+  const access = { admin: true }
+  const api = setup(createRouterTransport(router => registerVcs(router, access)))
+  const [account] = (await api.listUserConnections({})).connections
+  expect(account!.state).toBe(GetUserAuthStatusResponse_State.NOT_CONNECTED)
+  const { connectionId } = account!
+  const { flowId } = await api.startUserAuth({ connectionId })
+  expect((await api.getUserAuthStatus({ connectionId, flowId })).state).toBe(GetUserAuthStatusResponse_State.CONNECTED)
+  expect((await api.listUserConnections({})).connections[0]).toMatchObject({ state: GetUserAuthStatusResponse_State.CONNECTED, canWrite: true, login: 'demo' })
+  await api.revokeUserAuth({ connectionId })
+  expect((await api.listUserConnections({})).connections[0]!.state).toBe(GetUserAuthStatusResponse_State.NOT_CONNECTED)
+  const { connection } = await api.putConnection({ type: ProviderType.GITLAB, displayName: 'Lab', baseUrl: 'https://gitlab.example.com' })
+  const { id } = connection!
+  expect((await api.listConnections({})).connections.map(c => c.id)).toContain(id)
+  await api.deleteConnection({ id })
+  expect((await api.listConnections({})).connections.map(c => c.id)).not.toContain(id)
+  access.admin = false
+  await expect(api.listConnections({})).rejects.toThrow(/permission_denied/)
+  await expect(api.putConnection({ baseUrl: 'x' })).rejects.toThrow(/permission_denied/)
 })
 
-describe('VcsApi over Connect', () => {
+describe('VCS over Connect', () => {
   const transport = () => createRouterTransport(({ service }) => {
     service(AgentService, {
       getVcsStatus: () => ({ clis: [{ name: 'gh', installed: true, version: 'gh 2', hosts: [{ host: 'github.com', login: 'me' }], loginCommand: 'gh auth login' }] })
@@ -68,18 +78,36 @@ describe('VcsApi over Connect', () => {
     })
   })
 
-  it('maps the messages to the views', async () => {
-    const api = new ConnectVcsApi(transport())
-    expect((await api.clis())[0]).toMatchObject({ name: 'gh', installed: true, hosts: [{ host: 'github.com', login: 'me' }] })
-    expect((await api.userConnections())[0]).toMatchObject({ id: 'vcs_1', kind: 'gitlab', state: 'connected', login: 'me', canWrite: true })
-    expect(await api.gitHubManifest({ baseUrl: '', organization: '', appName: 'bot' })).toEqual({ postUrl: 'https://g/settings/apps/new?state=s', manifest: '{"name":"bot"}' })
-    expect(await api.putGitLab({ name: 'Lab', baseUrl: 'https://l', accessToken: 'write-only', allowPrivateNetwork: false })).toMatchObject({ id: 'vcs_2', kind: 'gitlab', healthy: true })
+  it('preserves account fields, CLI hosts and the original manifest JSON', async () => {
+    const api = setup(transport())
+    expect((await api.getVcsStatus({})).clis[0]).toMatchObject({ name: 'gh', installed: true, hosts: [{ host: 'github.com', login: 'me' }] })
+    expect((await api.listUserConnections({})).connections[0]).toMatchObject({ connectionId: 'vcs_1', type: ProviderType.GITLAB, state: GetUserAuthStatusResponse_State.CONNECTED, login: 'me', canWrite: true })
+    expect(await api.getGitHubAppManifest({ appName: 'bot' })).toMatchObject({ postUrl: 'https://g/settings/apps/new?state=s', manifestJson: '{"name":"bot"}', state: 's' })
+    expect((await api.putConnection({ type: ProviderType.GITLAB, displayName: 'Lab', baseUrl: 'https://l', accessToken: 'write-only' })).connection).toMatchObject({ id: 'vcs_2', type: ProviderType.GITLAB, healthy: true })
   })
 
-  it('reads every auth state', () => {
-    expect(authState(GetUserAuthStatusResponse_State.PENDING)).toBe('pending')
-    expect(authState(GetUserAuthStatusResponse_State.ERROR)).toBe('error')
-    expect(authState(GetUserAuthStatusResponse_State.NOT_CONNECTED)).toBe('not_connected')
-    expect(authState(GetUserAuthStatusResponse_State.UNSPECIFIED)).toBe('not_connected')
+  it.each([GetUserAuthStatusResponse_State.PENDING, GetUserAuthStatusResponse_State.ERROR, GetUserAuthStatusResponse_State.NOT_CONNECTED, GetUserAuthStatusResponse_State.UNSPECIFIED])('retains auth state %i', async (state) => {
+    const api = setup(createRouterTransport(router => router.rpc(VcsService.method.getUserAuthStatus, () => ({ state }))))
+    expect((await api.getUserAuthStatus({})).state).toBe(state)
   })
+})
+
+it('shows generated connection labels and clears choices on a restricted server', async () => {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const session = useSessionStore(pinia)
+  session.transport = markRaw(new MockTransport())
+  const scope = effectScope()
+  const choices = scope.run(useVcsChoices)!
+  try {
+    await vi.waitFor(() => expect(choices.value.vcs_connection_id).toEqual([
+      { value: 'vcs_github', label: 'GitHub', hint: 'https://github.com' }
+    ]))
+    const restricted = createRouterTransport(router => registerVcs(router, { admin: false }))
+    session.transport = markRaw(Object.assign(new MockTransport(), { rpc: createServiceResolver(restricted) }))
+    await vi.waitFor(() => expect(choices.value.vcs_connection_id).toEqual([]))
+  } finally {
+    scope.stop()
+    session.$dispose()
+  }
 })

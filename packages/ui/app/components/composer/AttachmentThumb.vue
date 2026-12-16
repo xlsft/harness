@@ -4,7 +4,7 @@
 // radius for bordered blocks stays off it and the outline follows the image's corners.
 import { fileExtension } from '~/lib/session/attachments'
 import type { ComposerFile } from '~/utils/composer'
-import type { IconName } from '~/utils/icons'
+import type { IconName } from '~~/modules/ui/utils/icons'
 
 // `covered`: the preview is over it, and the tooltip of the click that opened it must not stay on top.
 const props = defineProps<{ file: ComposerFile, url?: string, covered?: boolean }>()
@@ -64,7 +64,7 @@ const frame = computed(() => [
         class="flex flex-col items-center justify-center gap-0.5"
         :class="[frame, file.error ? 'text-bad' : 'text-muted']"
       >
-        <HIcon
+        <UiIcon
           :name="icon"
           :size="18"
         />
@@ -84,7 +84,7 @@ const frame = computed(() => [
       class="absolute top-0.5 right-0.5 flex size-4 items-center justify-center rounded-chip bg-black/70 text-white hover:bg-black"
       @click="$emit('remove')"
     >
-      <HIcon
+      <UiIcon
         name="close"
         :size="10"
       />

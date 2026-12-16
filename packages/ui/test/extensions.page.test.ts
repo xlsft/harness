@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VueWrapper } from '@vue/test-utils'
-import { MockExtensionsApi, type MockScenario } from '~/lib/extensions/mock'
-import { MockMcpApi } from '~/lib/mcp/mock'
-import { MockPluginsApi } from '~/lib/plugins/mock'
-import { mockSlashCatalog } from '~/lib/transport/mockSlash'
+import { MockExtensionsApi, type MockScenario } from '~~/test/fixtures/extensions/extensions'
+import { MockMcpApi } from '~~/test/fixtures/extensions/mcp'
+import { MockPluginsApi } from '~~/test/fixtures/extensions/plugins'
+import { MockTransport } from '~~/test/fixtures/transport'
+import { mockSlashCatalog } from '~~/test/fixtures/session/slash'
 import { loadComponents, mountExtensions, settle, stubNuxtGlobals } from './helpers/mountPage'
 
 let wrapper: VueWrapper
@@ -16,7 +17,7 @@ async function open(query: Record<string, string>, scenario: MockScenario = 'def
   const mcp = new MockMcpApi()
   const disabled = new Set<string>()
   const extensions = new MockExtensionsApi(plugins, mcp, () => mockSlashCatalog(disabled), scenario)
-  const transport = {
+  const transport = Object.assign(new MockTransport({ tick: 0 }), {
     extensions: () => extensions,
     plugins: () => plugins,
     mcp: () => mcp,
@@ -25,10 +26,10 @@ async function open(query: Record<string, string>, scenario: MockScenario = 'def
       if (on) disabled.delete(name)
       else disabled.add(name)
     }
-  }
+  })
   openSettings = vi.fn()
-  stubNuxtGlobals({ transport, query, openSettings })
-  wrapper = await mountExtensions()
+  stubNuxtGlobals({ query, openSettings })
+  wrapper = await mountExtensions(transport)
 }
 
 /** Everything on the page and in its sheets: the sheet is teleported in the browser and stubbed in place here. */

@@ -7,7 +7,7 @@ file.** All the paths and formats below were checked against the sources named.
 
 Add user-level readers to Settings > Import (engine in `packages/client/importer`, readers in `importer/sources/<tool>.go`) for
 Codex CLI (including its sessions), Gemini CLI, Cursor, GitHub Copilot and Windsurf. Add their logos to
-`packages/ui/app/utils/providerLogos.ts` and the sources to `packages/ui/app/lib/import/sourcesMock.ts`, with fixture tests. Read
+`packages/ui/app/utils/providerLogos.ts` and the sources to `packages/ui/test/fixtures/import/sources.ts`, with fixture tests. Read
 `docs/design/import.md`, "Other tools: the import engine", first.
 
 ## Done per tool

@@ -2,9 +2,21 @@
 // LLM models, classifiers and web search; the presets to connect; their models; the default model per role; the
 // auto-mode classifier; the search provider in use). The client
 // forwards these calls to the server with the user's credentials, so the UI never holds server credentials.
-// Two implementations: connect.ts (the real service through the client) and mock.ts (in memory, for the
-// mock transport).
 
+import type { Pricing, Slots } from '~/gen/harness/llm/v1/gateway_pb'
+import type {
+  AddModelRequest,
+  Classifier,
+  ClassifierOverride as ClassifierOverrideMessage,
+  CreateProviderRequest,
+  Headers,
+  ModelPriceCatalog,
+  ProviderOptions,
+  SearchSettings as SearchSettingsMessage,
+  UpdateProviderCredentialRequest,
+  UpdateProviderRequest
+} from '~/gen/harness/llm/v1/providers_pb'
+import type { MessageFields } from '~~/modules/rpc/runtime/fields'
 import type { EffortName } from '~/lib/session/types'
 
 export type ProviderScopeName = 'global' | 'personal'
@@ -35,26 +47,13 @@ export interface ProviderModelView {
 
 export type PriceSourceName = 'hand' | 'list' | 'catalog' | 'preset'
 
-// The server's model price catalog; `updatedAt` is empty while it has no snapshot.
-export interface PriceCatalogView {
-  enabled: boolean
-  updatedAt: string
-}
+/** Server price snapshot. The update time is empty until the first snapshot. */
+export type PriceCatalogView = MessageFields<ModelPriceCatalog>
 
-export interface PriceRefreshResult {
-  ok: boolean
-  message: string
-  updated: number
-  held: number
-  catalog: PriceCatalogView
-}
-
-export interface ModelPriceView {
-  input: number
-  output: number
-  cacheRead?: number
-  cacheWrite?: number
-}
+/**
+ * Model rates in USD per million tokens. Cache rates may be absent in the editor.
+ */
+export type ModelPriceView = Pick<Pricing, 'input' | 'output'> & Partial<Pick<Pricing, 'cacheRead' | 'cacheWrite'>>
 
 export interface ProviderCredentialView {
   id: string
@@ -140,6 +139,14 @@ export interface PresetView {
   cloud?: string
 }
 
+/**
+ * @param preset Preset offered by the server, absent for custom search.
+ * @returns Whether adding the preset requires global provider management.
+ */
+export function requiresGlobalScope(preset?: PresetView): boolean {
+  return preset?.group === 'classifier' || (preset?.group === 'llm' && preset.local)
+}
+
 export interface PresetOptionView {
   name: string
   label: string
@@ -167,35 +174,24 @@ export interface PresetList {
   protocols: ProtocolView[]
 }
 
-export interface ProviderDraft {
+/** Presets supply their own defaults. Custom providers can specify the remaining fields. */
+export type ProviderDraft = Partial<Pick<CreateProviderRequest,
+  'presetId' | 'type' | 'baseUrl' | 'apiKey' | 'headers' | 'allowPrivateNetwork' | 'options'
+>> & {
   scope: ProviderScopeName
-  // Connect a preset: only its fields are needed.
-  presetId?: string
-  // Custom providers.
   group?: ProviderGroupName
-  type?: string
-  name?: string
-  baseUrl?: string
-  apiKey?: string
-  headers?: Record<string, string>
-  allowPrivateNetwork?: boolean
-  // Search and cloud providers.
-  options?: Record<string, string>
+  name?: CreateProviderRequest['displayName']
 }
 
-// Unset fields keep their value; apiKey '' removes the key.
-export interface ProviderPatch {
-  type?: string
-  name?: string
-  baseUrl?: string
-  apiKey?: string
-  // Replaces all extra headers.
-  headers?: Record<string, string>
-  enabled?: boolean
-  allowPrivateNetwork?: boolean
-  // Search providers: replaces all options ('' values follow the default).
-  options?: Record<string, string>
+/** Omitted fields stay unchanged. An empty key removes it and supplied maps replace existing values. */
+export type ProviderPatch = Pick<UpdateProviderRequest, 'type' | 'baseUrl' | 'apiKey' | 'enabled' | 'allowPrivateNetwork'> & {
+  name?: UpdateProviderRequest['displayName']
+  headers?: Headers['values']
+  options?: ProviderOptions['values']
 }
+
+/** Credential identifiers are separate arguments to the update operation. */
+export type ProviderCredentialPatch = Omit<MessageFields<UpdateProviderCredentialRequest>, 'providerId' | 'credentialId'>
 
 export interface ModelCandidateView {
   upstream: string
@@ -205,40 +201,25 @@ export interface ModelCandidateView {
   modelIds: string[]
 }
 
-export interface NewModel {
-  upstream: string
-  name?: string
+/** The editor uses a numeric context window and permits a catalog alias for global providers. */
+export type NewModel = Partial<Pick<AddModelRequest, 'id'>> & {
+  upstream: AddModelRequest['upstreamModel']
+  name?: AddModelRequest['displayName']
   contextWindow?: number
-  // Global providers only: the catalog alias.
-  id?: string
 }
 
-export interface TestResult {
-  ok: boolean
-  message: string
-  modelCount: number
-}
-
-export interface ClassifierSettings {
-  enabled: boolean
-  providerId: string
-  endpoint: string
-  model: string
-  minProbability: number
-  minMargin: number
+/** Server classifier settings with the uncertainty choices supported by the editor. */
+export type ClassifierSettings = Omit<MessageFields<Classifier>, 'onUncertain'> & {
   onUncertain: 'next' | 'ask'
-  timeoutMs: number
-  llmModel: string
 }
 
 // A user's own classifier over the server default: 'default' follows it, 'none' runs no classifier (rules,
 // then the model), 'provider' uses providerId. llmModel '' follows the server default's model.
 export type ClassifierChoiceName = 'default' | 'none' | 'provider'
 
-export interface ClassifierOverride {
+/** Personal classifier preference with the domain name for the selected policy. */
+export type ClassifierOverride = Omit<MessageFields<ClassifierOverrideMessage>, 'choice'> & {
   choice: ClassifierChoiceName
-  providerId: string
-  llmModel: string
 }
 
 export interface MyClassifier {
@@ -248,26 +229,13 @@ export interface MyClassifier {
   defaultLlmModel: string
 }
 
-// The search provider serving web searches: the server default (admins set it; 'searxng' is the built-in
-// SearXNG, which also applies when nothing else is chosen) and the caller's own choice ('' follows it).
-export interface SearchSettings {
-  defaultProviderId: string
-  myProviderId: string
-  effectiveProviderId: string
-  // The caller may change the default (admins).
-  editable: boolean
-}
+/** Search defaults and the current personal override. */
+export type SearchSettings = MessageFields<SearchSettingsMessage>
 
 export const BUILTIN_SEARCH_ID = 'searxng'
 
-// Server-wide default model per role, as configured ('' follows the server default). `title` falls back to
-// `small`; `small` also serves summaries, web fetch and compaction.
-export interface ModelSlots {
-  main: string
-  small: string
-  plan: string
-  title: string
-}
+/** Empty slots inherit defaults. The image default is managed separately by ImageService. */
+export type ModelSlots = Omit<MessageFields<Slots>, 'image'>
 
 export interface SlotSettings {
   slots: ModelSlots
@@ -292,22 +260,13 @@ export interface ProvidersApi {
   create(draft: ProviderDraft): Promise<ProviderView>
   update(id: string, patch: ProviderPatch): Promise<ProviderView>
   addCredential(id: string, apiKey: string, label?: string): Promise<ProviderView>
-  updateCredential(id: string, credentialId: string, patch: { apiKey?: string, label?: string, enabled?: boolean, priority?: number }): Promise<ProviderView>
+  updateCredential(id: string, credentialId: string, patch: ProviderCredentialPatch): Promise<ProviderView>
   deleteCredential(id: string, credentialId: string): Promise<ProviderView>
-  remove(id: string): Promise<void>
   discover(id: string): Promise<ModelCandidateView[]>
-  test(id: string): Promise<TestResult>
   addModel(providerId: string, model: NewModel): Promise<void>
   // Sets by hand the levels a model takes, for lists that do not say. `defaultEffort`: the level to recommend, '' for
   // none; omitted: unchanged, unless `efforts` drops that level.
   setModelEfforts(modelId: string, efforts: EffortName[], defaultEffort?: EffortName | ''): Promise<void>
-  // By hand and kept from then on; null: no price. Same access as setModelEfforts; refused on a plan provider.
-  setModelPricing(modelId: string, pricing: ModelPriceView | null): Promise<void>
-  // Takes the change held back on a model; the model goes on following that source. Same access as setModelPricing.
-  acceptModelPriceChange(modelId: string): Promise<void>
-  // Admin only: fetches the price catalog now and applies it.
-  refreshModelPrices(): Promise<PriceRefreshResult>
-  removeModel(modelId: string): Promise<void>
   getSlots(): Promise<SlotSettings>
   // Admin only: replaces main, small, plan and title.
   setSlots(s: ModelSlots): Promise<ModelSlots>

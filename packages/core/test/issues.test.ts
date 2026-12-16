@@ -459,6 +459,26 @@ describe("issues", () => {
       expect((await alice.boards.getCard({ id: c.id })).card!.stageId).toBe(board.stages[2]!.id);
     });
 
+    it("appends fresh tracker issues between manually created cards in report order", async () => {
+      const project = await newProject(alice);
+      const connection = { scope: TrackerConnectionScope.DEVICE, id: "tc_order" };
+      const { board } = await alice.boards.createBoard({
+        projectId: project.id,
+        scope: BoardScope.PERSONAL,
+        name: "Imported",
+        stages: [{ name: "Queue", inputs: [{ connection, query: "Stage: Backlog" }] }],
+      });
+      const boardId = board!.id;
+      await alice.boards.createCard({ boardId, title: "First" });
+      const { inputs } = await alice.boards.claimDeviceWork({ connectionIds: [connection.id] });
+      const issues = ["X-2", "X-2", "X-1"].map((id) => ({ id, title: id, url: `https://tracker.test/${id}` }));
+      const report = await alice.boards.reportDeviceWork({ inputs: [{ inputId: inputs[0]!.inputId, issues }] });
+      expect(report.newCards).toBe(2);
+      await alice.boards.createCard({ boardId, title: "Last" });
+      const { cards } = await alice.boards.getBoard({ id: boardId });
+      expect(cards.map((card) => card.title)).toEqual(["First", "X-2", "X-1", "Last"]);
+    });
+
     it("orders cards between neighbours", async () => {
       const p = await newProject(alice);
       const board = await newBoard(alice, p.id);

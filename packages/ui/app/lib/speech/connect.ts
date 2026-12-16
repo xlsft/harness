@@ -1,11 +1,8 @@
-// SpeechApi over AgentService's speech RPCs, on the same connect transport (and agent token) as the rest of
-// AgentService; the admin key methods go to harness.speech.v1.SpeechService, which the client forwards to the
-// server (packages/client/server/coreproxy.go).
-
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import type { LocalSpeechModel, SpeechSettings as SpeechSettingsPb, SttSettings, TtsSettings } from '~/gen/harness/agent/v1/speech_pb'
-import { SpeechKind, SpeechLocation, SpeechService, type SpeechProvider, type SpeechVoice } from '~/gen/harness/speech/v1/speech_pb'
+import { SpeechKind, SpeechLocation, type SpeechProvider, type SpeechVoice } from '~/gen/harness/speech/v1/speech_pb'
 import type {
   DownloadHandle,
   LocalSpeechModelView,
@@ -111,12 +108,10 @@ async function bytesOf(audio: Blob | Uint8Array): Promise<Uint8Array> {
 }
 
 export class ConnectSpeechApi implements SpeechApi {
-  private client: Client<typeof AgentService>
-  private core: Client<typeof SpeechService>
+  private client
 
   constructor(transport: Transport) {
-    this.client = createClient(AgentService, transport)
-    this.core = createClient(SpeechService, transport)
+    this.client = getServiceClient(AgentService, transport)
   }
 
   async listProviders(kind?: SpeechKindName) {
@@ -143,14 +138,13 @@ export class ConnectSpeechApi implements SpeechApi {
   }
 
   async transcribe(audio: Blob | Uint8Array, opts: TranscribeOptions) {
-    const res = await this.client.transcribeAudio({
+    return this.client.transcribeAudio({
       audio: await bytesOf(audio),
       mimeType: opts.mimeType,
       providerId: opts.providerId ?? '',
       model: opts.model ?? '',
       language: opts.language ?? ''
     })
-    return { text: res.text, language: res.language, durationSeconds: res.durationSeconds, providerId: res.providerId, model: res.model }
   }
 
   synthesize(text: string, opts: SynthesizeOptions = {}, handlers: SynthesisHandlers = {}): SynthesisHandle {
@@ -196,17 +190,5 @@ export class ConnectSpeechApi implements SpeechApi {
       return model
     })()
     return { done, cancel: () => abort.abort() }
-  }
-
-  async deleteModel(id: string) {
-    return { cancelledDownload: (await this.client.deleteSpeechModel({ id })).cancelledDownload }
-  }
-
-  async setProviderKey(providerId: string, apiKey: string, baseUrl = '') {
-    return (await this.core.setProviderKey({ providerId, apiKey, baseUrl })).providers.map(speechProviderView)
-  }
-
-  async clearProviderKey(providerId: string) {
-    await this.core.clearProviderKey({ providerId })
   }
 }

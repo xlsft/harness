@@ -1,0 +1,100 @@
+<script setup lang="ts">
+import { usePluginActions } from '~/composables/extensions/usePluginActions'
+// Yours > Plugins: installed plugins under their sources, then the marketplaces they come from. Plugins are this device's, and the client
+// says what may run; a plugin waiting for approval says so on its row and is approved in its detail, where what it holds is shown.
+import type { RowMenuItem } from '~/lib/menu'
+import { extensionCommands, type ExtensionAction } from '~/lib/extensions/commands'
+import type { ExtensionMarketplace, ExtensionPluginGroupVM, ExtensionPluginVM } from '~/lib/extensions/types'
+import { shortDate, type StatusView } from '~/lib/extensions/view'
+import { statusLabel, type PluginVM } from '~/lib/plugins/types'
+
+const props = defineProps<{
+  groups: ExtensionPluginGroupVM[]
+  marketplaces: ExtensionMarketplace[]
+  suggested: Record<string, string>
+  cwd: string
+  act: (f: () => Promise<unknown>, done?: string) => Promise<unknown>
+}>()
+const emit = defineEmits<{ 'open': [ExtensionPluginVM], 'open-marketplace': [ExtensionMarketplace] }>()
+const pluginActions = usePluginActions(() => props.cwd, props.act)
+
+function statusOf(p: PluginVM): StatusView | null {
+  switch (p.status) {
+    case 'active': return null
+    case 'disabled': return { label: statusLabel(p.status), tone: 'muted' }
+    case 'blocked_by_policy': return { label: tt('Blocked by your administrator'), tone: 'muted' }
+    case 'broken':
+    case 'changed_on_disk': return { label: statusLabel(p.status), tone: 'bad' }
+    default: return { label: statusLabel(p.status), tone: 'warn' }
+  }
+}
+
+function menu(row: ExtensionPluginVM): (RowMenuItem | null)[] {
+  const approval = row.plugin.status !== 'not_installed' && !row.plugin.approved
+  return extensionCommands.menu(() => emit('open', row), pluginActions.forPlugin(row), approval)
+}
+
+function marketMenu(market: ExtensionMarketplace): (RowMenuItem | null)[] {
+  return extensionCommands.menu(() => emit('open-marketplace', market), pluginActions.forMarketplace(market))
+}
+
+const suggestedRows = computed<{ name: string, source: string, action: ExtensionAction }[]>(() =>
+  Object.entries(props.suggested).map(([name, source]) => ({ name, source, action: pluginActions.forSuggestion(name, source) }))
+)
+const hasMarkets = computed(() => props.marketplaces.length + suggestedRows.value.length)
+</script>
+
+<template>
+  <ExtensionsGroup
+    v-for="g in groups"
+    :key="g.key"
+    :title="g.title"
+    :count="g.plugins.length"
+    :data-group="g.key"
+  >
+    <ExtensionsRow
+      v-for="row in g.plugins"
+      :key="row.plugin.id"
+      icon="box"
+      :name="row.plugin.displayName || row.plugin.name"
+      :tags="[...(row.category ? [row.category] : []), ...row.tags]"
+      :source="row.publisher ? tt('from {0}', [row.publisher]) : tt('from {0}', [g.title])"
+      :description="row.plugin.description"
+      :date="shortDate(row.plugin.installedAt ?? '')"
+      :status="statusOf(row.plugin)"
+      :dim="row.plugin.status === 'disabled' || row.plugin.status === 'blocked_by_policy'"
+      :items="menu(row)"
+      @open="emit('open', row)"
+    />
+  </ExtensionsGroup>
+
+  <ExtensionsGroup
+    v-if="hasMarkets"
+    :title="tt('Marketplaces')"
+    :count="hasMarkets"
+    data-group="marketplaces"
+  >
+    <ExtensionsRow
+      v-for="{ name, source, action } in suggestedRows"
+      :key="`suggested:${name}`"
+      icon="download"
+      :name="name"
+      :tags="['This project asks for it']"
+      :source="source"
+      :items="[action]"
+      @open="action.run"
+    />
+    <ExtensionsRow
+      v-for="m in marketplaces"
+      :key="m.name"
+      icon="download"
+      :name="m.name"
+      :tags="[...(m.builtin ? ['Built in'] : []), ...(m.managed ? ['Admin'] : [])]"
+      :source="m.builtin ? 'ships with this client' : m.source"
+      :description="m.refusal || m.problem || `${m.pluginCount} plugin${m.pluginCount === 1 ? '' : 's'}, ${m.installedCount} installed`"
+      :date="shortDate(m.updatedAt)"
+      :items="marketMenu(m)"
+      @open="emit('open-marketplace', m)"
+    />
+  </ExtensionsGroup>
+</template>

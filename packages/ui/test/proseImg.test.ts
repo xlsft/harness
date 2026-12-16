@@ -1,24 +1,32 @@
 // @vitest-environment happy-dom
+import { createPinia, type Pinia } from 'pinia'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { computed, inject, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ProseImg from '~/components/prose/ProseImg.vue'
 
+let pinia: Pinia
 let wrapper: VueWrapper | undefined
 let readSentFile: ReturnType<typeof vi.fn>
 
+vi.mock('~/stores/session.store', () => ({
+  useSessionStore: () => ({
+    connectionVersion: 1,
+    transport: { readSentFile },
+    whenOpen: (_id: string, fn: () => unknown) => fn()
+  })
+}))
+
 beforeEach(() => {
+  pinia = createPinia()
   readSentFile = vi.fn(async () => ({ bytes: new Uint8Array([1, 2, 3]), mime: 'image/png', sha256: 'x' }))
   vi.stubGlobal('computed', computed)
   vi.stubGlobal('ref', ref)
   vi.stubGlobal('watch', watch)
   vi.stubGlobal('inject', inject)
-  vi.stubGlobal('useSessionStore', () => ({
-    transport: { readSentFile },
-    sessions: { 'sess-1': { meta: { id: 'sess-1', remote: false } } },
-    whenOpen: (_id: string, fn: () => unknown) => fn()
-  }))
   if (!URL.createObjectURL) URL.createObjectURL = () => 'blob:mock'
+  if (!URL.revokeObjectURL) URL.revokeObjectURL = () => undefined
+  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
   vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock')
 })
 
@@ -33,8 +41,9 @@ function show(props: { src: string, alt?: string }, sessionId: string | null = '
   wrapper = mount(ProseImg, {
     props,
     global: {
+      plugins: [pinia],
       provide: { 'md-session-id': ref(sessionId) },
-      stubs: { HIcon: true }
+      stubs: { UiIcon: true }
     }
   })
   return wrapper
@@ -79,5 +88,59 @@ describe('markdown images (ProseImg)', () => {
     await settle()
     expect(readSentFile).not.toHaveBeenCalled()
     expect(box.find('.md-img-broken').exists()).toBe(true)
+  })
+
+  it('rejects a malformed file URI without reading its undecoded path', async () => {
+    const box = show({ src: 'file:///a%ZZ.png' })
+    await settle()
+    expect(box.get('.md-img-broken').text()).toContain('a%ZZ.png')
+    expect(readSentFile).not.toHaveBeenCalled()
+  })
+
+  it('reuses bytes across remounts and releases each view’s own URL', async () => {
+    const first = show({ src: 'file:///work/a%20b.png' })
+    await settle()
+    first.unmount()
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock')
+    const second = show({ src: '/work/a b.png' })
+    await settle()
+    expect(second.get('img').attributes('src')).toBe('blob:mock')
+    expect(readSentFile).toHaveBeenCalledTimes(1)
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(2)
+    await second.setProps({ src: 'https://example.com/a.png' })
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the same path separate across sessions', async () => {
+    const first = show({ src: 'chart.png' }, 'one')
+    await settle()
+    first.unmount()
+    show({ src: 'chart.png' }, 'two')
+    await settle()
+    expect(readSentFile.mock.calls).toEqual([['one', 'chart.png'], ['two', 'chart.png']])
+  })
+
+  it('shares an in-flight read without creating a URL for an unmounted view', async () => {
+    const pending = Promise.withResolvers<{ bytes: Uint8Array, mime: string }>()
+    readSentFile.mockReturnValueOnce(pending.promise)
+    const first = show({ src: 'chart.png' })
+    first.unmount()
+    const next = show({ src: 'chart.png' })
+    pending.resolve({ bytes: new Uint8Array([1]), mime: 'image/png' })
+    await settle()
+    expect(next.get('img').attributes('src')).toBe('blob:mock')
+    expect(readSentFile).toHaveBeenCalledTimes(1)
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1)
+  })
+
+  it('allows a failed read to be retried', async () => {
+    readSentFile.mockRejectedValueOnce(new Error('Missing'))
+    const first = show({ src: 'chart.png' })
+    await settle()
+    first.unmount()
+    const next = show({ src: 'chart.png' })
+    await settle()
+    expect(next.get('img').attributes('src')).toBe('blob:mock')
+    expect(readSentFile).toHaveBeenCalledTimes(2)
   })
 })

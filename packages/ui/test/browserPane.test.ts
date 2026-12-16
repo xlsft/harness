@@ -1,0 +1,78 @@
+// @vitest-environment happy-dom
+import { flushPromises, mount } from '@vue/test-utils'
+import { computed, ref } from 'vue'
+import { afterEach, expect, it, vi } from 'vitest'
+import BrowserPane from '~/components/browser/Pane.vue'
+import { createSessionState } from '~/lib/session/reducer'
+import { tt } from '~~/modules/locales/runtime'
+import UiPanel from '../modules/ui/components/layout/panel/Panel.vue'
+import UiInput from '../modules/ui/components/form/input/Input.vue'
+
+const url = 'https://example.org/private'
+const editing = ref(false)
+const address = ref('')
+const go = vi.fn()
+vi.mock('~/composables/panes/usePanes', () => ({ usePanes: () => ({ closePane: vi.fn() }) }))
+vi.mock('~/composables/browser/useSessionBrowser', () => ({
+  useSessionBrowser: () => ({
+    view: { drawn: ref({ width: 0, height: 0 }) },
+    navigation: {},
+    tabs: ref([]),
+    tab: ref({ url }),
+    state: ref({}),
+    address, editing, go
+  })
+}))
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+function mountBrowser() {
+  const add = vi.fn()
+  vi.stubGlobal('tt', tt)
+  vi.stubGlobal('ref', ref)
+  vi.stubGlobal('computed', computed)
+  vi.stubGlobal('useSessionStore', () => ({}))
+  vi.stubGlobal('useToast', () => ({ add }))
+  const wrapper = mount(BrowserPane, {
+    props: { session: createSessionState('one'), menu: 'settings' },
+    global: {
+      mocks: { tt },
+      components: { UiInput, UiPanel },
+      stubs: {
+        UiMenu: { props: ['open', 'label'], template: '<div v-if="open" role="menu" :aria-label="label"><slot /></div>' },
+        UiMenuItem: { template: '<button><slot /></button>' },
+        UiButton: true, UiNotice: true, UiTabs: true, UiIconButton: true, UiIcon: true, UiEmpty: true, UiMark: true, BrowserPreviewBar: true
+      }
+    }
+  })
+  return { wrapper, add }
+}
+
+it('edits the browser address until blur and navigates on Enter', async () => {
+  const { wrapper } = mountBrowser()
+  const input = wrapper.get('input')
+  await input.trigger('focus')
+  expect(editing.value).toBe(true)
+  await input.setValue(url)
+  expect(address.value).toBe(url)
+  await input.trigger('keydown', { key: 'Enter' })
+  expect(go).toHaveBeenCalledOnce()
+  await input.trigger('blur')
+  expect(editing.value).toBe(false)
+  wrapper.unmount()
+})
+
+it('shows clipboard failures without leaking the browser address', async () => {
+  const copy = vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error(url))
+  const { wrapper, add } = mountBrowser()
+  await wrapper.get('[role=menu][aria-label="Browser settings"] button').trigger('click')
+  expect(wrapper.find('[role=menu]').exists()).toBe(false)
+  await flushPromises()
+  expect(copy).toHaveBeenCalledWith(url)
+  expect(add).toHaveBeenCalledWith(expect.objectContaining({ color: 'error' }))
+  expect(JSON.stringify(add.mock.calls)).not.toContain(url)
+  wrapper.unmount()
+})

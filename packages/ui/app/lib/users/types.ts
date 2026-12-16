@@ -1,7 +1,6 @@
 // UsersApi: what the admin Users section needs from harness.auth.v1.AdminService (accounts, roles, sessions,
 // a user's personal providers, LDAP sign-in settings). The client forwards these calls to the server with the
-// user's credentials; the server refuses everyone but admins. Two implementations: connect.ts (the real
-// service through the client) and mock.ts (in memory, for the mock transport).
+// user's credentials; the server refuses everyone but admins.
 
 import type { PermissionModeName } from '~/lib/session/types'
 
@@ -39,30 +38,6 @@ export interface NewUser {
   role: UserRole
   // A directory user: no local password, signs in through LDAP with `username`.
   ldap: boolean
-}
-
-export interface UserDevice {
-  id: string
-  name: string
-  os: string
-  arch: string
-  createdAt: string
-  lastSeenAt: string
-}
-
-export interface UserSessions {
-  devices: UserDevice[]
-  webSessions: number
-}
-
-export interface UserProviderView {
-  id: string
-  type: string
-  name: string
-  baseUrl: string
-  keySet: boolean
-  enabled: boolean
-  modelCount: number
 }
 
 export type LdapLocalLoginName = 'fallback' | 'break_glass'
@@ -118,15 +93,8 @@ export interface UsersApi {
   list(query?: string): Promise<UserView[]>
   // Returns the generated password ('' when one was given or for directory users); shown once.
   create(u: NewUser): Promise<{ user: UserView, generatedPassword: string }>
-  resetPassword(userId: string, opts: { password?: string, generate?: boolean, revokeSessions?: boolean }): Promise<string>
   setRole(userId: string, role: UserRole): Promise<UserView>
   setDisabled(userId: string, disabled: boolean, reason?: string): Promise<UserView>
-  remove(userId: string): Promise<void>
-  sessions(userId: string): Promise<UserSessions>
-  // deviceId omitted: every device and web session.
-  revokeSessions(userId: string, deviceId?: string): Promise<void>
-  providers(userId: string): Promise<UserProviderView[]>
-  removeProvider(userId: string, providerId: string): Promise<void>
   getLdap(): Promise<LdapSettings>
   setLdap(s: LdapSettings): Promise<LdapSettings>
   testLdap(s: LdapSettings): Promise<LdapTestResult>

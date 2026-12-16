@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { QuestionOutcome, SendUserMessageRequest_Delivery } from '~/gen/harness/agent/v1/agent_pb'
 import {
   answerSummary,
@@ -12,11 +12,9 @@ import {
 } from '~/lib/session/question'
 import { createSessionState, reduce, reduceAll } from '~/lib/session/reducer'
 import type { QuestionItem, QuestionItemVM, QuestionReply } from '~/lib/session/types'
-import { EventBuilder } from '~/lib/transport/events'
-import type { SessionTransport } from '~/lib/transport/types'
-import { useSessionStore } from '~/stores/sessions'
-
-vi.mock('vue', () => ({ markRaw: <T>(v: T) => v, toRaw: <T>(v: T) => v }))
+import { EventBuilder } from '~~/test/fixtures/session/events'
+import type { SessionTransport } from '~~/modules/rpc/runtime/types'
+import { useSessionStore } from '~/stores/session.store'
 
 const T0 = Date.parse('2026-11-02T12:00:00Z')
 

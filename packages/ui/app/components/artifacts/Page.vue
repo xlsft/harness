@@ -1,0 +1,164 @@
+<script setup lang="ts">
+import { useArtifactCatalog } from '~/composables/artifacts/useArtifactCatalog'
+import { ArtifactFilter, ArtifactVisibility, ARTIFACT_VIEW, formatSize, timeAgo, type Artifact } from '~/lib/library/types'
+import { ARTIFACT_PRESETS, type ArtifactPreset } from '~/lib/library/presets'
+
+const props = defineProps<{ view: 'grid' | 'list' }>()
+const emit = defineEmits<{ 'update:view': [view: 'grid' | 'list'] }>()
+
+const { items, loaded, error, filter, thumbnail, selected, load, close, deleted } = useArtifactCatalog()
+const store = useSessionStore()
+const { openSearch } = useSearch()
+const { embedded, openArtifact } = useArtifactOpen()
+const { isOpen, closePane } = usePanes()
+
+const FILTERS = [
+  { label: tt('All'), value: ArtifactFilter.ALL },
+  { label: tt('Yours'), value: ArtifactFilter.MINE },
+  { label: tt('Shared'), value: ArtifactFilter.SHARED }
+]
+const grid = computed<boolean>(() => props.view === 'grid')
+const paneSession = computed(() => embedded.value && isOpen('browser') ? store.current : undefined)
+
+function make(p: ArtifactPreset) {
+  if (p.soon || !p.prompt) return
+  void navigateTo({ path: '/', query: { new: '1', draft: p.prompt } })
+}
+
+function look(a: Artifact) {
+  return ARTIFACT_VIEW[a.kind]
+}
+const isShared = (a: Artifact) => a.visibility === ArtifactVisibility.SHARED || a.visibility === ArtifactVisibility.PUBLIC
+const subtitle = (a: Artifact) => {
+  const who = a.mine ? '' : `${a.ownerName || 'Someone else'} · `
+  return `${who}${timeAgo(a.updatedAt)}`
+}
+</script>
+
+<template>
+  <ArtifactsViewer
+    v-if="selected"
+    :id="selected"
+    class="pt-11"
+    @close="close"
+    @changed="load"
+    @deleted="deleted"
+  />
+  <div
+    v-else
+    class="flex h-full min-h-0"
+  >
+    <PageShell
+      class="min-w-0 flex-1"
+      :title="tt('Artifacts')"
+    >
+      <div class="flex flex-col gap-3">
+        <h2 class="m-0 text-[11.5px] font-medium tracking-wide text-muted">
+          {{ tt('Make something new') }}
+        </h2>
+        <div class="grid grid-cols-3 gap-[22px] max-lg:grid-cols-2 max-sm:gap-3.5">
+          <ArtifactsPreset
+            v-for="preset in ARTIFACT_PRESETS"
+            :key="preset.key"
+            :preset="preset"
+            @click="make(preset)"
+          />
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <UiTabs
+          v-model="filter"
+          :tabs="FILTERS"
+          :label="tt('Filter')"
+        />
+        <span class="flex-1" />
+        <UiIconButton
+          icon="search"
+          :label="tt('Search artifacts')"
+          @click="openSearch('artifacts')"
+        />
+        <UiIconButton
+          :icon="grid ? 'list' : 'grid'"
+          :label="grid ? tt('Show as list') : tt('Show as grid')"
+          :size="32"
+          :icon-size="16"
+          @click="emit('update:view', grid ? 'list' : 'grid')"
+        />
+      </div>
+
+      <UiNotice
+        v-if="error"
+        variant="error"
+      >
+        {{ error }}
+      </UiNotice>
+      <UiEmpty
+        v-else-if="loaded && !items.length"
+        :title="filter !== ArtifactFilter.ALL ? tt('Nothing matches.') : tt('Nothing published yet. Ask an agent to publish a report or a page as an artifact and it stays here after the session, private until you share it.')"
+      />
+
+      <div :class="grid ? 'grid grid-cols-3 gap-3.5 max-md:grid-cols-2 max-sm:grid-cols-1' : 'flex flex-col'">
+        <button
+          v-for="a in items"
+          :key="a.id"
+          type="button"
+          :data-artifact="a.id"
+          class="flex border-line text-left text-toned"
+          :class="grid ? 'flex-col border bg-surface hover:border-line-strong' : 'items-center gap-3 border-b px-1 py-2.5 hover:bg-hover'"
+          @click="openArtifact(a.id)"
+        >
+          <span
+            class="flex items-center justify-center overflow-hidden"
+            :class="grid ? 'h-[110px] w-full border-b border-line' : 'size-8 shrink-0'"
+            :style="{ background: look(a).tint, color: look(a).color }"
+          >
+            <img
+              v-if="thumbnail(a)"
+              :src="thumbnail(a)"
+              alt=""
+              class="size-full object-cover object-top"
+            >
+            <UiIcon
+              v-else
+              :name="look(a).icon"
+              :size="grid ? 34 : undefined"
+            />
+          </span>
+          <span
+            class="flex min-w-0 items-center gap-3"
+            :class="grid ? 'w-full px-3.5 py-3' : 'flex-1'"
+          >
+            <span class="flex min-w-0 flex-1 flex-col gap-[2px]">
+              <span class="truncate text-[13px] text-strong">{{ a.title }}</span>
+              <span
+                v-if="grid"
+                class="truncate text-[11.5px] text-muted"
+              >{{ look(a).label }} · {{ subtitle(a) }}</span>
+            </span>
+            <template v-if="!grid">
+              <span class="w-[70px] shrink-0 text-[11.5px] text-muted max-sm:hidden">{{ formatSize(a.current?.ref?.size ?? 0n) }}</span>
+              <span class="w-[150px] shrink-0 truncate text-[11.5px] text-muted">{{ subtitle(a) }}</span>
+            </template>
+            <UiIcon
+              v-if="isShared(a)"
+              name="globe-share"
+              class="shrink-0 text-toned"
+              :aria-label="tt('Shared')"
+            />
+          </span>
+        </button>
+      </div>
+    </PageShell>
+    <div
+      v-if="paneSession"
+      class="shrink-0 border-line lg:h-full lg:w-[min(600px,50%)] lg:border-l max-lg:fixed max-lg:inset-x-0 max-lg:top-11 max-lg:bottom-0 max-lg:z-20 max-lg:border-t max-lg:bg-default"
+    >
+      <BrowserPane
+        :session="paneSession"
+        :controls="{ close: () => closePane('browser') }"
+        menu=""
+      />
+    </div>
+  </div>
+</template>

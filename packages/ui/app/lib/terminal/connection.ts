@@ -2,7 +2,7 @@
 //
 // Wire format (packages/client/terminal/socket.go): the socket is GET <agent URL>/harness.agent.v1.Terminal/socket
 // with the subprotocols ["harness-terminal.v1", "ticket.<ticket>"]; the ticket is one-time and short-lived, from
-// TerminalsApi.create/attach (browsers cannot send the bearer token on a WebSocket). Binary frames the UI sends
+// AgentService.createTerminal/attachTerminal (browsers cannot send the bearer token on a WebSocket). Binary frames the UI sends
 // are input; binary frames it receives are output, starting with a replay of the recent output. Text frames are
 // JSON control messages:
 //   received: {"type":"exit","code":0}, {"type":"resize","cols":80,"rows":24} (another viewer resized),
@@ -14,28 +14,21 @@
 // pane can clear its screen first. It stops for good on the shell's exit, on close(), when the terminal is gone,
 // or after too many failed attempts in a row.
 
+import { createSocketRetry, type SocketRetryOptions } from '~~/modules/rpc/runtime/socket.retry'
+import { createAgentSocketOpener, createSocketEvent, resolveAgentSocketUrl, type AgentSocketHandlers } from '~~/modules/rpc/runtime/socket'
+
 export const TERMINAL_SOCKET_PATH = '/harness.agent.v1.Terminal/socket'
 export const TERMINAL_SUBPROTOCOL = 'harness-terminal.v1'
-export const TICKET_PROTOCOL_PREFIX = 'ticket.'
+/** Ticket prefix used by the terminal socket subprotocol. */
+export { TICKET_PROTOCOL_PREFIX } from '~~/modules/rpc/runtime/socket'
 
 export type TerminalConnectionState = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'exited' | 'closed'
 
-export interface TerminalConnectionOptions {
-  // Reconnect after the socket drops (default true).
-  reconnect?: boolean
-  // Failed attempts in a row before giving up (default 8).
-  maxAttempts?: number
-  // Backoff: baseDelayMs * 2^attempt, at most maxDelayMs (defaults 250 and 5000).
-  baseDelayMs?: number
-  maxDelayMs?: number
-}
+/** Reconnect limits for a terminal connection. */
+export type TerminalConnectionOptions = SocketRetryOptions
 
-// What a socket implementation reports. Binary data may come as an ArrayBuffer or a Uint8Array.
-export interface TerminalSocketHandlers {
-  onOpen: () => void
-  onMessage: (data: string | ArrayBuffer | Uint8Array) => void
-  onClose: (code: number, reason: string) => void
-}
+/** Callbacks supplied by the terminal connection for each socket. */
+export type TerminalSocketHandlers = AgentSocketHandlers
 
 export interface TerminalSocket {
   send: (data: string | Uint8Array<ArrayBuffer>) => void
@@ -44,7 +37,6 @@ export interface TerminalSocket {
 
 export type OpenTerminalSocket = (terminalId: string, ticket: string, handlers: TerminalSocketHandlers) => TerminalSocket
 
-// How a connection gets tickets and sockets (connect.ts: RPCs and WebSocket; mock.ts: the fake shell).
 export interface TerminalLink {
   attach: (terminalId: string) => Promise<{ ticket: string }>
   open: OpenTerminalSocket
@@ -60,20 +52,6 @@ export class TerminalGoneError extends Error {
 
 // Input typed while (re)connecting is sent once open, up to this many bytes.
 const MAX_QUEUED_INPUT = 64 * 1024
-
-type Listener<A extends unknown[]> = (...args: A) => void
-
-class Emitter<A extends unknown[]> {
-  private set = new Set<Listener<A>>()
-  on(cb: Listener<A>) {
-    this.set.add(cb)
-    return () => void this.set.delete(cb)
-  }
-
-  emit(...args: A) {
-    for (const cb of [...this.set]) cb(...args)
-  }
-}
 
 interface Control {
   type: string
@@ -92,12 +70,10 @@ export class TerminalConnection {
   error?: unknown
 
   private link: TerminalLink
-  private opts: Required<TerminalConnectionOptions>
+  private readonly retries: ReturnType<typeof createSocketRetry>
   private ticket?: string
   private socket?: TerminalSocket
-  private attempts = 0
   private everOpen = false
-  private timer?: ReturnType<typeof setTimeout>
   private size?: { cols: number, rows: number }
   private queue: Uint8Array<ArrayBuffer>[] = []
   private queued = 0
@@ -105,48 +81,37 @@ export class TerminalConnection {
   private settle?: { resolve: () => void, reject: (err: unknown) => void }
   private encoder = new TextEncoder()
 
-  private dataEv = new Emitter<[Uint8Array]>()
-  private exitEv = new Emitter<[number]>()
-  private attachEv = new Emitter<[]>()
-  private resizeEv = new Emitter<[number, number]>()
-  private skippedEv = new Emitter<[number]>()
-  private stateEv = new Emitter<[TerminalConnectionState]>()
+  private readonly dataEvent = createSocketEvent<[data: Uint8Array]>()
+  private readonly exitEvent = createSocketEvent<[code: number]>()
+  private readonly attachEvent = createSocketEvent<[]>()
+  private readonly resizeEvent = createSocketEvent<[cols: number, rows: number]>()
+  private readonly skippedEvent = createSocketEvent<[bytes: number]>()
+  private readonly stateEvent = createSocketEvent<[state: TerminalConnectionState]>()
 
   constructor(link: TerminalLink, terminalId: string, ticket?: string, opts: TerminalConnectionOptions = {}) {
     this.link = link
     this.terminalId = terminalId
     this.ticket = ticket
-    this.opts = { reconnect: true, maxAttempts: 8, baseDelayMs: 250, maxDelayMs: 5000, ...opts }
+    this.retries = createSocketRetry(() => this.dial(), opts)
   }
 
   /** Output bytes (the replay after each attach, then live output). Returns an unsubscribe function. */
-  onData(cb: (data: Uint8Array) => void) {
-    return this.dataEv.on(cb)
-  }
+  readonly onData = this.dataEvent.subscribe
 
   /** The shell exited; the connection is over. */
-  onExit(cb: (code: number) => void) {
-    return this.exitEv.on(cb)
-  }
+  readonly onExit = this.exitEvent.subscribe
 
   /** A (re)connect: the recent output is replayed next, so clear the screen (xterm reset) first. */
-  onAttach(cb: () => void) {
-    return this.attachEv.on(cb)
-  }
+  readonly onAttach = this.attachEvent.subscribe
 
   /** Another viewer resized the terminal. */
-  onResize(cb: (cols: number, rows: number) => void) {
-    return this.resizeEv.on(cb)
-  }
+  readonly onResize = this.resizeEvent.subscribe
 
   /** This viewer fell behind and the client skipped this many bytes of output. */
-  onSkipped(cb: (bytes: number) => void) {
-    return this.skippedEv.on(cb)
-  }
+  readonly onSkipped = this.skippedEvent.subscribe
 
-  onStateChange(cb: (state: TerminalConnectionState) => void) {
-    return this.stateEv.on(cb)
-  }
+  /** Subscribe to changes in connection state. */
+  readonly onStateChange = this.stateEvent.subscribe
 
   /** Connects (once; later calls return the same promise). Resolves when the socket is first open. */
   connect(): Promise<void> {
@@ -183,7 +148,7 @@ export class TerminalConnection {
     if (this.state === 'open') this.sendResize()
   }
 
-  /** Disconnects for good. The terminal keeps running on the client (kill it with TerminalsApi.kill). */
+  /** Disconnects for good. The terminal keeps running on the client until killed or exited. */
   close() {
     if (this.over()) return
     this.stop('closed', new Error('connection closed'))
@@ -197,11 +162,11 @@ export class TerminalConnection {
   private setState(s: TerminalConnectionState) {
     if (this.state === s) return
     this.state = s
-    this.stateEv.emit(s)
+    this.stateEvent.emit(s)
   }
 
   private stop(state: 'closed' | 'exited', err?: unknown) {
-    clearTimeout(this.timer)
+    this.retries.reset()
     const sock = this.socket
     this.socket = undefined
     this.queue = []
@@ -214,12 +179,15 @@ export class TerminalConnection {
   private async dial() {
     if (this.over()) return
     this.setState(this.everOpen ? 'reconnecting' : 'connecting')
+    // A state listener may close the connection synchronously.
+    if (this.over()) return
     let ticket = this.ticket
     this.ticket = undefined
     if (!ticket) {
       try {
         ticket = (await this.link.attach(this.terminalId)).ticket
       } catch (err) {
+        if (this.over()) return
         if (err instanceof TerminalGoneError) {
           this.error = err
           this.stop('closed', err)
@@ -233,10 +201,10 @@ export class TerminalConnection {
     const sock: TerminalSocket = this.link.open(this.terminalId, ticket, {
       onOpen: () => {
         if (this.socket !== sock) return
-        this.attempts = 0
+        this.retries.reset()
         this.everOpen = true
         this.setState('open')
-        this.attachEv.emit()
+        this.attachEvent.emit()
         if (this.size) this.sendResize()
         for (const b of this.queue) sock.send(b)
         this.queue = []
@@ -246,7 +214,7 @@ export class TerminalConnection {
       onMessage: (data) => {
         if (this.socket !== sock) return
         if (typeof data === 'string') this.control(data)
-        else this.dataEv.emit(data instanceof Uint8Array ? data : new Uint8Array(data))
+        else this.dataEvent.emit(data instanceof Uint8Array ? data : new Uint8Array(data))
       },
       onClose: (code, reason) => {
         if (this.socket !== sock) return
@@ -259,15 +227,12 @@ export class TerminalConnection {
   }
 
   private retry(err: unknown) {
-    if (!this.opts.reconnect || this.attempts >= this.opts.maxAttempts) {
+    if (!this.retries.schedule()) {
       this.error = err
       this.stop('closed', err)
       return
     }
-    const delay = Math.min(this.opts.maxDelayMs, this.opts.baseDelayMs * 2 ** this.attempts)
-    this.attempts++
     this.setState(this.everOpen ? 'reconnecting' : 'connecting')
-    this.timer = setTimeout(() => void this.dial(), delay)
   }
 
   private control(text: string) {
@@ -281,16 +246,16 @@ export class TerminalConnection {
       case 'exit':
         this.exitCode = msg.code ?? 0
         this.stop('exited')
-        this.exitEv.emit(this.exitCode)
+        this.exitEvent.emit(this.exitCode)
         break
       case 'resize':
         if (msg.cols && msg.rows) {
           this.size = { cols: msg.cols, rows: msg.rows }
-          this.resizeEv.emit(msg.cols, msg.rows)
+          this.resizeEvent.emit(msg.cols, msg.rows)
         }
         break
       case 'skipped':
-        this.skippedEv.emit(msg.bytes ?? 0)
+        this.skippedEvent.emit(msg.bytes ?? 0)
         break
     }
   }
@@ -302,29 +267,11 @@ export class TerminalConnection {
 
 /** The terminal socket URL for an agent URL (http → ws, https → wss; a path prefix is kept). */
 export function terminalSocketUrl(agentUrl: string) {
-  const url = new URL(agentUrl)
-  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
-  url.pathname = url.pathname.replace(/\/+$/, '') + TERMINAL_SOCKET_PATH
-  url.search = ''
-  url.hash = ''
-  return url.toString()
+  return resolveAgentSocketUrl(agentUrl, TERMINAL_SOCKET_PATH)
 }
 
 /** Opens terminal sockets with the browser's WebSocket (the ticket goes in a subprotocol entry, never the URL). */
-export function webSocketOpener(agentUrl: string, WS: typeof WebSocket = globalThis.WebSocket): OpenTerminalSocket {
-  const url = terminalSocketUrl(agentUrl)
-  return (_terminalId, ticket, h) => {
-    const ws = new WS(url, [TERMINAL_SUBPROTOCOL, TICKET_PROTOCOL_PREFIX + ticket])
-    ws.binaryType = 'arraybuffer'
-    ws.onopen = () => h.onOpen()
-    ws.onmessage = ev => h.onMessage(ev.data as string | ArrayBuffer)
-    ws.onclose = ev => h.onClose(ev.code, ev.reason)
-    return {
-      send: data => ws.send(data),
-      close: () => {
-        ws.onopen = ws.onmessage = ws.onclose = null
-        ws.close(1000)
-      }
-    }
-  }
+export function webSocketOpener(agentUrl: string, WS?: typeof WebSocket): OpenTerminalSocket {
+  const open = createAgentSocketOpener(terminalSocketUrl(agentUrl), TERMINAL_SUBPROTOCOL, WS)
+  return (_terminalId, ticket, handlers) => open(ticket, handlers)
 }

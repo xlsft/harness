@@ -1,7 +1,6 @@
 // SideChatsApi: side chats next to a session (harness.agent.v1 side chat RPCs, proto/harness/agent/v1/sidechat.proto).
 // A side chat sees the main session's conversation but never changes it: no tools, nothing added to the main
-// thread. The client stores side chats next to the session's transcript, so they survive reloads. Two
-// implementations: connect.ts (a real client) and mock.ts (simulated streaming answers, for the mock transport).
+// thread. The client stores side chats next to the session's transcript, so they survive reloads.
 //
 // Only open sessions of the client's machine have side chats; a session of another machine is refused.
 
@@ -84,9 +83,5 @@ export interface SideChatsApi {
   create(sessionId: string, opts?: CreateSideChatOptions): Promise<SideChatInfo>
   get(sessionId: string, id: string): Promise<{ chat: SideChatInfo, messages: SideChatMessage[] }>
   update(sessionId: string, id: string, patch: UpdateSideChatPatch): Promise<SideChatInfo>
-  // Stops a running answer and deletes the side chat.
-  remove(sessionId: string, id: string): Promise<void>
   ask(sessionId: string, id: string, opts: AskSideChatOptions, handlers: AskHandlers): AskHandle
-  // Stops the running answer; false when none was running.
-  stop(sessionId: string, id: string): Promise<boolean>
 }

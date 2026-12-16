@@ -1,8 +1,8 @@
 // Ready-made scheduled tasks to start from. Picking one only fills the form; nothing is created until the user saves it.
 // The instructions are ours and plain: they use what the agent can reach (the folder, git, the code host's CLI, the
 // connected issue trackers) and say what to leave alone.
-import { tt } from '~/utils/i18n'
-import type { IconName } from '~/utils/icons'
+import { tt } from '~~/modules/locales/runtime'
+import type { IconName } from '~~/modules/ui/utils/icons'
 import { emptyScheduleDraft, type ScheduleDraft } from './types'
 
 export interface ScheduleTemplate {

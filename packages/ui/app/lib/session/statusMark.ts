@@ -1,6 +1,6 @@
 // The small mark a session row shows at its right: a failure, a running spinner (accent while working, warn while
 // the agent waits for the user), a pull request number or the lines added. Unread has its own dot, before this.
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 import type { SessionState } from './types'
 
 export interface SessionMark {

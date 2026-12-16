@@ -2,6 +2,8 @@
 @import "@nuxt/ui";
 
 @source "../../../app";
+@source "../../../modules/ui";
+@source "../../../modules/platform/components";
 
 /* Terminal fonts with Nerd Fonts glyphs, bundled so the terminal works offline (public/fonts/LICENSE.md). */
 @font-face {
@@ -66,7 +68,7 @@
   --font-display: 'Cascadia Code', 'JetBrains Mono', ui-monospace, monospace;
 
   /* Defaults of the dark theme: app/themes.ts is the source, and the active theme overrides every
-     --color-* token on <html> (composables/useAppearance.ts). Neutral scale = Nuxt UI `neutral`. */
+     --color-* token on <html> (composables/settings/useAppearance.ts). Neutral scale = Nuxt UI `neutral`. */
   --color-graphite-50: #ffffff;
   --color-graphite-100: #f2f2f2;
   --color-graphite-200: #d4d4d4;
@@ -259,7 +261,7 @@
   color: var(--color-text);
 }
 
-/* Blinking block cursor used by streaming text, the terminal and the composer. */
+/* Streaming text and shell output share a cursor that follows the surrounding type size. */
 @keyframes h-blink {
   50% {
     opacity: 0;
@@ -267,6 +269,10 @@
 }
 
 @utility h-caret {
+  display: inline-block;
+  width: 0.5em;
+  height: 1em;
+  vertical-align: text-bottom;
   animation: h-blink 1.06s steps(1) infinite;
 
   @media (prefers-reduced-motion: reduce) {
@@ -665,7 +671,7 @@ body:has([data-state="drag"], [data-dragging="true"]) {
   -webkit-user-select: none;
 }
 
-/* Screen reader mode (composables/useScreenReader.ts): no motion at all, and focus that can be followed by the partly sighted too. */
+/* Screen reader mode (composables/accessibility/useScreenReader.ts): no motion at all, and focus that can be followed by the partly sighted too. */
 html[data-screen-reader] *,
 html[data-screen-reader] *::before,
 html[data-screen-reader] *::after {

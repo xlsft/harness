@@ -3,7 +3,7 @@ import pkg from './package.json'
 import { APPEARANCE_KEY, DEFAULT_THEME, THEME_CACHE_KEY, themeById, themeVars } from './app/themes'
 
 // Runs before the app: puts the theme the last load used (or the default one of the system's kind) on <html>,
-// so the page does not flash the other theme. composables/useAppearance.ts takes over once the app starts.
+// so the page does not flash the other theme. composables/settings/useAppearance.ts takes over once the app starts.
 const DEFAULT_VARS = { light: themeVars(themeById(DEFAULT_THEME.light, 'light')), dark: themeVars(themeById(DEFAULT_THEME.dark, 'dark')) }
 const THEME_SCRIPT = `(function(){try{var d=${JSON.stringify(DEFAULT_VARS)},a={},c=null;
 try{a=JSON.parse(localStorage.getItem(${JSON.stringify(APPEARANCE_KEY)})||'{}')}catch(e){}
@@ -12,6 +12,8 @@ var k=a.mode==='light'||a.mode==='dark'?a.mode:(matchMedia('(prefers-color-schem
 var v=c&&c.kind===k&&c.vars?c.vars:d[k],r=document.documentElement;
 for(var n in v)r.style.setProperty(n,v[n]);r.classList.add(k);
 if(v['--app-zoom']&&v['--app-zoom']!=='1')r.style.zoom=v['--app-zoom'];if(v['--code-size'])r.dataset.codeSize=''}catch(e){}})()`
+
+const STORYBOOK = process.env.STORYBOOK === 'true'
 
 // The build an editor extension loads in a webview (packages/vscode/scripts/build.mjs): no address bar to route on, no
 // server to read an app manifest from, and fonts stay with the page's own stack rather than a request to the web.
@@ -23,18 +25,24 @@ export default defineNuxtConfig({
     '@nuxt/eslint',
     '@nuxt/ui',
     '@nuxtjs/mdc',
-    '@pinia/nuxt'
+    '~~/modules/ui',
+    '~~/modules/locales',
+    '~~/modules/stores'
   ],
 
   // The UI is a client app talking to a local agent: no server rendering needed.
   ssr: false,
 
-  // Components are named by file, not by folder (transcript/ToolCall.vue is <ToolCall>).
-  // Prose* are global so MDC renders markdown with them instead of Nuxt UI's prose components.
+  // MDC requires global Prose components. Application components derive names from their paths.
   components: [
-    { path: '~/components/prose', pathPrefix: false, global: true, priority: 10 },
-    { path: '~/components', pathPrefix: false }
+    { path: '~~/modules/platform/components' },
+    { path: '~/components/prose', global: true, priority: 10 },
+    { path: '~/components', ignore: ['prose/**'] }
   ],
+
+  imports: {
+    dirs: ['composables/*/*.ts']
+  },
 
   devtools: {
     enabled: false
@@ -43,7 +51,7 @@ export default defineNuxtConfig({
   app: {
     head: {
       htmlAttrs: { lang: 'en' },
-      script: [{ innerHTML: THEME_SCRIPT, tagPriority: 'critical' }],
+      script: STORYBOOK ? [] : [{ innerHTML: THEME_SCRIPT, tagPriority: 'critical' }],
       title: 'xlsft`s harness',
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
@@ -84,7 +92,7 @@ export default defineNuxtConfig({
   ui: {
     // Fonts come from Google Fonts (see app.head); no build-time font resolution.
     fonts: false,
-    // Themes and the light / dark class are ours (composables/useAppearance.ts), not @nuxtjs/color-mode's.
+    // Themes and the light / dark class are ours (composables/settings/useAppearance.ts), not @nuxtjs/color-mode's.
     colorMode: false
   },
 
@@ -95,12 +103,14 @@ export default defineNuxtConfig({
       // Bearer token of `harness-client serve --listen` (NUXT_PUBLIC_AGENT_TOKEN). An `?agentToken=` query
       // parameter overrides it for the tab (kept in sessionStorage).
       agentToken: '',
-      // "mock" (default) replays scripted harness.agent.v1 events; "connect" talks to agentUrl.
-      transport: 'mock',
+      // Without a configured endpoint the browser presents the connection console.
+      transport: 'connect',
       // This UI's version: package.json, which the release workflow stamps (scripts/release/stamp.sh).
       version: pkg.version
     }
   },
+  buildDir: STORYBOOK ? '.nuxt/storybook' : '.nuxt',
+  ignore: STORYBOOK ? ['app/plugins/appearance.client.ts'] : [],
 
   ...(IDE_BUILD ? { router: { options: { hashMode: true } }, experimental: { appManifest: false } } : {}),
 

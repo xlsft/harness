@@ -1,8 +1,9 @@
 // Saving a file the user downloads. On the desktop it goes through the native save dialog first: cancelling
 // saves nothing, and after a save the toast offers to reveal the file (Finder / Explorer). In the browser it
 // stays the usual download. The bytes load only after the user confirmed the dialog.
-import { isDesktop, revealInFolder, saveFileDialog, writeDownload } from '~/lib/desktop'
-import { tt } from '~/utils/i18n'
+import { downloadBlob } from '~~/modules/platform/download'
+import { isDesktop, revealInFolder, saveFileDialog, writeDownload } from '~~/modules/platform/desktop'
+import { tt } from '~~/modules/locales/runtime'
 
 // One save per file name at a time: a second click while the dialog or the write is open does nothing.
 const inFlight = new Set<string>()
@@ -31,11 +32,7 @@ export async function saveFile(name: string, load: () => Promise<Uint8Array<Arra
       return true
     }
     const bytes = await load()
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }))
-    a.download = name
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    downloadBlob(name, new Blob([bytes], { type: 'application/octet-stream' }))
     return true
   } finally {
     inFlight.delete(name)

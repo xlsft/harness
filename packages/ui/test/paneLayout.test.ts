@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fitToWidth, minWidth, movePane, panesOf, placeNew, reconcile, regionAt, type LayoutNode } from '~/composables/usePaneLayout'
+import { fitToWidth, layoutWidth, splitShare, minWidth, movePane, panesOf, placeNew, reconcile, regionAt, type LayoutNode } from '~/lib/panes/layout'
 
 const row = (...children: LayoutNode[]): LayoutNode => ({ kind: 'split', dir: 'row', children })
 const col = (...children: LayoutNode[]): LayoutNode => ({ kind: 'split', dir: 'col', children })
@@ -19,6 +19,13 @@ describe('reconcile', () => {
 
 describe('movePane', () => {
   const start = row(p('terminal'), p('browser'), p('details'))
+
+  it('ignores a drop when either pane closed during the gesture', () => {
+    expect(movePane(start, 'terminal', 'files', 'center')).toBe(start)
+    expect(movePane(start, 'files', 'terminal', 'left')).toBe(start)
+    const single = p('terminal')
+    expect(movePane(single, 'terminal', 'files', 'right')).toBe(single)
+  })
 
   it('stacks a pane under another (new column split)', () => {
     expect(movePane(start, 'browser', 'terminal', 'bottom')).toEqual(row(col(p('terminal'), p('browser')), p('details')))
@@ -86,4 +93,12 @@ describe('fitToWidth', () => {
   it('counts stacked panes once', () => {
     expect(minWidth(row(col(p('terminal'), p('browser')), p('details')))).toBe(560)
   })
+})
+
+it('sizes columns by their widest member and shares stacked height evenly', () => {
+  const stack = col(p('files'), p('terminal'))
+  const layout = row(stack, p('details'))
+  expect(layoutWidth(layout)).toBe(640 + 264)
+  expect(splitShare(layout, stack)).toBeCloseTo(640 / 904 * 100)
+  expect(splitShare(stack, p('terminal'))).toBe(50)
 })

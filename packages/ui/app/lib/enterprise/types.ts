@@ -1,7 +1,12 @@
 // EnterpriseApi: what the settings screens for running a server in an organization need from the server's AuditService,
 // BillingService, DirectoryService, MfaService, PolicyService and SsoService. The rules live on the server; these screens show
-// what it answers. Two implementations: connect.ts (through the client, or directly in the web console) and mock.ts.
+// what it answers.
 
+import type { ScimToken } from '~/gen/harness/auth/v1/directory_pb'
+import type { PolicyChoice as PolicyChoiceMessage } from '~/gen/harness/auth/v1/managed_policy_pb'
+import type { CreateRoleRequest, Permission } from '~/gen/harness/auth/v1/roles_pb'
+import type { SsoCheck as SsoCheckMessage, SsoSettings as SsoSettingsMessage, TestSsoProviderResponse } from '~/gen/harness/auth/v1/sso_pb'
+import type { MessageFields } from '~~/modules/rpc/runtime/fields'
 import type { UserRole } from '~/lib/users/types'
 
 export interface Access {
@@ -52,37 +57,16 @@ export function emptySsoProvider(protocol: SsoProtocol = 'oidc'): SsoProviderVie
   return { id: '', name: '', protocol, enabled: false, issuer: '', clientId: '', clientSecret: '', clientSecretSet: false, clearClientSecret: false, scopes: [], idpEntityId: '', idpSsoUrl: '', idpCertificate: '', emailAttribute: '', nameAttribute: '', usernameAttribute: '', groupsAttribute: '', autoCreateUsers: true, allowedDomains: [], allowedGroups: [], roleMappings: [], redirectUri: '', samlAcsUrl: '', samlEntityId: '', samlMetadataUrl: '' }
 }
 
-export interface SsoCheck {
-  name: string
-  ok: boolean
-  message: string
-}
+/** One configuration check reported by the identity provider test. */
+export type SsoCheck = MessageFields<SsoCheckMessage>
 
-export interface SsoTestResult {
-  ok: boolean
-  checks: SsoCheck[]
-  signInTestUrl: string
-}
+/** Identity provider diagnostics and their individual checks. */
+export type SsoTestResult = MessageFields<TestSsoProviderResponse>
 
-export interface SsoSettings {
-  requireSso: boolean
-  breakGlassLogins: string[]
-}
+/** Server sign-in settings for the organization. */
+export type SsoSettings = MessageFields<SsoSettingsMessage>
 
 // --- second factor -------------------------------------------------------------------------------------------
-
-export interface MfaStatus {
-  enabled: boolean
-  enabledAt: string
-  recoveryCodesLeft: number
-  required: boolean
-}
-
-export interface MfaEnrollment {
-  secret: string
-  uri: string
-  qrSvg: string
-}
 
 export interface MfaPolicy {
   required: boolean
@@ -100,12 +84,8 @@ export interface GroupView {
   memberIds: string[]
 }
 
-export interface ScimTokenView {
-  id: string
-  name: string
-  createdAt: string
-  lastUsedAt: string
-}
+/** Provisioning token metadata visible after creation. */
+export type ScimTokenView = MessageFields<ScimToken>
 
 export interface ScimState {
   roleMappings: RoleMapping[]
@@ -216,10 +196,8 @@ export interface ManagedPolicy {
   releaseChannel: string
 }
 
-export interface PolicyChoice {
-  id: string
-  label: string
-}
+/** One selectable option from the managed policy. */
+export type PolicyChoice = MessageFields<PolicyChoiceMessage>
 
 export interface ManagedPolicyState {
   policy: ManagedPolicy
@@ -234,13 +212,8 @@ export function emptyManagedPolicy(): ManagedPolicy {
 
 // --- roles (roles.proto, docs/design/roles.md) -------------------------------------------------------------
 
-export interface PermissionView {
-  id: string
-  area: string
-  areaLabel: string
-  label: string
-  description: string
-}
+/** Permission available to the role editor. */
+export type PermissionView = MessageFields<Permission>
 
 export interface RoleView {
   id: string
@@ -253,11 +226,8 @@ export interface RoleView {
   memberCount: number
 }
 
-export interface RoleInput {
-  name: string
-  description: string
-  permissions: string[]
-}
+/** Role creation fields shared with the role editor. */
+export type RoleInput = MessageFields<CreateRoleRequest>
 
 export interface EnterpriseApi {
   access(): Promise<Access>
@@ -267,40 +237,27 @@ export interface EnterpriseApi {
   createRole(r: RoleInput): Promise<RoleView>
   updateRole(id: string, r: RoleInput): Promise<RoleView>
   // A role somebody has is refused unless moveMembersToUser: then its members get the "user" role first.
-  deleteRole(id: string, moveMembersToUser: boolean): Promise<void>
 
   listSso(): Promise<SsoProviderView[]>
   saveSso(p: SsoProviderView): Promise<SsoProviderView>
-  deleteSso(id: string): Promise<void>
   testSso(p: SsoProviderView): Promise<SsoTestResult>
   getSsoSettings(): Promise<SsoSettings>
   setSsoSettings(s: SsoSettings): Promise<SsoSettings>
 
-  mfaStatus(): Promise<MfaStatus>
-  startMfa(): Promise<MfaEnrollment>
-  confirmMfa(code: string): Promise<string[]>
-  disableMfa(code: string): Promise<void>
-  regenerateRecoveryCodes(code: string): Promise<string[]>
   getMfaPolicy(): Promise<MfaPolicy>
   setMfaPolicy(p: MfaPolicy): Promise<MfaPolicy>
-  resetUserMfa(userId: string): Promise<void>
 
   listGroups(): Promise<GroupView[]>
   createGroup(name: string): Promise<GroupView>
   renameGroup(id: string, name: string): Promise<GroupView>
-  deleteGroup(id: string): Promise<void>
   setGroupMembers(id: string, userIds: string[]): Promise<GroupView>
 
   getScim(): Promise<ScimState>
   setScimMappings(m: RoleMapping[]): Promise<RoleMapping[]>
   createScimToken(name: string): Promise<{ token: ScimTokenView, value: string }>
-  revokeScimToken(id: string): Promise<void>
 
   getQuotas(): Promise<Quotas>
-  setUserQuota(userId: string, l: QuotaLimits): Promise<void>
-  setGroupQuota(groupId: string, l: QuotaLimits): Promise<void>
   setRoleQuota(role: UserRole, l: QuotaLimits): Promise<void>
-  setSessionBudget(usd: number | undefined): Promise<void>
   getUserQuota(userId: string): Promise<UserQuotaStatus>
   exportUsage(o?: { from?: string, to?: string, userId?: string, groupId?: string }): Promise<CsvExport>
 
@@ -338,15 +295,8 @@ export function lines(text: string): string[] {
   return [...new Set(text.split('\n').map(l => l.trim()).filter(Boolean))]
 }
 
-/** Saves bytes as a file in the browser. */
-export function downloadCsv(name: string, csv: Uint8Array) {
-  const url = URL.createObjectURL(new Blob([csv as BlobPart], { type: 'text/csv;charset=utf-8' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  a.click()
-  URL.revokeObjectURL(url)
-}
+/** Browser CSV export retained for existing consumers. */
+export { downloadCsv } from '~~/modules/platform/download'
 
 // One decision of the auto mode classifier.
 export interface DecisionRecordView {

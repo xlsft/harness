@@ -1,0 +1,422 @@
+// SessionTransport: everything the UI needs from a harness client (harness.agent.v1.AgentService).
+// ConnectTransport binds the active client. Tests inject an isolated transport.
+
+import type { MessageFields } from './fields'
+import type {
+  ModelTuning,
+  InitializeResponse,
+  PermissionMode,
+  RewindRequest_Mode,
+  SendUserMessageRequest_Delivery,
+  SessionEvent,
+  SessionInfo,
+  BackgroundTask
+} from '~/gen/harness/agent/v1/agent_pb'
+import type { DeviceSettings as DeviceSettingsMessage } from '~/gen/harness/agent/v1/device_settings_pb'
+import type { ManagedPolicyView as ManagedPolicyViewMessage } from '~/gen/harness/agent/v1/managed_policy_pb'
+import type { CreatePullRequestResponse, DraftPullRequestResponse } from '~/gen/harness/agent/v1/pr_create_pb'
+import type { GetSandboxStatusResponse, SandboxPreferences as SandboxPreferencesMessage } from '~/gen/harness/agent/v1/sandbox_pb'
+import type { createServiceResolver } from './client'
+import type { AgentCommands } from '~/gen/harness/agent/v1/agent_commands'
+import type { HostsApi } from '~/lib/hosts/types'
+import type { DoctorReport } from '~/lib/doctor'
+import type { RemoteApi } from '~/lib/remote/types'
+import type { OutgoingAttachment } from '~/lib/session/attachments'
+import type { ObjectTicket } from '~/lib/session/objects'
+import type { ComputerPermissionVM, ComputerProfileVM, ComputerTierName, QuestionReply } from '~/lib/session/types'
+import type { Effort } from '~/gen/harness/llm/v1/content_pb'
+import type { SubagentTranscriptItem } from '~/gen/harness/agent/v1/subagents_pb'
+import type { ProvidersApi } from '~/lib/providers/types'
+import type { UsersApi } from '~/lib/users/types'
+import type { EnterpriseApi } from '~/lib/enterprise/types'
+import type { UsageApi } from '~/lib/usage/types'
+import type { TerminalsApi } from '~/lib/terminal/types'
+import type { SideChatsApi } from '~/lib/sidechat/types'
+import type { ModelInfo } from '~/lib/session/catalog'
+import type { ContextUsageVM } from '~/lib/session/context'
+import type { FilesApi } from '~/lib/files/types'
+import type { DiffBaseChoice, DiffBases, SessionDiff, SessionFileDiff } from '~/lib/files/sessionDiff'
+import type { SpeechApi } from '~/lib/speech/types'
+import type { LocalModelsApi } from './localModels'
+import type { ClaudeImportApi } from '~/lib/import/claudeCode'
+import type { ProjectImportApi } from '~/lib/import/project'
+import type { ImportSourcesApi } from '~/lib/import/sources'
+import type { LimitsApi } from '~/lib/limits/types'
+import type { PluginsApi } from '~/lib/plugins/types'
+import type { LibraryApi } from '~/lib/library/types'
+import type { IssuesApi } from '~/lib/issues/types'
+import type { BrowserApi } from '~/lib/browser/types'
+import type { SlashCatalog, SlashTarget } from '~/lib/session/slashCommands'
+import type { InboxApi, ProjectRunsApi } from '~/lib/inbox/types'
+
+// Computer use on this device (GetComputerUseStatus).
+export interface ComputerUseStatusVM {
+  enabled: boolean
+  supported: boolean
+  platform: string
+  unavailableReason: string
+  permissions: ComputerPermissionVM[]
+  activeProfileId: string
+  profiles: ComputerProfileVM[]
+  blockEntries: { id: string, label: string, warning: string }[]
+  // The .app the permissions belong to, to drag into System Settings' list; '' when a terminal started the client.
+  appPath: string
+}
+
+// An app a demo recording can watch (ListDemoRecordingApps): its tier in the active profile; blocked ones cannot be picked.
+export interface DemoRecordingAppVM {
+  id: string
+  name: string
+  tier: ComputerTierName
+  note: string
+}
+
+// A simulator of this Mac (ListSimulators).
+export interface SimulatorDeviceVM {
+  udid: string
+  name: string
+  // "Booted", "Shutdown", "Booting"...
+  state: string
+  runtimeName: string
+}
+
+// A frame of a booted simulator (WatchSimulator), in device pixels.
+export interface SimulatorFrameVM {
+  url: string
+  width: number
+  height: number
+}
+
+// What the Simulator pane sends to a device: points are fractions of the screen.
+export type SimulatorInputVM
+  = | { kind: 'tap', x: number, y: number, durationMs?: number }
+    | { kind: 'swipe', fromX: number, fromY: number, toX: number, toY: number, durationMs?: number }
+    | { kind: 'text', text: string }
+    | { kind: 'keys', keys: string }
+    | { kind: 'button', button: string }
+
+// An app of this machine for the profile editor (ListComputerUseApps).
+export interface ComputerUseAppVM {
+  id: string
+  name: string
+  tier: ComputerTierName
+}
+
+export type { ModelInfo } from '~/lib/session/catalog'
+
+// What a new session starts with (the new-session screen's chips).
+export interface NewSessionOptions {
+  cwd: string
+  model?: string
+  effort?: Effort
+  permissionMode?: PermissionMode
+  // Resume this closed session (from its transcript) instead of starting a new one.
+  resumeSessionId?: string
+  // With resumeSessionId: start a new session from a copy of that transcript.
+  fork?: boolean
+  // With fork: copy only the conversation before this user message (UserMessage.uuid, a checkpoint id).
+  forkAtMessageId?: string
+  // Run in a new git worktree of the repository containing cwd.
+  worktree?: { name?: string, branch?: string, baseRef?: string, fromPr?: string }
+  // The session engine: omitted or 'harness' for the harness agent loop, 'acp:<agent id>' for an installed ACP agent
+  // (AcpAgent.engine). A resume keeps the session's recorded engine. On an agent, `model` is one of AcpAgent.models.
+  engine?: string
+  // On an agent: the mode to start in (AcpAgent.modes).
+  acpModeId?: string
+  // On an agent: its effort to start on, an id of AcpAgent.efforts (omitted: the agent's default).
+  acpEffortId?: string
+}
+
+/** Effective organization rules after the client merges policy sources. */
+export type ManagedPolicyView = MessageFields<ManagedPolicyViewMessage>
+
+export interface UserPreferences {
+  // The agent keeps memory files per project, and new sessions load their index (Settings > Memory).
+  autoMemoryEnabled: boolean
+  // Set by the client from the policy documents; nothing here changes it.
+  managedPolicy?: ManagedPolicyView
+  // Compact sessions idle for 30 minutes whose context is above half the window, in the background.
+  compactIdleSessions: boolean
+  // Add generated model/product and GitHub co-author attribution to commits. Default true.
+  contribution: boolean
+  // Automatic compaction threshold as a percentage of the model's context window (25, 50, 75 or 95; default 95).
+  autoCompactPct: number
+  // Rarely used built-in tools are listed by name and loaded on demand (settings key deferBuiltinTools); new sessions
+  // follow it. What the managed policy forces, when it does.
+  deferBuiltinTools: boolean
+  // How many times per hour a watched pull request may wake a session (1 to 240; the client validates).
+  prMonitorWakesPerHour: number
+  // How deep subagents nest (1 to 5) and how many of a session run at once (1 to 32); read when an agent starts.
+  subagentMaxDepth: number
+  subagentMaxRunning: number
+  // The hard cap on agent() calls in one run of the Workflow tool (1 to 200); read when a run starts.
+  workflowMaxAgents: number
+  // Language servers (Settings > Sessions): the LSP tool and the errors reported after edits.
+  lspEnabled: boolean
+  lspDiagnostics: boolean
+  lspDiagnosticsStartServer: boolean
+  // An attached editor (Settings > Sessions): prompts open its diff; every edit waits for that diff.
+  ideDiffs: boolean
+  ideReviewAllEdits: boolean
+  // The OS sandbox of the model's commands (settings key sandbox); applies from the next command. An update replaces it whole.
+  sandbox: SandboxPreferences
+  // Run the hooks of settings files (settings key disableAllHooks, inverted); reaches running sessions from their next hook.
+  hooksEnabled: boolean
+  // Schedules of this machine run on their own (settings key schedulesEnabled); Run now works either way.
+  schedulesEnabled: boolean
+  // How many turns /goal may take when it names no cap (1 to 200).
+  goalMaxTurns: number
+  // Best of N: attempts of a group that work at once (1 to 5; 0 when never set: all) and what one may spend (USD, 0: no limit).
+  bestOfNParallel: number
+  bestOfNBudgetUsd: number
+  // How requests use the models; sessions opened from then on follow it. An update replaces it whole.
+  modelTuning: ModelTuningPreferences
+  // The image model of the ImageGenerate tool on every device ('' the server default); Settings > Images.
+  imageModel: string
+  // Where sessions a chat app starts run (synced; the server reads it). Empty fields: the server picks.
+  chatDefaults: ChatDefaults
+}
+
+export interface ChatDefaults {
+  deviceId: string
+  folder: string
+  mode: string
+  // An always-on host (its id) instead of a machine, and the repository it checks out (host/owner/name).
+  agentHostId?: string
+  repositoryKey?: string
+}
+
+/** Saved speed, cache and advisor choices for the model. */
+export type ModelTuningPreferences = MessageFields<ModelTuning>
+
+// A hook as configured (ListHooks): read-only, edited in settings files.
+export interface ConfiguredHookVM {
+  event: string
+  matcher: string
+  handlerType: string
+  command: string
+  timeoutSeconds: number
+  async: boolean
+  source: string
+  sourcePath: string
+  status: 'active' | 'disabled' | 'needs_workspace_trust' | 'needs_device_trust' | 'blocked_by_policy' | 'unsupported'
+  reason: string
+  trustHash: string
+}
+
+/** User choices for filesystem and network access. */
+export type SandboxPreferences = MessageFields<SandboxPreferencesMessage>
+
+/** Capabilities reported by the current machine. */
+export type SandboxStatus = MessageFields<GetSandboxStatusResponse>
+
+/** Device settings retain the presence rules of the client contract. */
+export type DeviceSettings = MessageFields<DeviceSettingsMessage>
+
+// Per-user session state kept on the harness server; unset fields stay as they are.
+export interface SessionPatch {
+  pinned?: boolean
+  unread?: boolean
+  // true also stops the session on the client.
+  archived?: boolean
+  // A rename; it wins over the AI title.
+  title?: string
+  // Clears the parent: a sub-session (fork) becomes a top-level session.
+  detachFromParent?: boolean
+}
+
+// A control message of the stream (no event): the event log id, plus the session as it is now on the one sent
+// right after the replay. Heartbeats carry the log id only.
+export interface StreamControl {
+  logId: string
+  session?: SessionInfo
+}
+
+export interface SubscribeHandlers {
+  onEvent: (event: SessionEvent) => void
+  // Control messages; a transport (or client) without them never calls it.
+  onControl?: (control: StreamControl) => void
+  onError?: (err: unknown) => void
+  onEnd?: () => void
+}
+
+/** Proposed pull request and repository checks before submission. */
+export type PullRequestDraft = MessageFields<DraftPullRequestResponse>
+
+export interface PullRequestInput {
+  title: string
+  body: string
+  baseBranch: string
+  draft: boolean
+  monitor: boolean
+}
+
+/** Published or existing pull request returned by the selected provider. */
+export type CreatedPullRequest = MessageFields<CreatePullRequestResponse>
+
+type OptionalCommands = 'closeSession' | 'startDemoRecording' | 'stopDemoRecording' | 'bootSimulator' | 'shutdownSimulator'
+
+/** Domain operations and generated commands supported by the connected and mock clients. */
+export interface SessionTransport extends Omit<AgentCommands, OptionalCommands>, Partial<Pick<AgentCommands, OptionalCommands>> {
+  readonly kind: 'mock' | 'connect'
+  readonly rpc: ReturnType<typeof createServiceResolver>
+
+  initialize(): Promise<InitializeResponse>
+  // Sessions of the client, archived ones left out.
+  listSessions(): Promise<SessionInfo[]>
+  // Starts a session on the client's machine (model: the client's default when empty).
+  createSession(opts: NewSessionOptions): Promise<SessionInfo>
+  // Replays events after `afterSeq`, then streams live ones. Returns an unsubscribe function.
+  subscribe(sessionId: string, afterSeq: number, handlers: SubscribeHandlers): () => void
+
+  sendUserMessage(sessionId: string, uuid: string, text: string, delivery: SendUserMessageRequest_Delivery, attachments?: OutgoingAttachment[]): Promise<void>
+  // Takes back a message still in the client's queue; false when it was already injected into the turn.
+  removeQueuedMessage(sessionId: string, uuid: string): Promise<boolean>
+  // Restores code and/or conversation to the checkpoint of a user message (the session must be idle); the
+  // message's text comes back to put in the composer.
+  rewind(sessionId: string, checkpointId: string, mode: RewindRequest_Mode): Promise<{ restoredPrompt: string, filesRestored: number }>
+  // idle: no turn was running, so nothing was interrupted (an older client always says false).
+  interrupt(sessionId: string): Promise<{ idle: boolean }>
+  // Pin, mark unread, archive or rename; returns the session as it is now.
+  updateSession(sessionId: string, patch: SessionPatch): Promise<SessionInfo>
+  answerQuestion(sessionId: string, requestId: string, reply: QuestionReply): Promise<void>
+  // Computer use (device-local). The status is only read, which never makes the system prompt.
+  getComputerUseStatus(): Promise<ComputerUseStatusVM>
+  setComputerUseEnabled(enabled: boolean): Promise<ComputerUseStatusVM>
+  // Asks the OS for a permission, which puts the app in its list in System Settings. On the user's click only.
+  requestComputerUsePermission(id: string): Promise<ComputerUseStatusVM>
+  // Picks the security profile; with `custom`, replaces the custom profile too.
+  setComputerUseProfile(activeProfileId: string, custom?: ComputerProfileVM): Promise<ComputerUseStatusVM>
+  listComputerUseApps(): Promise<ComputerUseAppVM[]>
+  // Recording a demo into a skill (device-local, only from this machine). `unavailable` says why none can start now.
+  listDemoRecordingApps?(): Promise<{ apps: DemoRecordingAppVM[], unavailable: string }>
+  respondToDemoSkillReview?(sessionId: string, requestId: string, answer: { save: boolean, content: string, scope: 'project' | 'personal', note: string }): Promise<void>
+  // The iOS Simulators of this Mac (device-local). `unavailable` says why there are none (no Xcode, not a Mac).
+  listSimulators?(): Promise<{ devices: SimulatorDeviceVM[], unavailable: string }>
+  // Streams frames until `signal` aborts; resolves when the stream ends.
+  watchSimulator?(udid: string, onFrame: (f: SimulatorFrameVM) => void, signal: AbortSignal): Promise<void>
+  simulatorInput?(udid: string, input: SimulatorInputVM): Promise<void>
+
+  // Turns remote control (mirroring to the harness server) on or off for an open local session; returns the
+  // session as it is now (relayEnabled). Refused when remote control is not available.
+  setSessionRelay(sessionId: string, enabled: boolean): Promise<SessionInfo>
+  // The user's click on a proposal's card; a SessionProposal event follows.
+  resolveSessionProposal(sessionId: string, proposalId: string, action: 'start' | 'dismiss'): Promise<void>
+  // The Create PR button: the client reads the branch and has the agent draft the text, then pushes and opens the PR.
+  draftPullRequest(sessionId: string, baseBranch?: string): Promise<PullRequestDraft>
+  createPullRequest(sessionId: string, input: PullRequestInput): Promise<CreatedPullRequest>
+
+  // A short next-prompt suggestion from the small-slot model; empty when there is no useful next step.
+  suggestNextPrompt(sessionId: string): Promise<string>
+  // What fills the session's context window, by category (local sessions only).
+  getContextUsage(sessionId: string): Promise<ContextUsageVM>
+  listTasks(sessionId: string): Promise<BackgroundTask[]>
+  subagentTranscript(sessionId: string, agentId: string): Promise<SubagentTranscriptItem[]>
+  // Moves the running foreground Bash command of a tool call to the background without stopping it (the "Run in
+  // background" button: reason 'user'; delivering a queued message now: 'queued_message'). The call then
+  // finishes with ToolCallFinished.background and a TaskStarted follows. false: that call runs no foreground
+  // command (anymore).
+  backgroundToolCall(sessionId: string, toolUseId: string, reason: 'user' | 'queued_message'): Promise<boolean>
+  // The composer's shell mode: the client runs the command in the session's shell (no model, no prompt) and
+  // streams UserShellStarted / Output / Finished; the model sees the result on its next request. `uuid`
+  // deduplicates and becomes the command id. Remote sessions refuse it.
+  runShellCommand(sessionId: string, uuid: string, command: string): Promise<string>
+
+  // Not part of AgentService yet: the model catalog (provider, context, price) comes from the server in M1+.
+  // Connect falls back to InitializeResponse.model_ids.
+  listModels(initial?: InitializeResponse): Promise<ModelInfo[]>
+
+  // Per-user preferences; an update changes only the fields it sets and returns them all.
+  getUserPreferences(): Promise<UserPreferences>
+  updateUserPreferences(patch: Partial<UserPreferences>): Promise<UserPreferences>
+  // Everything runnable from the composer, with its details, as the client resolves it (ListSlashCommands).
+  listSlashCommands(target: SlashTarget): Promise<SlashCatalog>
+  // A plain-text report of the client for a bug report, and the folder of its logs (GetDiagnostics).
+  getDiagnostics(): Promise<{ text: string, logsDir: string }>
+  // One switch of the Extensions screen (a preference, synced).
+  setSkillEnabled(name: string, enabled: boolean): Promise<void>
+  getSandboxStatus(): Promise<SandboxStatus>
+  // The hooks of an open session as it runs them, or of a folder, or (neither) those that do not depend on a folder.
+  listHooks(o: { sessionId?: string, cwd?: string }): Promise<ConfiguredHookVM[]>
+
+  // The checks of `harness-client doctor` on the machine of this client (Settings > About). skipMcp: don't start MCP
+  // servers, which takes the longest.
+  runDoctor(o?: { skipMcp?: boolean }): Promise<DoctorReport>
+  // This device's preferences; an update changes only the fields it sets and returns them all.
+  getDeviceSettings(): Promise<DeviceSettings>
+  updateDeviceSettings(patch: Partial<DeviceSettings>): Promise<DeviceSettings>
+
+  // The inbox across machines and the project runs (the Inbox and Projects screens, docs/design/coordinator.md).
+  inbox(): InboxApi
+  projectRuns(): ProjectRunsApi
+
+  // LLM providers and the auto-mode classifier for the settings screens (harness.llm.v1.ProviderService,
+  // forwarded to the server by the client).
+  providers(): ProvidersApi
+
+  // User administration and LDAP for admins (harness.auth.v1.AdminService, forwarded to the server by the client).
+  users(): UsersApi
+  // Start on a machine (phone), Settings > Remote and Chat apps.
+  remote(): RemoteApi
+  enterprise(): EnterpriseApi
+  hosts(): HostsApi
+
+  // LLM usage reports for the Usage tab (harness.llm.v1.UsageService, forwarded to the server by the client).
+  usage(): UsageApi
+
+  // Shells in a PTY on the client's machine for the terminal pane (create / list / kill, and the interactive
+  // TerminalConnection over the client's terminal WebSocket).
+  terminals(): TerminalsApi
+
+  // Side chats next to a session: read-only conversations that see the main session but never change it
+  // (list / create / ask with streamed answers / stop), stored by the client next to the transcript.
+  sideChats(): SideChatsApi
+
+  // The files pane: a session's working directories, listings with git status, file contents within limits
+  // (AgentService ListFileRoots / ListFiles / ReadFile / GetGitStatus, ~/lib/files).
+  files(): FilesApi
+
+  // The session's changes as they are on disk, shell commands' edits included (AgentService GetSessionDiff,
+  // ~/lib/files/sessionDiff). Fails for a session of another machine. With ifNoneMatch, an unchanged state comes
+  // back as notModified. base picks what it compares with, for this answer alone (unset: 'all'). A large answer has
+  // no hunks; refreshAfterMs says when to ask again.
+  sessionDiff(sessionId: string, opts?: { ifNoneMatch?: string, base?: DiffBaseChoice }): Promise<SessionDiff>
+  // One changed file with its hunks, for a large diff, against the same base (AgentService GetSessionFileDiff). Fails
+  // with not_found for a file without changes against it.
+  sessionFileDiff(sessionId: string, path: string, base?: DiffBaseChoice): Promise<SessionFileDiff>
+  // What sessionDiff can compare with: branches, the default base, the commits since it (AgentService ListDiffBases).
+  listDiffBases(sessionId: string): Promise<DiffBases>
+
+  // The bytes of a file in the session's scope, for SendUserFile cards (AgentService ReadSentFile). Fails for a session
+  // of another machine.
+  readSentFile(sessionId: string, path: string): Promise<{ bytes: Uint8Array<ArrayBuffer>, mime: string, sha256: string }>
+  // A ticket for reading the object store through the client (lib/session/objects.ts).
+  createObjectTicket(): Promise<ObjectTicket>
+
+  // Dictation and "Read aloud" (~/lib/speech): providers (local engines of the client's machine and the server's
+  // global providers), the synced / device settings, transcribe, streamed synthesis, local model downloads, and the
+  // admins' global provider keys.
+  speech(): SpeechApi
+  // Local LLM providers of the client's machine (Ollama, LM Studio, llama.cpp, MLX, vLLM, Jan, custom
+  // OpenAI-compatible endpoints): detection, models, Ollama pulls. Per device, never synced (./localModels.ts).
+  localModels(): LocalModelsApi
+  // Provider balances, monthly spend and rate-limit windows (AgentService.GetProviderLimits; budgets and the admin
+  // visibility policies forwarded to the server by the client, ~/lib/limits). Filtered by the server.
+  limits(): LimitsApi
+  // Bringing Claude Code's config and sessions from this machine to the user's server (~/lib/import).
+  claudeImport(): ClaudeImportApi
+  // Bringing a folder's Claude Code files into its .harness and AGENTS.md (~/lib/import/project).
+  projectImport(): ProjectImportApi
+  // Every tool Settings > Import lists, and the generic scan / run of the client's import engine (~/lib/import/sources).
+  importSources(): ImportSourcesApi
+
+  plugins(): PluginsApi
+  // Artifacts, Knowledge, auto memory, session export and transcript search (~/lib/library).
+  library(): LibraryApi
+  // Projects, boards, issues, tracker connections and folder links (~/lib/issues).
+  issues(): IssuesApi
+  // The session's real browser, shared with the agent's Browser* tools: availability and the Chrome for Testing
+  // download, and the live view (BrowserConnection: screencast frames, tab state, agent actions; navigation and
+  // input go back over it). See ~/lib/browser.
+  browser(): BrowserApi
+}

@@ -1,5 +1,6 @@
 // The tools that reach the user, as the frontends read them: SendUserFile cards and ReportFindings lists come from the
 // call's structured result (the client validated, ordered and merged them), PushNotification from its event.
+import { shownHistory } from './shown'
 import type { ToolItem, UserNotificationVM } from './types'
 
 export interface SentFile {
@@ -60,13 +61,12 @@ export function formatFileSize(n: number): string {
 
 // A notification older than this is history (a reload, a reconnect), not news.
 export const NOTIFICATION_FRESH_MS = 5 * 60_000
-const KEEP_SHOWN = 200
 
 /**
  * Whether a notification still has to be shown, given the ids shown so far; returns the updated list when it does. A
  * frontend with the session open and focused does not show it, and neither does it later.
  */
 export function takeUserNotification(n: UserNotificationVM | null | undefined, shown: string[], now: number): string[] | null {
-  if (!n || shown.includes(n.id) || now - n.at > NOTIFICATION_FRESH_MS) return null
-  return [...shown, n.id].slice(-KEEP_SHOWN)
+  if (!n || now - n.at > NOTIFICATION_FRESH_MS) return null
+  return shownHistory.append(shown, n.id)
 }

@@ -1,20 +1,26 @@
 // @vitest-environment happy-dom
 // XH-25: the catalog's presets (Page builds, the rest wait), the search icon opening the artifacts context, artifacts
 // opening in the session's browser pane, and a page preview when the server has one.
+import { createPinia } from 'pinia'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowReactive, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import ArtifactsPage from '~/components/ArtifactsPage.vue'
-import { useArtifactOpen } from '~/composables/useArtifactOpen'
-import { ArtifactKind, ArtifactVisibility } from '~/lib/library/types'
-import { tt } from '~/utils/i18n'
+import UiEmpty from '~~/modules/ui/components/feedback/empty/Empty.vue'
+import UiNotice from '~~/modules/ui/components/feedback/notice/Notice.vue'
+import ArtifactsPane from '~/components/artifacts/Pane.vue'
+import { createSessionState } from '~/lib/session/reducer'
+import ArtifactsPreset from '~/components/artifacts/Preset.vue'
+import ArtifactsPage from '~/components/artifacts/Page.vue'
+import { useArtifactOpen } from '~/composables/navigation/useArtifactOpen'
+import { ArtifactFilter, ArtifactKind, ArtifactVisibility } from '~/lib/library/types'
+import { tt } from '~~/modules/locales/runtime'
 
 let wrapper: VueWrapper | undefined
 const openPane = vi.fn()
 const openSearch = vi.fn()
 const navigateTo = vi.fn()
 const pushed = vi.fn()
-const openUrl = vi.fn(async () => {})
+const openBrowser = vi.fn(async () => {})
 const thumbUrl = 'data:image/png;base64,AAA'
 
 const NOW = new Date().toISOString()
@@ -45,22 +51,23 @@ const api = {
 }
 const captureScreenshot = vi.fn(async () => ({ jpeg: new Uint8Array([0xff, 0xd8, 0xff]), width: 1280, height: 800 }))
 const session = { meta: { id: 's1', remote: false, engine: 'harness' } }
-const store = {
+const store = shallowReactive({
   current: session,
+  connectionVersion: 1,
   currentId: 's1',
-  transport: { library: () => api, browser: () => ({ openUrl, captureScreenshot }) }
-}
+  transport: { library: () => api, rpc: () => ({ openBrowser, captureScreenshot }) }
+})
 
 const PageShell = defineComponent({
   setup(_, { slots }) {
     return () => h('section', slots.default?.())
   }
 })
-const HIcon = defineComponent({
+const UiIcon = defineComponent({
   props: { name: String },
   setup: p => () => h('i', { 'data-icon': p.name })
 })
-const HIconBtn = defineComponent({
+const UiIconButton = defineComponent({
   props: { label: String },
   emits: ['click'],
   setup: (p, { emit }) => () => h('button', { 'aria-label': p.label, 'onClick': () => emit('click') })
@@ -70,17 +77,22 @@ const BrowserPane = defineComponent({
   setup: () => () => h('div', { class: 'browser-pane' })
 })
 
+vi.mock('~/stores/session.store', () => ({ useSessionStore: () => store }))
+
 function mountPage() {
   wrapper = mount(ArtifactsPage, {
     props: { view: 'grid' },
     global: {
+      plugins: [createPinia()],
       stubs: {
+        UiEmpty,
+        UiNotice,
         PageShell,
-        PageTabs: true,
-        HIcon,
-        HIconBtn,
-        PresetDoodle: true,
-        ArtifactViewer: true,
+        UiTabs: true,
+        UiIcon,
+        UiIconButton,
+        ArtifactsPreset,
+        ArtifactsViewer: true,
         BrowserPane
       },
       mocks: { tt }
@@ -114,10 +126,18 @@ afterEach(() => {
 })
 
 describe('the artifacts catalog', () => {
+  it('explains an empty catalog after loading', async () => {
+    const page = mountPage()
+    await flushPromises()
+    expect(page.getComponent(UiEmpty).text()).toContain('Nothing published yet.')
+  })
+
   it('offers Page and names the shapes that are still coming', () => {
     const page = mountPage()
     const presets = page.findAll('[data-preset]')
     expect(presets.map(p => p.attributes('data-preset'))).toEqual(['page', 'docs', 'sheets', 'slides', 'design', 'dashboard'])
+    for (const preset of presets) expect(preset.get('svg').attributes('aria-hidden')).toBe('true')
+    expect(page.findAll('[data-preset="sheets"] rect').length).toBeGreaterThan(1)
     expect(presets[0]!.attributes('disabled')).toBeUndefined()
     for (const p of presets.slice(1)) expect(p.attributes('disabled')).toBeDefined()
     expect(page.find('[data-preset="docs"]').text()).toContain(tt('soon'))
@@ -144,7 +164,7 @@ describe('the artifacts catalog', () => {
     await page.find('[data-artifact="art_page"]').trigger('click')
     await flushPromises()
     expect(api.artifactUrl).toHaveBeenCalledWith('art_page')
-    expect(openUrl).toHaveBeenCalledWith('s1', 'data:text/html,art_page')
+    expect(openBrowser).toHaveBeenCalledWith({ sessionId: 's1', url: 'data:text/html,art_page' })
     expect(openPane).toHaveBeenCalledWith('browser')
     expect(pushed).not.toHaveBeenCalled()
   })
@@ -164,9 +184,95 @@ describe('the artifacts catalog', () => {
     items = [artifact()]
     const page = mountPage()
     await flushPromises()
-    expect(captureScreenshot).toHaveBeenCalledWith('data:text/html,art_page')
+    expect(captureScreenshot).toHaveBeenCalledWith({ url: 'data:text/html,art_page' })
     expect(api.setArtifactThumbnail).toHaveBeenCalledWith('art_page', 1, new Uint8Array([0xff, 0xd8, 0xff]))
     await flushPromises()
     expect(page.find('[data-artifact="art_page"] img').attributes('src')).toBe(thumbUrl)
   })
+})
+
+it('keeps server order, ignores late session results and opens a lone artifact only when unselected', async () => {
+  const late = Promise.withResolvers<typeof items>()
+  api.listArtifacts.mockReturnValueOnce(late.promise)
+  const ArtifactsViewer = defineComponent({ props: { id: String }, emits: ['changed'], template: '<article>{{ id }}</article>' })
+  const pane = mount(ArtifactsPane, {
+    props: { session: createSessionState('first') },
+    global: {
+      plugins: [createPinia()],
+      mocks: { tt },
+      stubs: {
+        UiPanel: { template: '<section><slot /></section>' },
+        UiIcon, UiNotice, ArtifactsViewer
+      }
+    }
+  })
+  wrapper = pane
+  expect(pane.text()).not.toContain('published nothing')
+  items = [artifact({ id: 'z', title: 'Zed' }), artifact({ id: 'a', title: 'Ada' })]
+  await pane.setProps({ session: createSessionState('current') })
+  await flushPromises()
+  expect(api.listArtifacts).toHaveBeenLastCalledWith({ filter: ArtifactFilter.MINE, sessionId: 'current' })
+  late.resolve([artifact({ id: 'stale' })])
+  await flushPromises()
+  const rows = pane.findAll('button')
+  expect(rows.map(row => row.text().slice(0, 3))).toEqual(['Zed', 'Ada'])
+  await rows[0]!.trigger('click')
+  items = [artifact({ id: 'only' })]
+  pane.getComponent(ArtifactsViewer).vm.$emit('changed')
+  await flushPromises()
+  expect(pane.get('article').text()).toBe('z')
+  await pane.setProps({ session: createSessionState('next') })
+  await flushPromises()
+  expect(pane.get('article').text()).toBe('only')
+})
+
+it('shares a pending preview across filters and keeps the latest catalog metadata', async () => {
+  const pending = Promise.withResolvers<Awaited<ReturnType<typeof captureScreenshot>>>()
+  captureScreenshot.mockReturnValueOnce(pending.promise)
+  items = [artifact()]
+  const page = mountPage()
+  await flushPromises()
+  items = [artifact({ title: 'New title' }), artifact({ id: 'second' })]
+  page.getComponent({ name: 'UiTabs' }).vm.$emit('update:modelValue', ArtifactFilter.MINE)
+  await flushPromises()
+  expect(api.listArtifacts).toHaveBeenLastCalledWith({ filter: ArtifactFilter.MINE })
+  expect(captureScreenshot).toHaveBeenCalledOnce()
+  pending.resolve({ jpeg: new Uint8Array([1]), width: 1, height: 1 })
+  await flushPromises()
+  expect(captureScreenshot).toHaveBeenCalledTimes(2)
+  expect(page.get('[data-artifact="art_page"]').text()).toContain('New title')
+  expect(page.get('[data-artifact="art_page"] img').attributes('src')).toBe(thumbUrl)
+})
+
+it('shows a new thumbnail ticket when the same page publishes a new version', async () => {
+  const pageVersion = (number: number) => artifact({ current: { number }, thumbnail: { sha256: String(number) }, thumbnailVersion: number })
+  items = [pageVersion(1)]
+  const page = mountPage()
+  await flushPromises()
+  expect(page.get('[data-artifact="art_page"] img').attributes('src')).toBe(thumbUrl)
+  items = [pageVersion(2)]
+  api.artifactUrl.mockResolvedValueOnce('second.png')
+  page.getComponent({ name: 'UiTabs' }).vm.$emit('update:modelValue', ArtifactFilter.MINE)
+  await flushPromises()
+  expect(page.get('[data-artifact="art_page"] img').attributes('src')).toBe('second.png')
+  await page.setProps({ view: 'list' })
+  expect(page.get('[data-artifact="art_page"] img').attributes('src')).toBe('second.png')
+  await page.get('[data-artifact="art_page"]').trigger('click')
+  expect(api.artifactUrl).toHaveBeenLastCalledWith('art_page')
+})
+
+it('starts captures on a new connection without waiting for the old browser', async () => {
+  const pending = Promise.withResolvers<Awaited<ReturnType<typeof captureScreenshot>>>()
+  captureScreenshot.mockReturnValueOnce(pending.promise)
+  items = [artifact()]
+  const page = mountPage()
+  await flushPromises()
+  store.transport = { ...store.transport }
+  store.connectionVersion++
+  await flushPromises()
+  expect(captureScreenshot).toHaveBeenCalledTimes(2)
+  expect(page.get('[data-artifact="art_page"] img').attributes('src')).toBe(thumbUrl)
+  pending.resolve({ jpeg: new Uint8Array([1]), width: 1, height: 1 })
+  await flushPromises()
+  expect(api.setArtifactThumbnail).toHaveBeenCalledOnce()
 })

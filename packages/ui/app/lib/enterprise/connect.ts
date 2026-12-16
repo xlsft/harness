@@ -1,20 +1,21 @@
 // EnterpriseApi over the server's services, on the same connect transport as everything else: through the client, which
 // forwards them with the user's credentials (packages/client/server/coreproxy.go), or directly in the web console.
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import type { Transport } from '@connectrpc/connect'
+import { getServiceClient } from '~~/modules/rpc/runtime/client'
 import { AuditService, type AuditEvent } from '~/gen/harness/auth/v1/audit_pb'
 import { DecisionLogService } from '~/gen/harness/auth/v1/decision_log_pb'
 import { User_Role } from '~/gen/harness/auth/v1/auth_pb'
 import { BillingService, type QuotaLimits as QuotaLimitsPb, type UserQuotaStatus as UserQuotaStatusPb } from '~/gen/harness/auth/v1/billing_pb'
-import { DirectoryService, type Group, type ScimToken } from '~/gen/harness/auth/v1/directory_pb'
-import { RoleService, type Role } from '~/gen/harness/auth/v1/roles_pb'
+import { DirectoryService, type ScimToken } from '~/gen/harness/auth/v1/directory_pb'
+import { RoleService } from '~/gen/harness/auth/v1/roles_pb'
 import { PolicyService, type ManagedPolicy as ManagedPolicyPb } from '~/gen/harness/auth/v1/managed_policy_pb'
 import { MfaService } from '~/gen/harness/auth/v1/mfa_pb'
 import { SsoProtocol, SsoService, type SsoProvider } from '~/gen/harness/auth/v1/sso_pb'
 import type { GroupRoleMapping } from '~/gen/harness/auth/v1/admin_pb'
 import { roleName, rolePb } from '~/lib/users/connect'
 import type { UserRole } from '~/lib/users/types'
-import type { RoleInput, RoleView, AuditFilter, EnterpriseApi, GroupView, ManagedPolicy, ManagedPolicyState, MfaPolicy, QuotaLimits, RoleMapping, ScimTokenView, SsoProviderView, SsoSettings, UserQuotaStatus } from './types'
+import type { RoleInput, AuditFilter, EnterpriseApi, ManagedPolicy, ManagedPolicyState, MfaPolicy, QuotaLimits, RoleMapping, ScimTokenView, SsoProviderView, SsoSettings, UserQuotaStatus } from './types'
 
 export const mappingsView = (m: GroupRoleMapping[] | undefined): RoleMapping[] => (m ?? []).map(x => ({ group: x.group, role: roleName(x.role, x.roleId) }))
 export const mappingsPb = (m: RoleMapping[]) => m.filter(x => x.group.trim()).map(x => ({ group: x.group.trim(), role: rolePb(x.role), roleId: x.role }))
@@ -54,7 +55,6 @@ export function ssoPb(p: SsoProviderView) {
   return { ...rest, protocol: protocol === 'saml' ? SsoProtocol.SAML : SsoProtocol.OIDC, roleMappings: mappingsPb(roleMappings) }
 }
 
-const groupView = (g: Group): GroupView => ({ id: g.id, name: g.name, source: g.source, memberIds: g.memberIds })
 const tokenView = (t: ScimToken): ScimTokenView => ({ id: t.id, name: t.name, createdAt: t.createdAt, lastUsedAt: t.lastUsedAt })
 
 export const limitsView = (l: QuotaLimitsPb | undefined): QuotaLimits => {
@@ -118,29 +118,25 @@ export function policyView(p: ManagedPolicyPb | undefined): ManagedPolicy {
   }
 }
 
-export function roleView(r: Role): RoleView {
-  return { id: r.id, name: r.name, description: r.description, builtin: r.builtin, editable: r.editable, permissions: r.permissions, memberCount: r.memberCount }
-}
-
 export class ConnectEnterpriseApi implements EnterpriseApi {
-  private audit: Client<typeof AuditService>
-  private decisionLog: Client<typeof DecisionLogService>
-  private billing: Client<typeof BillingService>
-  private directory: Client<typeof DirectoryService>
-  private roles: Client<typeof RoleService>
-  private mfa: Client<typeof MfaService>
-  private policy: Client<typeof PolicyService>
-  private sso: Client<typeof SsoService>
+  private audit
+  private decisionLog
+  private billing
+  private directory
+  private roles
+  private mfa
+  private policy
+  private sso
 
   constructor(transport: Transport) {
-    this.audit = createClient(AuditService, transport)
-    this.decisionLog = createClient(DecisionLogService, transport)
-    this.billing = createClient(BillingService, transport)
-    this.directory = createClient(DirectoryService, transport)
-    this.roles = createClient(RoleService, transport)
-    this.mfa = createClient(MfaService, transport)
-    this.policy = createClient(PolicyService, transport)
-    this.sso = createClient(SsoService, transport)
+    this.audit = getServiceClient(AuditService, transport)
+    this.decisionLog = getServiceClient(DecisionLogService, transport)
+    this.billing = getServiceClient(BillingService, transport)
+    this.directory = getServiceClient(DirectoryService, transport)
+    this.roles = getServiceClient(RoleService, transport)
+    this.mfa = getServiceClient(MfaService, transport)
+    this.policy = getServiceClient(PolicyService, transport)
+    this.sso = getServiceClient(SsoService, transport)
   }
 
   async access() {
@@ -149,23 +145,19 @@ export class ConnectEnterpriseApi implements EnterpriseApi {
   }
 
   async listPermissions() {
-    return (await this.roles.listPermissions({})).permissions.map(p => ({ id: p.id, area: p.area, areaLabel: p.areaLabel, label: p.label, description: p.description }))
+    return (await this.roles.listPermissions({})).permissions
   }
 
   async listRoles() {
-    return (await this.roles.listRoles({})).roles.map(roleView)
+    return (await this.roles.listRoles({})).roles
   }
 
   async createRole(r: RoleInput) {
-    return roleView((await this.roles.createRole({ name: r.name, description: r.description, permissions: r.permissions })).role!)
+    return (await this.roles.createRole(r)).role!
   }
 
   async updateRole(id: string, r: RoleInput) {
-    return roleView((await this.roles.updateRole({ id, name: r.name, description: r.description, permissions: r.permissions, setPermissions: true })).role!)
-  }
-
-  async deleteRole(id: string, moveMembersToUser: boolean) {
-    await this.roles.deleteRole({ id, moveMembersToUser })
+    return (await this.roles.updateRole({ ...r, id, setPermissions: true })).role!
   }
 
   async listSso() {
@@ -174,10 +166,6 @@ export class ConnectEnterpriseApi implements EnterpriseApi {
 
   async saveSso(p: SsoProviderView) {
     return ssoView((await this.sso.saveSsoProvider({ provider: ssoPb(p) })).provider!)
-  }
-
-  async deleteSso(id: string) {
-    await this.sso.deleteSsoProvider({ id })
   }
 
   async testSso(p: SsoProviderView) {
@@ -195,28 +183,6 @@ export class ConnectEnterpriseApi implements EnterpriseApi {
     return { requireSso: r?.requireSso ?? false, breakGlassLogins: r?.breakGlassLogins ?? [] }
   }
 
-  async mfaStatus() {
-    const r = await this.mfa.getMfaStatus({})
-    return { enabled: r.enabled, enabledAt: r.enabledAt, recoveryCodesLeft: r.recoveryCodesLeft, required: r.required }
-  }
-
-  async startMfa() {
-    const r = await this.mfa.startMfaEnrollment({})
-    return { secret: r.secret, uri: r.uri, qrSvg: r.qrSvg }
-  }
-
-  async confirmMfa(code: string) {
-    return (await this.mfa.confirmMfaEnrollment({ code })).recoveryCodes
-  }
-
-  async disableMfa(code: string) {
-    await this.mfa.disableMfa({ code })
-  }
-
-  async regenerateRecoveryCodes(code: string) {
-    return (await this.mfa.regenerateRecoveryCodes({ code })).recoveryCodes
-  }
-
   async getMfaPolicy() {
     const p = (await this.mfa.getMfaPolicy({})).policy
     return { required: p?.required ?? false, roles: p?.roleIds?.length ? p.roleIds : (p?.roles ?? []).map(r => roleName(r)), exemptSso: p?.exemptSso ?? false }
@@ -227,28 +193,20 @@ export class ConnectEnterpriseApi implements EnterpriseApi {
     return { required: r?.required ?? false, roles: r?.roleIds?.length ? r.roleIds : (r?.roles ?? []).map(x => roleName(x)), exemptSso: r?.exemptSso ?? false }
   }
 
-  async resetUserMfa(userId: string) {
-    await this.mfa.resetUserMfa({ userId })
-  }
-
   async listGroups() {
-    return (await this.directory.listGroups({})).groups.map(groupView)
+    return (await this.directory.listGroups({})).groups
   }
 
   async createGroup(name: string) {
-    return groupView((await this.directory.createGroup({ name })).group!)
+    return (await this.directory.createGroup({ name })).group!
   }
 
   async renameGroup(id: string, name: string) {
-    return groupView((await this.directory.renameGroup({ id, name })).group!)
-  }
-
-  async deleteGroup(id: string) {
-    await this.directory.deleteGroup({ id })
+    return (await this.directory.renameGroup({ id, name })).group!
   }
 
   async setGroupMembers(id: string, userIds: string[]) {
-    return groupView((await this.directory.setGroupMembers({ id, userIds })).group!)
+    return (await this.directory.setGroupMembers({ id, userIds })).group!
   }
 
   async getScim() {
@@ -265,10 +223,6 @@ export class ConnectEnterpriseApi implements EnterpriseApi {
     return { token: tokenView(r.token!), value: r.value }
   }
 
-  async revokeScimToken(id: string) {
-    await this.directory.revokeScimToken({ id })
-  }
-
   async getQuotas() {
     const r = await this.billing.getQuotas({})
     const roles: Partial<Record<UserRole, QuotaLimits>> = {}
@@ -281,20 +235,8 @@ export class ConnectEnterpriseApi implements EnterpriseApi {
     }
   }
 
-  async setUserQuota(userId: string, l: QuotaLimits) {
-    await this.billing.setUserQuota({ userId, limits: l })
-  }
-
-  async setGroupQuota(groupId: string, l: QuotaLimits) {
-    await this.billing.setGroupQuota({ groupId, limits: l })
-  }
-
   async setRoleQuota(role: UserRole, l: QuotaLimits) {
     await this.billing.setRoleQuota({ role: rolePb(role), roleId: role, limits: l })
-  }
-
-  async setSessionBudget(usd: number | undefined) {
-    await this.billing.setSessionBudget({ sessionUsd: usd })
   }
 
   async getUserQuota(userId: string) {

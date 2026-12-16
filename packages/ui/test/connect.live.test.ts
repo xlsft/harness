@@ -5,7 +5,7 @@ import { ConnectError, Code, createClient, type Interceptor } from '@connectrpc/
 import { createConnectTransport } from '@connectrpc/connect-web'
 import { describe, expect, it } from 'vitest'
 import { AgentService, SendUserMessageRequest_Delivery, type SessionEvent } from '~/gen/harness/agent/v1/agent_pb'
-import { bearer, ConnectTransport } from '~/lib/transport/connect'
+import { bearer, ConnectTransport } from '~~/modules/rpc/runtime/connect'
 
 const url = process.env.HARNESS_AGENT_URL ?? ''
 const token = process.env.HARNESS_AGENT_TOKEN ?? ''

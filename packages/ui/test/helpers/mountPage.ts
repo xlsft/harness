@@ -1,17 +1,22 @@
 // Mounts the real Extensions page without Nuxt: its auto-imports become globals, its components are the real ones, and only the Nuxt UI
 // popover (a portal) and the router are stand-ins.
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { useSessionStore } from '~/stores/session.store'
+import type { SessionTransport } from '~~/modules/rpc/runtime/types'
+import { useExtensionsStore } from '~/stores/extensions.store'
 import * as vue from 'vue'
 import { defineComponent, h, reactive, ref } from 'vue'
 import { vi } from 'vitest'
-import { tt } from '~/utils/i18n'
+import { tt } from '~~/modules/locales/runtime'
 
 // Components call it at load as well as when they render.
 ;
 
 (globalThis as Record<string, unknown>).tt = tt
 
-export function stubNuxtGlobals(services: { transport: unknown, query: Record<string, string>, openSettings: (s: string) => void }) {
+/** Provide the page router and settings actions outside Nuxt. */
+export function stubNuxtGlobals(services: { query: Record<string, string>, openSettings: (s: string) => void }) {
   for (const name of ['ref', 'computed', 'reactive', 'watch', 'onMounted', 'onBeforeUnmount', 'defineModel', 'nextTick', 'toRef', 'watchEffect'] as const) {
     vi.stubGlobal(name, (vue as Record<string, unknown>)[name])
   }
@@ -25,7 +30,8 @@ export function stubNuxtGlobals(services: { transport: unknown, query: Record<st
       route.query = to.query
     }
   }))
-  vi.stubGlobal('useSessionStore', () => ({ transport: services.transport, current: null }))
+  vi.stubGlobal('useExtensionsStore', useExtensionsStore)
+  vi.stubGlobal('useSessionStore', useSessionStore)
   vi.stubGlobal('useSettingsModal', () => ({ open: services.openSettings }))
   vi.stubGlobal('useToast', () => ({ add: () => {} }))
   vi.stubGlobal('usePluginPane', () => ({ refresh: () => {} }))
@@ -51,25 +57,36 @@ const PopoverStub = defineComponent({
   }
 })
 
-const components = import.meta.glob('../../app/components/**/{Extensions*,RowMenu,PaneMenuItem,HBtn,HIcon,HToggle,HSelect,HKeys,HLoader,SettingsLink}.vue')
+const components = import.meta.glob([
+  '../../app/components/{extensions/*,page/Shell,page/RowMenu,settings/Link}.vue',
+  '../../modules/ui/components/**/*.vue'
+])
 let registered: Record<string, unknown> | undefined
 
 export async function loadComponents() {
   if (registered) return registered
   const out: Record<string, unknown> = {}
   for (const [path, load] of Object.entries(components)) {
-    out[path.split('/').pop()!.replace('.vue', '')] = ((await load()) as { default: unknown }).default
+    const domain = path.split('/').at(-2)!
+    const prefix = path.includes('/modules/ui/') ? 'Ui' : domain.charAt(0).toUpperCase() + domain.slice(1)
+    out[prefix + path.split('/').pop()!.replace('.vue', '')] = ((await load()) as { default: unknown }).default
   }
   registered = out
   return out
 }
 
-export async function mountExtensions() {
+/**
+ * @param transport Client backing the test window and all its domain stores.
+ * @returns The mounted page after the initial catalog load.
+ */
+export async function mountExtensions(transport: SessionTransport) {
+  const pinia = createPinia()
+  useSessionStore(pinia).transport = vue.markRaw(transport)
   const registered = await loadComponents()
   const page = registered.ExtensionsPage as never
   const wrapper = mount(page, {
     attachTo: document.body,
-    global: { components: { ...registered, UPopover: PopoverStub } as never, stubs: { teleport: true }, mocks: { tt } }
+    global: { plugins: [pinia], components: { ...registered, UPopover: PopoverStub } as never, stubs: { teleport: true }, mocks: { tt } }
   })
   await settle()
   return wrapper
