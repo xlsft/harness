@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { resolveDiffTabs, type DiffMode } from '~/lib/files/diff.mode'
 import { useViewChoice } from '~/composables/settings/useViewChoice'
 import type { PanelControls } from '~~/modules/ui/types'
 import { useSessionDiff } from '~/composables/review/useSessionDiff'
@@ -17,9 +18,10 @@ const remote = computed<boolean>(() => !!props.session.meta.remote)
 const baseTitle = computed(() => live.value?.baseLabel ? `${live.value.baseLabel} → ${live.value.headLabel || 'working tree'}` : '')
 
 const view = useViewChoice('diff')
-const viewMenu = ref(false)
-function setView(v: 'unified' | 'split') {
-  view.value = v
+const viewMenu = ref<boolean>(false)
+const tabs = computed(resolveDiffTabs)
+function setView(mode: DiffMode) {
+  view.value = mode
   viewMenu.value = false
 }
 
@@ -77,14 +79,14 @@ watch(showTarget, async (t) => {
           />
         </template>
         <UiMenuItem
-          v-for="v in (['unified', 'split'] as const)"
-          :key="v"
+          v-for="tab in tabs"
+          :key="tab.value"
           role="menuitemradio"
-          :checked="view === v"
+          :checked="view === tab.value"
           reserve
-          @click="setView(v)"
+          @click="setView(tab.value)"
         >
-          {{ v === 'unified' ? tt('Unified') : tt('Split') }}
+          {{ tab.label }}
         </UiMenuItem>
       </UiMenu>
     </template>

@@ -2,6 +2,9 @@
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import UiTabs from '~~/modules/ui/components/navigation/tabs/Tabs.vue'
+import UiTextarea from '~~/modules/ui/components/form/textarea/Textarea.vue'
+import DiffThread from '~/components/diff/Thread.vue'
 import DiffDraft from '~/components/diff/Draft.vue'
 import View from '~/components/diff/View.vue'
 import type { DiffComment } from '~/lib/review'
@@ -18,8 +21,9 @@ function patch(comments: DiffComment[] = []) {
     { oldStart: 20, oldLines: 0, newStart: 21, newLines: 1, lines: ['+first'] }
   ]
   return mount(View, {
+    attachTo: document.body,
     props: { hunks, path: 'file', commentable: true, comments },
-    global: { mocks: { tt }, components: { DiffDraft, UiButton }, stubs: { UiKeys: true, UiIcon: true } }
+    global: { mocks: { tt }, components: { DiffDraft, DiffThread, UiButton, UiTabs, UiTextarea }, stubs: { UiKeys: true, UiIcon: true } }
   })
 }
 
@@ -104,4 +108,27 @@ it('edits and clears only the selected comment while keeping other files intact'
   await view.get('textarea[data-draft]').setValue('')
   await view.get('textarea[data-draft]').trigger('keydown', { key: 'Enter', metaKey: true })
   expect(view.emitted('update:comments')![1]).toEqual([[other]])
+})
+
+it('keeps drafts across keyboard layout switches and hides the switch for new files', async () => {
+  const comment: DiffComment = { id: 'sent', sent: true, path: 'file', side: 'new', line: 6, hunk: 0, code: 'same', sign: ' ', text: 'First' }
+  const view = patch([comment])
+  await view.setProps({ threadOf: () => [{ text: comment.text, reply: null }] })
+  await view.get('[aria-label="Reply"]').setValue('pending reply')
+  await view.get('[aria-label="Comment on line 3"]').trigger('click')
+  expect(document.activeElement).toBe(view.get('textarea[data-draft]').element)
+  await view.get('textarea[data-draft]').setValue('pending note')
+  const tabs = view.findAll('[role="tab"]')
+  expect(tabs.map(tab => tab.text())).toEqual(['Unified', 'Split'])
+  await tabs[0]!.trigger('keydown', { key: 'ArrowRight' })
+  expect(tabs[1]!.attributes('aria-selected')).toBe('true')
+  expect(view.text()).toContain('Comments on this file show in the Unified view.')
+  expect(view.find('textarea').exists()).toBe(false)
+  await tabs[1]!.trigger('keydown', { key: 'Home' })
+  expect(view.get<HTMLTextAreaElement>('textarea[data-draft]').element.value).toBe('pending note')
+  expect(view.get<HTMLTextAreaElement>('[aria-label="Reply"]').element.value).toBe('pending reply')
+  expect(view.emitted('reply')).toBeUndefined()
+  expect(view.emitted('update:comments')).toBeUndefined()
+  await view.setProps({ hunks: [{ oldStart: 0, oldLines: 0, newStart: 1, newLines: 1, lines: ['+new'] }] })
+  expect(view.find('[role="tablist"]').exists()).toBe(false)
 })

@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// Edit diff (Diff.dc.html): unified or split, with the Unified / Split toggle in the header.
-// `flush` drops the outer frame (diff pane sections); `commentable` lets the user attach review comments
-// to lines of the unified view (v-model:comments, shared by every diff of the pane).
+import { DIFF_MODES, resolveDiffTabs, type DiffMode } from '~/lib/files/diff.mode'
 import { patchStats, type PatchHunk } from '~/utils/tools'
 import { resolvePatchRows, resolveSplitRows } from '~/lib/files/patch'
 import { useDiffComments } from '~/composables/review/useDiffComments'
@@ -11,7 +9,7 @@ const props = withDefaults(defineProps<{
   path: string
   hunks: PatchHunk[]
   verb?: string
-  mode?: 'unified' | 'split'
+  mode?: DiffMode
   icon?: boolean
   flush?: boolean
   // No header (the diff pane draws one continuous diff with its own file separators and view menu).
@@ -21,12 +19,13 @@ const props = withDefaults(defineProps<{
   capped?: boolean
   // Thread of a sent comment, with the agent's replies (the diff pane reads them from the transcript).
   threadOf?: (c: DiffComment) => ThreadEntry[]
-}>(), { verb: 'Edit', mode: 'unified', icon: true, flush: false, bare: false, commentable: false, capped: false })
+}>(), { verb: 'Edit', mode: DIFF_MODES[0], icon: true, flush: false, bare: false, commentable: false, capped: false })
 
 const comments = defineModel<DiffComment[]>('comments', { default: () => [] })
 const emit = defineEmits<{ reply: [comment: DiffComment, text: string] }>()
 
-const view = ref(props.mode)
+const view = ref<DiffMode>(props.mode)
+const tabs = computed(resolveDiffTabs)
 watch(() => props.mode, m => view.value = m)
 const stats = computed(() => patchStats(props.hunks))
 // A file written from nothing has no old side to show next to the new one.
@@ -40,25 +39,13 @@ const PATCH_STYLE = {
 
 const unified = computed(() => resolvePatchRows(props.hunks))
 const split = computed(() => resolveSplitRows(unified.value))
-const root = ref<HTMLElement | null>(null)
 const { draft, draftRow, replies, commentsByLine, hasComments, actions } = useDiffComments(
   props, unified, comments, (comment, text) => emit('reply', comment, text)
 )
-
-watch(draft, (current) => {
-  if (current) root.value?.querySelector<HTMLTextAreaElement>('textarea[data-draft]')?.focus()
-}, { flush: 'post' })
-
-function onReplyKey(event: KeyboardEvent, comment: DiffComment) {
-  if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return
-  event.preventDefault()
-  actions.reply(comment)
-}
 </script>
 
 <template>
   <div
-    ref="root"
     class="bg-surface"
     :class="bare ? '' : flush ? 'border-b border-default' : 'overflow-hidden border border-default'"
   >
@@ -77,29 +64,13 @@ function onReplyKey(event: KeyboardEvent, comment: DiffComment) {
       >{{ path }}</span>
       <span class="flex-1" />
       <span class="shrink-0 text-[11px] text-ok">+{{ stats.add }}</span><span class="shrink-0 text-[11px] text-bad">−{{ stats.del }}</span>
-      <div
+      <UiTabs
         v-if="!createsFile"
-        class="flex shrink-0 overflow-hidden border border-default text-[11px]"
-        role="group"
-        :aria-label="tt('Diff view')"
-      >
-        <button
-          type="button"
-          class="rounded-none px-[7px] py-px"
-          :class="view === 'unified' ? 'bg-raised text-strong' : 'text-muted'"
-          @click="view = 'unified'"
-        >
-          {{ tt('Unified') }}
-        </button>
-        <button
-          type="button"
-          class="rounded-none px-[7px] py-px"
-          :class="view === 'split' ? 'bg-raised text-strong' : 'text-muted'"
-          @click="view = 'split'"
-        >
-          {{ tt('Split') }}
-        </button>
-      </div>
+        v-model="view"
+        :tabs="tabs"
+        :label="tt('Diff view')"
+        class="shrink-0"
+      />
     </div>
     <div
       v-if="view === 'unified'"
@@ -154,78 +125,20 @@ function onReplyKey(event: KeyboardEvent, comment: DiffComment) {
               <span :style="{ color: PATCH_STYLE[r.sign].color }">{{ r.code }}</span>
             </div>
             <template v-if="commentable">
-              <div
-                v-for="c in commentsByLine.get(r)"
-                v-show="draft?.id !== c.id"
-                :key="c.id"
-                class="sticky left-0 flex w-[100cqw] flex-col gap-1.5 border-y border-l-2 border-default border-l-accent bg-raised px-3 py-1.5 whitespace-pre-wrap text-toned"
-              >
-                <template v-if="c.sent && threadOf">
-                  <template
-                    v-for="(e, ei) in threadOf(c)"
-                    :key="ei"
-                  >
-                    <div class="flex items-start gap-2">
-                      <span class="w-10 shrink-0 text-[11px] text-muted">{{ tt('you') }}</span>
-                      <span class="min-w-0 flex-1 text-strong">{{ e.text }}</span>
-                    </div>
-                    <div class="flex items-start gap-2">
-                      <span class="w-10 shrink-0 text-[11px] text-accent">{{ tt('agent') }}</span>
-                      <span
-                        v-if="e.reply?.text"
-                        class="max-h-60 min-w-0 flex-1 overflow-y-auto"
-                      >{{ e.reply.text }}</span>
-                      <span
-                        v-else
-                        class="inline-flex items-center gap-1.5 text-muted"
-                      ><UiIcon
-                        name="loading"
-                        :size="12"
-                        spin
-                      />{{ e.reply ? 'working' : 'queued' }}</span>
-                    </div>
-                  </template>
-                  <textarea
-                    v-model="replies[c.id]"
-                    rows="1"
-                    :placeholder="tt('Reply…')"
-                    :aria-label="tt('Reply')"
-                    class="ml-12 resize-none border border-default bg-surface px-2 py-1 text-[12px] leading-[1.6] text-strong outline-none placeholder:text-muted focus:border-accent"
-                    @keydown="onReplyKey($event, c)"
-                  />
-                </template>
-                <div
-                  v-else
-                  class="flex items-start gap-2"
-                >
-                  <span class="min-w-0 flex-1">{{ c.text }}</span>
-                  <span
-                    v-if="c.sent"
-                    class="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted"
-                  ><UiIcon
-                    name="check"
-                    :size="11"
-                  />{{ tt('sent') }}</span>
-                  <template v-else>
-                    <button
-                      type="button"
-                      class="text-[11px] text-muted hover:text-strong"
-                      @click="actions.open(r, c)"
-                    >
-                      {{ tt('Edit') }}
-                    </button>
-                    <button
-                      type="button"
-                      class="text-[11px] text-muted hover:text-bad"
-                      @click="actions.remove(c.id)"
-                    >
-                      {{ tt('Delete') }}
-                    </button>
-                  </template>
-                </div>
-              </div>
+              <DiffThread
+                v-for="comment in commentsByLine.get(r)"
+                v-show="draft?.id !== comment.id"
+                :key="comment.id"
+                v-model="replies[comment.id]"
+                :comment="comment"
+                :entries="comment.sent ? threadOf?.(comment) : undefined"
+                @reply="actions.reply(comment)"
+                @edit="actions.open(r, comment)"
+                @remove="actions.remove(comment.id)"
+              />
               <DiffDraft
                 v-if="draft && draftRow === r"
+                :key="draft.id"
                 v-model="draft.text"
                 :editing="!!draft.id"
                 @save="actions.save"

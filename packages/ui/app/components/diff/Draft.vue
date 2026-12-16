@@ -1,7 +1,11 @@
 <script setup lang="ts">
+import { onMounted, useTemplateRef } from 'vue'
+
 defineProps<{ editing: boolean }>()
 const emit = defineEmits<{ save: [], cancel: [] }>()
 const text = defineModel<string>({ required: true })
+
+const input = useTemplateRef<HTMLTextAreaElement>('input')
 
 function onKey(event: KeyboardEvent) {
   if (event.key === 'Escape') emit('cancel')
@@ -10,12 +14,15 @@ function onKey(event: KeyboardEvent) {
     emit('save')
   }
 }
+
+onMounted(() => input.value?.focus())
 </script>
 
 <template>
   <div class="sticky left-0 flex w-[100cqw] flex-col gap-1.5 border border-accent bg-raised px-3 py-2">
     <slot />
     <textarea
+      ref="input"
       v-model="text"
       rows="3"
       :placeholder="tt('What should change here?')"

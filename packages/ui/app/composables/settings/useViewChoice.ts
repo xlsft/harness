@@ -1,8 +1,9 @@
 import { shallowRef, watch } from 'vue'
+import { DIFF_MODES } from '~/lib/files/diff.mode'
 
 const VIEW_CHOICES = {
   history: { key: 'harness.historyGrouping.v1', options: ['directory', 'project', 'none'] },
-  diff: { key: 'harness-diff-view', options: ['unified', 'split'] }
+  diff: { key: 'harness-diff-view', options: DIFF_MODES }
 } as const
 
 /**

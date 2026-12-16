@@ -2,6 +2,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import UiTabs from '~~/modules/ui/components/navigation/tabs/Tabs.vue'
 import DiffView from '~/components/diff/View.vue'
 import TranscriptToolOutput from '~/components/transcript/tool/Output.vue'
 import TranscriptToolOutputToggle from '~/components/transcript/tool/OutputToggle.vue'
@@ -115,15 +116,18 @@ it('uses the shared patch view for transcript edits without review controls', as
   const call = mount(Call, {
     props: { tool, sessionId: 'session' },
     global: {
-      mocks: { tt, toolTarget, patchOf }, components: { DiffView },
-      stubs: { UiButton: true, UiIcon: true, DiffDraft: true, TranscriptToolAgent: true, TranscriptToolOutput: true, TranscriptToolOutputToggle: true }
+      mocks: { tt, toolTarget, patchOf }, components: { DiffView, UiTabs },
+      stubs: { UiButton: true, UiIcon: true, DiffDraft: true, DiffThread: true, TranscriptToolAgent: true, TranscriptToolOutput: true, TranscriptToolOutputToggle: true }
     }
   })
   const view = call.getComponent(DiffView)
   expect(view.props('capped')).toBe(true)
   expect(view.text()).toContain('example.ts')
   expect(view.find('[aria-label^="Comment on line"]').exists()).toBe(false)
-  await view.get('[aria-label="Diff view"] button:last-child').trigger('click')
+  const split = view.findAll('[aria-label="Diff view"] [role="tab"]')[1]!
+  expect(split.text()).toBe('Split')
+  await split.trigger('click')
+  expect(split.attributes('aria-selected')).toBe('true')
   expect(view.get('.grid-cols-2').text()).toContain('after')
 })
 
