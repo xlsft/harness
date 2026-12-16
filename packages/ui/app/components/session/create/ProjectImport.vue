@@ -1,68 +1,56 @@
 <script setup lang="ts">
-// The one offer, on opening a folder that has Claude Code files and no .harness: quiet, dismissible, remembered for that
-// folder on this device. Those files are not read otherwise. Nothing happens until Import is pressed.
-import { comingOver, kindLabel, offerSummary, type ProjectImportScan } from '~/lib/import/project'
+import { shallowRef } from 'vue'
+import { useFormSubmission } from '~/composables/forms/useFormSubmission'
+import { comingOver, kindLabel, offerSummary, type ProjectImportItem, type ProjectImportReport, type ProjectImportScan } from '~/lib/import/project'
 
 const props = defineProps<{ cwd: string }>()
 
 const store = useImportsStore()
-const scan = ref<ProjectImportScan | null>(null)
-const open = ref(false)
-const busy = ref(false)
-const done = ref('')
-const error = ref('')
+const scan = shallowRef<ProjectImportScan>()
+const report = shallowRef<ProjectImportReport>()
+const open = ref<boolean>(false)
 
-const list = computed(() => comingOver(scan.value?.items ?? []))
-const needsTrust = computed(() => list.value.some(i => i.needsTrust))
-
-watch(() => props.cwd, async (path) => {
-  scan.value = null
-  open.value = false
-  done.value = ''
-  error.value = ''
-  if (!path) return
-  try {
-    const found = await store.scanProject(path)
-    if (props.cwd === path && found.offer) scan.value = found
-  } catch {
-    // An older client, or a folder that went away: no offer.
-  }
-}, { immediate: true })
+const { pending: busy, error, submit: accept } = useFormSubmission(async () => {
+  if (!scan.value) return
+  report.value = await store.runProject(props.cwd)
+  scan.value = undefined
+})
 
 async function dismiss() {
-  const path = props.cwd
-  scan.value = null
+  if (!scan.value || busy.value) return
+  scan.value = undefined
   try {
-    await store.dismiss(path)
+    await store.dismiss(props.cwd)
   } catch {
-    // Not remembered; it asks again next time.
+    // The folder can offer the import again if the device could not remember the dismissal.
   }
 }
 
-async function accept() {
-  busy.value = true
-  error.value = ''
+const list = computed<ProjectImportItem[]>(() => comingOver(scan.value?.items ?? []))
+const needsTrust = computed<boolean>(() => list.value.some(item => item.needsTrust))
+const summary = computed<string>(() => {
+  if (!report.value) return ''
+  const { errors, imported } = report.value
+  if (errors) return `${errors} could not be imported. Settings > Import shows which.`
+  return `Imported ${imported} into .harness and AGENTS.md.`
+})
+
+// Create mounts one offer per folder. A late scan or report stays with its original folder.
+onMounted(async () => {
   try {
-    const r = await store.runProject(props.cwd)
-    if (r.errors > 0) {
-      error.value = `${r.errors} could not be imported. Settings > Import shows which.`
-    } else {
-      done.value = `Imported ${r.imported} into .harness and AGENTS.md.`
-    }
-    scan.value = null
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
-  } finally {
-    busy.value = false
+    const found = await store.scanProject(props.cwd)
+    if (found.offer) scan.value = found
+  } catch {
+    // Older clients and folders that have gone away have no offer.
   }
-}
+})
 </script>
 
 <template>
   <div
-    v-if="scan || done || error"
+    v-if="scan || report"
     class="w-full max-w-[440px] border border-default px-3 py-2 text-[12px] text-muted"
-    :role="error ? 'alert' : undefined"
+    :role="error || report?.errors ? 'alert' : undefined"
   >
     <template v-if="scan">
       <div class="flex items-center gap-2">
@@ -110,7 +98,7 @@ async function accept() {
       </p>
     </template>
     <template v-else>
-      {{ error || done }}
+      {{ summary }}
     </template>
   </div>
 </template>

@@ -14,7 +14,14 @@ function closeMenu() {
   menu.value = ''
 }
 
-const recentFolders = computed(() => folders.value.slice(0, 3))
+const SESSION_RECENT_FOLDERS = 3
+const recentFolders = computed(() => folders.value.slice(0, SESSION_RECENT_FOLDERS))
+const worktreeDetail = computed<string>(() => {
+  if (!worktree.value) return tt('edits this folder directly')
+  const pullRequest = fromPr.value.trim()
+  if (pullRequest) return tt('on a new branch from pull request {0}', [pullRequest])
+  return tt('on a new branch from {0}', [baseRef.value || current.value || 'HEAD'])
+})
 const environmentMenu = computed(() => ({
   agentHosts: hosts.value,
   current: host.value,
@@ -201,23 +208,12 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
         </div>
       </div>
 
-      <button
+      <SessionCreateWorktree
         v-if="canUseWorktree"
-        type="button"
-        role="switch"
-        :aria-checked="worktree"
+        v-model="worktree"
+        :detail="worktreeDetail"
         class="flex w-full max-w-[440px] items-center gap-2.5 border px-3 py-2 text-left text-[12.5px]"
-        :class="worktree ? 'border-accent bg-raised' : 'border-accented bg-surface hover:bg-raised'"
-        @click="worktree = !worktree"
-      >
-        <UiIcon
-          :name="worktree ? 'checkbox-checked' : 'checkbox'"
-          :size="14"
-          :class="worktree ? 'text-accent' : 'text-muted'"
-        />
-        <span class="text-strong">{{ worktree ? tt('Worktree') : tt('Work in a worktree') }}</span>
-        <span class="min-w-0 truncate text-muted">{{ worktree ? (fromPr.trim() ? tt('on a new branch from pull request {0}', [fromPr.trim()]) : tt('on a new branch from {0}', [baseRef || current || 'HEAD'])) : tt('edits this folder directly') }}</span>
-      </button>
+      />
       <UiInput
         v-if="canUseWorktree && worktree"
         v-model="fromPr"
@@ -227,7 +223,8 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
         class="w-full max-w-[440px] bg-surface"
       />
       <SessionCreateProjectImport
-        v-if="!host"
+        v-if="!host && cwd"
+        :key="cwd"
         :cwd="cwd"
       />
     </div>
@@ -352,21 +349,12 @@ const CHIP = 'flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11.5px] whitesp
                 </button>
               </EnvironmentFolderMenu>
 
-              <button
+              <SessionCreateWorktree
                 v-if="canUseWorktree"
-                type="button"
-                role="switch"
-                :aria-checked="worktree"
+                v-model="worktree"
                 :title="tt('The session works on its own copy of the repository, on a new branch, so your folder stays as it is')"
-                :class="[CHIP, 'border-transparent']"
-                @click="worktree = !worktree"
-              >
-                <UiIcon
-                  :name="worktree ? 'checkbox-checked' : 'checkbox'"
-                  :size="12"
-                  :class="worktree && 'text-accent'"
-                /><span :class="worktree && 'text-strong'">{{ tt('Worktree') }}</span>
-              </button>
+                :class="CHIP"
+              />
 
               <span class="flex-1" />
 
