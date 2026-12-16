@@ -1,19 +1,16 @@
 <script setup lang="ts">
 import { useCodeHosts } from '~/composables/settings/useCodeHosts'
-import type { UserConnectionView } from '~/lib/vcs/types'
+import { ProviderType, GetUserAuthStatusResponse_State as State, type UserConnection } from '~/gen/harness/vcs/v1/vcs_pb'
 
 const {
   clis, presets, accounts, connections, isAdmin, error, loaded, open, gitlab, github, authorization, pending, removeConnection, refresh
 } = useCodeHosts()
 
 const MONO: Record<string, string> = { github: 'github', gitlab: 'gitlab', gh: 'github', glab: 'gitlab' }
-const tools = computed(() => clis.value.map(cli => ({
-  ...cli,
-  signedIn: cli.hosts.filter(host => host.login && !host.problem).length
-})))
+const signedIn = computed<number[]>(() => clis.value.map(cli => cli.hosts.filter(host => host.login && !host.problem).length))
 const mono = (k: string) => MONO[k] ?? k.slice(0, 2).toUpperCase()
-function describeAccount(account: UserConnectionView) {
-  if (account.state === 'connected') return tt('Signed in as {0} on {1}', [account.login, account.host])
+function describeAccount(account: UserConnection) {
+  if (account.state === State.CONNECTED) return tt('Signed in as {0} on {1}', [account.login, account.host])
   if (account.canWrite) return tt('Acts through the connection\'s access token on {0}', [account.host])
   return tt('Not connected to {0}', [account.host])
 }
@@ -50,20 +47,20 @@ function describeAccount(account: UserConnectionView) {
       </div>
       <SettingsProviderPreset
         v-for="(account, index) in accounts"
-        :key="account.id"
+        :key="account.connectionId"
         :class="{ 'border-t border-default': index > 0 }"
-        :monogram="mono(account.kind)"
-        :name="account.name || account.host"
-        :connected="account.state === 'connected'"
+        :monogram="account.type === ProviderType.GITLAB ? 'gitlab' : 'github'"
+        :name="account.displayName || account.host"
+        :connected="account.state === State.CONNECTED"
         :description="describeAccount(account)"
         :can-connect="false"
       >
         <template #actions>
           <UiButton
-            v-if="account.state === 'connected'"
+            v-if="account.state === State.CONNECTED"
             size="sm"
             tone="muted"
-            :disabled="authorization.busy(account.id)"
+            :disabled="authorization.busy(account.connectionId)"
             @click="authorization.disconnect(account)"
           >
             {{ tt('Disconnect') }}
@@ -71,10 +68,10 @@ function describeAccount(account: UserConnectionView) {
           <UiButton
             v-else
             size="sm"
-            :disabled="authorization.busy(account.id)"
+            :disabled="authorization.busy(account.connectionId)"
             @click="authorization.connect(account)"
           >
-            {{ authorization.busy(account.id) ? tt('Waiting for the browser') : tt('Connect') }}
+            {{ authorization.busy(account.connectionId) ? tt('Waiting for the browser') : tt('Connect') }}
           </UiButton>
         </template>
       </SettingsProviderPreset>
@@ -91,7 +88,7 @@ function describeAccount(account: UserConnectionView) {
         {{ tt('Checking gh and glab…') }}
       </div>
       <div
-        v-for="(c, i) in tools"
+        v-for="(c, i) in clis"
         :key="c.name"
         class="flex flex-col"
         :class="{ 'border-t border-default': i > 0 || !loaded.clis }"
@@ -99,7 +96,7 @@ function describeAccount(account: UserConnectionView) {
         <div class="flex items-center gap-3 px-3 py-2.5">
           <UiMonogram
             :text="mono(c.name)"
-            :dim="!c.signedIn"
+            :dim="!signedIn[i]"
           />
           <span class="flex min-w-0 flex-1 flex-col gap-0.5">
             <span class="flex items-center gap-2 text-[12.5px] text-strong">
@@ -109,7 +106,7 @@ function describeAccount(account: UserConnectionView) {
                 class="text-[11px] text-dimmed"
               >{{ c.version }}</span>
               <span
-                v-if="c.signedIn && !c.problem"
+                v-if="signedIn[i] && !c.problem"
                 class="text-[11px] text-ok"
               >{{ tt('signed in') }}</span>
             </span>
@@ -120,7 +117,7 @@ function describeAccount(account: UserConnectionView) {
               <template v-if="c.problem">{{ c.problem }}</template>
               <template v-else-if="!c.installed">{{ tt('Not installed') }}</template>
               <template v-else-if="!c.hosts.length">{{ tt('Installed, not signed in. Run') }} <code>{{ c.loginCommand }}</code></template>
-              <template v-else>{{ tt('{0} of {1} hosts signed in', [c.signedIn, c.hosts.length]) }}</template>
+              <template v-else>{{ tt('{0} of {1} hosts signed in', [signedIn[i], c.hosts.length]) }}</template>
             </span>
           </span>
         </div>
@@ -158,10 +155,10 @@ function describeAccount(account: UserConnectionView) {
         :key="c.id"
         class="flex items-center gap-3 border-b border-default px-3 py-2.5"
       >
-        <UiMonogram :text="mono(c.kind)" />
+        <UiMonogram :text="c.type === ProviderType.GITLAB ? 'gitlab' : 'github'" />
         <span class="flex min-w-0 flex-1 flex-col gap-0.5">
           <span class="flex items-center gap-2 text-[12.5px] text-strong">
-            {{ c.name || c.baseUrl }}
+            {{ c.displayName || c.baseUrl }}
             <span
               class="text-[11px]"
               :class="c.healthy ? 'text-ok' : 'text-bad'"
@@ -181,7 +178,7 @@ function describeAccount(account: UserConnectionView) {
         <UiButton
           size="sm"
           tone="danger"
-          :aria-label="tt('Remove {0}', [c.name || c.baseUrl])"
+          :aria-label="tt('Remove {0}', [c.displayName || c.baseUrl])"
           :disabled="pending"
           @click="removeConnection(c.id)"
         >

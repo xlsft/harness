@@ -45,7 +45,6 @@ import { ConnectLimitsApi } from '~/lib/limits/connect'
 import { ConnectPluginsApi } from '~/lib/plugins/connect'
 import { ConnectLibraryApi } from '~/lib/library/connect'
 import { ConnectIssuesApi } from '~/lib/issues/connect'
-import { ConnectVcsApi } from '~/lib/vcs/connect'
 import { ConnectRemoteApi } from '~/lib/remote/connect'
 import { ConnectBrowserApi } from '~/lib/browser/connect'
 
@@ -114,7 +113,6 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
     this.pluginsApi = new ConnectPluginsApi(transport)
     this.libraryApi = new ConnectLibraryApi(transport, baseUrl)
     this.issuesApi = new ConnectIssuesApi(transport)
-    this.vcsApi = new ConnectVcsApi(transport)
     this.remoteApi = new ConnectRemoteApi(transport)
     this.browserApi = new ConnectBrowserApi(transport, baseUrl)
   }
@@ -523,11 +521,6 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
 
   library() {
     return this.libraryApi
-  }
-
-  private vcsApi!: ConnectVcsApi
-  vcs() {
-    return this.vcsApi
   }
 
   private remoteApi!: ConnectRemoteApi

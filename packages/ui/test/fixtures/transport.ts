@@ -19,7 +19,7 @@ import { diffVersion } from '~~/test/fixtures/workspace/diff'
 import { MockHostsApi, registerHosts } from '~~/test/fixtures/settings/hosts'
 import type { DoctorCheckVM, DoctorReport } from '~/lib/doctor'
 import { registerSsh } from '~~/test/fixtures/settings/ssh'
-import { MockVcsApi } from '~~/test/fixtures/settings/vcs'
+import { registerVcs } from '~~/test/fixtures/settings/vcs'
 import { MockRemoteApi, registerRemote } from '~~/test/fixtures/settings/remote'
 import { SlashCommandResult_Action } from '~/gen/harness/agent/v1/slash_commands_pb'
 import type { SlashCatalog, SlashTarget } from '~/lib/session/slashCommands'
@@ -187,6 +187,7 @@ export class MockTransport implements SessionTransport {
   readonly kind = 'mock' as const
   readonly rpc = createServiceResolver(createRouterTransport((router) => {
     registerAccount(router, () => this.account())
+    registerVcs(router)
     registerBrowser(router, () => this.browser())
     registerLibrary(router, () => this.library())
     registerSideChats(router, () => this.sideChats())
@@ -1784,11 +1785,6 @@ export class MockTransport implements SessionTransport {
 
   library() {
     return this.libraryApi
-  }
-
-  private vcsApi = new MockVcsApi()
-  vcs() {
-    return this.vcsApi
   }
 
   private remoteApi = new MockRemoteApi()

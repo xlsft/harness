@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { GitLabConnectionInput } from '~/lib/vcs/types'
+import type { PutConnectionRequest } from '~/gen/harness/vcs/v1/vcs_pb'
 
-const gitlab = defineModel<Required<GitLabConnectionInput>>({ required: true })
+const gitlab = defineModel<PutConnectionRequest>({ required: true })
 const credentials = computed<{
-  key: Exclude<keyof GitLabConnectionInput, 'baseUrl' | 'name' | 'allowPrivateNetwork'>
+  key: 'clientId' | 'clientSecret' | 'accessToken' | 'webhookSecret'
   label: string
   type: 'text' | 'password'
   placeholder?: string
@@ -17,7 +17,7 @@ const credentials = computed<{
 
 <template>
   <UiField
-    v-model="gitlab.name"
+    v-model="gitlab.displayName"
     compact
     :label="tt('Name')"
     :placeholder="tt('Name')"

@@ -1,10 +1,10 @@
-import type { GitHubManifest } from '~/lib/vcs/types'
+import type { GetGitHubAppManifestResponse } from '~/gen/harness/vcs/v1/vcs_pb'
 
 /**
  * Submit a GitHub App manifest in a new tab for the admin to review.
  * @param registration The server-provided destination and manifest payload.
  */
-export function postGitHubManifest(registration: GitHubManifest) {
+export function postGitHubManifest(registration: GetGitHubAppManifestResponse) {
   const form = document.createElement('form')
   form.method = 'POST'
   form.action = registration.postUrl
@@ -12,7 +12,7 @@ export function postGitHubManifest(registration: GitHubManifest) {
   const field = document.createElement('input')
   field.type = 'hidden'
   field.name = 'manifest'
-  field.value = registration.manifest
+  field.value = registration.manifestJson
   form.append(field)
   document.body.append(form)
   try {

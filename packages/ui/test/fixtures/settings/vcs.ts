@@ -1,77 +1,72 @@
-// In-memory VcsApi for the mock transport. Like the server, it keeps connections to admins and secrets write-only.
+import { create } from '@bufbuild/protobuf'
+import { Code, ConnectError, type ConnectRouter } from '@connectrpc/connect'
+import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
+import { ConnectionSchema, GetUserAuthStatusResponse_State as State, ProviderType, VcsService } from '~/gen/harness/vcs/v1/vcs_pb'
 
-import type { AuthStatus, ConnectionView, CliView, GitLabConnectionInput, UserConnectionView, VcsApi } from '~/lib/vcs/types'
+/**
+ * @param router In-memory router for one client.
+ * @param access Mutable permission state for tests exercising a role change.
+ */
+export function registerVcs(router: ConnectRouter, access = { admin: true }) {
+  const connections = new Map([['vcs_github', create(ConnectionSchema, {
+    id: 'vcs_github', type: ProviderType.GITHUB, displayName: 'GitHub', baseUrl: 'https://github.com', healthy: true,
+    installUrl: 'https://github.com/apps/demo/installations/new', webhooksOk: true
+  })]])
+  const accounts = new Set<string>()
+  let sequence = 0
 
-export class MockVcsApi implements VcsApi {
-  admin = true
-  private cliList: CliView[] = [
-    { name: 'gh', installed: true, version: 'gh version 2.80.0', hosts: [{ host: 'github.com', login: 'demo', problem: '' }], loginCommand: 'gh auth login', problem: '' },
-    { name: 'glab', installed: true, version: 'glab 1.119.0', hosts: [{ host: 'gitlab.com', login: 'demo', problem: '' }, { host: 'gitlab.example.com', login: '', problem: 'did not answer within 4.5s' }], loginCommand: 'glab auth login', problem: '' }
-  ]
-
-  private conns: ConnectionView[] = [
-    { id: 'vcs_github', kind: 'github', name: 'GitHub', baseUrl: 'https://github.com', healthy: true, lastError: '', installUrl: 'https://github.com/apps/demo/installations/new', webhooksOk: true }
-  ]
-
-  private accounts = new Map<string, { state: AuthStatus['state'], login: string }>()
-  private seq = 0
-
-  async clis() {
-    return this.cliList
+  function requireAdmin() {
+    if (!access.admin) throw new ConnectError('Only admins can manage code host connections', Code.PermissionDenied)
   }
 
-  async userConnections(): Promise<UserConnectionView[]> {
-    return this.conns.map((c) => {
-      const a = this.accounts.get(c.id)
-      return { id: c.id, kind: c.kind, name: c.name, baseUrl: c.baseUrl, host: new URL(c.baseUrl).host, installUrl: c.installUrl, state: a?.state ?? 'not_connected', login: a?.login ?? '', canWrite: a?.state === 'connected' }
-    })
-  }
-
-  async startAuth(connectionId: string) {
-    this.requireConnection(connectionId)
-    // The demo's "browser" finishes at once.
-    this.accounts.set(connectionId, { state: 'connected', login: 'demo' })
-    return { authorizationUrl: 'https://example.invalid/authorize', flowId: `flow-${++this.seq}` }
-  }
-
-  async authStatus(connectionId: string, _flowId: string): Promise<AuthStatus> {
-    const a = this.accounts.get(connectionId)
-    return { state: a?.state ?? 'not_connected', login: a?.login ?? '', error: '' }
-  }
-
-  async revokeAuth(connectionId: string) {
-    this.accounts.delete(connectionId)
-  }
-
-  async connections() {
-    this.requireAdmin()
-    return this.conns
-  }
-
-  async gitHubManifest(input: { baseUrl: string, organization: string, appName: string }) {
-    this.requireAdmin()
-    return { postUrl: `${input.baseUrl || 'https://github.com'}/settings/apps/new?state=demo`, manifest: JSON.stringify({ name: input.appName || 'harness' }) }
-  }
-
-  async putGitLab(input: GitLabConnectionInput) {
-    this.requireAdmin()
-    if (!input.baseUrl) throw new Error('[invalid_argument] base_url is required')
-    const c: ConnectionView = { id: `vcs_${++this.seq}`, kind: 'gitlab', name: input.name || 'GitLab', baseUrl: input.baseUrl, healthy: true, lastError: '', installUrl: '', webhooksOk: false }
-    this.conns = [...this.conns, c]
-    return c
-  }
-
-  async deleteConnection(id: string) {
-    this.requireAdmin()
-    this.conns = this.conns.filter(c => c.id !== id)
-    this.accounts.delete(id)
-  }
-
-  private requireAdmin() {
-    if (!this.admin) throw new Error('[permission_denied] Only admins can manage code host connections')
-  }
-
-  private requireConnection(id: string) {
-    if (!this.conns.some(c => c.id === id)) throw new Error(`[not_found] Connection ${id} not found`)
-  }
+  router.rpc(AgentService.method.getVcsStatus, () => ({
+    clis: [
+      { name: 'gh', installed: true, version: 'gh version 2.80.0', hosts: [{ host: 'github.com', login: 'demo' }], loginCommand: 'gh auth login' },
+      { name: 'glab', installed: true, version: 'glab 1.119.0', hosts: [{ host: 'gitlab.com', login: 'demo' }, { host: 'gitlab.example.com', problem: 'did not answer within 4.5s' }], loginCommand: 'glab auth login' }
+    ]
+  }))
+  router.service(VcsService, {
+    listUserConnections() {
+      return {
+        connections: [...connections.values()].map(({ id, type, displayName, baseUrl, installUrl }) => ({
+          connectionId: id, type, displayName, baseUrl, host: new URL(baseUrl).host, installUrl,
+          state: accounts.has(id) ? State.CONNECTED : State.NOT_CONNECTED,
+          login: accounts.has(id) ? 'demo' : '', canWrite: accounts.has(id)
+        }))
+      }
+    },
+    startUserAuth({ connectionId }) {
+      if (!connections.has(connectionId)) throw new ConnectError('Connection not found', Code.NotFound)
+      accounts.add(connectionId)
+      return { authorizationUrl: 'https://example.invalid/authorize', flowId: `flow-${++sequence}` }
+    },
+    getUserAuthStatus({ connectionId }) {
+      return accounts.has(connectionId) ? { state: State.CONNECTED, login: 'demo' } : { state: State.NOT_CONNECTED }
+    },
+    revokeUserAuth({ connectionId }) {
+      accounts.delete(connectionId)
+      return {}
+    },
+    listConnections() {
+      requireAdmin()
+      return { connections: [...connections.values()] }
+    },
+    getGitHubAppManifest({ baseUrl, appName }) {
+      requireAdmin()
+      return { postUrl: `${baseUrl || 'https://github.com'}/settings/apps/new?state=demo`, manifestJson: JSON.stringify({ name: appName || 'harness' }) }
+    },
+    putConnection({ displayName, type, baseUrl }) {
+      requireAdmin()
+      if (!baseUrl) throw new ConnectError('base_url is required', Code.InvalidArgument)
+      const connection = create(ConnectionSchema, { id: `vcs_${++sequence}`, type, displayName: displayName || 'GitLab', baseUrl, healthy: true })
+      connections.set(connection.id, connection)
+      return { connection }
+    },
+    deleteConnection({ id }) {
+      requireAdmin()
+      connections.delete(id)
+      accounts.delete(id)
+      return {}
+    }
+  })
 }

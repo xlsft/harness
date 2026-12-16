@@ -1,3 +1,5 @@
+import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
+import { VcsService } from '~/gen/harness/vcs/v1/vcs_pb'
 import { defineStore } from 'pinia'
 import { bindOperations } from '~/lib/operations'
 import { useSessionClient } from '~/lib/session/client'
@@ -8,9 +10,10 @@ export const useVcsStore = defineStore('vcs', () => {
   const { session, client, connected } = useSessionClient()
 
   const methods = {
-    ...bindOperations(() => client().vcs(), [
-      'authStatus', 'clis', 'connections', 'deleteConnection', 'gitHubManifest', 'putGitLab',
-      'revokeAuth', 'startAuth', 'userConnections'
+    ...bindOperations(() => client().rpc(AgentService), ['getVcsStatus']),
+    ...bindOperations(() => client().rpc(VcsService), [
+      'listUserConnections', 'startUserAuth', 'getUserAuthStatus', 'revokeUserAuth',
+      'listConnections', 'getGitHubAppManifest', 'putConnection', 'deleteConnection'
     ]),
     async setPrMonitor(id: string, on: boolean) {
       await session.transport?.setPrMonitor(id, on)

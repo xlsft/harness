@@ -1,6 +1,7 @@
 import { computed, ref, shallowRef } from 'vue'
 import { useConnectionDirectory } from './useConnectionDirectory'
-import type { CliView, ConnectionView, UserConnectionView } from '~/lib/vcs/types'
+import type { VcsDeviceCli } from '~/gen/harness/agent/v1/pr_create_pb'
+import type { Connection, UserConnection } from '~/gen/harness/vcs/v1/vcs_pb'
 import { useCodeHostForms } from './useCodeHostForms'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useCodeHostAuthorization } from './useConnectionAuthorization'
@@ -12,9 +13,9 @@ export function useCodeHosts() {
   const vcs = useVcsStore()
   const users = useUsersStore()
   const connection = useConnectionStore()
-  const clis = shallowRef<CliView[]>([])
-  const accounts = shallowRef<UserConnectionView[]>([])
-  const connections = shallowRef<ConnectionView[]>([])
+  const clis = shallowRef<VcsDeviceCli[]>([])
+  const accounts = shallowRef<UserConnection[]>([])
+  const connections = shallowRef<Connection[]>([])
   const isAdmin = ref<boolean>(false)
   const loaded = ref<Partial<Record<Group, boolean>>>({})
   const directory = useConnectionDirectory(() => connection.version, refreshGroups, reset)
@@ -45,23 +46,23 @@ export function useCodeHosts() {
     if (!vcs.connected) return
     await Promise.all([
       load('clis', async (signal) => {
-        const tools = await vcs.clis()
+        const { clis: tools } = await vcs.getVcsStatus({})
         if (!signal.aborted) clis.value = tools
       }),
       load('accounts', async (signal) => {
         // A failed role lookup still allows the personal directory to render.
-        const [rows, admin] = await Promise.all([vcs.userConnections(), users.isAdmin().catch(() => false)])
+        const [rows, admin] = await Promise.all([vcs.listUserConnections({}), users.isAdmin().catch(() => false)])
         if (signal.aborted) return
-        accounts.value = rows
+        accounts.value = rows.connections
         isAdmin.value = admin
-        const global = admin ? await vcs.connections() : []
+        const global = admin ? (await vcs.listConnections({})).connections : []
         if (!signal.aborted) connections.value = global
       })
     ])
   }
 
   function removeConnection(id: string) {
-    return directory.change('global', () => vcs.deleteConnection(id))
+    return directory.change('global', () => vcs.deleteConnection({ id }))
   }
 
   return { clis, accounts, connections, isAdmin, error, loaded, authorization, pending, removeConnection, refresh, ...forms }

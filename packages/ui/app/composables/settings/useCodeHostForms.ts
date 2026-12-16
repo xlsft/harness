@@ -1,10 +1,13 @@
 import { computed, ref } from 'vue'
 import { tt } from '~~/modules/locales/runtime'
-import type { GitLabConnectionInput, VcsApi } from '~/lib/vcs/types'
+import { create } from '@bufbuild/protobuf'
+import { ProviderType, PutConnectionRequestSchema, GetGitHubAppManifestRequestSchema, type GetGitHubAppManifestRequest, type PutConnectionRequest } from '~/gen/harness/vcs/v1/vcs_pb'
 import type { useCodeHostAuthorization } from './useConnectionAuthorization'
 import type { useConnectionDirectory } from './useConnectionDirectory'
 
-const GITLAB_EMPTY_DRAFT = { name: '', clientId: '', clientSecret: '', webhookSecret: '', accessToken: '', allowPrivateNetwork: false }
+function createGitLabDraft(baseUrl: string) {
+  return create(PutConnectionRequestSchema, { type: ProviderType.GITLAB, baseUrl })
+}
 
 /**
  * @param directory Shared write lock and post-save refresh for global connections.
@@ -14,8 +17,8 @@ const GITLAB_EMPTY_DRAFT = { name: '', clientId: '', clientSecret: '', webhookSe
 export function useCodeHostForms(directory: ReturnType<typeof useConnectionDirectory>, authorization: ReturnType<typeof useCodeHostAuthorization>) {
   const vcs = useVcsStore()
   const open = ref<Partial<Record<'github' | 'gitlab', boolean>>>({})
-  const gitlab = ref<Required<GitLabConnectionInput>>({ baseUrl: 'https://gitlab.com', ...GITLAB_EMPTY_DRAFT })
-  const github = ref<Parameters<VcsApi['gitHubManifest']>[0]>({ baseUrl: 'https://github.com', organization: '', appName: '' })
+  const gitlab = ref<PutConnectionRequest>(createGitLabDraft('https://gitlab.com'))
+  const github = ref<GetGitHubAppManifestRequest>(create(GetGitHubAppManifestRequestSchema, { baseUrl: 'https://github.com' }))
   const methods = {
     async registerGitHubApp() {
       const submitted = { ...github.value }
@@ -25,17 +28,18 @@ export function useCodeHostForms(directory: ReturnType<typeof useConnectionDirec
     },
     saveGitLab() {
       return directory.change('global', async (signal) => {
-        const optional = (value: string) => value.trim() || undefined
+        const optional = (value?: string) => value?.trim() || undefined
         const draft = { ...gitlab.value }
-        await vcs.putGitLab({
-          name: draft.name.trim(), baseUrl: draft.baseUrl.trim(), allowPrivateNetwork: draft.allowPrivateNetwork,
+        const { connection } = await vcs.putConnection({
+          type: draft.type, displayName: draft.displayName.trim(), baseUrl: draft.baseUrl.trim(), allowPrivateNetwork: draft.allowPrivateNetwork,
           clientId: optional(draft.clientId), clientSecret: optional(draft.clientSecret),
           webhookSecret: optional(draft.webhookSecret), accessToken: optional(draft.accessToken)
         })
+        if (!connection) throw new Error('the server returned no connection')
         if (signal.aborted) return
         // Clear submitted credentials without erasing fields typed while the save was in flight.
         const edits = Object.entries(gitlab.value).filter(([key, value]) => value !== draft[key as keyof typeof draft])
-        gitlab.value = { baseUrl: draft.baseUrl, ...GITLAB_EMPTY_DRAFT, ...Object.fromEntries(edits) }
+        gitlab.value = Object.assign(createGitLabDraft(draft.baseUrl), Object.fromEntries(edits))
         if (!edits.length) open.value.gitlab = undefined
       })
     }

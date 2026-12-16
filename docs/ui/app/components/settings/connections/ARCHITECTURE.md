@@ -16,6 +16,8 @@
 
 Local CLI discovery and server accounts load independently. The account branch checks administrator access before listing global connections. Each branch marks its own initial load complete and leaves failures from the other branch visible.
 
+The [VCS store](../../../../../../packages/ui/app/stores/vcs.store.ts) binds AgentService.getVcsStatus for installed CLI tools and [VcsService](../../../../../../packages/ui/app/gen/harness/vcs/v1/vcs_pb.ts) for server connections. The personal list uses `connectionId` and the administrator list uses `id`. Views derive labels from the provider and authorization enums. The GitLab draft uses PutConnectionRequest and the GitHub draft uses GetGitHubAppManifestRequest. The browser posts the returned `manifestJson` directly.
+
 Saving GitLab and deleting a connection share one refresh path. A failed mutation leaves the directory intact. A rejected GitLab draft stays editable. Success clears its credentials, closes the form and retains the selected server URL, even if the subsequent CLI check fails. GitHub registration opens a separate browser workflow.
 
 ## Browser authorization

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { ProviderType, RevokeUserAuthResponseSchema, GetUserAuthStatusResponse_State as State } from '~/gen/harness/vcs/v1/vcs_pb'
 import { createPinia } from 'pinia'
 import { create } from '@bufbuild/protobuf'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
@@ -78,7 +79,7 @@ function setup(actions: object) {
 it('keeps both code host editors independent and exposes them only to administrators', async () => {
   const global = { ...setup({}), plugins: [createPinia()] }
   vi.stubGlobal('useVcsStore', () => ({
-    connected: true, clis: async () => [], userConnections: async () => [], connections: async () => []
+    connected: true, getVcsStatus: async () => ({ clis: [] }), listUserConnections: async () => ({ connections: [] }), listConnections: async () => ({ connections: [] })
   }))
   const wrapper = mount(CodeHosts, { global })
   await flushPromises()
@@ -104,12 +105,12 @@ it('keeps both code host editors independent and exposes them only to administra
 
 it('keeps GitLab drafts on failure and clears credentials after saving even when CLI discovery fails', async () => {
   const global = { ...setup({}), plugins: [createPinia()] }
-  const cli = Promise.withResolvers<never[]>()
+  const cli = Promise.withResolvers<{ clis: never[] }>()
   const clis = vi.fn().mockReturnValueOnce(cli.promise).mockRejectedValueOnce(new Error('[internal] CLI offline'))
-  const putGitLab = vi.fn().mockRejectedValueOnce(new Error('[invalid_argument] Check token')).mockResolvedValueOnce({})
-  const userConnections = vi.fn(async () => [])
+  const putGitLab = vi.fn().mockRejectedValueOnce(new Error('[invalid_argument] Check token')).mockResolvedValueOnce({ connection: {} })
+  const userConnections = vi.fn(async () => ({ connections: [] }))
   vi.stubGlobal('useUsersStore', () => ({ isAdmin: async () => true }))
-  vi.stubGlobal('useVcsStore', () => ({ connected: true, clis, userConnections, putGitLab, connections: async () => [] }))
+  vi.stubGlobal('useVcsStore', () => ({ connected: true, getVcsStatus: clis, listUserConnections: userConnections, putConnection: putGitLab, listConnections: async () => ({ connections: [] }) }))
   const wrapper = mount(CodeHosts, { global })
   await flushPromises()
   const gitlab = wrapper.findAllComponents(SettingsProviderPreset)[1]!
@@ -123,13 +124,13 @@ it('keeps GitLab drafts on failure and clears credentials after saving even when
   await flushPromises()
   expect(wrapper.get('[role=alert]').text()).toBe('Check token')
   expect(userConnections).toHaveBeenCalledOnce()
-  cli.resolve([])
+  cli.resolve({ clis: [] })
   await flushPromises()
   expect(wrapper.get('[role=alert]').text()).toBe('Check token')
   await form.trigger('submit')
   await flushPromises()
   expect(putGitLab).toHaveBeenLastCalledWith({
-    baseUrl: url, name: '', clientId: undefined, clientSecret: 'secret', webhookSecret: undefined,
+    baseUrl: url, type: ProviderType.GITLAB, displayName: '', clientId: undefined, clientSecret: 'secret', webhookSecret: undefined,
     accessToken: undefined, allowPrivateNetwork: false
   })
   expect(userConnections).toHaveBeenCalledTimes(2)
@@ -287,17 +288,17 @@ it('does not remove a code host twice while the directory change is pending', as
   const global = { ...setup({}), plugins: [createPinia()] }
   const pending = Promise.withResolvers<undefined>()
   const deleteConnection = vi.fn(() => pending.promise)
-  const connections = vi.fn(async () => [{ id: 'one', kind: 'gitlab', name: 'Team', healthy: true }])
+  const connections = vi.fn(async () => ({ connections: [{ id: 'one', type: ProviderType.GITLAB, displayName: 'Team', healthy: true }] }))
   vi.stubGlobal('reactive', reactive)
   vi.stubGlobal('useUsersStore', () => ({ isAdmin: async () => true }))
   vi.stubGlobal('useVcsStore', () => ({
-    connected: true, clis: async () => [], userConnections: async () => [], connections, deleteConnection
+    connected: true, getVcsStatus: async () => ({ clis: [] }), listUserConnections: async () => ({ connections: [] }), listConnections: connections, deleteConnection
   }))
   const wrapper = mount(CodeHosts, { global })
   await flushPromises()
   const remove = wrapper.get('button[aria-label="Remove Team"]')
   await Promise.all([remove.trigger('click'), remove.trigger('click')])
-  expect(deleteConnection).toHaveBeenCalledExactlyOnceWith('one')
+  expect(deleteConnection).toHaveBeenCalledExactlyOnceWith({ id: 'one' })
   pending.resolve(undefined)
   await flushPromises()
   expect(connections).toHaveBeenCalledTimes(2)
@@ -306,13 +307,13 @@ it('does not remove a code host twice while the directory change is pending', as
 
 it('keeps newer code host rows and ignores a superseded CLI failure', async () => {
   const global = { ...setup({}), plugins: [createPinia()] }
-  const previous = Promise.withResolvers<{ id: string, kind: string, name: string }[]>()
-  const cli = Promise.withResolvers<never[]>()
-  const current = { id: 'one', kind: 'gitlab', name: 'Current' }
-  const connections = vi.fn().mockResolvedValueOnce([]).mockReturnValueOnce(previous.promise).mockResolvedValueOnce([current])
-  const clis = vi.fn().mockResolvedValueOnce([]).mockReturnValueOnce(cli.promise).mockResolvedValueOnce([])
+  const previous = Promise.withResolvers<{ connections: typeof current[] }>()
+  const cli = Promise.withResolvers<{ clis: never[] }>()
+  const current = { id: 'one', type: ProviderType.GITLAB, displayName: 'Current' }
+  const connections = vi.fn().mockResolvedValueOnce({ connections: [] }).mockReturnValueOnce(previous.promise).mockResolvedValueOnce({ connections: [current] })
+  const clis = vi.fn().mockResolvedValueOnce({ clis: [] }).mockReturnValueOnce(cli.promise).mockResolvedValueOnce({ clis: [] })
   vi.stubGlobal('useUsersStore', () => ({ isAdmin: async () => true }))
-  vi.stubGlobal('useVcsStore', () => ({ connected: true, clis, userConnections: async () => [], connections }))
+  vi.stubGlobal('useVcsStore', () => ({ connected: true, getVcsStatus: clis, listUserConnections: async () => ({ connections: [] }), listConnections: connections }))
   const wrapper = mount(CodeHosts, { global })
   await flushPromises()
   const refresh = wrapper.findAll('button').find(button => button.text() === 'Refresh')!
@@ -321,7 +322,7 @@ it('keeps newer code host rows and ignores a superseded CLI failure', async () =
   await refresh.trigger('click')
   await flushPromises()
   expect(wrapper.find('[aria-label="Remove Current"]').exists()).toBe(true)
-  previous.resolve([{ ...current, name: 'Previous' }])
+  previous.resolve({ connections: [{ ...current, displayName: 'Previous' }] })
   cli.reject(new Error('[internal] old CLI error'))
   await flushPromises()
   expect(wrapper.find('[aria-label="Remove Current"]').exists()).toBe(true)
@@ -330,15 +331,15 @@ it('keeps newer code host rows and ignores a superseded CLI failure', async () =
 
 it('does not start an administrator request after the code host section closes', async () => {
   const global = { ...setup({}), plugins: [createPinia()] }
-  const pending = Promise.withResolvers<never[]>()
+  const pending = Promise.withResolvers<{ connections: never[] }>()
   const connections = vi.fn(async () => [])
   vi.stubGlobal('useUsersStore', () => ({ isAdmin: async () => true }))
   vi.stubGlobal('useVcsStore', () => ({
-    connected: true, clis: async () => [], userConnections: () => pending.promise, connections
+    connected: true, getVcsStatus: async () => ({ clis: [] }), listUserConnections: () => pending.promise, listConnections: connections
   }))
   const wrapper = mount(CodeHosts, { global })
   wrapper.unmount()
-  pending.resolve([])
+  pending.resolve({ connections: [] })
   await flushPromises()
   expect(connections).not.toHaveBeenCalled()
 })
@@ -347,10 +348,10 @@ it('releases a pending directory change on reconnect and skips its late refresh'
   const pinia = createPinia()
   const global = { ...setup({}), plugins: [pinia] }
   const pending = Promise.withResolvers<undefined>()
-  const connections = vi.fn(async () => [{ id: 'one', kind: 'gitlab', name: 'Team', healthy: true }])
+  const connections = vi.fn(async () => ({ connections: [{ id: 'one', type: ProviderType.GITLAB, displayName: 'Team', healthy: true }] }))
   vi.stubGlobal('useUsersStore', () => ({ isAdmin: async () => true }))
   vi.stubGlobal('useVcsStore', () => ({
-    connected: true, clis: async () => [], userConnections: async () => [], connections, deleteConnection: () => pending.promise
+    connected: true, getVcsStatus: async () => ({ clis: [] }), listUserConnections: async () => ({ connections: [] }), listConnections: connections, deleteConnection: () => pending.promise
   }))
   const wrapper = mount(CodeHosts, { global })
   await flushPromises()
@@ -395,7 +396,7 @@ it('blocks blank GitLab submissions and keeps newer edits when an earlier save s
   const putGitLab = vi.fn(() => pending.promise)
   vi.stubGlobal('useUsersStore', () => ({ isAdmin: async () => true }))
   vi.stubGlobal('useVcsStore', () => ({
-    connected: true, clis: async () => [], userConnections: async () => [], connections: async () => [], putGitLab
+    connected: true, getVcsStatus: async () => ({ clis: [] }), listUserConnections: async () => ({ connections: [] }), listConnections: async () => ({ connections: [] }), putConnection: putGitLab
   }))
   const wrapper = mount(CodeHosts, { global })
   await flushPromises()
@@ -408,7 +409,7 @@ it('blocks blank GitLab submissions and keeps newer edits when an earlier save s
   await form.get('[aria-label="OAuth application secret"]').setValue('submitted')
   await form.trigger('submit')
   await form.get('[aria-label="Webhook secret"]').setValue('later')
-  pending.resolve({})
+  pending.resolve({ connection: {} })
   await flushPromises()
   expect(wrapper.get<HTMLInputElement>('[aria-label="Webhook secret"]').element.value).toBe('later')
   expect(wrapper.get<HTMLInputElement>('[aria-label="OAuth application secret"]').element.value).toBe('')
@@ -418,10 +419,10 @@ it('disables only GitHub registration while its manifest is being prepared', asy
   const pinia = createPinia()
   const global = { ...setup({}), plugins: [pinia] }
   const pending = Promise.withResolvers<never>()
-  const manifest = vi.spyOn(useVcsStore(pinia), 'gitHubManifest').mockReturnValueOnce(pending.promise)
+  const manifest = vi.spyOn(useVcsStore(pinia), 'getGitHubAppManifest').mockReturnValueOnce(pending.promise)
   vi.stubGlobal('useUsersStore', () => ({ isAdmin: async () => true }))
   vi.stubGlobal('useVcsStore', () => ({
-    connected: true, clis: async () => [], userConnections: async () => [], connections: async () => []
+    connected: true, getVcsStatus: async () => ({ clis: [] }), listUserConnections: async () => ({ connections: [] }), listConnections: async () => ({ connections: [] })
   }))
   const wrapper = mount(CodeHosts, { global })
   await flushPromises()
@@ -439,12 +440,12 @@ it('disables only GitHub registration while its manifest is being prepared', asy
 it('renders account status and scoped actions in the shared provider row', async () => {
   const pinia = createPinia()
   const global = { ...setup({}), plugins: [pinia] }
-  const revoke = vi.spyOn(useVcsStore(pinia), 'revokeAuth').mockResolvedValue(undefined)
-  const userConnections = vi.fn(async () => [
-    { id: 'personal', kind: 'github', state: 'connected', login: 'alex', host: 'github.com' },
-    { id: 'shared', kind: 'gitlab', state: 'none', host: 'gitlab.com', canWrite: true }
-  ])
-  vi.stubGlobal('useVcsStore', () => ({ connected: true, clis: async () => [], userConnections }))
+  const revoke = vi.spyOn(useVcsStore(pinia), 'revokeUserAuth').mockResolvedValue(create(RevokeUserAuthResponseSchema))
+  const userConnections = vi.fn(async () => ({ connections: [
+    { connectionId: 'personal', type: ProviderType.GITHUB, state: State.CONNECTED, login: 'alex', host: 'github.com' },
+    { connectionId: 'shared', type: ProviderType.GITLAB, state: State.NOT_CONNECTED, host: 'gitlab.com', canWrite: true }
+  ] }))
+  vi.stubGlobal('useVcsStore', () => ({ connected: true, getVcsStatus: async () => ({ clis: [] }), listUserConnections: userConnections }))
   const wrapper = mount(CodeHosts, { global })
   await flushPromises()
   const [personal, shared] = wrapper.findAllComponents(SettingsProviderPreset)
@@ -455,6 +456,6 @@ it('renders account status and scoped actions in the shared provider row', async
   expect(shared!.get('button').text()).toBe('Connect')
   await personal!.get('button').trigger('click')
   await flushPromises()
-  expect(revoke).toHaveBeenCalledExactlyOnceWith('personal')
+  expect(revoke).toHaveBeenCalledExactlyOnceWith({ connectionId: 'personal' })
   expect(userConnections).toHaveBeenCalledTimes(2)
 })

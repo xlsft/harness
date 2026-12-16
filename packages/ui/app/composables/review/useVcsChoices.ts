@@ -1,24 +1,30 @@
+import { computed, shallowRef, watch } from 'vue'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useVcsStore } from '~/stores/vcs.store'
-// The server's code host connections as choices for a "vcs" sign-in's vcs_connection_id. Only admins can list them; for
-// anyone else the list is empty and the form keeps a typed id.
 import type { OptionChoice } from '~/lib/issues/types'
 
+/** @returns Code host choices for the active server. Non-admins can enter an ID manually. */
 export function useVcsChoices() {
   const connection = useConnectionStore()
   const vcs = useVcsStore()
-  const list = ref<OptionChoice[]>([])
-  async function load() {
-    const id = connection.version
-    if (!id) {
-      list.value = []
+  const list = shallowRef<OptionChoice[]>([])
+
+  watch(() => connection.version, async (version) => {
+    list.value = []
+    if (!version) return
+    try {
+      const { connections } = await vcs.listConnections({})
+      if (version !== connection.version) return
+      list.value = connections.map(c => ({
+        value: c.id,
+        label: c.displayName || c.baseUrl,
+        hint: c.healthy ? c.baseUrl : c.lastError || tt('not working')
+      }))
+    } catch {
+      // Listing connections requires admin access. The typed ID remains usable.
       return
     }
-    const conns = await vcs.connections().catch(() => [])
-    if (id !== connection.version) return
-    list.value = conns.map(c => ({ value: c.id, label: c.name || c.baseUrl, hint: c.healthy ? c.baseUrl : c.lastError || tt('not working') }))
-  }
-  onMounted(load)
-  watch(() => connection.version, load)
-  return computed(() => ({ vcs_connection_id: list.value }))
+  }, { immediate: true })
+
+  return computed<{ vcs_connection_id: OptionChoice[] }>(() => ({ vcs_connection_id: list.value }))
 }

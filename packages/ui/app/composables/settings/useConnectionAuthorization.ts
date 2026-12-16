@@ -5,7 +5,7 @@ import { postGitHubManifest } from '~~/modules/platform/github'
 import { useConnectionActions } from '~/composables/connections/useConnectionActions'
 import { waitForPoll } from '~/lib/poll'
 import type { TrackerConnection } from '~/lib/issues/types'
-import type { ConnectionView, UserConnectionView, VcsApi } from '~/lib/vcs/types'
+import { GetUserAuthStatusResponse_State as State, type Connection, type GetGitHubAppManifestRequest, type UserConnection } from '~/gen/harness/vcs/v1/vcs_pb'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useTrackersStore } from '~/stores/trackers.store'
 import { useVcsStore } from '~/stores/vcs.store'
@@ -83,36 +83,36 @@ export function useCodeHostAuthorization(refresh: () => Promise<void>, error: Re
 
   return {
     busy,
-    connect({ id }: Pick<UserConnectionView, 'id'>) {
-      return run(id, async (signal) => {
+    connect({ connectionId }: UserConnection) {
+      return run(connectionId, async (signal) => {
         error.value = ''
-        const start = await store.startAuth(id)
+        const start = await store.startUserAuth({ connectionId })
         if (signal.aborted) return
         await openExternal(start.authorizationUrl)
         const deadline = Date.now() + AUTH_CODE_HOST_TIMEOUT_MS
         while (!signal.aborted && Date.now() < deadline) {
-          const status = await store.authStatus(id, start.flowId)
+          const status = await store.getUserAuthStatus({ connectionId, flowId: start.flowId })
           if (signal.aborted) return
-          if (status.state === 'connected') break
-          if (status.state === 'error') throw new Error(status.error || 'The authorization failed')
+          if (status.state === State.CONNECTED) break
+          if (status.state === State.ERROR) throw new Error(status.error || 'The authorization failed')
           await waitForPoll(signal, AUTH_POLL_MS)
         }
         if (!signal.aborted) await refresh()
       })
     },
-    disconnect({ id }: Pick<UserConnectionView, 'id'>) {
-      return run(id, async (signal) => {
-        await store.revokeAuth(id)
+    disconnect({ connectionId }: UserConnection) {
+      return run(connectionId, async (signal) => {
+        await store.revokeUserAuth({ connectionId })
         if (!signal.aborted) await refresh()
       })
     },
-    install({ installUrl }: Pick<ConnectionView, 'installUrl'>) {
+    install({ installUrl }: Connection) {
       return openExternal(installUrl)
     },
-    registerGitHubApp(input: Parameters<VcsApi['gitHubManifest']>[0]) {
+    registerGitHubApp(input: GetGitHubAppManifestRequest) {
       return run('github', async (signal) => {
         error.value = ''
-        const manifest = await store.gitHubManifest({
+        const manifest = await store.getGitHubAppManifest({
           baseUrl: input.baseUrl.trim(),
           organization: input.organization.trim(),
           appName: input.appName.trim()

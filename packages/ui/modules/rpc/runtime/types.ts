@@ -20,7 +20,6 @@ import type { createServiceResolver } from './client'
 import type { AgentCommands } from '~/gen/harness/agent/v1/agent_commands'
 import type { HostsApi } from '~/lib/hosts/types'
 import type { DoctorReport } from '~/lib/doctor'
-import type { VcsApi } from '~/lib/vcs/types'
 import type { RemoteApi } from '~/lib/remote/types'
 import type { OutgoingAttachment } from '~/lib/session/attachments'
 import type { ObjectTicket } from '~/lib/session/objects'
@@ -358,8 +357,6 @@ export interface SessionTransport extends Omit<AgentCommands, OptionalCommands>,
 
   // User administration and LDAP for admins (harness.auth.v1.AdminService, forwarded to the server by the client).
   users(): UsersApi
-  // Settings > Code hosts.
-  vcs(): VcsApi
   // Start on a machine (phone), Settings > Remote and Chat apps.
   remote(): RemoteApi
   enterprise(): EnterpriseApi

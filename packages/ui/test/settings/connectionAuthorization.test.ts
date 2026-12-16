@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { create } from '@bufbuild/protobuf'
+import { UserConnectionSchema, GetGitHubAppManifestRequestSchema, GetUserAuthStatusResponse_State as State } from '~/gen/harness/vcs/v1/vcs_pb'
 import { effectScope, reactive, ref } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useCodeHostAuthorization, useTrackerAuthorization } from '~/composables/settings/useConnectionAuthorization'
@@ -7,7 +9,7 @@ import { TrackerConnectionScope } from '~/lib/issues/types'
 const trackers = reactive({
   connection: 1, startOAuth: vi.fn(), startKnowledgeOAuth: vi.fn(), getLocalTrackerOAuth: vi.fn(), testKnowledgeConnection: vi.fn()
 })
-const vcs = { startAuth: vi.fn(), authStatus: vi.fn(), gitHubManifest: vi.fn() }
+const vcs = { startUserAuth: vi.fn(), getUserAuthStatus: vi.fn(), getGitHubAppManifest: vi.fn() }
 const browser = vi.hoisted(() => vi.fn())
 vi.mock('~~/modules/platform/desktop', () => ({ openExternal: browser }))
 vi.mock('~/stores/trackers.store', () => ({ useTrackersStore: () => trackers }))
@@ -90,10 +92,10 @@ it('discards a late authorization URL after switching connections', async () => 
 })
 
 it('keeps a code host busy until the account connects and stops polling on timeout', async () => {
-  vcs.startAuth.mockResolvedValue({ authorizationUrl: 'https://host.test', flowId: 'host' })
-  vcs.authStatus.mockResolvedValue({ state: 'pending' })
+  vcs.startUserAuth.mockResolvedValue({ authorizationUrl: 'https://host.test', flowId: 'host' })
+  vcs.getUserAuthStatus.mockResolvedValue({ state: State.PENDING })
   const auth = scope.run(() => useCodeHostAuthorization(refresh, error))!
-  const pending = auth.connect(row)
+  const pending = auth.connect(create(UserConnectionSchema, { connectionId: row.id }))
   expect(auth.busy(row.id)).toBe(true)
   await vi.advanceTimersByTimeAsync(300000)
   await pending
@@ -103,7 +105,7 @@ it('keeps a code host busy until the account connects and stops polling on timeo
 })
 
 it('posts the manifest to a new tab and removes the temporary form even when submission fails', async () => {
-  vcs.gitHubManifest.mockResolvedValue({ postUrl: 'https://host.test/register', manifest: '{"name":"integration"}' })
+  vcs.getGitHubAppManifest.mockResolvedValue({ postUrl: 'https://host.test/register', manifestJson: '{"name":"integration"}' })
   const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(function (this: HTMLFormElement) {
     expect(this.isConnected).toBe(true)
     expect(this.method.toLowerCase()).toBe('post')
@@ -113,7 +115,7 @@ it('posts the manifest to a new tab and removes the temporary form even when sub
     throw new Error('Blocked')
   })
   const auth = scope.run(() => useCodeHostAuthorization(refresh, error))!
-  expect(await auth.registerGitHubApp({ appName: ' app ', baseUrl: ' https://host.test ', organization: '' })).toBe(false)
+  expect(await auth.registerGitHubApp(create(GetGitHubAppManifestRequestSchema, { appName: ' app ', baseUrl: ' https://host.test ', organization: '' }))).toBe(false)
   expect(submit).toHaveBeenCalledOnce()
   expect(error.value).toBe('Blocked')
   expect(document.querySelector('form')).toBeNull()
