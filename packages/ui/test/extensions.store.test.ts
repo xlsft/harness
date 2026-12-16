@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf'
-import { DiscoverItemSchema } from '~/gen/harness/agent/v1/extensions_pb'
+import { DiscoverItemSchema, ExtensionsService } from '~/gen/harness/agent/v1/extensions_pb'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { markRaw } from 'vue'
@@ -51,7 +51,7 @@ describe('extension catalog', () => {
 
   it('reuses plugin rows only for matching IDs and folders without replacing the visible list', async () => {
     const store = useExtensionsStore()
-    const read = vi.spyOn(useSessionStore().transport!.extensions(), 'plugins')
+    const read = vi.spyOn(useSessionStore().transport!.rpc(ExtensionsService), 'listExtensionPlugins')
     await store.load('plugins', '/first')
     const visible = store.plugins!
     const row = visible.groups[0]!.plugins[0]!
@@ -59,16 +59,16 @@ describe('extension catalog', () => {
     expect(read).toHaveBeenCalledOnce()
     expect(await store.findPlugin('missing', '/first')).toBeUndefined()
     await store.findPlugin(row.plugin.id, '/second')
-    expect(read.mock.calls).toEqual([['/first'], ['/first'], ['/second']])
+    expect(read.mock.calls).toEqual([[{ cwd: '/first' }], [{ cwd: '/first' }], [{ cwd: '/second' }]])
     expect(store.plugins).toBe(visible)
   })
 
   it('shares a pending section page and permits a retry after both readers see a failure', async () => {
     const store = useExtensionsStore()
-    const api = useSessionStore().transport!.extensions()
+    const api = useSessionStore().transport!.rpc(ExtensionsService)
     await store.load('connectors', '/first', { kind: ExtensionKind.CONNECTOR, refresh: true })
     const delayed = Promise.withResolvers<DiscoverExtensionsResponse>()
-    const read = vi.spyOn(api, 'discover').mockReturnValueOnce(delayed.promise)
+    const read = vi.spyOn(api, 'discoverExtensions').mockReturnValueOnce(delayed.promise)
     const readers = Promise.allSettled([store.loadMore('more', 'registry'), store.loadMore('more', 'registry')])
     delayed.reject(new Error('registry unavailable'))
     expect((await readers).map(result => result.status)).toEqual(['rejected', 'rejected'])
@@ -81,13 +81,13 @@ describe('extension catalog', () => {
 
   it('keeps the new folder page pending when the previous folder finishes first', async () => {
     const store = useExtensionsStore()
-    const api = useSessionStore().transport!.extensions()
+    const api = useSessionStore().transport!.rpc(ExtensionsService)
     const query = { kind: ExtensionKind.CONNECTOR }
-    const page = await api.discover({ ...query, cursor: 'more' })
+    const page = await api.discoverExtensions({ ...query, cursor: 'more' })
     await store.load('connectors', '/first', query)
     const previous = Promise.withResolvers<DiscoverExtensionsResponse>()
     const current = Promise.withResolvers<DiscoverExtensionsResponse>()
-    const read = vi.spyOn(api, 'discover').mockReturnValueOnce(previous.promise)
+    const read = vi.spyOn(api, 'discoverExtensions').mockReturnValueOnce(previous.promise)
     const stale = store.loadMore('more', 'registry')
     await store.load('connectors', '/second', query)
     read.mockReturnValueOnce(current.promise)
@@ -102,16 +102,16 @@ describe('extension catalog', () => {
 
   it('does not append a delayed section to another folder', async () => {
     const store = useExtensionsStore()
-    const api = useSessionStore().transport!.extensions()
+    const api = useSessionStore().transport!.rpc(ExtensionsService)
     const query = { kind: ExtensionKind.CONNECTOR }
     await store.load('connectors', '/first', query)
     const delayed = Promise.withResolvers<DiscoverExtensionsResponse>()
-    const call = vi.spyOn(api, 'discover').mockReturnValueOnce(delayed.promise)
+    const call = vi.spyOn(api, 'discoverExtensions').mockReturnValueOnce(delayed.promise)
     const pending = store.loadMore('more', 'registry')
     expect(call).toHaveBeenCalledWith(expect.objectContaining({ cwd: '/first', cursor: 'more' }))
     await store.load('connectors', '/second', query)
     const current = store.discover
-    delayed.resolve(await api.discover({ ...query, cursor: 'more' }))
+    delayed.resolve(await api.discoverExtensions({ ...query, cursor: 'more' }))
     await pending
     expect(store.discover).toBe(current)
   })

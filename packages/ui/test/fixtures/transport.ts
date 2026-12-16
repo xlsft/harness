@@ -73,7 +73,7 @@ import { MockSpeechApi } from '~~/test/fixtures/settings/speech'
 import { ACP_SWITCH_REFUSAL, acpUnsupported, MockAcpApi } from '~~/test/fixtures/settings/acp'
 import { MockMcpApi } from '~~/test/fixtures/extensions/mcp'
 import { MockPluginsApi } from '~~/test/fixtures/extensions/plugins'
-import { MockExtensionsApi, type MockScenario } from '~~/test/fixtures/extensions/extensions'
+import { MockExtensionsApi, registerExtensions, type MockScenario } from '~~/test/fixtures/extensions/extensions'
 import { MockLibraryApi } from '~~/test/fixtures/workspace/library'
 import { MockIssuesApi } from '~~/test/fixtures/work/issues'
 import { MockSchedulesApi } from '~~/test/fixtures/work/schedule'
@@ -187,6 +187,7 @@ const MOCK_BRANCHES = [
 export class MockTransport implements SessionTransport {
   readonly kind = 'mock' as const
   readonly rpc = createServiceResolver(createRouterTransport((router) => {
+    registerExtensions(router, () => this.extensions())
     router.rpc(AgentService.method.listRecentFolders, async () => ({ folders: await this.listRecentFolders() }))
     router.rpc(AgentService.method.listDirectory, ({ path }) => this.listDirectory(path))
     router.rpc(AgentService.method.listBranches, ({ cwd }) => this.listBranches(cwd))

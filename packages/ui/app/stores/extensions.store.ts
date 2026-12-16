@@ -1,3 +1,4 @@
+import { ExtensionsService } from '~/gen/harness/agent/v1/extensions_pb'
 import type { SlashTarget } from '~/lib/session/slashCommands'
 import { defineStore } from 'pinia'
 import { useEnvironmentStore } from '~/stores/environment.store'
@@ -5,8 +6,8 @@ import { bindOperations } from '~/lib/operations'
 import { useSessionClient } from '~/lib/session/client'
 import { computed, shallowRef, watch } from 'vue'
 import { createDiscovery } from '~/lib/extensions/discovery'
-import type { DiscoverItem, DiscoverQuery, ExtensionPluginVM, ExtensionPluginsVM, ExtensionsApi, ExtensionType, ListExtensionConnectorsResponse, ListExtensionSkillsResponse } from '~/lib/extensions/types'
-import { contentsFromProto } from '~/lib/plugins/connect'
+import type { DiscoverItem, DiscoverQuery, ExtensionPluginVM, ExtensionPluginsVM, SkillDraft, ExtensionType, ListExtensionConnectorsResponse, ListExtensionSkillsResponse } from '~/lib/extensions/types'
+import { contentsFromProto, pluginFromProto } from '~/lib/plugins/connect'
 import type { PluginsApi } from '~/lib/plugins/types'
 import type { McpApi, McpSecretChanges, Server } from '~/lib/mcp/types'
 
@@ -18,8 +19,23 @@ export const useExtensionsStore = defineStore('extensions', () => {
   const skills = shallowRef<ListExtensionSkillsResponse>()
   const plugins = shallowRef<ExtensionPluginsVM>()
   const connectors = shallowRef<ListExtensionConnectorsResponse>()
-  const discovery = createDiscovery(query => client().extensions().discover(query))
+  const catalog = () => client().rpc(ExtensionsService)
+  const discovery = createDiscovery(query => catalog().discoverExtensions(query))
   const cwd = computed<string>(() => session.current?.meta.noFolder ? '' : session.current?.meta.cwd ?? '')
+
+  async function readPlugins(cwd: string): Promise<ExtensionPluginsVM> {
+    const res = await catalog().listExtensionPlugins({ cwd })
+    return {
+      groups: res.groups.map(g => ({ key: g.key, title: g.title, plugins: g.plugins.filter(p => p.plugin).map(p => ({
+        plugin: pluginFromProto(p.plugin!), category: p.category, tags: p.tags, publisher: p.publisher, homepage: p.homepage, license: p.license, folder: p.folder
+      })) })),
+      marketplaces: res.marketplaces,
+      cwd: res.cwd,
+      folderTrusted: res.folderTrusted,
+      sourcesRestricted: res.sourcesRestricted,
+      suggestedMarketplaces: res.suggestedMarketplaces
+    }
+  }
 
   function updateServer(...args: Parameters<McpApi['update']>) {
     return client().mcp().update(...args)
@@ -41,9 +57,21 @@ export const useExtensionsStore = defineStore('extensions', () => {
     ...bindOperations(() => client().plugins(), [
       'getPane', 'callUi', 'setUiGrant', 'addMarketplace', 'removeMarketplace', 'updateMarketplace'
     ]),
-    ...bindOperations(() => client().extensions(), [
-      'createSkill', 'removeSkill', 'installExternal', 'setExternalApproval', 'removeExternal'
-    ]),
+    async createSkill(draft: SkillDraft) {
+      return (await catalog().createSkill(draft)).path
+    },
+    async removeSkill(name: string, path: string, cwd: string) {
+      await catalog().removeSkill({ name, path, cwd })
+    },
+    async installExternal(id: string, hash: string) {
+      return (await catalog().installExternalSkill({ id, hash })).skill
+    },
+    async setExternalApproval(name: string, approved: boolean, contentHash: string) {
+      await catalog().setExternalSkillApproval({ name, approved, contentHash })
+    },
+    async removeExternal(name: string) {
+      await catalog().removeExternalSkill({ name })
+    },
     ...bindOperations(() => client().mcp(), ['setTrust', 'setToolRule', 'startOAuth', 'revokeAuth']),
     listUi: (id: string) => client().plugins().listUi(id),
     listSlashCommands: (target: SlashTarget) => client().listSlashCommands(target),
@@ -57,24 +85,23 @@ export const useExtensionsStore = defineStore('extensions', () => {
     async load(type: ExtensionType, folder: string, query?: DiscoverQuery) {
       const version = ++revision
       discovery.invalidate()
-      const api = client().extensions()
       if (query) {
         const request = { ...query, cwd: folder }
-        const result = await api.discover(request)
+        const result = await catalog().discoverExtensions(request)
         if (version === revision) discovery.publish(request, result)
         return
       }
       if (type === 'skills') {
-        const result = await api.skills(folder)
+        const result = await catalog().listExtensionSkills({ cwd: folder })
         if (version === revision) skills.value = result
         return
       }
       if (type === 'plugins') {
-        const result = await api.plugins(folder)
+        const result = await readPlugins(folder)
         if (version === revision) plugins.value = result
         return
       }
-      const result = await api.connectors(folder)
+      const result = await catalog().listExtensionConnectors({ cwd: folder })
       if (version === revision) connectors.value = result
     },
     loadMore: discovery.loadMore,
@@ -97,11 +124,11 @@ export const useExtensionsStore = defineStore('extensions', () => {
         }
       }
       const cached = plugins.value?.cwd === folder ? find(plugins.value) : undefined
-      return cached ?? find(await client().extensions().plugins(folder))
+      return cached ?? find(await readPlugins(folder))
     },
     setSkillEnabled: (name: string, enabled: boolean) => client().setSkillEnabled(name, enabled),
-    getSkill: (...args: Parameters<ExtensionsApi['skillDetail']>) => client().extensions().skillDetail(...args),
-    getExternal: (...args: Parameters<ExtensionsApi['externalSkill']>) => client().extensions().externalSkill(...args),
+    getSkill: (name: string, path: string, cwd: string) => catalog().getSkillDetail({ name, path, cwd }),
+    getExternal: (id: string) => catalog().getExternalSkill({ id }),
     installPlugin: (...args: Parameters<PluginsApi['install']>) => client().plugins().install(...args),
     listPlugins: (...args: Parameters<PluginsApi['list']>) => client().plugins().list(...args),
     updatePlugin: (...args: Parameters<PluginsApi['update']>) => client().plugins().update(...args),

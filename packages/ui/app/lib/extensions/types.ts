@@ -1,7 +1,13 @@
+import type { MessageFields } from '~~/modules/rpc/runtime/fields'
 // The Extensions screen: what this device has (Yours) and what it could add (Discover). The client joins skills, plugins and MCP servers
 // (ExtensionsService); this layer only carries the answers. Changes to plugins and servers still go through PluginsApi and McpApi.
 
 import type {
+  CreateSkillRequest,
+  DiscoverExtensionsRequest,
+  ExtensionPlugin,
+  ExtensionPluginGroup,
+  ListExtensionPluginsResponse,
   ConnectorOption,
   DiscoverCategory,
   DiscoverExtensionsResponse,
@@ -59,56 +65,20 @@ export type DetailTarget
 export type ExtensionType = 'skills' | 'connectors' | 'plugins'
 export type ExtensionView = 'yours' | 'discover'
 
-export interface ExtensionPluginVM {
-  plugin: PluginVM
-  category: string
-  tags: string[]
-  publisher: string
-  homepage: string
-  license: string
-  folder: string
-}
+/** Catalog row after checking for a plugin and normalizing its status. */
+export type ExtensionPluginVM = Omit<MessageFields<ExtensionPlugin>, 'plugin'> & { plugin: PluginVM }
 
-export interface ExtensionPluginGroupVM {
-  key: string
-  title: string
-  plugins: ExtensionPluginVM[]
-}
+/** Group of validated catalog rows. */
+export type ExtensionPluginGroupVM = Omit<MessageFields<ExtensionPluginGroup>, 'plugins'> & { plugins: ExtensionPluginVM[] }
 
-export interface ExtensionPluginsVM {
+/** Preserve the generated marketplace entries alongside the normalized rows. */
+export type ExtensionPluginsVM = Omit<MessageFields<ListExtensionPluginsResponse>, 'groups' | 'marketplaces'> & {
   groups: ExtensionPluginGroupVM[]
   marketplaces: ExtensionMarketplace[]
-  cwd: string
-  folderTrusted: boolean
-  sourcesRestricted: boolean
-  suggestedMarketplaces: Record<string, string>
 }
 
-export interface DiscoverQuery {
-  kind: ExtensionKind
-  query?: string
-  category?: string
-  section?: string
-  source?: string
-  connectorType?: string
-  hideInstalled?: boolean
-  sort?: string
-  cursor?: string
-  refresh?: boolean
-  cwd?: string
-}
+/** Discovery always starts with a kind. The server supplies defaults for omitted filters. */
+export type DiscoverQuery = Pick<DiscoverExtensionsRequest, 'kind'> & Partial<MessageFields<DiscoverExtensionsRequest>>
 
-export interface ExtensionsApi {
-  skills(cwd: string): Promise<ListExtensionSkillsResponse>
-  plugins(cwd: string): Promise<ExtensionPluginsVM>
-  connectors(cwd: string): Promise<ListExtensionConnectorsResponse>
-  discover(q: DiscoverQuery): Promise<DiscoverExtensionsResponse>
-  skillDetail(name: string, path: string, cwd: string): Promise<GetSkillDetailResponse>
-  createSkill(input: { name: string, description: string, body: string, cwd: string }): Promise<string>
-  removeSkill(name: string, path: string, cwd: string): Promise<void>
-  externalSkill(id: string): Promise<GetExternalSkillResponse>
-  // hash is what was shown: the client refuses other content.
-  installExternal(id: string, hash: string): Promise<InstalledExternalSkill | undefined>
-  setExternalApproval(name: string, approved: boolean, contentHash: string): Promise<void>
-  removeExternal(name: string): Promise<void>
-}
+/** A complete skill draft submitted by the editor. */
+export type SkillDraft = MessageFields<CreateSkillRequest>

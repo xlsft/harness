@@ -50,7 +50,6 @@ import type { LimitsApi } from '~/lib/limits/types'
 import type { AcpApi } from '~/lib/acp/types'
 import type { McpApi } from '~/lib/mcp/types'
 import type { PluginsApi } from '~/lib/plugins/types'
-import type { ExtensionsApi } from '~/lib/extensions/types'
 import type { LibraryApi } from '~/lib/library/types'
 import type { IssuesApi } from '~/lib/issues/types'
 import type { BrowserApi } from '~/lib/browser/types'
@@ -440,7 +439,6 @@ export interface SessionTransport extends Omit<AgentCommands, OptionalCommands>,
   // MCP servers: Extensions > Connectors, and a session's commands and mentions (~/lib/mcp).
   mcp(): McpApi
   plugins(): PluginsApi
-  extensions(): ExtensionsApi
   // Artifacts, Knowledge, auto memory, session export and transcript search (~/lib/library).
   library(): LibraryApi
   // Projects, boards, issues, tracker connections and folder links (~/lib/issues).

@@ -1,9 +1,11 @@
+import type { ConnectRouter } from '@connectrpc/connect'
 // ExtensionsApi for the demo and tests, on top of the mock plugin and MCP stores so that installing and approving show up everywhere. The
 // fake registry, marketplaces and skill search below are examples, not data: example.* names only, and nothing invented for real names.
 // `?scenario=first-run|offline|restricted` in the URL shows those states.
 
 import { create } from '@bufbuild/protobuf'
 import {
+  ExtensionsService,
   ConnectorStatus,
   DiscoverExtensionsResponseSchema,
   ExtensionKind,
@@ -23,13 +25,13 @@ import {
 import { McpServerSource, McpServerState, type McpServerEntry } from '~/gen/harness/agent/v1/mcp_pb'
 import { PluginStatus } from '~/gen/harness/agent/v1/plugins_pb'
 import { SlashCommandKind, SlashCommandSchema, type SlashCommand } from '~/gen/harness/agent/v1/slash_commands_pb'
-import { AuthState, Transport } from '~/gen/harness/mcp/v1/mcp_pb'
+import { AuthState, ServerSchema, Transport } from '~/gen/harness/mcp/v1/mcp_pb'
 import type { SkillAudit } from '~/gen/harness/skills/v1/search_pb'
 import type { MockMcpApi } from '~~/test/fixtures/extensions/mcp'
 import type { MockPluginsApi } from '~~/test/fixtures/extensions/plugins'
 import type { PluginStatusVM, PluginVM } from '~/lib/plugins/types'
 import type { SlashCatalog } from '~/lib/session/slashCommands'
-import type { DiscoverQuery, ExtensionPluginGroupVM, ExtensionsApi } from '~/lib/extensions/types'
+import type { DiscoverQuery, ExtensionPluginGroupVM, SkillDraft } from '~/lib/extensions/types'
 
 export type MockScenario = 'default' | 'first-run' | 'offline' | 'restricted'
 
@@ -128,7 +130,7 @@ function item(init: Partial<DiscoverItem> & { id: string, kind: ExtensionKind, n
   return { $typeName: 'harness.agent.v1.DiscoverItem', description: '', publisher: '', version: '', homepage: '', license: '', category: '', tags: [], updatedAt: '', installed: false, refusal: '', pluginId: '', installs: 0n, options: [], problem: '', externalId: '', audits: [], ...init }
 }
 
-export class MockExtensionsApi implements ExtensionsApi {
+export class MockExtensionsApi {
   private created: ExtensionSkill[] = []
   private external = new Map<string, InstalledExternalSkill>()
 
@@ -220,14 +222,14 @@ export class MockExtensionsApi implements ExtensionsApi {
     const restricted = this.scenario === 'restricted'
     return rows.map(([id, name, publisher, description, url]) => item({
       id: `catalog:${id}`, kind: ExtensionKind.CONNECTOR, name, publisher, description, sourceLabel: 'Default catalog', installed: installed(url), refusal: restricted && id !== 'github' ? 'Your organization\'s policy doesn\'t allow this server.' : '',
-      options: [{ $typeName: 'harness.agent.v1.ConnectorOption', label: 'Remote', remote: true, suggestedSource: McpServerSource.ACCOUNT, required: [], server: { name: id, enabled: true, transport: Transport.STREAMABLE_HTTP, remote: { url } } as never }]
+      options: [{ $typeName: 'harness.agent.v1.ConnectorOption', label: 'Remote', remote: true, suggestedSource: McpServerSource.ACCOUNT, required: [], server: create(ServerSchema, { name: id, enabled: true, transport: Transport.STREAMABLE_HTTP, remote: { url } }) }]
     }))
   }
 
   private registryConnectors(): DiscoverItem[] {
     const local = (id: string, name: string, description: string, spec: string, version: string): DiscoverItem => item({
       id: `registry:${id}`, kind: ExtensionKind.CONNECTOR, name, description, publisher: id.split('/')[0]!.split('.').reverse().join('.'), sourceLabel: 'MCP registry', version, updatedAt: '2026-11-01T00:00:00Z',
-      options: [{ $typeName: 'harness.agent.v1.ConnectorOption', label: 'npm package', remote: false, suggestedSource: McpServerSource.DEVICE, required: [{ $typeName: 'harness.agent.v1.ConnectorRequiredValue', name: 'EXAMPLE_TOKEN', description: 'A token for the example service', secret: true }], server: { name: id.split('/').at(-1), enabled: true, transport: Transport.STDIO, stdio: { command: 'npx', args: ['-y', spec], env: { EXAMPLE_TOKEN: '${secret:EXAMPLE_TOKEN}' } } } as never }]
+      options: [{ $typeName: 'harness.agent.v1.ConnectorOption', label: 'npm package', remote: false, suggestedSource: McpServerSource.DEVICE, required: [{ $typeName: 'harness.agent.v1.ConnectorRequiredValue', name: 'EXAMPLE_TOKEN', description: 'A token for the example service', secret: true }], server: create(ServerSchema, { name: id.split('/').at(-1), enabled: true, transport: Transport.STDIO, stdio: { command: 'npx', args: ['-y', spec], env: { EXAMPLE_TOKEN: '${secret:EXAMPLE_TOKEN}' } } }) }]
     })
     return [
       local('com.example/tickets', 'Example tickets', 'Registry entry for the demo: read tickets from an example service.', '@example/tickets@1.2.0', '1.2.0'),
@@ -309,7 +311,7 @@ export class MockExtensionsApi implements ExtensionsApi {
     return create(GetSkillDetailResponseSchema, { body: 'Do the work this skill describes, one step at a time.\n\nThis text comes from the demo.', files: ['SKILL.md', 'scripts/run.sh'] })
   }
 
-  async createSkill(input: { name: string, description: string, body: string, cwd: string }) {
+  async createSkill(input: SkillDraft) {
     if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(input.name)) throw new Error('a skill\'s name uses letters, digits, "-" and "_", and starts with a letter or digit')
     const path = `~/.harness/skills/${input.name}/SKILL.md`
     this.created.push(this.skillRow({ name: input.name, description: input.description, source: 'personal', path }, { canRemove: true, folder: `~/.harness/skills/${input.name}`, updatedAt: new Date().toISOString() }))
@@ -352,4 +354,49 @@ export class MockExtensionsApi implements ExtensionsApi {
   async removeExternal(name: string) {
     this.external.delete(name)
   }
+}
+
+/**
+ * Attach catalog fixtures to the same service consumed by the store.
+ * @param router In-memory router for this test connection.
+ * @param resolve Lookup for the active scenario.
+ */
+export function registerExtensions(router: ConnectRouter, resolve: () => MockExtensionsApi) {
+  router.service(ExtensionsService, {
+    listExtensionSkills: ({ cwd }) => resolve().skills(cwd),
+    listExtensionConnectors: ({ cwd }) => resolve().connectors(cwd),
+    async listExtensionPlugins({ cwd }) {
+      const result = await resolve().plugins(cwd)
+      return {
+        ...result,
+        groups: result.groups.map(group => ({
+          ...group,
+          plugins: group.plugins.map(({ plugin, ...row }) => ({
+            ...row, plugin: { ...plugin, status: PLUGIN_STATUS[plugin.status] }
+          }))
+        }))
+      }
+    },
+    discoverExtensions: request => resolve().discover(request),
+    getSkillDetail: () => resolve().skillDetail(),
+    async createSkill(request) {
+      return { path: await resolve().createSkill(request) }
+    },
+    async removeSkill({ name }) {
+      await resolve().removeSkill(name)
+      return {}
+    },
+    getExternalSkill: ({ id }) => resolve().externalSkill(id),
+    async installExternalSkill({ id, hash }) {
+      return { skill: await resolve().installExternal(id, hash) }
+    },
+    async setExternalSkillApproval({ name, approved, contentHash }) {
+      await resolve().setExternalApproval(name, approved, contentHash)
+      return {}
+    },
+    async removeExternalSkill({ name }) {
+      await resolve().removeExternal(name)
+      return {}
+    }
+  })
 }

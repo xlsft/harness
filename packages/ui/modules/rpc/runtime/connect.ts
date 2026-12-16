@@ -50,7 +50,6 @@ import { ConnectLimitsApi } from '~/lib/limits/connect'
 import { ConnectAcpApi } from '~/lib/acp/connect'
 import { ConnectMcpApi } from '~/lib/mcp/connect'
 import { ConnectPluginsApi } from '~/lib/plugins/connect'
-import { ConnectExtensionsApi } from '~/lib/extensions/connect'
 import { ConnectLibraryApi } from '~/lib/library/connect'
 import { ConnectIssuesApi } from '~/lib/issues/connect'
 import { ConnectVcsApi } from '~/lib/vcs/connect'
@@ -127,7 +126,6 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
     this.acpApi = new ConnectAcpApi(transport)
     this.mcpApi = new ConnectMcpApi(transport)
     this.pluginsApi = new ConnectPluginsApi(transport)
-    this.extensionsApi = new ConnectExtensionsApi(transport)
     this.libraryApi = new ConnectLibraryApi(transport, baseUrl)
     this.issuesApi = new ConnectIssuesApi(transport)
     this.vcsApi = new ConnectVcsApi(transport)
@@ -562,11 +560,6 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
   private localModelsApi?: ConnectLocalModelsApi
   localModels() {
     return (this.localModelsApi ??= new ConnectLocalModelsApi(this.transport))
-  }
-
-  private extensionsApi!: ConnectExtensionsApi
-  extensions() {
-    return this.extensionsApi
   }
 
   private pluginsApi!: ConnectPluginsApi

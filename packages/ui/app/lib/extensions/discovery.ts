@@ -1,12 +1,12 @@
 import { shallowRef } from 'vue'
-import type { DiscoverExtensionsResponse, DiscoverQuery, DiscoverSection, ExtensionsApi } from './types'
+import type { DiscoverExtensionsResponse, DiscoverQuery, DiscoverSection } from './types'
 
 /**
  * Bind section cursors to the successful discovery query that produced them.
  * @param read Fetch a page from the active extensions client.
  * @returns Visible results and operations to publish, invalidate and extend them.
  */
-export function createDiscovery(read: ExtensionsApi['discover']) {
+export function createDiscovery(read: (query: DiscoverQuery) => Promise<DiscoverExtensionsResponse>) {
   const results = shallowRef<DiscoverExtensionsResponse>()
   const pages = new Map<DiscoverSection, Promise<void>>()
   let active: DiscoverQuery | undefined
