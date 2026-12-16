@@ -2,12 +2,11 @@
 // Transcript (Main.dc.html): bottom-anchored column (column-reverse keeps it pinned to the newest item),
 // 790px max, 15px between items. Parallel tool calls of one message collapse into a ToolGroup.
 import { isBusyStatus } from '~/lib/session/turnState'
-import { useCopyText } from '~/composables/platform/useCopyText'
+import { useTranscriptActions } from '~/composables/transcript/useTranscriptActions'
 import type { SessionState, UserItem } from '~/lib/session/types'
 import { hasActions, isWaiting, pendingMessages } from '~/lib/session/delivery'
 import { linkedSessionIds, SESSION_CARD_TOOLS } from '~/lib/session/links'
 import { useTranscriptViewport } from '~/composables/transcript/useTranscriptViewport'
-import { resolveTurn } from '~/lib/session/turn'
 
 const props = defineProps<{ session: SessionState }>()
 const store = useSessionStore()
@@ -41,34 +40,7 @@ const lastUser = computed(() => {
   return u ? 'u:' + u.id : ''
 })
 
-const toast = useToast()
-const copyText = useCopyText({ color: 'neutral' })
-const route = useRoute()
-// Message actions; a failure shows a toast.
-async function act(title: string, fn: () => unknown) {
-  try {
-    await fn()
-  } catch (err) {
-    toast.add({ title, description: (err instanceof Error ? err.message : String(err)).replace(/^\[\w+\]\s*/, ''), color: 'error' })
-  }
-}
-const sid = computed(() => props.session.meta.id)
-const copy = (text: string) => copyText(text, tt('Message copied'))
-const rewind = (item: UserItem) => act('Could not rewind', () => store.rewind(sid.value, item.id))
-// A fork from a message holds the conversation before it, with the message in the fork's composer; a queued
-// message forks the whole conversation.
-const fork = (text: string, at?: string) => act('Could not fork', async () => {
-  await store.fork(sid.value, { at, draft: text })
-  if (route.path !== '/') await navigateTo('/')
-})
-const cancel = (id: string) => act('Could not cancel the message', async () => {
-  if (!await store.removeQueued(sid.value, id, true)) toast.add({ title: tt('Already sent'), description: tt('The agent has already read this message.'), color: 'neutral' })
-})
-const sendNow = (id: string) => act('Could not send the message', () => store.sendNow(sid.value, id))
-const retry = (turnId: string) => act('Could not retry', async () => {
-  const { prompt } = resolveTurn(props.session.items, turnId)
-  if (prompt) await store.send(sid.value, prompt.text)
-})
+const { messages, turns, speaking, speechLoading } = useTranscriptActions(() => props.session)
 // The agent opens a page: the Browser pane shows it.
 const { openPane } = usePanes()
 watch(() => props.session.browserAction, (a) => {
@@ -91,19 +63,6 @@ const nextStep = computed(() => {
   }
   return null
 })
-const readAloud = useReadAloud()
-onBeforeUnmount(readAloud.stop)
-// Read aloud automatically: a turn that finishes while the session is open (not ones loaded with it).
-const autoRead = useAutoReadAloud()
-const lastTurn = computed(() => props.session.items.findLast(i => i.kind === 'turn'))
-watch([sid, lastTurn], ([id, turn], [previousId, before]) => {
-  if (id !== previousId) return readAloud.stop()
-  if (!autoRead.value || !turn || turn.kind !== 'turn' || turn.result !== 'success') return
-  if (!before || before.id === turn.id) return
-  const text = resolveTurn(props.session.items, turn.id).answer
-  if (text.trim()) void readAloud.toggle(turn.id, text)
-})
-const edit = (id: string) => act('Could not edit the message', () => store.editQueued(sid.value, id))
 const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBottom } = useTranscriptViewport(
   () => props.session, () => queued.value.length
 )
@@ -186,9 +145,9 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
                 :read-only="readOnly"
                 :unsupported="session.meta.unsupported"
                 :visible="lastUser === 'u:' + b.item.id"
-                @copy="copy((b.item as UserItem).text)"
-                @rewind="rewind(b.item as UserItem)"
-                @fork="fork((b.item as UserItem).text, b.item.id)"
+                @copy="messages.copy((b.item as UserItem).text)"
+                @rewind="messages.rewind(b.item.id)"
+                @fork="messages.fork((b.item as UserItem).text, b.item.id)"
               />
             </div>
             <template v-else-if="b.item.kind === 'assistant'">
@@ -311,13 +270,13 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
             <TranscriptSessionEvent
               v-else-if="b.item.kind === 'turn'"
               :turn="b.item"
-              :speaking="readAloud.speaking.value === b.item.id"
-              :speech-loading="readAloud.loading.value === b.item.id"
+              :speaking="speaking === b.item.id"
+              :speech-loading="speechLoading === b.item.id"
               :no-fork="session.meta.unsupported.includes('fork')"
-              @copy="copy(resolveTurn(session.items, b.item.id).answer)"
-              @retry="retry(b.item.id)"
-              @fork="fork('', resolveTurn(session.items, b.item.id).forkBeforeId)"
-              @read-aloud="readAloud.toggle(b.item.id, resolveTurn(session.items, b.item.id).answer)"
+              @copy="turns.copy(b.item.id)"
+              @retry="turns.retry(b.item.id)"
+              @fork="turns.fork(b.item.id)"
+              @read-aloud="turns.read(b.item.id)"
             />
             <div
               v-else-if="b.item.kind === 'rewound'"
@@ -341,7 +300,7 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
             :attachments="q.attachments"
             :queued="isWaiting(q.delivery)"
             :pending="!isWaiting(q.delivery)"
-            @edit="edit(q.id)"
+            @edit="messages.edit(q.id)"
           />
           <TranscriptMessageActions
             :delivery="q.delivery"
@@ -352,10 +311,10 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
             :read-only="readOnly"
             :unsupported="session.meta.unsupported"
             :visible="lastUser === 'p:' + q.id"
-            @copy="copy(q.text)"
-            @fork="fork(q.text)"
-            @cancel="cancel(q.id)"
-            @send-now="sendNow(q.id)"
+            @copy="messages.copy(q.text)"
+            @fork="messages.fork(q.text)"
+            @cancel="messages.cancel(q.id)"
+            @send-now="messages.sendNow(q.id)"
           />
         </div>
 
@@ -385,7 +344,7 @@ const { scroller, scrolledUp, blocks, pinnedPlan, chapters, jump, onScroll, toBo
     </div>
     <TranscriptSessionChapters
       v-if="chapters.length"
-      :key="sid"
+      :key="session.meta.id"
       :chapters="chapters"
       @jump="jump"
     />

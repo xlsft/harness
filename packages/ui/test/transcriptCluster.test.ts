@@ -142,6 +142,32 @@ describe('answer text around tool calls', () => {
   })
 })
 
+describe('turn commands', () => {
+  it('uses the preceding prompt for retry and the following prompt as the fork boundary', async () => {
+    const store = useSessionStore()
+    vi.stubGlobal('useSessionStore', () => store)
+    const toggle = vi.fn()
+    vi.stubGlobal('useReadAloud', () => ({ speaking: ref(''), loading: ref(''), toggle, stop: vi.fn() }))
+    const page = mountTranscript(sessionWith([
+      { kind: 'user', id: 'u1', text: 'first', attachments: [] },
+      assistant('a1', [{ type: 'text', text: 'answer' }]),
+      {
+        kind: 'turn', id: 't1', model: 'm', result: 'success', durationMs: 1, costUsd: 0, errorMessage: '',
+        usage: { inputTokens: 1, outputTokens: 2, cacheReadTokens: 0, cacheCreationTokens: 0 }
+      },
+      { kind: 'user', id: 'u2', text: 'next', attachments: [] }
+    ]))
+    const row = page.getComponent({ name: 'TranscriptSessionEvent' })
+    row.vm.$emit('retry')
+    row.vm.$emit('fork')
+    row.vm.$emit('read-aloud')
+    await flushPromises()
+    expect(store.send).toHaveBeenCalledExactlyOnceWith('s1', 'first')
+    expect(store.fork).toHaveBeenCalledExactlyOnceWith('s1', { at: 'u2', draft: '' })
+    expect(toggle).toHaveBeenCalledExactlyOnceWith('t1', 'answer')
+  })
+})
+
 describe('automatic speech in the transcript', () => {
   it('stops on session changes and only reads subsequent answers in the same session', async () => {
     const stop = vi.fn()

@@ -4,7 +4,9 @@
 
 ![Transcript viewport and actions. Each transcript owns its scroll position and resolves chapter jumps within its own rows.](architecture.svg)
 
-[Frame](../../../../../packages/ui/app/components/transcript/Frame.vue) connects the active session to message actions. It handles marking messages read, opening the browser, refreshing linked sessions, retrying a turn and forking.
+[Frame](../../../../../packages/ui/app/components/transcript/Frame.vue) connects the active session to message actions. It watches for browser navigation and new session references.
+
+[useTranscriptActions](../../../../../packages/ui/app/composables/transcript/useTranscriptActions.ts) binds commands to the displayed session. A queued message forks the entire conversation with a draft. A read message forks before that message. A completed turn forks before the following prompt. Copy, retry and speech resolve the same [turn boundaries](../../../../../packages/ui/app/lib/session/turn.ts) across paged history. Session changes and unmounts stop playback.
 
 [Delivery rules](../../../../../packages/ui/app/lib/session/delivery.ts) distinguish queued and held messages from those already in transit. The bubble style, queue count and action buttons all use the same waiting predicate. The same interrupt marker check decides whether to render a stop marker and hide the action row.
 
