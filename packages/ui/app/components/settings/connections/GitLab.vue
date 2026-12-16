@@ -16,21 +16,24 @@ const credentials = computed<{
 </script>
 
 <template>
-  <UiInput
+  <UiField
     v-model="gitlab.name"
-    :aria-label="tt('Name')"
+    compact
+    :label="tt('Name')"
     :placeholder="tt('Name')"
   />
-  <UiInput
+  <UiField
     v-model="gitlab.baseUrl"
-    aria-label="GitLab URL"
+    compact
+    label="GitLab URL"
     placeholder="https://gitlab.com"
   />
-  <UiInput
+  <UiField
     v-for="field in credentials"
     :key="field.key"
     v-model="gitlab[field.key]"
-    :aria-label="field.label"
+    compact
+    :label="field.label"
     :type="field.type"
     :placeholder="field.placeholder ?? field.label"
     autocomplete="off"

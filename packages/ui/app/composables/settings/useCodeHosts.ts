@@ -1,6 +1,7 @@
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useConnectionActions } from '~/composables/connections/useConnectionActions'
 import type { CliView, ConnectionView, GitLabConnectionInput, UserConnectionView, VcsApi } from '~/lib/vcs/types'
+import { tt } from '~~/modules/locales/runtime'
 import { useConnectionStore } from '~/stores/connection.store'
 import { useCodeHostAuthorization } from './useConnectionAuthorization'
 
@@ -69,26 +70,66 @@ export function useCodeHosts() {
 
   const methods = {
     async registerGitHubApp() {
-      if (await authorization.registerGitHubApp(github.value)) open.value.github = undefined
+      const submitted = { ...github.value }
+      if (!await authorization.registerGitHubApp(submitted)) return
+      const { appName, organization, baseUrl } = github.value
+      if (appName === submitted.appName && organization === submitted.organization && baseUrl === submitted.baseUrl) open.value.github = undefined
     },
     saveGitLab() {
       return change(async (signal) => {
         const optional = (value: string) => value.trim() || undefined
-        const draft = gitlab.value
+        const draft = { ...gitlab.value }
         await vcs.putGitLab({
           name: draft.name.trim(), baseUrl: draft.baseUrl.trim(), allowPrivateNetwork: draft.allowPrivateNetwork,
           clientId: optional(draft.clientId), clientSecret: optional(draft.clientSecret),
           webhookSecret: optional(draft.webhookSecret), accessToken: optional(draft.accessToken)
         })
         if (signal.aborted) return
-        gitlab.value = { baseUrl: draft.baseUrl, ...GITLAB_EMPTY_DRAFT }
-        open.value.gitlab = undefined
+        // Clear submitted credentials without erasing fields typed while the save was in flight.
+        const edits = Object.entries(gitlab.value).filter(([key, value]) => value !== draft[key as keyof typeof draft])
+        gitlab.value = { baseUrl: draft.baseUrl, ...GITLAB_EMPTY_DRAFT, ...Object.fromEntries(edits) }
+        if (!edits.length) open.value.gitlab = undefined
       })
     },
     removeConnection(id: string) {
       return change(() => vcs.deleteConnection(id))
     }
   }
+
+  const presets = computed<{
+    id: keyof typeof open.value
+    name: string
+    description: string
+    docsUrl: string
+    label: string
+    submit: () => Promise<void>
+    action: string
+    busy: boolean
+    ready: boolean
+  }[]>(() => [
+    {
+      id: 'github',
+      name: tt('GitHub App'),
+      description: tt('GitHub or GitHub Enterprise, through an app registered for your account or organization.'),
+      docsUrl: 'https://docs.github.com/en/apps/creating-github-apps',
+      label: tt('Register a GitHub App'),
+      submit: methods.registerGitHubApp,
+      action: tt('Register on GitHub'),
+      busy: authorization.busy('github', 'manifest'),
+      ready: true
+    },
+    {
+      id: 'gitlab',
+      name: tt('GitLab'),
+      description: tt('GitLab.com or your own instance, with an OAuth application and an optional access token.'),
+      docsUrl: 'https://docs.gitlab.com/integration/oauth_provider/',
+      label: tt('Connect GitLab'),
+      submit: methods.saveGitLab,
+      action: tt('Connect'),
+      busy: pending.value,
+      ready: !!gitlab.value.baseUrl.trim()
+    }
+  ])
 
   onMounted(refresh)
   watch(() => connection.version, () => {
@@ -101,5 +142,5 @@ export function useCodeHosts() {
     void refresh()
   }, { flush: 'sync' })
 
-  return { clis, accounts, connections, isAdmin, error, loaded, open, gitlab, github, authorization, pending, methods, refresh }
+  return { clis, presets, accounts, connections, isAdmin, error, loaded, open, gitlab, github, authorization, pending, methods, refresh }
 }

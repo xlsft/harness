@@ -7,6 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import SettingsConnectionsRow from '~/components/settings/connections/Row.vue'
 import SettingsConnectionsForm from '~/components/settings/connections/Form.vue'
 import SettingsConnectionsGitLab from '~/components/settings/connections/GitLab.vue'
+import { useVcsStore } from '~/stores/vcs.store'
 import { useSessionStore } from '~/stores/session.store'
 import { MockTransport } from '~~/modules/rpc/runtime/mock'
 import CodeHosts from '~/components/settings/connections/CodeHosts.vue'
@@ -14,6 +15,8 @@ import SettingsConnectionsGroup from '~/components/settings/connections/Group.vu
 import Catalog from '~/components/settings/connections/Catalog.vue'
 import SettingsConnectionsSignIn from '~/components/settings/connections/SignIn.vue'
 import UiSettingsSection from '~~/modules/ui/components/layout/settings-section/SettingsSection.vue'
+import SettingsProviderForm from '~/components/settings/provider/Form.vue'
+import UiField from '~~/modules/ui/components/form/field/Field.vue'
 import SettingsProviderPreset from '~/components/settings/provider/Preset.vue'
 import { KnowledgeCapabilitiesSchema, KnowledgeConnectionSchema } from '~/gen/harness/library/v1/knowledge_connections_pb'
 import { TrackerCapabilitiesSchema, TrackerConnectionSchema } from '~/gen/harness/library/v1/tracker_connections_pb'
@@ -57,7 +60,7 @@ function setup(actions: object) {
   })) vi.stubGlobal(name, value)
   return {
     mocks: { tt },
-    components: { SettingsConnectionsGitLab, SettingsConnectionsGroup, SettingsConnectionsRow, SettingsConnectionsForm, SettingsConnectionsSignIn, SettingsProviderPreset, UiButton, UiInput, UiSettingsSection },
+    components: { SettingsProviderForm, UiField, SettingsConnectionsGitLab, SettingsConnectionsGroup, SettingsConnectionsRow, SettingsConnectionsForm, SettingsConnectionsSignIn, SettingsProviderPreset, UiButton, UiInput, UiSettingsSection },
     stubs: {
       UiMonogram: true, AppExternalLink: true, UiIcon: true, UiToggle: true,
       UiNotice: { template: '<div role="alert"><slot /></div>' },
@@ -384,4 +387,74 @@ it('retires pending tests and their feedback when connection fields change', asy
   expect(form.get('[role=status]').text()).toContain('alice')
   await secret.setValue('third')
   expect(form.get('[role=status]').text()).toBe('')
+})
+
+it('blocks blank GitLab submissions and keeps newer edits when an earlier save succeeds', async () => {
+  const global = { ...setup({}), plugins: [createPinia()] }
+  const pending = Promise.withResolvers<object>()
+  const putGitLab = vi.fn(() => pending.promise)
+  vi.stubGlobal('useUsersStore', () => ({ isAdmin: async () => true }))
+  vi.stubGlobal('useVcsStore', () => ({
+    connected: true, clis: async () => [], userConnections: async () => [], connections: async () => [], putGitLab
+  }))
+  const wrapper = mount(CodeHosts, { global })
+  await flushPromises()
+  await wrapper.findAllComponents(SettingsProviderPreset)[1]!.get('button').trigger('click')
+  const form = wrapper.get('form')
+  await form.get('[aria-label="GitLab URL"]').setValue(' ')
+  await form.trigger('submit')
+  expect(putGitLab).not.toHaveBeenCalled()
+  await form.get('[aria-label="GitLab URL"]').setValue('https://gitlab.example')
+  await form.get('[aria-label="OAuth application secret"]').setValue('submitted')
+  await form.trigger('submit')
+  await form.get('[aria-label="Webhook secret"]').setValue('later')
+  pending.resolve({})
+  await flushPromises()
+  expect(wrapper.get<HTMLInputElement>('[aria-label="Webhook secret"]').element.value).toBe('later')
+  expect(wrapper.get<HTMLInputElement>('[aria-label="OAuth application secret"]').element.value).toBe('')
+})
+
+it('disables only GitHub registration while its manifest is being prepared', async () => {
+  const pinia = createPinia()
+  const global = { ...setup({}), plugins: [pinia] }
+  const pending = Promise.withResolvers<never>()
+  const manifest = vi.spyOn(useVcsStore(pinia), 'gitHubManifest').mockReturnValueOnce(pending.promise)
+  vi.stubGlobal('useUsersStore', () => ({ isAdmin: async () => true }))
+  vi.stubGlobal('useVcsStore', () => ({
+    connected: true, clis: async () => [], userConnections: async () => [], connections: async () => []
+  }))
+  const wrapper = mount(CodeHosts, { global })
+  await flushPromises()
+  for (const preset of wrapper.findAllComponents(SettingsProviderPreset)) await preset.get('button').trigger('click')
+  const [github, gitlab] = wrapper.findAll('form')
+  await github!.trigger('submit')
+  expect(manifest).toHaveBeenCalledOnce()
+  expect(github!.get('button[type=submit]').attributes('disabled')).toBeDefined()
+  expect(gitlab!.get('button[type=submit]').attributes('disabled')).toBeUndefined()
+  pending.reject(new Error('Try again'))
+  await flushPromises()
+  expect(github!.get('button[type=submit]').attributes('disabled')).toBeUndefined()
+})
+
+it('renders account status and scoped actions in the shared provider row', async () => {
+  const pinia = createPinia()
+  const global = { ...setup({}), plugins: [pinia] }
+  const revoke = vi.spyOn(useVcsStore(pinia), 'revokeAuth').mockResolvedValue(undefined)
+  const userConnections = vi.fn(async () => [
+    { id: 'personal', kind: 'github', state: 'connected', login: 'alex', host: 'github.com' },
+    { id: 'shared', kind: 'gitlab', state: 'none', host: 'gitlab.com', canWrite: true }
+  ])
+  vi.stubGlobal('useVcsStore', () => ({ connected: true, clis: async () => [], userConnections }))
+  const wrapper = mount(CodeHosts, { global })
+  await flushPromises()
+  const [personal, shared] = wrapper.findAllComponents(SettingsProviderPreset)
+  expect(personal!.text()).toContain('Signed in as alex on github.com')
+  expect(personal!.findAll('button')).toHaveLength(1)
+  expect(personal!.get('button').text()).toBe('Disconnect')
+  expect(shared!.text()).toContain('access token on gitlab.com')
+  expect(shared!.get('button').text()).toBe('Connect')
+  await personal!.get('button').trigger('click')
+  await flushPromises()
+  expect(revoke).toHaveBeenCalledExactlyOnceWith('personal')
+  expect(userConnections).toHaveBeenCalledTimes(2)
 })

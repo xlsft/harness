@@ -34,16 +34,18 @@ const emit = defineEmits<{ connect: [] }>()
     >
       {{ tt('Docs') }}
     </AppExternalLink>
-    <span
-      v-if="adminOnly"
-      class="text-[11px] text-dimmed"
-    >{{ tt('admins connect it') }}</span>
-    <UiButton
-      v-else-if="canConnect"
-      size="sm"
-      @click="emit('connect')"
-    >
-      {{ tt('Connect') }}
-    </UiButton>
+    <slot name="actions">
+      <span
+        v-if="adminOnly"
+        class="text-[11px] text-dimmed"
+      >{{ tt('admins connect it') }}</span>
+      <UiButton
+        v-else-if="canConnect"
+        size="sm"
+        @click="emit('connect')"
+      >
+        {{ tt('Connect') }}
+      </UiButton>
+    </slot>
   </div>
 </template>

@@ -1,45 +1,22 @@
 <script setup lang="ts">
 import { useCodeHosts } from '~/composables/settings/useCodeHosts'
-import type { CliView } from '~/lib/vcs/types'
+import type { UserConnectionView } from '~/lib/vcs/types'
 
 const {
-  clis, accounts, connections, isAdmin, error, loaded, open, gitlab, github, authorization, pending, methods, refresh
+  clis, presets, accounts, connections, isAdmin, error, loaded, open, gitlab, github, authorization, pending, methods, refresh
 } = useCodeHosts()
 
 const MONO: Record<string, string> = { github: 'github', gitlab: 'gitlab', gh: 'github', glab: 'gitlab' }
-const signedIn = (c: CliView) => c.hosts.some(h => h.login && !h.problem)
+const tools = computed(() => clis.value.map(cli => ({
+  ...cli,
+  signedIn: cli.hosts.filter(host => host.login && !host.problem).length
+})))
 const mono = (k: string) => MONO[k] ?? k.slice(0, 2).toUpperCase()
-const presets = computed<{
-  id: keyof typeof open.value
-  name: string
-  description: string
-  docsUrl: string
-  label: string
-  submit: () => Promise<void>
-  action: string
-  disabled: boolean
-}[]>(() => [
-  {
-    id: 'github',
-    name: tt('GitHub App'),
-    description: tt('GitHub or GitHub Enterprise, through an app registered for your account or organization.'),
-    docsUrl: 'https://docs.github.com/en/apps/creating-github-apps',
-    label: tt('Register a GitHub App'),
-    submit: methods.registerGitHubApp,
-    action: tt('Register on GitHub'),
-    disabled: false
-  },
-  {
-    id: 'gitlab',
-    name: tt('GitLab'),
-    description: tt('GitLab.com or your own instance, with an OAuth application and an optional access token.'),
-    docsUrl: 'https://docs.gitlab.com/integration/oauth_provider/',
-    label: tt('Connect GitLab'),
-    submit: methods.saveGitLab,
-    action: tt('Connect'),
-    disabled: pending.value || !gitlab.value.baseUrl.trim()
-  }
-])
+function describeAccount(account: UserConnectionView) {
+  if (account.state === 'connected') return tt('Signed in as {0} on {1}', [account.login, account.host])
+  if (account.canWrite) return tt('Acts through the connection\'s access token on {0}', [account.host])
+  return tt('Not connected to {0}', [account.host])
+}
 </script>
 
 <template>
@@ -71,48 +48,36 @@ const presets = computed<{
           {{ tt('The server has no code host connection yet.{0}', [isAdmin ? tt(' Add one below.') : tt(' An admin can add one.')]) }}
         </template>
       </div>
-      <div
-        v-for="(a, i) in accounts"
-        :key="a.id"
-        class="flex items-center gap-3 px-3 py-2.5"
-        :class="{ 'border-t border-default': i > 0 }"
+      <SettingsProviderPreset
+        v-for="(account, index) in accounts"
+        :key="account.id"
+        :class="{ 'border-t border-default': index > 0 }"
+        :monogram="mono(account.kind)"
+        :name="account.name || account.host"
+        :connected="account.state === 'connected'"
+        :description="describeAccount(account)"
+        :can-connect="false"
       >
-        <UiMonogram
-          :text="mono(a.kind)"
-          :dim="a.state !== 'connected'"
-        />
-        <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span class="flex items-center gap-2 text-[12.5px] text-strong">
-            {{ a.name || a.host }}
-            <span
-              v-if="a.state === 'connected'"
-              class="text-[11px] text-ok"
-            >{{ tt('connected') }}</span>
-          </span>
-          <span class="truncate text-[11.5px] text-muted">
-            <template v-if="a.state === 'connected'">{{ tt('Signed in as {0} on {1}', [a.login, a.host]) }}</template>
-            <template v-else-if="a.canWrite">{{ tt('Acts through the connection\'s access token on {0}', [a.host]) }}</template>
-            <template v-else>{{ tt('Not connected to {0}', [a.host]) }}</template>
-          </span>
-        </span>
-        <UiButton
-          v-if="a.state === 'connected'"
-          size="sm"
-          tone="muted"
-          :disabled="authorization.busy(a.id)"
-          @click="authorization.disconnect(a)"
-        >
-          {{ tt('Disconnect') }}
-        </UiButton>
-        <UiButton
-          v-else
-          size="sm"
-          :disabled="authorization.busy(a.id)"
-          @click="authorization.connect(a)"
-        >
-          {{ authorization.busy(a.id) ? tt('Waiting for the browser') : tt('Connect') }}
-        </UiButton>
-      </div>
+        <template #actions>
+          <UiButton
+            v-if="account.state === 'connected'"
+            size="sm"
+            tone="muted"
+            :disabled="authorization.busy(account.id)"
+            @click="authorization.disconnect(account)"
+          >
+            {{ tt('Disconnect') }}
+          </UiButton>
+          <UiButton
+            v-else
+            size="sm"
+            :disabled="authorization.busy(account.id)"
+            @click="authorization.connect(account)"
+          >
+            {{ authorization.busy(account.id) ? tt('Waiting for the browser') : tt('Connect') }}
+          </UiButton>
+        </template>
+      </SettingsProviderPreset>
     </SettingsConnectionsGroup>
 
     <SettingsConnectionsGroup
@@ -126,7 +91,7 @@ const presets = computed<{
         {{ tt('Checking gh and glab…') }}
       </div>
       <div
-        v-for="(c, i) in clis"
+        v-for="(c, i) in tools"
         :key="c.name"
         class="flex flex-col"
         :class="{ 'border-t border-default': i > 0 || !loaded.clis }"
@@ -134,7 +99,7 @@ const presets = computed<{
         <div class="flex items-center gap-3 px-3 py-2.5">
           <UiMonogram
             :text="mono(c.name)"
-            :dim="!signedIn(c)"
+            :dim="!c.signedIn"
           />
           <span class="flex min-w-0 flex-1 flex-col gap-0.5">
             <span class="flex items-center gap-2 text-[12.5px] text-strong">
@@ -144,7 +109,7 @@ const presets = computed<{
                 class="text-[11px] text-dimmed"
               >{{ c.version }}</span>
               <span
-                v-if="signedIn(c) && !c.problem"
+                v-if="c.signedIn && !c.problem"
                 class="text-[11px] text-ok"
               >{{ tt('signed in') }}</span>
             </span>
@@ -155,7 +120,7 @@ const presets = computed<{
               <template v-if="c.problem">{{ c.problem }}</template>
               <template v-else-if="!c.installed">{{ tt('Not installed') }}</template>
               <template v-else-if="!c.hosts.length">{{ tt('Installed, not signed in. Run') }} <code>{{ c.loginCommand }}</code></template>
-              <template v-else>{{ tt('{0} of {1} hosts signed in', [c.hosts.filter(h => h.login && !h.problem).length, c.hosts.length]) }}</template>
+              <template v-else>{{ tt('{0} of {1} hosts signed in', [c.signedIn, c.hosts.length]) }}</template>
             </span>
           </span>
         </div>
@@ -239,26 +204,35 @@ const presets = computed<{
           :can-connect="!open[preset.id]"
           @connect="open[preset.id] = true"
         />
-        <form
+        <SettingsProviderForm
           v-if="open[preset.id]"
           :aria-label="preset.label"
-          class="flex flex-col gap-2 px-3 pb-3 pl-[52px]"
-          @submit.prevent="preset.submit()"
+          :busy="preset.busy"
+          :ready="preset.ready"
+          :action="preset.action"
+          :shared="false"
+          :can-share="false"
+          class="sm:pl-13"
+          @submit="preset.submit"
+          @cancel="open[preset.id] = undefined"
         >
           <template v-if="preset.id === 'github'">
-            <UiInput
+            <UiField
               v-model="github.baseUrl"
-              aria-label="GitHub URL"
+              compact
+              label="GitHub URL"
               placeholder="https://github.com"
             />
-            <UiInput
+            <UiField
               v-model="github.organization"
-              :aria-label="tt('Organization')"
+              compact
+              :label="tt('Organization')"
               :placeholder="tt('Organization (empty: your own account)')"
             />
-            <UiInput
+            <UiField
               v-model="github.appName"
-              :aria-label="tt('App name')"
+              compact
+              :label="tt('App name')"
               :placeholder="tt('App name')"
             />
             <p class="m-0 text-[12px] text-muted">
@@ -269,24 +243,7 @@ const presets = computed<{
             v-else
             v-model="gitlab"
           />
-          <div class="flex gap-2">
-            <UiButton
-              type="submit"
-              variant="primary"
-              size="sm"
-              :disabled="preset.disabled"
-            >
-              {{ preset.action }}
-            </UiButton>
-            <UiButton
-              size="sm"
-              tone="muted"
-              @click="open[preset.id] = undefined"
-            >
-              {{ tt('Cancel') }}
-            </UiButton>
-          </div>
-        </form>
+        </SettingsProviderForm>
       </div>
       <template #footer>
         <UiButton
