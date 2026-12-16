@@ -4,7 +4,7 @@ import { create } from '@bufbuild/protobuf'
 import { createPinia, setActivePinia } from 'pinia'
 import { markRaw } from 'vue'
 import { expect, it, vi } from 'vitest'
-import { AgentService, RecentFolderSchema, ListRecentFoldersResponseSchema, type ListRecentFoldersResponse } from '~/gen/harness/agent/v1/agent_pb'
+import { AgentService, SetSessionFolderResponseSchema, RecentFolderSchema, ListRecentFoldersResponseSchema, type ListRecentFoldersResponse } from '~/gen/harness/agent/v1/agent_pb'
 import { useDeviceStore } from '~/stores/device.store'
 import { useEnvironmentStore } from '~/stores/environment.store'
 import { useExtensionsStore } from '~/stores/extensions.store'
@@ -79,5 +79,25 @@ it('uses generated service methods on the active connection without a folder ada
     expect((await environment.listDirectory('/src')).path).toBe(name + '/src')
     expect((await environment.listRecentFolders())[0]?.path).toBe(name)
   }
+  session.$dispose()
+})
+
+it('never reopens a moved session on a replacement connection or with a missing session', async () => {
+  const { client, session, environment } = setup()
+  const reopen = vi.spyOn(session, 'reopen')
+  const result = create(SetSessionFolderResponseSchema, { session: { id: 'first', cwd: '/next' } })
+  const pending = Promise.withResolvers<typeof result>()
+  const move = vi.spyOn(client.rpc(AgentService), 'setSessionFolder').mockReturnValueOnce(pending.promise)
+  const change = environment.changeFolder('first', '/next')
+  expect(move).toHaveBeenCalledExactlyOnceWith({ sessionId: 'first', cwd: '/next' })
+  session.transport = markRaw(new MockTransport())
+  pending.resolve(result)
+  await change
+  expect(reopen).not.toHaveBeenCalled()
+
+  session.transport = client
+  move.mockResolvedValueOnce(create(SetSessionFolderResponseSchema))
+  await expect(environment.changeFolder('first', '/next')).rejects.toThrow('the client returned no session')
+  expect(reopen).not.toHaveBeenCalled()
   session.$dispose()
 })

@@ -66,7 +66,7 @@ import { MockTerminalsApi } from '~~/test/fixtures/workspace/terminal'
 import { MockBrowserApi } from '~~/test/fixtures/workspace/browser'
 import { MockSideChatsApi } from '~~/test/fixtures/work/sidechat'
 
-import { MockEnvironmentApi } from '~~/test/fixtures/workspace/environment'
+import { MockEnvironmentApi, registerEnvironment } from '~~/test/fixtures/workspace/environment'
 import { MockFilesApi } from '~~/test/fixtures/workspace/files'
 import type { DiffBaseChoice, DiffBases, SessionDiff, SessionFileDiff } from '~/lib/files/sessionDiff'
 import { MockSpeechApi } from '~~/test/fixtures/settings/speech'
@@ -190,6 +190,7 @@ export class MockTransport implements SessionTransport {
     registerAccount(router, () => this.account())
     registerSchedules(router, () => this.schedules())
     registerMcp(router, () => this.mcp())
+    registerEnvironment(router, () => this.environment())
     registerExtensions(router, () => this.extensions())
     router.rpc(AgentService.method.listRecentFolders, async () => ({ folders: await this.listRecentFolders() }))
     router.rpc(AgentService.method.listDirectory, ({ path }) => this.listDirectory(path))

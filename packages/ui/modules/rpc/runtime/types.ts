@@ -35,7 +35,6 @@ import type { EnterpriseApi } from '~/lib/enterprise/types'
 import type { UsageApi } from '~/lib/usage/types'
 import type { TerminalsApi } from '~/lib/terminal/types'
 import type { SideChatsApi } from '~/lib/sidechat/types'
-import type { EnvironmentApi } from '~/lib/environment/types'
 import type { ModelInfo } from '~/lib/session/catalog'
 import type { ContextUsageVM } from '~/lib/session/context'
 import type { FilesApi } from '~/lib/files/types'
@@ -381,10 +380,6 @@ export interface SessionTransport extends Omit<AgentCommands, OptionalCommands>,
   // Side chats next to a session: read-only conversations that see the main session but never change it
   // (list / create / ask with streamed answers / stop), stored by the client next to the transcript.
   sideChats(): SideChatsApi
-
-  // Session environments, folder facts and folder changes (AgentService GetEnvironment and friends). The web
-  // link of a session is sessionWebUrl(initialize().webUrl, id) from ~/lib/environment/types.
-  environment(): EnvironmentApi
 
   // The files pane: a session's working directories, listings with git status, file contents within limits
   // (AgentService ListFileRoots / ListFiles / ReadFile / GetGitStatus, ~/lib/files).

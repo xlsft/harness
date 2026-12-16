@@ -36,7 +36,6 @@ import { ConnectHostsApi } from '~/lib/hosts/connect'
 import { ConnectUsageApi } from '~/lib/usage/connect'
 import { ConnectTerminalsApi } from '~/lib/terminal/connect'
 import { ConnectSideChatsApi } from '~/lib/sidechat/connect'
-import { ConnectEnvironmentApi } from '~/lib/environment/connect'
 import { ConnectFilesApi, diffBaseMessage, diffBasesView, sessionDiffView, sessionFileDiffView } from '~/lib/files/connect'
 import type { DiffBaseChoice } from '~/lib/files/sessionDiff'
 import { ConnectSpeechApi } from '~/lib/speech/connect'
@@ -114,7 +113,6 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
     this.usageApi = new ConnectUsageApi(transport)
     this.terminalsApi = new ConnectTerminalsApi(transport, baseUrl)
     this.sideChatsApi = new ConnectSideChatsApi(transport)
-    this.environmentApi = new ConnectEnvironmentApi(transport)
     this.filesApi = new ConnectFilesApi(transport)
     this.speechApi = new ConnectSpeechApi(transport)
     this.limitsApi = new ConnectLimitsApi(transport)
@@ -141,11 +139,6 @@ export class ConnectTransport extends AgentCommands implements SessionTransport 
   private limitsApi: ConnectLimitsApi
   limits() {
     return this.limitsApi
-  }
-
-  private environmentApi: ConnectEnvironmentApi
-  environment() {
-    return this.environmentApi
   }
 
   inbox(): InboxApi {

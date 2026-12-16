@@ -1,11 +1,9 @@
-// In-memory EnvironmentApi for the mock transport. Follows the client's rules closely enough to exercise the
-// Environment modal and the folder menus: .env validation with line errors, remote sessions are read-only,
-// changing the folder needs an idle session outside a worktree, missing folders are kept but not applied.
-
-import type { SessionInfo } from '~/gen/harness/agent/v1/agent_pb'
+import { Code, ConnectError, type ConnectRouter } from '@connectrpc/connect'
+import { AgentService, EnvironmentErrorsSchema, type SessionInfo } from '~/gen/harness/agent/v1/agent_pb'
 import { parseEnv } from '~/lib/environment/dotenv'
-import { EnvironmentParseError, type EnvironmentApi, type EnvironmentDraft, type EnvironmentView, type FolderInfo } from '~/lib/environment/types'
+import type { EnvironmentDraft, EnvironmentOptions, EnvironmentView, FolderInfo } from '~/lib/environment/types'
 
+/** Local folders and session state supplied by the mock host. */
 export interface MockEnvironmentHost {
   // The mock user's home ("~" in paths expands to it).
   home: string
@@ -18,10 +16,11 @@ export interface MockEnvironmentHost {
   moveSession(sessionId: string, cwd: string): SessionInfo
 }
 
-const failed = (msg: string) => new Error(`[failed_precondition] ${msg}`)
-const invalid = (msg: string) => new Error(`[invalid_argument] ${msg}`)
+const failed = (msg: string) => new ConnectError(msg, Code.FailedPrecondition)
+const invalid = (msg: string) => new ConnectError(msg, Code.InvalidArgument)
 
-export class MockEnvironmentApi implements EnvironmentApi {
+/** Per-host environments shared by sessions in the same primary folder. */
+export class MockEnvironmentApi {
   private stored = new Map<string, EnvironmentView>()
 
   constructor(private host: MockEnvironmentHost) {}
@@ -37,7 +36,7 @@ export class MockEnvironmentApi implements EnvironmentApi {
 
   private session(id: string) {
     const s = this.host.sessions().find(i => i.id === id)
-    if (!s) throw new Error(`[not_found] session ${id} not found`)
+    if (!s) throw new ConnectError(`session ${id} not found`, Code.NotFound)
     return s
   }
 
@@ -78,7 +77,7 @@ export class MockEnvironmentApi implements EnvironmentApi {
     return this.view(folder, this.stored.get(folder))
   }
 
-  async update(draft: EnvironmentDraft, opts: { sessionId?: string, validateOnly?: boolean } = {}) {
+  async update(draft: EnvironmentDraft, opts: EnvironmentOptions = {}) {
     this.remote(opts.sessionId)
     const folder = this.absolute(draft.folder)
     const name = (draft.name ?? '').trim()
@@ -93,7 +92,7 @@ export class MockEnvironmentApi implements EnvironmentApi {
     }
     const env = draft.env ?? ''
     const { errors } = parseEnv(env)
-    if (errors.length) throw new EnvironmentParseError(errors)
+    if (errors.length) throw new ConnectError('invalid environment variables', Code.InvalidArgument, undefined, [{ desc: EnvironmentErrorsSchema, value: { errors } }])
     const next: EnvironmentView = {
       folder, name, worktree: draft.worktree ?? false, baseRef: (draft.baseRef ?? '').trim(), additionalFolders, env,
       exists: !opts.validateOnly, readOnly: false, updatedAt: opts.validateOnly ? '' : new Date().toISOString(), variableNames: []
@@ -125,16 +124,23 @@ export class MockEnvironmentApi implements EnvironmentApi {
     this.remote(sessionId)
     const s = this.session(sessionId)
     const dir = this.absolute(cwd)
-    if (!this.host.exists(dir)) throw new Error(`[not_found] ${dir} does not exist`)
+    if (!this.host.exists(dir)) throw new ConnectError(`${dir} does not exist`, Code.NotFound)
     if (s.worktree) throw failed('the session runs in a git worktree; start a new session in the other folder instead')
-    return this.host.moveSession(sessionId, dir)
+    try {
+      return this.host.moveSession(sessionId, dir)
+    } catch (cause) {
+      // The shared session fixture reports a busy turn using the legacy status prefix.
+      const prefix = '[failed_precondition] '
+      if (cause instanceof Error && cause.message.startsWith(prefix)) throw failed(cause.message.slice(prefix.length))
+      throw cause
+    }
   }
 
   async addSessionDirectory(sessionId: string, path: string) {
     this.remote(sessionId)
     const s = this.session(sessionId)
     const dir = this.absolute(path)
-    if (!this.host.exists(dir)) throw new Error(`[not_found] ${dir} does not exist`)
+    if (!this.host.exists(dir)) throw new ConnectError(`${dir} does not exist`, Code.NotFound)
     const folder = this.folderOf(s)
     const cur = this.stored.get(folder) ?? this.view(folder)
     const additionalFolders = cur.additionalFolders.some(f => f.path === dir) || dir === folder
@@ -144,4 +150,24 @@ export class MockEnvironmentApi implements EnvironmentApi {
     this.stored.set(folder, next)
     return { environment: this.view(folder, next), appliedSessionIds: this.apply(folder) }
   }
+}
+
+/**
+ * Register only the environment procedures on the shared AgentService router.
+ * @param router In-memory Connect router for this transport.
+ * @param resolve Resolve the host after the transport has initialized its sessions.
+ */
+export function registerEnvironment(router: ConnectRouter, resolve: () => MockEnvironmentApi) {
+  router.rpc(AgentService.method.getEnvironment, async ({ sessionId, folder }) => ({
+    environment: await resolve().get(sessionId ? { sessionId } : { folder })
+  }))
+  router.rpc(AgentService.method.updateEnvironment, ({ environment, sessionId, validateOnly }) => {
+    if (!environment) throw invalid('environment is required')
+    return resolve().update(environment, { sessionId, validateOnly })
+  })
+  router.rpc(AgentService.method.getFolderInfo, ({ path }) => resolve().folderInfo(path))
+  router.rpc(AgentService.method.setSessionFolder, async ({ sessionId, cwd }) => ({
+    session: await resolve().setSessionFolder(sessionId, cwd)
+  }))
+  router.rpc(AgentService.method.addSessionDirectory, ({ sessionId, path }) => resolve().addSessionDirectory(sessionId, path))
 }

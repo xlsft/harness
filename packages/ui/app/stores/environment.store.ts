@@ -1,7 +1,8 @@
 import { AgentService } from '~/gen/harness/agent/v1/agent_pb'
 import { defineStore } from 'pinia'
 import { useConnectionRead, useSessionClient } from '~/lib/session/client'
-import type { EnvironmentApi } from '~/lib/environment/types'
+import { environmentMessage, environmentUpdate, environmentView, folderInfoView, parseErrorOf } from '~/lib/environment/fields'
+import type { EnvironmentDraft, EnvironmentOptions } from '~/lib/environment/types'
 
 /** Manages workspace and environment operations for open sessions. */
 export const useEnvironmentStore = defineStore('environment', () => {
@@ -11,17 +12,33 @@ export const useEnvironmentStore = defineStore('environment', () => {
 
   const methods = {
     load(id: string) {
-      const environment = client().environment()
-      return session.whenOpen(id, () => environment.get({ sessionId: id }))
+      const source = agent()
+      return session.whenOpen(id, async () => environmentView((await source.getEnvironment({ sessionId: id })).environment))
     },
     async changeFolder(id: string, path: string) {
       const transport = client()
-      const result = await transport.environment().setSessionFolder(id, path)
-      if (transport === session.transport) session.reopen(result)
+      const result = await agent().setSessionFolder({ sessionId: id, cwd: path })
+      if (!result.session) throw new Error('the client returned no session')
+      if (transport === session.transport) session.reopen(result.session)
     },
-    addDirectory: (id: string, path: string) => client().environment().addSessionDirectory(id, path),
-    update: (...args: Parameters<EnvironmentApi['update']>) => client().environment().update(...args),
-    folderInfo: (path: string) => client().environment().folderInfo(path),
+    async addDirectory(id: string, path: string) {
+      return environmentUpdate(await agent().addSessionDirectory({ sessionId: id, path }))
+    },
+    async update(draft: EnvironmentDraft, options: EnvironmentOptions = {}) {
+      try {
+        const result = await agent().updateEnvironment({
+          environment: environmentMessage(draft),
+          sessionId: options.sessionId ?? '',
+          validateOnly: options.validateOnly ?? false
+        })
+        return environmentUpdate(result)
+      } catch (cause) {
+        throw parseErrorOf(cause)
+      }
+    },
+    async folderInfo(path: string) {
+      return folderInfoView(await agent().getFolderInfo({ path }))
+    },
     listDirectory: (path: string) => agent().listDirectory({ path }),
     listRecentFolders,
     listBranches: (cwd: string) => agent().listBranches({ cwd }),
