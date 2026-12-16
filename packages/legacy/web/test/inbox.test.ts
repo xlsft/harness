@@ -28,13 +28,31 @@ describe('inbox view', () => {
     v = addPage(v, InboxGroup.NEEDS_INPUT, create(ListInboxResponseSchema, { items: [item('a', InboxGroup.NEEDS_INPUT)], counts: [{ group: InboxGroup.NEEDS_INPUT, total: 1, unread: 1 }] }), true)
     v = addPage(v, InboxGroup.FINISHED, create(ListInboxResponseSchema, { items: [item('b', InboxGroup.FINISHED)], nextPageToken: 'p2' }), true)
     const rows = inboxRows(v)
-    expect(rows.filter(r => r.kind === 'group')).toHaveLength(4)
+    expect(rows.filter(r => r.kind === 'group').map(row => row.group)).toEqual([InboxGroup.NEEDS_INPUT, InboxGroup.FINISHED])
     expect(rows.filter(r => r.kind === 'item').map(r => r.kind === 'item' && r.item.sessionId)).toEqual(['a', 'b'])
     expect(nextToLoad(v)).toBe(InboxGroup.FINISHED)
     v = addPage(v, InboxGroup.FINISHED, create(ListInboxResponseSchema, { items: [item('b', InboxGroup.FINISHED), item('c', InboxGroup.FINISHED)] }), false)
     expect(v.groups.get(InboxGroup.FINISHED)!.items.map(i => i.sessionId)).toEqual(['b', 'c'])
     expect(nextToLoad(v)).toBeUndefined()
     expect(inboxRows(v, InboxGroup.NEEDS_INPUT).filter(r => r.kind === 'item')).toHaveLength(1)
+  })
+
+  it('omits empty groups and keeps the next page available', () => {
+    const view = emptyInbox()
+    addPage(view, InboxGroup.FAILED, create(ListInboxResponseSchema, { nextPageToken: 'more' }), true)
+    expect(inboxRows(view)).toEqual([])
+    expect(nextToLoad(view, InboxGroup.FAILED)).toBe(InboxGroup.FAILED)
+    addPage(view, InboxGroup.FAILED, create(ListInboxResponseSchema, { items: [item('failed', InboxGroup.FAILED)] }), false)
+    expect(inboxRows(view, InboxGroup.RUNNING)).toEqual([])
+    expect(inboxRows(view)).toHaveLength(2)
+  })
+
+  it('summarises provider failures without losing the original diagnostic', () => {
+    const error = 'harness server error 503 (upstream): Upstream rejected credentials (401): invalid x-api-key'
+    const failed = item('failed', InboxGroup.FAILED, { error })
+    expect(itemLine(failed)).toBe('The provider rejected the credentials.')
+    expect(failed.error).toBe(error)
+    expect(itemLine(item('blocked', InboxGroup.FAILED, { error: 'example.org resolves to blocked address' }))).toBe('The provider address is blocked by the network policy.')
   })
 
   it('moves an item between groups on a live change and drops removed ones', () => {

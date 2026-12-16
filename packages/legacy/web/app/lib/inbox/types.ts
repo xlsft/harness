@@ -129,17 +129,16 @@ export function markLocal(v: InboxView, ids: string[], read: boolean): InboxView
 export type InboxRow
   = | { kind: 'group', key: string, group: InboxGroup, total: number, unread: number }
     | { kind: 'item', key: string, item: InboxItem }
-    | { kind: 'empty', key: string, group: InboxGroup }
 
 // The flat list the screen virtualises: a header per group, then its items.
 export function inboxRows(v: InboxView, only?: InboxGroup): InboxRow[] {
   const rows: InboxRow[] = []
   for (const g of INBOX_GROUPS) {
-    if (only && g !== only) continue
+    if (only !== undefined && g !== only) continue
     const page = v.groups.get(g)!
+    if (!page.items.length) continue
     const c = v.counts.get(g)
     rows.push({ kind: 'group', key: `g${g}`, group: g, total: c?.total ?? page.items.length, unread: c?.unread ?? 0 })
-    if (page.loaded && !page.items.length) rows.push({ kind: 'empty', key: `e${g}`, group: g })
     for (const item of page.items) rows.push({ kind: 'item', key: item.sessionId, item })
   }
   return rows
@@ -160,9 +159,20 @@ export function requestText(r: InboxRequest): string {
   return ''
 }
 
+/**
+ * Summarise a session failure while the card retains the original diagnostic.
+ * @param message Error reported by the session.
+ * @returns Short explanation for the collapsed card.
+ */
+export function resolveFailureSummary(message: string): string {
+  if (/invalid x-api-key|upstream rejected credentials/i.test(message)) return tt('The provider rejected the credentials.')
+  if (/resolves to blocked address/i.test(message)) return tt('The provider address is blocked by the network policy.')
+  return message.replace(/^harness server error \d+ (?:\([^)]+\))?:\s*/i, '') || tt('Session failed')
+}
+
 export function itemLine(it: InboxItem): string {
   if (it.requests.length) return requestText(it.requests[0]!)
-  if (it.error) return it.error
+  if (it.error) return resolveFailureSummary(it.error)
   if (it.report) return it.report
   if (it.working) return tt('Working')
   const agent = it.agents.find(a => a.state === SubagentState.RUNNING)
@@ -170,7 +180,7 @@ export function itemLine(it: InboxItem): string {
 }
 
 export function deviceText(it: InboxItem): string {
-  const name = it.remote ? it.deviceName || it.deviceId : tt('This computer')
+  const name = it.remote ? it.deviceName || tt('Remote computer') : tt('This computer')
   if (it.deviceOnline === false) return tt('{0}, offline', [name])
   if (!it.open) return tt('{0}, closed', [name])
   return name

@@ -11,8 +11,8 @@ import {
   inboxRows,
   InboxGroup,
   itemLine,
-  type InboxItem,
-  type InboxRow
+  nextToLoad,
+  type InboxItem
 } from '~/lib/inbox/types'
 
 const { openSession: select } = useSessionNavigation()
@@ -21,7 +21,7 @@ const { view } = storeToRefs(inbox)
 const only = ref<InboxGroup | undefined>()
 const { replies, markRead, stop, error } = useInboxActions()
 
-const rows = computed<InboxRow[]>(() => inboxRows(view.value, only.value))
+const rows = computed(() => inboxRows(view.value, only.value))
 
 const list = ref<InstanceType<typeof VList>>()
 function onScroll(offset: number) {
@@ -45,7 +45,17 @@ const filters = computed(() => [
   ...INBOX_GROUPS.map(g => ({ value: g, label: groupTitle(g), count: view.value.counts.get(g)?.total ?? 0 }))
 ])
 
-const tone = (g: InboxGroup) => g === InboxGroup.NEEDS_INPUT ? 'border-l-accent' : g === InboxGroup.FAILED ? 'border-l-bad' : 'border-l-default'
+const loading = computed(() => INBOX_GROUPS.some(group =>
+  (only.value === undefined || only.value === group) && !view.value.groups.get(group)?.loaded
+))
+const next = computed(() => nextToLoad(view.value, only.value))
+
+watch(() => {
+  if (rows.value.length || next.value === undefined) return
+  return view.value.groups.get(next.value)?.next
+}, (token) => {
+  if (token) void inbox.loadMore(only.value)
+}, { flush: 'post' })
 </script>
 
 <template>
@@ -53,109 +63,162 @@ const tone = (g: InboxGroup) => g === InboxGroup.NEEDS_INPUT ? 'border-l-accent'
     :title="tt('Inbox')"
     :scroll="false"
   >
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="flex items-start justify-between gap-2">
       <UiTabs
         v-model="only"
         :tabs="filters"
         :label="tt('Groups')"
       />
-      <span class="flex-1" />
       <UiButton
-        size="md"
+        class="size-7 justify-center"
+        variant="ghost"
+        tone="muted"
+        :aria-label="tt('Refresh')"
+        :title="tt('Refresh')"
         @click="error = undefined; inbox.refresh()"
       >
-        {{ tt('Refresh') }}
+        <UiIcon
+          name="refresh"
+          :size="14"
+        />
       </UiButton>
     </div>
-    <p class="m-0 text-[12.5px] text-muted">
-      {{ tt('Everything that needs you, from all your computers and always-on machines: questions, permission requests and plans to approve. Answer here, or open the session.') }}
-    </p>
     <UiNotice
       v-if="error || inbox.error"
       variant="error"
     >
       {{ error || inbox.error }}
     </UiNotice>
+    <div
+      v-if="!rows.length && !inbox.error && (loading || next !== undefined)"
+      class="flex flex-1 items-center justify-center"
+    >
+      <UiLoader variant="inline" />
+    </div>
+    <UiEmpty
+      v-else-if="!rows.length && !inbox.error"
+      class="rounded-box bg-strong/5 px-4 py-5 text-center"
+      :title="only === undefined ? tt('Your inbox is empty.') : tt('No sessions in this group.')"
+      :description="tt('Review questions, permissions and plans from all your machines here.')"
+    />
     <VList
+      v-else-if="rows.length"
+      :key="only"
       ref="list"
       v-slot="{ item: row }"
       :data="rows"
       class="min-h-0 flex-1"
       @scroll="onScroll"
     >
-      <div
+      <h2
         v-if="row.kind === 'group'"
         :key="row.key"
-        class="flex items-baseline gap-2 pt-4 pb-1.5 text-[12px] font-semibold text-strong"
+        class="m-0 flex items-center gap-2 pb-2 text-sm font-semibold text-strong"
+        :class="{ 'pt-4': row !== rows[0] }"
       >
+        <UiIcon
+          v-if="row.group === InboxGroup.FAILED"
+          name="alert"
+          class="text-bad"
+          :size="14"
+        />
+        <UiIcon
+          v-else-if="row.group === InboxGroup.FINISHED"
+          name="check"
+          class="text-ok"
+          :size="14"
+        />
+        <UiIcon
+          v-else-if="row.group === InboxGroup.RUNNING"
+          name="play"
+          class="text-accent"
+          :size="14"
+        />
+        <UiIcon
+          v-else
+          name="clock"
+          class="text-accent"
+          :size="14"
+        />
         {{ groupTitle(row.group) }}
         <span class="font-normal text-muted">{{ row.total }}</span>
         <span
           v-if="row.unread"
-          class="font-normal text-accent"
+          class="ml-auto text-xs font-normal text-accent"
         >{{ tt('{0} new', [row.unread]) }}</span>
-      </div>
-      <UiEmpty
-        v-else-if="row.kind === 'empty'"
-        :key="row.key"
-        class="py-1"
-        :title="tt('Nothing here.')"
-      />
+      </h2>
       <article
         v-else
         :key="row.key"
         :aria-label="row.item.title"
-        class="mb-1.5 flex flex-col gap-1.5 border border-l-2 border-default px-3 py-2 text-[12.5px]"
-        :class="tone(row.item.group)"
+        class="rounded-box bg-strong/5 mb-2 flex flex-col gap-2 px-4 py-3 text-sm"
       >
         <div class="flex items-center gap-2">
           <span
             v-if="row.item.unread"
-            class="size-1.5 shrink-0 bg-accent"
+            class="size-1.5 shrink-0 rounded-full bg-accent"
             :aria-label="tt('Unread')"
           />
           <button
-            class="min-w-0 flex-1 truncate text-left font-medium text-strong hover:underline"
+            class="min-w-0 flex-1 text-left wrap-anywhere font-medium text-strong hover:underline"
             @click="openSession(row.item)"
           >
             {{ row.item.title || row.item.sessionId }}
           </button>
-          <span class="shrink-0 text-[11.5px] text-muted">{{ deviceText(row.item) }}</span>
         </div>
-        <p class="m-0 line-clamp-2 text-toned">
+        <details
+          v-if="row.item.error && !row.item.requests.length"
+          class="text-xs text-muted"
+        >
+          <summary class="cursor-pointer wrap-anywhere hover:text-strong">
+            {{ itemLine(row.item) }}
+          </summary>
+          <pre class="m-0 mt-2 rounded-control bg-default p-3 whitespace-pre-wrap wrap-anywhere select-text">{{ row.item.error }}</pre>
+        </details>
+        <p
+          v-else-if="itemLine(row.item)"
+          class="m-0 line-clamp-2 text-xs wrap-anywhere text-muted"
+        >
           {{ itemLine(row.item) }}
         </p>
         <div
           v-if="row.item.agents.length"
-          class="flex flex-wrap gap-1.5 text-[11px] text-muted"
+          class="flex flex-wrap gap-1.5 text-xs text-muted"
         >
           <span
             v-for="a in row.item.agents.slice(-4)"
             :key="a.id"
-            class="border border-line px-1.5"
+            class="rounded-control bg-default px-1.5"
           >{{ a.name }}</span>
         </div>
-        <div class="flex flex-wrap items-center gap-1.5">
-          <UiButton
-            v-for="(reply, index) in replies(row.item)"
-            :key="index"
-            size="sm"
-            :variant="reply.variant"
-            :tone="reply.tone"
-            :disabled="reply.pending"
-            :title="reply.title"
-            @click="reply.run()"
+        <div class="flex flex-wrap items-center justify-end gap-1.5">
+          <span
+            class="mr-auto flex min-w-0 flex-1 items-center gap-1.5 text-xs text-muted max-sm:basis-full"
+            :title="[deviceText(row.item), row.item.deviceId].filter(Boolean).join(' · ')"
           >
-            {{ reply.label }}
-          </UiButton>
-          <span class="flex-1" />
-          <UiButton
-            size="sm"
-            variant="ghost"
-            @click="openSession(row.item)"
+            <UiIcon
+              :name="row.item.remote ? 'server' : 'monitor'"
+              :size="13"
+            />
+            <span class="truncate">{{ deviceText(row.item) }}</span>
+          </span>
+          <div
+            v-if="row.item.requests.length && replies(row.item).length"
+            class="order-first flex w-full flex-wrap gap-1.5"
           >
-            {{ tt('Open') }}
-          </UiButton>
+            <UiButton
+              v-for="(reply, index) in replies(row.item)"
+              :key="index"
+              size="sm"
+              :variant="reply.variant"
+              :tone="reply.tone"
+              :disabled="reply.pending"
+              :title="reply.title"
+              @click="reply.run()"
+            >
+              {{ reply.label }}
+            </UiButton>
+          </div>
           <UiButton
             v-if="row.item.open && (row.item.working || row.item.requests.length)"
             size="sm"
@@ -174,6 +237,12 @@ const tone = (g: InboxGroup) => g === InboxGroup.NEEDS_INPUT ? 'border-l-accent'
             @click="markRead(row.item).run()"
           >
             {{ row.item.unread ? tt('Mark read') : tt('Mark unread') }}
+          </UiButton>
+          <UiButton
+            size="sm"
+            @click="openSession(row.item)"
+          >
+            {{ tt('Open') }}
           </UiButton>
         </div>
       </article>
