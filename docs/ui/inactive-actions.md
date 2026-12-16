@@ -94,7 +94,7 @@ Open a transcript with an [error-level notice](../../packages/ui/app/lib/session
 - [ ] **Account and machine state on reconnect** — Profile devices reload on server change. Decide how to handle unfinished display name edits and [machine tokens](../../packages/ui/app/components/settings/hosts/Frame.vue) on reconnect.
 - [ ] **Managed names** — The profile allows editing a display name described as managed by SSO or SCIM. Should the identity provider own that field?
 - [ ] **Switching SSO providers** — Close the [SSO editor](../../packages/ui/app/components/settings/identity/Sso.vue) or select another provider during a test or save. Decide whether to keep the editor open or report the result against the original provider separately.
-- [ ] **Image model removal** — [Images](../../packages/ui/app/components/settings/models/Images.vue) removes editable models in one click, including server defaults available to other users. Decide whether removal needs confirmation by name.
+- [ ] **Image model removal** — [Images](../../packages/ui/app/components/settings/models/Images.vue) removes editable models in one click, including server defaults available to other users. Should server defaults and personal models require different confirmation rules?
 - [ ] **Legacy admin fallback** — When both permission discovery and the legacy admin check fail, [access](../../packages/ui/app/stores/access.store.ts) uses the account role to display controls. Decide which failures should keep compatibility mode and which should show unavailable access.
 - [ ] **Group membership edits** — [Groups](../../packages/ui/app/components/settings/users/Groups.vue) sends the entire member list per click. Two quick changes can overwrite one another. Choose between queuing changes and locking the current group until refresh.
 - [ ] **Cancelled GitLab setup** — Reopening [code host setup](../../packages/ui/app/components/settings/connections/CodeHosts.vue) after cancelling can restore the OAuth secret, token and webhook secret. Decide which fields to clear on cancellation or when switching servers with the editor still mounted.
@@ -145,7 +145,6 @@ Open a transcript with an [error-level notice](../../packages/ui/app/lib/session
 - [ ] **Rewind before a tool starts** — A tool-only message has no transcript position before its first call starts. [Assistant messages](../../packages/ui/app/lib/session/transcript/assistant.ts) keep this unpositioned owner on rewind. Confirm whether the protocol allows that sequence before adding a position marker.
 - [ ] **Generated passwords** — [Account actions](../../packages/ui/app/composables/users/useUserActions.ts) have room for one revealed credential. Decide whether to require dismissal before generating another password.
 - [ ] **Telegram editor** — [Remote chat](../../packages/ui/app/composables/hosts/useRemoteChat.ts) allows immediate bot removal. Cancelling and reopening the editor retains a typed token. Decide when to confirm removal and clear the draft.
-- [ ] **Image model removal** — [Images](../../packages/ui/app/components/settings/models/Images.vue) removes a model immediately. Decide whether shared and personal models need different confirmation rules.
 - [ ] **Attachment edits during export** — [Attachment preview](../../packages/ui/app/components/composer/AttachmentPreview.vue) allows further drawing and dismissal during encoding. Decide whether to lock editing or discard an outdated export.
 - [ ] **Schedule removal and webhook rotation** — [Scheduled tasks](../../packages/ui/app/components/scheduled/Page.vue) apply Delete and New address immediately. Decide when to confirm and warn about existing callers of the previous address.
 - [ ] **Device decisions before session metadata** — [Device requests](../../packages/ui/app/composables/transcript/useDeviceRequest.ts) currently treat a missing remote flag as local. Decide whether to defer decisions until the session location is known.
@@ -162,3 +161,11 @@ Open a transcript with an [error-level notice](../../packages/ui/app/lib/session
 - [ ] **Multiple failed submissions** — The composer offers one retry slot. Should it keep all failures and recover attachments when a reconnect interrupts file reads?
 - [ ] **Missing artifact previews** — A version gets one screenshot attempt per connection. Should an unavailable screenshot expose a manual retry?
 - [ ] **Skill removal without a handler** — For a removable skill with neither a command nor an external target, the list hides removal and the sheet shows an inert Remove. Which action should be available?
+
+## Settings and editor state
+
+- [ ] **Removed image providers** — Models from multiple removed providers share the first provider’s heading. Decide whether to separate them or give them one common label.
+- [ ] **Effective update channel** — The effective policy summary omits an administrator-selected release channel. Should it appear alongside the enforced restrictions?
+- [ ] **User creation after losing write access** — The form hides while read access remains and reappears with its draft when write access returns. Should credentials be erased on temporary permission loss?
+- [ ] **Schedule edits during save** — Editing and dismissal remain possible while saving. Success closes the editor and discards later changes. Should the form lock or retain those edits against the saved schedule?
+- [ ] **MCP removal** — The connector table confirms deletion while the detail sheet removes immediately. Decide which confirmation rule to apply to both.
