@@ -1,3 +1,4 @@
+import { bindOperations } from '~/lib/operations'
 import { defineStore } from 'pinia'
 import { useSessionClient } from '~/lib/session/client'
 
@@ -11,9 +12,7 @@ export const useLimitsStore = defineStore('limits', () => {
     async readProvider(id: string) {
       return (await session.transport?.limits().getProviderLimits({ providerIds: [id] }))?.providers[0]
     },
-    async saveEstimate(id: string, amount?: number, asOf?: string) {
-      return client().limits().setBalanceEstimate(id, amount, asOf)
-    }
+    ...bindOperations(() => client().limits(), ['setBalanceEstimate'])
   }
   return { ...methods }
 })

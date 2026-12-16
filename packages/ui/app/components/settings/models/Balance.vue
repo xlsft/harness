@@ -44,7 +44,7 @@ const methods = {
       const amount = action === 'save' ? Number(form.amount) : undefined
       // An omitted date means now. An explicit date starts at local midnight.
       const asOf = amount !== undefined && form.date ? new Date(`${form.date}T00:00:00`).toISOString() : undefined
-      limits.value = await store.saveEstimate(props.provider.id, amount, asOf)
+      limits.value = await store.setBalanceEstimate(props.provider.id, amount, asOf)
       draft.value = undefined
     } catch (cause) {
       form.pending = false

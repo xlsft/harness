@@ -33,7 +33,7 @@ const preset: PresetView = {
  */
 export function mountProviderCard(readProvider = vi.fn()) {
   const connection = reactive({ version: 1 })
-  const limitsStore = { readProvider, saveEstimate: vi.fn() }
+  const limitsStore = { readProvider, setBalanceEstimate: vi.fn() }
   const defaults = { prefs: ref({}), save: vi.fn(), effortOf: vi.fn(), setEffort: vi.fn() }
   const sessions = reactive<{ models: ProviderModelView[] }>({ models: [] })
   const store = {
